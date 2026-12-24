@@ -101,26 +101,26 @@ export default function Investigations() {
   } : null, [data, total, shownFilter, shownPage, rows])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-slate-700/50 rounded-lg">
+          <div className="callout p-2 block">
             <Siren className="w-6 h-6 text-slate-400" />
           </div>
           <div>
             <h1 className="text-3xl font-semibold text-ink">{tr('investigations.title', 'Investigations')}</h1>
-            <p className="text-slate-400">
+            <p className="mt-1 text-sm text-slate-400">
               {tr('investigations.subtitle', 'What the AI found with read-only tools when an alert came in (Alertmanager or Grafana). Opening a report is audited.')}
             </p>
           </div>
         </div>
-        <button type="button" onClick={() => refetch()} className="btn btn-primary flex items-center gap-2">
+        <button type="button" onClick={() => refetch()} className="btn btn-primary seed-secondary flex items-center gap-2">
           <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} /> {tr('investigations.refresh', 'Refresh')}
         </button>
       </div>
 
       {features.data && !alertInvestigationEnabled(features.data) && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="investigations-disabled">
+        <div className="callout callout-warning shrink-0 block" data-testid="investigations-disabled">
           {tr('investigations.disabled', 'Alert investigation is off on this installation (features.alertInvestigation.enabled). Earlier reports stay listed.')}
         </div>
       )}
@@ -143,7 +143,7 @@ export default function Investigations() {
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('investigations.filter.cluster', 'Cluster')}</label>
+            <label className="field-label">{tr('investigations.filter.cluster', 'Cluster')}</label>
             <input
               value={cluster}
               onChange={(e) => setCluster(e.target.value)}
@@ -151,20 +151,20 @@ export default function Investigations() {
                 if (e.key === 'Enter' && !isImeKey(e)) applyCluster()
               }}
               placeholder={tr('investigations.filter.clusterPlaceholder', 'cluster ID')}
-              className="w-48 h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+              className="field w-48 h-9"
               data-testid="investigations-cluster-filter"
             />
           </div>
           <button
             type="button"
             onClick={applyCluster}
-            className="h-10 rounded-lg bg-primary-600 px-3 text-sm font-medium text-white hover:bg-primary-700"
+            className="btn btn-primary h-9 py-0"
             data-testid="investigations-search"
           >
             {tr('investigations.filter.apply', 'Search')}
           </button>
           {/* kept in place while hidden, so the row does not move when it shows */}
-          <span className={`h-10 flex items-center text-xs text-amber-400 ${clusterPending ? '' : 'invisible'}`} aria-hidden={!clusterPending} data-testid="investigations-cluster-pending">
+          <span className={`h-9 flex items-center text-xs text-amber-400 ${clusterPending ? '' : 'invisible'}`} aria-hidden={!clusterPending} data-testid="investigations-cluster-pending">
             {tr('investigations.filter.pending', 'Not applied yet — press Search or Enter.')}
           </span>
         </div>
@@ -191,7 +191,7 @@ export default function Investigations() {
                 <TableEmptyRow colSpan={COLUMNS} resource="investigations" error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-slate-400" />
               ) : (
                 rows.map((r, idx) => (
-                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700" data-testid={`investigation-row-${r.id}`}>
+                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline" data-testid={`investigation-row-${r.id}`}>
                     <td className="px-3 py-2 text-slate-300 whitespace-nowrap" title={utcTitle(r.received_at)}>{formatWhen(r.received_at)}</td>
                     <td className="px-3 py-2 text-slate-300 whitespace-nowrap">{r.cluster}</td>
                     <td className="px-3 py-2">
@@ -200,7 +200,7 @@ export default function Investigations() {
                     </td>
                     <td className="px-3 py-2 font-mono text-xs text-slate-300 whitespace-nowrap">{r.namespace || '-'}</td>
                     <td className="px-3 py-2">
-                      <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-xs ${statusClass[r.status] ?? ''}`} title={statusTitle(r)}>
+                      <span className={`badge border ${statusClass[r.status] ?? ''}`} title={statusTitle(r)}>
                         {tr(`investigations.status.${r.status}`, r.status)}
                       </span>
                     </td>

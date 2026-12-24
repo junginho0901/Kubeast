@@ -92,7 +92,7 @@ export function ClusterViewBody() {
           <p className="text-sm text-red-300 break-words" role="alert" data-testid={isForbiddenError(nodesReadError) ? 'cluster-view-nodes-forbidden' : 'cluster-view-nodes-failed'}>
             {clusterViewReadText(nodesReadError, tr, '/cluster/nodes')}
             {!isForbiddenError(nodesReadError) && (
-              <button type="button" className="ml-3 underline" data-testid="cluster-view-nodes-retry" onClick={() => retry?.()}>
+              <button type="button" className="link-button ml-3 underline" data-testid="cluster-view-nodes-retry" onClick={() => retry?.()}>
                 {tr('common.retry', 'Retry')}
               </button>
             )}

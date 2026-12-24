@@ -6,27 +6,30 @@
 
 import { useTranslation } from 'react-i18next'
 import type { ResourceGraphNode } from '@/services/api'
-import { useColorMode } from '@/utils/colorMode'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { kindIcon, nodeColor } from './constants'
 
 interface Props {
   node: ResourceGraphNode | null
-  position: { x: number; y: number }
+  position: { x: number; y: number; left?: number }
   onMouseEnter?: () => void
   onMouseLeave?: () => void
 }
 
 export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
   const { t } = useTranslation()
-  const colorMode = useColorMode()
+  const colorMode = baseColorMode(useColorMode())
   if (!node) return null
 
   const borderColor = nodeColor(node, colorMode)
+  // to the node's left when the widest card (300px) would leave the window on the right
+  const leftEdge = position.left
+  const flip = leftEdge !== undefined && typeof window !== 'undefined' && position.x + 16 + 300 > window.innerWidth
 
   return (
     <div
-      className="fixed z-200 bg-slate-800 border border-hairline rounded-xl shadow-xl p-4 min-w-[220px] max-w-[300px] before:absolute before:inset-y-0 before:-left-4 before:w-4"
-      style={{ left: position.x + 16, top: position.y - 10 }}
+      className={`fixed z-200 hovercard p-4 text-sm min-w-[220px] max-w-[300px] before:absolute before:inset-y-0 before:w-4 ${flip ? 'before:-right-4' : 'before:-left-4'}`}
+      style={flip ? { right: window.innerWidth - leftEdge! + 16, top: position.y - 10 } : { left: position.x + 16, top: position.y - 10 }}
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >

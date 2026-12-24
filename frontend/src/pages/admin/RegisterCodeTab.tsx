@@ -113,13 +113,13 @@ export default function RegisterCodeTab({ displayName, onLocked, onRegistered }:
         {tr('cluster.register.cli.tokenOnly', 'This way takes a token kubeconfig only. For an EKS exec kubeconfig use External.')}
       </p>
       <div>
-        <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('cluster.register.prepare.context', 'kubeconfig context of the cluster')}</label>
+        <label className="field-label">{tr('cluster.register.prepare.context', 'kubeconfig context of the cluster')}</label>
         <input
           data-testid="register-cli-context"
           value={context}
           onChange={(e) => setContext(e.target.value)}
           placeholder="my-cluster"
-          className="w-full rounded-lg bg-slate-900 border border-control px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+          className="field w-full"
         />
       </div>
 
@@ -170,7 +170,7 @@ export default function RegisterCodeTab({ displayName, onLocked, onRegistered }:
       )}
 
       {state.phase === 'received' && (
-        <div data-testid="register-cli-received" className="rounded-lg border border-hairline bg-slate-900 px-3 py-2 space-y-1">
+        <div data-testid="register-cli-received" className="callout px-3 py-2 space-y-1 block">
           <p className="text-xs text-slate-400">{tr('cluster.register.cli.receivedLead', 'The script handed over this server:')}</p>
           <p data-testid="register-cli-host" className="font-mono text-sm text-ink break-all">{truncateText(state.serverHost)}</p>
           <p className="text-[11px] text-slate-500">

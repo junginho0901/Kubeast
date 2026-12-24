@@ -162,7 +162,7 @@ export default function DashboardListPage() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-4rem-var(--app-bar-h,0px))] max-w-[1400px] flex-col gap-4 p-6" data-testid="dashboards-list-page">
+    <div className="mx-auto flex h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] max-w-[1400px] flex-col gap-4" data-testid="dashboards-list-page">
       <div className="page-head items-center">
         <div>
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
@@ -174,7 +174,7 @@ export default function DashboardListPage() {
         <div className="flex flex-wrap items-center gap-2">
           {mayWrite && (
             <>
-              <Link to="/dashboards/import" className="btn btn-primary flex items-center gap-2" data-testid="dashboards-import">
+              <Link to="/dashboards/import" className="btn btn-primary seed-secondary flex items-center gap-2" data-testid="dashboards-import">
                 <FileUp aria-hidden className="h-4 w-4" />
                 {t('dashboards.list.import')}
               </Link>
@@ -184,7 +184,7 @@ export default function DashboardListPage() {
               </Link>
             </>
           )}
-          <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className="btn btn-primary flex items-center gap-2 disabled:opacity-50" data-testid="dashboards-refresh">
+          <button type="button" onClick={() => void list.refetch()} disabled={list.isFetching} className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" data-testid="dashboards-refresh">
             <RefreshCw aria-hidden className={`h-4 w-4 ${list.isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} />
             {t('dashboards.view.refresh')}
           </button>
@@ -192,29 +192,27 @@ export default function DashboardListPage() {
       </div>
 
       {tabs.length > 1 && (
-        <div className="shrink-0 border-b border-slate-700">
-          <div ref={tabStrip} role="tablist" aria-label={t('dashboards.tabs.label')} className="-mb-px flex gap-1 overflow-x-auto" data-testid="dashboards-tabs">
-            {tabs.map((x) => (
-              <button
-                key={x.id}
-                type="button"
-                role="tab"
-                aria-selected={tab === x.id}
-                onClick={() => chooseTab(x.id)}
-                className="shrink-0 whitespace-nowrap border-b-2 border-transparent px-4 py-2 text-sm text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400 aria-selected:border-primary-400 aria-selected:text-ink"
-                data-testid={x.testId}
-              >
-                {t(x.label)}
-              </button>
-            ))}
-          </div>
+        <div ref={tabStrip} role="tablist" aria-label={t('dashboards.tabs.label')} className="tabs shrink-0" data-testid="dashboards-tabs">
+          {tabs.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={tab === x.id}
+              onClick={() => chooseTab(x.id)}
+              className="px-4 whitespace-nowrap focus-visible:-outline-offset-2"
+              data-testid={x.testId}
+            >
+              {t(x.label)}
+            </button>
+          ))}
         </div>
       )}
 
       {Body ? <Body /> : (<>
       <div className="flex shrink-0 flex-wrap items-center gap-3">
-        <div className="relative min-w-64 flex-1">
-          <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <div className="search-field min-w-64 flex-1">
+          <Search aria-hidden />
           <input
             ref={searchBox}
             type="search"
@@ -222,7 +220,7 @@ export default function DashboardListPage() {
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             placeholder={t('dashboards.list.search')}
             aria-label={t('dashboards.list.search')}
-            className="h-10 w-full rounded-lg border border-control bg-slate-700 pl-10 pr-4 text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+            className="field h-9"
             data-testid="dashboards-search"
           />
         </div>
@@ -233,7 +231,7 @@ export default function DashboardListPage() {
           <Toggle on={onlyStarred} onChange={(on) => { setOnlyStarred(on); setPage(1) }} testId="dashboards-starred-only">{t('dashboards.stars.starredOnly')}</Toggle>
         )}
         {folder && (
-          <button type="button" onClick={() => { setFolder(''); setPage(1) }} className="btn-row min-h-6" aria-label={t('dashboards.stars.clearFolder', { folder })} data-testid="dashboards-folder-filter">
+          <button type="button" onClick={() => { setFolder(''); setPage(1) }} className="btn-row min-h-[24px]" aria-label={t('dashboards.stars.clearFolder', { folder })} data-testid="dashboards-folder-filter">
             {folder}
             <X aria-hidden className="h-3 w-3" />
           </button>
@@ -242,7 +240,7 @@ export default function DashboardListPage() {
           <div className="flex flex-wrap items-center gap-1.5" data-testid="dashboards-tag-filter">
             <span className="text-xs text-slate-400">{t('dashboards.list.tags')}</span>
             {tags.map((tag) => (
-              <button key={tag} type="button" onClick={() => toggleTag(tag)} className="btn-row min-h-6" aria-label={t('dashboards.list.removeTag', { tag })}>
+              <button key={tag} type="button" onClick={() => toggleTag(tag)} className="btn-row min-h-[24px]" aria-label={t('dashboards.list.removeTag', { tag })}>
                 {tag}
                 <X aria-hidden className="h-3 w-3" />
               </button>
@@ -257,7 +255,7 @@ export default function DashboardListPage() {
           {status === 403 ? t('dashboards.error.refused', { reason: errorText(list.error) }) : t('dashboards.error.notServed', { reason: errorText(list.error) })}
         </p>
       ) : (
-        <div ref={containerRef} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+        <div ref={containerRef} className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
           <div ref={bodyRef} className="relative min-h-0 flex-1 overflow-x-auto">
             <table className="w-full text-sm" data-testid="dashboards-table">
               <thead ref={theadRef} className="bg-slate-800 text-slate-400">
@@ -282,7 +280,7 @@ export default function DashboardListPage() {
                           disabled={toggleStar.isPending}
                           aria-pressed={starred.has(d.id)}
                           aria-label={t(starred.has(d.id) ? 'dashboards.stars.unstar' : 'dashboards.stars.star', { title: d.title })}
-                          className="rounded-sm text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 aria-pressed:text-primary-400 disabled:opacity-50"
+                          className="btn-icon h-[24px] w-[24px] aria-pressed:text-primary-400"
                           data-testid="dashboards-star"
                         >
                           <Star aria-hidden className={`h-4 w-4 ${starred.has(d.id) ? 'fill-current' : ''}`} />
@@ -290,8 +288,8 @@ export default function DashboardListPage() {
                       )}
                     </td>
                     <td className="px-4 py-3 font-medium">
-                      <Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{d.title}</Link>
-                      {d.expires_at && <span className="ml-2 rounded-sm bg-slate-700/60 px-1.5 py-0.5 text-xs font-normal text-slate-400" title={utcTitle(d.expires_at)} data-testid="dashboards-row-temporary">{t('dashboards.temporary.tag')} · {t('dashboards.temporary.ends', { time: formatTime(d.expires_at) })}</span>}
+                      <Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="link-button">{d.title}</Link>
+                      {d.expires_at && <span className="badge badge-neutral ml-2 px-1.5 font-normal" title={utcTitle(d.expires_at)} data-testid="dashboards-row-temporary">{t('dashboards.temporary.tag')} · {t('dashboards.temporary.ends', { time: formatTime(d.expires_at) })}</span>}
                     </td>
                     <td className="px-4 py-3 text-slate-400">
                       {folderParts(d.folder).length === 0 ? '-' : (
@@ -299,7 +297,7 @@ export default function DashboardListPage() {
                           {folderParts(d.folder).map((name, i) => (
                             <span key={i} className="flex items-center gap-x-1">
                               {i > 0 && <span aria-hidden>/</span>}
-                              <button type="button" onClick={() => { setFolder(folderPrefix(d.folder, i + 1)); setPage(1) }} className="rounded-sm hover:text-ink hover:underline focus-visible:outline-2 focus-visible:outline-primary-400">{name}</button>
+                              <button type="button" onClick={() => { setFolder(folderPrefix(d.folder, i + 1)); setPage(1) }} className="link-button">{name}</button>
                             </span>
                           ))}
                         </span>
@@ -314,7 +312,7 @@ export default function DashboardListPage() {
                               type="button"
                               onClick={() => toggleTag(tag)}
                               aria-pressed={tags.includes(tag)}
-                              className="min-h-6 rounded-sm bg-slate-700/60 px-1.5 text-xs text-slate-400 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400 aria-pressed:text-ink"
+                              className="chip h-6 px-2 text-xs"
                             >
                               {tag}
                             </button>

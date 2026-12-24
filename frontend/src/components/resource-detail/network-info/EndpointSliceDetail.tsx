@@ -118,7 +118,7 @@ export default function EndpointSliceDetail({ name, namespace, rawJson }: Props)
                 const forZones = hintNames(ep?.hints?.for_zones, ep?.hints?.forZones)
                 const forNodes = hintNames(ep?.hints?.for_nodes, ep?.hints?.forNodes)
                 return (
-                  <div key={(endpointsPage - 1) * 10 + i} data-detail-card="" className="border-b border-hairline py-3 space-y-2" data-testid="endpointslice-endpoint">
+                  <div key={(endpointsPage - 1) * 10 + i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-2" data-testid="endpointslice-endpoint">
                     <div className="text-xs text-slate-200 break-all">
                       <span className="text-slate-400"><Tx>Addresses:</Tx></span> {addresses.length > 0 ? addresses.join(', ') : '-'}
                     </div>

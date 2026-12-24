@@ -21,7 +21,7 @@ export default function ConfigMapDetail({ name, namespace, rawJson }: { name: st
         <InfoSection title="Data">
           <div className="space-y-3">
             {Object.entries(data).map(([key, value]) => (
-              <div key={key} data-detail-card="" className="border-b border-hairline py-3">
+              <div key={key} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3">
                 <p className="text-xs font-medium text-ink break-all mb-1">{key}</p>
                 <pre className="text-xs text-slate-300 bg-slate-800 rounded-lg p-2 max-h-[200px] overflow-auto whitespace-pre-wrap break-all">
                   {String(value).slice(0, 2000)}

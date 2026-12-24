@@ -86,7 +86,7 @@ export default function LogBuilderPanel({ store, source, value, onChange, onRun,
 
   return (
     <form className="col-span-2 flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); onRun() }} data-testid="explore-log-builder">
-      <div className={LOG_GRID} role="group" aria-label={t('dashboards.explore.tools.labelFilters')} data-testid="explore-builder-grid">
+      <div className={`${LOG_GRID} justify-start`} role="group" aria-label={t('dashboards.explore.tools.labelFilters')} data-testid="explore-builder-grid">
         <span className={`${LABEL} col-span-5`}>{t('dashboards.explore.tools.labelFilters')}</span>
         {state.matchers.map((m, i) => (
           <div key={i} className="contents" data-testid="explore-builder-matcher">

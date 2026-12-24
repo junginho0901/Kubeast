@@ -28,3 +28,12 @@
   --d2h-dark-change-label-color: var(--color-slate-400);
   --d2h-dark-moved-label-color: var(--color-slate-400);
 }
+
+/* The file header and its change tag read as the console's own: its font, and the corner of a badge. */
+.helm-diff2html .d2h-file-header {
+  font-family: inherit;
+}
+.helm-diff2html .d2h-tag {
+  border-radius: var(--radius-md);
+  padding: 0 6px;
+}

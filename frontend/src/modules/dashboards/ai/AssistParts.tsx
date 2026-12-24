@@ -89,7 +89,7 @@ export function SaveAiChanges({ byPanel }: { byPanel: AiChangedByPanel }) {
   const rows = Object.entries(byPanel)
   if (rows.length === 0) return null
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-hairline p-3" aria-label={t('dashboards.ai.saveTitle')} data-testid="editor-save-ai">
+    <section className="box flex flex-col gap-2 p-3" aria-label={t('dashboards.ai.saveTitle')} data-testid="editor-save-ai">
       <h3 className="flex items-center gap-1.5 text-xs font-semibold text-ink"><AiMark />{t('dashboards.ai.saveTitle')}</h3>
       <p className="text-xs text-slate-400">{t('dashboards.ai.saveNote')}</p>
       {rows.map(([slot, p]) => (
@@ -128,9 +128,9 @@ export function ReadReport({ summary }: { summary: ReadSummary | undefined }) {
       )}
       {shown.length > 0 && <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]" data-testid="ai-read-numbers">{shown.map((n) => <li key={n}>{n}</li>)}</ul>}
       {more && (
-        <details data-testid="ai-read-more">
-          <summary className="cursor-pointer">{t('dashboards.ai.readMore')}</summary>
-          <ul className="mt-1 flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]">
+        <details className="disclosure" data-testid="ai-read-more">
+          <summary className="px-2 py-1.5 text-xs">{t('dashboards.ai.readMore')}</summary>
+          <ul className="flex flex-col gap-0.5 px-2 pb-2 font-mono [overflow-wrap:anywhere]">
             {folded.map((n) => <li key={n}>{n}</li>)}
             {r.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
@@ -152,15 +152,15 @@ export function AssistPanel({ a, source, seeBefore = false, onSeeBefore }: { a: 
   const mayAsk = a.changes && !a.busy
   const asked = a.asks.every((x) => !!a.answers[x.field])
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-hairline bg-slate-800 p-3" aria-label={t('dashboards.ai.title')} data-testid="ai-panel">
+    <section className="card flex flex-col gap-2 p-3" aria-label={t('dashboards.ai.title')} data-testid="ai-panel">
       {a.changes && (
         <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (mayAsk && text.trim()) void a.run('adjust', text) }}>
           <label className="flex min-w-64 flex-1 flex-col gap-1 text-xs font-semibold text-ink">
             {t('dashboards.ai.askLabel')}
             <input type="text" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={t('dashboards.ai.askPlaceholder')} className={inputClass} data-testid="ai-text" />
           </label>
-          <button type="button" className="btn btn-secondary" disabled={!mayAsk || !text.trim() || a.tries >= MAX_QUERY_TRIES} onClick={() => void a.run('write_query', text)} data-testid="ai-write-query">{t('dashboards.ai.writeQuery')}</button>
-          <button type="submit" className="btn btn-secondary" disabled={!mayAsk || !text.trim()} data-testid="ai-adjust">{t('dashboards.ai.adjust')}</button>
+          <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" disabled={!mayAsk || !text.trim() || a.tries >= MAX_QUERY_TRIES} onClick={() => void a.run('write_query', text)} data-testid="ai-write-query">{t('dashboards.ai.writeQuery')}</button>
+          <button type="submit" className="btn btn-secondary h-8 px-3 py-0 text-xs" disabled={!mayAsk || !text.trim()} data-testid="ai-adjust">{t('dashboards.ai.adjust')}</button>
         </form>
       )}
       {a.busy && <p className="text-xs text-slate-400" role="status">{t('dashboards.ai.working')}</p>}

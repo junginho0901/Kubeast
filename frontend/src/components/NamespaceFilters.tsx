@@ -26,19 +26,19 @@ export function NamespaceFilters({
   allNamespacesLabel,
   tall,
 }: NamespaceFiltersProps & { tall?: boolean }) {
-  const height = tall ? 'h-12' : 'h-10'
+  const height = tall ? 'h-12' : 'h-9'
   const chosen = selectedNamespaces ?? (selectedNamespace === 'all' ? [] : [selectedNamespace])
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 shrink-0">
       <div className="xl:col-span-2">
         <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
           <input
             type="text"
             placeholder={searchPlaceholder}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className={`${height} w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent`}
+            className={`${height} w-full field pl-10 pr-4`}
           />
         </div>
       </div>

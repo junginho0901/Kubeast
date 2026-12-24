@@ -231,7 +231,7 @@ export default function MonitoringPods({
 
       {/* 네임스페이스 미선택 시 안내 메시지 */}
       {!selectedNamespace && (
-        <div className="text-center py-8 border-t border-slate-700">
+        <div className="state py-8 border-t border-hairline">
           <Box className="w-12 h-12 text-slate-500 mx-auto mb-4" />
           <p className="text-slate-400 text-lg font-medium">
             {t('monitoring.namespace.promptTitle')}
@@ -358,7 +358,7 @@ export default function MonitoringPods({
       ) : view === 'refused' && refusal ? (
         <RefusedMetrics path="/cluster/metrics/pods" reason={refusal.reason} testId="pod-metrics-forbidden" />
       ) : view === 'failed' && error ? (
-        <div className="text-center py-12">
+        <div className="state py-12">
           <div className="flex flex-col items-center gap-4">
             <Activity className="w-12 h-12 text-red-400 animate-pulse motion-reduce:animate-none" />
             <div>
@@ -369,16 +369,16 @@ export default function MonitoringPods({
           </div>
         </div>
       ) : view === 'none_in_namespace' ? (
-        <div className="text-center py-12">
+        <div className="state py-12">
           <p className="text-slate-400" data-testid="pod-metrics-none-in-namespace">{t('monitoring.pods.noPodsInNamespace', { namespace: selectedNamespace })}</p>
         </div>
       ) : view === 'none_in_grant' ? (
-        <div className="text-center py-12">
+        <div className="state py-12">
           <p className="text-notice-text-empty" data-testid="pod-metrics-none-in-grant">{t('monitoring.pods.noneInGrant')}</p>
           <p className="text-sm text-notice-text-muted mt-2">{t('monitoring.pods.noneInGrantHint', { namespaces: limitedTo?.join(', ') })}</p>
         </div>
       ) : view === 'unavailable' || view === 'no_samples' ? (
-        <div className="text-center py-12">
+        <div className="state py-12">
           <p className="text-slate-400" data-testid="pod-metrics-not-available">{t('monitoring.pods.unavailableAll')}</p>
           <p className="text-sm text-slate-500 mt-2">{t('monitoring.metricsServerHint')}</p>
         </div>

@@ -12,6 +12,8 @@ The query box of Explore and of the panel editor checks PromQL, LogQL and TraceQ
 
 The dashboards module's Observability menu has a line for each signal the cluster has a source for (Metrics, Logs, Traces, and Profiles once a profile store is named), and Traces has grouped exception and external-call views where the trace store answers TraceQL metrics.
 
+The console takes the shapes of the SEED design system (8px buttons, pill chips and row buttons, rounder cards and windows, bold titles) in every colour mode, the sign-in pages follow the chosen colour mode, and two point colours, Carrot and Green, can be chosen with Light or Dark on the Account page; Default and High contrast keep blue. Colours mean what they meant.
+
 ### Upgrading from 0.8.5
 
 Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has to change, unless your values already turn `modules.dashboards.enabled` on, or turn `nodeShell.enabled` on with an empty `nodeShell.images`.
@@ -145,6 +147,7 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 
 ### Changed
 
+- The console is denser: the space around and between things is a tenth smaller (`--spacing` 0.225rem) and page titles are 24px, where both were larger in 0.8.5; text sizes, icons and the sidebar's width stay as they were. More rows of a list fit on a screen, and the dashboard screens have the same outer margin as the other pages.
 - Advanced Search's saved searches are kept in the browser under the signed-in person. Those saved before move to the first person who signs in on that browser after the upgrade.
 - The console draws no browser select: the choices that still used one (Network path, the pod debug and image windows, the cluster settings and stores windows, the alert merge and silence windows, the OAuth consent page) are the console's own dropdown.
 - Dashboards: a date variable and the time and end of a note are typed as `YYYY-MM-DD` and `YYYY-MM-DD HH:mm`, the form the screens show times in, instead of the browser's date window.
@@ -173,6 +176,16 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 - Pod force delete is refused with 409 for a pod that is not Terminating, and a delete that names `created=<unix seconds>` touches only the pod of that creation time. The force checkbox of Cluster View is gone: Force delete is offered only for a Terminating pod whose termination grace time has passed.
 - The cluster list of a person who may not register, update or list clusters no longer carries `prometheus_service`, `log_search_service` and `trace_store_service`.
 - A drawer's "Logs" link on a restarted container opens the log view with Previous container on.
+- Dashboards: a log answer that holds only histograms is no longer taken as "every value is empty", on the screen or in the panel state the AI reads.
+- Dashboards: a log panel hides its volume bars while the field filters and a line's details are both open. A panel lower than 10rem hides the bars and the note under the lines, and one lower than 7.5rem hides its toolbar.
+- Dashboards: a trace panel lower than 7.5rem hides the span search, the view switch and the download button.
+- Dashboards: a gauge tile lower than 140px draws no sparkline.
+- Dashboards: the candles of a candlestick panel are coloured by the same series field as its legend, not by the field of the first answer.
+- The warning in the resize confirmation is amber, not red. The text and the steps are the same.
+- Under 1024px the floating chat button is hidden while a window is open.
+- Every `title` hint is drawn by the console's own tooltip: after 0.4 s on hover, also on keyboard focus, and it closes on a scroll.
+- AI chat: a row of the session list and "Load more" are buttons, reachable with Tab and Enter.
+- Windows have a close (X) button at the top right. The Helm revision and test result windows and the pending users window no longer have a "Close" button at the bottom.
 - The AI's `loki_labels`, asked for label names or a label's values in a named namespace of a Loki store and finding none, also answers the namespaces that have log streams and the service names there (`namespaces_with_streams`, `service_names`, ten of each at most) with a hint. Getting them takes two more log reads, so one such empty answer uses three of the person's log reads of the minute (`features.logSearch.perUserPerMinute`, 20). No switch turns this off.
 - The AI's investigation rule cards (`ai.ruleCards.investigations`, on by default) have two more words: `ValidatingAdmissionPolicy` picks the rollout card and `ResourceClaim` the node card.
 - A failure a store answers, and the error text of a failed call, reach the screens and the AI with server addresses written as `<address>`.

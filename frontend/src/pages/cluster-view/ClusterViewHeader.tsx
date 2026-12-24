@@ -15,7 +15,7 @@ export function ClusterViewHeader({ namespaces }: Props) {
     <div className="page-head items-center">
       <div>
         <h1 className="text-3xl font-semibold text-ink">{tr('clusterView.title', 'Cluster View')}</h1>
-        <p className="mt-2 text-slate-400">
+        <p className="mt-1 text-sm text-slate-400">
           {tr('clusterView.subtitle', 'Review pod placement across nodes')}
         </p>
       </div>
@@ -27,12 +27,12 @@ export function ClusterViewHeader({ namespaces }: Props) {
             placeholder={tr('clusterView.searchPlaceholder', 'Search pod name, namespace, node or IP...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="h-10 pl-10 pr-10 bg-slate-800 text-sm text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors w-96 max-w-full"
+            className="field pl-10 pr-10 w-96 max-w-full"
           />
           {searchQuery && (
             <button
               onClick={() => setSearchQuery('')}
-              className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-slate-600 rounded-lg focus-visible:outline-2 focus-visible:outline-primary-500 transition-colors"
+              className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
               aria-label={tr('common.clearSearch', 'Clear the search')}
             >
               <X className="w-4 h-4 text-slate-400" />

@@ -448,7 +448,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
         aria-modal="true"
         aria-labelledby={`${labelId}-kind ${labelId}-title`}
         data-testid="resource-drawer"
-        className="fixed inset-y-0 right-0 w-full max-w-[740px] bg-slate-900 border-l border-hairline flex flex-col shadow-2xl chat-scroll-surface"
+        className="fixed inset-y-0 right-0 w-full max-w-[740px] side-panel border-l rounded-l-2xl overflow-hidden flex flex-col chat-scroll-surface"
         style={{ zIndex: zIndex + 1 }}
       >
         <ResourceDetailHeader
@@ -484,7 +484,8 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
         />
 
         {/* Content */}
-        <div ref={contentScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden">
+        {/* the header already draws a line: a section or panel that comes first draws none */}
+        <div ref={contentScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [&>div>.border-t:first-child]:mt-0 [&>div>.border-t:first-child]:border-t-0 [&>div>.border-t:first-child]:pt-0 [&>div>:first-child>.border-t:first-child]:mt-0 [&>div>:first-child>.border-t:first-child]:border-t-0 [&>div>:first-child>.border-t:first-child]:pt-0">
           {tab === 'info' && (
             <DrawerObjectReadContext.Provider value={objectRead}>
             {/* keyed by the object: what a view holds (a value shown, a log or shell window, a page of a list) starts over for the next one */}
@@ -605,7 +606,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                   : t('common.deleteKindConfirm', { kind: displayKind, name, defaultValue: 'Are you sure you want to delete {{kind}} "{{name}}"?' })}
               </p>
               {argoManaged && !argoBlocked && (
-                <p className="mt-3 text-sm text-amber-300 px-3 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg [overflow-wrap:anywhere]">{argoWarnText}</p>
+                <p className="callout callout-warning mt-3 [overflow-wrap:anywhere]">{argoWarnText}</p>
               )}
               {kind === 'Pod' && ns && (
                 <PodDeleteChoice

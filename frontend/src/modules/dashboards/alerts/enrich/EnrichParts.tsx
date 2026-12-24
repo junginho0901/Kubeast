@@ -84,8 +84,8 @@ export function UsageBars({ rows, graph }: { rows: UsageRow[]; graph?: UsageGrap
         return (
           <li key={r.resource} className="flex flex-wrap items-center gap-2" data-testid="enrich-usage-bar">
             <span className="w-14 shrink-0 text-slate-400">{t(`${P}.${r.resource}`)}</span>
-            <span role="img" aria-label={text} title={text} className="relative h-3 min-w-0 flex-1 rounded-sm bg-slate-700 forced-colors:border forced-colors:border-solid">
-              <span className="absolute inset-y-0 left-0 rounded-sm bg-primary-bright forced-color-adjust-none" style={{ width: `${bar.usedPct}%` }} data-testid="enrich-usage-used" />
+            <span role="img" aria-label={text} title={text} className="relative h-3 min-w-0 flex-1 rounded-full bg-slate-700 forced-colors:border forced-colors:border-solid">
+              <span className="absolute inset-y-0 left-0 rounded-full bg-primary-bright forced-color-adjust-none" style={{ width: `${bar.usedPct}%` }} data-testid="enrich-usage-used" />
               {bar.requestPct !== null && <span className="absolute -inset-y-0.5 w-px bg-slate-300 forced-color-adjust-none" style={{ left: `${bar.requestPct}%` }} data-testid="enrich-usage-request-line" />}
               {bar.limitPct !== null && <span className="absolute -inset-y-0.5 w-0.5 bg-ink forced-color-adjust-none" style={{ left: `calc(${bar.limitPct}% - 2px)` }} data-testid="enrich-usage-limit-line" />}
             </span>
@@ -170,7 +170,7 @@ export function LogTail({ text, containers, chosen, onChoose }: { text: string; 
       </div>
       {lines.length === 0
         ? <p className="text-xs text-slate-500">{t(`${P}.logsNone`)}</p>
-        : <pre className="max-h-48 overflow-auto whitespace-pre-wrap break-all rounded border border-hairline bg-slate-950 p-2 font-mono text-xs text-slate-300">{lines.join('\n')}</pre>}
+        : <pre className="box max-h-48 overflow-auto whitespace-pre-wrap break-all p-2 font-mono text-xs text-slate-300">{lines.join('\n')}</pre>}
       {text.replace(/\n$/, '').split('\n').length >= LOG_TAIL_LINES &&<p className="mt-1 text-xs text-slate-500" data-testid="enrich-logs-cut">{t(`${P}.logsCut`, { count: LOG_TAIL_LINES })}</p>}
     </div>
   )

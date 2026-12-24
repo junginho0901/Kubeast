@@ -134,7 +134,7 @@ export function PodDescribeTab({ data, emptyValue, tr }: Props) {
         {data.conditions && data.conditions.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full">
-              <thead className="bg-slate-700">
+              <thead>
                 <tr>
                   <th className="px-4 py-2 text-left text-sm font-medium text-slate-300">
                     {tr('clusterView.describe.conditionsType', 'Type')}

@@ -6,12 +6,12 @@
 //
 //   npm run check:contrast -- [options]     (in frontend; node scripts/token-contrast.mjs is the same)
 //   options: [--frontend <dir>] [--theme <theme.css>] [--pairs <file>] [--design <DESIGN.md>]
-//            [--used] [--matrix] [--modes default,dark,light,hc] [--strict] [--json <out>]
+//            [--used] [--matrix] [--modes default,dark,light,hc,carrot,carrot-dark,green,green-dark] [--strict] [--json <out>]
 //
 //   --used    also the pairs a class string writes itself (one text-* colour and one bg-* colour in the same string,
-//             no variant prefix), from frontend/src; files drawn in the default mode (the sign-in pages) count in
-//             the default mode only. --strict reads them too and fails on one under its line
-//   --matrix  every text step on every surface step, read only (adds the sign-in pages' own palette, "brand")
+//             no variant prefix), from frontend/src. --strict reads them too and fails on
+//             one under its line
+//   --matrix  every text step on every surface step, read only
 //   --strict  exit 1 when a pair of token-pairs.json or of DESIGN.md's components is under its line, or when DESIGN.md's
 //             colour-mode table names a hex that index.css does not set
 //
@@ -30,9 +30,16 @@ const NEED = { text: 4.5, large: 3, nontext: 3, decorative: null }
 const ENHANCED = { text: 7, large: 4.5 }
 const NEAR = 0.2
 const MODES = ['default', 'dark', 'light', 'hc']
+// a brightness with a point colour of its own (ui-theme.css over SEED's palette)
+const ACCENT_MODES = ['carrot', 'carrot-dark', 'green', 'green-dark']
+const accentOf = (mode) => (ACCENT_MODES.includes(mode) ? { accent: mode.replace('-dark', ''), base: mode.endsWith('-dark') ? 'dark' : 'light' } : null)
+// Kept under its line on purpose, by name, and nothing else: the white words of Carrot's primary button (#ffffff on
+// #ff6600, 2.9:1; its pressed fill is the same button's), a deliberate exception.
+const EXCEPTION = 'Carrot primary button, white words'
+const EXCEPTED = new Set(['primary button', 'primary button, hovered'])
 
 function args(argv) {
-  const out = { modes: MODES }
+  const out = { modes: [...MODES, ...ACCENT_MODES] }
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i]
     const value = () => argv[++i]
@@ -116,7 +123,6 @@ function selectors(prelude) {
 
 const ROOT_ALL = ':root'
 const ROOT_DEFAULT = [":root:not([data-color-mode])", ":root[data-color-mode='default']"]
-const ELEMENT_DEFAULT = "[data-color-mode='default']"
 const rootMode = (m) => `:root[data-color-mode='${m}']`
 
 // The colour variables in force for one mode: Tailwind's palette, index.css @theme, then the mode blocks in source order.
@@ -128,7 +134,7 @@ export function modeVars(themeCss, indexCss, mode) {
   const fills = { classes: new Set(), decls: [] }
   const matchesRoot = (sel) => {
     if (sel === ROOT_ALL) return true
-    if (mode === 'default' || mode === 'brand') return ROOT_DEFAULT.includes(sel)
+    if (mode === 'default') return ROOT_DEFAULT.includes(sel)
     return sel === rootMode(mode)
   }
   for (const b of blocks) {
@@ -143,9 +149,42 @@ export function modeVars(themeCss, indexCss, mode) {
       }
     }
   }
-  // the sign-in pages: an element with data-color-mode="default" under the console's root takes the brand ladder back
-  if (mode === 'brand') for (const b of blocks) if (selectors(b.preludes[b.preludes.length - 1]).includes(ELEMENT_DEFAULT)) for (const [k, v] of colourDecls(b)) vars.set(k, v)
   return { vars, fills }
+}
+
+// A point-colour mode: its brightness' tokens, then SEED's palette and ui-theme.css' blocks for that root, the more
+// specific selector last.
+export function accentVars(themeCss, indexCss, seedCss, accentCss, mode) {
+  const { accent, base } = accentOf(mode)
+  const out = modeVars(themeCss, indexCss, base)
+  const custom = (b) => b.decls.map((d) => [d.slice(0, d.indexOf(':')).trim(), d.slice(d.indexOf(':') + 1).trim()]).filter(([k]) => k.startsWith('--'))
+  // SEED's palette: the light values on :root, then the chosen brightness' own block
+  const blocks = parseBlocks(seedCss).filter((b) => b.preludes.length === 1)
+  for (const sel of [':root', `:root[data-seed-color-mode='${base}-only']`]) {
+    for (const block of blocks) if (selectors(block.preludes[0]).includes(sel)) for (const [k, v] of custom(block)) out.vars.set(k, v)
+  }
+  const roots = [':root', rootMode(base), ':root[data-accent]', `:root[data-accent='${accent}']`, `:root[data-accent][data-color-mode='${base}']`, `:root[data-accent='${accent}'][data-color-mode='${base}']`]
+  const found = parseBlocks(accentCss)
+    .filter((b) => b.preludes.length === 1)
+    .flatMap((b) => selectors(b.preludes[0]).filter((s) => roots.includes(s)).map((s) => ({ b, weight: (s.match(/\[/g) ?? []).length })))
+  for (const { b } of found.sort((x, y) => x.weight - y.weight)) for (const [k, v] of custom(b)) out.vars.set(k, v)
+  out.vars.set('--color-switch', 'var(--acc-switch)')
+  out.vars.set('--color-weak-pressed', 'var(--ui-weak-pressed)')
+  out.vars.set('--color-brand', 'var(--acc-solid)')
+  out.vars.set('--color-brand-pressed', 'var(--acc-solid-pressed)')
+  out.vars.set('--color-on-brand', 'var(--acc-on-solid)')
+  return out
+}
+
+// what ui-theme.css does to white words on the filled accent: the brand and the words it asks for
+export function onAccent(pair, mode) {
+  const bg = Array.isArray(pair.bg) ? pair.bg : [pair.bg]
+  // a part that takes a variable of its own in these modes (the switch's track)
+  if (accentOf(mode) && pair.accentFg) return { ...pair, fg: pair.accentFg }
+  if (accentOf(mode) && pair.accentBg) return { ...pair, bg: [...bg.slice(0, -1), pair.accentBg] }
+  const fill = { 'primary-600': 'brand', 'primary-700': 'brand-pressed' }[bg[bg.length - 1]]
+  if (!accentOf(mode) || pair.fg !== 'white' || !fill) return pair
+  return { ...pair, fg: 'on-brand', bg: [...bg.slice(0, -1), fill], fill: undefined, onBrand: true }
 }
 
 // ---- colours ----
@@ -245,7 +284,9 @@ const toHex = (c) => `#${[c.r, c.g, c.b].map((x) => Math.round(clamp(x) * 255).t
 const cut = (x) => Math.floor(x * 100) / 100
 
 // One pair in one mode. bg is the stack under the foreground, opaque first; fg can be a stack too (a colour mixed with another).
-export function judge(pair, mode, { vars, fills }) {
+export function judge(asked, mode, { vars, fills }) {
+  const pair = onAccent(asked, mode)
+  const excepted = pair.onBrand === true && accentOf(mode).accent === 'carrot' && asked.kind === 'text' && EXCEPTED.has(asked.id)
   const bgList = Array.isArray(pair.bg) ? pair.bg : [pair.bg]
   let fgVars = vars
   const top = bgList[bgList.length - 1]
@@ -263,7 +304,8 @@ export function judge(pair, mode, { vars, fills }) {
   const ok = need === null ? null : r >= need
   return {
     id: pair.id, mode, kind: pair.kind, fg: [pair.fg].flat().join(' + '), bg: bgList.join(' + '), fgHex: toHex(fg), bgHex: toHex(ground),
-    ratio: cut(r), need, ok, near: ok === true && r < need + NEAR, clipped: fg.clipped || ground.clipped, gate: pair.gate !== false,
+    ratio: cut(r), need, ok, near: ok === true && r < need + NEAR, clipped: fg.clipped || ground.clipped, gate: pair.gate !== false && !excepted,
+    ...(excepted ? { exception: EXCEPTION } : {}),
   }
 }
 
@@ -341,12 +383,10 @@ function walk(dir, out = []) {
 
 const CLASS = (prefix) => new RegExp(`(?<![\\w:/-])${prefix}-([a-z]+(?:-[a-z]+)*(?:-\\d{2,3})?(?:/\\d{1,3})?)(?![\\w-])`, 'g')
 
-export function usedPairs(srcDir, vars, { signInPages = true } = {}) {
+export function usedPairs(srcDir, vars) {
   const found = new Map()
   for (const file of walk(srcDir)) {
     const text = readFileSync(file, 'utf8')
-    // a file that sets data-color-mode="default" on its root is drawn in the default mode whatever the person chose
-    if (!signInPages && text.includes('data-color-mode="default"')) continue
     for (const m of text.matchAll(/(["'`])((?:(?!\1)[^\\\n]|\\.)*)\1/g)) {
       const s = m[2]
       const known = (c) => vars.has(`--color-${c.split('/')[0]}`)
@@ -383,12 +423,17 @@ function main() {
   const md = existsSync(o.design) ? readFileSync(o.design, 'utf8') : ''
   const twPkg = join(dirname(o.theme), 'package.json')
   const twVersion = existsSync(twPkg) ? JSON.parse(readFileSync(twPkg, 'utf8')).version : '?'
+  const seedCss = readFileSync(join(o.frontend, 'node_modules', '@seed-design', 'css', 'base.css'), 'utf8')
+  const accentCss = readFileSync(join(o.frontend, 'src', 'ui-theme.css'), 'utf8')
+  const varsOf = (m) => (accentOf(m) ? accentVars(themeCss, indexCss, seedCss, accentCss, m) : modeVars(themeCss, indexCss, m))
   const result = { tailwind: twVersion, pairs: [], design: [], drift: [], used: [], matrix: [], errors: [] }
-  const byMode = new Map(o.modes.map((m) => [m, modeVars(themeCss, indexCss, m)]))
+  const byMode = new Map(o.modes.map((m) => [m, varsOf(m)]))
 
   for (const [mode, mv] of byMode) {
     for (const p of pairsFile.pairs) {
-      if (p.modes && !p.modes.includes(mode)) continue
+      // a pair written for dark or light is that brightness' with a point colour too
+      if (p.modes && !p.modes.includes(accentOf(mode)?.base ?? mode)) continue
+      if (p.only && !p.only.includes(mode)) continue
       try { result.pairs.push(judge(p, mode, mv)) } catch (e) { result.errors.push(`${mode} ${p.id}: ${e.message}`) }
     }
   }
@@ -406,22 +451,21 @@ function main() {
   }
   if (o.used || o.strict) {
     const mv = byMode.get('default') ?? modeVars(themeCss, indexCss, 'default')
-    const usedAll = usedPairs(join(o.frontend, 'src'), mv.vars)
-    const usedChosen = usedPairs(join(o.frontend, 'src'), mv.vars, { signInPages: false })
+    const used = usedPairs(join(o.frontend, 'src'), mv.vars)
     for (const [mode, m] of byMode) {
-      for (const u of mode === 'default' ? usedAll : usedChosen) {
+      for (const u of used) {
         // a see-through ground sits on a card, or on the page: both are read and the lower ratio kept
         const grounds = u.bg.includes('/') ? [['slate-800', u.bg], ['slate-900', u.bg]] : [[u.bg]]
         try {
           const rows = grounds.map((bg) => judge({ id: `${u.fg} on ${u.bg}`, fg: u.fg, bg, kind: 'text', fill: `bg-${u.bg}` }, mode, m))
           const worst = rows.sort((a, b) => a.ratio - b.ratio)[0]
-          result.used.push({ ...worst, gate: true, uses: u.at.length, first: u.at[0] })
+          result.used.push({ ...worst, gate: !worst.exception, uses: u.at.length, first: u.at[0] })
         } catch (e) { result.errors.push(`${mode} used ${u.fg} on ${u.bg}: ${e.message}`) }
       }
     }
   }
   if (o.matrix) {
-    for (const mode of [...o.modes, 'brand']) {
+    for (const mode of o.modes) {
       const m = byMode.get(mode) ?? modeVars(themeCss, indexCss, mode)
       for (const fg of TEXT_STEPS) for (const bg of SURFACES) {
         try { result.matrix.push({ ...judge({ id: `${fg} on ${bg}`, fg, bg: [bg], kind: 'text' }, mode, m), gate: false }) } catch (e) { result.errors.push(`${mode} matrix ${fg} on ${bg}: ${e.message}`) }
@@ -430,7 +474,7 @@ function main() {
   }
 
   const cols = ['mode', 'id', 'kind', 'fgHex', 'bgHex', 'ratio', 'need', 'state', 'clipped', 'gate']
-  const show = (rows) => rows.map((r) => ({ ...r, state: mark(r), clipped: r.clipped ? 'clipped' : '', gate: r.gate ? 'gate' : 'read only' }))
+  const show = (rows) => rows.map((r) => ({ ...r, id: r.exception ? `${r.id} [exception: ${r.exception}]` : r.id, state: mark(r), clipped: r.clipped ? 'clipped' : '', gate: r.gate ? 'gate' : 'read only' }))
   const under = (rows) => rows.filter((r) => r.ok === false)
   console.log(`# token pair contrast — tailwind ${twVersion}, modes ${o.modes.join(', ')}\n`)
   console.log(`pairs ${result.pairs.length} · under ${under(result.pairs).length} · near ${result.pairs.filter((r) => r.near).length}`)

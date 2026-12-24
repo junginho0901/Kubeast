@@ -13,7 +13,7 @@ const render = (props: { wrap?: boolean; size?: 'sm' | 'md' | 'lg' }) => renderT
 describe('a chosen label longer than its field', () => {
   it('goes on to a second line in a field that wraps, which keeps the height of its size on one line', () => {
     const html = render({ wrap: true })
-    expect(html).toMatch(/data-testid="t"[^>]* class="w-full min-h-10 py-2 px-4 text-sm /)
+    expect(html).toMatch(/data-testid="t"[^>]* class="w-full min-h-9 py-1.5 px-3 text-sm /)
     expect(html).toContain('<span class="[overflow-wrap:anywhere]">Same as alert investigations</span>')
     expect(html).not.toContain('truncate')
     expect(render({ wrap: true, size: 'sm' })).toContain('class="w-full min-h-8 py-1 px-3 text-xs ')
@@ -21,7 +21,7 @@ describe('a chosen label longer than its field', () => {
 
   it('is cut as before in a field that does not', () => {
     const html = render({})
-    expect(html).toMatch(/class="w-full h-10 px-4 text-sm /)
+    expect(html).toMatch(/class="w-full h-9 px-3 text-sm /)
     expect(html).toContain('<span class="truncate">Same as alert investigations</span>')
   })
 })

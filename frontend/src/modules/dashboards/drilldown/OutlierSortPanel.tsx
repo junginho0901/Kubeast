@@ -54,7 +54,7 @@ export default function OutlierSort({ cluster, atMs, onPick }: { cluster: string
               {rows.map((r) => (
                 <tr key={r.name} className="border-t border-slate-700" data-testid="drilldown-outliers-row" data-metric={r.name}>
                   <td className="py-1 pr-3 [overflow-wrap:anywhere]">
-                    <button type="button" className="text-left text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" onClick={() => onPick(r.name)} data-testid="drilldown-outliers-pick">{r.name}</button>
+                    <button type="button" className="link-button min-h-6 text-left" onClick={() => onPick(r.name)} data-testid="drilldown-outliers-pick">{r.name}</button>
                   </td>
                   <td className="py-1 pr-3 text-right tabular-nums">{r.series}</td>
                   <td className="py-1 pr-3 [overflow-wrap:anywhere]">

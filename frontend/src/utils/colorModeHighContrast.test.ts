@@ -25,8 +25,8 @@ describe('the High contrast mode is a fourth colour mode', () => {
   })
   afterEach(() => vi.unstubAllGlobals())
 
-  it('is the fourth of the modes the Account page lists', () => {
-    expect(COLOR_MODES).toEqual(['default', 'dark', 'light', 'hc'])
+  it('is the fourth of the modes the Account page lists, the accent modes after it', () => {
+    expect(COLOR_MODES).toEqual(['default', 'dark', 'light', 'hc', 'carrot', 'carrot-dark', 'green', 'green-dark'])
   })
 
   it('is kept in the browser and put on <html>, and read back', () => {
@@ -272,7 +272,7 @@ describe('the High contrast tokens', () => {
     expect(found).toEqual([])
     expect(index).toMatch(/:root\[data-color-mode='hc'\] :is\(\.bg-primary-600, \.bg-primary-700, \.btn-primary\)[^{]*\{\s*box-shadow:\s*inset 0 0 0 2px var\(--color-primary-300\)/)
     // outside the layers, where the utilities' shadows cannot take the edge away (the rule is not inside an @layer block)
-    expect(index.indexOf(".btn-primary):not([data-color-mode='default'] *) {")).toBeGreaterThan(index.indexOf('\n:root {'))
+    expect(index.indexOf('.btn-primary) {\n  box-shadow:')).toBeGreaterThan(index.indexOf('\n:root {'))
   }, 60_000)
 
   it('set color-scheme inside the base layer, where the light and hc blocks can replace it, and the static server revalidates color-mode.js', () => {

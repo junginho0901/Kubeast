@@ -128,7 +128,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
             value={nodeName !== '-' ? (
               <button
                 type="button"
-                className="text-primary-400 hover:text-primary-300 underline underline-offset-2 break-all text-left"
+                className="link-button break-all text-left"
                 onClick={() => openDetail({ kind: 'Node', name: nodeName })}
               >
                 {nodeName}
@@ -140,7 +140,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
             value={pvName !== '-' ? (
               <button
                 type="button"
-                className="text-primary-400 hover:text-primary-300 underline underline-offset-2 break-all text-left"
+                className="link-button break-all text-left"
                 onClick={() => openDetail({ kind: 'PersistentVolume', name: pvName })}
               >
                 {pvName}
@@ -160,14 +160,14 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
         <InfoSection title="Attach/Detach errors">
           <div className="space-y-2">
             {attachErrorMessage && (
-              <div data-detail-card="" className="rounded-lg border border-red-800/60 bg-red-950/20 p-3 text-xs">
+              <div data-detail-card="" className="callout callout-critical flex-col gap-0 p-3 text-xs">
                 <p className="text-red-300 font-medium"><Tx>Attach error</Tx></p>
                 <p className="mt-1 text-slate-200 whitespace-pre-wrap wrap-break-word">{attachErrorMessage}</p>
                 {attachErrorTime && <p className="mt-1 text-slate-400">{fmtTs(attachErrorTime)} ({fmtRel(attachErrorTime)})</p>}
               </div>
             )}
             {detachErrorMessage && (
-              <div data-detail-card="" className="rounded-lg border border-red-800/60 bg-red-950/20 p-3 text-xs">
+              <div data-detail-card="" className="callout callout-critical flex-col gap-0 p-3 text-xs">
                 <p className="text-red-300 font-medium"><Tx>Detach error</Tx></p>
                 <p className="mt-1 text-slate-200 whitespace-pre-wrap wrap-break-word">{detachErrorMessage}</p>
                 {detachErrorTime && <p className="mt-1 text-slate-400">{fmtTs(detachErrorTime)} ({fmtRel(detachErrorTime)})</p>}
@@ -191,7 +191,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
               value={(
                 <button
                   type="button"
-                  className="text-primary-400 hover:text-primary-300 underline underline-offset-2 break-all text-left"
+                  className="link-button break-all text-left"
                   onClick={() => openDetail({ kind: 'PersistentVolume', name: String(pvSummary.name) })}
                 >
                   {String(pvSummary.name)}
@@ -219,7 +219,7 @@ export default function VolumeAttachmentDetail({ name, rawJson }: { name: string
               value={(
                 <button
                   type="button"
-                  className="text-primary-400 hover:text-primary-300 underline underline-offset-2 break-all text-left"
+                  className="link-button break-all text-left"
                   onClick={() => openDetail({ kind: 'PersistentVolumeClaim', name: boundClaim.name!, namespace: boundClaim.namespace! })}
                 >
                   {boundClaim.namespace}/{boundClaim.name}

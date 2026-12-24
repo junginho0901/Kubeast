@@ -57,7 +57,7 @@ export default function AppMapPage() {
     setParams(next, { replace: true })
   }
   return (
-    <div className="flex flex-col gap-4 p-6" data-testid="app-map-page">
+    <div className="flex flex-col gap-4" data-testid="app-map-page">
       <div className="page-head items-center">
         <div>
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
@@ -66,20 +66,20 @@ export default function AppMapPage() {
           </h1>
           <p className="mt-1 text-sm text-slate-400">{t('dashboards.appMap.about')}</p>
         </div>
-        {named && <button type="button" className="btn-row" onClick={reread} disabled={read.isFetching} data-testid="app-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>}
+        {named && <button type="button" className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" onClick={reread} disabled={read.isFetching} data-testid="app-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>}
       </div>
       {named && (
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <span data-testid="app-map-app">{`${kind} ${name} · ${namespace}`}</span>
           <div className="flex items-center gap-2">
             <span>{t('dashboards.serviceMap.range')}</span>
-            <CustomDropdown size="sm" className="w-32" value={range} onChange={setRange} options={SERVICE_MAP_RANGES.map((r) => ({ value: r, label: t(`dashboards.serviceMap.ranges.${r}`) }))} ariaLabel={t('dashboards.serviceMap.range')} testId="app-map-range" />
+            <CustomDropdown size="sm" className="w-[9rem]" value={range} onChange={setRange} options={SERVICE_MAP_RANGES.map((r) => ({ value: r, label: t(`dashboards.serviceMap.ranges.${r}`) }))} ariaLabel={t('dashboards.serviceMap.range')} testId="app-map-range" />
           </div>
         </div>
       )}
       {named && isAppKind(kind) && (
-        <div role="tablist" className="flex gap-1" aria-label={t('dashboards.appMap.title')}>
-          {(['calls', 'zones'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={tab === v} className="btn-row" onClick={() => setTab(v)} data-testid={`app-map-tab-${v}`}>{t(`dashboards.appMap.views.${v}`)}</button>)}
+        <div role="tablist" className="tabs" aria-label={t('dashboards.appMap.title')}>
+          {(['calls', 'zones'] as const).map((v) => <button key={v} type="button" role="tab" aria-selected={tab === v} onClick={() => setTab(v)} data-testid={`app-map-tab-${v}`}>{t(`dashboards.appMap.views.${v}`)}</button>)}
         </div>
       )}
       {named && isAppKind(kind) && <ConnectionsBar conn={conn} zones={tab === 'zones'} />}

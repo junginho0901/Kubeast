@@ -44,7 +44,7 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
     navigate(copyDestination(target))
   }
 
-  const input = 'h-10 w-full rounded-lg border border-control bg-slate-700 px-3 text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
+  const input = 'field h-9 w-full'
   return (
     <ModalFrame
       title={t('dashboards.edit.copyTo.title')}
@@ -65,10 +65,10 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
         {(list.isPending || me.isPending) && <p className="text-xs text-slate-400" data-testid="copy-to-loading">{t('dashboards.edit.copyTo.loading')}</p>}
         {list.isError && <p className="text-xs text-notice-text-failed" data-testid="copy-to-failed">{t('dashboards.edit.copyTo.failed', { reason: errorText(list.error) })}</p>}
         {list.data && !me.isPending && (
-          <ul className="max-h-60 overflow-y-auto rounded-lg border border-control p-1" data-list-bounded="the first page of the dashboards the service lists, kept to the ones the person may change, at most 200" data-testid="copy-to-targets">
+          <ul className="card max-h-60 overflow-y-auto p-1!" data-list-bounded="the first page of the dashboards the service lists, kept to the ones the person may change, at most 200" data-testid="copy-to-targets">
             {shown.map((d) => (
               <li key={d.id}>
-                <button type="button" aria-pressed={picked === d.id} onClick={() => setPicked(d.id)} className="flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1 text-left text-sm text-ink hover:bg-slate-700 aria-pressed:bg-slate-700 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-400 focus-visible:outline-2 focus-visible:outline-primary-400" data-testid={`copy-to-${d.id}`}>
+                <button type="button" aria-pressed={picked === d.id} onClick={() => setPicked(d.id)} className="menu-item min-h-8 px-2 py-1" data-testid={`copy-to-${d.id}`}>
                   <span className="min-w-0 flex-1 truncate">{d.title}</span>
                   <span className="shrink-0 text-xs text-slate-400">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>
                 </button>

@@ -165,8 +165,8 @@ describe('the import report', () => {
     expect(html).toContain('nodes was taken in the folder: named nodes-2.')
     expect(html).toContain('<code class="font-mono text-slate-400">panels[2].fieldConfig.defaults.color.fixedColor</code> <span class="text-slate-100">#ff0000 drawn as the theme colour state-crit (original kept)</span>')
     expect(html).toMatch(/data-testid="import-unsupported"><h3[^>]*>Not drawn yet \(0\)<\/h3><p[^>]*>[^<]+<\/p><p[^>]*>None<\/p>/)
-    expect(html).toMatch(/<details open="" class="group" data-testid="import-dropped">/)
-    expect(html).toMatch(/<details class="group" data-testid="import-preserved">/)
+    expect(html).toMatch(/<details open="" class="disclosure[^"]*" data-testid="import-dropped">/)
+    expect(html).toMatch(/<details class="disclosure[^"]*" data-testid="import-preserved">/)
     expect(html).toContain('<li class="[overflow-wrap:anywhere]">graphTooltip</li>')
   })
 

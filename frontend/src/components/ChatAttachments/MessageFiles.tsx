@@ -22,7 +22,7 @@ export function MessageFiles({ files }: { files: MarkedFile[] }) {
               key={f.sha12}
               data-testid="chat-message-file"
               data-kept={keptFile(f.sha12) ? 'true' : 'false'}
-              className="inline-flex max-w-full items-center gap-1 rounded-md border border-slate-500 px-2 py-0.5 text-xs"
+              className="chip h-6 max-w-full gap-1 px-2 text-xs"
             >
               {f.kind === 'image'
                 ? <ImageIcon className="h-3.5 w-3.5 shrink-0" aria-label={t('aiChat.attachments.image', { defaultValue: 'Image' })} />

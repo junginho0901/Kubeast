@@ -101,27 +101,27 @@ export default function PlaylistsTab() {
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="playlists-tab">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="relative min-w-64 flex-1">
-          <Search aria-hidden className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+        <div className="search-field min-w-64 flex-1">
+          <Search aria-hidden />
           <input
             type="search"
             value={search}
             onChange={(e) => { setSearch(e.target.value); setPage(1) }}
             placeholder={t('dashboards.playlists.searchList')}
             aria-label={t('dashboards.playlists.searchList')}
-            className="h-10 w-full rounded-lg border border-control bg-slate-700 pl-10 pr-4 text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+            className="field h-9"
             data-testid="playlists-search"
           />
         </div>
         {mayMake && (
-          <button type="button" className="btn btn-primary flex items-center gap-2" onClick={() => setEditing({ playlist: null })} data-testid="playlists-new">
+          <button type="button" className="btn btn-secondary flex items-center gap-2" onClick={() => setEditing({ playlist: null })} data-testid="playlists-new">
             <Plus aria-hidden className="h-4 w-4" />
             {t('dashboards.playlists.new')}
           </button>
         )}
       </div>
       {error && <p role="alert" className="text-xs text-notice-text-failed" data-testid="playlists-error">{error}</p>}
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+      <div className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0!">
         <div className="relative min-h-0 flex-1 overflow-auto">
           <table className="w-full text-sm" data-testid="playlists-table">
             <thead className="bg-slate-800 text-slate-400">
@@ -172,7 +172,7 @@ export default function PlaylistsTab() {
                             <ol className="list-decimal pl-5">
                               {one.data?.items.map((i, at) => (
                                 <li key={`${i.dashboard_id}-${at}`}>
-                                  <Link to={`/dashboards/${encodeURIComponent(i.dashboard_id)}`} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{i.title}</Link>
+                                  <Link to={`/dashboards/${encodeURIComponent(i.dashboard_id)}`} className="link-button">{i.title}</Link>
                                   {i.folder ? <span className="text-slate-400"> · {i.folder}</span> : null}
                                 </li>
                               ))}
@@ -198,7 +198,7 @@ export default function PlaylistsTab() {
           </table>
         </div>
         {list.data?.more && <p className="border-t border-hairline px-4 py-2 text-xs text-slate-400" data-testid="playlists-more">{t('dashboards.playlists.more', { rows: items.length.toLocaleString() })}</p>}
-        <ListPager currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={ROWS} showPageSize={false} onPageChange={setPage} testId="playlists-pager" />
+        <ListPager currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={ROWS} showPageSize={false} endsPage onPageChange={setPage} testId="playlists-pager" />
       </div>
       {editing && (
         <PlaylistEditor

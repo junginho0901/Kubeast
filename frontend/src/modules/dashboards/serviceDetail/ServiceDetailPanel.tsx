@@ -67,10 +67,10 @@ export default function ServiceDetailPanel({ cluster, fromMs: nowFrom, toMs: now
   const limited = (namespacesOn(cluster) ?? []).length > 0
   return (
     <ModalOverlay onClose={onClose}>
-      <div role="dialog" aria-modal="true" aria-label={t('dashboards.serviceDetail.title')} className="fixed inset-y-0 right-0 flex w-full max-w-lg flex-col border-l border-hairline bg-slate-900 shadow-2xl" data-testid="service-detail" onClick={(e) => e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={t('dashboards.serviceDetail.title')} className="side-panel fixed inset-y-0 right-0 flex w-full max-w-lg flex-col overflow-hidden rounded-l-2xl" data-testid="service-detail" onClick={(e) => e.stopPropagation()}>
         <div className="flex shrink-0 items-center justify-between gap-3 border-b border-hairline px-4 py-3">
           <h2 className="text-lg font-semibold text-ink">{t('dashboards.serviceDetail.title')}</h2>
-          <button type="button" className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} data-testid="service-detail-close">
+          <button type="button" className="btn-icon" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} data-testid="service-detail-close">
             <X aria-hidden className="h-5 w-5" />
           </button>
         </div>
@@ -84,7 +84,6 @@ export default function ServiceDetailPanel({ cluster, fromMs: nowFrom, toMs: now
           {noMetrics && <p className="text-slate-400" data-testid="service-detail-no-metrics">{t(limited ? 'dashboards.serviceDetail.noMetricsLimited' : 'dashboards.serviceDetail.noMetrics')}</p>}
           {list.length > 0 && (
             <CustomDropdown
-              size="sm"
               className="w-full"
               value={service}
               onChange={setService}
@@ -162,7 +161,7 @@ function SlowSpans({ found, limit, threshold, cluster }: { found: Parameters<typ
         <ul className="flex flex-col">
           {rows.map((r) => (
             <li key={`${r.traceId}${r.spanId}`} className="flex justify-between gap-3 border-t border-slate-700 py-1" data-testid="service-detail-span">
-              <Link to={{ search: withTrace(search, r.traceId, cluster) }} className="min-w-0 text-primary-400 [overflow-wrap:anywhere] hover:underline focus-visible:outline-2 focus-visible:outline-primary-400">{r.name || r.traceId.slice(0, 16)}</Link>
+              <Link to={{ search: withTrace(search, r.traceId, cluster) }} className="link-button min-w-0 [overflow-wrap:anywhere]">{r.name || r.traceId.slice(0, 16)}</Link>
               <span className="shrink-0 tabular-nums">{Math.round(r.durationMs)} ms</span>
             </li>
           ))}

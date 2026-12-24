@@ -63,7 +63,7 @@ export default function UserApiKeys({ userID, canEdit, tr }: Props) {
                     data-testid={`admin-api-key-revoke-confirm-${k.id}`}
                     disabled={revoke.isPending}
                     onClick={() => revoke.mutate(k.id)}
-                    className="shrink-0 rounded-lg bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700 disabled:opacity-50"
+                    className="btn btn-danger btn-small shrink-0"
                   >
                     {tr('apiKeys.confirmRevoke', 'Revoke now')}
                   </button>
@@ -72,7 +72,7 @@ export default function UserApiKeys({ userID, canEdit, tr }: Props) {
                     type="button"
                     data-testid={`admin-api-key-revoke-${k.id}`}
                     onClick={() => { revoke.reset(); setConfirm(k.id) }}
-                    className="shrink-0 rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-300 hover:bg-slate-700"
+                    className="btn-row shrink-0"
                   >
                     {tr('apiKeys.revoke', 'Revoke')}
                   </button>

@@ -22,10 +22,10 @@ export default function SearchExamples({ onSelect }: Props) {
           <button
             key={i}
             onClick={() => onSelect(ex.types, ex.query)}
-            className="group flex max-w-full flex-col items-start gap-1 px-4 py-3 rounded-lg bg-slate-800 border border-control hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors text-left"
+            className="choice-card group flex max-w-full flex-col items-start gap-1"
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-900 text-slate-300 font-semibold">
+              <span className="badge badge-neutral px-1.5 py-0.5 text-[10px]">
                 {ex.types.length === 0 ? t('advancedSearch.examplesAll', 'All') : ex.label}
               </span>
               <span className="text-xs text-slate-500">{t(`advancedSearch.examples.${ex.key}`, ex.description)}</span>

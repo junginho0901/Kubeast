@@ -17,6 +17,7 @@ import { getStatusColor } from '../workloads/pods/podHelpers'
 import { kindIcon } from './constants'
 import { unlessRefused } from '@/services/queryDefaults'
 import { openOnPress } from '@/components/openOnPress'
+import { modalButton } from '@/components/modalStyles'
 
 const ROWS = 20
 
@@ -94,7 +95,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="bg-slate-800 rounded-xl border border-hairline shadow-xl max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col"
+        className="dialog max-w-4xl w-full h-[80vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
         role="dialog"
         aria-label={t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: group.kind })}
@@ -108,13 +109,13 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
                 <p className="text-xs text-slate-400">
                   {isPods ? `${group.ownerKind} · ${group.namespace}` : t('resourceGraph.group.title', { defaultValue: '{{kind}} group', kind: group.kind })}
                 </p>
-                <h2 className="text-lg font-semibold text-ink break-all">{isPods ? group.ownerName : group.name}</h2>
+                <h2 className="dialog-title break-all">{isPods ? group.ownerName : group.name}</h2>
                 <p className="text-sm text-slate-400">
                   {t('resourceGraph.group.inGraph', { defaultValue: '{{count}} in this box of the graph', count: group.count })}
                 </p>
               </div>
             </div>
-            <button type="button" onClick={onClose} className="p-2 hover:bg-slate-700 rounded-lg transition-colors hit-area-40" aria-label={t('common.close', 'Close')}>
+            <button type="button" onClick={onClose} className="btn-icon hit-area-40" aria-label={t('common.close', 'Close')}>
               <X className="w-5 h-5 text-slate-400" />
             </button>
           </div>
@@ -127,9 +128,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
                   onClick={() => setHealth(value)}
                   aria-pressed={health === value}
                   data-health={value ?? 'all'}
-                  className={`h-8 px-3 rounded-lg border text-xs transition-colors ${
-                    health === value ? 'border-primary-400 bg-slate-700 text-ink' : `border-control bg-slate-800 hover:bg-slate-700 ${color}`
-                  }`}
+                  className={`chip ${health === value ? '' : color}`}
                 >
                   {label} {count ?? '-'}
                 </button>
@@ -144,7 +143,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={isPods ? t('resourceGraph.group.searchPods', 'Search name, node or IP') : t('resourceGraph.group.searchMembers', 'Search name')}
               aria-label={t('resourceGraph.group.search', 'Search this group')}
-              className="w-full h-10 pl-10 pr-3 bg-slate-900 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-400 transition-colors"
+              className="field w-full pl-10 pr-3"
             />
           </div>
         </div>
@@ -159,7 +158,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
                     <th className="text-left py-2.5 px-4">{t('pods.table.status', 'Status')}</th>
                     <th className="text-left py-2.5 px-4">{t('pods.table.restarts', 'Restarts')}</th>
                     <th className="text-left py-2.5 px-4">{t('pods.table.node', 'Node')}</th>
-                    <th className="text-left py-2.5 px-4">{t('pods.table.age', 'Age')}</th>
+                    <th className="text-left py-2.5 px-4 whitespace-nowrap">{t('pods.table.age', 'Age')}</th>
                   </>
                 )}
               </tr>
@@ -173,7 +172,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
                   data-testid="pod-group-row"
                 >
                   <td className="py-2 px-4 font-mono text-xs text-ink">{p.name}</td>
-                  <td className="py-2 px-4"><span className={`badge ${getStatusColor(p.status || '-')}`}>{p.status || '-'}</span></td>
+                  <td className="py-2 px-4"><span className={`badge ${(p.status ?? '').includes('StatusUnknown') ? 'badge-error' : getStatusColor(p.status || '-')}`}>{p.status || '-'}</span></td>
                   <td className="py-2 px-4 font-mono text-xs text-slate-300">{p.restart_count}</td>
                   <td className="py-2 px-4 font-mono text-xs text-slate-300">{p.node_name || '-'}</td>
                   <td className="py-2 px-4 text-xs text-slate-400" title={utcTitle(p.created_at)}>{p.created_at ? formatAge(p.created_at) : '-'}</td>
@@ -198,7 +197,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
         <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={ROWS} onPageChange={setPage} showPageSize={false} testId="pod-group-pager" />
         <div className="flex flex-wrap justify-end gap-2 px-4 py-3 border-t border-hairline shrink-0">
           {isPods && (
-            <button type="button" className="btn btn-primary" onClick={() => onExpand(group.id)} data-testid="pod-group-expand">
+            <button type="button" className={modalButton.primary} onClick={() => onExpand(group.id)} data-testid="pod-group-expand">
               {t('resourceGraph.group.expand', 'Expand this group in the graph')}
             </button>
           )}

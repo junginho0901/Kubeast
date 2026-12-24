@@ -203,11 +203,11 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('resourceQuotas.title', 'ResourceQuotas')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('resourceQuotas.subtitle', 'Manage resource quotas across namespaces.')}
           </p>
         </div>
@@ -227,7 +227,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('resourceQuotas.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('resourceQuotas.refresh', 'Refresh')}
@@ -246,18 +246,18 @@ spec:
         namespaces={namespaces}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('resourceQuotas.stats.total', 'Total')}</p>
+          <p className="stat-value">{cards.total}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.withCpu', 'With CPU quotas')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.withCpu}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('resourceQuotas.stats.withCpu', 'With CPU quotas')}</p>
+          <p className="stat-value">{cards.withCpu}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('resourceQuotas.stats.withMemory', 'With memory quotas')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.withMemory}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('resourceQuotas.stats.withMemory', 'With memory quotas')}</p>
+          <p className="stat-value">{cards.withMemory}</p>
         </div>
       </div>
 

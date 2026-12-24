@@ -328,7 +328,7 @@ export function buildLaidOut(
       height: group.height,
       background: 'color-mix(in srgb, var(--color-slate-800) 30%, transparent)',
       border: '1px solid var(--color-slate-700)',
-      borderRadius: '12px',
+      borderRadius: 'var(--radius-xl)',
       padding: 0,
     },
     selectable: false,

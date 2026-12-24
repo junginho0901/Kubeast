@@ -55,7 +55,7 @@ function UsageGraphChart({ row, target }: { row: UsageRow; target: UsageGraphTar
           <span className="absolute whitespace-nowrap" style={at === null ? { left: 0 } : { left: `${at}%`, transform: at > 50 ? 'translateX(-100%)' : undefined }}>{startText}</span>
         </p>
       )}
-      <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="h-16 w-full rounded-sm bg-slate-700" data-testid="enrich-usage-graph">
+      <svg role="img" aria-label={label} viewBox="0 0 100 100" preserveAspectRatio="none" className="box h-16 w-full" data-testid="enrich-usage-graph">
         <title>{label}</title>
         {at !== null && <line x1={at} x2={at} y1="0" y2="100" strokeWidth="1" strokeDasharray="2 2" vectorEffect="non-scaling-stroke" className="stroke-slate-300" data-testid="enrich-usage-graph-start" />}
         <polyline points={model.points} fill="none" strokeWidth="1.5" vectorEffect="non-scaling-stroke" className="stroke-primary-bright" data-testid="enrich-usage-graph-line" />

@@ -101,7 +101,7 @@ What a run has turned on is told to the specs from outside the product, by a fla
 - For the audit sink and session recording specs, use the S3 stand-in, Mailpit and webhook receiver from `deploy/kind/devtools.yaml`. Enable the sinks and `sessionRecording.enabled` in the dev values.
 - A reset removes all of the data above, so create it again.
 
-The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 × 900 in all four colour modes. It opens each sidebar screen, `/account` and the first drawer of every kind. It runs axe-core with the WCAG 2.2 A and AA tags (and `color-contrast-enhanced`, 7:1, in High contrast) and measures the target size of each control (24 × 24 CSS px, SC 2.5.8).
+The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 × 900 in all eight colour mode values (Default, Dark, Light, High contrast, and Carrot and Green with Light or Dark). It opens each sidebar screen, `/account` and the first drawer of every kind. It runs axe-core with the WCAG 2.2 A and AA tags (and `color-contrast-enhanced`, 7:1, in High contrast) and measures the target size of each control (24 × 24 CSS px, SC 2.5.8).
 
 Run `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`. Set `E2E_A11Y_WRITE=1` to write the baseline. Without a baseline the run only reports findings. With one, a finding absent from `e2e/guard/a11y-baseline.json` fails unless `e2e/guard/a11y-exempt.json` lists it with a reason.
 
@@ -172,7 +172,7 @@ npm run build    # tsc + vite build
 npm run lint     # eslint (--max-warnings 0)
 npm run lint:boundaries   # shell, shared code and modules: a crossing not in eslint-boundaries-suppressions.json
 npm run test     # vitest
-npm run check:contrast   # colour token pairs in the four colour modes against WCAG 2.2, 7:1 text in High contrast (scripts/token-pairs.json)
+npm run check:contrast   # colour token pairs in the eight colour mode values against WCAG 2.2, 7:1 text in High contrast (scripts/token-pairs.json)
 npm run check:colours    # colours written by hand in src (scripts/hand-colours-exempt.json lets some through, with why)
 npm run check:bundle     # after vite build: gzip sizes of dist against scripts/bundle-budget.json
 ```

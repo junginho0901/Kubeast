@@ -43,7 +43,7 @@ function Slot({ label, title, value, figure, normalClass, missing, testId }: {
           {figure ?? (value === null ? '-' : `${Math.round(value)}%`)}
         </span>
       </div>
-      <div className="h-2 w-full overflow-hidden rounded-full bg-slate-700">
+      <div className="progress h-2 w-full">
         {value !== null && (
           <div
             className={`h-full rounded-full transition-[width] motion-reduce:transition-none duration-200 ${threshold(value, normalClass)}`}

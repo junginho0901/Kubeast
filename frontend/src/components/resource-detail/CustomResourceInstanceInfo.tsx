@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { api, isForbiddenError } from '@/services/api'
 import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, Th, Tx, ObjectUnreadable } from './DetailCommon'
 import { podsCount } from './useServerPods'
@@ -39,10 +40,10 @@ function CollapsibleJson({ label, data }: { label: string; data: unknown }) {
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className="w-full flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-xs hover:bg-slate-800/40 transition-colors"
+        className="list-row flex-wrap justify-between gap-2 rounded-none px-3 py-2 text-xs"
       >
         <span className="text-slate-400 font-medium">{label} <span className="text-slate-400 ml-1"><Tx text="({{n}} keys)" values={{ n: typeof data === 'object' && data ? Object.keys(data as object).length : 0 }} /></span></span>
-        <span className="text-slate-500 text-xs">{open ? '▼ ' : '▶ '}<Tx>{open ? 'collapse' : 'expand'}</Tx></span>
+        <span className="inline-flex items-center gap-1 text-slate-500 text-xs">{open ? <ChevronDown className="w-3 h-3" aria-hidden /> : <ChevronRight className="w-3 h-3" aria-hidden />}<Tx>{open ? 'collapse' : 'expand'}</Tx></span>
       </button>
       <div className="px-3 pb-2">
         <pre className="text-xs font-mono text-slate-300 whitespace-pre-wrap break-all max-h-[400px] overflow-y-auto">
@@ -74,7 +75,7 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
       return (
         <div className="inline-flex flex-wrap gap-1">
           {value.map((v, i) => (
-            <span key={i} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+            <span key={i} data-detail-chip="" className="value-chip break-all font-mono">
               {String(v)}
             </span>
           ))}
@@ -88,7 +89,7 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
     return (
       <div className="space-y-1.5 mt-1">
         {value.map((item, i) => (
-          <div key={i} data-detail-card="" className="border-b border-hairline py-2">
+          <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
             {renderValue(item, depth + 1)}
           </div>
         ))}
@@ -282,7 +283,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.ownerReferences', 'Owner references')}>
           <div className="space-y-2">
             {ownerRefs.map((ref: any, idx: number) => (
-              <div key={idx} data-detail-card="" className="border-b border-hairline py-3 break-words text-xs text-slate-300 space-y-1">
+              <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 break-words text-xs text-slate-300 space-y-1">
                 <div><span className="text-slate-500 mr-2"><Tx>Kind:</Tx></span>{ref.kind}</div>
                 <div><span className="text-slate-500 mr-2"><Tx>Name:</Tx></span>{ref.name}</div>
               </div>
@@ -296,7 +297,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
         <InfoSection title={tr('crInstanceInfo.finalizers', 'Finalizers')}>
           <div className="inline-flex flex-wrap gap-1">
             {finalizers.map((f: string) => (
-              <span key={f} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono break-all">{f}</span>
+              <span key={f} data-detail-chip="" className="value-chip break-all font-mono break-all">{f}</span>
             ))}
           </div>
         </InfoSection>

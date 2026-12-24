@@ -14,6 +14,7 @@ import { Pencil, X } from 'lucide-react'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import CustomDropdown from '@/components/CustomDropdown'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
+import { modalButton } from '@/components/modalStyles'
 
 interface DetailDraft {
   name: string
@@ -67,7 +68,7 @@ export function UserDetailModal({
   return (
     <ModalOverlay onClose={closeDetail}>
       <div
-        className="w-full max-w-2xl rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl max-h-[85vh] flex flex-col"
+        className="dialog w-full max-w-2xl p-6 max-h-[85vh] flex flex-col"
         role="dialog"
         aria-modal="true"
         onClick={(e) => e.stopPropagation()}
@@ -80,7 +81,7 @@ export function UserDetailModal({
               </span>
             </div>
             <div>
-              <h2 className="text-lg font-semibold text-ink">
+              <h2 className="dialog-title">
                 {tr('adminUsers.detail.title', 'User details')}
               </h2>
               <p className="text-sm text-slate-400 break-all">{u.email ?? '-'}</p>
@@ -91,7 +92,7 @@ export function UserDetailModal({
               <button
                 type="button"
                 onClick={() => { setDetailEditing(true); setDetailError(null) }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-600 bg-slate-800/50 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+                className="btn-row inline-flex items-center gap-1.5"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 {tr('adminUsers.detail.edit', 'Edit')}
@@ -100,7 +101,7 @@ export function UserDetailModal({
             <button
               type="button"
               onClick={closeDetail}
-              className="rounded-sm p-1.5 text-slate-400 hover:text-ink hover:bg-slate-800 hit-area-40"
+              className="btn-icon hit-area-40"
               aria-label={tr('common.close', 'Close')}
             >
               <X className="w-5 h-5" />
@@ -111,7 +112,7 @@ export function UserDetailModal({
         <div className="flex-1 min-h-0 overflow-y-auto pr-1 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
+              <label className="field-label">
                 {tr('adminUsers.form.name', 'Name')}
               </label>
               {detailEditing ? (
@@ -119,20 +120,20 @@ export function UserDetailModal({
                   value={detailDraft.name}
                   maxLength={USER_NAME_MAX}
                   onChange={(e) => setDetailDraft((p) => ({ ...p, name: e.target.value }))}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+                  className="field w-full"
                 />
               ) : (
                 <div className="py-2 text-sm text-slate-200 break-all">{u.name}</div>
               )}
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
+              <label className="field-label">
                 {tr('adminUsers.form.email', 'Email')}
               </label>
               <div className="py-2 text-sm text-slate-300 break-all">{u.email ?? '-'}</div>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
+              <label className="field-label">
                 {tr('adminUsers.form.team', 'Team')}
               </label>
               {detailEditing ? (
@@ -147,7 +148,7 @@ export function UserDetailModal({
               )}
             </div>
             <div className="col-span-2">
-              <label className="block text-xs font-semibold text-slate-400 mb-1">
+              <label className="field-label">
                 {tr('adminUsers.form.role', 'Role')}
               </label>
               {detailEditing ? (
@@ -181,7 +182,7 @@ export function UserDetailModal({
                   {permissions.map((p) => (
                     <span
                       key={p}
-                      className="inline-block rounded-sm bg-slate-800 px-2 py-0.5 text-[11px] font-mono text-slate-300 border border-slate-700"
+                      className="badge badge-neutral font-mono"
                     >
                       {p}
                     </span>
@@ -205,12 +206,12 @@ export function UserDetailModal({
         </div>
 
         {detailError && (
-          <div className="mt-4 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200">
+          <div className="callout callout-critical mt-4 block">
             {detailError}
           </div>
         )}
   
-        <div className="mt-5 flex flex-wrap items-center justify-end gap-3 shrink-0">
+        <div className="mt-5 flex flex-wrap items-center justify-end gap-2 shrink-0">
           {detailEditing ? (
             <>
               <button
@@ -224,7 +225,7 @@ export function UserDetailModal({
                     role_id: u.role?.id ?? 0,
                   })
                 }}
-                className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                className={modalButton.cancel}
               >
                 {tr('adminUsers.form.cancel', 'Cancel')}
               </button>
@@ -242,7 +243,7 @@ export function UserDetailModal({
                   }
                   updateUserMutation.mutate({ userId: u.id, payload })
                 }}
-                className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white hover-shade disabled:opacity-50"
+                className={modalButton.primary}
               >
                 {updateUserMutation.isPending
                   ? tr('adminUsers.detail.saving', 'Saving...')
@@ -253,7 +254,7 @@ export function UserDetailModal({
             <button
               type="button"
               onClick={closeDetail}
-              className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+              className={modalButton.cancel}
             >
               {tr('adminUsers.detail.close', 'Close')}
             </button>

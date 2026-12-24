@@ -156,7 +156,7 @@ describe('the Monitoring Nodes tab', () => {
     const bars = (percent: string) => {
       const qc = seeded()
       qc.setQueryData(KEY, [{ name: 'n1', cpu: '100m', cpu_percent: percent, memory: '10Mi', memory_percent: '1%' }])
-      return render(qc).match(/bg-slate-700 rounded-full overflow-hidden"><div class="[^"]*"/)?.[0] ?? ''
+      return render(qc).match(/class="progress[^"]*"><div class="[^"]*"/)?.[0] ?? ''
     }
     expect([bars('59%'), bars('60%'), bars('80%')].map((b) => b.match(/bg-(primary-bright|mark-warning|red-500)/)?.[1])).toEqual(['primary-bright', 'mark-warning', 'red-500'])
   })

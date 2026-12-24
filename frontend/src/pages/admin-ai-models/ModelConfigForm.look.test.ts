@@ -12,14 +12,12 @@ const buttonOf = (onClick: string) => {
 describe('the edit form under a model card', () => {
   it('hovers Update a shade darker, as every main button does, at its small size', () => {
     const update = buttonOf('handleSubmit')
-    expect(update).toContain('bg-primary-600')
-    expect(update).toContain('hover:bg-primary-700')
-    expect(update).toContain('px-3 py-1.5 text-xs')
+    expect(update).toContain('btn btn-primary btn-small')
     expect(update).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
   })
 
   it('draws Cancel as the shared secondary button, no taller than Update', () => {
-    expect(buttonOf('resetForm')).toContain('className="btn btn-secondary px-3 py-1.5 text-xs"')
+    expect(buttonOf('resetForm')).toContain('className="btn btn-secondary btn-small"')
   })
 
   it('ends the two model list notes with a full stop in both languages and in its defaults', () => {

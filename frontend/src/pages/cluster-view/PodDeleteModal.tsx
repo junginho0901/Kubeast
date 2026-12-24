@@ -95,7 +95,7 @@ export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onCl
         <Trans
           i18nKey="podDeleteModal.question"
           values={{ name: pod.name }}
-          components={{ kbd: <kbd className="px-1.5 py-0.5 rounded-lg bg-slate-700 text-slate-100 break-all" /> }}
+          components={{ kbd: <kbd className="badge badge-neutral whitespace-normal break-all" /> }}
         />
       </p>
       <p className="text-sm text-slate-400 mt-3 break-keep">

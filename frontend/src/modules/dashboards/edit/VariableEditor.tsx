@@ -143,7 +143,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
                 <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('dashboards.edit.variables.kubeGroups')} data-testid="variable-kube-groups">
                   <span className="text-xs font-medium text-slate-400">{t('dashboards.edit.variables.kubeGroups')}</span>
                   {KUBERNETES_GROUPS.map((g) => (
-                    <button key={g} type="button" aria-pressed={form.queryLabel === g} className={`btn-row font-mono ${form.queryLabel === g ? 'border-primary-400 text-primary-300' : ''}`} onClick={() => { update({ ...labelPick(form, g, { isNew: !variable, nameTyped }), ...kubernetesGroupPick(g, otherNames.filter((n) => !laterNames.includes(n))) }) }} data-testid={`variable-kube-group-${g}`}>{g}</button>
+                    <button key={g} type="button" aria-pressed={form.queryLabel === g} className="chip h-7 px-2.5 font-mono text-xs" onClick={() => { update({ ...labelPick(form, g, { isNew: !variable, nameTyped }), ...kubernetesGroupPick(g, otherNames.filter((n) => !laterNames.includes(n))) }) }} data-testid={`variable-kube-group-${g}`}>{g}</button>
                   ))}
                 </div>
                 {parentsAfter.length > 0 && <p className="text-xs text-notice-text-warning" data-testid="variable-parent-after">{t('dashboards.edit.variables.parentAfter', { names: parentsAfter.join(', ') })}</p>}
@@ -176,7 +176,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
                           ? <p className="text-xs text-slate-400">{t('dashboards.builder.noValues')}</p>
                           : (
                             <ul className="flex flex-wrap gap-1.5">
-                              {values.answer.items.slice(0, PREVIEW_VALUES).map((v) => <li key={v} className="rounded-md border border-hairline bg-slate-800 px-2 py-0.5 font-mono text-xs text-ink">{v}</li>)}
+                              {values.answer.items.slice(0, PREVIEW_VALUES).map((v) => <li key={v} className="badge badge-neutral font-mono">{v}</li>)}
                               {values.answer.items.length > PREVIEW_VALUES && <li className="px-1 py-0.5 text-xs text-slate-400">{t('dashboards.edit.variables.moreValues', { count: values.answer.items.length - PREVIEW_VALUES })}</li>}
                             </ul>
                           )}
@@ -249,7 +249,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
         {form.kind === 'date' && (
           <>
             <Field label={t('dashboards.edit.variables.dateDay')} problem={p('value')} hint={t('dashboards.edit.variables.dateDayHint')}>
-              {(ids) => <DateTextInput id={ids.id} ariaDescribedBy={ids['aria-describedby']} ariaInvalid={!!ids['aria-invalid']} value={form.value} onChange={(value) => update({ value: value.trim() })} className="h-10" testId="variable-date-day" />}
+              {(ids) => <DateTextInput id={ids.id} ariaDescribedBy={ids['aria-describedby']} ariaInvalid={!!ids['aria-invalid']} value={form.value} onChange={(value) => update({ value: value.trim() })} className="h-9" testId="variable-date-day" />}
             </Field>
             <Field label={t('dashboards.edit.variables.dateFormat')} hint={t('dashboards.edit.variables.dateFormatHint')}>
               {(ids) => <input {...ids} type="text" value={form.dateFormat} placeholder="YYYY-MM-DD" onChange={(e) => update({ dateFormat: e.target.value })} className={inputClass} data-testid="variable-date-format" />}
@@ -274,8 +274,8 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
           {(ids) => <input {...ids} type="text" value={form.name} onChange={(e) => { setNameTyped(true); update({ name: e.target.value }) }} className={`${inputClass} font-mono`} data-testid="variable-name" />}
         </Field>
 
-        <details className="rounded-xl border border-hairline bg-slate-800" data-testid="variable-more">
-          <summary className="min-h-8 cursor-pointer select-none rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400">{t('dashboards.edit.variables.more')}</summary>
+        <details className="disclosure" data-testid="variable-more">
+          <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.variables.more')}</summary>
           <div className="grid grid-cols-1 gap-3 border-t border-hairline p-3 md:grid-cols-2">
             <Field label={t('dashboards.edit.variables.label')} hint={t('dashboards.edit.variables.labelAuto')}>
               {(ids) => <input {...ids} type="text" value={form.label} placeholder={form.name} onChange={(e) => update({ label: e.target.value })} className={inputClass} />}

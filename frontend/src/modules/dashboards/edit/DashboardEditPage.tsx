@@ -27,10 +27,10 @@ export default function DashboardEditPage() {
   useAIContext(id && one.isError && !shown ? unreadableLayer('dashboard_edit', id, unreadableState(failedStatus), errorText(one.error)) : null, [id, one.isError, one.error, failedStatus, !shown])
   if (!id) return <DashboardEditor envelope={null} />
   if (!shown) {
-    if (one.isPending) return <p className="p-6 text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
+    if (one.isPending) return <p className="text-sm text-notice-text-waiting" data-testid="dashboard-loading">{t('dashboards.view.loading')}</p>
     return (
-      <div className="flex flex-col gap-3 p-6" data-testid="dashboard-unreadable">
-        <Link to="/dashboards" className="w-fit rounded-sm text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{t('dashboards.view.back')}</Link>
+      <div className="flex flex-col gap-3" data-testid="dashboard-unreadable">
+        <Link to="/dashboards" className="link-button w-fit text-xs">{t('dashboards.view.back')}</Link>
         <p className="text-sm text-notice-text-failed">
           {failedStatus === 404 ? t('dashboards.error.notFound') : failedStatus === 403 ? t('dashboards.error.refused', { reason: errorText(one.error) }) : t('dashboards.error.failed', { reason: errorText(one.error) })}
         </p>

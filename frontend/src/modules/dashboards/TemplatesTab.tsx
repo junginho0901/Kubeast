@@ -21,7 +21,7 @@ const MISSING_SHOWN = 3
 const BADGE: Record<TemplateState, string> = {
   have: 'text-notice-text-succeeded',
   none: 'text-notice-text-failed',
-  inUse: 'text-primary-400',
+  inUse: 'text-notice-text-waiting',
   unknown: 'text-slate-400',
 }
 
@@ -82,7 +82,7 @@ export default function TemplatesTab() {
   if (noPrometheus) return <p className="text-sm text-slate-400" data-testid="templates-no-prometheus">{t('dashboards.templates.noPrometheus')}</p>
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-testid="templates-tab">
+    <div className="page-scrolls flex min-h-0 flex-1 flex-col gap-3 overflow-auto" data-testid="templates-tab">
       <p className="text-sm text-slate-400">{cluster ? t('dashboards.templates.intro', { cluster }) : t('dashboards.templates.noCluster')}</p>
       <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {shownTemplates(list.data?.items ?? [], stateFor).map((tpl) => {
@@ -90,7 +90,7 @@ export default function TemplatesTab() {
           const missing = have ? missingMetrics(tpl, have) : []
           const mineHere = (mine.data?.items ?? []).filter((d) => templateIdsOf(d.tags).includes(tpl.id))
           return (
-            <li key={tpl.id} className={`flex flex-col gap-2 rounded-xl border bg-slate-800 p-4 ${wanted === tpl.id ? 'border-primary-500 ring-1 ring-primary-500' : 'border-slate-700'}`} aria-current={wanted === tpl.id ? 'true' : undefined} data-testid="template-card" data-template={tpl.id} data-state={state}>
+            <li key={tpl.id} className={`card flex flex-col gap-2 p-4! ${wanted === tpl.id ? 'ring-2 ring-primary-500' : ''}`} aria-current={wanted === tpl.id ? 'true' : undefined} data-testid="template-card" data-template={tpl.id} data-state={state}>
               <div className="flex items-start justify-between gap-2">
                 <h2 className="text-base font-medium text-ink">{tpl.title}</h2>
                 <span className={`shrink-0 text-xs font-medium ${BADGE[state]}`} data-testid="template-state">{t(`dashboards.templates.state.${state}`)}</span>
@@ -107,7 +107,7 @@ export default function TemplatesTab() {
                 <p className="text-xs text-slate-400" data-testid="template-mine">
                   {t('dashboards.templates.madeFrom')}{' '}
                   {mineHere.slice(0, 3).map((d, i) => (
-                    <span key={d.id}>{i > 0 ? ', ' : ''}<Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400">{d.title}</Link></span>
+                    <span key={d.id}>{i > 0 ? ', ' : ''}<Link to={`/dashboards/${encodeURIComponent(d.id)}`} className="link-button">{d.title}</Link></span>
                   ))}
                 </p>
               )}

@@ -6,6 +6,7 @@ import { tokenColor } from '../format'
 import { FlameBasisButton, FlameMenu, FlameMinimap } from '../panels/flame/FlameParts'
 import { FRAME_WORDS } from '../panels/flame/frameWords'
 import { basisTotal, layoutFlame, nameToken, nodeAt, type FlameBasis, type FlameNode, type FlameRect } from '../panels/flame/model'
+import { useDrawWidth } from '../panels/flame/useDrawWidth'
 import { useRoving } from '../panels/roving'
 import DiffLegend from './DiffLegend'
 import { diffOpacity, diffStep, percent, unitText, type Diff } from './model'
@@ -35,7 +36,8 @@ export default function FlameView({ tree, units, search, valueMode, diff, onPick
   const [basis, setBasis] = useState<FlameBasis>('root')
   const [menu, setMenu] = useState<string[] | null>(null)
   const top = nodeAt(tree, focus) ?? tree
-  const layout = useMemo(() => layoutFlame(tree, nodeAt(tree, focus) ? focus : [], W, search), [tree, focus, search])
+  const [box, width] = useDrawWidth(W)
+  const layout = useMemo(() => layoutFlame(tree, nodeAt(tree, focus) ? focus : [], width, search), [tree, focus, width, search])
   const value = (n: FlameNode) => (valueMode === 'self' ? n.self : n.total)
   const text = (n: FlameNode) => (diff ? percent(valueMode === 'self' ? n.self : n.total, DIFF_WHOLE) : unitText(value(n), units))
   const label = (r: FlameRect) => {
@@ -63,7 +65,7 @@ export default function FlameView({ tree, units, search, valueMode, diff, onPick
     return diffOpacity(step) * dim
   }
   return (
-    <div className="flex min-h-0 flex-col gap-1" data-testid={testId} data-rects={layout.rects.length}>
+    <div ref={box} className="flex min-h-0 flex-col gap-1" data-testid={testId} data-rects={layout.rects.length}>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="truncate text-slate-400" data-testid="profile-flame-top">{t('dashboards.profiles.top', { name: top.name, total: text(top) })}</span>
         {focus.length > 0 && <button type="button" className="btn-row" onClick={() => setFocus([])} data-testid="profile-flame-reset">{t('dashboards.profiles.reset')}</button>}
@@ -74,7 +76,7 @@ export default function FlameView({ tree, units, search, valueMode, diff, onPick
       {menu && menuNode && <FlameMenu name={menuNode.name} path={menu} onClose={() => setMenu(null)} onSandwich={onPick} testId="profile-flame-menu" />}
       {zoomed && <FlameMinimap tree={tree} focus={focus} onFocus={setFocus} testId="profile-flame-minimap" />}
       <div className="overflow-auto">
-        <svg role="group" aria-label={t('dashboards.profiles.summary', { count: layout.rects.length })} viewBox={`0 0 ${W} ${(layout.depth + 1) * ROW}`} preserveAspectRatio="xMinYMin meet" className="w-full" data-testid="profile-flame-svg">
+        <svg role="group" aria-label={t('dashboards.profiles.summary', { count: layout.rects.length })} viewBox={`0 0 ${width} ${(layout.depth + 1) * ROW}`} preserveAspectRatio="xMinYMin meet" className="w-full" data-testid="profile-flame-svg">
           {layout.rects.map((r, i) => (
             <g
               key={r.path.join(SEP)}
@@ -91,7 +93,7 @@ export default function FlameView({ tree, units, search, valueMode, diff, onPick
               className="cursor-pointer"
             >
               <rect width={Math.max(0, r.w - 0.5)} height={ROW - 1} fill={fill(r)} fillOpacity={opacity(r)} stroke={r.hit ? 'currentColor' : undefined} />
-              {r.w > 40 && <text x={3} y={ROW - 5} fontSize={10} {...FRAME_WORDS} className="pointer-events-none">{clip(r.node.name, Math.floor(r.w / 6))}</text>}
+              {r.w > 40 && <text x={3} y={ROW - 5} fontSize={12} {...FRAME_WORDS} className="pointer-events-none">{clip(r.node.name, Math.floor(r.w / 7))}</text>}
               <title>{label(r)}</title>
             </g>
           ))}

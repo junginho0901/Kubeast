@@ -141,8 +141,8 @@ export default function DashboardImportPage() {
   )
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-4 p-6" data-testid="dashboard-import">
-      <Link to="/dashboards" className="w-fit rounded-sm text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{t('dashboards.view.back')}</Link>
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-4" data-testid="dashboard-import">
+      <Link to="/dashboards" className="link-button w-fit text-xs">{t('dashboards.view.back')}</Link>
       <div className="page-head items-center">
         <div>
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
@@ -199,7 +199,7 @@ export default function DashboardImportPage() {
       />
 
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn-row" onClick={() => void runCheck()} disabled={busy !== null} data-testid="import-check">
+        <button type="button" className="btn btn-secondary" onClick={() => void runCheck()} disabled={busy !== null} data-testid="import-check">
           {busy === 'check' ? t('dashboards.import.checking') : t('dashboards.import.check')}
         </button>
         <button type="button" className="btn btn-primary" onClick={() => void runIt()} disabled={busy !== null} data-testid="import-run">
@@ -208,7 +208,7 @@ export default function DashboardImportPage() {
       </div>
 
       {boxes.length > 0 && (
-        <fieldset className="flex flex-col gap-2 rounded-xl border border-hairline p-3" data-testid="import-inputs">
+        <fieldset className="card flex flex-col gap-2 p-3!" data-testid="import-inputs">
           <legend className="px-1 text-sm font-medium text-ink">{t('dashboards.import.inputs', 'Values this file asks for')}</legend>
           <p className="text-xs text-slate-400">{t('dashboards.import.inputsHint', 'The file was shared without these values. The boxes hold its defaults.')}</p>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">

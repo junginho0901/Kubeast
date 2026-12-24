@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import Editor, { type OnMount } from '@/components/monaco/CodeEditor'
 import { followTabMovesFocus } from '@/components/monaco/tabMovesFocus'
 import { isMacPlatform } from '@/hooks/useChatShortcut'
@@ -224,7 +225,7 @@ export default function YamlEditor({
             onClick={() => { if (!isRefreshing) onRefresh?.() }}
             disabled={!isReady}
             aria-disabled={isRefreshing || undefined}
-            className="btn-row aria-disabled:opacity-50"
+            className="btn btn-secondary btn-small aria-disabled:opacity-50"
           >
             {labels.refresh}
           </button>
@@ -232,8 +233,8 @@ export default function YamlEditor({
             type="button"
             onClick={handleCopy}
             disabled={!isReady || !draft}
-            className={`relative inline-flex items-center justify-center px-2.5 py-1 text-xs rounded-lg border min-w-[52px] disabled:opacity-50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ${
-              copied ? 'text-emerald-300 border-emerald-500/40' : copyFailed ? 'text-red-400 border-red-500/40' : 'border-control bg-slate-800 text-slate-300 hover:text-ink hover:bg-slate-700'
+            className={`btn btn-secondary btn-small relative justify-center min-w-[52px] ${
+              copied ? 'text-emerald-300' : copyFailed ? 'text-red-400' : ''
             }`}
             title={copyFailed ? t('common.copyFailed', { defaultValue: 'Not copied: the browser did not take it. Select the text and copy it yourself.' }) : undefined}
             data-testid="yaml-copy"
@@ -251,7 +252,7 @@ export default function YamlEditor({
                       type="button"
                       onClick={() => setPreviewing(true)}
                       disabled={isApplying || !isReady || sentText === opened}
-                      className="btn-row"
+                      className="btn btn-secondary btn-small"
                       data-testid="yaml-preview-open"
                     >
                       {t('yamlPreview.button', { defaultValue: 'Preview changes' })}
@@ -263,7 +264,7 @@ export default function YamlEditor({
                     type="button"
                     onClick={handleApply}
                     disabled={isApplying || !isReady}
-                    className="px-2.5 py-1 text-xs rounded-lg border border-primary-600 bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+                    className="btn btn-primary btn-small"
                   >
                     {isApplying ? labels.applying : labels.apply}
                   </button>
@@ -276,7 +277,7 @@ export default function YamlEditor({
                       setFocusNext('edit')
                     }}
                     disabled={!isReady}
-                    className="btn-row"
+                    className="btn btn-secondary btn-small"
                   >
                     {labels.cancel}
                   </button>
@@ -292,7 +293,7 @@ export default function YamlEditor({
                     setFocusNext('editor')
                   }}
                   disabled={!isReady}
-                  className="btn-row"
+                  className="btn btn-secondary btn-small"
                 >
                   {labels.edit}
                 </button>
@@ -316,12 +317,9 @@ export default function YamlEditor({
               data-testid="yaml-apply-toast"
               data-type={toast.type}
               aria-hidden="true"
-              className={`pointer-events-none absolute right-3 top-3 z-10 max-w-[calc(100%-1.5rem)] rounded-lg border px-3 py-1.5 text-xs [overflow-wrap:anywhere] shadow-lg ${
-                toast.type === 'success'
-                  ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-200'
-                  : 'border-red-500/40 bg-red-500/15 text-red-200'
-              }`}
+              className={`snackbar ${toast.type === 'success' ? 'bg-emerald-700' : 'bg-red-600'} text-white pointer-events-none absolute right-3 top-3 z-10 max-w-[calc(100%-1.5rem)] text-xs [overflow-wrap:anywhere]`}
             >
+              {toast.type === 'success' ? <CheckCircle2 className="h-4 w-4 shrink-0" /> : <AlertCircle className="h-4 w-4 shrink-0" />}
               {toast.message}
             </div>
           )}

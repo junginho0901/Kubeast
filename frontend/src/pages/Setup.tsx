@@ -61,7 +61,7 @@ export default function Setup() {
   }, [status, isApplying, page])
 
   return (
-    <div data-color-mode="default" className="min-h-screen bg-[#020617] text-white">
+    <div className="seed-auth min-h-screen bg-[#020617] text-white">
       {/* background gradients */}
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.18),rgba(2,6,23,0))]" />
@@ -71,11 +71,7 @@ export default function Setup() {
       {/* ───── wizard indicator ───── */}
       <div className="relative z-10 flex items-center justify-center gap-3 pt-8">
         <div
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
-            page === 'cluster'
-              ? 'border-primary-500/60 bg-primary-500/20 text-primary-200'
-              : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-          }`}
+          className={`badge gap-1.5 ${page === 'cluster' ? 'bg-primary-600/10 text-primary-400' : 'badge-success'}`}
         >
           {page !== 'cluster' ? (
             <Check className="h-3.5 w-3.5 text-emerald-400" />
@@ -84,13 +80,9 @@ export default function Setup() {
           )}
           {tr('setup.wizard.cluster', 'Cluster')}
         </div>
-        <ChevronRight className="h-3.5 w-3.5 text-slate-600" />
+        <ChevronRight className="h-3.5 w-3.5 text-slate-500" />
         <div
-          className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium ${
-            page === 'ai-model'
-              ? 'border-primary-500/60 bg-primary-500/20 text-primary-200'
-              : 'border-slate-700/50 bg-slate-800/30 text-slate-500'
-          }`}
+          className={`badge gap-1.5 ${page === 'ai-model' ? 'bg-primary-600/10 text-primary-400' : 'badge-neutral'}`}
         >
           <Bot className="h-3.5 w-3.5" />
           {tr('setup.wizard.ai', 'AI model')}

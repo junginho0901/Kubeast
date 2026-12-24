@@ -123,7 +123,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
         <label htmlFor={inputId} className={LABEL} data-testid="explore-ai-label">{t('dashboards.explore.ai.askLabel')}</label>
         <span aria-hidden />
         <input ref={input} id={inputId} type="text" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={t(`dashboards.explore.ai.askPlaceholder.${questionGroup(store)}`)} className={`${AI_INPUT} font-normal`} data-testid="explore-ai-text" />
-        <button type="submit" className={`${CTL} w-full justify-center`} disabled={busy} data-testid="explore-ai-write">
+        <button type="submit" className={`${CTL} btn-field w-full justify-center`} disabled={busy} data-testid="explore-ai-write">
           {busy ? t('dashboards.ai.working') : t('dashboards.ai.writeQuery')}
         </button>
       </form>

@@ -43,7 +43,7 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
       <p className="text-xs text-slate-400">{t('dashboards.edit.ov.hint')}</p>
       {form.overrides.map((o, i) => (
         editableMatcher(o.kind) ? (
-          <div key={i} className="flex flex-col gap-2 rounded-lg border border-hairline p-2" data-testid="panel-override">
+          <div key={i} className="card flex flex-col gap-2 p-2!" data-testid="panel-override">
             <div className="grid grid-cols-[8rem_1fr_auto] items-end gap-2">
               <Field label={t('dashboards.edit.ov.match')}>
                 {(ids) => <FieldSelect ids={ids} value={o.kind} onChange={(k) => set(i, { kind: k })} options={MATCHERS.map((m) => ({ value: m, label: t(`dashboards.edit.ov.kind.${m}`) }))} />}
@@ -124,7 +124,7 @@ export default function OverridesEditor({ form, update, problem, seriesNames = [
             <div className="flex flex-col gap-2" data-testid="panel-override-links">
               <span className="text-xs text-slate-400">{t('dashboards.edit.ov.links')}</span>
               {o.links.map((l, k) => (
-                <div key={k} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-lg border border-hairline p-2" data-testid="panel-override-link">
+                <div key={k} className="card grid grid-cols-[1fr_auto] items-end gap-2 p-2!" data-testid="panel-override-link">
                   <div className="flex min-w-0 flex-col gap-2">
                     <Field label={t('dashboards.edit.panel.linkTitle')}>
                       {(ids) => <input {...ids} type="text" value={l.title} onChange={(e) => setLink(i, k, { title: e.target.value })} className={inputClass} data-testid="panel-override-link-title" />}

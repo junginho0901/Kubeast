@@ -1,6 +1,6 @@
 # Third-party notices
 
-The frontend uses these packages under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). They are loaded as dependencies and their code is not changed or copied into this repository.
+The frontend uses these packages under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0). They are loaded as dependencies and their code is not changed or copied into this repository, except that `frontend/src/ui-theme.css` and `ui-components.css` restate some component sizes and colour values of `@seed-design/css`. Kubeast is not affiliated with or endorsed by the SEED design system or its owner.
 
 | Package | Version | Copyright |
 |---|---|---|
@@ -9,6 +9,7 @@ The frontend uses these packages under the Apache License, Version 2.0 (https://
 | `@grafana/lezer-traceql` | 1.0.3 | Copyright 2022 Grafana Labs |
 | `asciinema-player` | 3.18.1 | Copyright 2011-2021 Marcin Kulik |
 | `@profoundlogic/hogan` | 3.0.4 | Copyright 2011 Twitter, Inc. |
+| `@seed-design/css` | 3.7.1 | Copyright 2021 Danggeun Market Inc.; its NOTICE file: "SEED Design, Copyright 2025 주식회사 당근마켓" |
 
 The two Grafana packages do not carry their LICENSE file in the npm package; their repositories (github.com/grafana/lezer-logql and github.com/grafana/lezer-traceql) do, and it is the Apache License, Version 2.0.
 

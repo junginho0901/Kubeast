@@ -111,7 +111,7 @@ async function readDrawer(page: Page): Promise<View> {
       const all = [...sec.querySelectorAll('*')].filter((e) => e !== title)
       const cards: Element[] = [...sec.querySelectorAll('div')].filter((d) => d.hasAttribute('data-detail-card'))
       const inCard = (el: Element) => cards.some((c) => c !== el && c.contains(el))
-      const tags = [...sec.querySelectorAll('[data-detail-tag]')].filter((s) => s.className.includes('py-1')).map((s) => {
+      const tags = [...sec.querySelectorAll('[data-detail-tag]')].map((s) => {
         const parts = [...s.children].filter((c) => c.tagName === 'SPAN')
         return parts.length >= 3 ? `${parts[0].textContent?.trim()}=${parts[2].textContent?.trim()}` : txt(s)
       }).sort()

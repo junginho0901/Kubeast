@@ -6,7 +6,7 @@
 
 import { Dispatch, ReactNode, SetStateAction, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, ChevronDown, Filter, Search, X } from 'lucide-react'
+import { ChevronDown, Filter, Search, X, Check } from 'lucide-react'
 import type { ResourceGraphEdgeType } from '@/services/api'
 import {
   ALL_EDGE_TYPES,
@@ -18,7 +18,7 @@ import {
   SOURCE_GROUPS,
   type GroupBy,
 } from './constants'
-import { useColorMode } from '@/utils/colorMode'
+import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { useDismiss } from '@/hooks/useDismiss'
 
 interface NamespaceLite {
@@ -108,7 +108,7 @@ export function ResourceGraphHeader({
   toggleTimings,
 }: Props) {
   const { t } = useTranslation()
-  const colorMode = useColorMode()
+  const colorMode = baseColorMode(useColorMode())
   const nsDropdownRef = useRef<HTMLDivElement>(null)
 
   // Close the dropdown on a press outside or Escape
@@ -148,9 +148,9 @@ export function ResourceGraphHeader({
   }
 
   return (
-    <div className="shrink-0 px-5 py-4 border-b border-hairline bg-slate-800">
+    <div className="shrink-0 px-5 py-4 rounded-xl border border-hairline bg-slate-800">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h1 className="text-xl font-medium text-ink">
+        <h1 className="text-3xl font-semibold text-ink">
           {t('resourceGraph.title', 'Resource Graph')}
         </h1>
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400 tabular-nums">
@@ -194,7 +194,7 @@ export function ResourceGraphHeader({
             aria-expanded={isNsDropdownOpen}
             title={[...selectedNamespaces].join(', ') || undefined}
             data-testid="resource-graph-namespaces"
-            className="h-9 w-[220px] px-3 bg-slate-900 border border-control rounded-lg text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-400 flex items-center gap-2 justify-between"
+            className="field w-[220px] flex items-center gap-2 justify-between"
           >
             <span className="truncate min-w-0">
               {selectedNamespaces.size === 0
@@ -206,12 +206,12 @@ export function ResourceGraphHeader({
             <ChevronDown className={`w-4 h-4 text-slate-400 transition-transform motion-reduce:transition-none ${isNsDropdownOpen ? 'rotate-180' : ''}`} />
           </button>
           {isNsDropdownOpen && (
-            <div className="absolute top-full left-0 mt-1 min-w-full w-max max-w-[min(360px,90vw)] bg-slate-800 border border-control rounded-lg shadow-xl z-100 max-h-[280px] overflow-y-auto">
+            <div className="menu absolute top-full left-0 mt-1 min-w-full w-max max-w-[min(360px,90vw)] z-100 max-h-[280px] overflow-y-auto">
               {selectedNamespaces.size > 0 && (
                 <button
                   type="button"
                   onClick={() => setSelectedNamespaces(new Set())}
-                  className="w-full px-4 py-2 text-left text-xs text-slate-400 hover:bg-slate-700 transition-colors border-b border-hairline"
+                  className="menu-item text-xs text-slate-400 border-b border-hairline"
                 >
                   {t('resourceGraph.clearSelection', 'Clear selection')}
                 </button>
@@ -221,10 +221,10 @@ export function ResourceGraphHeader({
                   key={ns.name}
                   type="button"
                   onClick={() => toggleNs(ns.name)}
-                  className="w-full px-4 py-2 text-left text-sm text-ink hover:bg-slate-700 transition-colors flex items-center gap-2 break-all"
+                  className="menu-item break-all"
                 >
-                  {selectedNamespaces.has(ns.name) && <CheckCircle className="w-3.5 h-3.5 text-primary-400 shrink-0" />}
-                  <span className={selectedNamespaces.has(ns.name) ? 'font-medium' : ''}>{ns.name}</span>
+                  <span className={selectedNamespaces.has(ns.name) ? 'font-bold' : 'font-normal'}>{ns.name}</span>
+                  {selectedNamespaces.has(ns.name) && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
                 </button>
               ))}
             </div>
@@ -240,25 +240,23 @@ export function ResourceGraphHeader({
             value={searchQuery}
             maxLength={100}
             onChange={e => setSearchQuery(e.target.value)}
-            className="h-9 w-full pl-8 pr-8 bg-slate-900 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+            className="field w-full pl-8 pr-8"
           />
           {searchQuery && (
-            <button onClick={() => setSearchQuery('')} className="absolute right-2.5 top-1/2 -translate-y-1/2" aria-label={t('common.clearSearch', 'Clear the search')}>
+            <button onClick={() => setSearchQuery('')} className="btn-icon absolute right-1 top-1/2 -translate-y-1/2 h-7 w-7" aria-label={t('common.clearSearch', 'Clear the search')}>
               <X className="w-3.5 h-3.5 text-slate-400 hover:text-ink" />
             </button>
           )}
         </div>
 
         {/* Group By */}
-        <div className="flex flex-wrap items-center gap-1 bg-slate-900/50 rounded-lg p-0.5">
+        <div className="seg">
           {([['none', 'No grouping'], ['namespace', 'Namespace'], ['node', 'Node'], ['instance', 'Instance']] as const).map(([val, label]) => (
             <button
               key={val}
               type="button"
               onClick={() => setGroupBy(val)}
-              className={`px-2.5 py-1.5 rounded-md text-xs transition-colors ${
-                groupBy === val ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'text-slate-400 hover:text-ink hover:bg-slate-700/50'
-              }`}
+              data-on={groupBy === val}
             >
               {t(`resourceGraph.groupBy.${val}`, label)}
             </button>
@@ -267,16 +265,13 @@ export function ResourceGraphHeader({
 
         {/* Pod grouping: groups of a large owner's pods, or every pod a box */}
         {groupPods && setGroupPods && (
-          <div className="flex flex-wrap items-center gap-1 bg-slate-900/50 rounded-lg p-0.5" data-testid="pod-grouping">
+          <div className="seg" data-testid="pod-grouping">
             {([[true, 'grouped', 'Group pods'], [false, 'all', 'Expand all']] as const).map(([on, state, label]) => (
               <button
                 key={state}
                 type="button"
                 onClick={() => setGroupPods(on)}
                 aria-pressed={groupPods === state}
-                className={`px-2.5 py-1.5 rounded-md text-xs transition-colors ${
-                  groupPods === state ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'text-slate-400 hover:text-ink hover:bg-slate-700/50'
-                }`}
               >
                 {t(on ? 'resourceGraph.group.groupPods' : 'resourceGraph.group.expandAll', label)}
               </button>
@@ -285,7 +280,7 @@ export function ResourceGraphHeader({
               <button
                 type="button"
                 onClick={collapseGroups}
-                className="px-2.5 py-1.5 rounded-md text-xs text-slate-400 hover:text-ink hover:bg-slate-700/50 transition-colors"
+                
                 data-testid="collapse-groups"
               >
                 {t('resourceGraph.collapseGroups', { defaultValue: 'Collapse groups ({{n}})', n: expandedGroups })}
@@ -300,9 +295,8 @@ export function ResourceGraphHeader({
         <button
           type="button"
           onClick={() => setStatusFilter(prev => prev === 'all' ? 'issues' : 'all')}
-          className={`h-9 px-3 rounded-lg text-sm flex items-center gap-1.5 transition-colors ${
-            statusFilter === 'issues' ? 'bg-red-600/10 text-red-300 border border-red-500/50' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control'
-          }`}
+          data-on={statusFilter === 'issues'}
+          className="chip h-9"
         >
           ⚠ {t('resourceGraph.issuesOnly', 'Issues')}
         </button>
@@ -316,9 +310,7 @@ export function ResourceGraphHeader({
               disabled={statusFilter !== 'issues' && !searchQuery}
               aria-pressed={related}
               data-testid="show-related"
-              className={`h-9 px-3 rounded-lg text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
-                related ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control'
-              }`}
+              className="chip h-9"
             >
               {t('resourceGraph.related', 'Show related')}
             </button>
@@ -335,21 +327,20 @@ export function ResourceGraphHeader({
           type="button"
           onClick={() => setShowFilters(!showFilters)}
           aria-expanded={showFilters}
-          className={`h-9 px-3 rounded-lg text-sm flex items-center gap-1.5 transition-colors ${
-            showFilters ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' : 'bg-slate-800 text-slate-300 hover:bg-slate-700 ring-1 ring-inset ring-control'
-          }`}
+          data-on={showFilters}
+          className="chip h-9"
         >
           <Filter className="w-4 h-4" />
           {t('resourceGraph.filter', 'Filter')}
         </button>
 
         {canResetLayout && resetLayout && (
-          <button type="button" onClick={resetLayout} className="h-9 px-3 rounded-lg text-sm bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control" data-testid="reset-layout">
+          <button type="button" onClick={resetLayout} className="chip h-9" data-testid="reset-layout">
             {t('resourceGraph.resetLayout', 'Reset layout')}
           </button>
         )}
         {toggleTimings && (
-          <button type="button" onClick={toggleTimings} aria-pressed={!!timingsOpen} className="h-9 px-3 rounded-lg text-sm bg-slate-800 text-slate-300 hover:bg-slate-700 border border-control" data-testid="timings-button">
+          <button type="button" onClick={toggleTimings} aria-pressed={!!timingsOpen} className="chip h-9" data-testid="timings-button">
             {t('resourceGraph.timings.title', 'Performance')}
           </button>
         )}
@@ -370,13 +361,9 @@ export function ResourceGraphHeader({
                     key={group.id}
                     type="button"
                     onClick={() => toggleSourceGroup(group.id)}
-                    className={`px-2.5 py-1 rounded-lg text-xs transition-colors ${
-                      allEnabled
-                        ? 'bg-slate-700 text-primary-300 border border-primary-400'
-                        : someEnabled
-                        ? 'bg-slate-900 text-primary-400 border border-primary-400/50'
-                        : 'bg-slate-800 text-slate-400 border border-control'
-                    }`}
+                    data-on={allEnabled}
+                    data-some={someEnabled && !allEnabled}
+                    className="chip chip-small"
                   >
                     {group.label}
                   </button>
@@ -396,11 +383,8 @@ export function ResourceGraphHeader({
                       return next
                     })
                   }}
-                  className={`px-1.5 py-0.5 rounded-md text-xs transition-colors ${
-                    kindFilters.has(kind)
-                      ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400'
-                      : 'bg-slate-800 text-slate-500'
-                  }`}
+                  data-on={kindFilters.has(kind)}
+                  className="chip chip-small"
                 >
                   {kindIcon[kind] || '📄'} {kind}
                 </button>
@@ -420,11 +404,8 @@ export function ResourceGraphHeader({
                     key={type}
                     type="button"
                     onClick={() => toggleEdgeType(type)}
-                    className={`px-2 py-0.5 rounded-lg text-xs flex items-center gap-1.5 transition-colors ${
-                      edgeTypeFilters.has(type)
-                        ? 'bg-slate-700/50 border border-primary-400/60'
-                        : 'bg-slate-800 text-slate-500 border border-control'
-                    }`}
+                    data-on={edgeTypeFilters.has(type)}
+                    className="chip chip-small"
                   >
                     <span
                       className="inline-block w-4 h-0.5"

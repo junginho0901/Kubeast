@@ -28,7 +28,7 @@ export function StatsGrid({ stats, onStatClick }: Props) {
           data-testid={`stat-${stat.resourceType}`}
           onClick={() => onStatClick(stat.resourceType)}
           title={stat.title}
-          className="card p-4 hover:border-primary-500 transition-colors text-left cursor-pointer"
+          className="tile p-4 transition-colors cursor-pointer"
         >
           <div className="flex items-start justify-between">
             <div>

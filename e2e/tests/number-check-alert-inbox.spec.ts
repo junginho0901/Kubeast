@@ -265,10 +265,11 @@ test.describe('number check: the Alerts screen', () => {
       await expect(section.getByTestId('alert-report')).toBeEnabled({ timeout: 15_000 })
       expect.soft(norm(await section.textContent()), 'the alert window').toContain(want.text)
       await section.getByTestId('alert-report').click()
-      const amber = () => page.getByTestId('investigation-modal').evaluate((m) => [...m.querySelectorAll('div')]
-        .filter((d) => d.className.includes('border-amber-800/60')).map((d) => (d.textContent ?? '').replace(/\s+/g, ' ').trim()))
+      const skipped = page.getByTestId('investigation-modal').getByTestId('investigation-skip-reason')
+      const amber = async () => (await skipped.allTextContents()).map((t) => t.replace(/\s+/g, ' ').trim())
       await expect(page.getByTestId('investigation-modal').getByTestId('investigation-meta')).toBeVisible({ timeout: 15_000 })
       expect.soft(await amber(), 'the report opened from the alert').toEqual([want.text])
+      await expect.soft(skipped, 'the reason is in the warning box').toHaveClass(/callout-warning/)
 
       await page.goto('/admin/investigations')
       const status = page.getByTestId(`investigation-row-${invId}`).locator('td').nth(4).locator('span').first()

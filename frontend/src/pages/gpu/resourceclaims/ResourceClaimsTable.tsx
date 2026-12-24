@@ -54,9 +54,9 @@ function renderStateBadge(state?: string) {
   const cls = words.includes('deleted')
     ? 'badge-neutral'
     : words.includes('allocated')
-      ? 'bg-emerald-900/40 text-emerald-300 border border-emerald-700/40'
-      : 'bg-amber-900/40 text-amber-300 border border-amber-700/40'
-  return <span className={`inline-flex items-center px-2 py-0.5 rounded-sm text-xs font-medium ${cls}`}>{state}</span>
+      ? 'badge-success'
+      : 'badge-warning'
+  return <span className={`badge ${cls}`}>{state}</span>
 }
 
 export function ResourceClaimsTable({

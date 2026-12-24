@@ -202,7 +202,7 @@ function HelmReleaseDetail() {
     <div className="flex items-center gap-3 shrink-0">
       <Link
         to="/helm/releases"
-        className="inline-flex items-center gap-1 text-sm text-slate-400 hover:text-ink"
+        className="-my-[2px] inline-flex min-h-[24px] items-center gap-1 rounded-sm text-sm text-slate-400 hover:text-ink"
       >
         <ArrowLeft className="w-4 h-4" />
         {t('helmReleases.title', 'Helm Releases')}
@@ -218,7 +218,7 @@ function HelmReleaseDetail() {
     return (
       <div className="space-y-4">
         {backToReleases}
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-red-500/40 bg-red-500/10 px-4 py-3 text-sm text-red-200" data-testid={`helm-release-${key}`}>
+        <div className="callout callout-critical flex flex-col items-start gap-3 px-4 py-3" data-testid={`helm-release-${key}`}>
           <p>
             {key === 'forbidden'
               ? t(isProtectedNamespaceError(detailQuery.error) ? 'helmReleaseDetail.error.protected' : 'helmReleaseDetail.error.forbidden')
@@ -241,7 +241,7 @@ function HelmReleaseDetail() {
   const listTab = tab === 'history' || tab === 'resources'
 
   return (
-    <div className={listTab ? 'flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4' : 'space-y-4'}>
+    <div className={listTab ? 'flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4' : 'space-y-4'}>
       {backToReleases}
       <RefreshFailure
         failure={detailQuery.isError ? failureOf(detailQuery.error, detailQuery.errorUpdatedAt) : null}
@@ -274,7 +274,7 @@ function HelmReleaseDetail() {
               type="button"
               data-testid="helm-uninstall"
               onClick={() => setUninstallOpen(true)}
-              className="btn flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white"
+              className="btn btn-danger flex items-center gap-2"
             >
               <Trash2 className="w-4 h-4" />
               {t('helmReleaseDetail.uninstall.button')}
@@ -283,16 +283,12 @@ function HelmReleaseDetail() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-1 border-b border-hairline shrink-0">
+      <div className="tabs flex-wrap shrink-0">
         {(['overview', 'values', 'manifest', 'notes', 'history', 'resources'] as TabKey[]).map((k) => (
           <button
             key={k}
             onClick={() => setTab(k)}
-            className={`px-4 py-2 text-sm -mb-px border-b-2 transition ${
-              tab === k
-                ? 'border-primary-500 text-ink'
-                : 'border-transparent text-slate-400 hover:text-ink'
-            }`}
+            data-on={tab === k}
           >
             {t(`helmReleaseDetail.tabs.${k}`)}
           </button>

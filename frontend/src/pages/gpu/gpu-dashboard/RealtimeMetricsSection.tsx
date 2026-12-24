@@ -37,7 +37,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
   useMetricsNotReadForChat(notAnswering ? prometheusNotRead(tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics'), notAnswering, failureText(metricsFailure)) : null)
   if (!metricsAvailable && metricsFailure) {
     return (
-      <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-5" data-testid="gpu-realtime-not-answering">
+      <div className="box p-5" data-testid="gpu-realtime-not-answering">
         <h2 className="text-sm font-semibold text-ink mb-2">{tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}</h2>
         <p className="text-xs text-slate-400">{notAnswering}</p>
       </div>
@@ -76,7 +76,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
         <div className="min-w-0 px-3 py-2.5">
           <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgUtil', 'Avg GPU utilization')}</div>
           <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-avg-util" title={utilTitle}>{gpuPercentText(util)}</div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
+          <div className="progress mt-1 w-full">
             <div
               className={`h-full rounded-full ${(util ?? 0) >= 80 ? 'bg-red-500' : (util ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
               style={{ width: `${Math.min(util ?? 0, 100)}%` }}
@@ -86,7 +86,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
         <div className="min-w-0 px-3 py-2.5">
           <div className="text-xs text-slate-400">{tr('gpuDashboardPage.realtime.avgMemUtil', 'Avg memory utilization')}</div>
           <div className="mt-1 text-lg font-semibold text-ink" data-testid="gpu-realtime-avg-mem">{gpuPercentText(memory)}</div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-slate-700">
+          <div className="progress mt-1 w-full">
             <div
               className={`h-full rounded-full ${(memory ?? 0) >= 80 ? 'bg-red-500' : (memory ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
               style={{ width: `${Math.min(memory ?? 0, 100)}%` }}
@@ -113,7 +113,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
         {pagedHosts.map(([hostname, gpus]) => (
           <div key={hostname} className="border-t border-slate-700/50 pt-3" data-testid="gpu-realtime-host" data-host={hostname}>
             <div className="text-xs font-medium text-slate-300 mb-2 break-words">{hostname}</div>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
               {gpus.map((gpu) => (
                 <div key={gpu.uuid} className="space-y-1.5" data-testid="gpu-realtime-gpu" data-uuid={gpu.uuid}>
                   <div className="flex items-center justify-between text-xs">
@@ -122,8 +122,8 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
                     </span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 w-8 shrink-0">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>
-                    <div className="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                    <span className="text-xs text-slate-500 w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>
+                    <div className="progress flex-1 h-2">
                       <div
                         className={`h-full rounded-full transition-all motion-reduce:transition-none ${(gpu.gpu_util ?? 0) >= 80 ? 'bg-red-500' : (gpu.gpu_util ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                         style={{ width: `${Math.min(gpu.gpu_util ?? 0, 100)}%` }}
@@ -132,8 +132,8 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
                     <span className="text-xs font-mono text-slate-300 w-10 shrink-0 text-right" data-testid="gpu-realtime-core">{gpuPercentText(gpu.gpu_util)}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-slate-500 w-8 shrink-0">{tr('gpuDashboardPage.realtime.mem', 'Mem')}</span>
-                    <div className="flex-1 h-2 bg-slate-700 rounded-full overflow-hidden">
+                    <span className="text-xs text-slate-500 w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.mem', 'Mem')}</span>
+                    <div className="progress flex-1 h-2">
                       <div
                         className={`h-full rounded-full transition-all motion-reduce:transition-none ${(gpu.memory_util_percent ?? 0) >= 80 ? 'bg-red-500' : (gpu.memory_util_percent ?? 0) >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'}`}
                         style={{ width: `${Math.min(gpu.memory_util_percent ?? 0, 100)}%` }}

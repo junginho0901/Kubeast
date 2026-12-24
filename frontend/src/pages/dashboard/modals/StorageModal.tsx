@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, ChevronDown, RefreshCw, Search, X } from 'lucide-react'
+import { ChevronDown, RefreshCw, Search, X, Check } from 'lucide-react'
 
 import { ListPager } from '@/components/ListPager'
 import { ModalOverlay } from '@/components/ModalOverlay'
@@ -135,13 +135,13 @@ export function StorageModal({
   return (
     <ModalOverlay onClose={onClose}>
       <div
-        className="bg-slate-800 rounded-xl border border-hairline shadow-xl max-w-5xl w-full h-[80vh] overflow-hidden flex flex-col"
+        className="dialog max-w-5xl w-full h-[80vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-5 border-b border-hairline shrink-0">
           <div className="flex items-start justify-between gap-3 mb-4">
             <div>
-              <h2 className="text-lg font-semibold text-ink">
+              <h2 className="dialog-title">
                 {tr('dashboard.storage.title', 'Storage analysis')}
               </h2>
               <p className="text-sm text-slate-400">
@@ -150,7 +150,7 @@ export function StorageModal({
             </div>
             <button
               onClick={onClose}
-              className="p-2 hover:bg-slate-700 rounded-lg transition-colors hit-area-40"
+              className="btn-icon hit-area-40"
               aria-label={tr('common.close', 'Close')}
             >
               <X className="w-5 h-5 text-slate-400" />
@@ -185,22 +185,22 @@ export function StorageModal({
           </div>
 
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-2">
+            <div className="seg self-start">
               <button
                 onClick={() => setActiveTab('pvcs')}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'pvcs' ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
+                data-on={activeTab === 'pvcs'}
               >
                 {tr('dashboard.storage.tabs.pvcs', 'PVC')}
               </button>
               <button
                 onClick={() => setActiveTab('pvs')}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'pvs' ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
+                data-on={activeTab === 'pvs'}
               >
                 {tr('dashboard.storage.tabs.pvs', 'PV')}
               </button>
               <button
                 onClick={() => setActiveTab('topology')}
-                className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors ${activeTab === 'topology' ? 'bg-primary-600 text-white' : 'bg-slate-700 hover:bg-slate-600 text-slate-200'}`}
+                data-on={activeTab === 'topology'}
               >
                 {tr('dashboard.storage.tabs.topology', 'Topology')}
               </button>
@@ -210,7 +210,7 @@ export function StorageModal({
               <button
                 onClick={() => setIsDropdownOpen(!isDropdownOpen)}
                 aria-expanded={isDropdownOpen}
-                className="h-10 px-4 bg-slate-900 hover:bg-slate-700 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 w-[220px] max-w-full justify-between"
+                className="field flex items-center gap-2 w-[220px] max-w-full justify-between"
                 title={tr('dashboard.storage.namespaceFilter', 'Namespace filter')}
               >
                 <span className="text-sm font-medium truncate min-w-0" title={namespaceFilter}>
@@ -224,20 +224,18 @@ export function StorageModal({
               </button>
 
               {isDropdownOpen && (
-                <div className="absolute top-full right-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50 max-h-[340px] overflow-y-auto">
+                <div className="menu absolute top-full right-0 mt-2 w-full z-50 max-h-[340px] overflow-y-auto">
                   <button
                     onClick={() => {
                       setNamespaceFilter('all')
                       setIsDropdownOpen(false)
                     }}
-                    className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg"
+                    className="menu-item"
                   >
-                    {namespaceFilter === 'all' && (
-                      <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-                    )}
-                    <span className={namespaceFilter === 'all' ? 'font-medium' : ''}>
+                    <span className={namespaceFilter === 'all' ? 'font-bold' : 'font-normal'}>
                       {tr('dashboard.storage.allNamespaces', 'All namespaces')}
                     </span>
+                    {namespaceFilter === 'all' && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
                   </button>
                   {namespaces.map((ns) => (
                     <button
@@ -246,12 +244,10 @@ export function StorageModal({
                         setNamespaceFilter(ns)
                         setIsDropdownOpen(false)
                       }}
-                      className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 last:rounded-b-lg"
+                      className="menu-item"
                     >
-                      {namespaceFilter === ns && (
-                        <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-                      )}
-                      <span className={namespaceFilter === ns ? 'font-medium' : ''}>{ns}</span>
+                      <span className={namespaceFilter === ns ? 'font-bold' : 'font-normal'}>{ns}</span>
+                      {namespaceFilter === ns && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
                     </button>
                   ))}
                 </div>
@@ -268,12 +264,12 @@ export function StorageModal({
                 : tr('dashboard.storage.searchPvsPlaceholder', 'Search (name/status/capacity/StorageClass/reclaim policy/claim)...')}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full h-10 pl-10 pr-10 bg-slate-900 text-sm text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors"
+              className="field w-full pl-10 pr-10"
             />
             {searchQuery && (
               <button
                 onClick={() => setSearchQuery('')}
-                className="absolute right-3 top-1/2 transform -translate-y-1/2 p-1 hover:bg-slate-600 rounded-sm transition-colors"
+                className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
                 aria-label={tr('common.clearSearch', 'Clear the search')}
               >
                 <X className="w-4 h-4 text-slate-400" />
@@ -296,7 +292,7 @@ export function StorageModal({
             </div>
           ) : activeTab === 'pvcs' ? (
             sortedPVCs.length === 0 ? (
-              <div className="text-center py-12">
+              <div className="state py-12">
                 <p className="text-slate-400">{searchQuery.trim() ? tr('common.noSearchResults', 'No results found.') : tr('dashboard.storage.noPVC', 'No PVCs to display')}</p>
               </div>
             ) : (
@@ -306,7 +302,7 @@ export function StorageModal({
                   {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
                 </p>
               )}
-              <div className="divide-y divide-slate-700 rounded-lg border border-slate-700 overflow-hidden">
+              <div className="box divide-y divide-hairline overflow-hidden">
                 {shown.rows.map((pvc: any) => {
                   const status = String(pvc?.status ?? 'Unknown')
                   const badge =
@@ -370,11 +366,11 @@ export function StorageModal({
             )
           ) : activeTab === 'pvs' ? (
             sortedPVs.length === 0 ? (
-              <div className="text-center py-12">
+              <div className="state py-12">
                 <p className="text-slate-400">{searchQuery.trim() ? tr('common.noSearchResults', 'No results found.') : tr('dashboard.storage.noPV', 'No PVs to display')}</p>
               </div>
             ) : (
-              <div className="divide-y divide-slate-700 rounded-lg border border-slate-700 overflow-hidden">
+              <div className="box divide-y divide-hairline overflow-hidden">
                 {shown.rows.map((pv: any) => {
                   const status = String(pv?.status ?? 'Unknown')
                   const badge =
@@ -419,7 +415,7 @@ export function StorageModal({
             <div className="space-y-4">
               {storageTopology ? (
                 <div className="space-y-3">
-                  <div className="p-4 rounded-lg border border-slate-700 bg-slate-900/20">
+                  <div className="box p-4">
                     <p className="text-sm text-slate-200 font-medium">
                       {tr('dashboard.storage.topologyTitle', 'Storage topology')}
                     </p>
@@ -431,7 +427,7 @@ export function StorageModal({
                     </p>
                   </div>
                   {edges.length > 0 ? (
-                    <div className="divide-y divide-slate-700 rounded-lg border border-slate-700 overflow-hidden">
+                    <div className="box divide-y divide-hairline overflow-hidden">
                       {shown.rows.map((edge: any) => (
                         <div key={edge.id} className="p-3 bg-slate-900/20">
                           <p className="text-xs text-slate-300 break-all">
@@ -442,7 +438,7 @@ export function StorageModal({
                       ))}
                     </div>
                   ) : (
-                    <div className="text-center py-12">
+                    <div className="state py-12">
                       <p className="text-slate-400">
                         {tr('dashboard.storage.noTopologyEdges', 'No topology edges to display')}
                       </p>
@@ -455,14 +451,14 @@ export function StorageModal({
                   <p className="text-slate-400">{tr('dashboard.storage.topologyLoading', 'Loading topology...')}</p>
                 </div>
               ) : isStorageTopologyError ? (
-                <div className="text-center py-12">
+                <div className="state py-12">
                   <p className="text-slate-400">{tr('dashboard.storage.topologyError', 'Failed to load topology')}</p>
                   <p className="text-xs text-slate-500 mt-2">
                     {failureText(storageTopologyError)}
                   </p>
                 </div>
               ) : (
-                <div className="text-center py-12">
+                <div className="state py-12">
                   <p className="text-slate-400">
                     {tr('dashboard.storage.topologyUnavailable', 'Topology data is unavailable')}
                   </p>

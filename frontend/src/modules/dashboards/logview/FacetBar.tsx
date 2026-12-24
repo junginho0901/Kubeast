@@ -13,7 +13,7 @@ export function DensityChips({ density, picks, onPick }: { density: Density; pic
     const on = picks.some((p) => p.field === 'level' && p.value === level && p.mode === 'include')
     return (
       <button key={level} type="button" disabled={n === 0} aria-pressed={on} data-testid={`logs-density-${level}`}
-        className={`rounded-sm border border-hairline px-1.5 py-0.5 text-xs disabled:opacity-40${on ? ' bg-slate-700' : ''}`}
+        className="chip chip-small h-6 px-2"
         onClick={() => onPick({ field: 'level', value: level, mode: 'include' })}>
         <span aria-hidden className="mr-1 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
         {t(`dashboards.logView.density.${level}`, { count: n })}
@@ -60,9 +60,9 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
     const at = pins.isPinned(pin)
     const name = `${pin.field}${pin.value === undefined ? '' : `=${pin.value}`}`
     return at ? (
-      <button type="button" className="px-1 text-primary-400" aria-pressed aria-label={`${t('dashboards.logView.unpin', 'Unpin')}: ${name}`} data-testid="logs-pin-off" onClick={() => void press(at, pin, false)}>★</button>
+      <button type="button" className="btn-icon h-[24px] w-[24px] text-primary-400" aria-pressed aria-label={`${t('dashboards.logView.unpin', 'Unpin')}: ${name}`} data-testid="logs-pin-off" onClick={() => void press(at, pin, false)}>★</button>
     ) : (
-      <button type="button" className="px-1 text-slate-400 hover:text-slate-100" aria-pressed={false} aria-label={`${t('dashboards.logView.pinMine', 'Pin for me')}: ${name}`} data-testid="logs-pin-on" onClick={() => setSharing(pin)}>☆</button>
+      <button type="button" className="btn-icon h-[24px] w-[24px]" aria-pressed={false} aria-label={`${t('dashboards.logView.pinMine', 'Pin for me')}: ${name}`} data-testid="logs-pin-on" onClick={() => setSharing(pin)}>☆</button>
     )
   }
   return (
@@ -75,8 +75,8 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
             {pins.values.map((v) => {
               const mode = picks.find((p) => p.field === v.field && p.value === v.value)?.mode
               return (
-                <li key={`${v.field}=${v.value}`} className={`flex items-center rounded-sm border border-hairline${mode === 'include' ? ' bg-slate-700' : mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
-                  <button type="button" className="px-1.5 py-0.5" aria-pressed={mode === 'include'} data-testid="logs-pinned-keep" onClick={() => onPick({ field: v.field, value: v.value, mode: 'include' })}>
+                <li key={`${v.field}=${v.value}`} className={`badge ${mode === 'include' ? 'badge-info' : 'badge-neutral'} min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
+                  <button type="button" className="h-6 rounded-md px-2" aria-pressed={mode === 'include'} data-testid="logs-pinned-keep" onClick={() => onPick({ field: v.field, value: v.value, mode: 'include' })}>
                     <span className="text-slate-400">{t(`dashboards.logView.field.${v.field}`, v.field)}: </span>{v.value} <span className="text-slate-400">{v.count}</span>
                   </button>
                   {pinButton({ field: v.field, value: v.value })}
@@ -87,14 +87,14 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
         </div>
       ) : null}
       {sharing && (
-        <div className="flex flex-wrap items-center gap-2 rounded-sm border border-hairline p-1" role="group" data-testid="logs-pin-where">
+        <div className="box flex flex-wrap items-center gap-2 p-2" role="group" data-testid="logs-pin-where">
           <button type="button" className="btn-row" data-testid="logs-pin-mine" onClick={() => void press('mine', sharing, true)}>{t('dashboards.logView.pinMine', 'Pin for me')}</button>
           <button type="button" className="btn-row" data-testid="logs-pin-shared" onClick={() => void press('shared', sharing, true)}>{t('dashboards.logView.pinShared', 'Pin for everyone on this cluster')}</button>
           <span className="text-slate-400">{t('dashboards.logView.pinSharedHint', 'Everyone who reads this cluster\'s dashboards sees this value.')}</span>
         </div>
       )}
       {status && <p role="status" className="text-notice-text-failed" data-testid="logs-pin-status">{status}</p>}
-      {picks.length > 0 && <button type="button" className="text-primary-400 hover:underline" onClick={onClear}>{t('dashboards.logView.clearPicks', { count: picks.length })}</button>}
+      {picks.length > 0 && <button type="button" className="link-button min-h-6" onClick={onClear}>{t('dashboards.logView.clearPicks', { count: picks.length })}</button>}
       {groups.map((f) => (
         <div key={f.field}>
           <p className="text-slate-400">{t(`dashboards.logView.field.${f.field}`)}{pinButton({ field: f.field })}</p>
@@ -102,11 +102,11 @@ export function Facets({ facets, picks, onPick, onClear, pins }: { facets: Facet
             {f.values.map((v) => {
               const mode = picks.find((p) => p.field === f.field && p.value === v.value)?.mode
               return (
-                <li key={v.value} className={`flex items-center rounded-sm border border-hairline${mode === 'include' ? ' bg-slate-700' : mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
-                  <button type="button" className="px-1.5 py-0.5" aria-pressed={mode === 'include'} data-testid="logs-facet-keep" onClick={() => onPick({ field: f.field, value: v.value, mode: 'include' })}>
+                <li key={v.value} className={`badge ${mode === 'include' ? 'badge-info' : 'badge-neutral'} min-h-6 p-0${mode === 'exclude' ? ' line-through opacity-60' : ''}`}>
+                  <button type="button" className="h-6 rounded-md px-2" aria-pressed={mode === 'include'} data-testid="logs-facet-keep" onClick={() => onPick({ field: f.field, value: v.value, mode: 'include' })}>
                     {v.value} <span className="text-slate-400">{v.count}</span>
                   </button>
-                  <button type="button" className="px-1 text-slate-400 hover:text-slate-100" aria-pressed={mode === 'exclude'} aria-label={t('dashboards.logView.dropValue', { value: v.value })} data-testid="logs-facet-drop"
+                  <button type="button" className="btn-icon h-[24px] w-[24px]" aria-pressed={mode === 'exclude'} aria-label={t('dashboards.logView.dropValue', { value: v.value })} data-testid="logs-facet-drop"
                     onClick={() => onPick({ field: f.field, value: v.value, mode: 'exclude' })}>−</button>
                   {pinButton({ field: f.field, value: v.value })}
                 </li>

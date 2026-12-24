@@ -65,7 +65,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-xl border border-hairline bg-slate-800 p-3" aria-label={t('dashboards.ai.draft.title')} data-testid="ai-draft">
+    <section className="card flex flex-col gap-2 p-3" aria-label={t('dashboards.ai.draft.title')} data-testid="ai-draft">
       <h2 className="text-sm font-semibold text-ink">{t('dashboards.ai.draft.title')}</h2>
       <label className="flex flex-col gap-1 text-xs font-semibold text-ink">
         {draft.card ? t('dashboards.ai.draft.followLabel') : t('dashboards.ai.draft.label')}
@@ -75,7 +75,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
           maxLength={MAX_DRAFT_CHARS}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          className="w-full min-w-0 resize-y rounded-lg border border-control bg-slate-700 px-2.5 py-1.5 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 disabled:opacity-60"
+          className="field w-full min-w-0 resize-y px-2.5 py-1.5 text-xs"
           placeholder={draft.card ? t('dashboards.ai.draft.followPlaceholder') : t('dashboards.ai.draft.placeholder')}
           disabled={running}
           data-testid="ai-draft-text"
@@ -112,9 +112,9 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
         <div role="alert" className="text-xs text-notice-text-failed" data-testid="ai-draft-failed">
           <p>{t('dashboards.ai.draft.failed', { reason: draft.error })}</p>
           {draft.errorDetail && (
-            <details>
-              <summary className="cursor-pointer text-slate-300">{t('dashboards.ai.draft.detail')}</summary>
-              <p className="[overflow-wrap:anywhere]" data-testid="ai-draft-failed-detail">{draft.errorDetail}</p>
+            <details className="disclosure mt-1">
+              <summary className="px-2 py-1.5 text-xs">{t('dashboards.ai.draft.detail')}</summary>
+              <p className="px-2 pb-2 [overflow-wrap:anywhere]" data-testid="ai-draft-failed-detail">{draft.errorDetail}</p>
             </details>
           )}
         </div>
@@ -124,8 +124,8 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
         <div className="flex flex-col gap-2" data-testid="ai-draft-result">
           {draft.say && <p className="text-sm text-ink [overflow-wrap:anywhere]" data-testid="ai-draft-say">{draft.say}</p>}
           {draft.plan && (
-            <details open data-testid="ai-draft-plan">
-              <summary className="cursor-pointer text-xs text-slate-300">{t('dashboards.ai.draft.plan')}</summary>
+            <details className="disclosure" open data-testid="ai-draft-plan">
+              <summary className="px-3 py-2 text-xs">{t('dashboards.ai.draft.plan')}</summary>
               <DashboardPlanTable plan={draft.plan} />
             </details>
           )}

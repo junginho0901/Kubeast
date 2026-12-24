@@ -91,12 +91,12 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
         ref={buttonRef}
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className="btn btn-secondary h-10 flex items-center gap-2 text-sm"
+        className="btn btn-secondary h-9 flex items-center gap-2 text-sm"
       >
         <Search className="w-4 h-4 text-slate-400" />
         {t('advancedSearch.selectResources', 'Select resources')}
         {selected.size > 0 && (
-          <span className="ml-1 px-1.5 py-0.5 text-xs rounded-full bg-primary-500/20 text-primary-400">
+          <span className="ml-1 px-1.5 py-0.5 badge badge-info">
             {selected.size}
           </span>
         )}
@@ -106,7 +106,7 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full left-0 mt-2 z-50 w-80 max-w-[calc(100vw-2rem)] max-h-[70vh] bg-slate-800 border border-hairline rounded-xl shadow-xl overflow-hidden flex flex-col">
+          <div className="absolute top-full left-0 mt-2 z-50 w-[22rem] max-w-[calc(100vw-2rem)] max-h-[70vh] menu p-0 overflow-hidden flex flex-col">
             <div className="p-3 border-b border-slate-700">
               <div className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -115,15 +115,15 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
                   placeholder={t('advancedSearch.filterResources', 'Filter resources...')}
                   value={filter}
                   onChange={e => setFilter(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 rounded-lg bg-slate-900 border border-control text-ink text-sm placeholder-slate-500 focus:outline-hidden focus:border-primary-400 focus:ring-1 focus:ring-primary-400"
+                  className="field w-full pl-9 pr-3 py-2"
                   autoFocus
                 />
               </div>
               <div className="flex gap-2 mt-2">
-                <button onClick={selectAll} className="btn-row flex-1">
+                <button onClick={selectAll} className="btn-row flex-1 justify-center">
                   {t('advancedSearch.selectAll', 'Select all')}
                 </button>
-                <button onClick={clearAll} className="btn-row flex-1">
+                <button onClick={clearAll} className="btn-row flex-1 justify-center">
                   {t('advancedSearch.clearAll', 'Clear all')}
                 </button>
               </div>
@@ -141,18 +141,16 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
                         key={r.type}
                         data-testid={`search-type-${r.type}`}
                         onClick={() => toggle(r.type)}
-                        className={`w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm text-left focus-visible:outline-2 focus-visible:outline-primary-400 transition-colors ${
-                          checked ? 'bg-slate-700 text-ink' : 'text-slate-300 hover:bg-slate-700'
-                        }`}
+                        className={`menu-item py-1.5 ${checked ? 'bg-slate-700/50' : ''}`}
                       >
-                        <div className={`w-4 h-4 shrink-0 rounded-sm border flex items-center justify-center ${
-                          checked ? 'bg-primary-600 border-primary-600' : 'border-control'
+                        <div className={`w-4 h-4 shrink-0 rounded-(--seed-radius-r1) border-[1.5px] flex items-center justify-center ${
+                          checked ? 'border-transparent bg-[var(--acc-switch,var(--ui-brand))] text-(--ui-on-brand)' : 'border-slate-500 bg-(--ui-layer)'
                         }`}>
-                          {checked && <Check className="w-3 h-3 text-white" />}
+                          {checked && <Check className="w-3 h-3" />}
                         </div>
                         <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{r.kind}</span>
                         {!r.namespaced && (
-                          <span className="ml-auto shrink-0 text-[10px] px-1.5 py-0.5 rounded-sm bg-slate-900 text-slate-400">
+                          <span className="badge badge-neutral ml-auto shrink-0 px-1.5 py-0.5 text-[10px]">
                             {t('advancedSearch.clusterScoped', 'cluster')}
                           </span>
                         )}

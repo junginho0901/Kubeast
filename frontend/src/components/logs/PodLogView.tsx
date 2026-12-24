@@ -70,7 +70,7 @@ const LogLine = memo(function LogLine({ row, timestamps, json, tag, current, who
       {tag && <span className="mr-2 select-none text-slate-500">{tag}</span>}
       {shownPart(text, whole)}
       {long && !whole && (
-        <button type="button" onClick={() => onWhole(row.key)} className="ml-2 text-primary-400 hover:underline">
+        <button type="button" onClick={() => onWhole(row.key)} className="link-button ml-2">
           {showWhole}
         </button>
       )}
@@ -186,11 +186,14 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
   }, [onRead, started, shown.length, tail, effectiveMode, view.paused, container, previous, since, level, find, held.length, view.store.dropped, merged, view.podNames])
 
   const sm = size === 'sm'
-  const btn = `${sm ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm'} rounded-lg border whitespace-nowrap flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`
-  const idle = 'bg-slate-800 border-control text-ink hover:bg-slate-700'
-  const on = 'bg-primary-600 border-primary-500 text-white hover:bg-primary-700'
+  // one height and one type size for every control of the two tool rows: that of a .field and a select
+  const tall = sm ? 'h-8 text-xs' : 'h-9 text-sm'
+  const btn = `btn btn-secondary ${sm ? 'btn-small' : ''} ${tall} inline-flex items-center justify-center gap-2 whitespace-nowrap`
+  const arrow = `${btn} ${sm ? 'w-8' : 'w-9'} px-0`
+  // on is solid neutral, off is outlined: the one filled accent button stays the screen's
+  const chip = `chip whitespace-nowrap ${tall} ${sm ? '' : 'px-4'}`
   const toggle = (label: string, value: boolean, set: (v: boolean) => void, testId: string, disabled = false) => (
-    <button type="button" data-testid={testId} aria-pressed={value} disabled={disabled} onClick={() => set(!value)} className={`${btn} ${value ? on : idle}`}>
+    <button type="button" data-testid={testId} aria-pressed={value} disabled={disabled} onClick={() => set(!value)} className={chip}>
       {label}
     </button>
   )
@@ -282,18 +285,18 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         {leading}
         {!merged && (
           <div className="flex items-center gap-2">
-            <button type="button" data-testid="log-follow" aria-pressed={effectiveMode === 'follow'} disabled={previous} onClick={() => (followOver ? reopen() : setMode('follow'))} className={`${btn} ${effectiveMode === 'follow' ? on : idle}`}>
+            <button type="button" data-testid="log-follow" aria-pressed={effectiveMode === 'follow'} disabled={previous} onClick={() => (followOver ? reopen() : setMode('follow'))} className={chip}>
               <Radio className={`${sm ? 'w-3 h-3' : 'w-4 h-4'} ${effectiveMode === 'follow' && view.phase === 'open' ? 'animate-pulse motion-reduce:animate-none' : ''}`} />
               {tr('logs.follow', 'Follow')}
             </button>
-            <button type="button" data-testid="log-once" aria-pressed={effectiveMode === 'once'} onClick={() => setMode('once')} className={`${btn} ${effectiveMode === 'once' ? on : idle}`}>
+            <button type="button" data-testid="log-once" aria-pressed={effectiveMode === 'once'} onClick={() => setMode('once')} className={chip}>
               {tr('logs.once', 'Once')}
             </button>
           </div>
         )}
         <CustomDropdown
           size={sm ? 'sm' : 'md'}
-          className="min-w-28"
+          className="min-w-[7rem]"
           testId="pod-logs-lines"
           ariaLabel={tr('logs.linesName', 'Lines')}
           value={String(lines)}
@@ -310,13 +313,13 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
           options={SINCE_CHOICES.map((s) => ({ value: String(s), label: tr(SINCE_LABEL[s][0], SINCE_LABEL[s][1]) }))}
         />
         {!merged && (
-          <label className={`flex items-center gap-2 ${sm ? 'text-xs' : 'text-sm'} text-ink`}>
+          <label className={`flex items-center gap-2 ${tall} text-ink`}>
             <input type="checkbox" data-testid="log-previous" checked={previous} onChange={(e) => setPrevious(e.target.checked)} />
             {tr('logs.previous', 'Previous container')}
           </label>
         )}
         {(manual || effectiveMode === 'once' || followOver) && (
-          <button type="button" data-testid="log-load" onClick={reopen} className="btn-row">
+          <button type="button" data-testid="log-load" onClick={reopen} className={`btn-row ${tall}`}>
             {view.phase === 'reading' ? <RefreshCw className="w-3 h-3 animate-spin" /> : <Download className="w-3 h-3" />}
             {followOver ? tr('logs.followAgain', 'Follow again') : started ? tr('logs.refresh', 'Refresh') : tr('logs.load', 'Load logs')}
           </button>
@@ -337,16 +340,16 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !isImeKey(e)) stepFind(e.shiftKey ? -1 : 1)
           }}
-          className={`${sm ? 'h-8 text-xs' : 'h-10 text-sm'} w-44 rounded-lg border border-control bg-slate-700 px-3 text-ink`}
+          className={`${tall} w-44 field`}
         />
-        <button type="button" aria-label={tr('logs.previousMatch', 'Previous match')} disabled={matches.length === 0} onClick={() => stepFind(-1)} className={`${btn} ${idle}`}>
+        <button type="button" aria-label={tr('logs.previousMatch', 'Previous match')} disabled={matches.length === 0} onClick={() => stepFind(-1)} className={arrow}>
           <ChevronUp className="w-3 h-3" />
         </button>
-        <button type="button" aria-label={tr('logs.nextMatch', 'Next match')} disabled={matches.length === 0} onClick={() => stepFind(1)} className={`${btn} ${idle}`}>
+        <button type="button" aria-label={tr('logs.nextMatch', 'Next match')} disabled={matches.length === 0} onClick={() => stepFind(1)} className={arrow}>
           <ChevronDown className="w-3 h-3" />
         </button>
         {find.trim() !== '' && (
-          <span data-testid="log-match-count" className="text-xs text-slate-400">
+          <span data-testid="log-match-count" className={`flex items-center ${sm ? 'h-8' : 'h-9'} text-xs text-slate-400`}>
             {matches.length === 0 ? tr('logs.noMatches', 'No match') : tr('logs.matchOf', '{{n}} of {{total}}', { n: current === null ? 0 : matches.indexOf(current) + 1, total: matches.length })}
           </span>
         )}
@@ -366,10 +369,10 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         {toggle(tr('logs.timestamps', 'Timestamps'), stamps, setStamps, 'log-timestamps')}
         {toggle(tr('logs.wrap', 'Wrap'), wrap, setWrap, 'log-wrap')}
         {toggle(tr('logs.json', 'JSON'), json, setJson, 'log-json')}
-        <button type="button" data-testid="log-copy" disabled={shown.length === 0} onClick={() => void copy()} className={`${btn} ${idle}`}>
+        <button type="button" data-testid="log-copy" disabled={shown.length === 0} onClick={() => void copy()} className={btn}>
           {tr('logs.copy', 'Copy')}
         </button>
-        <button type="button" data-testid="log-clear" disabled={held.length === 0} onClick={view.clear} className={`${btn} ${idle}`}>
+        <button type="button" data-testid="log-clear" disabled={held.length === 0} onClick={view.clear} className={btn}>
           {tr('logs.clear', 'Clear')}
         </button>
         {pod && (
@@ -383,7 +386,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
             options={[100, 500, 1000, 5000, 10000].map((n) => ({ value: String(n), label: tr('clusterView.logs.linesCount', '{{count}} lines', { count: n }) }))}
           />
         )}
-        <button type="button" data-testid="log-download" disabled={!container || downloading || (!pod && shown.length === 0)} onClick={() => void download()} className={`${btn} ${on}`}>
+        <button type="button" data-testid="log-download" disabled={!container || downloading || (!pod && shown.length === 0)} onClick={() => void download()} className={btn}>
           <Download className={sm ? 'w-3 h-3' : 'w-4 h-4'} />
           {downloading ? tr('clusterView.logs.downloading', 'Downloading...') : tr('clusterView.logs.download', 'Download')}
         </button>
@@ -404,18 +407,18 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
           {view.total > following && (
             <p>
               {tr('logs.podsCut', 'Following {{shown}} of {{total}} pods. Choose which ones.', { shown: following, total: view.total })}{' '}
-              <button type="button" className="text-primary-400 hover:underline" onClick={() => setChoosing((c) => !c)}>
+              <button type="button" className="link-button" onClick={() => setChoosing((c) => !c)}>
                 {tr('logs.choosePods', 'Choose pods')}
               </button>
             </p>
           )}
           {view.total <= following && view.allPods.length > 1 && (
-            <button type="button" className="text-primary-400 hover:underline" onClick={() => setChoosing((c) => !c)}>
+            <button type="button" className="link-button" onClick={() => setChoosing((c) => !c)}>
               {tr('logs.choosePods', 'Choose pods')}
             </button>
           )}
           {choosing && (
-            <ul className="max-h-40 overflow-auto rounded-lg border border-hairline p-2" data-testid="log-pod-choice">
+            <ul className="max-h-40 overflow-auto rounded-xl border border-hairline p-2" data-testid="log-pod-choice">
               {view.allPods.map((n) => {
                 // a chosen pod that is gone is not sent again
                 const base = (chosen.length > 0 ? chosen : podNames).filter((x) => view.allPods.includes(x))
@@ -478,7 +481,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
       )}
       {view.paused && (
         <div>
-          <button type="button" data-testid="log-resume" className={`${btn} ${on}`} onClick={() => { view.resume(); if (box.current) box.current.scrollTop = box.current.scrollHeight }}>
+          <button type="button" data-testid="log-resume" className={`btn btn-primary ${sm ? 'btn-small' : ''} inline-flex items-center gap-2 whitespace-nowrap`} onClick={() => { view.resume(); if (box.current) box.current.scrollTop = box.current.scrollHeight }}>
             {tr('logs.resume', 'Resume (+{{count}} lines)', { count: view.store.pending.length })}
           </button>
         </div>
@@ -494,7 +497,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         ref={box}
         tabIndex={0}
         data-testid="pod-log-box"
-        className={`${sm ? 'max-h-[400px] p-3 text-xs' : 'flex-1 min-h-0 p-4 text-sm'} bg-slate-900 border border-hairline rounded-lg font-mono text-slate-300 overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}
+        className={`${sm ? 'max-h-[400px] p-3 text-xs' : 'flex-1 min-h-0 p-4 text-sm'} bg-slate-900 border border-hairline rounded-xl font-mono text-slate-300 overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400 ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}
       >
         {body && <div>{body}</div>}
         {shown.map((r) => (

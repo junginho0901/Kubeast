@@ -11,7 +11,7 @@ export default function StaleDraftNotice({ draft, saved, where, onKeep, onTake }
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const diff = open ? versionDiff(draft, saved, 50) : null
-  const button = 'btn btn-secondary h-8 px-3 py-0 text-xs'
+  const button = 'btn btn-secondary btn-small'
   return (
     <div role="status" className="flex flex-col gap-2 text-xs text-notice-text-warning" data-testid="draft-stale">
       <div className="flex flex-wrap items-center gap-2">

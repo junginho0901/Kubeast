@@ -20,9 +20,9 @@ export function FlowFilterBar({ chips, setChips }: { chips: string[]; setChips: 
     <div className="flex flex-wrap items-center gap-1.5 border-b border-hairline bg-slate-800 px-3 py-1.5 text-xs" data-testid="flow-filter">
       <span className="text-slate-400">{t('resourceGraph.flowFilter.label', 'Filter lines')}</span>
       {chips.map((c) => (
-        <span key={c} className="inline-flex items-center gap-1 rounded-md bg-slate-700 px-2 py-1 font-mono text-ink" data-testid="flow-filter-chip">
+        <span key={c} className="inline-flex items-center gap-1 rounded-full bg-slate-700 px-2.5 py-1 font-mono text-ink" data-testid="flow-filter-chip">
           {c}
-          <button type="button" onClick={() => setChips(chips.filter((x) => x !== c))} className="text-slate-400 hover:text-ink hit-area-40" aria-label={t('resourceGraph.flowFilter.remove', { defaultValue: 'Remove {{chip}}', chip: c })}>
+          <button type="button" onClick={() => setChips(chips.filter((x) => x !== c))} className="btn-icon h-7 w-7 hit-area-40" aria-label={t('resourceGraph.flowFilter.remove', { defaultValue: 'Remove {{chip}}', chip: c })}>
             <X className="h-3 w-3" />
           </button>
         </span>
@@ -42,7 +42,7 @@ export function FlowFilterBar({ chips, setChips }: { chips: string[]; setChips: 
         }}
         placeholder={t('resourceGraph.flowFilter.placeholder', 'ns/name, ns/, 10.0.0.1, label:app=web, !from:ns/name')}
         aria-label={t('resourceGraph.flowFilter.input', 'Add a line filter')}
-        className="h-7 min-w-[220px] flex-1 max-w-md rounded-md border border-control bg-slate-900 px-2 text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+        className="field min-w-[220px] flex-1 max-w-md h-7"
         data-testid="flow-filter-input"
       />
     </div>

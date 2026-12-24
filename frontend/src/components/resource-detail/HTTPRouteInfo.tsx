@@ -126,7 +126,7 @@ export default function HTTPRouteInfo({ name, namespace, rawJson }: Props) {
         ) : (
           <div className="space-y-2 text-xs">
             {parentRefs.map((parentRef, idx) => (
-              <div key={`parent-ref-${idx}`} data-detail-card="" className="border-b border-hairline py-2 text-slate-200 wrap-break-word">
+              <div key={`parent-ref-${idx}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 text-slate-200 wrap-break-word">
                 {parentRef.name ? (
                   <><GroupRefLink group={parentRefGroup(parentRef)} kind={parentRef.kind || 'Gateway'} name={parentRef.name} namespace={parentRef.namespace || namespace} /> <span className="text-slate-400">{parentRef.sectionName ? `section=${parentRef.sectionName}` : ''}</span></>
                 ) : formatParentRef(parentRef)}
@@ -184,7 +184,7 @@ export default function HTTPRouteInfo({ name, namespace, rawJson }: Props) {
 
                   {backendRefs.length > 0 && (
                     <div className="mt-3 overflow-x-auto">
-                      <table className="w-full text-xs table-fixed min-w-[620px]">
+                      <table className="w-full text-xs table-fixed min-w-[620px] max-sm:min-w-[667px]">
                         <thead className="text-slate-400">
                           <tr>
                             <Th className="text-left py-1 w-[24%]">Name</Th>

@@ -113,7 +113,7 @@ async function readDrawer(page: Page): Promise<View> {
       const inCard = inside(cards)
       const tables = [...sec.querySelectorAll('table')].filter((t) => !inGrid(t) && !inCard(t))
       const notes = [...sec.querySelectorAll('p')].filter((p) => p !== title && !inGrid(p) && !inCard(p))
-      const tags = [...sec.querySelectorAll('[data-detail-tag]')].filter((s) => has(s, 'py-1') && !inGrid(s) && !inCard(s))
+      const tags = [...sec.querySelectorAll('[data-detail-tag]')].filter((s) => !inGrid(s) && !inCard(s))
       const taken = [title, ...grids, ...cards, ...tables, ...notes, ...tags]
       view.sections[name] = {
         rows: Object.fromEntries(grids.map((g) => [words(g.children[0]), words(g.children[1])])),

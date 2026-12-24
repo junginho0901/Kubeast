@@ -15,7 +15,7 @@ test.describe('Dashboard modals — Context refactor regression', () => {
     // 일반적으로 Storage 모달은 Stats Grid 의 PVCs 카드 클릭 또는 별도 버튼에서 열림.
     // 우선 'pvcs' Stats Grid 카드를 통한 ResourceModal 만 확인.
     // (the card's text is the label and its count run together — "PVCs0" — so not the whole text)
-    const pvcsCard = page.locator('button.card').filter({ hasText: /^PVCs\d+$/ }).first()
+    const pvcsCard = page.getByTestId('stat-pvcs').filter({ hasText: /^PVCs\d+$/ })
     await expect(pvcsCard).toHaveCount(1)
     await pvcsCard.click()
 

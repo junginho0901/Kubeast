@@ -35,7 +35,7 @@ test.describe('Dashboard refactor — UI verification', () => {
 
     // 6 cards 가 모두 mount 되는지 (label 텍스트)
     for (const label of ['Namespaces', 'Pods', 'Services', 'Deployments', 'PVCs', 'Nodes']) {
-      const card = page.locator('button.card').filter({ hasText: label }).first()
+      const card = page.getByTestId(`stat-${label.toLowerCase()}`).filter({ hasText: label })
       await expect(card, `StatsGrid card ${label} 가 안 보임`).toBeVisible()
       // each card carries its count
       await expect(card).toContainText(/\d+/)
@@ -43,7 +43,7 @@ test.describe('Dashboard refactor — UI verification', () => {
 
     // Pods 카드 클릭 → ResourceModal h2 'Pods' 로 열림
     // hasText:'Pods' 는 'Pods' 단어가 들어있는 카드만 매치 (Pod status chart 는 button 아님)
-    await page.locator('button.card').filter({ hasText: /^[\s\S]*Pods[\s\S]*\d+/ }).first().click()
+    await page.getByTestId('stat-pods').filter({ hasText: /^[\s\S]*Pods[\s\S]*\d+/ }).click()
     const modalTitle = page.locator('h2').filter({ hasText: /^Pods$/ }).first()
     await expect(modalTitle).toBeVisible({ timeout: 5000 })
 
@@ -171,7 +171,7 @@ test.describe('Dashboard refactor — UI verification', () => {
     const errors = await gotoDashboard(page)
 
     // Pods stats 카드 클릭
-    await page.locator('button.card').filter({ hasText: 'Pods' }).first().click()
+    await page.getByTestId('stat-pods').filter({ hasText: 'Pods' }).click()
     const modalTitle = page.locator('h2').filter({ hasText: /^Pods$/ }).first()
     await expect(modalTitle).toBeVisible({ timeout: 10000 })
 

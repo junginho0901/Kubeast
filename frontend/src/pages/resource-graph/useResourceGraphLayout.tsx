@@ -77,7 +77,7 @@ function trafficEdge(t: TrafficEdge | PortEdge, mode: ColorMode): Edge {
     markerEnd: { type: MarkerType.ArrowClosed, color, width: 14, height: 14, markerUnits: 'userSpaceOnUse' },
     label,
     labelStyle: { fill: lineText[t.state], fontSize: 10, fontWeight: 600 },
-    labelBgStyle: { fill: 'var(--color-slate-900)', fillOpacity: 0.9 },
+    labelBgStyle: { fill: 'var(--color-slate-900)', fillOpacity: 1 },
     labelBgPadding: [4, 2] as [number, number],
     labelBgBorderRadius: 4,
     interactionWidth: 16,
@@ -119,7 +119,7 @@ function groupLabel(n: ResourceGraphNode, icon: string, memberHits: number, mode
       <span className="text-base shrink-0">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="text-[10px] text-slate-400 leading-tight truncate">{kindText}</div>
-        <div className="text-xs font-medium text-ink truncate leading-tight" title={n.kind === 'Pod' ? n.ownerName : n.name}>
+        <div className="text-xs font-medium text-ink truncate leading-tight">
           {n.status} {count}
           {memberHits > 0 && <span className="ml-1 text-[10px] text-primary-300">{i18next.t('resourceGraph.group.hits', { defaultValue: '{{n}} match', n: memberHits })}</span>}
           {(n.restarted ?? 0) > 0 && <span className="ml-1 text-[10px] text-slate-400">↻ {n.restarted}</span>}
@@ -227,7 +227,7 @@ export function useResourceGraphLayout({
         layout: layoutOf(p.id),
       },
       position: { x: 0, y: 0 },
-      style: { background: 'var(--color-slate-900)', border: '2px dashed var(--color-slate-500)', borderRadius: '8px', padding: 0, width: 200, ...boxSize(p.id) },
+      style: { background: 'var(--color-slate-900)', border: '2px dashed var(--color-slate-500)', borderRadius: 'var(--radius-xl)', padding: 0, width: 200, ...boxSize(p.id) },
     }))
     // the boxes as the layout sees them: what a search does to them (a ring, dimming, the members it found) is put on
     // the laid out boxes (`decorated` below), so a search does not lay the graph out again
@@ -243,7 +243,7 @@ export function useResourceGraphLayout({
               <span className="text-base shrink-0">{icon}</span>
               <div className="min-w-0 flex-1">
                 <div className="text-[10px] text-slate-400 leading-tight">{n.kind}</div>
-                <div className="text-xs font-medium text-ink truncate leading-tight" title={n.name}>
+                <div className="text-xs font-medium text-ink truncate leading-tight">
                   {n.name}
                 </div>
                 {n.ready && <div className="text-[10px] text-slate-400 leading-tight">{n.ready}</div>}
@@ -260,7 +260,7 @@ export function useResourceGraphLayout({
         style: {
           background: 'var(--color-slate-800)',
           border: `2px solid ${borderColor}`,
-          borderRadius: '8px',
+          borderRadius: 'var(--radius-xl)',
           padding: 0,
           width: 200,
           ...boxSize(n.id),
@@ -290,7 +290,7 @@ export function useResourceGraphLayout({
           ariaLabel: i18next.t('resourceGraph.edgeAria', { defaultValue: '{{source}} → {{target}} ({{relation}})', source: e.source, target: e.target, relation: word }),
           // the mode's text colour, not the line's: the line colours are for the dark grounds and fall under 4.5:1 in light
           labelStyle: { fill: 'var(--color-slate-300)', fontSize: 10 },
-          labelBgStyle: { fill: 'var(--color-slate-900)', fillOpacity: 0.8 },
+          labelBgStyle: { fill: 'var(--color-slate-900)', fillOpacity: 1 },
           labelBgPadding: [4, 2] as [number, number],
           labelBgBorderRadius: 4,
         }

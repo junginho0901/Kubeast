@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
+import { DialogClose } from '@/components/DialogClose'
+import { modalButton } from '@/components/modalStyles'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUninstallResponse, type HelmReleaseResource } from '@/services/api'
@@ -75,10 +77,10 @@ export default function UninstallModal({
   return (
     <ModalOverlay onClose={applying ? () => undefined : onClose}>
       <div
-        className="bg-slate-800 border border-hairline rounded-xl shadow-2xl p-5 w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
+        className="dialog relative p-6 w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-lg font-semibold text-ink mb-1 break-words">
+        <h3 className="dialog-title mb-1 pr-10 break-words">
           {t('helmReleaseDetail.uninstall.title', { name })}
         </h3>
         <p className="text-sm text-red-300 mb-4 break-words">
@@ -90,7 +92,7 @@ export default function UninstallModal({
             <Loader2 className="w-5 h-5 animate-spin" />
           </div>
         ) : error && !preview ? (
-          <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200 break-words">
+          <div className="callout callout-critical block px-3 py-2 break-words">
             {error}
           </div>
         ) : (
@@ -129,7 +131,7 @@ export default function UninstallModal({
             checked={keepHistory}
             disabled={applying}
             onChange={(e) => setKeepHistory(e.target.checked)}
-            className="rounded-sm border-slate-600"
+           
           />
           {t('helmReleaseDetail.uninstall.keepHistory')}
         </label>
@@ -144,7 +146,7 @@ export default function UninstallModal({
             onChange={(e) => setTyped(e.target.value)}
             disabled={applying}
             placeholder={name}
-            className="w-full h-10 rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:border-red-500 focus-visible:ring-1 focus-visible:ring-red-500 outline-hidden"
+            className="field w-full"
             autoFocus
           />
         </div>
@@ -158,7 +160,7 @@ export default function UninstallModal({
             type="button"
             onClick={onClose}
             disabled={applying}
-            className="btn btn-secondary h-9 text-sm disabled:opacity-50"
+            className={modalButton.cancel}
           >
             {t('helmReleaseDetail.uninstall.cancel')}
           </button>
@@ -167,7 +169,7 @@ export default function UninstallModal({
             data-testid="helm-uninstall-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={!nameMatches || applying || loading}
-            className="btn h-9 text-sm bg-red-600 hover:bg-red-700 text-white disabled:opacity-40 inline-flex items-center gap-2"
+            className={modalButton.danger}
           >
             {applying && <Loader2 className="w-4 h-4 animate-spin" />}
             {applying
@@ -175,6 +177,7 @@ export default function UninstallModal({
               : t('helmReleaseDetail.uninstall.apply')}
           </button>
         </div>
+        <DialogClose onClose={onClose} disabled={applying} />
       </div>
     </ModalOverlay>
   )

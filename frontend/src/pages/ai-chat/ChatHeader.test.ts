@@ -49,7 +49,7 @@ describe('the AI Chat header, when the model cannot be read', () => {
   it('says no model is set up yet, in the server\'s words, and shows no model name', () => {
     const html = render({ error: refused(503, NO_MODEL) })
     expect(alertOf(html)).toBe(`Could not read the AI model: ${NO_MODEL}`)
-    expect(html).not.toContain('rounded-full')
+    expect(html).not.toContain('badge')
   })
 
   it('says it in Korean around the server\'s reason', () => {
@@ -63,7 +63,7 @@ describe('the AI Chat header, when the model cannot be read', () => {
   it('shows the model\'s name and no reason when the read answered', () => {
     const html = render({ data: { model: 'gpt-6-luna', app_name: 'Kubeast', version: '0.7.8' } })
     expect(alertOf(html)).toBeNull()
-    expect(html).toMatch(/<span class="[^"]*rounded-full[^"]*">gpt-6-luna<\/span>/)
+    expect(html).toMatch(/<span class="[^"]*\bbadge\b[^"]*">gpt-6-luna<\/span>/)
   })
 })
 

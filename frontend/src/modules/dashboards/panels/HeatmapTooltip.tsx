@@ -24,7 +24,7 @@ export default function HeatmapTooltip({ at, grid, yHistogram, colorScale, lo, h
   const bars = heatColumnBars(grid.cells, at.c)
   const mark = heatScalePercent(v, lo, hi)
   return (
-    <div className="pointer-events-none absolute z-10 w-48 rounded border border-slate-700 bg-slate-900 p-2 text-xs text-ink shadow" style={{ top: Math.max(0, at.y - 8), ...(at.flip ? { right: `calc(100% - ${at.x}px + 12px)` } : { left: at.x + 12 }) }} data-testid="heatmap-tooltip">
+    <div className="pointer-events-none hovercard absolute z-10 w-48" style={{ top: Math.max(0, at.y - 8), ...(at.flip ? { right: `calc(100% - ${at.x}px + 12px)` } : { left: at.x + 12 }) }} data-testid="heatmap-tooltip">
       <p className="font-mono">{formatTime(grid.times[at.c] * 1000)}{v !== null && v !== undefined && v > 0 ? ` · ${rowLabel(at.r)} · ${cellText(v)}` : ''}</p>
       {yHistogram && (
         <ul className="mt-1 flex max-h-32 flex-col-reverse overflow-hidden" data-testid="heatmap-tooltip-histogram">

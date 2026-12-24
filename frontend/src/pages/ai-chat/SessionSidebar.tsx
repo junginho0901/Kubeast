@@ -104,7 +104,7 @@ export function SessionSidebar({
 }: Props) {
   return (
     <>
-      <div className="w-64 bg-slate-800 border-r border-slate-700 flex flex-col">
+      <div className="w-64 bg-slate-800 border-r border-hairline flex flex-col">
         <div className={`p-4 border-b border-slate-700 space-y-2 flex flex-col justify-center transition-all motion-reduce:transition-none ${
           isMultiSelectMode ? 'h-[160px]' : 'h-[100px]'
         }`}>
@@ -121,7 +121,7 @@ export function SessionSidebar({
           {sessionsList.length > 0 && (
             <button
               onClick={handleToggleMultiSelect}
-              className={`w-full justify-center ${isMultiSelectMode ? 'btn-row' : 'btn-row-danger'}`}
+              className={`w-full shrink-0 justify-center ${isMultiSelectMode ? 'btn-row' : 'btn-row-danger'}`}
             >
               {isMultiSelectMode ? (
                 <>
@@ -169,8 +169,8 @@ export function SessionSidebar({
             <div className="text-slate-400 text-sm text-center py-4">{t('aiChat.loading')}</div>
           ) : sessionsList.length > 0 ? (
             (() => {
-              // a card is as high as its title and message count (64 px), with 4 px between cards
-              const cardHeight = 64
+              // a card is as high as its title and message count (61 px), with 4 px between cards
+              const cardHeight = 61
               const rowHeight = cardHeight + 4
               const totalRows = sessionsList.length + 1 // 마지막 행: 로딩/더보기
               const overscan = 12
@@ -190,15 +190,22 @@ export function SessionSidebar({
                       key="__load_more__"
                       style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: rowHeight }}
                       className="flex items-center justify-center text-slate-400 text-xs"
-                      onClick={() => {
-                        if (!sessionsFetchingNextPage && sessionsHasNextPage) void fetchNextSessions()
-                      }}
                     >
-                      {sessionsFetchingNextPage
-                        ? t('aiChat.loadMoreLoading')
-                        : sessionsHasNextPage
-                          ? t('aiChat.loadMore')
-                          : t('aiChat.endOfHistory')}
+                      {sessionsHasNextPage ? (
+                        <button
+                          type="button"
+                          className="h-full w-full focus-visible:-outline-offset-2"
+                          onClick={() => {
+                            if (!sessionsFetchingNextPage) void fetchNextSessions()
+                          }}
+                        >
+                          {t(sessionsFetchingNextPage ? 'aiChat.loadMoreLoading' : 'aiChat.loadMore')}
+                        </button>
+                      ) : sessionsFetchingNextPage ? (
+                        t('aiChat.loadMoreLoading')
+                      ) : (
+                        t('aiChat.endOfHistory')
+                      )}
                     </div>,
                   )
                   continue
@@ -214,8 +221,8 @@ export function SessionSidebar({
                     style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: cardHeight }}
                     onClick={() => handleSelectSession(session.id)}
                     onContextMenu={(e) => handleContextMenu(session, e)}
-                    className={`group relative rounded-lg cursor-pointer transition-colors overflow-hidden ${
-                      isSelected ? 'bg-slate-700 text-ink border-l-2 border-primary-400' : 'hover:bg-slate-700/50 text-slate-300'
+                    className={`group relative list-row block cursor-pointer overflow-hidden p-0 ${
+                      isSelected ? 'box text-ink font-bold' : 'hover:bg-slate-700/50 text-slate-300'
                     }`}
                   >
                     {/* 다중 선택 모드일 때 체크박스 표시 */}
@@ -231,7 +238,7 @@ export function SessionSidebar({
                           type="checkbox"
                           checked={selectedSessionIds.has(session.id)}
                           onChange={() => {}}
-                          className="w-4 h-4 rounded-sm border-slate-500 cursor-pointer"
+                          className="w-4 h-4 cursor-pointer"
                         />
                       </div>
                     )}
@@ -246,7 +253,7 @@ export function SessionSidebar({
                           value={editingTitle}
                           maxLength={NAME_MAX}
                           onChange={(e) => setEditingTitle(e.target.value)}
-                          className="flex-1 px-2 py-1 text-sm bg-slate-900 border border-control rounded-lg text-ink min-w-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+                          className="field flex-1 min-w-0"
                           autoFocus
                           onKeyDown={(e) => {
                             if (e.key === 'Enter' && !isImeKey(e)) handleSaveEdit(session.id)
@@ -255,31 +262,34 @@ export function SessionSidebar({
                         />
                         <button
                           onClick={() => handleSaveEdit(session.id)}
-                          className="shrink-0 p-1 hover:bg-slate-600 rounded-lg"
+                          className="btn-icon shrink-0"
                           aria-label={t('common.save')}
                         >
                           <Check className="w-4 h-4 text-green-400" />
                         </button>
                         <button
                           onClick={handleCancelEdit}
-                          className="shrink-0 p-1 hover:bg-slate-600 rounded-lg"
+                          className="btn-icon shrink-0"
                           aria-label={t('common.cancel')}
                         >
                           <X className="w-4 h-4 text-red-400" />
                         </button>
                       </div>
                     ) : (
-                      <div className={`flex items-start gap-2 p-3 h-full ${isMultiSelectMode ? 'ml-6' : ''}`}>
+                      <button
+                        type="button"
+                        className={`flex w-full items-start gap-2 p-3 h-full rounded-lg text-left focus-visible:-outline-offset-2 ${isMultiSelectMode ? 'pl-9' : ''}`}
+                      >
                         <MessageSquare className="w-4 h-4 mt-0.5 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-sm font-medium truncate" title={session.title}>
+                        <span className="block flex-1 min-w-0">
+                          <span className="block text-sm font-medium truncate" title={session.title}>
                             {session.title}
-                          </div>
-                          <div className="text-xs mt-1 text-slate-400">
+                          </span>
+                          <span className="block text-xs mt-1 text-slate-400">
                             {t('aiChat.messageCount', { count: session.message_count })}
-                          </div>
-                        </div>
-                      </div>
+                          </span>
+                        </span>
+                      </button>
                     )}
                   </div>,
                 )
@@ -309,7 +319,7 @@ export function SessionSidebar({
             }}
           />
           <div
-            className="fixed z-50 bg-slate-700 border border-slate-600 rounded-lg shadow-lg py-1 min-w-[120px]"
+            className="menu fixed z-50 min-w-[120px]"
             style={{
               left: `${contextMenu.x}px`,
               top: `${contextMenu.y}px`,
@@ -325,7 +335,7 @@ export function SessionSidebar({
                       e.stopPropagation()
                       handleEditSession(session, e)
                     }}
-                    className="w-full px-4 py-2 text-left text-sm text-slate-200 hover:bg-slate-600 flex items-center gap-2"
+                    className="menu-item"
                   >
                     <Edit2 className="w-4 h-4" />
                     {t('aiChat.rename')}
@@ -336,7 +346,7 @@ export function SessionSidebar({
                       handleDeleteSession(contextMenu.sessionId, e)
                       handleCloseContextMenu()
                     }}
-                    className="w-full px-4 py-2 text-left text-sm text-red-200 hover:bg-slate-600 flex items-center gap-2"
+                    className="menu-item menu-item-danger"
                   >
                     <Trash2 className="w-4 h-4" />
                     {t('aiChat.delete')}

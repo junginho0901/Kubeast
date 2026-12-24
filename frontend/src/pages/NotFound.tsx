@@ -9,10 +9,10 @@ export default function NotFound() {
   const location = useLocation()
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center text-center px-6" data-testid="not-found">
-      <div className="rounded-xl bg-slate-800 border border-hairline p-4 mb-4">
+      <div className="card mb-4">
         <Compass className="w-8 h-8 text-slate-500" />
       </div>
-      <h1 className="text-[28px] leading-9 font-medium tracking-[-0.02em] text-ink">{t('notFound.title', { defaultValue: 'Page not found' })}</h1>
+      <h1 className="text-2xl font-medium tracking-[-0.02em] text-ink">{t('notFound.title', { defaultValue: 'Page not found' })}</h1>
       <p className="mt-2 max-w-md text-sm text-slate-400 [overflow-wrap:anywhere]">
         {t('notFound.body', { path: location.pathname, defaultValue: 'There is no screen at {{path}}.' })}
       </p>

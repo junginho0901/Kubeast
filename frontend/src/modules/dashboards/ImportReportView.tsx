@@ -8,7 +8,7 @@ import type { Finding, ImportReport } from './model'
 export default function ImportReportView({ report, renamedFrom, name }: { report: ImportReport; renamedFrom?: string; name?: string }) {
   const { t } = useTranslation()
   return (
-    <section aria-label={t('dashboards.import.report')} className="flex flex-col gap-3 rounded-xl border border-hairline bg-slate-800 p-4 text-sm" data-testid="import-report">
+    <section aria-label={t('dashboards.import.report')} className="card flex flex-col gap-3 p-4! text-sm" data-testid="import-report">
       <h2 className="text-base font-semibold text-ink">{t('dashboards.import.report')}</h2>
       <p className="text-slate-400" data-testid="import-report-summary">
         {t('dashboards.import.summary', { panels: report.panels, adjusted: report.adjusted.length, unsupported: report.unsupported.length, dropped: report.dropped.length, preserved: report.preserved.length })}
@@ -44,8 +44,8 @@ function Findings({ title, hint, items, testId }: { title: string; hint: string;
 function Paths({ title, hint, paths, testId, open }: { title: string; hint: string; paths: string[]; testId: string; open?: boolean }) {
   const { t } = useTranslation()
   return (
-    <details open={open || undefined} className="group" data-testid={testId}>
-      <summary className="min-h-6 w-fit cursor-pointer rounded-sm text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400">{title} ({paths.length})</summary>
+    <details open={open || undefined} className="disclosure px-3 open:pb-2" data-testid={testId}>
+      <summary className="-mx-3 text-ink">{title} ({paths.length})</summary>
       <p className="text-xs text-slate-400">{hint}</p>
       {paths.length === 0
         ? <p className="text-xs text-slate-400">{t('common.none', 'None')}</p>

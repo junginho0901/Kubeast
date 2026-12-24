@@ -23,6 +23,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => k
 vi.mock('./strings', () => ({}))
 vi.mock('./screenHooks', () => ({
   useAfter: () => false,
+  useBox: () => [{ current: null }, { width: 0, height: 0 }],
   useNearScreen: () => [{ current: null }, true],
   usePageVisible: () => true,
   useWidth: () => [{ current: null }, 800],

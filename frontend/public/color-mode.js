@@ -3,7 +3,14 @@
 // prefers-contrast: more gives High contrast, also when storage is blocked.
 try {
   var mode = localStorage.getItem('kubeast.colorMode')
-  if (mode === 'dark' || mode === 'light' || mode === 'hc') document.documentElement.dataset.colorMode = mode
+  // the modes with an accent of their own, as utils/colorMode.ts lists them
+  var accented = { carrot: ['light', 'carrot'], 'carrot-dark': ['dark', 'carrot'], green: ['light', 'green'], 'green-dark': ['dark', 'green'] }
+  if (Object.prototype.hasOwnProperty.call(accented, mode)) {
+    var root = document.documentElement.dataset
+    root.colorMode = accented[mode][0]
+    root.accent = accented[mode][1]
+    root.seedColorMode = accented[mode][0] + '-only'
+  } else if (mode === 'dark' || mode === 'light' || mode === 'hc') document.documentElement.dataset.colorMode = mode
   else if (mode === 'contrast') document.documentElement.dataset.colorMode = 'hc' // 0.8.4's name
   else if (mode !== 'default' && window.matchMedia('(prefers-contrast: more)').matches) document.documentElement.dataset.colorMode = 'hc'
 } catch (e) {

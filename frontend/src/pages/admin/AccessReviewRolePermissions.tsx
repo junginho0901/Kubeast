@@ -50,7 +50,7 @@ export function AccessReviewRolePermissions({ role }: { role: AccessReviewRoleRo
           testId="access-review-role-permissions"
           footer={<button type="button" onClick={close} className={modalButton.cancel}>{t('common.close', 'Close')}</button>}
         >
-          <div className="min-h-0 flex flex-col rounded-lg border border-hairline overflow-hidden">
+          <div className="editor-frame min-h-0 flex flex-col overflow-hidden">
             <div className="min-h-0 overflow-y-auto">
               <ul data-list="Role permissions" className="divide-y divide-hairline">
                 {shown.rows.map((permission, index) => (

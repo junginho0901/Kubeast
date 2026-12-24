@@ -20,8 +20,8 @@ export default function ZonesView({ conn, dir, setDir }: { conn: Connections; di
   return (
     <div className="flex flex-col gap-3" data-testid="app-map-zones" data-source={set.source}>
       {hubble ? (
-        <div className="flex items-center gap-2 text-sm" role="group" aria-label={t('dashboards.appMap.zones.direction')}>
-          {(['out', 'in'] as const).map((d) => <button key={d} type="button" className="btn-row" aria-pressed={dir === d} onClick={() => setDir(d)} data-testid={`app-map-zones-dir-${d}`}>{t(`dashboards.appMap.zones.dir.${d}`)}</button>)}
+        <div className="seg self-start" role="group" aria-label={t('dashboards.appMap.zones.direction')}>
+          {(['out', 'in'] as const).map((d) => <button key={d} type="button" aria-pressed={dir === d} onClick={() => setDir(d)} data-testid={`app-map-zones-dir-${d}`}>{t(`dashboards.appMap.zones.dir.${d}`)}</button>)}
         </div>
       ) : <p className="text-xs text-slate-400" data-testid="app-map-zones-nodir">{t('dashboards.appMap.zones.noDirection')}</p>}
       {zoneRefused && <p className="text-xs text-slate-400" data-testid="app-map-zones-refused">{t('dashboards.appMap.zones.nodesRefused')}</p>}
@@ -66,11 +66,11 @@ function Side({ zones }: { zones: ZoneBox[] }) {
     <g>
       {zones.map((z) => (
         <g key={`${z.x}|${z.name}`} data-testid="app-map-zone" data-zone={z.name}>
-          <rect x={z.x} y={z.y} width={WIDTH} height={z.h} rx={6} fill="none" stroke={tokenColor('neutral')} strokeDasharray="4 3" />
+          <rect x={z.x} y={z.y} width={WIDTH} height={z.h} rx={12} fill="none" stroke={tokenColor('neutral')} strokeDasharray="4 3" />
           <text x={z.x + 8} y={z.y + 14} fontSize={11} className="fill-slate-400">{z.name === '' ? t('dashboards.appMap.zones.zoneUnknown') : z.name}</text>
           {z.nodes.map((n) => (
             <g key={n.name} data-testid="app-map-zone-node">
-              <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={4} className="fill-slate-800" stroke={tokenColor('neutral')} />
+              <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={8} className="fill-slate-800" stroke={tokenColor('neutral')} />
               <text x={n.x + 6} y={n.y + 14} fontSize={10} className="fill-slate-400">{n.name === '' ? t('dashboards.appMap.zones.nodeUnknown') : n.name}</text>
               {n.pods.map((p) => <text key={p.key} x={p.x} y={p.y + 12} fontSize={10} className="fill-ink" data-testid="app-map-zone-pod">{p.label.length > 34 ? `${p.label.slice(0, 33)}…` : p.label}</text>)}
               {n.hiddenPods > 0 && <text x={n.x + 12} y={n.hiddenY + 12} fontSize={10} className="fill-slate-400">{t('dashboards.appMap.zones.morePods', { count: n.hiddenPods })}</text>}

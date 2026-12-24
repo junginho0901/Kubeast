@@ -52,7 +52,7 @@ function CandlestickBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, syncKe
   const seriesValues = useMemo(() => [{ values: series?.values ?? [] }], [series])
   const legendNums = useLegendNums(seriesValues, layout.calcs)
   const candles = legend.gone.has(0) ? [] : allCandles
-  const fieldColour = tokenColor(field.token)
+  const fieldColour = tokenColor(seriesField.token)
   const showVolume = look.mode !== 'candles' && candles.some((c) => c.volume !== undefined)
   const showCandles = look.mode !== 'volume'
   const prices = showCandles ? candles.flatMap((c) => [c.high, c.low]) : []

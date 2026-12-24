@@ -96,7 +96,7 @@ export default function ForbiddenBanner({ clusterKey }: { clusterKey: string }) 
     <div
       role="status"
       data-testid="forbidden-banner"
-      className="mb-4 flex items-start gap-3 rounded-lg border border-amber-700/50 bg-amber-900/20 px-4 py-3 text-sm text-amber-200"
+      className="callout mb-4 bg-amber-900/20 text-amber-200"
     >
       <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
       <div className="min-w-0 [overflow-wrap:anywhere]">

@@ -195,11 +195,11 @@ allowVolumeExpansion: true
   }, [])
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('storageclasses.title', 'StorageClasses')}</h1>
-          <p className="mt-2 text-slate-400">{tr('storageclasses.subtitle', 'Inspect and manage StorageClasses across the cluster.')}</p>
+          <p className="mt-1 text-sm text-slate-400">{tr('storageclasses.subtitle', 'Inspect and manage StorageClasses across the cluster.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
@@ -217,7 +217,7 @@ allowVolumeExpansion: true
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('storageclasses.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('storageclasses.refresh', 'Refresh')}
@@ -233,23 +233,23 @@ allowVolumeExpansion: true
         searchPlaceholder={tr('storageclasses.searchPlaceholder', 'Search StorageClasses by name, provisioner, reclaim policy, binding mode, parameter or mount option...')}
       />
 
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('storageclasses.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 shrink-0">
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('storageclasses.stats.total', 'Total')}</p>
+          <p className="stat-value">{cards.total}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('storageclasses.stats.default', 'Default')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.defaults}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('storageclasses.stats.default', 'Default')}</p>
+          <p className="stat-value">{cards.defaults}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('storageclasses.stats.expandable', 'Expandable')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.expandable}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('storageclasses.stats.expandable', 'Expandable')}</p>
+          <p className="stat-value">{cards.expandable}</p>
         </div>
-        <div className="px-4 py-2.5">
+        <div className="stat">
           {/* the longest label of the four: it takes a second line on a narrow screen instead of running past its card */}
           <p className="text-xs leading-4 break-words text-slate-400">{tr('storageclasses.stats.waitForFirstConsumer', 'WaitForFirstConsumer')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.waitForFirstConsumer}</p>
+          <p className="stat-value">{cards.waitForFirstConsumer}</p>
         </div>
       </div>
 

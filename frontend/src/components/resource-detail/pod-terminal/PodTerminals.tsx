@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { CheckCircle, ChevronDown, Terminal } from 'lucide-react'
+import { Check, ChevronDown, Terminal } from 'lucide-react'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import PodExecTerminal from '@/components/PodExecTerminal'
 import type { PodTerminalsState } from './usePodTerminals'
@@ -34,21 +34,21 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
         <button
           onClick={() => { setIsExecContainerOpen(!isExecContainerOpen); setIsExecShellOpen(false) }}
           aria-expanded={isExecContainerOpen}
-          className="h-8 max-w-full px-2.5 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors flex items-center gap-1.5 min-w-[120px] justify-between"
+          className="btn-row h-8 max-w-full min-w-[120px] justify-between"
         >
           <span className="text-xs font-medium truncate">{execSelectContainer || containerNames[0]}</span>
           <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform motion-reduce:transition-none ${isExecContainerOpen ? 'rotate-180' : ''}`} />
         </button>
         {isExecContainerOpen && (
-          <div className="absolute top-full left-0 mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50 max-h-[200px] overflow-y-auto">
+          <div className="menu absolute top-full left-0 mt-1 min-w-full w-max max-w-[min(24rem,90vw)] z-50 max-h-[200px] overflow-y-auto">
             {containerNames.map((n: string) => (
               <button
                 key={n}
                 onClick={() => { setExecSelectContainer(n); setIsExecContainerOpen(false) }}
-                className="w-full px-2.5 py-1.5 text-left text-xs text-ink hover:bg-slate-600 transition-colors flex items-center gap-1.5 first:rounded-t-lg last:rounded-b-lg"
+                className="menu-item px-2 py-1.5 text-xs"
               >
-                {(execSelectContainer || containerNames[0]) === n && <CheckCircle className="w-3 h-3 text-primary-400 shrink-0" />}
                 <span className={(execSelectContainer || containerNames[0]) === n ? 'font-medium' : ''}>{n}</span>
+                {(execSelectContainer || containerNames[0]) === n && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
               </button>
             ))}
           </div>
@@ -59,21 +59,21 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
         <button
           onClick={() => { setIsExecShellOpen(!isExecShellOpen); setIsExecContainerOpen(false) }}
           aria-expanded={isExecShellOpen}
-          className="h-8 max-w-full px-2.5 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors flex items-center gap-1.5 min-w-[90px] justify-between"
+          className="btn-row h-8 max-w-full min-w-[90px] justify-between"
         >
           <span className="text-xs font-medium">{execCommand}</span>
           <ChevronDown className={`w-3 h-3 text-slate-400 transition-transform motion-reduce:transition-none ${isExecShellOpen ? 'rotate-180' : ''}`} />
         </button>
         {isExecShellOpen && (
-          <div className="absolute top-full left-0 mt-1 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50">
+          <div className="menu absolute top-full left-0 mt-1 min-w-full z-50">
             {SHELLS.map((sh) => (
               <button
                 key={sh}
                 onClick={() => { setExecCommand(sh); setIsExecShellOpen(false) }}
-                className="w-full px-2.5 py-1.5 text-left text-xs text-ink hover:bg-slate-600 transition-colors flex items-center gap-1.5 first:rounded-t-lg last:rounded-b-lg"
+                className="menu-item px-2 py-1.5 text-xs"
               >
-                {execCommand === sh && <CheckCircle className="w-3 h-3 text-primary-400 shrink-0" />}
                 <span className={execCommand === sh ? 'font-medium' : ''}>{sh}</span>
+                {execCommand === sh && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
               </button>
             ))}
           </div>
@@ -113,7 +113,7 @@ export function PodTerminalWindow({ term, name, namespace }: { term: PodTerminal
     return (
       <ModalOverlay onClose={() => setAttachTarget(null)} label={tr('pod.attach.windowLabel', 'Attach {{name}}', { name })}>
         <div
-          className="bg-slate-800 border border-hairline rounded-xl w-full max-w-4xl h-[70vh] overflow-hidden"
+          className="dialog w-full max-w-4xl h-[70vh] overflow-hidden"
           onClick={(e) => e.stopPropagation()}
         >
           <PodExecTerminal
@@ -131,7 +131,7 @@ export function PodTerminalWindow({ term, name, namespace }: { term: PodTerminal
   return (
     <ModalOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
       <div
-        className="bg-slate-800 border border-hairline rounded-xl w-full max-w-4xl h-[70vh] overflow-hidden"
+        className="dialog w-full max-w-4xl h-[70vh] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <PodExecTerminal

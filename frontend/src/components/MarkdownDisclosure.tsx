@@ -41,7 +41,7 @@ export function MarkdownDetails({ children, open }: { children?: ReactNode; open
         <div className="min-h-0 overflow-hidden">
           {holdsResult && (
             <div className="mx-4 mt-2 flex justify-end">
-              <button type="button" className="btn-row px-2 py-0.5 text-[11px]" aria-pressed={wrapped} onClick={() => setWrapped((w) => !w)} data-testid="md-wrap-toggle">
+              <button type="button" className="btn-row min-h-[24px] px-2 py-0.5 text-[11px]" aria-pressed={wrapped} onClick={() => setWrapped((w) => !w)} data-testid="md-wrap-toggle">
                 {wrapped ? t('aiChat.toolResults.noWrap') : t('aiChat.toolResults.wrap')}
               </button>
             </div>

@@ -98,7 +98,7 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
       {deviceList.length > 0 ? (
         <InfoSection title="Devices">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[400px]">
+            <table className="w-full text-xs table-fixed min-w-[400px] max-sm:min-w-[800px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-1 w-[20%]">Name</Th>

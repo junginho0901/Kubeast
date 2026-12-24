@@ -51,11 +51,13 @@ function BarGaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsF
     const { percent: pct, fromMax, shownValue } = scaleFill(value, min, max)
     return { key: `${field.name}-${i}`, field, value, labels: frame.labels, shown, token, state, pct, fromMax, shownValue, min, max }
   })
-  const fill = (token: string, pct: number) => {
+  // only the value's end is rounded: the length stays the value's, and a value of 0 draws nothing
+  const fill = (token: string, pct: number, fromMax: boolean) => {
     const colour = lcd ? `repeating-linear-gradient(${vertical ? '0deg' : '90deg'}, ${tokenColor(token)} 0 6px, transparent 6px 8px)` : tokenColor(token)
-    return vertical ? { height: `${pct}%`, width: '100%', background: colour } : { width: `${pct}%`, height: '100%', background: colour }
+    const borderRadius = lcd ? undefined : vertical ? (fromMax ? '0 0 6px 6px' : '6px 6px 0 0') : (fromMax ? '6px 0 0 6px' : '0 6px 6px 0')
+    return vertical ? { height: `${pct}%`, width: '100%', background: colour, borderRadius } : { width: `${pct}%`, height: '100%', background: colour, borderRadius }
   }
-  const track = `relative overflow-hidden rounded-sm forced-colors:border forced-colors:border-solid ${unfilled ? 'bg-slate-700' : 'bg-transparent'}`
+  const track = `relative overflow-hidden rounded-md forced-colors:border forced-colors:border-solid ${unfilled ? 'bg-slate-700' : 'bg-transparent'}`
   const rowClass = vertical
     ? 'relative flex min-h-0 min-w-0 flex-1 flex-col items-center gap-1 text-xs'
     : layout.name === 'top'
@@ -72,7 +74,7 @@ function BarGaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsF
             {vertical && showValue && <span className="font-mono text-ink">{r.shown.text}</span>}
             {!vertical && name}
             <span aria-hidden className={`${track} ${vertical ? 'w-full flex-1' : 'h-full max-h-8 min-h-3'}`}>
-              <span className={`absolute forced-color-adjust-none ${vertical ? (r.fromMax ? 'left-0 top-0' : 'bottom-0 left-0') : (r.fromMax ? 'right-0 top-0' : 'left-0 top-0')}`} style={fill(r.token, r.pct)} data-mode={lcd ? 'lcd' : 'basic'} />
+              <span className={`absolute forced-color-adjust-none ${vertical ? (r.fromMax ? 'left-0 top-0' : 'bottom-0 left-0') : (r.fromMax ? 'right-0 top-0' : 'left-0 top-0')}`} style={fill(r.token, r.pct, r.fromMax)} data-mode={lcd ? 'lcd' : 'basic'} />
             </span>
             {!vertical && showValue && <span className="font-mono text-ink">{r.shown.text}</span>}
             {vertical && name}
@@ -92,7 +94,7 @@ function BarGaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsF
       <ul className={`flex shrink-0 gap-x-3 gap-y-0.5 overflow-auto text-xs text-slate-400 ${right ? 'max-w-[40%] flex-col' : 'flex-row flex-wrap'}`} data-testid="bargauge-legend" aria-label={t('dashboards.chart.legendLabel')}>
         {rows.map((r) => (
           <li key={r.key} className="flex min-w-0 items-center gap-1" data-testid="bargauge-legend-row">
-            <span aria-hidden className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: tokenColor(r.token) }} />
+            <span aria-hidden className="inline-block size-2 shrink-0 rounded-full" style={{ background: tokenColor(r.token) }} />
             <span className="truncate" title={r.field.name}>{r.field.name}</span>
           </li>
         ))}

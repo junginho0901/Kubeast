@@ -114,9 +114,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
           <InfoRow label={tr('crdInfo.group', 'Group')} value={describe?.group || '-'} />
           <InfoRow label={tr('crdInfo.scope', 'Scope')} value={
             describe?.scope ? (
-              <span className={`inline-flex px-2 py-0.5 rounded-sm text-xs font-medium ${
-                'bg-slate-700 text-slate-300'
-              }`}>
+              <span className="badge badge-neutral">
                 {describe.scope}
               </span>
             ) : '-'
@@ -129,7 +127,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
             <InfoRow label={tr('crdInfo.shortNames', 'Short names')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {shortNames.map((n: string) => (
-                  <span key={n} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono">{n}</span>
+                  <span key={n} data-detail-chip="" className="value-chip value-chip font-mono">{n}</span>
                 ))}
               </div>
             } />
@@ -138,7 +136,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
             <InfoRow label={tr('crdInfo.categories', 'Categories')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {categories.map((c: string) => (
-                  <span key={c} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono">{c}</span>
+                  <span key={c} data-detail-chip="" className="value-chip value-chip font-mono">{c}</span>
                 ))}
               </div>
             } />
@@ -147,7 +145,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
             <InfoRow label={tr('crdInfo.subresources', 'Subresources')} value={
               <div className="inline-flex flex-wrap gap-1">
                 {subresources.map((s) => (
-                  <span key={s} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono">{s}</span>
+                  <span key={s} data-detail-chip="" className="value-chip value-chip font-mono">{s}</span>
                 ))}
               </div>
             } />
@@ -180,17 +178,17 @@ export default function CRDInfo({ name, rawJson }: Props) {
         <InfoSection title={tr('crdInfo.versions', 'Versions')}>
           <div className="space-y-2">
             {versions.map((ver: any) => (
-              <div key={ver.name} data-detail-card="" className="border-b border-hairline py-3 space-y-1.5">
+              <div key={ver.name} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-1.5">
                 <div className="flex items-center gap-2">
                   <span className="text-sm font-medium text-ink">{ver.name}</span>
                   {ver.storage && (
-                    <span className="inline-flex px-2 py-0.5 rounded-sm text-xs font-medium bg-green-900/40 text-green-300"><Tx>Storage</Tx></span>
+                    <span className="badge badge-success"><Tx>Storage</Tx></span>
                   )}
                   {ver.served && (
-                    <span className="inline-flex px-2 py-0.5 rounded-sm text-xs font-medium bg-primary-900/40 text-primary-300"><Tx>Served</Tx></span>
+                    <span className="badge badge-info"><Tx>Served</Tx></span>
                   )}
                   {!ver.served && (
-                    <span className="inline-flex px-2 py-0.5 rounded-sm text-xs font-medium bg-slate-800 text-slate-400"><Tx>Not served</Tx></span>
+                    <span className="badge badge-neutral"><Tx>Not served</Tx></span>
                   )}
                 </div>
                 {/* describe.versions[].additionalPrinterColumns 는 backend 가 spec 의 원형을 그대로 forward 함 — verified */}
@@ -230,7 +228,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
         <InfoSection title={tr('crdInfo.storedVersions', 'Stored versions')}>
           <div className="inline-flex flex-wrap gap-1">
             {storedVersions.map((v: string) => (
-              <span key={v} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono">{v}</span>
+              <span key={v} data-detail-chip="" className="value-chip value-chip font-mono">{v}</span>
             ))}
           </div>
         </InfoSection>
@@ -263,7 +261,7 @@ export default function CRDInfo({ name, rawJson }: Props) {
                 placeholder={tr('crdInfo.searchInstances', 'Search instances...')}
                 value={instanceSearch}
                 onChange={(e) => setInstanceSearch(e.target.value)}
-                className="h-8 w-full px-3 bg-slate-800 border border-control rounded-lg text-sm text-ink placeholder-slate-500 focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+                className="field h-8 w-full"
               />
             </div>
           )}

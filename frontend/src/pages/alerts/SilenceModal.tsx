@@ -103,7 +103,7 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
             {rows.map((r, i) => (
               <div key={i} className="flex flex-wrap items-center gap-2" data-testid="silence-matcher">
                 <input value={r.name} onChange={(e) => set(i, { name: e.target.value })} placeholder="label"
-                  className="h-10 w-44 max-w-full rounded-lg border border-control bg-slate-900 px-3 font-mono text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" aria-label={tr('alertInbox.silence.label', 'Label')} />
+                  className="field h-9 w-44 max-w-full font-mono" aria-label={tr('alertInbox.silence.label', 'Label')} />
                 <CustomDropdown
                   className="w-20 font-mono"
                   placement="auto"
@@ -114,14 +114,14 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
                   options={OPS.map((op) => ({ value: op, label: op }))}
                 />
                 <input value={r.value} onChange={(e) => set(i, { value: e.target.value })}
-                  className="h-10 min-w-40 flex-1 rounded-lg border border-control bg-slate-900 px-3 font-mono text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" aria-label={tr('alertInbox.silence.value', 'Value')} />
-                <button type="button" onClick={() => setRows((all) => all.filter((_, j) => j !== i))} className="rounded-sm p-1.5 text-slate-400 hover:text-ink"
+                  className="field h-9 min-w-40 flex-1 font-mono" aria-label={tr('alertInbox.silence.value', 'Value')} />
+                <button type="button" onClick={() => setRows((all) => all.filter((_, j) => j !== i))} className="btn-icon"
                   aria-label={tr('alertInbox.silence.remove', 'Remove condition')}>
                   <X className="w-4 h-4" />
                 </button>
               </div>
             ))}
-            <button type="button" onClick={() => setRows((all) => [...all, { name: '', op: '=', value: '' }])} className="inline-flex items-center gap-1 text-xs text-primary-300 hover:underline">
+            <button type="button" onClick={() => setRows((all) => [...all, { name: '', op: '=', value: '' }])} className="inline-flex items-center gap-1 text-xs link-button min-h-6">
               <Plus className="w-3.5 h-3.5" /> {tr('alertInbox.silence.add', 'Add a condition')}
             </button>
             <p className="text-xs text-slate-500">{tr('alertInbox.silence.clusterNote', 'The condition for this cluster is added when it is made.')}</p>
@@ -129,16 +129,19 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
         </section>
 
         <div className="grid gap-3 md:grid-cols-[180px_1fr]">
-          <CustomDropdown
-            label={tr('alertInbox.silence.duration', 'Duration')}
-            value={duration}
-            onChange={setDuration}
-            options={hours.map((h) => ({ value: String(h), label: h < 24 ? tr('alertInbox.silence.hours', '{{n}} h', { n: h }) : tr('alertInbox.silence.days', '{{n}} d', { n: h / 24 }) }))}
-          />
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1" htmlFor="silence-comment">{tr('alertInbox.silence.comment', 'Why (required)')}</label>
+            <span className="field-label" aria-hidden>{tr('alertInbox.silence.duration', 'Duration')}</span>
+            <CustomDropdown
+              ariaLabel={tr('alertInbox.silence.duration', 'Duration')}
+              value={duration}
+              onChange={setDuration}
+              options={hours.map((h) => ({ value: String(h), label: h < 24 ? tr('alertInbox.silence.hours', '{{n}} h', { n: h }) : tr('alertInbox.silence.days', '{{n}} d', { n: h / 24 }) }))}
+            />
+          </div>
+          <div>
+            <label className="field-label" htmlFor="silence-comment">{tr('alertInbox.silence.comment', 'Why (required)')}</label>
             <input id="silence-comment" value={comment} onChange={(e) => setComment(e.target.value)} maxLength={500}
-              className="h-10 w-full rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500" data-testid="silence-comment" />
+              className="field h-9 w-full" data-testid="silence-comment" />
           </div>
         </div>
 

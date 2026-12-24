@@ -44,11 +44,22 @@ const walk = (d: string) => {
 }
 walk(dir)
 
-// every <table … min-w-[Npx] …> as file:line and its width
+// every <table … min-w-[Npx] …> as file:line and its width; a variant's own (max-sm:min-w-…) is read apart
 const tableMinWidths = () => files.flatMap((f) => read(f).split('\n').flatMap((line, i) => {
-  const m = line.match(/<table\b[^>]*\bmin-w-\[(\d+)px\]/)
+  const m = line.match(/<table\b[^>]*(?<![:\w-])min-w-\[(\d+)px\]/)
   return m ? [{ at: `${relative(dir, f)}:${i + 1}`, width: Number(m[1]) }] : []
 }))
+
+// a table's variant min-widths with the share of its first column, the name the drawer's reader goes by
+const variantMinWidths = () => files.flatMap((f) => {
+  const lines = read(f).split('\n')
+  return lines.flatMap((line, i) => [...(/<table\b/.test(line) ? line.matchAll(/([\w-]+):min-w-\[(\d+)px\]/g) : [])].map((m) => ({
+    at: `${relative(dir, f)}:${i + 1}`,
+    variant: m[1],
+    width: Number(m[2]),
+    share: Number(lines.slice(i + 1, i + 12).join('\n').match(/w-\[(\d+)%\]/)?.[1]) / 100,
+  })))
+})
 
 describe('drawer tables', () => {
   it('a section without horizontal inset is 682 px across', () => {
@@ -60,5 +71,13 @@ describe('drawer tables', () => {
     const tables = tableMinWidths()
     expect(tables.length, 'the drawer tables were found').toBeGreaterThan(40)
     expect(tables.filter((t) => t.width > box).map((t) => `${t.at} min-w-[${t.width}px]`)).toEqual([])
+  })
+
+  // Under 640 px the drawer is the screen and its box scrolls whatever the table's width, so a table may be wider
+  // there, to keep its name column readable (10rem). The limit above holds everywhere else.
+  it('a wider table only under 640 px, with a name column of 10rem or more', () => {
+    const wider = variantMinWidths()
+    expect(wider.length, 'the variant widths were found').toBeGreaterThan(0)
+    expect(wider.filter((t) => t.variant !== 'max-sm' || !(t.width * t.share >= 160))).toEqual([])
   })
 })

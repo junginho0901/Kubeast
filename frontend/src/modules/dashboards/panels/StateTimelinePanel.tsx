@@ -59,7 +59,7 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
                   return (
                     <span
                       key={j}
-                      className={`absolute flex items-center overflow-hidden whitespace-nowrap rounded-sm border border-solid px-1 text-ink forced-color-adjust-none ${look.align === 'center' ? 'justify-center' : look.align === 'right' ? 'justify-end' : ''}`}
+                      className={`absolute flex items-center overflow-hidden whitespace-nowrap rounded-md border border-solid px-1 text-ink forced-color-adjust-none ${look.align === 'center' ? 'justify-center' : look.align === 'right' ? 'justify-end' : ''}`}
                       style={{
                         cursor: linked ? 'pointer' : undefined,
                         left: `${((s.fromSec - fromMs / 1000) / range) * 100}%`,
@@ -98,7 +98,7 @@ function StateTimelineBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, sync
         <ul className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-slate-400" data-testid="state-legend">
           {legend.map((l) => (
             <li key={`${l.text}|${l.token}`} className="flex items-center gap-1">
-              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-sm forced-color-adjust-none" style={{ background: tokenColor(l.token) }} />
+              <span aria-hidden className="inline-block h-2 w-2 shrink-0 rounded-full forced-color-adjust-none" style={{ background: tokenColor(l.token) }} />
               <span className="truncate">{l.text}</span>
             </li>
           ))}

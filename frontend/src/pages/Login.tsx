@@ -11,6 +11,7 @@ import { LoginHero } from '@/components/login/LoginHero'
 import { LOGIN_WORDS } from '@/components/login/features'
 import { USER_NAME_MAX } from '@/utils/nameLimits'
 import { signUpRefusalText } from '@/utils/passwordRule'
+import BrandIcon from '@/components/BrandIcon'
 
 type Mode = 'login' | 'register'
 
@@ -150,8 +151,8 @@ export default function Login() {
 
   return (
     // overflow-clip: the hero's names come in from past the window's edges, without scroll bars.
-    // The navy ground is the brand's (the site has the same), not the console's grey slate.
-    <div data-color-mode="default" className="min-h-screen overflow-clip bg-[#020617]">
+    // The ground is the chosen mode's (ui-theme.css .seed-auth); the navy and its glows below are covered by it.
+    <div className="seed-auth min-h-screen overflow-clip bg-[#020617]">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.18),rgba(2,6,23,0))]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_bottom,rgba(34,211,238,0.12),rgba(2,6,23,0))]" />
@@ -168,7 +169,7 @@ export default function Login() {
 
             <div className="relative z-10 space-y-3">
               <h1 className="flex items-center gap-4 text-[clamp(2.25rem,4vw,3.75rem)] font-bold tracking-tight text-white">
-                <img src="/icon.svg" alt="" className="h-[1.1em] w-[1.1em]" data-testid="brand-logo" />
+                <BrandIcon className="h-[1.1em] w-[1.1em]" data-testid="brand-logo" />
                 Kubeast
               </h1>
             </div>
@@ -202,7 +203,7 @@ export default function Login() {
                     setRegistered(false)
                     setMode('login')
                   }}
-                  className="mt-6 rounded-full bg-primary-600 px-6 py-2.5 text-sm font-medium text-white hover:bg-primary-700"
+                  className="btn btn-primary mt-6"
                 >
                   {tr('login.registered.backToLogin', 'Back to sign in')}
                 </button>
@@ -227,7 +228,7 @@ export default function Login() {
                   <button
                     type="button"
                     onClick={() => setMode((m) => (m === 'login' ? 'register' : 'login'))}
-                    className="text-sm lg:text-base text-slate-300 hover:text-white"
+                    className="link-button inline-flex min-h-6 items-center text-sm lg:text-base text-slate-300"
                   >
                     {mode === 'login'
                       ? tr('login.form.switchToRegister', 'Create account')
@@ -243,7 +244,7 @@ export default function Login() {
               </p>
 
               {sessionEnded && mode === 'login' && (
-                <div className="mt-4 rounded-lg border border-amber-700/50 bg-amber-900/20 px-3 py-2 text-sm text-amber-100" role="status" data-testid="login-session-ended">
+                <div className="callout callout-warning mt-4 block" role="status" data-testid="login-session-ended">
                   {tr('login.sessionEnded', 'Your session ended: your account or access may have changed, or the session timed out. Sign in again.')}
                 </div>
               )}
@@ -251,7 +252,7 @@ export default function Login() {
               {ssoEnabled && mode === 'login' && (
                 <div className="mt-5 space-y-3">
                   {ssoError && (
-                    <div className="rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200" aria-live="polite" data-testid="sso-error">
+                    <div className="callout callout-critical block" aria-live="polite" data-testid="sso-error">
                       {SSO_ERROR_KEYS[ssoError]
                         ? tr(SSO_ERROR_KEYS[ssoError][0], SSO_ERROR_KEYS[ssoError][1])
                         : tr('login.errors.ssoFailed', 'Single sign-on failed. Please try again.')}
@@ -261,7 +262,7 @@ export default function Login() {
                   <a
                     href={`/api/v1/auth/oidc/login?next=${encodeURIComponent(redirectTo)}`}
                     data-testid="sso-login"
-                    className="flex w-full items-center justify-center gap-2 rounded-full bg-primary-600 px-4 py-2.5 lg:py-3 text-sm lg:text-base font-medium text-white hover:bg-primary-700"
+                    className="btn btn-primary flex w-full items-center justify-center gap-2"
                   >
                     <KeyRound className="h-4 w-4" />
                     {tr('login.sso.button', 'Continue with {{name}}', { name: oidc?.display_name || 'SSO' })}
@@ -280,14 +281,14 @@ export default function Login() {
               <form className="mt-5 space-y-3" onSubmit={handleSubmit}>
                 {mode === 'register' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    <label className="field-label">
                       {tr('login.form.name', 'Name')}
                     </label>
                     <input
                       value={name}
                       maxLength={USER_NAME_MAX}
                       onChange={(e) => setName(e.target.value)}
-                      className="login-field w-full rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-white placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                      className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
                       placeholder={tr('login.form.namePlaceholder', 'Jane Doe')}
                       autoComplete="name"
                     />
@@ -296,6 +297,8 @@ export default function Login() {
 
                 {mode === 'register' && (
                   <CustomDropdown
+                    // the corner of the fields around it
+                    className="[&>button]:rounded-lg!"
                     label={tr('login.form.team', 'Team')}
                     placeholder={tr('login.form.selectTeam', 'Select team')}
                     options={teamOptions.map((o) => ({ value: o.name, label: o.name }))}
@@ -305,13 +308,13 @@ export default function Login() {
                 )}
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
+                  <label className="field-label">
                     {tr('login.form.email', 'Email')}
                   </label>
                   <input
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="login-field w-full rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-white placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                    className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
                     placeholder="user@example.com"
                     autoComplete="email"
                     inputMode="email"
@@ -319,7 +322,7 @@ export default function Login() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
+                  <label className="field-label">
                     {tr('login.form.password', 'Password')}
                   </label>
                   <input
@@ -329,7 +332,7 @@ export default function Login() {
                       setPassword(e.target.value)
                       setFormError(null)
                     }}
-                    className="login-field w-full rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-white placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                    className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
                     placeholder="••••••••"
                     autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
                   />
@@ -337,7 +340,7 @@ export default function Login() {
 
                 {mode === 'register' && (
                   <div>
-                    <label className="block text-xs font-semibold text-slate-400 mb-1">
+                    <label className="field-label">
                       {tr('login.form.confirmPassword', 'Confirm password')}
                     </label>
                     <input
@@ -347,7 +350,7 @@ export default function Login() {
                         setConfirmPassword(e.target.value)
                         setFormError(null)
                       }}
-                      className="login-field w-full rounded-lg border border-slate-700 bg-slate-950/40 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-white placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
+                      className="login-field w-full rounded-lg border border-slate-700 px-3 py-2 lg:py-2.5 text-sm lg:text-base text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-600"
                       placeholder="••••••••"
                       autoComplete="new-password"
                     />
@@ -355,7 +358,7 @@ export default function Login() {
                 )}
 
                 {(formError || loginMutation.isError || registerMutation.isError) && (
-                  <div className="rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200" aria-live="polite">
+                  <div className="callout callout-critical block" aria-live="polite">
                     {formError ??
                       (mode === 'login'
                         ? (String((loginMutation.error as { response?: { data?: { detail?: string } } } | null)?.response?.data?.detail ?? '').startsWith('Sign-in token too large')
@@ -378,7 +381,7 @@ export default function Login() {
                   !password ||
                   (mode === 'register' && (!confirmPassword || password !== confirmPassword))
                 }
-                className="w-full rounded-full bg-primary-600 px-4 py-2.5 lg:py-3 text-sm lg:text-base font-medium text-white hover:bg-primary-700 disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn btn-primary w-full"
               >
                 {isBusy
                   ? tr('login.form.processing', 'Processing...')

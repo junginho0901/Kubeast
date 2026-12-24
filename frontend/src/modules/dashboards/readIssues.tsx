@@ -28,7 +28,7 @@ export function ReadIssuesBar({ store, cluster }: { store: PanelShownStore; clus
   if (!common) return null
   const retry = () => void queryClient.refetchQueries(retryFilters(cluster))
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-lg border border-hairline bg-slate-800 px-3 py-2" data-testid="dashboard-read-issue">
+    <div className="callout flex-wrap items-center" data-testid="dashboard-read-issue">
       <CircleAlert aria-hidden className="h-4 w-4 shrink-0 text-notice-text-failed" />
       <p role="alert" className="min-w-0 flex-1 text-xs text-notice-text-failed [overflow-wrap:anywhere]">{t('dashboards.issue.head', { count: common.panels, reason: common.reason })}</p>
       <button type="button" className="btn btn-secondary" disabled={left > 0} onClick={retry} data-testid="dashboard-read-retry">

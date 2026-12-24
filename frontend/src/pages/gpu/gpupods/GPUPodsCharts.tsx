@@ -80,7 +80,7 @@ export function GPUPodsCharts({
                     <span className="text-slate-300">{status}</span>
                     <span className="text-xs text-slate-400">{count} ({pct}%)</span>
                   </div>
-                  <div className="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="progress w-full h-2">
                     <div
                       className={`h-full rounded-full ${gpuPodStatusBar(status, 'bg-slate-500')}`}
                       style={{ width: `${pct}%` }}

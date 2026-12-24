@@ -133,7 +133,7 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
   return (
     <li
       ref={ref}
-      className={`relative flex min-h-0 min-w-0 overflow-hidden rounded-lg px-2 pt-1 ${sideBySide ? 'flex-row items-center gap-2' : 'flex-col'}`}
+      className={`relative flex min-h-0 min-w-0 overflow-hidden rounded-xl px-2 pt-1 ${sideBySide ? 'flex-row items-center gap-2' : 'flex-col'}`}
       data-layout={sideBySide ? 'wide' : 'stacked'}
       style={tinted ? { background: `color-mix(in srgb, ${tokenColor(token)} 22%, transparent)` } : undefined}
       data-testid="stat-value"
@@ -165,7 +165,7 @@ function StatTile({ name, hover, shown, change, changeMode, wide, alignLeft, cen
 
 const H = 30
 
-export function Sparkline({ values, token, widthPx }: { values: (number | null)[]; token: string; widthPx: number }) {
+export function Sparkline({ values, token, widthPx, className = 'absolute inset-x-0 bottom-0 h-[45%] min-h-4 w-full' }: { values: (number | null)[]; token: string; widthPx: number; className?: string }) {
   const real = sparkPoints(values, widthPx)
   if (real.length < 2) return null
   const lo = Math.min(...real.map((p) => p[1]))
@@ -182,7 +182,7 @@ export function Sparkline({ values, token, widthPx }: { values: (number | null)[
   })
   const x = (point: string) => point.slice(0, point.indexOf(','))
   return (
-    <svg aria-hidden viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className="pointer-events-none absolute inset-x-0 bottom-0 h-[45%] min-h-4 w-full" data-testid="stat-sparkline">
+    <svg aria-hidden viewBox={`0 0 100 ${H}`} preserveAspectRatio="none" className={`pointer-events-none ${className}`} data-testid="stat-sparkline">
       {parts.map((p, n) => (
         <g key={n}>
           <polygon points={`${x(p[0])},${H} ${p.join(' ')} ${x(p[p.length - 1])},${H}`} stroke="none" style={{ fill: `color-mix(in srgb, ${color} 12%, transparent)` }} />

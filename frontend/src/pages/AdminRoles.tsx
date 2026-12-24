@@ -211,11 +211,11 @@ export default function AdminRoles() {
   const nameTaken = isModalOpen && !editingRole?.is_system ? takenRoleName(formName, roles, editingRole) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminRoles.title', 'Role Management')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('adminRoles.subtitle', 'Create custom roles with fine-grained permissions')}
           </p>
         </div>
@@ -230,15 +230,15 @@ export default function AdminRoles() {
       </div>
 
       {deleteError && (
-        <div className="shrink-0 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200" role="alert" data-testid="admin-roles-delete-error">
+        <div className="callout callout-critical shrink-0 block" role="alert" data-testid="admin-roles-delete-error">
           {deleteError}
         </div>
       )}
 
       <RefreshFailure failure={roles.length ? failureOf(rolesError, rolesErrorAt) : null} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+      <div className="search-field shrink-0">
+        <Search />
         <input
           type="text"
           value={search}
@@ -246,14 +246,14 @@ export default function AdminRoles() {
           placeholder={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission...')}
           aria-label={tr('adminRoles.searchPlaceholder', 'Search roles by name, description or permission...')}
           data-testid="roles-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field"
         />
       </div>
 
       {isLoading ? (
         <div className="text-slate-400 text-sm">{tr('adminRoles.loading', 'Loading...')}</div>
       ) : (
-        <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-700 bg-slate-800 overflow-hidden">
+        <div ref={containerRef} className="card flex-1 min-h-0 flex flex-col overflow-hidden">
           <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
           <table className="w-full text-sm" data-testid="roles-table">
             <thead ref={theadRef} className="bg-slate-800 text-slate-400">
@@ -271,18 +271,18 @@ export default function AdminRoles() {
                   ? allUsers.filter((u) => u.role?.id === role.id).length
                   : null
                 return (
-                <tr key={role.id} data-testid={`role-row-${role.name}`} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700 text-slate-200">
+                <tr key={role.id} data-testid={`role-row-${role.name}`} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline text-slate-200">
                   <td className="px-4 py-3 font-medium">
                     <button
                       type="button"
                       onClick={() => setUsersRole(role)}
                       disabled={!canListUsers}
-                      className="inline-flex items-center gap-2 text-left hover:text-primary-300 hover:underline disabled:cursor-default disabled:hover:text-slate-200 disabled:hover:no-underline"
+                      className="inline-flex items-center gap-2 text-left link-button text-slate-200 disabled:no-underline"
                       title={canListUsers ? tr('adminRoles.viewUsers', 'View users with this role') : ''}
                     >
                       <span>{role.name}</span>
                       {memberCount !== null && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-slate-700/50 px-2 py-0.5 text-[10px] font-normal text-slate-400">
+                        <span className="badge badge-neutral gap-1">
                           <Users className="w-3 h-3" />
                           {memberCount}
                         </span>
@@ -291,7 +291,7 @@ export default function AdminRoles() {
                     {role.same_group_as && (
                       <span
                         data-testid="role-same-group"
-                        className="ml-2 inline-block rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-normal text-amber-300"
+                        className="badge badge-warning ml-2"
                         title={tr('adminRoles.sameGroupNote', 'Its name differs from role "{{role}}" only in letter case, spaces or punctuation, so it is not given on a cluster any more. A grant it already has acts as no role group where the other is a built-in role. Rename it.', { role: role.same_group_as })}
                       >
                         {tr('adminRoles.sameGroupHint', 'not grantable: same name as {{role}} apart from letter case or spaces', { role: role.same_group_as })}
@@ -306,13 +306,13 @@ export default function AdminRoles() {
                       {role.permissions.slice(0, 5).map((p) => (
                         <span
                           key={p}
-                          className="inline-block rounded-sm bg-slate-700/60 px-1.5 py-0.5 text-[11px] text-slate-300"
+                          className="badge badge-neutral"
                         >
                           {p}
                         </span>
                       ))}
                       {role.permissions.length > 5 && (
-                        <span className="inline-block rounded-sm bg-slate-700/60 px-1.5 py-0.5 text-[11px] text-slate-400">
+                        <span className="badge badge-neutral">
                           +{role.permissions.length - 5}
                         </span>
                       )}
@@ -323,7 +323,7 @@ export default function AdminRoles() {
                   </td>
                   <td className="px-4 py-3">
                     {role.is_system ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-primary-500/15 px-2 py-0.5 text-[10px] font-medium text-primary-400 border border-primary-500/20">
+                      <span className="badge badge-info gap-1">
                         <Shield className="w-2.5 h-2.5" /> {tr('adminRoles.system', 'System')}
                       </span>
                     ) : (
@@ -335,7 +335,7 @@ export default function AdminRoles() {
                       <button
                         data-testid={`role-edit-${role.name}`}
                         onClick={() => openEdit(role)}
-                        className="rounded-sm p-1.5 text-slate-500 hover:text-primary-400 hover:bg-primary-950/30 transition-colors"
+                        className="btn-icon"
                         title={tr('adminRoles.edit', 'Edit')}
                       >
                         <Pencil className="w-3.5 h-3.5" />
@@ -353,7 +353,7 @@ export default function AdminRoles() {
                             if (ok) deleteMutation.mutate({ id: role.id, name: role.name })
                           }}
                           disabled={deleteMutation.isPending}
-                          className="rounded-sm p-1.5 text-slate-500 hover:text-red-400 hover:bg-red-950/30 transition-colors"
+                          className="btn-icon hover:text-red-400"
                           title={tr('adminRoles.delete', 'Delete')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -378,7 +378,7 @@ export default function AdminRoles() {
       {usersRole && (
         <ModalOverlay onClose={() => setUsersRole(null)}>
           <div
-            className="w-full max-w-2xl rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl max-h-[80vh] flex flex-col"
+            className="dialog w-full max-w-2xl p-6 max-h-[80vh] flex flex-col"
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
@@ -389,7 +389,7 @@ export default function AdminRoles() {
                   <Users className="h-5 w-5 text-slate-400" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-semibold text-ink break-all">{usersRole.name}</h2>
+                  <h2 className="dialog-title break-all">{usersRole.name}</h2>
                   <p className="text-sm text-slate-400">
                     {tr('adminRoles.usersWithRole', 'Users with this global (account-level) role')}
                     <span className="ml-2 text-slate-500">({roleMembers.length})</span>
@@ -405,20 +405,20 @@ export default function AdminRoles() {
               <button
                 type="button"
                 onClick={() => setUsersRole(null)}
-                className="rounded-sm p-1.5 text-slate-400 hover:text-ink hover:bg-slate-800 hit-area-40"
+                className="btn-icon hit-area-40"
                 aria-label={tr('common.close', 'Close')}
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-auto rounded-lg border border-hairline">
+            <div className="flex-1 min-h-0 overflow-auto">
               {roleMembers.length === 0 ? (
                 <div className="p-8 text-center text-sm text-slate-500">
                   {tr('adminRoles.noUsers', 'No users assigned to this role.')}
                 </div>
               ) : (
-                <table className="w-full text-sm">
+                <table className="w-full text-sm [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
                   <thead className="bg-slate-800 sticky top-0 text-slate-400">
                     <tr className="text-left">
                       <th className="px-3 py-2.5">{tr('adminRoles.col.userName', 'Name')}</th>
@@ -428,7 +428,7 @@ export default function AdminRoles() {
                   </thead>
                   <tbody>
                     {roleMembers.map((u) => (
-                      <tr key={u.id} className="border-t border-slate-700 text-slate-200">
+                      <tr key={u.id} className="border-t border-hairline text-slate-200">
                         <td className="px-3 py-2.5">{u.name}</td>
                         <td className="px-3 py-2.5 text-slate-400">{u.email ?? '-'}</td>
                         <td className="px-3 py-2.5 text-slate-500">{u.team ?? '-'}</td>
@@ -443,7 +443,7 @@ export default function AdminRoles() {
               <button
                 type="button"
                 onClick={() => setUsersRole(null)}
-                className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                className={modalButton.cancel}
               >
                 {tr('adminRoles.closeUsers', 'Close')}
               </button>
@@ -489,7 +489,7 @@ export default function AdminRoles() {
             {/* Form fields */}
             <div className="grid grid-cols-2 gap-4 mb-5">
               <div>
-                <label htmlFor={nameId} className="block text-xs font-semibold text-slate-400 mb-1">
+                <label htmlFor={nameId} className="field-label">
                   {tr('adminRoles.form.name', 'Role name')}
                 </label>
                 <input
@@ -504,7 +504,7 @@ export default function AdminRoles() {
                   aria-invalid={nameProblem ? true : undefined}
                   aria-describedby={nameProblem ? nameProblemId : undefined}
                   disabled={editingRole?.is_system}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
+                  className="field w-full"
                   placeholder={tr('adminRoles.form.namePh', 'e.g. InfraManager')}
                 />
                 {nameProblem && (
@@ -521,13 +521,13 @@ export default function AdminRoles() {
                 )}
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="field-label">
                   {tr('adminRoles.form.desc', 'Description')}
                 </label>
                 <input
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
-                  className="w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400"
+                  className="field w-full"
                   placeholder={tr('adminRoles.form.descPh', 'e.g. Infrastructure team lead')}
                 />
               </div>
@@ -591,7 +591,7 @@ export default function AdminRoles() {
                           checked={formPerms.has(p.key)}
                           onChange={() => togglePerm(p.key)}
                           disabled={editingRole?.is_system}
-                          className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-500 focus:ring-primary-400 focus:ring-offset-0 disabled:opacity-50"
+                          className="h-4 w-4 disabled:opacity-50"
                         />
                         <div className="flex-1 min-w-0">
                           <span className="text-xs font-mono text-slate-300 group-hover:text-ink transition-colors break-all">
@@ -608,7 +608,7 @@ export default function AdminRoles() {
 
             {/* Error */}
             {formError && (
-              <div className="mt-4 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200">
+              <div className="callout callout-critical mt-4 block">
                 {formError}
               </div>
             )}

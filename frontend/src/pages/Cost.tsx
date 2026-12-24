@@ -215,18 +215,17 @@ export default function Cost() {
       aria-selected={aggregate === value}
       data-testid={`cost-aggregate-${value}`}
       onClick={() => setAggregate(value)}
-      className={`h-8 px-3 text-sm rounded-md transition-colors ${aggregate === value ? 'bg-primary-600 text-white' : 'text-slate-400 hover:text-ink hover:bg-slate-800'}`}
     >
       {label}
     </button>
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('cost.title', 'Cost')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('cost.subtitle', "What each namespace or workload cost over the window, as OpenCost allocates it from the cluster's Prometheus. Prices come from the cloud provider's price list, or OpenCost's default on-prem prices.")}
           </p>
         </div>
@@ -235,7 +234,7 @@ export default function Cost() {
           onClick={handleRefresh}
           disabled={isRefreshing}
           title={tr('cost.refreshTitle', 'Force refresh')}
-          className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {tr('cost.refresh', 'Refresh')}
@@ -267,7 +266,7 @@ export default function Cost() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="flex items-center gap-1 rounded-lg bg-slate-800/60 p-1" role="tablist">
+            <div className="seg" role="tablist">
               {tab('namespace', tr('cost.aggregate.namespace', 'By namespace'))}
               {tab('controller', tr('cost.aggregate.controller', 'By workload'))}
             </div>
@@ -292,15 +291,15 @@ export default function Cost() {
           </div>
 
           <div className="shrink-0">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <div className="search-field">
+              <Search />
               <input
                 type="text"
                 placeholder={tr('cost.searchPlaceholder', 'Search by name, namespace or kind...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 data-testid="cost-search"
-                className="h-12 w-full pl-10 pr-4 bg-slate-900 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="field"
               />
             </div>
           </div>
@@ -313,7 +312,7 @@ export default function Cost() {
               ['pv', tr('cost.stats.pv', 'Storage (PV)'), totals?.pv_cost],
               ['network', tr('cost.stats.network', 'Network'), totals?.network_cost],
             ] as [string, string, number | undefined][]).map(([key, label, value]) => (
-              <div key={key} className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+              <div key={key} className="tile px-4 py-3">
                 <p className="text-[11px] sm:text-xs leading-4 whitespace-nowrap text-slate-400">{label}</p>
                 <p className="text-lg text-ink font-semibold mt-1 whitespace-nowrap" data-testid={`cost-${key}`}>{totals ? money(value) : '-'}</p>
               </div>

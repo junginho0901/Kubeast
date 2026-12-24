@@ -12,7 +12,7 @@ import { issueDetail, issueOpens, issuesRows } from './issuesList'
 import { SelfNote } from './selfRead'
 import { listEvery, readState, useTell } from './selfState'
 
-const TONE: Record<string, string> = { critical: 'text-notice-text-failed', warning: 'text-notice-text-warning', info: 'text-slate-400' }
+const TONE: Record<string, string> = { critical: 'badge-error', warning: 'badge-warning', info: 'badge-neutral' }
 
 // A checks list panel: the console's issue check of the panel's cluster (failing pods, workloads below their replicas,
 // unhealthy nodes, unbound claims, Warning events), the worst first, at most maxItems. One read of /cluster/issues as the
@@ -67,10 +67,10 @@ export default function IssuesPanel({ panel, cluster, active = false, live, writ
       <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-auto text-xs">
         {shown.rows.map((i) => (
           <li key={i.id} className="grid min-h-8 grid-cols-[4.5rem_minmax(0,1fr)_auto] items-center gap-2 px-1 py-1" data-testid="issues-row" data-severity={i.severity} data-kind={i.kind}>
-            <span className={`font-medium ${TONE[i.severity] ?? 'text-slate-400'}`}>{t(`dashboards.lists.issues.severity.${i.severity}`)}</span>
+            <span className={`badge justify-self-start ${TONE[i.severity] ?? 'badge-neutral'}`}>{t(`dashboards.lists.issues.severity.${i.severity}`)}</span>
             <span className="min-w-0 truncate text-ink" title={issueDetail(i)}>
               {opens && issueOpens(i)
-                ? <button type="button" className="text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="issues-open" onClick={() => open({ kind: i.kind, name: i.name, namespace: i.namespace, apiVersion: i.api_version })}>{i.kind}/{i.name}</button>
+                ? <button type="button" className="link-button" data-testid="issues-open" onClick={() => open({ kind: i.kind, name: i.name, namespace: i.namespace, apiVersion: i.api_version })}>{i.kind}/{i.name}</button>
                 : <span>{i.kind}/{i.name}</span>}
               {i.namespace && <span className="text-slate-400"> ({i.namespace})</span>}
               <span className="text-slate-400"> · {issueDetail(i)}</span>

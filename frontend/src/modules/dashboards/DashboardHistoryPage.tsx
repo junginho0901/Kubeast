@@ -87,8 +87,8 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
   }
 
   return (
-    <div className="mx-auto flex max-w-[1400px] flex-col gap-4 p-6" data-testid="dashboard-history">
-      <Link to={view} className="w-fit rounded-sm text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400" data-testid="history-back">
+    <div className="mx-auto flex max-w-[1400px] flex-col gap-4" data-testid="dashboard-history">
+      <Link to={view} className="link-button w-fit text-xs" data-testid="history-back">
         {t('dashboards.edit.backToDashboard')}
       </Link>
       <div className="page-head items-center">
@@ -105,7 +105,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
               {t('dashboards.templates.back')}
             </button>
           )}
-          <button type="button" onClick={onRefresh} disabled={refreshing} className="btn btn-primary flex items-center gap-2 disabled:opacity-50" data-testid="history-refresh">
+          <button type="button" onClick={onRefresh} disabled={refreshing} className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" data-testid="history-refresh">
             <RefreshCw aria-hidden className={`h-4 w-4 ${refreshing ? 'animate-spin motion-reduce:animate-none' : ''}`} />
             {t('dashboards.view.refresh')}
           </button>
@@ -126,7 +126,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
           {status === 404 ? t('dashboards.error.notFound') : status === 403 ? t('dashboards.error.refused', { reason: errorText(error) }) : t('dashboards.error.failed', { reason: errorText(error) })}
         </p>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-800">
+        <div className="card overflow-x-auto p-0!">
           <table className="w-full text-sm" data-list-bounded="" data-testid="history-table">
             <caption className="sr-only">{t('dashboards.history.caption')}</caption>
             <thead className="text-slate-400">
@@ -204,7 +204,7 @@ export function VersionView({ version, current, answer, error, loading, onClose 
   const json = t('dashboards.history.json', { version })
   const cell = 'px-3 py-2 align-top font-mono [overflow-wrap:anywhere]'
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3 rounded-xl border border-slate-700 bg-slate-800 p-4" data-testid="history-version" data-version={version}>
+    <section aria-labelledby={headingId} className="card flex flex-col gap-3 p-4!" data-testid="history-version" data-version={version}>
       <div className="flex items-center justify-between gap-2">
         <h2 id={headingId} className="text-lg font-semibold text-ink">{t('dashboards.history.shown', { version })}</h2>
         <button type="button" className="btn-row" onClick={onClose} data-testid="history-version-close">{t('dashboards.history.close')}</button>
@@ -221,7 +221,7 @@ export function VersionView({ version, current, answer, error, loading, onClose 
           {diff.total === 0 ? (
             <p className="text-sm text-slate-400" data-testid="history-diff-same">{t('dashboards.history.same')}</p>
           ) : (
-            <div className="overflow-x-auto rounded-lg border border-slate-700">
+            <div className="editor-frame overflow-x-auto">
               <table className="w-full text-xs" data-list-bounded="" data-testid="history-diff">
                 <caption className="sr-only">{t('dashboards.history.diffCaption', { version })}</caption>
                 <thead className="text-slate-400">
@@ -249,7 +249,7 @@ export function VersionView({ version, current, answer, error, loading, onClose 
           )}
           {diff.total > diff.rows.length && <p className="text-xs text-slate-400" data-testid="history-diff-more">{t('dashboards.history.diffMore', { count: diff.total - diff.rows.length })}</p>}
           <h3 className="text-sm font-medium text-slate-100">{json}</h3>
-          <pre tabIndex={0} aria-label={json} className="max-h-96 overflow-auto rounded-lg border border-hairline bg-slate-900 p-3 font-mono text-xs text-slate-100" data-testid="history-version-json">
+          <pre tabIndex={0} aria-label={json} className="editor-frame max-h-96 overflow-auto bg-slate-900 p-3 font-mono text-xs text-slate-100" data-testid="history-version-json">
             {JSON.stringify(answer.dashboard, null, 2)}
           </pre>
         </>
@@ -305,7 +305,7 @@ function RestoreDialog({ id, version, next, keeps, onDone, onClose }: { id: stri
           maxLength={MAX_MESSAGE}
           onChange={(e) => setMessage(e.target.value)}
           placeholder={t('dashboards.history.defaultNote', { version })}
-          className="h-8 w-full rounded-lg border border-control bg-slate-700 px-2.5 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="field h-8 w-full text-xs"
           data-testid="history-restore-message"
         />
       </label>
@@ -351,7 +351,7 @@ function BackDialog({ id, template, current, onDone, onClose }: { id: string; te
           maxLength={MAX_MESSAGE}
           onChange={(e) => setMessage(e.target.value)}
           placeholder={t('dashboards.templates.backNote', { template: template.title })}
-          className="h-8 w-full rounded-lg border border-control bg-slate-700 px-2.5 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500"
+          className="field h-8 w-full text-xs"
           data-testid="history-back-message"
         />
       </label>

@@ -5,10 +5,10 @@ import type { TFunction } from 'i18next'
 
 import type { FieldProblem } from './draft'
 
-export const inputClass = 'h-8 w-full min-w-0 rounded-lg border border-control bg-slate-700 px-2.5 text-xs text-ink placeholder-slate-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 aria-invalid:border-red-500 disabled:opacity-60'
-export const areaClass = 'w-full min-w-0 rounded-lg border border-control bg-slate-700 px-2.5 py-1.5 font-mono text-xs text-ink placeholder-slate-400 focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-500 aria-invalid:border-red-500'
+export const inputClass = 'field h-8 w-full min-w-0 text-xs'
+export const areaClass = 'field w-full min-w-0 py-1.5 font-mono text-xs'
 // a small icon button: a 24 × 24 target
-export const iconButtonClass = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 disabled:opacity-40'
+export const iconButtonClass = 'btn-icon h-[24px] w-[24px]'
 
 /** The service's limits on tags: how many, and how long each is. */
 export const TAGS_MAX = 20

@@ -302,7 +302,7 @@ export default function PolicyReports() {
       aria-selected={tab === value}
       data-testid={`policy-reports-tab-${value}`}
       onClick={() => setTab(value)}
-      className={`h-8 px-3 text-sm rounded-md transition-colors ${tab === value ? 'bg-slate-700 text-ink ring-1 ring-inset ring-primary-400' :'text-slate-400 hover:text-ink hover:bg-slate-800'}`}
+      
     >
       {label}
     </button>
@@ -327,7 +327,7 @@ export default function PolicyReports() {
   )
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('policyReports.title', 'Policy Reports')}</h1>
@@ -340,7 +340,7 @@ export default function PolicyReports() {
           onClick={handleRefresh}
           disabled={isRefreshing}
           title={tr('policyReports.refreshTitle', 'Force refresh')}
-          className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
         >
           <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
           {tr('policyReports.refresh', 'Refresh')}
@@ -369,7 +369,7 @@ export default function PolicyReports() {
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-3 shrink-0">
-            <div className="flex flex-wrap items-center gap-1 rounded-lg bg-slate-800/60 p-1" role="tablist">
+            <div className="seg" role="tablist">
               {tabButton('policies', tr('policyReports.tabs.policies', 'By policy'))}
               {tabButton('namespaces', tr('policyReports.tabs.namespaces', 'By namespace'))}
               {tabButton('results', tr('policyReports.tabs.results', 'Results'))}
@@ -389,7 +389,7 @@ export default function PolicyReports() {
                   testId="policy-reports-result"
                   value={resultFilter}
                   onChange={(v) => setResultFilter(v as ResultFilter)}
-                  className="w-44"
+                  className="w-[11rem]"
                   options={(['problems', 'fail', 'warn', 'error', 'pass', 'skip', 'all'] as ResultFilter[]).map((v) => ({ value: v, label: v === 'problems' ? tr('policyReports.resultFilter.problems', 'Fail · Warn · Error') : v === 'all' ? tr('policyReports.resultFilter.all', 'All results') : resultLabel(v), testId: `policy-reports-result-opt-${v}` }))}
                 />
                 <CustomDropdown
@@ -397,7 +397,7 @@ export default function PolicyReports() {
                   testId="policy-reports-severity"
                   value={severity}
                   onChange={setSeverity}
-                  className="w-40"
+                  className="w-[10rem]"
                   options={[{ value: '', label: tr('policyReports.allSeverities', 'All severities') }, ...SEVERITIES.map((s) => ({ value: s, label: s, testId: `policy-reports-severity-opt-${s}` }))]}
                 />
                 <CustomDropdown
@@ -422,14 +422,14 @@ export default function PolicyReports() {
 
           <div className="shrink-0">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
               <input
                 type="text"
                 placeholder={tab === 'results' ? tr('policyReports.searchResults', 'Search by policy, rule, resource name or selector, namespace or message...') : tab === 'namespaces' ? tr('policyReports.searchNamespaces', 'Search by namespace...') : tr('policyReports.searchPlaceholder', 'Search by policy or category...')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 data-testid="policy-reports-search"
-                className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+                className="field w-full pl-10 pr-4"
               />
             </div>
           </div>
@@ -442,7 +442,7 @@ export default function PolicyReports() {
               ['pass', tr('policyReports.result.pass', 'Pass'), summary?.totals.pass, 'text-emerald-300'],
               ['skip', tr('policyReports.result.skip', 'Skip'), summary?.totals.skip, 'text-slate-400'],
             ] as [string, string, number | undefined, string][]).map(([key, label, value, color]) => (
-              <div key={key} className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
+              <div key={key} className="stat">
                 <p className="text-xs leading-4 break-words text-slate-400">{label}</p>
                 <p className={`text-lg font-semibold mt-1 ${color}`} data-testid={`policy-reports-stat-${key}`}>{summary ? value : '-'}</p>
               </div>
@@ -481,7 +481,7 @@ export default function PolicyReports() {
                       <th data-col="severity" className="text-left py-3 px-4 w-[90px]">{tr('policyReports.table.severity', 'Severity')}</th>
                       <th data-col="source" className="col-optional text-left py-3 px-4 w-[170px]">{tr('policyReports.table.source', 'Source')}</th>
                       {countHeaders()}
-                      <th data-col="namespaces" className="col-low text-right py-3 px-4 w-[110px]">{tr('policyReports.table.namespaces', 'Namespaces')}</th>
+                      <th data-col="namespaces" className="col-low text-right py-3 px-4 w-[110px] whitespace-nowrap">{tr('policyReports.table.namespaces', 'Namespaces')}</th>
                     </tr>
                   )}
                   {tab === 'namespaces' && (

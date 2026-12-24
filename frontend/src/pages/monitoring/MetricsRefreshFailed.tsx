@@ -18,7 +18,7 @@ export function MetricsRefreshFailed({ failure, testId }: Props) {
   }, [])
   const age = humanDuration(Math.max(0, now - failure.valuesFrom) / 1000)
   return (
-    <div role="status" data-testid={testId} className="mb-4 text-xs text-amber-300 p-2 bg-amber-500/10 border border-amber-500/20 rounded-lg break-keep">
+    <div role="status" data-testid={testId} className="callout callout-warning block mb-4 text-xs p-2 break-keep">
       <p>
         {t('monitoring.refreshFailed', { age, defaultValue: 'Refresh failed. These values are from {{age}} ago.' })}
         {` ${t('monitoring.pods.retrying')}`}

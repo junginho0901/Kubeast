@@ -13,6 +13,8 @@ import { useTerminalTabFocus } from '@/hooks/useTerminalTabFocus'
 import { useAIContext } from '@/hooks/useAIContext'
 import TerminalKeyHint from '@/components/TerminalKeyHint'
 import { terminalEnd, terminalEndText } from '@/utils/serverShutdown'
+import { terminalTheme } from '@/components/terminalTheme'
+import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 
 interface Props {
   podName: string
@@ -38,10 +40,16 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
   const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const wsRef = useRef<WebSocket | null>(null)
+  const termRef = useRef<Terminal | null>(null)
+  const colorMode = useColorMode()
   const tRef = useRef(t)
   useEffect(() => {
     tRef.current = t
   }, [t])
+  // a terminal left open follows a change of the colour mode
+  useEffect(() => {
+    if (termRef.current) termRef.current.options.minimumContrastRatio = terminalContrast(colorMode)
+  }, [colorMode])
   const [status, setStatus] = useState<'connecting' | 'starting' | 'connected' | 'error' | 'closed'>('connecting')
   const { tabMovesFocus, attach, hintId } = useTerminalTabFocus()
   useAIContext({
@@ -51,7 +59,13 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
   }, [podName, target, image, status])
 
   useEffect(() => {
-    const term = new Terminal({ cursorBlink: true, fontSize: 12, theme: { background: '#0a0a0a', foreground: '#e0e0e0' } })
+    const term = new Terminal({
+      cursorBlink: true,
+      fontSize: 12,
+      minimumContrastRatio: terminalContrast(getColorMode()),
+      theme: terminalTheme(getColorMode() === 'hc'),
+    })
+    termRef.current = term
     const fit = new FitAddon()
     term.loadAddon(fit)
     if (containerRef.current) {
@@ -152,7 +166,7 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
         </div>
         <button
           type="button"
-          className="shrink-0 rounded-lg p-1.5 text-slate-400 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 hit-area-40"
+          className="btn-icon shrink-0 hit-area-40"
           aria-label={t('common.close', { defaultValue: 'Close' })}
           onClick={() => {
             try {
@@ -164,7 +178,7 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
           <X className="w-4 h-4" />
         </button>
       </div>
-      <div className="min-h-0 min-w-0 flex-1 bg-slate-950" ref={containerRef} />
+      <div className="min-h-0 min-w-0 flex-1 [&_.xterm-viewport]:bg-transparent! [&_.xterm]:p-2" style={{ backgroundColor: terminalTheme(colorMode === 'hc').background }} ref={containerRef} />
       <TerminalKeyHint id={hintId} tabMovesFocus={tabMovesFocus} />
     </div>
   )

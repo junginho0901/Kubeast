@@ -2,7 +2,6 @@
   "dashboards": {
     "appMap": {
       "title": "App map",
-      "tab": "App map",
       "about": "앱 하나를 가운데 두고 누가 부르는지, 무엇을 부르는지, Pod를 보여 줍니다. Service map의 상자나 워크로드 드로어에서 엽니다.",
       "pick": "그릴 앱을 고르세요. Service map 상자의 메뉴나 워크로드 드로어의 App map 탭에서 열 수 있습니다.",
       "callers": "부르는 쪽",
@@ -1924,6 +1923,8 @@
       "tabExternalRateHint": "다른 서비스로 가는 초당 호출 수, 주소별",
       "tabExternalErrorsHint": "다른 서비스로 가는 호출 중 실패한 초당 수, 주소별",
       "tabExternalP95Hint": "그 호출 100개 중 95개가 이 시간 안에 끝난 값, 주소별",
+      "tabMessagingRateHint": "초당 메시징 스팬 수, 목적지별",
+      "tabMessagingP95Hint": "그 스팬 100개 중 95개가 이 시간 안에 끝난 값, 목적지별",
       "profilesOff": "이 클러스터에는 여기서 읽을 프로파일이 없습니다.",
       "namespaceStarter": "Namespace {{namespace}}에서 시작했습니다. 아래 질의는 출발점이니 고쳐서 실행하세요.",
       "drilldown": {
@@ -3456,7 +3457,6 @@
       "linesCut":"선의 점 {{count}}개를 그리지 않았습니다(최대 {{limit}}개)."
     },
     "related": {
-      "tab": "관련 패널",
       "label": "{{kind}} {{name}}의 관련 패널",
       "refresh": "다시 읽기",
       "range": "최근 한 시간, 이 탭을 열 때나 다시 읽기를 누를 때 읽습니다.",

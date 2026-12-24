@@ -10,6 +10,7 @@ import { clickOrDouble, panByAxis, pickedRange, zoomedOut } from '../zoom'
 import { formatValue, formattedText, isPositionMode, reduce, tokenColor } from '../format'
 import { formatTime } from '../zoneTime'
 import { resolveColor, useForcedColors } from '../screenHooks'
+import { useColorMode } from '@/utils/colorMode'
 import { hitExemplar, otherLabels, type ExemplarPoint } from '../exemplars'
 import { fieldFor, mergedCustom, optionsOf, seriesByToken, type PanelProps } from './common'
 import { customOf, drawExemplars, zonesOf, pointedSeriesOf, scaleOfSeries, legendCursorColumn, legendFitsRight, legendOf, legendValueAt, plotClick, plotOptions, thresholdsShownOf, tooltipOf, type ClickSnap, type ExemplarLayer } from './timeseries'
@@ -65,6 +66,8 @@ export default function TimeseriesPanel(props: PanelProps) {
 function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey, tableView, exemplars, openTrace, onZoom, annotations, analysisBands, rowEnv, onVisible, onDirty, onViewer, itemsFor }: PanelProps & { itemsFor: ItemsFor }) {
   const { t } = useTranslation()
   const forced = useForcedColors()
+  // the canvas holds resolved colours: a change of mode, here or in another tab, draws it again
+  const colorMode = useColorMode()
   const plotHost = useRef<HTMLDivElement>(null)
   const plot = useRef<uPlot | null>(null)
   const [size, setSize] = useState({ width: 0, height: 0 })
@@ -343,7 +346,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       plot.current = null
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- a new answer goes in through setData below
-  }, [tableView, sized, fields.length, tokens, forced, zones.main, syncKey, zoomable, custom.drawStyle, custom.fillOpacity, custom.lineInterpolation, custom.lineWidth, custom.showPoints, custom.spanNulls === true, custom.scaleDistribution?.type, custom.scaleDistribution?.log, custom.scaleDistribution?.linearThreshold, custom.axisWidth, custom.axisGridShow, custom.axisBorderShow, custom.axisColorMode, custom.barWidthFactor, custom.axisSoftMin, custom.axisSoftMax, custom.axisPlacement, custom.pointSize, custom.lineStyle?.fill, custom.axisLabel, custom.barAlignment, custom.axisCenteredZero, custom.showValues, showPartial, panelStack, planKey, thresholdKey, zones.extra.join(','), tooltipOf(panel).hoverProximity, fields.map((f) => `${f.fillBelowTo ?? ''}${JSON.stringify(f.over ?? null)}`).join('|')])
+  }, [tableView, sized, fields.length, tokens, forced, colorMode, zones.main, syncKey, zoomable, custom.drawStyle, custom.fillOpacity, custom.lineInterpolation, custom.lineWidth, custom.showPoints, custom.spanNulls === true, custom.scaleDistribution?.type, custom.scaleDistribution?.log, custom.scaleDistribution?.linearThreshold, custom.axisWidth, custom.axisGridShow, custom.axisBorderShow, custom.axisColorMode, custom.barWidthFactor, custom.axisSoftMin, custom.axisSoftMax, custom.axisPlacement, custom.pointSize, custom.lineStyle?.fill, custom.axisLabel, custom.barAlignment, custom.axisCenteredZero, custom.showValues, showPartial, panelStack, planKey, thresholdKey, zones.extra.join(','), tooltipOf(panel).hoverProximity, fields.map((f) => `${f.fillBelowTo ?? ''}${JSON.stringify(f.over ?? null)}`).join('|')])
 
   useEffect(() => {
     const u = plot.current
@@ -703,7 +706,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const sortHead = (key: SortKey, label: string, align: string) => (
     <button
       type="button"
-      className={`flex w-full items-center gap-0.5 rounded-sm font-medium hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-primary-400 ${align}`}
+      className={`-my-0.5 flex min-h-6 w-full items-center gap-0.5 rounded-sm font-medium hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) ${align}`}
       title={t('dashboards.chart.sortBy', { name: label })}
       data-testid="timeseries-legend-sort"
       onClick={() => setClicked(nextSort(sort, key))}
@@ -718,19 +721,19 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
   const limited = limitRows(legendRows, layout.limit, legendAll)
   const nameClass = layout.wrap ? 'whitespace-normal [overflow-wrap:anywhere] text-left' : 'truncate'
   const moreButton = layout.limit !== null && (limited.more > 0 || legendAll) && (
-    <button type="button" className="self-start rounded-sm px-1 text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid="timeseries-legend-more" aria-expanded={legendAll} onClick={() => setLegendAll((v) => !v)}>
+    <button type="button" className="link-button self-start px-1 text-xs" data-testid="timeseries-legend-more" aria-expanded={legendAll} onClick={() => setLegendAll((v) => !v)}>
       {legendAll ? t('dashboards.chart.legendFewer', { count: layout.limit }) : t('dashboards.chart.legendMore', { count: limited.more })}
     </button>
   )
   const searchBar = searching && (
-    <div className="flex items-center gap-2 px-1 py-0.5">
+    <div className="flex flex-wrap items-center gap-2 px-1 py-0.5">
       <input
         type="search"
         value={legendQuery}
         onChange={(e) => setLegendQuery(e.target.value)}
         placeholder={t('dashboards.chart.legendSearch')}
         aria-label={t('dashboards.chart.legendSearch')}
-        className="min-w-0 flex-1 rounded-sm border border-control bg-transparent px-1 py-0.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-primary-400"
+        className="field h-8 min-h-8 min-w-32 flex-1 px-2 text-xs"
         data-testid="timeseries-legend-search"
       />
       <LegendSetButtons onAll={() => setPick(ALL_SHOWN)} onInvert={() => setPick((before) => legendInvert(before, keys, inLegend))} canInvert={canInvert(pick, keys, inLegend)} prefix="timeseries" />
@@ -754,7 +757,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       </span>
     <button
       type="button"
-      className={`flex min-h-6 min-w-6 max-w-full items-center rounded-sm ${spacing}hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-primary-400 aria-[pressed=false]:opacity-50`}
+      className={`flex min-h-6 min-w-6 max-w-full items-center rounded-sm ${spacing}hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50`}
       aria-pressed={!drawHidden.has(i)}
       aria-disabled={vizOff.has(i) || undefined}
       title={t(vizOff.has(i) ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleSeries', { name: f.name })}
@@ -784,7 +787,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       <div ref={bodyHost} className={`flex min-h-0 min-w-0 flex-1 gap-2 ${right ? 'flex-row' : 'flex-col'}`} data-testid="timeseries-body" data-legend-side={right ? 'right' : 'below'}>
       <div
         ref={plotHost}
-        className={`dash-plot relative min-h-0 min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ${(ex?.traceId && openTrace) || hoverLinks ? '[&_.u-over]:cursor-pointer' : ''}`}
+        className={`dash-plot relative min-h-0 min-w-0 flex-1 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--ui-focus) ${(ex?.traceId && openTrace) || hoverLinks ? '[&_.u-over]:cursor-pointer' : ''}`}
         role="group"
         aria-label={title}
         aria-describedby={summaryId}
@@ -802,7 +805,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
         {at !== null && readout.length > 0 && !ex && (
           <div
             ref={tipBox}
-            className={`${pin ? 'select-text overflow-auto' : 'pointer-events-none'} fixed z-30 w-max rounded-md border border-control bg-slate-800 px-2 py-1 text-xs text-slate-100 shadow-lg focus-visible:outline-2 focus-visible:outline-primary-400`}
+            className={`${pin ? 'select-text overflow-auto' : 'pointer-events-none'} fixed z-30 w-max hovercard focus-visible:outline-2 focus-visible:outline-(--ui-focus)`}
             style={{ left: 0, top: 0, maxWidth: tip.maxWidth ?? 'min(28rem, calc(100vw - 10px))', ...(pin ? { maxHeight: tip.maxHeight ?? 'min(50vh, 320px)', overflowY: 'auto' as const } : tip.maxHeight ? { maxHeight: tip.maxHeight, overflowY: 'auto' as const } : {}) }}
             {...(pin ? {
               tabIndex: 0,
@@ -837,7 +840,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
         )}
         {ex && (
           <div
-            className="pointer-events-none absolute z-10 max-w-[70%] rounded-md border border-control bg-slate-800 px-2 py-1 text-xs text-slate-100 shadow-lg"
+            className="hovercard pointer-events-none absolute z-10 max-w-[70%] text-slate-100"
             style={exAt ? { left: exAt.left, top: exAt.top } : { right: 4, top: 4 }}
             data-testid="exemplar-box"
             data-trace={ex.traceId ?? ''}
@@ -864,7 +867,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
       )}
       <p className="sr-only" aria-live="polite">{keyboard ? (ex && keyboardOn.current ? `${exLine} ${exHow}` : readoutText) : ''}</p>
       {legend.show && legend.table && listed.length > 0 && (
-        <div className={`overflow-auto text-xs text-slate-400 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400 ${right ? 'shrink-0' : 'max-h-[calc(40%-0.5rem)]'}`}
+        <div className={`overflow-auto text-xs text-slate-400 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--ui-focus) ${right ? 'shrink-0' : 'max-h-[calc(40%-0.5rem)]'}`}
           // on the right the legend is as wide as its longest name (24ch at most) and its value columns, and the name
           // column (which takes what is left and cuts to fit) gives way where that is more than the legend's most
           style={right ? (layout.width ? { width: layout.width, maxWidth: legendMax } : { width: `min(${legendMax}, calc(${nameChars + 3}ch + ${valuesRem}rem))`, maxWidth: legendMax }) : undefined}
@@ -879,8 +882,8 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
               <tr>
                 <th scope="col" className="px-1 py-0.5 font-medium" aria-sort={ariaSortOf(sort, 'name')}>{sortHead('name', t('dashboards.chart.series'), 'text-left')}</th>
                 {legend.calcs.map((c, j) => j === cursorCol
-                  ? <th key={c} scope="col" className="overflow-hidden whitespace-nowrap px-0.5 py-0.5 text-right font-medium" title={t('dashboards.chart.legendCursorTitle')} data-testid="timeseries-legend-cursor-head">{t('dashboards.chart.legendCursor')}</th>
-                  : <th key={c} scope="col" className="overflow-hidden whitespace-nowrap px-0.5 py-0.5 text-right font-medium" title={t(`dashboards.edit.optv.${c}`, c)} aria-sort={ariaSortOf(sort, j)}>{sortHead(j, calcHead(c), 'justify-end')}</th>)}
+                  ? <th key={c} scope="col" className="overflow-hidden whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium" title={t('dashboards.chart.legendCursorTitle')} data-testid="timeseries-legend-cursor-head">{t('dashboards.chart.legendCursor')}</th>
+                  : <th key={c} scope="col" className="overflow-hidden whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium" title={t(`dashboards.edit.optv.${c}`, c)} aria-sort={ariaSortOf(sort, j)}>{sortHead(j, calcHead(c), 'justify-end')}</th>)}
                 {legendItems && <th scope="col" className="w-7 px-0"><span className="sr-only">{t('dashboards.links.dataLinks')}</span></th>}
               </tr>
             </thead>
@@ -892,7 +895,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
                   </td>
                   {legend.calcs.map((c, j) => {
                     const shown = j === cursorCol ? cursorValue(i) : legendValues[i][j]
-                    return <td key={c} className={`px-0.5 text-right font-mono tabular-nums text-slate-100${right ? ' overflow-hidden text-ellipsis whitespace-nowrap' : ''}`} title={shown} data-testid="timeseries-legend-value" data-at-cursor={j === cursorCol ? 'true' : undefined} style={j === cursorCol && !right ? { minWidth: `${valueChars[j]}ch` } : undefined}>{shown}</td>
+                    return <td key={c} className={`pl-1.5 pr-0.5 text-right font-mono tabular-nums text-slate-100${right ? ' overflow-hidden text-ellipsis whitespace-nowrap' : ''}`} title={shown} data-testid="timeseries-legend-value" data-at-cursor={j === cursorCol ? 'true' : undefined} style={j === cursorCol && !right ? { minWidth: `${valueChars[j]}ch` } : undefined}>{shown}</td>
                   })}
                   {legendItems && <td className="w-7 px-0 text-right"><ValueMenuButton name={f.name} items={seriesItems[i]} testId="timeseries-row-menu" chipTestId="timeseries-row-chip" linkTestId="timeseries-row-link" /></td>}
                 </tr>

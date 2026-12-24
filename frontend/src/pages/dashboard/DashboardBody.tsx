@@ -495,7 +495,7 @@ export function DashboardBody() {
   const optimizationAnswerMarkdownForStreaming = makeStreamingMarkdownRenderFriendly(optimizationAnswerMarkdown)
   const optimizationMarkdown = `${optimizationObservedContent}${unwrapOuterMarkdownFence(optimizationAnswerContent)}`.trim()
   return (
-    <div className="page-scrolls space-y-6">
+    <div className="page-scrolls space-y-6 pb-16">
       <DashboardHeader
         clusterVersion={overview?.cluster_version}
         isRefreshing={isRefreshing}

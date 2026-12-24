@@ -5,7 +5,7 @@ import { api, AuditLogEntry, AuditLogFilter, AuditVerifyReport, type AuditAnchor
 import { clustersApi } from '@/services/api/clusters'
 import { usePermission } from '@/hooks/usePermission'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
-import { CheckCircle, ChevronDown, ChevronUp, Play, Search } from 'lucide-react'
+import { ChevronDown, ChevronUp, Play, Search, Check } from 'lucide-react'
 import { endOfMinuteISO, formatTime, parseTypedTime, utcTitle } from '@/utils/time'
 import { auditExportCut, auditExportHref, auditLimitFilter, auditPageFilter } from './adminAuditPages'
 import { answerPageSize } from '@/utils/fitServerPage'
@@ -72,7 +72,7 @@ function CustomDropdown<T extends string | number>({
         type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
-        className={`w-full ${minWidth} h-10 px-2 bg-slate-900 hover:bg-slate-800 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 justify-between text-sm`}
+        className={`field w-full ${minWidth} h-9 flex items-center justify-between gap-2`}
       >
         <span className="font-medium truncate">{selected?.label ?? '-'}</span>
         <ChevronDown
@@ -80,7 +80,7 @@ function CustomDropdown<T extends string | number>({
         />
       </button>
       {open && (
-        <div className="absolute top-full left-0 mt-1 w-full bg-slate-800 border border-control rounded-lg shadow-xl z-50 max-h-[300px] overflow-y-auto">
+        <div className="menu absolute top-full left-0 mt-1 w-full z-50 max-h-[300px] overflow-y-auto">
           {options.map((opt) => (
             <button
               key={String(opt.value)}
@@ -89,12 +89,10 @@ function CustomDropdown<T extends string | number>({
                 onChange(opt.value)
                 setOpen(false)
               }}
-              className="w-full px-3 py-2 text-left text-sm text-ink hover:bg-slate-700 transition-colors flex items-center gap-2 first:rounded-t last:rounded-b"
+              className="menu-item"
             >
-              {value === opt.value && (
-                <CheckCircle className="w-3.5 h-3.5 text-primary-400 shrink-0" />
-              )}
-              <span className={value === opt.value ? 'font-medium' : ''}>{opt.label}</span>
+              <span className={value === opt.value ? 'font-bold' : 'font-normal'}>{opt.label}</span>
+              {value === opt.value && <Check className="ml-auto h-3.5 w-3.5 shrink-0 text-primary-400" />}
             </button>
           ))}
         </div>
@@ -257,10 +255,10 @@ export default function AdminAudit() {
   const resultBadge = (result: string) => {
     const [mark, tone] =
       result === 'success'
-        ? ['✓', 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30']
+        ? ['✓', 'badge-success']
         : result === 'unknown'
-          ? ['?', 'bg-amber-500/15 text-amber-300 border border-amber-500/30']
-          : ['✕', 'bg-red-500/15 text-red-300 border border-red-500/30']
+          ? ['?', 'badge-warning']
+          : ['✕', 'badge-error']
     return (
       <span className={`badge ${tone}`}>
         {mark} {tr(`adminAudit.resultValue.${result}`, result)}
@@ -273,7 +271,7 @@ export default function AdminAudit() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminAudit.title', '감사 로그')}</h1>
@@ -286,14 +284,14 @@ export default function AdminAudit() {
             onClick={exportCsv}
             disabled={!!downloading}
             data-testid="audit-export-csv"
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
           >
             {downloading ? tr('common.downloading', 'Downloading...') : tr('adminAudit.exportCsv', 'CSV 내보내기')}
           </button>
           <button
             onClick={refresh}
             disabled={isFetching}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+            className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
           >
             {isFetching ? tr('adminAudit.refreshing', '불러오는 중...') : tr('adminAudit.refresh', '새로고침')}
           </button>
@@ -304,7 +302,7 @@ export default function AdminAudit() {
 
       {integrity?.enabled && (
         <div
-          className="shrink-0 rounded-lg bg-slate-800/50 border border-slate-700 px-4 py-3 flex flex-wrap items-center gap-3 text-sm"
+          className="tile shrink-0 p-3 flex flex-wrap items-center gap-3 text-sm"
           data-testid="audit-integrity"
         >
           <span className="text-slate-300" title={tr('adminAudit.integrity.sealedTitle', 'Rows up to this number are chained by hash: a changed or removed row breaks the chain (Verify checks it)')}>
@@ -331,7 +329,7 @@ export default function AdminAudit() {
               onClick={() => verifyMutation.mutate()}
               disabled={verifyMutation.isPending}
               data-testid="audit-integrity-verify"
-              className="rounded-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-1.5 text-sm text-ink"
+              className="btn-row"
             >
               {verifyMutation.isPending ? tr('adminAudit.integrity.verifying', '검증 중...') : tr('adminAudit.integrity.verify', '검증')}
             </button>
@@ -350,7 +348,7 @@ export default function AdminAudit() {
                 disabled={anchorMutation.isPending}
                 data-testid="audit-integrity-anchor"
                 title={tr('adminAudit.integrity.anchorNowTitle', 'Write the head of the hash chain to the anchor sink now (it is also written on its own schedule)')}
-                className="rounded-sm bg-slate-700 hover:bg-slate-600 disabled:opacity-50 px-3 py-1.5 text-sm text-ink"
+                className="btn-row"
               >
                 {anchorMutation.isPending ? tr('adminAudit.integrity.anchoring', '앵커 중...') : tr('adminAudit.integrity.anchorNow', '지금 앵커')}
               </button>
@@ -395,7 +393,7 @@ export default function AdminAudit() {
       )}
 
       {/* Filters */}
-      <div className="shrink-0 rounded-lg bg-slate-800/50 border border-slate-700 p-4">
+      <div className="card shrink-0">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3">
           <label className="flex flex-col text-xs font-semibold text-slate-400">
             {tr('adminAudit.filter.service', 'Area')}
@@ -428,7 +426,7 @@ export default function AdminAudit() {
             <input
               type="text"
               placeholder="k8s.pod.delete"
-              className="mt-1 h-10 rounded-lg bg-slate-900 border border-control px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+              className="field mt-1 h-9"
               value={draft.action ?? ''}
               onChange={(e) => setDraft({ ...draft, action: e.target.value || undefined })}
             />
@@ -439,7 +437,7 @@ export default function AdminAudit() {
             <input
               type="text"
               placeholder="user@example.com"
-              className="mt-1 h-10 rounded-lg bg-slate-900 border border-control px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+              className="field mt-1 h-9"
               value={draft.actor_email ?? ''}
               onChange={(e) => setDraft({ ...draft, actor_email: e.target.value || undefined })}
             />
@@ -467,7 +465,7 @@ export default function AdminAudit() {
             {tr('adminAudit.filter.namespace', 'Namespace')}
             <input
               type="text"
-              className="mt-1 h-10 rounded-lg bg-slate-900 border border-control px-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+              className="field mt-1 h-9"
               value={draft.namespace ?? ''}
               onChange={(e) => setDraft({ ...draft, namespace: e.target.value || undefined })}
             />
@@ -488,13 +486,13 @@ export default function AdminAudit() {
           <button
             onClick={applyFilter}
             disabled={!rangeOk}
-            className="inline-flex items-center gap-1 rounded-lg bg-primary-600 hover:bg-primary-700 px-3 py-1.5 text-sm text-white disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-primary btn-small inline-flex items-center justify-center gap-1"
           >
             <Search className="w-4 h-4" /> {tr('adminAudit.apply', '조회')}
           </button>
           <button
             onClick={resetFilter}
-            className="rounded-lg bg-slate-700 hover:bg-slate-600 px-3 py-1.5 text-sm text-ink"
+            className="btn btn-secondary btn-small"
           >
             {tr('adminAudit.reset', '초기화')}
           </button>
@@ -514,7 +512,7 @@ export default function AdminAudit() {
       {/* overflow-x-auto — 폭 좁은 모니터 (세로 모드 등) 에서 가로 스크롤 가능.
           table 의 min-w-[1000px] 로 컬럼이 너무 압축되지 않게 보장. */}
       <RefreshFailure failure={items.length ? failureOf(listError, errorUpdatedAt) : null} />
-      <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-lg bg-slate-800/30 border border-slate-700">
+      <div ref={containerRef} className="card overflow-hidden flex-1 min-h-0 flex flex-col">
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
         <table className="w-full min-w-[1000px] text-sm">
           <thead ref={theadRef} className="bg-slate-800 text-slate-400">
@@ -617,7 +615,7 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
               title={playLabel}
               aria-label={playLabel}
               data-testid={`audit-play-${recordingId}`}
-              className="ml-2 inline-flex items-center rounded-sm border border-primary-700/60 bg-primary-900/30 px-1.5 py-0.5 text-[11px] text-primary-200 hover:bg-primary-800/40"
+              className="btn-row ml-2"
             >
               <Play className="w-3 h-3" />
             </button>
@@ -626,7 +624,7 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
         <td className="px-3 py-2 text-slate-400 text-right">
           {/* aria-expanded belongs on a control, not a row outside a treegrid. The row keeps the Tab stop and the keys,
               and the click goes up to it. */}
-          <button type="button" tabIndex={-1} aria-expanded={expanded} aria-label={tr('adminAudit.rowDetails', 'Details')}>
+          <button type="button" tabIndex={-1} className="btn-icon btn-small align-middle" aria-expanded={expanded} aria-label={tr('adminAudit.rowDetails', 'Details')}>
             {expanded ? <ChevronUp className="w-4 h-4 inline" /> : <ChevronDown className="w-4 h-4 inline" />}
           </button>
         </td>
@@ -656,7 +654,7 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
                 {entry.Error && (
                   <div className="mb-2">
                     <div className="text-red-400 mb-1">{tr('adminAudit.detail.error', 'Error')}</div>
-                    <div className="rounded-lg bg-red-950/50 border border-red-800 p-2 break-all text-red-200 font-mono">
+                    <div className="callout callout-critical break-all font-mono block">
                       {entry.Error}
                     </div>
                   </div>
@@ -664,7 +662,7 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
                 {entry.Before !== undefined && entry.Before !== null && (
                   <div className="mb-2">
                     <div className="text-slate-400 mb-1">{tr('adminAudit.detail.before', 'Before')}</div>
-                    <pre className="rounded-lg bg-slate-950 border border-slate-700 p-2 text-slate-200 overflow-auto max-h-48">
+                    <pre className="callout p-2 text-slate-200 overflow-auto max-h-48 block">
                       {JSON.stringify(entry.Before, null, 2)}
                     </pre>
                   </div>
@@ -672,7 +670,7 @@ export function AuditRow({ entry, rowRef, expanded, onToggle, resultBadge, fmtTi
                 {entry.After !== undefined && entry.After !== null && (
                   <div>
                     <div className="text-slate-400 mb-1">{tr('adminAudit.detail.after', 'After')}</div>
-                    <pre className="rounded-lg bg-slate-950 border border-slate-700 p-2 text-slate-200 overflow-auto max-h-48">
+                    <pre className="callout p-2 text-slate-200 overflow-auto max-h-48 block">
                       {JSON.stringify(entry.After, null, 2)}
                     </pre>
                   </div>

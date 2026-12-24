@@ -58,17 +58,14 @@ function cssBlocks(source: string): Block[] {
 
 const THEME_BLOCKS = cssBlocks(THEME_CSS)
 const INDEX_BLOCKS = cssBlocks(INDEX_CSS)
-const SIGN_IN = "[data-color-mode='default']"
 
-// The colour variables an element reads in a mode: Tailwind's palette, @theme, the root blocks in source order; on
-// the sign-in pages the element blocks of data-color-mode="default" over those.
-function colourVars(mode: Mode, signIn = false): Map<string, string> {
+// The colour variables an element reads in a mode: Tailwind's palette, @theme, the root blocks in source order.
+function colourVars(mode: Mode): Map<string, string> {
   const vars = new Map<string, string>()
   for (const b of [...THEME_BLOCKS, ...INDEX_BLOCKS]) if (b.selectors[0].startsWith('@theme')) for (const [k, v] of b.decls) vars.set(k, v)
   for (const b of INDEX_BLOCKS) {
     if (b.selectors.includes(':root') || b.selectors.includes(`:root[data-color-mode='${mode}']`)) for (const [k, v] of b.decls) vars.set(k, v)
   }
-  if (signIn) for (const b of INDEX_BLOCKS) if (b.selectors.includes(SIGN_IN)) for (const [k, v] of b.decls) vars.set(k, v)
   return vars
 }
 
@@ -145,8 +142,12 @@ const HUES = 'red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indi
 // a notice or badge role (index.css @theme inline) is read as the mode's step it names
 const COLOUR = String.raw`(?:ink|white|black|primary-bright|(?:slate|gray|primary|${HUES})-(?:50|[1-9]00|950)|(?:notice|badge)(?:-[a-z]+)+)(?:/\d{1,3})?`
 // a class with no variant before it (hover:, dark:), as the element shows at rest
+// a shared callout tone (ui-components.css) is read as the colour classes it applies
+const COMPONENTS_CSS = readFileSync(join(SRC, 'ui-components.css'), 'utf8')
+const expandShared = (tag: string) =>
+  tag.replace(/(?<![\w:/-])callout-(info|positive|warning|critical)(?![\w-])/g, (all, tone) => new RegExp(String.raw`\.callout-${tone} \{\s*@apply ([^;]+);`).exec(COMPONENTS_CSS)?.[1] ?? all)
 const classesOf = (tag: string, kind: 'text' | 'bg') =>
-  [...tag.matchAll(new RegExp(String.raw`(?<![\w:/-])${kind}-(${COLOUR})(?![\w-])`, 'g'))].map((m) => m[1])
+  [...expandShared(tag).matchAll(new RegExp(String.raw`(?<![\w:/-])${kind}-(${COLOUR})(?![\w-])`, 'g'))].map((m) => m[1])
 
 // the opening tag at `at`: up to the first > outside braces
 function openingTag(src: string, at: number): string {
@@ -202,8 +203,6 @@ const PLACES: Place[] = [
   { file: 'pages/admin/AccessRequests.tsx', at: 'bg-badge-surface-pending', on: COUNT },
   { file: 'pages/AdminUsers.tsx', at: 'bg-badge-surface-pending', on: COUNT },
   { file: 'components/LogSearchView.tsx', at: '<mark ', on: [['slate-900'], ['slate-950']] },
-  // the class that is the current one among the conflicting PriorityClasses, inside its amber box
-  { file: 'components/resource-detail/PriorityClassInfo.tsx', at: 'bg-amber-800/30', on: [['slate-800', 'amber-900/20'], ['slate-900', 'amber-900/20']] },
 ]
 
 // every text colour of the element on what it sits on: the element's own grounds, and an inner tag's own ground over
@@ -244,24 +243,12 @@ describe('colour mode contrast of the notice bands', () => {
     expect(under).toEqual([])
   })
 
-  it('the sign-in pages read the brand palette in every mode', () => {
-    // The sign-in pages keep the complete brand palette over every console mode, including borders and controls.
-    const brand = colourVars('default', true)
-    for (const mode of MODES) {
-      const differ = [...colourVars(mode, true)].filter(([k, v]) => brand.get(k) !== v).map(([k]) => k)
-      expect({ mode, differ }).toEqual({ mode, differ: [] })
-    }
-  })
-
   it('no console text is written in a step light leaves light or turns into a ground', () => {
-    // the sign-in pages keep the default mode, so a pale step there stays on navy
-    const signIn = ['pages/Login.tsx', 'pages/Setup.tsx', 'pages/setup/', 'components/PendingApproval.tsx', 'components/login/']
     const pale = new RegExp(String.raw`(?<![\w/-])(?:[\w-]+:)*text-(?:${HUES}|primary)-(?:50|100)(?![\w-])`)
     // slate and gray 800-950 are the grounds in light; a line that sets its text again under dark: is read as that
     const ground = /(?<![\w:/-])text-(?:slate|gray)-(?:800|900|950)(?![\w-])/
     const found: string[] = []
     for (const { rel: name, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
-      if (signIn.some((s) => name.startsWith(s))) continue
       text
         .split('\n')
         .forEach((line, i) => {
