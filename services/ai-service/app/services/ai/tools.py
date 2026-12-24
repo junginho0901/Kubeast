@@ -2510,7 +2510,7 @@ ALERT_ROUTING_DESCRIPTION = (
     "with group_by_unknown as below, while its group_wait, group_interval and repeat_interval are only the ones it sets itself, so never say "
     "a route set a group_by because the tree shows it), the receivers by name and kind (slack, webhook, email, pagerduty) with their settings: in values a fixed list of non-secret fields "
     "(a channel, a mail address), in set the other configured fields without a value: from inline or file (with the file's path), and why where a value of that field is given only in some form; and auth, the way its HTTP client authenticates. written_in "
-    "\"receiver or global.<field>\" (values_written_in for values) means the answer cannot tell which of the two holds it: say both, and that a change in global reaches every receiver that leaves the field out; without it the field is the receiver's own. "
+    "\"receiver or global.<field>\" (values_written_in for values) means the answer cannot tell which of the two holds it: say both, and that a change in global reaches every receiver that leaves the field out; without it a field in set is the receiver's own; hello, require_tls, force_implicit_tls and send_resolved in values may also be global's or a default. settings_omitted counts a receiver's integrations left out. "
     "A password, token, key or URL value is never given and is not to be read from elsewhere: asked for one, do not stop at refusing, say which field is set and how. "
     "They come in receiver_settings, last, as far as the answer has room; with alertname and alert_labels, in explain, for the receivers the alert reaches. "
     "With alertname and alert_labels it adds explain: the routes such an alert takes and the "

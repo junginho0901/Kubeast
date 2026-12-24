@@ -46,7 +46,7 @@ type SetField struct {
 }
 
 const (
-	whyUserName = "a user name is given only when it is a mail address, since some services take a key there"
+	whyUserName = "not a mail address, so it may be a key"
 	whyForm     = "not in this field's usual form"
 )
 

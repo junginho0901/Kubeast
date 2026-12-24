@@ -75,7 +75,7 @@ func TestAlertsList_RoutingTextsAreCountedWithTheSettings(t *testing.T) {
 	}
 }
 
-// a receiver's settings are given whole or not at all: what does not fit is counted in the note, and a reason or the
+// a receiver of one integration is given whole or not at all: what does not fit is counted in the note, and a reason or the
 // sentence about the settings is never cut in the middle
 func TestAlertsList_RoutingSettingsThatDoNotFitAreLeftOutWhole(t *testing.T) {
 	receiver := func(name string, pad int) map[string]interface{} {
@@ -102,5 +102,79 @@ func TestAlertsList_RoutingSettingsThatDoNotFitAreLeftOutWhole(t *testing.T) {
 		if strings.Contains(out, "are not shown (answer size)") != (c.given < 2) {
 			t.Errorf("%+v: the note: %.1500s", c, out)
 		}
+	}
+}
+
+// integrations as k8s-service gives them, with every field about where a value is written
+const (
+	emailIntegration = `{"kind":"email","values":{"from":"am@example.com","hello":"localhost","require_tls":true,"send_resolved":false,` +
+		`"smarthost":"smtp.example.com:587","to":"ops@example.com"},` +
+		`"set":[{"field":"auth_username","from":"inline","why":"not a mail address, so it may be a key","written_in":"receiver or global.smtp_auth_username"},` +
+		`{"field":"auth_password","from":"inline","written_in":"receiver or global.smtp_auth_password"}],` +
+		`"values_written_in":{"from":"receiver or global.smtp_from","smarthost":"receiver or global.smtp_smarthost"}}`
+	slackIntegration = `{"kind":"slack","values":{"channel":"#alerts","send_resolved":false,"username":"Alertmanager"},` +
+		`"set":[{"field":"api_url","from":"inline","written_in":"receiver or global.slack_api_url"}]}`
+	webIntegration = `{"kind":"webhook","auth":"basic_auth","values":{"send_resolved":true},` +
+		`"set":[{"field":"http_config.basic_auth.username","from":"inline","why":"not a mail address, so it may be a key"},` +
+		`{"field":"url","from":"inline"},{"field":"http_config.basic_auth.password","from":"inline"}]}`
+)
+
+// longRouting is an answer whose alert reaches one receiver of these integrations, before a route tree of pad characters.
+func longRouting(pad int, integrations ...string) string {
+	return `{"receivers":[{"name":"on-call","kinds":["email"],"settings":[` + strings.Join(integrations, ",") + `]}],` +
+		`"explain":{"matches":[{"receiver":"on-call","path":["(root)"]}]},"route":{"receiver":"` + strings.Repeat("r", pad) + `"}}`
+}
+
+// a receiver whose integrations do not all fit gives the first of them, by kind, and counts the rest
+func TestAlertsList_RoutingGivesAsManyIntegrationsAsFit(t *testing.T) {
+	for name, c := range map[string]struct {
+		pad          int
+		integrations []string
+	}{
+		"two emails behind long routes":            {6000, []string{emailIntegration, emailIntegration}},
+		"three emails behind long routes":          {6000, []string{emailIntegration, emailIntegration, emailIntegration}},
+		"email, slack and webhook":                 {6000, []string{emailIntegration, slackIntegration, webIntegration}},
+		"three webhooks":                           {6000, []string{webIntegration, webIntegration, webIntegration}},
+		"five slacks":                              {6000, []string{slackIntegration, slackIntegration, slackIntegration, slackIntegration, slackIntegration}},
+		"five emails in a short answer":            {0, []string{emailIntegration, emailIntegration, emailIntegration, emailIntegration, emailIntegration}},
+		"a small one behind one that fits by half": {6000, []string{emailIntegration, emailIntegration, slackIntegration}},
+	} {
+		var m struct {
+			Explain struct {
+				Settings []struct {
+					Settings []map[string]interface{} `json:"settings"`
+					Omitted  int                      `json:"settings_omitted"`
+				} `json:"receiver_settings"`
+				About string `json:"receiver_settings_about"`
+				Note  string `json:"receiver_settings_note"`
+			} `json:"explain"`
+		}
+		if err := json.Unmarshal([]byte(routingAnswer(t, longRouting(c.pad, c.integrations...))), &m); err != nil {
+			t.Fatal(err)
+		}
+		if len(m.Explain.Settings) != 1 || len(m.Explain.Settings[0].Settings) == 0 {
+			t.Errorf("%s: no settings: %+v", name, m.Explain)
+			continue
+		}
+		one := m.Explain.Settings[0]
+		if len(one.Settings)+one.Omitted != len(c.integrations) || m.Explain.About == "" || m.Explain.Note != "" {
+			t.Errorf("%s: %d given, %d omitted of %d; note %q", name, len(one.Settings), one.Omitted, len(c.integrations), m.Explain.Note)
+		}
+		// the ones given are the first ones, each with its kind
+		for i, in := range one.Settings {
+			if !strings.HasPrefix(c.integrations[i], `{"kind":"`+in["kind"].(string)+`"`) {
+				t.Errorf("%s: integration %d is %v", name, i, in["kind"])
+			}
+		}
+		t.Logf("%s: %d given, %d omitted", name, len(one.Settings), one.Omitted)
+	}
+}
+
+// the one way a receiver gives no integration: its first alone is past what there is room for, and the note counts it
+func TestAlertsList_RoutingAFirstIntegrationPastTheRoomLeavesTheReceiverOut(t *testing.T) {
+	big := `{"kind":"slack","values":{"channel":"` + strings.Repeat("c", 1100) + `"}}`
+	out := routingAnswer(t, longRouting(6000, big, slackIntegration))
+	if strings.Contains(out, `"receiver_settings":[`) || strings.Contains(out, "receiver_settings_about") || !strings.Contains(out, "The settings of 1 receivers are not shown") {
+		t.Errorf("%.600s", out[5900:])
 	}
 }

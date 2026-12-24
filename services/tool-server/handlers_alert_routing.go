@@ -243,6 +243,16 @@ func receiverSettings(reply, ex map[string]interface{}, first, last []string) er
 		if err != nil {
 			return err
 		}
+		// a receiver that does not fit gives its first integrations, as many as do, and counts the rest; it is left out
+		// only where its first alone does not
+		for items, _ := one["settings"].([]interface{}); used+len(size) > budget && len(items) > 1; {
+			items = items[:len(items)-1]
+			omitted, _ := one["settings_omitted"].(float64)
+			one["settings"], one["settings_omitted"] = items, omitted+1
+			if size, err = json.Marshal(one); err != nil {
+				return err
+			}
+		}
 		if used+len(size) > budget {
 			continue
 		}
