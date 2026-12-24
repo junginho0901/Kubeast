@@ -216,6 +216,9 @@ export interface RoutingExplain {
   evaluated_at?: string
   store?: { fingerprint: string; state: string; receivers?: string[]; silenced_by?: string[]; inhibited_by?: { fingerprint: string; alertname?: string }[] }[]
   store_time_note?: string
+  /** every alert the store holds with these labels, also those `store` leaves out */
+  store_total?: number
+  store_states?: Record<string, number>
   notes?: string[]
   inhibit_note?: string
   config_hash?: string
@@ -228,6 +231,9 @@ export interface RoutingExplain {
     note?: string
   })[]
   silences?: (AlertSilence & { depends_on_labels_not_given?: string[] })[]
+  /** counted before `silences` is cut */
+  silences_total?: number
+  silences_blocking?: number
 }
 
 export interface AlertRouting {

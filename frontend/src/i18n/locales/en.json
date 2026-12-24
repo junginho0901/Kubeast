@@ -5713,6 +5713,8 @@
         "store": "What the store decided",
         "noStore": "The store holds no alert with these labels now.",
         "storeNoTime": "The store's state of an alert says nothing of time intervals: an alert it holds as firing can be held by one.",
+        "storeCount": "{{total}} alerts: {{states}}. {{shown}} shown.",
+        "silenceCount": "{{total}} silences: {{blocking}} muting these labels now. {{shown}} shown.",
         "silencedBy": "silenced by",
         "inhibitedBy": "inhibited by",
         "noInhibit": "No inhibit rule has target conditions these labels meet.",

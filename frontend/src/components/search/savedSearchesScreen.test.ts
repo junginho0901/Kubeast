@@ -54,4 +54,22 @@ describe('a save from a screen that was drawn before the list changed', () => {
     expect(names('b')).toEqual(['name:later'])
     expect(names('a')).toEqual(['name:mine'])
   })
+
+  it('keeps the first of two searches on the screen when the browser takes no write', async () => {
+    holdPerson('a')
+    const set = window.localStorage.setItem
+    window.localStorage.setItem = (k: string, v: string) => {
+      if (k.startsWith('advanced-search-saved:')) throw new Error('full')
+      set(k, v)
+    }
+    try {
+      const m = await open('name:web')
+      await save(m)
+      await save(m)
+      expect(m.find('saved-search-count')?.textContent).toBe('2')
+      expect(names('a')).toEqual([])
+    } finally {
+      window.localStorage.setItem = set
+    }
+  })
 })

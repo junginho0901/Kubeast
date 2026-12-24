@@ -234,6 +234,8 @@ type Query struct {
 	State     string
 	AlertName string
 	Labels    map[string]string
+	// Settings asks a routing read for the receivers' listed settings too (tool-server's read; the screen does not).
+	Settings bool
 }
 
 // Check refuses what the store is not asked.

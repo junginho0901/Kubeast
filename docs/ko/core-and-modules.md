@@ -85,7 +85,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `sessions` | console | session-service, ai-service | session-service(`retention.chatDays`) |
 | `shared_watch_switch` | console | k8s-service | — |
 | `tool_approvals` | console | session-service, ai-service | session-service(`retention.chatDays`) |
-| `dash_dashboards` | dashboards | dashboards-service | —(삭제는 행에 표시만 하고 행은 남음) |
+| `dash_dashboards` | dashboards | dashboards-service | dashboards-service(`modules.dashboards.trash.keepDays`, 30일. 삭제는 행에 표시만 하고, 뒤의 삭제나 복원 때 지움) |
 | `dash_library_panels` | dashboards | dashboards-service | — (삭제는 행에 표시만 하고 행은 남음, 쓰는 곳이 있는 패널은 지우지 않음) |
 | `dash_library_panel_uses` | dashboards | dashboards-service | dashboards-service, 패널을 쓰는 대시보드를 저장하거나 지울 때마다 |
 | `dash_annotations` | dashboards | dashboards-service | dashboards-service, 메모가 붙은 대시보드를 지울 때 함께 |
@@ -93,7 +93,6 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `dash_stars` | dashboards | dashboards-service | — (사람마다 자기 표시이고, 대시보드 삭제는 행에 표시만 하므로 함께 남음) |
 | `dash_recent_views` | dashboards | dashboards-service | dashboards-service, 사람마다 최근 20개만 둠 |
 | `dash_dashboard_teams` | dashboards | dashboards-service | dashboards-service, 대시보드가 팀 공유에서 나갈 때(팀 id를 지움) |
-
 | `dash_playlists` | dashboards | dashboards-service | — (삭제는 행을 지움) |
 | `dash_playlist_items` | dashboards | dashboards-service | dashboards-service, 재생 목록을 지울 때 함께 |
 | `dash_ai_feedback` | dashboards | dashboards-service | dashboards-service, `modules.dashboards.aiFeedback.keepDays`가 지난 행은 이 서비스가 지움. 대시보드가 지워지면 대시보드 칸만 비움 |

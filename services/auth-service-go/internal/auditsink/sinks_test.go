@@ -18,6 +18,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -396,8 +397,8 @@ func TestFileSinkRotates(t *testing.T) {
 	}
 }
 
-// fakeSMTP accepts one message and returns it.
-func fakeSMTP(t *testing.T) (addr string, got chan string) {
+// fakeSMTP accepts one message, answers QUIT with bye ("": ends the connection with no answer) and returns the message.
+func fakeSMTP(t *testing.T, bye string) (addr string, got chan string) {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -437,7 +438,9 @@ func fakeSMTP(t *testing.T) (addr string, got chan string) {
 				inData = true
 				w("354 go")
 			case cmd == "QUIT":
-				w("221 bye")
+				if bye != "" {
+					w(bye)
+				}
 				return
 			default:
 				w("250 ok")
@@ -447,8 +450,25 @@ func fakeSMTP(t *testing.T) (addr string, got chan string) {
 	return ln.Addr().String(), got
 }
 
+// A message the server took is delivered, however the server ends the connection: an error would send it again.
+func TestEmailSinkTakenMessageIsSent(t *testing.T) {
+	for _, bye := range []string{"", "421 closing"} {
+		addr, got := fakeSMTP(t, bye)
+		host, port, _ := net.SplitHostPort(addr)
+		p, _ := strconv.Atoi(port)
+		s, err := (SinkConfig{Name: "m", Type: "email", Email: EmailConfig{Host: host, Port: p, TLS: "none", From: "kubeast@example.com", To: []string{"sre@example.com"}}}).build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Send(context.Background(), sampleEvents()); err != nil {
+			t.Fatalf("QUIT answered %q: %v", bye, err)
+		}
+		<-got
+	}
+}
+
 func TestEmailSink(t *testing.T) {
-	addr, got := fakeSMTP(t)
+	addr, got := fakeSMTP(t, "221 bye")
 	host, port, _ := net.SplitHostPort(addr)
 	var p int
 	for _, ch := range port {

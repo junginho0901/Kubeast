@@ -130,5 +130,7 @@ func (e *emailSink) Send(ctx context.Context, events []Event) error {
 	if err := wc.Close(); err != nil {
 		return fmt.Errorf("smtp data end: %w", err)
 	}
-	return c.Quit()
+	// the server took the message; how it answers the goodbye does not change that, and an error would send it again
+	_ = c.Quit()
+	return nil
 }

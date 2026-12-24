@@ -2508,7 +2508,10 @@ ALERT_ROUTING_DESCRIPTION = (
     " routing=true answers where the alert store sends alerts instead of the alerts: the route tree (matchers, group_by, continue, "
     "time intervals, with time_hold on a route that has any; in the tree a route's group_by is the grouping it works with, its own or its parent's, [] meaning all in one group, "
     "with group_by_unknown as below, while its group_wait, group_interval and repeat_interval are only the ones it sets itself, so never say "
-    "a route set a group_by because the tree shows it), the receivers by name and kind (slack, webhook, email, pagerduty; never an address, URL or token). "
+    "a route set a group_by because the tree shows it), the receivers by name and kind (slack, webhook, email, pagerduty) with their settings: in values a fixed list of non-secret fields "
+    "(a channel, a mail address), in set the other configured fields without a value, from inline (written in the receiver or in global) or file (with the file's path), and auth, the way its HTTP client authenticates; a user name that is not a mail address is only in set. "
+    "A password, token, key or URL value is never given and is not to be read from elsewhere: asked for one, do not stop at refusing, say which field is set and how. "
+    "They come in receiver_settings, last, as far as the answer has room; with alertname and alert_labels, in explain, for the receivers the alert reaches. "
     "With alertname and alert_labels it adds explain: the routes such an alert takes and the "
     "receivers it reaches, matched with the cluster label; give every label the alert carries (from alerts_list) for a sure answer. "
     "explain also gives, for each route taken, group_by and group_wait, group_interval and repeat_interval as the route inherits them "
@@ -2520,9 +2523,12 @@ ALERT_ROUTING_DESCRIPTION = (
     "and a held route still takes the alert and sends nothing while held); intervals, "
     "each of those intervals with its definition as configured (location and local_time give the zone and the clock there), now in or out of it "
     "at evaluated_at, next_change, and never_again for one that cannot be true any more (active intervals send only inside, mute intervals hold inside); inhibit, the inhibit rules whose "
-    "target conditions the labels meet, each with whether an alert of this cluster in the store would inhibit it now (source_alerts, each with its state: a silenced or inhibited alert inhibits too; equal_labels_not_given names the rule's equal labels you did not give: they are compared as absent, as Alertmanager does for an alert without them, so if the alert carries one, give its value); silences, the active "
-    "and pending silences that cover the labels (depends_on_labels_not_given: it covers only if a label not given holds); and store, "
-    "what the store itself decided for an alert with these labels. The store's decision is the answer, but its state of an alert says nothing of time intervals (read time_hold for those); the rest is a reading of the "
+    "target conditions the labels meet, each with whether an alert of this cluster in the store would inhibit it now (source_alerts, each with its state: a silenced or inhibited alert inhibits too; equal_labels_not_given names the rule's equal labels you did not give: they are compared as absent, as Alertmanager does for an alert without them, so if the alert carries one, give its value); silences, the running "
+    "silences that cover the labels (both lists hold at most 4, what mutes these labels now; an inhibit rule among them names at most 2 source_alerts, source_alerts_left_out the rest; the other rules are in inhibit_other, and the pending silences and those that cover only if a label not given holds, "
+    "depends_on_labels_not_given, in silences_other, with further muting ones after the first 4; inhibit_total and silences_total count all); and store, "
+    "what the store itself decided for the alerts with these labels: it lists at most 5, the firing ones first, while store_total and store_states "
+    "count all of them, so never say all are silenced or inhibited from the list alone; silences_blocking is how many silences mute these labels now. A route that names no receiver says receiver_inherited and, in receiver_from, the route it takes it from. "
+    "ended_silences (with silences=true: recently_ended) are silences that ended, which block nothing now: total counts those of the last 120 hours and at most the latest 5 are listed, so an earlier one is not shown. The store's decision is the answer, but its state of an alert says nothing of time intervals (read time_hold for those); the rest is a reading of the "
     "configuration, and notes say where they differ. config_hash and read_at tell which configuration and when (it is kept 30 seconds). "
     "With the Prometheus operator the configuration may differ from what the user wrote (it adds a namespace condition to the routes "
     "and inhibit rules of an AlertmanagerConfig). "
@@ -2534,7 +2540,7 @@ ALERT_ROUTING_PARAMS = {
 
 
 def alert_routing_on() -> bool:
-    """AI_ALERT_ROUTING (chart ai.alertRouting, off by default; in the ConfigMap every service reads), read with the one
+    """AI_ALERT_ROUTING (chart ai.alertRouting, on by default; in the ConfigMap every service reads), read with the one
     switch rule (app/services/switch.py)."""
     return switch.env_on(ALERT_ROUTING)
 
