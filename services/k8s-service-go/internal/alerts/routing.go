@@ -11,12 +11,15 @@ import (
 	"strings"
 	"time"
 
+	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
+	"github.com/junginho0901/kubeast/services/pkg/redact"
 	"gopkg.in/yaml.v3"
 )
 
 // Routing reads the alert store's routing: the route tree, the receivers by name and kind, and for an alert's labels
-// the routes it takes. The store's status answer holds the whole configuration, secrets masked or not; only the
-// structure is read from it here, and no receiver setting (URL, token, address, channel) is ever kept or returned.
+// the routes it takes. The store's status answer holds the whole configuration, secrets masked or not. Of a
+// receiver's settings, only with AI_ALERT_ROUTING on, the listed non-secret fields are read (receiver_settings.go: a
+// channel, an address to mail); a secret, a token or a URL is never kept or returned, only that it is set.
 
 const (
 	maxRouteNodes     = 500
@@ -119,13 +122,20 @@ type ReceiverInfo struct {
 	Kinds []string `json:"kinds"`
 	// Routes is how many routes send to it.
 	Routes int `json:"routes"`
+	// Settings are its integrations' listed settings (AI_ALERT_ROUTING only), SettingsOmitted those past the cap.
+	Settings        []Integration `json:"settings,omitempty"`
+	SettingsOmitted int           `json:"settings_omitted,omitempty"`
 }
 
 // RouteMatch is one route an alert takes: the routes from the root to it.
 type RouteMatch struct {
 	Path     []string `json:"path"`
 	Receiver string   `json:"receiver"`
-	Continue bool     `json:"continue,omitempty"`
+	// ReceiverInherited: the matched route names no receiver and takes the one ReceiverFrom sets, the path from the
+	// root to the nearest route above that names one.
+	ReceiverInherited bool     `json:"receiver_inherited,omitempty"`
+	ReceiverFrom      []string `json:"receiver_from,omitempty"`
+	Continue          bool     `json:"continue,omitempty"`
 	// GroupBy and the three timings are the route's values with the parent's taken where it sets none.
 	// "..." in GroupBy means alerts are not grouped. TimingDefaults names the timings no route of the path set,
 	// which carry Alertmanager's documented default.
@@ -152,7 +162,12 @@ type RoutingExplain struct {
 	// Intervals are the time intervals the routes taken name, as they stand at EvaluatedAt.
 	Intervals   []IntervalState `json:"intervals,omitempty"`
 	EvaluatedAt *time.Time      `json:"evaluated_at,omitempty"`
-	// Store is what the store holds for an alert with these labels; its verdict is the one that counts, the rest is a reading of the configuration.
+	// StoreTotal and StoreStates count every alert the store holds with these labels, also those Store leaves out;
+	// StoreNote says when it leaves some out.
+	StoreTotal  int            `json:"store_total,omitempty"`
+	StoreStates map[string]int `json:"store_states,omitempty"`
+	StoreNote   string         `json:"store_note,omitempty"`
+	// Store is what the store holds for an alert with these labels, the firing ones first; its verdict is the one that counts, the rest is a reading of the configuration.
 	Store []StoreAlert `json:"store,omitempty"`
 	// StoreTimeNote says, where a route taken has time intervals, that Store does not tell of them.
 	StoreTimeNote string    `json:"store_time_note,omitempty"`
@@ -163,7 +178,17 @@ type RoutingExplain struct {
 	// Inhibit are the inhibit rules whose target conditions the labels meet, with the alerts of this cluster in the store that would inhibit it.
 	Inhibit  []InhibitHit     `json:"inhibit,omitempty"`
 	Silences []ExplainSilence `json:"silences,omitempty"`
+	// SilencesTotal counts the running and pending silences before Silences is cut; SilencesBlocking those of them
+	// that mute these labels now (running, and covering them with the labels given).
+	SilencesTotal    int  `json:"silences_total,omitempty"`
+	SilencesBlocking *int `json:"silences_blocking,omitempty"`
+	// EndedSilences cover the labels too but have ended: never part of Silences.
+	EndedSilences *EndedSilences `json:"ended_silences,omitempty"`
 }
+
+// routingFacts reports AI_ALERT_ROUTING: off, the answers of the alert store hold what they held without it (no
+// receiver setting, no ended silence, no inherited receiver on a matched route).
+func routingFacts() bool { return pkgconfig.EnvSwitch("AI_ALERT_ROUTING") }
 
 // RoutingResult is one read of the routing.
 type RoutingResult struct {
@@ -488,7 +513,7 @@ func (g grouping) under(r amRoute) grouping {
 
 // walk is Alertmanager's route matching: a route that matches tries its children in order, a child that matches and
 // does not continue ends the search, and a route none of whose children matched is itself the match.
-func (e *explainer) walk(r amRoute, parent string, path []string, depth int, inherited grouping) []RouteMatch {
+func (e *explainer) walk(r amRoute, parent string, from, path []string, depth int, inherited grouping) []RouteMatch {
 	e.visited++
 	recv := r.Receiver
 	if recv == "" {
@@ -509,6 +534,9 @@ func (e *explainer) walk(r amRoute, parent string, path []string, depth int, inh
 		label = "(root)"
 	}
 	path = append(append([]string{}, path...), label)
+	if r.Receiver != "" {
+		from = path
+	}
 	var all []RouteMatch
 	if depth < maxRoutingDepth {
 		for _, child := range r.Routes {
@@ -522,7 +550,7 @@ func (e *explainer) walk(r amRoute, parent string, path []string, depth int, inh
 			if !ok {
 				continue
 			}
-			got := e.walk(child, recv, path, depth+1, g)
+			got := e.walk(child, recv, from, path, depth+1, g)
 			all = append(all, got...)
 			if len(got) > 0 && !child.Continue {
 				break
@@ -533,6 +561,9 @@ func (e *explainer) walk(r amRoute, parent string, path []string, depth int, inh
 		m := RouteMatch{Path: path, Receiver: cut(recv, maxRoutingValue), Continue: r.Continue, GroupBy: clipNames(g.groupBy), GroupByUnknown: g.groupByUnknown,
 			GroupWait: cut(g.groupWait, 40), GroupInterval: cut(g.interval, 40), RepeatInterval: cut(g.repeat, 40),
 			ActiveTimeIntervals: clipNames(r.Active), MuteTimeIntervals: clipNames(r.Mute)}
+		if r.Receiver == "" && recv != "" && routingFacts() {
+			m.ReceiverInherited, m.ReceiverFrom = true, from
+		}
 		if m.GroupWait == "" {
 			m.GroupWait, m.TimingDefaults = defaultGroupWait, append(m.TimingDefaults, "group_wait")
 		}
@@ -600,6 +631,13 @@ func (s *Store) Routing(ctx context.Context, id string, q Query) (RoutingResult,
 		return RoutingResult{}, err
 	}
 	res := p.res
+	if !q.Settings { // the screen's read: the receivers by name and kind alone
+		res.Receivers = make([]ReceiverInfo, len(p.res.Receivers))
+		for i, r := range p.res.Receivers {
+			r.Settings, r.SettingsOmitted = nil, 0
+			res.Receivers[i] = r
+		}
+	}
 	now := s.clock()
 	res.Route = p.intervals.annotate(res.Route, now)
 	if len(res.TimeIntervals) > 0 {
@@ -631,8 +669,9 @@ func (s *Store) Routing(ctx context.Context, id string, q Query) (RoutingResult,
 // crowd of questions reads it once; silences and alerts are never kept.
 const routingCacheFor = 30 * time.Second
 
-// parsedRouting is what is kept of a read of the configuration: the structure only. The configuration's text and
-// the receivers' settings are not kept; they are gone when the read that made this ends.
+// parsedRouting is what is kept of a read of the configuration: the structure and, of the receivers' settings, the
+// listed fields alone (receiver_settings.go). The configuration's text and every other setting are gone when the read
+// that made this ends.
 type parsedRouting struct {
 	res       RoutingResult
 	route     amRoute
@@ -746,13 +785,20 @@ func (s *Store) readRouting(ctx context.Context) (*parsedRouting, error) {
 	b := &treeBuilder{perRecv: map[string]int{}}
 	res := RoutingResult{Route: b.build(*cfg.Route, "", 0, grouping{}), Receivers: []ReceiverInfo{}, TimeIntervals: []string{}}
 	res.Nodes, res.Truncated = b.nodes, b.truncated
+	// personal data is not masked here: tool-server masks the whole answer at once, with one number for each address
+	settings, masks := routingFacts(), redact.FromEnv()
+	masks.PII = false
 	for _, rc := range cfg.Receivers {
 		name, _ := rc["name"].(string)
 		if name == "" {
 			continue
 		}
 		name = cut(name, maxRoutingValue)
-		res.Receivers = append(res.Receivers, ReceiverInfo{Name: name, Kinds: receiverKinds(rc), Routes: b.perRecv[name]})
+		info := ReceiverInfo{Name: name, Kinds: receiverKinds(rc), Routes: b.perRecv[name]}
+		if settings {
+			info.Settings, info.SettingsOmitted = receiverSettings(rc, masks)
+		}
+		res.Receivers = append(res.Receivers, info)
 	}
 	sort.Slice(res.Receivers, func(i, j int) bool { return res.Receivers[i].Name < res.Receivers[j].Name })
 	names, intervals := map[string]bool{}, intervalSet{}

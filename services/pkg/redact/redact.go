@@ -134,8 +134,8 @@ func normalizeKey(key string) string {
 // (YAML, env files, describe output). Only spaces/tabs are allowed around the
 // separator so a `data:` line never swallows the next line as its value.
 // Group 1 = prefix through the separator, 2 = key, 3 = opening quote,
-// 4 = value, 5 = closing quote and trailing comma.
-var keyValueLine = regexp.MustCompile(`(?m)^([ \t]*-?[ \t]*(?:export[ \t]+)?"?([A-Za-z0-9_.\-]+)"?[ \t]*[:=][ \t]*)("?)([^"\r\n]*?)("?[ \t]*,?)[ \t]*$`)
+// 4 = value, 5 = closing quote and trailing comma, 6 = the carriage return of a CRLF line.
+var keyValueLine = regexp.MustCompile(`(?m)^([ \t]*-?[ \t]*(?:export[ \t]+)?"?([A-Za-z0-9_.\-]+)"?[ \t]*[:=][ \t]*)("?)([^"\r\n]*?)("?[ \t]*,?)[ \t]*(\r?)$`)
 
 // jsonPair: `"key": "value"` anywhere in a line, plain or backslash-escaped
 // (the escaped form is what a last-applied-configuration annotation holds).
@@ -145,8 +145,25 @@ var jsonPair = regexp.MustCompile(`(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?
 
 // envListYAML / envListJSON: a container env entry `- name: X_PASSWORD` +
 // `value: ...` (and the JSON form) — the key is "value", so the name decides.
-var envListYAML = regexp.MustCompile(`(?m)^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*$`)
-var envListJSON = regexp.MustCompile(`("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t]*"value"[ \t]*:[ \t]*")([^"]*)(")`)
+var envListYAML = regexp.MustCompile(`(?m)^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*(\r?)$`)
+var envListJSON = regexp.MustCompile(`("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"]*)(")`)
+
+// envCutJSON: the same entry whose value has no closing quote on its line, as a cut answer ends.
+var envCutJSON = regexp.MustCompile(`(?m)("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"\r\n]+)()$`)
+
+// envNameLine: the `name:` line of an env entry, whose `value:` on the next line may go over several lines.
+var envNameLine = regexp.MustCompile(`^[ \t]*(?:-[ \t]+)?name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?$`)
+
+// envName is the name an env entry's `value` key stands under, when the line above says a credential's; else the key.
+func envName(key, above string) string {
+	if key != "value" {
+		return key
+	}
+	if m := envNameLine.FindStringSubmatch(above); m != nil && keyIsSensitive(m[1]) {
+		return m[1]
+	}
+	return key
+}
 
 // credentialLastWord: the key's last word says the value itself is the credential, so a number there is one. Under
 // password_expiry_days, token or secret a number may be a setting or a count, and hiding it would change what the
@@ -279,7 +296,14 @@ func maskBlockValues(s string, st *Stats) string {
 			continue
 		}
 		m := blockKey.FindStringSubmatch(line)
-		if m == nil || !keyIsSensitive(m[2]) {
+		if m == nil {
+			continue
+		}
+		name := m[2]
+		if i >= 2 {
+			name = envName(name, lines[i-2])
+		}
+		if !keyIsSensitive(name) {
 			continue
 		}
 		first, end := "", i
@@ -302,7 +326,7 @@ func maskBlockValues(s string, st *Stats) string {
 		if strings.HasSuffix(first, "\r") {
 			cr = "\r"
 		}
-		out = append(out, first[:indentOf(first)]+"<REDACTED:"+m[2]+">"+cr)
+		out = append(out, first[:indentOf(first)]+"<REDACTED:"+name+">"+cr)
 		st.add("key_name", 1)
 		i = end
 	}
@@ -786,10 +810,19 @@ const spaceChars = `\s\x0b\x1c-\x1f\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}
 var (
 	privateKeyBlock = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
 	urlCredentials  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@"']+:)[^@\s"']+(@)`)
-	authorization   = regexp.MustCompile(`(?i)\b(Bearer|Basic)[` + spaceChars + `]+([A-Za-z0-9._~+/=\-]{16,})(:[ \t\r\n]|:$)?`)
-	jwtToken        = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b`)
-	awsAccessKey    = regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)
-	awsSecretValue  = regexp.MustCompile(`(?i)(aws_secret_access_key[` + spaceChars + `]*[:=][` + spaceChars + `]*"?)([A-Za-z0-9/+=]{40})`)
+	// webhookURL: the addresses whose path is the credential, as their vendors document them: Slack's incoming webhooks
+	// (docs.slack.dev, its GovSlack domain too) and workflow triggers (slack.com/help), Discord's webhook id and token
+	// (docs.discord.com; discordapp.com and the PTB and Canary clients' hosts serve the same API). Group 1 = the
+	// character before the host, 2 = through the fixed part of the path, 3 = the rest, 4 = what a template writes next.
+	webhookURL = regexp.MustCompile(`(?i)(^|[^a-z0-9.\-])((?:hooks\.slack(?:-gov)?\.com(?::[0-9]{1,5})?/(?:services|triggers)/|(?:(?:canary|ptb)\.)?discord(?:app)?\.com(?::[0-9]{1,5})?/api/(?:v[0-9]+/)?webhooks/))([a-z0-9_\-/]{8,})([<${]?)`)
+	// logicAppURL: an Azure Logic Apps callback address, which Teams workflows post to; its `sig` is the credential
+	// (learn.microsoft.com, logic-apps-http-endpoint). The whole address is one match, so a line of them is read once.
+	logicAppURL    = regexp.MustCompile(`(?i)\.logic\.azure\.com(?::[0-9]{1,5})?/[^ \t\r\n"'<>]*`)
+	logicAppSig    = regexp.MustCompile(`(?i)((?:[?&]|&amp;|\\u0026)sig=)[a-z0-9_\-%]{16,}`)
+	authorization  = regexp.MustCompile(`(?i)\b(Bearer|Basic)[` + spaceChars + `]+([A-Za-z0-9._~+/=\-]{16,})(:[ \t\r\n]|:$)?`)
+	jwtToken       = regexp.MustCompile(`\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b`)
+	awsAccessKey   = regexp.MustCompile(`\b(AKIA|ASIA)[0-9A-Z]{16}\b`)
+	awsSecretValue = regexp.MustCompile(`(?i)(aws_secret_access_key[` + spaceChars + `]*[:=][` + spaceChars + `]*"?)([A-Za-z0-9/+=]{40})`)
 	// providerKey: API keys by their published prefixes (the gitleaks rule set), with looser lengths since an
 	// error message may cut a key short. A bare sk- run counts only with an upper-case letter and a digit,
 	// which a Kubernetes object name (lower case) never has.
@@ -823,6 +856,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		return s, st
 	}
 	s = maskLastAppliedText(s, o, &st)
+	s = maskQuotedScalars(s, o, n, &st)
 	// Each rule first looks for what it cannot match without: most text goes through none of them.
 	if o.on("private_key") && strings.Contains(s, "PRIVATE KEY") {
 		s = replaceCount(privateKeyBlock, s, func(string) string { return "<REDACTED:private_key>" }, &st, "private_key")
@@ -832,6 +866,22 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 			sub := urlCredentials.FindStringSubmatch(m)
 			return sub[1] + "<REDACTED:password>" + sub[2]
 		}, &st, "url_credentials")
+	}
+	if o.on("url_credentials") && (containsFold(s, "hooks.slack") || containsFold(s, "discord")) {
+		s = replaceCount(webhookURL, s, func(m string) string {
+			sub := webhookURL.FindStringSubmatch(m)
+			if sub[4] != "" && strings.HasSuffix(sub[3], "/") {
+				return m // `…/T000/<token>`: a template, not an address
+			}
+			return sub[1] + sub[2] + "<REDACTED:webhook>" + sub[4]
+		}, &st, "url_credentials")
+	}
+	if o.on("url_credentials") && containsFold(s, ".logic.azure.com") && containsFold(s, "sig=") {
+		s = logicAppURL.ReplaceAllStringFunc(s, func(m string) string {
+			return replaceCount(logicAppSig, m, func(sig string) string {
+				return logicAppSig.FindStringSubmatch(sig)[1] + "<REDACTED:webhook>"
+			}, &st, "url_credentials")
+		})
 	}
 	if o.on("authorization") && (containsFold(s, "bearer") || containsFold(s, "basic")) {
 		s = replaceCount(authorization, s, func(m string) string {
@@ -877,13 +927,15 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 			return sub[1] + key + sub[3] + "<REDACTED:" + key + ">" + sub[5]
 		}, &st, "key_name")
 		if strings.Contains(s, `"name"`) {
-			s = replaceCount(envListJSON, s, func(m string) string {
-				sub := envListJSON.FindStringSubmatch(m)
-				if !keyIsSensitive(sub[2]) || valueStays(sub[2], sub[3]) {
-					return m
-				}
-				return sub[1] + "<REDACTED:" + sub[2] + ">" + sub[4]
-			}, &st, "key_name")
+			for _, re := range []*regexp.Regexp{envListJSON, envCutJSON} {
+				s = replaceCount(re, s, func(m string) string {
+					sub := re.FindStringSubmatch(m)
+					if !keyIsSensitive(sub[2]) || valueStays(sub[2], sub[3]) {
+						return m
+					}
+					return sub[1] + "<REDACTED:" + sub[2] + ">" + sub[4]
+				}, &st, "key_name")
+			}
 		}
 		s = replaceOnCredentialLines(keyValueLine, s, func(m string) string {
 			sub := keyValueLine.FindStringSubmatch(m)
@@ -891,7 +943,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 			if !keyIsSensitive(key) || valueStays(key, value) || leftToTheWordRule(key, m) {
 				return m
 			}
-			return sub[1] + sub[3] + "<REDACTED:" + key + ">" + sub[5]
+			return sub[1] + sub[3] + "<REDACTED:" + key + ">" + sub[5] + sub[6]
 		}, &st, "key_name")
 		if strings.Contains(s, "name:") && strings.Contains(s, "value:") {
 			s = replaceCount(envListYAML, s, func(m string) string {
@@ -899,7 +951,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 				if !keyIsSensitive(sub[2]) || valueStays(sub[2], sub[4]) {
 					return m
 				}
-				return sub[1] + sub[3] + "<REDACTED:" + sub[2] + ">" + sub[5]
+				return sub[1] + sub[3] + "<REDACTED:" + sub[2] + ">" + sub[5] + sub[6]
 			}, &st, "key_name")
 		}
 		s = replaceOnCredentialLines(inlineQuoted, s, maskInlineQuoted, &st, "key_name")
@@ -1373,12 +1425,17 @@ func maskFlowObject(out *strings.Builder, s string, i int, n *int) int {
 			out.WriteByte(c)
 			j++
 		default:
+			start := j
 			if value, isKey := flowKeyEnd(s, j); isKey {
 				out.WriteString(s[j:value])
 				j = value
 			}
 			if j = maskFlowValue(out, s, j, n); j < 0 {
 				return -1
+			}
+			if j == start { // a `]` that closes nothing: no key and no value starts there
+				out.WriteByte(s[j])
+				j++
 			}
 		}
 	}
@@ -1479,7 +1536,7 @@ func maskFlowValue(out *strings.Builder, s string, i int, n *int) int {
 		value = s[i:end]
 	}
 	quote := ""
-	if value[0] == '"' || value[0] == '\'' {
+	if value != "" && (value[0] == '"' || value[0] == '\'') {
 		quote = value[:1]
 	}
 	if bare := strings.TrimSpace(value); end >= 0 && (bare == "" || bare == "{}" || bare == "[]" || bare == "null" || bare == "~" || bare == `""` || bare == "''" ||

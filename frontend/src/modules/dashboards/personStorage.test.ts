@@ -8,6 +8,7 @@ import { browserStorage, loadHistory, recordRunInBrowser } from './explore/histo
 import { readSavedSearches, writeSavedSearches } from '@/components/search/savedSearchStore'
 import { readWidths, widthsKeyOf, writeWidths } from './panels/tableLayout'
 import { authApi } from '@/services/api/auth'
+import { lastTabPerson } from '@/services/personStorage'
 import { logoutSession } from '@/services/auth'
 
 function memory(data: Record<string, string> = {}) {
@@ -60,6 +61,15 @@ describe('what a person typed stays theirs in a shared browser', () => {
     await signIn('a')
     expect(queries()).toEqual(['{app="mine"}'])
     expect(loadRecent()).toEqual([range])
+  })
+
+  it('leaves the tab saying whose it was when a session only ended, and nobody\'s after a sign-out the person asked for', async () => {
+    await signIn('a')
+    await logoutSession({ asked: false })
+    expect(lastTabPerson()).toBe('a')
+    await signIn('a')
+    await logoutSession({ asked: true })
+    expect(lastTabPerson()).toBe('')
   })
 
   it('is out of reach of a tab another tab signed out of, or signed someone else in from', async () => {

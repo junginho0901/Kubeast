@@ -274,7 +274,7 @@ auth:
   # One-time codes for registering a cluster from a laptop: the Register cluster window makes a code, and
   # kubeast-cluster-add.sh (served at /downloads/) applies the target RBAC to the cluster the kubeconfig names and
   # registers it with that code. The code routes take no sign-in, only the code in a header, so they are off unless
-  # you turn them on. A code is 256 random bits, works once, and expires after ttlMinutes.
+  # you turn them on. A code is 256 random bits, works once, and expires after ttlMinutes. Stage: alpha, tested: e2e/tests/cluster-add-cli.spec.ts (docs/configuration.md "Stages of new values").
   clusterRegisterCodes:
     enabled: false
     ttlMinutes: 15
@@ -351,7 +351,7 @@ nodeShell:
 # cluster cannot remove it: it stays listed until the pod is replaced. Pin the
 # image version, or point at a registry mirror.
 # An empty list allows no image: every Debug is refused. Turn it off with enabled: false.
-# The cluster role needs patch on pods/ephemeralcontainers and create on pods/attach.
+# The cluster role needs patch on pods/ephemeralcontainers and create on pods/attach. Stage: alpha, tested: e2e/tests/pod-debug.spec.ts (docs/configuration.md "Stages of new values").
 podDebug:
   enabled: false
   images:
@@ -450,7 +450,7 @@ modules:
     # Temporary dashboards: a person may make a new dashboard that ends by itself, up to maxHours (1 or more) hours
     # after it is saved (an end every read respects), and dashboards-service marks each ended one deleted, one pod at
     # a time, with an audit row (dashboard.dashboard.expire). Off, the field, the route and the sweep do not exist.
-    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    # Stage: alpha, tested: e2e/tests/dashboard-temporary.spec.ts on kind (2026-12-23) (docs/configuration.md "Stages of new values").
     temporary:
       enabled: false
       maxHours: 168
@@ -507,7 +507,7 @@ modules:
     # ${__span.…} placeholder), and title. manual.valueLinks [{attribute, title, url}] (at most 20) put a span attribute's
     # value in url's {{value}} (once, after the host, http or https, no user@) as a link in the span's pane; only you set
     # it, and a click sends that value to that address. A link reads nothing until it is clicked.
-    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    # Stage: alpha, tested: e2e/tests/signal-links.spec.ts on kind (2026-12-23) (docs/configuration.md "Stages of new values").
     signalLinks:
       mode: "off"
       clusters: {}
@@ -1296,8 +1296,9 @@ ai:
   traceInsights: true
   # With an alert store (features.alertStore): alerts_list takes routing=true,
   # which reads where the store sends alerts: its route tree (matchers,
-  # group_by, continue, time intervals), the receivers by name and kind
-  # (slack, webhook, email; never an address, URL or token) and, for an alert
+  # group_by, continue, time intervals), the receivers by name and kind with
+  # their listed non-secret settings (a channel, a mail address; a password,
+  # token, key or URL is only said to be set, with a file's path) and, for an alert
   # name and labels, the routes such an alert takes, and what meets it (the
   # inhibit rules, the silences, the store's own decision). The configuration's
   # structure is kept 30 s; with an alert name or labels the cluster's alerts and
@@ -1879,7 +1880,7 @@ features:
   # must be listed.
   # features.prometheus.url and features.logSearch.url are not limited by this.
   clusterStoreAllowedHosts: []
-  # How many metrics, log, trace or profile stores one cluster may have each (Admin → Clusters → Stores), 1 to 10; another number is 5.
+  # How many metrics, log, trace or profile stores one cluster may have each (Admin → Clusters → Stores), 1 to 10; another number is 5. Stage: alpha (docs/configuration.md "Stages of new values").
   clusterStores:
     maxPerSignal: 5
   # Metrics. By default Kubeast looks for a Prometheus Service inside each
@@ -2246,7 +2247,7 @@ features:
     clusters: {}
     defaultRange: 1h
     maxRange: 24h
-    # The longest range selector ("[30d]") a LogQL query may hold, as Loki's max_query_range; "" or 0: no limit.
+    # The longest range selector ("[30d]") a LogQL query may hold, as Loki's max_query_range; "" or 0: no limit. Stage: alpha (docs/configuration.md "Stages of new values").
     maxRangeSelector: ""
     maxLines: 1000
     # With modules.dashboards on, 2 x (proxy.queueSeconds + timeout) is at most 50 s, or the render stops: the dashboards

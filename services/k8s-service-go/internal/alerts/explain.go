@@ -13,8 +13,9 @@ import (
 // The explain of Routing answers, for the labels of one alert: the routes it takes and their timings (the
 // configuration, read as Alertmanager's documentation says it works), the inhibit rules it meets and the firing
 // alerts that would inhibit it, the silences that cover it, and what the store itself decided for an alert with
-// these labels. The store's decision is the answer; the rest is a reading of the configuration. Only structure is
-// read from the configuration, never a receiver's setting. Silences and alerts are read at each call, never kept.
+// these labels. The store's decision is the answer; the rest is a reading of the configuration. The explain reads
+// only structure from the configuration (receivers' listed settings: receiver_settings.go). Silences and alerts are
+// read at each call, never kept.
 
 const (
 	maxExplainSilences = 20
@@ -71,7 +72,7 @@ func (s *Store) clusterAlerts(ctx context.Context, id string) ([]gettableAlert, 
 func (s *Store) explain(ctx context.Context, id string, p *parsedRouting, labels map[string]string, now time.Time) (*RoutingExplain, error) {
 	value := s.cfg.Clusters[id]
 	e := &explainer{labels: labels}
-	ex := &RoutingExplain{Labels: labels, Matches: e.walk(p.route, "", nil, 0, grouping{}), ConfigHash: p.res.ConfigHash, ReadAt: p.res.ReadAt}
+	ex := &RoutingExplain{Labels: labels, Matches: e.walk(p.route, "", nil, nil, 0, grouping{}), ConfigHash: p.res.ConfigHash, ReadAt: p.res.ReadAt}
 	if e.skipped {
 		ex.Notes = append(ex.Notes, "A route with a condition that could not be read was skipped, so the match may be incomplete.")
 	}
@@ -103,7 +104,7 @@ func (s *Store) explain(ctx context.Context, id string, p *parsedRouting, labels
 	if serr != nil {
 		ex.Notes = append(ex.Notes, "The store's silences could not be read, so the silences that cover these labels are not given.")
 	} else {
-		s.explainSilences(ex, id, labels, all)
+		s.explainSilences(ex, id, labels, all, now)
 	}
 	if aerr == nil {
 		explainStore(ex, labels, alerts)
@@ -223,9 +224,11 @@ func (s *Store) explainInhibit(ex *RoutingExplain, p *parsedRouting, labels map[
 
 // explainSilences lists the active and pending silences that cover the labels. A silence whose conditions name a
 // label that was not given is listed with that label's name: it covers the alert only if the label holds.
-func (s *Store) explainSilences(ex *RoutingExplain, id string, labels map[string]string, all []gettableSilence) {
+func (s *Store) explainSilences(ex *RoutingExplain, id string, labels map[string]string, all []gettableSilence, now time.Time) {
+	var lately []EndedSilence
 	for _, sl := range all {
-		if sl.Status.State != "active" && sl.Status.State != "pending" {
+		ended := endedRecently(sl, now)
+		if !ended && sl.Status.State != "active" && sl.Status.State != "pending" {
 			continue
 		}
 		scope := s.scopeOf(id, sl)
@@ -250,13 +253,25 @@ func (s *Store) explainSilences(ex *RoutingExplain, id string, labels map[string
 		}
 		one := silenceOf(sl)
 		one.Scope = scope
-		item := ExplainSilence{Silence: one}
+		var depends []string
 		if len(unknown) > 0 {
 			sort.Strings(unknown)
-			item.DependsOnLabelsNotGiven = clipNames(dedupe(unknown))
+			depends = clipNames(dedupe(unknown))
 		}
-		ex.Silences = append(ex.Silences, item)
+		if ended {
+			lately = append(lately, EndedSilence{Silence: one, EndedAt: sl.EndsAt, DependsOnLabelsNotGiven: depends})
+			continue
+		}
+		ex.Silences = append(ex.Silences, ExplainSilence{Silence: one, DependsOnLabelsNotGiven: depends})
 	}
+	sort.SliceStable(lately, func(i, j int) bool {
+		a, b := lately[i], lately[j]
+		if (len(a.DependsOnLabelsNotGiven) == 0) != (len(b.DependsOnLabelsNotGiven) == 0) {
+			return len(a.DependsOnLabelsNotGiven) == 0
+		}
+		return a.EndedAt.After(b.EndedAt)
+	})
+	ex.EndedSilences = latestEnded(lately)
 	// the ones that cover the labels for sure first, active before pending, then the soonest to end: a silence that
 	// may cover them never pushes one that does out of the list
 	sort.SliceStable(ex.Silences, func(i, j int) bool {
@@ -269,6 +284,15 @@ func (s *Store) explainSilences(ex *RoutingExplain, id string, labels map[string
 		}
 		return a.EndsAt.Before(b.EndsAt)
 	})
+	if ex.SilencesTotal = len(ex.Silences); ex.SilencesTotal > 0 {
+		blocking := 0
+		for _, sl := range ex.Silences {
+			if sl.State == "active" && len(sl.DependsOnLabelsNotGiven) == 0 {
+				blocking++
+			}
+		}
+		ex.SilencesBlocking = &blocking
+	}
 	if len(ex.Silences) > maxExplainSilences {
 		ex.Notes = append(ex.Notes, fmt.Sprintf("%d more silences are not listed; those that cover the labels for sure come first, then active before pending, then the soonest to end.", len(ex.Silences)-maxExplainSilences))
 		ex.Silences = ex.Silences[:maxExplainSilences]
@@ -283,6 +307,23 @@ func dedupe(in []string) []string {
 		}
 	}
 	return out
+}
+
+// countStore counts the store's alerts by state, then keeps the first few of them, the firing ones before the rest, so
+// a cut list never reads as if nothing fired.
+func countStore(ex *RoutingExplain) {
+	if len(ex.Store) == 0 {
+		return
+	}
+	ex.StoreTotal, ex.StoreStates = len(ex.Store), map[string]int{}
+	for _, a := range ex.Store {
+		ex.StoreStates[a.State]++
+	}
+	sort.SliceStable(ex.Store, func(i, j int) bool { return ex.Store[i].State == StateFiring && ex.Store[j].State != StateFiring })
+	if left := len(ex.Store) - maxExplainStore; left > 0 {
+		ex.Store = ex.Store[:maxExplainStore]
+		ex.StoreNote = fmt.Sprintf("store lists %d of %d alerts, the firing ones first; %d are not listed. store_states counts all of them.", maxExplainStore, ex.StoreTotal, left)
+	}
 }
 
 // explainStore puts the store's own decision for the alerts that carry the given labels beside the reading of the
@@ -315,10 +356,9 @@ func explainStore(ex *RoutingExplain, labels map[string]string, alerts []gettabl
 		}
 		storeInhibited = storeInhibited || len(a.Status.InhibitedBy) > 0
 		storeSilenced = storeSilenced || len(a.Status.SilencedBy) > 0
-		if len(ex.Store) < maxExplainStore {
-			ex.Store = append(ex.Store, sa)
-		}
+		ex.Store = append(ex.Store, sa)
 	}
+	countStore(ex)
 	if len(ex.Store) == 0 {
 		ex.Notes = append(ex.Notes, "No alert with these labels is in the store now: it is not firing, was not sent to this store, or carries other label values than the ones given.")
 		return

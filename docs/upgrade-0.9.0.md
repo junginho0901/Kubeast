@@ -218,7 +218,7 @@ A person whose permissions do not fit the 3,800 bytes a browser keeps of the sig
 - Set `modules.dashboards.enabled: false` and upgrade. The chart takes away dashboards-service, the query pool, their Services, NetworkPolicies and gateway locations, and the module's lines of the ConfigMap; the pods that read the ConfigMap and the gateway's pods roll once.
 - The floating chat on a screen and the MCP server are offered the module's read tools (`dashboards_search`, `dashboards_get`, `dashboards_signal_links`, `dashboards_versions`, `dashboards_version_get`, `dashboards_panel_query`, `dashboards_panel_state`, `dashboards_analysis`, and `dashboards_profiles` where the cluster has a profile store), as the caller's token allows them; the writes stay in the chat and alert investigations get none of them. The module's screens tell the floating chat the panels' queries, and the editor, history, import and unreadable-dashboard screens tell it what they show.
 - The screens stop showing the module once `GET /api/v1/cluster/features` no longer names it, and the AI is no longer offered its tools.
-- The rows of `dash_dashboards` and `dash_versions` stay, and so do the module's audit rows. Turned on again, the module serves them as they were.
+- The rows of the `dash_` tables stay, and so do the module's audit rows. Turned on again, the module serves them as they were.
 
 ## 5. Rolling back to 0.8.5
 

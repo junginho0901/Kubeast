@@ -12,10 +12,10 @@ import pytest
 from app.services import redact
 
 OLD_KEY_VALUE_LINE = re.compile(
-    r'^([ \t]*-?[ \t]*(?:export[ \t]+)?"?([A-Za-z0-9_.\-]+)"?[ \t]*[:=][ \t]*)("?)([^"\r\n]*?)("?[ \t]*,?)[ \t]*$', re.M
+    r'^([ \t]*-?[ \t]*(?:export[ \t]+)?"?([A-Za-z0-9_.\-]+)"?[ \t]*[:=][ \t]*)("?)([^"\r\n]*?)("?[ \t]*,?)[ \t]*(\r?)$', re.M
 )
 OLD_ENV_LIST_YAML = re.compile(
-    r'^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*$', re.M
+    r'^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*(\r?)$', re.M
 )
 OLD_LIST_ITEM = re.compile(r"^([ \t]*-[ \t]+)((?:[ \t]*(?:[^ \t\r]|\r(?=.)))*)([ \t]*\r?)$")
 OLD_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----")
@@ -222,3 +222,49 @@ def test_key_value_comma_order_mutant_is_found_by_the_timing_inputs():
     mutant_time = _timed(mutant, text)
     real_time = _timed(redact._KEY_VALUE_LINE, text)
     assert mutant_time > 20 * max(real_time, 1e-4), (real_time, mutant_time)
+
+
+def _grows_linearly(short, long):
+    """Whether reading `long`, twice the length of `short`, takes about twice as long. A limit in seconds does not hold on
+    a busy machine: the two are read in turn, in CPU time, and only a pair that is over the ratio every time fails."""
+    def read(text):
+        t0 = time.process_time()
+        redact.redact_text(text, redact.Options())
+        return time.process_time() - t0
+
+    for _ in range(5):
+        took_short, took_long = read(short), read(long)
+        if took_long <= 3 * took_short + 0.1:
+            return True
+    return False
+
+
+def _quoted_texts(k):
+    """The texts of the test below; those of k=2 are half as long as those of k=1."""
+    n = 100_000 // k
+    opened = "".join(" " * (i % 40) + "k: ''x\n" for i in range(n // 5))
+    return ['a: "' + "x\\n" * (66_000 // k) + '"', 'a: "' + "x\n  " * (n // 2), "a: '" + "''" * n, opened,
+            "a" + "\t" * (2 * n) + '"x"', "- " * n + '"x"', "- " * (n // 2) + "-a " * (30_000 // k) + '"x"',
+            "'\"\n" * (330_000 // k), "  key: 'it was open\n" * (n // 10),
+            '{"name": "A_TOKEN",' + "\n" * (2 * n) + '"value": "x', '"name": "DB_PASSWORD",' + " \n" * n + "x",
+            "- name:" + " " * (2 * n) + "!\n  value: |\n    x\n", ".yml" * (n // 2) + ': "x"',
+            "- name: A_TOKEN\r\n  value: a" + " \t" * n + "\rb\r\n"]
+
+
+def test_quoted_values_are_read_in_time():
+    for short, long in zip(_quoted_texts(2), _quoted_texts(1)):
+        assert _grows_linearly(short, long), long[:20]
+
+
+def test_a_surrogate_written_as_escapes_leaves_text_that_encodes():
+    out = redact.redact_text('msg: "hi \\ud83d\\ude00\\npassword: x\\n"\n', redact.Options())[0]
+    out.encode()
+
+
+@pytest.mark.parametrize("unit", ["hooks.slack.com/services/", "https://hooks.slack.com/services/a/", " discord.com/api/v1", "discord.com/api/webhooks/", "a.logic.azure.com/", ".logic.azure.com/x?sig=a&"])
+def test_webhook_addresses_are_read_in_time(unit):
+    def texts(n):
+        return unit * (n // len(unit)), "https://hooks.slack.com/services/" + "a/" * (n // 2) + "<", " discord.com/api/v" + "1" * n
+
+    for short, long in zip(texts(1 << 19), texts(1 << 20)):
+        assert _grows_linearly(short, long), (unit, long[:30])

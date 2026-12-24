@@ -83,7 +83,7 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `sessions` | console | session-service, ai-service | session-service (`retention.chatDays`) |
 | `shared_watch_switch` | console | k8s-service | — |
 | `tool_approvals` | console | session-service, ai-service | session-service (`retention.chatDays`) |
-| `dash_dashboards` | dashboards | dashboards-service | — (a delete marks the row, which stays) |
+| `dash_dashboards` | dashboards | dashboards-service | dashboards-service (`modules.dashboards.trash.keepDays`, 30 days; a delete marks the row, and a later delete or restore removes it) |
 | `dash_library_panels` | dashboards | dashboards-service | — (a delete marks the row, which stays; a panel in use is not deleted) |
 | `dash_library_panel_uses` | dashboards | dashboards-service | dashboards-service, at each save or delete of the dashboard that uses the panel |
 | `dash_annotations` | dashboards | dashboards-service | dashboards-service, with the delete of the dashboard the notes are on |
@@ -91,7 +91,6 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `dash_stars` | dashboards | dashboards-service | — (a person's own marks; they go with their dashboard's row, which a delete only marks) |
 | `dash_recent_views` | dashboards | dashboards-service | dashboards-service, keeps a person's newest 20 |
 | `dash_dashboard_teams` | dashboards | dashboards-service | dashboards-service, when a dashboard stops being shared with teams (the team ids are cleared) |
-
 | `dash_playlists` | dashboards | dashboards-service | — (a delete removes the row) |
 | `dash_playlist_items` | dashboards | dashboards-service | dashboards-service, with the delete of its playlist |
 | `dash_ai_feedback` | dashboards | dashboards-service | dashboards-service, which drops the rows past `modules.dashboards.aiFeedback.keepDays`; the dashboard column is emptied when its dashboard is removed |

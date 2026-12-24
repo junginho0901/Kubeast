@@ -87,7 +87,7 @@ func TestAlertsList_RoutingSaysTheTimeIntervalsOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Count(out, `"definition"`) != 1 || strings.Count(out, `"evaluated_at"`) != 1 || !strings.Contains(out, `"source":"store"`) ||
-		strings.Index(out, `"intervals"`) > strings.Index(out, `"store":[]`) {
+		strings.Index(out, `"intervals"`) < strings.Index(out, `"matches"`) {
 		t.Fatalf("answer: %s", out)
 	}
 	reply = `{` + whole + `}`
@@ -145,7 +145,7 @@ func TestAlertsList_RoutingLongListsOfAnExplainGiveWayBeforeItsRoutes(t *testing
 	if len(out) > alertRoutingMaxBytes || !strings.Contains(out, `"truncated":true`) || !strings.Contains(out, `"group_wait":"30s"`) || !strings.Contains(out, `"store"`) {
 		t.Fatalf("%d bytes: %.300s", len(out), out)
 	}
-	if strings.Count(out, `"id":"s"`) != 5 {
+	if strings.Count(out, `"id":"s"`) != blockingFront {
 		t.Fatalf("silences kept: %d", strings.Count(out, `"id":"s"`))
 	}
 }

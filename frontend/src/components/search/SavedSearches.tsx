@@ -31,6 +31,7 @@ export default function SavedSearches({ query, resources, namespace, onLoad }: P
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<{ id?: string; name: string } | null>(null)
   const boxRef = useRef<HTMLDivElement>(null)
+  const onlyHere = useRef(false)
 
   useEffect(() => {
     if (!open) return
@@ -49,11 +50,11 @@ export default function SavedSearches({ query, resources, namespace, onLoad }: P
   }, [open])
 
   // a change is made to what is kept now, not to what this screen read when it was drawn: another tab, or another
-  // person signed in meanwhile, may have written since
+  // person signed in meanwhile, may have written since. A list the store did not take is on this screen alone
   const commit = (change: (kept: SavedSearch[]) => SavedSearch[]) => {
-    const next = change(readSavedSearches())
+    const next = change(onlyHere.current ? searches : readSavedSearches())
     setSearches(next)
-    writeSavedSearches(next)
+    onlyHere.current = !writeSavedSearches(next)
   }
 
   const submit = () => {

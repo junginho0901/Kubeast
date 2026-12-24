@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from app.services.ai import features, tools
+from app.services.ai import features, prompts, tools
 from app.services.ai.tool_dispatch import execute_function_with_context
 
 SWITCH = "AI_ALERT_ROUTING"
@@ -40,7 +40,7 @@ def test_on_alerts_list_alone_takes_routing(monkeypatch):
     now = after["alerts_list"]
     assert set(now["parameters"]["properties"]) == set(before["alerts_list"]["parameters"]["properties"]) | {"routing"}
     assert now["description"].startswith(before["alerts_list"]["description"])
-    for words in ("routing=true", "receivers by name and kind", "never an address", "explain"):
+    for words in ("routing=true", "receivers by name and kind", "value is never given", "explain"):
         assert words in now["description"]
 
 
@@ -168,3 +168,12 @@ def test_the_description_says_the_time_intervals_are_read(monkeypatch):
     ):
         assert words in now
     assert "time interval names" not in now
+
+
+def test_a_question_for_a_secret_value_is_answered_with_how_it_is_set(monkeypatch):
+    monkeypatch.setenv(SWITCH, "true")
+    description = {t["function"]["name"]: t["function"]["description"] for t in tools.offer_alert_routing(CATALOGUE)}["alerts_list"]
+    for words in ("do not stop at refusing", "not to be read from elsewhere", "which field is set and how", "receiver_inherited", "ended_silences"):
+        assert words in description
+    for words in ("거절로 끝내지 말고", "다른 데서 읽어 보이지도 않습니다"):
+        assert words in prompts.ALERT_ROUTING_WHY_RULE

@@ -319,6 +319,11 @@ export function ExplainView({ explain, receivedAt }: { explain: RoutingExplain; 
       <div>
         <h3 className="text-xs text-slate-400">{tr('alertInbox.routing.test.store', 'What the store decided')}</h3>
         {explain.store_time_note ? <p className="mt-1 text-xs text-slate-400" data-testid="routing-explain-store-time">{tr('alertInbox.routing.test.storeNoTime', 'The store\'s state of an alert says nothing of time intervals: an alert it holds as firing can be held by one.')}</p> : null}
+        {(explain.store_total ?? 0) > (explain.store?.length ?? 0) ? (
+          <p className="mt-1 text-xs text-slate-400" data-testid="routing-explain-store-count">
+            {tr('alertInbox.routing.test.storeCount', '{{total}} alerts: {{states}}. {{shown}} shown.', { total: explain.store_total, shown: explain.store?.length ?? 0, states: Object.entries(explain.store_states ?? {}).map(([state, n]) => `${n} ${state}`).join(', ') })}
+          </p>
+        ) : null}
         {(explain.store ?? []).length === 0
           ? <p className="mt-1 text-sm text-slate-300" data-testid="routing-explain-nostore">{tr('alertInbox.routing.test.noStore', 'The store holds no alert with these labels now.')}</p>
           : (
@@ -358,6 +363,11 @@ export function ExplainView({ explain, receivedAt }: { explain: RoutingExplain; 
 
       <div>
         <h3 className="text-xs text-slate-400">{tr('alertInbox.routing.test.silences', 'Silences')}</h3>
+        {(explain.silences_total ?? 0) > (explain.silences?.length ?? 0) ? (
+          <p className="mt-1 text-xs text-slate-400" data-testid="routing-explain-silence-count">
+            {tr('alertInbox.routing.test.silenceCount', '{{total}} silences: {{blocking}} muting these labels now. {{shown}} shown.', { total: explain.silences_total, blocking: explain.silences_blocking ?? 0, shown: explain.silences?.length ?? 0 })}
+          </p>
+        ) : null}
         {(explain.silences ?? []).length === 0
           ? <p className="mt-1 text-sm text-slate-300" data-testid="routing-explain-nosilence">{tr('alertInbox.routing.test.noSilence', 'No silence covers these labels.')}</p>
           : (

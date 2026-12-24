@@ -45,11 +45,13 @@ export function readSavedSearches(storage: Pick<Storage, 'getItem'> = personStor
   }
 }
 
-export function writeSavedSearches(searches: SavedSearch[], storage: Pick<Storage, 'setItem'> = personStorage): void {
+/** False when the store took nothing (full or blocked): the list then stays on the screen for this visit. */
+export function writeSavedSearches(searches: SavedSearch[], storage: Pick<Storage, 'setItem'> = personStorage): boolean {
   try {
     storage.setItem(SAVED_SEARCHES_KEY, JSON.stringify(searches.slice(0, MAX_SAVED)))
+    return true
   } catch {
-    // storage full or blocked: the list stays as it was on screen for this visit
+    return false
   }
 }
 

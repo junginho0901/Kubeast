@@ -164,22 +164,74 @@ func silenceOf(sl gettableSilence) Silence {
 	return out
 }
 
+const endedSilencesNote = "These silences have ended (ended_at): they block nothing now. total counts those that ended in the last 120 hours; at most the latest 5 are listed."
+
+// EndedSilences are the silences that ended lately: how many, and the latest of them.
+type EndedSilences struct {
+	Note     string         `json:"note"`
+	Total    int            `json:"total"`
+	Silences []EndedSilence `json:"silences"`
+}
+
+// latestEnded caps ended, which is in the order to keep, and says how many there were.
+func latestEnded(ended []EndedSilence) *EndedSilences {
+	if len(ended) == 0 {
+		return nil
+	}
+	out := &EndedSilences{Note: endedSilencesNote, Total: len(ended), Silences: ended}
+	if len(ended) > maxEndedSilences {
+		out.Silences = ended[:maxEndedSilences]
+	}
+	return out
+}
+
+// An ended silence is listed for endedSilenceWindow, Alertmanager's default --data.retention (120h): what a store
+// with that default still holds. At most maxEndedSilences, the latest ended first.
+const (
+	endedSilenceWindow = 120 * time.Hour
+	maxEndedSilences   = 5
+)
+
+// EndedSilence is a silence that has ended: it blocks nothing now.
+type EndedSilence struct {
+	Silence
+	EndedAt time.Time `json:"ended_at"`
+	// DependsOnLabelsNotGiven is as ExplainSilence has it.
+	DependsOnLabelsNotGiven []string `json:"depends_on_labels_not_given,omitempty"`
+}
+
+// endedRecently reports whether sl ran and ended within endedSilenceWindow before now (one expired before it
+// started never muted anything); false with AI_ALERT_ROUTING off.
+func endedRecently(sl gettableSilence, now time.Time) bool {
+	return routingFacts() && sl.Status.State == "expired" && sl.EndsAt.After(sl.StartsAt) && now.Sub(sl.EndsAt) <= endedSilenceWindow
+}
+
 // Silences lists the active and pending silences that reach cluster id's alerts, the soonest to end first: its own
-// and the store's others that mute them too, each with its scope.
-func (s *Store) Silences(ctx context.Context, id string) ([]Silence, error) {
+// and the store's others that mute them too, each with its scope. ended are those of them that ended lately.
+func (s *Store) Silences(ctx context.Context, id string) (out []Silence, lately *EndedSilences, err error) {
 	if _, ok := s.cfg.Clusters[id]; !ok {
-		return nil, ErrNotConfigured
+		return nil, nil, ErrNotConfigured
 	}
 	body, err := s.get(ctx, "/api/v2/silences", nil)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var all []gettableSilence
 	if err := json.Unmarshal(body, &all); err != nil {
-		return nil, fmt.Errorf("alert store: unreadable silences: %w", err)
+		return nil, nil, fmt.Errorf("alert store: unreadable silences: %w", err)
 	}
-	out := []Silence{}
+	out = []Silence{}
+	var ended []EndedSilence
+	now := s.clock()
 	for _, sl := range all {
+		if endedRecently(sl, now) {
+			if scope := s.scopeOf(id, sl); scope != "" {
+				one := silenceOf(sl)
+				one.Scope = scope
+				ended = append(ended, EndedSilence{Silence: one, EndedAt: sl.EndsAt})
+			}
+			continue
+		}
 		if sl.Status.State != "active" && sl.Status.State != "pending" {
 			continue
 		}
@@ -190,7 +242,8 @@ func (s *Store) Silences(ctx context.Context, id string) ([]Silence, error) {
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].EndsAt.Before(out[j].EndsAt) })
-	return out, nil
+	sort.Slice(ended, func(i, j int) bool { return ended[i].EndedAt.After(ended[j].EndedAt) })
+	return out, latestEnded(ended), nil
 }
 
 // Preview lists the cluster's alerts a silence with these conditions would mute now (at most MaxAlerts).

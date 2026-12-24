@@ -26,6 +26,8 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Any, Dict, Iterator, Optional, Tuple
 
+import yaml
+
 from app.services import switch
 
 
@@ -293,16 +295,28 @@ def _normalize_key(key: str) -> str:
 # holds the earlier patterns and checks these answer the same.
 _KV_VALUE = r'''(?:[^"\r\n \t,]++|[ \t]*+,(?=[ \t]*+,)|[ \t,]++(?=[^"\r\n \t,])|[ \t,]++(?="))*+'''
 _KEY_VALUE_LINE = re.compile(
-    r'^([ \t]*+(?:-[ \t]*+)?(?:export[ \t]+)?"?([A-Za-z0-9_.\-]++)"?[ \t]*+[:=][ \t]*+)("?)(' + _KV_VALUE + r')("?[ \t]*+,?)[ \t]*+$',
+    r'^([ \t]*+(?:-[ \t]*+)?(?:export[ \t]+)?"?([A-Za-z0-9_.\-]++)"?[ \t]*+[:=][ \t]*+)("?)(' + _KV_VALUE + r')("?[ \t]*+,?)[ \t]*+(\r?)$',
     re.M,
 )
 _JSON_PAIR = re.compile(r'(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?")((?:[^"\\]|\\[^"]|\\\\")*?)(\\?")')
 _ENV_VALUE = r'''(?:[^"\r\n \t]++|[ \t]++(?=[^\r\n \t]))*+'''
 _ENV_LIST_YAML = re.compile(
-    r'^([ \t]*+(?:-[ \t]*+)?name:[ \t]*+"?([A-Za-z0-9_.\-]++)"?[ \t]*+\r?\n[ \t]*+value:[ \t]*+)("?)(' + _ENV_VALUE + r')("?)[ \t]*+$',
+    r'^([ \t]*+(?:-[ \t]*+)?name:[ \t]*+"?([A-Za-z0-9_.\-]++)"?[ \t]*+\r?\n[ \t]*+value:[ \t]*+)("?)(' + _ENV_VALUE + r')("?)[ \t]*+(\r?)$',
     re.M,
 )
-_ENV_LIST_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t]*"value"[ \t]*:[ \t]*")([^"]*)(")')
+_ENV_LIST_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"]*)(")')
+# The same entry whose value has no closing quote on its line, as a cut answer ends.
+_ENV_CUT_JSON = re.compile(r'("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"\r\n]+)()$', re.M)
+# The `name:` line of an env entry, whose `value:` on the next line may go over several lines.
+_ENV_NAME_LINE = re.compile(r'^[ \t]*(?:-[ \t]+)?name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?$')
+
+
+def _env_name(key: str, above: str) -> str:
+    """The name an env entry's `value` key stands under, when the line above says a credential's; else the key."""
+    if key != "value":
+        return key
+    m = _ENV_NAME_LINE.match(above)
+    return m.group(1) if m and _key_is_sensitive(m.group(1)) else key
 
 _HARMLESS = {"true", "false", "yes", "no", "on", "off", "none", "auto", "default"}
 
@@ -461,7 +475,10 @@ def _mask_block_values(text: str, stats: Stats) -> str:
         if ":" not in line or ("|" not in line and ">" not in line):
             continue
         m = _BLOCK_KEY.match(line)
-        if not m or not _key_is_sensitive(m.group(2)):
+        if not m:
+            continue
+        name = _env_name(m.group(2), lines[i - 2]) if i >= 2 else m.group(2)
+        if not _key_is_sensitive(name):
             continue
         first, end = None, i
         for j in range(i, len(lines)):
@@ -474,7 +491,7 @@ def _mask_block_values(text: str, stats: Stats) -> str:
         if first is None:
             continue
         cr = "\r" if first.endswith("\r") else ""
-        out.append(first[:_indent_of(first)] + "<REDACTED:" + m.group(2) + ">" + cr)
+        out.append(first[:_indent_of(first)] + "<REDACTED:" + name + ">" + cr)
         stats.add("key_name", 1)
         i = end
     return "\n".join(out)
@@ -834,6 +851,27 @@ def _authorization_sub(m: re.Match) -> str:
     if after and "\n" in m.group(0)[:len(m.group(0)) - len(after)]:
         return m.group(0)  # `type: Bearer` with a key on the next line
     return m.group(1) + " <REDACTED:token>" + after
+
+
+# The addresses whose path is the credential, as their vendors document them: Slack's incoming webhooks (docs.slack.dev, its
+# GovSlack domain too) and workflow triggers (slack.com/help), Discord's webhook id and token (docs.discord.com;
+# discordapp.com and the PTB and Canary clients' hosts serve the same API). Group 1 = the character before the host,
+# 2 = through the fixed part of the path, 3 = the rest, 4 = what a template writes next.
+_WEBHOOK_URL = re.compile(
+    r"(^|[^a-z0-9.\-])((?:hooks\.slack(?:-gov)?\.com(?::[0-9]{1,5})?/(?:services|triggers)/"
+    r"|(?:(?:canary|ptb)\.)?discord(?:app)?\.com(?::[0-9]{1,5})?/api/(?:v[0-9]+/)?webhooks/))([a-z0-9_\-/]{8,})([<${]?)",
+    re.I | re.A,
+)
+# An Azure Logic Apps callback address, which Teams workflows post to; its `sig` is the credential (learn.microsoft.com,
+# logic-apps-http-endpoint). The whole address is one match, so a line of them is read once.
+_LOGIC_APP_URL = re.compile(r"""\.logic\.azure\.com(?::[0-9]{1,5})?/[^ \t\r\n"'<>]*""", re.I | re.A)
+_LOGIC_APP_SIG = re.compile(r"((?:[?&]|&amp;|\\u0026)sig=)[a-z0-9_\-%]{16,}", re.I | re.A)
+
+
+def _webhook_sub(m: re.Match) -> str:
+    if m.group(4) and m.group(3).endswith("/"):
+        return m.group(0)  # `…/T000/<token>`: a template, not an address
+    return m.group(1) + m.group(2) + "<REDACTED:webhook>" + m.group(4)
 
 
 _JWT = re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b", re.A)
@@ -1422,6 +1460,7 @@ def _mask_flow_object(out: list, s: str, i: int, counter: list) -> int:
             out.append(c)
             j += 1
             continue
+        start = j
         value = _flow_key_end(s, j)
         if value is not None:
             out.append(s[j:value])
@@ -1429,6 +1468,9 @@ def _mask_flow_object(out: list, s: str, i: int, counter: list) -> int:
         j = _mask_flow_value(out, s, j, counter)
         if j < 0:
             return -1
+        if j == start:  # a `]` that closes nothing: no key and no value starts there
+            out.append(s[j])
+            j += 1
     return -1
 
 
@@ -1488,6 +1530,148 @@ def _strip_secret_documents(text: str) -> Tuple[str, int]:
 
 # --- public API -------------------------------------------------------------------
 
+# A YAML value written in quotes can hold a whole file, its line breaks written as `\n`, folded over several lines or both,
+# which the line rules cannot read. Such a value is read as YAML, goes through the same rules and is written back as a
+# double-quoted scalar of the same meaning; with nothing to mask it stays as it came. Under a credential's key a value
+# that goes over several lines goes whole, since the line rules read only its first. Go twin: services/pkg/redact/quoted.go.
+
+# A line that opens a quoted value. Group 1 = the key, when the line has one, 2 = the quote.
+_QUOTED_OPEN = re.compile(r'''^[ \t]*(?:-[ \t]+)*(?:("(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|(?:[^ \t\r"'\[\]{}#\-]|-[^ \t"'\[\]{}#])(?:[ \t]*[^ \t"'\[\]{}#])*?)[ \t]*:[ \t]+)?(["'])''')
+# A key named as a file is one, whose text may be a single line.
+_FILE_KEY = re.compile(r"\.(?:ya?ml|properties|env|conf|cfg|ini|toml)\Z")
+_SURROGATE = re.compile("[\ud800-\udfff]")
+# What is left of an escape at the end of a cut double-quoted text.
+_CUT_ESCAPE = re.compile(r"\\(?:x[0-9A-Fa-f]?|u[0-9A-Fa-f]{0,3}|U[0-9A-Fa-f]{0,7})?\Z")
+_QUOTE_STOPS = {'"': re.compile(r'["\\\n]'), "'": re.compile(r"['\n]")}
+
+
+def _trimmed_length(s: str, end: int) -> int:
+    """len(s[:end].rstrip(" \t\r\n")) without copying s[:end]."""
+    while end and s[end - 1] in " \t\r\n":
+        end -= 1
+    return end
+
+
+def _quoted_end(s: str, q: int, indent: int) -> Tuple[int, bool]:
+    """Where the value opened at s[q] ends: past its closing quote, or, when it has none, at the end of the last line
+    indented deeper than the line that opened it, which is all a YAML value can take."""
+    quote, i = s[q], q + 1
+    while True:
+        m = _QUOTE_STOPS[quote].search(s, i)
+        if m is None:
+            return _trimmed_length(s, len(s)), False
+        i = m.start()
+        c, nxt = s[i], s[i + 1:i + 2]
+        if c == "\\":
+            i += 2 if nxt not in ("", "\n") else 1
+        elif c == quote:
+            if quote == "'" and nxt == "'":
+                i += 2
+                continue
+            return i + 1, True
+        else:
+            j = i + 1
+            while j < len(s) and s[j] in " \t":
+                j += 1
+            if j < len(s) and s[j] not in "\r\n" and j - i - 1 <= indent:
+                return _trimmed_length(s, i), False
+            i += 1
+
+
+def _decode_quoted(lit: str, closed: bool) -> Optional[str]:
+    if not closed:
+        if lit[0] == '"':
+            m = _CUT_ESCAPE.search(lit)
+            if m:
+                before = lit[:m.start()]
+                odd = (len(before) - len(before.rstrip("\\"))) % 2 == 1  # the backslash is the second of a pair
+                lit = before + (m.group(0)[1:] if odd else "")
+        lit += lit[:1]
+    try:
+        value = yaml.safe_load(lit)
+    except (yaml.YAMLError, ValueError):
+        return None
+    return value if isinstance(value, str) and not _SURROGATE.search(value) else None
+
+
+def _mask_as_written(lit: str, closed: bool, o: Options, numbers: Optional[Numbers]) -> Tuple[str, Stats]:
+    """Runs the rules on a single-quoted value's lines as they are written, the first one indented as the others are:
+    reading it as YAML drops the indentation, and with it which key holds which. The result is single-quoted again."""
+    body = (lit[1:-1] if closed else lit[1:]).replace("''", "'")
+    indents = [_am_indent(line) for line in body.split("\n")[1:] if line.strip()]
+    pad = " " * min(indents, default=0)
+    red, stats = redact_text(pad + body, o, numbers)
+    red = red.removeprefix(pad)
+    if red == body:
+        return lit, Stats()
+    return "'" + red.replace("'", "''") + "'", stats
+
+
+def _mask_quoted_scalars(text: str, o: Options, numbers: Optional[Numbers], stats: Stats) -> str:
+    if '"' not in text and "'" not in text:
+        return text
+    out: list = []
+    at, start, budget = 0, 0, 4 * len(text) + (1 << 16)
+    while start < len(text) and budget > 0:
+        eol = text.find("\n", start)
+        if eol < 0:
+            eol = len(text)
+        line = text[start:eol]
+        m = _QUOTED_OPEN.match(line)
+        line_start, start = start, eol + 1
+        if not m:
+            continue
+        q = line_start + m.start(2)
+        end, closed = _quoted_end(text, q, _am_indent(line))
+        if end <= q + 1:
+            continue
+        budget -= end - q
+        after = text.find("\n", end)
+        if after < 0:
+            after = len(text)
+        rest = text[end:after]
+        # a comma ends a line of a JSON answer that was cut and so is read as text
+        if closed and rest.strip() not in ("", ",") and (rest.strip()[0] != "#" or rest[0] not in " \t"):
+            continue
+        lit = text[q:end]
+        long = "\n" in lit
+        key = (m.group(1) or "").strip("\"'")
+        file = bool(_FILE_KEY.search(key))
+        if not long and not file and "\\" not in lit:
+            continue
+        value = _decode_quoted(lit, closed)
+        if value is None:
+            continue
+        if long and key == "value" and line_start:
+            key = _env_name(key, text[text.rfind("\n", 0, line_start - 1) + 1:line_start - 1])
+        repl = ""
+        if long and o.on("key_name") and key and _key_is_sensitive(key):
+            if not _value_stays(key, value):
+                repl = f"{lit[0]}<REDACTED:{key}>{lit[0]}"
+                stats.add("key_name", 1)
+        else:
+            if long and lit[0] == "'":
+                kept, found = _mask_as_written(lit, closed, o, numbers)
+                if kept != lit:
+                    repl, value = kept, _decode_quoted(kept, True) or ""
+                    stats.merge(found)
+            if file or "\n" in value:
+                red, found = redact_text(value, o, numbers)
+                if red != value:
+                    repl = json.dumps(red, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+                    stats.merge(found)
+        if repl:
+            if not closed:
+                repl = repl[:-1]
+            out.extend([text[at:q], repl])
+            at = end
+        start = after + 1
+    if not at:
+        return text
+    out.append(text[at:])
+    return "".join(out)
+
+
 def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Optional[Numbers] = None) -> Tuple[str, Stats]:
     """Redact free text (logs, YAML, JSON, describe output). With Options.numbered, personal data is numbered with
     ``numbers`` (one run's table), without it from 1 for this text; with numbered off ``numbers`` is not read."""
@@ -1501,11 +1685,16 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
     if not o.enabled:
         return text, stats
     text = _mask_last_applied_text(text, o, stats)
+    text = _mask_quoted_scalars(text, o, numbers, stats)
     # Each rule first looks for what it cannot match without: most text goes through none of them.
     if o.on("private_key") and "PRIVATE KEY" in text:
         text = _sub_private_key(text, stats)
     if o.on("url_credentials") and "://" in text and "@" in text:
         text = _sub_url_credentials(text, stats)
+    if o.on("url_credentials") and _may_read_fold(text, "hooks.slack", "discord"):
+        text = _sub_count(_WEBHOOK_URL, text, _webhook_sub, stats, "url_credentials")
+    if o.on("url_credentials") and _may_read_fold(text, ".logic.azure.com") and _may_read_fold(text, "sig="):
+        text = _LOGIC_APP_URL.sub(lambda url: _sub_count(_LOGIC_APP_SIG, url.group(0), lambda m: m.group(1) + "<REDACTED:webhook>", stats, "url_credentials"), text)
     if o.on("authorization") and _may_read_fold(text, "bearer", "basic"):
         text = _sub_count(_AUTHORIZATION, text, _authorization_sub, stats, "authorization")
     if o.on("jwt") and "eyJ" in text:
@@ -1540,12 +1729,12 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
             key, value = m.group(2), m.group(4)
             if not _key_is_sensitive(key) or _value_stays(key, value) or _left_to_the_word_rule(key, m.group(0)):
                 return m.group(0)
-            return m.group(1) + m.group(3) + "<REDACTED:" + key + ">" + m.group(5)
+            return m.group(1) + m.group(3) + "<REDACTED:" + key + ">" + m.group(5) + m.group(6)
 
         def _env_yaml(m: re.Match) -> str:
             if not _key_is_sensitive(m.group(2)) or _value_stays(m.group(2), m.group(4)):
                 return m.group(0)
-            return m.group(1) + m.group(3) + "<REDACTED:" + m.group(2) + ">" + m.group(5)
+            return m.group(1) + m.group(3) + "<REDACTED:" + m.group(2) + ">" + m.group(5) + m.group(6)
 
         text = _mask_block_values(text, stats)
         text = _mask_list_values(text, stats)
@@ -1553,6 +1742,7 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         text = _sub_count(_JSON_PAIR, text, _pair, stats, "key_name")
         if '"name"' in text:
             text = _sub_count(_ENV_LIST_JSON, text, _env_json, stats, "key_name")
+            text = _sub_count(_ENV_CUT_JSON, text, _env_json, stats, "key_name")
         text = _sub_on_credential_lines(_KEY_VALUE_LINE, text, _line, stats, "key_name")
         if "name:" in text and "value:" in text:
             text = _sub_count(_ENV_LIST_YAML, text, _env_yaml, stats, "key_name")
