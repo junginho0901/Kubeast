@@ -101,7 +101,7 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
         </Field>
         <div className="flex flex-wrap items-start gap-3">
           <Fieldset label={t('dashboards.alerts.condition')} problem={why('threshold')}>
-            <ChipGroup>
+            <ChipGroup className="min-h-9">
               {OPS.map((o) => <Chip key={o} size="tiny" selected={form.op === o} onClick={() => set({ op: o })} data-testid={`rule-op-${o}`}>{o}</Chip>)}
               <TextField
                 size="small"
@@ -116,12 +116,12 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
             </ChipGroup>
           </Fieldset>
           <Fieldset label={t('dashboards.alerts.for')} problem={form.forSeconds > FOR_MAX_SECONDS ? why('for') : undefined}>
-            <ChipGroup>
+            <ChipGroup className="min-h-9">
               {FOR_CHOICES.map((s) => <Chip key={s} size="tiny" selected={form.forSeconds === s} onClick={() => set({ forSeconds: s })} data-testid={`rule-for-${s}`}>{s === 0 ? t('dashboards.alerts.atOnce') : durationText(s)}</Chip>)}
             </ChipGroup>
           </Fieldset>
           <Fieldset label={t('dashboards.alerts.severity')}>
-            <ChipGroup>
+            <ChipGroup className="min-h-9">
               {SEVERITIES.map((s) => <Chip key={s} size="tiny" selected={form.severity === s} onClick={() => set({ severity: s })} data-testid={`rule-severity-${s}`}>{s}</Chip>)}
             </ChipGroup>
           </Fieldset>
@@ -155,7 +155,7 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
         </div>
         <Box role="region" aria-label={t('dashboards.alerts.past')} padding="none" className="flex flex-col gap-2 p-2">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-label-title text-fg-neutral-muted">{t('dashboards.alerts.past')}</span>
+            <span className="text-label-title text-fg-neutral">{t('dashboards.alerts.past')}</span>
             {BACKTEST_RANGES.map((s) => <Chip key={s} size="tiny" selected={range === s} onClick={() => setRange(s)} data-testid={`rule-range-${s}`}>{rangeText(t, s)}</Chip>)}
             <ActionButton size="small" progressWords loading={busy} onClick={() => void tryPast()} disabled={!ok || busy} data-testid="rule-backtest">{busy ? t('dashboards.alerts.reading') : t('dashboards.alerts.tryPast')}</ActionButton>
           </div>

@@ -257,50 +257,51 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           <SummaryBadge label="Restarts" value={restartCount} color={restartCount > 5 ? 'amber' : 'default'} />
           <SummaryBadge label="Containers" value={containerNames.length} />
         </SummaryRow>
-        {kubeastTraces ? (
-          <ActionButton
-            size="xsmall"
-            data-testid="pod-traces-kubeast"
-            loading={tracesAsking}
-            disabled={tracesAsking}
-            title={t('clusterView.logSearch.tracesKubeastTitle', 'Search the traces of {{service}} in Kubeast', { service: podService })}
-            className="ml-auto"
-            prefixIcon={<Waypoints className="w-3.5 h-3.5" />}
-            onClick={async () => {
-              setTracesAsking(true)
-              setTracesNote(null)
-              const target = await podTracesTarget(currentCluster, { namespace, pod: name, service: podService })
-              setTracesAsking(false)
-              if (target.href) navigate(target.href)
-              else setTracesNote(target.reason ?? '')
-            }}
-          >
-            {t('clusterView.logSearch.traces', 'Traces')}
-          </ActionButton>
-        ) : tracesHref && (
-          <LinkActionButton
-            size="xsmall"
-            href={tracesHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            data-testid="pod-traces-link"
-            title={t('clusterView.logSearch.tracesTitle', 'Search the traces of {{service}} in a new tab', { service: podService })}
-            className="ml-auto"
-            prefixIcon={<Waypoints className="w-3.5 h-3.5" />}
-          >
-            {t('clusterView.logSearch.traces', 'Traces')}
-          </LinkActionButton>
-        )}
-        {canExec && phase === 'Running' && containerNames.length > 0 && (
-          <PodTerminalPicker
-            term={term}
-            containerNames={containerNames}
-            containers={containers}
-            namespace={namespace}
-            name={name}
-            className={`flex flex-wrap items-center gap-2 ${tracesHref || kubeastTraces ? '' : 'ml-auto'}`}
-          />
-        )}
+        {/* the traces and terminal buttons go to the next line together */}
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          {kubeastTraces ? (
+            <ActionButton
+              size="xsmall"
+              data-testid="pod-traces-kubeast"
+              loading={tracesAsking}
+              disabled={tracesAsking}
+              title={t('clusterView.logSearch.tracesKubeastTitle', 'Search the traces of {{service}} in Kubeast', { service: podService })}
+              prefixIcon={<Waypoints className="w-3.5 h-3.5" />}
+              onClick={async () => {
+                setTracesAsking(true)
+                setTracesNote(null)
+                const target = await podTracesTarget(currentCluster, { namespace, pod: name, service: podService })
+                setTracesAsking(false)
+                if (target.href) navigate(target.href)
+                else setTracesNote(target.reason ?? '')
+              }}
+            >
+              {t('clusterView.logSearch.traces', 'Traces')}
+            </ActionButton>
+          ) : tracesHref && (
+            <LinkActionButton
+              size="xsmall"
+              href={tracesHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-testid="pod-traces-link"
+              title={t('clusterView.logSearch.tracesTitle', 'Search the traces of {{service}} in a new tab', { service: podService })}
+              prefixIcon={<Waypoints className="w-3.5 h-3.5" />}
+            >
+              {t('clusterView.logSearch.traces', 'Traces')}
+            </LinkActionButton>
+          )}
+          {canExec && phase === 'Running' && containerNames.length > 0 && (
+            <PodTerminalPicker
+              term={term}
+              containerNames={containerNames}
+              containers={containers}
+              namespace={namespace}
+              name={name}
+              className="flex flex-wrap items-center gap-1"
+            />
+          )}
+        </div>
       </div>
       {kubeastTraces && tracesNote !== null && (
         <p role="status" className="text-xs text-fg-neutral-muted" data-testid="pod-traces-note">

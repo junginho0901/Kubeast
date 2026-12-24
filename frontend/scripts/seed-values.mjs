@@ -145,7 +145,7 @@ async function drawer() {
 async function ourRules(postcss, markup) {
   const { compile, optimize } = await import(pathToFileURL(createRequire(need.resolve('@tailwindcss/vite')).resolve('@tailwindcss/node')).href)
   const compiler = await compile(read(join(FRONTEND, 'src/index.css')), { base: join(FRONTEND, 'src'), onDependency() {} })
-  const classes = new Set(markup.flatMap((html) => [...html.matchAll(/ class="([^"]*)"/g)].flatMap((m) => m[1].replaceAll('&gt;', '>').replaceAll('&amp;', '&').replaceAll('&#x27;', "'").split(/\s+/))))
+  const classes = new Set(markup.flatMap((html) => [...html.matchAll(/ class="([^"]*)"/g)].flatMap((m) => m[1].replaceAll('&#x27;', "'").replaceAll('&gt;', '>').replaceAll('&amp;', '&').split(/\s+/))))
   return stylesheet(postcss, optimize(compiler.build([...classes]), { minify: false }).code)
 }
 

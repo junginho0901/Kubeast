@@ -6,7 +6,6 @@ import { SectionEmpty, Tx } from './DetailCommon'
 import { useDetailLabel } from './useDetailLabel'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Box } from '@/components/ui/Box'
-import { Divider } from '@/components/ui/Divider'
 
 /**
  * A horizontal metric bar with label, value text, and color-coded progress bar. A null value (Prometheus answered NaN
@@ -98,8 +97,7 @@ export function PrometheusSection({
   useMetricsNotReadForChat(notAnswering ? prometheusNotRead(dl(title), dl('Prometheus did not answer: {{reason}}', { reason: notAnswering }), notAnswering) : null)
   if (namespaceLimited) {
     return (
-      <div className="mt-4" data-testid="prometheus-namespace-limited">
-        <Divider className="mb-4" />
+      <div className="mt-4 border-t border-stroke-neutral-muted pt-4" data-testid="prometheus-namespace-limited">
         <h3 className="text-section-title text-fg-neutral mb-2"><Tx>{title}</Tx></h3>
         <SectionEmpty><Tx>Metrics from the cluster's Prometheus need a grant on the whole cluster.</Tx></SectionEmpty>
       </div>
@@ -115,8 +113,7 @@ export function PrometheusSection({
   }
   if (!available) return null
   return (
-    <div className="mt-4" data-testid="prometheus-section">
-      <Divider className="mb-4" />
+    <div className="mt-4 border-t border-stroke-neutral-muted pt-4" data-testid="prometheus-section">
       <div className="flex flex-wrap items-center gap-2 mb-3">
         <div role="img" aria-label={dl('Live Prometheus data')} title={dl('Live Prometheus data')} className="h-2 w-2 rounded-full bg-fg-positive animate-pulse motion-reduce:animate-none" />
         <h3 className="text-section-title text-fg-neutral"><Tx>{title}</Tx></h3>

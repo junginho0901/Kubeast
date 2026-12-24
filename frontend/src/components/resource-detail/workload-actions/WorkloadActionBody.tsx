@@ -12,6 +12,8 @@ import { LoadingSection } from '@/components/ui/LoadingSection'
 
 export interface WorkloadActionBodyProps {
   action: WorkloadAction
+  // the id of the words that say what changes
+  questionId?: string
   kind: string
   namespace: string
   name: string
@@ -55,7 +57,7 @@ export function WorkloadActionBody(p: WorkloadActionBodyProps) {
 
   return (
     <div className="space-y-3" data-testid="workload-action-body" data-action={p.action}>
-      <p className="text-sm text-fg-neutral-muted [overflow-wrap:anywhere]">{what}</p>
+      <p id={p.questionId} className={`text-sm [overflow-wrap:anywhere] ${p.action === 'restart' ? 'text-fg-neutral' : 'text-fg-neutral-muted'}`}>{what}</p>
 
       {p.argoApp && (p.blocked ? (
         <Callout tone="warning" data-testid="workload-action-argo-blocked">

@@ -25,7 +25,7 @@ const pod = (namespace: string, name: string, labels: Record<string, string> = {
 const render = (row: NodeBoxRow, over: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(QueryClientProvider, { client: new QueryClient() },
   createElement(I18nextProvider, { i18n },
     createElement(PodDeleteModal, { pod: row, error: null, isDeleting: false, pdb: null, evictRefusal: null, onClose: () => {}, onConfirm: () => {}, ...over }))))
-const describedBy = (html: string) => html.match(/<div role="dialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
+const describedBy = (html: string) => html.match(/<div role="alertdialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
 
 describe('Cluster View\'s Delete pod window says what it asks', () => {
   it('is described by its question and opens on Cancel', () => {

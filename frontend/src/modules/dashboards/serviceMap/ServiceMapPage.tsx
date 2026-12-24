@@ -115,7 +115,7 @@ export default function ServiceMapPage() {
         : <p className="text-xs text-fg-critical" data-testid="service-map-namespaces-failed">{t('dashboards.serviceMap.namespacesFailed', { reason: errorText(namespaces.error) })}</p>)}
       <div className="min-h-[24rem] flex-1" data-testid="service-map-body">
         {!askable ? (
-          <ResultSection size="small" title={t('dashboards.serviceMap.pick')} data-testid="service-map-pick" />
+          <ResultSection size="small" className="items-start px-0 text-left" title={t('dashboards.serviceMap.pick')} data-testid="service-map-pick" />
         ) : read.error ? (
           <SelfNote tone={shown.state === 'limited' ? 'quiet' : 'failed'} text={shown.state === 'refused' ? t('dashboards.lists.refused', { reason: shown.reason }) : t('dashboards.lists.failed', { reason: shown.reason })} testId="service-map-error">
             {shown.state !== 'refused' && <ActionButton size="xsmall" onClick={reread} data-testid="service-map-retry">{t('dashboards.issue.retry')}</ActionButton>}

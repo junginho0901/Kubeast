@@ -75,13 +75,13 @@ export function PodLogsTab({
       />
       {isContainerDropdownOpen && (
         <Popover aria-label={tr('clusterView.logs.containerLabel', 'Container')} anchorRef={containerButtonRef} onClose={() => setIsContainerDropdownOpen(false)} className="w-64">
-          <SearchInput size="small" aria-label={searchLabel} placeholder={searchLabel} value={containerSearchQuery} onValueChange={onContainerSearchChange} className="w-full" />
+          <SearchInput size="small" aria-label={searchLabel} placeholder={searchLabel} value={containerSearchQuery} onValueChange={onContainerSearchChange} className="mb-2 w-full" />
           {shownContainers.length > 0 ? (
             shownContainers.map((container) => (
               <ListItem
                 key={container.name}
                 selected={selectedContainer === container.name}
-                suffix={selectedContainer === container.name ? <Check className="h-4 w-4" /> : undefined}
+                suffix={selectedContainer === container.name ? <Check className="h-4 w-4 text-fg-brand" /> : undefined}
                 onPress={() => {
                   onSelectContainer(container.name)
                   setIsContainerDropdownOpen(false)

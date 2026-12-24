@@ -39,12 +39,12 @@ function AddressLink({ url, title, cluster, newTab, inList }: { url: string; tit
 }
 
 /** A button that opens links as a menu. The rows stay in the page while it is closed, so what they read is read with the dashboard. */
-function LinkMenu({ label, testId, buttonTestId, children }: { label: string; testId: string; buttonTestId?: string; children: ReactNode }) {
+function LinkMenu({ label, testId, buttonTestId, className = '', children }: { label: string; testId: string; buttonTestId?: string; className?: string; children: ReactNode }) {
   const [open, setOpen] = useState(false)
   const button = useRef<HTMLButtonElement>(null)
   const listId = useId()
   return (
-    <div className="relative text-xs" data-testid={testId}>
+    <div className={`relative text-xs ${className}`} data-testid={testId}>
       <ActionButton ref={button} size="xsmall" aria-haspopup="menu" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((o) => !o)} suffixIcon={<ChevronDown aria-hidden className="h-3.5 w-3.5" />} data-testid={buttonTestId}>
         {label}
       </ActionButton>
@@ -78,7 +78,7 @@ function TagLinks({ link, title, view, cluster, inMenu, selfId }: { link: Link; 
 }
 
 /** A dashboard's links at the right end of its control row: up to three beside each other, more in one menu. A link written from the dashboard's variables arrives written; keepTime and includeVars add the view here. */
-export default function DashboardLinks({ links, view = NO_VIEW, cluster = '', selfId = '' }: { links: Link[]; view?: LinkView; cluster?: string; selfId?: string }) {
+export default function DashboardLinks({ links, view = NO_VIEW, cluster = '', selfId = '', className = '' }: { links: Link[]; view?: LinkView; cluster?: string; selfId?: string; className?: string }) {
   const { t } = useTranslation()
   if (links.length === 0) return null
   const inMenu = links.length > LINKS_INLINE_MAX
@@ -88,6 +88,6 @@ export default function DashboardLinks({ links, view = NO_VIEW, cluster = '', se
       ? <TagLinks key={`tags-${i}`} link={l} title={title || (l.tags ?? []).join(', ')} view={view} cluster={cluster} inMenu={inMenu} selfId={selfId} />
       : <AddressLink key={`${l.url}-${i}`} url={withView(l.url, l, view)} title={title} cluster={cluster} newTab={l.newTab} inList={inMenu} />
   })
-  if (!inMenu) return <nav aria-label={t('dashboards.view.links')} className="flex flex-wrap items-center gap-3 text-xs" data-testid="dashboard-links">{items}</nav>
-  return <LinkMenu label={t('dashboards.view.links')} testId="dashboard-links" buttonTestId="dashboard-links-menu">{items}</LinkMenu>
+  if (!inMenu) return <nav aria-label={t('dashboards.view.links')} className={`flex flex-wrap items-center gap-3 text-xs ${className}`} data-testid="dashboard-links">{items}</nav>
+  return <LinkMenu className={className} label={t('dashboards.view.links')} testId="dashboard-links" buttonTestId="dashboard-links-menu">{items}</LinkMenu>
 }

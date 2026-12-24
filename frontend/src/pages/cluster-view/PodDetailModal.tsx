@@ -39,7 +39,7 @@ export function PodDetailModal({ canExec, manifest, describeData, describeError,
       fill={90}
       keepChat
       onClose={closeDetailModal}
-      icon={<Box className="w-5 h-5 text-fg-neutral-muted shrink-0 mt-1" />}
+      icon={<Box className="w-5 h-5 text-fg-neutral-muted shrink-0" />}
       title={selectedPod.name}
       subtitle={selectedPod.namespace}
       footer={null}

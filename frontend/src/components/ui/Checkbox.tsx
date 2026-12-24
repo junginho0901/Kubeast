@@ -27,7 +27,7 @@ export function Checkbox({ checked, indeterminate = false, onCheckedChange, labe
   return (
     <label className={`check-label ${size === 'large' ? 'text-base' : 'text-sm'} ${className}`}>
       {box}
-      <span className="min-w-0">{label}</span>
+      <span className="min-w-0 flex-1">{label}</span>
     </label>
   )
 }

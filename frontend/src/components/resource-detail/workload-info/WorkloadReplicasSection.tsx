@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { InfoSection, InfoRow, InfoGrid, SummaryBadge, Tx } from '../DetailCommon'
+import { InfoSection, InfoRow, InfoGrid, SummaryBadge, Tx, SummaryRow } from '../DetailCommon'
 import { PrometheusSection, MetricCard } from '../PrometheusMetrics'
 import { usePagination } from '../usePagination'
 import { busiestFirst, type PodSample } from './workloadInfoFormatters'
@@ -51,7 +51,7 @@ export default function WorkloadReplicasSection({
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
+      <SummaryRow>
         <SummaryBadge label="Desired" value={replicaView.desired as string | number} />
         <SummaryBadge
           label="Ready"
@@ -74,7 +74,7 @@ export default function WorkloadReplicasSection({
             color={daemonSetStatus.unavailable > 0 ? 'red' : 'default'}
           />
         )}
-      </div>
+      </SummaryRow>
 
       <InfoSection title="Replicas">
         <InfoGrid>

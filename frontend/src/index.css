@@ -643,12 +643,12 @@
     --color-series-2: #c4b5fd;
     --color-series-3: #6ee7b7;
     --color-series-4: #fcd34d;
-    --color-series-5: #fca5a5;
+    --color-series-5: #f87171;
     --color-series-6: #f9a8d4;
     --color-series-7: #06b6d4;
     --color-series-8: #84cc16;
     --color-series-9: #fdba74;
-    --color-series-10: #d8b4fe;
+    --color-series-10: #c084fc;
     --color-primary-200: #e0f2fe;
     --color-primary-300: #bae6fd;
     --color-primary-400: #7dd3fc;
@@ -805,6 +805,16 @@
 :root[data-color-mode='hc'] :is(.bg-bg-brand-solid, .bg-bg-brand-solid-pressed, .btn-primary) {
   box-shadow:
     inset 0 0 0 2px var(--color-primary-300),
+    var(--tw-inset-shadow, 0 0 #0000),
+    var(--tw-inset-ring-shadow, 0 0 #0000),
+    var(--tw-ring-offset-shadow, 0 0 #0000),
+    var(--tw-ring-shadow, 0 0 #0000),
+    var(--tw-shadow, 0 0 #0000);
+}
+/* the red fill likewise, with its own hue (a disabled one: ui-theme.css) */
+:root[data-color-mode='hc'] .btn-danger {
+  box-shadow:
+    inset 0 0 0 2px var(--color-red-300),
     var(--tw-inset-shadow, 0 0 #0000),
     var(--tw-inset-ring-shadow, 0 0 #0000),
     var(--tw-ring-offset-shadow, 0 0 #0000),

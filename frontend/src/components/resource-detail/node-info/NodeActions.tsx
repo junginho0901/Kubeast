@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { AlertTriangle, CheckCircle2, Clock } from '@/components/ui/icons'
 import { ActionFailure } from '@/components/ActionFailure'
 import { Callout } from '@/components/ui/Callout'
@@ -24,6 +25,7 @@ interface NodeActionsProps {
 }
 
 export default function NodeActions({ name, tr, data }: NodeActionsProps) {
+  const questionId = useId()
   const dl = useDetailLabel()
   const { has } = usePermission()
   const features = useClusterFeatures().data
@@ -145,18 +147,20 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
 
       {/* Drain Confirm Dialog */}
       <Dialog
+        alert
         size="smd"
         open={drainDialogOpen}
+        describedBy={questionId}
         title={tr('nodes.drain.title', 'Drain node')}
         onClose={() => setDrainDialogOpen(false)}
         footer={
           <>
-            <ActionButton size="small" className="hit-area-40" onClick={() => setDrainDialogOpen(false)}><Tx>Cancel</Tx></ActionButton>
+            <ActionButton size="small" className="hit-area-40" onClick={() => setDrainDialogOpen(false)} data-initial-focus=""><Tx>Cancel</Tx></ActionButton>
             <ActionButton size="small" variant="criticalSolid" onClick={() => { setDrainStatus('pending'); setDrainDialogOpen(false); drainMut.mutate(name) }} disabled={isDrainMut}><Tx>Drain</Tx></ActionButton>
           </>
         }
       >
-        <p className="text-sm text-fg-neutral-muted break-words">{tr('nodes.drain.confirm', 'Drain node {{name}}?', { name })}</p>
+        <p id={questionId} className="text-sm text-fg-neutral break-words">{tr('nodes.drain.confirm', 'Drain node {{name}}?', { name })}</p>
         <p className="text-sm text-fg-neutral-muted mt-3 break-words">{tr('nodes.drain.warning', 'Draining will evict pods from this node. Be sure you understand the impact before continuing.')}</p>
         {drainError && <div className="mt-4 text-sm text-fg-critical">{drainError}</div>}
       </Dialog>

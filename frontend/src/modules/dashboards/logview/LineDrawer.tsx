@@ -69,8 +69,8 @@ export default function LineDrawer({ line, level, cluster, at, count, onMove, on
   }
   const tabs: Tab[] = json ? ['overview', 'fields', 'json'] : ['overview', 'fields']
   return (
-    <aside ref={host} tabIndex={-1} className={`${inline ? 'max-h-64' : 'max-h-[55%]'} min-h-0 shrink-0 overflow-auto border-t border-stroke-neutral-muted pt-1 text-xs`} data-testid="logs-drawer" data-inline={inline ? 'true' : undefined} aria-label={t('dashboards.logView.drawer')} onKeyDown={onKey}>
-      <div className="mb-1 flex items-center gap-2">
+    <aside ref={host} tabIndex={-1} className={`${inline ? 'max-h-64' : 'max-h-[55%]'} min-h-0 shrink-0 scroll-pt-8 overflow-auto border-t border-stroke-neutral-muted pt-1 text-xs`} data-testid="logs-drawer" data-inline={inline ? 'true' : undefined} aria-label={t('dashboards.logView.drawer')} onKeyDown={onKey}>
+      <div className="sticky top-0 z-10 mb-1 flex items-center gap-2 bg-bg-layer-default">
         <Tabs className="[&>button]:h-7" aria-label={t('dashboards.logView.drawer')} value={tab} onValueChange={setTab}
           tabs={tabs.map((k) => ({ value: k, label: t(`dashboards.logView.tab.${k}`), testId: `logs-drawer-tab-${k}` }))} />
         <span className="text-fg-neutral-muted">{t('dashboards.logView.position', { at: at + 1, count })}</span>

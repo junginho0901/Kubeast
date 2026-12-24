@@ -63,6 +63,7 @@ export type Signal = 'metrics' | 'logs' | 'traces'
 import type { QueryStore } from './completion'
 import ShortcutHelp from '../ShortcutHelp'
 import { useShortcuts } from '../useShortcuts'
+import { headClass, nudgeClass } from '../toolbarSizes'
 
 const DEFAULT_RANGE = { from: 'now-1h', to: 'now' }
 const WRITE = 'resource.dashboard.write'
@@ -406,7 +407,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
               />
             )}
             {!split && (
-              <ActionButton size="small" prefixIcon={<Columns2 aria-hidden className="h-3.5 w-3.5" />} onClick={openSplit} data-testid="explore-split-open">
+              <ActionButton size="small" className={headClass} prefixIcon={<Columns2 aria-hidden className="h-3.5 w-3.5" />} onClick={openSplit} data-testid="explore-split-open">
                 {t('dashboards.explore.split.open')}
               </ActionButton>
             )}
@@ -418,13 +419,13 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
               onTimezone={(zone) => setParam((p) => p.set('tz', zone))}
             />
             <div role="group" aria-label={t('dashboards.view.timeRange')} className="flex items-center gap-1" data-testid="explore-time-nudge">
-              <ActionButton size="small" disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, -1))} aria-label={t('dashboards.view.shiftBack')} title={t('dashboards.view.shiftBack')} data-testid="explore-range-back">
+              <ActionButton size="small" className={nudgeClass} disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, -1))} aria-label={t('dashboards.view.shiftBack')} title={t('dashboards.view.shiftBack')} data-testid="explore-range-back">
                 <ChevronLeft aria-hidden className="h-4 w-4" />
               </ActionButton>
-              <ActionButton size="small" disabled={!resolvedRange} onClick={() => moveRange(zoomedOut)} aria-label={t('dashboards.view.zoomOut')} title={t('dashboards.view.zoomOut')} data-testid="explore-range-zoom-out">
+              <ActionButton size="small" className={nudgeClass} disabled={!resolvedRange} onClick={() => moveRange(zoomedOut)} aria-label={t('dashboards.view.zoomOut')} title={t('dashboards.view.zoomOut')} data-testid="explore-range-zoom-out">
                 <ZoomOut aria-hidden className="h-4 w-4" />
               </ActionButton>
-              <ActionButton size="small" disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, 1))} aria-label={t('dashboards.view.shiftForward')} title={t('dashboards.view.shiftForward')} data-testid="explore-range-forward">
+              <ActionButton size="small" className={nudgeClass} disabled={!resolvedRange} onClick={() => moveRange((r) => shifted(r, 1))} aria-label={t('dashboards.view.shiftForward')} title={t('dashboards.view.shiftForward')} data-testid="explore-range-forward">
                 <ChevronRight aria-hidden className="h-4 w-4" />
               </ActionButton>
             </div>
@@ -535,7 +536,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
                   {ran.source ? ` · ${t('dashboards.explore.ranSource', { source: sourceLabel(pickable.find((c) => c.name === ran.source) ?? { name: ran.source, kind: ran.store, default: false, shared: false, nodeGraph: false }) })}` : ''}
                 </p>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="ml-auto flex flex-wrap items-center gap-2">
                 {slowRun && read.cancel && <ActionButton size="xsmall" onClick={read.cancel} data-testid="explore-cancel">{t('dashboards.explore.cancel')}</ActionButton>}
                 {canAdd && (
                   <ActionButton size="xsmall" prefixIcon={<LayoutGrid aria-hidden className="h-3.5 w-3.5" />} onClick={() => setAdding(true)} data-testid="explore-add">

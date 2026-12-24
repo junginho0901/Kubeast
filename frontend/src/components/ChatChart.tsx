@@ -90,7 +90,7 @@ export function Plot({ chart, width, height }: PlotProps) {
       >
         {vTicks.map((v) => (
           <g key={`v${v}`}>
-            <line x1={m.left} x2={m.left + w} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-fg-neutral-faint/50" />
+            <line x1={m.left} x2={m.left + w} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-fg-neutral-faint/50" data-chart-grid="" />
             <text x={m.left - 6} y={y(v) + 3} textAnchor="end" className="fill-fg-neutral-muted text-t1">{formatValue(v, chart.unit)}</text>
           </g>
         ))}

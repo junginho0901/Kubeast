@@ -272,7 +272,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             >
               {(ids) => <>
                 {/* accept="": a kubeconfig file often has no ending */}
-                <div className="absolute -top-1 right-0">
+                <div className="absolute -top-2.5 right-0">
                   <FilePicker kind="kubeconfig" variant="button" accept="" label={tr('cluster.register.upload', 'Upload')} onFile={onFile} />
                 </div>
                 <Textarea

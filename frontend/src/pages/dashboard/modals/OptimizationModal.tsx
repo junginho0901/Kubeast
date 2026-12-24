@@ -500,15 +500,17 @@ export function OptimizationModal({
           </Box>
 
           {isStreaming && !fullMarkdown ? (
-            <LoadingSection
-              className="py-10"
-              label={
-                <>
-                  <span className="block">{tr('dashboard.optimization.generating', 'Asking the model to explain the table…')}</span>
-                  <span className="mt-1 block text-xs">{tr('dashboard.optimization.modelLatency', 'Model calls can take up to ~1 minute.')}</span>
-                </>
-              }
-            />
+            <Box padding="none">
+              <LoadingSection
+                className="py-10"
+                label={
+                  <>
+                    <span className="block">{tr('dashboard.optimization.generating', 'Asking the model to explain the table…')}</span>
+                    <span className="mt-1 block text-xs">{tr('dashboard.optimization.modelLatency', 'Model calls can take up to ~1 minute.')}</span>
+                  </>
+                }
+              />
+            </Box>
           ) : streamError && !fullMarkdown ? (
             <Callout
               tone="critical"

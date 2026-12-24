@@ -19,14 +19,15 @@ export function placeAnchored(
   align: 'start' | 'center' | 'end' = 'start',
   prefer: 'top' | 'bottom' = 'bottom',
   gap = GAP,
+  cap = MAX_HEIGHT,
 ): Placement {
   const below = view.height - anchor.bottom - gap - EDGE
   const above = anchor.top - gap - EDGE
-  const fits = (room: number) => Math.min(own.height, MAX_HEIGHT) <= room
+  const fits = (room: number) => Math.min(own.height, cap) <= room
   const side = prefer === 'bottom'
     ? (fits(below) || below >= above ? 'bottom' : 'top')
     : (fits(above) || above >= below ? 'top' : 'bottom')
-  const maxHeight = Math.max(0, Math.min(MAX_HEIGHT, side === 'bottom' ? below : above))
+  const maxHeight = Math.max(0, Math.min(cap, side === 'bottom' ? below : above))
   const height = Math.min(own.height, maxHeight)
   const wanted = align === 'start' ? anchor.left : align === 'end' ? anchor.right - own.width : (anchor.left + anchor.right - own.width) / 2
   return {
@@ -53,13 +54,15 @@ export interface AnchoredOptions {
   // true: closed from under the keys, so the focus goes back to what opened it
   onClose: (restoreFocus?: boolean) => void
   open: boolean
+  // the tallest the box may be before it scrolls; the window's room always bounds it
+  cap?: number
 }
 
 /**
  * The place of a box opened from an anchor, and what closes it: a press outside both, a scroll that moves the anchor,
  * a change of the window's size. `pressed` says the close came from a press, so the focus stays where it pressed.
  */
-export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, open, swallow, matchWidth }: AnchoredOptions) {
+export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, open, swallow, matchWidth, cap }: AnchoredOptions) {
   const ref = useRef<HTMLDivElement>(null)
   const [place, setPlace] = useState<Placement | null>(null)
   const pressed = useRef(false)
@@ -79,7 +82,7 @@ export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, 
     const put = () => {
       const wide = anchor.right - anchor.left
       if (matchWidth && wide > el.offsetWidth) el.style.minWidth = `${Math.min(wide, window.innerWidth - 2 * EDGE)}px`
-      const next = placeAnchored(anchor, { width: el.offsetWidth, height: el.scrollHeight }, { width: window.innerWidth, height: window.innerHeight }, align, prefer, gap)
+      const next = placeAnchored(anchor, { width: el.offsetWidth, height: el.scrollHeight }, { width: window.innerWidth, height: window.innerHeight }, align, prefer, gap, cap)
       setPlace((was) => (was && was.top === next.top && was.left === next.left && was.maxHeight === next.maxHeight && was.side === next.side ? was : next))
     }
     put()
@@ -89,7 +92,7 @@ export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, 
     sizes.observe(el)
     for (const child of el.children ?? []) sizes.observe(child)
     return () => sizes.disconnect()
-  }, [open, anchorRef, left, right, top, bottom, align, prefer, gap, matchWidth])
+  }, [open, anchorRef, left, right, top, bottom, align, prefer, gap, matchWidth, cap])
 
   useEffect(() => {
     if (!open) return

@@ -39,7 +39,7 @@ function CollapsibleJson({ label, data }: { label: string; data: unknown }) {
     : json
 
   return (
-    <div data-detail-card="" className="rounded-lg bg-bg-layer-default">
+    <div data-detail-card="" data-json-box="" className="rounded-lg bg-bg-layer-default">
       <ListItem
         onPress={() => setOpen(!open)}
         className="px-3 py-2 text-xs"

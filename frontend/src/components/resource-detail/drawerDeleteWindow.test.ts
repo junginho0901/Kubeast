@@ -39,7 +39,7 @@ const drawer = (target: ResourceDetailTarget) => renderToStaticMarkup(createElem
         createElement(ResourceDetailDrawer, { tabs: consoleModule.drawerTabs ?? [] }))))))
 // the Delete window's markup, from its frame to the end (the drawer is a dialog too)
 const deleteWindow = (html: string) => html.slice(html.lastIndexOf('<div', html.indexOf('data-testid="delete-dialog"')))
-const describedBy = (html: string) => deleteWindow(html).match(/^<div role="dialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)" data-testid="delete-dialog"/)?.[1]
+const describedBy = (html: string) => deleteWindow(html).match(/^<div role="alertdialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)" data-testid="delete-dialog"/)?.[1]
 const opensOn = (html: string) => deleteWindow(html).match(/<button[^>]*data-initial-focus=""[^>]*>([^<]*)<\/button>/)?.[1]
 const text = (html: string, id: string) => html.match(new RegExp(`<p id="${id}"[^>]*>(.*?)</p>`))?.[1].replace(/&quot;/g, '"')
 

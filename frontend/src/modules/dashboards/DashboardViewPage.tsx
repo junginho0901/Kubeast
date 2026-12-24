@@ -20,6 +20,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
 import DashboardLinks from './DashboardLinks'
+import { headClass, nudgeClass } from './toolbarSizes'
 import { useAIContext } from '@/hooks/useAIContext'
 import { formatTime, useShownZone } from './zoneTime'
 import { useAIState, useClusterFeatures } from '@/hooks/usePrometheusQuery'
@@ -133,10 +134,6 @@ const RuleDraftDialog = lazy(() => import('./alerts/RuleDraftDialog'))
 const CopyToDashboardDialog = lazy(() => import('./edit/CopyToDashboardDialog'))
 
 // The time range's step buttons (back, zoom out, forward), the pause button's look.
-const nudgeClass = 'h-8! w-8 px-0'
-// a header button at SEED's xsmall height and text, in the button look (size xsmall would draw a table row's button)
-const headClass = 'h-8! px-3! text-xs!'
-
 // Past this many panels a dashboard says it may be slow.
 const MANY_PANELS = 40
 
@@ -1350,9 +1347,9 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
 
       {!zoneKnown && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-zone-invalid">{t('dashboards.view.zoneInvalid', { zone: askedZone })}</p>}
 
-      <div className="hidden flex-wrap items-center gap-x-4 gap-y-2 has-[>:not([aria-hidden=true])]:flex" data-testid="dashboard-controls">
+      <div className={`hidden flex-wrap items-center ${editing ? 'gap-x-2' : 'gap-x-4'} gap-y-2 has-[>:not([aria-hidden=true])]:flex`} data-testid="dashboard-controls">
         <VariablesBar variables={resolvedVars} onChange={chooseVariable} viewerFilters={viewerFilters} viewerOver={viewerOver} onViewerFilters={writeViewerFilters} usage={variableScope} onFocusVariable={setFocusVar} chained={chained} foldUnused={!editing} className="min-w-0 shrink" suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} onReset={picked ? resetPicked : undefined} />
-        <span aria-hidden className="min-w-0 flex-1" />
+        {!editing && <span aria-hidden className="min-w-0 flex-1" />}
         {viewAi.explain && resolved && !editing && !preview && d.metadata.id && (
           <Suspense fallback={null}>
             <ViewActionsBar input={{
@@ -1364,7 +1361,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
         {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayWrite} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
         {resolved && !editing && !preview && <AlertLaneStrip on={alertLaneOn(spec)} cluster={cluster} fromMs={resolved.fromMs} toMs={resolved.toMs} live={liveMarks} endedAt={endedAt} />}
-        <DashboardLinks links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />
+        <DashboardLinks className={editing ? 'ml-auto' : ''} links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />
       </div>
 
       {chips(spec.questions, sections.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide'), d.metadata.title)}

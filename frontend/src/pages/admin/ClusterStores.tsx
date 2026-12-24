@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Pencil, Plus, Trash2 } from '@/components/ui/icons'
@@ -42,6 +42,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const max = list.data?.maxPerSignal ?? 0
   const [editing, setEditing] = useState<{ signal: string; store: ClusterStore | null } | null>(null)
   const [deleting, setDeleting] = useState<ClusterStore | null>(null)
+  const questionId = useId()
   const [error, setError] = useState<string | null>(null)
   const [checks, setChecks] = useState<Record<string, LogSearchStatus | 'busy' | 'failed'>>({})
   const refresh = () => queryClient.invalidateQueries({ queryKey: key })
@@ -165,19 +166,21 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
 
       {deleting && (
         <Dialog
+          alert
           title={tr('cluster.stores.deleteTitle', 'Delete store')}
           size="sm"
           busy={remove.isPending}
           onClose={() => setDeleting(null)}
           testId="cluster-store-delete-confirm"
+          describedBy={questionId}
           footer={
             <>
-              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleting(null)} disabled={remove.isPending}>{tr('common.cancel', 'Cancel')}</ActionButton>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleting(null)} disabled={remove.isPending} data-initial-focus="">{tr('common.cancel', 'Cancel')}</ActionButton>
               <ActionButton size="small" variant="criticalSolid" data-testid="cluster-store-delete-go" onClick={() => remove.mutate(deleting)} disabled={remove.isPending} loading={remove.isPending}>{tr('cluster.stores.delete', 'Delete')}</ActionButton>
             </>
           }
         >
-          <p className="text-sm text-fg-neutral-muted">
+          <p id={questionId} className="text-sm text-fg-neutral">
             {tr('cluster.stores.deleteBody', 'Delete {{name}}? Its stored credentials go with it. Dashboards that name it show a notice until a store is picked.', { name: deleting.display_name || deleting.name })}
           </p>
           {deleting.is_default && <p className="mt-2 text-xs text-fg-warning-contrast">{tr('cluster.stores.deleteDefault', "It is the default: the signal reads the install's store afterwards.")}</p>}

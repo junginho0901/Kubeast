@@ -1,5 +1,5 @@
 import { useContext, type CSSProperties, type HTMLAttributes, type ReactNode, type TableHTMLAttributes, type TdHTMLAttributes, type ThHTMLAttributes } from 'react'
-import { ArrowDown, ArrowUp } from '@/components/ui/icons'
+import { ArrowDown, ArrowUp, ArrowUpDown } from '@/components/ui/icons'
 import { SortButton } from '@/components/SortButton'
 import { TableSizeContext, type TableSize } from './tableSize'
 
@@ -30,6 +30,13 @@ export function TableBody({ divided = true, className = '', ...rest }: HTMLAttri
 }
 
 const CELL: Record<TableSize, string> = { page: 'py-3 px-4', dense: 'py-1 px-2', compact: 'py-0.5 px-1' }
+// The sort mark stands in the cell's padding, so a sortable column is no wider than its words. In the last column it
+// stands before them: after them it would pass the table's edge where the column is narrow
+const MARK: Record<TableSize, string> = {
+  page: '-mr-4 in-[th:last-child]:order-first in-[th:last-child]:-ml-4 in-[th:last-child]:mr-0',
+  dense: '-mr-2 in-[th:last-child]:order-first in-[th:last-child]:-ml-2 in-[th:last-child]:mr-0',
+  compact: '',
+}
 const ALIGN = { left: 'text-left', center: 'text-center', right: 'text-right' } as const
 
 type ThProps = Omit<ThHTMLAttributes<HTMLTableCellElement>, 'align' | 'width'> & {
@@ -46,6 +53,7 @@ type ThProps = Omit<ThHTMLAttributes<HTMLTableCellElement>, 'align' | 'width'> &
 export function Th({ sort, onSort, width, low = false, align = 'left', className = '', style, children, ...rest }: ThProps) {
   const sortable = sort !== undefined || onSort !== undefined
   const size = useContext(TableSizeContext)
+  const mark = `h-3 w-3 shrink-0 ${MARK[size]}`
   return (
     <th
       aria-sort={sort === 'asc' ? 'ascending' : sort === 'desc' ? 'descending' : undefined}
@@ -58,8 +66,10 @@ export function Th({ sort, onSort, width, low = false, align = 'left', className
       {sortable ? (
         <SortButton>
           {children}
-          {sort === 'asc' && <ArrowUp className="h-3 w-3" />}
-          {sort === 'desc' && <ArrowDown className="h-3 w-3" />}
+          {sort === 'asc' && <ArrowUp className={mark} />}
+          {sort === 'desc' && <ArrowDown className={mark} />}
+          {/* can be sorted by, and is not */}
+          {!sort && <ArrowUpDown className={`${mark} opacity-40`} />}
         </SortButton>
       ) : children}
     </th>

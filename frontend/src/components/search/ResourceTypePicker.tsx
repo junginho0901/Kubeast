@@ -143,7 +143,7 @@ export default function ResourceTypePicker({ selected, onChange, extraResources 
                   data-testid={`search-type-${r.type}`}
                   checked={selected.has(r.type)}
                   onCheckedChange={() => toggle(r.type)}
-                  className="w-full px-2 py-1.5"
+                  className={`w-full rounded-lg px-2 py-1.5 ${selected.has(r.type) ? 'bg-bg-neutral-weak/60' : ''}`}
                   label={
                     <span className="flex w-full items-center gap-2">
                       <span className="min-w-0 font-medium [overflow-wrap:anywhere]">{r.kind}</span>

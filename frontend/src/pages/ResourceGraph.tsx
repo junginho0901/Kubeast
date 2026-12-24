@@ -64,7 +64,7 @@ const edgeTypes = { routed: RoutedEdge }
 
 // focusLines: with a traffic line or a node hovered (or a line selected), its lines stay lit and the rest fade,
 // so a line can be followed to its end.
-function focusLines(nodes: Node[], edges: Edge[], focus: { edge?: string; node?: string } | null): { nodes: Node[]; edges: Edge[] } {
+function focusLines(nodes: Node[], edges: Edge[], focus: { edge?: string; node?: string } | null, highContrast: boolean): { nodes: Node[]; edges: Edge[] } {
   if (!focus) return { nodes, edges }
   const lit = new Set<string>()
   const litNodes = new Set<string>()
@@ -80,13 +80,14 @@ function focusLines(nodes: Node[], edges: Edge[], focus: { edge?: string; node?:
   }
   if (focus.node) litNodes.add(focus.node)
   if (lit.size === 0) return { nodes, edges }
-  const faded = 0.3
+  // High contrast keeps what is faded readable
+  const faded = highContrast ? 0.6 : 0.3
   const fadedWords = 0.7 // the number on a faded line stays readable
   return {
     edges: edges.map((e) => (lit.has(e.id)
       ? { ...e, animated: !!e.data?.line && e.data?.state !== 'dropped', zIndex: 2 }
       : { ...e, style: { ...e.style, opacity: faded }, labelStyle: { ...e.labelStyle, opacity: fadedWords }, labelBgStyle: { ...e.labelBgStyle, fillOpacity: fadedWords } })),
-    nodes: nodes.map((n) => (litNodes.has(n.id) || n.id.startsWith('group-') ? n : { ...n, style: { ...n.style, opacity: 0.35 } })),
+    nodes: nodes.map((n) => (litNodes.has(n.id) || n.id.startsWith('group-') ? n : { ...n, style: { ...n.style, opacity: highContrast ? 0.6 : 0.35 } })),
   }
 }
 
@@ -433,7 +434,7 @@ export default function ResourceGraph() {
       : hoverNode ? { node: hoverNode }
         : picked ? { edge: picked.id }
           : drawerNode ? { node: drawerNode } : null
-  const { nodes: focused, edges } = useMemo(() => focusLines(laidNodes, laidEdges, focus), [laidNodes, laidEdges, focus?.edge, focus?.node]) // eslint-disable-line react-hooks/exhaustive-deps
+  const { nodes: focused, edges } = useMemo(() => focusLines(laidNodes, laidEdges, focus, colorMode === 'hc'), [laidNodes, laidEdges, focus?.edge, focus?.node, colorMode]) // eslint-disable-line react-hooks/exhaustive-deps
   // the box the drawer shows has a ring, also with no lines on screen (the structure view)
   const nodes = useMemo(
     () => (drawerNode ? focused.map((n) => (n.id === drawerNode ? { ...n, style: { ...n.style, boxShadow: '0 0 0 3px var(--color-primary-bright)' } } : n)) : focused),

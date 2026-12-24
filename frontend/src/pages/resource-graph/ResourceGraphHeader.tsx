@@ -19,6 +19,7 @@ import {
   ALL_KINDS,
   edgeLabel,
   edgeStroke,
+  chosenChipStroke,
   edgeStyles,
   kindIcon,
   SOURCE_GROUPS,
@@ -360,7 +361,7 @@ export function ResourceGraphHeader({
             <div className="flex flex-wrap gap-1.5">
               {ALL_EDGE_TYPES.map(type => {
                 const style = edgeStyles[type]
-                const stroke = edgeStroke(type, colorMode)
+                const stroke = edgeTypeFilters.has(type) ? chosenChipStroke(type, colorMode) : edgeStroke(type, colorMode)
                 return (
                   <Chip
                     key={type}
@@ -376,7 +377,7 @@ export function ResourceGraphHeader({
                         height: style.strokeDasharray ? 0 : 2,
                       }}
                     />
-                    <span style={{ color: edgeTypeFilters.has(type) && (colorMode === 'default' || colorMode === 'dark') ? stroke : undefined }}>
+                    <span>
                       {edgeLabel(type, (k, f) => t(k, f))}
                     </span>
                   </Chip>

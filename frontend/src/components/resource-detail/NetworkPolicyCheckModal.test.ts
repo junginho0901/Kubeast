@@ -73,6 +73,6 @@ describe('how the connection check offers the pods of a namespace', () => {
 
 describe('the check window', () => {
   it("keeps its title's icon in the neutral icon tone", () => {
-    expect(source).toContain('icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted mt-0.5" />}')
+    expect(source).toContain('icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted" />}')
   })
 })

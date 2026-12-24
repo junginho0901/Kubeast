@@ -24,9 +24,9 @@ const drawerWidth = () => {
 
 const sectionHorizontalInset = () => {
   const src = read(join(dir, 'DetailCommon.tsx'))
-  const section = src.match(/export function InfoSection[\s\S]*?<div data-detail-section=""([^>]*)>\s*<Divider className="mb-4" \/>/)
-  expect(section, 'InfoSection: the section wrapper and its divider').not.toBeNull()
-  expect(section![1], 'no class on the wrapper, so no horizontal inset').toBe('')
+  const section = src.match(/export function InfoSection[\s\S]*?<div data-detail-section=""([^>]*)>/)
+  expect(section, 'InfoSection: the section wrapper').not.toBeNull()
+  expect(section![1], 'the line over the section and the space under it, no horizontal inset').toBe(' className="border-t border-stroke-neutral-muted pt-4"')
   return 0
 }
 

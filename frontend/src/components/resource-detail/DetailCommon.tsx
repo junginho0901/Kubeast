@@ -17,7 +17,6 @@ import { usePagination } from './usePagination'
 import { useDetailLabel, useDetailSection } from './useDetailLabel'
 import { TipBox } from '@/components/ui/Tooltip'
 import { conditionTone } from '@/components/ui/badgeTone'
-import { Divider } from '@/components/ui/Divider'
 
 /* ── Shared UI primitives for resource detail views ── */
 
@@ -50,7 +49,7 @@ export function SectionLoading({ label, testId = 'section-loading', className = 
 }
 
 export function SectionFailed({ children, className = '', ...rest }: SectionResultProps) {
-  return <ResultSection {...rest} size="small" tone="critical" title={children} className={className} />
+  return <ResultSection {...rest} size="small" tone="critical" title={children} className={`items-start px-0 text-left ${className}`} />
 }
 
 export function SectionEmpty({ children, className = '', ...rest }: HTMLAttributes<HTMLParagraphElement>) {
@@ -80,8 +79,7 @@ export function ObjectUnreadable({ kind, name, namespace, notFound = false }: { 
 export function InfoSection({ title, titleValues, children, actions }: { title: string; titleValues?: LabelValues; children: ReactNode; actions?: ReactNode }) {
   const ds = useDetailSection()
   return (
-    <div data-detail-section="">
-      <Divider className="mb-4" />
+    <div data-detail-section="" className="border-t border-stroke-neutral-muted pt-4">
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <p className="text-lg font-semibold text-fg-neutral">{ds(title, titleValues)}</p>
         {actions}
@@ -265,7 +263,7 @@ export function UsageCard({ label, value, percent, color }: { label: string; val
     <div className="border-l border-stroke-neutral-muted px-4 py-2">
       <p className="text-xs text-fg-neutral-muted">{dl(label)}</p>
       <p className="text-base text-fg-neutral mt-1">{value}</p>
-      <div className="mt-3 w-full h-2.5 bg-bg-layer-default rounded-full overflow-hidden">
+      <div data-usage-track="" className="mt-3 w-full h-2.5 bg-bg-layer-default rounded-full overflow-hidden">
         <div className="h-full rounded-full" style={{ width: `${Math.min(Math.max(percent, 0), 100)}%`, backgroundColor: color }} />
       </div>
     </div>

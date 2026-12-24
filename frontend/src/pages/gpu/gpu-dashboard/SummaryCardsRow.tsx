@@ -92,7 +92,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
               <div className="flex items-center justify-between">
                 <p className="text-sm font-medium text-fg-neutral-muted">{card.label}</p>
                 <div className="p-1">
-                  <Icon className={`h-4 w-4 ${card.iconColor}`} />
+                  <Icon on={false} className={`h-4 w-4 ${card.iconColor}`} />
                 </div>
               </div>
               <p className="mt-2 text-2xl font-semibold tabular-nums text-fg-neutral" data-testid="gpu-summary-value">{card.value}</p>

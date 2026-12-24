@@ -152,7 +152,7 @@ export default function SavedViewTools({ store, source, value }: Props) {
       {open === 'save' && (
         <Popover anchorRef={saveRef} onClose={() => setOpen('')} aria-label={t('dashboards.explore.tools.views.save')} testId="explore-save-form" className="max-h-80 w-160 max-w-full p-3">
           <div id="explore-save-form" className="flex flex-col gap-2">
-            <TextField size="small" className="w-64 max-w-full" value={title} maxLength={400} aria-label={t('dashboards.explore.tools.views.title')} placeholder={t('dashboards.explore.tools.views.title')} onChange={(e) => { typed.current = true; setTitle(e.target.value) }} data-testid="explore-view-title" />
+            <TextField size="small" className="w-full" value={title} maxLength={400} aria-label={t('dashboards.explore.tools.views.title')} placeholder={t('dashboards.explore.tools.views.title')} onChange={(e) => { typed.current = true; setTitle(e.target.value) }} data-testid="explore-view-title" />
             <Segmented
               label={t('dashboards.explore.tools.views.who')}
               value={visibility}

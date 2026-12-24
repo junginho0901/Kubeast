@@ -86,7 +86,7 @@ export function UsageBars({ rows, graph }: { rows: UsageRow[]; graph?: UsageGrap
         return (
           <li key={r.resource} className="flex flex-wrap items-center gap-2" data-testid="enrich-usage-bar">
             <span className="w-14 shrink-0 text-fg-neutral-muted">{t(`${P}.${r.resource}`)}</span>
-            <span role="img" aria-label={text} title={text} className="relative h-3 min-w-0 flex-1 rounded-full bg-bg-neutral-weak forced-colors:border forced-colors:border-solid">
+            <span role="img" aria-label={text} title={text} data-usage-track="" className="relative h-3 min-w-0 flex-1 rounded-full bg-bg-neutral-weak forced-colors:border forced-colors:border-solid">
               <span className="absolute inset-y-0 left-0 rounded-full bg-bg-informative-solid forced-color-adjust-none" style={{ width: `${bar.usedPct}%` }} data-testid="enrich-usage-used" />
               {bar.requestPct !== null && <span className="absolute -inset-y-0.5 w-px bg-bg-neutral-solid forced-color-adjust-none" style={{ left: `${bar.requestPct}%` }} data-testid="enrich-usage-request-line" />}
               {bar.limitPct !== null && <span className="absolute -inset-y-0.5 w-0.5 bg-bg-neutral-inverted forced-color-adjust-none" style={{ left: `calc(${bar.limitPct}% - 2px)` }} data-testid="enrich-usage-limit-line" />}

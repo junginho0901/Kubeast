@@ -1,5 +1,5 @@
 import { announceDeleted, clearDone } from '@/services/createdNoticeStore'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -27,6 +27,7 @@ export default function UninstallModal({
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const [typed, setTyped] = useState('')
+  const questionId = useId()
   const [keepHistory, setKeepHistory] = useState(false)
   const [preview, setPreview] = useState<HelmUninstallResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -80,14 +81,16 @@ export default function UninstallModal({
 
   return (
     <Dialog
+      alert
       size="mdl"
       title={t('helmReleaseDetail.uninstall.title', { name })}
-      subtitle={<span className="text-fg-critical-contrast">{t('helmReleaseDetail.uninstall.warning', { count: resources.length })}</span>}
+      describedBy={questionId}
+      subtitle={<span id={questionId} className="text-fg-critical-contrast">{t('helmReleaseDetail.uninstall.warning', { count: resources.length })}</span>}
       body="scroll"
       onClose={onClose}
       busy={applying}
       footer={<>
-        <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={applying}>
+        <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={applying} data-initial-focus="">
           {t('helmReleaseDetail.uninstall.cancel')}
         </ActionButton>
         <ActionButton
@@ -156,7 +159,6 @@ export default function UninstallModal({
             disabled={applying}
             placeholder={name}
             className="w-full"
-            autoFocus
           />
         )}
       </Field>

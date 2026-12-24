@@ -34,7 +34,7 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
   return (
     <div className="flex flex-col gap-3 text-xs" data-testid="trace-insights">
       <section aria-labelledby="trace-deps-h">
-        <h3 id="trace-deps-h" className="mb-1 font-medium text-fg-neutral-muted">{t('dashboards.traces.deps.title')}</h3>
+        <h3 id="trace-deps-h" className="mb-1 font-medium text-fg-neutral">{t('dashboards.traces.deps.title')}</h3>
         <p className="mb-1 text-fg-neutral-muted" data-testid="trace-deps-basis">{t('dashboards.traces.deps.basis', { count: deps.basedOn })}</p>
         {deps.edges.length === 0 ? (
           <div data-testid="trace-deps-empty">
@@ -102,7 +102,7 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
         )}
       </section>
       <section aria-labelledby="trace-quality-h">
-        <h3 id="trace-quality-h" className="mb-1 font-medium text-fg-neutral-muted">{t('dashboards.traces.quality.title')}</h3>
+        <h3 id="trace-quality-h" className="mb-1 font-medium text-fg-neutral">{t('dashboards.traces.quality.title')}</h3>
         <Table size="compact" className="text-left">
           <caption className="sr-only">{t('dashboards.traces.quality.caption', { count: quality.length })}</caption>
           <TableHead className="bg-bg-layer-default">

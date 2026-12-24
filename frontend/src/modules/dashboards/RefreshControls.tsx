@@ -49,7 +49,7 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
         {cancelling ? <X aria-hidden className="h-4 w-4" /> : <RefreshCw aria-hidden className="h-4 w-4" />}
       </ActionButton>
       <div className="w-[11rem]">
-        <Select size="small" options={options} value={refresh} onChange={onRefresh} ariaLabel={t('dashboards.view.autoRefresh')} testId="dashboard-refresh-choice" />
+        <Select size="xsmall" options={options} value={refresh} onChange={onRefresh} ariaLabel={t('dashboards.view.autoRefresh')} testId="dashboard-refresh-choice" />
       </div>
       {watched && state !== 'off' && state !== 'paused' && (
         <span

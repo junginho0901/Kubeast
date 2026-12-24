@@ -710,6 +710,10 @@
 :root input[type='checkbox']:indeterminate:not([role='switch']):not(.sr-only):not(.hidden) {
   background-image: var(--ui-mixed);
 }
+/* High contrast: the dark fill of a ticked box is told from the black page by a light edge */
+:root[data-color-mode='hc'] input[type='checkbox']:is(:checked, :indeterminate):not(:disabled):not([role='switch']):not(.sr-only):not(.hidden) {
+  border-color: var(--color-primary-300);
+}
 :root input[type='checkbox']:active:not(:disabled, [role='switch'], .sr-only, .hidden) {
   filter: brightness(0.85);
 }
@@ -720,6 +724,11 @@
 :root input[type='checkbox']:disabled:is(:checked, :indeterminate):not([role='switch']):not(.sr-only):not(.hidden) {
   @apply bg-bg-neutral-solid-muted;
   border-color: transparent;
+}
+/* High contrast: the white tick keeps 3:1 and over on the fill of a ticked box that cannot be changed */
+:root[data-color-mode='hc'] input[type='checkbox']:disabled:is(:checked, :indeterminate):not([role='switch']):not(.sr-only):not(.hidden) {
+  background-color: var(--color-slate-600);
+  border-color: var(--color-hairline);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -834,6 +843,13 @@
 :root input[type='radio']:disabled:checked:not(.sr-only):not(.hidden) {
   @apply border-bg-neutral-solid-muted bg-bg-layer-default;
 }
+/* High contrast: the dark ring of a chosen radio takes a light edge; one that cannot be changed, a grey ring */
+:root[data-color-mode='hc'] input[type='radio']:checked:not(:disabled):not(.sr-only):not(.hidden) {
+  box-shadow: 0 0 0 1px var(--color-primary-300);
+}
+:root[data-color-mode='hc'] input[type='radio']:disabled:checked:not(.sr-only):not(.hidden) {
+  border-color: var(--color-slate-600);
+}
 
 /* a side panel is a floating ground (white in light); what was a card inside it is a tint on it */
 :root .side-panel {
@@ -863,7 +879,7 @@
 /* a control that cannot be pressed (:disabled, or aria-disabled where it keeps the focus). A control with a ground of its
    own (SEED's disabled): grey ground, pale words, no fill of its own, whatever its tone, so the pointer changes nothing.
    The repeated :root outweighs the tone, ink and hover rules above, the longest of which is :root :is(button.a.b.c:not(x)).
-   High contrast keeps the line the control has when it can be pressed (primary and danger: below). A pressed toggle keeps its look, paled below. */
+   High contrast keeps a line round it, a darker grey than a control that can be pressed has (below). A pressed toggle keeps its look, paled below. */
 :root:root:root:root:root:root:root:root :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-bg-brand-solid, button[type='submit'], button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
   opacity: 1;
   background-color: var(--ui-btn-ground, var(--ui-weak));
@@ -876,8 +892,12 @@
 :root:root:root:root:root:root:root:root:root .btn-ghost.btn-ghost:is(:disabled, [aria-disabled='true']) {
   background-color: transparent;
 }
-/* High contrast: a disabled primary or danger button drops its bright ring or red line for the grey line of a disabled
-   neutral one, so it does not stand out beside it as if it had the focus */
+/* High contrast: a disabled button, a filled one too, takes a grey line about 2:1 on the black page, so it reads apart
+   from the one beside it that can be pressed (that line is --ui-edge, 3:1 and over) */
+:root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn, .btn-primary, .btn-secondary, .btn-danger, .btn-weak-danger, .btn-row, .btn-row-danger, button.bg-bg-brand-solid, button[type='submit'], button.border.border-stroke-neutral-weak.bg-bg-layer-default:not([data-testid='floating-chat-toggle'])):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
+  --ui-edge: var(--color-slate-600);
+}
+/* a filled one drops its bright ring or red line for that grey one */
 :root:root:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-primary, .btn-danger, button.bg-bg-brand-solid, button[type='submit']):is(:disabled, [aria-disabled='true']):not([aria-pressed='true'], [data-on='true']) {
   border-color: transparent;
   box-shadow: inset 0 0 0 1px var(--ui-edge);
@@ -920,6 +940,36 @@
 :root[data-color-mode='hc'] [role='option'][aria-selected='true'] {
   outline: 2px solid var(--color-primary-400);
   outline-offset: -2px;
+}
+/* a marked or open line is ringed by a shadow instead: the outline stays the focus's, and a log line's level colour
+   (its left border) stays in sight */
+:root[data-color-mode='hc'] :is([data-testid='logs-panel-line'][data-marked='true'], [data-testid='trace-span-row'] > button[data-row-button][aria-expanded='true']) {
+  box-shadow: inset 0 0 0 2px var(--color-primary-400);
+}
+/* a table's row draws it on its cells */
+:root[data-color-mode='hc'] [data-testid='trace-table-row'][aria-current='true'] > td {
+  box-shadow: inset 0 2px 0 var(--color-primary-400), inset 0 -2px 0 var(--color-primary-400);
+}
+:root[data-color-mode='hc'] [data-testid='trace-table-row'][aria-current='true'] > td:first-child {
+  box-shadow: inset 2px 0 0 var(--color-primary-400), inset 0 2px 0 var(--color-primary-400), inset 0 -2px 0 var(--color-primary-400);
+}
+:root[data-color-mode='hc'] [data-testid='trace-table-row'][aria-current='true'] > td:last-child {
+  box-shadow: inset -2px 0 0 var(--color-primary-400), inset 0 2px 0 var(--color-primary-400), inset 0 -2px 0 var(--color-primary-400);
+}
+/* High contrast: a quiet button on a ground of its own (an example to press) takes the line of a control */
+:root[data-color-mode='hc'] .btn-ghost.bg-bg-layer-default {
+  box-shadow: inset 0 0 0 1px var(--ui-edge);
+}
+/* High contrast: a trace chart's axes, and the grid and zero line of a chat chart, 3:1 and over */
+:root[data-color-mode='hc'] :is([data-testid='trace-scatter'] line, [data-chart-grid]) {
+  stroke: var(--color-hairline);
+}
+/* High contrast: a box told apart by its ground alone takes a line, and a line drawn in a ground shade takes the hairline */
+:root[data-color-mode='hc'] :is([data-json-box], [data-usage-track]) {
+  box-shadow: inset 0 0 0 1px var(--color-hairline);
+}
+:root[data-color-mode='hc'] [data-timeline-line] {
+  background-color: var(--color-hairline);
 }
 /* the code editor's floating boxes are rounded like the console's menus */
 :root .monaco-editor :is(.suggest-widget, .parameter-hints-widget, .monaco-hover) {

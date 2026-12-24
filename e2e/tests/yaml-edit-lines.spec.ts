@@ -296,9 +296,9 @@ test.describe('a line taken out of a YAML window', () => {
     await expect(drawer.locator('.monaco-editor .view-lines').first()).toContainText('gone-key:', { timeout: 30_000 })
     await drawer.getByRole('button', { name: /^(edit|편집)$/i }).click()
     await drawer.getByRole('button', { name: /^(apply|적용)$/i }).click()
-    const toast = drawer.getByTestId('yaml-apply-toast')
+    const toast = page.getByTestId('yaml-apply-toast')
     await expect(toast).toHaveText('Unchanged: the object is already as this YAML says.', { timeout: 30_000 })
-    await expect(toast).toHaveAttribute('data-type', 'success')
+    await expect(toast).toHaveAttribute('data-tone', 'positive')
     expect(objectOf(`-n ${NS} get configmap window-same`).metadata.resourceVersion).toBe(version)
 
     await drawer.getByRole('button', { name: /^(edit|편집)$/i }).click()
@@ -309,7 +309,7 @@ test.describe('a line taken out of a YAML window', () => {
     await expect(drawer.locator('.monaco-editor .view-lines').first()).not.toContainText('gone-key:')
     await drawer.getByRole('button', { name: /^(apply|적용)$/i }).click()
     await expect(toast).toContainText('the YAML is empty: there is nothing to apply', { timeout: 30_000 })
-    await expect(toast).toHaveAttribute('data-type', 'error')
+    await expect(toast).toHaveAttribute('data-tone', 'critical')
     expect(objectOf(`-n ${NS} get configmap window-same`).data).toEqual({ keep: '1', 'gone-key': '2' })
   })
 

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/services/api'
@@ -60,6 +60,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   const [replicasTyped, setReplicas] = useState<string | null>(null)
   const [containerPicked, setContainer] = useState<string | null>(null)
   const [imageTyped, setImage] = useState<string | null>(null)
+  const questionId = useId()
   const containers = templateContainers(object)
   const container = containerPicked ?? containers.find((c) => !c.init)?.name ?? containers[0]?.name ?? ''
   const currentImage = containers.find((c) => c.name === container)?.image ?? ''
@@ -116,6 +117,9 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
 
   return (
     <Dialog
+      // a restart only asks; scale and image take what is typed
+      alert={action === 'restart'}
+      describedBy={action === 'restart' ? questionId : undefined}
       size="sm"
       title={title}
       subtitle={`${namespace}/${name}`}
@@ -124,7 +128,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
       testId="workload-action-dialog"
       footer={
         <>
-          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={run.isPending} data-testid="workload-action-cancel">
+          <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={run.isPending} data-testid="workload-action-cancel" data-initial-focus={action === 'restart' ? '' : undefined}>
             {blocked ? tr('common.close', 'Close') : tr('common.cancel', 'Cancel')}
           </ActionButton>
           {!blocked && (
@@ -137,6 +141,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
     >
       <WorkloadActionBody
         action={action}
+        questionId={questionId}
         kind={kind}
         namespace={namespace}
         name={name}

@@ -118,6 +118,7 @@ export function ResourceDetailHeader({
         <Tabs
           activation="manual"
           semantics="pressed"
+          size="fill"
           aria-label={displayKind}
           className="min-h-12 -my-2 -mb-[calc(var(--spacing)*2+1px)] self-stretch items-stretch shadow-none"
           value={tab}

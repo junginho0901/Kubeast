@@ -36,6 +36,7 @@ import AskNote from '../../ai/AskNote'
 import { isSelfRead } from '../../panels/listKinds'
 import { ONE_CLICK_KINDS } from '../../panels/oneClick'
 import { carriedUnread, changedCounts, changedTotal, defaultsPatch } from './optionsState'
+import { Divider } from '@/components/ui/Divider'
 
 const hasKindOptions = (kind: string) => hasDistributionOptions(kind) || hasSpecOptions(kind)
 
@@ -490,6 +491,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
               {(counts[g.id] ?? 0) > 0 && <Badge aria-label={t('dashboards.edit.wb.changedCount', { n: counts[g.id] })} data-testid={`panel-group-count-${g.id}`}>{counts[g.id]}</Badge>}
               {aiChanged.has(AI_KEY[g.id]) && <AiMark />}
             </span>}>
+            <Divider className="mb-3" />
             {g.body}
           </Accordion>
         ))}

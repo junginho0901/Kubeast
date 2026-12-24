@@ -191,7 +191,7 @@ test.describe('a Secret editor without reveal', () => {
       // a comment changes nothing in the object: nothing is written, and the window says so
       await page.keyboard.type('# edited in the window')
       await drawer.getByRole('button', { name: /^apply$/i }).click()
-      await expect(drawer.getByTestId('yaml-apply-toast'), 'a save of a comment').toHaveText(/^(Unchanged: the object is already as this YAML says\.|바뀐 것이 없습니다\. 개체가 이미 이 YAML과 같습니다\.)$/, { timeout: 30_000 })
+      await expect(page.getByTestId('yaml-apply-toast'), 'a save of a comment').toHaveText(/^(Unchanged: the object is already as this YAML says\.|바뀐 것이 없습니다\. 개체가 이미 이 YAML과 같습니다\.)$/, { timeout: 30_000 })
       await expect.poll(async () => (await keptInRows(request)).length, { timeout: 30_000 }).toBeGreaterThan(0)
       wantValuesKept()
       expect((await keptInRows(request))[0].kept_masked?.sort()).toEqual(['data.password', 'data.user', `metadata.annotations.${LAST_APPLIED}`].sort())
@@ -208,7 +208,7 @@ test.describe('a Secret editor without reveal', () => {
       await page.keyboard.press(`${process.platform === 'darwin' ? 'Meta' : 'Control'}+V`)
       await drawer.getByRole('button', { name: /^apply$/i }).click()
       // the toast, since a screen reader's status line under the hints says the same words
-      await expect(drawer.getByTestId('yaml-apply-toast'), 'and after it, how many stayed').toHaveText(/(Hidden values left as they were: 3|숨겨진 값은 그대로 두었습니다: 3개)/, { timeout: 30_000 })
+      await expect(page.getByTestId('yaml-apply-toast'), 'and after it, how many stayed').toHaveText(/(Hidden values left as they were: 3|숨겨진 값은 그대로 두었습니다: 3개)/, { timeout: 30_000 })
       expect(secret().metadata.labels?.['e2e-window']).toBe('yes')
       // the steps after this one write their own labels block under metadata
       kubectl(`-n ${NS} label secret ${SECRET} e2e-window-`)

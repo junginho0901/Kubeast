@@ -131,7 +131,6 @@ export function SessionSidebar({
           {sessionsList.length > 0 && (
             <ActionButton
               variant={isMultiSelectMode ? 'neutralWeak' : 'criticalWeak'}
-              size="xsmall"
               onClick={handleToggleMultiSelect}
               className="w-full shrink-0 justify-center"
               prefixIcon={isMultiSelectMode ? <X className="h-4 w-4" /> : <Trash2 className="h-4 w-4" />}

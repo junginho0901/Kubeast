@@ -548,7 +548,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
       arming: { rows: '[data-testid="optimization-row"]', probes: { ns: '[data-sg-probe="ns"]', ai: '[data-testid="optimization-ai"]', observed: 'details' } },
       act: async () => {
         await trigger.click()
-        await trigger.locator('xpath=..').locator('div.absolute.top-full button').filter({ hasText: exactly(to) }).first().click({ timeout: 10_000 })
+        await page.getByRole('menuitemcheckbox', { name: to, exact: true }).click({ timeout: 10_000 })
       },
       // the new namespace's rows (each in its answer), or its empty or failed table
       shown: () => expect.poll(async () => {
@@ -585,7 +585,7 @@ test.describe('switch guard: nothing of the condition before after a switch', ()
     kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'List', items: kinds.map((k) => ({ apiVersion: `${k.group}/v1`, kind: k.kind, metadata: { name: NAME }, spec: { holds: k.holds } })) }))
 
     await page.goto('/custom-resources/instances?cluster=self')
-    await page.locator('main input[type="text"]').first().fill('switchguard', { timeout: 20_000 })
+    await page.locator('main input[type="search"]').first().fill('switchguard', { timeout: 20_000 })
     const row = (kind: string) => page.locator('main tbody tr').filter({ hasText: kind }).filter({ hasText: NAME }).first()
     // the list may be the server's from before the objects: read it again until both show
     await expect.poll(async () => {

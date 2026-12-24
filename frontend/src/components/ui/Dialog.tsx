@@ -86,7 +86,7 @@ export function Dialog({ title, centerTitle, subtitle, icon, size = 'md', onClos
       >
         <div className="dialog-header">
           <div className={`flex items-start gap-3 min-w-0${centerTitle ? ' flex-1 justify-center text-center' : ''}`}>
-            {icon}
+            {icon && <span className="flex h-[1.875rem] shrink-0 items-center">{icon}</span>}
             <div className="min-w-0">
               <h2 id={titleId} className="dialog-title">{title}</h2>
               {subtitle && <p className="dialog-description">{subtitle}</p>}

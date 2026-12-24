@@ -52,8 +52,8 @@ test('the rollback window names the release it rolls back', async ({ page, reque
   await page.goto('/helm/releases/kubeast/kubeast?cluster=self')
   await page.getByRole('button', { name: /^(history|이력)$/i }).click()
   await page.getByRole('button', { name: /^(rollback|롤백)$/i }).first().click()
-  const subtitle = page.getByText(/^kubeast\/kubeast — /)
-  await expect(subtitle).toHaveText(/^kubeast\/kubeast — (review the diff|변경 내용을 미리)/)
+  const subtitle = page.getByText(/^kubeast\/kubeast: /)
+  await expect(subtitle).toHaveText(/^kubeast\/kubeast: (review the diff|변경 내용을 미리)/)
   await expect(page.getByText(/helmReleaseDetail\./)).toHaveCount(0)
   // the preview compares two revisions of one release: one file, not a rename
   await expect(page.locator('.helm-diff2html').or(page.getByTestId('helm-rollback-no-diff'))).toBeVisible({ timeout: 20_000 })

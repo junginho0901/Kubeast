@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SnackbarContext } from '@/components/ui/snackbarContext'
 import { ActionFailure } from '@/components/ActionFailure'
@@ -74,6 +74,7 @@ export default function WorkloadDialogs({
 
   const closeRollback = () => { setRollbackDialogOpen(false); setSelectedRevision(null) }
 
+  const questionId = useId()
   return (
     <>
       {triggerToast && (
@@ -87,14 +88,16 @@ export default function WorkloadDialogs({
       )}
 
       <Dialog
+        alert
         size="sm"
         open={triggerDialogOpen}
+        describedBy={questionId}
         title={tr('cronjob.runNow', 'Run now')}
         onClose={() => setTriggerDialogOpen(false)}
         busy={triggerMut.isPending}
         footer={
           <>
-            <ActionButton size="small" className="hit-area-40" onClick={() => setTriggerDialogOpen(false)} disabled={triggerMut.isPending}>{tr('rollback.cancel', 'Cancel')}</ActionButton>
+            <ActionButton size="small" className="hit-area-40" onClick={() => setTriggerDialogOpen(false)} disabled={triggerMut.isPending} data-initial-focus="">{tr('rollback.cancel', 'Cancel')}</ActionButton>
             <ActionButton
               size="small"
               variant="brandSolid"
@@ -106,7 +109,7 @@ export default function WorkloadDialogs({
           </>
         }
       >
-        <p className="text-sm text-fg-neutral-muted">
+        <p id={questionId} className="text-sm text-fg-neutral">
           {tr('cronjob.runNowConfirm', 'Run a Job from this CronJob now?')}
         </p>
       </Dialog>

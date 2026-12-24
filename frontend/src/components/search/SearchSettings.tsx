@@ -5,7 +5,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { Field } from '@/components/ui/Field'
 import Popover from '@/components/ui/Popover'
 import Select from '@/components/ui/Select'
-import { TextField } from '@/components/ui/TextField'
+import { QuantityPicker } from '@/components/ui/QuantityPicker'
 
 interface Props {
   maxItemsPerResource: number
@@ -22,12 +22,12 @@ export default function SearchSettings({
 }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
-  const maxItemsRef = useRef<HTMLInputElement>(null)
+  const [maxDraft, setMaxDraft] = useState(String(maxItemsPerResource))
   const buttonRef = useRef<HTMLButtonElement>(null)
   const [refetchDraft, setRefetchDraft] = useState(refetchIntervalMs)
 
   const save = () => {
-    if (maxItemsRef.current) setMaxItemsPerResource(Math.min(10000, Math.max(1, parseInt(maxItemsRef.current.value) || 10000)))
+    setMaxItemsPerResource(Math.min(10000, Math.max(1, parseInt(maxDraft) || 10000)))
     setRefetchIntervalMs(refetchDraft)
     setOpen(false)
   }
@@ -37,7 +37,11 @@ export default function SearchSettings({
       <ActionButton
         ref={buttonRef}
         size="small"
-        onClick={() => setOpen(!open)}
+        onClick={() => {
+          // opened again: the box shows what is in use, not what was typed and left
+          if (!open) setMaxDraft(String(maxItemsPerResource))
+          setOpen(!open)
+        }}
         aria-expanded={open}
         prefixIcon={<Settings className="w-4 h-4" />}
       >
@@ -58,13 +62,12 @@ export default function SearchSettings({
             hint={t('advancedSearch.maxItemsHelp', 'The server stops each resource\'s list at this many objects (at most 10,000) and says when it did.')}
           >
             {(ids) => (
-              <TextField
+              <QuantityPicker
                 {...ids}
-                ref={maxItemsRef}
-                type="number"
+                value={maxDraft}
+                onChange={setMaxDraft}
                 min={1}
                 max={10000}
-                defaultValue={maxItemsPerResource}
                 className="w-full"
               />
             )}

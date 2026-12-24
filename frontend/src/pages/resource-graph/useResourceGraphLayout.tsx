@@ -383,7 +383,7 @@ export function useResourceGraphLayout({
       if (!raw || isPeer(raw)) return n
       const hits = q && raw.group ? (raw.members ?? []).filter(m => m.toLowerCase().includes(q)).length : 0
       const found = drawn ? drawn.matched.has(n.id) : !!q && (raw.name.toLowerCase().includes(q) || hits > 0)
-      const style = { ...n.style, boxShadow: found ? RING : undefined, opacity: drawn || !searchQuery || found ? 1 : 0.3 }
+      const style = { ...n.style, boxShadow: found ? RING : undefined, opacity: drawn || !searchQuery || found ? 1 : colorMode === 'hc' ? 0.6 : 0.3 }
       return hits > 0
         ? { ...n, style, data: { ...n.data, label: withRows(groupLabel(raw, n.data?.icon as string, hits, colorMode), n.data?.rows as PortRow[] | undefined) } }
         : { ...n, style }

@@ -306,7 +306,7 @@ export default function Timeline() {
         ) : (
           <div className="relative">
             {/* Vertical line */}
-            <div className="absolute left-[140px] top-0 bottom-0 w-px bg-bg-neutral-weak hidden md:block" />
+            <div data-timeline-line="" className="absolute left-[140px] top-0 bottom-0 w-px bg-bg-neutral-weak hidden md:block" />
 
             <div className="divide-y divide-stroke-neutral-subtle/50">
               {visibleItems.map((item, idx) => {

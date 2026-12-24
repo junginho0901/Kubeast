@@ -19,7 +19,7 @@ describe('a confirm window says what it asks', () => {
     const html = render({ title: 'Unsaved YAML', message: 'You have unsaved YAML changes. Discard them?', confirmLabel: 'Discard', danger: true })
     const described = html.match(/<div role="alertdialog" aria-modal="true" aria-labelledby="[^"]+" aria-describedby="([^"]+)"/)?.[1]
     expect(described).toBeTruthy()
-    expect(html).toContain(`<p id="${described}" class="text-base text-fg-neutral-muted whitespace-pre-line [overflow-wrap:anywhere]">You have unsaved YAML changes. Discard them?</p>`)
+    expect(html).toContain(`<p id="${described}" class="text-base text-fg-neutral whitespace-pre-line [overflow-wrap:anywhere]">You have unsaved YAML changes. Discard them?</p>`)
     expect(html.match(/<button[^>]*data-initial-focus=""[^>]*>([^<]*)<\/button>/)?.[1]).toBe('Cancel')
     expect(html.match(/data-initial-focus/g)).toHaveLength(1)
   })

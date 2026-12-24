@@ -175,7 +175,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                 )}
               >
                 {(ids) => <>
-                  <div className="absolute -top-1 right-0">
+                  <div className="absolute -top-2.5 right-0">
                     <FilePicker kind="kubeconfig" variant="button" label={tr('cluster.register.upload', 'Upload')} onFile={onPickFile} />
                   </div>
                   <Textarea

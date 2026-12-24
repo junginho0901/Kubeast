@@ -173,6 +173,13 @@ describe('a held snackbar', () => {
     expect(enqueue([], m(3, 'critical'), true).map((q) => q.id)).toEqual([3])
     expect(enqueue([m(1, undefined, 'k'), m(2)], m(3, 'critical', 'k'), true).map((q) => q.id)).toEqual([3, 2])
   })
+
+  it('merges nothing into the bar on its way out: the same words or key wait behind it', () => {
+    const ids = (q: Queued[]) => q.map((x) => x.id)
+    const same = (id: number): Queued => ({ id, message: 'a' })
+    expect(ids(enqueue([same(1)], same(2), false, 1))).toEqual([1, 2])
+    expect(ids(enqueue([m(1, 'critical', 'k')], m(2, 'critical', 'k'), true, 1))).toEqual([1, 2])
+  })
 })
 
 describe('the swallowed click', () => {

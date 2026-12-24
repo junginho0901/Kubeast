@@ -792,7 +792,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                       {tr(`investigations.status.${data.investigation.status}`, data.investigation.status)}
                     </Badge>
                     <ActionButton
-                      size="xsmall"
+                      size="small"
                       onClick={() => setReportOpen(true)}
                       disabled={data.investigation.status === 'queued' || data.investigation.status === 'running'}
                       className="shrink-0"
@@ -807,7 +807,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                   <>
                     <ActionButton
                       variant="brandSolid"
-                      size="xsmall"
+                      size="small"
                       loading={start.isPending}
                       onClick={() => start.mutate(id)}
                       disabled={!now.enabled || start.isPending}

@@ -33,7 +33,7 @@ export function Switch({ checked, onCheckedChange, label, hint, size = 'medium',
         onCheckedChange(!checked)
       }}
       className={labelled
-        ? 'switch-field inline-flex min-h-6 items-center gap-2 text-left text-sm text-fg-neutral focus-visible:outline-2 focus-visible:outline-offset-2'
+        ? `switch-field inline-flex min-h-6 items-center gap-2 text-left ${size === 'small' ? 'text-xs' : 'text-sm'} text-fg-neutral focus-visible:outline-2 focus-visible:outline-offset-2`
         : [SIZE[size], className].filter(Boolean).join(' ')}
     >
       {labelled ? <><span className={SIZE[size]}>{thumb}</span><span className="switch-label">{label}</span></> : thumb}

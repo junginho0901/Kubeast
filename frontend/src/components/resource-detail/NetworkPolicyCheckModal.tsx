@@ -155,7 +155,7 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
     <Dialog
       title={tr('netpolCheck.title', 'Check a connection')}
       subtitle={tr('netpolCheck.subtitle', 'Whether NetworkPolicy allows it, and which policy and rule decide.')}
-      icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted mt-0.5" />}
+      icon={<ShieldCheck className="w-5 h-5 text-fg-neutral-muted" />}
       size="lg"
       body="scroll"
       onClose={onClose}

@@ -19,7 +19,8 @@ export interface TabItem<T extends string = string> {
   title?: string
 }
 
-const SIZE = { small: 'h-10', medium: 'h-11' } as const
+// fill: as tall as the row that holds the tabs, so the chosen one's line sits on the row's line
+const SIZE = { small: 'h-10', medium: 'h-11', fill: '' } as const
 
 export type TabsProps<T extends string> = Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'aria-label'> & {
   value: T

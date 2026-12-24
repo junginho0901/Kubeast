@@ -130,7 +130,7 @@ test.describe('data display matches the cluster', () => {
     const active = all.filter((s) => s === 'True').length
 
     await page.goto(`/workloads/hpas?cluster=${CLUSTER}`)
-    const card = (label: string) => page.locator('p').filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::p[1]')
+    const card = (label: string) => page.locator('main .stat-label').filter({ hasText: new RegExp(`^${label}$`) }).locator('xpath=following-sibling::span[1]')
     await expect(card('Total')).toHaveText(String(all.length), { timeout: 15_000 })
     await expect(card('Active')).toHaveText(String(active))
     await expect(card('Inactive')).toHaveText(String(all.length - active))

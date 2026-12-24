@@ -339,8 +339,8 @@ export default function PolicyReports() {
           <ResultSection size="small" tone="critical" title={tr(statusFailure.refused ? 'policyReports.statusRefused' : 'policyReports.statusFailed', statusFailure.refused ? 'You may not check for policy reports in this cluster: {{reason}}' : 'Could not check for policy reports in this cluster: {{reason}}', { reason: statusFailure.reason })} />
         </Card>
       ) : notInstalled ? (
-        <Card padding="none" data-testid="policy-reports-not-installed">
-          <ResultSection size="small" title={tr('policyReports.notInstalled', 'PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.')} />
+        <Card data-testid="policy-reports-not-installed">
+          <p className="text-fg-neutral">{tr('policyReports.notInstalled', 'PolicyReport (wgpolicyk8s.io) is not installed on this cluster. Install a policy engine that writes policy reports, such as Kyverno with Audit policies, and this page fills in.')}</p>
         </Card>
       ) : status.isLoading ? (
         <Card padding="none">

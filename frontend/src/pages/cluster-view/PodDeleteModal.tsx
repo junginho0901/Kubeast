@@ -74,6 +74,7 @@ export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onCl
   const needsName = system.reasons.length > 0 || mode === 'force'
   return (
     <Dialog
+      alert
       size="sm"
       title={t('podDeleteModal.title')}
       subtitle={<CurrentClusterMark />}
@@ -92,7 +93,7 @@ export function PodDeleteModal({ pod, error, isDeleting, pdb, evictRefusal, onCl
         </>
       }
     >
-      <p id={questionId} className="text-sm text-fg-neutral-muted leading-relaxed break-keep">
+      <p id={questionId} className="text-sm text-fg-neutral leading-relaxed break-keep">
         <Trans
           i18nKey="podDeleteModal.question"
           values={{ name: pod.name }}

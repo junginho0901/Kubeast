@@ -16,7 +16,7 @@ export default function DatagridPanel({ panel, result, title, timezone }: PanelP
   const [sort, setSort] = useState<GridSort | null>(null)
   const press = (column: number) => setSort((s) => (!s || s.column !== column ? { column, desc: false } : s.desc ? null : { column, desc: true }))
   const sortOf = (column: number): 'ascending' | 'descending' | 'none' => (sort?.column === column ? (sort.desc ? 'descending' : 'ascending') : 'none')
-  const mark = (column: number) => (sort?.column === column ? (sort.desc ? ' ↓' : ' ↑') : '')
+  const arrow = (column: number) => (sort?.column === column ? (sort.desc ? 'desc' : 'asc') : false)
   const rows = sortedRows(grid.rows, sort)
   const time = (sec: number) => new Date(sec * 1000).toLocaleString(undefined, timezone && timezone !== 'browser' ? { timeZone: timezone === 'utc' ? 'UTC' : timezone } : undefined)
   return (
@@ -26,12 +26,12 @@ export default function DatagridPanel({ panel, result, title, timezone }: PanelP
           <thead className="sticky top-0 bg-bg-layer-default text-fg-neutral-muted">
             <tr>
               <th scope="col" className="border-b border-stroke-neutral-muted px-1 py-0.5 font-medium">&nbsp;</th>
-              <Th scope="col" aria-sort={sortOf(-1)} sort={false} onSort={() => press(-1)} className="border-b border-stroke-neutral-muted px-2! font-medium">
-                <span data-testid="datagrid-sort-time">{t('dashboards.lists.grid.time')}{mark(-1)}</span>
+              <Th scope="col" aria-sort={sortOf(-1)} sort={arrow(-1)} onSort={() => press(-1)} className="border-b border-stroke-neutral-muted px-2! font-medium">
+                <span data-testid="datagrid-sort-time">{t('dashboards.lists.grid.time')}</span>
               </Th>
               {grid.columns.map((c, i) => (
-                <Th key={c.letter} scope="col" aria-sort={sortOf(i)} sort={false} onSort={() => press(i)} title={c.name} align="right" className="border-b border-stroke-neutral-muted px-2! font-medium" data-testid="datagrid-column">
-                  <span className="line-clamp-2 min-w-[14ch] [overflow-wrap:anywhere]" data-testid="datagrid-sort"><span className="text-fg-neutral-muted">{c.letter}</span> <span className="text-fg-neutral">{c.name}</span>{mark(i)}</span>
+                <Th key={c.letter} scope="col" aria-sort={sortOf(i)} sort={arrow(i)} onSort={() => press(i)} title={c.name} align="right" className="border-b border-stroke-neutral-muted px-2! font-medium" data-testid="datagrid-column">
+                  <span className="line-clamp-2 min-w-[14ch] [overflow-wrap:anywhere]" data-testid="datagrid-sort"><span className="text-fg-neutral-muted">{c.letter}</span> <span className="text-fg-neutral">{c.name}</span></span>
                 </Th>
               ))}
             </tr>

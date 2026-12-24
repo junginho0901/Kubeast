@@ -549,8 +549,8 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
       const count = (n: number) => (n === 1 ? EN.aiChat.messageCount_one : EN.aiChat.messageCount).replace('{{count}}', String(n))
       // the cards on screen, top down: title and count
       const cards = () => page.evaluate(() => [...document.querySelectorAll('[title]')]
-        .filter((el) => /^\d+ messages?$/.test((el.nextElementSibling as HTMLElement | null)?.innerText.trim() ?? ''))
-        .map((el) => [el.getAttribute('title'), (el.nextElementSibling as HTMLElement).innerText.trim()]))
+        .filter((el) => /^\d+ messages?$/.test((el.parentElement?.nextElementSibling as HTMLElement | null)?.innerText.trim() ?? ''))
+        .map((el) => [el.getAttribute('title'), (el.parentElement!.nextElementSibling as HTMLElement).innerText.trim()]))
       await expect.poll(async () => (await cards()).length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2)
       const onScreen = await cards()
       expect.soft(onScreen, 'the cards = the session list answer, in order').toEqual(sessions.slice(0, onScreen.length).map((s) => [s.title, count(s.message_count)]))

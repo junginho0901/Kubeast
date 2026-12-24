@@ -512,7 +512,7 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
   // the status the server answered with and the queries sent, folded under an error (nothing of the answer's body)
   const status = statusOf(read.error)
   const errorDetail = sentQueries.length > 0 || status !== undefined ? (
-    <Accordion title={t('dashboards.panel.errorDetail')} className="w-full text-center text-xs text-fg-neutral-muted [&>summary]:min-h-8 [&>summary]:py-1.5" data-testid="panel-error-detail">
+    <Accordion title={t('dashboards.panel.errorDetail')} className="w-full text-center text-xs text-fg-neutral-muted [&>summary]:min-h-8 [&>summary]:justify-center [&>summary]:py-1.5 [&>summary>span]:flex-none" data-testid="panel-error-detail">
       {status !== undefined && <p data-testid="panel-error-status">{t('dashboards.panel.errorStatus', { status })}</p>}
       {sentQueries.map((q) => <p key={q.refId} className="font-mono [overflow-wrap:anywhere]" data-testid="panel-error-query">{q.refId}: {q.expr}</p>)}
     </Accordion>

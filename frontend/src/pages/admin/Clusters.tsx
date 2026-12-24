@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useId } from 'react'
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
@@ -51,6 +51,7 @@ export default function AdminClusters() {
 
   const [registerOpen, setRegisterOpen] = useState(false)
   const [deleteTarget, setDeleteTarget] = useState<ClusterMeta | null>(null)
+  const questionId = useId()
   const [editTarget, setEditTarget] = useState<ClusterMeta | null>(null)
   const [accessTarget, setAccessTarget] = useState<ClusterMeta | null>(null)
   const [storesTarget, setStoresTarget] = useState<ClusterMeta | null>(null)
@@ -365,13 +366,15 @@ export default function AdminClusters() {
 
       {deleteTarget && (
         <Dialog
+          alert
           size="sm"
           title={tr('cluster.delete.title', 'Delete cluster')}
+          describedBy={questionId}
           onClose={() => setDeleteTarget(null)}
           busy={deleteMutation.isPending}
           footer={
             <>
-              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleteTarget(null)}>
+              <ActionButton size="small" className="hit-area-40" onClick={() => setDeleteTarget(null)} disabled={deleteMutation.isPending} data-initial-focus="">
                 {tr('common.cancel', 'Cancel')}
               </ActionButton>
               <ActionButton
@@ -387,7 +390,7 @@ export default function AdminClusters() {
             </>
           }
         >
-          <p className="text-sm text-fg-neutral-muted">
+          <p id={questionId} className="text-sm text-fg-neutral">
             {tr('cluster.delete.confirm', 'Remove')} <span className="break-all font-semibold text-fg-neutral">{deleteTarget.display_name}</span>
             {deleteTarget.is_self_cluster
               ? ` — ${tr('cluster.delete.self', 'removed from the multi-cluster view only.')}`

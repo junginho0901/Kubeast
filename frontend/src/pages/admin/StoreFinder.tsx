@@ -4,6 +4,7 @@ import { Search } from '@/components/ui/icons'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { EditorFrame } from '@/components/ui/EditorFrame'
 import { useAIContext } from '@/hooks/useAIContext'
+import { asSentence } from '@/utils/asSentence'
 import { classifyReadFailure, failureFieldsOf } from '@/utils/aiContext/readFailure'
 import { candidatesOf, readServices, type Candidate } from './storeCandidates'
 
@@ -66,7 +67,7 @@ export default function StoreFinder({ cluster, signal, registered, picked, onPic
         {tr('cluster.stores.find', 'Find in the cluster')}
       </ActionButton>
       {found.state === 'reading' && <p role="status" data-testid="cluster-store-find-reading" className="mt-1 text-t1 text-fg-neutral-muted">{tr('cluster.stores.finding', 'Reading the cluster\'s Services…')}</p>}
-      {found.state === 'refused' && <p role="alert" data-testid="cluster-store-find-refused" className="mt-1 text-t1 text-fg-warning-contrast">{tr('cluster.stores.findRefused', 'The cluster does not let you list its Services: {{reason}} Type the Service by hand.', { reason: found.reason })}</p>}
+      {found.state === 'refused' && <p role="alert" data-testid="cluster-store-find-refused" className="mt-1 text-t1 text-fg-warning-contrast">{tr('cluster.stores.findRefused', 'The cluster does not let you list its Services: {{reason}} Type the Service by hand.', { reason: asSentence(found.reason) })}</p>}
       {found.state === 'failed' && <p role="alert" data-testid="cluster-store-find-failed" className="mt-1 text-t1 text-fg-critical">{tr('cluster.stores.findFailed', 'The Services could not be read: {{reason}}', { reason: found.reason })}</p>}
       {found.state === 'none' && <p role="status" data-testid="cluster-store-find-none" className="mt-1 text-t1 text-fg-neutral-muted">{tr('cluster.stores.findNone', 'No Service looks like a store of this signal. Type the Service by hand.')}</p>}
       {found.state === 'list' && (

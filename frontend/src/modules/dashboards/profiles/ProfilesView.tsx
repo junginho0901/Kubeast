@@ -409,8 +409,8 @@ export default function ProfilesView() {
               testId="profiles-split-by"
             />
           </div>
-          <ActionButton size="xsmall" disabled={!chosenType || !splitBy || !resolved} onClick={split} data-testid="profiles-split-run">{t('dashboards.profiles.split')}</ActionButton>
-          <ActionButton size="xsmall" disabled={!chosenType || !splitBy || picked.length !== 2 || !resolved} onClick={compareValues} data-testid="profiles-split-compare">{t('dashboards.profiles.compareValues')}</ActionButton>
+          <ActionButton size="small" disabled={!chosenType || !splitBy || !resolved} onClick={split} data-testid="profiles-split-run">{t('dashboards.profiles.split')}</ActionButton>
+          <ActionButton size="small" disabled={!chosenType || !splitBy || picked.length !== 2 || !resolved} onClick={compareValues} data-testid="profiles-split-compare">{t('dashboards.profiles.compareValues')}</ActionButton>
           {splitBy && picked.length !== 2 && <span className="text-fg-neutral-muted" data-testid="profiles-pick-two">{t('dashboards.profiles.pickTwo')}</span>}
           {splitBy && picked.length > 0 && <span className="text-fg-neutral-muted" data-testid="profiles-picked">{picked.map((v) => `${splitBy}=${v}`).join(' · ')}</span>}
         </div>
@@ -445,7 +445,7 @@ export default function ProfilesView() {
         <Toggle on={inverted} onChange={setInverted} testId="profiles-invert">{t('dashboards.profiles.invert')}</Toggle>
         <Toggle on={grouped} onChange={setGrouped} testId="profiles-group">{t('dashboards.profiles.group')}</Toggle>
         <Toggle on={compare} onChange={toggleCompare} testId="profiles-compare">{t('dashboards.profiles.compare')}</Toggle>
-        <SearchInput size="small" className="w-44" value={search} onValueChange={setSearch} aria-label={t('dashboards.profiles.search')} placeholder={t('dashboards.profiles.search')} data-testid="profiles-search" />
+        <SearchInput size="small" className="w-full" value={search} onValueChange={setSearch} aria-label={t('dashboards.profiles.search')} placeholder={t('dashboards.profiles.search')} data-testid="profiles-search" />
       </div>
       {resolved && (
         <RangeStrip

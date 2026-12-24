@@ -18,7 +18,7 @@ async function adminHeaders(request: APIRequestContext) {
 }
 
 // the detail drawer is a role=dialog too: a window is any other
-const WINDOW = '[role="dialog"]:not([data-testid="resource-drawer"])'
+const WINDOW = '[role="dialog"]:not([data-testid="resource-drawer"]), [role="alertdialog"]'
 const DRAWER = '[data-testid="resource-drawer"]'
 const topDialog = (page: Page) => page.locator(WINDOW).last()
 

@@ -28,7 +28,7 @@ export function PathBar({ path, onOpen }: { path: Path; onOpen: (step: PathStep)
           {i > 0 && sep}
           {s ? (
             <LinkButton tone="neutral" onClick={() => onOpen(s)} aria-current={i === shown.length - 1 ? 'location' : undefined} className="max-w-[16rem] truncate aria-[current]:font-medium" title={`${s.kind} ${s.name}`}>
-              <span className="text-fg-neutral-muted">{s.kind}</span> {s.name}
+              <span className="text-fg-neutral-muted">{s.kind}</span> <span className="text-fg-neutral">{s.name}</span>
             </LinkButton>
           ) : (
             <LinkButton tone="neutral" onClick={() => setOpen(true)} aria-label={t('resourceGraph.pathMore', { defaultValue: '{{n}} more', n: steps.length - 3 })} data-testid="graph-path-fold">…</LinkButton>

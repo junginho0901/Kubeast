@@ -167,12 +167,12 @@ export const boxPodHealth = (pod: any): PodHealth => {
 export const getHealthIcon = (level: 'ok' | 'warn' | 'error', reason?: string) => {
   if (reason === 'Terminating') {
     return (
-      <ProgressCircle size={20} tone="warning" aria-label={i18next.t('clusterView.health.terminating', 'terminating')} />
+      <ProgressCircle size={20} tone="warning" data-pod-mark="" aria-label={i18next.t('clusterView.health.terminating', 'terminating')} />
     )
   }
   if (reason === 'PodInitializing' || reason === 'ContainerCreating') {
     return (
-      <ProgressCircle size={20} tone="brand" aria-label={i18next.t('common.loading', 'Loading…')} />
+      <ProgressCircle size={20} tone="brand" data-pod-mark="" aria-label={i18next.t('common.loading', 'Loading…')} />
     )
   }
   if (level === 'ok') {

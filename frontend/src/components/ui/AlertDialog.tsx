@@ -90,7 +90,7 @@ export function ConfirmDialog({ options, onDone, open }: { options: ConfirmOptio
         </>
       }
     >
-      {options.message && <p id={messageId} className="text-base text-fg-neutral-muted whitespace-pre-line [overflow-wrap:anywhere]">{options.message}</p>}
+      {options.message && <p id={messageId} className="text-base text-fg-neutral whitespace-pre-line [overflow-wrap:anywhere]">{options.message}</p>}
       {options.warning && <WarningBox tone={options.warningTone}>{options.warning}</WarningBox>}
       {options.typeToConfirm && <TypeToConfirm expected={options.typeToConfirm} value={typed} onChange={setTyped} />}
     </Dialog>

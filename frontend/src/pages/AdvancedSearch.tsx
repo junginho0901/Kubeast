@@ -409,7 +409,7 @@ export default function AdvancedSearch() {
 
       {/* No results message */}
       {!isLoadingResources && shown.state === 'done' && shown.results.length === 0 && (
-        <ResultSection size="small"
+        <ResultSection size="medium"
           icon={<AlertCircle />}
           title={t('advancedSearch.noResults', 'No resources match your query.')}
           description={t('advancedSearch.noResultsHint', 'Check your expression syntax or try a different query')}

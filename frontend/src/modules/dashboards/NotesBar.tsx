@@ -17,6 +17,7 @@ import { handAnnotationsApi, isoOfLocalInput, localInputValue, noteProblem, note
 import { errorText } from './variableState'
 import { failedNotice, useScreenNotice } from './screenNotices'
 import { Avatar } from '@/components/ui/Avatar'
+import { headClass } from './toolbarSizes'
 
 /** The status of a failed read: dashboards-service answers 404 for a build or a dashboard without notes and 403 for a refused read. */
 const statusOf = (err: unknown): number | undefined => (err as { response?: { status?: number } } | null)?.response?.status
@@ -112,6 +113,7 @@ export default function NotesBar({ dashboardId, fromMs, toMs, mayWrite, defaultO
       <span role="group" aria-label={t('dashboards.notes.region')} className="flex items-center" data-testid="dashboard-notes">
         <ActionButton
           size="small"
+          className={headClass}
           aria-expanded={open}
           title={open ? t('dashboards.notes.close') : t('dashboards.notes.open')}
           onClick={() => setOpen((v) => !v)}

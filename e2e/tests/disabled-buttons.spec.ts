@@ -11,7 +11,7 @@ const edge = (l: { border: string; shadow: string }) => [l.border.split(' ')[0],
 const line = (l: { border: string; shadow: string }) => {
   const [width, ...colour] = l.border.split(' ')
   if (width !== '0px' && !/rgba\(0, 0, 0, 0\)|transparent/.test(colour.join(' '))) return `${colour.join(' ')} ${width}`
-  const inset = /^(rgba?\([^)]*\)) 0px 0px 0px (\S+) inset/.exec(l.shadow)
+  const inset = /^((?:rgba?|color|oklab|oklch)\([^)]*\)) 0px 0px 0px (\S+) inset/.exec(l.shadow)
   return inset ? `${inset[1]} ${inset[2]}` : l.shadow
 }
 // High contrast: these drop their ring or red line when disabled and take the neutral button's
@@ -24,6 +24,8 @@ for (const mode of MODES_ALL) {
     const wrong: string[] = []
     const drawn = await lookAll(page)
     const neutral = line(drawn[`fx-${KINDS.findIndex((k) => k.name === 'btn-secondary')}-disabled`])
+    // High contrast: the grey line of a disabled button is not the one of a button that can be pressed
+    if (mode === 'hc') expect(neutral).not.toBe(line(drawn[`fx-${KINDS.findIndex((k) => k.name === 'btn-secondary')}-enabled`]))
     for (const [i, kind] of KINDS.entries()) {
       const on = drawn[`fx-${i}-enabled`]
       for (const state of STATES.slice(1)) {

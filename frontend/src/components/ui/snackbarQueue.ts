@@ -19,7 +19,9 @@ export function snackbarLife(tone: SnackbarMessage['tone']): number | null {
 }
 
 /** One is shown at a time, in the order they came, a new failure first (second while the shown one is held); a key replaces its older message, and without one the same words waiting are not added twice. */
-export function enqueue(queue: Queued[], next: Queued, held = false): Queued[] {
+export function enqueue(queue: Queued[], next: Queued, held = false, leaving: number | null = null): Queued[] {
+  // a bar on its way out takes nothing in: what merged into it would go with it
+  if (queue[0] && queue[0].id === leaving) return [queue[0], ...enqueue(queue.slice(1), next)]
   const at = next.key === undefined ? -1 : queue.findIndex((q) => q.key === next.key)
   let rest = at < 0 ? queue : queue.filter((q) => q.key !== next.key)
   if (next.key === undefined) {

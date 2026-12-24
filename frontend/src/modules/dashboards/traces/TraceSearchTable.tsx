@@ -74,7 +74,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
     <div className="h-full overflow-auto" data-list-bounded data-testid="trace-search-table">
       <TraceScatter rows={base} picks={picks} onPick={(id) => setPicks((p) => togglePick(p, id))} />
       <div className="flex flex-wrap items-center gap-3 px-1 py-1 text-xs">
-        <span className="text-fg-neutral-muted" data-testid="trace-search-summary">
+        <span className="font-medium text-fg-neutral" data-testid="trace-search-summary">
           {ms === undefined ? t('dashboards.traces.found', { count: rows.length }) : t('dashboards.traces.foundIn', { count: rows.length, ms: Math.round(ms) })}
         </span>
         {canMore && (reading

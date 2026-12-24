@@ -14,6 +14,7 @@ import { QUICK_RANGES, calendarRanges, loadRecent, offsetText, rangeProblem, sav
 import { absoluteText, fieldText, instantOfText, isNaiveTime, zoneLabel } from './zoneTime'
 import { ListHeader } from '@/components/ui/ListHeader'
 import ScrollFog from '@/components/ui/ScrollFog'
+import { headClass } from './toolbarSizes'
 
 interface Props {
   range: RangeText
@@ -79,7 +80,7 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
       <ActionButton
         ref={button}
         size="small"
-        className="h-8! px-3! text-xs!"
+        className={headClass}
         aria-label={`${t('dashboards.view.timeRange')}: ${label(range)}${offsetShown ? ` ${offsetShown}` : ''}`}
         aria-expanded={open}
         aria-controls={popupId}

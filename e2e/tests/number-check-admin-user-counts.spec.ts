@@ -70,8 +70,10 @@ async function membersWindow(page: Page, title: string) {
     const dialog = [...document.querySelectorAll('[role="dialog"]:not([data-testid="resource-drawer"])')].find((d) => [...d.querySelectorAll('h2')].some((h) => txt(h) === title))
     if (!dialog) return null
     const heading = dialog.querySelector('h2')?.parentElement?.querySelector('p')
+    // the line under the title, or the line in it that ends with the count (a note can follow it)
+    const counted = heading ? [heading, ...heading.querySelectorAll('span')].map(txt).find((t) => /\(\d+\)$/.test(t)) : undefined
     return {
-      count: heading ? (txt(heading).match(/\((\d+)\)$/) ?? [])[1] ?? null : null,
+      count: counted?.match(/\((\d+)\)$/)?.[1] ?? null,
       rows: [...dialog.querySelectorAll('table tbody tr')].map((tr) => [...tr.querySelectorAll('td')].map(txt)),
     }
   }, title)

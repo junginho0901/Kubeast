@@ -91,7 +91,7 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
   const teamLabel = (team: TeamRef) => (team.source === 'oidc' ? t('dashboards.teamSharing.ssoName', { name: team.name }) : team.name) + (teamMine.includes(team.id) ? ` ${t('dashboards.teamSharing.mine')}` : '')
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2" data-testid="settings-editor">
-      <Field label={t('dashboards.edit.settings.title')} problem={p('title')}>
+      <Field label={t('dashboards.edit.settings.title')} problem={p('title')} required>
         {(ids) => <TextField {...ids} value={form.title} maxLength={100} onChange={(e) => onChange({ title: e.target.value })} className="w-full min-w-0" data-testid="settings-title" />}
       </Field>
       <Field label={t('dashboards.edit.settings.tags')} hint={tagLimitIssue(form.tags) ? t(`dashboards.edit.settings.tagsOver.${tagLimitIssue(form.tags)}`) : t('dashboards.edit.settings.tagsHint')}>
@@ -236,7 +236,7 @@ export default function SettingsEditor({ form, problems, onChange, isNew, ownsIt
       <Accordion className="md:col-span-2" title={t('dashboards.edit.variables.more')} open={custom || !!p('name') || !!p('folder') || !!p('timeFrom') || !!p('timeTo') || undefined} data-testid="settings-more">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <Divider className="col-span-full" />
-          <Field label={t('dashboards.edit.settings.name')} problem={p('name')} hint={isNew ? t('dashboards.edit.settings.nameHint') : t('dashboards.edit.settings.nameKept')}>
+          <Field label={t('dashboards.edit.settings.name')} problem={p('name')} required hint={isNew ? t('dashboards.edit.settings.nameHint') : t('dashboards.edit.settings.nameKept')}>
             {(ids) => <TextField {...ids} value={form.name} readOnly={!isNew} maxLength={63} onChange={(e) => onChange({ name: e.target.value })} mono className="w-full min-w-0" data-testid="settings-name" />}
           </Field>
           <Field label={t('dashboards.edit.settings.folder')} problem={p('folder')}>

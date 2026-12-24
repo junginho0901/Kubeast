@@ -570,7 +570,7 @@ export default function AdminUsers() {
                     </ActionButton>
 
                     {isOpen && (
-                      <Menu aria-label={tr('adminUsers.table.role', 'Role')} anchorRef={roleAnchorRef} align="end" className="w-32" onClose={closeRoleDropdown}>
+                      <Menu aria-label={tr('adminUsers.table.role', 'Role')} anchorRef={roleAnchorRef} align="end" className="w-32 min-w-0" onClose={closeRoleDropdown}>
                         {/* Inline row dropdown sets the GLOBAL role → account
                             level only (Admin/Member/Pending). Read/Write are
                             granted per-cluster, not here. */}

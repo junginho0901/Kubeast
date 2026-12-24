@@ -177,7 +177,7 @@ export default function ApiKeysSection() {
               {tr('apiKeys.onceWarning', 'Copy the key now. It is shown only this once.')}
             </div>
             <div className="flex items-center gap-2">
-              <ValueChip mono className="flex-1 break-all" data-testid="api-key-value">
+              <ValueChip mono className="flex-1 self-stretch break-all" data-testid="api-key-value">
                 {created.key}
               </ValueChip>
               <ActionButton size="xsmall" data-testid="api-key-copy" onClick={copy} aria-label={t('common.copy', { defaultValue: 'Copy' })}>

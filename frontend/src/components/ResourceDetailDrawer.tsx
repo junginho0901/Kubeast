@@ -496,7 +496,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
 
         {/* Content */}
         {/* the header already draws a line: a section or panel that comes first draws none */}
-        <div ref={contentScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [&>div>.border-t:first-child]:mt-0 [&>div>.border-t:first-child]:border-t-0 [&>div>.border-t:first-child]:pt-0 [&>div>:first-child>.border-t:first-child]:mt-0 [&>div>:first-child>.border-t:first-child]:border-t-0 [&>div>:first-child>.border-t:first-child]:pt-0">
+        <div ref={contentScrollRef} className="min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden [&>div>:first-child]:mt-0 [&>div>.border-t:first-child]:border-t-0 [&>div>.border-t:first-child]:pt-0 [&>div>:first-child>.border-t:first-child]:mt-0 [&>div>:first-child>.border-t:first-child]:border-t-0 [&>div>:first-child>.border-t:first-child]:pt-0">
           {tab === 'info' && (
             <DrawerObjectReadContext.Provider value={objectRead}>
             {/* keyed by the object: what a view holds (a value shown, a log or shell window, a page of a list) starts over for the next one */}
@@ -576,6 +576,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
       {/* as the shared confirm window: it opens on Cancel (Close when the delete is refused) and its message describes it */}
       {deleteDialogOpen && (
         <Dialog
+          alert
           size="sm"
           title={t('common.deleteKind', { kind: displayKind, defaultValue: 'Delete {{kind}}' })}
           subtitle={<CurrentClusterMark />}
@@ -610,12 +611,12 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
           )}
         >
           {system.blocked ? (
-            <p id={deleteMessageId} className="text-sm text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="delete-refused">
+            <p id={deleteMessageId} className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="delete-refused">
               {t('common.deleteRefused', { kind: displayKind, name, defaultValue: 'Kubernetes does not allow deleting {{kind}} "{{name}}".' })}
             </p>
           ) : (
             <>
-              <p id={deleteMessageId} className="text-sm text-fg-neutral-muted [overflow-wrap:anywhere]">
+              <p id={deleteMessageId} className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
                 {ns
                   // `ns` is i18next's namespace option, so the value goes in as `namespace`
                   ? t('common.deleteKindConfirmNs', { kind: displayKind, name, namespace: ns, defaultValue: 'Delete {{kind}} "{{name}}" in "{{namespace}}"?' })

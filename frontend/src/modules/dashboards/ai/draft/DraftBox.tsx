@@ -91,7 +91,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
         <span className="text-xs text-fg-neutral-muted">{t('dashboards.ai.draft.examples')}</span>
         <div className={`grid gap-2 ${chipGridClass(examples.length)}`} data-testid="ai-draft-examples">
           {examples.map((k) => (
-            <ActionButton key={k} variant="ghost" size="small" className="h-auto min-h-8 min-w-0 justify-start whitespace-normal bg-bg-layer-default text-left hover:bg-bg-layer-default-pressed" onClick={() => fill(k)} disabled={running} data-testid={`ai-draft-example-${k}`}>
+            <ActionButton key={k} variant="ghost" size="xsmall" className="h-auto min-h-8 rounded-lg px-2.5! text-xs! min-w-0 justify-start whitespace-normal bg-bg-layer-default text-left hover:bg-bg-layer-default-pressed" onClick={() => fill(k)} disabled={running} data-testid={`ai-draft-example-${k}`}>
               {t(`dashboards.ai.draft.example.${k}`)}
             </ActionButton>
           ))}

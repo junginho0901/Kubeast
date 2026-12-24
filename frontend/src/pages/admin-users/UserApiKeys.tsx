@@ -44,7 +44,7 @@ export default function UserApiKeys({ userID, canEdit, tr }: Props) {
         {keys.length === 0 ? (
           keysError
             ? <ResultSection size="small" tone="critical" data-testid="admin-api-keys-read-error" title={tr('common.readFailed', 'Could not read the list: {{reason}}', { reason: failureText(keysError) })} />
-            : <ResultSection size="small" title={tr('apiKeys.admin.empty', 'No API keys.')} />
+            : <p className="text-xs text-fg-neutral-muted">{tr('apiKeys.admin.empty', 'No API keys.')}</p>
         ) : (
           keys.map((k) => (
             <div key={k.id}>

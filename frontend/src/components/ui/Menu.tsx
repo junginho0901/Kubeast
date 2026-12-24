@@ -10,6 +10,7 @@ import { menuHost, useMenuLayer } from '@/hooks/menuLayer'
 import { useAnchored, type AnchorRect } from './anchored'
 import { MenuContext } from './menuContext'
 import { menuStep, menuTypeahead } from './menuKeys'
+import { useScrollEdges } from './useScrollEdges'
 import { EXIT_MS, usePresence } from './usePresence'
 
 export interface MenuProps {
@@ -65,7 +66,8 @@ const items = (root: HTMLElement | null) => [...(root?.querySelectorAll<HTMLElem
 
 function MenuList({ 'aria-label': label, onClose, anchorRef, at, from, startAt = 'first', keepFocus, id, align, className = '', testId, children, closing }: MenuProps & { closing: boolean }) {
   const layer = useMenuLayer()
-  const { ref, style, side, placed } = useAnchored({ anchorRef, at, from, align, onClose, open: !closing, swallow: true, matchWidth: !at })
+  const { ref, style, side, placed } = useAnchored({ anchorRef, at, from, align, onClose, open: !closing, swallow: true, matchWidth: !at, cap: Infinity })
+  useScrollEdges(ref)
   // once: what opened it may leave the page while the menu is open
   const [host] = useState(() => (typeof document === 'undefined' ? null : menuHost(anchorRef?.current ?? from)))
   const typed = useRef({ text: '', at: 0 })

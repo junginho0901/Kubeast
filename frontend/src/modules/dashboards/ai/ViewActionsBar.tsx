@@ -11,6 +11,7 @@ import { TokenLine } from './AnswerParts'
 import { estimateInputTokens } from './tokens'
 import { useViewActions, type ViewActionsInput } from './useViewActions'
 import { viewBody } from './viewActions'
+import { headClass } from '../toolbarSizes'
 
 // "Ask the AI to filter" on the dashboard's view: one line of words, one request when pressed, the AI's sentence, and what the AI
 // changed listed with its sign and one Undo. The filters and choices are the view's own (the address), never saved.
@@ -33,7 +34,7 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="view-actions">
       <div className="flex flex-wrap items-center gap-2">
-        <ActionButton size="small" aria-expanded={open} onClick={() => setOpen((x) => !x)} data-testid="view-actions-open">{t('dashboards.ai.viewAsk')}</ActionButton>
+        <ActionButton size="small" className={headClass} aria-expanded={open} onClick={() => setOpen((x) => !x)} data-testid="view-actions-open">{t('dashboards.ai.viewAsk')}</ActionButton>
         {open && (
           <>
             <TextField

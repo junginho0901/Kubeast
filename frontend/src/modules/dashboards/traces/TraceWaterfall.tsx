@@ -318,7 +318,7 @@ export function TraceWaterfall({ trace, cluster, renderSpanActions, maxSpans = W
               {tableRows.slice(0, TABLE_ROWS_MAX).map((r) => {
                 const g = genAIOf(r.span)
                 return (
-                  <tr key={r.span.spanId} className={`border-t border-stroke-neutral-muted ${open === r.span.spanId ? 'bg-bg-neutral-weak' : ''}`} data-testid="trace-table-row">
+                  <tr key={r.span.spanId} className={`border-t border-stroke-neutral-muted ${open === r.span.spanId ? 'bg-bg-neutral-weak' : ''}`} aria-current={open === r.span.spanId ? 'true' : undefined} data-testid="trace-table-row">
                     <Td className="text-fg-neutral-muted">{r.span.service || '-'}</Td>
                     <Td><LinkButton tone="neutral" className="text-fg-neutral text-left" data-span-id={r.span.spanId} aria-expanded={open === r.span.spanId} aria-controls={open === r.span.spanId ? paneId : undefined} onClick={() => toggle(r.span.spanId)}>{r.span.name}</LinkButton></Td>
                     <Td className="font-mono text-fg-neutral-muted">{formatTime(r.span.start)}</Td>

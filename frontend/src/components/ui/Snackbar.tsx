@@ -48,6 +48,7 @@ export default function SnackbarProvider({ children }: { children: ReactNode }) 
   const [queue, setQueue] = useState<Queued[]>([])
   // the id of the bar animating away
   const [leaving, setLeaving] = useState<number | null>(null)
+  const going = useRef<number | null>(null)
   const [held, setHeld] = useState(false)
   const holding = useRef(false)
   const hold = useCallback((now: boolean) => { holding.current = now; setHeld(now) }, [])
@@ -67,13 +68,14 @@ export default function SnackbarProvider({ children }: { children: ReactNode }) 
   const dismiss = useCallback((id: number) => {
     const drop = () => update((q) => dequeue(q, id))
     if (waiting.current[0]?.id !== id || skipMotion()) return drop()
+    going.current = id
     setLeaving(id)
     window.setTimeout(drop, EXIT_MS.snackbar)
   }, [update])
   const api = useMemo<SnackbarApi>(() => ({
     show: (message) => {
       const id = ++next.current
-      update((q) => enqueue(q, { ...message, id }, holding.current))
+      update((q) => enqueue(q, { ...message, id }, holding.current, going.current))
       const kept = waiting.current.find((q) => q.id === id) ?? waiting.current.find((q) => q.key === undefined && q.message === message.message && q.tone === message.tone)
       if (message.tone === 'critical' && !message.silent && kept) {
         setFailures((list) => [...list.filter((f) => f.of !== kept.id && waiting.current.some((q) => q.id === f.of)), { said: id, of: kept.id, message: message.message }])

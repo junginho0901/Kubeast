@@ -112,7 +112,7 @@ test.describe('Number check — Advanced Search loads what the cluster has', () 
     await page.mouse.click(5, 5)
 
     await page.getByRole('button', { name: /^(Settings|설정)$/ }).click()
-    await page.locator('input[type="number"]').fill(String(LIMIT))
+    await page.locator('input[inputmode="numeric"]').fill(String(LIMIT))
     await page.getByRole('button', { name: /^(Save|저장)$/ }).click()
 
     const core = count('events')

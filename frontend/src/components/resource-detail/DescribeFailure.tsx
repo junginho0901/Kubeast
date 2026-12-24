@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Callout } from '@/components/ui/Callout'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { useAIContext } from '@/hooks/useAIContext'
+import { asSentence } from '@/utils/asSentence'
 import { failureText } from '@/utils/failureText'
 import { formatTime } from '@/utils/time'
 import { SectionFailed } from './DetailCommon'
@@ -37,7 +38,7 @@ export function DescribeFailure({ error, showingRow = false, className = '', abo
   const text = !error
     ? null
     : showingRow
-      ? t('common.describeFailedRow', { reason, defaultValue: "Could not read the details: {{reason}} Showing what the list's row holds." })
+      ? t('common.describeFailedRow', { reason: asSentence(reason), defaultValue: "Could not read the details: {{reason}} Showing what the list's row holds." })
       : t('common.describeFailed', { reason, defaultValue: 'Could not read the details: {{reason}}' })
   useNoticeLayer('DescribeFailure', text, { notice: 'describe_failed', reason, ...(showingRow ? { showing: 'list_row' } : {}) }, object)
   if (!error) return null
@@ -68,7 +69,7 @@ export function DescribeStale({ error, readAt }: { error: unknown; readAt: numbe
   const reason = shown ? failureText(error) : ''
   const text = shown
     ? t('common.describeRefreshFailed', {
-      reason,
+      reason: asSentence(reason),
       time: formatTime(readAt),
       defaultValue: 'Could not read the details again: {{reason}} What shows was read at {{time}}.',
     })
