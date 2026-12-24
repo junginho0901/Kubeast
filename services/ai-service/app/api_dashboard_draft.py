@@ -89,6 +89,7 @@ async def dashboard_draft(
             system_prompt_override=draft.SYSTEM,
             tool_filter=draft.tool_filter,
             title_prefix=draft.TITLE_PREFIX,
+            ask_if=draft.ask_once_more,
             audit_actor=audit_actor,
             audit_http=audit_http,
         )),

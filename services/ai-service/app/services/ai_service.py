@@ -354,7 +354,7 @@ class AIService:
                 title_prefix=title_prefix,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
-                **files,  # attachments, only when the question has files (api._attachments_of)
+                **files,  # attachments, only when the question has files (api._attachments_of); the draft screen's ask_if
         )) as answer:
             async for chunk in answer:
                 yield chunk

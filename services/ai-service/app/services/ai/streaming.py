@@ -949,6 +949,7 @@ async def _session_chat_turn(
     audit_actor: Optional[dict] = None,
     audit_http: Optional[dict] = None,
     attachments: Optional["attachments_mod.Turn"] = None,
+    ask_if: Optional[Callable[[list, int, str, list], Optional[str]]] = None,
 ):
     """세션 기반 AI 챗봇 (스트리밍 + 세션 관리 + Tool Context).
 
@@ -964,6 +965,8 @@ async def _session_chat_turn(
       (redact.Numbers or None) and masks the block off the event loop after the history is read, before the
       first model call.
     - title_prefix: 자동 세션 제목 생성 시 앞에 붙이는 prefix (ex. "[플로팅] ")
+    - ask_if: the caller's own rule in place of ai.askOnceMore's, given the names of the tools an ended answer called, the
+      model calls left, the question and the history read; the text it returns is asked once (ai/dashboard_draft.py).
 
     audit (선택):
     - audit_actor: { "user_id": str, "email": str } — 누가 요청했는지
@@ -1225,7 +1228,13 @@ async def _session_chat_turn(
         closing_waits = False  # that last call's run said it waits for a slot and has not said it started
         # ai.askOnceMore: AI Chat asks once more about an answer that called no tool and says what it will read (on a Claude
         # subscription through one more run of Claude Code)
-        ask_again = system_prompt_override is None and once_more.enabled()
+        ask_again = ask_if is not None or (system_prompt_override is None and once_more.enabled())
+
+        def unfinished(text, calls, steps_left):
+            if ask_if is not None:
+                return ask_if([entry["function"] for entry in tool_calls_log], steps_left, message, history_for_model)
+            return once_more.unfinished(text, calls=calls, tools_offered=bool(tools), steps_left=steps_left)
+
         asked_again = False
         asked_more = False  # an answer is asked once more at most, by ai.askOnceMore or by ai.causeNaming
         final = False
@@ -1417,8 +1426,7 @@ async def _session_chat_turn(
                 again = None  # ai.askOnceMore, as the API-key loop asks it: of the first answer no note is given for
                 if note is None and ask_again and not asked_again and cc_turn.text.strip() and not keep_draft:
                     asked_again = True
-                    again = once_more.unfinished(cc_turn.text, calls=cc_turn.tool_calls - first_call, tools_offered=bool(tools),
-                                                 steps_left=steps_left)
+                    again = unfinished(cc_turn.text, cc_turn.tool_calls - first_call, steps_left)
                 answer_apart = waited and note is None and again is None and concluding
                 drafted = cc_turn.parts[:-1] if cc_turn.parts and cc_turn.parts[-1][0] == "text" else cc_turn.parts
                 if note is None and not answer_apart and not keep_draft and screen is not None and (
@@ -1483,7 +1491,7 @@ async def _session_chat_turn(
                     # ai.causeMode: the draft is not shown or kept; one more run reads the results so far, then the note
                     parts = parts + cause.shown_parts(drafted, answered=False)
                 else:
-                    # ai.askOnceMore: the answer stays as shown; one more run reads with the tools, told nothing was read yet
+                    # ai.askOnceMore, ask_if: the answer stays as shown; one more run reads with the tools, told what is missing
                     asked_more = True
                     parts = parts + (list(cc_turn.parts) if cause is None
                                      else cause.shown_parts(cc_turn.parts, answered=True, scope=False))
@@ -1870,15 +1878,14 @@ async def _session_chat_turn(
 
                 asking = ask_again and not asked_again and bool(assistant_content.strip())
                 # read before the answer's rest is shown: an answer asked about once more is not the one the loop ends with
-                again = once_more.unfinished(assistant_content, calls=turn_tool_calls, tools_offered=bool(tools),
-                                             steps_left=max_steps - iteration) if asking else None
+                again = unfinished(assistant_content, turn_tool_calls, max_steps - iteration) if asking else None
                 if cause is not None and not concluding and (rest := cause.shown(assistant_content, scope=again is None, sent=shown)[shown:]):
                     # ai.causeMode: the answer has ended: the ruled-out hypotheses in its block's place (cause_ledger);
                     # one the conclusion is to take the place of waits (below)
                     yield f"data: {json.dumps({'content': rest}, ensure_ascii=False)}\n\n"
                 if asking:
                     asked_again = True
-                    if again is not None:  # no tool was called: the loop goes on once, told so
+                    if again is not None:  # the loop goes on once, told what is missing
                         asked_more = True
                         kept_text = assistant_content if cause is None else cause.shown(assistant_content, scope=False)
                         parts.append(("text", kept_text))
