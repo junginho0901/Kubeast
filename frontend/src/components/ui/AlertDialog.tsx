@@ -38,6 +38,17 @@ export default function ConfirmProvider({ children }: { children: ReactNode }) {
     request.resolve(false)
     setRequest(null)
   }, [request, currentCluster])
+  useLayoutEffect(() => {
+    const signal = request?.options.signal
+    if (!request || !signal) return
+    const cancel = () => {
+      request.resolve(false)
+      setRequest(null)
+    }
+    if (signal.aborted) return cancel()
+    signal.addEventListener('abort', cancel)
+    return () => signal.removeEventListener('abort', cancel)
+  }, [request])
   const done = (ok: boolean) => {
     request?.resolve(ok)
     setAnswered(true)

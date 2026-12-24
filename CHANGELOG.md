@@ -210,6 +210,7 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 
 ### Fixed
 
+- The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
 - A Slack webhook or workflow trigger address and a Discord webhook address written anywhere in a text now have their path after the fixed part masked, and an Azure Logic Apps callback address has its `sig` masked (`<REDACTED:webhook>`). A Secret written in YAML flow style with an empty value or a stray `]` no longer breaks off or stalls the masking.
 - A file held in a quoted YAML value (a ConfigMap's `alertmanager.yml` written as one line with `\n`, wrapped with backslashes or folded in single quotes) is now masked like the same file in block form, also in a JSON answer cut at the output limit. Password lines ending in CRLF are masked, and a password-named value (an env entry's too) written as a block, or in quotes over several lines, is masked whole.
 - In a narrow window, a list's name column no longer shrinks to nothing on the first visit, its text under the next column (Monitoring's nodes, and any table drawn after its rows were counted); the Incidents tab keeps its incident column too.

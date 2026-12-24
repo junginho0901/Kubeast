@@ -47,7 +47,7 @@ import { drawerObjectLayer, followsObjectForChat, objectReadInterval } from './r
 import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFollowsRead'
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
 import { ObjectUnreadable } from './resource-detail/DetailCommon'
-import { useConfirm } from '@/services/confirm'
+import { useConfirm, useShownSignal } from '@/services/confirm'
 import type { DrawerTab, DrawerTabAccess } from '@/modules/contract'
 
 import NodeInfo from './resource-detail/NodeInfo'
@@ -254,12 +254,13 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const argo = argoCfg?.enabled ? { managed: argoManaged, url: argoManaged ? argoAppUrl(argoCfg, argoManaged.app) : null, blocked: argoBlocked } : undefined
   const argoWarnText = t('common.gitops.confirm', { app: argoManaged?.app ?? '', defaultValue: 'Argo CD application "{{app}}" manages this object; a change made here is reverted on the next sync. Change it in Git instead. Continue anyway?' })
   const confirm = useConfirm()
+  const shownSignal = useShownSignal(objectId)
   const appliedRef = useRef({ kept: 0, unchanged: false })
   const handleApplyYamlGuarded = async (rawYaml: string, opened: string) => {
     snackbar?.clear(yamlNoticeKey)
     setApplyToast(null)
     appliedRef.current = { kept: 0, unchanged: false }
-    if (argoManaged && !argoBlocked && !(await confirm({ title: t('common.gitops.confirmTitle', { defaultValue: 'Managed by Argo CD' }), message: argoWarnText, confirmLabel: t('common.gitops.applyAnyway', { defaultValue: 'Apply anyway' }) }))) return false
+    if (argoManaged && !argoBlocked && !(await confirm({ title: t('common.gitops.confirmTitle', { defaultValue: 'Managed by Argo CD' }), message: argoWarnText, confirmLabel: t('common.gitops.applyAnyway', { defaultValue: 'Apply anyway' }), signal: shownSignal() }))) return false
     appliedRef.current = await handleApplyYaml(rawYaml, opened)
     return true
   }
@@ -348,6 +349,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
       message: t('common.yamlUnsaved', { defaultValue: 'You have unsaved YAML changes. Discard them?' }),
       confirmLabel: t('common.discard', { defaultValue: 'Discard' }),
       danger: true,
+      signal: shownSignal(),
     })
   }
 
