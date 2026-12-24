@@ -76,6 +76,11 @@ func TestPostgres_ALibraryPanelKeepsItsUsesWithTheDashboardsSavesAndDeletes(t *t
 	}
 	moved := a
 	moved.Panel.Queries[0].Expr = "up2"
+	var heldUID string
+	refused := errors.New("seen")
+	if _, err := s.LibraryUpdate(ctx, a.ID, 1, moved, func(h Held) error { heldUID = h.UID; return refused }); !errors.Is(err, refused) || heldUID != a.UID || a.UID == "" {
+		t.Fatalf("the held row's uid = %q, the panel's %q: %v", heldUID, a.UID, err)
+	}
 	got, err := s.LibraryUpdate(ctx, a.ID, 1, moved, nil)
 	if err != nil || got.Version != 2 || got.Uses != 2 || got.Panel.Queries[0].Expr != "up2" {
 		t.Fatalf("update = %+v %v", got, err)

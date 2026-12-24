@@ -179,7 +179,7 @@ func (m *memLibrary) held(id string, check store.Check) (*store.LibraryPanel, er
 		return nil, store.ErrNotFound
 	}
 	if check != nil {
-		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Folder: p.Folder, Name: p.Name, Version: p.Version}); err != nil {
+		if err := check(store.Held{Owner: p.Owner, Visibility: p.Visibility, Cluster: p.Cluster, Folder: p.Folder, Name: p.Name, Version: p.Version, UID: p.UID}); err != nil {
 			return nil, err
 		}
 	}
