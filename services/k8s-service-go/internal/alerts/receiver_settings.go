@@ -3,6 +3,7 @@ package alerts
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -29,6 +30,8 @@ type Integration struct {
 	// Auth names how its HTTP client authenticates: basic_auth, authorization or oauth2.
 	Auth string     `json:"auth,omitempty"`
 	Set  []SetField `json:"set,omitempty"`
+	// ValuesWrittenIn names, for a value the global section holds too, that either of the two may be where it is written.
+	ValuesWrittenIn map[string]string `json:"values_written_in,omitempty"`
 }
 
 // SetField is a field that is configured and whose value is not given.
@@ -37,6 +40,75 @@ type SetField struct {
 	// From is inline (written in the receiver or in global) or file (read from Path).
 	From string `json:"from"`
 	Path string `json:"path,omitempty"`
+	// Why is said of a field whose value may be given and is not, for the form it has.
+	Why       string `json:"why,omitempty"`
+	WrittenIn string `json:"written_in,omitempty"`
+}
+
+const (
+	whyUserName = "a user name is given only when it is a mail address, since some services take a key there"
+	whyForm     = "not in this field's usual form"
+)
+
+var userNameFields = map[string]bool{"http_config.basic_auth.username": true, "auth_username": true, "auth_identity": true, "responders.username": true}
+
+func whyHidden(name string) string {
+	if userNameFields[name] {
+		return whyUserName
+	}
+	return whyForm
+}
+
+// globalFields are, by integration, the fields the global section has a counterpart of, named with the prefix
+// (Alertmanager v0.35.1 config/config.go fills a receiver's empty one from it). hello, require_tls and
+// force_implicit_tls are left out: global always holds Alertmanager's default of them.
+var globalFields = map[string]struct{ prefix, fields string }{
+	"email":      {"smtp_", "from smarthost auth_username auth_identity auth_password auth_password_file auth_secret auth_secret_file"},
+	"slack":      {"slack_", "api_url api_url_file app_token app_token_file app_url"},
+	"pagerduty":  {"pagerduty_", "url"},
+	"opsgenie":   {"opsgenie_", "api_url api_key api_key_file"},
+	"victorops":  {"victorops_", "api_url api_key api_key_file"},
+	"wechat":     {"wechat_", "api_url api_secret api_secret_file"},
+	"telegram":   {"telegram_", "api_url bot_token bot_token_file"},
+	"rocketchat": {"rocketchat_", "api_url token token_file token_id token_id_file"},
+	"mattermost": {"mattermost_", "webhook_url webhook_url_file"},
+	"webex":      {"webex_", "api_url"},
+	"jira":       {"jira_", "api_url"},
+}
+
+// globalName is the global section's counterpart of an integration's field, "" for one with none.
+func globalName(kind, name string) string {
+	switch {
+	case kind == "email" && strings.HasPrefix(name, "tls_config."):
+		return "smtp_" + name
+	case kind != "email" && strings.HasPrefix(name, "http_config."):
+		return name
+	case kind == "wechat" && name == "corp_id":
+		return "wechat_api_corp_id"
+	}
+	if g := globalFields[kind]; slices.Contains(words(g.fields), name) {
+		return g.prefix + name
+	}
+	return ""
+}
+
+// writtenIn says of a receiver's value that reads the same as the global section's that the answer cannot tell which of
+// the two holds it; "" where the receiver's own is the only place it can be. A store answering with no global section
+// is told of every field that has a counterpart. The values are compared here and not given.
+func writtenIn(kind, name string, v interface{}, global map[string]interface{}) string {
+	g := globalName(kind, name)
+	if g == "" {
+		return ""
+	}
+	if global == nil {
+		return "receiver or global"
+	}
+	// Alertmanager adds the slash behind some URLs itself
+	text := func(v interface{}) string { return strings.TrimSuffix(fmt.Sprint(v), "/") }
+	if had := field(global, g); had == nil || had == "" || text(had) != text(v) {
+		return ""
+	}
+	return "receiver or global." + g
 }
 
 type settingsOf struct{ values, set []string }
@@ -200,41 +272,61 @@ func scalar(name string, v interface{}, o redact.Options) (out interface{}, give
 	return nil, false, false
 }
 
-func responders(v interface{}, o redact.Options) []map[string]interface{} {
+// responders gives the listed fields of each, and those that are only said to be set, by their place in the configuration.
+func responders(v interface{}, o redact.Options) (out []map[string]interface{}, set []SetField) {
 	items, _ := v.([]interface{})
-	var out []map[string]interface{}
-	for _, it := range items {
+	for i, it := range items {
 		m, _ := it.(map[string]interface{})
 		one := map[string]interface{}{}
 		for _, name := range responderFields {
-			if got, given, _ := scalar("responders."+name, m[name], o); given {
+			got, given, hidden := scalar("responders."+name, m[name], o)
+			if given {
 				one[name] = got
+			} else if hidden && i < maxResponders {
+				s := SetField{Field: fmt.Sprintf("responders[%d].%s", i, name), From: "inline"}
+				if shape := valueShape["responders."+name]; shape != nil && !shape.MatchString(fmt.Sprint(m[name])) {
+					s.Why = whyHidden("responders." + name)
+				}
+				set = append(set, s)
 			}
 		}
 		if len(one) > 0 && len(out) < maxResponders {
 			out = append(out, one)
 		}
 	}
-	return out
+	return out, set
 }
 
-func integrationOf(kind string, spec settingsOf, rc map[string]interface{}, o redact.Options) Integration {
+func integrationOf(kind string, spec settingsOf, rc, global map[string]interface{}, o redact.Options) Integration {
 	in := Integration{Kind: kind, Values: map[string]interface{}{}}
 	for _, name := range append(append([]string{}, commonSettings.values...), spec.values...) {
 		if name == "responders" {
-			if got := responders(field(rc, name), o); len(got) > 0 {
+			got, set := responders(field(rc, name), o)
+			if len(got) > 0 {
 				in.Values[name] = got
 			}
+			in.Set = append(in.Set, set...)
 			continue
 		}
-		if defaulted(name, field(rc, name)) {
+		v := field(rc, name)
+		if defaulted(name, v) || filledByAlertmanager(kind, name, v, rc) {
 			continue
 		}
-		got, given, hidden := scalar(name, field(rc, name), o)
+		got, given, hidden := scalar(name, v, o)
 		if given {
 			in.Values[name] = got
+			if where := writtenIn(kind, name, v, global); where != "" {
+				if in.ValuesWrittenIn == nil {
+					in.ValuesWrittenIn = map[string]string{}
+				}
+				in.ValuesWrittenIn[name] = where
+			}
 		} else if hidden {
-			in.Set = append(in.Set, SetField{Field: name, From: "inline"})
+			s := SetField{Field: name, From: "inline", WrittenIn: writtenIn(kind, name, v, global)}
+			if shape := valueShape[name]; shape != nil && !shape.MatchString(fmt.Sprint(v)) {
+				s.Why = whyHidden(name)
+			}
+			in.Set = append(in.Set, s)
 		}
 	}
 	for _, name := range append(append([]string{}, spec.set...), commonSettings.set...) {
@@ -242,7 +334,7 @@ func integrationOf(kind string, spec settingsOf, rc map[string]interface{}, o re
 		if v == nil || v == "" || filledByAlertmanager(kind, name, v, rc) {
 			continue
 		}
-		set := SetField{Field: name, From: "inline"}
+		set := SetField{Field: name, From: "inline", WrittenIn: writtenIn(kind, name, v, global)}
 		if strings.HasSuffix(name, "_file") {
 			set.From = "file"
 			if path, ok := v.(string); ok && pathShape(path) {
@@ -261,18 +353,20 @@ func integrationOf(kind string, spec settingsOf, rc map[string]interface{}, o re
 }
 
 // filledByAlertmanager reports a field Alertmanager wrote into the receiver itself: a default URL, and, with a Slack
-// app token, the api_url it copies from app_url.
+// app token, the api_url it copies from app_url and the authorization it makes of the token (a receiver that writes
+// its own beside a token is refused).
 func filledByAlertmanager(kind, name string, v interface{}, rc map[string]interface{}) bool {
 	if s, ok := v.(string); ok {
 		if def, listed := defaultURLs[kind+"."+name]; listed && strings.TrimSuffix(s, "/") == def {
 			return true
 		}
 	}
-	return kind == "slack" && name == "api_url" && (field(rc, "app_token") != nil || field(rc, "app_token_file") != nil)
+	return kind == "slack" && (name == "api_url" || strings.HasPrefix(name, "http_config.authorization.")) &&
+		(field(rc, "app_token") != nil || field(rc, "app_token_file") != nil)
 }
 
 // receiverSettings gives at most maxReceiverIntegrations integrations of a receiver, and how many more it has.
-func receiverSettings(rc map[string]interface{}, o redact.Options) (out []Integration, omitted int) {
+func receiverSettings(rc, global map[string]interface{}, o redact.Options) (out []Integration, omitted int) {
 	var keys []string
 	for key := range rc {
 		if kind, ok := strings.CutSuffix(key, "_configs"); ok {
@@ -293,7 +387,7 @@ func receiverSettings(rc map[string]interface{}, o redact.Options) (out []Integr
 				omitted++
 				continue
 			}
-			out = append(out, integrationOf(kind, integrationSettings[kind], m, o))
+			out = append(out, integrationOf(kind, integrationSettings[kind], m, global, o))
 		}
 	}
 	return out, omitted

@@ -129,6 +129,12 @@ func (s *Store) Types(ctx context.Context, sc Scope, start, end time.Time) ([]Pr
 // Labels lists the label names of the scope's profiles, or with label set that label's values (at most 500, sorted);
 // cut says the store holds more.
 func (s *Store) Labels(ctx context.Context, sc Scope, label string, start, end time.Time) (names []string, cut bool, err error) {
+	return s.labels(ctx, sc, "", label, start, end)
+}
+
+// labels is Labels of the profiles selector matches; empty, those of the whole scope. A selector given here holds the
+// scope's own conditions too.
+func (s *Store) labels(ctx context.Context, sc Scope, selector, label string, start, end time.Time) (names []string, cut bool, err error) {
 	if label != "" && !labelName.MatchString(label) {
 		return nil, false, fmt.Errorf("%w: label %q", ErrInvalidRequest, label)
 	}
@@ -136,7 +142,10 @@ func (s *Store) Labels(ctx context.Context, sc Scope, label string, start, end t
 	if err != nil {
 		return nil, false, err
 	}
-	in := map[string]interface{}{"start": ms(start), "end": ms(end), "matchers": []string{s.scopeSelectorOf(rd, sc)}}
+	if selector == "" {
+		selector = s.scopeSelectorOf(rd, sc)
+	}
+	in := map[string]interface{}{"start": ms(start), "end": ms(end), "matchers": []string{selector}}
 	method := "LabelNames"
 	if label != "" {
 		method, in["name"] = "LabelValues", label

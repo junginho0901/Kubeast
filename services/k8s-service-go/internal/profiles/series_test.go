@@ -262,7 +262,11 @@ func TestSeriesEmptyAnswerIsNoValuesNotAnError(t *testing.T) {
 }
 
 func TestSeriesFallsBackToTheLabelValuesWhenTheStoreDoesNotServeIt(t *testing.T) {
-	res, err, _ := seriesRead(t, `not found`, http.StatusNotFound)
+	res, err, asked := seriesRead(t, `not found`, http.StatusNotFound)
+	// the values are those of the filter's profiles, not of the whole namespace
+	if !strings.Contains(asked, "LabelValues") || !strings.Contains(asked, `namespace=\"shop\"`) || !strings.Contains(asked, `service_name=\"api\"`) {
+		t.Fatalf("asked %s", asked)
+	}
 	if err != nil || !res.NoTotals || len(res.Items) != 2 || res.Items[0].Value != "a" || res.Items[0].Total != 0 {
 		t.Fatalf("%+v %v", res, err)
 	}

@@ -44,6 +44,7 @@ const (
 	errInUse = "in_use"
 	// libraryGoneDetail answers a save that names a library panel deleted since it was checked.
 	libraryGoneDetail = "A library panel the dashboard uses is no longer there"
+	noLibraryPanelID  = "No library panel has this id"
 	// maxLibraryBytes is the most a library panel's content may hold as JSON.
 	maxLibraryBytes = 512 << 10
 	// DefaultLibraryListLimit is how many library panels the list holds at most.
@@ -108,7 +109,7 @@ func mayReadLibrary(p auth.TokenPayload, visibility, owner, cluster string) bool
 }
 
 func libraryNotFound(w http.ResponseWriter) {
-	writeError(w, http.StatusNotFound, "No library panel has this id")
+	writeError(w, http.StatusNotFound, noLibraryPanelID)
 }
 
 func (a *API) libraryOff(w http.ResponseWriter) bool {
@@ -387,7 +388,7 @@ func (a *API) writeLibrary(w http.ResponseWriter, r *http.Request, p auth.TokenP
 	row.target(id, "")
 	l, err := a.Library.LibraryGet(r.Context(), id)
 	if errors.Is(err, store.ErrNotFound) || (err == nil && l.Visibility != store.Shared && l.Owner != p.UserID) {
-		row.fail(w, http.StatusNotFound, errNotFound, "No library panel has this id", nil)
+		row.fail(w, http.StatusNotFound, errNotFound, noLibraryPanelID, nil)
 		return store.LibraryPanel{}, false
 	}
 	if err != nil {
@@ -398,7 +399,7 @@ func (a *API) writeLibrary(w http.ResponseWriter, r *http.Request, p auth.TokenP
 	row.target(id, l.Cluster)
 	if e := storedRefusalOf(p, l.Cluster); e != nil {
 		if e.code == errNotFound {
-			e.detail = "No library panel has this id"
+			e.detail = noLibraryPanelID
 		}
 		row.fail(w, e.status, e.code, e.detail, e.after)
 		return store.LibraryPanel{}, false
@@ -467,7 +468,7 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	check := func(h store.Held) error {
-		if e := a.stillWritable(r.Context(), p, h); e != nil {
+		if e := a.libraryStillWritable(r.Context(), p, h); e != nil {
 			return e
 		}
 		if h.Version != asked {
@@ -513,9 +514,18 @@ func (a *API) libraryUpdate(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// libraryStillWritable is stillWritable for a library panel, a gone one told as an absent panel is.
+func (a *API) libraryStillWritable(ctx context.Context, p auth.TokenPayload, h store.Held) *refusal {
+	e := a.stillWritable(ctx, p, h)
+	if e != nil && e.code == errNotFound {
+		e.detail = noLibraryPanelID
+	}
+	return e
+}
+
 // libraryOwnerOnlyHeld is libraryOwnerOnly on the row a write holds.
 func libraryOwnerOnlyHeld(p auth.TokenPayload, h store.Held, to libraryBody) *refusal {
-	if e := libraryOwnerOnly(p, h.Owner, store.LibraryPanel{Name: h.Name, Folder: h.Folder, Cluster: h.Cluster, Visibility: h.Visibility, UID: to.UID}, to); e != nil {
+	if e := libraryOwnerOnly(p, h.Owner, store.LibraryPanel{Name: h.Name, Folder: h.Folder, Cluster: h.Cluster, Visibility: h.Visibility, UID: h.UID}, to); e != nil {
 		return e
 	}
 	return nil
@@ -537,7 +547,7 @@ func (a *API) libraryDelete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	before := libraryFacts(current)
-	err := a.Library.LibraryDelete(r.Context(), current.ID, checked(func(h store.Held) *refusal { return a.stillWritable(r.Context(), p, h) }))
+	err := a.Library.LibraryDelete(r.Context(), current.ID, checked(func(h store.Held) *refusal { return a.libraryStillWritable(r.Context(), p, h) }))
 	var refused *refusal
 	var inUse *store.LibraryInUse
 	switch {

@@ -129,7 +129,8 @@ func parseSeries(body []byte, by string, startMs, endMs int64) (map[string]float
 // first, at most MaxSeriesValues. The store's SelectSeries is asked with a step of a hundredth of the range (at least
 // 15 s) and a `limit` of MaxSeriesValues+1 (its top N series by total value; Pyroscope 1.9 and later), and the point
 // at the range's start, which holds the step before it, and the points outside the range are not counted. A store that
-// does not serve it (404) answers the label's values with no totals.
+// does not serve it (404) answers the label's values among the filter's profiles (LabelValues takes the same selector),
+// with no totals.
 // The answer holds about a hundred points per series, so the limit keeps it from growing with the number of values.
 // A store that gave more series than the limit allows (it ignored the limit) is counted exactly in More. An answer of
 // exactly MaxSeriesValues+1 series was cut by the limit: the share's whole is then read once more, grouped by nothing and
@@ -167,7 +168,7 @@ func (s *Store) Series(ctx context.Context, sc Scope, f Filter, by string, start
 	body, err := rd.call(ctx, "SelectSeries", ask)
 	if err != nil {
 		if errors.Is(err, ErrNotServed) {
-			return s.seriesValuesOnly(ctx, sc, by, start, end, res)
+			return s.seriesValuesOnly(ctx, sc, sel, by, start, end, res)
 		}
 		return res, err
 	}
@@ -229,9 +230,9 @@ func (s *Store) Series(ctx context.Context, sc Scope, f Filter, by string, start
 	return res, nil
 }
 
-func (s *Store) seriesValuesOnly(ctx context.Context, sc Scope, by string, start, end time.Time, res SeriesResult) (SeriesResult, error) {
+func (s *Store) seriesValuesOnly(ctx context.Context, sc Scope, sel, by string, start, end time.Time, res SeriesResult) (SeriesResult, error) {
 	// a list the store cut holds far more than a series answer keeps, so More below already says there are more
-	values, _, err := s.Labels(ctx, sc, by, start, end)
+	values, _, err := s.labels(ctx, sc, sel, by, start, end)
 	if err != nil {
 		return res, err
 	}
