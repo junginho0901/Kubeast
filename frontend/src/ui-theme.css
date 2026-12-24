@@ -971,6 +971,10 @@
 :root[data-color-mode='hc'] [data-timeline-line] {
   background-color: var(--color-hairline);
 }
+/* High contrast: the mark of a column that can be sorted by and is not keeps 3:1 (40% is 2.7:1 on black) */
+:root[data-color-mode='hc'] [data-sort-idle] {
+  opacity: 0.6;
+}
 /* the code editor's floating boxes are rounded like the console's menus */
 :root .monaco-editor :is(.suggest-widget, .parameter-hints-widget, .monaco-hover) {
   border-radius: var(--seed-radius-r2);

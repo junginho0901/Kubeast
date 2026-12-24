@@ -196,6 +196,11 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 - Every `title` hint is drawn by the console's own tooltip: after 0.4 s on hover, also on keyboard focus, and it closes on a scroll.
 - AI chat: a row of the session list and "Load more" are buttons, reachable with Tab and Enter.
 - Windows have a close (X) button at the top right, except a window that asks you to confirm: it is an alert dialog (`alertdialog`) with no X that a press outside does not close; it opens on Cancel. The Helm revision and test result windows and the pending users window no longer have a "Close" button at the bottom.
+- A press outside an open menu only closes the menu; the button under it takes a second press.
+- Tabs whose opening reads from the cluster, opens a shell or leaves an edit open on Enter or Space after the arrow keys move to them. A click opens them as before.
+- Dates are picked from a calendar and times from a list; typing them still works.
+- Every column a list can be sorted by shows a sort mark.
+- State colours in drawers follow the lists: in a drawer's pod table a pod that is not ready is yellow (it was green), and a condition that is bad when True, such as `MemoryPressure` or `ReplicaFailure`, is red then (it was green). The Ready condition of a pod that finished is grey, and a pod whose state is unknown is yellow everywhere.
 - The AI's `loki_labels`, asked for label names or a label's values in a named namespace of a Loki store and finding none, also answers the namespaces that have log streams and the service names there (`namespaces_with_streams`, `service_names`, ten of each at most) with a hint. Getting them takes two more log reads, so one such empty answer uses three of the person's log reads of the minute (`features.logSearch.perUserPerMinute`, 20). No switch turns this off.
 - The AI's investigation rule cards (`ai.ruleCards.investigations`, on by default) have two more words: `ValidatingAdmissionPolicy` picks the rollout card and `ResourceClaim` the node card.
 - A failure a store answers, and the error text of a failed call, reach the screens and the AI with server addresses written as `<address>`.

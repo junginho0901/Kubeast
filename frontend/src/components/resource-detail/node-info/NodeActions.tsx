@@ -150,7 +150,7 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
         alert
         size="smd"
         open={drainDialogOpen}
-        describedBy={questionId}
+        describedBy={`${questionId} ${questionId}-warning`}
         title={tr('nodes.drain.title', 'Drain node')}
         onClose={() => setDrainDialogOpen(false)}
         footer={
@@ -161,7 +161,7 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
         }
       >
         <p id={questionId} className="text-sm text-fg-neutral break-words">{tr('nodes.drain.confirm', 'Drain node {{name}}?', { name })}</p>
-        <p className="text-sm text-fg-neutral-muted mt-3 break-words">{tr('nodes.drain.warning', 'Draining will evict pods from this node. Be sure you understand the impact before continuing.')}</p>
+        <p id={`${questionId}-warning`} className="text-sm text-fg-neutral-muted mt-3 break-words">{tr('nodes.drain.warning', 'Draining will evict pods from this node. Be sure you understand the impact before continuing.')}</p>
         {drainError && <div className="mt-4 text-sm text-fg-critical">{drainError}</div>}
       </Dialog>
 

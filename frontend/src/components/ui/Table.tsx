@@ -69,7 +69,7 @@ export function Th({ sort, onSort, width, low = false, align = 'left', className
           {sort === 'asc' && <ArrowUp className={mark} />}
           {sort === 'desc' && <ArrowDown className={mark} />}
           {/* can be sorted by, and is not */}
-          {!sort && <ArrowUpDown className={`${mark} opacity-40`} />}
+          {!sort && <ArrowUpDown className={`${mark} opacity-40`} data-sort-idle="" />}
         </SortButton>
       ) : children}
     </th>

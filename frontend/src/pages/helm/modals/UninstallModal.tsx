@@ -79,13 +79,18 @@ export default function UninstallModal({
   const applying = applyMutation.isPending
   const nameMatches = typed === name
 
+  // the count is known from a preview only: none is read as 0 while it is read or after it failed
+  const warning = preview && !loading
+    ? t('helmReleaseDetail.uninstall.warning', { count: resources.length })
+    : t(error && !loading ? 'helmReleaseDetail.uninstall.warningUnknown' : 'helmReleaseDetail.uninstall.warningReading')
+
   return (
     <Dialog
       alert
       size="mdl"
       title={t('helmReleaseDetail.uninstall.title', { name })}
       describedBy={questionId}
-      subtitle={<span id={questionId} className="text-fg-critical-contrast">{t('helmReleaseDetail.uninstall.warning', { count: resources.length })}</span>}
+      subtitle={<span id={questionId} className="text-fg-critical-contrast">{warning}</span>}
       body="scroll"
       onClose={onClose}
       busy={applying}

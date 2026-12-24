@@ -4779,6 +4779,8 @@
       "title": "Uninstall release \"{{name}}\"",
       "warning": "This will delete {{count}} Kubernetes resources owned by this release. This cannot be undone.",
       "warning_one": "This will delete {{count}} Kubernetes resource owned by this release. This cannot be undone.",
+      "warningReading": "This will delete the Kubernetes resources owned by this release. This cannot be undone.",
+      "warningUnknown": "The number of resources is unknown. Every Kubernetes resource owned by this release will be deleted. This cannot be undone.",
       "keepHistory": "Keep revision history (can be restored with helm rollback later)",
       "confirmLabel": "Type the release name \"{{name}}\" to confirm.",
       "cancel": "Cancel",
