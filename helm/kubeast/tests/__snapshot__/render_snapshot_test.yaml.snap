@@ -15743,6 +15743,7 @@ dashboards module on:
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $forwarded_proto;
             client_max_body_size 1m;
+            error_page 413 @body-too-large-1m;
         }
 
         # The dashboards module (files/modules/dashboards.yaml): these paths under /api/v1/obs/ only; any other is /api/'s JSON 404.
@@ -16622,7 +16623,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 78091342234b68529773c7c61503446ffb43dfb520f8c878d4f94f79ce1682f3
+            checksum/nginx-config: 03a57c314867f09185530c8d4cfe608a0e3ea8e049ff75345e3543eeec08647e
           labels:
             app: gateway
         spec:

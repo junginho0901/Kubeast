@@ -18,8 +18,9 @@ import (
 // the input of the data source the dashboard used through it, query variables
 // lose their options and current value, constants become ${VAR_…} inputs, and
 // __requires lists the plugins. Grafana leaves group by variables out, which
-// ships their data source; here they are shared as ad hoc ones are. A
-// dashboard made in Kubeast is written so by Export too.
+// ships their data source; here they are shared as ad hoc ones are. In a
+// dashboard made in Kubeast the data source variable is the cluster picker: the
+// cluster picked is not used to name an input.
 //
 // Grafana resolves each reference with the data sources of the instance it
 // runs in; here only the dashboard is known. A reference names its plugin by
@@ -30,7 +31,7 @@ import (
 // is, as does one whose plugin is not known: both are reported.
 func ExportShared(d *model.Dashboard) ([]byte, *ExportReport, error) {
 	out, rep, err := Export(d)
-	if err != nil || d.Source == nil {
+	if err != nil {
 		return out, rep, err
 	}
 	dec := json.NewDecoder(bytes.NewReader(out))
@@ -38,6 +39,14 @@ func ExportShared(d *model.Dashboard) ([]byte, *ExportReport, error) {
 	var root map[string]any
 	if err := dec.Decode(&root); err != nil {
 		return nil, nil, err
+	}
+	if d.Source == nil {
+		tpl, _ := root["templating"].(map[string]any)
+		for _, v := range anyList(tpl["list"]) {
+			if m, ok := v.(map[string]any); ok && m["type"] == "datasource" {
+				delete(m, "current")
+			}
+		}
 	}
 	s := newSharer(root, rep)
 	s.share()

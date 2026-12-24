@@ -175,6 +175,18 @@ func (h *AuthHandler) SetUserClusterRole(w http.ResponseWriter, r *http.Request)
 
 	setErr := h.repo.SetUserClusterRoleEndingTokens(r.Context(), userID, clusterID, role.ID, namespaces)
 	h.auditClusterRole(r, "user.cluster_role.set", payload, userID, target.Email, clusterID, after, setErr)
+	// Which row the grant points at is gone: the cluster, or the user or role deleted since it was read above.
+	switch repository.ForeignKeyConstraint(setErr) {
+	case "user_cluster_roles_cluster_id_fkey":
+		response.Error(w, http.StatusNotFound, "Unknown cluster: "+clusterID)
+		return
+	case "user_cluster_roles_user_id_fkey":
+		response.Error(w, http.StatusNotFound, "User not found")
+		return
+	case "user_cluster_roles_role_id_fkey":
+		response.Error(w, http.StatusBadRequest, "Unknown role: "+req.Role)
+		return
+	}
 	if setErr != nil {
 		response.InternalError(w, r, setErr)
 		return
