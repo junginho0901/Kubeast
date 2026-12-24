@@ -14,7 +14,7 @@ Use the released chart at `oci://ghcr.io/junginho0901/charts/kubeast` to get the
 Download the tagged install script and review it before running it. Running it with `curl | bash` skips that review.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # Set the chart version
-bash install.sh --version 0.8.5
+bash install.sh --version 0.9.0
 ```
 
 > Prerequisites: `kubectl`, `helm`, and a reachable Kubernetes cluster.
@@ -40,20 +40,20 @@ bash install.sh --version 0.8.5
 ### Option 2. Using Helm directly
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # optional: can also be registered in the UI later
 
 # Lightest: console, management and audit only, without AI or cache (6 pods, docs/architecture.md "Resource usage")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-minimal.yaml
 ```
 
 #### On EKS, with your own sign-in and database
 
 [`values-eks.yaml`](../helm/kubeast/values-eks.yaml) is an example to edit for a team install on EKS: sign-in through your identity provider (OIDC), the database on RDS, passwords and keys in Secrets you make, and AWS access through IRSA. It comes with 0.9.0.
 
-1. Make the Secrets and the IAM roles that the comment at the top of the file lists.
+1. Create the namespace (`kubectl create namespace kubeast`), then make the Secrets in it, and the IAM roles, that the comment at the top of the file lists.
 2. Download the file and replace every `<...>`:
 
    | Value | What to write |
@@ -74,11 +74,10 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
 4. Install:
 
    ```bash
-   version=0.9.0
-   curl -fsSLo values-eks.yaml "https://raw.githubusercontent.com/junginho0901/Kubeast/v$version/helm/kubeast/values-eks.yaml"
+   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
    # edit values-eks.yaml, then
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast \
-     --version "$version" -n kubeast --create-namespace -f values-eks.yaml
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+     -n kubeast --create-namespace -f values-eks.yaml
    ```
 
 The gateway is a ClusterIP Service: put your load balancer or Ingress, with its certificate, in front of it.
@@ -86,7 +85,7 @@ The gateway is a ClusterIP Service: put your load balancer or Ingress, with its 
 ### Option 3. Docker Compose (single host, no cluster)
 
 ```bash
-git clone --branch v0.8.5 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.9.0 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -98,7 +97,7 @@ Once the sign-in service responds, the script prints the address and admin passw
 
 - After signing in, enter the kubeconfig for the cluster you want to manage on the Setup page.
   - The containers must be able to reach the API server address in the kubeconfig. From inside a container, `127.0.0.1` and `localhost` point back to that container, including when you use kind or minikube.
-  - For kind, paste the output of `kind get kubeconfig --internal --name <cluster>`. Connect each container that needs the cluster to the kind network. Run `docker network connect kind <dir>-auth-service-1` for auth-service and do the same for `k8s-service` and `tool-server`. Here `<dir>` is the checkout directory name, which Compose uses as the project name.
+  - For kind, paste the output of `kind get kubeconfig --internal --name <cluster>`. Connect each container that needs the cluster to the kind network. Run `docker network connect kind <project>-auth-service-1` for auth-service and do the same for `k8s-service` and `tool-server`. Here `<project>` is the Compose project name, the checkout directory name in lower case: with the clone above the container is `kubeast-auth-service-1`.
 - Compose publishes only the gateway port. Use `docker compose exec` to reach the other services.
 - You can rerun the script, for example to change `--port`. It preserves the passwords and keys in `.env` because the database volume still uses the password it was created with.
 - Compose allows each Kubeast service 35 s to shut down when you run `docker compose stop` or replace its container with `up` and a new image. This `stop_grace_period` matches the chart default for a pod with `podShutdown.preStopSeconds: 5` and no terminal drain. Under Compose, k8s-service skips the drain because its replacement starts only after the old container stops. There is no other server to take over its terminals. PostgreSQL and Redis get 30 s, the Kubernetes default. Docker's own 10 s default would interrupt a Kubeast service during shutdown and could interrupt PostgreSQL.
@@ -116,7 +115,7 @@ Choose the guide for your upgrade. Each one covers what to check beforehand, wha
 Upgrade one release at a time, as the [Support policy](support-policy.md#upgrading) says; it also says which releases get fixes.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
   -n kubeast --reset-then-reuse-values
 ```
 
@@ -199,7 +198,7 @@ Since 0.8.1, `POST /api/v1/auth/login` and `POST /api/v1/auth/refresh` return `{
 
 - An upgrade leaves the model of every saved setting as it is, also the `default-openai` setting ai-service made from `ai.model` at its first start. Change it in **Admin > AI Models** before 2027-01-14.
 - A gateway (LiteLLM and the like) answers only the model names it maps. Add `gpt-6-luna` there before a setting uses it.
-- `gpt-6-luna` takes tools in Chat Completions only at `reasoning_effort: "none"`. Kubeast sends it on every call to the names `gpt-6-sol` and `gpt-6-luna` on the OpenAI and Azure OpenAI providers. A setting that reaches `gpt-6-luna` under another name (a gateway alias, provider `custom`, an Azure deployment) gets a tool call that is refused with OpenAI's 400 "Function tools with reasoning_effort are not supported" (or its later wording that names `none`) again at `none` and sends `none` from then on, in each ai-service pod until it restarts ("AI assistant" in [Features](features.md)). A refusal worded otherwise is not sent again at `none`; whether Azure OpenAI and gateways use OpenAI's words has not been checked. To send it from the first call, put `"reasoning_effort": "none"` in that setting's options.
+- `gpt-6-luna` takes tools in Chat Completions only at `reasoning_effort: "none"`. Kubeast sends it on every call to the names `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-terra` and `gpt-5.6` (also Sol, Terra and Luna) on the OpenAI and Azure OpenAI providers. A setting that reaches `gpt-6-luna` under another name (a gateway alias, provider `custom`, an Azure deployment) gets a tool call that is refused with OpenAI's 400 "Function tools with reasoning_effort are not supported" (or its later wording that names `none`) again at `none` and sends `none` from then on, in each ai-service pod until it restarts ("AI assistant" in [Features](features.md)). A refusal worded otherwise is not sent again at `none`; whether Azure OpenAI and gateways use OpenAI's words has not been checked. To send it from the first call, put `"reasoning_effort": "none"` in that setting's options.
 - An install with no saved setting and no `ai.model` of its own (a gateway at `ai.baseUrl` with no key) sends `gpt-6-luna` from the upgrade on. Map it on the gateway first, or set `ai.model` to a name the gateway maps.
 - A values file of your own that sets `ai.model: gpt-4o-mini` (one copied from `helm show values` of 0.7.7, for example) keeps it. Change it before 2027-01-14.
 - Docker Compose reads `OPENAI_MODEL` from `.env`, and `install-docker.sh` run again keeps the `OPENAI_MODEL` and `OPENAI_BASE_URL` already there. A `.env` written by 0.7.7 or earlier names `gpt-4o-mini`: change it before 2027-01-14. Like `ai.model`, it names the model only while no setting is saved.
@@ -317,6 +316,8 @@ kubectl -n kubeast get secret kubeast-secrets -o go-template='{{.data.DEFAULT_AD
 # Docker — DEFAULT_ADMIN_PASSWORD in the .env file
 grep DEFAULT_ADMIN_PASSWORD .env
 ```
+
+With `secrets.existingSecret` set, as in the EKS example, the chart makes no `kubeast-secrets`: read `DEFAULT_ADMIN_PASSWORD` from your own Secret (`kubeast-app` in the example) with the same command and its name.
 
 To set the password yourself, pass `--set admin.password=<your-password>` at install time.
 

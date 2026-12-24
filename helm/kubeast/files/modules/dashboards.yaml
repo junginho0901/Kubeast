@@ -1,7 +1,7 @@
 # The dashboards module's contract, the part the chart reads (docs/core-and-modules.md).
 name: dashboards
 # The gateway's locations while modules.dashboards.enabled is on, each {prefix, service, port}, a path in place of
-# the prefix where the service serves another and a maxBody (1m, 512k) where the location takes less than the server
+# the prefix where the service serves another and maxBody: 1m where the location takes less than the server
 # block's 4m, the service's own cap (dashboards-service's 1 MiB): the module's API, served by dashboards-service
 # (templates/modules/dashboards.yaml), and the panels' and variables' reads of the metrics, log and trace stores, served by the
 # query pool under k8s-service's own paths (templates/modules/dashboards-query.yaml; with queryPool off its Service is

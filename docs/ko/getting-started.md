@@ -14,7 +14,7 @@
 태그가 붙은 스크립트를 내려받아 내용을 확인한 뒤 실행하세요. 검토하지 않은 스크립트를 `curl | bash`로 바로 실행하지 마세요.
 
 ```bash
-curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/install.sh
+curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/install.sh
 less install.sh
 bash install.sh
 ```
@@ -32,7 +32,7 @@ bash install.sh --load-balancer
 bash install.sh --namespace my-ns
 
 # 차트 버전 지정
-bash install.sh --version 0.8.5
+bash install.sh --version 0.9.0
 ```
 
 > 필요한 것: `kubectl`, `helm`, 접근할 수 있는 Kubernetes 클러스터
@@ -40,20 +40,20 @@ bash install.sh --version 0.8.5
 ### 옵션 2. Helm 직접 사용
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
   --namespace kubeast --create-namespace \
   --set ai.openaiApiKey=$OPENAI_API_KEY     # 선택: 나중에 UI에서도 등록 가능
 
 # 가장 가볍게: AI·캐시 없이 콘솔·관리·감사만 (파드 6개, docs/ko/architecture.md "자원 사용량")
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -n kubeast --create-namespace \
-  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/helm/kubeast/values-minimal.yaml
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 -n kubeast --create-namespace \
+  -f https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-minimal.yaml
 ```
 
 #### EKS에서 회사 로그인과 DB를 쓸 때
 
 [`values-eks.yaml`](../../helm/kubeast/values-eks.yaml)은 팀이 함께 쓸 Kubeast를 EKS에 설치할 때 고쳐 쓰는 예시입니다. 로그인은 회사 SSO(OIDC), DB는 RDS, 비밀번호와 키는 직접 만든 Secret, AWS 접근은 IRSA를 씁니다. 0.9.0부터 있습니다.
 
-1. 파일 맨 위 주석에 적힌 Secret과 IAM 역할을 만듭니다.
+1. 네임스페이스를 먼저 만든 다음(`kubectl create namespace kubeast`), 파일 맨 위 주석에 적힌 Secret을 그 안에 만들고 IAM 역할을 만드세요.
 2. 파일을 내려받아 `<...>`를 모두 바꿉니다.
 
    | 값 | 적을 것 |
@@ -74,11 +74,10 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
 4. 설치합니다.
 
    ```bash
-   version=0.9.0
-   curl -fsSLo values-eks.yaml "https://raw.githubusercontent.com/junginho0901/Kubeast/v$version/helm/kubeast/values-eks.yaml"
+   curl -fsSLo values-eks.yaml https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/helm/kubeast/values-eks.yaml
    # values-eks.yaml을 고친 뒤
-   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast \
-     --version "$version" -n kubeast --create-namespace -f values-eks.yaml
+   helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+     -n kubeast --create-namespace -f values-eks.yaml
    ```
 
 게이트웨이는 ClusterIP Service입니다. 인증서를 붙인 로드 밸런서나 Ingress를 앞에 두세요.
@@ -86,7 +85,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 -
 ### 옵션 3. Docker Compose (클러스터 없이 단일 호스트)
 
 ```bash
-git clone --branch v0.8.5 --depth 1 https://github.com/junginho0901/Kubeast.git
+git clone --branch v0.9.0 --depth 1 https://github.com/junginho0901/Kubeast.git
 cd Kubeast
 
 ./install-docker.sh
@@ -98,7 +97,7 @@ cd Kubeast
 
 - 로그인한 뒤 Setup 화면에 관리할 클러스터의 kubeconfig를 입력하세요.
   - 컨테이너에서 kubeconfig의 server 주소에 접속할 수 있어야 합니다. kind나 minikube에서 흔히 쓰는 `127.0.0.1`이나 `localhost`는 컨테이너 안에서는 컨테이너 자신을 가리킵니다.
-  - kind를 쓴다면 `kind get kubeconfig --internal --name <클러스터>`의 출력을 붙여 넣으세요. 클러스터와 통신할 컨테이너는 kind 네트워크에 연결해야 합니다. `docker network connect kind <폴더>-auth-service-1`을 실행하고 `k8s-service`와 `tool-server`도 같은 방식으로 연결하세요. `<폴더>`는 내려받은 폴더 이름이자 Compose 프로젝트 이름입니다.
+  - kind를 쓴다면 `kind get kubeconfig --internal --name <클러스터>`의 출력을 붙여 넣으세요. 클러스터와 통신할 컨테이너는 kind 네트워크에 연결해야 합니다. `docker network connect kind <프로젝트>-auth-service-1`을 실행하고 `k8s-service`와 `tool-server`도 같은 방식으로 연결하세요. `<프로젝트>`는 Compose 프로젝트 이름으로, 내려받은 폴더 이름을 소문자로 바꾼 것입니다. 위처럼 받았다면 컨테이너는 `kubeast-auth-service-1`입니다.
 - 외부에 여는 포트는 Gateway 포트 하나뿐입니다. 다른 서비스에 접속하려면 `docker compose exec`를 쓰세요.
 - `--port`를 바꾸려고 스크립트를 다시 실행해도 `.env`의 비밀번호와 키는 그대로입니다. 데이터베이스 볼륨이 처음 만들어졌을 때의 비밀번호를 계속 쓰기 때문입니다.
 - `docker compose stop`으로 컨테이너를 멈추거나 `up`으로 새 이미지의 컨테이너를 띄울 때 Kubeast 서비스마다 종료 작업을 마칠 시간으로 35초를 줍니다(`stop_grace_period`). 차트에서도 기본값인 `podShutdown.preStopSeconds: 5`를 쓰면 터미널을 드레인하지 않는 파드의 종료 유예가 이와 같습니다.
@@ -130,7 +129,7 @@ docker compose -f docker-compose.yml -f docker-compose.build.yml up -d --build
 [지원 정책](support-policy.md#업그레이드)에 적힌 대로 한 릴리스씩 올리세요. 고침을 받는 릴리스도 거기에 있습니다.
 
 ```bash
-helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
   -n kubeast --reset-then-reuse-values
 ```
 
@@ -217,7 +216,7 @@ SELECT name, 'kubeast:role:' || slug_0_7_7 AS group_0_7_7, 'kubeast:role:' || sl
 
 - 이미 저장한 모델 설정은 업그레이드해도 유지됩니다. ai-service가 처음 시작할 때 `ai.model`로 생성한 `default-openai`도 마찬가지입니다. 2027-01-14 전에 **Admin > AI Models**에서 모델을 변경하세요.
 - LiteLLM 같은 게이트웨이는 등록된 이름으로만 모델 요청을 처리합니다. 모델 설정을 바꾸기 전에 게이트웨이에 `gpt-6-luna`를 등록하세요.
-- `gpt-6-luna`는 Chat Completions에서 `reasoning_effort: "none"`을 지정해야 도구를 사용할 수 있습니다. Kubeast는 OpenAI · Azure OpenAI 공급자에서 모델 이름이 `gpt-6-sol` · `gpt-6-luna`이면 모든 호출에 이 옵션을 보냅니다.
+- `gpt-6-luna`는 Chat Completions에서 `reasoning_effort: "none"`을 지정해야 도구를 사용할 수 있습니다. Kubeast는 OpenAI · Azure OpenAI 공급자에서 모델 이름이 `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-5.6`(Sol, Terra, Luna 포함)이면 모든 호출에 이 옵션을 보냅니다.
   - 게이트웨이 별칭, `custom` 공급자, Azure 배포처럼 `gpt-6-luna`를 다른 이름으로 호출할 때는 오류 메시지를 확인합니다. OpenAI가 400 "Function tools with reasoning_effort are not supported"나 `none`을 안내하는 새 문구의 400을 반환하면 `none`으로 다시 호출합니다. 이후 같은 ai-service 파드에서는 재시작 전까지 처음부터 `none`을 보냅니다([기능](features.md)의 "AI 어시스턴트").
   - 오류 문구가 다르면 `none`으로 재시도하지 않습니다. Azure OpenAI와 게이트웨이의 오류 문구가 OpenAI와 일치하는지는 확인하지 않았습니다. 첫 호출부터 적용하려면 모델 설정 옵션에 `"reasoning_effort": "none"`을 지정하세요.
 - 저장한 모델 설정도 없고 `ai.model`도 지정하지 않았다면 업그레이드 후에는 `gpt-6-luna`로 요청합니다. 키 없이 `ai.baseUrl`의 게이트웨이를 사용하는 설치가 여기에 해당합니다. 먼저 게이트웨이에 모델을 등록하거나 `ai.model`에 이미 등록된 이름을 지정하세요.
@@ -344,6 +343,8 @@ kubectl -n kubeast get secret kubeast-secrets -o go-template='{{.data.DEFAULT_AD
 grep DEFAULT_ADMIN_PASSWORD .env
 ```
 
+EKS 예시처럼 `secrets.existingSecret`을 쓰면 차트는 `kubeast-secrets`를 만들지 않습니다. 같은 명령에 Secret 이름만 바꿔 직접 만든 Secret(예시는 `kubeast-app`)의 `DEFAULT_ADMIN_PASSWORD`를 읽으세요.
+
 비밀번호를 직접 정하려면 설치할 때 `--set admin.password=<원하는비번>`을 넘기세요.
 
 #### admin 계정에 못 들어갈 때
@@ -368,7 +369,7 @@ docker compose exec auth-service /app/server reset-admin
 먼저 `admin` 계정으로 로그인하고 바로 비밀번호를 변경하세요. 등록된 클러스터가 없으면 `/setup` 마법사가 열립니다. 마법사와 해당 API를 사용하려면 관리자 권한이 필요합니다.
 
 - **Use this cluster** — Kubeast가 실행 중인 클러스터에 ServiceAccount 권한으로 자동 연결합니다. 이 방식으로 등록하면 Kubeast가 설치 클러스터를 식별해 [자체 Namespace의 보호 대상 작업을 전역 관리자에게만 허용](cluster-requirements.md#kubeast-자체-namespace에-누가-닿는가)합니다.
-  - kubeconfig로 등록할 때도 `kube-system` UID로 클러스터를 식별합니다. 이미 등록된 클러스터로 확인되면 Use this cluster와 kubeconfig 어느 방식으로 다시 등록해도 거절합니다.
+  - kubeconfig로 등록할 때도 `kube-system` UID로 클러스터를 식별합니다. 이미 등록된 클러스터로 확인되면 Use this cluster와 kubeconfig 어느 방식으로 다시 등록해도 거절하고 이미 있는 이름을 알려 줍니다.
   - UID를 조회할 때는 등록할 kubeconfig의 자격 증명을 사용합니다. 이 자격 증명에는 `kube-system` Namespace의 `get` 권한이 필요합니다. ClusterRole `kubeast-impersonator`에 이 권한이 있습니다([클러스터 요구 사항](cluster-requirements.md) §1).
   - UID를 읽을 수 없으면 중복 검사를 건너뛰고 UID 없이 등록하므로 같은 클러스터를 다시 등록할 수 있습니다. 등록된 클러스터의 kubeconfig를 교체할 때도 기존 UID와 새 UID를 모두 읽을 수 있어야 다른 클러스터를 가리키는지 확인하고 거절할 수 있습니다.
 - **Connect external cluster** — 다른 클러스터를 연결하려면 kubeconfig를 등록하세요(멀티클러스터). API 서버 주소를 비워 두면 연결 확인 과정에서 실제 접속 주소를 저장합니다. 이미 주소 없이 등록했다면 **Admin > Clusters**에서 연결 테스트를 실행하세요.
@@ -466,7 +467,7 @@ Anthropic(provider `anthropic`)을 호출할 때는 OpenAI 호환 주소 대신 
 - 키: `KUBEAST_AI_KEY_*` 변수에 두면 `Authorization: Bearer` 헤더와 `api-key` 헤더에 모두 실어 보냅니다.
 - 지원 범위: 예전 배포별 주소(`…/openai/deployments/<배포>`)나 날짜 형식의 `api-version`을 쓰면 저장 또는 연결 테스트 시 요청을 거절하고 v1 주소를 안내합니다. Entra ID 토큰 인증도 아직 지원하지 않습니다.
 - Private Link를 사용해 리소스의 호스트 이름이 사설 주소로 해석된다면 `ai.baseUrlAllowedHosts`에 호스트를 추가하세요.
-- CRD에서는 `spec.baseURL`에 v1 주소를, `spec.model`에 배포 이름을 지정하세요. CRD에 `azureOpenAI` 블록이 없으므로 이 블록을 추가하면 API 서버가 거절합니다.
+- CRD에서는 `spec.baseURL`에 v1 주소를, `spec.model`에 배포 이름을 지정하세요. CRD에 `azureOpenAI` 블록이 없으므로 API 서버는 이 블록을 보관하지 않습니다.
 
 ModelConfig의 provider(`spec.provider`)는 `openai`, `anthropic`, `azureopenai`, `gemini`, `ollama`, `claude-code` 중 하나입니다.
 

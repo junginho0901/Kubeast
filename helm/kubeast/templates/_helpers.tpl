@@ -752,8 +752,8 @@ renders a contract with an api.
 {{- if not (and (regexMatch `^[1-9][0-9]{0,4}$` $port) (le (atoi $port) 65535)) -}}
 {{- fail (printf "%s: api port %q is not a port number" $path $port) -}}
 {{- end -}}
-{{- if and (hasKey . "maxBody") (or (hasKey . "routes") (not (regexMatch `^[1-9][0-9]*[km]$` (toString .maxBody)))) -}}
-{{- fail (printf "%s: api maxBody %q is not a size such as 1m or 512k, and an entry with routes takes none" $path (toString .maxBody)) -}}
+{{- if and (hasKey . "maxBody") (or (hasKey . "routes") (ne (toString .maxBody) "1m")) -}}
+{{- fail (printf "%s: api maxBody %q is not 1m, the one size the gateway has a JSON 413 for, and an entry with routes takes none" $path (toString .maxBody)) -}}
 {{- end -}}
 {{- $uri := "" -}}
 {{- if hasKey . "path" -}}
@@ -801,6 +801,7 @@ renders a contract with an api.
 {{- end }}
 {{- with .maxBody }}
             client_max_body_size {{ . }};
+            error_page 413 @body-too-large-{{ . }};
 {{- end }}
         }
 {{ end -}}

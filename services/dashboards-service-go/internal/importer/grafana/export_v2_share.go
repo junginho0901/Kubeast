@@ -50,7 +50,7 @@ func ExportV2Shared(d *model.Dashboard) ([]byte, *ExportReport, error) {
 		}
 	}
 	spec, _ := r.spec.(map[string]any)
-	s := &v2sharer{rep: rep, numbers: map[string]map[string]int{}, vars: map[string]string{}, names: map[string]string{}}
+	s := &v2sharer{rep: rep, native: d.Source == nil, numbers: map[string]map[string]int{}, vars: map[string]string{}, names: map[string]string{}}
 	for _, ds := range r.ds {
 		if ds.Name != "" {
 			s.names[ds.UID] = ds.Name
@@ -71,6 +71,7 @@ type v2sharer struct {
 	vars     map[string]string         // data source variable → its current uid ("" when none)
 	names    map[string]string         // uid → data source name
 	labelled int
+	native   bool // made in Kubeast
 }
 
 func (s *v2sharer) share(spec map[string]any) {
@@ -95,7 +96,8 @@ func (s *v2sharer) share(spec map[string]any) {
 			uid = ""
 		}
 		s.vars[str(vs, "name")] = uid
-		if t, _ := cur["text"].(string); uid != "" && t != "" && s.names[uid] == "" {
+		// made in Kubeast, the variable is the cluster picker: the cluster's name stays here
+		if t, _ := cur["text"].(string); !s.native && uid != "" && t != "" && s.names[uid] == "" {
 			s.names[uid] = t
 		}
 	}
