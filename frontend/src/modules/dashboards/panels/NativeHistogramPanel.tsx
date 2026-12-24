@@ -40,7 +40,7 @@ function Bars({ frame, token }: { frame: Frame; token: string }) {
   const zeroX = Math.min(W - zeroWidth, Math.max(0, ((0 - min) / span) * W - zeroWidth / 2))
   const summary = t('dashboards.nativeHistogram.barsSummary', { name: frame.name, count: sample.count ?? '—', sum: sample.sum ?? '—', buckets: sample.buckets.length })
   return (
-    <figure className="min-h-0 flex-1" data-testid="nativehistogram-bars">
+    <figure className="flex-auto shrink-0" data-testid="nativehistogram-bars">
       <figcaption className="truncate text-xs text-slate-400" title={frame.name}>{frame.name}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={summary} className="h-24 w-full">
         {bars.map((b, i) => {
@@ -69,7 +69,7 @@ function Heat({ frame, token }: { frame: Frame; token: string }) {
   const ch = H / Math.max(1, grid.rows.length)
   const summary = t('dashboards.nativeHistogram.heatSummary', { name: frame.name, samples: samples.length, buckets: grid.rows.length, max: Number(grid.max.toPrecision(6)) })
   return (
-    <figure className="min-h-0 flex-1" data-testid="nativehistogram-heat">
+    <figure className="flex-auto shrink-0" data-testid="nativehistogram-heat">
       <figcaption className="truncate text-xs text-slate-400" title={frame.name}>{frame.name}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" role="img" aria-label={summary} className="h-28 w-full">
         {grid.max > 0 && grid.rows.map((_, r) => grid.counts[r].map((n, c) => n > 0 && (

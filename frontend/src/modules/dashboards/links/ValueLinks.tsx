@@ -36,7 +36,7 @@ export default function ValueLinks({ span, cluster, onCount }: ValueLinksProps) 
   return (
     <div role="group" aria-label={t('dashboards.links.group')} className="flex flex-wrap items-center gap-2" data-testid="span-value-links">
       {items.map((l, i) => (
-        <a key={`${l.title}-${i}`} href={l.href} target="_blank" rel="noopener noreferrer" className="btn-row text-primary-400" title={t('dashboards.links.valueHint', { host: l.host })} data-testid="span-value-link">
+        <a key={`${l.title}-${i}`} href={l.href} target="_blank" rel="noopener noreferrer" className="btn-row" title={t('dashboards.links.valueHint', { host: l.host })} data-testid="span-value-link">
           <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
           {t('dashboards.links.valueOpen', { title: l.title })}
         </a>

@@ -63,7 +63,7 @@ export default function HeatmapSelectBar({ panel, cluster, grid, frames, unit, s
   const ms = (n: number) => `${Math.round(n * 100) / 100} ms`
   const s = summary.state === 'done' ? summary.value : null
   return (
-    <div className="flex flex-col gap-1 rounded border border-slate-700 p-2 text-xs" data-testid="heatmap-select">
+    <div className="box flex flex-col gap-1 p-2 text-xs" data-testid="heatmap-select">
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-slate-400">{t('dashboards.heatSelect.goTo')}</span>
         {presets.map((p) => (

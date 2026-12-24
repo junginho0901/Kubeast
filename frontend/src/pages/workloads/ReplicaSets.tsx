@@ -231,11 +231,11 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('replicasets.title', 'ReplicaSets')}</h1>
-          <p className="mt-2 text-slate-400">{tr('replicasets.subtitle', 'Inspect and manage ReplicaSets across namespaces.')}</p>
+          <p className="mt-1 text-sm text-slate-400">{tr('replicasets.subtitle', 'Inspect and manage ReplicaSets across namespaces.')}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
           {canCreate && (
@@ -253,7 +253,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('replicasets.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('replicasets.refresh', 'Refresh')}
@@ -284,7 +284,7 @@ spec:
         ]}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 lg:grid-cols-5 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        className="grid grid-cols-2 lg:grid-cols-5 shrink-0"
         testId="replicasets-stat-cards"
       />
 

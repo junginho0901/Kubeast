@@ -113,7 +113,7 @@ export default function PlaylistEditor({ playlist, cluster, ownerOnlyLocked, onS
             <p className="text-xs text-slate-300">{t('dashboards.playlists.inList', { count: items.length, max: MAX_ITEMS })}</p>
             <ol className="flex flex-col gap-1" data-testid="playlist-items">
               {items.map((it, at) => (
-                <li key={`${it.id}-${at}`} className="flex items-center gap-1 rounded-lg border border-hairline bg-slate-800 px-2 py-1 text-xs text-ink">
+                <li key={`${it.id}-${at}`} className="card flex items-center gap-1 px-2! py-1! text-xs text-ink">
                   <span className="min-w-0 flex-1 truncate">{it.title || it.id}</span>
                   <button type="button" className={iconButtonClass} aria-label={t('dashboards.playlists.up')} disabled={at === 0} onClick={() => move(at, -1)}><ArrowUp aria-hidden className="h-3.5 w-3.5" /></button>
                   <button type="button" className={iconButtonClass} aria-label={t('dashboards.playlists.down')} disabled={at === items.length - 1} onClick={() => move(at, 1)}><ArrowDown aria-hidden className="h-3.5 w-3.5" /></button>
@@ -131,7 +131,7 @@ export default function PlaylistEditor({ playlist, cluster, ownerOnlyLocked, onS
             {found.isError && <p role="alert" className="text-xs text-notice-text-failed">{t('dashboards.playlists.failed', { reason: errorText(found.error) })}</p>}
             <ul className="flex max-h-64 flex-col gap-1 overflow-auto">
               {found.data?.items.map((d) => (
-                <li key={d.id} className="flex items-center gap-2 rounded-lg border border-hairline px-2 py-1 text-xs text-slate-200">
+                <li key={d.id} className="card flex items-center gap-2 px-2! py-1! text-xs text-slate-200">
                   <span className="min-w-0 flex-1 truncate">{d.title}</span>
                   <button type="button" className="btn-row" disabled={items.length >= MAX_ITEMS} onClick={() => setItems((l) => [...l, { id: d.id, title: d.title }])} data-testid="playlist-add">{t('dashboards.playlists.add')}</button>
                 </li>

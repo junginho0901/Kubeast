@@ -184,7 +184,7 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
         </div>
         <div
           ref={areaRef}
-          className="relative h-full w-full rounded-sm focus-visible:outline-2 focus-visible:outline-primary-400"
+          className="relative h-full w-full rounded-sm focus-visible:outline-2 focus-visible:outline-(--ui-focus)"
           role={cluster ? 'group' : undefined}
           tabIndex={cluster ? 0 : undefined}
           aria-label={cluster ? t('dashboards.chart.heatmapKeys') : undefined}

@@ -25,7 +25,7 @@ function Action({ action, namespace }: { action: DiagnosisAction; namespace: str
   return (
     <button
       type="button"
-      className="text-primary-400 hover:text-primary-300 hover:underline rounded-sm focus-visible:outline-2 focus-visible:outline-primary-500"
+      className="link-button"
       onClick={() => {
         if (action.kind === 'logs') requestLogs({ container: action.container, previous: action.previous })
         scrollToPart(target)

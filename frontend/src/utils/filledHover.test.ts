@@ -1,16 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { srcSources } from '@/testing/srcFiles'
 
-// White text on a filled colour hovers with hover-shade (index.css), a shade laid over the fill. A hover to a step
+// White text on a filled colour hovers to another fill that white still reads on. A hover to a step
 // that one colour mode draws pale leaves the white text unreadable there: light turns 800-950 into tints (white on
 // emerald-800 1.28:1) and slate and gray into its grounds, and 50-400 are pale in default and dark.
 
 const SRC = join(process.cwd(), 'src')
 const INDEX_CSS = readFileSync(join(SRC, 'index.css'), 'utf8')
-// the sign-in pages keep the default mode in every mode, where 800-950 stay dark
-const SIGN_IN = ['pages/Login.tsx', 'pages/Setup.tsx', 'pages/setup/', 'components/PendingApproval.tsx', 'components/login/']
 
 const HUES = 'primary|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose'
 const WHITE_TEXT = /(?<![\w:/-])text-white(?:\/\d{1,3})?(?![\w/-])/
@@ -36,32 +36,42 @@ function classStrings(text: string): { s: string; line: number }[] {
 }
 
 describe('the hover of a filled colour under white text', () => {
-  it('index.css gives hover-shade its shade', () => {
-    expect(INDEX_CSS).toMatch(/--color-control-hover-shade:\s*rgb\(0 0 0 \/ \d+%\)/)
-    expect(INDEX_CSS).toMatch(/\.hover-shade:not\(:disabled\):not\(\[aria-disabled='true'\]\):hover \{\s*background-image: linear-gradient\(var\(--color-control-hover-shade\)/)
-  })
-
   it('no white text hovers to a step a colour mode draws pale', () => {
     const found: string[] = []
-    const shaded: string[] = []
     for (const { rel: at, text } of srcSources().filter((f) => /\.tsx?$/.test(f.rel))) {
-      if (SIGN_IN.some((p) => at.startsWith(p))) continue
       for (const { s, line } of classStrings(text)) {
         if (!WHITE_TEXT.test(s)) continue
         const hover = s.match(PALE_HOVER)
         if (hover) found.push(`${at}:${line} ${hover[0]}`)
-        if (/(?<![\w:/-])hover-shade(?![\w-])/.test(s)) shaded.push(at)
       }
     }
     expect(found).toEqual([])
-    // the scan read the buttons that take the shade (Approve, Approve as Member, Rollback)
-    expect(shaded.length).toBeGreaterThanOrEqual(5)
+  }, 30_000)
+
+  // The other filled buttons are .btn-primary and .btn-danger, whose hover is a fill of its own (a point-colour mode's
+  // is the accent's pressed one): their words on that fill are measured in every colour mode.
+  it('the words on a hovered .btn-primary and .btn-danger read at 4.5:1 in every mode, Carrot\'s primary by name', () => {
+    expect(readFileSync(join(SRC, 'ui-components.css'), 'utf8')).toMatch(/\.btn-danger \{\s*@apply bg-red-600 hover:bg-red-700 text-white;/)
+    expect(INDEX_CSS).toMatch(/\.btn-primary \{\s*@apply bg-primary-600 hover:bg-primary-700 text-white;/)
+    expect(readFileSync(join(SRC, 'ui-theme.css'), 'utf8')).toMatch(/:is\(:hover, :active\):not\(:disabled\) \{\s*background-color: var\(--ui-brand-pressed\);/)
+    const dir = mkdtempSync(join(tmpdir(), 'contrast-'))
+    try {
+      const out = join(dir, 'pairs.json')
+      execFileSync(process.execPath, [join(process.cwd(), 'scripts', 'token-contrast.mjs'), '--json', out], { stdio: 'pipe' })
+      const rows = (JSON.parse(readFileSync(out, 'utf8')) as { pairs: { id: string; mode: string; ratio: number; need: number; exception?: string }[] }).pairs
+        .filter((r) => r.id === 'primary button, hovered' || r.id === 'danger button, hovered')
+      expect(rows).toHaveLength(16)
+      expect(rows.filter((r) => r.ratio < r.need && !r.exception)).toEqual([])
+      expect(rows.filter((r) => r.exception).map((r) => `${r.mode} ${r.id}`)).toEqual(['carrot primary button, hovered', 'carrot-dark primary button, hovered'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   }, 30_000)
 
   it('reads the hover a white-text button had before as pale, and the two branches of a choice apart', () => {
     const before = 'rounded-lg bg-emerald-600 px-3 text-white hover:bg-emerald-800 disabled:opacity-50'
     expect(PALE_HOVER.test(before) && WHITE_TEXT.test(before)).toBe(true)
-    expect(PALE_HOVER.test('btn bg-amber-700 hover-shade text-white')).toBe(false)
+    expect(PALE_HOVER.test('btn bg-amber-600 hover:bg-amber-700 text-white')).toBe(false)
     const choice = 'className={`h-8 ${on ? \'bg-primary-600 text-white\' : \'text-slate-400 hover:bg-slate-800\'}`}'
     expect(classStrings(choice).map((c) => c.s)).toEqual(['bg-primary-600 text-white', 'text-slate-400 hover:bg-slate-800', 'h-8  '])
   })

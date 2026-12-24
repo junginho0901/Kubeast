@@ -1,4 +1,4 @@
-import { CheckCircle, ChevronDown } from 'lucide-react'
+import { ChevronDown, Check } from 'lucide-react'
 import { useClusterView } from './ClusterViewContext'
 
 interface Props {
@@ -20,7 +20,7 @@ export function NamespaceDropdown({ namespaces }: Props) {
       <button
         onClick={() => setIsNamespaceDropdownOpen(!isNamespaceDropdownOpen)}
         aria-expanded={isNamespaceDropdownOpen}
-        className="h-10 px-4 bg-slate-800 hover:bg-slate-700 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 w-[220px] max-w-full justify-between"
+        className="field flex items-center gap-2 w-[220px] max-w-full justify-between"
       >
         <span className="text-sm font-medium truncate min-w-0">
           {selectedNamespace === 'all'
@@ -35,20 +35,18 @@ export function NamespaceDropdown({ namespaces }: Props) {
       </button>
 
       {isNamespaceDropdownOpen && (
-        <div className="absolute top-full left-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50 max-h-[400px] overflow-y-auto">
+        <div className="menu absolute top-full left-0 mt-2 w-full z-50 max-h-[400px] overflow-y-auto">
           <button
             onClick={() => {
               setSelectedNamespace('all')
               setIsNamespaceDropdownOpen(false)
             }}
-            className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg"
+            className="menu-item"
           >
-            {selectedNamespace === 'all' && (
-              <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-            )}
-            <span className={selectedNamespace === 'all' ? 'font-medium break-all' : 'break-all'}>
+            <span className={selectedNamespace === 'all' ? 'font-bold break-all' : 'font-normal break-all'}>
               {tr('clusterView.allNamespaces', 'All namespaces')}
             </span>
+            {selectedNamespace === 'all' && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
           </button>
           {Array.isArray(namespaces) && namespaces.map((ns) => (
             <button
@@ -57,14 +55,12 @@ export function NamespaceDropdown({ namespaces }: Props) {
                 setSelectedNamespace(ns.name)
                 setIsNamespaceDropdownOpen(false)
               }}
-              className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 last:rounded-b-lg"
+              className="menu-item"
             >
-              {selectedNamespace === ns.name && (
-                <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-              )}
-              <span className={selectedNamespace === ns.name ? 'font-medium break-all' : 'break-all'}>
+              <span className={selectedNamespace === ns.name ? 'font-bold break-all' : 'font-normal break-all'}>
                 {ns.name}
               </span>
+              {selectedNamespace === ns.name && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
             </button>
           ))}
         </div>

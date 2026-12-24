@@ -68,7 +68,7 @@ export default function CoveragePage() {
   const whyError = why === 'sources_failed' ? sources.readError : why === 'failed' ? read.error : undefined
   useAIContext(why ? coverageStateLayer(cluster, why, whyError) : null, [cluster, why, whyError])
   return (
-    <div className="flex h-[calc(100vh-4rem-var(--app-bar-h,0px))] flex-col gap-4 p-6" data-testid="coverage-page">
+    <div className="flex h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] flex-col gap-4" data-testid="coverage-page">
       <div className="page-head items-center">
         <div>
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
@@ -78,7 +78,7 @@ export default function CoveragePage() {
           <p className="mt-1 text-sm text-slate-400">{t('dashboards.coverage.about')}</p>
         </div>
         {avail.kind === 'ok' && (
-          <button type="button" className="btn btn-primary flex items-center gap-2 disabled:opacity-50" onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="coverage-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.coverage.refresh')}</button>
+          <button type="button" className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" onClick={() => void read.refetch()} disabled={read.isFetching} data-testid="coverage-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.coverage.refresh')}</button>
         )}
       </div>
       {sourcesFailed && <p role="alert" className="text-sm text-notice-text-failed" data-testid="coverage-sources-failed">{t('dashboards.coverage.sourcesFailed', { reason: failureText(sources.readError) })}</p>}
@@ -120,7 +120,7 @@ export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule 
       {data.rulesRead && data.rulesShared && <p className="text-xs text-slate-400" data-testid="coverage-rules-shared">{t('dashboards.coverage.rulesShared')}</p>}
       {rule !== '' && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-slate-400" data-testid="coverage-rule-chip">
-          <span className="rounded-full border border-slate-700 px-2 py-0.5 text-slate-300 [overflow-wrap:anywhere]">{t('dashboards.coverage.ruleChip', { name: rule })}</span>
+          <span className="badge badge-neutral whitespace-normal [overflow-wrap:anywhere]">{t('dashboards.coverage.ruleChip', { name: rule })}</span>
           {onClearRule && <button type="button" className="btn-row" onClick={onClearRule} data-testid="coverage-rule-clear">{t('dashboards.coverage.ruleClear')}</button>}
           <span>{t('dashboards.coverage.ruleSameName')}</span>
         </div>
@@ -143,7 +143,7 @@ export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule 
       {visible.length === 0 ? (
         <p className="text-sm text-slate-400" data-testid="coverage-empty">{t(data.workloads.length === 0 ? 'dashboards.coverage.noWorkloads' : 'dashboards.coverage.noGaps')}</p>
       ) : (
-        <div ref={containerRef} className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-700 bg-slate-800">
+        <div ref={containerRef} className="card flex min-h-0 flex-1 flex-col overflow-hidden p-0">
           <div ref={bodyRef} className="min-h-0 flex-1 overflow-x-auto">
           <table className="w-full text-left text-sm" data-testid="coverage-table">
             <thead ref={theadRef} className="bg-slate-800 text-slate-400">
@@ -178,7 +178,7 @@ export function CellView({ row, cluster, signal, cell, aiOn, alertOn }: { row: R
   if (cell.state === 'covered') {
     return (
       <div className="flex flex-col gap-0.5 text-xs" data-testid="coverage-cell-covered">
-        {cell.panels.slice(0, 2).map((p) => <Link key={`${p.dashboardId}/${p.panel}`} className="underline [overflow-wrap:anywhere]" to={`/dashboards/${encodeURIComponent(p.dashboardId)}`}>{p.title || p.panel}</Link>)}
+        {cell.panels.slice(0, 2).map((p) => <Link key={`${p.dashboardId}/${p.panel}`} className="link-button underline [overflow-wrap:anywhere]" to={`/dashboards/${encodeURIComponent(p.dashboardId)}`}>{p.title || p.panel}</Link>)}
         {cell.panels.length > 2 && <span className="text-slate-400">{t('dashboards.coverage.morePanels', { count: cell.panels.length - 2 })}</span>}
         {cell.rules.length > 0 && <span className="text-slate-400 [overflow-wrap:anywhere]">{t('dashboards.coverage.rules', { count: cell.rules.length, name: cell.rules[0].name })}</span>}
       </div>
@@ -187,16 +187,16 @@ export function CellView({ row, cluster, signal, cell, aiOn, alertOn }: { row: R
   if (cell.state === 'grouped') {
     return (
       <div className="flex flex-col items-start gap-1 text-xs" data-testid="coverage-cell-grouped">
-        <span className="text-amber-300">{t('dashboards.coverage.grouped')}</span>
-        {cell.panels.slice(0, 2).map((p) => <Link key={`${p.dashboardId}/${p.panel}`} className="underline [overflow-wrap:anywhere]" to={`/dashboards/${encodeURIComponent(p.dashboardId)}`}>{p.title || p.panel}</Link>)}
+        <span className="text-notice-text-warning">{t('dashboards.coverage.grouped')}</span>
+        {cell.panels.slice(0, 2).map((p) => <Link key={`${p.dashboardId}/${p.panel}`} className="link-button underline [overflow-wrap:anywhere]" to={`/dashboards/${encodeURIComponent(p.dashboardId)}`}>{p.title || p.panel}</Link>)}
         {aiOn && (
-          <button type="button" className="btn-row" data-testid={`coverage-ai-${id}`}
+          <button type="button" className="btn-row whitespace-nowrap" data-testid={`coverage-ai-${id}`}
             onClick={() => navigate('/dashboards/new', { state: { aiPrompt: t('dashboards.coverage.askPanel', { signal: t(`dashboards.coverage.signalIn.${signal}`), workload: w.name, namespace: w.namespace, cluster }) } })}>
             {t('dashboards.coverage.makePanel')}
           </button>
         )}
         {alertOn && (
-          <button type="button" className="btn-row" data-testid={`coverage-alert-${id}`} onClick={() => ruleDraftEntry()?.({ cluster, workload: w, signal })}>{t('dashboards.coverage.makeAlert')}</button>
+          <button type="button" className="btn-row whitespace-nowrap" data-testid={`coverage-alert-${id}`} onClick={() => ruleDraftEntry()?.({ cluster, workload: w, signal })}>{t('dashboards.coverage.makeAlert')}</button>
         )}
       </div>
     )
@@ -204,15 +204,15 @@ export function CellView({ row, cluster, signal, cell, aiOn, alertOn }: { row: R
   if (cell.state === 'unknown') return <span className="text-xs text-slate-500" data-testid="coverage-cell-unknown">{t('dashboards.coverage.unknown')}</span>
   return (
     <div className="flex flex-col items-start gap-1 text-xs" data-testid="coverage-cell-gap">
-      <span className="text-amber-300">{t('dashboards.coverage.gap')}</span>
+      <span className="text-notice-text-warning">{t('dashboards.coverage.gap')}</span>
       {aiOn && (
-        <button type="button" className="btn-row" data-testid={`coverage-ai-${id}`}
+        <button type="button" className="btn-row whitespace-nowrap" data-testid={`coverage-ai-${id}`}
           onClick={() => navigate('/dashboards/new', { state: { aiPrompt: t('dashboards.coverage.askPanel', { signal: t(`dashboards.coverage.signalIn.${signal}`), workload: w.name, namespace: w.namespace, cluster }) } })}>
           {t('dashboards.coverage.makePanel')}
         </button>
       )}
       {alertOn && (
-        <button type="button" className="btn-row" data-testid={`coverage-alert-${id}`} onClick={() => ruleDraftEntry()?.({ cluster, workload: w, signal })}>{t('dashboards.coverage.makeAlert')}</button>
+        <button type="button" className="btn-row whitespace-nowrap" data-testid={`coverage-alert-${id}`} onClick={() => ruleDraftEntry()?.({ cluster, workload: w, signal })}>{t('dashboards.coverage.makeAlert')}</button>
       )}
     </div>
   )

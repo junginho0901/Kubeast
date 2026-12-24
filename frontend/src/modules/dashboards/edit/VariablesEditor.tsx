@@ -35,12 +35,12 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
     <div className="flex flex-col gap-3" data-testid="variables-editor">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-slate-400">{t('dashboards.edit.variables.hint')}</p>
-        <button type="button" className="btn btn-primary flex items-center gap-2 text-sm" onClick={() => setEditing('new')} data-testid="variable-add">
+        <button type="button" className="btn btn-secondary flex items-center gap-2 text-sm" onClick={() => setEditing('new')} data-testid="variable-add">
           <Plus aria-hidden className="h-4 w-4" />
           {t('dashboards.edit.variables.add')}
         </button>
       </div>
-      <div className="overflow-x-auto rounded-xl border border-slate-700 bg-slate-800">
+      <div className="card overflow-x-auto p-0!">
         <table className="w-full text-sm" data-list-bounded="" data-testid="variables-table">
           <caption className="sr-only">{t('dashboards.variables.label')}</caption>
           <thead className="text-slate-400">

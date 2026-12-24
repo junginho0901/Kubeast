@@ -1,0 +1,557 @@
+/* The console's parts, shaped after SEED Design's recipes (@seed-design/css 3.7.1, Apache-2.0: action-button, chip,
+   segmented-control, tabs, switchmark, checkmark, text-input, menu, menu-item, dialog, side-panel, help-bubble,
+   snackbar, callout, badge, list-item, progress-circle). Colours are the mode's --ui-* variables (ui-theme.css), so
+   one rule serves every mode; sizes are spacing steps, so they follow --spacing. A screen takes these classes and
+   writes no colour or radius of its own. */
+
+@layer components {
+  /* ── buttons: .btn with one tone; .btn-small, .btn-large; .btn-icon for an icon alone ── */
+  .btn-danger {
+    @apply bg-red-600 hover:bg-red-700 text-white;
+  }
+  /* the pair of a neutral button where the action removes something: a pale red, not the filled danger */
+  .btn.btn-weak-danger {
+    @apply bg-red-950/20 hover:bg-red-950/40 text-red-200;
+  }
+  .btn-ghost {
+    background-color: transparent;
+    color: var(--ui-fg);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background-color: var(--ui-weak);
+  }
+  .btn-small {
+    @apply h-8 px-3 text-xs;
+  }
+  .btn-large {
+    @apply h-12 px-5 text-base rounded-xl;
+  }
+  .btn-icon {
+    @apply inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg disabled:opacity-50;
+  }
+  /* a filled icon button (.btn-primary, .btn-danger) keeps its own ground and words */
+  .btn-icon:where(:not(.btn-primary, .btn-danger)) {
+    color: var(--ui-fg-muted);
+  }
+  .btn-icon:where(:not(.btn-primary, .btn-danger)):hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--ui-weak);
+    color: var(--ui-fg);
+  }
+  .btn,
+  .btn-icon,
+  .chip,
+  .seg > * {
+    @apply focus-visible:outline-2 focus-visible:outline-offset-2;
+    outline-color: var(--ui-focus);
+  }
+
+  /* ── fields: text input, textarea, select trigger, search ── */
+  .field {
+    @apply rounded-lg border px-3 text-sm font-normal disabled:opacity-50;
+    background-color: var(--ui-layer);
+    border-color: var(--ui-stroke);
+    color: var(--ui-fg);
+  }
+  input.field,
+  button.field {
+    @apply h-9;
+  }
+  textarea.field {
+    @apply py-2;
+  }
+  .field:focus-visible {
+    border-color: var(--ui-focus);
+    outline: 2px solid transparent;
+    box-shadow: inset 0 0 0 1px var(--ui-focus);
+  }
+  .field[aria-invalid='true'] {
+    border-color: var(--color-red-500);
+  }
+  select.field {
+    @apply h-9 pr-8;
+  }
+  /* a search field: <span class="search-field"><Search /><input type="search" class="field"></span> */
+  .search-field {
+    @apply relative flex items-center;
+  }
+  .search-field > svg {
+    @apply pointer-events-none absolute left-3 h-4 w-4;
+    color: var(--color-slate-400);
+  }
+  .search-field > .field {
+    @apply w-full pl-9;
+  }
+  .field-label {
+    @apply mb-1.5 block text-sm font-bold;
+    color: var(--ui-fg);
+  }
+
+  /* ── segmented control: a pill track, the chosen segment raised ── */
+  .seg {
+    @apply inline-flex flex-wrap items-center gap-1 rounded-full border p-1;
+    border-color: var(--ui-edge);
+    background-color: var(--ui-weak-alpha);
+  }
+  .seg > * {
+    @apply rounded-full px-3 py-1 text-sm font-medium;
+    color: var(--color-slate-400);
+  }
+  .seg > :is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [data-on='true'], .is-on) {
+    background-color: var(--ui-seg-on);
+    color: var(--ui-fg);
+    font-weight: 700;
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+  }
+
+  /* ── underline tabs ── */
+  .tabs {
+    @apply flex items-end gap-1 overflow-x-auto;
+    box-shadow: inset 0 -1px var(--ui-stroke-muted);
+  }
+  .tabs > * {
+    @apply shrink-0 border-b-2 border-transparent px-2.5 py-2 text-sm font-bold;
+    color: var(--color-slate-400);
+  }
+  .tabs > :is([aria-selected='true'], [aria-pressed='true'], [aria-current='page'], [data-on='true'], .is-on) {
+    border-color: var(--ui-fg);
+    color: var(--ui-fg);
+  }
+
+  /* ── chips: filters; the chosen one is solid neutral ── */
+  .chip {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium disabled:opacity-50;
+    background-color: var(--ui-layer);
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+    color: var(--ui-fg);
+  }
+  .chip:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [data-on='true'], .is-on) {
+    background-color: var(--ui-solid);
+    box-shadow: none;
+    color: var(--ui-inverted);
+    font-weight: 700;
+  }
+
+  .chip-small {
+    @apply h-7 px-2.5 text-xs;
+  }
+  /* a chip standing for several: some of them on */
+  .chip[data-some='true'] {
+    box-shadow: inset 0 0 0 1px var(--ui-solid);
+  }
+
+  /* ── switch: <button role="switch" aria-checked class="switch"> with one <span> thumb ── */
+  .switch {
+    @apply relative inline-flex h-5 w-9 shrink-0 items-center rounded-full p-0.5 disabled:opacity-50;
+    background-color: var(--color-slate-500);
+    box-shadow: inset 0 0 0 1px var(--ui-edge);
+  }
+  .switch > span {
+    @apply h-4 w-4 rounded-full bg-white transition-transform motion-reduce:transition-none;
+  }
+  .switch[aria-checked='true'],
+  [aria-checked='true'] > .switch {
+    background-color: var(--acc-switch, var(--ui-brand));
+  }
+  .switch[aria-checked='true'] > span,
+  [aria-checked='true'] > .switch > span {
+    @apply translate-x-4;
+    background-color: var(--ui-on-brand);
+  }
+
+  /* ── badges: .badge with .badge-success/warning/error/info/neutral ── */
+  .badge {
+    @apply rounded-md font-bold;
+  }
+  .badge-neutral {
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+  }
+
+  /* ── menus and popups ── */
+  .menu {
+    @apply rounded-2xl border p-1.5 shadow-xl;
+    background-color: var(--ui-floating);
+    border-color: var(--ui-stroke-muted);
+    color: var(--ui-fg);
+  }
+  .menu-item {
+    @apply flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm disabled:opacity-50;
+  }
+  .menu-item:is(:hover, :focus-visible, [data-highlighted='true']):not(:disabled, [aria-disabled='true']) {
+    background-color: var(--ui-floating-pressed);
+  }
+  .menu-item:is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current='true']) {
+    font-weight: 700;
+  }
+  .menu-item:is([aria-pressed='true'], [aria-current='true']) {
+    background-color: var(--ui-weak);
+  }
+  .menu-item-danger {
+    @apply text-red-400;
+  }
+  .menu-label {
+    @apply px-3 py-1.5 text-xs font-medium;
+    color: var(--color-slate-400);
+  }
+  .menu-divider {
+    @apply my-1.5 h-px;
+    background-color: var(--ui-stroke-muted);
+  }
+
+  /* ── dialog and side panel ── */
+  .dialog {
+    @apply rounded-2xl border shadow-2xl;
+    background-color: var(--ui-floating);
+    border-color: var(--ui-card-border);
+    color: var(--ui-fg);
+  }
+  .dialog-header {
+    @apply flex shrink-0 items-start justify-between gap-4 px-6 pt-6 pb-4;
+  }
+  .dialog-title {
+    @apply text-xl font-bold [overflow-wrap:anywhere];
+  }
+  .dialog-description {
+    @apply mt-1.5 text-sm [overflow-wrap:anywhere];
+    color: var(--color-slate-400);
+  }
+  .dialog-body {
+    @apply min-w-0 px-6 pb-1;
+  }
+  .dialog-footer {
+    @apply flex shrink-0 flex-wrap items-center justify-end gap-2 px-6 pt-4 pb-6;
+  }
+  .side-panel {
+    @apply border-l shadow-2xl;
+    background-color: var(--ui-floating);
+    border-color: var(--ui-stroke-muted);
+    color: var(--ui-fg);
+  }
+
+  /* ── a chart's readout: the floating ground, since it carries series colours and muted words ── */
+  .hovercard {
+    @apply rounded-xl border px-2.5 py-1.5 text-xs shadow-lg;
+    background-color: var(--ui-floating);
+    border-color: var(--ui-stroke-muted);
+    color: var(--ui-fg);
+  }
+
+  /* ── tooltip and toast: the solid neutral ground ── */
+  .tooltip {
+    @apply rounded-lg px-2.5 py-1.5 text-xs shadow-lg;
+    background-color: var(--ui-solid);
+    color: var(--ui-inverted);
+  }
+  .snackbar {
+    @apply flex min-h-11 items-center gap-2.5 rounded-lg px-4 py-2.5 text-sm shadow-xl;
+    background-color: var(--ui-solid);
+    color: var(--ui-inverted);
+  }
+
+  /* ── callout: a tinted box without a line; the tone is a state, never the accent ── */
+  .callout {
+    @apply flex items-start gap-3 rounded-xl border p-3.5 text-sm;
+    border-color: var(--ui-edge);
+    background-color: var(--ui-weak);
+    color: var(--ui-fg);
+  }
+  /* a callout with no tone is the colour of the page ground: outside high contrast it takes a line to be seen */
+  :root:not([data-color-mode='hc']) .callout:not(.callout-info, .callout-positive, .callout-warning, .callout-critical, [class*='bg-']) {
+    border-color: var(--ui-stroke-muted);
+  }
+  /* information to notice (a report of the past is open): the info tint and its line */
+  .callout-info {
+    @apply bg-primary-500/10 text-primary-200 border-primary-400;
+  }
+  .callout-positive {
+    @apply bg-green-500/10 text-green-300;
+  }
+  .callout-warning {
+    @apply bg-yellow-500/10 text-yellow-300;
+  }
+  .callout-critical {
+    @apply bg-red-500/10 text-red-300;
+  }
+
+  /* ── list row ── */
+  /* rows parted by a line are square, or the line curls at its ends */
+  .divide-y > .list-row {
+    border-radius: 0;
+  }
+  .list-row {
+    @apply flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm;
+  }
+  button.list-row:hover:not(:disabled, [aria-disabled='true']),
+  a.list-row:hover:not([aria-disabled='true']),
+  .list-row:is([aria-pressed='true'], [aria-current='true']) {
+    background-color: var(--ui-btn-ground, var(--ui-weak));
+  }
+  .list-row:is([aria-pressed='true'], [aria-current='true']) {
+    font-weight: 700;
+  }
+
+  /* ── summary number that is not pressed (StatCards' cell) ── */
+  .stat {
+    @apply rounded-xl px-4 py-2.5;
+    background-color: var(--ui-layer);
+    box-shadow: inset 0 0 0 1px var(--ui-edge);
+  }
+  .stat-label {
+    @apply block text-xs leading-4;
+    color: var(--color-slate-400);
+  }
+  .stat-value {
+    @apply mt-1 block text-xl font-bold tabular-nums;
+    color: var(--ui-fg);
+  }
+
+  /* ── a section box inside a card, a window or a side panel; the screen gives the padding ── */
+  .box {
+    @apply rounded-xl border;
+    border-color: var(--ui-edge);
+    background-color: var(--ui-weak-alpha);
+  }
+
+  /* ── a pressable card; the screen gives the padding ── */
+  .tile {
+    @apply rounded-xl border text-left;
+    background-color: var(--ui-layer);
+    border-color: var(--ui-edge);
+  }
+  .card .tile {
+    background-color: var(--ui-weak-alpha);
+  }
+  button.tile:hover:not(:disabled, [aria-disabled='true']),
+  .tile:is(a):hover:not([aria-disabled='true']) {
+    background-color: var(--ui-weak);
+  }
+  .tile:is([data-on='true'], [aria-pressed='true']),
+  button.tile[aria-pressed='true'] {
+    border-color: var(--ui-solid);
+    box-shadow: inset 0 0 0 1px var(--ui-solid);
+    background-color: var(--ui-weak-pressed);
+  }
+
+  /* ── a card-shaped choice (a picture tile, a suggestion): .card with less room ── */
+  .choice-card {
+    @apply rounded-xl border p-3 text-left;
+    background-color: var(--ui-layer);
+    border-color: var(--ui-stroke-muted);
+  }
+  .choice-card:hover:not(:disabled, [aria-disabled='true']) {
+    background-color: var(--ui-weak);
+  }
+  .choice-card:is([aria-pressed='true'], [data-chosen='true']) {
+    border-color: var(--ui-fg);
+    box-shadow: inset 0 0 0 1px var(--ui-fg);
+    background-color: var(--ui-weak-pressed);
+  }
+  .choice-card:has(button:focus-visible),
+  :is(.choice-card, .tile):focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: 2px;
+  }
+
+  /* ── a button or anchor that reads as a text link ── */
+  .link-button {
+    @apply min-h-6 rounded-sm text-primary-400 underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50;
+    outline-color: var(--ui-focus);
+  }
+
+  .btn-secondary[aria-pressed='true'] {
+    box-shadow: inset 0 0 0 2px var(--ui-solid);
+  }
+  /* a value in a record (a label, a selector, an image): read, not pressed; long ones wrap */
+  .value-chip {
+    @apply inline-flex max-w-full items-center rounded-md px-2 py-0.5 text-xs whitespace-normal [overflow-wrap:anywhere];
+    background-color: var(--ui-weak-alpha);
+    color: var(--ui-fg);
+  }
+  :root[data-color-mode='hc'] .value-chip {
+    box-shadow: inset 0 0 0 1px var(--ui-stroke);
+  }
+
+  /* a small icon button (inside a field): still a 24px target */
+  .btn-icon.btn-small {
+    @apply h-[24px] w-[24px] px-0;
+  }
+
+  /* ── progress and loading ── */
+  .progress {
+    @apply h-1.5 overflow-hidden rounded-full;
+    background-color: var(--ui-weak);
+  }
+  /* the row under the pointer has the track's own grey */
+  :is(.list-row, .tile, .choice-card):is(:hover, [aria-pressed='true'], [aria-current='true']) .progress {
+    background-color: var(--ui-on-weak);
+  }
+  .progress > * {
+    @apply h-full rounded-full;
+    background-color: var(--color-primary-bright);
+  }
+
+  /* ── empty and error states ── */
+  .state {
+    @apply flex flex-col items-center justify-center gap-2 px-4 py-10 text-center text-sm;
+    color: var(--color-slate-400);
+  }
+  .state-title {
+    @apply text-base font-bold;
+    color: var(--ui-fg);
+  }
+  .state-error {
+    @apply text-red-400;
+  }
+
+  /* ── disclosure, editor and terminal frames ── */
+  .disclosure {
+    @apply rounded-xl border;
+    border-color: var(--ui-stroke-muted);
+  }
+  .disclosure > summary {
+    @apply cursor-pointer rounded-xl px-3 py-2.5 text-sm font-bold;
+  }
+  .editor-frame,
+  .terminal-frame {
+    @apply overflow-hidden rounded-xl border;
+    border-color: var(--ui-stroke-muted);
+  }
+}
+
+/* ── loading: every spinning icon reads as SEED's progress circle, a track with a quarter arc in the text colour.
+   Forced colours drop backgrounds, so there the icon stays. ── */
+@media not (forced-colors: active) {
+  svg.animate-spin {
+    border-radius: 9999px;
+    background: conic-gradient(color-mix(in srgb, currentColor 22%, transparent) 0 75%, currentColor 0);
+    mask: radial-gradient(closest-side, transparent 62%, #000 64% 88%, transparent 90%);
+  }
+  svg.animate-spin > * {
+    visibility: hidden;
+  }
+}
+
+/* ── Monaco: the editor's grounds and popups are the mode's; the syntax colours stay Monaco's ── */
+:root .monaco-editor,
+:root .monaco-diff-editor,
+:root .monaco-component {
+  --vscode-editor-background: var(--ui-layer);
+  --vscode-editorGutter-background: var(--ui-layer);
+  --vscode-editorStickyScroll-background: var(--ui-layer);
+  --vscode-editor-foreground: var(--ui-fg);
+  --vscode-editorLineNumber-foreground: var(--color-slate-500);
+  --vscode-editorLineNumber-activeForeground: var(--ui-fg);
+  --vscode-editorCursor-foreground: var(--ui-focus);
+  --vscode-focusBorder: var(--ui-focus);
+  --vscode-editorWidget-background: var(--ui-floating);
+  --vscode-editorWidget-border: var(--ui-stroke-muted);
+  --vscode-editorSuggestWidget-background: var(--ui-floating);
+  --vscode-editorSuggestWidget-border: var(--ui-stroke-muted);
+  --vscode-editorSuggestWidget-selectedBackground: var(--ui-floating-pressed);
+  /* the chosen row's words: Monaco's base themes keep them white for a blue row */
+  --vscode-editorSuggestWidget-selectedForeground: var(--ui-fg);
+  --vscode-editorSuggestWidget-selectedIconForeground: var(--ui-fg);
+  --vscode-editorSuggestWidget-focusHighlightForeground: var(--color-primary-400);
+  --vscode-editorHoverWidget-background: var(--ui-floating);
+  --vscode-editorHoverWidget-border: var(--ui-stroke-muted);
+}
+/* a query field's editor lets the field's ground and its placeholder, drawn behind it, show through */
+:root .field .monaco-editor {
+  --vscode-editor-background: transparent;
+  --vscode-editorGutter-background: transparent;
+}
+
+/* unlayered: the theme's secondary-button edge is unlayered too */
+/* a pressed toggle that is not a segment, tab, chip, row or card (those have their own look): the solid ground with
+   inverted words, in every mode. The repeated :root outweighs the theme's secondary-button rules. */
+:root:root:root:root:root:root :is(.btn-secondary, .btn.seed-secondary, .btn-row, .btn-icon:not(:has(.switch), [class*='aria-pressed:text-']), .badge button):is([aria-pressed='true'], [data-on='true']) {
+  background-color: var(--ui-solid);
+  border-color: transparent;
+  color: var(--ui-inverted);
+  box-shadow: none;
+}
+:root:root:root:root:root:root[data-color-mode='hc'] :is(.btn-secondary, .btn.seed-secondary, .btn-row, .btn-icon:not(:has(.switch)), .badge button, .menu-item, .list-row, .chip, .seed-chip):is([aria-pressed='true'], [data-on='true']) {
+  box-shadow: inset 0 0 0 3px var(--color-primary-400);
+}
+/* a pressed word that picks a value (a panel's row or legend name, a log line's context) */
+:root:root:root :is(.link-button, [data-testid='table-row-select'], [data-testid='piechart-select'], [data-testid='barchart-select'])[aria-pressed='true'] {
+  color: var(--ui-fg);
+  font-weight: 700;
+  text-decoration: underline 2px;
+}
+
+/* ── markdown code box: an edge, since its ground can be the window's own white ── */
+:root .prose pre:not(.callout) {
+  box-shadow: inset 0 0 0 1px var(--ui-stroke);
+}
+
+/* ── disclosure: one chevron for every summary that draws no icon of its own, chat tool lines included ── */
+summary:not(.list-none, .md-summary) {
+  list-style: none;
+  cursor: pointer;
+}
+summary:not(.list-none, .md-summary)::-webkit-details-marker {
+  display: none;
+}
+:root summary:not(.list-none, .md-summary)::before,
+:root .prose .md-summary::before {
+  content: '';
+  display: inline-block;
+  flex-shrink: 0;
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: 0.375rem;
+  vertical-align: -0.125rem;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 18 6-6-6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+:root details[open] > summary:not(.list-none, .md-summary)::before {
+  transform: rotate(90deg);
+}
+/* the flex line drops the space between the tool's mark and its name */
+:root .prose .md-summary {
+  gap: 0.375rem;
+}
+:root .prose .md-summary::before {
+  margin-right: 0;
+}
+@media (forced-colors: active) {
+  :root summary:not(.list-none, .md-summary)::before,
+  :root .prose .md-summary::before {
+    background-color: CanvasText;
+  }
+}
+
+/* forced colours (Windows contrast themes) drop fills and box shadows: the native checkbox and radio come back, a switch
+   and a filled button take a line, and the chosen segment, tab or chip takes the system's highlight */
+@media (forced-colors: active) {
+  :root input[type='checkbox']:not([role='switch']):not(.sr-only):not(.hidden),
+  :root input[type='radio']:not(.sr-only):not(.hidden),
+  :root input[type='radio']:checked:not(.sr-only):not(.hidden) {
+    appearance: auto;
+    border: 0;
+  }
+  :root .switch {
+    border: 1px solid ButtonText;
+    padding: 1px;
+  }
+  :root .switch > span {
+    background-color: ButtonText;
+  }
+  :root :is(.switch[aria-checked='true'], [aria-checked='true'] > .switch) {
+    forced-color-adjust: none;
+    border-color: Highlight;
+    background-color: Highlight;
+  }
+  :root :is(.switch[aria-checked='true'], [aria-checked='true'] > .switch) > span {
+    background-color: HighlightText;
+  }
+  :root :is(.btn, .btn-primary, .btn-row, .btn-row-danger, .chip, .seed-chip, button.bg-primary-600):not(:focus-visible) {
+    outline: 1px solid ButtonText;
+    outline-offset: -1px;
+  }
+  :root :is(.seg > *, .seed-segmented > button, .tabs > *, .chip, .seed-chip, .btn-row, .btn-secondary, .btn-icon, .tile):is([aria-selected='true'], [aria-checked='true'], [aria-pressed='true'], [aria-current='page'], [data-on='true'], .is-on) {
+    forced-color-adjust: none;
+    background-color: Highlight !important;
+    color: HighlightText !important;
+  }
+}

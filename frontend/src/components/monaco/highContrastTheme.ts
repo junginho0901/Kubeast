@@ -28,6 +28,11 @@ export const HC_COLOURS: Record<string, string> = {
   'editorLineNumber.activeForeground': '#ffffff',
   'editorCursor.foreground': '#ffffff',
   'editor.selectionBackground': '#264f78',
+  'editor.selectionForeground': '#ffffff',
+  // hc-black draws focus and the active line of its lists in orange: they take the console's blue
+  focusBorder: '#8fd0ff',
+  contrastActiveBorder: '#8fd0ff',
+  'editorHoverWidget.highlightForeground': '#8fd0ff',
 }
 
 /** The theme a CodeEditor draws with: the dark one it is given becomes Monaco's light one in light and this file's in High contrast. */

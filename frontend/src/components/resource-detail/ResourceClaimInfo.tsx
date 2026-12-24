@@ -126,7 +126,7 @@ export default function ResourceClaimInfo({ name, namespace, rawJson }: Props) {
       {reservedForList.length > 0 && (
         <InfoSection title="Reserved for">
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[400px]">
+            <table className="w-full text-xs table-fixed min-w-[458px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-1 w-[35%]">Name</Th>

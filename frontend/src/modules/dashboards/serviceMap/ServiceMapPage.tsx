@@ -67,7 +67,7 @@ export default function ServiceMapPage() {
     data: { screen: 'service-map', cluster, namespace, range, state, ...(readFailed ? { reason: readFailed.reason } : {}), ...namespacesFailed, ...(viewer ? { viewer } : {}) },
   }, [cluster, namespace, range, state, failedNote, viewer])
   return (
-    <div className="flex flex-col gap-4 p-6" data-testid="service-map-page">
+    <div className="flex flex-col gap-4" data-testid="service-map-page">
       <div className="page-head items-center">
         <div>
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
@@ -77,7 +77,7 @@ export default function ServiceMapPage() {
           <p className="mt-1 text-sm text-slate-400">{t('dashboards.serviceMap.about')}</p>
         </div>
         {askable && (
-          <button type="button" className="btn-row" onClick={reread} disabled={read.isFetching} data-testid="service-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>
+          <button type="button" className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50" onClick={reread} disabled={read.isFetching} data-testid="service-map-refresh"><RefreshCw size={14} aria-hidden /> {t('dashboards.serviceMap.refresh')}</button>
         )}
       </div>
       <div className="flex flex-wrap items-center gap-3 text-sm">
@@ -101,7 +101,7 @@ export default function ServiceMapPage() {
           <span>{t('dashboards.serviceMap.range')}</span>
           <CustomDropdown
             size="sm"
-            className="w-32"
+            className="w-[9rem]"
             value={range}
             onChange={(v) => set('range', v === '1h' ? '' : v)}
             options={SERVICE_MAP_RANGES.map((r) => ({ value: r, label: t(`dashboards.serviceMap.ranges.${r}`) }))}

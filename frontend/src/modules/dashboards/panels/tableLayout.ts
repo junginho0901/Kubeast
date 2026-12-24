@@ -126,14 +126,18 @@ export const pageFitsHeight = (panel: Panel): boolean => {
   return ((o.footer ?? {}) as { enablePagination?: unknown }).enablePagination === true && !(typeof o.pageSize === 'number' && o.pageSize > 0)
 }
 
-const ROW_PX: Record<CellHeight, number> = { sm: 28, md: 36, lg: 44 }
+// a row as drawn at the console's spacing: the cell padding, one line of text-xs and the border
+const ROW_PX: Record<CellHeight, number> = { sm: 25, md: 32, lg: 39 }
 
 /** Rows that fit a body of `bodyPx` pixels (the header, the footer and the pager already taken off by the caller); at least one. */
 export const fitPageSize = (bodyPx: number, height: CellHeight): number => Math.max(1, Math.floor(bodyPx / ROW_PX[height]))
 
 /** The pixels a header row, a footer line and the pager take from the table's height when the page size is fitted to it. */
-export const FIT_HEADER_PX = 32
-export const FIT_FOOTER_PX = 28
+export const FIT_HEADER_PX = 28
+export const FIT_COUNT_LINE_PX = 24
+
+/** The footer's height: a calculation's line is as tall as a row, the count of rows is one short line. */
+export const fitFooterPx = (calcs: number, countRows: boolean, height: CellHeight): number => calcs * ROW_PX[height] + (countRows ? FIT_COUNT_LINE_PX : 0)
 export const FIT_PAGER_PX = 28
 
 /** custom.inspect (the panel's, or a column's own override): cells have a button that shows the whole value. */

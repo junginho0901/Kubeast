@@ -351,7 +351,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     <section
       ref={nearRef}
       {...(headless ? { 'aria-label': name } : { 'aria-labelledby': titleId })}
-      className={`group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border ${(panel.ext ?? {}).transparent === true ? 'border-transparent bg-transparent' : 'border-hairline bg-slate-800'}${dim ? ' opacity-40 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none' : ''}`}
+      className={`group/panel relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border ${(panel.ext ?? {}).transparent === true ? 'border-transparent bg-transparent' : 'border-(--ui-card-border) bg-slate-800'}${dim ? ' opacity-40 transition-opacity hover:opacity-100 focus-within:opacity-100 motion-reduce:transition-none' : ''}`}
       data-alarm={alarmOnly ? alarm : undefined}
       data-transparent={(panel.ext ?? {}).transparent === true ? 'true' : undefined}
       data-testid="dashboard-panel"
@@ -359,7 +359,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
       data-kind={panel.kind}
     >
       <header className={headless ? 'absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-slate-800/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100' : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
-        <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-medium text-ink'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
+        <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-ink'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
         {description && !subtitle && <span className="shrink-0 text-slate-400" title={description} data-testid="panel-description-icon"><Info aria-hidden className="h-3.5 w-3.5" /></span>}
         <span className="flex-1" />
         {panel.libraryPanel && (
@@ -497,20 +497,20 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
         {tone === 'failed' && <CircleAlert aria-hidden className="mt-0.5 h-3.5 w-3.5 shrink-0" />}
         {text}
       </p>
-      {(retry || onQueries) && (
-        <div className="flex flex-wrap justify-center gap-2">
+      {(retry || onQueries || foot) && (
+        <div className="flex flex-wrap items-start justify-center gap-2 [&>[data-testid=panel-empty-why]]:-order-1 [&>[data-testid=panel-empty-why]]:w-full [&>p]:w-full">
           {retry && read.retry && <button type="button" className="btn-row" disabled={left > 0} onClick={read.retry} data-testid="panel-retry">{left > 0 ? t('dashboards.issue.retryIn', { seconds: left }) : t('dashboards.issue.retry')}</button>}
           {onQueries && <button type="button" className="btn-row" onClick={onQueries} data-testid="panel-notice-queries">{t('dashboards.panel.showQueries')}</button>}
+          {foot}
         </div>
       )}
-      {foot}
     </div>
   )
   // the status the server answered with and the queries sent, folded under an error (nothing of the answer's body)
   const status = statusOf(read.error)
   const errorDetail = sentQueries.length > 0 || status !== undefined ? (
-    <details className="w-full text-center text-xs text-slate-400" data-testid="panel-error-detail">
-      <summary className="cursor-pointer">{t('dashboards.panel.errorDetail')}</summary>
+    <details className="disclosure w-full text-center text-xs text-slate-400" data-testid="panel-error-detail">
+      <summary className="min-h-8 py-1.5">{t('dashboards.panel.errorDetail')}</summary>
       {status !== undefined && <p data-testid="panel-error-status">{t('dashboards.panel.errorStatus', { status })}</p>}
       {sentQueries.map((q) => <p key={q.refId} className="font-mono [overflow-wrap:anywhere]" data-testid="panel-error-query">{q.refId}: {q.expr}</p>)}
     </details>

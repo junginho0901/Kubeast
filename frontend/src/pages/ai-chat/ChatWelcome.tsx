@@ -5,6 +5,7 @@
 
 import { Component } from 'react'
 import ParticleWaveLoader from '@/components/ParticleWaveLoader'
+import BrandIcon from '@/components/BrandIcon'
 
 function hasWebGL2(): boolean {
   if (typeof document === 'undefined') return false
@@ -29,7 +30,7 @@ class WelcomeParticles extends Component<Record<string, never>, { available: boo
     if (!this.state.available) {
       return (
         <div className="w-[clamp(220px,24vh,360px)] h-[clamp(220px,24vh,360px)] flex items-center justify-center" aria-hidden="true">
-          <img src="/icon.svg" alt="" className="h-16 w-16" />
+          <BrandIcon className="h-16 w-16" />
         </div>
       )
     }
@@ -63,7 +64,7 @@ export function ChatWelcome({ emptyTitle, emptySubtitle, questions, onSelectQues
             <button
               key={idx}
               onClick={() => onSelectQuestion(question)}
-              className="px-4 py-3 text-left text-sm bg-slate-800 border border-slate-700 hover:border-slate-500 hover:bg-slate-700/50 text-slate-300 rounded-lg transition-colors"
+              className="btn btn-secondary h-auto whitespace-normal py-3 text-left"
             >
               {question}
             </button>

@@ -91,35 +91,35 @@ export default function SessionRecordings() {
   if (hasRows && !rowsIn) setRowsIn(true)
 
   const statusClass: Record<string, string> = {
-    recording: 'bg-primary-900/40 text-primary-300 border-primary-800/60',
-    uploading: 'bg-amber-900/40 text-amber-300 border-amber-800/60',
-    uploaded: 'bg-emerald-900/40 text-emerald-300 border-emerald-800/60',
-    interrupted: 'bg-red-900/40 text-red-300 border-red-800/60',
+    recording: 'badge-info',
+    uploading: 'badge-warning',
+    uploaded: 'badge-success',
+    interrupted: 'badge-error',
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-slate-700/50 rounded-lg">
+          <div className="callout p-2 block">
             <Film className="w-6 h-6 text-slate-400" />
           </div>
           <div>
             <h1 className="text-3xl font-semibold text-ink">{tr('recordings.title', 'Session Recordings')}</h1>
-            <p className="text-slate-400">{tr('recordings.subtitle', 'What users saw in pod exec and node shell terminals. Opening a recording is audited.')}</p>
+            <p className="mt-1 text-sm text-slate-400">{tr('recordings.subtitle', 'What users saw in pod exec and node shell terminals. Opening a recording is audited.')}</p>
           </div>
         </div>
         <button
           type="button"
           onClick={() => refetch()}
-          className="btn btn-primary flex items-center gap-2"
+          className="btn btn-primary seed-secondary flex items-center gap-2"
         >
           <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin' : ''}`} /> {tr('recordings.refresh', 'Refresh')}
         </button>
       </div>
 
       {config && !config.enabled && (
-        <div className="shrink-0 rounded-lg border border-amber-800/60 bg-amber-900/20 px-3 py-2 text-sm text-amber-200" data-testid="recordings-disabled">
+        <div className="callout callout-warning shrink-0 block" data-testid="recordings-disabled">
           {tr('recordings.disabled', 'Session recording is off on this installation (sessionRecording.enabled). Earlier recordings stay listed.')}
         </div>
       )}
@@ -128,12 +128,12 @@ export default function SessionRecordings() {
       <div ref={containerRef} data-list-tall-head="" className="card flex-1 min-h-0 flex flex-col">
         <div className="flex flex-wrap items-end gap-3 mb-4 shrink-0">
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('recordings.filter.user', 'User')}</label>
+            <label className="field-label">{tr('recordings.filter.user', 'User')}</label>
             <input
               value={user}
               onChange={(e) => setUser(e.target.value)}
               placeholder="user@example.com"
-              className="w-60 h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+              className="field w-60 h-9"
             />
           </div>
           <div className="w-44">
@@ -156,7 +156,7 @@ export default function SessionRecordings() {
               setApplied({ user: user.trim(), kind })
               setFirstRow(0)
             }}
-            className="h-10 rounded-lg bg-primary-600 px-3 text-sm font-medium text-white hover:bg-primary-700"
+            className="btn btn-primary h-9 py-0"
           >
             {tr('recordings.filter.apply', 'Search')}
           </button>
@@ -183,7 +183,7 @@ export default function SessionRecordings() {
                 <TableEmptyRow colSpan={COLUMNS} resource="recordings" error={listError} onRetry={() => void refetch()} className="px-3 py-6 text-center text-slate-400" />
               ) : (
                 rows.map((r, idx) => (
-                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-slate-700" data-testid={`recording-row-${r.id}`}>
+                  <tr key={r.id} ref={idx === 0 ? firstRowRef : undefined} className="border-t border-hairline" data-testid={`recording-row-${r.id}`}>
                     <td className="px-3 py-2 text-slate-300 whitespace-nowrap" title={utcTitle(r.started_at)}>{formatWhen(r.started_at)}</td>
                     <td className="px-3 py-2 text-slate-200"><span className="block max-w-[200px] truncate" title={r.user_email || undefined}>{r.user_email || '-'}</span></td>
                     <td className="px-3 py-2 text-slate-300">{recordingKindLabel(r.kind, tr)}</td>
@@ -200,7 +200,7 @@ export default function SessionRecordings() {
                     </td>
                     <td className="px-3 py-2">
                       <span
-                        className={`inline-block whitespace-nowrap rounded-sm border px-2 py-0.5 text-xs ${statusClass[r.status] ?? ''}`}
+                        className={`badge ${statusClass[r.status] ?? ''}`}
                         title={
                           r.status === 'interrupted'
                             ? r.parts === 0

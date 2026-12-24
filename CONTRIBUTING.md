@@ -55,7 +55,7 @@ Run the Playwright e2e suite on the local kind dev cluster. CI doesn't run it. F
 - Coordinate work that only one pod may do through the database. Use an advisory lock or `FOR UPDATE SKIP LOCKED`. Process memory can't coordinate replicas. Document what each pod keeps in both languages in [docs/high-availability.md](docs/high-availability.md).
 - If a feature reads something new from a managed cluster, update the English and Korean versions of [docs/cluster-requirements.md](docs/cluster-requirements.md).
 - Add any new values path that changes the default render to `helm/kubeast/templates/checks/upgrade-values.yaml`. For a removed path, list its replacement in `helm/kubeast/templates/checks/removed-values.yaml`.
-- Give screen text English and Korean keys in `frontend/src/i18n`. Follow [DESIGN.md](DESIGN.md) for colours, type and shapes in all four colour modes. When you change screen text, run `scripts/e2e-specs-for-strings.py` to find tests that assert the old wording.
+- Give screen text English and Korean keys in `frontend/src/i18n`. Follow [DESIGN.md](DESIGN.md) for colours, type and shapes in all eight colour mode values. When you change screen text, run `scripts/e2e-specs-for-strings.py` to find tests that assert the old wording.
 - Format Go code with `gofmt`. The frontend must pass `tsc` and eslint without warnings.
 
 ## Commit messages

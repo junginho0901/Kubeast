@@ -31,7 +31,7 @@ export default function AdminAIModels() {
 
   return (
     // page-scrolls: with a model's edit form open the page is longer than the screen, and its Update ends the page
-    <div className="page-scrolls min-w-0 space-y-6">
+    <div className="page-scrolls min-w-0 space-y-6 pb-20">
       {/* header */}
       <div className="page-head items-center">
         <div className="min-w-0">
@@ -93,7 +93,7 @@ export default function AdminAIModels() {
           <Loader2 className="h-6 w-6 animate-spin text-slate-500" />
         </div>
       ) : !configs?.length && !isCreating ? (
-        <div className="text-center py-12 text-sm text-slate-500">
+        <div className="state">
           {tr('admin.aiModels.empty', "No models registered. Until one is added, the AI runs on the chart's ai.* values if they name a key or an address, and otherwise says no model is set up.")}
         </div>
       ) : (

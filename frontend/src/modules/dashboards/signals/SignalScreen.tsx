@@ -42,8 +42,8 @@ function NoSource({ screen }: { screen: Screen }) {
   const { t } = useTranslation()
   useAIContext({ source: 'base', summary: `${screen} · nothing to read on this cluster`, data: { screen, state: 'no_source' } }, [screen])
   return (
-    <div className="mx-auto max-w-[1800px] p-6">
-      <p className="text-sm text-slate-400" data-testid="signal-off">{t(`dashboards.signal.${screen}Off`)}</p>
+    <div className="mx-auto max-w-[1800px]">
+      <p className="state" data-testid="signal-off">{t(`dashboards.signal.${screen}Off`)}</p>
     </div>
   )
 }
@@ -54,8 +54,8 @@ function SourcesFailed({ screen, error }: { screen: Screen; error: unknown }) {
   const reason = failureText(error)
   useAIContext({ source: 'base', summary: `${screen} · the cluster's sources could not be read: ${reason}`, data: { screen, state: 'sources_failed', ...failureFields('sources', error) } }, [screen, error, reason])
   return (
-    <div className="mx-auto max-w-[1800px] p-6">
-      <p role="alert" className="text-sm text-notice-text-failed" data-testid="signal-sources-failed">{t('dashboards.signal.sourcesFailed', { reason })}</p>
+    <div className="mx-auto max-w-[1800px]">
+      <p role="alert" className="state state-error" data-testid="signal-sources-failed">{t('dashboards.signal.sourcesFailed', { reason })}</p>
     </div>
   )
 }

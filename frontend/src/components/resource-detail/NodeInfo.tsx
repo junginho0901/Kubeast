@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { isMetricsUnavailableError } from '@/services/api'
 import { failureText } from '@/utils/failureText'
-import { InfoSection, InfoRow, KeyValueTags, UsageCard, EventsSection, SummaryBadge, SummaryText, Th, NoneText, Tx, ObjectUnreadable } from './DetailCommon'
+import { InfoSection, InfoRow, KeyValueTags, UsageCard, EventsSection, SummaryBadge, SummaryText, Th, NoneText, Tx, ObjectUnreadable, InfoGrid } from './DetailCommon'
 import { fmtRel, fmtTs } from './detailFormat'
 import { usePagination } from './usePagination'
 import { DescribeFailure } from './DescribeFailure'
@@ -99,7 +99,7 @@ export default function NodeInfo({ name }: Props) {
 
       {/* System Info */}
       <InfoSection title={tr('nodes.detail.system', 'System info')}>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-slate-200 break-words">
+        <InfoGrid>
           {([
             [tr('nodes.detail.systemOs', 'OS'), nodeDescribe.system_info?.operating_system],
             [tr('nodes.detail.systemArch', 'Arch'), nodeDescribe.system_info?.architecture],
@@ -112,9 +112,9 @@ export default function NodeInfo({ name }: Props) {
             [tr('nodes.detail.systemUuid', 'System UUID'), nodeDescribe.system_info?.system_uuid],
             [tr('nodes.detail.systemRoles', 'Roles'), nodeRoles.length > 0 ? nodeRoles.join(', ') : 'worker'],
           ] as [string, string | null | undefined][]).map(([label, val]) => (
-            <div key={label}>{label}: {val || '-'}</div>
+            <InfoRow key={label} label={label} value={val || '-'} asIs />
           ))}
-        </div>
+        </InfoGrid>
       </InfoSection>
 
       {/* Capacity */}
@@ -347,7 +347,7 @@ function NodeVolumes({ volumesAttached, volumesInUse }: { volumesAttached: any; 
             <div className="text-xs font-semibold text-slate-300 mb-1"><Tx text="In use ({{n}})" values={{ n: inUse.length }} /></div>
             <div className="flex flex-wrap gap-1">
               {inUse.map((vi: string, i: number) => (
-                <span key={i} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-100 font-mono break-all">
+                <span key={i} data-detail-chip="" className="value-chip font-mono break-all">
                   {vi}
                 </span>
               ))}

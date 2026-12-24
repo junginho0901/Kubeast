@@ -141,11 +141,11 @@ export default function Namespaces() {
   })
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('namespaces.title', 'Namespaces')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('namespaces.subtitle', 'Review all namespaces in the cluster and manage resources')}
           </p>
         </div>
@@ -164,7 +164,7 @@ export default function Namespaces() {
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('namespaces.refresh', 'Refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('namespaces.refresh', 'Refresh')}
@@ -175,21 +175,21 @@ export default function Namespaces() {
       <RefreshFailure failure={refreshFailure} />
 
       <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
         <input
           type="text"
           placeholder={tr('namespaces.searchPlaceholder', 'Search namespaces...')}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="h-10 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field w-full pl-10 pr-4"
         />
       </div>
 
-      <div className="grid grid-cols-3 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        {summaryCards.map(([label, value, boxClass, labelClass]) => (
-          <div key={label} className={`border-l first:border-l-0 px-4 py-2.5 ${boxClass}`}>
-            <p className={`text-xs leading-4 whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelClass : 'text-slate-400'}`}>{label}</p>
-            <p className="mt-1 text-lg font-medium tabular-nums text-ink">{value}</p>
+      <div className="grid grid-cols-3 gap-3 shrink-0">
+        {summaryCards.map(([label, value, , labelClass]) => (
+          <div key={label} className="stat">
+            <p className={`stat-label whitespace-nowrap ${typeof value === 'number' && value > 0 ? labelClass : 'text-slate-400'}`}>{label}</p>
+            <p className="stat-value">{value}</p>
           </div>
         ))}
       </div>

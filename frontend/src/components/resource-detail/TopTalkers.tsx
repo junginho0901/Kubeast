@@ -129,7 +129,7 @@ export default function TopTalkers({ kind, namespace, name }: { kind: string; na
             options={['15m', '1h', '2h'].map((v) => ({ value: v, label: tr('toptalkers.range', 'last {{w}}', { w: v }), testId: `toptalkers-range-opt-${v}` }))}
             testId="toptalkers-range"
           />
-          <button type="button" onClick={() => top.refetch()} className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700" aria-label={tr('toptalkers.refresh', 'Refresh')} data-testid="toptalkers-refresh">
+          <button type="button" onClick={() => top.refetch()} className="btn-icon" aria-label={tr('toptalkers.refresh', 'Refresh')} data-testid="toptalkers-refresh">
             <RefreshCw className={`w-3.5 h-3.5 ${top.isFetching ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -141,7 +141,7 @@ export default function TopTalkers({ kind, namespace, name }: { kind: string; na
             <p className="text-slate-400">
               {tr('toptalkers.intro', "Who this {{kind}} exchanges the most data with, and where retransmissions happen, from the cluster's Network Flow Monitor (AWS). Reading them is recorded in the audit log.", { kind })}
             </p>
-            <button type="button" className="shrink-0 h-7 px-2.5 rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-xs hover:bg-slate-700" onClick={() => setAsked(true)} data-testid="toptalkers-load">
+            <button type="button" className="btn-row shrink-0" onClick={() => setAsked(true)} data-testid="toptalkers-load">
               {tr('toptalkers.load', 'Show top talkers')}
             </button>
           </div>

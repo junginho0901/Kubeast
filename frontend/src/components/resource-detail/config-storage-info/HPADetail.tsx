@@ -137,7 +137,7 @@ export default function HPADetail({ name, namespace, rawJson }: { name: string; 
       {metrics.length > 0 && (
         <InfoSection title="Metrics ({{n}})" titleValues={{ n: metrics.length }}>
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[520px]">
+            <table className="w-full text-xs table-fixed min-w-[572px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-2 w-[28%]">Metric name</Th>

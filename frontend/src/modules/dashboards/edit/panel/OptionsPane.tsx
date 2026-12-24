@@ -371,7 +371,7 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
         <div className="flex flex-col gap-2" data-testid="panel-links">
           <p className="text-xs text-slate-400">{t('dashboards.edit.panel.linksHint')}</p>
           {form.links.map((l, i) => (
-            <div key={i} className="grid grid-cols-[1fr_auto] items-end gap-2 rounded-lg border border-hairline p-2" data-testid="panel-link">
+            <div key={i} className="card grid grid-cols-[1fr_auto] items-end gap-2 p-2!" data-testid="panel-link">
               <div className="flex min-w-0 flex-col gap-2">
                 <Field label={t('dashboards.edit.panel.linkTitle')}>
                   {(ids) => <input {...ids} type="text" value={l.title} onChange={(e) => setLink(i, { title: e.target.value })} className={inputClass} data-testid="panel-link-title" />}
@@ -468,9 +468,9 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
   }
   return (
     <aside className="flex min-h-0 flex-col gap-3" aria-label={t('dashboards.edit.wb.options')} data-testid="panel-options-pane">
-      <div className="relative">
-        <Search aria-hidden className="pointer-events-none absolute left-2.5 top-2 h-4 w-4 text-slate-400" />
-        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('dashboards.edit.wb.searchOptions')} aria-label={t('dashboards.edit.wb.searchOptions')} className={`${inputClass} pl-8`} data-testid="panel-options-search" />
+      <div className="search-field">
+        <Search aria-hidden />
+        <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('dashboards.edit.wb.searchOptions')} aria-label={t('dashboards.edit.wb.searchOptions')} className={inputClass} data-testid="panel-options-search" />
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Toggle on={changedOnly} onChange={setChangedOnly} testId="panel-options-changed-only">{t('dashboards.edit.wb.changedOnly')}</Toggle>
@@ -488,10 +488,10 @@ export default function OptionsPane({ sources, form, update, problem: p, problem
       <div className="flex min-h-0 flex-col gap-2 overflow-y-auto pr-1">
         {shown.length === 0 && <p className="text-xs text-slate-400" data-testid="panel-options-none">{changedOnly && matched.length > 0 ? t('dashboards.edit.wb.nothingChanged') : t('dashboards.edit.wb.noOptions')}</p>}
         {shown.map((g) => (
-          <details key={g.id} open={!!words || changedOnly || g.id === 'panel' || g.id === 'values' || aiChanged.has(AI_KEY[g.id]) || problemFields.some((f) => GROUP_FIELDS[g.id]?.test(f))} className="rounded-xl border border-hairline bg-slate-800" data-testid={`panel-group-${g.id}`} data-ai-changed={aiChanged.has(AI_KEY[g.id]) ? 'true' : undefined}>
-            <summary className="flex min-h-8 cursor-pointer select-none items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400">
+          <details key={g.id} open={!!words || changedOnly || g.id === 'panel' || g.id === 'values' || aiChanged.has(AI_KEY[g.id]) || problemFields.some((f) => GROUP_FIELDS[g.id]?.test(f))} className="disclosure" data-testid={`panel-group-${g.id}`} data-ai-changed={aiChanged.has(AI_KEY[g.id]) ? 'true' : undefined}>
+            <summary className="flex min-h-8 select-none items-center gap-2 py-1.5">
               {marked(g.title)}
-              {(counts[g.id] ?? 0) > 0 && <span className="rounded-full bg-slate-700 px-1.5 text-xs font-normal text-slate-400" aria-label={t('dashboards.edit.wb.changedCount', { n: counts[g.id] })} data-testid={`panel-group-count-${g.id}`}>{counts[g.id]}</span>}
+              {(counts[g.id] ?? 0) > 0 && <span className="badge badge-neutral px-1.5" aria-label={t('dashboards.edit.wb.changedCount', { n: counts[g.id] })} data-testid={`panel-group-count-${g.id}`}>{counts[g.id]}</span>}
               {aiChanged.has(AI_KEY[g.id]) && <AiMark />}
             </summary>
             <div className="border-t border-hairline p-3">{g.body}</div>

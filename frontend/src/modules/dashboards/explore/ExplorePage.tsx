@@ -80,7 +80,7 @@ interface Ran {
 // the kinds whose result takes what the screen leaves under the query card (at least 300 px); the others are 240 px
 const tallResult = (kind: string) => kind === 'logs' || kind === 'timeseries' || kind === 'table' || kind === 'traces'
 
-const NUDGE = 'flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const NUDGE = 'btn btn-secondary flex h-8 w-8 items-center justify-center p-0'
 
 const storeOf = (v: string | null): QueryStore => (v === 'loki' || v === 'victorialogs' || v === 'tempo' ? v : 'prometheus')
 
@@ -351,7 +351,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   )
 
   return (
-    <div className="page-fill mx-auto flex max-w-[1800px] flex-col gap-3 px-6 pb-4 pt-6" data-testid="explore-page">
+    <div className="page-fill mx-auto flex max-w-[1800px] flex-col gap-3" data-testid="explore-page">
       <div className="page-head items-start">
         <div className="min-w-0">
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
@@ -360,11 +360,11 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           </h1>
           <p className="mt-1 text-sm text-slate-400">{t(signal ? `dashboards.signal.${signal}Subtitle` : 'dashboards.explore.subtitle')}</p>
           {namespaceNamed && !blocked && (
-            <span className="mt-2 inline-flex items-center gap-1 rounded-full border border-slate-600 px-2 py-0.5 text-xs text-ink" data-testid="explore-namespace">
+            <span className="badge badge-neutral mt-2 gap-1 py-0 pr-0" data-testid="explore-namespace">
               {t('dashboards.explore.namespaceChip', { namespace: namespaceNamed })}
               <button
                 type="button"
-                className="text-slate-400 hover:text-ink"
+                className="btn-icon h-7 w-7"
                 aria-label={t('dashboards.explore.namespaceChipClear')}
                 title={t('dashboards.explore.namespaceChipClear')}
                 onClick={clearNamespace}
@@ -396,7 +396,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
               />
             )}
             {!split && (
-              <button type="button" className="btn btn-primary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" onClick={openSplit} data-testid="explore-split-open">
+              <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" onClick={openSplit} data-testid="explore-split-open">
                 <Columns2 aria-hidden className="h-3.5 w-3.5" />
                 {t('dashboards.explore.split.open')}
               </button>
@@ -472,14 +472,14 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
             testId="explore-query"
           />
         ) : (
-          <div role="textbox" aria-readonly="true" aria-label={t('dashboards.explore.query')} className="flex h-8 min-w-0 items-center rounded-lg border border-hairline bg-slate-900 px-3 font-mono text-sm text-ink" data-testid="explore-builder-preview">
+          <div role="textbox" aria-readonly="true" aria-label={t('dashboards.explore.query')} className="box flex h-8 min-w-0 items-center px-3 font-mono text-sm text-ink" data-testid="explore-builder-preview">
             <span className={`truncate ${draft ? '' : `font-sans ${HELP}`}`}>{draft || t('dashboards.explore.tools.builderHint')}</span>
           </div>
         )}
         <button type="button" onClick={() => pressRun(source, store, draft, run)} className={`${CTL_PRIMARY} w-full`} data-testid="explore-run">
           <Play aria-hidden className="h-4 w-4" />
           {t('dashboards.explore.run')}
-          <kbd aria-hidden className="rounded border border-current/60 px-1 font-mono text-xs font-normal leading-4 text-ink">Enter</kbd>
+          <kbd aria-hidden className="rounded-sm border border-current px-1 font-mono text-xs font-normal leading-4">Enter</kbd>
         </button>
         {size && <p className="text-xs text-slate-400" data-testid="explore-size" data-heavy={size.heavy ? 'true' : undefined}>{costText(t, size)}</p>}
         <ExploreAssist

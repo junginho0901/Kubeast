@@ -29,7 +29,7 @@ export function Field({ label, problem, hint, children, className = '' }: { labe
 /** The service's problems with a document, each at its path, as it wrote them. */
 export function ServiceProblems({ problems, title, testId = 'service-problems' }: { problems: Problem[]; title: string; testId?: string }) {
   return (
-    <div role="alert" className="rounded-lg border border-hairline bg-slate-800 px-3 py-2 text-xs" data-testid={testId}>
+    <div role="alert" className="callout callout-critical flex-col gap-0 text-xs" data-testid={testId}>
       <p className="font-medium text-notice-text-failed">{title}</p>
       <ul className="mt-1 list-disc pl-5 text-ink">
         {problems.map((p, i) => (

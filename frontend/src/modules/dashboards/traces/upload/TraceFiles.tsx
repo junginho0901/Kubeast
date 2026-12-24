@@ -61,7 +61,7 @@ export default function TraceFiles() {
       <div className="flex items-center gap-2">
         <FilePicker accept=".json,.jsonl,.ndjson,application/json" onFiles={(files) => void onFiles(files)} label={t('dashboards.traces.files.pick')} testId="trace-files-input" />
         {results.length > 0 && (
-          <button type="button" className="rounded-sm px-2 py-1 text-slate-300 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400" onClick={() => { setResults([]); setPicks([]); setOpen(null) }} data-testid="trace-files-clear">
+          <button type="button" className="btn-row" onClick={() => { setResults([]); setPicks([]); setOpen(null) }} data-testid="trace-files-clear">
             {t('dashboards.traces.files.clear')}
           </button>
         )}
@@ -100,7 +100,7 @@ export default function TraceFiles() {
                   <td className="px-1 py-1 text-right font-mono">{formattedText(formatValue(fall.durationMs, 'ms'))}</td>
                   <td className="px-1 py-1 text-right font-mono">{l.trace.total}</td>
                   <td className="px-1 py-1">
-                    <button type="button" className="rounded-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" aria-expanded={open === l.key} onClick={() => setOpen((o) => (o === l.key ? null : l.key))} data-testid="trace-files-open">
+                    <button type="button" className="link-button min-h-6 min-w-6" aria-expanded={open === l.key} onClick={() => setOpen((o) => (o === l.key ? null : l.key))} data-testid="trace-files-open">
                       {t(open === l.key ? 'dashboards.traces.files.hide' : 'dashboards.traces.files.show')}
                     </button>
                   </td>

@@ -186,7 +186,7 @@ export default function GPUPods() {
   })
 
   return (
-    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-4rem-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-4rem-var(--app-bar-h,0px))]'}`}>
+    <div className={`flex flex-col gap-4 ${showCharts ? 'min-h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] overflow-y-auto' : 'h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]'}`}>
       {/* Header */}
       <div className="page-head items-center shrink-0">
         <div>
@@ -197,7 +197,7 @@ export default function GPUPods() {
           <button
             onClick={() => setShowCharts((prev) => !prev)}
             aria-pressed={showCharts}
-            className="btn btn-primary flex items-center gap-2"
+            className="btn btn-secondary flex items-center gap-2"
           >
             <BarChart3 className="w-4 h-4" />
             {tr('gpuPods.metrics', 'Metrics')}
@@ -206,7 +206,7 @@ export default function GPUPods() {
           <button
             onClick={handleRefresh}
             disabled={isRefreshing}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('gpuPods.refresh', 'Refresh')}

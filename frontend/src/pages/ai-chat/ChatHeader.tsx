@@ -31,7 +31,7 @@ export function ChatHeader() {
             {t('aiChat.title')}
           </h1>
           {aiConfig && !error && (
-            <span className="max-w-full break-all px-2.5 py-1 text-xs font-medium bg-slate-700/50 text-slate-300 rounded-full border border-hairline">
+            <span className="badge badge-neutral max-w-full break-all whitespace-normal">
               {(aiConfig as { model: string }).model}
             </span>
           )}

@@ -79,7 +79,7 @@ export default function NetworkPolicies({ kind, namespace, name }: { kind: strin
           // the check reads with the same permission the refused read needed: it would be refused the same
           disabled={isForbiddenError(error)}
           data-testid="netpol-check-open"
-          className="flex items-center gap-1 h-7 px-2.5 rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-xs hover:bg-slate-700 transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+          className="btn-row"
         >
           <ShieldCheck className="w-3.5 h-3.5" />
           {tr('netpolCheck.open', 'Check a connection')}

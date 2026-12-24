@@ -4,9 +4,9 @@ import type { ResourceGraphNode } from '@/services/api'
 import { useHoverTip } from '@/hooks/useHoverTip'
 import { isPeer } from './traffic'
 
-export interface Glanced { node: ResourceGraphNode; x: number; y: number }
+export interface Glanced { node: ResourceGraphNode; x: number; y: number; left?: number }
 
-type Boxed = { getBoundingClientRect(): { right: number; top: number } }
+type Boxed = { getBoundingClientRect(): { left?: number; right: number; top: number } }
 type Found = { closest?(selector: string): (Boxed & { getAttribute(name: string): string | null }) | null }
 
 // A box's glance beside it (Glance), on the pointer or on the keyboard focus — React Flow makes every box focusable —
@@ -16,7 +16,7 @@ export function glanceAt(node: Node | undefined, box: Boxed | null): Glanced | n
   const raw = node?.data?.raw as ResourceGraphNode | undefined
   if (!raw || isPeer(raw) || !box) return null
   const rect = box.getBoundingClientRect()
-  return { node: raw, x: rect.right, y: rect.top }
+  return { node: raw, x: rect.right, y: rect.top, left: rect.left }
 }
 
 export function useGlance(nodes: Node[]) {

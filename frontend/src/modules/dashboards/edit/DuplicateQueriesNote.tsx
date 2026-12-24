@@ -13,7 +13,7 @@ export default function DuplicateQueriesNote({ panels, onShare }: { panels: Reco
   if (dups.length === 0) return null
   const title = (key: string) => panels[key]?.title || key
   return (
-    <div className="rounded-lg border border-hairline px-3 py-2 text-sm" data-testid="duplicate-queries">
+    <div className="callout flex-col gap-1" data-testid="duplicate-queries">
       <p className="text-ink">{t('dashboards.edit.shared.title', { count: dups.length })}</p>
       <ul className="mt-1 flex flex-col gap-1">
         {dups.map((d) => (

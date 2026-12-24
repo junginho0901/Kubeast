@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { placesVersion, subscribePlaces } from '../../transforms/places'
 import { useTranslation } from 'react-i18next'
+import { Search } from 'lucide-react'
 
 import { isImeKey } from '@/utils/ime'
 import type { AssistState } from '../../ai/useAssist'
@@ -71,8 +72,8 @@ export default function TransformsSection({ rows, onChange, queries, kind, resul
     void assist.run('write_transform', text.trim())
   }
   return (
-    <details className="rounded-xl border border-hairline bg-slate-800" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="panel-transforms" data-ai-changed={aiChanged.has('transforms') ? 'true' : undefined}>
-      <summary className="min-h-8 cursor-pointer select-none rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400">
+    <details className="disclosure" open={open} onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="panel-transforms" data-ai-changed={aiChanged.has('transforms') ? 'true' : undefined}>
+      <summary className="min-h-8 select-none py-1.5">
         {t('dashboards.edit.xform.title', { count: rows.length })}
         {rows.length > 0 && <span className="ml-2 text-xs font-normal text-slate-400" data-testid="xform-summary">{summaryOf(rows)}</span>}
       </summary>
@@ -96,15 +97,18 @@ export default function TransformsSection({ rows, onChange, queries, kind, resul
           />
         ))}
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="search"
-            value={find}
-            onChange={(e) => setFind(e.target.value)}
-            placeholder={t('dashboards.edit.xform.search')}
-            aria-label={t('dashboards.edit.xform.search')}
-            className={`${inputClass} h-8 w-44`}
-            data-testid="xform-search"
-          />
+          <span className="search-field w-56">
+            <Search aria-hidden />
+            <input
+              type="search"
+              value={find}
+              onChange={(e) => setFind(e.target.value)}
+              placeholder={t('dashboards.edit.xform.search')}
+              aria-label={t('dashboards.edit.xform.search')}
+              className={`${inputClass} h-8`}
+              data-testid="xform-search"
+            />
+          </span>
           {choices.length === 0 && <span className="text-xs text-slate-400" data-testid="xform-search-none">{t('dashboards.edit.xform.searchNone')}</span>}
           <FieldSelect value="" onChange={(id) => id && add(id)} disabled={choices.length === 0} ariaLabel={t('dashboards.edit.xform.add')} placeholder={t('dashboards.edit.xform.add')} testId="xform-add" options={choices} />
           {assist.changes && (

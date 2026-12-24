@@ -109,15 +109,15 @@ export default function SearchPicker({
         aria-expanded={open}
         aria-label={closed === ariaLabel ? ariaLabel : `${ariaLabel}: ${closed}`}
         disabled={disabled}
-        className="flex h-8 w-full items-center justify-between gap-2 rounded-lg border border-control bg-slate-700 px-3 text-xs text-ink transition-colors hover:bg-slate-600 focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:cursor-not-allowed disabled:opacity-50"
+        className="field flex h-8 w-full items-center justify-between gap-2 text-xs disabled:cursor-not-allowed"
       >
         <span className={`truncate font-medium ${selected || value ? '' : 'text-slate-400'}`}>{closed}</span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="absolute left-0 top-full z-200 mt-2 w-max min-w-full max-w-[min(26rem,90vw)] rounded-lg border border-slate-600 bg-slate-700 shadow-xl">
-          <div className="flex items-center gap-2 border-b border-slate-600 px-3">
-            <Search className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+        <div className="menu absolute left-0 top-full z-200 mt-2 w-max min-w-full max-w-[min(26rem,90vw)]">
+          <div className="relative border-b border-hairline p-2">
+            <Search className="pointer-events-none absolute left-4 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
             <input
               ref={input}
               value={text}
@@ -129,7 +129,7 @@ export default function SearchPicker({
               aria-activedescendant={shown.length ? `${listId}-o${active}` : undefined}
               spellCheck={false}
               autoComplete="off"
-              className="h-9 w-full bg-transparent text-xs text-ink placeholder-slate-400 focus:outline-hidden"
+              className="field h-9 w-full pl-8 text-xs"
               data-testid={testId ? `${testId}-search` : undefined}
             />
           </div>
@@ -139,7 +139,7 @@ export default function SearchPicker({
               lastGroup = item.group
               return (
                 <li key={`${item.group ?? ''}:${item.value}`} role="presentation">
-                  {head && <div className="px-3 pb-1 pt-2 text-xs font-semibold text-slate-400">{head}</div>}
+                  {head && <div className="menu-label pt-2">{head}</div>}
                   <div
                     id={`${listId}-o${i}`}
                     role="option"
@@ -148,7 +148,8 @@ export default function SearchPicker({
                     // a move of the pointer, not a list scrolled under it by the keys
                     onMouseMove={() => setActive(i)}
                     onClick={() => choose(i)}
-                    className={`flex cursor-pointer items-start gap-2 px-3 py-1.5 text-xs text-ink border-l-2 ${i === active ? 'border-primary-400 bg-slate-600' : 'border-transparent hover:bg-slate-600'}`}
+                    data-highlighted={i === active}
+                    className="menu-item cursor-pointer items-start py-1.5 text-xs"
                     data-testid={testId ? `${testId}-option` : undefined}
                   >
                     <span className="mt-0.5 w-4 shrink-0">{item.value === value && <CheckCircle className="h-4 w-4 text-primary-400" />}</span>
@@ -166,7 +167,7 @@ export default function SearchPicker({
             {shown.length === 0 && !loading && <li className="px-3 py-2 text-xs text-slate-400">{emptyText}</li>}
             {loading && <li className="px-3 py-2 text-xs text-slate-400" aria-busy="true">…</li>}
           </ul>
-          {(note || cut) && <p className="border-t border-slate-600 px-3 py-1.5 text-xs text-slate-400">{[cut ? `${PICKER_ROWS} / ${matches.length}` : '', note].filter(Boolean).join(' · ')}</p>}
+          {(note || cut) && <p className="border-t border-hairline px-3 py-1.5 text-xs text-slate-400">{[cut ? `${PICKER_ROWS} / ${matches.length}` : '', note].filter(Boolean).join(' · ')}</p>}
           {footer}
         </div>
       )}

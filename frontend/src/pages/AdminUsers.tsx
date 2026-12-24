@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Member, type BulkCreateAnswer } from '@/services/api'
-import { CheckCircle, ChevronDown, ChevronUp, Clock, Copy, Download, KeyRound, Lock, Plus, RotateCcw, Search, Trash2, Unlock, Upload } from 'lucide-react'
+import { ChevronDown, ChevronUp, Clock, Copy, Download, KeyRound, Lock, Plus, RotateCcw, Search, Trash2, Unlock, Upload, Check } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ListPager } from '@/components/ListPager'
 import { ModalOverlay } from '@/components/ModalOverlay'
@@ -33,6 +33,8 @@ import { announceCreated, announceDeleted, announceDone, clearDone } from '@/ser
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { SortButton } from '@/components/SortButton'
 import { sortHeaderProps } from '@/components/sortHeaderProps'
+import { DialogClose } from '@/components/DialogClose'
+import { modalButton } from '@/components/modalStyles'
 
 const USER_COLUMNS = 6
 
@@ -413,11 +415,11 @@ export default function AdminUsers() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-start shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('adminUsers.title', 'User Management')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('adminUsers.subtitle', 'Update user roles (read/write/admin).')}
           </p>
           {sweepMessage && (
@@ -429,11 +431,11 @@ export default function AdminUsers() {
             <button
               type="button"
               onClick={() => { setPendingSelectedIds(new Set()); setPendingSearch(''); setPendingModalOpen(true) }}
-              className="btn btn-primary flex items-center gap-2"
+              className="btn btn-primary seed-secondary flex items-center gap-2"
             >
               <Clock className="w-4 h-4" />
               {tr('adminUsers.pendingBtn', 'Pending')}
-              <span className="rounded-full bg-badge-surface-pending px-1.5 text-[10px] font-semibold text-badge-text-pending">
+              <span className="badge bg-badge-surface-pending px-1.5 py-0.5 text-[10px] text-badge-text-pending">
                 {pendingRows.length}
               </span>
             </button>
@@ -453,7 +455,7 @@ export default function AdminUsers() {
               }}
               disabled={sweepMutation.isPending}
               data-testid="dormant-sweep-now"
-              className="btn btn-primary flex items-center gap-2 disabled:opacity-50"
+              className="btn btn-primary seed-secondary flex items-center gap-2 disabled:opacity-50"
               title={tr('adminUsers.sweepTitle', 'Lock accounts with no sign-in or API key use for {{days}} days (runs daily on its own)', { days: dormantConfig.days })}
             >
               <Lock className="w-4 h-4" />
@@ -463,7 +465,7 @@ export default function AdminUsers() {
           <button
             type="button"
             onClick={() => { setBulkUploadResult(null); setBulkUploadModalOpen(true) }}
-            className="btn btn-primary flex items-center gap-2"
+            className="btn btn-primary seed-secondary flex items-center gap-2"
           >
             <Upload className="w-4 h-4" />
             {tr('adminUsers.bulkUpload', 'Bulk upload')}
@@ -480,26 +482,26 @@ export default function AdminUsers() {
       </div>
 
       {actionError && (
-        <div className="shrink-0 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200" role="alert" data-testid="admin-users-action-error">
+        <div className="callout callout-critical shrink-0 block" role="alert" data-testid="admin-users-action-error">
           {actionError}
         </div>
       )}
       {/* an account just added: named here, inside the page's height, until closed or another page opens */}
       <RefreshFailure failure={usersReadAgainFailed} />
 
-      <div className="relative shrink-0">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+      <div className="search-field shrink-0">
+        <Search />
         <input
           type="text"
           value={search}
           onChange={(e) => { setSearch(e.target.value); setPage(1) }}
           placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
           data-testid="admin-users-search"
-          className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+          className="field"
         />
       </div>
 
-      <div ref={containerRef} className="flex-1 min-h-0 flex flex-col rounded-xl border border-slate-700 bg-slate-800">
+      <div ref={containerRef} className="card overflow-hidden flex-1 min-h-0 flex flex-col">
         <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
         <table className="w-full text-sm">
           <thead ref={theadRef} className="bg-slate-800 text-slate-400">
@@ -543,26 +545,26 @@ export default function AdminUsers() {
                       type="button"
                       data-testid={`user-detail-${u.email ?? u.id}`}
                       onClick={() => openDetail(u)}
-                      className="text-left text-slate-100 hover:text-primary-300 hover:underline focus:outline-hidden focus:ring-2 focus:ring-primary-400 rounded-sm"
+                      className="text-left link-button text-slate-100"
                       title={tr('adminUsers.viewDetail', 'View details')}
                     >
                       {u.name}
                     </button>
                     {isPending && (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-medium text-amber-400 border border-amber-500/20">
+                      <span className="badge badge-warning ml-2">
                         {tr('adminUsers.pendingBadge', 'Pending')}
                       </span>
                     )}
                     {u.dormant_locked_at ? (
                       <span
-                        className="ml-2 inline-flex items-center rounded-full bg-red-500/15 px-2 py-0.5 text-[10px] font-medium text-red-300 border border-red-500/20"
+                        className="badge badge-error ml-2"
                         data-testid="user-dormant-badge"
                         title={tr('adminUsers.lastLogin', 'Last login {{when}}', { when: u.last_login_at ? formatTime(u.last_login_at) : tr('adminUsers.neverLoggedIn', 'never signed in') })}
                       >
                         {tr('adminUsers.dormantBadge', 'Dormant lock')}
                       </span>
                     ) : isLocked(u) ? (
-                      <span className="ml-2 inline-flex items-center rounded-full bg-yellow-500/15 px-2 py-0.5 text-[10px] font-medium text-yellow-300 border border-yellow-500/20" data-testid="user-locked-badge">
+                      <span className="badge badge-warning ml-2" data-testid="user-locked-badge">
                         {tr('adminUsers.lockedBadge', 'Locked')}
                       </span>
                     ) : null}
@@ -586,7 +588,7 @@ export default function AdminUsers() {
                           setRoleMenuUp(!!table && roleMenuOpensUp(table.bottom, e.currentTarget.getBoundingClientRect().bottom))
                           setOpenRoleDropdownUserId((prev) => (prev === u.id ? null : u.id))
                         }}
-                        className="w-32 inline-flex items-center justify-between gap-2 rounded-lg border border-control bg-slate-900/40 px-3 py-2 text-xs text-slate-200 hover:bg-slate-900/60 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
+                        className="btn-row w-32 inline-flex items-center justify-between gap-2"
                         aria-haspopup="menu"
                         aria-expanded={isOpen}
                       >
@@ -600,7 +602,7 @@ export default function AdminUsers() {
                         <div
                           role="menu"
                           data-placement={roleMenuUp ? 'up' : 'down'}
-                          className={`absolute right-0 ${roleMenuUp ? 'bottom-full mb-2' : 'mt-2'} w-32 rounded-xl border border-slate-700 bg-slate-900 shadow-xl z-50 overflow-hidden`}
+                          className={`absolute right-0 ${roleMenuUp ? 'bottom-full mb-2' : 'mt-2'} w-32 menu z-50`}
                         >
                           {/* Inline row dropdown sets the GLOBAL role → account
                               level only (Admin/Member/Pending). Read/Write are
@@ -621,14 +623,12 @@ export default function AdminUsers() {
                                   setRoleDrafts((prev) => ({ ...prev, [u.id]: role.id }))
                                   updateRoleMutation.mutate({ userId: u.id, roleId: role.id })
                                 }}
-                                className={`w-full px-3 py-2 text-xs flex items-center gap-2 hover:bg-slate-800 transition-colors ${
-                                  isSelected ? 'bg-slate-800 text-ink' : 'text-slate-200'
-                                }`}
+                                className={`menu-item ${isSelected ? 'font-bold' : ''}`}
                               >
                                 <span className="flex-1 text-left">
                                   {role.name}
                                 </span>
-                                {isSelected && <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />}
+                                {isSelected && <Check className="w-4 h-4 text-primary-400 shrink-0" />}
                               </button>
                             )
                           })}
@@ -651,7 +651,7 @@ export default function AdminUsers() {
                         if (!ok) return
                         resetPasswordMutation.mutate({ userId: u.id, targetLabel })
                       }}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-control bg-slate-900/40 px-2.5 py-2 text-xs text-slate-200 hover:bg-slate-900/60 focus:outline-hidden focus:ring-2 focus:ring-primary-400 disabled:opacity-50"
+                      className="btn-row inline-flex items-center gap-1.5 whitespace-nowrap"
                       title={tr('adminUsers.resetPasswordTitle', 'Reset to random password')}
                       data-testid="user-reset-password"
                     >
@@ -685,7 +685,7 @@ export default function AdminUsers() {
                           unlockMutation.mutate({ userId: u.id })
                         }}
                         data-testid="user-unlock"
-                        className="ml-2 inline-flex items-center gap-1.5 rounded-lg border border-yellow-700/60 bg-yellow-950/20 px-2.5 py-2 text-xs text-yellow-200 hover:bg-yellow-950/35 focus:outline-hidden focus:ring-2 focus:ring-yellow-600 disabled:opacity-50"
+                        className="btn-row ml-2 inline-flex items-center gap-1.5"
                         title={tr('adminUsers.unlockTitle', 'Clear the dormant lock and the password lock')}
                       >
                         <Unlock className="w-3.5 h-3.5 text-yellow-300" />
@@ -699,7 +699,7 @@ export default function AdminUsers() {
                   </td>
                   <td className="px-4 py-3">
                     {isSelf ? (
-                      <span className="text-xs text-slate-500" title={tr('adminUsers.deleteSelfBlocked', 'You cannot delete your own account.')} data-testid="admin-users-self">
+                      <span className="text-xs text-slate-400" title={tr('adminUsers.deleteSelfBlocked', 'You cannot delete your own account.')} data-testid="admin-users-self">
                         {tr('adminUsers.selfAccount', 'Your account')}
                       </span>
                     ) : (
@@ -768,18 +768,18 @@ export default function AdminUsers() {
       {pendingModalOpen && (
         <ModalOverlay onClose={() => setPendingModalOpen(false)}>
           <div
-            className="w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl"
+            className="dialog relative w-full max-w-2xl max-h-[calc(100vh-2rem)] overflow-y-auto p-6"
             role="dialog"
             aria-modal="true"
             data-testid="admin-users-pending-window"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 pr-10">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-amber-500/10 border border-amber-500/20">
                 <Clock className="h-5 w-5 text-amber-400" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-ink">
+                <h2 className="dialog-title">
                   {tr('adminUsers.pendingModal.title', 'Pending approval')}
                 </h2>
                 <p className="text-sm text-slate-400">
@@ -789,13 +789,13 @@ export default function AdminUsers() {
             </div>
 
             {pendingRows.length === 0 ? (
-              <div className="mt-6 text-center text-sm text-slate-400 py-8">
+              <div className="state mt-6">
                 {tr('adminUsers.pendingModal.empty', 'No pending users.')}
               </div>
             ) : (
               <>
-                <div className="relative mt-5">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <div className="search-field mt-5">
+                  <Search />
                   <input
                     type="text"
                     value={pendingSearch}
@@ -803,10 +803,10 @@ export default function AdminUsers() {
                     placeholder={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
                     aria-label={tr('adminUsers.searchPlaceholder', 'Search by name, email or team...')}
                     data-testid="admin-users-pending-search"
-                    className="h-10 w-full pl-9 pr-3 bg-slate-900/40 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500"
+                    className="field"
                   />
                 </div>
-                <div className="mt-3 rounded-lg border border-hairline overflow-x-auto">
+                <div className="editor-frame mt-3 overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead className="bg-slate-800 text-slate-400">
                       <tr className="text-left text-slate-300">
@@ -818,7 +818,7 @@ export default function AdminUsers() {
                             title={selectAllLabel}
                             aria-label={selectAllLabel}
                             data-testid="admin-users-pending-select-all"
-                            className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-500 focus:ring-primary-400 focus:ring-offset-0"
+                            className="h-4 w-4"
                           />
                         </th>
                         <th className="px-3 py-2.5">{tr('adminUsers.table.name', 'Name')}</th>
@@ -843,7 +843,7 @@ export default function AdminUsers() {
                                 onChange={() => togglePendingSelect(u.id)}
                                 onClick={(e) => e.stopPropagation()}
                                 aria-label={tr('adminUsers.bulk.selectAccount', 'Select {{account}}', { account: pendingAccountName(u) })}
-                                className="h-4 w-4 rounded-sm border-slate-600 bg-slate-900 accent-primary-500 focus:ring-primary-400 focus:ring-offset-0"
+                                className="h-4 w-4"
                               />
                             </td>
                             <td className="px-3 py-2.5">{u.name}</td>
@@ -863,7 +863,7 @@ export default function AdminUsers() {
                 <div data-testid="admin-users-pending-pages">{pendingNav}</div>
 
                 {actionError && (
-                  <div className="mt-4 rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200" role="alert" data-testid="admin-users-bulk-error">
+                  <div className="callout callout-critical mt-4 block" role="alert" data-testid="admin-users-bulk-error">
                     {actionError}
                   </div>
                 )}
@@ -882,7 +882,7 @@ export default function AdminUsers() {
                     type="button"
                     onClick={() => handlePendingBulkApprove('Member')}
                     disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
-                    className="rounded-lg bg-green-700 hover-shade px-4 py-2 text-xs font-medium text-white disabled:opacity-40"
+                    className="btn btn-primary btn-small"
                   >
                     {tr('adminUsers.bulk.approveMember', 'Approve as Member')}
                   </button>
@@ -890,7 +890,7 @@ export default function AdminUsers() {
                     type="button"
                     onClick={() => handlePendingBulkApprove('Admin')}
                     disabled={pendingSelectedIds.size === 0 || bulkUpdateRoleMutation.isPending}
-                    className="rounded-lg bg-primary-600 px-4 py-2 text-xs font-medium text-white hover:bg-primary-700 disabled:opacity-40"
+                    className="btn btn-secondary btn-small"
                   >
                     {tr('adminUsers.bulk.approveAdmin', 'Approve as Admin')}
                   </button>
@@ -898,15 +898,7 @@ export default function AdminUsers() {
               </>
             )}
 
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setPendingModalOpen(false)}
-                className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
-              >
-                {tr('adminUsers.pendingModal.close', 'Close')}
-              </button>
-            </div>
+            <DialogClose onClose={() => setPendingModalOpen(false)} />
           </div>
         </ModalOverlay>
       )}
@@ -915,12 +907,12 @@ export default function AdminUsers() {
       {bulkUploadModalOpen && (
         <ModalOverlay onClose={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }}>
           <div
-            className="w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl"
+            className="dialog relative w-full max-w-lg max-h-[calc(100vh-2rem)] overflow-y-auto p-6"
             role="dialog"
             aria-modal="true"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-semibold text-ink">
+            <h2 className="dialog-title pr-10">
               {tr('adminUsers.bulkUploadTitle', 'Bulk upload users')}
             </h2>
             <p className="mt-1 text-sm text-slate-400">
@@ -934,7 +926,7 @@ export default function AdminUsers() {
                 <button
                   type="button"
                   onClick={downloadCsvTemplate}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-slate-700 px-3 py-1.5 text-xs text-ink hover:bg-slate-600"
+                  className="btn btn-secondary btn-small inline-flex items-center gap-1.5"
                 >
                   <Download className="w-3.5 h-3.5" />
                   {tr('adminUsers.bulkDownload', 'Download')}
@@ -955,7 +947,7 @@ export default function AdminUsers() {
                   type="button"
                   disabled={bulkCreateMutation.isPending}
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-primary-600 px-3 py-1.5 text-xs text-white hover-shade disabled:opacity-50"
+                  className="btn btn-primary btn-small inline-flex items-center justify-center gap-1.5"
                 >
                   <Upload className="w-3.5 h-3.5" />
                   {bulkCreateMutation.isPending
@@ -964,7 +956,7 @@ export default function AdminUsers() {
                 </button>
               </div>
 
-              <div className="rounded-lg border border-slate-700 bg-slate-950/40 px-4 py-3">
+              <div className="box px-4 py-3">
                 <p className="text-xs text-slate-500 mb-1">{tr('adminUsers.bulkFormat', 'CSV format:')}</p>
                 <code className="text-xs text-slate-400 break-all" data-testid="admin-users-bulk-format">{BULK_CSV_HEADER}</code>
               </div>
@@ -972,12 +964,12 @@ export default function AdminUsers() {
               {bulkUploadResult && (
                 <div className="space-y-2">
                   {bulkUploadResult.created.length > 0 && (
-                    <div className="rounded-lg border border-green-800/40 bg-green-950/20 px-4 py-2 text-sm text-green-300">
+                    <div className="callout callout-positive block">
                       {tr('adminUsers.bulkCreated', '{{count}} users created.', { count: bulkUploadResult.created.length })}
                     </div>
                   )}
                   {bulkUploadResult.failed.length > 0 && (
-                    <div className="rounded-lg border border-red-800/40 bg-red-950/20 px-4 py-2 text-sm text-red-300 space-y-1" role="alert" data-testid="admin-users-bulk-create-failed">
+                    <div className="callout callout-critical space-y-1 block" role="alert" data-testid="admin-users-bulk-create-failed">
                       <div className="font-medium">{bulkCreateSummary(t, bulkUploadResult.total, bulkUploadResult.failed.length)}</div>
                       {bulkFailureRows.map((row, i) => (
                         <div key={i} data-testid="admin-users-bulk-create-failed-row">{row}</div>
@@ -986,7 +978,7 @@ export default function AdminUsers() {
                     </div>
                   )}
                   {bulkUploadResult.error && (
-                    <div className="rounded-lg border border-red-800/40 bg-red-950/20 px-4 py-2 text-sm text-red-300" role="alert" data-testid="admin-users-bulk-create-error">
+                    <div className="callout callout-critical block" role="alert" data-testid="admin-users-bulk-create-error">
                       {bulkUploadResult.error}
                     </div>
                   )}
@@ -998,11 +990,12 @@ export default function AdminUsers() {
               <button
                 type="button"
                 onClick={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }}
-                className="rounded-lg border border-slate-700 px-4 py-2 text-sm text-slate-300 hover:bg-slate-800"
+                className={modalButton.cancel}
               >
                 {tr('adminUsers.form.cancel', 'Cancel')}
               </button>
             </div>
+            <DialogClose onClose={() => { setBulkUploadModalOpen(false); setBulkUploadResult(null) }} />
           </div>
         </ModalOverlay>
       )}
@@ -1027,18 +1020,18 @@ export default function AdminUsers() {
       {resetResult && (
         <ModalOverlay onClose={closeResetResult}>
           <div
-            className="w-full max-w-md rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl"
+            className="dialog relative w-full max-w-md p-6"
             role="dialog"
             aria-modal="true"
             data-testid="reset-password-result"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center gap-3 mb-4">
+            <div className="flex items-center gap-3 mb-4 pr-10">
               <div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-700/60 border border-slate-600">
                 <KeyRound className="h-5 w-5 text-slate-300" />
               </div>
               <div>
-                <h2 className="text-lg font-semibold text-ink">
+                <h2 className="dialog-title">
                   {tr('adminUsers.resetResult.title', 'Password reset')}
                 </h2>
                 <p className="text-xs text-slate-400 break-all">
@@ -1059,7 +1052,7 @@ export default function AdminUsers() {
               </p>
             )}
 
-            <div className="flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-950/60 px-3 py-2">
+            <div className="callout flex items-center gap-2 px-3 py-2">
               <code className="flex-1 font-mono text-sm text-amber-300 break-all" data-testid="reset-password-value">
                 {resetResult.password}
               </code>
@@ -1072,7 +1065,7 @@ export default function AdminUsers() {
                   // Copied stays on the button while the window shows this password
                   setResetCopied(true)
                 }}
-                className="inline-flex items-center gap-1 rounded-sm border border-slate-700 bg-slate-800 px-2 py-1 text-xs text-slate-200 hover:bg-slate-700"
+                className="btn-row inline-flex items-center gap-1"
               >
                 <Copy className="h-3.5 w-3.5" />
                 {resetCopied
@@ -1098,6 +1091,7 @@ export default function AdminUsers() {
                   : tr('adminUsers.resetResult.close', 'Done')}
               </button>
             </div>
+            <DialogClose onClose={closeResetResult} />
           </div>
         </ModalOverlay>
       )}

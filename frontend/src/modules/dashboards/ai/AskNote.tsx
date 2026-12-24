@@ -75,7 +75,7 @@ export default function AskNote({ request, label, testId, card = false, disabled
       {text && !card && <p className="whitespace-pre-wrap text-sm text-ink [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</p>}
       {text && !card && onUse && <div><button type="button" className="btn-row" onClick={() => onUse(text)} data-testid={`${testId}-use`}>{t('dashboards.ai.cells.use')}</button></div>}
       {text && card && (
-        <div className="rounded-lg border border-hairline p-2" data-testid={`${testId}-card`}>
+        <div className="box p-2" data-testid={`${testId}-card`}>
           <pre className="max-h-64 overflow-auto whitespace-pre-wrap font-mono text-xs text-ink [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</pre>
           <button
             type="button" className="btn-row mt-1"

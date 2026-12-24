@@ -15,8 +15,8 @@ export default function ResultTable({ frames }: { frames: readonly Frame[] }) {
   const [open, setOpen] = useState(false)
   const { rows, total } = open ? resultRows(frames, RESULT_TABLE_ROWS) : { rows: [], total: 0 }
   return (
-    <details className="rounded-xl border border-hairline bg-slate-800" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="panel-result-table">
-      <summary className="min-h-8 cursor-pointer select-none rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400">{t('dashboards.edit.qcard.resultTable')}</summary>
+    <details className="disclosure" onToggle={(e) => setOpen((e.currentTarget as HTMLDetailsElement).open)} data-testid="panel-result-table">
+      <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.qcard.resultTable')}</summary>
       <div className="border-t border-hairline p-3">
         {rows.length === 0 ? (
           <p className="text-xs text-slate-400" data-testid="panel-result-table-empty">{t('dashboards.edit.qcard.resultEmpty')}</p>

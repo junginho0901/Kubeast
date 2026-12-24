@@ -31,8 +31,14 @@ describe('a model card that is off', () => {
   it('says Disabled on a neutral card and keeps its text at full strength', () => {
     const html = card({ enabled: false })
     expect(html).toContain('>Disabled<')
-    expect(outer(html)).toContain('bg-slate-800/50')
-    expect(outer(html)).not.toContain('opacity')
+    // the card itself carries no state colour and is not dimmed; the on/off and in-use marks are what differ
+    expect(outer(html).split(' ')).toContain('card')
+    expect(outer(html)).not.toMatch(/(^|\s)(bg|border|ring)-|opacity/)
+    expect(html).not.toContain('bg-emerald-500')
+    const on = card({ used_for: ['chat'] })
+    expect(on).not.toContain('>Disabled<')
+    expect(on).toContain('bg-emerald-500')
+    expect(outer(on)).toBe(outer(html))
   })
 })
 
@@ -50,6 +56,6 @@ describe("a model card's actions", () => {
 
   it('keep the edit button marked while its form is open', () => {
     const edit = buttons(card({}, true)).find((b) => b.title === 'Close edit')
-    expect(edit?.cls).toBe('btn-row p-[5px] bg-primary-500/20 text-primary-400')
+    expect(edit?.cls).toBe('btn-row p-[5px] bg-primary-500/10 text-primary-300')
   })
 })

@@ -198,7 +198,7 @@ export default function GatewayInfo({ name, namespace, rawJson }: Props) {
                 })
                 .join(', ')
               return (
-                <div key={`route-summary-${idx}`} data-detail-card="" className="border-b border-hairline py-2">
+                <div key={`route-summary-${idx}`} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2">
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs">
                     <div className="text-slate-200"><span className="text-slate-400"><Tx>Listener:</Tx></span> {listenerName}</div>
                     <div className="text-slate-200"><span className="text-slate-400"><Tx>Attached routes:</Tx></span> {routeCount}</div>

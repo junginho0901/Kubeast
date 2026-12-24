@@ -14,7 +14,7 @@ export default function SetupApplyingOverlay({
 }: SetupApplyingOverlayProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-xs">
-      <div className="w-[min(92vw,540px)] rounded-2xl border border-slate-800 bg-slate-900/90 px-8 py-7 shadow-2xl">
+      <div className="w-[min(92vw,540px)] dialog px-8 py-7">
         <div className="mb-6 text-center">
           <h2 className="text-base font-semibold text-slate-100">
             {tr('setup.applying.title', 'Applying cluster setup')}
@@ -30,12 +30,8 @@ export default function SetupApplyingOverlay({
             return (
               <div key={step.phase} className="flex items-center gap-1">
                 <div
-                  className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-all duration-500 ${
-                    isDone
-                      ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300'
-                      : isActive
-                        ? 'border-primary-500/60 bg-primary-500/20 text-primary-200 shadow-[0_0_12px_rgba(59,130,246,0.25)]'
-                        : 'border-slate-700/50 bg-slate-800/30 text-slate-500'
+                  className={`badge gap-1.5 transition-all duration-500 ${
+                    isDone ? 'badge-success' : isActive ? 'badge-info' : 'badge-neutral'
                   }`}
                 >
                   {isDone ? (
@@ -45,7 +41,7 @@ export default function SetupApplyingOverlay({
                   ) : (
                     <div className="h-2 w-2 rounded-full bg-slate-600" />
                   )}
-                  <span className={isPending ? 'opacity-50' : ''}>
+                  <span className={isPending ? 'text-slate-400' : ''}>
                     {tr(step.labelKey, step.fallback)}
                   </span>
                 </div>
@@ -53,7 +49,7 @@ export default function SetupApplyingOverlay({
                 {idx < STEPS.length - 1 && (
                   <ChevronRight
                     className={`h-3.5 w-3.5 shrink-0 transition-colors duration-500 ${
-                      isDone ? 'text-emerald-500/60' : 'text-slate-700'
+                      isDone ? 'text-emerald-500/60' : 'text-slate-500'
                     }`}
                   />
                 )}

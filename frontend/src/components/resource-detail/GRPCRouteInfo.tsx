@@ -125,7 +125,7 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
           <p className="text-xs text-slate-400"><NoneText className="" /></p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[500px]">
+            <table className="w-full text-xs table-fixed min-w-[640px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-1 w-[25%]">Name</Th>
@@ -198,7 +198,7 @@ export default function GRPCRouteInfo({ name, namespace, rawJson }: Props) {
 
                   {backendRefs.length > 0 && (
                     <div className="mt-3 overflow-x-auto">
-                      <table className="w-full text-xs table-fixed min-w-[500px]">
+                      <table className="w-full text-xs table-fixed min-w-[500px] max-sm:min-w-[667px]">
                         <thead className="text-slate-400">
                           <tr>
                             <Th className="text-left py-1 w-[24%]">Name</Th>

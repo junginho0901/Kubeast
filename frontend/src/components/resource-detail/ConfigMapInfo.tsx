@@ -110,7 +110,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
               placeholder={dl('Search keys...')}
               value={dataSearch}
               onChange={(e) => { setDataSearch(e.target.value); setDataPage(1) }}
-              className="h-8 w-full px-3 bg-slate-800 border border-control rounded-lg text-sm text-ink placeholder-slate-500 focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+              className="field h-8 w-full"
             />
           </div>
         )}
@@ -123,11 +123,11 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
               const isLong = value && value.length > 200
 
               return (
-                <div key={key} data-detail-card="" className="border-b border-hairline">
+                <div key={key} data-detail-card="" className="border-b border-hairline last:border-b-0">
                   <button
                     type="button"
                     onClick={() => toggleKey(key)}
-                    className="w-full flex items-center justify-between px-3 py-2 text-left hover:bg-slate-800/40 transition-colors"
+                    className="list-row justify-between rounded-none px-3 py-2"
                   >
                     <span className="font-mono text-xs text-slate-200 break-all">{key}</span>
                     <span className="text-xs text-slate-500 ml-2 shrink-0">
@@ -153,8 +153,8 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
           <div className="flex items-center justify-between mt-2">
             <span className="text-xs text-slate-500">{dataPage} / {dataTotalPages}</span>
             <div className="flex gap-1">
-              <button type="button" onClick={() => setDataPage((p) => Math.max(1, p - 1))} disabled={dataPage <= 1} className="px-2 py-0.5 text-xs rounded-lg border border-control text-slate-300 disabled:opacity-40"><Tx>Prev</Tx></button>
-              <button type="button" onClick={() => setDataPage((p) => Math.min(dataTotalPages, p + 1))} disabled={dataPage >= dataTotalPages} className="px-2 py-0.5 text-xs rounded-lg border border-control text-slate-300 disabled:opacity-40"><Tx>Next</Tx></button>
+              <button type="button" onClick={() => setDataPage((p) => Math.max(1, p - 1))} disabled={dataPage <= 1} className="btn-row px-2 py-0.5"><Tx>Prev</Tx></button>
+              <button type="button" onClick={() => setDataPage((p) => Math.min(dataTotalPages, p + 1))} disabled={dataPage >= dataTotalPages} className="btn-row px-2 py-0.5"><Tx>Next</Tx></button>
             </div>
           </div>
         )}
@@ -164,7 +164,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
         <InfoSection title="Binary data keys ({{n}})" titleValues={{ n: binaryKeys.length }}>
           <div className="flex flex-wrap gap-1">
             {binaryKeys.map((key: string) => (
-              <span key={key} data-detail-chip="" className="inline-flex rounded-sm border border-slate-700 bg-slate-800 px-2 py-0.5 text-xs text-slate-300 font-mono">
+              <span key={key} data-detail-chip="" className="value-chip font-mono">
                 {key}
               </span>
             ))}

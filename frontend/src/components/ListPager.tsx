@@ -28,8 +28,7 @@ interface Props {
   columnsId?: string
 }
 
-const pagerButton =
-  'px-3 py-1.5 text-xs rounded-lg border border-control text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const pagerButton = 'btn-row btn-field px-3 disabled:cursor-not-allowed'
 
 // The footer of every list table: rows per page, the range shown and the page buttons — always there, also with
 // one page or no rows, so a list never changes shape with its row count.

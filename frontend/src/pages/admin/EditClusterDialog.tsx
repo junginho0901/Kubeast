@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Upload, Loader2, Activity } from 'lucide-react'
+import { Upload, Loader2, Activity, ChevronRight } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useCluster } from '@/contexts/ClusterContext'
 
@@ -43,8 +43,8 @@ interface Props {
 
 type AuthType = 'keep' | 'none' | 'bearer' | 'basic'
 
-const inputClass = 'mt-1 w-full rounded-lg border border-control bg-slate-900 px-3 py-2 text-sm text-ink focus:border-primary-500 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
-const labelClass = 'block text-xs font-semibold text-slate-400'
+const inputClass = 'field mt-1 w-full'
+const labelClass = 'field-label'
 
 // namespace/service:port[/path] — the server checks the same (services/pkg/cluster ParsePrometheusService).
 const PROM_SERVICE_RE = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?\/[a-z0-9]([-a-z0-9]*[a-z0-9])?:[0-9]{1,5}(\/[A-Za-z0-9._~-]+)*$/
@@ -273,7 +273,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               </label>
               <button
                 onClick={() => fileRef.current?.click()}
-                className="inline-flex items-center gap-1 text-xs text-slate-300 hover:text-ink"
+                className="inline-flex items-center gap-1 text-xs link-button min-h-6"
               >
                 <Upload className="h-3.5 w-3.5" />
                 {tr('cluster.register.upload', 'Upload')}
@@ -286,7 +286,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
               onChange={(e) => setKubeconfig(e.target.value)}
               placeholder={tr('cluster.edit.kubeconfigHint', 'Leave blank to keep the current kubeconfig. Paste a new one to rotate credentials.')}
               rows={7}
-              className="mt-1 w-full rounded-lg border border-control bg-slate-900/60 px-3 py-2 font-mono text-xs text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="field mt-1 w-full font-mono text-xs"
             />
             <p className="mt-1 text-[11px] text-slate-500">
               {tr('cluster.edit.sameClusterNote', 'A new kubeconfig must point to the same cluster — RBAC grants and chat history are preserved.')}
@@ -294,22 +294,23 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
           </>
         )}
 
-        <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-rbac">
-          <button type="button" data-testid="edit-rbac-toggle" aria-expanded={showRbac} onClick={() => setShowRbac((v) => !v)} className="text-sm font-semibold text-ink">
+        <div className="mt-5 disclosure" data-testid="edit-rbac">
+          <button type="button" data-testid="edit-rbac-toggle" aria-expanded={showRbac} onClick={() => setShowRbac((v) => !v)} className="flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-ink focus-visible:outline-2 focus-visible:outline-primary-400">
+            <ChevronRight aria-hidden="true" className={`h-4 w-4 shrink-0 transition-transform motion-reduce:transition-none ${showRbac ? 'rotate-90' : ''}`} />
             {tr('cluster.edit.rbac.title', 'RBAC for this cluster')}
           </button>
           {isSelf ? (
-            <p className="mt-1 text-[11px] text-slate-500" data-testid="edit-rbac-self">
+            <p className="px-3 pb-3 text-[11px] text-slate-500" data-testid="edit-rbac-self">
               {tr('cluster.register.prepare.selfNote', 'The chart applies the RBAC to the cluster Kubeast runs in; there is nothing to prepare here.')}
             </p>
           ) : showRbac && (
-            <div className="mt-2">
+            <div className="px-3 pb-3">
               <PrepareClusterPanel idPrefix="edit-rbac-panel" />
             </div>
           )}
         </div>
 
-        <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-prometheus">
+        <div className="mt-5 border-t border-hairline pt-4" data-testid="edit-prometheus">
           <p className="text-sm font-semibold text-ink">{tr('cluster.edit.prometheus.title', 'Prometheus')}</p>
           <p className="mt-1 text-[11px] text-slate-500">
             {tr('cluster.edit.prometheus.hint', 'Leave everything empty to find Prometheus inside the cluster. Name its Service if discovery cannot; for a central store (Thanos, Mimir, VictoriaMetrics, …) enter its URL and the value of this cluster\'s label.')}
@@ -409,7 +410,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         </div>
 
         {/* The cluster's own log store, before the deployment-wide features.logSearch. */}
-        <div className="mt-5 border-t border-slate-700 pt-4" data-testid="edit-logsearch">
+        <div className="mt-5 border-t border-hairline pt-4" data-testid="edit-logsearch">
           <p className="text-sm font-semibold text-ink">{tr('cluster.edit.logSearch.title', 'Log search')}</p>
           <p className="mt-1 text-[11px] text-slate-500">
             {vl

@@ -8,7 +8,7 @@ import type { CompletionSource } from './source'
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 // one t for every render, as react-i18next gives: the check's effect lists t as a dependency
 vi.mock('react-i18next', () => { const t = (key: string) => key; return { useTranslation: () => ({ t }) } })
-vi.mock('@/utils/colorMode', () => ({ useColorMode: () => 'dark' }))
+vi.mock('@/utils/colorMode', () => ({ useColorMode: () => 'dark', baseColorMode: (mode: string) => mode }))
 
 import QueryEditor from './QueryEditor'
 import SyntaxOfEmpty from './SyntaxOfEmpty'

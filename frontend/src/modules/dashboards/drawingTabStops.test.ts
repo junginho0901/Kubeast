@@ -61,7 +61,7 @@ describe('a drawing of many marks is one Tab stop', () => {
   it('draws a frame\'s words with an edge of the ground around each letter, over any series colour', () => {
     const result: PanelResult = { frames, moreSeries: 0, logs: [], logsTruncated: false }
     const tree = fakeRender(() => FlameGraphPanel({ panel: { kind: 'flamegraph' }, title: '', result, fromMs: 0, toMs: 1000, tableView: false }))
-    const words = all(tree, (p, type) => type === 'text' && p.fontSize === 10)
+    const words = all(tree, (p, type) => type === 'text' && p.fontSize === 12)
     expect(words.length).toBeGreaterThan(0)
     for (const w of words) expect(w.props.style).toEqual({ fill: 'var(--color-ink)', stroke: 'var(--color-slate-900)', paintOrder: 'stroke' })
   })

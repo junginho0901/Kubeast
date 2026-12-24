@@ -101,10 +101,6 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
     }
   }
 
-  const tabClass = (active: boolean) =>
-    `px-4 py-2 text-sm font-medium border-b-2 ${
-      active ? 'border-primary-500 text-ink' : 'border-transparent text-slate-400 hover:text-slate-200'
-    }`
 
   return (
     <ModalFrame
@@ -129,14 +125,14 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
         </>
       }
     >
-        <div className="flex gap-2 border-b border-slate-700">
-          <button type="button" data-testid="register-tab-external" className={tabClass(activeTab === 'external')} onClick={() => setTab('external')} disabled={nameLocked}>
+        <div className="tabs">
+          <button type="button" data-testid="register-tab-external" data-on={activeTab === 'external'} onClick={() => setTab('external')} disabled={nameLocked}>
             {tr('cluster.register.external', 'External')}
           </button>
           <button
             type="button"
             data-testid="register-tab-self"
-            className={tabClass(tab === 'self')}
+            data-on={tab === 'self'}
             onClick={() => !selfDisabled && setTab('self')}
             disabled={selfDisabled || nameLocked}
             title={selfDisabled ? tr('cluster.register.selfDockerDisabled', 'Not available in docker mode') : ''}
@@ -144,7 +140,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
             {tr('cluster.register.self', 'This cluster (self)')}
           </button>
           {codesOn && (
-            <button type="button" data-testid="register-tab-cli" className={tabClass(activeTab === 'cli')} onClick={() => setTab('cli')}>
+            <button type="button" data-testid="register-tab-cli" data-on={activeTab === 'cli'} onClick={() => setTab('cli')}>
               {tr('cluster.register.cli.tab', 'CLI')}
             </button>
           )}
@@ -152,7 +148,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
 
         <div className="py-4 space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-400 mb-1">
+            <label className="field-label">
               {tr('cluster.register.displayName', 'Display name')}
             </label>
             <input
@@ -162,7 +158,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
               onChange={(e) => setDisplayName(e.target.value)}
               disabled={nameLocked}
               placeholder="prod-seoul"
-              className="w-full rounded-lg bg-slate-900 border border-control px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+              className="field w-full"
             />
           </div>
 
@@ -172,11 +168,11 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
             <>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="block text-xs font-semibold text-slate-400">kubeconfig</label>
+                  <label className="field-label">kubeconfig</label>
                   <button
                     type="button"
                     onClick={() => fileRef.current?.click()}
-                    className="flex items-center gap-1 text-xs text-primary-400 hover:text-primary-300"
+                    className="flex items-center gap-1 text-xs link-button min-h-6"
                   >
                     <Upload className="w-3 h-3" />
                     {tr('cluster.register.upload', 'Upload')}
@@ -191,7 +187,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                   }}
                   rows={8}
                   placeholder="apiVersion: v1&#10;kind: Config&#10;..."
-                  className="w-full rounded-lg bg-slate-900 border border-control px-3 py-2 text-xs font-mono text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="field w-full font-mono text-xs"
                 />
                 <p className="mt-1 text-[11px] text-slate-500">
                   {tr(
@@ -201,7 +197,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                 </p>
               </div>
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="field-label">
                   {tr('cluster.register.apiServerOptional', 'API server URL (optional)')}
                 </label>
                 <input
@@ -209,7 +205,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                   value={apiServerURL}
                   onChange={(e) => setApiServerURL(e.target.value)}
                   placeholder={tr('cluster.register.apiServerPlaceholder', 'Empty = the server in the kubeconfig')}
-                  className="w-full rounded-lg bg-slate-900 border border-control px-3 py-2 text-sm text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                  className="field w-full"
                 />
                 <UrlFieldProblem problem={apiServerProblem} testId="register-api-server-problem" />
               </div>
@@ -218,7 +214,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                   type="button"
                   onClick={runTest}
                   disabled={kubeconfig.trim() === '' || testing}
-                  className="flex items-center gap-2 rounded-lg border border-slate-600 px-3 py-1.5 text-sm text-slate-200 hover:bg-slate-700/40 disabled:opacity-50"
+                  className="btn-row flex items-center gap-2"
                 >
                   {testing && <Loader2 className="w-4 h-4 animate-spin" />}
                   {tr('cluster.register.test', 'Test connection')}
@@ -231,7 +227,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
                 )}
               </div>
               <div>
-                <button type="button" data-testid="register-prepare-toggle" aria-expanded={showPrepare} onClick={() => setShowPrepare((v) => !v)} className="text-xs text-primary-400 hover:text-primary-300">
+                <button type="button" data-testid="register-prepare-toggle" aria-expanded={showPrepare} onClick={() => setShowPrepare((v) => !v)} className="text-xs link-button min-h-6">
                   {tr('cluster.register.prepare.title', 'Prepare the cluster')}
                 </button>
                 {showPrepare && (
@@ -243,7 +239,7 @@ export default function RegisterClusterDialog({ onClose, onRegistered }: Props) 
             </>
           ) : (
             <>
-              <p className="text-sm text-yellow-300/90 bg-yellow-900/20 border border-yellow-800/40 rounded-lg px-3 py-2">
+              <p className="callout callout-warning block">
                 {tr(
                   'cluster.register.selfWarning',
                   'Registers the in-cluster ServiceAccount as a managed cluster — this may be a production cluster. Confirm the ServiceAccount permissions.',

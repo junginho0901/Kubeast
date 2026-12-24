@@ -43,11 +43,11 @@ export function StatusFacets({ id, label, facets, chosen, onChoose }: Props) {
             data-stage={f.stage}
             title={t(`statusFacets.stage.${f.stage}`, { defaultValue: f.stage })}
             onClick={() => onChoose(on ? undefined : f.value)}
-            className={`inline-flex h-8 items-center gap-2 rounded-lg border px-3 text-sm ${on ? 'border-primary-500 bg-slate-700 text-ink' : 'border-slate-700 text-slate-300 hover:bg-slate-800/60'} ${f.count === 0 && !on ? 'opacity-50' : ''}`}
+            className={`chip ${f.count === 0 && !on ? 'opacity-50' : ''}`}
           >
             <span aria-hidden className={`h-2 w-2 rounded-full ${DOT[f.stage]}`} />
             <span>{f.value}</span>
-            <span className="font-mono text-xs text-slate-400">{f.count}</span>
+            <span className="font-mono text-xs opacity-70">{f.count}</span>
           </button>
         )
       })}

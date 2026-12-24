@@ -7,7 +7,7 @@ import type { ReactNode } from 'react'
  * the class takes the cell's alignment, and a header of two lines reads where its cell puts it (left, or right over
  * numbers).
  */
-export function SortButton({ children, className = 'inline-flex items-center gap-1 [text-align:inherit]' }: { children: ReactNode; className?: string }) {
+export function SortButton({ children, className = '-my-0.5 inline-flex min-h-6 items-center gap-1 [text-align:inherit]' }: { children: ReactNode; className?: string }) {
   return (
     <button type="button" className={className}>
       {children}

@@ -201,11 +201,11 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('vpas.title', 'VerticalPodAutoscalers')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('vpas.subtitle', 'Manage vertical pod autoscaling recommendations across namespaces.')}
           </p>
         </div>
@@ -225,7 +225,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('vpas.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('vpas.refresh', 'Refresh')}
@@ -246,18 +246,18 @@ spec:
         allNamespacesLabel={tr('vpas.allNamespaces', 'All namespaces')}
       />
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-0 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0">
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-slate-400">{tr('vpas.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.total}</p>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap">{tr('vpas.stats.total', 'Total')}</p>
+          <p className="stat-value">{cards.total}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-emerald-300">{tr('vpas.stats.provided', 'Provided')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.provided}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap text-emerald-300">{tr('vpas.stats.provided', 'Provided')}</p>
+          <p className="stat-value">{cards.provided}</p>
         </div>
-        <div className="px-4 py-2.5">
-          <p className="text-xs leading-4 whitespace-nowrap text-amber-300">{tr('vpas.stats.notProvided', 'Not provided')}</p>
-          <p className="text-lg text-ink font-medium tabular-nums mt-1">{cards.notProvided}</p>
+        <div className="stat">
+          <p className="stat-label whitespace-nowrap text-amber-300">{tr('vpas.stats.notProvided', 'Not provided')}</p>
+          <p className="stat-value">{cards.notProvided}</p>
         </div>
       </div>
 

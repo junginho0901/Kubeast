@@ -61,7 +61,7 @@ export default function SpanLinks({ span, traceId, cluster, onState }: SpanLinks
             <button
               key={kind}
               type="button"
-              className="btn-row text-primary-400"
+              className="btn-row"
               data-testid={`span-link-${kind}`}
               aria-busy={asking === kind}
               disabled={asking !== null}
@@ -93,7 +93,7 @@ export function SpanLinkNote({ result }: { result: SpanLinkResult }) {
         <p className="text-notice-text-warning" data-testid="span-link-approximate">
           {t('dashboards.links.approximate')}{' '}
           {result.dropped.length > 0 && <>{t('dashboards.links.dropped', { labels: result.dropped.join(', ') })}{' '}</>}
-          <Link to={result.href} className="text-primary-400 underline" data-testid="span-link-open-lines">{t('dashboards.links.openLines')}</Link>
+          <Link to={result.href} className="link-button underline" data-testid="span-link-open-lines">{t('dashboards.links.openLines')}</Link>
         </p>
       )
     case 'menu':
@@ -102,7 +102,7 @@ export function SpanLinkNote({ result }: { result: SpanLinkResult }) {
           <ul className="flex flex-wrap gap-x-3 gap-y-1">
             {result.queries.map((q) => (
               <li key={`${q.store}-${q.name}`}>
-                <Link to={q.href} className="text-primary-400 underline" data-testid="span-link-metric-query" data-store={q.store}>{q.name}</Link>
+                <Link to={q.href} className="link-button underline" data-testid="span-link-metric-query" data-store={q.store}>{q.name}</Link>
               </li>
             ))}
           </ul>

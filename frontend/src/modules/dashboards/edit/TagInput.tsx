@@ -30,9 +30,9 @@ export default function TagInput({ value, onChange, ids, testId }: { value: stri
       {tags.length > 0 && (
         <ul className="flex flex-wrap gap-1.5">
           {tags.map((tag) => (
-            <li key={tag} className="inline-flex h-6 items-center gap-1 rounded-md border border-hairline bg-slate-700 pl-2 text-xs text-ink">
+            <li key={tag} className="badge badge-neutral h-6 gap-1 pl-2 pr-0">
               {tag}
-              <button type="button" className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400" aria-label={t('dashboards.edit.settings.removeTag', { tag })} onClick={() => onChange(tags.filter((x) => x !== tag).join(', '))}>
+              <button type="button" className="btn-icon h-[24px] w-[24px]" aria-label={t('dashboards.edit.settings.removeTag', { tag })} onClick={() => onChange(tags.filter((x) => x !== tag).join(', '))}>
                 <X aria-hidden className="h-3 w-3" />
               </button>
             </li>

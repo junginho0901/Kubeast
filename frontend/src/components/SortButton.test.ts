@@ -12,7 +12,7 @@ describe('a header a click sorts by', () => {
   it('holds a button that takes the Tab order and has no click of its own', () => {
     const button = SortButton({ children: 'Name' })
     expect(button.type).toBe('button')
-    expect(button.props).toMatchObject({ type: 'button', className: 'inline-flex items-center gap-1 [text-align:inherit]', children: 'Name' })
+    expect(button.props).toMatchObject({ type: 'button', className: '-my-0.5 inline-flex min-h-6 items-center gap-1 [text-align:inherit]', children: 'Name' })
     expect(button.props).not.toHaveProperty('onClick')
     expect(SortButton({ children: 'Name', className: 'text-left' }).props.className).toBe('text-left')
   })

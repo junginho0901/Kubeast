@@ -60,7 +60,7 @@ export default function TransformStepCard({ row, at, count, run, input, refIds, 
   const Form = FORMS[row.id]
   const pair = io ? stepIO(run, at) : null
   return (
-    <div className="flex flex-col gap-2 rounded-xl border border-hairline bg-slate-800 p-3" data-testid="xform-step" data-ai-changed={changed ? 'true' : undefined}>
+    <div className="card flex flex-col gap-2 p-3!" data-testid="xform-step" data-ai-changed={changed ? 'true' : undefined}>
       <div className="flex flex-wrap items-center gap-2">
         <h4 className={`min-w-0 text-xs font-semibold ${row.disabled ? 'text-slate-400' : 'text-ink'}`} data-testid="xform-step-name">{at + 1}. {nameOfTransform(row.id)}</h4>
         {status && <span className="text-xs text-slate-400" data-testid="xform-step-status">{status}</span>}
@@ -80,7 +80,7 @@ export default function TransformStepCard({ row, at, count, run, input, refIds, 
         <JsonBox value={row.options} invalid={!valid} label={t('dashboards.edit.xform.options')} onCommit={(options) => onChange({ ...row, options })} />
       )}
       {problem && <p className="text-xs text-notice-text-failed" data-testid="field-problem">{problem}</p>}
-      {hasForm && valid && <button type="button" className="self-start text-xs text-primary-400 underline focus-visible:outline-2 focus-visible:outline-primary-400" onClick={() => setJson((v) => !v)} data-testid="xform-edit-json">{json ? t('dashboards.edit.xform.editAsForm') : t('dashboards.edit.xform.editAsJson')}</button>}
+      {hasForm && valid && <button type="button" className="link-button self-start text-xs underline" onClick={() => setJson((v) => !v)} data-testid="xform-edit-json">{json ? t('dashboards.edit.xform.editAsForm') : t('dashboards.edit.xform.editAsJson')}</button>}
       {io && (pair ? <StepTables before={pair.before} after={pair.after} /> : <p className="text-xs text-slate-400" data-testid="xform-io-none">{t('dashboards.edit.xform.ioNone')}</p>)}
     </div>
   )

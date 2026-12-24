@@ -36,7 +36,7 @@ export function PodDetailModal({ canExec, manifest, describeData, describeError,
   return (
     <ModalOverlay onClose={closeDetailModal}>
       <div
-        className="bg-slate-800 border border-hairline rounded-xl max-w-6xl w-full h-[90vh] overflow-hidden flex flex-col"
+        className="dialog max-w-6xl w-full h-[90vh] overflow-hidden flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="px-5 py-4 border-b border-hairline flex items-center justify-between gap-3 shrink-0">
@@ -49,7 +49,7 @@ export function PodDetailModal({ canExec, manifest, describeData, describeError,
           </div>
           <button
             onClick={closeDetailModal}
-            className="p-2 hover:bg-slate-700 rounded-lg transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-primary-500 hit-area-40"
+            className="btn-icon shrink-0 hit-area-40"
             aria-label={tr('common.close', 'Close')}
           >
             <X className="w-5 h-5 text-slate-400" />

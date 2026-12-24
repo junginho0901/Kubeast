@@ -17,7 +17,7 @@ describe('the notices', () => {
     expect(notices).toContain(`\`elkjs\` ${version('elkjs')}`)
     expect(notices).toContain('EPL-2.0')
     expect(notices).toContain('https://github.com/kieler/elkjs')
-    for (const name of ['@prometheus-io/lezer-promql', '@grafana/lezer-logql', '@grafana/lezer-traceql', 'asciinema-player', '@profoundlogic/hogan']) {
+    for (const name of ['@prometheus-io/lezer-promql', '@grafana/lezer-logql', '@grafana/lezer-traceql', 'asciinema-player', '@profoundlogic/hogan', '@seed-design/css']) {
       expect(notices).toContain(`| \`${name}\` | ${version(name)} |`)
     }
   })

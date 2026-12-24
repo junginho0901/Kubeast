@@ -36,7 +36,7 @@ export function DashboardSkeleton() {
       <div className="page-head items-start">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('dashboard.title', 'Overview')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('dashboard.subtitle', 'Get a quick overview of your Kubernetes cluster.')}
           </p>
           <p className="mt-1 text-sm text-slate-500">
@@ -44,7 +44,7 @@ export function DashboardSkeleton() {
             <span className="inline-block h-3.5 w-20 align-middle ml-0.5 rounded-sm bg-slate-700/60 animate-pulse motion-reduce:animate-none" />
           </p>
         </div>
-        <button disabled className="btn btn-primary flex items-center gap-2 opacity-50 cursor-not-allowed">
+        <button disabled className="btn btn-secondary flex items-center gap-2 opacity-50 cursor-not-allowed">
           <RefreshCw className="w-4 h-4" />
           {tr('dashboard.refresh', 'Refresh')}
         </button>
@@ -90,7 +90,7 @@ export function DashboardSkeleton() {
       {/* Top resources — exact same card headers */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         <div className="card">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-baseline gap-2 mb-4">
             <h2 className="text-lg font-semibold text-ink">
               {tr('dashboard.topPods.title', 'Top 5 pods by resource usage')}
             </h2>
@@ -115,7 +115,7 @@ export function DashboardSkeleton() {
           </div>
         </div>
         <div className="card">
-          <div className="flex items-center justify-between mb-4">
+          <div className="flex items-baseline gap-2 mb-4">
             <h2 className="text-lg font-semibold text-ink">
               {tr('dashboard.topNodes.title', 'Top 3 nodes by resource usage')}
             </h2>
@@ -139,14 +139,14 @@ export function DashboardSkeleton() {
                     <span className="text-slate-400">{tr('dashboard.cpu', 'CPU')}</span>
                     <span className="inline-block h-3 w-10 rounded-sm bg-slate-700 animate-pulse motion-reduce:animate-none" />
                   </div>
-                  <div className="w-full h-2 bg-slate-700 rounded-full" />
+                  <div className="progress w-full h-2" />
                 </div>
                 <div className="space-y-1 pl-8">
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-slate-400">{tr('dashboard.memory', 'Memory')}</span>
                     <span className="inline-block h-3 w-10 rounded-sm bg-slate-700 animate-pulse motion-reduce:animate-none" />
                   </div>
-                  <div className="w-full h-2 bg-slate-700 rounded-full" />
+                  <div className="progress w-full h-2" />
                 </div>
               </div>
             ))}

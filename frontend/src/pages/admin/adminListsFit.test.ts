@@ -21,7 +21,7 @@ const FIT_PAGES = [
 describe('admin list pages fit the screen', () => {
   it.each(FIT_PAGES)('%s is as high as the screen with its table fitted and the shared footer', (file) => {
     const src = read(file)
-    expect(src.includes('h-[calc(100vh-4rem-var(--app-bar-h,0px))]'), 'page as high as the screen').toBe(true)
+    expect(src.includes('h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))]'), 'page as high as the screen').toBe(true)
     expect(src.includes('useAdaptiveTable('), 'rows to fit the table').toBe(true)
     expect(src.includes('<ListPager'), 'the shared footer').toBe(true)
     expect(src.includes('showPageSize={false}'), 'a fixed page size that makes the page scroll').toBe(false)

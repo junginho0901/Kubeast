@@ -8,7 +8,7 @@ const layers = (src: string, from: RegExp): number[] => [...src.matchAll(from)].
 
 describe('the graph tooltip against its neighbours', () => {
   it('sits above the sticky head and foot of a table panel beside it (they are drawn at 20)', () => {
-    const tip = layers(timeseries, /fixed z-(\d+) w-max rounded-md/g)
+    const tip = layers(timeseries, /fixed z-(\d+) w-max hovercard/g)
     const sticky = layers(tablePanel, /sticky (?:top|bottom)-0 z-(\d+)/g)
     expect(tip).toHaveLength(1)
     expect(sticky.length).toBeGreaterThan(0)
@@ -16,7 +16,7 @@ describe('the graph tooltip against its neighbours', () => {
   })
 
   it('stays under the windows and the drawer (the floating chat and the menu start at 1300)', () => {
-    expect(layers(timeseries, /fixed z-(\d+) w-max rounded-md/g)[0]).toBeLessThan(100)
+    expect(layers(timeseries, /fixed z-(\d+) w-max hovercard/g)[0]).toBeLessThan(100)
   })
 
   it('measures nothing when no tooltip box is open', () => {

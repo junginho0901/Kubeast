@@ -31,7 +31,7 @@ function Targets({ targets, fallbackIps, tone }: { targets: any[]; fallbackIps: 
     )
   }
 
-  const borderTone = tone === 'ready' ? 'border-emerald-800/60 bg-emerald-900/10' : 'border-amber-800/60 bg-amber-900/10'
+  const toneClass = tone === 'ready' ? 'callout-positive' : 'callout-warning'
   return (
     <div data-testid={testId}>
       <div className="space-y-1.5">
@@ -40,7 +40,7 @@ function Targets({ targets, fallbackIps, tone }: { targets: any[]; fallbackIps: 
           const refText = ref?.name ? `${ref.kind || 'Target'}:${ref.name}` : 'targetRef: -'
           const nodeText = t?.node_name ? `node=${t.node_name}` : null
           return (
-            <div key={`${tone}-${(page - 1) * 10 + i}`} data-detail-card="" className={`rounded-lg border px-2 py-1.5 text-xs ${borderTone}`} data-testid="endpoints-target">
+            <div key={`${tone}-${(page - 1) * 10 + i}`} data-detail-card="" className={`callout ${toneClass} flex-col gap-0 px-2 py-1.5 text-xs`} data-testid="endpoints-target">
               <p className="text-slate-200 font-mono break-all">{t?.ip || '-'}</p>
               <p className="text-slate-300 break-all">{refText}</p>
               {nodeText && <p className="text-slate-400 break-all">{nodeText}</p>}
@@ -154,7 +154,7 @@ export default function EndpointDetail({ name, namespace, kind, rawJson }: Props
         <InfoSection title="Subsets">
           <div className="space-y-2 text-xs">
             {subsets.map((s, i) => (
-              <div key={i} data-detail-card="" className="border-b border-hairline py-2 break-words space-y-0.5 text-slate-200" data-testid="endpoints-subset">
+              <div key={i} data-detail-card="" className="border-b border-hairline last:border-b-0 py-2 break-words space-y-0.5 text-slate-200" data-testid="endpoints-subset">
                 <SubsetAddresses label="Addresses" addresses={s.addresses} testId="endpoints-subset-addresses" />
                 <SubsetAddresses label="Not ready addresses" addresses={s.not_ready_addresses} testId="endpoints-subset-not-ready-addresses" />
                 <div><span className="text-slate-400"><Tx>Ports</Tx>:</span> {s.ports.length ? formatPorts(s.ports) : <Tx>None</Tx>}</div>

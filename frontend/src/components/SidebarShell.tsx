@@ -3,6 +3,7 @@ import { Menu, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { firstFocus } from '@/utils/focusables'
 import { layoutLengths, menuKeyDown, pressClosesMenu, setMenuWindowOpen, showCurrentItem, SIDEBAR_ID, useNarrowScreen } from '@/utils/narrowSidebar'
+import BrandIcon from '@/components/BrandIcon'
 
 interface SidebarShellProps {
   // a kiosk draws no sidebar, wide or narrow
@@ -15,8 +16,8 @@ interface SidebarShellProps {
   children: ReactNode
 }
 
-const WIDE_PANEL = 'fixed inset-y-0 left-0 w-64 bg-slate-800 border-r border-hairline'
-const NARROW_PANEL = 'fixed inset-y-0 left-0 z-1360 w-64 max-w-[85vw] border-r border-hairline bg-slate-800 shadow-xl'
+const WIDE_PANEL = 'fixed inset-y-0 left-0 w-[16rem] bg-slate-800 border-r border-hairline'
+const NARROW_PANEL = 'fixed inset-y-0 left-0 z-1360 w-[16rem] max-w-[85vw] border-r border-hairline bg-slate-800 shadow-xl'
 
 // From 1024 px up the sidebar is the fixed 16 rem bar and the page sits right of it. Under that the page has the whole
 // width, a bar on top holds the button that opens the menu, and the menu is a window over the page: a dim layer behind it
@@ -99,7 +100,7 @@ export default function SidebarShell({ kiosk, place, sidebar, children }: Sideba
               aria-label={t('layout.closeMenu', 'Close menu')}
               data-testid="sidebar-close"
               onClick={() => setAsked(false)}
-              className="hit-area-40 absolute right-2 top-2 z-10 rounded-lg border border-control p-1.5 text-slate-200 hover:bg-slate-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="btn-row hit-area-40 absolute right-2 top-2 z-10 p-1.5"
             >
               <X aria-hidden className="h-4 w-4" />
             </button>
@@ -110,10 +111,10 @@ export default function SidebarShell({ kiosk, place, sidebar, children }: Sideba
       <div
         inert={open ? true : undefined}
         data-testid={narrow ? 'narrow-page' : undefined}
-        className={kiosk || narrow ? '' : 'pl-64'}
+        className={kiosk || narrow ? '' : 'pl-[16rem]'}
       >
         {bar && (
-          <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b border-hairline bg-slate-800 px-4" data-testid="narrow-bar">
+          <header className="sticky top-0 z-40 flex h-[3.5rem] items-center gap-3 border-b border-hairline bg-slate-800 px-4" data-testid="narrow-bar">
             <button
               ref={button}
               type="button"
@@ -122,11 +123,11 @@ export default function SidebarShell({ kiosk, place, sidebar, children }: Sideba
               aria-label={t('layout.openMenu', 'Open menu')}
               data-testid="sidebar-open"
               onClick={() => setAsked(true)}
-              className="hit-area-40 rounded-lg border border-control p-2 text-slate-200 hover:bg-slate-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="btn-row hit-area-40 p-2"
             >
               <Menu aria-hidden className="h-5 w-5" />
             </button>
-            <img src="/icon.svg" alt="" className="h-6 w-6" />
+            <BrandIcon className="h-6 w-6" />
             <span className="text-lg font-bold text-ink">Kubeast</span>
           </header>
         )}

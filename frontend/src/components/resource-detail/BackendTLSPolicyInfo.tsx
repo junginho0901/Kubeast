@@ -74,7 +74,7 @@ export default function BackendTLSPolicyInfo({ name, namespace, rawJson }: Props
           <p className="text-xs text-slate-400"><NoneText className="" /></p>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs table-fixed min-w-[400px]">
+            <table className="w-full text-xs table-fixed min-w-[534px]">
               <thead className="text-slate-400">
                 <tr>
                   <Th className="text-left py-1 w-[25%]">Group</Th>
@@ -107,7 +107,7 @@ export default function BackendTLSPolicyInfo({ name, namespace, rawJson }: Props
               <>
                 <p className="text-xs text-slate-400 mt-2 font-medium"><Tx>CA certificate refs</Tx></p>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-xs table-fixed min-w-[300px]">
+                  <table className="w-full text-xs table-fixed min-w-[400px]">
                     <thead className="text-slate-400">
                       <tr>
                         <Th className="text-left py-1 w-[30%]">Group</Th>

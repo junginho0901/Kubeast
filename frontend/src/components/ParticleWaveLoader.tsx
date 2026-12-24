@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import * as THREE from 'three'
+import { accentColor, useColorMode } from '@/utils/colorMode'
 
 type ParticleWaveLoaderProps = {
   className?: string
@@ -14,6 +15,8 @@ export default function ParticleWaveLoader({ className }: ParticleWaveLoaderProp
   const geometryRef = useRef<any>(null)
   const rendererRef = useRef<any>(null)
   const cameraRef = useRef<any>(null)
+
+  const colorMode = useColorMode()
 
   useEffect(() => {
     let mounted = true
@@ -35,9 +38,9 @@ export default function ParticleWaveLoader({ className }: ParticleWaveLoaderProp
         waveSpeed: 2.0,
         rotationSpeed: 0.002,
         pointSize: 0.15,
-        colorPrimary: 0x38bdf8,  // primary-400 (sky)
-        colorSecondary: 0x0284c7, // primary-500
-        colorAccent: 0xbae6fd,   // primary-200
+        colorPrimary: accentColor('--acc-solid') || 0x38bdf8, // primary-400 (sky)
+        colorSecondary: accentColor('--acc-solid-pressed') || 0x0284c7, // primary-500
+        colorAccent: accentColor('--acc-particle') || 0xbae6fd, // primary-200
       }
 
       // Scene
@@ -226,7 +229,7 @@ export default function ParticleWaveLoader({ className }: ParticleWaveLoaderProp
         rendererRef.current.dispose?.()
       }
     }
-  }, [])
+  }, [colorMode])
 
   return (
     <div className="flex flex-col items-center justify-center">

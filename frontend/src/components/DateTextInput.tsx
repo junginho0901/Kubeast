@@ -20,7 +20,7 @@ interface Props {
   check?: (text: string) => boolean
 }
 
-export function DateTextInput({ value, onChange, withTime = false, testId, className = 'h-10', id, ariaLabel, ariaDescribedBy, ariaInvalid, check }: Props) {
+export function DateTextInput({ value, onChange, withTime = false, testId, className = 'h-9', id, ariaLabel, ariaDescribedBy, ariaInvalid, check }: Props) {
   const { t } = useTranslation()
   const format = withTime ? 'YYYY-MM-DD HH:mm' : 'YYYY-MM-DD'
   const invalid = value.trim() !== '' && !(check ? check(value) : parseTypedTime(value, withTime))
@@ -37,7 +37,7 @@ export function DateTextInput({ value, onChange, withTime = false, testId, class
         aria-describedby={ariaDescribedBy}
         aria-invalid={invalid || ariaInvalid || undefined}
         data-testid={testId}
-        className={`mt-1 block ${withTime ? 'w-44' : 'w-32'} ${className} rounded-lg border bg-slate-900 px-2 font-mono text-sm text-ink placeholder-slate-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 ${invalid ? 'border-red-500' : 'border-control'}`}
+        className={`mt-1 block ${withTime ? 'w-44' : 'w-32'} ${className} field px-2 font-mono ${invalid ? 'border-red-500!' : ''}`}
       />
       {invalid && (
         <span className="mt-1 block text-[11px] font-normal text-red-300">

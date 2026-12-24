@@ -56,7 +56,7 @@ export function DashRows({ items, more, hrefOf }: { items: DashboardSummary[]; m
       <ul className="min-h-0 flex-1 divide-y divide-hairline overflow-auto text-xs">
         {items.map((d) => (
           <li key={d.id} data-testid="dashlist-row">
-            <Link to={hrefOf ? hrefOf(d.id) : `/dashboards/${encodeURIComponent(d.id)}`} className="flex min-h-8 min-w-0 items-center gap-2 rounded-sm px-1 py-1 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400">
+            <Link to={hrefOf ? hrefOf(d.id) : `/dashboards/${encodeURIComponent(d.id)}`} className="list-row min-h-8 min-w-0 gap-2 px-2 py-1 text-xs focus-visible:outline-2 focus-visible:outline-(--ui-focus)">
               <span className="min-w-0 truncate text-ink">{d.title || d.name}</span>
               {d.description && <span className="shrink-0 text-slate-400" title={d.description} data-testid="dashlist-description"><Info aria-hidden className="h-3.5 w-3.5" /></span>}
               {d.folder && <span className="shrink-0 text-slate-400">{d.folder}</span>}

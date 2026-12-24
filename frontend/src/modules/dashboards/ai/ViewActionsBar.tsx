@@ -35,9 +35,9 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
             <input
               aria-label={t('dashboards.ai.viewAskLabel')} placeholder={t('dashboards.ai.viewAskPlaceholder')} value={text} maxLength={1000}
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) ask() }}
-              className="h-8 w-64 rounded-lg border border-control bg-slate-700 px-2 text-xs text-ink" data-testid="view-actions-text"
+              className="field h-8 w-64 px-2 text-xs" data-testid="view-actions-text"
             />
-            <button type="button" className="btn btn-primary h-8 px-3 py-0 text-xs" disabled={a.busy || text.trim() === ''} onClick={ask} data-testid="view-actions-apply">{t('dashboards.ai.viewApply')}</button>
+            <button type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" disabled={a.busy || text.trim() === ''} onClick={ask} data-testid="view-actions-apply">{t('dashboards.ai.viewApply')}</button>
             <TokenLine estimate={estimate} usage={a.usage} model={a.model} />
           </>
         )}
@@ -52,10 +52,10 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
       </div>
       {a.changes.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="view-actions-changed">
-          <span className="rounded-md bg-primary-900 px-1.5 py-0.5 text-xs font-semibold text-primary-200" title={t('dashboards.ai.viewMarkTitle')} data-testid="ai-changed-mark">{t('dashboards.ai.mark')}</span>
+          <span className="badge badge-info" title={t('dashboards.ai.viewMarkTitle')} data-testid="ai-changed-mark">{t('dashboards.ai.mark')}</span>
           <ul className="flex flex-wrap items-center gap-2">
             {a.changes.map((c, i) => (
-              <li key={i} className="rounded-lg border border-hairline px-2 py-1 text-ink" data-testid="view-actions-change" data-ai-changed={c.kind === 'filter' ? `filter:${c.key}` : `variable:${c.name}`}>
+              <li key={i} className="box px-2 py-1 text-ink" data-testid="view-actions-change" data-ai-changed={c.kind === 'filter' ? `filter:${c.key}` : `variable:${c.name}`}>
                 {c.kind === 'filter'
                   ? t('dashboards.ai.viewFilter', { key: c.key, op: c.operator, value: c.value, interpolation: { escapeValue: false } })
                   : t('dashboards.ai.viewVariable', { name: c.name, before: c.before.join(', '), after: c.after.join(', '), interpolation: { escapeValue: false } })}

@@ -89,7 +89,11 @@ describe('C21 C22 C23: a small empty state, no dashed line, no sparkle', () => {
 
   it('draws the read-only preview in the card border colour, not the control one', () => {
     expect(src('ExplorePage.tsx')).toMatch(/data-testid="explore-builder-preview"/)
-    expect(src('ExplorePage.tsx')).toMatch(/border border-hairline bg-slate-900[^"]*"[^>]*data-testid="explore-builder-preview"/)
+    const cls = /className="([^"]*)"[^>]*data-testid="explore-builder-preview"/.exec(src('ExplorePage.tsx'))?.[1].split(' ') ?? []
+    expect(cls).toContain('box')
+    // the colour comes from .box (the card edge): no border colour of its own, the control one among them
+    expect(cls.filter((c) => c.startsWith('border-'))).toEqual([])
+    expect(readFileSync(new URL('../../../ui-components.css', import.meta.url), 'utf8')).toMatch(/\n {2}\.box \{[^}]*border-color: var\(--ui-edge\);/)
   })
 })
 
@@ -134,6 +138,8 @@ describe('D2-1: the Traces premade queries are one menu, four entries with a lin
     expect(TRACE_TABS.map((x) => x.id)).toEqual(['exceptions', 'externalRate', 'externalErrors', 'externalP95', 'messagingRate', 'messagingP95'])
     for (const tab of TRACE_TABS) expect(html).toContain(`data-testid="trace-tab-${tab.id}"`)
     for (const name of ['Exceptions', 'External calls', 'External call errors', 'External call p95', 'Messaging', 'Messaging p95']) expect(html).toContain(`>${name}<`)
+    expect(html).not.toContain('dashboards.signal.')
+    for (const lng of ['en', 'ko']) for (const tab of TRACE_TABS) expect(i18n.exists(`${tab.label}Hint`, { lng, fallbackLng: [] }), `${lng} ${tab.id}`).toBe(true)
     expect(html.match(/aria-current="true"/g)).toHaveLength(1)
     expect(html.match(/data-testid="trace-tab-externalRate"[^>]*aria-current|aria-current="true"[^>]*data-testid="trace-tab-externalRate"/)).not.toBeNull()
     expect(html.match(/invisible/g)).toHaveLength(5)
@@ -204,8 +210,9 @@ describe('C26: the builder fields stand on one grid', () => {
   })
 })
 
-describe('C9′: a pressed segment carries the sky outline', () => {
+describe('C9′: a pressed segment carries an outline', () => {
   it('has the ring in the one shared control', () => {
-    expect(readFileSync(new URL('../edit/controls.tsx', import.meta.url), 'utf8')).toContain('aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-400')
+    expect(readFileSync(new URL('../edit/controls.tsx', import.meta.url), 'utf8')).toContain('className="seg ')
+    expect(readFileSync(new URL('../../../ui-components.css', import.meta.url), 'utf8')).toMatch(/\.seg > :is\([^)]*\[aria-pressed='true'\][^)]*\) \{[^}]*box-shadow: inset 0 0 0 1px/)
   })
 })

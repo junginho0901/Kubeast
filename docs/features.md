@@ -632,7 +632,7 @@ The Pod drawer's **Attach** opens the terminal of the program a container alread
 ### Cluster color and label
 
 - An admin who holds `admin.clusters.update` can give a cluster a color (red, amber, green or gray) and a label of 1 to 16 characters in Admin → Clusters → Edit. Only they can change it; every person who may see the cluster sees it. A color needs a label, because color alone is not enough to tell clusters apart; clearing both removes the mark.
-- The label shows beside the cluster's name in the cluster picker, its list, Admin → Clusters, the Go to window and the bulk window, and the color is a 3 px band along the top of the page, also over open windows. The four color modes hold the pairs. The floating chat is told the label only when there is one.
+- The label shows beside the cluster's name in the cluster picker, its list, Admin → Clusters, the Go to window and the bulk window, and the color is a 3 px band along the top of the page, also over open windows. Every color mode holds the pairs. The floating chat is told the label only when there is one.
 - The mark is a cue, not a guard: it blocks nothing. It is stored in `clusters.display_mark` (migration 00061), and a change is an audit row of the cluster update with the new value.
 
 ### NetworkPolicy view and check

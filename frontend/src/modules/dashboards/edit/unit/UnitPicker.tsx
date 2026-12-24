@@ -45,7 +45,7 @@ export default function UnitPicker({ value, onChange, auto, disabled, testId = '
         className="min-w-48 flex-1"
       />
       {value && (
-        <button type="button" onClick={() => onChange('')} className="btn-row" data-testid={`${testId}-clear`}>
+        <button type="button" onClick={() => onChange('')} className="btn-row btn-field" data-testid={`${testId}-clear`}>
           {t('dashboards.unit.clear')}
         </button>
       )}

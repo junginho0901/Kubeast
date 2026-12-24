@@ -104,8 +104,8 @@ export const dashboardsModule: ModuleContract = {
   // store and the person holds the keys (drawer/related.ts), its code fetched when the tab is opened
   // and "App map" after it for a Deployment, StatefulSet or DaemonSet where the call graph is read (appMapShown), its read made only when the tab is opened
   drawerTabs: [
-    { id: RELATED_TAB_ID, label: 'dashboards.related.tab', defaultLabel: 'Related panels', icon: ChartLine, order: 15, when: relatedShown, panel: RelatedPanels },
-    { id: APP_MAP_TAB_ID, label: 'dashboards.appMap.tab', defaultLabel: 'App map', icon: Network, order: 17, when: appMapShown, panel: AppMapTab },
+    { id: RELATED_TAB_ID, label: 'nav.relatedPanels', defaultLabel: 'Related panels', icon: ChartLine, order: 15, when: relatedShown, panel: RelatedPanels },
+    { id: APP_MAP_TAB_ID, label: 'nav.appMap', defaultLabel: 'App map', icon: Network, order: 17, when: appMapShown, panel: AppMapTab },
   ],
   // the alert window's context for crash loops, OOM kills, a node not ready, a failed Job and an image that cannot be pulled
   // and, below it, the guided checks: a symptom's steps pressed one at a time (nothing is read before a press)

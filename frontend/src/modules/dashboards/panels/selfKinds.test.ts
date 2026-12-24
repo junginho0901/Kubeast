@@ -105,7 +105,7 @@ describe('the annotations list', () => {
     expect(attr(html, 'data-tone')).toEqual(['warning', 'normal', 'normal'])
     expect(html).toContain('>Warning<')
     expect(html).toContain('>Rollout<')
-    expect(html).toContain('text-notice-text-warning')
+    expect(html).toContain('badge-warning')
     expect(html).toContain('Deployment/web (web)')
   })
 })

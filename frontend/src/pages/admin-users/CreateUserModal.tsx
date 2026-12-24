@@ -35,7 +35,7 @@ interface Props {
   tr: (key: string, fallback: string, opts?: any) => string
 }
 
-const inputClass = 'w-full h-10 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink placeholder:text-slate-500 focus:outline-hidden focus:ring-2 focus:ring-primary-400'
+const inputClass = 'field w-full h-9'
 
 export function CreateUserModal({
   open,
@@ -85,7 +85,7 @@ export function CreateUserModal({
         }}
       >
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('adminUsers.form.name', 'Name')}</label>
+          <label className="field-label">{tr('adminUsers.form.name', 'Name')}</label>
           <input
             value={newUser.name}
             maxLength={USER_NAME_MAX}
@@ -105,7 +105,7 @@ export function CreateUserModal({
         />
 
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('adminUsers.form.email', 'Email')}</label>
+          <label className="field-label">{tr('adminUsers.form.email', 'Email')}</label>
           <input
             value={newUser.email}
             onChange={(e) => onChangeNewUser((p) => ({ ...p, email: e.target.value }))}
@@ -116,7 +116,7 @@ export function CreateUserModal({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('adminUsers.form.password', 'Password')}</label>
+          <label className="field-label">{tr('adminUsers.form.password', 'Password')}</label>
           <input
             value={newUser.password}
             onChange={(e) => onChangeNewUser((p) => ({ ...p, password: e.target.value }))}
@@ -127,7 +127,7 @@ export function CreateUserModal({
         </div>
 
         <div>
-          <label className="block text-xs font-semibold text-slate-400 mb-1">{tr('adminUsers.form.role', 'Role')}</label>
+          <label className="field-label">{tr('adminUsers.form.role', 'Role')}</label>
           {/* Global role = account level only. Admin (global superuser) or
               Member (access via per-cluster grants). Read/Write are granted
               per-cluster, not globally. */}
@@ -143,7 +143,7 @@ export function CreateUserModal({
         </div>
 
         {mutation.isError && (
-          <div className="rounded-lg border border-red-900/40 bg-red-950/30 px-3 py-2 text-sm text-red-200" data-testid="create-user-error">
+          <div className="callout callout-critical block" data-testid="create-user-error">
             {refusal
               ? tr('adminUsers.createUserRefused', 'Failed to create user: {{detail}}', { detail: refusal })
               : tr('adminUsers.createUserError', 'Failed to create user.')}

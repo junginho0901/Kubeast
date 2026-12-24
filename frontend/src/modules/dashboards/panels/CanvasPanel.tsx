@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { displayValue, tokenColor, tokenOfGrafanaColor } from '../format'
 import { fieldFor, reduced, type PanelProps } from './common'
 import { canvasFrame, frameItems } from './chartMenus'
-import { readCanvas, type CanvasElement } from './canvas'
+import { labelPx, readCanvas, type CanvasElement } from './canvas'
 import { SelfNote } from './selfRead'
 import { useClickMenu } from './useClickMenu'
 import WithValueLinks from './WithValueLinks'
@@ -22,6 +22,11 @@ export default function CanvasPanel(props: PanelProps) {
   if (!props.rowEnv || !props.cluster) return <CanvasBody {...props} itemsFor={NO_VALUE_LINKS} />
   return <WithValueLinks rowEnv={props.rowEnv} cluster={props.cluster}>{(itemsFor) => <CanvasBody {...props} itemsFor={itemsFor} />}</WithValueLinks>
 }
+
+// Words with no colour of their own stand white or black on their element's fill, by the fill's luminance (y): the
+// one of the two that reads at 4.5:1 or more in every colour mode. Without relative colours the class's ink stays.
+const INK_Y = '(0.1791 - y) * 1000'
+const inkOn = (fill: string): string => `color(from ${fill} xyz-d65 calc(${INK_Y}) calc(${INK_Y}) calc(${INK_Y}))`
 
 function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor: ItemsFor }) {
   const { t } = useTranslation()
@@ -58,7 +63,7 @@ function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
     <div className="flex h-full min-h-0 flex-col gap-1" data-testid="canvas-panel" data-elements={elements.length}>
       <div ref={frame} className="relative min-h-0 flex-1" onPointerLeave={() => setTip(null)}>
         {tip && elements[tip.i] && (
-          <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[16rem] rounded border border-line bg-slate-800 px-2 py-1 text-xs text-ink shadow" style={{ left: tip.left, top: tip.top }} data-testid="canvas-tip">
+          <div role="tooltip" className="pointer-events-none absolute z-10 max-w-[16rem] hovercard" style={{ left: tip.left, top: tip.top }} data-testid="canvas-tip">
             <div className="font-medium">{elements[tip.i].name || elements[tip.i].type}</div>
             {valueOf(elements[tip.i]) !== '' && <div className="text-slate-400">{valueOf(elements[tip.i])}</div>}
             {itemsOf(elements[tip.i]).links.slice(0, TIP_LINKS).map((l, k) => <div key={k} className="truncate text-slate-400" data-testid="canvas-tip-link">{`${l.title} → ${linkPreview(l)}`}</div>)}
@@ -69,6 +74,8 @@ function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
             const fill = e.fill ? tokenColor(tokenOfGrafanaColor(e.fill)) : 'none'
             const stroke = e.stroke && e.strokeWidth > 0 ? tokenColor(tokenOfGrafanaColor(e.stroke)) : undefined
             const label = words(e)
+            const shaped = e.type === 'rectangle' || e.type === 'ellipse'
+            const textFill = e.textColor ? tokenColor(tokenOfGrafanaColor(e.textColor)) : undefined
             return (
               <g key={`${e.name}-${i}`} data-testid="canvas-element" data-type={e.type}
                 {...(hasTip(listed[i], e) ? { onPointerMove: (ev: { clientX: number; clientY: number }) => setTip({ i, ...tipPlace(ev, frame.current?.getBoundingClientRect()) }), onPointerLeave: () => setTip(null) } : {})}
@@ -77,7 +84,7 @@ function CanvasBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor
                   ? <ellipse cx={e.left + e.width / 2} cy={e.top + e.height / 2} rx={e.width / 2} ry={e.height / 2} fill={fill} stroke={stroke} strokeWidth={e.strokeWidth} />
                   : e.type === 'rectangle' && <rect x={e.left} y={e.top} width={e.width} height={e.height} fill={fill} stroke={stroke} strokeWidth={e.strokeWidth} />}
                 {label !== '' && (
-                  <text x={e.left + e.width / 2} y={e.top + e.height / 2} fontSize={Math.max(8, Math.min(e.height * 0.5, 28))} textAnchor="middle" dominantBaseline="central" fill={e.textColor ? tokenColor(tokenOfGrafanaColor(e.textColor)) : undefined} className={e.textColor ? undefined : 'fill-ink'}>{label}</text>
+                  <text x={e.left + e.width / 2} y={e.top + e.height / 2} fontSize={labelPx(label, e.width, e.height)} textAnchor="middle" dominantBaseline="central" fill={textFill} style={!textFill && shaped && e.fill ? { fill: inkOn(fill) } : undefined} className={textFill ? undefined : 'fill-ink'}>{label}</text>
                 )}
               </g>
             )

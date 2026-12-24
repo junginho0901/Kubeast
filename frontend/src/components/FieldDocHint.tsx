@@ -36,7 +36,7 @@ export function FieldDocHint({ apiVersion, kind, path, crd }: { apiVersion: stri
         <Info className="h-3 w-3" aria-hidden="true" />
       </button>
       {open && (
-        <span id={id} role="tooltip" className="absolute left-5 top-0 z-30 w-72 max-w-[70vw] rounded-lg border border-hairline bg-slate-800 p-2 text-xs font-normal text-slate-200 shadow-xl whitespace-pre-line" data-testid="field-doc-text">
+        <span id={id} role="tooltip" className="absolute left-5 top-0 z-30 w-72 max-w-[70vw] tooltip font-normal whitespace-pre-line" data-testid="field-doc-text">
           {doc.text}
           <span className="mt-1 block text-slate-400">
             {doc.crd

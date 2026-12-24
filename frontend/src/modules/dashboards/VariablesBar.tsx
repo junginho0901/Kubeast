@@ -92,19 +92,19 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
       <div role="group" aria-label={t('dashboards.variables.label')} className={column ? 'flex flex-col items-start gap-2' : 'flex flex-wrap items-center gap-x-4 gap-y-2'}>
         {many && (
           <span className="flex items-center gap-1.5">
-            <button type="button" className="btn-row h-8" aria-expanded={!folded} onClick={() => setFolded((f) => !f)} data-testid="dashboard-variables-fold">
+            <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" aria-expanded={!folded} onClick={() => setFolded((f) => !f)} data-testid="dashboard-variables-fold">
               {folded ? <ChevronRight aria-hidden className="h-3.5 w-3.5" /> : <ChevronDown aria-hidden className="h-3.5 w-3.5" />}
               {t('dashboards.variables.label')} ({shown.length})
             </button>
             {!folded && (
-              <button type="button" className="btn-row h-8" aria-pressed={vertical} aria-label={t('dashboards.variables.vertical')} title={t('dashboards.variables.vertical')} onClick={() => setVertical((x) => !x)} data-testid="dashboard-variables-vertical">
+              <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" aria-pressed={vertical} aria-label={t('dashboards.variables.vertical')} title={t('dashboards.variables.vertical')} onClick={() => setVertical((x) => !x)} data-testid="dashboard-variables-vertical">
                 <Rows3 aria-hidden className="h-3.5 w-3.5" />
               </button>
             )}
           </span>
         )}
         {!closed && unused.length > 0 && (
-          <button type="button" className="btn-row h-8" aria-expanded={showUnused} title={unused.map((v) => v.label).join(', ')} onClick={() => setShowUnused((x) => !x)} data-testid="dashboard-variables-unused">
+          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" aria-expanded={showUnused} title={unused.map((v) => v.label).join(', ')} onClick={() => setShowUnused((x) => !x)} data-testid="dashboard-variables-unused">
             {showUnused ? t('dashboards.variables.unusedHide', { count: unused.length }) : t('dashboards.variables.unusedShow', { count: unused.length })}
           </button>
         )}
@@ -112,14 +112,14 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
           <span className="flex flex-wrap items-center gap-1.5 text-xs" data-testid="dashboard-viewer-filters">
             <span className="whitespace-nowrap font-medium text-slate-400">{t('dashboards.variables.viewerFilters')}</span>
             {viewerFilters.map((f, i) => (
-              <button key={`${formatUrlFilter(f)}-${i}`} type="button" className="rounded-lg border border-control px-2 py-1 text-ink" aria-label={t('dashboards.variables.adhocRemove', { filter: filterText(f, wordsOfFilter(t)) })} onClick={() => onViewerFilters(viewerFilters.filter((_, j) => j !== i))} data-testid="dashboard-viewer-filter">
+              <button key={`${formatUrlFilter(f)}-${i}`} type="button" className="btn btn-secondary h-8 px-3 py-0 text-xs" aria-label={t('dashboards.variables.adhocRemove', { filter: filterText(f, wordsOfFilter(t)) })} onClick={() => onViewerFilters(viewerFilters.filter((_, j) => j !== i))} data-testid="dashboard-viewer-filter">
                 {filterText(f, wordsOfFilter(t))} ×
               </button>
             ))}
           </span>
         )}
         {onReset && (
-          <button type="button" className="btn-row h-8" onClick={onReset} data-testid="dashboard-variables-reset">
+          <button type="button" className="btn btn-secondary flex h-8 items-center gap-1.5 px-3 py-0 text-xs" onClick={onReset} data-testid="dashboard-variables-reset">
             <RotateCcw aria-hidden className="h-3.5 w-3.5" />
             {t('dashboards.variables.reset', 'Reset variables and filters')}
           </button>
@@ -131,7 +131,7 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
             <span key={v.name} className="flex items-center gap-1.5" {...focusProps(v.name)}>
               <AdhocVariable variable={v} onChange={onChange} suggest={suggest} />
               {usage?.[v.name] !== undefined && (
-                <span className="rounded-md border border-hairline px-1.5 py-0.5 text-xs text-slate-400" title={usedBy(t, usage[v.name], 'adhocReach')} aria-label={usedBy(t, usage[v.name], 'adhocReach')} data-testid={`dashboard-variable-scope-${v.name}`}>{usage[v.name].length}</span>
+                <span className="badge badge-neutral px-1.5" title={usedBy(t, usage[v.name], 'adhocReach')} aria-label={usedBy(t, usage[v.name], 'adhocReach')} data-testid={`dashboard-variable-scope-${v.name}`}>{usage[v.name].length}</span>
               )}
             </span>
           )
@@ -154,7 +154,7 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
                 testId={`dashboard-variable-${v.name}`}
               />
               {usage?.[v.name] !== undefined && (
-                <span className="rounded-md border border-hairline px-1.5 py-0.5 text-xs text-slate-400" title={usedBy(t, usage[v.name])} aria-label={usedBy(t, usage[v.name])} data-testid={`dashboard-variable-scope-${v.name}`}>{usage[v.name].length}</span>
+                <span className="badge badge-neutral px-1.5" title={usedBy(t, usage[v.name])} aria-label={usedBy(t, usage[v.name])} data-testid={`dashboard-variable-scope-${v.name}`}>{usage[v.name].length}</span>
               )}
             </span>
           )))}
@@ -202,7 +202,7 @@ function TextboxVariable({ variable, onChange }: { variable: ResolvedVariable; o
         onChange={(e) => setText(e.target.value)}
         onBlur={commit}
         onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) commit() }}
-        className="h-8 w-40 rounded-lg border border-control bg-slate-700 px-2.5 text-xs text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+        className="field h-8 w-40 text-xs"
         data-testid={`dashboard-variable-${variable.name}`}
       />
     </label>
@@ -216,8 +216,8 @@ function SwitchVariable({ variable, onChange }: { variable: ResolvedVariable; on
   return (
     <label className="flex items-center gap-1.5 text-xs">
       <span className={variable.hide === 1 ? 'sr-only' : 'whitespace-nowrap font-medium text-slate-400'}>{variable.label}</span>
-      <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(variable.name, [checked ? off : on])} className={`h-5 w-9 rounded-full border border-control ${checked ? 'bg-primary-500' : 'bg-slate-700'}`} data-testid={`dashboard-variable-${variable.name}`}>
-        <span className={`block h-4 w-4 rounded-full bg-white transition-transform ${checked ? 'translate-x-4' : 'translate-x-0'}`} />
+      <button type="button" role="switch" aria-checked={checked} onClick={() => onChange(variable.name, [checked ? off : on])} className="switch" data-testid={`dashboard-variable-${variable.name}`}>
+        <span />
       </button>
     </label>
   )
@@ -276,28 +276,28 @@ function AdhocVariable({ variable, onChange, suggest }: { variable: ResolvedVari
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid={`dashboard-variable-${variable.name}`}>
       <span className={variable.hide === 1 ? 'sr-only' : 'whitespace-nowrap font-medium text-slate-400'}>{variable.label}</span>
-      {base.map((f, i) => <span key={`base-${formatUrlFilter(f)}-${i}`} className="rounded-lg border border-hairline px-2 py-1 text-slate-400" data-testid="dashboard-base-filter">{filterText(f, wordsOfFilter(t))}</span>)}
+      {base.map((f, i) => <span key={`base-${formatUrlFilter(f)}-${i}`} className="badge badge-neutral" data-testid="dashboard-base-filter">{filterText(f, wordsOfFilter(t))}</span>)}
       {filters.map((f, i) => (
-        <span key={`${formatUrlFilter(f)}-${i}`} className={`inline-flex items-center rounded-lg border ${editing !== null && sameFilter(editing, f) ? 'border-primary-400' : 'border-control'} text-ink`}>
-          <button type="button" className="px-2 py-1" aria-label={t('dashboards.variables.adhocEdit', { filter: filterText(f, wordsOfFilter(t)) })} onClick={() => { const vs = valuesOf(f); setEditing(f); setKey(f.key); setOp(isMulti(f.operator) ? f.operator.slice(0, -1) : f.operator); setMore(vs.slice(0, -1)); setValue(vs[vs.length - 1] ?? ''); readFor.current = null }} data-testid="adhoc-chip-edit">
+        <span key={`${formatUrlFilter(f)}-${i}`} className={`badge badge-neutral gap-0 p-0 ${editing !== null && sameFilter(editing, f) ? 'ring-1 ring-primary-400' : ''}`}>
+          <button type="button" className="min-h-[24px] px-2 py-1 rounded-sm hover:bg-[var(--ui-weak)] focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]" aria-label={t('dashboards.variables.adhocEdit', { filter: filterText(f, wordsOfFilter(t)) })} onClick={() => { const vs = valuesOf(f); setEditing(f); setKey(f.key); setOp(isMulti(f.operator) ? f.operator.slice(0, -1) : f.operator); setMore(vs.slice(0, -1)); setValue(vs[vs.length - 1] ?? ''); readFor.current = null }} data-testid="adhoc-chip-edit">
             {filterText(f, wordsOfFilter(t))}
           </button>
-          <button type="button" className="py-1 pr-2" aria-label={t('dashboards.variables.adhocRemove', { filter: filterText(f, wordsOfFilter(t)) })} onClick={() => { if (editing !== null && sameFilter(editing, f)) setEditing(null); write(filters.filter((_, j) => j !== i)) }}>×</button>
+          <button type="button" className="min-h-[24px] min-w-[24px] py-1 pr-2 rounded-sm hover:bg-[var(--ui-weak)] focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]" aria-label={t('dashboards.variables.adhocRemove', { filter: filterText(f, wordsOfFilter(t)) })} onClick={() => { if (editing !== null && sameFilter(editing, f)) setEditing(null); write(filters.filter((_, j) => j !== i)) }}>×</button>
         </span>
       ))}
-      <SuggestInput aria-label={t('dashboards.variables.adhocKey')} value={key} suggestions={keys} onFocus={readKeys} onChange={(v) => { setKey(v); setValues([]); readFor.current = null }} className="h-8 w-28 rounded-lg border border-control bg-slate-700 px-2 text-xs text-ink" />
+      <SuggestInput aria-label={t('dashboards.variables.adhocKey')} value={key} suggestions={keys} onFocus={readKeys} onChange={(v) => { setKey(v); setValues([]); readFor.current = null }} className="field h-8 w-28 px-2 text-xs" />
       {more.map((m, i) => (
-        <span key={`${m}-${i}`} className="inline-flex items-center rounded-lg border border-control px-2 py-1 text-ink" data-testid="adhoc-pending-value">
+        <span key={`${m}-${i}`} className="badge badge-neutral" data-testid="adhoc-pending-value">
           {m}
-          <button type="button" className="pl-1.5" aria-label={t('dashboards.variables.adhocRemove', { filter: m })} onClick={() => setMore(more.filter((_, j) => j !== i))}>×</button>
+          <button type="button" className="min-h-[24px] min-w-[24px] pl-1.5 rounded-sm hover:bg-[var(--ui-weak)] focus-visible:outline-2 focus-visible:outline-[var(--ui-focus)]" aria-label={t('dashboards.variables.adhocRemove', { filter: m })} onClick={() => setMore(more.filter((_, j) => j !== i))}>×</button>
         </span>
       ))}
       <ChoicePicker label={t('dashboards.variables.adhocOperator')} hideLabel options={ADHOC_OPERATORS.map((o) => ({ text: o, value: o }))} value={[op]} onChange={(v) => { const next = v[0] ?? '='; setOp(next); if (next !== '=' && next !== '!=') setMore([]) }} />
       {more.length > 0 && <span className="text-slate-400" data-testid="adhoc-multi-word">{op === '=' ? t('dashboards.variables.oneOf', 'is one of') : t('dashboards.variables.noneOf', 'is none of')}</span>}
-      <SuggestInput aria-label={t('dashboards.variables.adhocValue')} value={value} suggestions={values} onFocus={readValues} onChange={setValue} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) add() }} className="h-8 w-32 rounded-lg border border-control bg-slate-700 px-2 text-xs text-ink" />
-      {multiOk && <button type="button" className="btn-row" disabled={value === ''} onClick={addValue} data-testid="adhoc-add-value">{t('dashboards.variables.addValue', 'Add a value')}</button>}
+      <SuggestInput aria-label={t('dashboards.variables.adhocValue')} value={value} suggestions={values} onFocus={readValues} onChange={setValue} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) add() }} className="field h-8 w-32 px-2 text-xs" />
+      {multiOk && <button type="button" className="btn-row btn-field" disabled={value === ''} onClick={addValue} data-testid="adhoc-add-value">{t('dashboards.variables.addValue', 'Add a value')}</button>}
       {tooMany && <span className="text-notice-text-warning" role="status" data-testid="adhoc-too-many">{t('dashboards.variables.manyValues', { count: ADHOC_VALUES_MAX, defaultValue: 'At most {{count}} values in one filter' })}</span>}
-      <button type="button" className="btn-row" onClick={add} data-testid="adhoc-add">{editing !== null ? t('dashboards.variables.adhocSave') : t('dashboards.variables.adhocAdd')}</button>
+      <button type="button" className="btn-row btn-field" onClick={add} data-testid="adhoc-add">{editing !== null ? t('dashboards.variables.adhocSave') : t('dashboards.variables.adhocAdd')}</button>
     </div>
   )
 }

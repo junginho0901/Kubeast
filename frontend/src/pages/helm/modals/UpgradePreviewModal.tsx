@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Loader2 } from 'lucide-react'
+import { DialogClose } from '@/components/DialogClose'
+import { modalButton } from '@/components/modalStyles'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
@@ -66,10 +68,10 @@ export default function UpgradePreviewModal({
   return (
     <ModalOverlay onClose={applying ? () => undefined : onClose}>
       <div
-        className="bg-slate-800 border border-hairline rounded-xl shadow-2xl p-5 w-full max-w-3xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
+        className="dialog relative p-6 w-full max-w-3xl max-h-[calc(100vh-2rem)] overflow-y-auto mx-auto"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 className="text-lg font-semibold text-ink mb-1">
+        <h3 className="dialog-title mb-1 pr-10">
           {t('helmReleaseDetail.upgrade.title')}
         </h3>
         <p className="text-sm text-slate-400 mb-4 break-words">
@@ -87,9 +89,9 @@ export default function UpgradePreviewModal({
         )}
 
         {preview.failed ? (
-          <div className="rounded-lg border border-red-500/40 bg-red-500/10 px-3 py-2 text-sm text-red-200 whitespace-pre-wrap break-words" data-testid="helm-upgrade-preview-failed">{preview.failed}</div>
+          <div className="callout callout-critical block px-3 py-2 whitespace-pre-wrap break-words" data-testid="helm-upgrade-preview-failed">{preview.failed}</div>
         ) : noDiff ? (
-          <div className="rounded-lg border border-hairline bg-slate-900/40 px-3 py-4 text-sm text-slate-300">
+          <div className="box px-3 py-4 text-sm text-slate-300">
             {noChange ? t('helmReleaseDetail.upgrade.noChange') : t('helmReleaseDetail.upgrade.noDiffValuesChange')}
           </div>
         ) : (
@@ -103,7 +105,7 @@ export default function UpgradePreviewModal({
             type="button"
             onClick={onClose}
             disabled={applying}
-            className="btn btn-secondary h-9 text-sm disabled:opacity-50"
+            className={modalButton.cancel}
           >
             {t('helmReleaseDetail.upgrade.cancel')}
           </button>
@@ -112,7 +114,7 @@ export default function UpgradePreviewModal({
             data-testid="helm-upgrade-confirm"
             onClick={() => applyMutation.mutate()}
             disabled={applying || noChange || !!preview.failed}
-            className="btn btn-primary h-9 text-sm disabled:opacity-40 inline-flex items-center gap-2"
+            className={modalButton.primary}
           >
             {applying && <Loader2 className="w-4 h-4 animate-spin" />}
             {applying
@@ -120,6 +122,7 @@ export default function UpgradePreviewModal({
               : t('helmReleaseDetail.upgrade.apply')}
           </button>
         </div>
+        <DialogClose onClose={onClose} disabled={applying} />
       </div>
     </ModalOverlay>
   )

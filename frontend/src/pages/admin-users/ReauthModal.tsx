@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { logoutSession } from '@/services/auth'
 import { ModalOverlay } from '@/components/ModalOverlay'
+import { modalButton } from '@/components/modalStyles'
 
 interface Props {
   open: boolean
@@ -21,13 +22,13 @@ export function ReauthModal({ open, tr }: Props) {
   return (
     <ModalOverlay>
       <div
-        className="w-full max-w-md rounded-xl border border-hairline bg-slate-800 p-5 shadow-xl"
+        className="dialog w-full max-w-md p-6"
         role="dialog"
         aria-modal="true"
         aria-label={tr('adminUsers.reauth.ariaLabel', 'Re-authentication required')}
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-semibold text-ink">
+        <h2 className="dialog-title">
           {tr('adminUsers.reauth.title', 'Role updated')}
         </h2>
         <p className="mt-2 text-sm text-slate-300">
@@ -44,7 +45,7 @@ export function ReauthModal({ open, tr }: Props) {
               queryClient.clear()
               navigate('/login', { replace: true })
             }}
-            className="btn btn-primary text-sm"
+            className={modalButton.primary}
           >
             {tr('adminUsers.reauth.confirm', 'OK')}
           </button>

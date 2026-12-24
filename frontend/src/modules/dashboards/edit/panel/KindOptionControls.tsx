@@ -91,7 +91,7 @@ export default function KindOptions({ form, defs, update }: { form: PanelForm; d
                       aria-pressed={held.includes(c)}
                       disabled={off}
                       onClick={() => write(def, valueToWrite(def, held.includes(c) ? held.filter((x) => x !== c) : [...held, c]))}
-                      className="min-h-8 rounded-lg border border-control bg-slate-700 px-2.5 text-xs text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 disabled:opacity-50 aria-pressed:bg-slate-600 aria-pressed:text-ink"
+                      className="chip px-2.5 text-xs"
                       data-testid={`${testId}-${c}`}
                     >
                       {word(c)}

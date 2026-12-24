@@ -19,7 +19,7 @@ describe('the alert window', () => {
   })
 
   it('draws the status, investigation and handling badges of the list and the window as pills', () => {
-    expect(source.match(/rounded-full border/g)).toHaveLength(7)
+    expect(source.match(/className=\{?[`"]badge /g)).toHaveLength(7)
     expect(source).not.toContain('rounded-sm')
   })
 

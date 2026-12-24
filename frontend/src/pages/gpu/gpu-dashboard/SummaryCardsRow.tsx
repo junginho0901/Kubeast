@@ -9,14 +9,16 @@ import { Monitor, Cpu, Activity, Gauge, CheckCircle, XCircle } from 'lucide-reac
 import type { GPUDashboardData } from '@/services/api'
 import { missingPluginVendors, type DevicePluginBadge } from '../gpuNumbers'
 
-function StatusBadge({ enabled, label, testId }: { enabled: boolean; label: string; testId?: string }) {
+function StatusBadge({ enabled, failed, label, testId }: { enabled: boolean; failed?: boolean; label: string; testId?: string }) {
   return (
     <span
       data-testid={testId}
       className={`inline-flex items-center gap-1.5 py-1 text-xs font-medium ${
         enabled
           ? 'text-emerald-400'
-          : 'text-slate-400'
+          : failed
+            ? 'text-red-400'
+            : 'text-slate-400'
       }`}
     >
       {enabled ? <CheckCircle className="h-3 w-3" /> : <XCircle className="h-3 w-3" />}
@@ -107,7 +109,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
               {card.vendors && <p className="mt-1 text-xs text-slate-400" data-testid="gpu-summary-vendors">{card.vendors}</p>}
               {card.note && <p className="mt-1 text-xs text-slate-400" data-testid="gpu-summary-note">{card.note}</p>}
               {card.bar && (
-                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-slate-700">
+                <div className="progress mt-3 h-2 w-full">
                   <div
                     className={`h-full rounded-full transition-all motion-reduce:transition-none ${
                       allocationRate > 80
@@ -128,7 +130,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
       {/* Status Badges */}
       <div className="flex flex-wrap items-center gap-3">
         {devicePlugins.map((b) => (
-          <StatusBadge key={b.vendor ?? 'plugin'} testId="gpu-badge-plugin" enabled={b.state === 'healthy'} label={named(b, pluginLabel[b.state])} />
+          <StatusBadge key={b.vendor ?? 'plugin'} testId="gpu-badge-plugin" enabled={b.state === 'healthy'} failed={b.state === 'unhealthy'} label={named(b, pluginLabel[b.state])} />
         ))}
         <StatusBadge
           testId="gpu-badge-mig"

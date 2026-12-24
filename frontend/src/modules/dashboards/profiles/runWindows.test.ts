@@ -30,4 +30,10 @@ describe('runWindows', () => {
     expect(w.b).toEqual({ fromMs: t0 - 2 * HOUR, toMs: t0 - HOUR })
     expect(runWindows({ ...base, compare: true, bFrom: 'x', bTo: 'y' }, t0).b).toBeNull()
   })
+
+  it('calls the second range wrong only for a press that asked for a comparison', () => {
+    expect(runWindows(base, 1_000_000).bBad).toBe(false)
+    expect(runWindows({ ...base, compare: true, bFrom: 'now-2h', bTo: 'now-1h' }, 1_000_000_000).bBad).toBe(false)
+    expect(runWindows({ ...base, compare: true, bFrom: 'now-1h', bTo: 'now-2h' }, 1_000_000_000).bBad).toBe(true)
+  })
 })

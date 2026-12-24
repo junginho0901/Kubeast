@@ -50,12 +50,10 @@ export function Toggle({ on, onChange, children, hint, disabled, testId }: { on:
         aria-describedby={hint ? hintId : undefined}
         disabled={disabled}
         onClick={() => onChange(!on)}
-        className="inline-flex min-h-6 items-center gap-2 rounded-sm text-left text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-60"
+        className="inline-flex min-h-6 items-center gap-2 text-left text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
         data-testid={testId}
       >
-        <span className={`inline-flex h-5 w-9 shrink-0 items-center rounded-full border border-control px-0.5 transition-colors motion-reduce:transition-none ${on ? 'bg-primary-600' : 'bg-slate-700'}`}>
-          <span className={`h-3.5 w-3.5 rounded-full bg-white transition-transform motion-reduce:transition-none ${on ? 'translate-x-4' : ''}`} />
-        </span>
+        <span className="switch"><span /></span>
         <span>{children}</span>
       </button>
       {hint && <p id={hintId} className="pl-11 text-xs text-slate-400">{hint}</p>}
@@ -69,7 +67,7 @@ export function Segmented({ value, onChange, options, label, disabled, testId }:
   // each choice's one-line description is on the button's title for the mouse and read out for the keyboard with the group
   const described = options.some((o) => o.hint)
   return (
-    <div role="group" aria-label={label} aria-describedby={described ? descId : undefined} className="inline-flex flex-wrap overflow-hidden rounded-lg border border-control bg-slate-700" data-testid={testId}>
+    <div role="group" aria-label={label} aria-describedby={described ? descId : undefined} className="seg w-fit max-w-full shrink-0" data-testid={testId}>
       {described && <span id={descId} className="sr-only">{options.filter((o) => o.hint).map((o) => `${o.label}: ${o.hint}`).join('. ')}</span>}
       {options.map((o) => (
         <button
@@ -79,7 +77,7 @@ export function Segmented({ value, onChange, options, label, disabled, testId }:
           disabled={disabled || o.disabled}
           title={o.hint}
           onClick={() => onChange(o.value)}
-          className="min-h-7.5 px-3 text-xs font-medium text-slate-400 transition-colors hover:text-ink focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400 disabled:opacity-50 aria-pressed:bg-slate-600 aria-pressed:text-ink aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-400 motion-reduce:transition-none"
+          className="min-h-7 text-xs disabled:opacity-50"
           data-testid={o.testId}
         >
           {o.label}

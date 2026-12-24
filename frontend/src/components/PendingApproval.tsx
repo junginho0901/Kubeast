@@ -22,7 +22,7 @@ export default function PendingApproval() {
   }
 
   return (
-    <div data-color-mode="default" className="min-h-screen bg-[#020617] flex items-center justify-center">
+    <div className="seed-auth min-h-screen bg-[#020617] flex items-center justify-center">
       <div className="pointer-events-none absolute inset-0">
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(37,99,235,0.18),rgba(2,6,23,0))]" />
       </div>
@@ -40,8 +40,8 @@ export default function PendingApproval() {
           {tr('pending.description', 'Your account has been created. An administrator needs to approve your account before you can access the service.')}
         </p>
 
-        <div className="mt-6 rounded-xl border border-slate-700 bg-slate-800/50 px-4 py-3">
-          <p className="text-xs text-slate-500">
+        <div className="mt-6 box px-4 py-3">
+          <p className="text-xs text-slate-400">
             {viaSSO
               ? oidc?.roles_from_groups
                 ? tr('pending.ssoGroupHint', 'You signed in with single sign-on, and your role comes from your groups at the identity provider. Ask an administrator to add you to a group there, then sign out and sign in again.')
@@ -53,7 +53,7 @@ export default function PendingApproval() {
         <button
           type="button"
           onClick={handleLogout}
-          className="mt-6 inline-flex items-center gap-2 rounded-lg border border-slate-700 bg-slate-800/50 px-4 py-2.5 text-sm text-slate-300 hover:bg-slate-800 hover:text-white transition-colors"
+          className="btn btn-secondary mt-6 inline-flex items-center gap-2 text-sm"
         >
           <LogOut className="h-4 w-4" />
           {tr('pending.logout', 'Sign out')}

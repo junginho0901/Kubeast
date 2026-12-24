@@ -83,13 +83,13 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
               const matchLabels = sel.matchLabels as Record<string, string> | undefined
               const matchExpressions: any[] = Array.isArray(sel.matchExpressions) ? sel.matchExpressions : []
               return (
-                <div key={idx} data-detail-card="" className="border-b border-hairline py-3 space-y-1.5">
+                <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-1.5">
                   <div className="text-xs text-slate-300">
                     <span className="text-xs text-slate-500 mr-2"><Tx>Match labels:</Tx></span>
                     {matchLabels && Object.keys(matchLabels).length > 0 ? (
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {Object.entries(matchLabels).map(([k, v]) => (
-                          <span key={k} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                          <span key={k} data-detail-chip="" className="value-chip break-all font-mono">
                             {k}={v}
                           </span>
                         ))}
@@ -103,7 +103,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
                       <span className="text-xs text-slate-500 mr-2"><Tx>Match expressions:</Tx></span>
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {matchExpressions.map((e: any, i: number) => (
-                          <span key={i} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                          <span key={i} data-detail-chip="" className="value-chip break-all font-mono">
                             {`${e?.key} ${e?.operator} [${Array.isArray(e?.values) ? e.values.join(', ') : ''}]`}
                           </span>
                         ))}
@@ -127,7 +127,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
               const nonResourceURLs = Array.isArray(rule.nonResourceURLs) ? rule.nonResourceURLs : []
 
               return (
-                <div key={idx} data-detail-card="" className="border-b border-hairline py-3 space-y-2">
+                <div key={idx} data-detail-card="" className="border-b border-hairline last:border-b-0 py-3 space-y-2">
                   <div className="text-xs text-slate-300 space-y-1.5">
                     <div>
                       <span className="text-xs text-slate-500 mr-2"><Tx>API groups:</Tx></span>
@@ -141,7 +141,7 @@ export default function ClusterRoleInfo({ name, rawJson }: Props) {
                       <span className="text-xs text-slate-500 mr-2"><Tx>Verbs:</Tx></span>
                       <div className="inline-flex flex-wrap gap-1 mt-0.5">
                         {verbs.map((verb: string) => (
-                          <span key={verb} data-detail-chip="" className="inline-flex max-w-full break-all rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-slate-100 font-mono">
+                          <span key={verb} data-detail-chip="" className="value-chip break-all font-mono">
                             {verb}
                           </span>
                         ))}

@@ -23,7 +23,7 @@ interface Props {
   updatedAtMs?: number
 }
 
-const DOT: Record<Exclude<RefreshState, 'off' | 'paused'>, string> = { ok: 'bg-emerald-600', fetching: 'bg-primary-400', delayed: 'bg-amber-500', error: 'bg-red-600' }
+const DOT: Record<Exclude<RefreshState, 'off' | 'paused'>, string> = { ok: 'bg-state-ok', fetching: 'bg-state-info', delayed: 'bg-state-warn', error: 'bg-state-crit' }
 
 // Refresh now, the interval and the pause: a paused view stops its ticks and keeps its interval, a press on Refresh
 // still reads at once. The pause is the viewer's, not the document's (nothing is saved). While reads have been on their
@@ -42,12 +42,12 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
         onClick={cancelling ? onCancel : onNow}
         aria-label={cancelling ? t('dashboards.view.cancelReads') : t('dashboards.view.refresh')}
         title={cancelling ? t('dashboards.view.cancelReads') : t('dashboards.view.refresh')}
-        className="flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        className="btn btn-secondary flex h-8 w-8 items-center justify-center p-0"
         data-testid={cancelling ? 'dashboard-cancel' : 'dashboard-refresh'}
       >
         {cancelling ? <X aria-hidden className="h-4 w-4" /> : <RefreshCw aria-hidden className="h-4 w-4" />}
       </button>
-      <div className="w-44">
+      <div className="w-[11rem]">
         <CustomDropdown size="sm" options={options} value={refresh} onChange={onRefresh} ariaLabel={t('dashboards.view.autoRefresh')} testId="dashboard-refresh-choice" />
       </div>
       {watched && state !== 'off' && state !== 'paused' && (
@@ -67,7 +67,7 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
           aria-label={t('dashboards.view.pause')}
           title={paused ? t('dashboards.view.paused') : t('dashboards.view.pause')}
           onClick={() => onPause(!paused)}
-          className="flex h-8 w-8 items-center justify-center rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 aria-pressed:ring-2 aria-pressed:ring-inset aria-pressed:ring-primary-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+          className="btn btn-secondary flex h-8 w-8 items-center justify-center p-0"
           data-testid="dashboard-pause"
         >
           {paused ? <Play aria-hidden className="h-4 w-4" /> : <Pause aria-hidden className="h-4 w-4" />}

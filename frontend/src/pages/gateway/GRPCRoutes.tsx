@@ -225,7 +225,7 @@ spec:
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('grpcRoutesPage.title', 'GRPCRoutes')}</h1>
@@ -247,7 +247,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('grpcRoutesPage.refreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('grpcRoutesPage.refresh', 'Refresh')}
@@ -269,21 +269,21 @@ spec:
       />
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 shrink-0">
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('grpcRoutesPage.stats.total', 'Total')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.total}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{tr('grpcRoutesPage.stats.total', 'Total')}</p>
+          <p className="stat-value">{cards.total}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-emerald-300">{tr('grpcRoutesPage.stats.accepted', 'Accepted')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.accepted}</p>
+        <div className="stat">
+          <p className="stat-label break-words text-emerald-300!">{tr('grpcRoutesPage.stats.accepted', 'Accepted')}</p>
+          <p className="stat-value">{cards.accepted}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('grpcRoutesPage.stats.resolvedRefs', 'ResolvedRefs')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.resolvedRefs}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{tr('grpcRoutesPage.stats.resolvedRefs', 'ResolvedRefs')}</p>
+          <p className="stat-value">{cards.resolvedRefs}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{tr('grpcRoutesPage.stats.withHostnames', 'With hostnames')}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.withHostnames}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{tr('grpcRoutesPage.stats.withHostnames', 'With hostnames')}</p>
+          <p className="stat-value">{cards.withHostnames}</p>
         </div>
       </div>
 

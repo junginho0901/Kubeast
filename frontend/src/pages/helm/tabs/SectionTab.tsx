@@ -43,14 +43,14 @@ export default function SectionTab({
   // folding; keep the simple <pre> path for that section.
   if (section === 'notes') {
     return (
-      <pre className="max-h-[70vh] overflow-auto rounded-lg bg-slate-900 border border-hairline px-4 py-3 text-xs text-slate-200 whitespace-pre-wrap break-words">
+      <pre className="max-h-[70vh] overflow-auto editor-frame bg-slate-900 px-4 py-3 text-xs text-slate-200 whitespace-pre-wrap break-words">
         {content || t('common.none', 'None')}
       </pre>
     )
   }
 
   return (
-    <div className="rounded-lg bg-slate-900 border border-hairline overflow-hidden">
+    <div className="editor-frame bg-slate-900">
       <Editor
         height="70vh"
         defaultLanguage="yaml"

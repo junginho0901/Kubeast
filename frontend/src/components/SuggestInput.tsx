@@ -97,7 +97,7 @@ export default function SuggestInput({ value, onChange, suggestions, wrapperClas
         // a press on the list or its scroll bar leaves the focus in the box; a click must not reach a <label> around it
         onMouseDown={(e) => e.preventDefault()}
         onClick={(e) => e.preventDefault()}
-        className={`absolute left-0 z-200 w-max min-w-full max-w-[min(24rem,90vw)] overflow-hidden rounded-lg border border-slate-600 bg-slate-700 text-left text-xs font-normal normal-case text-ink shadow-xl ${placed.side === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'}`}
+        className={`absolute left-0 z-200 w-max min-w-full max-w-[min(24rem,90vw)] overflow-hidden menu p-0 text-left text-xs font-normal normal-case text-ink shadow-xl ${placed.side === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'}`}
       >
         <ul
           id={listId}
@@ -116,14 +116,14 @@ export default function SuggestInput({ value, onChange, suggestions, wrapperClas
               role="option"
               aria-selected={i === at}
               onClick={() => pick(s.value)}
-              className={`flex cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-slate-600 ${i === at ? 'bg-slate-600' : ''}`}
+              className={`flex cursor-pointer items-center gap-3 px-3 py-1.5 hover:bg-(--ui-floating-pressed) ${i === at ? 'bg-(--ui-floating-pressed)' : ''}`}
             >
               <span className="min-w-0 truncate" title={s.value}>{s.value}</span>
               {s.note && <span className="ml-auto shrink-0 text-[10px] text-slate-400">{s.note}</span>}
             </li>
           ))}
         </ul>
-        {matches.length > rows.length && <p className="border-t border-slate-600 px-3 py-1 text-slate-400" data-testid="suggestions-cut">{t('common.suggestionsCut', { shown: rows.length, total: matches.length })}</p>}
+        {matches.length > rows.length && <p className="border-t border-(--ui-stroke-muted) px-3 py-1 text-slate-400" data-testid="suggestions-cut">{t('common.suggestionsCut', { shown: rows.length, total: matches.length })}</p>}
       </div>
     </div>
   )

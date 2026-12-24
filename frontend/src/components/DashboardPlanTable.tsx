@@ -115,7 +115,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
   const held = plan.problems > 0
   return (
     <section aria-label={t('aiChat.plan.label', { title: name, defaultValue: 'Dashboard plan: {{title}}' })} data-testid="dashboard-plan" data-plan-problems={plan.problems}
-      className="not-prose mt-3 flex flex-col gap-2 rounded-lg border border-hairline bg-slate-900/40 p-3 text-xs text-slate-200">
+      className="not-prose mt-3 flex flex-col gap-2 box p-3 text-xs text-slate-200">
       <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
         <h3 className="text-sm font-semibold text-ink">{t('aiChat.plan.title', 'Dashboard plan')}: {name}</h3>
         <span className="text-slate-300">

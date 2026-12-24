@@ -99,7 +99,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
               </td>
               <td className="py-3 px-4">
                 <span className="flex flex-wrap gap-1">
-                  {s.matchers.map((m) => <span key={m} className="rounded-lg border border-hairline px-1.5 py-0.5 font-mono text-xs text-slate-200 break-all">{m}</span>)}
+                  {s.matchers.map((m) => <span key={m} className="callout px-1.5 py-0.5 font-mono text-xs text-slate-200 break-all block">{m}</span>)}
                 </span>
                 {s.comment && <span className="mt-1 block text-xs text-slate-400 break-words">{s.comment}</span>}
               </td>
@@ -119,7 +119,7 @@ export default function SilenceList({ canExpire }: { canExpire: boolean }) {
                       })
                       if (ok) expire.mutate(s.id)
                     }}
-                    className="rounded-lg border border-slate-600 px-2 py-1 text-xs text-slate-200 hover:border-slate-400 disabled:opacity-40"
+                    className="btn-row"
                     data-testid="silence-expire"
                   >
                     {tr('alertInbox.silence.expire', 'End now')}

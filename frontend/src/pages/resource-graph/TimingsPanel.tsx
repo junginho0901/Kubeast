@@ -17,10 +17,10 @@ export function TimingsPanel({ onClose }: { onClose: () => void }) {
   const [, tick] = useState(0)
   useEffect(() => subscribeTimings(() => tick((n) => n + 1)), [])
   return (
-    <div className="absolute right-3 top-3 z-20 w-[min(26rem,calc(100%-24px))] max-h-[calc(100%-24px)] overflow-y-auto rounded-lg border border-hairline bg-slate-800 p-3 text-xs shadow-sm" role="region" aria-label={t('resourceGraph.timings.title', 'Performance')} data-testid="graph-timings">
+    <div className="absolute right-3 top-3 z-20 w-[min(26rem,calc(100%-24px))] max-h-[calc(100%-24px)] overflow-y-auto rounded-xl border border-hairline bg-slate-800 p-3 text-xs shadow-sm" role="region" aria-label={t('resourceGraph.timings.title', 'Performance')} data-testid="graph-timings">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="font-medium text-ink">{t('resourceGraph.timings.title', 'Performance')}</h2>
-        <button type="button" onClick={onClose} className="rounded p-1 text-slate-400 hover:text-ink" aria-label={t('common.close', 'Close')}><X className="h-3.5 w-3.5" /></button>
+        <button type="button" onClick={onClose} className="btn-icon h-7 w-7" aria-label={t('common.close', 'Close')}><X className="h-3.5 w-3.5" /></button>
       </div>
       {KINDS.map(([kind, key, label]) => {
         const s = timingStats(kind)

@@ -347,17 +347,18 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const tabName = (k: Tab) => (k === 'layout' ? t('dashboards.edit.tabLayout') : k === 'variables' ? t('dashboards.edit.tabVariables') : t('dashboards.edit.tabSettings'))
 
   return (
-    <div className="mx-auto flex max-w-[1800px] flex-col gap-3 p-6" data-testid="dashboard-editor">
+    <div className="mx-auto flex max-w-[1800px] flex-col gap-3" data-testid="dashboard-editor">
       <Link
         to={back}
         onClick={(e) => { e.preventDefault(); void leave() }}
-        className="w-fit rounded-sm text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        className="link-button w-fit text-xs"
         data-testid="editor-back"
       >
         {isNew ? t('dashboards.view.back') : t('dashboards.edit.backToDashboard')}
       </Link>
       <div className="page-head items-start">
-        <div className="min-w-0">
+        {/* basis-auto: the buttons take the next line before the title is cut */}
+        <div className="min-w-0 basis-auto">
           <h1 className="flex items-center gap-3 text-3xl font-medium text-ink">
             <LayoutGrid aria-hidden className="h-7 w-7 shrink-0 text-slate-400" />
             <span className="truncate">{isNew ? t('dashboards.edit.newTitle') : t('dashboards.edit.title', { title: envelope?.dashboard.metadata.title })}</span>
@@ -398,7 +399,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       {restored && dirty && (
         <div role="status" className="flex flex-wrap items-center gap-3 text-xs text-notice-text-warning" data-testid="editor-restored">
           <span>{t('dashboards.edit.restored')}</span>
-          <button type="button" className="btn-row" onClick={discardRestored} data-testid="editor-restored-discard">{t('dashboards.edit.restoredDiscard')}</button>
+          <button type="button" className="btn btn-secondary btn-small" onClick={discardRestored} data-testid="editor-restored-discard">{t('dashboards.edit.restoredDiscard')}</button>
         </div>
       )}
       {!isNew && !keptMine && (doc.metadata.version ?? 0) < baseVersion && <StaleDraftNotice where="editor" draft={doc} saved={envelope.dashboard} onKeep={() => setKeptMine(true)} onTake={() => void takeSaved()} />}
@@ -423,7 +424,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       {draftShown && <DraftBox cluster={consoleCluster} scopeCluster={cluster} names={metricNamesOfCache(queryClient.getQueriesData({ queryKey: ['dashboards', 'explore', 'metrics', consoleCluster, ''] }))} onUse={putDraft} />}
       {!draftShown && fromDraft && history.lastBy === 'ai' && <p role="status" className="text-xs text-slate-300" data-testid="ai-draft-loaded">{t('dashboards.ai.draft.loaded')}</p>}
 
-      <div role="tablist" aria-label={t('dashboards.edit.tabs')} className="flex gap-1 border-b border-hairline">
+      <div role="tablist" aria-label={t('dashboards.edit.tabs')} className="tabs">
         {TABS.map((k) => (
           <button
             key={k}
@@ -436,7 +437,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
             tabIndex={tab === k ? 0 : -1}
             onClick={() => setTab(k)}
             onKeyDown={onTabKey}
-            className="dash-edit-tab -mb-px min-h-8 rounded-t-md border-b-2 border-transparent px-3 py-1.5 text-sm text-slate-400 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400 aria-selected:border-primary-400 aria-selected:text-ink"
+            className="dash-edit-tab min-h-8 px-3 py-1.5"
             data-testid={`editor-tab-${k}`}
           >
             {tabName(k)}
@@ -448,7 +449,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
         {tab === 'layout' && (
           <>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className="btn btn-primary flex items-center gap-2 text-sm" onClick={addPanel} data-testid="editor-add-panel">
+              <button type="button" className="btn btn-secondary flex items-center gap-2 text-sm" onClick={addPanel} data-testid="editor-add-panel">
                 <Plus aria-hidden className="h-4 w-4" />
                 {t('dashboards.edit.panel.add')}
               </button>
@@ -460,8 +461,8 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
             <DuplicateQueriesNote panels={doc.spec.panels ?? {}} onShare={shareQuery} />
             {Object.keys(doc.spec.panels ?? {}).length === 0
               ? (
-                <div className="flex flex-col items-start gap-2">
-                  <p className="text-sm text-slate-400">{t('dashboards.view.noPanels')}</p>
+                <div className="card flex flex-col items-center gap-2">
+                  <p className="state py-6">{t('dashboards.view.noPanels')}</p>
                   {isNew && mayChange && (
                     <div className="flex flex-wrap gap-2" data-testid="editor-start">
                       <button type="button" className="btn-row" onClick={() => void go('/dashboards?tab=templates')} data-testid="editor-start-templates">{t('dashboards.edit.startTemplates')}</button>
@@ -477,7 +478,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
         {tab === 'settings' && (
           <>
             <SettingsEditor logReads={logReads} form={settings} problems={settingsIssues} onChange={changeSettings} isNew={isNew} ownsIt={ownsIt} clusters={clusterRows} teamChoices={teamsHeld.data?.teams ?? []} teamMore={teamsHeld.data?.more ?? false} teamMine={teamsHeld.data?.mine ?? []} onTeamSearch={setTeamSearch} />
-            {mayChange && <div className="mt-4"><button type="button" className="btn-row" onClick={() => setJsonOpen(true)} data-testid="editor-json-open">{t('dashboards.edit.json.open')}</button></div>}
+            {mayChange && <div className="mt-4"><button type="button" className="btn btn-secondary btn-small" onClick={() => setJsonOpen(true)} data-testid="editor-json-open">{t('dashboards.edit.json.open')}</button></div>}
             {isNew && temporaryHeld.data && <TemporaryChoice hours={temporaryHours} maxHours={temporaryHeld.data.max_hours} onChange={setTemporaryHours} />}
             {mayDelete && (
               <div className="mt-4 flex flex-col gap-2 border-t border-hairline pt-4">

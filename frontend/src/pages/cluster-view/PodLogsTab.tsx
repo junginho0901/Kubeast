@@ -5,7 +5,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useAIContext } from '@/hooks/useAIContext'
 import { podLogTail, type PodLogRead } from '@/components/resource-detail/podLogTail'
-import { Search, X, ChevronDown, CheckCircle } from 'lucide-react'
+import { Search, X, ChevronDown, Check } from 'lucide-react'
 import { LogFilesView, LogSourceToggle, type LogSource } from '@/components/LogFilesView'
 import { LogSearchView } from '@/components/LogSearchView'
 import PodLogView from '@/components/logs/PodLogView'
@@ -66,7 +66,7 @@ export function PodLogsTab({
           <button
             onClick={() => setIsContainerDropdownOpen(!isContainerDropdownOpen)}
             aria-expanded={isContainerDropdownOpen}
-            className="w-full h-10 px-4 bg-slate-700 hover:bg-slate-600 text-ink rounded-lg border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors flex items-center gap-2 justify-between"
+            className="field w-full flex items-center gap-2 justify-between"
           >
             <span className="text-sm min-w-0 truncate font-medium" title={selectedContainer}>
               {selectedContainer || tr('clusterView.logs.selectContainer', 'Select container')}
@@ -79,9 +79,9 @@ export function PodLogsTab({
           </button>
 
           {isContainerDropdownOpen && (
-            <div className="absolute top-full left-0 mt-2 w-full bg-slate-700 border border-slate-600 rounded-lg shadow-xl z-50 max-h-[300px] overflow-y-auto">
+            <div className="menu absolute top-full left-0 mt-2 w-full z-50 max-h-[300px] overflow-y-auto">
               {/* 컨테이너 드롭다운 검색창 */}
-              <div className="p-2 border-b border-slate-600 sticky top-0 bg-slate-700">
+              <div className="p-2 border-b border-hairline sticky top-0 bg-slate-800">
                 <div className="relative">
                   <Search className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <input
@@ -90,7 +90,7 @@ export function PodLogsTab({
                     value={containerSearchQuery}
                     onChange={(e) => onContainerSearchChange(e.target.value)}
                     onClick={(e) => e.stopPropagation()}
-                    className="w-full h-8 pl-8 pr-8 bg-slate-700 text-ink rounded-lg text-sm border border-control focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 transition-colors"
+                    className="field w-full pl-8 pr-8 h-8"
                   />
                   {containerSearchQuery && (
                     <button
@@ -98,7 +98,7 @@ export function PodLogsTab({
                         e.stopPropagation()
                         onContainerSearchChange('')
                       }}
-                      className="absolute right-2 top-1/2 transform -translate-y-1/2 p-0.5 hover:bg-slate-500 rounded-lg transition-colors"
+                      className="btn-icon absolute right-2 top-1/2 -translate-y-1/2 h-7 w-7"
                       aria-label={tr('common.clearSearch', 'Clear the search')}
                     >
                       <X className="w-3 h-3 text-slate-400" />
@@ -125,14 +125,12 @@ export function PodLogsTab({
                         onSelectContainer(container.name)
                         setIsContainerDropdownOpen(false)
                       }}
-                      className="w-full px-4 py-2.5 text-left text-sm text-ink hover:bg-slate-600 transition-colors flex items-center gap-2 first:rounded-t-lg last:rounded-b-lg"
+                      className="menu-item"
                     >
-                      {selectedContainer === container.name && (
-                        <CheckCircle className="w-4 h-4 text-primary-400 shrink-0" />
-                      )}
-                      <span className={selectedContainer === container.name ? 'font-medium break-all' : 'break-all'}>
+                      <span className={selectedContainer === container.name ? 'font-bold break-all' : 'font-normal break-all'}>
                         {container.name}
                       </span>
+                      {selectedContainer === container.name && <Check className="ml-auto h-4 w-4 shrink-0 text-primary-400" />}
                     </button>
                   ))
               ) : (

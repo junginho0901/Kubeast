@@ -40,7 +40,7 @@ function GroupRow({ g, self, tr, onWhy }: { g: NetflowGroup; self: FlowSelf; tr:
         {refs.allowed.length > 0 && <span className="text-slate-400">{tr('netflows.allowedBy', 'allowed by {{list}}', { list: refs.allowed.join(', ') })}</span>}
         {refs.denied.length > 0 && <span className="text-red-300">{tr('netflows.deniedBy', 'denied by {{list}}', { list: refs.denied.join(', ') })}</span>}
         {why && (
-          <button type="button" className="ml-2 text-primary-400 hover:text-primary-300 hover:underline" onClick={() => onWhy(why)} data-testid="netflow-why">
+          <button type="button" className="link-button ml-2" onClick={() => onWhy(why)} data-testid="netflow-why">
             {tr('netflows.why', 'Why?')}
           </button>
         )}
@@ -97,7 +97,7 @@ export default function NetworkFlows({ kind, namespace, name }: { kind: string; 
             ]}
             testId="netflow-verdict-filter"
           />
-          <button type="button" onClick={() => flows.refetch()} className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700" aria-label={tr('netflows.refresh', 'Refresh')} data-testid="netflow-refresh">
+          <button type="button" onClick={() => flows.refetch()} className="btn-icon" aria-label={tr('netflows.refresh', 'Refresh')} data-testid="netflow-refresh">
             <RefreshCw className={`w-3.5 h-3.5 ${flows.isFetching ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -111,7 +111,7 @@ export default function NetworkFlows({ kind, namespace, name }: { kind: string; 
                 ? tr('netflows.introCalico', "Connections Calico's Whisker saw to and from this {{kind}}, counted in packets. Calico names the pods of one ReplicaSet or Job together. Reading them is recorded in the audit log.", { kind })
                 : tr('netflows.intro', "Connections the cluster's Hubble Relay saw to and from this {{kind}}. Reading them is recorded in the audit log.", { kind })}
             </p>
-            <button type="button" className="shrink-0 h-7 px-2.5 rounded-lg border border-slate-600 bg-slate-800 text-slate-200 text-xs hover:bg-slate-700" onClick={() => setAsked(true)} data-testid="netflow-load">
+            <button type="button" className="btn-row shrink-0" onClick={() => setAsked(true)} data-testid="netflow-load">
               {tr('netflows.load', 'Show flows')}
             </button>
           </div>

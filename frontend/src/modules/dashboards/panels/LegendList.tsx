@@ -73,7 +73,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
           <>
             <button
               type="button"
-              className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-primary-400${dim ? ' opacity-50' : ''}`}
+              className={`flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-sm hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)${dim ? ' opacity-50' : ''}`}
               title={t(locked ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleOne', { name: e.name })}
               aria-label={t(locked ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleOne', { name: e.name })}
               aria-pressed={!dim}
@@ -86,7 +86,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
             {e.nameNode ?? (
               <button
                 type="button"
-                className="flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-primary-400 aria-[pressed=false]:opacity-50"
+                className="flex min-h-6 min-w-6 max-w-full items-center rounded-sm hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus) aria-[pressed=false]:opacity-50"
                 aria-pressed={!dim}
                 aria-disabled={locked || undefined}
                 title={t(locked ? 'dashboards.chart.toggleLocked' : 'dashboards.chart.toggleSeries', { name: e.name })}
@@ -117,7 +117,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
   const sortHead = (key: number, label: string) => (
     <button
       type="button"
-      className="flex w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-primary-400"
+      className="-my-0.5 flex min-h-6 w-full items-center justify-end gap-0.5 rounded-sm font-medium hover:bg-slate-700/40 focus-visible:outline-2 focus-visible:outline-(--ui-focus)"
       title={t('dashboards.chart.sortBy', { name: label })}
       data-testid={`${prefix}-legend-sort`}
       onClick={() => setClicked(nextSort(sort, key))}
@@ -126,18 +126,18 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
       <span aria-hidden="true">{ariaSortOf(sort, key) === 'descending' ? '▼' : ariaSortOf(sort, key) === 'ascending' ? '▲' : ''}</span>
     </button>
   )
-  const side = layout.right ? 'min-w-0 shrink-0' : 'min-h-0'
+  const side = layout.right ? 'max-h-full min-h-0 min-w-0 shrink-0' : 'min-h-0'
   return (
     <div className={`flex flex-col gap-1 ${side}`} style={layout.right ? { width: layout.width ?? undefined, maxWidth: layout.width ? undefined : '40%' } : undefined} data-testid={`${prefix}-legend-box`} data-legend-side={layout.right ? 'right' : 'below'}>
       {searching && (
-        <div className="flex items-center gap-2 px-1 py-0.5">
+        <div className="flex flex-wrap items-center gap-2 px-1 py-0.5">
           <input
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t('dashboards.chart.legendSearch')}
             aria-label={t('dashboards.chart.legendSearch')}
-            className="min-w-0 flex-1 rounded-sm border border-control bg-transparent px-1 py-0.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-primary-400"
+            className="field h-8 min-h-8 min-w-32 flex-1 px-2 text-xs"
             data-testid={`${prefix}-legend-search`}
           />
           {pick && <LegendSetButtons onAll={pick.onAll} onInvert={pick.onInvert} canInvert={pick.canInvert} prefix={prefix} />}
@@ -155,7 +155,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
             <thead>
               <tr>
                 <th scope="col" className="px-1 py-0.5 font-medium">{t('dashboards.chart.series')}</th>
-                {heads.map((h, j) => <th key={`${h}-${j}`} scope="col" className="whitespace-nowrap px-0.5 py-0.5 text-right font-medium" aria-sort={ariaSortOf(sort, j)}>{sortHead(j, h)}</th>)}
+                {heads.map((h, j) => <th key={`${h}-${j}`} scope="col" className="whitespace-nowrap py-0.5 pl-1.5 pr-0.5 text-right font-medium" aria-sort={ariaSortOf(sort, j)}>{sortHead(j, h)}</th>)}
                 {menus && <th scope="col" className="w-7 px-0"><span className="sr-only">{t('dashboards.links.dataLinks')}</span></th>}
               </tr>
             </thead>
@@ -163,7 +163,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
               {rows.map((i) => (
                 <tr key={`${entries[i].name}-${i}`} className="group/vrow border-t border-hairline" data-testid={`${prefix}-legend-row`} {...focusOf(i)}>
                   <td className="w-full min-w-[8ch] max-w-0 px-1">{nameCell(entries[i], i)}</td>
-                  {heads.map((_, j) => <td key={j} className="whitespace-nowrap px-0.5 text-right font-mono tabular-nums text-slate-100" data-testid={`${prefix}-legend-value`}>{entries[i].cols?.[j]?.text ?? ''}</td>)}
+                  {heads.map((_, j) => <td key={j} className="whitespace-nowrap pl-1.5 pr-0.5 text-right font-mono tabular-nums text-slate-100" data-testid={`${prefix}-legend-value`}>{entries[i].cols?.[j]?.text ?? ''}</td>)}
                   {menus && <td className="w-7 px-0 text-right">{menuButton(entries[i])}</td>}
                 </tr>
               ))}
@@ -187,7 +187,7 @@ export default function LegendList({ entries, off, pick, layout, heads = [], inl
         </ul>
       )}
       {layout.limit !== null && (more > 0 || all) && (
-        <button type="button" className="self-start rounded-sm px-1 text-xs text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-primary-400" data-testid={`${prefix}-legend-more`} aria-expanded={all} onClick={() => setAll((v) => !v)}>
+        <button type="button" className="link-button self-start px-1 text-xs" data-testid={`${prefix}-legend-more`} aria-expanded={all} onClick={() => setAll((v) => !v)}>
           {all ? t('dashboards.chart.legendFewer', { count: layout.limit }) : t('dashboards.chart.legendMore', { count: more })}
         </button>
       )}

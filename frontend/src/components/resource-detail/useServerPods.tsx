@@ -93,14 +93,14 @@ export function pagerNav(page: number, pageSize: number, total: number, setPage:
           type="button"
           onClick={() => setPage((p) => Math.max(1, p - 1))}
           disabled={page <= 1}
-          className="px-2 py-0.5 rounded-lg border border-control disabled:opacity-40"
+          className="btn-row px-2 min-h-6 py-0.5"
         >
           <Tx>Prev</Tx></button>
         <button
           type="button"
           onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
           disabled={page >= totalPages}
-          className="px-2 py-0.5 rounded-lg border border-control disabled:opacity-40"
+          className="btn-row px-2 min-h-6 py-0.5"
         >
           <Tx>Next</Tx></button>
       </div>

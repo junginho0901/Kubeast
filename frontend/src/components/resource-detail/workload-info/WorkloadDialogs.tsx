@@ -1,5 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { ActionFailure } from '@/components/ActionFailure'
+import { DialogClose } from '@/components/DialogClose'
+import { modalButton } from '@/components/modalStyles'
 import { ModalOverlay } from '@/components/ModalOverlay'
 import { useAIContext } from '@/hooks/useAIContext'
 import { fmtRel } from '../detailFormat'
@@ -66,7 +68,7 @@ export default function WorkloadDialogs({
         <div
           role={triggerToast.type === 'error' ? 'alert' : 'status'}
           data-testid="workload-action-toast"
-          className={`fixed bottom-20 right-4 z-50 max-w-md flex items-start gap-3 px-4 py-2 rounded-lg text-sm shadow-lg ${
+          className={`fixed bottom-20 right-4 z-50 max-w-md snackbar ${
             triggerToast.type === 'success' ? 'bg-emerald-700 text-white' : 'bg-red-600 text-white'
           }`}
         >
@@ -77,32 +79,33 @@ export default function WorkloadDialogs({
 
       {triggerDialogOpen && (
         <ModalOverlay onClose={() => { if (!triggerMut.isPending) setTriggerDialogOpen(false) }}>
-          <div className="bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full max-w-md" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-ink mb-3">{tr('cronjob.runNow', 'Run now')}</h3>
+          <div className="dialog relative p-5 w-full max-w-md" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold text-ink mb-3 pr-10">{tr('cronjob.runNow', 'Run now')}</h3>
             <p className="text-sm text-slate-300 mb-6">
               {tr('cronjob.runNowConfirm', 'Are you sure you want to trigger a manual job from this CronJob?')}
             </p>
-            <div className="flex flex-wrap justify-end gap-3">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 onClick={() => setTriggerDialogOpen(false)}
                 disabled={triggerMut.isPending}
-                className="btn btn-secondary"
+                className={modalButton.cancel}
               >{tr('rollback.cancel', 'Cancel')}</button>
               <button
                 data-testid="cronjob-run-now-confirm"
                 onClick={() => triggerMut.mutate()}
                 disabled={triggerMut.isPending}
-                className="btn btn-primary disabled:opacity-50"
+                className={modalButton.primary}
               >{triggerMut.isPending ? '...' : tr('cronjob.runNow', 'Run now')}</button>
             </div>
+            <DialogClose onClose={() => setTriggerDialogOpen(false)} disabled={triggerMut.isPending} />
           </div>
         </ModalOverlay>
       )}
 
       {rollbackDialogOpen && (
         <ModalOverlay onClose={() => { if (!rollbackMut.isPending) setRollbackDialogOpen(false) }}>
-          <div className={`bg-slate-800 border border-hairline rounded-xl shadow-xl p-5 w-full ${diffOn ? 'max-w-4xl max-h-[90vh] flex flex-col' : 'max-w-lg'}`} data-testid="rollback-dialog" onClick={e => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-ink mb-3">{tr('rollback.title', 'Rollback')}</h3>
+          <div className={`dialog relative p-5 w-full ${diffOn ? 'max-w-4xl max-h-[90vh] flex flex-col' : 'max-w-lg'}`} data-testid="rollback-dialog" onClick={e => e.stopPropagation()}>
+            <h3 className="text-lg font-semibold text-ink mb-3 pr-10">{tr('rollback.title', 'Rollback')}</h3>
             <div className={diffOn ? 'min-h-0 flex-1 overflow-y-auto' : undefined} data-testid="rollback-body">
             <p className="text-sm text-slate-400 mb-4">{tr('rollback.selectRevision', 'Select a revision to rollback to')}</p>
             {!revisions && revisionsError ? (
@@ -151,19 +154,20 @@ export default function WorkloadDialogs({
             )}
             </div>
             <ActionFailure error={rollbackMut.error} action="rollback" testId="rollback-error" className="mt-3 shrink-0" />
-            <div className="flex flex-wrap justify-end gap-3 mt-4 shrink-0">
+            <div className="flex flex-wrap justify-end gap-2 mt-4 shrink-0">
               <button
                 onClick={() => { setRollbackDialogOpen(false); setSelectedRevision(null) }}
                 disabled={rollbackMut.isPending}
-                className="btn btn-secondary"
+                className={modalButton.cancel}
               >{tr('rollback.cancel', 'Cancel')}</button>
               <button
                 data-testid="workload-rollback-confirm"
                 onClick={() => { if (selectedRevision != null) rollbackMut.mutate(selectedRevision) }}
                 disabled={rollbackMut.isPending || selectedRevision == null}
-                className="btn bg-amber-700 hover-shade text-white disabled:opacity-50"
+                className={modalButton.danger}
               >{rollbackMut.isPending ? '...' : tr('rollback.confirm', 'Rollback')}</button>
             </div>
+            <DialogClose onClose={() => { setRollbackDialogOpen(false); setSelectedRevision(null) }} disabled={rollbackMut.isPending} />
           </div>
         </ModalOverlay>
       )}

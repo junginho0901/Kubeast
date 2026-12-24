@@ -169,10 +169,8 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
   }
 
   const sm = size === 'sm'
-  const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-10 px-4 text-sm'
-  const toggleSize = sm ? 'h-8 w-8 text-xs' : 'h-10 w-10 text-sm'
-  const toggleOn = 'bg-primary-600 border-primary-500 text-white'
-  const toggleOff = 'bg-slate-800 border-control text-slate-400 hover:text-ink hover:bg-slate-700'
+  const buttonSize = sm ? 'h-8 px-3 text-xs' : 'h-9 px-4 text-sm'
+  const toggleSize = sm ? 'h-8 w-8 text-xs' : 'h-9 w-9 py-0 text-sm'
   const showPod = !pod
   const showContainer = !container
   const rangeLabel = (m: number) =>
@@ -195,7 +193,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             spellCheck={false}
             placeholder={vl ? t('clusterView.logSearch.logsqlPlaceholder', '{k8s.container.name="api"} error') : t('clusterView.logSearch.logqlPlaceholder', '{} |= "error" | json | level="error"')}
             aria-label={vl ? t('clusterView.logSearch.logsqlLabel', 'LogsQL query') : t('clusterView.logSearch.logqlLabel', 'LogQL query')}
-            className={`${sm ? 'text-xs min-w-[140px]' : 'text-sm min-w-[260px]'} flex-1 rounded-lg border border-control bg-slate-900 px-3 py-2 font-mono text-ink placeholder:text-slate-500 focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400`}
+            className={`${sm ? 'text-xs min-w-[140px]' : 'text-sm min-w-[260px]'} flex-1 field py-2 font-mono`}
           />
         ) : (
           <input
@@ -206,7 +204,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             maxLength={256}
             placeholder={regex ? t('clusterView.logSearch.regexPlaceholder', 'Regular expression (RE2)') : t('clusterView.logSearch.placeholder', 'Text in the line')}
             aria-label={t('clusterView.logSearch.textLabel', 'Search text')}
-            className={`${sm ? 'h-8 text-xs min-w-[140px]' : 'h-10 text-sm min-w-[260px]'} flex-1 rounded-lg border border-control bg-slate-900 px-3 text-ink placeholder:text-slate-500 focus:outline-none focus:border-primary-400 focus:ring-1 focus:ring-primary-400`}
+            className={`${sm ? 'h-8 text-xs min-w-[140px]' : 'h-9 text-sm min-w-[260px]'} flex-1 field`}
           />
         )}
         <CustomDropdown
@@ -227,7 +225,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
                 ? t('clusterView.logSearch.logsqlTitle', 'Write the query yourself in LogsQL (VictoriaLogs). The cluster and namespace filter is added to the query and its subqueries.')
                 : t('clusterView.logSearch.logqlTitle', 'Write the query yourself. The cluster and namespace matchers are added to every selector.')}
               onClick={() => setLogql((v) => !v)}
-              className={`${sm ? 'h-8 px-2 text-xs' : 'h-10 px-3 text-sm'} rounded-lg border font-mono transition-colors ${logql ? toggleOn : toggleOff}`}
+              className={`btn ${sm ? 'h-8 px-2 text-xs' : 'h-9 px-3 py-0 text-sm'} font-mono btn-secondary`}
             >
               {vl ? t('clusterView.logSearch.logsql', 'LogsQL') : t('clusterView.logSearch.logql', 'LogQL')}
             </button>
@@ -240,7 +238,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             title={t('clusterView.logSearch.regex', 'Regular expression')}
             aria-label={t('clusterView.logSearch.regex', 'Regular expression')}
             onClick={() => setRegex((r) => !r)}
-            className={`${toggleSize} rounded-lg border font-mono transition-colors ${regex ? toggleOn : toggleOff}`}
+            className={`btn px-0 ${toggleSize} font-mono btn-secondary`}
           >
             .*
           </button>
@@ -253,7 +251,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             title={t('clusterView.logSearch.matchCase', 'Match case')}
             aria-label={t('clusterView.logSearch.matchCase', 'Match case')}
             onClick={() => setIgnoreCase((c) => !c)}
-            className={`${toggleSize} rounded-lg border font-mono transition-colors ${!ignoreCase ? toggleOn : toggleOff}`}
+            className={`btn px-0 ${toggleSize} font-mono btn-secondary`}
           >
             Aa
           </button>
@@ -263,7 +261,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
           type="submit"
           data-testid="logsearch-submit"
           disabled={busy}
-          className={`${buttonSize} rounded-lg border border-primary-500 bg-primary-600 text-white hover:bg-primary-700 whitespace-nowrap flex items-center gap-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed`}
+          className={`btn btn-primary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
         >
           <Search className={sm ? 'w-3 h-3' : 'w-4 h-4'} />
           {t('clusterView.logSearch.search', 'Search')}
@@ -300,8 +298,8 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         tabIndex={0}
         className={`${
           sm
-            ? 'bg-slate-900 border border-hairline rounded-lg p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto'
-            : 'flex-1 min-h-0 bg-slate-900 border border-hairline rounded-lg p-4 mt-3 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto'
+            ? 'bg-slate-900 border border-hairline rounded-xl p-3 font-mono text-xs text-slate-300 max-h-[400px] overflow-auto'
+            : 'flex-1 min-h-0 bg-slate-900 border border-hairline rounded-xl p-4 mt-3 font-mono text-sm text-slate-300 overflow-x-auto overflow-y-auto'
         } focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary-400`}
       >
         {error ? (
@@ -364,7 +362,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
           data-testid="logsearch-older"
           disabled={busy}
           onClick={() => void run(submitted, oldest)}
-          className={`${buttonSize} rounded-lg border border-control bg-slate-800 text-ink hover:bg-slate-700 whitespace-nowrap flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 transition-colors disabled:opacity-50 ${sm ? '' : 'mt-3 self-start'}`}
+          className={`btn btn-secondary ${buttonSize} flex items-center gap-2 disabled:cursor-not-allowed`}
         >
           <History className={sm ? 'w-3 h-3' : 'w-4 h-4'} />
           {t('clusterView.logSearch.older', 'Load older')}

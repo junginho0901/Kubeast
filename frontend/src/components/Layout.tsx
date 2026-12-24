@@ -47,6 +47,7 @@ import { kioskActive } from '@/utils/kiosk'
 import { useObsSources } from '@/hooks/useObsSources'
 import { obsLineSwitches, obsMenuSwitches } from '@/utils/obsMenu'
 import { ChatChartActionsContext } from '@/contexts/ChatChartActionsContext'
+import BrandIcon from '@/components/BrandIcon'
 
 // the Go to window's code is fetched the first time it is opened
 const GoToWindow = lazy(() => import('./goto/GoToWindow'))
@@ -403,7 +404,7 @@ export default function Layout() {
         sidebar={
         <div className="flex flex-col h-full">
           <div className="flex items-center gap-3 px-6 border-b border-hairline h-[100px]">
-            <img src="/icon.svg" alt="" className="w-8 h-8" data-testid="brand-logo" />
+            <BrandIcon className="w-8 h-8" data-testid="brand-logo" />
             <div>
               {/* not an <h1>: the page title is the one heading of each screen */}
               <p className="text-xl font-bold text-ink">Kubeast</p>
@@ -419,7 +420,7 @@ export default function Layout() {
               data-testid="goto-open"
               onClick={() => setGoToOpen(true)}
               aria-keyshortcuts={goToKeys.aria}
-              className="flex w-full items-center gap-2 rounded-lg border border-control px-3 py-1.5 text-left text-sm text-slate-300 hover:bg-slate-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="btn btn-secondary flex items-center gap-2 w-full text-left text-sm"
             >
               <Search aria-hidden="true" className="h-4 w-4 shrink-0 text-slate-400" />
               <span className="flex-1">Go to</span>
@@ -510,7 +511,7 @@ export default function Layout() {
             <button
               type="button"
               onClick={handleLogout}
-              className="mt-3 w-full flex items-center justify-center gap-2 rounded-lg border border-control px-3 py-2 text-sm text-slate-200 hover:bg-slate-700/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+              className="btn btn-secondary flex items-center gap-2 mt-3 w-full justify-center text-sm"
             >
               <LogOut className="w-4 h-4" />
               {t('layout.logout')}

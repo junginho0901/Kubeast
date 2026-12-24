@@ -15,14 +15,14 @@ import { hopName, hopText, legSummary, nextAsked, noteText, type Asked, type Tr 
 
 const KINDS = ['ingress', 'gateway', 'httproute', 'grpcroute', 'service'] as const
 const LABEL = 'block text-xs font-semibold text-slate-400 mb-1'
-const INPUT = 'h-10 w-full rounded-lg border border-control bg-slate-900/60 px-3 text-sm font-mono text-ink focus:border-primary-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400'
+const INPUT = 'field w-full font-mono'
 const BADGE: Record<PathStatus, string> = { ok: 'badge-success', broken: 'badge-error', blocked: 'badge-error', unknown: 'badge-warning', not_visible: 'badge-warning' }
 const LEG_BADGE: Record<PathLeg['result'], string> = { reachable: 'badge-success', broken: 'badge-error', unknown: 'badge-warning' }
 
 function Hop({ hop, tr }: { hop: PathHop; tr: Tr }) {
   const text = hopText(hop, tr)
   return (
-    <div className="min-w-[10rem] max-w-[16rem] rounded-lg border border-slate-700 bg-slate-900/40 p-2 text-xs" data-testid="path-hop" data-status={hop.status}>
+    <div className="box min-w-[10rem] max-w-[16rem] p-2 text-xs" data-testid="path-hop" data-status={hop.status}>
       <div className="flex items-center gap-1.5">
         <span className={`badge ${BADGE[hop.status]}`}>{tr(`networkPath.status.${hop.status}`, hop.status === 'not_visible' ? 'Not visible' : hop.status.charAt(0).toUpperCase() + hop.status.slice(1))}</span>
         <span className="text-slate-400">{hop.kind}</span>
@@ -139,7 +139,7 @@ function NetworkPathScreen() {
           {q.data.truncated && <p className="text-sm text-slate-300">{t('networkPath.truncated', 'Only the first legs are shown.')}</p>}
           {q.data.legs.length === 0 && <p className="text-sm text-slate-400" data-testid="path-empty">{t('networkPath.noLegs', 'Nothing to follow from here.')}</p>}
           {q.data.legs.map((leg, i) => (
-            <div key={i} className="rounded-xl border border-slate-700 p-3" data-testid="path-leg" data-result={leg.result}>
+            <div key={i} className="card p-3" data-testid="path-leg" data-result={leg.result}>
               <div className="mb-2 flex items-center gap-2 text-sm">
                 <span className={`badge ${LEG_BADGE[leg.result]}`}>{tr(`networkPath.result.${leg.result}`, leg.result.charAt(0).toUpperCase() + leg.result.slice(1))}</span>
                 <span className="font-mono text-slate-200">{leg.match}</span>

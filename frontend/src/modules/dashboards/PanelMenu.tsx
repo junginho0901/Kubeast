@@ -176,7 +176,7 @@ export default function PanelMenu({ label, tableView, canTable, showQueries, onT
     fn()
     close()
   }
-  const item = 'block w-full min-h-6 rounded-md px-2 py-1 text-left text-xs text-slate-100 hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400'
+  const item = 'menu-item min-h-7 py-1'
   return (
     <div onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); close() } }}>
       <button
@@ -185,7 +185,7 @@ export default function PanelMenu({ label, tableView, canTable, showQueries, onT
         aria-label={label}
         aria-expanded={open}
         aria-controls={menuId}
-        className="flex h-6 w-6 items-center justify-center rounded-md text-slate-400 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-primary-400"
+        className="btn-icon h-[24px] w-[24px]"
         onClick={() => { start.current = 'first'; setAt(null); setOpen((v) => !v) }}
         onKeyDown={(e) => {
           if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
@@ -203,7 +203,7 @@ export default function PanelMenu({ label, tableView, canTable, showQueries, onT
           id={menuId}
           style={{ position: 'fixed', zIndex: layer, width: MENU_WIDTH, left: at?.left ?? 0, top: at?.top, bottom: at?.bottom, visibility: at ? 'visible' : 'hidden' }}
           onKeyDown={onListKey}
-          className="max-h-[calc(100vh-1rem)] overflow-auto rounded-lg border border-control bg-slate-800 p-1 shadow-lg"
+          className="menu max-h-[calc(100vh-1rem)] overflow-auto"
           data-testid="panel-menu-list"
         >
           {actions.enlarge && <button type="button" className={item} onClick={run(actions.enlarge)} data-testid="panel-menu-enlarge">{t('dashboards.panel.enlarge')}</button>}
@@ -215,7 +215,7 @@ export default function PanelMenu({ label, tableView, canTable, showQueries, onT
           {explore && exploreBlocked && (
             <div data-testid="panel-menu-explore-blocked">
               <button type="button" disabled className={`${item} cursor-not-allowed opacity-60`}>{t('dashboards.panel.openInExplore')}</button>
-              <p className="px-2 pb-1 text-xs text-slate-400">{exploreBlocked}</p>
+              <p className="px-3 pb-1 text-xs text-slate-400">{exploreBlocked}</p>
             </div>
           )}
           {actions.copyStyle && <button type="button" className={item} onClick={run(actions.copyStyle)} data-testid="panel-menu-copy-style">{t('dashboards.panel.copyStyle')}</button>}
@@ -234,7 +234,8 @@ export default function PanelMenu({ label, tableView, canTable, showQueries, onT
           {onCsv && <button type="button" className={item} onClick={run(onCsv)} data-testid="panel-menu-csv">{t('dashboards.panel.csv')}</button>}
           {(actions.analysis?.compare || actions.analysis?.bands || actions.analysis?.trend || actions.analysis?.health) && (
             <div role="group" aria-label={t('dashboards.analysis.group')} data-testid="panel-menu-analysis">
-              <p className="px-2 pt-1 text-xs text-slate-400">{t('dashboards.analysis.group')}</p>
+              <div aria-hidden className="menu-divider" />
+              <p className="menu-label">{t('dashboards.analysis.group')}</p>
               {actions.analysis.compare && <button type="button" className={item} onClick={run(actions.analysis.compare)} data-testid="panel-menu-compare">{t('dashboards.analysis.compare')}</button>}
               {actions.analysis.bands && <button type="button" className={item} aria-pressed={actions.analysis.bands.on} onClick={run(actions.analysis.bands.toggle)} data-testid="panel-menu-bands">{actions.analysis.bands.on ? t('dashboards.analysis.bandsOff') : t('dashboards.analysis.bandsOn')}</button>}
               {actions.analysis.health && <button type="button" className={item} aria-pressed={actions.analysis.health.on} onClick={run(actions.analysis.health.toggle)} data-testid="panel-menu-health">{actions.analysis.health.on ? t('dashboards.analysis.health.hide') : t('dashboards.analysis.health.show')}</button>}
@@ -243,20 +244,22 @@ export default function PanelMenu({ label, tableView, canTable, showQueries, onT
             </div>
           )}
           {(actions.quickEdit || actions.quickEditBlocked) && (
-            <div role="group" aria-label={t('dashboards.quick.edit.group')} className="mt-1 border-t border-control pt-1" data-testid="panel-menu-quick-edit-group">
-              <p className="px-2 pt-1 text-xs text-slate-400">{t('dashboards.quick.edit.group')}</p>
+            <div role="group" aria-label={t('dashboards.quick.edit.group')} data-testid="panel-menu-quick-edit-group">
+              <div aria-hidden className="menu-divider" />
+              <p className="menu-label">{t('dashboards.quick.edit.group')}</p>
               {actions.quickEdit && <button type="button" className={item} onClick={run(actions.quickEdit)} data-testid="panel-menu-quick-edit">{t('dashboards.quick.edit.item')}</button>}
               {!actions.quickEdit && actions.quickEditBlocked && (
                 <div data-testid="panel-menu-quick-edit-blocked">
                   <button type="button" disabled className={`${item} cursor-not-allowed opacity-60`}>{t('dashboards.quick.edit.item')}</button>
-                  <p className="px-2 pb-1 text-xs text-slate-400">{actions.quickEditBlocked}</p>
+                  <p className="px-3 pb-1 text-xs text-slate-400">{actions.quickEditBlocked}</p>
                 </div>
               )}
             </div>
           )}
           {(actions.quick || actions.adhoc) && (
-            <div role="group" aria-label={t('dashboards.quick.group')} className="mt-1 border-t border-control pt-1" data-testid="panel-menu-quick">
-              <p className="px-2 pt-1 text-xs text-slate-400">{t('dashboards.quick.group')}</p>
+            <div role="group" aria-label={t('dashboards.quick.group')} data-testid="panel-menu-quick">
+              <div aria-hidden className="menu-divider" />
+              <p className="menu-label">{t('dashboards.quick.group')}</p>
               {actions.quick && QUICK_KEYS.map((k) => {
                 const on = actions.quick?.value(k) ?? false
                 return <button key={k} type="button" className={item} onClick={run(() => actions.quick?.toggle(k))} data-testid={`panel-menu-quick-${k}`}>{t(`dashboards.quick.${k}.${on ? 'hide' : 'show'}`)}</button>

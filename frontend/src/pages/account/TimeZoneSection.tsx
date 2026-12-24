@@ -23,16 +23,15 @@ export default function TimeZoneSection() {
   return (
     <div className="card" data-testid="account-time-zone">
       <div className="mb-4 flex items-center gap-3">
-        <div className="rounded-lg bg-slate-700/60 p-2"><Clock className="h-6 w-6 text-slate-300" /></div>
+        <div className="callout p-2 block"><Clock className="h-5 w-5 text-slate-400" /></div>
         <div>
           <h2 className="text-lg font-semibold text-ink">{tr('account.timeZone.title', 'Time zone')}</h2>
           <p className="text-sm text-slate-400">{tr('account.timeZone.hint', 'Dashboards that set no time zone of their own open in this one. Kept in this browser.')}</p>
         </div>
       </div>
-      <div role="radiogroup" aria-label={tr('account.timeZone.title', 'Time zone')} className="inline-flex gap-1 rounded-lg border border-slate-700 bg-slate-900/40 p-1">
+      <div role="radiogroup" aria-label={tr('account.timeZone.title', 'Time zone')} className="seg">
         {options.map((o) => (
-          <button key={o.value} type="button" role="radio" aria-checked={choice === o.value} data-testid={`time-zone-${o.value}`} onClick={() => setTimeZone(o.value === 'browser' ? '' : o.value)}
-            className={`rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${choice === o.value ? 'bg-primary-600 text-white' : 'text-slate-300 hover:bg-slate-700/50 hover:text-ink'}`}>
+          <button key={o.value} type="button" role="radio" aria-checked={choice === o.value} data-testid={`time-zone-${o.value}`} onClick={() => setTimeZone(o.value === 'browser' ? '' : o.value)}>
             {o.label}
           </button>
         ))}
@@ -45,10 +44,10 @@ export default function TimeZoneSection() {
           onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) take() }}
           placeholder={choice === 'region' ? mine : 'Asia/Seoul'}
           aria-label={tr('account.timeZone.title', 'Time zone')}
-          className="h-9 w-64 rounded-lg border border-control bg-slate-900 px-3 text-sm text-ink"
+          className="field w-64"
           data-testid="time-zone-input"
         />
-        <button type="button" className="btn btn-secondary" disabled={!knownZone(typed.trim())} onClick={take} data-testid="time-zone-save">{t('common.save', 'Save')}</button>
+        <button type="button" className="btn btn-secondary h-9 py-0" disabled={!knownZone(typed.trim())} onClick={take} data-testid="time-zone-save">{t('common.save', 'Save')}</button>
       </div>
       {choice === 'region' && <p className="mt-2 text-sm text-slate-300" data-testid="time-zone-current">{mine}</p>}
       {!timeZoneKept() && <p className="mt-2 text-sm text-notice-text-warning" role="status">{tr('account.timeZone.notKept', 'This browser does not keep it: it lasts until this tab closes.')}</p>}

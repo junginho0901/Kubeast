@@ -330,7 +330,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex h-[calc(100vh-2rem)] w-full max-w-[1800px] flex-col rounded-xl border border-hairline bg-slate-900 shadow-xl"
+        className="dialog flex h-[calc(100vh-2rem)] w-full max-w-[1800px] flex-col"
         data-testid="panel-editor"
         onClick={(e) => e.stopPropagation()}
       >
@@ -341,13 +341,13 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
           {headerActions}
           <button type="button" className="btn btn-secondary" onClick={() => void close()} data-testid="panel-editor-discard">{t('dashboards.edit.wb.discardChanges')}</button>
           <button type="button" className="btn btn-primary" onClick={apply} data-testid="panel-editor-apply">{t('dashboards.edit.apply')}</button>
-          <button type="button" onClick={() => void close()} aria-label={t('common.close', { defaultValue: 'Close' })} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-700 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 hit-area-40">
+          <button type="button" onClick={() => void close()} aria-label={t('common.close', { defaultValue: 'Close' })} className="btn-icon hit-area-40">
             <X aria-hidden className="h-5 w-5" />
           </button>
         </header>
 
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_24rem]">
-          <div className="flex min-h-0 flex-col gap-4 overflow-y-auto pr-1">
+        <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto p-4 lg:auto-rows-auto lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_24rem]">
+          <div className="editor-column flex min-h-0 flex-col gap-4 pr-1 lg:overflow-y-auto">
             <AssistPanel a={assist} source={source} seeBefore={!!beforeSnap} onSeeBefore={(on) => setBeforeSnap(on ? assist.original : null)} />
             <section ref={previewRef} className="h-[min(42vh,380px)] min-h-56 shrink-0" aria-label={t('dashboards.edit.wb.preview')} data-testid="panel-preview">
               {preview.ctx ? (
@@ -366,8 +366,8 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
             </section>
 
             {!isText && (
-              <details className="rounded-xl border border-hairline bg-slate-800" open={isNew || openSuggest} data-testid="panel-suggest">
-                <summary className="min-h-8 cursor-pointer select-none rounded-xl px-3 py-1.5 text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-primary-400">{t('dashboards.edit.wb.suggest')}</summary>
+              <details className="disclosure" open={isNew || openSuggest} data-testid="panel-suggest">
+                <summary className="min-h-8 select-none py-1.5">{t('dashboards.edit.wb.suggest')}</summary>
                 <div className="border-t border-hairline p-3">
                   <Suggestions panel={previewPanel} result={result} fromMs={preview.ctx?.fromMs ?? 0} toMs={preview.ctx?.toMs ?? 0} kind={form.kind} instant={instant || undefined} onPick={(kind) => update({ kind })} sources={sources} />
                 </div>

@@ -15,7 +15,7 @@ export function HelmReleaseBadge({ rawJson }: { rawJson: Record<string, unknown>
   return (
     <Link
       to={to}
-      className="mt-1.5 inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-primary-400 hover:bg-slate-700"
+      className="mt-1.5 inline-flex min-h-6 max-w-full flex-wrap items-center gap-1.5 rounded-lg bg-slate-700/40 px-2 py-0.5 text-xs text-primary-400 hover:bg-slate-700"
       title={dl('Helm release {{release}}', { release: `${rel.namespace}/${rel.name}` })}
     >
       <Package className="w-3 h-3 shrink-0" />

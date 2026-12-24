@@ -22,10 +22,10 @@ interface Props {
 type SortKey = SearchSortKey
 type SortDir = 'asc' | 'desc'
 
-const ROW_HEIGHT = 41
-const HEADER_HEIGHT = 41
-const PAGINATION_HEIGHT = 44
-const WARNING_HEIGHT = 44
+const ROW_HEIGHT = 40
+const HEADER_HEIGHT = 39
+const PAGINATION_HEIGHT = 43
+const WARNING_HEIGHT = 42
 
 export default function SearchResultTable({ results, maxDisplay = 500, cut = [], failed = [] }: Props) {
   const { t } = useTranslation()
@@ -85,11 +85,11 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
   }
 
   const columns: { key: SortKey; label: string; className: string }[] = [
-    { key: 'kind', label: t('advancedSearch.colKind', 'Kind'), className: 'w-32' },
+    { key: 'kind', label: t('advancedSearch.colKind', 'Kind'), className: 'w-[8rem]' },
     { key: 'name', label: t('advancedSearch.colName', 'Name'), className: 'flex-1 min-w-0' },
-    { key: 'namespace', label: t('advancedSearch.colNamespace', 'Namespace'), className: 'w-40' },
-    { key: 'status', label: t('advancedSearch.colStatus', 'Status'), className: 'w-28' },
-    { key: 'age', label: t('advancedSearch.colAge', 'Age'), className: 'w-20' },
+    { key: 'namespace', label: t('advancedSearch.colNamespace', 'Namespace'), className: 'w-[10rem]' },
+    { key: 'status', label: t('advancedSearch.colStatus', 'Status'), className: 'w-[7rem]' },
+    { key: 'age', label: t('advancedSearch.colAge', 'Age'), className: 'w-[6rem] whitespace-nowrap' },
   ]
 
   const statusColor = (s: string) => {
@@ -108,7 +108,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
   return (
     <div ref={containerRef} data-list-card="" className="flex flex-col flex-1 min-h-0">
       {results.length > maxDisplay && (
-        <div className="shrink-0 mb-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 text-sm">
+        <div className="callout callout-warning shrink-0 mb-2">
           {t('advancedSearch.tooManyResults', 'Found {{total}} results. Showing first {{max}}.', {
             total: results.length,
             max: maxDisplay,
@@ -117,7 +117,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
       )}
 
       <div className="flex-[0_1_auto] min-h-0 rounded-xl border border-hairline bg-slate-800 overflow-auto">
-        <table className="w-full text-sm table-fixed">
+        <table className="w-full text-sm min-w-[48rem] table-fixed">
           <thead>
             <tr className="bg-slate-800/95">
               {columns.map(col => (
@@ -132,7 +132,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
                   </SortButton>
                 </th>
               ))}
-              <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-400 w-24">
+              <th className="px-4 py-2.5 text-right text-xs font-semibold text-slate-400 w-[6rem]">
                 {t('advancedSearch.colActions', 'Actions')}
               </th>
             </tr>
@@ -143,10 +143,10 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
               return (
                 <tr
                   key={`${item.kind}-${item.namespace}-${item.name}-${i}`}
-                  className="hover:bg-slate-700/30 transition-colors h-[41px]"
+                  className="hover:bg-slate-700/30 transition-colors h-[40px]"
                 >
                   <td className="px-4 py-2">
-                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-slate-700/50 text-xs font-medium text-slate-300">
+                    <span className="badge badge-neutral">
                       {item.kind}
                     </span>
                   </td>
@@ -154,13 +154,13 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
                     <div className="flex items-center gap-1.5 min-w-0">
                       <button
                         onClick={() => openResult(item)}
-                        className="truncate text-primary-400 hover:text-primary-300 hover:underline transition-colors text-left"
+                        className="link-button truncate text-left"
                       >
                         {item.name}
                       </button>
                       <button
                         onClick={() => void copyName(item.name, globalIdx)}
-                        className="shrink-0 p-0.5 text-slate-500 hover:text-ink transition-colors"
+                        className="btn-icon btn-small shrink-0"
                         title={notCopiedIdx === globalIdx ? t('common.copyFailed', 'Not copied: the browser did not take it. Select the text and copy it yourself.') : t('advancedSearch.copyName', 'Copy name')}
                       >
                         {copiedIdx === globalIdx ? <Check className="w-3 h-3 text-emerald-400" /> : notCopiedIdx === globalIdx ? <X className="w-3 h-3 text-red-400" /> : <Copy className="w-3 h-3" />}
@@ -176,7 +176,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
                     {item.namespace && item.namespace !== '-' ? (
                       <button
                         onClick={() => openDetail({ kind: 'Namespace', name: item.namespace, rawJson: undefined })}
-                        className="text-slate-400 hover:text-primary-400 hover:underline transition-colors"
+                        className="link-button text-slate-400"
                       >
                         {item.namespace}
                       </button>
@@ -189,7 +189,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
                   <td className="px-4 py-2 text-right">
                     <button
                       onClick={() => openResult(item)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-ink btn-secondary focus-visible:outline-2 focus-visible:outline-primary-400 transition-colors"
+                      className="btn-row"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       {t('advancedSearch.detail', 'Detail')}
@@ -203,7 +203,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
       </div>
 
       {/* Pagination */}
-      <div className="shrink-0 flex flex-wrap gap-2 items-center justify-between pt-2 px-1" data-testid="search-pager">
+      <div className="shrink-0 flex flex-wrap gap-2 items-center justify-between pt-2 pl-1 pr-3" data-testid="search-pager">
         <span className="text-xs text-slate-500" data-testid="search-page-info">
           {t('common.paginationRange', {
             start: safePage * pageSize + 1,
@@ -227,7 +227,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
           <button
             type="button"
             onClick={() => { const file = searchCsvFile(sorted, cut, failed); saveCsv(file.text, file.name) }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-ink btn-secondary focus-visible:outline-2 focus-visible:outline-primary-400 transition-colors"
+            className="btn-row"
             data-testid="search-csv"
           >
             <Download className="w-3.5 h-3.5" />
@@ -241,7 +241,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
             disabled={safePage === 0}
             aria-label={t('common.prev', 'Previous')}
             title={t('common.prev', 'Previous')}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 btn-secondary focus-visible:outline-2 focus-visible:outline-primary-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="btn-row btn-field px-2 disabled:cursor-not-allowed"
           >
             <ChevronLeft className="w-4 h-4" />
           </button>
@@ -250,7 +250,7 @@ export default function SearchResultTable({ results, maxDisplay = 500, cut = [],
             disabled={safePage >= totalPages - 1}
             aria-label={t('common.next', 'Next')}
             title={t('common.next', 'Next')}
-            className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 btn-secondary focus-visible:outline-2 focus-visible:outline-primary-400 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            className="btn-row btn-field px-2 disabled:cursor-not-allowed"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

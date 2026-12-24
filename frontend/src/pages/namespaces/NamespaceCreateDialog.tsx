@@ -80,7 +80,7 @@ export default function NamespaceCreateDialog({ onClose, onCreated, tr }: Props)
           }
         }}
         placeholder={tr('namespaces.create.namePlaceholder', 'Enter namespace name')}
-        className="w-full h-10 px-3 text-sm bg-slate-800 border border-control rounded-lg text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+        className="field w-full"
         autoFocus
       />
       <p className="mt-1 text-xs text-slate-400">

@@ -12,6 +12,7 @@ import { ChatAnswerMarkdown } from '@/components/ChatAnswerMarkdown'
 import { maskValuesOf, type MaskValues } from '@/services/maskValues'
 import { UserQuestion } from '@/components/ChatAttachments/UserQuestion'
 import { answerCluster, ChatAnswerClusterContext } from '@/contexts/ChatAnswerClusterContext'
+import BrandIcon from '@/components/BrandIcon'
 
 export interface DisplayMessage {
   // 'error' = why a turn failed, in its place under that turn
@@ -74,7 +75,7 @@ export function MessageList({ messages, emptyExtras, sessionId }: MessageListPro
   return (
     <div className="flex flex-col gap-3 px-4 py-4">
       {messages.map((msg, position) => (msg.role === 'error' ? (
-        <div key={position} className="rounded-md border border-red-700/50 bg-red-900/20 px-3 py-2 text-xs text-red-300">
+        <div key={position} className="callout callout-critical px-3 py-2 text-xs [overflow-wrap:anywhere]">
           {msg.content}
         </div>
       ) : (
@@ -83,7 +84,7 @@ export function MessageList({ messages, emptyExtras, sessionId }: MessageListPro
             values={msg.maskValues ?? maskValuesOf(msg.id)} usage={msg.usage} id={msg.id} sessionId={sessionId} createdAt={msg.createdAt} />
           {/* the error itself is not saved: once this page is read again, this is what is left of it */}
           {msg.failed && messages[position + 1]?.role !== 'error' && (
-            <div className="rounded-md border border-red-700/50 bg-red-900/20 px-3 py-2 text-xs text-red-300" data-testid="floating-answer-failed">
+            <div className="callout callout-critical px-3 py-2 text-xs [overflow-wrap:anywhere]" data-testid="floating-answer-failed">
               {t('aiChat.turnUsage.failedTitle', { defaultValue: 'The answer ended here because of an error. What came before it is kept.' })}
             </div>
           )}
@@ -120,7 +121,7 @@ const MessageBubble = memo(function MessageBubble({ role, content, pending, queu
   }
   return (
     <div className="flex items-end gap-1.5" data-testid="floating-answer">
-      <img src="/icon.svg" alt="" className="mb-auto mt-1 h-5 w-5 shrink-0" data-testid="floating-assistant-avatar" />
+      <BrandIcon className="mb-auto mt-1 h-5 w-5 shrink-0" data-testid="floating-assistant-avatar" />
       <div className={`min-w-0 max-w-[80%] rounded-lg bg-slate-800 px-3 py-2 text-sm text-slate-100 ${pending ? 'opacity-90' : ''}`}>
         {content ? (
           <div onKeyDown={onToolBlockKey} className="chat-md floating-md prose prose-invert prose-sm max-w-none wrap-break-word">
@@ -174,7 +175,7 @@ function CopyAnswer({ content }: { content: string }) {
       aria-label={label}
       title={label}
       data-testid="floating-copy"
-      className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-slate-400 opacity-50 transition-opacity duration-200 hover:bg-slate-800 hover:text-slate-200 hover:opacity-100 focus-visible:opacity-100 motion-reduce:transition-none starting:opacity-0 hit-area-40"
+      className="btn-icon btn-small opacity-50 starting:opacity-0 hit-area-40"
     >
       {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : copied === false ? <X className="h-3.5 w-3.5 text-red-400" /> : <Copy className="h-3.5 w-3.5" />}
     </button>

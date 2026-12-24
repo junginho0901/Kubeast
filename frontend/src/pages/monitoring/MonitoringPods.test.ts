@@ -308,9 +308,10 @@ describe('what sits above the pod table', () => {
     expect({ row: /\bflex\b/.test(row), card: /\bcard\b/.test(row) }).toEqual({ row: true, card: false })
   })
 
-  it('gives the picker and the search box one height, the list search boxes\' h-12', () => {
+  it('gives the picker and the search box one height, the field\'s', () => {
     const html = render(client(ROWS, null))
-    expect([heightOf(html, 'monitoring-namespace'), heightOf(html, 'monitoring-pod-search')]).toEqual(['h-12', 'h-12'])
+    const field = (testId: string) => /\bfield\b/.test(html.match(new RegExp(`<[^>]*data-testid="${testId}"[^>]*>`))?.[0] ?? '')
+    expect([field('monitoring-namespace'), field('monitoring-pod-search'), heightOf(html, 'monitoring-namespace'), heightOf(html, 'monitoring-pod-search')]).toEqual([true, true, null, null])
   })
 
   it('keeps the picker\'s label in its name, before the namespace it shows, in the screen\'s language', () => {

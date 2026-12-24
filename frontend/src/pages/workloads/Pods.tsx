@@ -281,11 +281,11 @@ spec:
   const labelError = labelSelector ? labelSelectorError(pageError) : null
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{tr('pods.title', 'Pods')}</h1>
-          <p className="mt-2 text-slate-400">
+          <p className="mt-1 text-sm text-slate-400">
             {tr('pods.subtitle', 'Inspect pod health and placement across namespaces.')}
           </p>
         </div>
@@ -304,7 +304,7 @@ spec:
             onClick={handleRefresh}
             disabled={isRefreshing}
             title={tr('pods.forceRefreshTitle', 'Force refresh')}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr('pods.refresh', 'Refresh')}
@@ -350,7 +350,7 @@ spec:
             spellCheck={false}
             aria-invalid={labelError ? true : undefined}
             data-testid="pods-label-selector"
-            className="h-9 w-72 max-w-full rounded-lg bg-slate-900 border border-control px-3 text-sm text-ink font-mono focus:outline-hidden focus:ring-1 focus:ring-primary-500"
+            className="field w-72 max-w-full font-mono"
           />
         </label>
         {labelError && <p role="alert" className="mt-1 text-sm text-red-300" data-testid="pods-label-selector-error">{labelError}</p>}
@@ -360,16 +360,16 @@ spec:
         cards={summaryCards}
         active={stateFilter}
         onPick={setStateFilter}
-        className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-y-1 rounded-lg border border-slate-700/70 bg-slate-800 shrink-0"
+        className="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 shrink-0"
         testId="pods-stat-cards"
       />
 
       {podStats.topReasons.length > 0 && (
-        <div className="border-b border-slate-700/70 pb-3 shrink-0">
+        <div className="shrink-0">
           <div className="text-xs text-slate-400 mb-2">{tr('pods.topStatusReasons', 'Top status reasons')}</div>
           <div className="flex flex-wrap gap-2">
             {podStats.topReasons.map(([reason, count]) => (
-              <span key={reason} className="badge badge-neutral font-mono">
+              <span key={reason} className="badge badge-neutral seed-chip-static font-mono">
                 {reason}: {count}
               </span>
             ))}

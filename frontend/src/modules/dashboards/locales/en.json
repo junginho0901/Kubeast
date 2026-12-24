@@ -2,7 +2,6 @@
   "dashboards": {
     "appMap": {
       "title": "App map",
-      "tab": "App map",
       "about": "One app in the middle: who calls it, whom it calls and its pods. Open it from a box of the Service map or a workload's drawer.",
       "pick": "Pick an app to draw: open the menu of a box in the Service map, or the App map tab of a workload's drawer.",
       "callers": "Called by",
@@ -1947,6 +1946,8 @@
       "tabExternalRateHint": "Calls to other services per second, by address",
       "tabExternalErrorsHint": "Failed calls to other services per second, by address",
       "tabExternalP95Hint": "The time 95 in 100 of those calls stayed under, by address",
+      "tabMessagingRateHint": "Messaging spans per second, by destination",
+      "tabMessagingP95Hint": "The time 95 in 100 of those spans stayed under, by destination",
       "profilesOff": "This cluster has no profiles to read here.",
       "namespaceStarter": "Started on the namespace {{namespace}}: the query below is a starting point, edit it and run.",
       "drilldown": {
@@ -3484,7 +3485,6 @@
       "linesCut":"{{count}} points of the lines are not drawn (at most {{limit}})."
     },
     "related": {
-      "tab": "Related panels",
       "label": "Related panels of {{kind}} {{name}}",
       "refresh": "Read again",
       "range": "The last hour, read when this tab opened or when you press Read again.",

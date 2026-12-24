@@ -7,5 +7,5 @@ import { useTranslation } from 'react-i18next'
 /** The small "AI" sign beside a field the AI changed. */
 export function AiMark() {
   const { t } = useTranslation()
-  return <span className="rounded-md bg-primary-900 px-1.5 py-0.5 text-xs font-semibold text-primary-200" title={t('dashboards.ai.markTitle')} data-testid="ai-changed-mark">{t('dashboards.ai.mark')}</span>
+  return <span className="badge badge-info" title={t('dashboards.ai.markTitle')} data-testid="ai-changed-mark">{t('dashboards.ai.mark')}</span>
 }

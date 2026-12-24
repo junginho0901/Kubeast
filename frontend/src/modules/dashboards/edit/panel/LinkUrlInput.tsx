@@ -100,7 +100,7 @@ export default function LinkUrlInput({ ids, value, onChange, variableNames, tabl
         role="listbox"
         aria-label={t('dashboards.explore.suggestions')}
         hidden={!listed}
-        className="absolute left-0 top-full z-30 mt-1 max-h-60 w-full overflow-y-auto rounded-lg border border-control bg-slate-800 p-1 shadow-xl"
+        className="menu absolute left-0 top-full z-30 mt-1 max-h-60 w-full overflow-y-auto"
         data-testid="panel-link-names"
         data-list-bounded="the dashboard's variables and the built-in link names, at most 30"
       >
@@ -112,7 +112,8 @@ export default function LinkUrlInput({ ids, value, onChange, variableNames, tabl
             aria-selected={i === active}
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => accept(i)}
-            className={`flex min-h-6 cursor-pointer items-center rounded-md px-2 py-1 font-mono text-xs ${i === active ? 'bg-slate-700 text-ink' : 'text-ink hover:bg-slate-700'}`}
+            data-highlighted={i === active}
+              className="menu-item min-h-[24px] cursor-pointer px-2 py-1 font-mono text-xs"
             data-testid="panel-link-name"
           >
             {n}

@@ -9,7 +9,8 @@ import { Sparkline } from './StatPanel'
 import { withGaps } from '../gaps'
 import { itemCount, NO_VALUE_LINKS, type ItemsFor } from './valueItems'
 import { seriesLinkRow } from './dataLinks'
-import { useMemo } from 'react'
+import { useMemo, type CSSProperties, type ReactNode } from 'react'
+import { useBox } from '../screenHooks'
 import { dataSpan, gaugeFlagsOf, hiddenHover, nameTitle, scaleFill, seriesRange, tilesGrid, valueSet } from './valueOptions'
 import ValuesCut from './ValuesCut'
 
@@ -21,6 +22,18 @@ export default function GaugePanel(props: PanelProps) {
   // the grants the value menus need are read only where the dashboard gave the panel its environment
   if (!props.rowEnv || !props.cluster) return <GaugeBody {...props} itemsFor={NO_VALUE_LINKS} />
   return <WithValueLinks rowEnv={props.rowEnv} cluster={props.cluster}>{(itemsFor) => <GaugeBody {...props} itemsFor={itemsFor} />}</WithValueLinks>
+}
+
+/** The least height of a tile that draws its sparkline (0 is a tile not measured yet). */
+const SPARK_TILE_PX = 140
+
+function GaugeTile({ style, token, title, children }: { style?: CSSProperties; token: string; title: string; children: (tall: boolean) => ReactNode }) {
+  const [ref, box] = useBox<HTMLLIElement>()
+  return (
+    <li ref={ref} className="relative flex min-h-0 min-w-0 flex-col items-center justify-center" style={style} data-testid="gauge-value" data-token={token} title={title}>
+      {children(box.height === 0 || box.height >= SPARK_TILE_PX)}
+    </li>
+  )
 }
 
 function GaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor: ItemsFor }) {
@@ -87,8 +100,8 @@ function GaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor:
         const name = field.name
         const hover = o.textMode === undefined || o.textMode === 'auto' ? '' : hiddenHover(name, shown.text, text.name, text.value)
         return (
-          <li key={`${name}-${i}`} className="relative flex min-h-0 min-w-0 flex-col items-center justify-center" style={minH ? { minHeight: minH } : undefined} data-testid="gauge-value" data-token={token} title={hover || shown.text}>
-            <svg viewBox={shape.box} className="relative z-10 h-full max-h-64 w-full" aria-hidden data-shape={o.shape === 'circle' ? 'circle' : 'gauge'}>
+          <GaugeTile key={`${name}-${i}`} style={minH ? { minHeight: minH } : undefined} token={token} title={hover || shown.text}>{(tall) => <>
+            <svg viewBox={shape.box} className={`relative max-h-64 w-full ${sparkOn && frame.values.length > 1 ? 'min-h-0 flex-1' : 'h-full'}`} aria-hidden data-shape={o.shape === 'circle' ? 'circle' : 'gauge'}>
               {full.map(([a, b], k) => <path key={k} d={arcPath(a, b, R, shape.cy)} fill="none" strokeWidth={width} strokeLinecap={segments > 1 ? 'butt' : cap} style={{ stroke: 'var(--color-slate-700)' }} />)}
               {bands.map((b, k) => <path key={k} d={arcPath(b.from, b.to, R + 7, shape.cy)} fill="none" strokeWidth={2.5} style={{ stroke: tokenColor(b.token) }} />)}
               {labels.map((l, k) => {
@@ -102,7 +115,8 @@ function GaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor:
               {/* the value is drawn inside the box, so no margin moves it and the ring stays where its box puts it */}
               {text.value && <text x={50} y={shape.cy + (o.shape === 'circle' ? 0 : 4)} textAnchor="middle" dominantBaseline="central" fontSize={14} fontWeight={600} style={{ fill: 'var(--color-ink)' }} data-testid="gauge-text">{shown.text}</text>}
             </svg>
-            {sparkOn && frame.values.length > 1 && <Sparkline values={withGaps([frame])[0].values} token={token} widthPx={120} />}
+            {/* the sparkline has its own strip under the arc and the name, so its line crosses neither; a flat tile has no room for it */}
+            {sparkOn && tall && frame.values.length > 1 && <div className="relative order-last h-1/5 min-h-6 w-full shrink-0"><Sparkline values={withGaps([frame])[0].values} token={token} widthPx={120} className="absolute inset-0 h-full w-full" /></div>}
             {text.name && name !== '{}' && <span className="relative truncate text-xs text-slate-400" title={nameTitle(name, hover, text.value)} data-testid="gauge-name">{name}</span>}
             {(() => {
               const menu = itemsFor(seriesLinkRow(name, frame.labels, shown.text, value), frame.labels, links)
@@ -110,7 +124,7 @@ function GaugeBody({ panel, result, rowEnv, itemsFor }: PanelProps & { itemsFor:
             })()}
             <span className="sr-only" data-testid="gauge-shown">{shown.text}</span>
             <span className="sr-only" data-testid="gauge-summary">{scaleSummary(t, field, hasNeutral ? value : shownValue, min, max, state)}</span>
-          </li>
+          </>}</GaugeTile>
         )
       })}
     </ul>

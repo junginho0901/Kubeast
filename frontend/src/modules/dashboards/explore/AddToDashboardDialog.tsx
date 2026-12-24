@@ -92,9 +92,9 @@ export default function AddToDashboardDialog({ panel, cluster, range, defaultTit
     }
   }
 
-  const label = 'block text-xs font-semibold text-slate-400 mb-1'
-  const input = 'h-10 w-full rounded-lg border border-control bg-slate-700 px-3 text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500'
-  const choice = 'flex min-h-6 cursor-pointer items-center gap-2 rounded-md px-2 py-1 text-sm text-ink hover:bg-slate-700 has-focus-visible:outline-2 has-focus-visible:outline-primary-400'
+  const label = 'field-label'
+  const input = 'field h-9 w-full'
+  const choice = 'list-row min-h-6 cursor-pointer gap-2 px-2 py-1 text-ink focus-visible:outline-2 focus-visible:outline-(--ui-focus)'
 
   if (status.kind === 'done') {
     return (
@@ -108,7 +108,7 @@ export default function AddToDashboardDialog({ panel, cluster, range, defaultTit
         footer={<button type="button" className={modalButton.primary} onClick={onClose} data-testid={`${testId}-close`}>{t('common.close')}</button>}
       >
         <p id={describedBy} className="text-sm text-ink" data-testid={`${testId}-done`}>{t('dashboards.explore.add.added', { title: status.added.title })}</p>
-        <Link to={`/dashboards/${encodeURIComponent(status.added.id)}`} className="mt-2 inline-block rounded-sm text-sm text-primary-400 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400" data-testid={`${testId}-open`}>
+        <Link to={`/dashboards/${encodeURIComponent(status.added.id)}`} className="link-button mt-2 inline-block text-sm" data-testid={`${testId}-open`}>
           {t('dashboards.explore.add.open')}
         </Link>
       </ModalFrame>
@@ -167,10 +167,10 @@ export default function AddToDashboardDialog({ panel, cluster, range, defaultTit
             {list.isPending && <p className="text-xs text-slate-400" data-testid={`${testId}-list-loading`}>{t('dashboards.explore.add.listLoading')}</p>}
             {list.isError && <p className="text-xs text-notice-text-failed" data-testid={`${testId}-list-failed`}>{t('dashboards.explore.add.listFailed', { reason: errorText(list.error) })}</p>}
             {list.data && (
-              <fieldset className="max-h-60 overflow-y-auto rounded-lg border border-control p-1" data-list-bounded="the dashboards of one cluster the person may change, of at most 50000 read" data-testid={`${testId}-targets`}>
+              <fieldset className="box max-h-60 overflow-y-auto p-1" data-list-bounded="the dashboards of one cluster the person may change, of at most 50000 read" data-testid={`${testId}-targets`}>
                 <legend className="sr-only">{t('dashboards.explore.add.target')}</legend>
                 {shown.map((d) => (
-                  <button key={d.id} type="button" aria-pressed={picked === d.id} onClick={() => setPicked(d.id)} className={`${choice} w-full text-left aria-pressed:bg-slate-700 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-400`} data-testid={`${testId}-target`}>
+                  <button key={d.id} type="button" aria-pressed={picked === d.id} onClick={() => setPicked(d.id)} className={`${choice}`} data-testid={`${testId}-target`}>
                     <span className="min-w-0 flex-1 truncate">{d.title}</span>
                     <span className="shrink-0 text-xs text-slate-400">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>
                   </button>

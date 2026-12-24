@@ -23,7 +23,7 @@ function One({ title, tables, testId }: { title: string; tables: Table[]; testId
         <p className="text-xs font-semibold text-ink">{title}</p>
         {tables.length > 1 && <FieldSelect value={String(Math.min(at, tables.length - 1))} onChange={(v) => setAt(Number(v))} ariaLabel={t('dashboards.edit.xform.table')} options={tables.map((x, i) => ({ value: String(i), label: label(x, i) }))} />}
       </div>
-      <div className="max-h-60 overflow-auto rounded-lg border border-hairline">
+      <div className="editor-frame max-h-60 overflow-auto">
         <table className="w-full text-left text-xs text-ink">
           <thead className="text-slate-400">
             <tr>{fields.map((f, i) => <th key={i} className="px-2 py-1 font-medium whitespace-nowrap">{fieldName(f)}</th>)}</tr>

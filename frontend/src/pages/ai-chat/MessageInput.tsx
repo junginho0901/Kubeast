@@ -42,7 +42,7 @@ export function MessageInput({
     if (!isStreaming && !reading) onSubmit()
   })
   return (
-    <div ref={box} className="p-4 border-t border-slate-700 bg-slate-800">
+    <div ref={box} className="p-4 border-t border-hairline bg-slate-800">
       {attachments && (
         <Suspense fallback={null}>
           <LazyAttachmentTray limits={attachments.limits} state={attachments.state} disabled={isStreaming} inputRef={ref} target={box} />
@@ -64,7 +64,7 @@ export function MessageInput({
           placeholder={placeholder}
           disabled={isStreaming}
           rows={1}
-          className="min-w-0 flex-1 px-4 py-3 bg-slate-900 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400 focus:border-primary-500 disabled:opacity-50 resize-none"
+          className="field min-h-[50px] min-w-0 flex-1 resize-none"
         />
         {isStreaming ? (
           <button

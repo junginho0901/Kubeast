@@ -128,7 +128,7 @@ ${yamlBodyTemplate}`
   const showNamespaceColumn = selectedNamespace === 'all'
 
   return (
-    <div className="flex flex-col h-[calc(100vh-4rem-var(--app-bar-h,0px))] gap-4">
+    <div className="flex flex-col h-[calc(100vh-var(--spacing)*16-var(--app-bar-h,0px))] gap-4">
       <div className="page-head items-center shrink-0">
         <div>
           <h1 className="text-3xl font-semibold text-ink">{strings.title}</h1>
@@ -144,7 +144,7 @@ ${yamlBodyTemplate}`
           <button
             type="button" onClick={handleRefresh} disabled={isRefreshing}
             title={strings.refreshTitle}
-            className="btn btn-primary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn btn-secondary flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <RefreshCw className={`w-4 h-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             {tr(`${i18nPrefix}.refresh`, 'Refresh')}
@@ -157,12 +157,12 @@ ${yamlBodyTemplate}`
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-3 shrink-0">
         <div className="xl:col-span-2">
           <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
             <input
               type="text"
               placeholder={strings.searchPlaceholder}
               value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-12 w-full pl-10 pr-4 bg-slate-700 border border-control rounded-lg text-sm text-ink placeholder-slate-400 focus:outline-hidden focus:ring-2 focus:ring-primary-500 focus:border-transparent"
+              className="field w-full pl-10 pr-4"
             />
           </div>
         </div>
@@ -172,22 +172,22 @@ ${yamlBodyTemplate}`
           selected={selectedNamespaces}
           onChange={setSelectedNamespace}
           allLabel={strings.allNamespaces}
-          heightClass="h-12"
+          heightClass="h-9"
         />
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 shrink-0">
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{strings.statsTotal}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.total}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{strings.statsTotal}</p>
+          <p className="stat-value">{cards.total}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-emerald-300">{strings.statsAccepted}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.accepted}</p>
+        <div className="stat">
+          <p className="stat-label break-words text-emerald-300!">{strings.statsAccepted}</p>
+          <p className="stat-value">{cards.accepted}</p>
         </div>
-        <div className="rounded-lg border border-slate-700 bg-slate-900/50 px-4 py-3">
-          <p className="text-xs leading-4 break-words text-slate-400">{strings.statsWithTargets}</p>
-          <p className="text-lg text-ink font-semibold mt-1">{cards.withTargetRefs}</p>
+        <div className="stat">
+          <p className="stat-label break-words">{strings.statsWithTargets}</p>
+          <p className="stat-value">{cards.withTargetRefs}</p>
         </div>
       </div>
 

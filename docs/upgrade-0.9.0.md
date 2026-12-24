@@ -72,7 +72,7 @@ The chart sets `images.postgres` to `postgres:18.7-alpine3.25`, and Docker Compo
 
 - Account → Color mode lists a fourth mode, **High contrast**: a black page with text at 7:1 (large text 4.5:1, controls and graphics 3:1). It needs no value and no module, and nothing is sent to a server; the choice stays in the browser as the others do.
 - A browser that has chosen nothing starts in High contrast when the system asks for more contrast (`prefers-contrast: more`), and follows the system's setting while the console is open. A choice always wins over the system.
-- **Default is now stored as a choice** (`kubeast.colorMode` = `default`; it removed the key before). A browser that chose Default before this release kept no key, so it counts as "nothing chosen": on a system that asks for more contrast it shows High contrast until Default is chosen again on the Account page. Everyone else sees no change.
+- **Default is now stored as a choice** (`kubeast.colorMode` = `default`; it removed the key before). A browser that chose Default before this release kept no key, so it counts as "nothing chosen": on a system that asks for more contrast it shows High contrast until Default is chosen again on the Account page. The colour choice itself changes nothing else, but in 0.9.0 every screen takes new shapes and spacing, Light and Dark can take a Carrot or Green point colour (Default and High contrast keep blue), and the sign-in pages follow the chosen mode.
 - The static server answers `color-mode.js` with `Cache-Control: no-cache`, so a browser does not keep the script of the release before.
 
 ### 1.7 Dashboards: locked, imported with values, and no more migrations

@@ -152,7 +152,7 @@ export function DaemonSetTable({
                   {tr('daemonsets.table.images', 'Images')}{renderSortIcon('images')}
                 </SortButton>
               </th>
-              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer" {...sortHead('age')}>
+              <th className="col-low text-left py-3 px-4 w-[90px] cursor-pointer whitespace-nowrap" {...sortHead('age')}>
                 <SortButton>
                   {tr('daemonsets.table.age', 'Age')}{renderSortIcon('age')}
                 </SortButton>

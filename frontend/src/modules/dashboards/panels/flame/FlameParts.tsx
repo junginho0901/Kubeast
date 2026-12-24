@@ -16,7 +16,7 @@ export function FlameMinimap({ tree, focus, onFocus, testId = 'flame-minimap' }:
   const W = FLAME_MINIMAP_WIDTH
   const h = map.rows * ROW
   return (
-    <svg role="group" aria-label={t('dashboards.flame.minimap')} viewBox={`0 0 ${W} ${h}`} width={W} height={h} className="shrink-0 rounded border border-line" data-testid={testId}>
+    <svg role="group" aria-label={t('dashboards.flame.minimap')} viewBox={`0 0 ${W} ${h}`} width={W} height={h} className="shrink-0 box" data-testid={testId}>
       {map.rects.map((r) => (
         <rect
           key={r.path.join('\u0000')}

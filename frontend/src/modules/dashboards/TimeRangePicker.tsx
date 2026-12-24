@@ -77,7 +77,7 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
         aria-expanded={open}
         aria-controls={popupId}
         onClick={() => setOpen((o) => !o)}
-        className="flex h-8 items-center gap-1.5 rounded-lg border border-control bg-slate-800 px-2.5 text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
+        className="btn btn-secondary btn-small flex items-center gap-1.5"
         data-testid="dashboard-time-range"
       >
         <Clock aria-hidden className="h-3.5 w-3.5 shrink-0 text-slate-400" />
@@ -86,7 +86,7 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
         <ChevronDown aria-hidden className="h-3.5 w-3.5 shrink-0 text-slate-400" />
       </button>
       {open && (
-        <div id={popupId} role="dialog" aria-label={t('dashboards.view.timeRange')} className="absolute right-0 top-full z-30 mt-1 grid w-[34rem] max-w-[90vw] grid-cols-[1fr_11rem] rounded-lg border border-control bg-slate-800 shadow-xl" data-testid="dashboard-time-popover">
+        <div id={popupId} role="dialog" aria-label={t('dashboards.view.timeRange')} className="absolute right-0 top-full z-30 mt-1 grid w-[34rem] max-w-[90vw] grid-cols-[1fr_11rem] menu p-0" data-testid="dashboard-time-popover">
           <div className="flex min-w-0 flex-col gap-3 border-r border-hairline p-3">
             <p className="text-xs font-semibold text-slate-400">{t('dashboards.view.absolute')}</p>
             <label className="flex flex-col gap-1 text-xs text-slate-400">
@@ -95,7 +95,7 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
                 value={from}
                 onChange={(e) => setFrom(e.target.value)}
                 aria-invalid={problem === 'from' || (skipped && skips(from, range.from))}
-                className="h-8 rounded-lg border border-control bg-slate-900 px-2.5 font-mono text-xs text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                className="field h-8 font-mono text-xs"
                 data-testid="dashboard-time-from"
               />
             </label>
@@ -105,12 +105,12 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
                 value={to}
                 onChange={(e) => setTo(e.target.value)}
                 aria-invalid={problem === 'to' || problem === 'order' || (skipped && skips(to, range.to))}
-                className="h-8 rounded-lg border border-control bg-slate-900 px-2.5 font-mono text-xs text-ink focus:outline-hidden focus:ring-2 focus:ring-primary-500"
+                className="field h-8 font-mono text-xs"
                 data-testid="dashboard-time-to"
               />
             </label>
             <p className="min-h-4 text-xs text-notice-text-failed" role="status" data-testid="dashboard-time-problem">{problem ? t(`dashboards.view.problem.${problem}`, { zone: zoneLabel(timezone, nowMs, t('dashboards.view.zoneBrowser')) }) : ''}</p>
-            <button type="button" className="btn btn-secondary w-fit" disabled={problem !== null} onClick={() => pick(next)} data-testid="dashboard-time-apply">
+            <button type="button" className="btn btn-secondary h-8 w-fit py-0" disabled={problem !== null} onClick={() => pick(next)} data-testid="dashboard-time-apply">
               {t('dashboards.view.apply')}
             </button>
             {recent.length > 0 && (
@@ -119,7 +119,7 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
                 <ul className="flex flex-col">
                   {recent.map((r) => (
                     <li key={`${r.from}|${r.to}`}>
-                      <button type="button" className="w-full min-h-6 truncate rounded-md px-2 py-1 text-left text-xs text-ink hover:bg-slate-700 focus-visible:outline-2 focus-visible:outline-primary-400" onClick={() => pick({ from: absoluteText(r.from, 'browser'), to: absoluteText(r.to, 'browser') })} data-testid="dashboard-time-recent">
+                      <button type="button" className="menu-item block min-h-7 truncate px-2 py-1 text-xs" onClick={() => pick({ from: absoluteText(r.from, 'browser'), to: absoluteText(r.to, 'browser') })} data-testid="dashboard-time-recent">
                         {label(r)}
                       </button>
                     </li>
@@ -140,7 +140,7 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
                   <button
                     type="button"
                     aria-pressed={on}
-                    className="flex min-h-7 w-full items-center rounded-md px-2 py-1 text-left text-xs text-ink hover:bg-slate-700 aria-pressed:bg-slate-700 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary-400 focus-visible:outline-2 focus-visible:outline-primary-400"
+                    className="menu-item min-h-7 px-2 py-1 text-xs"
                     onClick={() => pick({ from: q.from, to: q.to })}
                     data-testid={q.cal ? `dashboard-calendar-${q.key}` : `dashboard-quick-${q.key}`}
                   >

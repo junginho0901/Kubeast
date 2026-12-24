@@ -43,7 +43,7 @@ export function DashboardNodeList({ nodes, onNodeClick }: Props) {
           <button
             key={node.name}
             onClick={() => onNodeClick(node)}
-            className="grid w-full grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.8fr)_auto] items-center gap-x-6 gap-y-2 p-3 hover:bg-slate-700/50 transition-colors text-left cursor-pointer min-w-0"
+            className="grid w-full grid-cols-1 xl:grid-cols-[minmax(0,1.1fr)_minmax(0,1.8fr)_auto] items-center gap-x-6 gap-y-2 list-row cursor-pointer min-w-0"
           >
             <div className="flex items-start gap-2 min-w-0">
               {nodeReadiness(node.status) === 'Ready' ? (

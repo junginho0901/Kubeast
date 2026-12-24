@@ -19,7 +19,7 @@ test.describe('Chat list and model field', () => {
       }
       await page.goto('/ai-chat?cluster=self')
       // the two newest conversations, next to each other at the top of the list
-      const cards = titles.map((title) => page.locator('div.group.relative.rounded-lg.cursor-pointer').filter({ hasText: title }))
+      const cards = titles.map((title) => page.locator('div.group.list-row.cursor-pointer').filter({ hasText: title }))
       for (const card of cards) await expect(card).toBeVisible()
       const box = (card: typeof cards[number]) => card.evaluate((c) => {
         const r = c.getBoundingClientRect()
@@ -27,7 +27,7 @@ test.describe('Chat list and model field', () => {
         return { top: r.top, bottom: r.bottom, height: r.height, padTop: text.top - r.top, padBottom: r.bottom - text.bottom }
       })
       const [newer, older] = [await box(cards[1]), await box(cards[0])]
-      expect([Math.round(newer.height), Math.round(older.height)]).toEqual([64, 64])
+      expect([Math.round(newer.height), Math.round(older.height)]).toEqual([61, 61])
       expect(Math.round(older.top - newer.bottom)).toBe(4)
       expect(Math.abs(newer.padTop - newer.padBottom)).toBeLessThanOrEqual(1)
     } finally {

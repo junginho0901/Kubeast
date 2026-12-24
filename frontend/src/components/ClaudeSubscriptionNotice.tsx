@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 export default function ClaudeSubscriptionNotice({ unavailableReason }: { unavailableReason?: string | null }) {
   const { t } = useTranslation()
   return (
-    <div role="note" data-testid="claude-subscription-notice" className="rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 space-y-1">
+    <div role="note" data-testid="claude-subscription-notice" className="callout callout-warning block space-y-1 text-xs">
       {unavailableReason && (
         <p data-testid="provider-unavailable" className="font-semibold text-red-300">
           {t('admin.aiModels.providerUnavailable', { reason: unavailableReason, defaultValue: 'Not available on this install: {{reason}}' })}

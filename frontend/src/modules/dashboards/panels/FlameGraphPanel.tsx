@@ -7,6 +7,7 @@ import { fieldFor, reduced, type PanelProps } from './common'
 import { FlameBasisButton, FlameMenu, FlameMinimap } from './flame/FlameParts'
 import { FRAME_WORDS } from './flame/frameWords'
 import { basisTotal, buildTree, callRows, collapseTree, layoutFlame, nameToken, nodeAt, packagesOf, shareOf, stacksOf, type FlameBasis, type FlameLayout, type FlameNode, type FlameRect } from './flame/model'
+import { useDrawWidth } from './flame/useDrawWidth'
 import { useRoving } from './roving'
 import { SelfNote } from './selfRead'
 
@@ -38,6 +39,7 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
   const [sandwich, setSandwich] = useState('')
   const [sortBy, setSortBy] = useState<SortBy>('self')
   const [opened, setOpened] = useState<ReadonlySet<string>>(new Set())
+  const [box, width] = useDrawWidth(W)
   const plain = useMemo(
     () => buildTree(stacksOf(result.frames.map((f, i) => ({ name: f.name, labels: f.labels, weight: reduced(panel, f), index: i })))),
     [panel, result.frames],
@@ -46,7 +48,7 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
   const field = result.frames.length > 0 ? fieldFor(panel, result.frames[0], 0) : undefined
   const top = nodeAt(tree, focus) ?? tree
   const shownFocus = useMemo(() => (nodeAt(tree, focus) ? focus : []), [tree, focus])
-  const layout = useMemo(() => layoutFlame(tree, shownFocus, W, search), [tree, shownFocus, search])
+  const layout = useMemo(() => layoutFlame(tree, shownFocus, width, search), [tree, shownFocus, width, search])
   const packages = useMemo(() => (byPackage ? packagesOf(tree, groupOf) : []), [byPackage, tree])
   const sand = useMemo(() => (sandwich ? sandwichOf(tree, sandwich) : null), [tree, sandwich])
   // the whole graph's root ("all") is no function: the table starts at its children
@@ -54,8 +56,8 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
     const r = functionRows(top)
     return top === tree ? { ...r, rows: r.rows.filter((row) => row.name !== tree.name) } : r
   }, [top, tree])
-  const callers = useMemo(() => (sand ? layoutFlame(sand.callers, [], W) : null), [sand])
-  const callees = useMemo(() => (sand ? layoutFlame(sand.callees, [], W) : null), [sand])
+  const callers = useMemo(() => (sand ? layoutFlame(sand.callers, [], width) : null), [sand, width])
+  const callees = useMemo(() => (sand ? layoutFlame(sand.callees, [], width) : null), [sand, width])
   // one Tab stop for each drawing, the arrows move among its frames
   const mainRoving = useRoving(layout.rects.map(() => true))
   const callersRoving = useRoving(callers?.rects.map(() => true) ?? [])
@@ -93,7 +95,7 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
     setFocus([])
   }
   const drawing = (l: FlameLayout, roving: ReturnType<typeof useRoving>, key: string, onPick: (e: { shiftKey: boolean }, path: string[]) => void, find: string, testId = 'flame-svg', rowLabel: (r: FlameRect) => string = label) => (
-    <svg key={key} role="group" aria-label={t('dashboards.flame.summary', { count: l.rects.length, total: text(l.rects[0]?.node.total ?? 0) })} viewBox={`0 0 ${W} ${(l.depth + 1) * ROW}`} preserveAspectRatio="xMinYMin meet" className="w-full" data-testid={testId}>
+    <svg key={key} role="group" aria-label={t('dashboards.flame.summary', { count: l.rects.length, total: text(l.rects[0]?.node.total ?? 0) })} viewBox={`0 0 ${width} ${(l.depth + 1) * ROW}`} preserveAspectRatio="xMinYMin meet" className="w-full" data-testid={testId}>
       {l.rects.map((r, i) => (
         <g
           key={r.path.join(SEP)}
@@ -111,7 +113,7 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
           className="cursor-pointer"
         >
           <rect width={Math.max(0, r.w - 0.5)} height={ROW - 1} fill={tokenOf(r.node.name)} fillOpacity={(find && !r.hit) || outOfFilter(r.node.name) ? 0.25 : 0.85} stroke={r.hit ? 'currentColor' : undefined} />
-          {r.w > 40 && <text x={3} y={ROW - 5} fontSize={10} {...FRAME_WORDS} className="pointer-events-none">{clip(r.node.name, Math.floor(r.w / 6))}</text>}
+          {r.w > 40 && <text x={3} y={ROW - 5} fontSize={12} {...FRAME_WORDS} className="pointer-events-none">{clip(r.node.name, Math.floor(r.w / 7))}</text>}
           <title>{rowLabel(r)}</title>
         </g>
       ))}
@@ -145,28 +147,28 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
       {sandwich && !sand && <p className="text-xs text-slate-400" data-testid="flame-sandwich-gone">{t('dashboards.flame.sandwichGone', { name: sandwich })}</p>}
     </>
   )
-  if (tableView) return <div className="flex h-full min-h-0 flex-col gap-1 overflow-auto" data-testid="flame-table-view">{topTable}{sandwichBlock}</div>
+  if (tableView) return <div ref={box} className="flex h-full min-h-0 flex-col gap-1 overflow-auto" data-testid="flame-table-view">{topTable}{sandwichBlock}</div>
   return (
-    <div className="flex h-full min-h-0 flex-col gap-1" data-testid="flame-panel" data-rects={layout.rects.length}>
-      <div className="flex flex-wrap items-center gap-2 text-xs">
+    <div ref={box} className="flex h-full min-h-0 flex-col gap-1 [container-type:size] [[data-fit-height]_&]:[container-type:normal]" data-testid="flame-panel" data-rects={layout.rects.length}>
+      <div className="flex flex-wrap items-center gap-2 text-xs [@container(max-height:7.5rem)]:hidden">
         <input
           type="search"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           aria-label={t('dashboards.flame.search')}
           placeholder={t('dashboards.flame.search')}
-          className="w-40 rounded border border-line bg-transparent px-1.5 py-0.5"
+          className="field h-7 min-h-7 w-40 text-xs"
           data-testid="flame-search"
         />
-        <div role="group" aria-label={t('dashboards.flame.view')} className="flex items-center gap-1" data-testid="flame-views">
+        <div role="group" aria-label={t('dashboards.flame.view')} className="seg" data-testid="flame-views">
           {(['flame', 'table', 'tree', 'split'] as const).map((v) => (
-            <button key={v} type="button" className="btn-row" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`flame-view-${v}`}>{t(`dashboards.flame.views.${v}`)}</button>
+            <button key={v} type="button" className="min-h-6 text-xs" aria-pressed={view === v} onClick={() => setView(v)} data-testid={`flame-view-${v}`}>{t(`dashboards.flame.views.${v}`)}</button>
           ))}
         </div>
         <button type="button" className="btn-row" aria-pressed={byPackage} onClick={() => setByPackage(!byPackage)} data-testid="flame-colour">{t('dashboards.flame.byPackage')}</button>
         <button type="button" className="btn-row" aria-pressed={foldAll} onClick={() => setAll(!foldAll)} data-testid="flame-fold-all">{t(foldAll ? 'dashboards.flame.expandAll' : 'dashboards.flame.collapseAll')}</button>
         {focus.length > 0 && (
-          <button type="button" onClick={() => setFocus([])} className="rounded border border-line px-1.5 py-0.5" data-testid="flame-reset">
+          <button type="button" onClick={() => setFocus([])} className="btn-row" data-testid="flame-reset">
             {t('dashboards.flame.reset')}
           </button>
         )}
@@ -189,10 +191,10 @@ export default function FlameGraphPanel({ panel, result, tableView }: PanelProps
             const only = pkgFilter?.group === p.group && pkgFilter.mode === 'only'
             const out = pkgFilter?.group === p.group && pkgFilter.mode === 'out'
             return (
-              <li key={p.group} className="inline-flex items-center gap-1 rounded border border-line px-1" data-testid="flame-legend-item" data-group={p.group}>
-                <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-sm" style={{ background: tokenColor(nameToken(p.group)) }} />
-                <button type="button" aria-pressed={only} className="max-w-[12rem] truncate" title={t('dashboards.flame.legendOnly', { group: p.group })} onClick={() => setPkgFilter(only ? null : { mode: 'only', group: p.group })} data-testid="flame-legend-only">{p.group}</button>
-                <button type="button" aria-pressed={out} aria-label={t('dashboards.flame.legendOut', { group: p.group })} title={t('dashboards.flame.legendOut', { group: p.group })} onClick={() => setPkgFilter(out ? null : { mode: 'out', group: p.group })} data-testid="flame-legend-out">⊘</button>
+              <li key={p.group} className="badge badge-neutral gap-1" data-testid="flame-legend-item" data-group={p.group}>
+                <span aria-hidden className="inline-block h-2 w-2 rounded-full" style={{ background: tokenColor(nameToken(p.group)) }} />
+                <button type="button" aria-pressed={only} className="-my-1.5 min-h-6 min-w-6 max-w-[12rem] truncate" title={t('dashboards.flame.legendOnly', { group: p.group })} onClick={() => setPkgFilter(only ? null : { mode: 'only', group: p.group })} data-testid="flame-legend-only">{p.group}</button>
+                <button type="button" aria-pressed={out} className="-my-1.5 min-h-6 min-w-6" aria-label={t('dashboards.flame.legendOut', { group: p.group })} title={t('dashboards.flame.legendOut', { group: p.group })} onClick={() => setPkgFilter(out ? null : { mode: 'out', group: p.group })} data-testid="flame-legend-out">⊘</button>
               </li>
             )
           })}
@@ -216,9 +218,9 @@ function clip(s: string, max: number): string {
 
 function Pill({ text, clear, onClear, testId }: { text: string; clear: string; onClear: () => void; testId: string }) {
   return (
-    <span className="inline-flex items-center gap-1 rounded border border-line px-1.5 py-0.5" data-testid={testId}>
+    <span className="badge badge-neutral gap-1" data-testid={testId}>
       {text}
-      <button type="button" className="px-0.5" aria-label={`${clear}: ${text}`} onClick={onClear} data-testid={`${testId}-clear`}>×</button>
+      <button type="button" className="-my-1.5 -mr-1.5 min-h-6 min-w-6" aria-label={`${clear}: ${text}`} onClick={onClear} data-testid={`${testId}-clear`}>×</button>
     </span>
   )
 }
@@ -262,7 +264,7 @@ function CallTree({ top, base, opened, onToggle, label, onMenu }: { top: FlameNo
       {rows.map((r) => (
         <li key={r.path.join(SEP)} role="treeitem" aria-expanded={r.hasKids ? r.open : undefined} aria-level={r.depth + 1} style={{ paddingLeft: r.depth * 12 }} className="flex items-center gap-1" data-testid="flame-tree-row">
           {r.hasKids
-            ? <button type="button" className="w-4" aria-label={t(r.open ? 'dashboards.flame.closeNode' : 'dashboards.flame.openNode', { name: r.node.name })} onClick={() => onToggle(r.path.join(SEP))} data-testid="flame-tree-toggle">{r.open ? '▾' : '▸'}</button>
+            ? <button type="button" className="relative w-4 before:absolute before:-inset-x-[5px] before:inset-y-0 before:content-['']" aria-label={t(r.open ? 'dashboards.flame.closeNode' : 'dashboards.flame.openNode', { name: r.node.name })} onClick={() => onToggle(r.path.join(SEP))} data-testid="flame-tree-toggle">{r.open ? '▾' : '▸'}</button>
             : <span className="w-4" />}
           <button type="button" className="truncate text-left" onClick={() => onMenu(r.path)} data-testid="flame-tree-name">{label(r.node)}</button>
         </li>

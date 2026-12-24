@@ -44,11 +44,11 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
           <h2 className="text-lg font-semibold text-ink">
             {tr('gpuDashboardPage.nodeAllocation.title', 'Node GPU allocation')}
           </h2>
-          <span className="rounded-full bg-slate-700 px-2 py-0.5 text-xs text-slate-300" data-testid="gpu-node-readiness">
-            {nodeReadyCount} {tr('gpuDashboardPage.nodeAllocation.ready', 'ready')}
-            {nodeNotReadyCount > 0 && (
-              <span className="text-red-400"> / {nodeNotReadyCount} {tr('gpuDashboardPage.nodeAllocation.notReady', 'not ready')}</span>
-            )}
+          <span className="badge badge-neutral" data-testid="gpu-node-readiness">
+            <span>{nodeReadyCount} {tr('gpuDashboardPage.nodeAllocation.ready', 'ready')}
+              {nodeNotReadyCount > 0 && (
+                <span className="text-red-400"> / {nodeNotReadyCount} {tr('gpuDashboardPage.nodeAllocation.notReady', 'not ready')}</span>
+              )}</span>
           </span>
         </div>
         <Link
@@ -61,7 +61,7 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
       </div>
       {nodeAllocation.length > 0 ? (
         <>
-        <div className="divide-y divide-slate-700/50" data-list="GPU nodes">
+        <div className="space-y-1" data-list="GPU nodes">
           {pagedNodes.map((node) => {
             const usedPct = node.gpu_allocatable > 0
               ? Math.round((node.gpu_used / node.gpu_allocatable) * 100)
@@ -71,7 +71,7 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
                 key={node.name}
                 data-testid="gpu-node-allocation"
                 data-node={node.name}
-                className="px-1 py-3 cursor-pointer hover:bg-slate-700/30 transition-colors"
+                className="rounded-lg px-3 py-3 cursor-pointer hover:bg-slate-700/30 transition-colors"
                 {...openOnPress(() => openDetail({ kind: 'Node', name: node.name }), { button: true })}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
@@ -87,7 +87,7 @@ export function NodeAllocationSection({ nodeAllocation, nodeReadyCount, nodeNotR
                   </span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <div className="flex-1 h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div className="progress flex-1 h-2.5">
                     <div
                       className={`h-full rounded-full transition-all motion-reduce:transition-none ${
                         usedPct >= 80 ? 'bg-red-500' : usedPct >= 50 ? 'bg-mark-warning' : 'bg-primary-bright'

@@ -62,7 +62,7 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
             options={['15m', '1h', '6h', '24h'].map((v) => ({ value: v, label: tr('netdrops.range', 'last {{w}}', { w: v }), testId: `netdrop-range-opt-${v}` }))}
             testId="netdrop-range"
           />
-          <button type="button" onClick={() => drops.refetch()} className="h-8 w-8 inline-flex items-center justify-center rounded-lg border border-slate-600 bg-slate-800 text-slate-200 hover:bg-slate-700" aria-label={tr('netdrops.refresh', 'Refresh')} data-testid="netdrop-refresh">
+          <button type="button" onClick={() => drops.refetch()} className="btn-icon" aria-label={tr('netdrops.refresh', 'Refresh')} data-testid="netdrop-refresh">
             <RefreshCw className={`w-3.5 h-3.5 ${drops.isFetching ? 'animate-spin' : ''}`} />
           </button>
         </div>
@@ -99,7 +99,7 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
                         <td className="py-1.5 pr-2 text-red-300 break-all" data-testid="netdrop-reason">
                           {r.reason}
                           {init && (
-                            <button type="button" className="ml-2 text-primary-400 hover:text-primary-300 hover:underline" onClick={() => setWhy(init)} data-testid="netdrop-why">
+                            <button type="button" className="link-button ml-2" onClick={() => setWhy(init)} data-testid="netdrop-why">
                               {tr('netdrops.why', 'Why?')}
                             </button>
                           )}
