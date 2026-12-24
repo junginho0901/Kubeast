@@ -26,7 +26,8 @@
 
   /* ink: text on a surface (white here, near-black in light); text-white is for text on a filled colour */
   --color-ink: #fff;
-  --color-hairline: #303a49;
+  /* SEED's stroke-neutral-muted, so a divider and a card's edge are as strong under every point colour */
+  --color-hairline: #ffffff17;
   --color-control: #718096;
   /* syntax-*: the words of a query in the query editor (Monaco reads them as hex), each 4.5:1 on the input ground (slate-700) in every mode */
   --color-syntax-keyword: #c4b5fd;
@@ -349,7 +350,7 @@
     /* in this layer, so the mode blocks below (light, hc) set their own; outside it this line beat them all */
     color-scheme: light dark;
     --color-ink: #fff;
-    --color-hairline: #303a49;
+    --color-hairline: #ffffff17;
     --color-control: #718096;
     --color-syntax-keyword: #c4b5fd;
     --color-syntax-function: #7dd3fc;
@@ -406,12 +407,12 @@
     --color-gray-800: #151b25;
     --color-gray-900: #0d1119;
     --color-gray-950: #0a0e15;
-    --color-hairline: #303a49;
+    --color-hairline: #ffffff17;
     --color-control: #718096;
   }
 
   :root[data-color-mode='dark'] {
-    --color-hairline: #363636;
+    --color-hairline: #ffffff17;
     --color-control: #7b7b7b;
     --color-ink: #fff;
     --color-slate-50: #fafafa;
@@ -445,7 +446,7 @@
      its tint (axe-core color-contrast over every screen). Inside a filled colour ink is white again (below). */
   :root[data-color-mode='light'] {
     --color-control-pressed-shade: rgb(0 0 0 / 10%);
-    --color-hairline: #d8e0e7;
+    --color-hairline: #00000010;
     --color-control: #788593;
     --color-syntax-keyword: #6d28d9;
     --color-syntax-function: #0369a1;

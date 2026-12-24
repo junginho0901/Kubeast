@@ -11,7 +11,7 @@ colors:
   canvas: "#0d1119"
   surface: "#151b25"
   surface-raised: "#202936"
-  hairline: "#303a49"
+  hairline: "#ffffff17"
   control: "#718096"
   on-surface: "#eef2f7"
   text-muted: "#a8b4c4"
@@ -130,7 +130,7 @@ Chosen on the Account page (Settings → Color mode) and kept in the browser (`u
 | `slate-900` | page | #0d1119 | #141414 | #f5f7f8 | #000000 |
 | `slate-800` | cards, sidebar | #151b25 | #1c1c1c | #ffffff | #0a0a0a |
 | `slate-700` | hover, selected surface | #202936 | #2a2a2a | #edf1f4 | #1f1f1f |
-| `hairline` | decorative divider | #303a49 | #363636 | #d8e0e7 | #6b6b6b |
+| `hairline` | decorative divider (SEED's `stroke-neutral-muted`, the same under Carrot and Broccoli) | #ffffff17 | #ffffff17 | #00000010 | #6b6b6b |
 | `control` | control boundary in High contrast; elsewhere the edge of a mark that needs 3:1 | #718096 | #7b7b7b | #788593 | #a6a6a6 |
 | `slate-100`·`ink` | text | #eef2f7 · #ffffff | #f3f3f3 · #ffffff | #1f2328 · #1f2328 | #ffffff · #ffffff |
 | `slate-400` | muted text | #b8c3d2 | #c2c2c2 | #454c54 | #cfcfcf |

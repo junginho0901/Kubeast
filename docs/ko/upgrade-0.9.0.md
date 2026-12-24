@@ -79,7 +79,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 
 - 문서에 `editable: false`가 든 대시보드(잠긴 Grafana 파일을 가져오면 그대로 남음)는 **이 버전부터 잠깁니다**. 설정이나 대시보드 화면에서 풀기 전에는 update, patch, 버전 복원, 삭제가 409 `dashboard_locked`로 거절됩니다. 그 밖에는 바뀌는 것이 없고, 쓸 수 있는 사람은 풀 수 있습니다. 권한이 아닙니다.
 - 다른 Grafana용으로 공유한 파일을 가져올 때 이제 상수의 값을 묻고 채웁니다. 전에는 `${VAR_…}`가 대시보드에 남았습니다. 앞서 가져온 대시보드는 가진 그대로입니다.
-- 00061 뒤에 이주를 더하지 않습니다. 새 값은 `modules.dashboards.signalLinks.manual.valueLinks` 하나이고 기본은 빈 목록입니다.
+- 00061 뒤에 이주를 더하지 않습니다.
 
 ### 1.8 값이 필요 없는 콘솔 변경
 
@@ -93,6 +93,7 @@ helm get values kubeast -n kubeast -o yaml    # 직접 지정한 값
 - 클러스터를 등록하거나 고치거나 목록으로 볼 권한이 없는 사람의 클러스터 목록(`GET /api/v1/clusters`)에는 더 이상 `prometheus_service`, `log_search_service`, `trace_store_service`가 없습니다.
 - Pods 목록은 여러 네임스페이스(`namespaces=`, 최대 20개. 화면 주소는 `?namespace=a,b`)와 `state=`를 받고, 거절된 네임스페이스는 403이 이름으로 알립니다. App map의 영역은 노드 목록을 읽습니다([클러스터 요구 사항](cluster-requirements.md#22-app-map-영역과-노드)).
 - 로그: Pod 로그 경로가 `since_seconds`와 `timestamps`를 받고, 워크로드 경로 `GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream`이 새로 생겼습니다. `streams.enabled`이면 게이트웨이가 다른 로그 스트림과 함께 스트림 서버로 보냅니다. 앞에 직접 둔 게이트웨이는 Pod의 `logs/stream`을 통과시키는 방식대로 이 경로도 통과시켜야 합니다.
+- 게이트웨이가 콘솔의 파일과 대시보드 모듈의 `/api/v1/obs/` 읽기 답을 gzip으로 압축합니다. 1 KiB 이상의 HTML · JSON · JavaScript · CSS · SVG만 압축하며, 인증 · 세션 · AI의 답은 압축하지 않습니다. 0.8.5는 아무것도 압축하지 않았습니다. 켜고 끄는 값은 없습니다.
 
 ### 1.9 이미지 목록이 빈 노드 셸
 
@@ -141,6 +142,8 @@ modules:
 | 게이트웨이 location | `/api/v1/dashboards`는 dashboards-service로, `/api/v1/obs/` 아래 정확한 경로 스무 개(`prometheus/status`, `query`, `query_range`, `query_exemplars`, `labels`, `metrics`, `logsearch/status`, `query`, `logql`, `labels`, `estimate`, `traces/search`, `metrics`, `trace`, 그리고 `profiles/status`, `types`, `labels`, `render`, `series`, `top`)는 질의 풀의 `/api/v1/…`로 갑니다. `/api/v1/obs/` 아래 다른 경로는 게이트웨이의 JSON 404입니다 |
 | ConfigMap | `MODULES_ON`에 `dashboards`가 들어가고, `ai.enabled`면 `MODULE_AI_TOOLS`에 이 모듈의 AI 도구 열세 개가 들어갑니다. 체크섬이 바뀌므로 이를 읽는 파드가 한 번 교체됩니다 |
 | 메트릭 | 두 Service 모두 `kubeast.io/metrics: "true"`가 있어 차트의 ServiceMonitor가 수집합니다([메트릭](metrics.md)) |
+
+화면 옆의 떠 있는 채팅과 MCP 서버에는 이 모듈의 읽기 도구(`dashboards_search`, `dashboards_get`, `dashboards_signal_links`, `dashboards_versions`, `dashboards_version_get`, `dashboards_panel_query`, `dashboards_panel_state`, `dashboards_analysis`, 그리고 클러스터에 프로파일 저장소가 있으면 `dashboards_profiles`)가 부른 사람의 토큰이 허락하는 만큼 주어집니다. 쓰기는 채팅에만 있고 알림 조사에는 하나도 주어지지 않습니다. 모듈의 화면은 패널의 질의를 떠 있는 채팅에 알리고, 편집기·이력·가져오기·읽지 못한 대시보드 화면도 자기가 보여 주는 것을 알립니다.
 
 ### 2.2 NetworkPolicy
 
@@ -205,7 +208,8 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
 - `--wait` 없는 `helm upgrade`는 파드가 준비되기 전에 끝납니다. 이주가 실패하면 그것을 기다리는 서비스의 새 파드가 옛 파드 옆에 남고, 그 파드들과 auth-service 로그에 나옵니다. `migrations.mode: job`이면 Job이 실패하고 어느 서비스도 바뀌지 않습니다.
 - 모듈을 끄면 Kubeast Deployment마다 새 이미지로 파드가 하나씩 교체됩니다. 켜면 dashboards-service와 k8s-service-query 파드가 뜨고, ConfigMap을 읽는 파드가 새 줄 때문에 한 번 더, 게이트웨이 파드가 새 location 때문에 교체됩니다.
 - `--reuse-values`는 전처럼 안내와 함께 멈춥니다.
-- 이 업그레이드의 리허설은 아직 돌리지 않았습니다.
+- 2026-12-24에 kind에서 0.8.5로부터 출시 전 0.9.0 코드의 빌드로 올리는 리허설을 했습니다(모듈을 끈 채 시작). 기본값, `secrets.existingSecret`(설치가 자기 키를 하나 더 넣은 경우 포함), PgBouncer를 거치는 외부 데이터베이스, `ai.enabled: false`, 복제본 3개가 통과했습니다. 기본값과 복제본 3개에서는 그 뒤 모듈을 켰다가 다시 껐습니다.
+- Kubernetes 1.29.14에서는 그 버전에 필요한 값으로 올리기가 통과했고, 기본값으로 올리면 렌더에서 멈춥니다.
 
 ### 3.1 Deployment가 교체되는 동안의 로그인
 
@@ -218,11 +222,12 @@ helm upgrade kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
 ## 4. 모듈 끄기
 
 - `modules.dashboards.enabled: false`로 두고 업그레이드하세요. 차트가 dashboards-service, 질의 풀, 그 Service, NetworkPolicy, 게이트웨이 location, ConfigMap의 이 모듈 줄을 걷어 냅니다. ConfigMap을 읽는 파드와 게이트웨이 파드가 한 번 교체됩니다.
-- 화면 옆의 떠 있는 채팅과 MCP 서버에는 이 모듈의 읽기 도구(`dashboards_search`, `dashboards_get`, `dashboards_signal_links`, `dashboards_versions`, `dashboards_version_get`, `dashboards_panel_query`, `dashboards_panel_state`, `dashboards_analysis`, 그리고 클러스터에 프로파일 저장소가 있으면 `dashboards_profiles`)가 부른 사람의 토큰이 허락하는 만큼 주어집니다. 쓰기는 채팅에만 있고 알림 조사에는 하나도 주어지지 않습니다. 모듈의 화면은 패널의 질의를 떠 있는 채팅에 알리고, 편집기·이력·가져오기·읽지 못한 대시보드 화면도 자기가 보여 주는 것을 알립니다.
 - 화면은 `GET /api/v1/cluster/features`가 이 모듈 이름을 더 알리지 않으면 이 모듈을 보이지 않고, AI에도 그 도구가 더 주어지지 않습니다.
 - `dash_` 표들의 행과 이 모듈의 감사 행은 남습니다. 다시 켜면 모듈이 그대로 다시 다룹니다.
 
 ## 5. 0.8.5로 되돌리기
+
+**먼저 사용자 정의 역할을 고치세요.** 0.8.5는 대시보드 키를 모르므로, 그 키를 가진 사용자 정의 역할을 저장하면 400 `Unknown permissions`가 됩니다. 역할 화면은 역할이 가진 키를 모두 다시 보내므로 설명만 바꿔도 같습니다. 되돌리기 전에 각 사용자 정의 역할에서 아래 키 17개를 빼세요(기본 역할은 0.8.5가 다시 씁니다). `resource.dashboard.read`, `resource.dashboard.write`, `ai.tool.dashboards_search`, `ai.tool.dashboards_get`, `ai.tool.dashboards_signal_links`, `ai.tool.dashboards_versions`, `ai.tool.dashboards_version_get`, `ai.tool.dashboards_panel_query`, `ai.tool.dashboards_create`, `ai.tool.dashboards_patch`, `ai.tool.dashboards_import_grafana`, `ai.tool.dashboards_restore`, `ai.tool.dashboards_assist`, `ai.tool.dashboards_analysis`, `ai.tool.dashboards_profiles`, `ai.tool.dashboards_panel_state`, `ai.tool.dashboards_guided`. 카탈로그는 모듈을 꺼도 이 키들을 보여 주므로 "모두 선택"에도 들어 있습니다. 키 `resource.pod.debug`도 0.8.5가 같은 식으로 모르므로, 되돌리기 전에 그 키를 가진 사용자 정의 역할에서 빼세요.
 
 ```bash
 helm history kubeast -n kubeast                        # 0.8.5의 revision
@@ -230,11 +235,11 @@ helm rollback kubeast <revision> -n kubeast
 ```
 
 - **데이터베이스**: `helm rollback`은 Down 이주를 돌리지 않으므로 표와 칸과 messages 색인이 남습니다. 0.8.5의 서비스는 스키마 43 이상을 기다리며 61은 이를 만족하고, 그 서비스 어느 것도 이 모듈의 표를 읽지 않습니다. 0.8.5는 클러스터마다 기본 지표·로그·트레이스 저장소를 옛 칸에서 읽는데 0.9.0이 그 칸을 기본 저장소와 같게 두므로 전처럼 읽힙니다. 기본이 아닌 저장소는 0.8.5에 보이지 않고, 0.8.5가 도는 동안 옛 칸을 바꾼 것은 0.9.0이 돌아오면 `cluster_stores`로 옮겨집니다. auth-service가 시작할 때, 그 5분 뒤에 한 번 더(교체 중에 0.8.5 파드가 답한 수정 몫), 그리고 클러스터의 저장소를 바꾸는 매 변경의 처음에 옛 칸을 읽어, 옛 칸과 다른 기본 저장소를 옛 칸의 값으로 맞춥니다(클러스터는 새 config 버전을 받고, 옛 칸이 기본 저장소보다 앞섭니다). 업그레이드 전에 받은 백업은 [데이터베이스: TLS, 백업과 복원](database-backup-restore.md#복원-restoring)대로 되살립니다. 이주 00044는 표가 없는 곳에만 만듭니다. 00043의 칸 `organizations.external_id`와 그 색인, 팀 동기화가 만든 팀(종류 `oidc_team`), `auth_user_teams`는 남습니다. 0.8.5는 종류 `team`인 팀만 목록·생성·확인하므로 `oidc_team` 행과 새 칸을 읽지도 바꾸지도 않고, 0.8.5의 로그인은 소속을 바꾸지 않습니다. 0.9.0은 다음 OIDC 로그인 때 그 사람의 팀을 맞춥니다.
+- **PostgreSQL**: 차트에 든 데이터베이스를 쓰면 되돌릴 때 이미지가 0.8.5의 것(`postgres:18.7-alpine3.24`)으로 바뀌어 파드가 한 번 다시 뜨고, 그동안 데이터베이스가 필요한 요청은 실패합니다. 외부 데이터베이스는 해당하지 않고, 0.8.5 때 이미 `images.postgres`를 직접 정했다면 그 이미지를 그대로 씁니다.
 - **모듈**: 0.8.5 revision에는 그때의 값이 있습니다. 그 값이 모듈을 끄면 되돌리기가 dashboards-service와 질의 풀, 그 경로를 걷어 내고, 대시보드는 다시 올릴 때를 위해 데이터베이스에 남습니다. 그 값이 모듈을 켜면 0.8.5는 `MODULES_ON`에 이름만 넣고 아무것도 돌리지 않습니다.
 - **역할**: 0.8.5의 auth-service가 시작할 때 0.8.5의 기본 역할 키를 다시 쓰므로 Read와 Write는 이 모듈의 키를 잃습니다.
-- **사용자 정의 역할**: 0.8.5는 대시보드 키를 모르므로, 그 키를 가진 사용자 정의 역할을 저장하면 400 `Unknown permissions`가 됩니다. 역할 화면은 역할이 가진 키를 모두 다시 보내므로 설명만 바꿔도 같습니다. 되돌리기 전에 각 사용자 정의 역할에서 아래 키 17개를 빼세요(기본 역할은 0.8.5가 다시 씁니다). `resource.dashboard.read`, `resource.dashboard.write`, `ai.tool.dashboards_search`, `ai.tool.dashboards_get`, `ai.tool.dashboards_signal_links`, `ai.tool.dashboards_versions`, `ai.tool.dashboards_version_get`, `ai.tool.dashboards_panel_query`, `ai.tool.dashboards_create`, `ai.tool.dashboards_patch`, `ai.tool.dashboards_import_grafana`, `ai.tool.dashboards_restore`, `ai.tool.dashboards_assist`, `ai.tool.dashboards_analysis`, `ai.tool.dashboards_profiles`, `ai.tool.dashboards_panel_state`, `ai.tool.dashboards_guided`. 카탈로그는 모듈을 꺼도 이 키들을 보여 주므로 "모두 선택"에도 들어 있습니다. 키 `resource.pod.debug`도 0.8.5가 같은 식으로 모르므로, 되돌리기 전에 그 키를 가진 사용자 정의 역할에서 빼세요.
 - **Kubeast 네임스페이스에 남는 Secret**: 0.8.5는 등록 코드도, 둘 이상의 저장소도 모릅니다. 명령줄 도구가 보냈지만 아직 등록하지 않은 kubeconfig는 이름이 `cluster-register-code-<id>-<suffix>`인 Secret에 남습니다(`auth.clusterRegisterCodes.enabled`를 켠 경우만. 다시 업그레이드하면 0.9.0이 코드가 만료된 뒤 지우고, 직접 지워도 됩니다. `kubectl get secret -n <namespace> -o name | grep cluster-register-code-`로 찾습니다). 한 번 기본이었던 저장소는 `--<name>`이 없는 이름(`cluster-prometheus-<cluster>` 등)을 그대로 쓰며, 지울 때 다른 저장소가 기본이었다면 그것도 남습니다. 0.8.5에서 클러스터를 지우면 기본 지표·로그·트레이스 저장소의 Secret만 지워집니다. 그 밖의 저장소의 Secret(`cluster-prometheus-<cluster>--<name>`, `cluster-logsearch-<cluster>--<name>`, `cluster-tracestore-<cluster>--<name>`, `cluster-profilestore-<cluster>--<name>`)은 직접 지울 때까지 남습니다.
 - **저장한 검색**: 0.9.0은 Advanced Search의 저장한 검색을 브라우저에 그 사람의 id로 두고 옛 항목을 지우므로, 0.8.5에서는 목록이 비어 보입니다. 다시 업그레이드하면 돌아옵니다.
 - **instant 질의**: 0.8.5의 k8s-service는 다시 `time`을 빼고 읽습니다.
 - **클러스터별 Label names**: 0.8.5는 이 칸을 모르므로 되돌리면 모든 클러스터가 설치의 이름으로 읽고 오류는 나지 않습니다. 수집기가 다른 이름을 쓰는 클러스터는 다시 업그레이드할 때까지 로그 줄·span·시리즈를 덜 읽습니다. 저장된 이름은 데이터베이스에 남습니다.
-- 되돌리기는 아직 리허설하지 않았습니다.
+- kind에서 한 번 리허설했습니다(2026-12-24, 기본값, 0.9.0에서 모듈을 켠 상태): 0.8.5로 `helm rollback`한 뒤 다시 올렸습니다. 하나를 빼고 모든 확인이 통과했습니다. 0.8.5의 auth-service 파드 하나가 뜬 직후 한 번 재시작한 뒤 정상으로 돌았고, 까닭은 모릅니다. `streams.enabled`를 켠 설치와 `secrets.existingSecret`을 쓰는 설치의 되돌리기는 리허설하지 않았습니다.

@@ -59,7 +59,7 @@ services:
 
   # Auth Service (Go)
   auth-service:
-    image: ghcr.io/junginho0901/kubeast-auth-service:${KUBEAST_TAG:-v0.8.5}
+    image: ghcr.io/junginho0901/kubeast-auth-service:${KUBEAST_TAG:-v0.9.0}
     env_file:
       - .env
     environment:
@@ -93,7 +93,7 @@ services:
 
   # AI Service
   ai-service:
-    image: ghcr.io/junginho0901/kubeast-ai-service:${KUBEAST_TAG:-v0.8.5}
+    image: ghcr.io/junginho0901/kubeast-ai-service:${KUBEAST_TAG:-v0.9.0}
     env_file:
       - .env
     environment:
@@ -130,7 +130,7 @@ services:
 
   # K8s Service (Go)
   k8s-service:
-    image: ghcr.io/junginho0901/kubeast-k8s-service:${KUBEAST_TAG:-v0.8.5}
+    image: ghcr.io/junginho0901/kubeast-k8s-service:${KUBEAST_TAG:-v0.9.0}
     env_file:
       - .env
     environment:
@@ -185,7 +185,7 @@ services:
 
   # Session Service (Go)
   session-service:
-    image: ghcr.io/junginho0901/kubeast-session-service:${KUBEAST_TAG:-v0.8.5}
+    image: ghcr.io/junginho0901/kubeast-session-service:${KUBEAST_TAG:-v0.9.0}
     env_file:
       - .env
     environment:
@@ -206,7 +206,7 @@ services:
 
   # Tool Server (K8s tool executor)
   tool-server:
-    image: ghcr.io/junginho0901/kubeast-tool-server:${KUBEAST_TAG:-v0.8.5}
+    image: ghcr.io/junginho0901/kubeast-tool-server:${KUBEAST_TAG:-v0.9.0}
     env_file:
       - .env
     environment:
@@ -252,7 +252,7 @@ services:
 
   # Frontend
   frontend:
-    image: ghcr.io/junginho0901/kubeast-frontend:${KUBEAST_TAG:-v0.8.5}
+    image: ghcr.io/junginho0901/kubeast-frontend:${KUBEAST_TAG:-v0.9.0}
     networks:
       - msa-network
     restart: unless-stopped

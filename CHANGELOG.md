@@ -2,9 +2,7 @@
 
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
-## [0.9.0] - YYYY-MM-DD
-
-<!-- Release date and the version line are set when the release is tagged. -->
+## [0.9.0] - 2026-12-27
 
 The dashboards module is new: Kubeast keeps dashboards in its own database, imports and exports Grafana dashboards, draws their panels from each cluster's Prometheus, log store and trace store, runs one query at a time in Explore, and gives the AI chat tools to find, read, make and change dashboards. It is off by default (`modules.dashboards.enabled`, alpha). With it off the chart renders no part of the module ([Dashboards](docs/dashboards.md)); what else changes in a default install is in [Upgrading from 0.8.5](#upgrading-from-085).
 
@@ -207,10 +205,12 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 - When a Prometheus answer that held native histograms is cut, the AI is told to ask `histogram_quantile`, `histogram_count` or `histogram_sum` instead of reading the buckets.
 - Masking no longer takes the name of a Secret's namespace for a secret: a value under a key such as `csi.storage.k8s.io/provisioner-secret-namespace` stays, on the screens and for the AI, when it reads as a name.
 - With `ai.redaction.pii` on (off by default) and `ai.redaction.numbered` off, the `<EMAIL_n>` numbers of a text start after the highest one already in it, so one address can have different numbers in different fields of one answer.
+- The gateway compresses (gzip) the console's files and the dashboards module's reads under `/api/v1/obs/` of 1 KiB or more; answers of auth, session and AI are not compressed ([1.8](docs/upgrade-0.9.0.md#18-console-changes-that-need-no-value)).
 
 ### Fixed
 
 - The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
+- A cluster role given on a cluster that is not registered answers 404 `Unknown cluster`, as a request for one does, not 500.
 - A Slack webhook or workflow trigger address and a Discord webhook address written anywhere in a text now have their path after the fixed part masked, and an Azure Logic Apps callback address has its `sig` masked (`<REDACTED:webhook>`). A Secret written in YAML flow style with an empty value or a stray `]` no longer breaks off or stalls the masking.
 - A file held in a quoted YAML value (a ConfigMap's `alertmanager.yml` written as one line with `\n`, wrapped with backslashes or folded in single quotes) is now masked like the same file in block form, also in a JSON answer cut at the output limit. Password lines ending in CRLF are masked, and a password-named value (an env entry's too) written as a block, or in quotes over several lines, is masked whole.
 - In a narrow window, a list's name column no longer shrinks to nothing on the first visit, its text under the next column (Monitoring's nodes, and any table drawn after its rows were counted); the Incidents tab keeps its incident column too.
@@ -270,6 +270,7 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first. No value has 
 - Tab leaves the expression field of Advanced Search; it was held there. With a suggestion marked, Tab takes it first.
 - In a narrow or low window a list sized to the screen keeps a height that holds rows, and the page scrolls; it could be squeezed to no row at all under a long page head.
 - In a narrow window the Resource Graph no longer draws its small map over the boxes.
+- Advanced Search: a change to the saved searches that the browser does not store (storage full or blocked) stays on the screen for the visit.
 - An audit export by mail counts as sent once the mail server took the message. A server that then ended the connection without a goodbye, or with an error, was sent the same records again and again.
 
 ### Security
@@ -1115,6 +1116,7 @@ Read [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) first. Some installs
 - A redirect from a Service that Kubeast reads through a cluster's API server is followed only on that API server ([GHSA-2hh4-6h6c-6979](https://github.com/junginho0901/Kubeast/security/advisories/GHSA-2hh4-6h6c-6979)). Up to 0.7.7 such a redirect could carry the cluster's credential to another host: when a Prometheus, OpenCost, Hubble Relay or Calico Whisker Service answered a read with a redirect to another host, Kubeast followed it and sent that host the cluster's credential, when it is a token, and the headers that name the signed-in person. This needed someone who could change what answers behind such a Service, or create a Service and a pod where Kubeast looks for one: for Prometheus when Kubeast finds it itself, and for OpenCost in `opencost`, `kubecost`, `monitoring` or `cost`. Where that was possible, replace the token in that cluster's kubeconfig and revoke the old one; the advisory says which credentials need nothing.
 - `go.opentelemetry.io/otel/trace` 1.47.0 in tool-server's kubectl module (GHSA-q7gw-24fr-5p69).
 
+[0.9.0]: https://github.com/junginho0901/Kubeast/compare/v0.8.5...v0.9.0
 [0.8.5]: https://github.com/junginho0901/Kubeast/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/junginho0901/Kubeast/compare/v0.8.3...v0.8.4
 [0.8.3]: https://github.com/junginho0901/Kubeast/compare/v0.8.2...v0.8.3

@@ -210,19 +210,65 @@ func TestExportShared_LibraryPanel(t *testing.T) {
 	}
 }
 
-// A Kubeast-made dashboard is already written for sharing by Export.
-func TestExportShared_NativeIsExport(t *testing.T) {
+// A dashboard made in Kubeast is shared like any other: it imports again, and
+// sharing it takes nothing from its panels.
+func TestExportShared_NativeCorpus(t *testing.T) {
 	for _, d := range nativeDashboards(t) {
-		a, _, err := Export(d)
+		out, _, err := ExportShared(d)
 		if err != nil {
 			t.Fatal(err)
 		}
-		b, _, err := ExportShared(d)
+		back, _, err := Import(out)
+		if err != nil {
+			t.Errorf("%s: the shared file does not import: %v", d.Metadata.Name, err)
+			continue
+		}
+		if len(back.Spec.Panels) != len(d.Spec.Panels) {
+			t.Errorf("%s: %d panels, want %d", d.Metadata.Name, len(back.Spec.Panels), len(d.Spec.Panels))
+		}
+	}
+}
+
+// What this instance holds does not go into a file for another Grafana: the
+// cluster and namespaces, the folder, the id, the registered stores' names and
+// the cluster picked; in both forms the query variables' values; in the classic
+// form the constants too (the v2 form keeps them, as Grafana's does).
+func TestExportShared_NativeTakesOutThisInstance(t *testing.T) {
+	var d model.Dashboard
+	if err := json.Unmarshal([]byte(`{"apiVersion":"kubeast.io/dashboards/v1alpha1","kind":"Dashboard",
+		"metadata":{"id":"zz-id","name":"n","title":"T","folder":"zz-folder","scope":{"cluster":"zz-cluster","namespaces":["zz-namespace"]}},
+		"spec":{"time":{"from":"now-1h","to":"now"},
+		"panels":{"a":{"title":"A","kind":"stat","queries":[{"refId":"A","store":"prometheus","source":"zz-store","expr":"up{namespace=\"$ns\"}"}]}},
+		"layout":{"items":[{"panel":"a","x":0,"y":0,"w":6,"h":4}]},
+		"variables":[
+			{"name":"cl","kind":"cluster","store":"prometheus","current":{"text":"zz-picked","value":"zz-picked"}},
+			{"name":"ns","kind":"query","store":"prometheus","source":"zz-var-store","query":{"fn":"label_values","expr":"up","label":"namespace"},
+				"current":{"text":"zz-current","value":"zz-current"},"options":[{"text":"zz-option","value":"zz-option"}]},
+			{"name":"c","kind":"constant","ext":{"query":"zz-constant"},"current":{"text":"zz-constant","value":"zz-constant"}}]}}`), &d); err != nil {
+		t.Fatal(err)
+	}
+	never := []string{"zz-id", "zz-folder", "zz-cluster", "zz-namespace", "zz-store", "zz-var-store", "zz-picked", "ZZ_PICKED", "zz-current", "zz-option"}
+	for name, f := range map[string]struct {
+		export func(*model.Dashboard) ([]byte, *ExportReport, error)
+		out    []string
+	}{
+		"classic-shared": {ExportShared, never},
+		"v2-shared":      {ExportV2Shared, never},
+	} {
+		out, _, err := f.export(&d)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if !bytes.Equal(a, b) {
-			t.Errorf("%s: ExportShared differs from Export", d.Metadata.Name)
+		for _, w := range f.out {
+			if strings.Contains(string(out), w) {
+				t.Errorf("%s holds %q", name, w)
+			}
+		}
+		if name == "classic-shared" && strings.Count(string(out), "zz-constant") != 1 {
+			t.Errorf("%s: the constant's value stands outside its input's default", name)
+		}
+		if name == "classic-shared" && !strings.Contains(string(out), `"query": "${VAR_C}"`) {
+			t.Errorf("%s: the constant is not an input:\n%s", name, out)
 		}
 	}
 }

@@ -24,7 +24,7 @@ With Kubeast you can:
 ## Quick start
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
   --namespace kubeast --create-namespace
 ```
 

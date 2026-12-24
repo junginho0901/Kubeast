@@ -4780,7 +4780,7 @@
       "warning": "This will delete {{count}} Kubernetes resources owned by this release. This cannot be undone.",
       "warning_one": "This will delete {{count}} Kubernetes resource owned by this release. This cannot be undone.",
       "warningReading": "This will delete the Kubernetes resources owned by this release. This cannot be undone.",
-      "warningUnknown": "The number of resources is unknown. Every Kubernetes resource owned by this release will be deleted. This cannot be undone.",
+      "warningUnknown": "The number of resources is unknown. The Kubernetes resources owned by this release will be deleted, except those marked to be kept. This cannot be undone.",
       "keepHistory": "Keep revision history (can be restored with helm rollback later)",
       "confirmLabel": "Type the release name \"{{name}}\" to confirm.",
       "cancel": "Cancel",

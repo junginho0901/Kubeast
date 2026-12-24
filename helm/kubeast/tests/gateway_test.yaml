@@ -488,13 +488,13 @@ tests:
         template: gateway.yaml
         documentIndex: 1
 
-  - it: with the dashboards module turned on, takes a body of 1 MiB at most at /api/v1/dashboards, the service's own cap, and none is set on a pool path
+  - it: with the dashboards module turned on, takes a body of 1 MiB at most at /api/v1/dashboards, the service's own cap, says that size in its 413, and none is set on a pool path
     set:
       modules.dashboards.enabled: true
     asserts:
       - matchRegex:
           path: data["module-locations.conf"]
-          pattern: '(?m)^location \^~ /api/v1/dashboards \{\n(    .*\n)*    client_max_body_size 1m;\n\}$'
+          pattern: '(?m)^location \^~ /api/v1/dashboards \{\n(    .*\n)*    client_max_body_size 1m;\n    error_page 413 @body-too-large-1m;\n\}$'
         template: gateway.yaml
         documentIndex: 0
       - matchRegex:

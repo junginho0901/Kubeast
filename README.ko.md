@@ -10,10 +10,10 @@ Kubeast에서는 여러 Kubernetes 클러스터를 웹 콘솔 하나로 관리�
 
 주요 기능:
 
-- AI 어시스턴트에 쓸 모델은 OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama 중에서 고릅니다. 어시스턴트는 도구로 클러스터를 직접 조회하며, 작업을 실행하려면 사용자의 승인이 필요합니다.
+- AI 어시스턴트에 쓸 모델은 OpenAI, Anthropic, Gemini, Azure OpenAI, Ollama와 그 밖의 OpenAI 호환 모델 중에서 고릅니다. 어시스턴트는 도구로 클러스터를 직접 조회하며, 작업을 실행하려면 사용자의 승인이 필요합니다.
 - Alertmanager나 Grafana에서 알림을 보내면 AI가 먼저 읽기 전용으로 조사하고 결과를 보고서에 남깁니다.
 - 한 화면에서 여러 클러스터를 관리하되, 각 사용자의 권한은 클러스터별로 정합니다. 잠시 필요한 권한은 요청과 승인을 거쳐 부여할 수 있습니다.
-- Helm 릴리스를 롤백하거나 업그레이드, 삭제, 테스트할 때는 dry-run으로 결과를 미리 확인할 수 있습니다.
+- Helm 릴리스의 롤백, 업그레이드, 삭제는 dry-run으로 결과를 미리 확인할 수 있고, 테스트도 실행할 수 있습니다.
 - GPU와 DRA를 모니터링하고 Prometheus 메트릭이나 리소스 연결 그래프를 확인하세요. Loki에서 로그를 검색하거나 Node Shell을 열 수도 있습니다.
 - 모든 변경과 민감한 조회는 해시 체인으로 연결한 감사 로그에 남기고 터미널 세션은 녹화합니다.
 - AI 도구가 조회한 데이터에서 비밀번호와 키, 토큰을 가린 뒤 모델에 보냅니다.
@@ -24,7 +24,7 @@ Kubeast에서는 여러 Kubernetes 클러스터를 웹 콘솔 하나로 관리�
 ## 빠른 시작
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
   --namespace kubeast --create-namespace
 ```
 

@@ -5,6 +5,7 @@
 #     -n kubeast --create-namespace -f values-eks.yaml
 #
 # Make first:
+#   - the namespace (kubectl create namespace kubeast): the Secrets below go in it.
 #   - the Secrets kubeast-app (its keys: "secrets" in values.yaml, with the Redis users' keys of redis.acl),
 #     kubeast-signing-key (jwt_private.pem), kubeast-oidc (client_secret) and kubeast-db-ca (ca.crt, the RDS CA bundle).
 #     With Argo CD, make them all: a password the chart generates changes at each sync.
