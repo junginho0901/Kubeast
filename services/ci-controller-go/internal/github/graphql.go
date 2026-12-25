@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/pkg/githubapp"
 )
 
 // Client asks GitHub's GraphQL API on behalf of one installation.
@@ -39,7 +40,7 @@ func (c *Client) graphqlURL() string {
 	if c.GraphQLURL != "" {
 		return c.GraphQLURL
 	}
-	base := c.App.baseURL()
+	base := c.App.APIBase()
 	if strings.HasSuffix(base, "/api/v3") {
 		return strings.TrimSuffix(base, "/v3") + "/graphql"
 	}
@@ -70,8 +71,8 @@ func (c *Client) query(ctx context.Context, op, document string, vars map[string
 		}
 		req.Header.Set("Authorization", "Bearer "+tok.Value)
 		req.Header.Set("Content-Type", "application/json")
-		req.Header.Set("User-Agent", UserAgent)
-		resp, err := c.App.client().Do(req)
+		req.Header.Set("User-Agent", c.App.UserAgent())
+		resp, err := c.App.HTTPClient().Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("github: %s: %w", op, err)
 		}
@@ -85,7 +86,7 @@ func (c *Client) query(ctx context.Context, op, document string, vars map[string
 			continue
 		}
 		if resp.StatusCode != http.StatusOK {
-			return nil, apiError(resp, raw, op)
+			return nil, githubapp.NewAPIError(resp, raw, op)
 		}
 		if len(raw) > MaxResponse {
 			return nil, fmt.Errorf("github: %s: answer larger than %d bytes", op, MaxResponse)
@@ -266,17 +267,7 @@ type repoData struct {
 	PullRequests  *prConn  `json:"pullRequests"`
 }
 
-var repoNameRe = regexp.MustCompile(`^[A-Za-z0-9_.-]{1,100}/[A-Za-z0-9_.-]{1,100}$`)
-
-// splitRepo also refuses "." and ".." as either part: the parts go into
-// REST paths (/repos/{owner}/{name}/…), where they would move the path.
-func splitRepo(repo string) (string, string, error) {
-	owner, name, _ := strings.Cut(repo, "/")
-	if !repoNameRe.MatchString(repo) || strings.Trim(owner, ".") == "" || strings.Trim(name, ".") == "" {
-		return "", "", fmt.Errorf("github: %q is not owner/name", repo)
-	}
-	return owner, name, nil
-}
+func splitRepo(repo string) (string, string, error) { return githubapp.SplitRepo(repo) }
 
 // Heads reads the branches, newest tags and open pull requests of repos,
 // HeadsBatch to a query, following further pages of a repository that has
