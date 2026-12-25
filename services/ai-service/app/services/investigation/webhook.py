@@ -152,7 +152,9 @@ async def gate_and_queue(
         # Kubeast's engine handed this one to an Alertmanager that sends it on to here: the engine's row is the alert's.
         # Only a stored row of the engine's counts, so the annotation alone hides nothing.
         own = alert.annotations.get(ENGINE_ANNOTATION)
-        if not engine and own and await store.engine_sent(db, cluster, own[:200]):
+        # The annotation names the cluster too: one Alertmanager may send several clusters' alerts back under one.
+        sent_in, _, sent = (own or "")[:300].rpartition("/")
+        if not engine and sent_in and await store.engine_sent(db, sent_in, sent):
             counts["duplicate"] += 1
             continue
         # one message of the engine holds all of a cluster's alerts: they are grouped by their names

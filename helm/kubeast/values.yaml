@@ -2587,7 +2587,7 @@ gitops:
 # engine is read with c only: its pods (one of them evaluates, the others wait to take over), at most so many queries a
 # second and so many at once on one metrics store, how far behind now a query is evaluated (empty: 30 s for a store at
 # an address or VictoriaMetrics, else 0) and the alerts it holds at once.
-# Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+# Stage: alpha, not run yet (docs/configuration.md "Stages of new values"). No console screen yet: the engine is used through its API.
 alerting:
   mode: a
   engine:

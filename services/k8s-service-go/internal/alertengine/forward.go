@@ -186,7 +186,7 @@ func (f *forwarder) alertmanagers(ctx context.Context, now time.Time, contacts [
 	// again under its name) would end that one: it is left out
 	ends := make([]string, len(alerts))
 	for i, a := range alerts {
-		made[i].Annotations[annotationFingerprint] = a.Fingerprint
+		made[i].Annotations[annotationFingerprint] = a.ClusterID + "/" + a.Fingerprint
 		ends[i] = labelsKey(made[i].Labels)
 	}
 	for _, c := range due {
@@ -294,8 +294,8 @@ func (f *forwarder) sendAM(ctx context.Context, now time.Time, c alertrules.Cont
 	}()
 }
 
-// annotationFingerprint names the engine's alert on what Alertmanager is handed, so that ai-service knows one that
-// comes back through its webhook.
+// annotationFingerprint names the engine's alert on what Alertmanager is handed, as "<cluster id>/<fingerprint>", so
+// that ai-service knows one that comes back through its webhook, under whatever cluster that names.
 const annotationFingerprint = "kubeast_fingerprint"
 
 func labelsKey(labels map[string]string) string {

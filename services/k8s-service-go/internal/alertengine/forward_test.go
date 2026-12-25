@@ -164,7 +164,7 @@ func TestAlertmanagerIsNotToldAnEndUnderAFiringAlertsLabels(t *testing.T) {
 		f.turn(context.Background(), now, []alertrules.ContactPoint{{ID: "am", Kind: kindAlertmanager, Version: 1, AllClusters: true}})
 		f.wg.Wait()
 		got := taken(t, to.posts)
-		if len(got) != 1 || !got[0].EndsAt.After(now) || got[0].Annotations[annotationFingerprint] != "new" {
+		if len(got) != 1 || !got[0].EndsAt.After(now) || got[0].Annotations[annotationFingerprint] != "c1/new" {
 			t.Fatalf("what was posted: %+v", got)
 		}
 	}

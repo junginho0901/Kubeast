@@ -131,12 +131,15 @@ async def test_a_new_start_of_the_engine_ends_the_older_firing_row(sqlite_db):
 @pytest.mark.asyncio
 async def test_the_engines_alert_coming_back_through_alertmanager_is_not_stored_again(sqlite_db):
     cfg = InvestigationSettings(enabled=True, daily_token_budget=0, max_per_hour=0)
-    back = one("X", "alertmanagers-own", kubeast_fingerprint="a")
+    back = one("X", "alertmanagers-own", kubeast_fingerprint="self/a")
     # no row of the engine's: the annotation hides nothing
-    assert (await webhook.gate_and_queue(sqlite_db, cfg, "self", one("Y", "y", kubeast_fingerprint="nobody"), NOW))["accepted"] == 1
+    assert (await webhook.gate_and_queue(sqlite_db, cfg, "self", one("Y", "y", kubeast_fingerprint="self/nobody"), NOW))["accepted"] == 1
     await webhook.gate_and_queue(sqlite_db, cfg, "self", one("X", "a"), NOW, source="engine")
     counts = await webhook.gate_and_queue(sqlite_db, cfg, "self", back, NOW)
     assert (counts["duplicate"], counts["stored"], counts["accepted"]) == (1, 0, 0)
+    # nor when the Alertmanager's webhook names another cluster than the alert's
+    counts = await webhook.gate_and_queue(sqlite_db, cfg, "other", back, NOW)
+    assert (counts["duplicate"], counts["stored"]) == (1, 0)
     assert sorted(r.fingerprint for r in await inbox_rows(sqlite_db)) == ["a", "y"]
 
 

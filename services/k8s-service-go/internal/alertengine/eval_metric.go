@@ -522,11 +522,11 @@ func (s *session) commit(ctx context.Context, r *ruleRun, rule alertrules.Rule, 
 		}
 		s.fenced(err)
 		if errors.Is(err, errStale) {
-			s.written(true)
+			s.noteWrite(err, lateMark)
 		}
 		if !errors.Is(err, errStale) && !errors.Is(err, ErrFenced) && ctx.Err() == nil {
 			slog.Warn("alert engine: an evaluation was not written", "rule", rule.ID, "error", err)
-			s.written(false)
+			s.noteWrite(err, lateMark)
 			s.mu.Lock()
 			s.miss(r.store)
 			// a rule with long turns is tried again soon
@@ -537,7 +537,7 @@ func (s *session) commit(ctx context.Context, r *ruleRun, rule alertrules.Rule, 
 		}
 		return
 	}
-	s.written(true)
+	s.noteWrite(nil, lateMark)
 	s.e.emit(changes)
 	if !lateMark {
 		s.mu.Lock()

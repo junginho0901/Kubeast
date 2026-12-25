@@ -4513,7 +4513,7 @@
         "resource_alert_silence": "Create and expire alert silences",
         "resource_alert_investigate": "Start an AI investigation of an alert now (Alerts inbox)",
         "resource_alertrule_write": "Change alert rules (needs a grant of the whole cluster)",
-        "resource_alertreceiver_write": "Change where alerts are sent (not in Read or Write; Admin holds it)",
+        "resource_alertreceiver_write": "Change where alerts are sent in alerting.mode b (not used yet; not in Read or Write; Admin holds it)",
         "resource_networkflow_read": "Read network flows and drop counts (Hubble)",
         "resource_secret_reveal": "Reveal Secret values",
         "resource_helm_all": "All Helm actions",

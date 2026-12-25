@@ -10,8 +10,9 @@ from datetime import datetime
 from urllib.parse import urlsplit, urlunsplit
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
+from app.database import AlertInboxItem
 from app.services.investigation import store, webhook
 from app.services.investigation.settings import InvestigationSettings
 
@@ -153,3 +154,12 @@ async def test_two_replicas_hold_the_engine_to_half_of_the_hourly_cap(replicas):
         webhook.gate_and_queue(replicas[i % 2], cfg, "self", engine_message(f"B{i}", f"w{i}"), NOW) for i in range(4)))
     rows, _ = await store.list_rows(replicas[0])
     assert sorted(r.status for r in rows).count("queued") == 4
+
+
+async def test_one_alert_of_the_engine_given_to_two_replicas_at_once_is_stored_once(replicas):
+    cfg = InvestigationSettings(enabled=True, webhook_token="t", internal_token="i", automatic=False)
+    counts = await asyncio.gather(*(
+        webhook.gate_and_queue(db, cfg, "self", engine_message("A", "e"), NOW, source="engine") for db in replicas))
+    assert [c["stored"] for c in counts] == [1, 1]
+    async with replicas[0].async_session() as s:
+        assert len((await s.execute(select(AlertInboxItem))).scalars().all()) == 1

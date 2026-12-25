@@ -55,14 +55,14 @@ async def record(
                 first_received_at=now, last_received_at=now, generator_url=generator_url[:2000],
                 alertmanager_url=alertmanager_url[:2000], receiver=receiver[:200], group_key=group_key[:2000], source=source,
             ))
-            # The engine names one alert by one fingerprint: a new start ends what an older one left firing (an end it
-            # could not tell, after a restart).
-            if source == "engine" and starts_at is not None:
-                await s.execute(update(AlertInboxItem).where(
-                    AlertInboxItem.cluster == cluster, AlertInboxItem.fingerprint == fingerprint,
-                    AlertInboxItem.source == "engine", AlertInboxItem.state == FIRING, AlertInboxItem.starts_at < starts_at,
-                ).values(state=RESOLVED, resolved_at=starts_at))
             try:
+                # The engine names one alert by one fingerprint: a new start ends what an older one left firing (an end it
+                # could not tell, after a restart).
+                if source == "engine" and starts_at is not None:
+                    await s.execute(update(AlertInboxItem).where(
+                        AlertInboxItem.cluster == cluster, AlertInboxItem.fingerprint == fingerprint,
+                        AlertInboxItem.source == "engine", AlertInboxItem.state == FIRING, AlertInboxItem.starts_at < starts_at,
+                    ).values(state=RESOLVED, resolved_at=starts_at))
                 await s.commit()
                 return "new" if firing else "resolved"
             except IntegrityError:  # the same alert stored by a parallel delivery: count this one on that row

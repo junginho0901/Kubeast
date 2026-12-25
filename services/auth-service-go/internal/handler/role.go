@@ -625,7 +625,7 @@ func consolePermissions() []permissionCategory {
 			{"resource.alert.silence", "Create and expire alert silences"},
 			{"resource.alert.investigate", "Start an AI investigation of an alert now (Alerts inbox)"},
 			{"resource.alertrule.write", "Change alert rules (needs a grant of the whole cluster)"},
-			{"resource.alertreceiver.write", "Change where alerts are sent (not in Read or Write; Admin holds it)"},
+			{"resource.alertreceiver.write", "Change where alerts are sent in alerting.mode b (not used yet; not in Read or Write; Admin holds it)"},
 		}},
 		{100, "Network", []perm{
 			{"resource.networkflow.read", "Read network flows and drop counts (Hubble)"},

@@ -205,10 +205,11 @@ func TestPostgresTheWatchdogStopsWhenNothingCanBeEvaluated(t *testing.T) {
 	w.set(func() { w.listErr = nil })
 	w.round(s)
 	must(t, pool, `CREATE FUNCTION refuse() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'refused'; END $$`)
-	must(t, pool, `CREATE TRIGGER refuse BEFORE INSERT OR UPDATE ON alert_instances FOR EACH ROW EXECUTE FUNCTION refuse()`)
-	w.round(s)
-	w.round(s)
-	w.round(s)
+	// a table that every turn writes: an unchanged instance is not written again
+	must(t, pool, `CREATE TRIGGER refuse BEFORE INSERT OR UPDATE ON alert_rule_health FOR EACH ROW EXECUTE FUNCTION refuse()`)
+	for range 4 {
+		w.round(s)
+	}
 	if watchdogConditions(s.watchMarks(), s.now())["evaluations"] {
 		t.Fatalf("alive with nothing written: %+v", s.watchMarks())
 	}

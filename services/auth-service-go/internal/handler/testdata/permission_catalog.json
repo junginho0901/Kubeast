@@ -180,7 +180,7 @@
       },
       {
         "key": "resource.alertreceiver.write",
-        "description": "Change where alerts are sent (not in Read or Write; Admin holds it)"
+        "description": "Change where alerts are sent in alerting.mode b (not used yet; not in Read or Write; Admin holds it)"
       }
     ]
   },

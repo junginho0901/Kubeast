@@ -484,6 +484,23 @@ func (s *session) written(ok bool) {
 	s.evaluatedAt.Store(now)
 }
 
+// noteWrite reads what a commit ended with: only a finished evaluation counts as one, and only a write as written.
+func (s *session) noteWrite(err error, lateMark bool) {
+	switch {
+	case errors.Is(err, errStale):
+		// it finished all the same, and says nothing about the writing
+		if !lateMark {
+			s.evaluatedAt.Store(s.now().UnixNano())
+		}
+	case err != nil:
+		s.written(false)
+	case lateMark:
+		s.unwrittenAt.Store(0)
+	default:
+		s.written(true)
+	}
+}
+
 func (s *session) follows(id string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

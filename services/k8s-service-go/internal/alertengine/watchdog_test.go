@@ -3,6 +3,7 @@ package alertengine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"strings"
 	"testing"
@@ -31,6 +32,7 @@ func TestWatchdogConditions(t *testing.T) {
 		"the rules could not be read":        {func(m *watchMarks) { m.reloaded = old }, "scheduler"},
 		"a result was not written just now":  {func(m *watchMarks) { m.unwritten = now }, ""},
 		"no result could be written":         {func(m *watchMarks) { m.unwritten = old }, "evaluations"},
+		"the rule not written is gone":       {func(m *watchMarks) { m.unwritten, m.oldest = old, time.Time{} }, ""},
 		"the database writes fail":           {func(m *watchMarks) { m.committed = now.Add(-watchdogDBStale - time.Second) }, "database"},
 	} {
 		m := fine
@@ -91,6 +93,32 @@ func TestTheWatchdogGoesWhileEveryPartWorks(t *testing.T) {
 	check(false)
 	if to.count() != 2 {
 		t.Fatalf("sent with the sender stopped")
+	}
+}
+
+// A late mark and a result dropped as stale say nothing that the Watchdog takes for more than they are.
+func TestOnlyWhatFinishedCountsAsEvaluatedAndOnlyAWriteAsWritten(t *testing.T) {
+	now := planStart
+	clock := func() time.Time { return now }
+	for _, c := range []struct {
+		name               string
+		err                error
+		late               bool
+		evaluated, written bool
+	}{
+		{"written", nil, false, true, true},
+		{"a late mark written", nil, true, false, true},
+		{"stale", errStale, false, true, false},
+		{"a stale late mark", errStale, true, false, false},
+		{"not written", errors.New("refused"), false, false, false},
+	} {
+		s := &session{e: &Engine{wall: clock, now: clock}}
+		s.written(false)
+		s.noteWrite(c.err, c.late)
+		m := s.watchMarks()
+		if !m.evaluated.IsZero() != c.evaluated || m.unwritten.IsZero() != c.written {
+			t.Errorf("%s: %+v", c.name, m)
+		}
 	}
 }
 

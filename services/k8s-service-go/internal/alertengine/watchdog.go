@@ -42,7 +42,8 @@ func watchdogConditions(m watchMarks, now time.Time) map[string]bool {
 		"scheduler": within(m.ticked, watchdogStale) && within(m.reloaded, watchdogStale),
 		// overdue turns with nothing written: every worker is stuck; or nothing has been written for too long
 		"evaluations": (m.oldest.IsZero() || now.Sub(m.oldest) <= watchdogStale || within(m.evaluated, watchdogStale)) &&
-			(m.unwritten.IsZero() || now.Sub(m.unwritten) <= watchdogStale),
+			// with no rule there is nothing that could not be written
+			(m.unwritten.IsZero() || m.oldest.IsZero() || now.Sub(m.unwritten) <= watchdogStale),
 		"grouper":  within(m.flushed, watchdogStale),
 		"database": within(m.committed, watchdogDBStale),
 	}
