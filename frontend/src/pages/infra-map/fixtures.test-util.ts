@@ -11,7 +11,7 @@ export interface PodSpec {
 }
 
 export function podMap(specs: PodSpec[]): PodMap {
-  const map: PodMap = { nodes: [], namespaces: [], owners: [], labels: [], reasons: ['Running', 'Pending', 'Error'], pods: [], total: specs.length, limit: 3000, over: false, revision: 'r', source: 'index' }
+  const map: PodMap = { nodes: [], namespaces: [], owners: [], labels: [], reasons: ['Running', 'Pending', 'Error'], pods: [], read_namespaces: null, total: specs.length, limit: 3000, over: false, revision: 'r', source: 'index' }
   const place = <T,>(list: T[], value: T, same: (a: T) => boolean = (a) => a === value) => {
     const i = list.findIndex(same)
     return i >= 0 ? i : list.push(value) - 1

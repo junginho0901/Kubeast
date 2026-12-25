@@ -45,6 +45,15 @@ describe('buildInfraMap', () => {
     expect([m.services[0].state, m.services[0].why]).toEqual(['warn', 'noPods'])
   })
 
+  it('does not warn about a Service whose namespace pods were not read', () => {
+    const pods = { ...podMap([]), read_namespaces: ['shop'] }
+    const m = buildInfraMap(reads({ pods, services: { items: [svc('cart', 'cart'), svc('pay', 'pay', 'pay')] }, clusterWide: false }))
+    expect(m.services.map((s) => [s.namespace, s.state, s.why])).toEqual([
+      ['pay', 'unknown', 'podsNotRead'],
+      ['shop', 'warn', 'noPods'],
+    ])
+  })
+
   it('reads an empty set as unknown, not ok', () => {
     expect(worstState([])).toBe('unknown')
     expect(worstState(['ok', 'unknown', 'warn'])).toBe('warn')

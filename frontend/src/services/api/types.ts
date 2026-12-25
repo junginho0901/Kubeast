@@ -1947,6 +1947,8 @@ export interface PodMap {
   labels: Array<Record<string, string>>
   reasons: string[]
   pods: PodMapRow[]
+  /** the namespaces whose pods were read, null = every namespace */
+  read_namespaces: string[] | null
   total: number
   limit: number
   /** more pods than `limit`: only `total` is sent */

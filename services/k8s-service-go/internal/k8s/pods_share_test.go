@@ -147,7 +147,7 @@ func ownPodMap(s *Service, ctx context.Context, q PodPageQuery) string {
 	if q.Revision == rev {
 		return written(podMapOf(&podRowSet{revision: rev, unchanged: true, source: "index"}))
 	}
-	return written(podMapFrom(ci.podRows(all, namespaces), rev, "index"))
+	return written(podMapFrom(ci.podRows(all, namespaces), rev, "index", readNamespaces(all, namespaces)))
 }
 
 // keyOf is the key ctx's answer to q is built under, "" when it is refused or its revision is current.

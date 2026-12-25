@@ -69,7 +69,7 @@ export interface MapService {
   name: string
   state: MapState
   /** why the state is not its pods' */
-  why: 'noSelector' | 'noPods' | null
+  why: 'noSelector' | 'noPods' | 'podsNotRead' | null
   pods: number[]
   entries: number[]
 }
@@ -147,12 +147,14 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
     }
     matched.sort((a, b) => a - b)
     for (const i of matched) pods[i].services.push(s)
-    const why = selector.length === 0 ? 'noSelector' : matched.length === 0 ? 'noPods' : null
+    // No pod found where the pods were not read says nothing about the Service.
+    const read = !map.read_namespaces || map.read_namespaces.includes(svc.namespace)
+    const why = selector.length === 0 ? 'noSelector' : matched.length > 0 ? null : read ? 'noPods' : 'podsNotRead'
     return {
       id: selectionId('Service', svc.namespace, svc.name),
       namespace: svc.namespace,
       name: svc.name,
-      state: why === 'noSelector' ? 'unknown' : why === 'noPods' ? 'warn' : worstState(matched.map((i) => pods[i].state)),
+      state: why === 'noPods' ? 'warn' : worstState(matched.map((i) => pods[i].state)),
       why,
       pods: matched,
       entries: [],

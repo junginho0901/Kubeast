@@ -29,6 +29,8 @@ type mapAnswer struct {
 	Revision   string              `json:"revision"`
 	Unchanged  bool                `json:"unchanged"`
 	Source     string              `json:"source"`
+
+	ReadNamespaces []string `json:"read_namespaces"`
 }
 
 func mapOf(t *testing.T, s *Service, ctx context.Context, namespace, revision string) *mapAnswer {
@@ -211,6 +213,30 @@ func TestThePodMapShowsTheCallersPodsOnly(t *testing.T) {
 	}
 }
 
+// A grant whose pods the cluster refuses in one of its namespaces is told which were read, from the informers and from its
+// own lists alike; a caller of every namespace gets null.
+func TestThePodMapNamesTheNamespacesItRead(t *testing.T) {
+	grants := map[string][]string{"g@example.com": {"a", "c"}, "w@example.com": {""}}
+	g, w := grantCaller("g@example.com", "a", "b", "c"), wideCaller("w@example.com")
+	informed, _ := shareCluster(t, pagePods(), grants)
+	api := &clusterAPI{pods: podsOnNodes(), review: rbac(grants)}
+	api.may = func(user, _, _, namespace, _ string) bool {
+		return slices.Contains(grants[user], "") || slices.Contains(grants[user], namespace)
+	}
+	for name, s := range map[string]*Service{"index": informed, "list": listingService(t, api, true)} {
+		m := mapOf(t, s, g, "", "")
+		if m.Source != name || !slices.Equal(m.ReadNamespaces, []string{"a", "c"}) {
+			t.Errorf("%s: source %s, read %v, want a and c", name, m.Source, m.ReadNamespaces)
+		}
+		if m := mapOf(t, s, w, "", ""); m.ReadNamespaces != nil {
+			t.Errorf("%s: every namespace read as %v, want null", name, m.ReadNamespaces)
+		}
+		if m := mapOf(t, s, w, "a", ""); !slices.Equal(m.ReadNamespaces, []string{"a"}) {
+			t.Errorf("%s: one namespace chosen read as %v", name, m.ReadNamespaces)
+		}
+	}
+}
+
 // One read of the map lists nothing from the cluster: the rows are the informer's, and the one request is the access check.
 func TestThePodMapAsksTheClusterOnlyWhetherTheCallerMayList(t *testing.T) {
 	api := &clusterAPI{review: rbac(map[string][]string{"a@example.com": {""}, "b@example.com": {"a", "b"}})}
@@ -252,7 +278,7 @@ func TestThePodMapsSizeAtItsLimit(t *testing.T) {
 		}
 	}
 	start := time.Now()
-	raw := answerBytes(podMapFrom(rows, "e-1.all", "index"))
+	raw := answerBytes(podMapFrom(rows, "e-1.all", "index", nil))
 	took := time.Since(start)
 	t.Logf("%d pods, %d label sets: %d bytes, built and encoded in %v", len(rows), PodMapLimit/25, len(raw), took)
 	if len(raw) > 1<<20 {
