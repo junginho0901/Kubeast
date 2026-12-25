@@ -1,5 +1,5 @@
 // The canvas and the names over it: pointer and keys move the camera, a click or a tap selects.
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -36,6 +36,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
   const travelled = useRef(0)
   const [labels, setLabels] = useState<Label[]>([])
   const [view, setView] = useState<ViewName>('3d')
+  const legendId = useId()
 
   const names = {
     entries: 'Ingresses, HTTPRoutes',
@@ -66,6 +67,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     el.className = 'block h-full w-full touch-none'
     el.tabIndex = 0
     el.setAttribute('role', 'application')
+    el.setAttribute('aria-describedby', legendId)
     el.dataset.testid = 'infra-map-canvas'
     holder.current!.append(el)
     canvas.current = el
@@ -97,7 +99,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
       el.remove()
       scene.current = null
     }
-  }, [strict, relabel])
+  }, [strict, relabel, legendId])
 
   useEffect(() => canvas.current?.setAttribute('aria-label', label), [label, strict])
 
@@ -180,8 +182,8 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
           ))}
         </div>
       </div>
-      <p className="text-center text-xs text-fg-neutral-muted" data-testid="infra-map-legend">
-        {t('infraMap.legend', { defaultValue: '✕ Error (circle) · ▲ Warning (triangle) · other colours tell namespaces apart · Drag or arrows turn, Shift+drag moves, wheel or + − zooms, Esc deselects' })}
+      <p id={legendId} className="text-center text-xs text-fg-neutral-muted" data-testid="infra-map-legend">
+        {t('infraMap.legend', { defaultValue: '✕ Error (circle) · ▲ Warning (triangle) · grey: nodes and unknown state, paler: node not read · other colours tell namespaces apart · Drag or arrows turn, Shift+drag moves, wheel or + − zooms, Esc deselects' })}
       </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <SegmentedControl

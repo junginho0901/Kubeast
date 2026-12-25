@@ -116,7 +116,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
 
   return (
     <aside className="flex min-w-0 flex-col gap-4 min-[820px]:max-h-[calc(100vh-200px-var(--app-bar-h,0px))] min-[820px]:w-80 min-[820px]:overflow-y-auto" aria-label={t('infraMap.list', { defaultValue: 'Map as a list' })}>
-      <div aria-live="polite" className="empty:hidden">
+      <div aria-live="polite" className="empty:-mb-4">
       {selected && current && (
         <section className="rounded-r4 border border-stroke-neutral-muted bg-bg-layer-default p-3" data-testid="infra-map-selected">
           <h2 className="text-sm font-bold text-fg-neutral break-all">{kindName(model, selected)} {current.name}</h2>

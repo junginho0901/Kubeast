@@ -94,11 +94,21 @@ test.describe('Infra Map', () => {
     if (await anyway.isVisible()) await anyway.click()
     await page.getByRole('checkbox', { name: 'Services' }).uncheck()
     await page.getByRole('checkbox', { name: 'Ingresses, HTTPRoutes' }).uncheck()
-    await page.getByRole('button', { name: 'Top', exact: true }).click()
     // a name stands with its foot on the top of its box
     const name = canvas.locator('xpath=../../div[@aria-hidden="true"]/div').filter({ hasText: 'onerror' })
     await expect(name).toBeVisible()
+    const before = JSON.stringify(await name.boundingBox())
+    await page.getByRole('button', { name: 'Top', exact: true }).click()
+    // the name moves with the next drawing: press only once it has left the 3D place and stands still
+    let last = before
+    await expect.poll(async () => {
+      const now = JSON.stringify(await name.boundingBox())
+      const still = now !== before && now === last
+      last = now
+      return still
+    }, { intervals: [500], timeout: 20_000 }).toBe(true)
     const at = (await name.boundingBox())!
+    await expect(canvas).toHaveAttribute('aria-describedby', /.+/)
     await page.mouse.click(at.x + at.width / 2, at.y + at.height + 2)
     await expect(page.getByTestId('infra-map-selected')).toContainText('CrashLoopBackOff')
   })

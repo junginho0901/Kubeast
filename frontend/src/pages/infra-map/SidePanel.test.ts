@@ -47,6 +47,10 @@ describe('the list beside the map', () => {
     expect(markup).toContain('shop/away')
   })
 
+  it('keeps the place a selection is announced in, before anything is selected', () => {
+    expect(markup).toContain('<div aria-live="polite" class="empty:-mb-4"></div>')
+  })
+
   it('offers the rest of a long list and says how many lines are not drawn', () => {
     expect(markup).toContain('Show more (40 left)')
     expect(markup).toContain('lines not drawn: 3')
