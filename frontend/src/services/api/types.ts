@@ -1936,6 +1936,26 @@ export interface PodNodeSummary {
   source: 'index' | 'list'
 }
 
+/** One pod of the Infra Map: name, namespace, node, owner and label set (places in PodMap's lists, -1 = none), health (0 ok, 1 warn, 2 error), reason (a place) and restarts. */
+export type PodMapRow = [name: string, namespace: number, node: number, owner: number, labels: number, health: 0 | 1 | 2, reason: number, restarts: number]
+
+export interface PodMap {
+  /** "" is the pods not yet scheduled */
+  nodes: string[]
+  namespaces: string[]
+  owners: Array<{ kind: string; name: string }>
+  labels: Array<Record<string, string>>
+  reasons: string[]
+  pods: PodMapRow[]
+  total: number
+  limit: number
+  /** more pods than `limit`: only `total` is sent */
+  over: boolean
+  revision: string
+  unchanged?: boolean
+  source: 'index' | 'list'
+}
+
 export interface PodPageParams {
   namespace?: string
   q?: string
