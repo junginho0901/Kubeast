@@ -16,6 +16,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
 - `kubeast:cluster-reader` can read Sloth's and Pyrra's SLO resources, with the switches off too: apply the RBAC again on the other registered clusters.
 - Dashboards: the Templates tab asks the metrics store for the templates' own metric names only, so a store with more than 200 names no longer hides templates that would work.
+- Large answers of the log, trace, profile and metrics stores take turns in k8s-service, in a quarter of its Go memory limit: one that finds no room for 10 s is a 503 that says to narrow the read, counted by `kubeast_store_read_refusals_total`. An in-cluster rules or TSDB answer past 32 MiB (16 MiB for exemplars) is now an error, and an in-cluster list read is no longer retried on `Retry-After` or a dropped connection.
 
 ### Fixed
 

@@ -172,7 +172,7 @@ func (s *Service) promReadData(ctx context.Context, src *promSource, promPath st
 			return nil, err
 		}
 		if err != nil {
-			return nil, fmt.Errorf("%w: %v", ErrPrometheusUpstream, err)
+			return nil, fmt.Errorf("%w: %w", ErrPrometheusUpstream, err)
 		}
 		if code == http.StatusNotFound || unsupportedPath(code, b) {
 			return nil, fmt.Errorf("%w: %s", ErrPrometheusNotServed, strings.SplitN(promPath, "?", 2)[0])
@@ -194,18 +194,16 @@ func (s *Service) promReadData(ctx context.Context, src *promSource, promPath st
 				req = req.Param(k, v)
 			}
 		}
-		var a proxyAnswer
+		var wrap func(io.Reader) io.Reader
 		if counted {
-			var stream io.ReadCloser
-			if stream, a = proxyStream(ctx, rc, req); a.err == nil {
-				defer stream.Close()
-				a.body, a.err = io.ReadAll(readroom.Body(ctx, stream))
-				if errors.Is(a.err, ErrReadRoom) {
-					return nil, a.err
-				}
-			}
-		} else {
-			a = proxyGet(ctx, req)
+			wrap = func(r io.Reader) io.Reader { return readroom.Body(ctx, r) }
+		}
+		a, err := proxyGetBounded(ctx, rc, req, promPath, wrap)
+		if err != nil {
+			return nil, err
+		}
+		if errors.Is(a.err, ErrReadRoom) {
+			return nil, a.err
 		}
 		if a.err != nil {
 			switch {
@@ -620,7 +618,8 @@ type PromTarget struct {
 
 // PrometheusTargets reports the scrape targets: the targets API of a
 // Prometheus that belongs to this cluster, or the `up` series (this cluster's
-// only, on a shared store, and wherever the targets API is not served).
+// only, on a shared store, wherever the targets API is not served, and where its
+// answer is too large to read).
 func (s *Service) PrometheusTargets(ctx context.Context) ([]PromTarget, string, error) {
 	src := s.getPromSource(ctx)
 	if src == nil {
@@ -651,7 +650,8 @@ func (s *Service) PrometheusTargets(ctx context.Context) ([]PromTarget, string, 
 				}
 				return out, "targets_api", nil
 			}
-		} else if !errors.Is(err, ErrPrometheusNotServed) {
+		} else if !errors.Is(err, ErrPrometheusNotServed) && !errors.Is(err, errPromAnswerTooLarge) {
+			// past the read's cap (thousands of targets), `up` still answers
 			return nil, "", err
 		}
 	}

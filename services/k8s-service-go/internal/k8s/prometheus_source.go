@@ -428,7 +428,7 @@ func promRequestShape(promPath string) (method, path, form string) {
 	return http.MethodPost, promPath[:idx], promPath[idx+1:]
 }
 
-// do performs one GET against the store; the body is capped at 32 MiB.
+// do performs one GET against the store; an answer past promAnswerCap is an error (errPromAnswerTooLarge).
 func (e *promExternal) do(ctx context.Context, promPath string) ([]byte, int, error) {
 	return e.read(ctx, promPath, func(r io.Reader) io.Reader { return r })
 }
@@ -444,7 +444,7 @@ func (e *promExternal) read(ctx context.Context, promPath string, wrap func(io.R
 		return nil, 0, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(wrap(io.LimitReader(resp.Body, 32<<20)))
+	body, err := readPromBody(wrap(resp.Body), promPath)
 	if err != nil {
 		return nil, resp.StatusCode, err
 	}
