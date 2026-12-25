@@ -59,6 +59,12 @@ export const PANEL_BODY_INSET = 26
 /** The width PanelFrame reads with for a frame `outer` pixels wide (0 stays 0, unmeasured). */
 export const panelBodyWidth = (outer: number): number => (outer > 0 ? Math.max(1, outer - PANEL_BODY_INSET) : 0)
 
+/** An element's width inside its padding, the width a ResizeObserver tells (clientWidth alone counts the padding). */
+export function contentWidth(el: HTMLElement): number {
+  const s = getComputedStyle(el)
+  return Math.max(0, Math.round(el.clientWidth - (parseFloat(s.paddingLeft) || 0) - (parseFloat(s.paddingRight) || 0)))
+}
+
 /** The element's content width in pixels, 0 until it is measured. */
 export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number] {
   const ref = useRef<T>(null)
@@ -66,7 +72,8 @@ export function useWidth<T extends HTMLElement>(): [RefObject<T | null>, number]
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    setWidth(Math.round(el.clientWidth))
+    // the same width as the observer's below: another first width reads a panel twice where the two give two steps
+    setWidth(contentWidth(el))
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(([entry]) => setWidth(Math.round(entry.contentRect.width)))
     ro.observe(el)
