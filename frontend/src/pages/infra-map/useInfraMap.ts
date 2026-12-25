@@ -1,0 +1,76 @@
+// The five reads of the map. Each is read on entry and on Refresh only: no interval, no focus or reconnect reread.
+import { useQuery } from '@tanstack/react-query'
+import { api, isForbiddenError } from '@/services/api'
+import { useRefresh, refreshAll } from '@/hooks/useRefresh'
+import { mapOverLimits, buildInfraMap, type InfraMapReads, type LayerRead } from './model'
+
+const ONCE = {
+  refetchOnMount: 'always',
+  refetchOnWindowFocus: false,
+  refetchOnReconnect: false,
+  refetchInterval: false,
+  retry: false,
+} as const
+
+/** undefined while the first read is on its way. A read that failed after one that worked keeps its rows. */
+export function layerRead<T>(q: { data?: T[]; error: unknown }): LayerRead<T> | undefined {
+  if (isForbiddenError(q.error)) return { failed: 'forbidden' }
+  if (q.data) return { items: q.data }
+  return q.error ? { failed: 'error' } : undefined
+}
+
+// A cluster without the Gateway API answers 404: it has no HTTPRoute, which is not a failure.
+async function routesOrNone(read: () => ReturnType<typeof api.getAllHTTPRoutes>) {
+  try {
+    return await read()
+  } catch (e) {
+    if ((e as { response?: { status?: number } })?.response?.status === 404) return []
+    throw e
+  }
+}
+
+export function useInfraMap(namespace: string, clusterWide: boolean) {
+  const key = namespace || '*'
+  const pods = useQuery({ queryKey: ['infra-map', 'pods', key], queryFn: () => api.getPodMap(namespace ? { namespace } : {}), ...ONCE })
+  // the other four are not read for a map that is not drawn
+  const enabled = !!pods.data && !pods.data.over && !isForbiddenError(pods.error)
+  const nodes = useQuery({ queryKey: ['infra-map', 'nodes'], queryFn: () => api.getNodes(), enabled, ...ONCE })
+  const services = useQuery({ queryKey: ['infra-map', 'services', key], queryFn: () => (namespace ? api.getServices(namespace) : api.getAllServices()), enabled, ...ONCE })
+  const ingresses = useQuery({ queryKey: ['infra-map', 'ingresses', key], queryFn: () => (namespace ? api.getIngresses(namespace) : api.getAllIngresses()), enabled, ...ONCE })
+  const routes = useQuery({
+    queryKey: ['infra-map', 'routes', key],
+    queryFn: () => routesOrNone(() => (namespace ? api.getHTTPRoutes(namespace) : api.getAllHTTPRoutes())),
+    enabled,
+    ...ONCE,
+  })
+
+  const { refresh, refreshing, failure } = useRefresh(async () => {
+    const fresh = await pods.refetch({ throwOnError: true })
+    if (!fresh.data || fresh.data.over) return
+    await refreshAll([nodes, services, ingresses, routes].map((q) => q.refetch({ throwOnError: true })))
+  })
+
+  const layers = { nodes: layerRead(nodes), services: layerRead(services), ingresses: layerRead(ingresses), routes: layerRead(routes) }
+  const off = { items: [] }
+  const all = enabled
+    ? layers.nodes && layers.services && layers.ingresses && layers.routes
+      ? { nodes: layers.nodes, services: layers.services, ingresses: layers.ingresses, routes: layers.routes }
+      : undefined
+    : { nodes: off, services: off, ingresses: off, routes: off }
+  const reads: InfraMapReads | undefined = pods.data && all && !isForbiddenError(pods.error) ? { pods: pods.data, ...all, namespace, clusterWide } : undefined
+
+  return {
+    reads,
+    error: pods.data && !isForbiddenError(pods.error) ? null : pods.error,
+    retry: () => void pods.refetch(),
+    refresh,
+    refreshing,
+    failure,
+    readAt: pods.dataUpdatedAt,
+  }
+}
+
+export function buildMap(reads: InfraMapReads) {
+  const model = buildInfraMap(reads)
+  return { model, over: mapOverLimits(reads.pods, model) }
+}

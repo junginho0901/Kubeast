@@ -1036,7 +1036,7 @@ Resource Graph의 통신·둘 다 보기는 아래 두 출처 중 하나에서 �
 
 ## 22. App map: 영역과 노드
 
-App map의 **Zones and nodes** 탭([대시보드](dashboards.md#app-map))은 연결이 영역을 건너는지 같은 영역에 머무는지 그립니다.
+App map의 **Zones and nodes** 탭([대시보드](dashboards.md#app-map))은 연결이 영역을 건너는지 같은 영역에 머무는지 그립니다. [Infra Map](features.md)도 같은 존 라벨로 노드를 묶고, 라벨이 없는 노드는 "No zone"으로 모읍니다.
 
 - **있어야 하는 것**: 연결을 위한 Hubble Relay(§16) 또는 Network Flow Monitor(§19). Hubble에서 끝점의 영역은 그 Pod가 도는 노드의 레이블 `topology.kubernetes.io/zone`이므로 노드에 이 레이블이 있어야 합니다(관리형 Kubernetes는 모두 달아 줍니다. 직접 운영하는 노드는 달아야 합니다). Network Flow Monitor는 영역을 직접 알려 줍니다.
 - **읽는 것**: flows 경로는 `nodes=1`로 볼 수 있는 네임스페이스의 Pod 끝점마다 노드 이름을 달아 주고, 화면은 노드 목록을 분당 최대 한 번(`GET /api/v1/cluster/nodes`) 사람 자격으로 읽습니다. 그래서 `nodes`의 `list` 권한이 필요하며 `kubeast:cluster-reader`(Read, Write, Admin)에 있습니다.

@@ -963,7 +963,7 @@ With `features.profileStore.enabled` (off by default) and `modules.dashboards.en
 
 ## 22. App map: zones and nodes
 
-The App map's **Zones and nodes** tab ([Dashboards](dashboards.md#app-map)) draws a connection as crossing zones or staying in one.
+The App map's **Zones and nodes** tab ([Dashboards](dashboards.md#app-map)) draws a connection as crossing zones or staying in one. [Infra Map](features.md) groups nodes by the same zone label; nodes without it stand together as "No zone".
 
 - **What must be there**: Hubble Relay (§16) or Network Flow Monitor (§19) for the connections. For Hubble the zone of an end is the label `topology.kubernetes.io/zone` of the node its pod runs on, so the nodes must carry it (every managed Kubernetes service sets it; on your own nodes label them). Network Flow Monitor names the zone itself.
 - **Reads**: the flows route takes `nodes=1` to name the node of each pod end in the namespaces the person may read, and the screen reads the node list once a minute at most (`GET /api/v1/cluster/nodes`), as the person, so the person needs `list` on `nodes`. `kubeast:cluster-reader` (Read, Write and Admin) has it.

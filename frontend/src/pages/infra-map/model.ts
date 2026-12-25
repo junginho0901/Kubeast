@@ -252,8 +252,8 @@ export function mapOverLimits(pods: PodMap, model: InfraMapModel): MapOverLimit[
   return over
 }
 
-// series-4 is yellow and series-5 red, the warning and error colours.
-const NAMESPACE_SERIES = [1, 2, 3, 6, 7, 8, 9, 10]
+// series-4 is yellow and series-5 red, the warning and error colours; series-7 is too near series-1 in light mode.
+const NAMESPACE_SERIES = [1, 2, 3, 6, 8, 9, 10]
 
 /** The --series-N a namespace keeps, by its name alone, so another namespace coming or going changes no colour. */
 export function namespaceSeries(namespace: string): number {

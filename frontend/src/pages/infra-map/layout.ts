@@ -23,14 +23,16 @@ export interface MapPlate {
 }
 
 export interface InfraMapLayout {
-  /** each list is in the model's order */
+  /** each list is in the model's order; a pod that is only counted has no box */
   nodes: MapBox[]
-  pods: MapBox[]
+  pods: Array<MapBox | null>
   services: MapBox[]
   entries: MapBox[]
   plates: MapPlate[]
   /** pods are stacked per × per to a layer, the same on every node */
   per: number
+  /** unscheduled pods past the plate, the least severe ones */
+  unscheduledHidden: number
   width: number
   depth: number
   height: number
@@ -52,6 +54,8 @@ const ENTRY_PITCH_Z = 3
 const MIN_WIDTH = 20
 /** the most layers of unscheduled pods when no node is drawn */
 const LONE_LAYERS = 14
+/** the most columns of the Not scheduled plate; pods past them are counted, not drawn */
+const WAITING_COLUMNS = 3
 
 const STACK_ORDER: Record<MapState, number> = { ok: 0, unknown: 1, warn: 2, error: 3 }
 
@@ -81,7 +85,7 @@ export function layoutInfraMap(model: InfraMapModel): InfraMapLayout {
     })
   }
 
-  const pods: MapBox[] = new Array(model.pods.length)
+  const pods: Array<MapBox | null> = new Array(model.pods.length).fill(null)
   let top = 0
   const place = (slots: Slot[], x: number, z: number, from = 0) => {
     for (const { pod, layer, cell: c } of slots) {
@@ -106,11 +110,14 @@ export function layoutInfraMap(model: InfraMapModel): InfraMapLayout {
   const stacks = model.nodes.map((n) => stack(n.pods))
   const tallest = Math.max(0, ...stacks.map((s) => (s.length ? s[s.length - 1].layer + 1 : 0)))
 
-  // Unscheduled pods: towers no higher than the tallest node's, as many as they need.
-  const waiting = stack(model.pods.flatMap((p, i) => (p.node ? [] : [i])))
+  // Unscheduled pods: towers no higher than the tallest node's, a few columns of them. The lowest layers, the least
+  // severe, are left out of what does not fit.
+  const stacked = stack(model.pods.flatMap((p, i) => (p.node ? [] : [i])))
   const layers = tallest || LONE_LAYERS
-  const towers = waiting.length ? Math.floor(waiting[waiting.length - 1].layer / layers) + 1 : 0
   const towerRows = Math.max(1, Math.floor((depth - LABEL_DEPTH) / PITCH))
+  const dropped = stacked.length ? Math.max(0, stacked[stacked.length - 1].layer + 1 - layers * towerRows * WAITING_COLUMNS) : 0
+  const waiting = stacked.filter((s) => s.layer >= dropped)
+  const towers = waiting.length ? Math.floor((waiting[waiting.length - 1].layer - dropped) / layers) + 1 : 0
   const waitingWidth = towers ? Math.ceil(towers / towerRows) * PITCH + 1.2 : 0
 
   const areas = zones.length + (towers ? 1 : 0)
@@ -136,7 +143,7 @@ export function layoutInfraMap(model: InfraMapModel): InfraMapLayout {
     for (let t = 0; t < towers; t++) {
       const x = left + 0.6 + (Math.floor(t / towerRows) + 0.5) * PITCH
       const z = ((t % towerRows) - (towerRows - 1) / 2) * PITCH - LABEL_DEPTH / 2
-      place(waiting.filter((s) => Math.floor(s.layer / layers) === t), x, z, t * layers)
+      place(waiting.filter((s) => Math.floor((s.layer - dropped) / layers) === t), x, z, dropped + t * layers)
     }
   }
 
@@ -215,6 +222,7 @@ export function layoutInfraMap(model: InfraMapModel): InfraMapLayout {
     entries,
     plates,
     per,
+    unscheduledHidden: stacked.length - waiting.length,
     width,
     depth: Math.max(depth, servicesDepth, lines * ENTRY_PITCH_Z + 1),
     height: height3d,

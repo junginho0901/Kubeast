@@ -135,7 +135,7 @@ describe('namespaceSeries', () => {
   it('depends on the name alone and never takes the warning or error colour', () => {
     const names = Array.from({ length: 200 }, (_, i) => `team-${i}`)
     const got = new Set(names.map(namespaceSeries))
-    expect([...got].sort((a, b) => a - b)).toEqual([1, 2, 3, 6, 7, 8, 9, 10])
+    expect([...got].sort((a, b) => a - b)).toEqual([1, 2, 3, 6, 8, 9, 10])
     expect(namespaceSeries('shop')).toBe(namespaceSeries('shop'))
   })
 })

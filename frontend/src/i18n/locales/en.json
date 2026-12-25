@@ -519,6 +519,7 @@
     "admin": "Admin",
     "dashboard": "Overview",
     "clusterView": "Cluster View",
+    "infraMap": "Infra Map",
     "monitoring": "Monitoring",
     "alerts": "Alerts",
     "cost": "Cost",
@@ -2996,6 +2997,53 @@
       "labels": "Labels",
       "annotations": "Annotations"
     }
+  },
+  "infraMap": {
+    "allNamespaces": "All namespaces",
+    "description": "Ingresses, Services, nodes and pods of the cluster in 3D. Read when the screen opens and on Refresh.",
+    "namespace": "Namespace",
+    "view": "View",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
+    "noZone": "No zone",
+    "canvasLabel": "3D map: {{summary}}. The list beside it has the same objects; Open Cluster View shows one node.",
+    "summary": "{{nodes}} nodes, {{pods}} pods, {{errors}} errors, {{warnings}} warnings",
+    "asOf": "Shown is what was read at {{time}}.",
+    "readFailed": "Could not read the pods: {{reason}}",
+    "tooMany": "Too many to draw. Choose a namespace, or use Cluster View.",
+    "over": "{{what}}: {{count}} (the map draws up to {{limit}})",
+    "layerForbidden": "{{layer}}: you do not have permission to read them",
+    "layerFailed": "{{layer}}: could not be read",
+    "noWebgl": "This browser cannot draw 3D. The list below has the same objects.",
+    "slow": "This browser would draw 3D without a graphics chip, which is slow.",
+    "lost": "The browser stopped the 3D drawing.",
+    "state": {
+      "warn": "Warning",
+      "error": "Error",
+      "unknown": "Unknown"
+    },
+    "restarts_one": "{{count}} restart",
+    "restarts_other": "{{count}} restarts",
+    "why": {
+      "noPods": "No pod matches its selector",
+      "noSelector": "It has no selector",
+      "podsNotRead": "The pods of this namespace were not read"
+    },
+    "pods_one": "{{count}} pod",
+    "pods_other": "{{count}} pods",
+    "missing": "Backend not found: {{names}}",
+    "unseen": "Backend not read: {{names}}",
+    "list": "Map as a list",
+    "deselect": "Deselect",
+    "linesLeft": "Pod lines not drawn: {{count}}",
+    "more": "and {{count}} more",
+    "problems": "Problems",
+    "noProblems": "None in what was read",
+    "namespaces": "Namespaces",
+    "nodes": "Nodes",
+    "layers": "Layers",
+    "restarts": "{{count}} restarts",
+    "pods": "{{count}} pods"
   },
   "clusterView": {
     "rbac": {

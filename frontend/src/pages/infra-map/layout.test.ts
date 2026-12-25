@@ -25,13 +25,14 @@ function drawn(input: InfraMapReads) {
   const model = buildInfraMap(input)
   const layout = layoutInfraMap(model)
   for (const k of ['nodes', 'pods', 'services', 'entries'] as const) {
-    expect(layout[k].filter(Boolean)).toHaveLength(model[k].length)
+    const boxes = (layout[k] as Array<MapBox | null>).filter((b): b is MapBox => !!b)
+    expect(boxes).toHaveLength(model[k].length - (k === 'pods' ? layout.unscheduledHidden : 0))
     expect(layout[k]).toHaveLength(model[k].length)
-    expect(overlapping(layout[k])).toBeNull()
+    expect(overlapping(boxes)).toBeNull()
   }
   expect(model.pods).toHaveLength(input.pods.pods.length)
   const numbers = [
-    ...[...layout.nodes, ...layout.pods, ...layout.services, ...layout.entries].flatMap((b) => [...b.p, ...b.s]),
+    ...[...layout.nodes, ...layout.pods.filter((b): b is MapBox => !!b), ...layout.services, ...layout.entries].flatMap((b) => [...b.p, ...b.s]),
     ...layout.plates.flatMap((p) => [p.x, p.y, p.z, p.w, p.d]),
     layout.width,
     layout.depth,
@@ -80,13 +81,13 @@ describe('layoutInfraMap', () => {
     const specs = range(250, () => ({ node: 'n0' })).concat(range(3, () => ({ node: 'n1' })))
     const { layout } = drawn(reads({ pods: podMap(specs), nodes: { items: [node('n0'), node('n1')] } }))
     expect(layout.per).toBe(5)
-    expect(new Set(layout.pods.map((p) => p.s[0])).size).toBe(1)
+    expect(new Set(layout.pods.map((p) => p!.s[0])).size).toBe(1)
   })
 
   it.each([1, 40, 250])('puts a problem above every ok pod of its tower, wider, with up to %i ok pods', (count) => {
     const specs: PodSpec[] = [{ health: 2 }, { health: 1 }, ...range(count, () => ({ health: 0 as const }))]
     const { layout } = drawn(reads({ pods: podMap(specs), nodes: { items: [node('n1')] } }))
-    const [error, warn, ...ok] = layout.pods
+    const [error, warn, ...ok] = layout.pods as MapBox[]
     expect(warn.p[1]).toBeGreaterThan(Math.max(...ok.map((p) => p.p[1])))
     expect(error.p[1]).toBeGreaterThan(warn.p[1])
     expect(error.s[0]).toBeGreaterThan(ok[0].s[0])
@@ -96,12 +97,22 @@ describe('layoutInfraMap', () => {
     const specs: PodSpec[] = [...range(20, () => ({ node: 'n1' })), ...range(900, (i) => ({ node: '', health: (i % 3 === 0 ? 1 : 0) as 0 | 1 }))]
     const { layout } = drawn(reads({ pods: podMap(specs), nodes: { items: [node('n1')] } }))
     const plate = layout.plates.find((p) => p.kind === 'unscheduled')!
-    const tallest = Math.max(...layout.pods.slice(0, 20).map((p) => p.p[1]))
-    for (const p of layout.pods.slice(20)) {
+    const tallest = Math.max(...layout.pods.slice(0, 20).map((p) => p!.p[1]))
+    for (const p of layout.pods.slice(20).filter((b): b is MapBox => !!b)) {
       expect(p.p[1]).toBeLessThanOrEqual(tallest + 1e-6)
       expect(Math.abs(p.p[0] - plate.x) + p.s[0] / 2).toBeLessThanOrEqual(plate.w / 2 + 1e-6)
       expect(Math.abs(p.p[2] - plate.z) + p.s[2] / 2).toBeLessThanOrEqual(plate.d / 2 + 1e-6)
     }
+  })
+
+  it('counts the unscheduled pods past three columns, leaving out the least severe', () => {
+    const specs: PodSpec[] = range(3000, (i) => ({ node: '', health: (i % 300 === 299 ? 2 : 0) as 0 | 2 }))
+    const { layout } = drawn(reads({ pods: podMap(specs) }))
+    const plate = layout.plates.find((p) => p.kind === 'unscheduled')!
+    expect(plate.w).toBeLessThanOrEqual(3 * 5.2 + 1.2 + 1e-6)
+    expect(layout.unscheduledHidden).toBeGreaterThan(2000)
+    expect(layout.pods.filter((b) => !b).length).toBe(layout.unscheduledHidden)
+    expect(specs.flatMap((s, i) => (s.health === 2 && !layout.pods[i] ? [i] : []))).toEqual([])
   })
 
   it('draws unscheduled pods with no node at all', () => {
@@ -118,7 +129,7 @@ describe('layoutInfraMap', () => {
 
   it('stands the layers over one another at the pod limit', () => {
     const { layout } = drawn(cluster({ nodes: 60, pods: 3000, namespaces: 12, services: 10, ingresses: 40 }))
-    const top = Math.max(...layout.pods.map((p) => p.p[1]))
+    const top = Math.max(...layout.pods.map((p) => p!.p[1]))
     const serviceY = Math.min(...layout.services.map((s) => s.p[1]))
     expect(serviceY).toBeGreaterThan(top)
     expect(Math.min(...layout.entries.map((e) => e.p[1]))).toBeGreaterThan(serviceY)

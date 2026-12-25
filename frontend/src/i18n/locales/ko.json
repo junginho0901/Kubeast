@@ -517,6 +517,7 @@
     "admin": "Admin",
     "dashboard": "Overview",
     "clusterView": "Cluster View",
+    "infraMap": "Infra Map",
     "monitoring": "Monitoring",
     "alerts": "Alerts",
     "cost": "Cost",
@@ -2951,6 +2952,49 @@
     "disk": "디스크",
     "pods": "Pod",
     "clusterMetrics": "클러스터 리소스 사용률"
+  },
+  "infraMap": {
+    "allNamespaces": "전체 Namespace",
+    "description": "클러스터의 Ingress, Service, Node, Pod를 3D로 봅니다. 화면을 열 때와 Refresh를 누를 때 읽습니다.",
+    "namespace": "Namespace",
+    "view": "보는 방향",
+    "zoomIn": "확대",
+    "zoomOut": "축소",
+    "noZone": "존 없음",
+    "canvasLabel": "3D 지도: {{summary}}. 옆의 목록에 같은 대상이 있고, Node 하나는 Open Cluster View로 봅니다.",
+    "summary": "Node {{nodes}}개, Pod {{pods}}개, 오류 {{errors}}건, 경고 {{warnings}}건",
+    "asOf": "화면은 {{time}}에 읽은 내용입니다.",
+    "readFailed": "Pod를 읽지 못했습니다: {{reason}}",
+    "tooMany": "그리기에는 너무 많습니다. Namespace를 고르거나 Cluster View를 쓰세요.",
+    "over": "{{what}}: {{count}}개 (지도는 {{limit}}개까지 그립니다)",
+    "layerForbidden": "{{layer}}: 읽을 권한이 없습니다",
+    "layerFailed": "{{layer}}: 읽지 못했습니다",
+    "noWebgl": "이 브라우저는 3D를 그릴 수 없습니다. 아래 목록에 같은 대상이 있습니다.",
+    "slow": "이 브라우저는 그래픽 칩 없이 3D를 그려야 해서 느립니다.",
+    "lost": "브라우저가 3D 그리기를 멈췄습니다.",
+    "state": {
+      "warn": "경고",
+      "error": "오류",
+      "unknown": "알 수 없음"
+    },
+    "why": {
+      "noPods": "selector에 맞는 Pod가 없습니다",
+      "noSelector": "selector가 없습니다",
+      "podsNotRead": "이 Namespace의 Pod는 읽지 않았습니다"
+    },
+    "missing": "없는 백엔드: {{names}}",
+    "unseen": "읽지 않은 백엔드: {{names}}",
+    "list": "목록으로 보는 지도",
+    "deselect": "선택 해제",
+    "linesLeft": "그리지 않은 Pod 선: {{count}}개",
+    "more": "외 {{count}}개",
+    "problems": "문제",
+    "noProblems": "읽은 범위에는 없습니다",
+    "namespaces": "Namespace",
+    "nodes": "Node",
+    "layers": "층",
+    "restarts": "재시작 {{count}}회",
+    "pods": "Pod {{count}}개"
   },
   "clusterView": {
     "rbac": {
