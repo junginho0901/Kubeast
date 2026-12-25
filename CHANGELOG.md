@@ -2,7 +2,7 @@
 
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
-## [0.9.0] - 2026-12-27
+## [0.9.0] - 2026-12-26
 
 The dashboards module is new: Kubeast keeps dashboards in its own database, imports and exports Grafana dashboards, draws their panels from each cluster's Prometheus, log store and trace store, runs one query at a time in Explore, and gives the AI chat tools to find, read, make and change dashboards. It is off by default (`modules.dashboards.enabled`, alpha). With it off the chart renders no part of the module ([Dashboards](docs/dashboards.md)); what else changes in a default install is in [Upgrading from 0.8.5](#upgrading-from-085).
 
@@ -32,6 +32,7 @@ Read [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) first, then upgrade 
 - The built-in Read and Write roles gain dashboards keys, and a custom role with a wildcard gets the new keys it covers ([1.2](docs/upgrade-0.9.0.md#12-roles)). With the module off the dashboards keys open nothing.
 - With the module on, the database connection check counts two more pools: 172 connections with one pod of each service, 306 with three pods of auth-service, session-service, k8s-service and ai-service, which stops the render until you raise `postgresql.maxConnections` (300 by default).
 - A default install gets one new ConfigMap, `kubeast-target-rbac`, mounted by auth-service. Nothing has to be applied again on registered clusters.
+- Known limit, not new in this release: on a cluster with a very large number of events the Timeline can take longer than the 10 seconds the console waits and then says it could not be read. Measured with 135 000 events and 500 people opening it at once; the first of them got the answer after about 6 seconds, most of the others after 10 seconds or more.
 - The console looks different ([1.6](docs/upgrade-0.9.0.md#16-high-contrast-changed-and-default-is-a-choice), [1.8](docs/upgrade-0.9.0.md#18-console-changes-that-need-no-value)).
 
 #### Rolling back

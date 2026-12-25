@@ -416,7 +416,7 @@ modules:
     # dashboards and their versions (tables dash_dashboards, dash_versions). The screens then show Observability >
     # Dashboards and Explore, and with ai.enabled the chat offers the contract's AI tools (MODULE_AI_TOOLS in the
     # ConfigMap).
-    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    # Stage: alpha, run on a kind install (docs/configuration.md "Stages of new values").
     enabled: false
     # dashboards-service's pods (1 or more); 2 or more gets a PodDisruptionBudget (pdb.maxUnavailable).
     replicas: 1
@@ -477,7 +477,7 @@ modules:
     # each window, and one at the window's end saying how many it folded (0 writes a row a read). Both apply only to a
     # read made for a dashboard the person may read (its ?dashboard=, asked of dashboards-service); any other log read
     # on the pool takes the log search's minute and writes a row, as on the console.
-    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    # Stage: alpha, run on a kind install (docs/configuration.md "Stages of new values").
     queryPool:
       enabled: true
       replicas: 1
