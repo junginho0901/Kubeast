@@ -1,0 +1,1085 @@
+=== types, 400
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== label names, 400
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== label values, 400
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== ready, 400
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== top, 400
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== top compared, 400
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== render, 400
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== series, 400
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 400: bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+< error is: ["StoreError status=400 body=\"bad selector at <address> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\""]
+=== types, 500 empty
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== label names, 500 empty
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== label values, 500 empty
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== ready, 500 empty
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== top, 500 empty
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== top compared, 500 empty
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== render, 500 empty
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== series, 500 empty
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: "
+< error is: ["StoreError status=500 body=\"\""]
+=== types, 201
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== label names, 201
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== label values, 201
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== ready, 201
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== top, 201
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== top compared, 201
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== render, 201
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== series, 201
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 201: {}"
+< error is: ["StoreError status=201 body=\"{}\""]
+=== types, 404
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== label names, 404
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== label values, 404
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== ready, 404
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== top, 404
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== top compared, 404
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== render, 404
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== series, 404
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["202"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(202): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== types, not JSON
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store: unreadable answer: invalid character '<' looking for beginning of value"
+< error is: []
+=== label names, not JSON
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store: unreadable answer: invalid character '<' looking for beginning of value"
+< error is: []
+=== label values, not JSON
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store: unreadable answer: invalid character '<' looking for beginning of value"
+< error is: []
+=== ready, not JSON
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: none
+=== top, not JSON
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unreadable answer: invalid character '<' looking for beginning of value"
+< error is: []
+=== top compared, not JSON
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unreadable answer: invalid character '<' looking for beginning of value"
+< error is: []
+=== render, not JSON
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unreadable answer: invalid character '<' looking for beginning of value"
+< error is: []
+=== series, not JSON
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: the split answer is not in the expected shape: invalid character '<' looking for beginning of value"
+< error is: ["profile store: the split answer is not in the expected shape"]
+=== types, empty object
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: []
+< error: none
+=== label names, empty object
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":[]}
+< error: none
+=== label values, empty object
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":[]}
+< error: none
+=== ready, empty object
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: none
+=== top, empty object
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== top compared, empty object
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1799996400&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800000000
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","before_empty":true}
+< error: none
+=== render, empty object
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":null,"levels":null,"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== series, empty object
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== types, dropped connection
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store: Post \"<store>/pyro/querier.v1.QuerierService/ProfileTypes\": EOF"
+< error is: []
+=== label names, dropped connection
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store: Post \"<store>/pyro/querier.v1.QuerierService/LabelNames\": EOF"
+< error is: []
+=== label values, dropped connection
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store: Post \"<store>/pyro/querier.v1.QuerierService/LabelValues\": EOF"
+< error is: []
+=== ready, dropped connection
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: "profile store: Get \"<store>/pyro/ready\": EOF"
+< error is: []
+=== top, dropped connection
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: Get \"<store>/pyro/pyroscope/render?format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600\": EOF"
+< error is: []
+=== top compared, dropped connection
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: Get \"<store>/pyro/pyroscope/render?format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600\": EOF"
+< error is: []
+=== render, dropped connection
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: Get \"<store>/pyro/pyroscope/render?format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600\": EOF"
+< error is: []
+=== series, dropped connection
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: Post \"<store>/pyro/querier.v1.QuerierService/SelectSeries\": EOF"
+< error is: []
+=== types, short body
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store: unexpected EOF"
+< error is: []
+=== label names, short body
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["102"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(102): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store: unexpected EOF"
+< error is: []
+=== label values, short body
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["115"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(115): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":null}
+< error: "profile store: unexpected EOF"
+< error is: []
+=== ready, short body
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: "profile store: unexpected EOF"
+< error is: []
+=== top, short body
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unexpected EOF"
+< error is: []
+=== top compared, short body
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unexpected EOF"
+< error is: []
+=== render, short body
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unexpected EOF"
+< error is: []
+=== series, short body
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: unexpected EOF"
+< error is: []
+=== top, larger than the limit
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: the answer is larger than 16777216 bytes"
+< error is: []
+=== top, a level not whole
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: a level of the flame graph is not whole bars"
+< error is: []
+=== top, a name not listed
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: a bar names a function that is not listed"
+< error is: []
+=== top compared, the earlier read fails
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1799996400&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800000000
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":100,"functions":[{"name":"b","self":40,"selfPercent":40,"total":40,"totalPercent":40},{"name":"c","self":30,"selfPercent":30,"total":30,"totalPercent":30}],"more":2,"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: boom"
+< error is: ["StoreError status=500 body=\"boom\""]
+=== series cut, second read 404
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["277"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(277): {"end":"1800003600123","groupBy":[],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "not served by this profile store"
+< error is: ["not served by this profile store"]
+=== series cut, second read 500
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["277"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(277): {"end":"1800003600123","groupBy":[],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: boom"
+< error is: ["StoreError status=500 body=\"boom\""]
+=== series cut, second read another shape
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["277"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(277): {"end":"1800003600123","groupBy":[],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: the split answer is not in the expected shape: no \"series\" in it"
+< error is: ["profile store: the split answer is not in the expected shape"]
+=== series cut, second read less than the values
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["277"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(277): {"end":"1800003600123","groupBy":[],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store: the split answer is not in the expected shape: the whole profile is less than the values listed"
+< error is: ["profile store: the split answer is not in the expected shape"]
+=== series not served, label values answered
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["202"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(202): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[{"value":"a","total":0,"pct":0},{"value":"b","total":0,"pct":0}],"noTotals":true,"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== series not served, label values 500
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["293"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(293): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["202"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(202): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: "profile store answered 500: boom"
+< error is: ["StoreError status=500 body=\"boom\""]

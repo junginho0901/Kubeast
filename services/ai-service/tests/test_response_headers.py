@@ -18,7 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 CASES = json.loads((Path(__file__).parent / "fixtures" / "answer_header_cases.json").read_text(encoding="utf-8"))["cases"]
 PAGE_HEADERS = ("strict-transport-security", "x-frame-options", "referrer-policy", "permissions-policy", "content-security-policy")
 # reached inside the cluster only: the gateway sends no request outside /api/ to ai-service
-NOT_THROUGH_THE_GATEWAY = {"/", "/health", "/metrics", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc"}
+NOT_THROUGH_THE_GATEWAY = {"/", "/health", "/metrics", "/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc",
+                           "/internal/alerts/engine"}
 
 
 def _starts_with_no_store(value: str) -> bool:

@@ -1,3 +1,6 @@
+DELETE /api/v1/alertengine/contact-points/{id} self-checked
+DELETE /api/v1/alertengine/rules/{id} self-checked
+DELETE /api/v1/alertengine/silences/{id} self-checked
 DELETE /api/v1/alertstore/silences/{silenceID} self-checked
 DELETE /api/v1/clusterrolebindings/{name} cluster-object
 DELETE /api/v1/clusterroles/{name} cluster-object
@@ -48,6 +51,14 @@ DELETE /api/v1/runtimeclasses/{name} cluster-object
 DELETE /api/v1/storageclasses/{name} cluster-object
 DELETE /api/v1/validatingwebhookconfigurations/{name} cluster-object
 DELETE /api/v1/volumeattachments/{name} cluster-object
+GET /api/v1/alertengine/contact-points self-checked
+GET /api/v1/alertengine/history self-checked
+GET /api/v1/alertengine/instances self-checked
+GET /api/v1/alertengine/policy self-checked
+GET /api/v1/alertengine/rules self-checked
+GET /api/v1/alertengine/rules/{id} self-checked
+GET /api/v1/alertengine/silences self-checked
+GET /api/v1/alertengine/status self-checked
 GET /api/v1/alertstore/alerts self-checked
 GET /api/v1/alertstore/routing self-checked
 GET /api/v1/alertstore/silences self-checked
@@ -366,6 +377,11 @@ PATCH /api/v1/namespaces/{namespace}/deployments/{name}/image path
 PATCH /api/v1/namespaces/{namespace}/deployments/{name}/scale path
 PATCH /api/v1/namespaces/{namespace}/statefulsets/{name}/image path
 PATCH /api/v1/namespaces/{namespace}/statefulsets/{name}/scale path
+POST /api/v1/alertengine/contact-points self-checked
+POST /api/v1/alertengine/contact-points/{id}/test self-checked
+POST /api/v1/alertengine/rules self-checked
+POST /api/v1/alertengine/rules/preview self-checked
+POST /api/v1/alertengine/silences self-checked
 POST /api/v1/alertstore/silences self-checked
 POST /api/v1/helm/releases/{namespace}/{name}/diff path
 POST /api/v1/helm/releases/{namespace}/{name}/rollback path
@@ -389,5 +405,9 @@ POST /api/v1/nodes/{name}/yaml/apply cluster-object
 POST /api/v1/resources/yaml/apply resource-apply
 POST /api/v1/resources/yaml/create resource-create
 POST /api/v1/resources/yaml/preview resource-apply
+PUT /api/v1/alertengine/contact-points/{id} self-checked
+PUT /api/v1/alertengine/policy self-checked
+PUT /api/v1/alertengine/rules/{id} self-checked
+PUT /api/v1/alertengine/rules/{id}/enabled self-checked
 PUT /api/v1/helm/releases/{namespace}/{name}/values path
 PUT /api/v1/sharedwatch/off whole-cluster

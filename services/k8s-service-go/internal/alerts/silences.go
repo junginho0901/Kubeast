@@ -69,7 +69,11 @@ type SilenceRequest struct {
 // CheckMatchers rejects conditions that are not this user's to set: none, too many, the cluster label (added
 // here), a bad name, value or regex, or only conditions an empty label satisfies (they would mute nearly every
 // alert of the cluster — Alertmanager asks for the same).
-func (s *Store) CheckMatchers(ms []Matcher) error {
+func (s *Store) CheckMatchers(ms []Matcher) error { return CheckMatchers(ms, s.cfg.ClusterLabel) }
+
+// CheckMatchers is the same check for a silence of any kind whose cluster is set beside its conditions, under the label
+// clusterLabel.
+func CheckMatchers(ms []Matcher, clusterLabel string) error {
 	if len(ms) == 0 || len(ms) > 10 {
 		return fmt.Errorf("%w: 1 to 10 label conditions", ErrInvalidRequest)
 	}
@@ -78,7 +82,7 @@ func (s *Store) CheckMatchers(ms []Matcher) error {
 		if !labelName.MatchString(m.Name) {
 			return fmt.Errorf("%w: %q is not a label name", ErrInvalidRequest, m.Name)
 		}
-		if m.Name == s.cfg.ClusterLabel {
+		if m.Name == clusterLabel {
 			return fmt.Errorf("%w: the %s condition is added for the cluster; leave it out", ErrInvalidRequest, m.Name)
 		}
 		if !utf8.ValidString(m.Value) || len(m.Value) > 200 || strings.ContainsAny(m.Value, "\x00\n\r") {

@@ -139,6 +139,8 @@ func (r *Repository) SeedSystemRoles(ctx context.Context) error {
 			"resource.secret.reveal",
 			// Silences on the cluster's alerts in the alert store (features.alertStore.silences).
 			"resource.alert.silence",
+			// Alert rules (alerting.mode); where alerts are sent stays with Admin.
+			"resource.alertrule.write",
 			"resource.pod.logfile",
 			// Helm: write role gets read + rollback + upgrade (values) + test.
 			// Uninstall stays out by default — per docs/helm-plan.md §6-2

@@ -395,6 +395,10 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	if h.firstRowsOn {
 		features["sharedWatch"] = map[string]interface{}{"firstRows": true}
 	}
+	// Absent in mode a (alerting.mode), so the answer is the bytes it was.
+	if m := h.cfg.AlertingMode; m == "b" || m == "c" {
+		features["alerting"] = map[string]interface{}{"mode": m}
+	}
 	// The profile store (dashboards module, chart features.profileStore): the key is absent with the module or the store off.
 	if pf := h.profileStoreFeature(r.Context()); pf != nil {
 		features["profileStore"] = pf

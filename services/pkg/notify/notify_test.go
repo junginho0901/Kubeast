@@ -204,7 +204,7 @@ func TestConfigsHaveNoAddress(t *testing.T) {
 		fields []string
 		stored string
 	}{
-		{WebhookConfig{Format: "slack", ChatID: "1", Severity: "info"}, []string{"Format", "ChatID", "Severity"}, `{"chatId":"1","severity":"info"}`},
+		{WebhookConfig{Format: "slack", ChatID: "1", Severity: "info"}, []string{"Format", "ChatID", "Severity", "RetryAfterAll"}, `{"chatId":"1","severity":"info"}`},
 		{EmailConfig{From: "a@example.com", To: []string{"b@example.com"}}, []string{"From", "To"}, `{"from":"a@example.com","to":["b@example.com"]}`},
 	} {
 		typ := reflect.TypeOf(c.config)

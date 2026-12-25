@@ -3330,6 +3330,7 @@
       "split": "나누어 보기",
       "splitCut": "큰 순서로 {{count}}개",
       "namesCut": "label 이름은 처음 {{count}}개만 보여 줍니다.",
+      "labelsFailed": "label 목록을 읽지 못했습니다: {{reason}}",
       "splitNoTotals": "이 저장소는 값마다의 몫을 주지 않습니다.",
       "splitNoValue": "({{by}} 없음)",
       "compareValues": "둘을 비교",

@@ -749,6 +749,31 @@ data:
 {{- end }}
   CALL_GRAPH_ENABLED: {{ .Values.features.callGraph.enabled | quote }}
   CALL_GRAPH_CLIENT_LATENCY: {{ dig "clientLatency" false .Values.features.callGraph | quote }}
+{{- /* written only when set: an install in mode a has the ConfigMap it had */}}
+{{- $alertingMode := toString (dig "mode" "a" (.Values.alerting | default dict)) }}
+{{- if ne $alertingMode "a" }}
+  ALERTING_MODE: {{ $alertingMode | quote }}
+{{- end }}
+{{- if eq $alertingMode "c" }}
+  ALERT_ENGINE_MAX_RULES_PER_CLUSTER: {{ (include "kubeast.alertEngine" . | fromYaml).maxRulesPerCluster | int64 | quote }}
+{{- /* the API reads the names to check a contact point's, the engine all three; the values are in the Secrets */}}
+{{- $contacts := include "kubeast.alertEngine" . | fromYaml }}
+{{- with $contacts.contactPointSecrets }}
+  ALERT_ENGINE_CONTACT_SECRETS: {{ join "," . | quote }}
+{{- end }}
+{{- with $contacts.contactPointBaseURLs }}
+  ALERT_ENGINE_CONTACT_BASE_URLS: {{ toJson . | quote }}
+{{- end }}
+{{- with $contacts.contactPointAllowedHosts }}
+  ALERT_ENGINE_CONTACT_ALLOWED_HOSTS: {{ join "," . | quote }}
+{{- end }}
+{{- /* not the other retention values' 0, forever: the history is always cut */}}
+{{- $historyDays := dig "alertHistoryDays" 30 (.Values.retention | default dict) }}
+{{- if not (and (include "kubeast.wholeNumber" $historyDays) (ge (int $historyDays) 1)) }}
+{{- fail (printf "retention.alertHistoryDays must be a whole number of days, 1 or more (got %v)" $historyDays) }}
+{{- end }}
+  RETENTION_ALERT_HISTORY_DAYS: {{ $historyDays | int64 | quote }}
+{{- end }}
 {{- with .Values.features.alertStore }}
   ALERT_STORE_ENABLED: {{ .enabled | quote }}
 {{- if .enabled }}

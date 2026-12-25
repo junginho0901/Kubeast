@@ -30,7 +30,20 @@ var (
 	// ErrNamesUnreadable is a read refused because the cluster's settings, which may hold its own label names, could
 	// not be read: it is not read with the installation's names instead.
 	ErrNamesUnreadable = errors.New("the cluster's settings could not be read or its client could not be made")
+	// ErrScopeUnsupported is a read limited to namespaces of a store that cannot hold it to them.
+	ErrScopeUnsupported = errors.New("this profile store cannot keep a namespace limit; it needs access to the whole cluster")
+	ErrTooLarge         = errors.New("answer too large — narrow the time range or filters")
+	// the two refusals of an answer by what it holds, which a narrower read may not change
+	errManyValues = fmt.Errorf("%w; if it stays, the store's answer holds more values than a profile answer does", ErrTooLarge)
+	errManyTypes  = tooLarge("the store lists too many profile types in this range")
 )
+
+// tooLarge is ErrTooLarge in words of its own, for a read that has no filters to narrow.
+type tooLarge string
+
+func (e tooLarge) Error() string { return "answer too large — " + string(e) }
+
+func (tooLarge) Unwrap() error { return ErrTooLarge }
 
 // StoreError is a non-200 answer from the store.
 type StoreError struct {
@@ -125,6 +138,7 @@ func New(cfg Config) (*Store, error) {
 func (s *Store) Config() Config { return s.cfg }
 
 type reader struct {
+	kind   string
 	client *http.Client
 	url    string
 	auth   string
@@ -225,10 +239,10 @@ func (s *Store) at(ctx context.Context, id string) (reader, error) {
 		return reader{}, err
 	}
 	if ok {
-		if n.Place.Kind != KindPyroscope || n.Place.ClusterValue == "" || n.Place.URL == "" {
+		if backends[n.Place.Kind] == nil || n.Place.ClusterValue == "" || n.Place.URL == "" {
 			return reader{}, ErrNotConfigured
 		}
-		return s.named(ctx, id, reader{client: s.registered, url: strings.TrimRight(n.Place.URL, "/"), auth: n.Place.AuthHeader, tenant: n.Place.Tenant, value: n.Place.ClusterValue})
+		return s.named(ctx, id, reader{kind: n.Place.Kind, client: s.registered, url: strings.TrimRight(n.Place.URL, "/"), auth: n.Place.AuthHeader, tenant: n.Place.Tenant, value: n.Place.ClusterValue})
 	}
 	if sourceOf(ctx) != "" && sourceOf(ctx) != pkgcluster.InstallStoreName {
 		return reader{}, ErrNotConfigured
@@ -237,7 +251,25 @@ func (s *Store) at(ctx context.Context, id string) (reader, error) {
 	if !ok {
 		return reader{}, ErrNotConfigured
 	}
-	return s.named(ctx, id, reader{client: s.install, url: s.cfg.URL, auth: s.cfg.AuthHeader, tenant: s.cfg.Tenant, value: value})
+	return s.named(ctx, id, reader{kind: KindPyroscope, client: s.install, url: s.cfg.URL, auth: s.cfg.AuthHeader, tenant: s.cfg.Tenant, value: value})
+}
+
+// readerFor is at for a read of profiles: a store that cannot keep a namespace limit refuses a limited scope.
+func (s *Store) readerFor(ctx context.Context, sc Scope) (reader, error) {
+	rd, err := s.at(ctx, sc.Cluster)
+	if err != nil {
+		return reader{}, err
+	}
+	if rd.kind == KindParca && (sc.Namespace != "" || len(sc.Namespaces) > 0) {
+		return reader{}, ErrScopeUnsupported
+	}
+	return rd, nil
+}
+
+// Kind is the kind of the store a read of cluster id goes to.
+func (s *Store) Kind(ctx context.Context, id string) (string, error) {
+	rd, err := s.at(ctx, id)
+	return rd.kind, err
 }
 
 // Configured reports whether cluster id has profile reads.
@@ -327,13 +359,18 @@ type Filter struct {
 // podLabel is the label the pod of a profile is matched on.
 const podLabel = "pod"
 
-// selector is the label selector of a read: the scope first, then the caller's matches, in a fixed order.
-func (s *Store) selector(value string, sc Scope, f Filter) (string, error) {
-	return s.selectorOf(reader{value: value}, sc, f)
-}
-
-// selectorOf is selector for the reads of rd: its cluster value, and its cluster's label names where it has them.
-func (s *Store) selectorOf(rd reader, sc Scope, f Filter) (string, error) {
+// matchersOf is the label conditions of a read of rd: the scope first, then the caller's matches, in a fixed order, with
+// its cluster value and its cluster's label names where it has them.
+func (s *Store) matchersOf(rd reader, sc Scope, f Filter) ([]string, error) {
+	// readerFor refuses this first; no condition is made for it either way
+	if rd.kind == KindParca {
+		if sc.Namespace != "" || len(sc.Namespaces) > 0 {
+			return nil, ErrScopeUnsupported
+		}
+		if _, ok := f.Labels["__name__"]; ok {
+			return nil, fmt.Errorf("%w: label %q cannot be matched", ErrInvalidRequest, "__name__")
+		}
+	}
 	l, value := s.labelsOf(rd), rd.value
 	ms := []string{fmt.Sprintf(`%s="%s"`, l.cluster, value)}
 	switch {
@@ -358,10 +395,10 @@ func (s *Store) selectorOf(rd reader, sc Scope, f Filter) (string, error) {
 		return nil
 	}
 	if err := add(l.service, f.Service); err != nil {
-		return "", err
+		return nil, err
 	}
 	if err := add(podLabel, f.Pod); err != nil {
-		return "", err
+		return nil, err
 	}
 	keys := make([]string, 0, len(f.Labels))
 	for k := range f.Labels {
@@ -370,28 +407,18 @@ func (s *Store) selectorOf(rd reader, sc Scope, f Filter) (string, error) {
 	sort.Strings(keys)
 	for _, k := range keys {
 		if !labelName.MatchString(k) || k == l.cluster || k == l.namespace || k == l.service || k == podLabel {
-			return "", fmt.Errorf("%w: label %q cannot be matched", ErrInvalidRequest, k)
+			return nil, fmt.Errorf("%w: label %q cannot be matched", ErrInvalidRequest, k)
 		}
 		if err := add(k, f.Labels[k]); err != nil {
-			return "", err
+			return nil, err
 		}
 	}
-	return "{" + strings.Join(ms, ",") + "}", nil
+	return ms, nil
 }
 
 // escape keeps a value (a namespace name from a grant) inside its quotes.
 func escape(v string) string {
 	return strings.NewReplacer(`\`, ``, `"`, ``).Replace(v)
-}
-
-// scopeSelector is the selector of the scope alone, for the label and type lists.
-func (s *Store) scopeSelector(value string, sc Scope) string {
-	return s.scopeSelectorOf(reader{value: value}, sc)
-}
-
-func (s *Store) scopeSelectorOf(rd reader, sc Scope) string {
-	sel, _ := s.selectorOf(rd, sc, Filter{})
-	return sel
 }
 
 // CheckType refuses what is not a profile type ID.

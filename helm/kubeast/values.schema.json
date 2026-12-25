@@ -614,7 +614,8 @@
         "auditDays": {"$ref": "#/definitions/wholeNumber"},
         "chatDays": {"$ref": "#/definitions/wholeNumber"},
         "reviewDays": {"$ref": "#/definitions/wholeNumber"},
-        "investigationDays": {"$ref": "#/definitions/wholeNumber"}
+        "investigationDays": {"$ref": "#/definitions/wholeNumber"},
+        "alertHistoryDays": {"$ref": "#/definitions/wholeNumber"}
       }
     },
     "migrations": {
@@ -1457,6 +1458,44 @@
             "trackingAnnotation": {"$ref": "#/definitions/text"},
             "instanceLabel": {"$ref": "#/definitions/text"},
             "url": {"$ref": "#/definitions/text"}
+          }
+        }
+      }
+    },
+    "alerting": {
+      "type": ["object", "null"],
+      "properties": {
+        "mode": {"$ref": "#/definitions/text"},
+        "engine": {
+          "type": ["object", "null"],
+          "properties": {
+            "replicas": {"$ref": "#/definitions/wholeNumber"},
+            "resources": {
+              "type": ["object", "null"],
+              "properties": {
+                "requests": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "cpu": {"$ref": "#/definitions/text"},
+                    "memory": {"$ref": "#/definitions/text"}
+                  }
+                },
+                "limits": {
+                  "type": ["object", "null"],
+                  "properties": {
+                    "memory": {"$ref": "#/definitions/text"}
+                  }
+                }
+              }
+            },
+            "maxQueriesPerSecond": {"$ref": "#/definitions/wholeNumber"},
+            "maxConcurrentQueriesPerStore": {"$ref": "#/definitions/wholeNumber"},
+            "evalDelaySeconds": {"$ref": "#/definitions/text"},
+            "maxActiveInstances": {"$ref": "#/definitions/wholeNumber"},
+            "maxRulesPerCluster": {"$ref": "#/definitions/wholeNumber"},
+            "contactPointSecrets": {"$ref": "#/definitions/list"},
+            "contactPointAllowedHosts": {"$ref": "#/definitions/listOrText"},
+            "egress": {"$ref": "#/definitions/list"}
           }
         }
       }

@@ -39,7 +39,7 @@ func TestNames_ProfileSelector(t *testing.T) {
 	if err != nil || got != `{k8s_cluster="prod-1",ns=~"a|b",z="1"}` {
 		t.Fatalf("%q %v", got, err)
 	}
-	if got := s.scopeSelectorOf(rd, Scope{Namespace: "shop"}); got != `{k8s_cluster="prod-1",ns="shop"}` {
+	if got, _ := s.selectorOf(rd, Scope{Namespace: "shop"}, Filter{}); got != `{k8s_cluster="prod-1",ns="shop"}` {
 		t.Fatalf("%q", got)
 	}
 }

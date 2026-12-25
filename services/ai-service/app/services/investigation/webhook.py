@@ -47,6 +47,10 @@ router = APIRouter()
 
 # New investigations one message queues; the alerts past it are stored and skipped (a resend tries them again).
 MAX_INVESTIGATIONS_PER_MESSAGE = 100
+# alert_inbox.source of what Kubeast's own alert engine sends (api_alert_engine.py).
+ENGINE_SOURCE = "engine"
+# The annotation the engine puts on what it hands to an Alertmanager (k8s-service alertengine).
+ENGINE_ANNOTATION = "kubeast_fingerprint"
 # Set by the webhook after queueing, so the worker does not wait for its next poll.
 wake = asyncio.Event()
 
@@ -130,25 +134,38 @@ def scheme_of(value: str) -> str:
     return scheme.lower() if colon and _SCHEME.fullmatch(scheme) else "none"
 
 
-async def gate_and_queue(db, cfg: inv_settings.InvestigationSettings, cluster: str, msg: AmWebhook, now: datetime) -> dict[str, int]:
+async def gate_and_queue(
+    db, cfg: inv_settings.InvestigationSettings, cluster: str, msg: AmWebhook, now: datetime, *, source: str = "webhook",
+) -> dict[str, int]:
     """Each alert lands in exactly one of resolved, automatic_off, filtered, duplicate, capped, skipped and accepted;
-    all are stored."""
+    all are stored but the engine's own coming back from an Alertmanager, which count as duplicate."""
     counts = {"accepted": 0, "duplicate": 0, "filtered": 0, "skipped": 0, "capped": 0, "resolved": 0, "automatic_off": 0, "stored": 0}
+    engine = source == ENGINE_SOURCE
     sender = stored_address(msg.externalURL)
     dropped: dict[str, set[str]] = {}
     if msg.externalURL and not sender:
         dropped["externalURL"] = {scheme_of(msg.externalURL)}
     for alert in msg.alerts:
-        source = stored_address(alert.generatorURL)
-        if alert.generatorURL and not source:
+        link = stored_address(alert.generatorURL)
+        if alert.generatorURL and not link:
             dropped.setdefault("generatorURL", set()).add(scheme_of(alert.generatorURL))
+        # Kubeast's engine handed this one to an Alertmanager that sends it on to here: the engine's row is the alert's.
+        # Only a stored row of the engine's counts, so the annotation alone hides nothing.
+        own = alert.annotations.get(ENGINE_ANNOTATION)
+        # The annotation names the cluster too: one Alertmanager may send several clusters' alerts back under one.
+        sent_in, _, sent = (own or "")[:300].rpartition("/")
+        if not engine and sent_in and await store.engine_sent(db, sent_in, sent):
+            counts["duplicate"] += 1
+            continue
+        # one message of the engine holds all of a cluster's alerts: they are grouped by their names
+        group_key = f"{msg.groupKey}/{alert.labels.get('alertname') or ''}" if engine else msg.groupKey
         status = (alert.status or msg.status or "").lower()
         starts_at = parse_time(alert.startsAt)
         stored = await inbox.record(
             db, cluster=cluster, fingerprint=fingerprint_of(alert), firing=status == "firing",
             starts_at=starts_at, ends_at=parse_time(alert.endsAt), labels=alert.labels,
-            annotations=alert.annotations, generator_url=source, alertmanager_url=sender,
-            receiver=msg.receiver, group_key=msg.groupKey, now=now,
+            annotations=alert.annotations, generator_url=link, alertmanager_url=sender,
+            receiver=msg.receiver, group_key=group_key, now=now, source=source,
         )
         counts["stored"] += 1
         if stored == "new" and status == "firing":
@@ -184,6 +201,11 @@ async def gate_and_queue(db, cfg: inv_settings.InvestigationSettings, cluster: s
                     skip_reason = skip_reasons.hourly_cap(cfg.max_per_hour)
                 elif cfg.daily_token_budget and await store.tokens_since(db, store.day_start(now), held=lock) >= cfg.daily_token_budget:
                     skip_reason = skip_reasons.daily_token_budget(cfg.daily_token_budget)
+                elif engine and cfg.max_per_hour and await store.count_since(db, store.hour_ago(now), held=lock, engine=True) >= cfg.max_per_hour // 2:
+                    skip_reason = skip_reasons.engine_hourly_cap(cfg.max_per_hour // 2)
+                elif (engine and cfg.daily_token_budget
+                        and await store.tokens_since(db, store.day_start(now), held=lock, engine=True) >= cfg.daily_token_budget // 2):
+                    skip_reason = skip_reasons.engine_daily_token_budget(cfg.daily_token_budget // 2)
                 else:
                     skip_reason = await store.pause_reason(db, cfg.provider_pause_minutes, now, manual=False, chart_model=cfg.model, held=lock)
                 if skip_reason and cfg.dedupe_hours > 0:
@@ -207,9 +229,9 @@ async def gate_and_queue(db, cfg: inv_settings.InvestigationSettings, cluster: s
                     labels=dict(alert.labels),
                     annotations=dict(alert.annotations),
                     starts_at=starts_at,
-                    generator_url=source[:2000],
+                    generator_url=link[:2000],
                     alertmanager_url=sender[:2000],
-                    group_key=msg.groupKey[:2000],
+                    group_key=group_key[:2000],
                     received_at=now,
                 )
                 counts["capped" if capped else "skipped" if skip_reason else "accepted"] += 1
