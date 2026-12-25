@@ -180,7 +180,7 @@ func runTeamsAgainst(t *testing.T, f *fakeTeamsWorkflow, events []Event, maxEven
 	}
 	// a transport of its own (the TLS fake's trusts its certificate), so no connection of another test is reused
 	starts := &startedAt{base: f.srv.Client().Transport}
-	sink.(*webhookSink).client.Transport = starts
+	sink.(*webhookSink).n.Client.Transport = starts
 	store := &memStore{rows: events, cursors: map[string]int64{}, fails: map[string]int{}}
 	s := run(sc, sink)
 	d := &Dispatcher{store: store, sleep: sleepCtx}

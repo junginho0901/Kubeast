@@ -1,0 +1,26 @@
+requests: 1
+POST /api/webhooks/0/x
+Accept-Encoding: gzip
+Content-Length: 356
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"allowed_mentions":{"parse":[]},"content":"Kubeast: 2 audit events (k8s.pod.delete, access.request.create)\n• k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z\n• access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \\\u003cx\\\u003e","flags":4,"username":"Kubeast"}
+===
+requests: 1
+POST /api/webhooks/0/x
+Accept-Encoding: gzip
+Content-Length: 809
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"allowed_mentions":{"parse":[]},"content":"Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)\n• k8s.pod.delete failure · a\\_b@example.com · pod \\[click\\](https://example.test/) \\*\\*bold\\*\\* @everyone \\\u003c@\u00261\\\u003e \\`code\\` \u0026 \\#1 \\|x\\| \\~y\\~ \\\\z · 2026-10-05T07:01:02Z · error: first  second eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…\n• k8s.node.drain unknown · u-1 · prod · 2026-10-05T07:01:02Z\n• admin.cluster.register success · 2026-10-05T07:01:02Z\n• access.request.create success · team · 2026-10-05T07:01:02Z · error: 접근 거부 ✓","flags":4,"username":"Kubeast"}
+===
+requests: 1
+POST /api/webhooks/0/x
+Accept-Encoding: gzip
+Content-Length: 2102
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"allowed_mentions":{"parse":[]},"content":"Kubeast: 20 audit events (k8s.configmap.update)\n• k8s.configmap.update success · alice@example.com · configmap cm-001-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn · default/prod · 2026-11-26T12:00:01Z\n• k8s.configmap.update success · alice@example.com · configmap cm-002-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn · default/prod · 2026-11-26T12:00:02Z\n• k8s.configmap.update success · alice@example.com · configmap cm-003-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn · default/prod · 2026-11-26T12:00:03Z\n• k8s.configmap.update success · alice@example.com · configmap cm-004-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn · default/prod · 2026-11-26T12:00:04Z\n• k8s.configmap.update success · alice@example.com · configmap cm-005-nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn…","flags":4,"username":"Kubeast"}

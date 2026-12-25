@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	rbacv1 "k8s.io/api/rbac/v1"
+
+	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
 // ViewerProxyRoleName is the Role and RoleBinding the chart's impersonation-viewer-proxy.yaml makes in each namespace.
@@ -76,4 +78,19 @@ func ViewerProxyRow(store, namespace, want, fix string, allowed bool, askErr str
 // services/<name>:<port> with --subresource=proxy (kubectl reads "services/proxy/<name>" as a Service of that name).
 func ViewerProxyCanI(namespace, want string) string {
 	return fmt.Sprintf("kubectl --context <cluster> auth can-i get services/%s --subresource=proxy -n %s --as=check --as-group=kubeast:viewer --as-group=system:authenticated", want, namespace)
+}
+
+// AlertEngineProxyRow is the row of a metrics Service the alert engine would read through the proxy.
+func AlertEngineProxyRow(namespace, want string, allowed bool, askErr string) Row {
+	const id = "alert_engine_proxy"
+	verify := fmt.Sprintf("kubectl --context <cluster> auth can-i get services/%s --subresource=proxy -n %s --as=%s --as-group=%s", want, namespace, auth.UserAlertEngine, auth.GroupAlertEngine)
+	switch {
+	case askErr != "":
+		return Row{ID: id, State: Unchecked, Detail: "could not ask the cluster: " + askErr, Verify: verify}
+	case allowed:
+		return Row{ID: id, State: Ok, Detail: "the alert engine may get " + namespace + "/" + want + " through the API server proxy"}
+	}
+	return Row{ID: id, State: Missing, Verify: verify,
+		Detail: "the alert engine may not get " + namespace + "/" + want + " through the API server proxy, so metric rules on it fail: mark the Service alertEngine: true in auth.impersonation.viewerProxyServices",
+		Fix:    &Fix{Kind: "command", Text: "scripts/render-target-rbac.sh -f values.yaml | kubectl --context <cluster> apply -f -", Doc: DocRBAC}}
 }

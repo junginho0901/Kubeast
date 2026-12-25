@@ -16,7 +16,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHART="${KUBEAST_CHART:-$ROOT/helm/kubeast}"
-TEMPLATES=(impersonation-rbac impersonation-custom-roles impersonation-viewer-proxy logfiles-rbac impersonation-investigator flowschemas)
+TEMPLATES=(impersonation-rbac impersonation-custom-roles impersonation-viewer-proxy logfiles-rbac impersonation-investigator impersonation-alert-engine flowschemas)
 
 if [ $# -eq 0 ]; then
   echo "usage: $0 -f <values.yaml> [-f <cluster values.yaml>] [helm template flags]" >&2

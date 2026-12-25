@@ -88,6 +88,7 @@ JOINED = [
     "features.sharedWatch.excludeKinds",
     "features.sharedWatch.excludeClusters",
     "multicluster.execCommands",
+    "alerting.engine.contactPointAllowedHosts",
 ]
 
 # Maps copied into the manifest where Kubernetes takes strings only.

@@ -897,7 +897,10 @@ func TestNamespaceRouteTable(t *testing.T) {
 	r := chi.NewRouter()
 	withModule := &handler.Handler{}
 	withModule.SetModulesOn("dashboards")
-	r.Group(func(g chi.Router) { routes.Register(g, withModule, ws.NewMultiplexer(nil)) })
+	r.Group(func(g chi.Router) {
+		routes.Register(g, withModule, ws.NewMultiplexer(nil))
+		routes.RegisterAlertEngine(g, withModule)
+	})
 	var got []string
 	registered := map[string]bool{}
 	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {

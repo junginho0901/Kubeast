@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from starlette.routing import Route
 from app.api import router
 from app.api_public import admin_router, public_router
+from app.api_alert_engine import router as alert_engine_router
 from app.api_alert_inbox import router as alert_inbox_router
 from app.api_screen_assist import router as screen_assist_router
 from app.api_dashboard_draft import router as dashboard_draft_router
@@ -194,6 +195,8 @@ app.include_router(guided_steps_router, prefix="/api/v1/ai")
 # the alert inbox for whoever reads the cluster, and the reports for admin.investigations.read.
 app.include_router(alerts_router, prefix="/api/v1/alerts")
 app.include_router(alert_inbox_router, prefix="/api/v1/alerts")
+# the alert engine of alerting.mode c (the internal token; the gateway routes nothing under /internal here)
+app.include_router(alert_engine_router, prefix="/internal/alerts")
 app.include_router(investigations_router, prefix="/api/v1/ai/investigations")
 
 if _mcp is not None:

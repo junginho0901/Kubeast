@@ -82,8 +82,9 @@ jobs:
   # terminals and streams run goroutines that can outlive their request, the stream caps (internal/streamcap), the
   # heartbeat and sweep goroutines of the node shell rows and the drains (internal/nodeshells, internal/drains), the
   # shared live lists' switch reader (internal/sharedwatch), the client logic's informers, place queues and reads
-  # shared through internal/flight (internal/k8s), and services/pkg/audit, whose readiness check runs in the
-  # background. A job of its own, beside the longer helm job,
+  # shared through internal/flight (internal/k8s), services/pkg/audit, whose readiness check runs in the
+  # background, and services/pkg/githubapp, whose token caches every request shares. A job of its own, beside the
+  # longer helm job,
   # since its build with -race is not in the module cache.
   go-race:
     name: go race (k8s-service ws + handler)
@@ -120,14 +121,18 @@ jobs:
       - name: internal/nodeshells and internal/drains
         working-directory: services/k8s-service-go
         run: go test -race ./internal/nodeshells/ ./internal/drains/
+      # the alert engine's evaluations, store limit and breakers; its database tests skip here
+      - name: internal/alertengine
+        working-directory: services/k8s-service-go
+        run: go test -race ./internal/alertengine/
       # -short leaves out the three tests that measure a pod row's heap bytes over 50 000 to 100 000 rows
       # (TestPodRowMemory*), which the go job runs: under -race the runtime turns its tiny allocator off.
       - name: internal/k8s and internal/flight
         working-directory: services/k8s-service-go
         run: go test -race -short -timeout 20m ./internal/k8s/ ./internal/flight/
-      - name: services/pkg/audit
+      - name: services/pkg/audit and services/pkg/githubapp
         working-directory: services/pkg
-        run: go test -race ./audit/
+        run: go test -race ./audit/ ./githubapp/
 
   # Every Go test that needs PostgreSQL, found rather than listed (scripts/postgres-tests.sh):
   # each package whose tests read DBMIGRATE_TEST_DATABASE_URL runs whole against this server —

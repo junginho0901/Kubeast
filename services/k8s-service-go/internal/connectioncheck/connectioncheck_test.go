@@ -79,7 +79,7 @@ func TestSARQuestionsAreTheDocsChecks(t *testing.T) {
 	if len(lines) < 4 {
 		t.Fatalf("only %d can-i lines found in the docs", len(lines))
 	}
-	qs := Questions(true)
+	qs := Questions(true, true)
 	for _, m := range lines {
 		verb, resource, sub, user, groups, want := m[1], m[2], m[3], m[4], m[5], m[6] == "yes"
 		if strings.HasPrefix(user, "kubeast:group-check:") {
@@ -126,7 +126,7 @@ func TestGroupsAreWhatTheTransportSends(t *testing.T) {
 }
 
 func TestAnswerRow(t *testing.T) {
-	qs := Questions(false)[:2]
+	qs := Questions(false, false)[:2]
 	if r := AnswerRow("x", "c", qs, []Answer{{Allowed: true}, {Allowed: false}}); r.State != Ok {
 		t.Errorf("expected answers: %+v", r)
 	}
@@ -303,5 +303,25 @@ func TestViewerProxyFixMeansWhatTheChartRenders(t *testing.T) {
 		if wantBinding.Subjects[i] != gotBinding.Subjects[i] {
 			t.Errorf("subject %d: chart %+v, fix %+v", i, wantBinding.Subjects[i], gotBinding.Subjects[i])
 		}
+	}
+}
+
+func TestAlertEngineRows(t *testing.T) {
+	qs := Questions(false, true)
+	q := qs[len(qs)-1]
+	if q.Row != "alert_engine" || q.Verb != "list" || q.Resource != "events" {
+		t.Fatalf("question %+v", q)
+	}
+	if user, groups := Subject(q.Role, "c"); user != "kubeast:alert-engine" || !slices.Equal(groups, []string{"kubeast:alert-engine"}) {
+		t.Errorf("subject %s %v", user, groups)
+	}
+	if r := AlertEngineProxyRow("monitoring", "prometheus:9090", false, ""); r.State != Missing || r.Fix == nil || !strings.Contains(r.Detail, "alertEngine: true") {
+		t.Errorf("refused: %+v", r)
+	}
+	if r := AlertEngineProxyRow("monitoring", "prometheus:9090", true, ""); r.State != Ok {
+		t.Errorf("allowed: %+v", r)
+	}
+	if r := AlertEngineProxyRow("monitoring", "prometheus:9090", false, "forbidden"); r.State != Unchecked || !strings.Contains(r.Verify, "--as=kubeast:alert-engine") {
+		t.Errorf("not asked: %+v", r)
 	}
 }

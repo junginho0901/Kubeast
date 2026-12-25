@@ -321,6 +321,48 @@ const rowBytesPerSample = 40
 // decodeSeriesCutGrowing is decodeSeriesCut telling grow, after each series and as the bytes of one come in, what is
 // held counts for; its error ends the read.
 func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
+	return decodeAnswerCut(r, keep, grow, nil)
+}
+
+// answerShape is what decodeAnswerCut saw of an answer beyond the series it gives: a rule's evaluation takes an answer
+// only when all of it says what a store says to an instant query.
+type answerShape struct {
+	resultType     string
+	listed         bool // "result" is a list
+	rows, elements int  // of the list: its objects, and the rest
+	unreadable     bool // a row or an element whose value cannot be read, or text after the answer
+	scalar         bool // the two elements are a time and a number
+}
+
+// instant says the answer is a vector, of no or some rows, or a scalar, each value of it read.
+func (s *answerShape) instant() bool {
+	switch {
+	case !s.listed || s.unreadable:
+		return false
+	case s.resultType == "vector":
+		return s.elements == 0
+	}
+	return s.resultType == "scalar" && s.rows == 0 && s.scalar
+}
+
+// instantValue says v is [time, value]: a number and the text of one.
+func instantValue(v []interface{}) bool {
+	if len(v) != 2 {
+		return false
+	}
+	if _, ok := v[0].(float64); !ok {
+		return false
+	}
+	text, ok := v[1].(string)
+	if !ok {
+		return false
+	}
+	_, err := strconv.ParseFloat(text, 64)
+	return err == nil
+}
+
+// decodeAnswerCut is decodeSeriesCutGrowing also filling shape, when it is not nil.
+func decodeAnswerCut(r io.Reader, keep int, grow func(int) error, shape *answerShape) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
 	src := &answerReader{r: r, left: maxAnswerBytes, rowFrom: -1}
 	samples = SamplesUnknown
 	fail := func(err error) error {
@@ -387,9 +429,11 @@ func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept [
 				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
 		case "isPartial":
-			if err = dec.Decode(&partial); err != nil {
+			var p bool
+			if err = dec.Decode(&p); err != nil {
 				return nil, 0, SamplesUnknown, nil, fail(err)
 			}
+			partial = partial || p
 		case "data":
 			if err = expectDelim(dec, '{'); err != nil {
 				return nil, 0, SamplesUnknown, nil, fail(err)
@@ -412,7 +456,7 @@ func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept [
 						samples = *st.Samples.Total
 					}
 				case "result":
-					err = readResult(dec, src, &row, &scalar, add)
+					err = readResult(dec, src, &row, &scalar, shape, add)
 				default:
 					var skip json.RawMessage
 					err = dec.Decode(&skip)
@@ -452,6 +496,12 @@ func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept [
 			return nil, 0, SamplesUnknown, nil, err
 		}
 	}
+	if shape != nil {
+		shape.resultType, shape.elements, shape.scalar = resultType, len(scalar), instantValue(scalar)
+		if _, e := dec.Token(); e != io.EOF {
+			shape.unreadable = true
+		}
+	}
 	more = total - len(held)
 	if more == 0 {
 		sort.Slice(held, func(i, j int) bool { return held[i].idx < held[j].idx })
@@ -474,7 +524,7 @@ func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept [
 const promPartialWarning = "the metrics store answered with part of the data (isPartial): not all of its storage nodes answered, so values may be too low or series missing"
 
 // readResult reads the "result" array: an object is a series (add), anything else a part of a scalar or string answer.
-func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]interface{}, add func(PrometheusInstantSeries) error) error {
+func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]interface{}, shape *answerShape, add func(PrometheusInstantSeries) error) error {
 	tok, err := dec.Token()
 	if err != nil {
 		return err
@@ -484,6 +534,9 @@ func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]
 	}
 	if d, ok := tok.(json.Delim); !ok || d != '[' {
 		return fmt.Errorf("the result is not a list")
+	}
+	if shape != nil {
+		shape.listed = true
 	}
 	for dec.More() {
 		var e rawElem
@@ -502,6 +555,12 @@ func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]
 			if err != nil {
 				return err
 			}
+			if shape != nil {
+				shape.rows++
+				if !isJSONNull(row.Histogram) || !isJSONNull(row.Histograms) || row.Values.set || !instantValue(row.Value) {
+					shape.unreadable = true
+				}
+			}
 			if err := add(s); err != nil {
 				return err
 			}
@@ -510,6 +569,10 @@ func readResult(dec *json.Decoder, src *answerReader, row *streamRow, scalar *[]
 		var x interface{}
 		if err := json.Unmarshal(e, &x); err != nil {
 			return err
+		}
+		// a scalar or a string is [time, value]: a list of numbers is not read on into memory
+		if len(*scalar) == 2 {
+			return fmt.Errorf("the result holds more than the 2 elements of [time, value]")
 		}
 		*scalar = append(*scalar, x)
 	}

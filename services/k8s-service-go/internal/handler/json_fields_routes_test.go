@@ -36,6 +36,14 @@ var knownBodies = map[string]string{
 	"POST /api/v1/resources/yaml/preview":                              `{"resource_type":"deployments","namespace":"shop","name":"probe","resource_name":"probe","yaml":"spec:\n  replicas: 0\n","opened":{"head":0,"tail":0,"lines":[]}}`,
 	"POST /api/v1/resources/yaml/create":                               `{"namespace":"shop","yaml":"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: fresh\n"}`,
 	"POST /api/v1/alertstore/silences":                                 `{"matchers":[{"name":"alertname","value":"X","isRegex":false,"isEqual":true}],"durationMinutes":60,"comment":"deploy"}`,
+	"POST /api/v1/alertengine/rules":                                   `{"cluster_ids":["default"],"kind":"metric","name":"r","store_name":"","expr":"up == 0","for_s":0,"keep_firing_for_s":0,"interval_s":60,"labels":{},"annotations":{},"severity":"","no_data_state":"ok","error_state":"error","enabled":true}`,
+	"POST /api/v1/alertengine/rules/preview":                           `{"cluster_id":"default","name":"r","expr":"up == 0"}`,
+	"PUT /api/v1/alertengine/rules/{id}":                               `{"cluster_id":"default","version":1,"name":"r","expr":"up == 0"}`,
+	"PUT /api/v1/alertengine/rules/{id}/enabled":                       `{"enabled":false,"version":1}`,
+	"POST /api/v1/alertengine/silences":                                `{"cluster_id":"default","matchers":[{"name":"alertname","value":"X","isRegex":false,"isEqual":true}],"duration_minutes":60,"comment":"deploy"}`,
+	"POST /api/v1/alertengine/contact-points":                          `{"name":"n","kind":"slack","secret_name":"s","settings":{},"all_clusters":true,"clusters":[]}`,
+	"PUT /api/v1/alertengine/contact-points/{id}":                      `{"name":"n","kind":"slack","secret_name":"s","settings":{},"all_clusters":true,"clusters":[],"version":1}`,
+	"PUT /api/v1/alertengine/policy":                                   `{"tree":{"contact_point":"c"},"version":0}`,
 	"POST /api/v1/helm/releases/{namespace}/{name}/diff":               `{"from":1,"to":2,"section":"manifest"}`,
 	"POST /api/v1/helm/releases/{namespace}/{name}/rollback":           `{"revision":1,"dryRun":true}`,
 	"PUT /api/v1/helm/releases/{namespace}/{name}/values":              `{"values":"replicas: 1\n","dryRun":true}`,
@@ -111,6 +119,7 @@ func fieldsRig(t *testing.T) (*argoRig, *auth.TokenPayload) {
 		g.Use(h.ClusterMiddleware)
 		g.Use(h.NamespaceScopeMiddleware)
 		routes.Register(g, h, ws.NewMultiplexer(nil))
+		routes.RegisterAlertEngine(g, h)
 	})
 	rig.router = r
 	return rig, &rig.payload
