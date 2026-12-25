@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The query tools shrink a list before it reaches the model (k8s_jq_query, k8s_tabular_query, k8s_count) and
 // k8s_diff previews a manifest with a server dry run — nothing applied, offered only to users who may write.
@@ -18,7 +19,7 @@ const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'ap
 const stamp = () => Date.now().toString(36)
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-query-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string, allowFail = false) => {

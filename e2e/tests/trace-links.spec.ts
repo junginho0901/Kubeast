@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { kitOn } from './kit-flag'
+import { runKind } from './kind-names'
 
 // Trace links (features.tracing) against scripts/kind-logsearch.sh + scripts/kind-tracing.sh: Loki and Jaeger in
 // the second cluster. A Job there sends a span to Jaeger and an OTLP log with the same trace ID to Loki (the
@@ -25,7 +26,7 @@ type Line = { pod: string; line: string; service?: string; traceId?: string }
 
 function storeKubectl(args: string): string {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-trace-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
   return execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
 

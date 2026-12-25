@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The Resource Graph's boxes say what the lists say: a pod's Status and colour as the Pods list (`/pods/page`, its
 // `status` and its `health` filter), a workload's summary status as its list, drawn as the lists draw it. With
@@ -21,7 +22,7 @@ const WORKLOAD_HEALTH: Record<string, string> = {
 }
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-graph-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 

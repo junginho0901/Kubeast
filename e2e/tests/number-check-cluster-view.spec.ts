@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of Cluster View on cluster `self`: the map's legend adds up to the cluster's pods; with a namespace
 // chosen each node's cell, box badge and the Unscheduled box are the pods kubectl lists on that node, in the colours
@@ -36,7 +37,7 @@ const FIXTURE = [
 const KNOWN = { ok: 3, warn: 2, error: 1 }
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-numcv-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string, input?: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()

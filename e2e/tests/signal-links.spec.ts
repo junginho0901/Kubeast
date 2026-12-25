@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The dashboards module's signal links on a click path: a logs panel's line → its trace in Kubeast's trace view → a
 // span → that span's logs in Explore → the line's Pod drawer. A Job of the run sends one span to the trace store and
@@ -17,7 +18,7 @@ const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 const CLUSTER = process.env.E2E_SIGNAL_LINKS_CLUSTER || 'default'
 // the value of the cluster attribute the cluster's spans and streams carry in the stores
 const STORE_LABEL = process.env.E2E_SIGNAL_LINKS_LABEL || 'kubeast-b'
-const TEMPO_OTLP = process.env.E2E_SIGNAL_LINKS_TEMPO_OTLP || 'http://kubeast-b-control-plane:31318/v1/traces'
+const TEMPO_OTLP = process.env.E2E_SIGNAL_LINKS_TEMPO_OTLP || `http://${runKind('kubeast-b')}-control-plane:31318/v1/traces`
 const LOKI_OTLP = process.env.E2E_SIGNAL_LINKS_LOKI_OTLP || 'http://loki.loki.svc:3100/otlp/v1/logs'
 const NS = 'default'
 const SERVICE = 'e2e-links-svc'

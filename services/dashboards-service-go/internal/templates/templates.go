@@ -2,7 +2,7 @@
 // is a file under files/ that this project wrote itself: the queries use the standard names of kube-state-metrics, the
 // kubelet's container metrics, node_exporter and Tempo's span metrics, and no dashboard of another project was copied.
 // A template names the metrics its panels read (Requires, taken from the queries), so a screen can tell whether a
-// cluster has the data the template draws.
+// cluster has the data the template draws. A metric a working setup can lack is listed in the file as optional.
 package templates
 
 import (
@@ -32,13 +32,16 @@ type Template struct {
 	Tags        []string `json:"tags"`
 	// Variant names the group of templates that draw the same thing from differently named metrics (the Tempo and the
 	// OpenTelemetry Collector span metrics); the gallery shows the one of the group whose metrics the cluster has.
-	Variant   string          `json:"variant,omitempty"`
-	Requires  []string        `json:"requires"`
+	Variant  string   `json:"variant,omitempty"`
+	Requires []string `json:"requires"`
+	// Optional is metrics the panels read that are not in Requires: a working setup can have no series of them.
+	Optional  []string        `json:"optional,omitempty"`
 	Panels    int             `json:"panels"`
 	Dashboard model.Dashboard `json:"dashboard"`
 }
 
-// All is the templates sorted by ID. It reads the embedded files on every call and panics on a file that is not a valid
+// All is the templates sorted by ID, those tagged aws after the others: an install that reads no AWS sees first what
+// it can use. It reads the embedded files on every call and panics on a file that is not a valid
 // template, which the package's test rules out.
 func All() []Template {
 	entries, err := fs.ReadDir(files, "files")
@@ -55,11 +58,16 @@ func All() []Template {
 		if err := json.Unmarshal(raw, &t); err != nil {
 			panic(fmt.Sprintf("templates/%s: %v", e.Name(), err))
 		}
-		t.Requires = RequiredMetrics(&t.Dashboard)
+		t.Requires = slices.DeleteFunc(RequiredMetrics(&t.Dashboard), func(n string) bool { return slices.Contains(t.Optional, n) })
 		t.Panels = len(t.Dashboard.Spec.Panels)
 		out = append(out, t)
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	sort.Slice(out, func(i, j int) bool {
+		if a, b := slices.Contains(out[i].Tags, "aws"), slices.Contains(out[j].Tags, "aws"); a != b {
+			return b
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 

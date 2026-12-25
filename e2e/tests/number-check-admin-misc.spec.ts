@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
 import { leaveOutUnlessKit } from './kit-flag'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of four of Kubeast's own screens against the API and the database:
 // - Audit logs: a user of this run writes its own audit rows (every audit read is one); paging to the end while
@@ -38,9 +39,9 @@ type AuditAnswer = { total: number; items: Entry[]; as_of?: number; export_limit
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-admin-misc-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const psql = (sql: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
   const res = await request.post('/api/v1/auth/login', { data: { email, password } })
@@ -324,7 +325,7 @@ test.describe('number check: audit logs, session recordings, clusters, AI chat',
       return detail ? `${word}: ${detail}` : word
     }
     // the cluster self is: what kubectl version reads of it
-    const selfVersion = JSON.parse(execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', 'kind-kubeast', 'version', '-o', 'json'], { encoding: 'utf8' })).serverVersion.gitVersion as string
+    const selfVersion = JSON.parse(execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', `kind-${runKind('kubeast')}`, 'version', '-o', 'json'], { encoding: 'utf8' })).serverVersion.gitVersion as string
     await page.goto(CLUSTERS.path)
     // a cluster's row: the one holding its Access button
     const row = (id: string) => page.getByTestId('clusters-table').locator('tbody tr').filter({ has: page.getByTestId(`access-cluster-${id}`) })

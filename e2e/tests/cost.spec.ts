@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Cost (OpenCost): /api/v1/cluster/cost and the Cost page read OpenCost's allocation through the
 // API server proxy. The second kind cluster (`default`) runs OpenCost (deploy/kind/second-cluster.yaml);
@@ -55,7 +56,7 @@ async function createUser(request: APIRequestContext, admin: string, email: stri
 
 // OpenCost's own answer on the second cluster, through its API server, to compare with Kubeast's.
 function openCostRaw(query: string): Record<string, { totalCost: number }> {
-  const kubeconfig = execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-cost-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

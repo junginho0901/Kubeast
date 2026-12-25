@@ -6,6 +6,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The Alerts inbox (features.alertInvestigation on in the dev values): every alert the webhook gets, one row per alert
 // (cluster + fingerprint + startsAt), firing or resolved, for whoever reads the cluster as a whole. The alerts here
@@ -22,14 +23,14 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 function kubectlFor(kindName: string) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-inbox-'))
   const kcPath = path.join(dir, 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' }), { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
 }
 
 // the second cluster's Alertmanager, asked from its node (the laptop does not reach the kind network)
 function am(method: 'GET' | 'POST' | 'DELETE', urlPath: string, body?: unknown): string {
   const data = body === undefined ? '' : `-H 'Content-Type: application/json' --data-binary @-`
-  return execSync(`docker exec -i kubeast-b-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${urlPath}'`, {
+  return execSync(`docker exec -i ${runKind('kubeast-b')}-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${urlPath}'`, {
     encoding: 'utf8', input: body === undefined ? undefined : JSON.stringify(body), stdio: ['pipe', 'pipe', 'pipe'],
   })
 }

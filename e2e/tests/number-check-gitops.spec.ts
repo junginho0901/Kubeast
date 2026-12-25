@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The GitOps screens' numbers are the cluster's, on test2: Argo CD Applications, Flux objects and Argo Rollouts. No
 // controller runs there: small CRDs of the real group, version and plural (labelled as this test's) and objects whose
@@ -23,7 +24,7 @@ const NS_B = 'e2e-gitops-num-b'
 type Obj = any
 
 // a stopped test2 leaves this empty and the tests skip, instead of the whole run failing to load this file
-const kc = (() => { try { return execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
+const kc = (() => { try { return execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-gitops-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

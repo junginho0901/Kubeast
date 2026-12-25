@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // SSE migration 회귀 — Pod Logs + Helm Watch 가 WebSocket 에서 SSE 로 전환
 // 후에도 정상 동작 + 사용자가 본 "여러 logs 왔다갔다 stuck" 회귀 방지.
@@ -11,7 +12,7 @@ import { test, expect, Page } from '@playwright/test'
 // opens on `default` (the second kind cluster, kubeast-b).
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-sse-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

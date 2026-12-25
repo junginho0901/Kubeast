@@ -6,6 +6,7 @@ import {
   restartsSince, rolledOut, show, sleep, stopFor, stopPod, undoPending, watchListSockets, wsSubscriptions, type Answer, type Forward, type FreezeTarget,
 } from './shared'
 import { SESSION_COOKIE } from '../tests/session-token'
+import { runKind } from '../tests/kind-names'
 
 // PR #858 (drain progress in the database): node_drains holds each drain's progress, its owner (the server running
 // it) refreshes a heartbeat every 5 s, and an open row whose heartbeat is 20 s old reads as interrupted on any replica
@@ -29,7 +30,7 @@ import { SESSION_COOKIE } from '../tests/session-token'
 // would lose the dev database); Q-52 skips without a PostgreSQL to freeze.
 
 const DRAIN_CLUSTER = process.env.E2E_FAULT_DRAIN_CLUSTER || 'test2'
-const DRAIN_KIND = process.env.E2E_FAULT_DRAIN_KIND || 'test2'
+const DRAIN_KIND = runKind(process.env.E2E_FAULT_DRAIN_KIND || 'test2')
 const INTERRUPTED_WITHIN_MS = 30_000 // step 3 test 5 / step 4 F-7; the PR's own number is 20 s stale + 1 s poll
 const K8S = 'k8s-service'
 const remote = kindKubectl(DRAIN_KIND)

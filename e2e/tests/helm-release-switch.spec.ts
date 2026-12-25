@@ -5,6 +5,7 @@ import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 
 import { test, expect } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // A Helm release's page moved to another release in the page (a drawer's Helm badge, back, forward) is that release's:
 // it opens on Overview, with none of the first release's Values edit or Uninstall window — whose Preview or Uninstall
@@ -18,7 +19,7 @@ const RELEASES = ['first', 'second'] as const
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8')).helmReleaseDetail
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-helmswitch-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 

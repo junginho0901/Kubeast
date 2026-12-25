@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A role holding ai.tool.* does no more through the AI than on its screens, however much the cluster binds its group:
 // each call asks what the route behind the same screen asks. What is held is the route's own answer next to the tool's,
@@ -18,7 +19,7 @@ const MCP = '/api/v1/ai/mcp'
 const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-aiparity-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const tryKubectl = (args: string) => {
   try {

@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { SESSION_COOKIE, sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A terminal, a followed log and a live list are authenticated once, when they open. They end when the session behind
 // them stops standing (services/pkg/auth LiveSessions), within one check of 30 seconds and one cached answer, and say
@@ -30,7 +31,7 @@ function tr(key: string): string {
   return value
 }
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-open-conn-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

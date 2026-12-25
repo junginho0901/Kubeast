@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // GET /api/v1/clusters/target-rbac answers the RBAC the chart rendered for a cluster Kubeast does not run in, and it is
 // what scripts/render-target-rbac.sh renders from the dev values, document for document, for the namespace Kubeast is
@@ -48,7 +49,7 @@ function documents(text: string): string[] {
 function secondClusterKubeconfig(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-target-rbac-'))
   const file = path.join(dir, 'kubeconfig')
-  fs.writeFileSync(file, execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast-b'], { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(file, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast-b')], { encoding: 'utf8' }), { mode: 0o600 })
   return file
 }
 

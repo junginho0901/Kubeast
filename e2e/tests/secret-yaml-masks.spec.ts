@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A Secret's editor without resource.secret.reveal reads its values as a mask. What the YAML window's save sends for them
 // stands for the values: they stay in the cluster, on the screen's save and on the API's, and the edit around them goes
@@ -25,7 +26,7 @@ const OTHER = `fake-other-value-${run}`
 const b64 = (s: string) => Buffer.from(s).toString('base64')
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-secmask-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const tryKubectl = (args: string) => {

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { getRoutes } from './get-routes'
+import { runKind } from './kind-names'
 
 // Every GET route, called by an admin, leaves the cluster's objects, the database's row counts and the audit log's writes as they were.
 
@@ -15,9 +16,9 @@ const UA = 'kubeast-e2e-get-routes'
 const NS = `e2e-getroutes-${Date.now().toString(36)}`
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-getroutes-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string[], input?: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024 }).trim()
 const tryKubectl = (args: string[]) => {
   try {
     return kubectl(args)

@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Pod drawer → container card → "Adjust resources": the dialog is prefilled with the container's requests, a new
 // CPU request goes to that one pod through the resize subresource (no restart, template unchanged, audited as
@@ -18,7 +19,7 @@ const NS = `e2e-podresize-${stamp}`
 const READER = `e2e-podresize-reader-${stamp}@example.com`
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-podresize-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

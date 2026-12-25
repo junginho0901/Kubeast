@@ -28,6 +28,7 @@ import {
   type Ctx,
   type Verify,
 } from './ui'
+import { runKind } from '../../tests/kind-names'
 
 export type Driver = {
   /** catalogue id: service:METHOD:path */
@@ -594,7 +595,7 @@ const kindClusters = () => {
 const needExtraKind = () => (kindClusters().includes(EXTRA_KIND) ? null : `kind cluster ${EXTRA_KIND} not found (E2E_ACTIONS_EXTRA_KIND)`)
 let registeredExtra = false
 def('cluster-register', 'auth-service:POST:/api/v1/clusters', 'admin/clusters', async (page) => {
-  const kc = execFileSync('kind', ['get', 'kubeconfig', '--name', EXTRA_KIND, '--internal'], { encoding: 'utf8' })
+  const kc = execFileSync('kind', ['get', 'kubeconfig', '--name', runKind(EXTRA_KIND), '--internal'], { encoding: 'utf8' })
   await clickButton(page, /register cluster|클러스터 등록/i)
   const d = dialog(page)
   await d.waitFor({ state: 'visible', timeout: 10000 })

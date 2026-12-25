@@ -8,6 +8,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { leaveOutUnlessKit } from './kit-flag'
 
 import { everyPage, pagesOf as listPages } from './drawer-pages'
+import { runKind } from './kind-names'
 
 // No row of a drawer list is out of reach: on self, lists longer than the caps the drawers had (50 rows, 20 nodes) are
 // read page by page and every row compared with the cluster — a Role's RoleBindings and events, a ClusterRole's
@@ -47,7 +48,7 @@ type Table = Record<string, Record<string, string>>
 function selfCluster(): { k: Kubectl; table: (apiPath: string) => Promise<Table> } | null {
   let kc: string
   try {
-    kc = execSync(`kind get kubeconfig --name ${KIND_CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execSync(`kind get kubeconfig --name ${runKind(KIND_CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }

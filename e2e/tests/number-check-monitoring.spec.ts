@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { readEveryPage } from './list-pages'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of the node usage numbers (Monitoring's Nodes tab, the dashboard's top nodes): each node's CPU,
 // memory and their percents are what `kubectl top nodes` prints from the same metrics — CPU rounded up to a
@@ -66,7 +67,7 @@ type NodeRow = { name: string; cpu: string; memory: string; cpu_percent?: string
 type TopRow = { name: string; cpu: string; cpu_percent: string; memory: string; memory_percent: string }
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-nummon-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string, input?: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()

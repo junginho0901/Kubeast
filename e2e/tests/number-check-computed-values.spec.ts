@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Screens that worked a value out for themselves, on cluster `self` in a namespace of this run's: a crashing pod in the
 // dashboard's Pods window and the Namespace window says what kubectl prints and the floating chat is told the same word, a
@@ -15,7 +16,7 @@ import { test, expect, type Page } from '@playwright/test'
 const NS = 'e2e-computed-values'
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-computed-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

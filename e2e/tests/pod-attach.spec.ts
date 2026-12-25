@@ -6,6 +6,7 @@ import os from 'node:os'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Attach to the program a container already runs. What must hold: a window that closes, a browser that goes away, a
 // connection that is cut or a server that is replaced leaves the program as it was (same process, same shell
@@ -29,7 +30,7 @@ const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 const DRAWER = 'div[class*="fixed"][class*="inset-y-0"][class*="right-0"]'
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-attach-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

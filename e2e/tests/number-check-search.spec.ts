@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of Advanced Search on cluster `default`: what it loads is each selected type's own list up to the
 // limit, as the cluster has it (core Events and events.k8s.io Events are two types of one Kind); a type that fails is
@@ -50,7 +51,7 @@ const FIXTURE = [
 ].join('\n---\n')
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-numsearch-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string, input?: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()

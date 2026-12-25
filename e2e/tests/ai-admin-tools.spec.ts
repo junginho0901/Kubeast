@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { waitUntilListed } from './number-check.cr-shared'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // gitops_status (a read tool: Argo CD Applications as the user) and the Admin-only audit_search,
 // nodes_stats_summary and nodes_log. Driven through the MCP endpoint as the admin and a temporary
@@ -19,7 +20,7 @@ const stamp = () => Date.now().toString(36)
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-tools5-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

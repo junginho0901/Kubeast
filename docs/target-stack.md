@@ -62,6 +62,7 @@ What the values file sets, and why:
 - Kubeast setting: turn on `features.prometheus.enabled`. The operator's `prometheus-operated` Service (port 9090) is found by label in any namespace, so nothing else needs setting. With more than one Prometheus in the cluster, `prometheus-operated` selects all of them: name the Service of the one to read in Admin → Clusters → Edit → Prometheus, "Service in the cluster", and use that Service in the next point.
 - Read users reach it through the API server proxy only when the Service Kubeast reads is in `auth.impersonation.viewerProxyServices`: `monitoring/prometheus-operated:9090` (see [Kubeast settings](#kubeast-settings)). Without it they get a 403.
 - Check: Admin → Clusters → Edit → Prometheus, "Check connection". Or `kubectl get --raw /api/v1/namespaces/monitoring/services/prometheus-operated:9090/proxy/-/healthy`.
+- Optional: AWS metrics through a CloudWatch exporter, [AWS metrics](aws-metrics.md).
 
 ## OpenCost
 

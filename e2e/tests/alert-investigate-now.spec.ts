@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser, type Locator, type Page, type Route } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // "Investigate now" in the alert window (ai-service POST /api/v1/alerts/inbox/{id}/investigate, permission
 // resource.alert.investigate, chart features.alertInvestigation.manual — on, and the dev values give the manual kind a
@@ -43,8 +44,8 @@ function nextUtcMidnight(): string {
 }
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-investigate-now-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8' }).trim()
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8' }).trim()
 const psql = (sql: string) => kubectl(['-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql])
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {

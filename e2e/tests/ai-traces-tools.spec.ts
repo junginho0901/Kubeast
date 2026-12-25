@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The AI's trace tools — traces_search, traces_get, traces_tags, traces_metrics, traces_compare — driven through
 // the MCP endpoint so the checks are exact, against the Tempo of scripts/kind-tracing.sh (one Tempo in the second
@@ -26,7 +27,7 @@ const GEN = 'ghcr.io/open-telemetry/opentelemetry-collector-contrib/telemetrygen
 
 function kubectlFor(kindName: string) {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-traces-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' }), { mode: 0o600 })
   return (args: string, input?: string) =>
     execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
@@ -90,7 +91,7 @@ test.describe('AI trace tools', () => {
     if (!features.traceStore?.clusters?.includes(CLUSTER)) return
     const gen = (name: string, args: string[]) => [
       `        - name: ${name}`, `          image: ${GEN}`, '          imagePullPolicy: IfNotPresent',
-      `          args: [traces, --otlp-endpoint, "kubeast-b-control-plane:31318", --otlp-http, --otlp-insecure, --service, "${svc}", ${args.map((a) => JSON.stringify(a)).join(', ')}]`,
+      `          args: [traces, --otlp-endpoint, "${runKind('kubeast-b')}-control-plane:31318", --otlp-http, --otlp-insecure, --service, "${svc}", ${args.map((a) => JSON.stringify(a)).join(', ')}]`,
     ]
     const yaml = [
       'apiVersion: batch/v1', 'kind: Job', `metadata: {name: ${job}, namespace: ${NS}}`, 'spec:', '  backoffLimit: 0', '  template:', '    spec:',
@@ -241,7 +242,7 @@ test.describe('AI trace tools', () => {
     }
     // the laptop does not reach the kind network: ask from the second cluster's node, the token in the environment
     const viaGrafana = (p: string, params: Record<string, string>) => JSON.parse(execSync(
-      `docker exec -e GRAFANA_TOKEN kubeast-b-control-plane sh -c 'curl -sf -G -H "Authorization: Bearer $GRAFANA_TOKEN" "$0" "$@"' http://127.0.0.1:31300/api/datasources/proxy/uid/tempo${p} ${Object.entries(params).map(([k, v]) => `--data-urlencode ${JSON.stringify(`${k}=${v}`)}`).join(' ')}`,
+      `docker exec -e GRAFANA_TOKEN ${runKind('kubeast-b')}-control-plane sh -c 'curl -sf -G -H "Authorization: Bearer $GRAFANA_TOKEN" "$0" "$@"' http://127.0.0.1:31300/api/datasources/proxy/uid/tempo${p} ${Object.entries(params).map(([k, v]) => `--data-urlencode ${JSON.stringify(`${k}=${v}`)}`).join(' ')}`,
       { encoding: 'utf8', env: { ...process.env, GRAFANA_TOKEN: token }, stdio: ['pipe', 'pipe', 'pipe'] },
     ))
     try {

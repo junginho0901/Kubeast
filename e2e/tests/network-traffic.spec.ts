@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { skipUnlessKit } from './kit-flag'
+import { runKind } from './kind-names'
 
 // The Resource Graph's traffic lines on the Cilium kind cluster that scripts/kind-cilium.sh up registers
 // (kubeast-cilium: the traffic of deploy/kind/cilium-demo.yaml — client reaches web on port 80, stranger is dropped
@@ -22,7 +23,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 
 function ciliumKubectl(): ((args: string) => string) | null {
   try {
-    const kubeconfig = execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-traffic-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

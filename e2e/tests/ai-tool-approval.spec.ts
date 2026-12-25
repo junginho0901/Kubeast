@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 import { sessionToken } from './session-token'
 import { kitOn } from './kit-flag'
 import { CLUSTER as DASH_CLUSTER, bearer, createDashboard, dashboardOf, listByTitle, moduleOff, readDashboard, removeDashboard, stamp } from './dashboards-ui-support'
+import { runKind } from './kind-names'
 
 // H2: a write tool the model picks is never executed straight away. The chat
 // shows an approval card; nothing changes until the user approves, and a
@@ -48,7 +49,7 @@ async function deleteConversations(request: APIRequestContext, headers: Record<s
 function approvalRows(kubeconfig: string, ids: string[]): number {
   for (const id of ids) expect(id, 'a conversation id').toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
   const sql = `SELECT count(*) FROM tool_approvals WHERE session_id = ANY('{${ids.join(',')}}')`
-  const out = execFileSync('kubectl', ['--kubeconfig', kubeconfig, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
+  const out = execFileSync('kubectl', ['--kubeconfig', kubeconfig, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
   expect(out, 'a row count').toMatch(/^\d+$/)
   return Number(out)
 }
@@ -75,11 +76,11 @@ test.describe('AI write tools need approval (H2)', () => {
     // A deployment to scale. The console API only patches existing objects, so
     // the fixture is created with kubectl against the kind cluster (the same
     // prerequisite scripts/add-kind-cluster.sh has).
-    const kubeconfig = execSync('kind get kubeconfig --name test2', { encoding: 'utf8' })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('test2')}`, { encoding: 'utf8' })
     const kcPath = path.join(os.tmpdir(), 'e2e-test2-kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig)
     const dbKcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-tool-approval-')), 'kubeconfig')
-    fs.writeFileSync(dbKcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(dbKcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
     const manifest =
       'apiVersion: v1\nkind: Namespace\nmetadata:\n  name: f3approve\n---\n' +
       'apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: pause\n  namespace: f3approve\nspec:\n  replicas: 1\n  selector:\n    matchLabels:\n      app: pause\n  template:\n    metadata:\n      labels:\n        app: pause\n    spec:\n      containers:\n        - name: pause\n          image: registry.k8s.io/pause:3.10\n'

@@ -6,6 +6,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The AI tool resource_graph with include ["calls"] through the MCP endpoint, so the checks are exact, against the
 // service graph metrics Tempo's metrics-generator writes into the second cluster's Prometheus (scripts/kind-tracing.sh
@@ -20,7 +21,7 @@ const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 const PW = 'E2e-callgraph-pass1!'
 const SECOND = 'default'
-const NODE = 'kubeast-b-control-plane'
+const NODE = `${runKind('kubeast-b')}-control-plane`
 const MCP = '/api/v1/ai/mcp'
 const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
@@ -46,7 +47,7 @@ type Sample = { metric: Record<string, string>; value: [number, string] }
 
 function kubectlFor(kindName: string): ((args: string, input?: string) => string) | null {
   try {
-    const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-callgraph-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (args: string, input?: string) =>

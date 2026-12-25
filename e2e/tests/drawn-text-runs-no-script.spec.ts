@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Text the console did not write, drawn where people read it, runs none of the script it holds: an AI answer while it
 // comes and once saved (AI Chat and the floating chat) with its tool result, an alert's annotations and links with its
@@ -99,9 +100,9 @@ let kubeconfig = ''
 function kubectl(args: string[], input?: string): string {
   if (!kubeconfig) {
     kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-no-script-')), 'kubeconfig')
-    fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
   }
-  return execFileSync('kubectl', ['--kubeconfig', kubeconfig, '--context', 'kind-kubeast', ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+  return execFileSync('kubectl', ['--kubeconfig', kubeconfig, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
 const psql = (statement: string) => kubectl(['-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', statement])
 const sql = (value: string) => `$e2e$${value}$e2e$`

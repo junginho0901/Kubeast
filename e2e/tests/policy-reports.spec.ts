@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Policy reports (wgpolicyk8s.io): /api/v1/cluster/policyreports/* and Security → Policy Reports read what
 // Kyverno wrote on the second kind cluster (`default`: Kyverno 1.20 with two Audit policies, see
@@ -23,7 +24,7 @@ type Row = { namespace: string; kind: string; name: string; policy: string; rule
 type Results = { total: number; truncated: boolean; rows: Row[] }
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-polrep-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

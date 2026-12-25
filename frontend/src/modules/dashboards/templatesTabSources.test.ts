@@ -22,10 +22,10 @@ vi.mock('./api', () => ({
 }))
 vi.mock('./templates', async (importActual) => {
   const actual = await importActual<typeof import('./templates')>()
-  const tpl = (id: string, variant: string | undefined, requires: string[]) => ({ id, title: id, description: '', tags: [], variant, requires, panels: 1, dashboard: {} })
+  const tpl = (id: string, variant: string | undefined, requires: string[], optional?: string[]) => ({ id, title: id, description: '', tags: [], variant, requires, optional, panels: 1, dashboard: {} })
   return {
     ...actual,
-    templatesApi: { list: async () => ({ items: [tpl('tempo', 'svc', ['t1']), tpl('otel', 'svc', ['o1']), tpl('nodes', undefined, ['n1'])], tag_prefix: 'template:' }) },
+    templatesApi: { list: async () => ({ items: [tpl('tempo', 'svc', ['t1']), tpl('otel', 'svc', ['o1']), tpl('nodes', undefined, ['n1'], ['n2'])], tag_prefix: 'template:' }) },
   }
 })
 
@@ -69,8 +69,26 @@ describe('the Templates tab and the install sources', () => {
     state.names = ['t1', 'n1']
     const m = await draw()
     expect(state.labels).toHaveBeenCalledTimes(1)
+    expect(state.labels.mock.calls[0].slice(0, 2)).toEqual(['c1', { label: '__name__', selector: '{__name__=~"n1|n2|o1|t1"}' }])
     expect(m.find('templates-no-prometheus')).toBeNull()
     expect(cards(m)).toEqual(['tempo', 'nodes'])
+  })
+
+  it('keeps a card with only an optional metric missing usable and names it, and says nothing of it when seen or when the list is cut', async () => {
+    const nodes = () => mounted!.findAll((n) => n.attributes['data-template'] === 'nodes')[0]
+    const notSeen = () => mounted!.findAll((n) => n.attributes['data-testid'] === 'template-not-seen')
+    state.names = ['n1']
+    await draw()
+    expect(nodes().attributes['data-state']).toBe('have')
+    expect(notSeen()).toHaveLength(1)
+    await mounted?.unmount()
+    state.names = ['n1', 'n2']
+    await draw()
+    expect(notSeen()).toHaveLength(0)
+    await mounted?.unmount()
+    state.labels.mockImplementation(async () => ({ available: true, values: ['n1'], truncated: true }))
+    await draw()
+    expect(notSeen()).toHaveLength(0)
   })
 
   it('shows the variant whose metrics the cluster has, both when neither has them, and marks the card an address names', async () => {

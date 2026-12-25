@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of the Alerts screen against the webhook, the inbox API and the database:
 // - one webhook message of 101 alerts (severity info, kept and not investigated) is 101 inbox rows: the webhook's
@@ -39,14 +40,14 @@ const repeats = (ids: string[]) => ids.filter((id, i) => ids.indexOf(id) !== i)
 const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-alert-inbox-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8' }).trim()
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8' }).trim()
 const psql = (sql: string) => kubectl(['-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql])
 
 // the second cluster's Alertmanager, asked from its node (the laptop does not reach the kind network)
 function am(method: 'GET' | 'POST' | 'DELETE', urlPath: string, body?: unknown): string {
   const data = body === undefined ? '' : `-H 'Content-Type: application/json' --data-binary @-`
-  return execSync(`docker exec -i kubeast-b-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${urlPath}'`, {
+  return execSync(`docker exec -i ${runKind('kubeast-b')}-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${urlPath}'`, {
     encoding: 'utf8', input: body === undefined ? undefined : JSON.stringify(body), stdio: ['pipe', 'pipe', 'pipe'],
   })
 }

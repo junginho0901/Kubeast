@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { SESSION_COOKIE, sessionToken } from './session-token'
 import { skipUnlessKit } from './kit-flag'
+import { runKind } from './kind-names'
 
 // OpenID Connect sign-in against a mock provider (e2e/scripts/oidc-mock.sh up).
 // The provider is reached as host.docker.internal:8080 by both auth-service
@@ -68,8 +69,8 @@ function kindPsql(): KindPsql | null {
   try {
     dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-oidc-'))
     const kc = path.join(dir, 'kubeconfig')
-    fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8' }), { mode: 0o600 })
-    const run = (sql: string) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--',
+    fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8' }), { mode: 0o600 })
+    const run = (sql: string) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--',
       'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
     run('SELECT 1')
     return { run, close }

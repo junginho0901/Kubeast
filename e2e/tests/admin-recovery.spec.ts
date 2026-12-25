@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // `server reset-admin` gets an account back when its password is lost, it is locked or it lost the Admin role: run in
 // the auth-service pod, it sets the account to the DEFAULT_ADMIN_PASSWORD password (the dev admin's, which the suite
@@ -17,7 +18,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 function kubeastKubectl(): ((args: string[]) => string) | null {
   try {
     const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-recover-')), 'kubeconfig')
-    fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8' }), { mode: 0o600 })
     return (args) => execFileSync('kubectl', ['--kubeconfig', kc, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null

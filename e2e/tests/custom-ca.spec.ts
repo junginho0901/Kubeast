@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { kitOn, skipUnlessKit } from './kit-flag'
+import { runKind } from './kind-names'
 
 // customCAs against the kind setup of scripts/kind-private-ca.sh: an HTTPS front in the second cluster whose
 // certificate a throwaway CA signed, and Kubeast trusting that CA. k8s-service (Go) searches Loki through the
@@ -12,13 +13,13 @@ import { kitOn, skipUnlessKit } from './kit-flag'
 
 const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
-const FRONT = 'https://kubeast-b-control-plane:31443'
+const FRONT = `https://${runKind('kubeast-b')}-control-plane:31443`
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 function hasDevCA(): boolean {
   try {
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-customca-')), 'kubeconfig')
-    fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
     const values = execSync(`helm --kubeconfig ${kcPath} -n kubeast get values kubeast -o json`, { encoding: 'utf8' })
     return JSON.stringify(JSON.parse(values).customCAs ?? []).includes('kubeast-dev-ca')
   } catch (err) {

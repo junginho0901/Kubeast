@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { backToTemplate, freeName, fromTemplate, missingMetrics, shownTemplates, stateOf, templateIdsOf, usable, usedTemplateIds, type Template } from './templates'
+import { backToTemplate, freeName, fromTemplate, missingMetrics, missingOptional, namesSelector, shownTemplates, stateOf, templateIdsOf, usable, usedTemplateIds, type Template } from './templates'
 import type { Dashboard } from './model'
 
 const doc = (name: string, extra: Partial<Dashboard['metadata']> = {}): Dashboard => ({
@@ -83,5 +83,21 @@ describe('the variants of a template', () => {
     expect(shownTemplates(items, by(['b'])).map((t) => t.id)).toEqual(['b', 'c'])
     expect(shownTemplates(items, by([])).map((t) => t.id)).toEqual(['a', 'b', 'c'])
     expect(shownTemplates(items, by(['a', 'b'])).map((t) => t.id)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+describe('optional metrics and the read of names', () => {
+  const pod: Template = { ...tpl('pod', ['up', 'b_total']), optional: ['waiting'] }
+
+  it('never turns a template to no data, and are told when not seen', () => {
+    const names = new Set(['up', 'b_total'])
+    expect(stateOf(pod, names, new Set())).toBe('have')
+    expect(missingOptional(pod, names)).toEqual(['waiting'])
+    expect(missingOptional(pod, new Set(['waiting']))).toEqual([])
+    expect(missingOptional(tpl('a', ['up']), names)).toEqual([])
+  })
+  it('asks for every template\'s required and optional names, each once', () => {
+    expect(namesSelector([pod, tpl('a', ['up'])])).toBe('{__name__=~"b_total|up|waiting"}')
+    expect(namesSelector([])).toBe('')
   })
 })

@@ -1,0 +1,235 @@
+{
+  "id": "aws-nlb",
+  "title": "AWS Network Load Balancer",
+  "description": "Flows, bytes, target resets and target health of network load balancers, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+  "tags": [
+    "template",
+    "aws"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "aws-nlb",
+      "title": "AWS Network Load Balancer",
+      "description": "Flows, bytes, target resets and target health of network load balancers, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+      "tags": [
+        "template:aws-nlb"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "account",
+          "label": "Account",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_networkelb_processed_bytes_sum",
+            "label": "account_id"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "region",
+          "label": "Region",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_networkelb_processed_bytes_sum",
+            "label": "region"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "lb",
+          "label": "Load balancer",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_networkelb_processed_bytes_sum",
+            "label": "dimension_LoadBalancer"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        }
+      ],
+      "panels": {
+        "active-flows": {
+          "title": "Active flows",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_networkelb_active_flow_count_average{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "new-flows": {
+          "title": "New flows per 5 minutes",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_networkelb_new_flow_count_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "bytes": {
+          "title": "Bytes processed per 5 minutes",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_networkelb_processed_bytes_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "resets": {
+          "title": "Target resets per 5 minutes",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_networkelb_tcp_target_reset_count_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "healthy": {
+          "title": "Healthy targets (lowest)",
+          "description": "Each load balancer node sees its own count, so the value can spike for a moment. For a network load balancer alarm, AWS recommends the highest healthy count instead.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "min by (account_id, region, dimension_LoadBalancer, dimension_TargetGroup) (aws_networkelb_healthy_host_count_minimum{dimension_TargetGroup!=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_TargetGroup}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "unhealthy": {
+          "title": "Unhealthy targets (lowest)",
+          "description": "The count every load balancer node agrees on (the Minimum statistic, which AWS recommends for alarms). The _maximum series shows what only some nodes see. With externalTrafficPolicy: Local and instance targets, a node without a pod counts as unhealthy.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "min by (account_id, region, dimension_LoadBalancer, dimension_TargetGroup) (aws_networkelb_un_healthy_host_count_minimum{dimension_TargetGroup!=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_TargetGroup}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "active-flows",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "new-flows",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "bytes",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "resets",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "healthy",
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "unhealthy",
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}
