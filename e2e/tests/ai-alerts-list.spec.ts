@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The AI's alerts_list through the MCP endpoint, against the second cluster's Alertmanager
 // (deploy/kind/alertmanager.yaml, NodePort 31093, features.alertStore in the dev values: self = cluster="kubeast",
@@ -23,7 +24,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 // the second cluster's Alertmanager, asked from its node (the laptop does not reach the kind network)
 function am(method: 'GET' | 'POST' | 'DELETE', path: string, body?: unknown): string {
   const data = body === undefined ? '' : `-H 'Content-Type: application/json' --data-binary @-`
-  return execSync(`docker exec -i kubeast-b-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${path}'`, {
+  return execSync(`docker exec -i ${runKind('kubeast-b')}-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${path}'`, {
     encoding: 'utf8', input: body === undefined ? undefined : JSON.stringify(body), stdio: ['pipe', 'pipe', 'pipe'],
   })
 }
@@ -196,13 +197,13 @@ test.describe('AI alerts_list', () => {
     let token = ''
     try {
       const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-alerts-')), 'kubeconfig')
-      fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+      fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
       token = Buffer.from(execSync(`kubectl --kubeconfig ${kc} -n grafana get secret kubeast-reader -o jsonpath={.data.token}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }), 'base64').toString()
     } catch {
       test.skip(true, 'no Grafana in the second kind cluster — run scripts/kind-grafana.sh up')
     }
     const viaGrafana = (p: string) => execSync(
-      `docker exec -e GRAFANA_TOKEN kubeast-b-control-plane sh -c 'curl -sf -H "Authorization: Bearer $GRAFANA_TOKEN" "$0"' 'http://127.0.0.1:31300/api/datasources/proxy/uid/alertmanager${p}'`,
+      `docker exec -e GRAFANA_TOKEN ${runKind('kubeast-b')}-control-plane sh -c 'curl -sf -H "Authorization: Bearer $GRAFANA_TOKEN" "$0"' 'http://127.0.0.1:31300/api/datasources/proxy/uid/alertmanager${p}'`,
       { encoding: 'utf8', env: { ...process.env, GRAFANA_TOKEN: token }, stdio: ['pipe', 'pipe', 'pipe'] },
     )
     let proxied: { labels: Record<string, string>; status: { state: string } }[] = []

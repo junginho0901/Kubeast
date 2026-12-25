@@ -79,6 +79,8 @@ E2E_MODULES_ON=dashboards npx playwright test # also the screens of the named mo
 
 Specs and scripts that sign in through the API read the sign-in token from the session cookie of the answer's `Set-Cookie` header (`e2e/tests/session-token.ts`, `scripts/session-token.awk`): `POST /api/v1/auth/login` and `/refresh` give no token in their body. The cookie is named by `AUTH_COOKIE_NAME`, `kubeast.token` when unset, and is read as `__Host-<name>` or `<name>`. An API key's exchange (`POST /api/v1/auth/token`) still answers `access_token`.
 
+`E2E_KIND_CLUSTER` names the kind cluster of a run's own install, so that a run leaves the dev clusters alone. The default is `kubeast`, and with another name `E2E_BASE_URL` must be set too, and `KUBECONFIG` must hold that cluster's kubeconfig. The other kind clusters take their names from it: `kubeast-b` becomes `<name>-b`, `kubeast-cilium` becomes `<name>-cilium` and `test2` becomes `<name>-test2`. The names Kubeast registers them under (`self`, `default`, `test2`) stay. A spec passes a kind cluster's name to `kind`, a kubectl context or a node container through `runKind` (`e2e/tests/kind-names.ts`), and `e2e/scripts/check-assertions.mjs` fails on one written without it. The values files under `deploy/kind/` still name `kubeast-b` and `localhost:30080`, so such an install overrides them.
+
 After every project that depends on the sign-in (also when a test failed, also for one spec), `tests/refusals.teardown.ts` reads the logs of the k8s-service, k8s-service-stream, tool-server and ai-service pods since the run started, and a restarted container's run before, and fails with the lines when one says `cluster request with no person refused` (k8s-service) or `kubectl not run` (tool-server, for the kubectl run of a chat, MCP or alert investigation tool call; ai-service also logs a chat's as the tool's error): a read refused for want of a person may show only as a blank on screen. Pods replaced during the run (a rollout, the fault and rollout projects) are read only from their start. It reads the install's logs, not this run's alone: run nothing else on the dev install meanwhile.
 
 Each spec checks its prerequisites. If one is missing, the spec skips rather than failing and records the reason.
@@ -104,8 +106,6 @@ What a run has turned on is told to the specs from outside the product, by a fla
 The opt-in accessibility spec `e2e/guard/a11y.spec.ts` runs on `self` at 1440 × 900 in all eight colour mode values (Default, Dark, Light, High contrast, and Carrot and Broccoli with Light or Dark). It opens each sidebar screen, `/account` and the first drawer of every kind. It runs axe-core with the WCAG 2.2 A and AA tags (and `color-contrast-enhanced`, 7:1, in High contrast) and measures the target size of each control (24 × 24 CSS px, SC 2.5.8).
 
 Run `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`. Set `E2E_A11Y_WRITE=1` to write the baseline. Without a baseline the run only reports findings. With one, a finding absent from `e2e/guard/a11y-baseline.json` fails unless `e2e/guard/a11y-exempt.json` lists it with a reason.
-
-`E2E_KIND_CLUSTER` names another kind cluster (use it with `E2E_BASE_URL`), so a guard run on a cluster of its own leaves the dev one alone; the default is `kubeast`.
 
 `e2e/actions/` is an opt-in action suite. It runs 94 UI actions against the second cluster and checks them with `kubectl`, which takes about 12 minutes.
 

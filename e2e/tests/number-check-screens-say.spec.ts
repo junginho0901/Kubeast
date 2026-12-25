@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // What the screens know, said as it is, on cluster self: a pod being deleted reads Terminating in every drawer's pod
 // table (its command ignores SIGTERM under a long grace period, so it stays that way), a crashing pod's Status tile is
@@ -27,7 +28,7 @@ const DRAWER = '[data-testid="resource-drawer"]'
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-say-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string, input?: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()

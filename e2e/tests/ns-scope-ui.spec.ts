@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A-4 (records/ns-scope-20261012.md §6-9): the screens for namespace-scoped grants. An admin limits a grant to
 // namespaces from the user's cluster-role matrix; the scoped user sees the limit in the permission notice, and the
@@ -141,7 +142,7 @@ test.describe('namespace-scoped grants in the UI', () => {
   test('a scoped user\'s Dashboard reads the node list again on the same screen once the cluster allows it', async ({ page, request }) => {
     test.setTimeout(240_000)
     const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-nsui-')), 'kubeconfig')
-    fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
     const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kc} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
     const stamp = Date.now().toString(36)

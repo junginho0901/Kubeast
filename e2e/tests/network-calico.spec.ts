@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { skipUnlessKit } from './kit-flag'
+import { runKind } from './kind-names'
 
 // Recent flows and the Resource Graph's traffic lines from Calico's Whisker, on the kind cluster that
 // scripts/kind-calico.sh up registers (kubeast-calico: a control plane and a worker, Calico through the Tigera
@@ -20,7 +21,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 
 function calicoKubectl(): ((args: string) => string) | null {
   try {
-    const kubeconfig = execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-calico-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // What a screen knows, the AI reads the same way: get_cluster_overview answers the dashboard's numbers, hygiene_history its
 // settings, a pod's log keeps its newest lines, can_i asks about one object as a drawer's Delete button does, cost's totals
@@ -21,7 +22,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 const json = (text: string) => JSON.parse(text)
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execFileSync('kind', ['get', 'kubeconfig', '--name', kindName], { encoding: 'utf8' })
+  const kubeconfig = execFileSync('kind', ['get', 'kubeconfig', '--name', runKind(kindName)], { encoding: 'utf8' })
   const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-symmetry-reads-')), 'kubeconfig')
   fs.writeFileSync(file, kubeconfig, { mode: 0o600 })
   return (args: string[], input?: string) =>

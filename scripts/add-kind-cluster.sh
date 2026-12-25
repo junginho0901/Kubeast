@@ -95,11 +95,13 @@ if [ "$ADDONS" = 1 ]; then
     | kubectl --kubeconfig <(kind get kubeconfig --name "$NAME") apply -f -
   # Alertmanager (alert-investigation.spec.ts) sends every alert to Kubeast's webhook for cluster "default" with the
   # Bearer token copied from the Kubeast install (kubeast-secrets ALERT_WEBHOOK_TOKEN on $KUBEAST_CONTEXT).
-  KUBEAST_CONTEXT="${KUBEAST_CONTEXT:-kind-kubeast}"
+  KUBEAST_CONTEXT="${KUBEAST_CONTEXT:-kind-${E2E_KIND_CLUSTER:-kubeast}}"
   kubectl --context "$KUBEAST_CONTEXT" -n "${KUBEAST_NAMESPACE:-kubeast}" get secret kubeast-secrets -o jsonpath='{.data.ALERT_WEBHOOK_TOKEN}' \
     | base64 -d | kubectl --kubeconfig <(kind get kubeconfig --name "$NAME") -n monitoring create secret generic alertmanager-kubeast-webhook \
       --from-file=token=/dev/stdin --dry-run=client -o yaml | kubectl --kubeconfig <(kind get kubeconfig --name "$NAME") apply -f -
-  kubectl --kubeconfig <(kind get kubeconfig --name "$NAME") apply -f "$ROOT/deploy/kind/alertmanager.yaml"
+  # its webhook goes to the Kubeast install's control plane, the one of KUBEAST_CONTEXT
+  sed "s#//kubeast-control-plane:#//${KUBEAST_CONTEXT#kind-}-control-plane:#" "$ROOT/deploy/kind/alertmanager.yaml" \
+    | kubectl --kubeconfig <(kind get kubeconfig --name "$NAME") apply -f -
   kubectl --kubeconfig <(kind get kubeconfig --name "$NAME") -n monitoring rollout status deploy/alertmanager --timeout=3m
 
   # 4d. Kyverno (policy-reports.spec.ts): the pinned chart rendered with deploy/kind/kyverno-values.yaml and

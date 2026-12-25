@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of the RBAC tab of the Cluster View's pod window on cluster `self`: what the route answers and the tab
 // draws adds up to `kubectl auth can-i --list --as system:serviceaccount:<ns>:<sa> -n <ns>`, each binding is listed by
@@ -85,7 +86,7 @@ const CLUSTER_OBJECTS = [
 ].join(' ')
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-podrbac-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const k = (args: string[], input?: string) =>
   execFileSync('kubectl', ['--kubeconfig', kcPath, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 // `kubectl auth can-i` answers "no" with a non-zero exit

@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { skipUnlessKit } from './kit-flag'
+import { runKind } from './kind-names'
 
 // Recent flows and the Resource Graph's traffic lines from Microsoft Retina's Hubble control plane, on the kind
 // cluster that scripts/kind-retina.sh up registers (kubeast-retina: kindnet, Retina with deploy/kind/retina-values.yaml,
@@ -21,7 +22,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 
 function retinaKubectl(): ((args: string) => string) | null {
   try {
-    const kubeconfig = execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-retina-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

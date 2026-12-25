@@ -77,6 +77,8 @@ E2E_MODULES_ON=dashboards npx playwright test # 이름을 준 모듈의 화면�
 
 API로 로그인하는 스펙과 스크립트는 로그인 토큰을 답의 `Set-Cookie` 헤더에 든 세션 쿠키에서 읽습니다(`e2e/tests/session-token.ts`, `scripts/session-token.awk`). `POST /api/v1/auth/login`과 `/refresh`는 본문에 토큰을 주지 않습니다. 쿠키 이름은 `AUTH_COOKIE_NAME`(없으면 `kubeast.token`)이고 `__Host-<이름>`이나 `<이름>`으로 읽습니다. API 키 교환(`POST /api/v1/auth/token`)은 그대로 `access_token`을 답합니다.
 
+`E2E_KIND_CLUSTER`는 실행 전용 설치의 kind 클러스터 이름을 지정합니다. 그 실행은 개발 클러스터를 건드리지 않습니다. 기본값은 `kubeast`입니다. 다른 이름을 쓰면 `E2E_BASE_URL`도 지정해야 하고 `KUBECONFIG`에는 그 클러스터의 kubeconfig가 있어야 합니다. 나머지 kind 클러스터 이름은 이 값에서 정해집니다. `kubeast-b`는 `<이름>-b`, `kubeast-cilium`은 `<이름>-cilium`, `test2`는 `<이름>-test2`가 됩니다. Kubeast에 등록하는 이름(`self`, `default`, `test2`)은 그대로입니다. 스펙은 kind 클러스터 이름을 `runKind`(`e2e/tests/kind-names.ts`)를 거쳐 `kind`, kubectl 컨텍스트, 노드 컨테이너에 넘기며, 거치지 않고 쓰면 `e2e/scripts/check-assertions.mjs`가 실패합니다. `deploy/kind/` 아래 values 파일에는 `kubeast-b`와 `localhost:30080`이 그대로 적혀 있으므로, 이런 설치에서는 그 값을 덮어써야 합니다.
+
 로그인에 의존하는 프로젝트가 끝나면 `tests/refusals.teardown.ts`가 이번 실행 시작 시점부터 k8s-service, k8s-service-stream, tool-server, ai-service 파드의 로그를 확인합니다. 테스트가 실패했거나 스펙 하나만 실행했어도 검사하며, 컨테이너가 재시작했다면 바로 전 실행 로그까지 읽습니다. 실행 중 파드가 바뀌는 rollout·fault 프로젝트에서는 새 파드가 뜬 시점부터 확인합니다.
 
 k8s-service에서 `cluster request with no person refused`가 나오거나 tool-server에서 `kubectl not run`이 나오면 해당 줄을 보여 주고 실패합니다. 후자는 채팅, MCP, 알림 조사 도구가 kubectl을 실행할 때 남기는 로그입니다. 채팅에서는 ai-service도 도구 오류를 기록합니다. 요청한 사람이 없어 읽기를 거절해도 화면에는 빈칸만 보일 수 있어 로그를 확인합니다. 설치 전체의 로그를 읽으므로 검사하는 동안에는 dev 설치에서 다른 작업을 실행하지 마세요.
@@ -103,8 +105,6 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 `e2e/guard/a11y.spec.ts`는 선택해서 실행하는 접근성 검사입니다. `self`에서 사이드바의 모든 화면과 `/account`, 종류별 첫 서랍을 여덟 가지 색 모드 값(Default, Dark, Light, High contrast, Light와 Dark의 Carrot·Broccoli)으로 엽니다. 화면 크기는 1440 × 900입니다. WCAG 2.2 A, AA 태그(High contrast에서는 `color-contrast-enhanced`, 7:1 포함)로 axe-core를 실행하고(고대비에서는 `color-contrast`, `color-contrast-enhanced`, `link-in-text-block` 규칙만, 글자 7:1) 각 조작 요소에서 누를 수 있는 영역의 크기(24 × 24 CSS px, SC 2.5.8)를 잽니다.
 
 `E2E_GUARD=1 E2E_A11Y=1 npx playwright test --project=guard`로 실행하세요. `e2e/guard/a11y-baseline.json`에 없는 결과가 나오면 `e2e/guard/a11y-exempt.json`에 예외 사유가 있어야 통과합니다. `E2E_A11Y_WRITE=1`로 기준선을 기록할 수 있습니다. 기준선이 없으면 결과만 알립니다.
-
-`E2E_KIND_CLUSTER`는 다른 kind 클러스터 이름을 지정합니다(`E2E_BASE_URL`과 함께 사용). 자체 클러스터에서 guard를 돌려도 개발 클러스터를 건드리지 않으며, 기본값은 `kubeast`입니다.
 
 `e2e/actions/`는 UI 동작 94개를 두 번째 클러스터에 실행하고 `kubectl`로 결과를 확인하는 옵트인 동작 스위트(약 12분)라서 기본 실행에 들어가지 않습니다.
 `E2E_ACTIONS=1 npx playwright test --project=actions`로 실행하고, 전제 조건은 [e2e/actions/README.md](../../e2e/actions/README.md)를 보세요.

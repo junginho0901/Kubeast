@@ -7,6 +7,7 @@ import zlib from 'node:zlib'
 import { test, expect } from '@playwright/test'
 
 import { sidebarStill } from './sidebar-screens'
+import { runKind } from './kind-names'
 
 // Helm Releases page — streams release updates over a long-lived SSE
 // connection (helm/releases/stream). Since step 04b made that stream
@@ -16,7 +17,7 @@ import { sidebarStill } from './sidebar-screens'
 // install's own release to Helm's record.
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-helm-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim()

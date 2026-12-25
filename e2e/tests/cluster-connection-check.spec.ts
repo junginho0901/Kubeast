@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { ACT, ADMIN_EMAIL, ADMIN_PASSWORD, CLUSTER, bearer, dropPerson, login, makePerson, type Person } from './dashboards-crud-support'
+import { runKind } from './kind-names'
 
 // Admin > Clusters > Check: the window opens from the cluster's row and shows the rows read from the cluster; the route
 // answers an admin who registers or edits clusters and refuses a Read user; a second ask within 30 seconds is the server's
@@ -26,7 +27,7 @@ const clusterKubeconfigPath = () => {
   const kind = process.env.E2E_CLUSTER_KIND || (CLUSTER === 'self' ? process.env.KIND_CLUSTER_NAME || 'kubeast' : 'kubeast-b')
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-check-'))
   clusterKubeconfig = path.join(dir, 'kubeconfig')
-  fs.writeFileSync(clusterKubeconfig, execFileSync('kind', ['get', 'kubeconfig', '--name', kind], { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(clusterKubeconfig, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind(kind)], { encoding: 'utf8' }), { mode: 0o600 })
   return clusterKubeconfig
 }
 const kubectl = (args: string[], input?: string) => {

@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { kindUp, needsKind } from './kind-up'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Deployment rollback replaces the whole pod template with the target
 // revision's (kubectl rollout undo semantics): a field the newer revision
@@ -25,7 +26,7 @@ async function login(request: APIRequestContext, email: string, password: string
 }
 
 function kubectlFor(cluster: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${cluster}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(cluster)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-rollback-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string, input?: string) =>

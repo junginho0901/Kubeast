@@ -15,7 +15,7 @@ const (
 	Warn State = "warn"
 	// Missing: what the row names is not there.
 	Missing State = "missing"
-	// Off: the feature is off in Kubeast, so nothing is asked.
+	// Off: the feature is off in Kubeast, so nothing is asked, or an optional part of the cluster is not there.
 	Off State = "off"
 	// Unchecked: the question could not be asked; Verify says how to ask it by hand.
 	Unchecked State = "unchecked"
@@ -32,6 +32,7 @@ const (
 	DocLoki       = "target-stack.md#loki-and-collector"
 	DocTempo      = "target-stack.md#tempo"
 	DocSettings   = "target-stack.md#kubeast-settings"
+	DocAWS        = "aws-metrics.md#check"
 )
 
 // Fix is what to change: YAML to apply, a values piece or a command, with the page that says why.
@@ -46,6 +47,7 @@ type Fix struct {
 // koAnchors are the anchors that differ in the Korean page.
 var koAnchors = map[string]string{
 	DocRBAC: "cluster-requirements.md#1-권한rbac--모든-대상-클러스터",
+	DocAWS:  "aws-metrics.md#확인",
 }
 
 // Localize fills DocKo of every fix in the sections.

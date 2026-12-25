@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Node values from the OpenTelemetry Collector's hostmetrics receiver instead of node-exporter
 // (scripts/kind-hostmetrics.sh: a collector on the first cluster writes system_* series with cluster="kubeast"
@@ -19,7 +20,7 @@ const SECOND = 'default'
 
 function kubectlFor(kindName: string) {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-hostmetrics-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' }), { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
 const kubectlSelf = kubectlFor('kubeast')

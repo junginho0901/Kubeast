@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Every drawer that lists events always has its Events section: the events kubectl describe lists about the object,
 // "None" when it lists none, and — when the viewer may read the object but not its events — that they could not be
@@ -18,7 +19,7 @@ import { sessionToken } from './session-token'
 
 const NS = 'e2e-drawer-events'
 const CLUSTER = 'self'
-const NODE = 'kubeast-control-plane'
+const NODE = `${runKind('kubeast')}-control-plane`
 const DRAWER = '[data-testid="resource-drawer"]'
 const id = Date.now().toString(36)
 const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
@@ -27,7 +28,7 @@ const READER_EMAIL = `e2e-drev-${id}@kubeast.local`
 const READER_PW = `drev-${id}-pw`
 const READER_GROUP = 'kubeast:role:read'
 
-const kc = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kc = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-drawer-events-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

@@ -9,6 +9,7 @@ import { ABSENT_SCREENS, AI_LAYER_EXEMPT, aiLayerScreens, clusterFor, DATA_MARK,
 import { namesHeld, namesOf, wordsIn } from './shown-names'
 import { leaveOutUnlessKit } from './kit-flag'
 import { modulesOn } from './sidebar'
+import { runKind } from './kind-names'
 
 // Opt-in, not in the default run: E2E_AI_LAYERS=1 npx playwright test --project=ai-layers. One worker opens the screens
 // one after another: about 30–35 min when every state passes (some 5 s a state), 45–90 min on a first run, where a
@@ -784,7 +785,7 @@ test.describe('the new windows tell the floating chat what they show', () => {
     const stamp = Date.now().toString(36)
     const ns = `e2e-ai-bulk-${stamp}`
     const names = ['bulk-a', 'bulk-b']
-    const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ai-bulk-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

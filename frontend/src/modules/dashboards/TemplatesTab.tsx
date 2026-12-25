@@ -19,7 +19,7 @@ import { dashboardsApi, queryApi, readList } from './api'
 import { changesSomewhere } from './access'
 import { saveDashboard } from './writes'
 import { errorText } from './variableState'
-import { fromTemplate, missingMetrics, shownTemplates, stateOf, templateIdsOf, templatesApi, usable, usedTemplateIds, type Template, type TemplateState } from './templates'
+import { fromTemplate, missingMetrics, missingOptional, namesSelector, shownTemplates, stateOf, templateIdsOf, templatesApi, usable, usedTemplateIds, type Template, type TemplateState } from './templates'
 
 // How many missing metric names a card lists before "and N more".
 const MISSING_SHOWN = 3
@@ -33,8 +33,9 @@ const BADGE: Record<TemplateState, 'positive' | 'critical' | 'neutral'> = {
 
 // The templates Kubeast ships, each with what this cluster has of the data it draws: "has data" (every metric its panels
 // read is there), "no data" (some are missing: listed, and the template cannot be used) or "in use" (a dashboard of yours
-// was made from it), told from one read of the cluster's metric names when the tab opens (kept for five minutes), not
-// from running the panels. A template becomes a private dashboard the person then edits and saves as their own.
+// was made from it), told from one read of the cluster's metric names (those the templates read) when the tab opens
+// (kept for five minutes), not from running the panels. An optional metric that was not found is named on the card and
+// blocks nothing. A template becomes a private dashboard the person then edits and saves as their own.
 export default function TemplatesTab() {
   const { t } = useTranslation()
   const navigate = useNavigate()
@@ -46,10 +47,11 @@ export default function TemplatesTab() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
   const mayWrite = useMemo(() => changesSomewhere(me.data), [me.data])
   const list = useQuery({ queryKey: ['dashboards', 'templates'], queryFn: ({ signal }) => templatesApi.list(signal), retry: false, staleTime: 600_000 })
+  const selector = useMemo(() => namesSelector(list.data?.items ?? []), [list.data])
   const names = useQuery({
     queryKey: ['dashboards', 'templates', 'names', cluster],
-    queryFn: ({ signal }) => queryApi.labels(cluster, { label: '__name__' }, signal),
-    enabled: !!cluster && list.isSuccess && !noPrometheus,
+    queryFn: ({ signal }) => queryApi.labels(cluster, { label: '__name__', selector }, signal),
+    enabled: !!cluster && !!selector && !noPrometheus,
     retry: false,
     staleTime: 300_000,
   })
@@ -71,8 +73,11 @@ export default function TemplatesTab() {
   }
 
   const stateFor = (tpl: Template) => stateOf(tpl, have, used, names.data?.truncated === true)
+  // a list the store cut says nothing of a name that is not in it
+  const notSeen = (tpl: Template) => (have && names.data?.truncated !== true && stateFor(tpl) !== 'none' ? missingOptional(tpl, have) : [])
+  const listed = (values: string[]) => `${values.slice(0, MISSING_SHOWN).join(', ')}${values.length > MISSING_SHOWN ? ` ${t('dashboards.templates.moreMissing', { count: values.length - MISSING_SHOWN })}` : ''}`
   // what the tab says, as it says it: the templates could not be read, the install has no Prometheus, or each card's state
-  const cards = list.data ? shownTemplates(list.data.items ?? [], stateFor).map((tpl) => ({ id: tpl.id, title: tpl.title, state: stateFor(tpl) })) : []
+  const cards = list.data ? shownTemplates(list.data.items ?? [], stateFor).map((tpl) => ({ id: tpl.id, title: tpl.title, state: stateFor(tpl), ...(notSeen(tpl).length ? { notSeen: notSeen(tpl) } : {}) })) : []
   const told = list.error
     ? { source: 'TemplatesTab', part: true, summary: `dashboard templates: could not be read (${errorText(list.error)})`, data: { tab: 'templates', ...failureFields('', list.error) } }
     : noPrometheus && list.isSuccess
@@ -94,6 +99,7 @@ export default function TemplatesTab() {
         {shownTemplates(list.data?.items ?? [], stateFor).map((tpl) => {
           const state = stateFor(tpl)
           const missing = have ? missingMetrics(tpl, have) : []
+          const absent = notSeen(tpl)
           const mineHere = (mine.data?.items ?? []).filter((d) => templateIdsOf(d.tags).includes(tpl.id))
           return (
             <Card as="li" key={tpl.id} className={`flex flex-col gap-2 ${wanted === tpl.id ? 'ring-2 ring-stroke-brand-solid' : ''}`} aria-current={wanted === tpl.id ? 'true' : undefined} data-testid="template-card" data-template={tpl.id} data-state={state}>
@@ -104,10 +110,12 @@ export default function TemplatesTab() {
               <p className="text-sm text-fg-neutral-muted">{tpl.description}</p>
               <p className="text-xs text-fg-neutral-muted">{t('dashboards.templates.panels', { count: tpl.panels })}</p>
               {state === 'none' && (
-                <p className="text-xs text-fg-neutral-muted" data-testid="template-missing">
-                  {t('dashboards.templates.missing', { names: missing.slice(0, MISSING_SHOWN).join(', ') })}
-                  {missing.length > MISSING_SHOWN ? ` ${t('dashboards.templates.moreMissing', { count: missing.length - MISSING_SHOWN })}` : ''}
+                <p className="text-xs text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="template-missing">
+                  {t('dashboards.templates.missing', { names: listed(missing) })}
                 </p>
+              )}
+              {absent.length > 0 && (
+                <p className="text-xs text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="template-not-seen">{t('dashboards.templates.notSeen', { names: listed(absent) })}</p>
               )}
               {mineHere.length > 0 && (
                 <p className="text-xs text-fg-neutral-muted" data-testid="template-mine">

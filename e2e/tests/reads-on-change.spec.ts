@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test'
 
 import { frameOf } from './live-frames'
+import { runKind } from './kind-names'
 
 // What a screen asks of the server while nothing changes, counted request by request on cluster `self` in a namespace of
 // this file's: an open drawer whose watch answers reads its object when it changes and not on the clock, a watch that
@@ -16,7 +17,7 @@ import { frameOf } from './live-frames'
 const NS = 'e2e-reads-on-change'
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-reads-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

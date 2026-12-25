@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext, type Browser, type Page } from '@
 
 import { waitUntilListed } from './number-check.cr-shared'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // What an open window and a list keep up with by themselves, on cluster `self` in a namespace of this run's, and what that
 // costs the server: an Ingress drawer follows its object on the read it already makes, a workload's Events move on their
@@ -27,7 +28,7 @@ const BASE = process.env.E2E_BASE_URL || 'http://localhost:30080'
 const PW = 'E2e-live-drawers-throwaway-1!'
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-live-drawers-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

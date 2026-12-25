@@ -6,6 +6,7 @@ import { promisify } from 'node:util'
 
 import { test, expect, type APIRequestContext, type Locator, type Page, type TestStepInfo } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // On `self`, k8s-service, then auth-service, then the gateway are rolled (kubectl rollout restart, each waited for) while
 // a page holds a live list of the kubeast pods (Cluster View's node boxes watch them; the Pods page polls), a terminal and
@@ -53,7 +54,7 @@ const SHUTDOWN_CLOSE = { code: 1001, reason: 'server_shutdown' }
 const LEAVING_NOTICE = /\[Kubeast\][^\r\n]*(the server is restarting|the server was replaced)/
 const SESSION_ENDED_CLOSE_CODE = 4401
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcDir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-rollout-'))
 const kcPath = path.join(kcDir, 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

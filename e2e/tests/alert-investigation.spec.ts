@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Alert → AI investigation (features.alertInvestigation on in the dev values). The webhook takes Alertmanager's
 // message with the Bearer token from kubeast-secrets; a queued alert is investigated by the worker with the read-only
@@ -32,7 +33,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 function kubectlFor(kindName: string) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-alerts-'))
   const kcPath = path.join(dir, 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' }), { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
 }
 
@@ -181,7 +182,7 @@ test.describe('alert investigation', () => {
     const inbox = await (await request.get('/api/v1/alerts/inbox', { headers: bearer(admin), params: { cluster: 'self', q: name, limit: 10 } })).json()
     const item = (inbox.items as Array<{ id: string; alertname: string }>).find((i) => i.alertname === name)
     expect(item, 'the alert\'s inbox row').toBeTruthy()
-    expect(runs[0].after.link).toBe(`http://localhost:30080/alerts?cluster=self&alert=${item!.id}`)
+    expect(runs[0].after.link).toBe(`${process.env.E2E_BASE_URL || 'http://localhost:30080'}/alerts?cluster=self&alert=${item!.id}`)
     await readerFollowsTheLink(request, browser, admin, name, runs[0].after.link as string)
     expect(runs[0].after.tool_calls).toBe(d.tool_calls.length)
     const views = (await auditRows(request, admin, 'ai.investigation.view', since)).filter((r) => (r.TargetID ?? r.target_id) === row.id)

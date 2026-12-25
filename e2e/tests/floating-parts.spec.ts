@@ -62,6 +62,7 @@ test.describe('a window', () => {
 
   test('closes on a press beside it, and not on a drag that starts inside', async ({ page }) => {
     await open(page)
+    await settled(page) // it opens from a larger scale, and a corner measured on the way is outside the window at rest
     const box = (await dialog(page).boundingBox())!
     await page.mouse.move(box.x + 24, box.y + 24)
     await page.mouse.down()

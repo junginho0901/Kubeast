@@ -7,6 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { pagerRange, readEveryPage } from './list-pages'
 
 import { turnToRow } from './list-pages'
+import { runKind } from './kind-names'
 
 // Usability and routes from the 2026-10 re-QA (PR-9c): old routes open the current screens, the sidebar groups by
 // scope, Resource Graph opens on a namespace, a list keeps its footer and says why it is empty, the open drawer is
@@ -15,7 +16,7 @@ import { turnToRow } from './list-pages'
 // shared footer on the admin tables. Runs against `self` (the kind cluster itself).
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-usability-routes-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

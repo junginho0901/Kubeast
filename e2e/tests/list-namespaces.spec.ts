@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Several namespaces on a list: the picker adds a namespace with the box before its name, the address holds ?namespace=a,b,
 // the rows are those of both, and a list read for all namespaces is not read again for each choice (the screen cuts the
@@ -17,7 +18,7 @@ const B = `e2e-ns-b-${STAMP}`
 const C = `e2e-ns-c-${STAMP}`
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-list-namespaces-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

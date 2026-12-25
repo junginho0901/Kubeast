@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A model's own limits — the answer length (options.max_tokens) and the tool result length (options.tool_result_chars)
 // — and what each config is used for (used_for, by ai-service's own rules). The configs here are economy-tier endpoints
@@ -29,7 +30,7 @@ type Config = { id: number; name: string; options: Record<string, unknown> | nul
 
 function selfKubectl(): ((...args: string[]) => string) | null {
   try {
-    const kubeconfig = execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-limits-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (...args: string[]) => execFileSync('kubectl', ['--kubeconfig', kcPath, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
@@ -91,7 +92,7 @@ test.describe('AI model limits', () => {
   test.beforeAll(async ({ request }) => {
     admin = await adminHeaders(request)
     kubectl = selfKubectl()
-    let reason = kubectl ? '' : 'kind get kubeconfig --name kubeast failed'
+    let reason = kubectl ? '' : `kind get kubeconfig --name ${runKind('kubeast')} failed`
     if (!reason) {
       try {
         stub('GET')

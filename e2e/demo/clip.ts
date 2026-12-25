@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import type { APIRequestContext, Page } from '@playwright/test'
+import { runKind } from '../tests/kind-names'
 
 // Raw recordings; scripts/site-media.sh keeps the marked parts of each and writes site/media/<name>.mp4 and .jpg.
 const OUT = path.resolve(__dirname, '../test-results/clips')
@@ -81,7 +82,7 @@ export async function openNav(page: Page, group: string, item: string) {
 /** kubectl against one of the dev kind clusters (kubeast, kubeast-b). */
 export function kubectl(cluster: string, args: string[]): string {
   const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'demo-')), 'kubeconfig')
-  fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', cluster], { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind(cluster)], { encoding: 'utf8' }), { mode: 0o600 })
   try {
     return execFileSync('kubectl', ['--kubeconfig', kc, ...args], { encoding: 'utf8' })
   } finally {

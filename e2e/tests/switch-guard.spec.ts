@@ -8,6 +8,7 @@ import { test, expect, type APIRequestContext, type Locator, type Page, type Req
 import { sidebarScreens } from './sidebar-screens'
 import { afterSwitch, arm, disarm, holdAnswers, holdRead, installSampler, pageNow, recording, relaySockets, rowNames, tellable, type Recording, type Watch } from './switch-guard'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // After a condition changes — the cluster, a namespace, a tab, a filter or a search, the object a drawer or window
 // shows, the person signed in — no frame shows the condition before as the current one's. Each case opens condition A,
@@ -44,7 +45,7 @@ let kubeconfig = ''
 function kubectl(args: string[], input?: string): string {
   if (!kubeconfig) {
     kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-switch-guard-')), 'kubeconfig')
-    fs.writeFileSync(kubeconfig, execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kubeconfig, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8' }), { mode: 0o600 })
   }
   return execFileSync('kubectl', ['--kubeconfig', kubeconfig, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }

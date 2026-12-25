@@ -1,0 +1,220 @@
+{
+  "id": "aws-nat",
+  "title": "AWS NAT Gateway",
+  "description": "Bytes, connections, port allocation errors and dropped packets of NAT gateways, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+  "tags": [
+    "template",
+    "aws"
+  ],
+  "optional": [
+    "aws_natgateway_error_port_allocation_sum",
+    "aws_natgateway_packets_drop_count_sum"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "aws-nat",
+      "title": "AWS NAT Gateway",
+      "description": "Bytes, connections, port allocation errors and dropped packets of NAT gateways, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+      "tags": [
+        "template:aws-nat"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "account",
+          "label": "Account",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_natgateway_bytes_out_to_destination_sum",
+            "label": "account_id"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "region",
+          "label": "Region",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_natgateway_bytes_out_to_destination_sum",
+            "label": "region"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "name",
+          "label": "Name tag",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_natgateway_bytes_out_to_destination_sum",
+            "label": "tag_Name"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        }
+      ],
+      "panels": {
+        "bytes-out": {
+          "title": "Bytes to destinations per 5 minutes",
+          "description": "With the example exporter values, 0 can also mean CloudWatch gave no value.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_NatGatewayId) (aws_natgateway_bytes_out_to_destination_sum{account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_NatGatewayId}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "bytes-in": {
+          "title": "Bytes from destinations per 5 minutes",
+          "description": "With the example exporter values, 0 can also mean CloudWatch gave no value.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_NatGatewayId) (aws_natgateway_bytes_in_from_destination_sum{account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_NatGatewayId}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "connections": {
+          "title": "Active connections (highest)",
+          "description": "With the example exporter values, 0 can also mean CloudWatch gave no value. For a regional NAT gateway this is the highest availability zone, not their sum.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (account_id, region, dimension_NatGatewayId) (aws_natgateway_active_connection_count_maximum{account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_NatGatewayId}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "port-errors": {
+          "title": "Port allocation errors per 5 minutes",
+          "description": "With the example exporter values, 0 can also mean CloudWatch gave no value.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_NatGatewayId) (aws_natgateway_error_port_allocation_sum{account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_NatGatewayId}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "drops": {
+          "title": "Dropped packets per 5 minutes",
+          "description": "With the example exporter values, 0 can also mean CloudWatch gave no value.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_NatGatewayId) (aws_natgateway_packets_drop_count_sum{account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_NatGatewayId}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "bytes-out",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "bytes-in",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "connections",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "port-errors",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "drops",
+            "x": 0,
+            "y": 16,
+            "w": 24,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

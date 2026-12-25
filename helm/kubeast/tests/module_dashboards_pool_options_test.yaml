@@ -173,6 +173,24 @@ tests:
         template: deployment-k8s-service.yaml
         documentIndex: 0
 
+  - it: tells the shared config of the namespace scope, which the connection check reads
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.namespaceScope: true
+    asserts:
+      - equal:
+          path: data.QUERY_POOL_NAMESPACE_SCOPE
+          value: "true"
+        template: configmap.yaml
+
+  - it: leaves the shared config without the namespace scope while it is off
+    set:
+      modules.dashboards.enabled: true
+    asserts:
+      - notExists:
+          path: data.QUERY_POOL_NAMESPACE_SCOPE
+        template: configmap.yaml
+
   - it: takes the store's namespace label from features.prometheus.namespaceLabel
     set:
       modules.dashboards.enabled: true

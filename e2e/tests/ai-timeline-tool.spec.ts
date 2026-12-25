@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The AI tool timeline through the MCP endpoint, so the checks are exact, against the API the Timeline screen reads and
 // against kubectl on self: the counts are the screen's, the list says when it holds the newest M of N (520 recent
@@ -25,7 +26,7 @@ const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'ap
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ai-timeline-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 << 20 }).trim()
 

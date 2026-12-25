@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { kindUp, needsKind } from './kind-up'
+import { runKind } from './kind-names'
 
 // Numbers and values on screen are the ones the cluster reports (re-QA #30
 // #31 #32 #33 #35 #36 #40 #59): each test reads the same thing through
@@ -27,7 +28,7 @@ async function login(request: APIRequestContext): Promise<Headers> {
 // kubectl against the kind cluster behind `self`, through its own kubeconfig
 // (never the shell's).
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-data-display-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

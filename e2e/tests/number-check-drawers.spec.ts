@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Every drawer's numbers are the cluster's: for each object of namespace e2e-numbers on `self` (the list check's
 // fixture, made here and removed after) and for the node, the drawer's rows, summary badges, "(n)" counts and
@@ -20,7 +21,7 @@ const NS = 'e2e-numbers'
 const kindName = 'kubeast'
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kc = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+const kc = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-drawers-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
@@ -52,9 +53,9 @@ async function tableRows(apiPath: string): Promise<Record<string, string>[]> {
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Obj = any
-const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.fixture.yaml'), 'utf8')
+const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.fixture.yaml'), 'utf8').replaceAll('kubeast-control-plane', `${runKind('kubeast')}-control-plane`)
 const KINDS = 'deploy,sts,ds,rs,job,cronjob,pod,svc,endpointslices.discovery.k8s.io,ing,netpol,pvc,cm,secret,sa,role,rolebinding,hpa,pdb,resourcequota,limitrange'
-const NODE = 'kubeast-control-plane'
+const NODE = `${runKind('kubeast')}-control-plane`
 
 // Everything in the namespace in one read, and what kubectl prints of the pods, Jobs and the events
 type Snap = { by: Record<string, Obj[]>; namespace: Obj; node: Obj; nodePods: Obj[]; podTable: Record<string, string>[]; jobTable: Record<string, string>[]; events: Record<string, string>[]; eventObjects: Obj[] }
@@ -612,7 +613,7 @@ let kubectlB: ((args: string, input?: string) => string) | null | undefined
 function second(): ((args: string, input?: string) => string) | null {
   if (kubectlB !== undefined) return kubectlB
   try {
-    const kcB = execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kcB = execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcBPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-drawers-b-')), 'kubeconfig')
     fs.writeFileSync(kcBPath, kcB, { mode: 0o600 })
     kubectlB = (args, input) => execSync(`kubectl --kubeconfig ${kcBPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()

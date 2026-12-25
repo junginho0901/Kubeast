@@ -6,6 +6,9 @@
     "template",
     "kubernetes"
   ],
+  "optional": [
+    "kube_pod_container_status_waiting_reason"
+  ],
   "dashboard": {
     "apiVersion": "kubeast.io/dashboards/v1alpha1",
     "kind": "Dashboard",

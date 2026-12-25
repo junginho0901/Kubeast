@@ -218,6 +218,7 @@ jobs:
       - run: python -I scripts/test_ai_eval_runner.py
       - run: python -I scripts/test_ai_eval_alerts.py
       - run: python -I scripts/test_ai_eval_second.py
+      - run: python -I scripts/test_kind_aws_metrics.py
 
   frontend:
     name: frontend (tsc + vitest)

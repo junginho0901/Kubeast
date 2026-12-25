@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The Alerts screen's read-only Routing tab (features.alertStore on in the dev values: the second cluster's Alertmanager,
 // deploy/kind/alertmanager.yaml, whose default route goes to the receiver "kubeast" (one webhook) and whose
@@ -7,7 +8,7 @@ import { test, expect, type Page } from '@playwright/test'
 // The kind kit has the store on, so a tab that does not come is a failure, not a skip.
 
 const XRW = { 'X-Requested-With': 'XMLHttpRequest' }
-const WEBHOOK_HOST = 'kubeast-control-plane'
+const WEBHOOK_HOST = `${runKind('kubeast')}-control-plane`
 const WEBHOOK_PORT = ':30080'
 // Alertmanager gives its configuration with a secret as <secret> and the fields of a receiver's settings: none of them is ours to send
 const SETTINGS = ['<secret>', 'url_file', 'send_resolved']
