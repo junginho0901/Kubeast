@@ -1,4 +1,6 @@
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
+
+import { sessionToken } from './session-token'
 
 // Infra Map: what a browser without a fast 3D is told, what the list says of a problem and of a name with markup, the
 // reads (on entry and Refresh only) and a map past its limit. The answers are stood in, so no cluster object is made.
@@ -9,6 +11,46 @@ const POD_MAP = {
   read_namespaces: null, total: 2, limit: 3000, over: false, revision: 'e2e', source: 'index',
 }
 const SERVICE = { name: 'web', namespace: 'e2e-map', type: 'ClusterIP', ports: [], selector: { app: 'web' }, created_at: '2026-01-01T00:00:00Z' }
+const ADMIN_EMAIL = process.env.E2E_USER_EMAIL || 'admin'
+const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
+const PW = 'E2e-map-throwaway-1!'
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
+
+async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
+  const res = await request.post('/api/v1/auth/login', { data: { email, password } })
+  expect(res.ok(), `login ${email}: ${res.status()}`).toBeTruthy()
+  return sessionToken(res)
+}
+
+// an account is deleted after the test as well: a test that times out has its request context ended before its finally
+const madeUsers: { id: string; headers: Record<string, string> }[] = []
+test.afterEach(async ({ request }) => {
+  for (const { id, headers } of madeUsers.splice(0)) await request.delete(`/api/v1/auth/admin/users/${id}`, { headers, failOnStatusCode: false })
+})
+
+// a user whose grant on self is Read, limited to kube-system
+async function limitedUser(request: APIRequestContext, admin: string): Promise<{ id: string; email: string }> {
+  const email = `e2e-map-${Date.now().toString(36)}@kubeast.local`
+  const raw = await (await request.get('/api/v1/auth/roles', { headers: bearer(admin) })).json()
+  const member = (Array.isArray(raw) ? raw : raw.roles || raw.items || []).find((r: { name: string }) => r.name.toLowerCase() === 'member')
+  const made = await request.post('/api/v1/auth/admin/users', { headers: bearer(admin), data: { name: 'E2E infra map', email, password: PW, role_id: member.id } })
+  expect(made.status(), `create ${email}`).toBe(201)
+  const id = String((await made.json()).id)
+  madeUsers.push({ id, headers: bearer(admin) })
+  const granted = await request.put(`/api/v1/auth/admin/users/${id}/cluster-roles/self`, { headers: bearer(admin), data: { role: 'Read', namespaces: ['kube-system'] } })
+  expect(granted.ok(), `grant ${email}: ${granted.status()}`).toBeTruthy()
+  return { id, email }
+}
+
+async function loginUI(page: Page, email: string, password: string) {
+  await page.context().clearCookies()
+  await page.goto('/login')
+  await page.locator('input[autocomplete="email"]').first().fill(email)
+  await page.locator('input[type="password"]').first().fill(password)
+  await page.locator('button[type="submit"]').first().click()
+  await page.waitForFunction(() => !document.querySelector('input[autocomplete="email"]'), { timeout: 20_000 })
+}
+
 const READS = /\/api\/v1\/(pods\/map|cluster\/(nodes|services\/all|ingresses\/all|httproutes\/all))(\?|$)/
 
 async function standIn(page: Page, pods: object = POD_MAP) {
@@ -78,5 +120,66 @@ test.describe('Infra Map', () => {
     await page.goto('/infra-map?cluster=self')
     await expect(page.getByTestId('infra-map-over')).toContainText('Pods: 3001 (the map draws up to 3000)')
     expect(others).toBe(0)
+  })
+
+  // the answers are the cluster's own from here
+  test('shows a grant limited to namespaces only those, and says it may not read the nodes', async ({ page, request }) => {
+    const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
+    const user = await limitedUser(request, admin)
+    try {
+      await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'en') } catch { /* private mode */ } })
+      await loginUI(page, user.email, PW)
+      const answered = page.waitForResponse((r) => r.url().includes('/api/v1/pods/map'))
+      await page.goto('/infra-map?cluster=self')
+      const map = (await (await answered).json()) as { namespaces: string[]; read_namespaces: string[] | null }
+      expect([map.namespaces, map.read_namespaces]).toEqual([['kube-system'], ['kube-system']])
+      const namespaces = page.getByTestId('infra-map-namespaces').getByRole('button')
+      await expect(namespaces).toHaveText(['kube-system'])
+      await expect(page.getByText('Nodes: you do not have permission to read them')).toBeVisible()
+      // another namespace asked by address is refused, with nothing of it shown
+      await page.goto('/infra-map?cluster=self&namespace=default')
+      await expect(page.getByText('You do not have permission to view pods')).toBeVisible()
+      await expect(page.getByTestId('infra-map-namespaces')).toHaveCount(0)
+
+      // the node list allowed: the nodes are drawn with their status
+      await page.route(/\/api\/v1\/cluster\/nodes(\?|$)/, (route) => route.fulfill({ json: [{ name: 'e2e-stand-in', status: 'NotReady', labels: {} }] }))
+      await page.goto('/infra-map?cluster=self')
+      await expect(page.getByTestId('infra-map-problems')).toContainText('Node e2e-stand-in')
+    } finally {
+      await request.delete(`/api/v1/auth/admin/users/${user.id}`, { headers: bearer(admin), failOnStatusCode: false })
+    }
+  })
+
+  test('drops the selection when the cluster is switched, though the other has an object of that name', async ({ page }) => {
+    await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'en') } catch { /* private mode */ } })
+    await page.goto('/infra-map?cluster=self&selected=Service%2Fkube-system%2Fkube-dns')
+    const card = page.getByTestId('infra-map-selected')
+    await expect(card).toContainText('kube-dns')
+    await page.getByTestId('cluster-picker').click()
+    await page.getByTestId('cluster-option-default').click()
+    await expect(page.getByTestId('cluster-picker')).toContainText('default')
+    await expect(page.getByTestId('infra-map-namespaces')).toContainText('kube-system')
+    await expect(card).toHaveCount(0)
+    await expect(page).not.toHaveURL(/[?&]selected=/)
+  })
+
+  // A browser keeps about sixteen WebGL contexts and warns when it drops the oldest: none is left behind.
+  test('opens and leaves the 3D map twenty times without leaving a context behind', async ({ page }) => {
+    test.setTimeout(180_000)
+    const warnings: string[] = []
+    page.on('console', (m) => { if (/webgl|context/i.test(m.text())) warnings.push(m.text()) })
+    await standIn(page)
+    await page.goto('/infra-map?cluster=self')
+    const canvas = page.getByTestId('infra-map-canvas')
+    const anyway = page.getByRole('button', { name: 'Open 3D anyway' })
+    for (let i = 0; i < 20; i++) {
+      await expect(canvas.or(anyway)).toBeVisible()
+      if (await anyway.isVisible()) await anyway.click()
+      await expect(canvas).toBeVisible()
+      await page.locator('a[href^="/cluster-view"]').first().click()
+      await expect(canvas).toHaveCount(0)
+      await page.locator('a[href^="/infra-map"]').first().click()
+    }
+    expect(warnings.filter((w) => /too many|oldest context/i.test(w))).toEqual([])
   })
 })
