@@ -60,4 +60,53 @@ subjects:
     name: kubeast:investigator
 {{- end }}
 {{- end }}
+{{- /*
+alerting.mode c: the alert engine (kubeast:alert-engine) may GET the Services marked alertEngine: true and no other,
+through a Role of its own beside the Read group's.
+*/}}
+{{- if eq (toString (dig "mode" "a" (.Values.alerting | default dict))) "c" }}
+{{- $engine := dict }}
+{{- range .Values.auth.impersonation.viewerProxyServices }}
+{{- if eq (toString .alertEngine) "true" }}
+{{- $name := printf "%s:%v" .service .port }}
+{{- if .https }}{{ $name = printf "https:%s" $name }}{{ end }}
+{{- $names := get $engine .namespace | default list }}
+{{- $_ := set $engine .namespace (append $names $name) }}
+{{- end }}
+{{- end }}
+{{- range $ns, $names := $engine }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: kubeast:alert-engine-proxy
+  namespace: {{ $ns }}
+  labels:
+    {{- include "kubeast.labels" $ | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["services/proxy"]
+    verbs: ["get"]
+    resourceNames:
+    {{- range $names }}
+      - {{ . | quote }}
+    {{- end }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: kubeast:alert-engine-proxy
+  namespace: {{ $ns }}
+  labels:
+    {{- include "kubeast.labels" $ | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: kubeast:alert-engine-proxy
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: kubeast:alert-engine
+{{- end }}
+{{- end }}
 {{- end }}

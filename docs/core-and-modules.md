@@ -67,6 +67,15 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `user_cluster_roles` | core | auth-service | — |
 | `ai_answer_feedback` | console | ai-service | with its message (`messages`) |
 | `alert_inbox` | console | ai-service | auth-service (`retention.investigationDays`) |
+| `alert_rules` | console | k8s-service | — |
+| `alert_instances` | console | k8s-service | — |
+| `alert_rule_health` | console | k8s-service | — |
+| `alert_state_history` | console | k8s-service | — |
+| `alert_contact_points` | console | k8s-service | — |
+| `alert_policies` | console | k8s-service | — |
+| `alert_notify_log` | console | k8s-service | — |
+| `alert_engine_silences` | console | k8s-service | — |
+| `alert_engine_status` | console | k8s-service | — |
 | `alert_incidents` | console | ai-service | — |
 | `alert_investigations` | console | ai-service | auth-service (`retention.investigationDays`) |
 | `claude_code_slots` | console | ai-service | — |

@@ -221,6 +221,8 @@ func (c *connCheck) proxyFix(ns string, found foundStores) (string, error) {
 
 func (h *Handler) investigatorOn() bool { return h.cfg.AlertInvestigationEnabled && h.cfg.AIEnabled }
 
+func (h *Handler) alertEngineOn() bool { return h.cfg.AlertingMode == "c" }
+
 // connCheck is one run.
 type connCheck struct {
 	h       *Handler
@@ -316,6 +318,7 @@ func (h *Handler) runConnectionCheck(ctx context.Context, id cluster.ID, payload
 	c.stores = h.svc.StoreServices(ctx)
 	collect([]checkTask{
 		rbac(c.viewerProxyRows),
+		rbac(c.alertEngineRows),
 		{connectioncheck.SectionStores, c.metricRows},
 	})
 
@@ -350,7 +353,7 @@ func (c *connCheck) review(user string, groups []string, ra *authorizationv1.Res
 
 func (c *connCheck) rbacRows() []connectioncheck.Row {
 	var rows []connectioncheck.Row
-	qs := connectioncheck.Questions(c.h.investigatorOn())
+	qs := connectioncheck.Questions(c.h.investigatorOn(), c.h.alertEngineOn())
 	var batch []connectioncheck.Question
 	var answers []connectioncheck.Answer
 	flush := func() {
@@ -369,6 +372,35 @@ func (c *connCheck) rbacRows() []connectioncheck.Row {
 			Verb: q.Verb, Group: q.Group, Resource: q.Resource, Subresource: q.Subresource, Name: q.Name}))
 	}
 	flush()
+	return rows
+}
+
+// alertEngineRows asks, with alerting.mode c, whether the credential may act as the alert engine and whether the
+// engine may read each Prometheus Service the search found.
+func (c *connCheck) alertEngineRows() []connectioncheck.Row {
+	if !c.h.alertEngineOn() {
+		return nil
+	}
+	var rows []connectioncheck.Row
+	group := connectioncheck.Row{ID: "alert_engine_group", State: connectioncheck.Unchecked, Detail: "the credential's identity is not known, so what it may impersonate is not asked"}
+	if c.probe.User != "" {
+		ans := c.review(c.probe.User, c.probe.Groups, &authorizationv1.ResourceAttributes{Verb: "impersonate", Resource: "groups", Name: auth.GroupAlertEngine})
+		group = connectioncheck.AnswerRow("alert_engine_group", c.id,
+			[]connectioncheck.Question{{Verb: "impersonate", Resource: "groups", Name: auth.GroupAlertEngine, Want: true}}, []connectioncheck.Answer{ans})
+		// the credential's identity is not one of the check's subjects, so the line to type names it
+		if ans.Err != "" {
+			group.Verify = "kubectl --context <cluster> auth can-i impersonate groups/" + auth.GroupAlertEngine + " --as=<credential user>"
+		}
+	}
+	rows = append(rows, group)
+	user, groups := connectioncheck.Subject(connectioncheck.RoleAlertEngine, c.id)
+	for _, f := range c.found() {
+		if f.store != "prometheus" {
+			continue
+		}
+		ans := c.review(user, groups, &authorizationv1.ResourceAttributes{Verb: "get", Resource: "services", Subresource: "proxy", Namespace: f.ns, Name: f.want})
+		rows = append(rows, connectioncheck.AlertEngineProxyRow(f.ns, f.want, ans.Allowed, ans.Err))
+	}
 	return rows
 }
 

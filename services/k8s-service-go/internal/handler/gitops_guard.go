@@ -23,7 +23,7 @@ type gitopsTarget struct {
 }
 
 // gitopsNoObject are the first path segments of write routes that change no tracked object.
-var gitopsNoObject = map[string]bool{"helm": true, "search": true, "hygiene": true, "alertstore": true}
+var gitopsNoObject = map[string]bool{"helm": true, "search": true, "hygiene": true, "alertstore": true, "alertengine": true}
 
 // gitopsTargets reads the objects a write request addresses from its path or,
 // for the routes that name their object in the body, from the body as the

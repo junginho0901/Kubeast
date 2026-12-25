@@ -4528,7 +4528,8 @@
     "listCount": "{{rows}}개 항목(이벤트 {{events}} · 롤아웃 {{rollouts}})",
     "eventsCapped": "이 기간의 이벤트 {{total}}개 중 최신 {{shown}}개를 보여 줍니다.",
     "eventsCappedType": "이 기간의 {{type}} 이벤트 {{total}}개 중 최신 {{shown}}개를 보여 줍니다.",
-    "rolloutsError": "롤아웃을 읽지 못해 목록에 넣지 못했습니다."
+    "rolloutsError": "롤아웃을 읽지 못해 목록에 넣지 못했습니다.",
+    "readAt": "{{time}}에 읽었습니다. 이 목록처럼 큰 것은 30초에 한 번 읽습니다."
   },
   "adminOrg": {
     "title": "Teams",
@@ -4622,6 +4623,8 @@
         "resource_cronjob_trigger": "CronJob 수동실행",
         "resource_alert_silence": "알림 무음 만들기·끝내기",
         "resource_alert_investigate": "알림 AI 조사 지금 시작(Alerts 받은편지함)",
+        "resource_alertrule_write": "알림 규칙 바꾸기(클러스터 전체 권한 필요)",
+        "resource_alertreceiver_write": "alerting.mode b에서 알림 보낼 곳 바꾸기(아직 쓰지 않음. Read·Write에는 없고 Admin이 가짐)",
         "resource_networkflow_read": "네트워크 흐름·차단 수 읽기(Hubble)",
         "resource_secret_reveal": "Secret 복호화",
         "resource_helm_all": "Helm 전체",
@@ -4732,6 +4735,7 @@
         "admin_clusters_create": "클러스터 등록",
         "admin_clusters_update": "클러스터 설정 수정",
         "admin_clusters_delete": "클러스터 제거",
+        "admin_alerting_manage": "설치 전체의 알림 설정",
         "admin_roles_all": "역할 관리",
         "admin_roles_create": "역할 생성",
         "admin_roles_update": "역할 수정",
@@ -6642,7 +6646,9 @@
       "provider_paused": "AI 제공자 일시 정지로 건너뜀",
       "manual_daily_token_budget": "요청 조사 하루 토큰 한도로 건너뜀",
       "automatic_off": "자동 조사 꺼짐으로 건너뜀",
-      "manual_off": "지금 조사 꺼짐으로 건너뜀"
+      "manual_off": "지금 조사 꺼짐으로 건너뜀",
+      "engine_hourly_cap": "알림 엔진의 시간당 몫으로 건너뜀",
+      "engine_daily_token_budget": "알림 엔진의 하루 토큰 몫으로 건너뜀"
     },
     "skipWhy": {
       "investigation_cap": "웹훅 한 통에서 새 조사는 {{limit}}개까지 시작함. 나머지는 알림함에 두었다가 Alertmanager가 다시 보낼 때 다시 시도함",
@@ -6651,7 +6657,9 @@
       "provider_paused": "AI 모델 제공자가 {{at}}에 거절했고({{kind}}) {{until}}까지 조사를 시작하지 않음",
       "manual_daily_token_budget": "Alerts 받은편지함에서 요청한 조사는 하루(UTC, UTC 00:00부터 다시 셈)에 {{limit}} 토큰까지 씀",
       "automatic_off": "실행 전에 자동 조사가 꺼짐(features.alertInvestigation.automatic)",
-      "manual_off": "실행 전에 지금 조사가 꺼짐(features.alertInvestigation.manual)"
+      "manual_off": "실행 전에 지금 조사가 꺼짐(features.alertInvestigation.manual)",
+      "engine_hourly_cap": "Kubeast 알림 엔진의 알림은 한 시간에 자동 조사를 {{limit}}개까지 시작함(한도의 절반)",
+      "engine_daily_token_budget": "Kubeast 알림 엔진의 알림은 하루(UTC, UTC 00:00부터 다시 셈)에 {{limit}} 토큰까지 씀(한도의 절반)"
     },
     "report": "보고서",
     "loadFailed": "보고서를 열지 못했습니다. 다시 시도하세요.",

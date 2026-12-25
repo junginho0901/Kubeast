@@ -57,6 +57,14 @@ type Handler struct {
 	drain *drain.Drain
 	// leaving ends long-lived answers when the server starts to leave (nil: never).
 	leaving *probe.Probe
+	// engineStore and engineClusters are the alert engine's API (nil unless alerting.mode is c: its routes answer 404).
+	engineStore    ruleStore
+	engineClusters ruleClusters
+	// engineNotify is the engine's notification settings; alertContactSecrets the Secrets a contact point may name.
+	engineNotify        notifyStore
+	alertContactSecrets []string
+	// alertSilenceMax is the longest silence, that of the alert store's.
+	alertSilenceMax time.Duration
 	// hygieneStore keeps cluster hygiene sign-offs (nil in tests: no history).
 	hygieneStore hygiene.Store
 	// sharedSwitch changes the shared live lists' off list (nil: the sharing is off and its route answers 404).

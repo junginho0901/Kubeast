@@ -16,6 +16,8 @@ const (
 	RoleAPI    Role = "api"
 	RoleStream Role = "stream"
 	RoleQuery  Role = "query"
+	// RoleAlertEngine evaluates Kubeast's own alert rules (alerting.mode c) and serves only its probes and metrics.
+	RoleAlertEngine Role = "alert-engine"
 )
 
 // ParseRole reads SERVER_ROLE; empty is RoleAll.
@@ -23,10 +25,10 @@ func ParseRole(s string) (Role, error) {
 	switch r := Role(strings.ToLower(strings.TrimSpace(s))); r {
 	case "":
 		return RoleAll, nil
-	case RoleAll, RoleAPI, RoleStream, RoleQuery:
+	case RoleAll, RoleAPI, RoleStream, RoleQuery, RoleAlertEngine:
 		return r, nil
 	}
-	return "", fmt.Errorf("SERVER_ROLE %q is not one of all, api, stream, query", s)
+	return "", fmt.Errorf("SERVER_ROLE %q is not one of all, api, stream, query, alert-engine", s)
 }
 
 // ServesAPI is the lists, details, writes, watches and the /internal routes, with the work behind them: the cluster

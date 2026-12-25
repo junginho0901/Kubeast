@@ -11,7 +11,7 @@ import (
 type Question struct {
 	// Row is the row the answer goes to.
 	Row         string
-	Role        string // viewer, operator, admin, cache or investigator
+	Role        string // viewer, operator, admin, cache, investigator or alert-engine
 	Verb        string
 	Group       string
 	Resource    string
@@ -28,14 +28,16 @@ const (
 	RoleAdmin        = "admin"
 	RoleCache        = "cache"
 	RoleInvestigator = "investigator"
+	RoleAlertEngine  = "alert-engine"
 )
 
 // checkUser is the user name the docs' `kubectl auth can-i` lines use.
 const checkUser = "check"
 
 // Questions are the RBAC questions of a cluster, the same the docs' Check block asks (TestSARQuestionsAreTheDocsChecks).
-// investigator adds the alert investigator's two.
-func Questions(investigator bool) []Question {
+// investigator adds the alert investigator's two, alertEngine the alert engine's read of events (its proxy and the
+// credential's right to act as its group are rows of their own).
+func Questions(investigator, alertEngine bool) []Question {
 	qs := []Question{
 		{Row: "viewer_reads", Role: RoleViewer, Verb: "list", Resource: "pods", Want: true},
 		{Row: "viewer_no_secrets", Role: RoleViewer, Verb: "get", Resource: "secrets", Want: false},
@@ -51,6 +53,9 @@ func Questions(investigator bool) []Question {
 			Question{Row: "investigator", Role: RoleInvestigator, Verb: "get", Resource: "secrets", Want: false},
 		)
 	}
+	if alertEngine {
+		qs = append(qs, Question{Row: "alert_engine", Role: RoleAlertEngine, Verb: "list", Resource: "events", Want: true})
+	}
 	return qs
 }
 
@@ -62,6 +67,8 @@ func Subject(role, clusterID string) (user string, groups []string) {
 		return "kubeast:cache", []string{auth.GroupViewer}
 	case RoleInvestigator:
 		return auth.UserInvestigator, []string{auth.GroupInvestigator}
+	case RoleAlertEngine:
+		return auth.UserAlertEngine, []string{auth.GroupAlertEngine}
 	}
 	name := map[string]string{RoleViewer: "Read", RoleOperator: "Write", RoleAdmin: "Admin"}[role]
 	p := auth.TokenPayload{Email: checkUser, Roles: map[string]string{clusterID: name}}

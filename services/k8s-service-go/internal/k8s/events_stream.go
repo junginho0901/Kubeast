@@ -112,6 +112,10 @@ func (s *Service) newestEventsRead(ctx context.Context, namespace string, opts m
 		}
 		if shared {
 			newest, c := w.since(cutoff)
+			// a kept read holds a page's worth for every limit under it
+			if limit > 0 && len(newest) > limit {
+				newest = newest[:limit:limit]
+			}
 			counts.Total += c.Total
 			counts.Warning += c.Warning
 			if one {
@@ -123,6 +127,7 @@ func (s *Service) newestEventsRead(ctx context.Context, namespace string, opts m
 			}
 			return nil
 		}
+		readAgeOf(ctx).readAnew()
 		return eachEventPage(ctx, s.clientsetCtx(ctx), ns, opts, func(e *corev1.Event) {
 			if !cutoff.IsZero() && eventTimestamp(*e).Before(cutoff) {
 				return
@@ -153,8 +158,19 @@ type eventWindow struct {
 	seen     []int64 // every event's last seen (seenAt)
 	warnings []int64 // the Warning events' last seen
 
+	// ofType are the newest of one type from the same read, of the same seen and warnings (a kept read)
+	ofType map[string]*eventWindow
+
 	rowsMade sync.Once
 	rows     []map[string]interface{}
+}
+
+// of is the window of eventType: the one this read made for it, else this one.
+func (w *eventWindow) of(eventType string) *eventWindow {
+	if typed := w.ofType[eventType]; typed != nil {
+		return typed
+	}
+	return w
 }
 
 // timelineRows is newest as the Timeline lists it (timelineEventRow), made once for everyone the read answers: 500
@@ -199,18 +215,25 @@ func seenAt(t time.Time) int64 {
 	return t.UnixNano()
 }
 
-// readEventWindow reads every event of namespace that opts selects as client, keeping the newest limit of eventType.
-func readEventWindow(ctx context.Context, client kubernetes.Interface, namespace string, opts metav1.ListOptions, limit int, eventType string) (*eventWindow, error) {
+// readEventWindow reads every event of namespace that opts selects as client, keeping the newest limit of eventType,
+// and of each of also for of.
+func readEventWindow(ctx context.Context, client kubernetes.Interface, namespace string, opts metav1.ListOptions, limit int, eventType string, also ...string) (*eventWindow, error) {
 	w := &eventWindow{}
-	keep := newestEvents{limit: limit}
+	types := append([]string{eventType}, also...)
+	keep := make([]newestEvents, len(types))
+	for i := range keep {
+		keep[i].limit = limit
+	}
 	err := eachEventPage(ctx, client, namespace, opts, func(e *corev1.Event) {
 		at := seenAt(eventTimestamp(*e))
 		w.seen = append(w.seen, at)
 		if e.Type == corev1.EventTypeWarning {
 			w.warnings = append(w.warnings, at)
 		}
-		if eventType == "" || e.Type == eventType {
-			keep.add(e)
+		for i, t := range types {
+			if t == "" || e.Type == t {
+				keep[i].add(e)
+			}
 		}
 	})
 	if err != nil {
@@ -218,7 +241,13 @@ func readEventWindow(ctx context.Context, client kubernetes.Interface, namespace
 	}
 	slices.Sort(w.seen)
 	slices.Sort(w.warnings)
-	w.newest = keep.newest()
+	w.newest = keep[0].newest()
+	for i, t := range also {
+		if w.ofType == nil {
+			w.ofType = map[string]*eventWindow{}
+		}
+		w.ofType[t] = &eventWindow{newest: keep[i+1].newest(), seen: w.seen, warnings: w.warnings}
+	}
 	return w, nil
 }
 
@@ -261,7 +290,15 @@ func (s *Service) eventWindowFor(ctx context.Context, namespace string, opts met
 	if ok, err := s.mayList(ctx, b, "events", namespace); err != nil || !ok {
 		return nil, false, nil
 	}
-	w, err := s.sharedEventWindow(ctx, b, namespace, opts, limit, eventType)
+	var w *eventWindow
+	var err error
+	// a longer list than a page is not kept: three of them would fill the room kept reads share
+	if readAgeOf(ctx) != nil && limit <= eventPageSize {
+		w, err = s.keptEventWindow(ctx, b, namespace, opts, eventPageSize, eventType)
+	} else {
+		readAgeOf(ctx).readAnew()
+		w, err = s.sharedEventWindow(ctx, b, namespace, opts, limit, eventType)
+	}
 	if apierrors.IsForbidden(err) {
 		b.eventsRefused.Store(namespace, time.Now().Add(accessCheckTTL()))
 		return nil, false, nil
@@ -282,6 +319,24 @@ func (s *Service) sharedEventWindow(ctx context.Context, b *clientBundle, namesp
 		defer cancel()
 		return readEventWindow(plain, b.cacheClient, namespace, opts, limit, eventType)
 	})
+	return eventWindowRead(ctx, namespace, w, err)
+}
+
+// keptEventWindow is sharedEventWindow for the Timeline, which a read of the last while may answer (keptWindows). One
+// read holds the newest of all, of Normal and of Warning, so a change of the type listed reads nothing again.
+func (s *Service) keptEventWindow(ctx context.Context, b *clientBundle, namespace string, opts metav1.ListOptions, limit int, eventType string) (*eventWindow, error) {
+	w, err := b.keptEvents.do(ctx, eventWindowKey(namespace, opts, limit, ""), eventWindowBytes, func(ctx context.Context) (*eventWindow, error) {
+		return readEventWindow(ctx, b.cacheClient, namespace, opts, limit, "", corev1.EventTypeNormal, corev1.EventTypeWarning)
+	})
+	w, err = eventWindowRead(ctx, namespace, w, err)
+	if err != nil {
+		return nil, err
+	}
+	return w.of(eventType), nil
+}
+
+// eventWindowRead is what a caller of a read for everyone gets of it, noting that kubeast:cache answered.
+func eventWindowRead(ctx context.Context, namespace string, w *eventWindow, err error) (*eventWindow, error) {
 	if err != nil {
 		// a caller that left while waiting gets its context's error, which says nothing of the events
 		if ctxErr := ctx.Err(); ctxErr != nil && err == ctxErr {

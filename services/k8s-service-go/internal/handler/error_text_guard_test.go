@@ -48,6 +48,7 @@ var allowedErrorText = map[string]string{
 	"handler/prom_source.go: response.Error(w, http.StatusServiceUnavailable, k8s.ErrStoresUnreadable.Error())": "a fixed sentence of Kubeast's",
 
 	// the API server's own refusal or the person's own input
+	"handler/alerting_rules.go: return &alertrules.ValidationError{Field: field":           "the template the person typed did not expand",
 	"handler/prom_source.go: response.Error(w, http.StatusNotFound, err.Error())":          "names the stores Kubeast has (PromSourceMissingError)",
 	"handler/log_source.go: response.Error(w, http.StatusNotFound, err.Error())":           "names the stores Kubeast has",
 	"handler/cost.go: response.Error(w, http.StatusNotFound, err.Error())":                 "ErrCostNotFound: a fixed sentence",
@@ -59,6 +60,8 @@ var allowedErrorText = map[string]string{
 	// the registrar's status of a store (storeStatusFor takes the message away from anyone else, or hides its addresses)
 	"logsearch/victorialogs.go: out[\"message\"] = err.Error()": "store status: storeStatusFor",
 	"logsearch/search.go: out[\"message\"] = err.Error()":       "store status: storeStatusFor",
+
+	"alertengine/eval_metric.go: res.Failure = &Failure{Class: FailureOwnerCheck, Message: err.Error()}": "errNoOwnerAnswer: a fixed sentence",
 }
 
 func TestNoErrorTextReachesAReaderUnlessItIsListed(t *testing.T) {

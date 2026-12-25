@@ -3,6 +3,25 @@ templates:
   - gateway.yaml
   - configmap.yaml
 tests:
+  - it: adds the alert engine's location in mode c
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+    asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /api/v1/alertengine/ \{'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: has no alert engine location outside mode c
+    asserts:
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '/api/v1/alertengine/'
+        template: gateway.yaml
+        documentIndex: 0
+
   - it: ships an nginx.conf with HSTS on every response and X-Forwarded-Proto from the proxy in front
     asserts:
       - matchRegex:

@@ -104,6 +104,9 @@ type Config struct {
 	// features.clusterStores.maxPerSignal, 1 to 10; another number is 5).
 	ClusterStoresMaxPerSignal int
 
+	// AlertingMode: chart alerting.mode, a, b or c (pkg/config AlertingMode).
+	AlertingMode string
+
 	// Audit sinks (internal/auditsink): the sinks file the chart renders from
 	// audit.sinks (empty = none) and where each sink's Secret is mounted.
 	AuditSinksFile      string
@@ -430,6 +433,7 @@ func Load() Config {
 			MaxDays: pkgconfig.GetEnvInt("API_KEYS_MAX_DAYS", 90),
 		},
 		ClusterStoresMaxPerSignal: pkgconfig.GetEnvInt("CLUSTER_STORES_MAX_PER_SIGNAL", 5),
+		AlertingMode:              pkgconfig.AlertingMode(pkgconfig.GetEnv("ALERTING_MODE", "")),
 		OAuth: OAuthConfig{
 			Enabled: pkgconfig.GetEnvBool("MCP_OAUTH_ENABLED", false),
 			Issuer:  strings.TrimRight(strings.TrimSpace(pkgconfig.GetEnv("MCP_OAUTH_ISSUER", "")), "/"),

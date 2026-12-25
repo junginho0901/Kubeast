@@ -816,6 +816,33 @@ mcp:
 
 API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 게이트웨이 위치 `/.well-known/oauth-authorization-server`와 `/.well-known/oauth-protected-resource`, 토큰·등록·회수 경로의 요청 제한, 동의 화면과 계정 화면의 허가 목록을 더합니다. 꺼져 있으면 이 중 아무것도 없고 렌더도 이전과 같습니다. 게이트웨이는 등록에 따로 요청 제한(주소당 분당 6회, 버스트 5)을 두고, auth-service는 하루 동안 아무도 로그인에 쓰지 않은 등록을 지우므로 등록 목록은 스스로 비워집니다. `mcp.enabled`가 없거나 `issuer`에 경로가 있거나 일반 `http`이면 렌더가 멈춥니다(개발용으로 `localhost`, `127.0.0.1`, `[::1]`만 `http`를 쓸 수 있습니다). 동의 화면은 `mcp.writeTools: true`일 때만 쓰기를 내놓고, 꺼져 있으면 모든 허가가 읽기입니다. 에이전트 쪽 사용법은 [AI 알림](ai-alerts.md#브라우저로-로그인-oauth)에 있습니다. Compose에는 OAuth가 없고 차트에서만 씁니다.
 
+## 알림 모드 (`alerting.mode`)
+
+```yaml
+alerting:
+  mode: a   # a(기본), b, c. 다른 값은 렌더를 멈춥니다
+  engine:   # 모드 c일 때만 읽습니다
+    replicas: 2
+    resources: {requests: {cpu: 100m, memory: 128Mi}, limits: {memory: 512Mi}}   # 아직 재지 않았습니다
+    maxQueriesPerSecond: 10            # 엔진이 1초에 시작하는 질의 수
+    maxConcurrentQueriesPerStore: 2    # 지표 저장소 하나에 동시에 보내는 질의 수
+    evalDelaySeconds: ""               # 지금보다 얼마나 앞 시각으로 평가할지. 비우면 주소로 붙인 저장소나 VictoriaMetrics는 30초, 그 밖은 0
+    maxActiveInstances: 10000          # 한 번에 갖는 알림 수. 클러스터 하나는 최대 5000
+    maxRulesPerCluster: 100            # 클러스터 하나가 갖는 규칙 수. 넘는 저장은 거절합니다
+retention:
+  alertHistoryDays: 30                 # 상태 이력과 끝난 무음, 1 이상. 이력은 최대 1,000,000행
+postgresql:
+  pool: {k8sServiceAlertEngine: {maxConns: 5}}   # 엔진 파드마다. 잠금용 연결 1개가 더 있습니다
+```
+
+`a`는 알림이 지금과 같습니다. `b`(Kubeast가 각 클러스터의 알림 규칙을 고침)와 `c`(Kubeast가 자체 알림 엔진을 돌림)는 만드는 중입니다. 지금은 둘 다 `/api/v1/cluster/features`가 `alerting.mode`로 모드를 알려 줍니다. `c`의 엔진은 아직 콘솔에 화면이 없어 규칙 · 무음 · 받는 곳 · 정책을 API로만 만듭니다. `c`는 이에 더해 엔진인 Deployment `k8s-service-alert-engine`을 돌립니다(`alerting.engine.replicas`개 파드 중 하나가 평가하고, 그 파드가 없어지면 다른 파드가 넘겨받습니다. [고가용성](high-availability.md)). 엔진은 지표 규칙을 평가해 상태와 이력을 데이터베이스에 둡니다. 알림은 받는 곳(아래)으로 보내고, 이벤트 규칙은 아직 평가하지 않습니다. `c`는 `/api/v1/alertengine/`에 엔진의 API(규칙, 규칙 미리보기, 시리즈, 그 이력, 엔진 상태, 엔진 자체의 무음)를 열고 그 게이트웨이 location을 더합니다. 읽기는 클러스터 전체의 `resource.pod.read`, 규칙 쓰기는 거기에 `resource.alertrule.write`, 무음은 거기에 `resource.alert.silence`가 필요하며 네임스페이스로 제한된 권한은 거절합니다. 무음은 자기 클러스터의 알림 가운데 조건에 맞는 것의 발송을 막습니다. 평가와 목록은 그대로입니다. 저장과 미리보기는 성공과 함께 경고를 답합니다. `engine_access_unchecked`(엔진이 메트릭 저장소를 읽을 수 있는지 묻지 못함. [클러스터 요구 사항](cluster-requirements.md#1-권한rbac--모든-대상-클러스터)), `same_name_inbox:<시각>`(같은 이름의 알림이 엔진 밖에서 그 클러스터로 왔고 마지막이 그 시각), `same_name_cluster_rule`(클러스터 자체의 규칙에 같은 이름의 알림이 있음). `c`는 엔진의 RBAC(`templates/impersonation-alert-engine.yaml`, 그리고 `auth.impersonation.viewerProxyServices`에서 `alertEngine: true`인 항목의 Role `kubeast:alert-engine-proxy`. [클러스터 요구 사항](cluster-requirements.md#1-권한rbac--모든-대상-클러스터))을 렌더하고, 엔진이 규칙 주인의 권한을 묻는 내부 경로를 auth-service에 둡니다. `auth.impersonation.enabled`가 꺼져 있으면 `c`는 렌더를 멈춥니다. 모드를 되돌려도 등록된 클러스터의 RBAC은 남습니다. 지우려면 `kubectl --context <cluster> delete clusterrole,clusterrolebinding kubeast-impersonator-alert-engine kubeast:alert-engine`을 하고, 표시한 Service의 네임스페이스마다 `kubectl --context <cluster> -n <namespace> delete role,rolebinding kubeast:alert-engine-proxy`를 합니다. `c`를 다른 모드로 바꾸기 전에 규칙을 끄고 해소 알림이 나간 것을 확인합니다. 엔진이 없어지면 해소를 보내지 않습니다. 채팅으로 나간 알림에는 해소가 오지 않고, 열린 PagerDuty 사건은 열린 채 남고, Alertmanager에 넘긴 알림은 마지막으로 보낸 지 4분 뒤에 끝나며, 받은편지함 행은 해소되지 않은 채 오래됨(stale)으로 보입니다.
+
+**엔진의 알림 발송** (`alerting.mode: c`). `admin.alerting.manage`(`alerting.mode: b`용이고 아직 쓰지 않는 `resource.alertreceiver.write`가 아님)가 받는 곳(`/api/v1/alertengine/contact-points`: `json`, `slack`, `teams`, `discord`, `telegram`, `pagerduty`, `email`, `alertmanager`. 모든 클러스터 또는 지정한 클러스터)과 라우팅 트리 하나(`/api/v1/alertengine/policy`. Alertmanager처럼 읽습니다: `matchers`, `continue`, `group_by`, `group_wait_s` 30, `group_interval_s` 300, `repeat_interval_s` 14400)를 정합니다. 둘 다 있어야 보냅니다. 받는 곳에는 주소가 없고 `alerting.engine.contactPointSecrets[]`(`name`, `baseURL`) 가운데 하나의 이름만 적습니다. 릴리스 네임스페이스의 Secret이며 엔진에 마운트해 보낼 때마다 읽습니다. 키는 `url`(json, slack, teams, discord), `hmacSecret`(json, 선택), `botToken`(telegram), `routingKey`(pagerduty), `host`, `port`, `tls`(`starttls`, `tls`, `none`), `username`, `password`(email)입니다. `baseURL`은 공개 주소가 아닌 telegram·pagerduty 주소입니다. 루프백, 클라우드 메타데이터, 링크 로컬 주소는 거절합니다. `alerting.engine.contactPointAllowedHosts`에 호스트를 하나라도 적으면 적은 호스트에만 연결하므로 `api.telegram.org`와 `events.pagerduty.com`도 적어야 합니다. 엔진의 NetworkPolicy는 443과 6443을 열며, 메일 서버나 `http` 수신처는 `alerting.engine.egress`에 규칙을 더합니다. 메시지는 두 번 갈 수 있고(보낸 뒤 기록하기 전에 엔진이 멈춘 경우), 시험(`POST …/contact-points/{id}/test`)은 요청 뒤 10초 안에 보내며 결과는 받는 곳의 `last_error`에 남습니다. 묶음마다 메시지 하나를 보내며, 채팅 메시지에는 들어가는 줄까지(최대 20줄) 담고 나머지는 건수로 적습니다. 발송에 실패한 묶음은 그 묶음만 쉽니다(5초부터 두 배씩, 최대 5분). 429나 `Retry-After`를 받으면 받는 곳 전체가 쉽니다. 받는 곳의 종류(`kind`)는 바꿀 수 없습니다. 메일은 수신자 하나가 거절되면 전체가 실패하므로 없어진 주소는 `to`에서 빼야 합니다. 받는 곳을 정책에서 빼면 알림이 끝나거나 옮겨 가면서 PagerDuty 사건이 닫힙니다. 닫힌 것을 본 뒤에 받는 곳을 지우세요. 열린 사건이 있는 받는 곳을 지우면 사건은 열린 채 남습니다. 정책이 바뀌어 다른 받는 곳으로 옮겨 간 알림의 해소는 새 받는 곳에만 가고 옛 받는 곳에는 더 가지 않습니다.
+
+**Alertmanager · 알림 받은편지함 · Watchdog** (`alerting.mode: c`). 종류가 `alertmanager`인 받는 곳은 Secret의 `url` 키에 Alertmanager 주소를 둡니다(`/api/v2/alerts` 경로는 붙여 줍니다). 정책에는 넣지 않습니다. 그 클러스터들의 울리는 알림 전부를 엔진이 시작할 때와 그 뒤 1분마다 4분 뒤 끝 시각을 붙여 보내고, 풀린 알림은 15분 동안 다시 보냅니다. 엔진의 묶기 · 반복 간격 · silence는 걸리지 않으므로 그 Alertmanager에서 silence를 겁니다. 감사 행은 보낸 알림 묶음이 바뀔 때와 발송이 실패할 때 씁니다. `features.alertInvestigation.enabled`이면 알림이 시작하고 끝날 때, 울리는 동안 1시간마다 알림 받은편지함에도 보냅니다(`source: engine`, silence 걸린 것 포함). 규칙 자체의 판정에 대한 알림(`KubeastRuleError`, `KubeastRuleNoData`, 중지 안내)은 보내지 않습니다. 규칙을 쓸 수 있는 사람이 알림을 만들 수 있으므로, 엔진 알림의 자동 조사는 엔진 몫이 `maxPerHour`와 `dailyTokenBudget`의 절반에 못 미칠 때만 시작합니다. 받는 곳 하나를 `watchdog: true`로 지정할 수 있습니다(보통 `json`, 다른 종류도 됩니다). 엔진의 scheduler · 판정 · 발송 고리 · DB 쓰기가 모두 돌고 있는 동안 1분마다 `Watchdog` 알림만 보냅니다. 정책 · silence · 받은편지함 · 감사 로그를 거치지 않고 풀림도 보내지 않습니다. 받는 쪽에서 끊기면 알리도록 두고(주기 1분, 유예 5분), 평소 받는 곳과 다른 곳을 고르세요. Alertmanager가 여러 대면 주소가 하나씩이므로 복제본마다 받는 곳을 둡니다. 기본 인증을 쓰면 주소에 `user:password@`를 넣습니다. 실패한 발송은 1분 안에 다시 시도하므로 짧은 끊김 동안에는 4분의 끝 시각이 지나지 않습니다. 엔진은 서비스 사이 다른 호출처럼 환경의 프록시를 거쳐 받은편지함에 연결합니다. `HTTP_PROXY`가 있으면 `NO_PROXY`에 `ai-service`를 넣으세요.
+
+- 모드를 바꾸면 ConfigMap이 바뀌므로, 그 체크섬을 쓰는 Deployment의 파드가 모두 다시 뜹니다.
+
 ## 새 값의 단계
 
 0.7.8부터는 릴리스에서 값을 추가하거나 기존 값의 뜻을 바꿀 때 그 값의 단계를 아래 표와 `values.yaml` 주석에 표시합니다.
@@ -976,6 +1003,7 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `auth.clusterRegisterCodes.enabled`, `auth.clusterRegisterCodes.ttlMinutes` | false, 15 | alpha | 시험함: kind의 `e2e/tests/cluster-add-cli.spec.ts`(2026-12-23)와 차트 렌더 |
 | `features.clusterStores.maxPerSignal` | 5 | alpha | 시험함: PostgreSQL을 쓰는 Go 시험의 개수 제한 |
 | `features.logSearch.maxRangeSelector` | ""(제한 없음) | alpha | 시험함: Go 단위 시험. 설치의 로그 저장소에는 아직 돌려 보지 않았습니다 |
+| `alerting.mode` | a | alpha | 아직 설치에서 돌려 보지 않았습니다. `b`와 `c`는 ConfigMap에 `ALERTING_MODE`를 쓰고 `/api/v1/cluster/features`가 모드를 알려 줍니다. `a`는 이 값이 없던 차트와 같은 렌더입니다(렌더 스냅샷. 나머지는 `tests/alerting_mode_test.yaml`) |
 
 ## 값 스키마
 

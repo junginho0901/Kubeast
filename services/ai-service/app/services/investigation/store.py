@@ -8,7 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta
 from typing import Any, AsyncIterator, Awaitable, Callable, Optional
 
-from sqlalchemy import and_, case, func, or_, select, text, update
+from sqlalchemy import and_, case, exists, func, or_, select, text, update
 
 from app.database import AlertInboxItem, AlertInvestigation, utcnow
 from app.services.investigation import outcomes, skip_reasons
@@ -100,17 +100,36 @@ async def fold_skip(db, inv_id: str, reason: str, now: datetime, *, held=None) -
         await _written(s, held)
 
 
-async def count_since(db, since: datetime, *, held=None) -> int:
+def _of_the_engine():
+    """The investigation's alert is one Kubeast's own engine sent."""
+    return exists().where(
+        AlertInboxItem.cluster == AlertInvestigation.cluster, AlertInboxItem.fingerprint == AlertInvestigation.fingerprint,
+        AlertInboxItem.source == "engine",
+    )
+
+
+async def engine_sent(db, cluster: str, fingerprint: str) -> bool:
+    """Whether Kubeast's own engine sent an alert of this fingerprint."""
+    async with db.async_session() as s:
+        q = select(AlertInboxItem.id).where(
+            AlertInboxItem.cluster == cluster, AlertInboxItem.fingerprint == fingerprint, AlertInboxItem.source == "engine",
+        ).limit(1)
+        return (await s.execute(q)).first() is not None
+
+
+async def count_since(db, since: datetime, *, held=None, engine: bool = False) -> int:
     """The webhook's investigations since `since` (the hourly cap; the ones people asked for do not count)."""
     async with _session(db, held) as s:
         q = select(func.count()).select_from(AlertInvestigation).where(
             AlertInvestigation.received_at >= since, AlertInvestigation.status.in_(_CAP_STATUSES),
             AlertInvestigation.requested_by == "",
         )
+        if engine:
+            q = q.where(_of_the_engine())
         return int((await s.execute(q)).scalar() or 0)
 
 
-async def tokens_since(db, since: datetime, *, manual: bool = False, held=None) -> int:
+async def tokens_since(db, since: datetime, *, manual: bool = False, held=None, engine: bool = False) -> int:
     """The tokens of the webhook's investigations since `since`, or of the ones people asked for (manual): each daily
     budget counts its own. A run counts once it has finished (runner.claim_refusal keeps the next one waiting)."""
     async with _session(db, held) as s:
@@ -118,6 +137,8 @@ async def tokens_since(db, since: datetime, *, manual: bool = False, held=None) 
             AlertInvestigation.received_at >= since,
             AlertInvestigation.requested_by != "" if manual else AlertInvestigation.requested_by == "",
         )
+        if engine:
+            q = q.where(_of_the_engine())
         return int((await s.execute(q)).scalar() or 0)
 
 

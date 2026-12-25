@@ -1,0 +1,52 @@
+suite: alerting.mode — written to the ConfigMap only in mode b or c, another value stops the render
+templates:
+  - configmap.yaml
+  - checks/alerting-mode.yaml
+tests:
+  - it: writes no ALERTING_MODE with the defaults
+    template: configmap.yaml
+    asserts:
+      - notExists:
+          path: data.ALERTING_MODE
+
+  - it: writes no ALERTING_MODE on the values of a release before alerting.mode
+    template: configmap.yaml
+    set:
+      alerting: null
+    asserts:
+      - notExists:
+          path: data.ALERTING_MODE
+
+  - it: writes mode b
+    template: configmap.yaml
+    set:
+      alerting.mode: b
+    asserts:
+      - equal:
+          path: data.ALERTING_MODE
+          value: b
+
+  - it: writes mode c
+    template: configmap.yaml
+    set:
+      alerting.mode: c
+    asserts:
+      - equal:
+          path: data.ALERTING_MODE
+          value: c
+
+  - it: stops the render on an unknown mode
+    template: checks/alerting-mode.yaml
+    set:
+      alerting.mode: d
+    asserts:
+      - failedTemplate:
+          errorMessage: alerting.mode must be a, b or c (got "d")
+
+  - it: stops the render on an empty mode
+    template: checks/alerting-mode.yaml
+    set:
+      alerting.mode: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: alerting.mode must be a, b or c (got "")

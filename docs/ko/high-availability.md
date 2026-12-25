@@ -18,6 +18,7 @@ Kubeast는 기본으로 서비스마다 파드를 1개씩 띄웁니다.
 | tool-server | Redis가 있으면 됨 | 클러스터의 kubeconfig를 길어야 10초. 클러스터가 바뀐 것을 Redis로 듣습니다 | `redis.enabled: true` |
 | dashboards-service(`modules.dashboards.enabled`) | 됨: `modules.dashboards.replicas`(기본 1, 2 이상이고 `pdb.enabled`이면 PodDisruptionBudget이 붙음) 또는 `modules.dashboards.autoscaling` | 각 파드는 `audit.Guarded`의 상태(session-service와 같음)와 AI 평가를 마지막으로 정리한 시각(`aiFeedbackPruned`, 나이로만 지우므로 두 파드가 동시에 해도 문제없음)을 메모리에 보관합니다. 대시보드와 그 버전은 데이터베이스에 저장하고, 쓰기는 자기 트랜잭션에서 잠근 행으로 확인을 다시 합니다. 삭제한 대시보드의 보관 기간이 끝나 지우는 일은 쓰기 안에서 `FOR UPDATE SKIP LOCKED`로 행을 잡고 돕니다. `modules.dashboards.temporary.enabled`이면 끝난 임시 대시보드를 파드 하나씩 돌아가며 정리하며, 풀 밖의 자기 연결에 Postgres advisory lock을 쥡니다(`services/pkg/turnlock`) | — |
 | k8s-service-query(`modules.dashboards.queryPool`) | 됨: `modules.dashboards.queryPool.replicas` 또는 그 `autoscaling` | 각 파드는 Prometheus 답 캐시, 사람마다 1분 셈, 로그 읽기 감사 행의 창을 메모리에 보관합니다([아래](#2대-이상이면-달라지는-것)). informer와 상태 확인은 돌리지 않고 잠금도 쥐지 않습니다 | — |
+| k8s-service-alert-engine(`alerting.mode: c`) | 됨: `alerting.engine.replicas`(기본 2). 풀 밖의 자기 연결로 PostgreSQL advisory lock을 쥔 파드 하나가 평가하고, 나머지는 넘겨받으려고 기다립니다 | 이끄는 동안 메모리에 보관: 규칙의 일정, 지표 저장소마다의 차단기, 규칙 주인에 대해 auth-service가 답한 것(10초, auth-service에 닿지 않는 동안은 5분까지), 갖고 있는 알림 수, 발송에 실패한 묶음이나 받는 곳의 대기 시간. 보낼 것은 쌓아 두지 않고 차례마다 데이터베이스에서 다시 읽으며, 최근 15초 안에 잠금을 쥐고 있음이 확인될 때만 보냅니다. 알림과 그 상태·이력은 데이터베이스에 있고, 주도권을 잃은 파드의 쓰기는 거기서 거절되므로 새 파드는 쓰인 것에서 이어 갑니다 | — |
 | ModelConfig controller | 안 됨, 1대 | 없음. 한 번에 한 파드만 일하므로(리더 선출) 차트는 1대를 띄웁니다 | — |
 | postgres(차트 내장) | 안 됨, 1대 | 데이터 | 노드가 죽어도 남는 데이터베이스가 필요하면 바깥 PostgreSQL을 쓰세요(`postgresql.enabled: false`) |
 | redis(차트 내장) | 안 됨, 1대 | 캐시와 바뀜 알림뿐. 새 파드는 비어서 시작하고 캐시는 다시 찹니다. Redis가 답하지 않는 동안 k8s-service의 화면은 클러스터에서 읽습니다. 캐시 명령은 0.5초 안에 그만두고, 그 뒤 3초 동안 캐시는 Redis를 건너뜁니다. Redis가 받지 못한 캐시 항목 지우기는 캐시가 Redis를 다시 읽기 전에 통째로 비워서 메웁니다 | — |
@@ -50,6 +51,7 @@ Kubeast는 기본으로 서비스마다 파드를 1개씩 띄웁니다.
 | ai-service | 15 | `postgresql.pool.aiService.maxConns` |
 | dashboards-service | 5 | `postgresql.pool.dashboardsService.maxConns`, `modules.dashboards.enabled`일 때만. 차트는 파드 수(`modules.dashboards.replicas`, 기본 1. HPA를 켜면 `modules.dashboards.autoscaling.maxReplicas`)와 배포 중의 여분 파드까지 셉니다: (replicas + 1) × 5, 기본 10. `modules.dashboards.temporary.enabled`이면 그 파드마다 정리용 잠금 연결(풀 밖) 1개를 더 세어 기본 2가 늘어납니다 |
 | k8s-service-query | 3 | `postgresql.pool.k8sServiceQuery.maxConns`, `modules.dashboards.queryPool`일 때만. 잠금 없음 |
+| k8s-service-alert-engine | 5, 더하기 1 | `postgresql.pool.k8sServiceAlertEngine.maxConns`, `alerting.mode: c`일 때만. 그리고 풀 밖의 자기 연결을 쓰는 리더 잠금. 파드 수(`alerting.engine.replicas`)와 배포 중의 여분 파드까지 셉니다: (replicas + 1) × 6, 기본 18 |
 | ModelConfig controller | 4 | `postgresql.pool.modelConfigController.maxConns`. 1대 |
 | 마이그레이션 | 도는 동안 4 | 마이그레이션 풀(`dbsession.MigrationPoolMaxConns`) |
 | tool-server, frontend, gateway | 0 | — |
@@ -153,7 +155,7 @@ autoscaling을 끄는 `helm upgrade`나 `helm rollback`, 또는 그다음 명령
 - k8s-service 파드 하나의 메모리는 1대일 때와 같고, 합은 파드 수만큼 늡니다.
 - 각 k8s-service 파드는 자신의 informer를 사용해 Cluster View의 노드별 요약을 생성합니다. 모든 네임스페이스를 볼 수 있는 사용자에게 반환한 응답만 보관하며, 대상은 최대 256개 노드, 응답 크기는 총 8 MiB(파드당 약 300바이트)까지입니다. 파드 행은 저장하지 않습니다. 노드에 속한 파드가 바뀌지 않으면 각 k8s-service 파드는 노드별 요약을 한 번만 생성합니다.
 - Prometheus 질의와 캐시는 k8s-service 파드별로 관리합니다. 결과는 `multicluster.queryCacheTTLSec`(30초) 동안 보관하고 API 서버 프록시를 거친 결과는 사용자별로 구분합니다. 최대 8 192개, 총 16 MiB까지 보관하며 한도를 넘으면 오래된 결과부터 삭제합니다. 만료된 결과도 삭제합니다.
-- 동시에 들어온 요청은 k8s-service 파드마다 묶어서 읽습니다. 드로어의 이벤트, 노드의 파드, 타임라인과 이벤트 API의 이벤트, 타임라인의 롤아웃, Pods 화면 · 노드 지도 응답이 여기에 해당합니다. 한 파드에서는 진행 중인 읽기와 그사이에 들어온 요청을 위한 읽기를 합쳐 대략 두 번 읽습니다. 요청이 N대로 나뉘면 최대 약 2N번입니다.
+- 동시에 들어온 요청은 k8s-service 파드마다 묶어서 읽습니다. 드로어의 이벤트, 노드의 파드, 타임라인과 이벤트 API의 이벤트, 타임라인의 롤아웃, Pods 화면 · 노드 지도 응답이 여기에 해당합니다. 한 파드에서는 진행 중인 읽기와 그사이에 들어온 요청을 위한 읽기를 합쳐 대략 두 번 읽습니다. 요청이 N대로 나뉘면 최대 약 2N번입니다. Timeline이 30초 들고 있는 두 쪽 이상의 읽기도 파드마다 따로라, N대면 30초에 최대 N번 읽습니다.
 - 메모리와 동시 작업 수, 실시간 감시 수(`multicluster.wsMaxSubscriptions`)와 동시에 열 수 있는 감시 수(`multicluster.wsWatchOpeningConcurrency`)는 파드별로 제한합니다. 클러스터 요청 속도(`multicluster.clientQPS`)도 파드별 한도이므로 N대에서 보내는 총 요청 속도는 최대 N배입니다.
 - k8s-service 파드는 Admin → Clusters → Check의 답을 클러스터·관리자별로 30초 동안 자기 메모리에 둡니다([클러스터 요구사항 §1](cluster-requirements.md#1-권한rbac--모든-대상-클러스터)). 한 파드에 동시에 온 누름은 한 번의 실행입니다. 다른 파드로 간 누름은 클러스터에 다시 묻습니다(약 27회 요청, 많아야 약 50회). 한 관리자가 파드마다 누르면 30초 안에 파드 수만큼 곱해집니다. 배경에서 도는 일은 없습니다.
 - 명령줄 등록의 일회용 코드(`auth.clusterRegisterCodes`)는 데이터베이스의 행(`cluster_register_codes`, 해시만)이고 도구가 보낸 kubeconfig는 비밀 저장소의 Secret이라, 도구·창·등록이 각각 다른 auth-service 파드에 닿을 수 있습니다. 코드의 상태는 조건이 붙은 문장 하나로 바뀌므로 동시에 온 두 요청 중 하나만 얻습니다. auth-service 파드가 들고 있는 것은 도구가 부르는 세 경로에 출처마다 보낸 요청 수(출처당 분당 30회, 기억하는 출처는 최대 10 000개이고 그 위의 출처는 하나의 수를 같이 씁니다)뿐이라 파드가 N개면 최대 N배입니다. 출처는 게이트웨이가 알려 주는 주소(`X-Real-IP`)라서, Ingress나 로드 밸런서 뒤에서 `gateway.trustedProxies`가 비어 있으면 모두가 Ingress 주소 하나가 되어 모든 도구가 auth-service 파드마다 분당 30회 한 칸을 같이 씁니다. 프록시를 적어 호출자를 나눠 세세요. 코드 모양을 갖춘 코드를 단 요청만 셉니다. 각 파드는 5분마다 락 없이 만료된 코드를 정리합니다. 만료된 코드의 Secret은 지우고(이미 없어도 오류가 아닙니다) 행은 만료 하루 뒤에 지웁니다.

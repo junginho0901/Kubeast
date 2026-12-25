@@ -62,6 +62,11 @@ type Config struct {
 	// screens' registry reads ModulesEnabled from /cluster/features.
 	ModulesOn []string
 
+	// Chart alerting.mode: a, b or c (pkg/config AlertingMode).
+	AlertingMode string
+	// How many rules of Kubeast's own alert engine one cluster holds (chart alerting.engine.maxRulesPerCluster).
+	AlertEngineMaxRulesPerCluster int
+
 	// AI (chart ai.enabled): off = no ai-service, tool-server or ModelConfig
 	// controller in the release; the screens hide the AI entry points from
 	// /cluster/features.
@@ -280,6 +285,10 @@ func Load() Config {
 		HelmMaxHistory: pkgconfig.GetEnvInt("HELM_MAX_HISTORY", 10),
 
 		ModulesOn: pkgconfig.LookupEnvList("MODULES_ON", ""),
+
+		AlertingMode: pkgconfig.AlertingMode(pkgconfig.GetEnv("ALERTING_MODE", "")),
+
+		AlertEngineMaxRulesPerCluster: pkgconfig.GetEnvInt("ALERT_ENGINE_MAX_RULES_PER_CLUSTER", 100),
 
 		AIEnabled: pkgconfig.GetEnvBool("AI_ENABLED", true),
 
