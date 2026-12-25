@@ -25,9 +25,6 @@ class FakeResizeObserver {
 beforeEach(() => {
   FakeResizeObserver.all = []
   vi.stubGlobal('ResizeObserver', FakeResizeObserver)
-  // a bar's <title> is hoisted by react to the document's head, which renderTest's document leaves out: the body takes it
-  const doc = document as unknown as { head?: unknown; body: unknown }
-  doc.head = doc.body
 })
 // not vi.unstubAllGlobals: it would take renderTest's window and document with it
 afterEach(() => vi.stubGlobal('ResizeObserver', undefined))

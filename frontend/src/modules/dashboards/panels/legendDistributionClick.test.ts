@@ -59,8 +59,7 @@ const bars = [
 ]
 
 describe('the legend of a bar chart', () => {
-  // no tooltip: a bar's <title> is hoisted to the document head, which the few DOM parts here do not have
-  const base = { orientation: 'vertical', tooltip: { mode: 'none' } }
+  const base = { orientation: 'vertical' }
   const panel: Panel = { kind: 'barchart', queries: q, options: base }
 
   it('keeps one series on a name click and brings all back on the second', async () => {
