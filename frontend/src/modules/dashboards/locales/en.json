@@ -1965,6 +1965,7 @@
       "tracesTitle": "Traces",
       "tracesSubtitle": "Search this cluster's trace store, or open one trace by its ID.",
       "profilesTitle": "Profiles",
+      "profilesSubtitle": "Draw one profile of this cluster's profile store as a flame graph, or compare two.",
       "sourcesFailed": "The cluster's data sources could not be read: {{reason}}",
       "metricsOff": "This cluster has no metrics to read here.",
       "logsOff": "This cluster has no logs to read here.",

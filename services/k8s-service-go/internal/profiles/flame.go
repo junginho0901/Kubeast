@@ -45,6 +45,15 @@ func parseRender(body []byte) (flamebearer, error) {
 	return fb, nil
 }
 
+// unitsOf is the unit of an answer's values. The type ID says it where the values are time or size: Pyroscope writes
+// "samples" in its metadata for a CPU profile whose values are nanoseconds. A count keeps the metadata's word.
+func unitsOf(typeID string, fb flamebearer) string {
+	if u := unitOf(typeID); u != "" && u != "count" {
+		return u
+	}
+	return fb.Units
+}
+
 // Function is one function of a profile's top list.
 type Function struct {
 	Name     string  `json:"name"`
@@ -145,7 +154,7 @@ func (s *Store) Top(ctx context.Context, sc Scope, f Filter, start, end time.Tim
 		limit = 10
 	}
 	fb, query, err := s.fetch(ctx, sc, f, start, end)
-	res := TopResult{Type: f.Type, EffectiveQuery: query, Units: fb.Units, Functions: []Function{}}
+	res := TopResult{Type: f.Type, EffectiveQuery: query, Units: unitsOf(f.Type, fb), Functions: []Function{}}
 	if err != nil {
 		return res, err
 	}
@@ -216,7 +225,7 @@ type RenderResult struct {
 // Render reads the flame graph of the filter over a range.
 func (s *Store) Render(ctx context.Context, sc Scope, f Filter, start, end time.Time) (RenderResult, error) {
 	fb, query, err := s.fetch(ctx, sc, f, start, end)
-	res := RenderResult{Type: f.Type, EffectiveQuery: query, Units: fb.Units, Names: []string{}, Levels: [][]int64{}}
+	res := RenderResult{Type: f.Type, EffectiveQuery: query, Units: unitsOf(f.Type, fb), Names: []string{}, Levels: [][]int64{}}
 	if err != nil {
 		return res, err
 	}
