@@ -22,6 +22,9 @@ const OUTSIDE_LAYOUT = ['pages/Login', 'pages/OAuthConsent', 'pages/Setup', 'pag
 const NOT_UNDER_MAIN: Array<{ rel: string; has: string; why: string }> = [
   { rel: 'components/ui/Dialog.tsx', has: '100vh-2rem', why: 'the editor-sized window' },
   { rel: 'modules/dashboards/DashboardViewPage.tsx', has: '100vh-12rem', why: 'the enlarged panel inside ModalFrame' },
+  { rel: 'components/FloatingAIChat/ChatPanel.tsx', has: '100dvh-var(--app-dock-h', why: 'the floating chat, drawn over the page and capped above the Dock' },
+  { rel: 'ui-components.css', has: 'bottom: min(', why: 'where the notices stand, a position and no height' },
+  { rel: 'ui-components.css', has: 'max-height: min(70vh, calc(100dvh - var(--app-dock-h', why: 'a menu sheet, drawn over the page and capped above the Dock' },
 ]
 
 // whether the calc at `at` is a height or min-height: by the class it sits in (h-[ or min-h-[, with any prefix) or, as a

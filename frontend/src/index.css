@@ -1291,6 +1291,17 @@ body {
    focus scrolls to stays below it (SC 2.4.11). Screens sized to the window take the bar off their height themselves. */
 html {
   scroll-padding-top: var(--app-bar-h, 0px);
+  scroll-padding-bottom: var(--app-dock-h, 0px);
+}
+
+/* The Dock sits over the foot of the page (--app-dock-h, set on <html> by DockHost). The room is kept around main, and
+   inside main the screens sized to the window take it off with the bar; main keeps 24rem and the page scrolls past that. */
+.dock-room {
+  --app-top-h: var(--app-bar-h, 0px);
+  padding-bottom: var(--app-dock-h, 0px);
+}
+.dock-room > main {
+  --app-bar-h: calc(var(--app-top-h) + min(var(--app-dock-h, 0px), max(0px, 100vh - var(--app-top-h) - 24rem)));
 }
 
 /* A list sized to the screen: where the head of the page takes most of a narrow or low window, the list's card was

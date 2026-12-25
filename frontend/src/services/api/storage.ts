@@ -2,6 +2,7 @@
 // Topology of storage (PV → PVC → Pod) lives in topology.ts.
 
 import { client } from './client'
+import { toCluster } from './toCluster'
 import type {
   PVCInfo,
   PVInfo,
@@ -26,8 +27,8 @@ export const storageApi = {
     return data
   },
 
-  deletePVC: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/pvcs/${name}`)
+  deletePVC: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/pvcs/${name}`, toCluster(cluster))
   },
 
   // PVs
@@ -46,8 +47,8 @@ export const storageApi = {
     return data
   },
 
-  deletePV: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/pvs/${name}`)
+  deletePV: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/pvs/${name}`, toCluster(cluster))
   },
 
   // StorageClasses
@@ -68,8 +69,8 @@ export const storageApi = {
     return data
   },
 
-  deleteStorageClass: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/storageclasses/${name}`)
+  deleteStorageClass: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/storageclasses/${name}`, toCluster(cluster))
   },
 
   // VolumeAttachments
@@ -85,7 +86,7 @@ export const storageApi = {
     return data
   },
 
-  deleteVolumeAttachment: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/volumeattachments/${name}`)
+  deleteVolumeAttachment: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/volumeattachments/${name}`, toCluster(cluster))
   },
 }

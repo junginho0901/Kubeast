@@ -71,6 +71,7 @@ export function ConfirmDialog({ options, onDone, open }: { options: ConfirmOptio
   const ready = !options.typeToConfirm || typed === options.typeToConfirm
   useAIContext({
     source: 'ConfirmDialog',
+    part: false,
     summary: `confirm window — ${options.title}`,
     data: { title: options.title, message: options.message, warning: options.warning, confirm_label: options.confirmLabel, type_to_confirm: options.typeToConfirm },
   }, [options])

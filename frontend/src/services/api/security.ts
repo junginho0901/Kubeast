@@ -3,6 +3,7 @@
 // served by the backend any more (deprecated upstream).
 
 import { client } from './client'
+import { toCluster } from './toCluster'
 import type {
   ClusterRoleBindingInfo,
   ClusterRoleInfo,
@@ -39,8 +40,8 @@ export const securityApi = {
     return data
   },
 
-  deleteServiceAccount: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/serviceaccounts/${name}`)
+  deleteServiceAccount: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/serviceaccounts/${name}`, toCluster(cluster))
   },
 
   // Roles
@@ -63,8 +64,8 @@ export const securityApi = {
     return data
   },
 
-  deleteRole: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/roles/${name}`)
+  deleteRole: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/roles/${name}`, toCluster(cluster))
   },
 
   // RoleBindings
@@ -87,8 +88,8 @@ export const securityApi = {
     return data
   },
 
-  deleteRoleBinding: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/rolebindings/${name}`)
+  deleteRoleBinding: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/rolebindings/${name}`, toCluster(cluster))
   },
 
   // ClusterRoles
@@ -104,8 +105,8 @@ export const securityApi = {
     return data
   },
 
-  deleteClusterRole: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/clusterroles/${name}`)
+  deleteClusterRole: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/clusterroles/${name}`, toCluster(cluster))
   },
 
   // ClusterRoleBindings
@@ -121,7 +122,7 @@ export const securityApi = {
     return data
   },
 
-  deleteClusterRoleBinding: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/clusterrolebindings/${name}`)
+  deleteClusterRoleBinding: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/clusterrolebindings/${name}`, toCluster(cluster))
   },
 }

@@ -572,7 +572,7 @@
     "account": "Settings",
     "logout": "Log out",
     "signOutDraftsTitle": "Log out with unsaved changes?",
-    "signOutDraftsMessage": "This tab holds dashboard changes that are not saved. Logging out drops them.",
+    "signOutDraftsMessage": "This tab holds changes that are not saved. Logging out drops them.",
     "openMenu": "Open menu",
     "menuWindow": "Main menu",
     "closeMenu": "Close menu",
@@ -599,7 +599,8 @@
     "clusterDisconnected": "Cluster disconnected",
     "noAccessibleCluster": "No accessible cluster",
     "screenFailed": "This screen could not be drawn. Reload the page.",
-    "detailsFailed": "These details could not be drawn. Reload the page."
+    "detailsFailed": "These details could not be drawn. Reload the page.",
+    "dockFailed": "This window could not be drawn."
   },
   "pods": {
     "noSeveralNamespaces": "This server does not filter by several namespaces.",
@@ -1859,8 +1860,7 @@
         "failed": "Could not start the debug Pod: {{detail}}",
         "imageRejected": "Image not allowed: {{detail}}",
         "auditUnavailable": "The audit log is unavailable, so the shell was not opened."
-      },
-      "windowLabel": "Node shell {{name}}"
+      }
     },
     "create": "Create Node",
     "createTitle": "Create Node from YAML"
@@ -6152,16 +6152,8 @@
     "editorTab": "Tab indents. Press {{key}} to move the focus with Tab instead.",
     "editorTabMovesFocus": "Tab moves the focus out of the editor. Press {{key}} to indent with Tab again."
   },
-  "pod": {
-    "exec": {
-      "windowLabel": "Exec {{name}}"
-    },
-    "attach": {
-      "windowLabel": "Attach {{name}}"
-    }
-  },
   "logs": {
-    "ended": "The log ended: the container writes no more.",
+    "ended": "The log ended: this run of the container is over. If it starts again, press Follow again.",
     "endedAll": "No pod is followed any more.",
     "followAgain": "Follow again",
     "podEnded": "Pod {{pod}} ended: its log writes no more.",
@@ -6351,6 +6343,27 @@
     "evictRefused": "Evict is not available: {{reason}}",
     "tryAgain": "Try again"
   },
+  "dock": {
+    "minimize": "Minimize",
+    "close": "Close {{title}}",
+    "windowName": "Dock: {{title}}",
+    "otherCluster": "On cluster {{cluster}}",
+    "switchTitle": "Switch cluster?",
+    "switchBody": "This window belongs to {{cluster}}. Switching changes the whole console.",
+    "switchConfirm": "Switch",
+    "tooMany": "{{max}} windows are open. Close one first.",
+    "tooManyTerminals": "{{max}} terminals are open. Close one first.",
+    "openedBehind": "Opened in Dock. Close this window to see it.",
+    "noCluster": "No cluster is selected, so nothing was opened. Choose a cluster first.",
+    "kiosk": "The kiosk view shows no terminal, so nothing was opened.",
+    "lostAccess": "You no longer have access to {{cluster}}. Its windows were closed.",
+    "pin": "Pin to Dock",
+    "unsaved": "Unsaved YAML",
+    "alreadyUnsaved": "This object is already in the Dock with unsaved YAML, so nothing was pinned. Save or cancel the edit in this drawer, or close the drawer and finish the one in the Dock first.",
+    "kioskLogs": "The kiosk view shows no Dock, so nothing was opened.",
+    "logResumed": "Minimized {{from}} – {{to}}. Lines from that time are read again, up to {{max}} for each pod. Lines of a container that restarted are in Previous container.",
+    "ended": "Disconnected"
+  },
   "attach": {
     "programRunning": "The connection to the program ended, but the program is still running.",
     "programUnknown": "The connection ended. Whether the program still runs is not known.",
@@ -6377,7 +6390,6 @@
     "noImage": "No debug image is allowed by the server's settings (podDebug.images is empty), so Debug is not offered.",
     "title": "Debug: {{pod}} / {{target}}",
     "dialogLabel": "Debug {{name}}",
-    "windowLabel": "Debug {{name}}",
     "target": "Target container",
     "image": "Image",
     "pullNote": "If the image cannot be pulled, the container stays in the pod and shows why.",

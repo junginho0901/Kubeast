@@ -1,12 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Terminal } from '@/components/ui/icons'
-import { DialogOverlay } from '@/components/ui/Dialog'
 import { Menu, MenuItem } from '@/components/ui/Menu'
-import PodExecTerminal from '@/components/PodExecTerminal'
 import type { PodTerminalsState } from './usePodTerminals'
 import { useCanI } from '@/hooks/useCanCreate'
 import { ActionButton } from '@/components/ui/ActionButton'
-import { DialogSurface } from '@/components/ui/DialogSurface'
 
 /** What the pod says of a container the Attach button needs. */
 export interface AttachInfo { name: string; stdin?: boolean; tty?: boolean; stdin_once?: boolean }
@@ -20,7 +17,7 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
   const {
     execSelectContainer, setExecSelectContainer, execCommand, setExecCommand,
     isExecContainerOpen, setIsExecContainerOpen, isExecShellOpen, setIsExecShellOpen,
-    execContainerRef, execShellRef, setExecTarget, setAttachTarget,
+    execContainerRef, execShellRef, openExec, openAttach,
   } = term
   const chosen = execSelectContainer || containerNames[0]
   const info = containers?.find((c) => c.name === chosen)
@@ -73,7 +70,7 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
         )}
       </div>
       <ActionButton
-        onClick={() => setExecTarget(execSelectContainer || containerNames[0])}
+        onClick={() => openExec(chosen)}
         size="xsmall"
       >
         <Terminal className="w-3.5 h-3.5" />
@@ -81,7 +78,7 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
       </ActionButton>
       {attachOffered && canAttach && (
         <ActionButton
-          onClick={() => setAttachTarget({ container: chosen })}
+          onClick={() => openAttach(chosen)}
           disabled={attachRefused}
           title={attachRefused
             ? tr('attach.stdinOnce', 'This container closes its input when a terminal leaves, so attaching would end the program.')
@@ -94,47 +91,5 @@ export function PodTerminalPicker({ term, containerNames, className, containers,
         </ActionButton>
       )}
     </div>
-  )
-}
-
-/** The terminal window, open while a container is chosen to exec into. */
-export function PodTerminalWindow({ term, name, namespace }: { term: PodTerminalsState; name: string; namespace: string }) {
-  const { t } = useTranslation()
-  const tr = (k: string, fb: string, o?: Record<string, any>) => t(k, { defaultValue: fb, ...o })
-  const { execTarget, setExecTarget, execCommand, attachTarget, setAttachTarget } = term
-  if (attachTarget) {
-    return (
-      <DialogOverlay onClose={() => setAttachTarget(null)} label={tr('pod.attach.windowLabel', 'Attach {{name}}', { name })}>
-        <DialogSurface
-          className="w-full max-w-4xl h-[70vh] overflow-hidden"
-          onClick={(e) => e.stopPropagation()}
-        >
-          <PodExecTerminal
-            podName={name}
-            namespace={namespace}
-            container={attachTarget.container}
-            mode="attach"
-            onClose={() => setAttachTarget(null)}
-          />
-        </DialogSurface>
-      </DialogOverlay>
-    )
-  }
-  if (!execTarget) return null
-  return (
-    <DialogOverlay onClose={() => setExecTarget(null)} label={tr('pod.exec.windowLabel', 'Exec {{name}}', { name })}>
-      <DialogSurface
-        className="w-full max-w-4xl h-[70vh] overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <PodExecTerminal
-          podName={name}
-          namespace={namespace}
-          container={execTarget}
-          command={execCommand}
-          onClose={() => setExecTarget(null)}
-        />
-      </DialogSurface>
-    </DialogOverlay>
   )
 }

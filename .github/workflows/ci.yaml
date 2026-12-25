@@ -404,9 +404,18 @@ jobs:
           # The three Kubernetes minors still maintained. A version the schema repository lacks skips every resource
           # under -ignore-missing-schemas, so a run that validates none fails.
           failed=0
+          mkdir -p "$RUNNER_TEMP/schemas"
           for version in 1.35.0 1.36.0 1.37.0; do
             echo "Kubernetes $version"
-            out="$(./kubeconform -strict -summary -kubernetes-version "$version" -ignore-missing-schemas "$RUNNER_TEMP/kubeast.yaml")" || failed=1
+            # a schema that did not download is asked for again, twice at most; the ones that did are in the cache
+            for try in 1 2 3; do
+              rc=0
+              out="$(./kubeconform -strict -summary -cache "$RUNNER_TEMP/schemas" -kubernetes-version "$version" -ignore-missing-schemas "$RUNNER_TEMP/kubeast.yaml")" || rc=1
+              if [ "$rc" = 0 ] || [ "$try" = 3 ] || ! grep -q 'failed downloading schema' <<<"$out"; then break; fi
+              echo "schemas did not download (try $try), again in $((try * 20)) s"
+              sleep $((try * 20))
+            done
+            [ "$rc" = 0 ] || failed=1
             echo "$out"
             if ! grep -q 'Valid: [1-9]' <<<"$out"; then
               echo "::error::kubeconform validated no resource against Kubernetes $version" >&2

@@ -12,6 +12,7 @@ vi.mock('react-i18next', () => ({
 vi.mock('@/services/clusterRef', () => ({ getCurrentClusterID: () => 'c1' }))
 
 import PodLogView from './PodLogView'
+import { requestLogs } from './logRequest'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { LinkButton } from '@/components/ui/LinkButton'
 import { LOG_KEPT } from './logRows'
@@ -59,6 +60,28 @@ function feed(es: FakeEventSource, n: number, from = 0) {
   for (let i = 0; i < n; i++) es.onmessage?.({ data: `${at(from + i)} line ${from + i}`, lastEventId: '' })
   vi.advanceTimersByTime(250)
 }
+
+describe('Pin to Dock', () => {
+  it('asks for a window that follows, also from a drawer whose view reads once', () => {
+    const pinned: { mode: string }[] = []
+    const render = () => fakeRender(() => PodLogView({ ...pod, manual: true, defaultMode: 'once', onPin: (s) => pinned.push(s) }))
+    ;(byTestId(render(), 'log-pin')[0].props.onClick as () => void)()
+    expect(pinned.map((s) => s.mode)).toEqual(['follow'])
+  })
+})
+
+describe('a Logs request of the diagnosis', () => {
+  it('is heard only by the section of the drawer or window it was made in', () => {
+    const listeners = new Set<(e: Event) => void>()
+    vi.stubGlobal('window', { addEventListener: (_: string, fn: (e: Event) => void) => listeners.add(fn), removeEventListener: (_: string, fn: (e: Event) => void) => listeners.delete(fn), dispatchEvent: (e: Event) => listeners.forEach((fn) => fn(e)) })
+    const asked: string[] = []
+    fakeRender(() => PodLogView({ ...pod, manual: true, defaultMode: 'once', listenForRequests: true, onContainer: (c) => asked.push(c) }))
+    requestLogs({ container: 'of-a-window' }, 4)
+    expect(asked).toEqual([])
+    requestLogs({ container: 'of-the-drawer' })
+    expect(asked).toEqual(['of-the-drawer'])
+  })
+})
 
 describe('Y6: going to a match', () => {
   it('stops the follow, so the next batch does not carry the box to its end', () => {

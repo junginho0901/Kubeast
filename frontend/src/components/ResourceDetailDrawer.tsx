@@ -35,6 +35,9 @@ import { ResourceDetailHeader } from './resource-detail/ResourceDetailHeader'
 import { WorkloadActionButtons } from './resource-detail/workload-actions/WorkloadActionButtons'
 import { WORKLOAD_RESTART_PERMISSION, workloadActionsFor } from './resource-detail/workload-actions/workloadActions'
 import YamlEditor from './YamlEditor'
+import { useDock } from './dock/DockContext'
+import { DockWindowContext } from './dock/DockWindowContext'
+import { apiParam, fromParam, toParam } from './detailParam'
 import YamlPreviewModal from './resource-detail/YamlPreviewModal'
 import { ActionButton } from './ui/ActionButton'
 import { Callout } from './ui/Callout'
@@ -118,8 +121,16 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   })
   const resolving = crLookup && crdsLoading
   const target = useMemo(() => (asked && crLookup ? customResourceTarget(asked, crds) : asked), [asked, crLookup, crds])
-  const { isTop: isTopModal, zIndex } = useModalStackEntry(!!target)
-  const [tabAsked, setTab] = useState<TabId>('info')
+  // drawn in a Dock window: no modal, no backdrop, no keys of its own, and the focus is the window's
+  const dockWindow = useContext(DockWindowContext)
+  const { openDetail } = useDock()
+  const editRef = useRef<{ text: string; opened: string } | null>(null)
+  const { isTop: isTopModal, zIndex } = useModalStackEntry(!!target && !dockWindow)
+  const [tabAsked, setTabAsked] = useState<TabId>(() => (dockWindow ? (dockWindow.draft() ? 'yaml' : dockWindow.tab) : 'info'))
+  const setTab = (next: TabId) => {
+    setTabAsked(next)
+    dockWindow?.setTab(next)
+  }
   // a save's line names the object it saved: one that ends after the drawer moved on is not shown on the next object
   const [applyToast, setApplyToast] = useState<{ of: string; type: 'success' | 'error'; message: string } | null>(null)
   const contentScrollRef = useRef<HTMLDivElement | null>(null)
@@ -128,6 +139,10 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const name = target?.name ?? ''
   const kind = target?.kind ?? ''
   const objectId = target ? drawerObjectKey(target) : ''
+  const shownId = useRef(objectId)
+  shownId.current = objectId
+  // an edit is one object's: Pin must not take it to another
+  useEffect(() => { editRef.current = null }, [objectId])
   // The generic custom-resource drawer shows the object's own kind when the caller passes it.
   const crKind = kind === 'CustomResourceInstance' ? target?.rawJson?.kind : undefined
   const displayKind = typeof crKind === 'string' && crKind ? crKind : kind
@@ -142,11 +157,13 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const titleRef = useRef<HTMLHeadingElement | null>(null)
   const labelId = useId()
   const deleteMessageId = useId()
-  const focusListOnClose = useDrawerFocus(objectId, panelRef, titleRef)
+  const focusListOnClose = useDrawerFocus(objectId, panelRef, titleRef, dockWindow ? null : undefined)
   // what the drawer said of an object leaves with it
   const snackbar = useContext(SnackbarContext)
-  const yamlNoticeKey = `drawer:yaml:${objectId}`
-  useEffect(() => () => snackbar?.clear('drawer:'), [objectId, snackbar])
+  // a window's notices are its own: a drawer closing does not take them, nor the other way round
+  const noticePrefix = dockWindow ? `detail-window:${dockWindow.instance}:` : 'drawer:'
+  const yamlNoticeKey = `${noticePrefix}yaml:${objectId}`
+  useEffect(() => () => snackbar?.clear(noticePrefix), [objectId, snackbar, noticePrefix])
 
   const {
     deleteDialogOpen,
@@ -336,6 +353,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   useAIContext(aiSnapshot, [aiSnapshot])
   useAIContext(deleteDialogOpen && target ? {
     source: 'DeleteConfirm',
+    part: false,
     summary: `delete confirm window — ${displayKind} ${ns ? `${ns}/` : ''}${name}`,
     data: { action: 'delete', kind: displayKind, namespace: ns, name, error: deleteError || undefined },
   } : null, [deleteDialogOpen, target, displayKind, ns, name, deleteError])
@@ -344,13 +362,22 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
 
   const confirmDiscardYaml = async () => {
     if (!isYamlDirty) return true
-    return confirm({
+    const discard = await confirm({
       title: t('common.yamlUnsavedTitle', { defaultValue: 'Unsaved YAML' }),
       message: t('common.yamlUnsaved', { defaultValue: 'You have unsaved YAML changes. Discard them?' }),
       confirmLabel: t('common.discard', { defaultValue: 'Discard' }),
       danger: true,
       signal: shownSignal(),
     })
+    if (discard) keepEdit(null)
+    return discard
+  }
+
+  const keepEdit = (edit: { text: string; opened: string } | null) => {
+    // a late save answer of an object moved away from has nothing to say of this one's edit
+    if (objectId !== shownId.current) return
+    editRef.current = edit
+    dockWindow?.setDraft(edit)
   }
 
   const resetDrawerState = () => {
@@ -358,6 +385,15 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
     setIsYamlDirty(false)
     setApplyToast(null)
     setYamlRefreshNonce(0)
+  }
+
+  // the object as the address would name it: with no such name there is nothing to open it by in a window
+  const pinParam = asked ? toParam(asked) : ''
+  const pinApi = asked ? apiParam(asked) : ''
+  const pin = dockWindow || !asked || !fromParam(pinParam, pinApi || null) ? undefined : () => {
+    const spec = { kind: pinParam.split('/')[0], namespace: asked.namespace, name: asked.name, param: pinParam, api: pinApi }
+    // openDetail closes the drawer (the window has the edit, so nothing is asked); a refused Pin leaves it as it is
+    if (openDetail(currentCluster ?? '', spec, tab, editRef.current)) resetDrawerState()
   }
 
   const handleClose = async () => {
@@ -388,11 +424,11 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   }, [hasTarget, target?.kind, target?.namespace, target?.name, tab])
 
   useEffect(() => {
-    if (!target) return
+    if (!target || dockWindow) return
     const onKeyDown = drawerKeydown(() => panelRef.current, isTopModal, () => handleCloseRef.current(), document)
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [target, isYamlDirty, isTopModal])
+  }, [target, isYamlDirty, isTopModal, dockWindow])
 
 
   if (!target) return null
@@ -442,28 +478,8 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
     return <GenericInfo name={name} namespace={ns} kind={kind} apiVersion={target.apiVersion} rawJson={effectiveRawJson} />
   }
 
-  return (
+  const content = (
     <>
-      <div
-        className="fixed inset-0 bg-bg-overlay-muted"
-        style={{ zIndex }}
-        onClick={() => {
-          // 위에 중첩된 모달이 떠 있으면 backdrop 클릭은 그 모달이 먹어야 한다.
-          if (!isTopModal()) return
-          handleClose()
-        }}
-      />
-      <LayerContext.Provider value={zIndex + 1}>
-      <PanelFrame
-        place="side"
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${labelId}-kind ${labelId}-title`}
-        data-testid="resource-drawer"
-        className="border-l overflow-hidden flex flex-col chat-scroll-surface"
-        style={{ zIndex: zIndex + 1 }}
-      >
         <ResourceDetailHeader
           kind={kind}
           displayKind={displayKind}
@@ -481,6 +497,8 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
           titleRef={titleRef}
           labelId={labelId}
           onClose={handleClose}
+          onPin={pin}
+          frameActions={dockWindow?.actions}
           onGoBack={async () => {
             if (!(await confirmDiscardYaml())) return
             resetDrawerState()
@@ -538,6 +556,8 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                 }}
                 noticeKey={yamlNoticeKey}
                 onDirtyChange={setIsYamlDirty}
+                initialEdit={dockWindow?.draft()}
+                onEditChange={keepEdit}
                 showInlineApplied={false}
                 toast={applyToast?.of === objectId ? applyToast : null}
                 note={kind === 'Secret' && canEditYaml && !argoBlocked && !unreadable && !hasPermission('resource.secret.reveal') ? t('secretInfo.yamlMaskedNote', { defaultValue: 'A value shown as *** stays as it is when you save, as long as its line is there. To change one, write the new value over it. To remove one, delete its line.' }) : undefined}
@@ -572,8 +592,46 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
             ) : null
           })()}
         </div>
-      </PanelFrame>
-      </LayerContext.Provider>
+    </>
+  )
+
+  return (
+    <>
+      {dockWindow ? (
+        // the Dock is under drawers and windows (z 1100): its menus are drawn just over it
+        <LayerContext.Provider value={1100}>
+          <div ref={panelRef} data-testid="dock-detail" data-detail-scope="" className="flex h-full min-h-0 min-w-0 flex-col overflow-hidden">
+            {content}
+          </div>
+        </LayerContext.Provider>
+      ) : (
+        <>
+          <div
+            className="fixed inset-0 bg-bg-overlay-muted"
+            style={{ zIndex }}
+            onClick={() => {
+              // 위에 중첩된 모달이 떠 있으면 backdrop 클릭은 그 모달이 먹어야 한다.
+              if (!isTopModal()) return
+              handleClose()
+            }}
+          />
+          <LayerContext.Provider value={zIndex + 1}>
+          <PanelFrame
+            place="side"
+            ref={panelRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`${labelId}-kind ${labelId}-title`}
+            data-testid="resource-drawer"
+            data-detail-scope=""
+            className="border-l overflow-hidden flex flex-col chat-scroll-surface"
+            style={{ zIndex: zIndex + 1 }}
+          >
+            {content}
+          </PanelFrame>
+          </LayerContext.Provider>
+        </>
+      )}
 
       {/* as the shared confirm window: it opens on Cancel (Close when the delete is refused) and its message describes it */}
       {deleteDialogOpen && (

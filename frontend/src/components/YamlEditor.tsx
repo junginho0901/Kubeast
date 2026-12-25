@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import Editor, { type OnMount } from '@/components/monaco/CodeEditor'
@@ -10,6 +10,7 @@ import { tabFocusKeyNames } from '@/utils/terminalTabFocus'
 import { lookupFieldDoc } from '@/utils/fieldDocs/lookup'
 import { placeOf } from '@/utils/fieldDocs/yamlPath'
 import { ActionButton } from '@/components/ui/ActionButton'
+import { DockWindowContext } from '@/components/dock/DockWindowContext'
 
 // Where the focus goes once the buttons have changed: the editor after Edit, Edit after a save or Cancel, Apply when
 // nothing was saved.
@@ -62,6 +63,10 @@ type YamlEditorProps = {
   // With it the toolbar has Preview changes beside Apply, on while the text differs from where the edit began. It never saves
   // and never stands between the text and Apply.
   renderPreview?: (args: YamlPreviewArgs) => ReactNode
+  // an edit kept from before: the editor starts in it
+  initialEdit?: { text: string; opened: string }
+  // the edit as it is, null once there is none: saved, cancelled or nothing changed
+  onEditChange?: (edit: { text: string; opened: string } | null) => void
 }
 
 export default function YamlEditor({
@@ -81,16 +86,18 @@ export default function YamlEditor({
   labels,
   note,
   renderPreview,
+  initialEdit,
+  onEditChange,
 }: YamlEditorProps) {
   const { t } = useTranslation()
-  const [draft, setDraft] = useState(value || '')
-  const [isEditing, setIsEditing] = useState(false)
+  const [draft, setDraft] = useState(initialEdit?.text ?? (value || ''))
+  const [isEditing, setIsEditing] = useState(!!initialEdit)
   const [isApplying, setIsApplying] = useState(false)
   const [applyError, setApplyError] = useState<string | null>(null)
   const [applySuccess, setApplySuccess] = useState(false)
   const [copied, setCopied] = useState(false)
   const [copyFailed, setCopyFailed] = useState(false)
-  const [opened, setOpened] = useState('')
+  const [opened, setOpened] = useState(initialEdit?.opened ?? '')
   const [focusNext, setFocusNext] = useState<YamlFocusNext | null>(null)
   // Monaco's own Tab switch (Ctrl+M, Ctrl+Shift+M on a Mac), read back from Monaco so the hint follows it.
   const [tabMovesFocus, setTabMovesFocus] = useState(false)
@@ -139,6 +146,12 @@ export default function YamlEditor({
     const dirty = isEditing && draft !== (value || '')
     onDirtyChange(dirty)
   }, [draft, isEditing, onDirtyChange, value])
+
+  useEffect(() => {
+    onEditChange?.(isEditing && draft !== opened ? { text: draft, opened } : null)
+    // once per change of the edit, not of the caller's function
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draft, isEditing, opened])
 
   // The pressed button is gone (or was disabled while applying), so the focus fell to the page (WCAG 2.4.3). A disabled
   // button takes no focus, so the move also waits out a read of the YAML, which the drawer makes after every Apply.
@@ -197,6 +210,8 @@ export default function YamlEditor({
         setFocusNext('apply')
         return
       }
+      // said here too: the editor may be gone by the time the save answers
+      onEditChange?.(null)
       setIsEditing(false)
       setApplySuccess(true)
       setFocusNext('edit')
@@ -211,6 +226,8 @@ export default function YamlEditor({
     }
   }
 
+  // a Dock window is low: the editor takes what is left and scrolls by itself, its buttons stay in sight
+  const floor = useContext(DockWindowContext) ? 'min-h-32' : 'min-h-[520px]'
   const sentText = draft.replace(/\t/g, '  ')
   const applyFromPreview = () => {
     setPreviewing(false)
@@ -316,8 +333,8 @@ export default function YamlEditor({
       ) : error ? (
         <div className="px-5 py-8 text-fg-critical text-sm break-words" role="alert" data-testid="yaml-read-error">{error || labels.error}</div>
       ) : (
-        <div className="relative min-w-0 flex-1 min-h-[520px]">
-          <div className="h-full min-h-[520px] border-y border-stroke-neutral-muted overflow-hidden">
+        <div className={`relative min-w-0 flex-1 ${floor}`}>
+          <div className={`h-full ${floor} border-y border-stroke-neutral-muted overflow-hidden`}>
             <Editor
               height="100%"
               theme="vs-dark"

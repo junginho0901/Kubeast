@@ -63,6 +63,20 @@ describe('who ends the sign-in on the server', () => {
     expect(layout).toContain('askBeforeSignOut(me?.id, () => confirm(')
   })
 
+  it('asks too while something unsaved is held in memory, until it is given up', async () => {
+    const { askBeforeSignOut, holdsUnsaved } = await import('./auth')
+    let asked = 0
+    const no = async () => { asked += 1; return false }
+    let any = true
+    const release = holdsUnsaved(() => any)
+    expect([await askBeforeSignOut('u1', no), asked]).toEqual([false, 1])
+    any = false
+    expect([await askBeforeSignOut('u1', no), asked]).toEqual([true, 1])
+    any = true
+    release()
+    expect([await askBeforeSignOut('u1', no), asked]).toEqual([true, 1])
+  })
+
   it('a sign-out the person asked for drops the drafts kept in the tab, a session that only ended keeps them', async () => {
     const { logoutSession } = await import('./auth')
     const tab = window.sessionStorage

@@ -12,10 +12,11 @@ export const TAIL_START_LINES = 50
 export const canTail = (l: LogSearchLine): boolean => !!l.namespace && !!l.pod
 
 /** The followed log's address for a line's pod and container (the cluster named so the stream reads that cluster). */
-export function tailUrl(l: LogSearchLine, clusterId: string | undefined): string | null {
+export function tailUrl(l: LogSearchLine, clusterId: string | undefined, since: number | null = null): string | null {
   if (!canTail(l)) return null
   return `/api/v1/cluster/namespaces/${encodeURIComponent(l.namespace)}/pods/${encodeURIComponent(l.pod)}/logs/stream` +
-    `?${l.container ? `container=${encodeURIComponent(l.container)}&` : ''}tail_lines=${TAIL_START_LINES}` +
+    `?${l.container ? `container=${encodeURIComponent(l.container)}&` : ''}tail_lines=${since ? TAIL_KEPT : TAIL_START_LINES}` +
+    (since ? `&since_seconds=${since}` : '') +
     (clusterId ? `&cluster=${encodeURIComponent(clusterId)}` : '')
 }
 

@@ -73,9 +73,17 @@ export function resetSessionState(): void {
 
 const KEPT_DRAFT = 'kubeast.dashboards.draft.'
 
-/** Signing out drops the tab's kept drafts, so a tab that holds one of this person's asks first. */
+// what is held in the page's memory only and unsaved (the Dock's YAML edits): a sign-out drops it too
+const unsaved = new Set<() => boolean>()
+
+export function holdsUnsaved(any: () => boolean): () => void {
+  unsaved.add(any)
+  return () => { unsaved.delete(any) }
+}
+
+/** Signing out drops the tab's kept drafts and unsaved edits, so a tab that holds one of this person's asks first. */
 export async function askBeforeSignOut(person: string | undefined, ask: () => Promise<boolean>): Promise<boolean> {
-  let kept = false
+  let kept = [...unsaved].some((any) => any())
   try {
     const store = window.sessionStorage
     for (let i = 0; i < store.length; i++) {

@@ -17,7 +17,7 @@ import WatchProblemNotice from './WatchProblemNotice'
 import { CreatedNotice } from './CreatedNotice'
 import AccessHelp from './AccessHelp'
 import { ResourceDetailProvider } from './ResourceDetailProvider'
-import ResourceDetailDrawer from './LazyResourceDetailDrawer'
+import ResourceDetailDrawer, { DockDetail } from './LazyResourceDetailDrawer'
 import PendingApproval from './PendingApproval'
 import FloatingAIChat from './FloatingAIChat'
 import ClusterPicker from './ClusterPicker'
@@ -29,6 +29,8 @@ import { fromParam } from './detailParam'
 import { useAIContext } from '@/hooks/useAIContext'
 import { isMacPlatform } from '@/hooks/useChatShortcut'
 import ClusterSwitchProgress from './ClusterSwitchProgress'
+import { DockHost } from './dock/DockHost'
+import { DockProvider } from './dock/DockProvider'
 import SidebarShell from './SidebarShell'
 import { useMenuWindowOpen } from '@/utils/narrowSidebar'
 import RouteFallback from './RouteFallback'
@@ -489,6 +491,7 @@ export default function Layout() {
 
   return (
     <ResourceDetailProvider>
+    <DockProvider personId={me?.id} kiosk={kiosk}>
     <ModuleSlotsContext.Provider value={moduleSlots}>
     <ChatChartActionsContext.Provider value={chartActions}>
     <div className="min-h-screen bg-bg-layer-basement">
@@ -512,6 +515,8 @@ export default function Layout() {
           <Suspense fallback={null}><o.overlay /></Suspense>
         </ScreenBoundary>
       ))}
+      {/* outside the box remounted for another cluster: a terminal there stays open */}
+      <DockHost kiosk={kiosk} detail={DockDetail} />
       {aiOn && (
         <ScreenBoundary place="chat" at={location.pathname + location.search}>
           <FloatingAIChat />
@@ -541,6 +546,8 @@ export default function Layout() {
         }
       >
         <ClusterSwitchProgress />
+        {/* dock-room: the page keeps clear of the Dock (index.css) */}
+        <div className="dock-room">
         {/* floating-chat-room: the list footers on a page keep their page buttons clear of the floating chat button (index.css) */}
         <main className={`min-h-[calc(100vh_-_var(--app-bar-h,0px))] ${location.pathname === '/ai-chat' || kiosk ? '' : 'p-8'}${aiOn ? ' floating-chat-room' : ''}`}>
           {/* page banners span main's whole width: pulled out over its margin, gone while empty */}
@@ -591,10 +598,12 @@ export default function Layout() {
           </div>
           </PageBannerSlot>
         </main>
+        </div>
       </SidebarShell>
     </div>
     </ChatChartActionsContext.Provider>
     </ModuleSlotsContext.Provider>
+    </DockProvider>
     </ResourceDetailProvider>
   )
 }

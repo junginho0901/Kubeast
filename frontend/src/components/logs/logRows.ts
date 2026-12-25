@@ -69,6 +69,8 @@ export function normStamp(stamp: string): string {
 
 const RECENT_PER_POD = 2000
 
+const zoneOf = (stamp: string): string => /(Z|[+-]\d\d:\d\d)$/.exec(stamp)?.[1] ?? ''
+
 /**
  * Drops the lines a reconnection reads again. After a connection comes back the server reads a few seconds before the last
  * line it sent, so each pod's lines are told apart by their stamp and text: while a pod replays, a line it already showed
@@ -82,10 +84,28 @@ export class LineDedup {
   private replay = new Map<string, Map<string, number>>()
   // the latest stamp of a line no longer remembered: a replay reaching back past what is kept drops up to it
   private forgotten = new Map<string, string>()
+  // set while a pod replays a read made by time: the stamp of the first line remembered when it began
+  private floors = new Map<string, string>()
 
   /** The connection came back: every pod that sent lines replays until it sends one it has not shown. */
   reconnected(): void {
     for (const pod of this.newest.keys()) this.replay.set(pod, new Map())
+  }
+
+  /**
+   * The log is read again by time after a pause, which may reach back over far more lines than are remembered: what is
+   * older than the first of them was shown already, and a line never seen at or after it is kept.
+   */
+  resumed(): void {
+    for (const pod of this.newest.keys()) {
+      this.replay.set(pod, new Map())
+      const first = this.recent.get(pod)?.keys().next().value
+      if (first !== undefined) this.floors.set(pod, first.slice(0, first.indexOf(' ')))
+    }
+  }
+
+  private forget(pod: string): void {
+    for (const map of [this.recent, this.newest, this.replay, this.forgotten, this.floors]) map.delete(pod)
   }
 
   accept(pod: string, stamp: string, text: string): boolean {
@@ -103,7 +123,13 @@ export class LineDedup {
       seen = undefined
     }
     if (replaying) {
-      if (norm <= (this.forgotten.get(pod) ?? '')) return false
+      const floor = this.floors.get(pod)
+      // another time zone than the lines held (a pod of the same name on another node): the texts cannot be compared
+      if (floor !== undefined && zoneOf(norm) !== zoneOf(floor)) {
+        this.forget(pod)
+        return this.accept(pod, stamp, text)
+      }
+      if (floor !== undefined ? norm < floor : norm <= (this.forgotten.get(pod) ?? '')) return false
       const before = seen?.get(key) ?? 0
       const again = replaying.get(key) ?? 0
       if (again < before) {
@@ -112,7 +138,10 @@ export class LineDedup {
       }
       // A line taken during the replay counts as read again too, or the next one alike would pass for it.
       replaying.set(key, again + 1)
-      if (norm > (this.newest.get(pod) ?? '')) this.replay.delete(pod)
+      if (norm > (this.newest.get(pod) ?? '')) {
+        this.replay.delete(pod)
+        this.floors.delete(pod)
+      }
     }
     let mine = seen
     if (!mine) {

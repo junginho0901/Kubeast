@@ -9,6 +9,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The server side of an alert engine for metric rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The console has no pages for it yet. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
 - Who owns a service, its tier, lifecycle, runbook and SLO in a workload's and a pod's window, read from the workload's annotations or labels and from Sloth and Pyrra SLOs (`serviceKnowledge.enabled`, alpha, off by default); `ai.serviceKnowledge` also gives them to the AI's describe.
 - CloudWatch metrics through an exporter in the cluster (YACE): dashboard templates for application and network load balancers, NAT gateways, RDS and the exporter, a "CloudWatch exporter" line in the cluster check, and a guide with example values ([docs/aws-metrics.md](docs/aws-metrics.md)). Kubeast calls no AWS API.
+- A Dock along the foot of the screen: terminals (exec, attach, debug, node shell), logs pinned from a log view and resource details pinned from the drawer stay open across screens and clusters, each on the cluster it was opened for.
+- With the Dock open, select, suggestion and namespace lists and the date and time panels of a page end above it: they open upward, or are cut and scroll. On a narrow screen a menu or popover of a page comes up from the Dock's top edge, not from the screen's foot behind it.
 
 ### Changed
 
@@ -17,6 +19,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - `kubeast:cluster-reader` can read Sloth's and Pyrra's SLO resources, with the switches off too: apply the RBAC again on the other registered clusters.
 - Dashboards: the Templates tab asks the metrics store for the templates' own metric names only, so a store with more than 200 names no longer hides templates that would work.
 - Large answers of the log, trace, profile and metrics stores take turns in k8s-service, in a quarter of its Go memory limit: one that finds no room for 10 s is a 503 that says to narrow the read, counted by `kubeast_store_read_refusals_total`. An in-cluster rules or TSDB answer past 32 MiB (16 MiB for exemplars) is now an error, and an in-cluster list read is no longer retried on `Retry-After` or a dropped connection.
+- A dashboard log tail whose log ended stops there and shows Follow again, instead of asking for the log again every few seconds.
 
 ### Fixed
 

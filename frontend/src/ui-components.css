@@ -609,6 +609,14 @@
     color: var(--ui-fg);
     box-shadow: var(--seed-shadow-s3);
   }
+  /* the Dock's two boxes: the side panel's ground along the foot of the page, with no coming in */
+  .dock-frame {
+    @apply border-t;
+    background-color: var(--ui-floating);
+    border-color: var(--ui-stroke-muted);
+    color: var(--ui-fg);
+    box-shadow: var(--seed-shadow-s3);
+  }
   .side-panel-header {
     @apply flex shrink-0 items-start justify-between gap-1.5 px-6 pt-6 pb-4;
     border-bottom: 1px solid transparent;
@@ -688,8 +696,8 @@
   .snackbar-region {
     position: fixed;
     right: 1rem;
-    /* above the chat button */
-    bottom: 5rem;
+    /* above the chat button, which the Dock lifts; never off the top of a low window */
+    bottom: min(calc(5rem + var(--app-dock-h, 0px)), calc(100dvh - 5rem));
     z-index: 1400;
     /* as wide as its bar: a wider box would take the clicks beside it, and hold the bar open under the pointer */
     width: fit-content;
@@ -1422,6 +1430,22 @@ summary:not(.list-none, .md-summary)::-webkit-details-marker {
     max-height: 70vh !important;
     border-radius: var(--seed-radius-r6) var(--seed-radius-r6) 0 0;
     border-width: 1px 0 0;
+  }
+}
+
+/* the Dock is drawn over the foot of the page: a sheet of the page stands on it, and under 600px of height, where that
+   leaves too little, goes over it. A window or drawer's own menu is above the Dock already. */
+@media (max-width: 767px) {
+  body > .menu.menu-float {
+    bottom: var(--app-dock-h, 0px);
+    max-height: min(70vh, calc(100dvh - var(--app-dock-h, 0px))) !important;
+  }
+}
+@media (max-width: 767px) and (max-height: 599px) {
+  body > .menu.menu-float {
+    bottom: 0;
+    max-height: 70vh !important;
+    z-index: 1101 !important;
   }
 }
 

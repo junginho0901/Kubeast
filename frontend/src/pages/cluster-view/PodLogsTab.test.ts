@@ -9,6 +9,9 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('@/hooks/useLogFilesAvailable', () => ({ useLogFilesAvailable: () => false }))
 vi.mock('@/hooks/useLogSearchAvailable', () => ({ useLogSearchAvailable: () => false }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
+const dock = vi.hoisted(() => ({ openLogs: vi.fn(() => true) }))
+vi.mock('@/components/dock/DockContext', () => ({ useDock: () => dock }))
+vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 
 import PodLogView from '@/components/logs/PodLogView'
 import { PodLogsTab } from './PodLogsTab'
@@ -25,6 +28,18 @@ describe('the Logs tab', () => {
     expect(views).toHaveLength(1)
     expect(views[0].props).toMatchObject({ namespace: 'shop', pod: 'web-0', container: 'app', defaultMode: 'follow' })
     expect(views[0].props.manual).toBeUndefined()
+  })
+
+  it('pins the log to the Dock and then closes the Pod window, which would lie over it', () => {
+    const onPinned = vi.fn()
+    const props = { pod, selectedContainer: 'app', onSelectContainer: () => {}, containerSearchQuery: '', onContainerSearchChange: () => {}, tr, onPinned }
+    const onPin = () => elementsOf(fakeRender(() => PodLogsTab(props)), (_, type) => type === PodLogView)[0].props.onPin as (s: unknown) => void
+    dock.openLogs.mockReturnValueOnce(false)
+    onPin()({})
+    expect(onPinned, 'a refused pin keeps the window').not.toHaveBeenCalled()
+    onPin()({})
+    expect(dock.openLogs).toHaveBeenLastCalledWith('c1', { namespace: 'shop', pod: 'web-0', container: 'app' }, {})
+    expect(onPinned).toHaveBeenCalledTimes(1)
   })
 
   it('shows the view of another container when another is picked', () => {
