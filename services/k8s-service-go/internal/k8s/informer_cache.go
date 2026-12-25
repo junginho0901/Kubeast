@@ -66,7 +66,7 @@ type clusterInformers struct {
 
 	// boxes holds the Cluster View box answers of whole nodes (nodeBoxJSON)
 	boxes nodeBoxes
-	// answers builds a pods/page or pods/nodes answer once for everyone asking the same at one moment (pods_share.go)
+	// answers builds a pods/page, pods/nodes or pods/map answer once for everyone asking the same at one moment (pods_share.go)
 	answers podAnswers
 
 	// nodeRev counts changes to what the node list shows; the list is built

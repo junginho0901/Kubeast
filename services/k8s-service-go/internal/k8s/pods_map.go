@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	corev1 "k8s.io/api/core/v1"
 )
 
 // The Infra Map draws every pod on its node with its Service, so it needs all the caller's pods at once: one short array
@@ -21,19 +23,21 @@ type PodMapOwner struct {
 	Name string `json:"name"`
 }
 
-// PodMapRow is one pod, sent as [name, namespace, node, owner, labels, health, reason, restarts]: the middle four are
-// places in the PodMap's lists, owner and labels -1 when the pod has none, health 0 ok, 1 warn, 2 error.
+// PodMapRow is one pod, sent as [name, namespace, node, owner, labels, health, reason, restarts, ended]: the middle
+// four are places in the PodMap's lists, owner and labels -1 when the pod has none, health 0 ok, 1 warn, 2 error, ended 1
+// for a pod that Succeeded or Failed, which no Service sends to.
 type PodMapRow struct {
 	Name                           string
 	Namespace, Node, Owner, Labels int
 	Health                         uint8
 	Reason                         int
 	Restarts                       int32
+	Ended                          uint8
 }
 
 // MarshalJSON writes the row as its array.
 func (r PodMapRow) MarshalJSON() ([]byte, error) {
-	return json.Marshal([]any{r.Name, r.Namespace, r.Node, r.Owner, r.Labels, r.Health, r.Reason, r.Restarts})
+	return json.Marshal([]any{r.Name, r.Namespace, r.Node, r.Owner, r.Labels, r.Health, r.Reason, r.Restarts, r.Ended})
 }
 
 type PodMap struct {
@@ -118,6 +122,9 @@ func podMapFrom(rows []*podRow, rev, source string, read []string) *PodMap {
 		p.Namespace = placeOf(namespaces, &m.Namespaces, r.namespace, r.namespace)
 		p.Node = placeOf(nodes, &m.Nodes, r.node, r.node)
 		p.Reason = placeOf(reasons, &m.Reasons, r.healthReason, r.healthReason)
+		if r.phase == string(corev1.PodSucceeded) || r.phase == string(corev1.PodFailed) {
+			p.Ended = 1
+		}
 		if r.ownerKind != "" {
 			owner := PodMapOwner{Kind: r.ownerKind, Name: r.ownerName}
 			p.Owner = placeOf(owners, &m.Owners, owner, owner)

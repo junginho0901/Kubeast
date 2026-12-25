@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { node, podMap, reads, svc } from './fixtures.test-util'
+import cases from './podMap.cases.json'
+import type { PodMap } from '@/services/api/types'
 import { buildInfraMap, mapOverLimits, namespaceSeries, worstState } from './model'
 
 const ing = (name: string, backends: string[], namespace = 'shop', fallback?: string) => ({
@@ -137,5 +139,41 @@ describe('namespaceSeries', () => {
     const got = new Set(names.map(namespaceSeries))
     expect([...got].sort((a, b) => a - b)).toEqual([1, 2, 3, 6, 8, 10])
     expect(namespaceSeries('shop')).toBe(namespaceSeries('shop'))
+  })
+})
+
+describe('Services and their pods', () => {
+  it('ties no pod to an ExternalName Service and does not warn about it', () => {
+    const external = { ...svc('cart', 'cart'), type: 'ExternalName' }
+    for (const specs of [[{ app: 'cart', health: 2 as const }], [{ app: 'other' }]]) {
+      const model = buildInfraMap(reads({ pods: podMap(specs), services: { items: [external] } }))
+      expect([model.services[0].pods, model.services[0].state, model.services[0].why]).toEqual([[], 'unknown', 'externalName'])
+    }
+  })
+
+  it('counts no pod that ended as a Service pod, and keeps its own state', () => {
+    const only = buildInfraMap(reads({ pods: podMap([{ app: 'job', ended: true }]), services: { items: [svc('job', 'job')] } }))
+    expect([only.services[0].pods, only.services[0].why]).toEqual([[], 'noPods'])
+    const evicted = podMap([{ app: 'web' }, { app: 'web' }, { app: 'web' }, { app: 'web', health: 2, ended: true }])
+    const model = buildInfraMap(reads({ pods: evicted, services: { items: [svc('web', 'web')] } }))
+    expect([model.services[0].pods, model.services[0].state, model.pods[3].state]).toEqual([[0, 1, 2], 'ok', 'error'])
+  })
+
+  // the file the server's test writes (TestPodMapFixture), read column by column
+  it('reads every column of the answer the server writes', () => {
+    const map = cases as unknown as PodMap
+    const model = buildInfraMap(reads({ pods: map, services: { items: ['cart', 'report', 'front'].map((a) => svc(a, a, a === 'front' ? 'web' : 'shop')).concat(svc('key', 'key', 'vault')) } }))
+    expect(model.pods.map((p) => [p.namespace, p.name, p.node, p.owner?.name ?? '', p.state, p.reason, p.restarts, p.ended])).toEqual([
+      ['shop', 'cart-1', 'n1', 'cart-7c9f', 'ok', 'Running', 3, false],
+      ['shop', 'cart-2', 'n2', '', 'error', 'Evicted', 0, true],
+      ['shop', 'report-1', 'n1', '', 'ok', 'Succeeded', 0, true],
+      ['web', 'front-1', '', '', 'warn', 'Pending', 0, false],
+    ])
+    expect(model.services.map((s) => [s.name, s.pods.map((i) => model.pods[i].name), s.why])).toEqual([
+      ['cart', ['cart-1'], null],
+      ['report', [], 'noPods'],
+      ['key', [], 'podsNotRead'],
+      ['front', ['front-1'], null],
+    ])
   })
 })

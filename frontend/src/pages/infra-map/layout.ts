@@ -52,7 +52,7 @@ const ENTRY: Vec3 = [3.6, 0.8, 1.9]
 const ENTRY_PITCH_X = 4.4
 const ENTRY_PITCH_Z = 3
 const MIN_WIDTH = 20
-/** the most layers of unscheduled pods when no node is drawn */
+/** the layers a tower of unscheduled pods may always have */
 const LONE_LAYERS = 14
 /** the most columns of the Not scheduled plate; pods past them are counted, not drawn */
 const WAITING_COLUMNS = 3
@@ -110,10 +110,10 @@ export function layoutInfraMap(model: InfraMapModel): InfraMapLayout {
   const stacks = model.nodes.map((n) => stack(n.pods))
   const tallest = Math.max(0, ...stacks.map((s) => (s.length ? s[s.length - 1].layer + 1 : 0)))
 
-  // Unscheduled pods: towers no higher than the tallest node's, a few columns of them. The lowest layers, the least
+  // Unscheduled pods: towers as high as the tallest node's and at least LONE_LAYERS, a few columns of them. The lowest layers, the least
   // severe, are left out of what does not fit.
   const stacked = stack(model.pods.flatMap((p, i) => (p.node ? [] : [i])))
-  const layers = tallest || LONE_LAYERS
+  const layers = Math.max(tallest, LONE_LAYERS)
   const towerRows = Math.max(1, Math.floor((depth - LABEL_DEPTH) / PITCH))
   const dropped = stacked.length ? Math.max(0, stacked[stacked.length - 1].layer + 1 - layers * towerRows * WAITING_COLUMNS) : 0
   const waiting = stacked.filter((s) => s.layer >= dropped)

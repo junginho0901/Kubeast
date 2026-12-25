@@ -1,9 +1,12 @@
 package k8s
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"math/rand"
+	"os"
 	"slices"
 	"strings"
 	"testing"
@@ -283,5 +286,50 @@ func TestThePodMapsSizeAtItsLimit(t *testing.T) {
 	t.Logf("%d pods, %d label sets: %d bytes, built and encoded in %v", len(rows), PodMapLimit/25, len(raw), took)
 	if len(raw) > 1<<20 {
 		t.Errorf("%d bytes, over 1 MiB", len(raw))
+	}
+}
+
+const podMapCasesFile = "../../../../frontend/src/pages/infra-map/podMap.cases.json"
+
+// The page reads the map's rows by place, so its test reads an answer written here: a change of a column fails one side.
+func TestPodMapFixture(t *testing.T) {
+	controller := true
+	pod := func(namespace, name, node string, phase corev1.PodPhase, app string) *corev1.Pod {
+		p := overviewPod(namespace, name, phase)
+		p.Spec.NodeName, p.Labels = node, map[string]string{"app": app}
+		return p
+	}
+	cart := pod("shop", "cart-1", "n1", corev1.PodRunning, "cart")
+	cart.OwnerReferences = []metav1.OwnerReference{{Kind: "ReplicaSet", Name: "cart-7c9f", Controller: &controller}}
+	cart.Status.ContainerStatuses = []corev1.ContainerStatus{{Name: "c", Ready: true, RestartCount: 3, State: corev1.ContainerState{Running: &corev1.ContainerStateRunning{}}}}
+	evicted := pod("shop", "cart-2", "n2", corev1.PodFailed, "cart")
+	evicted.Status.Reason = "Evicted"
+	done := pod("shop", "report-1", "n1", corev1.PodSucceeded, "report")
+	waiting := pod("web", "front-1", "", corev1.PodPending, "front")
+	hidden := pod("vault", "key-1", "n1", corev1.PodRunning, "key")
+	s, _ := shareCluster(t, []k8sruntime.Object{cart, evicted, done, waiting, hidden}, map[string][]string{"g@example.com": {"shop", "web"}})
+	m, err := answerOf[map[string]any](s.GetPodMapJSON(grantCaller("g@example.com", "shop", "web"), "", ""))
+	if err != nil {
+		t.Fatal(err)
+	}
+	delete(*m, "revision")
+	var buf bytes.Buffer
+	enc := json.NewEncoder(&buf)
+	enc.SetIndent("", " ")
+	if err := enc.Encode(m); err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("UPDATE_POD_MAP_CASES") == "1" {
+		if err := os.WriteFile(podMapCasesFile, buf.Bytes(), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	have, err := os.ReadFile(podMapCasesFile)
+	if err != nil {
+		t.Fatalf("%v (UPDATE_POD_MAP_CASES=1 writes it)", err)
+	}
+	if !bytes.Equal(have, buf.Bytes()) {
+		t.Fatalf("podMap.cases.json is not what the map answers now: rerun with UPDATE_POD_MAP_CASES=1 and check the page's test\n%s", buf.Bytes())
 	}
 }

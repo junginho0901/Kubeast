@@ -2980,6 +2980,7 @@
     "why": {
       "noPods": "selector에 맞는 Pod가 없습니다",
       "noSelector": "selector가 없습니다",
+      "externalName": "클러스터 밖의 이름으로 보냅니다",
       "podsNotRead": "이 Namespace의 Pod는 읽지 않았습니다"
     },
     "missing": "없는 백엔드: {{names}}",

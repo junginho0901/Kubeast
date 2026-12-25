@@ -8,6 +8,7 @@ export interface PodSpec {
   node?: string
   health?: 0 | 1 | 2
   app?: string
+  ended?: boolean
 }
 
 export function podMap(specs: PodSpec[]): PodMap {
@@ -18,7 +19,7 @@ export function podMap(specs: PodSpec[]): PodMap {
   }
   specs.forEach((p, i) => {
     const set = p.app ? place(map.labels, { app: p.app }, (l) => l.app === p.app) : -1
-    map.pods.push([`pod-${String(i).padStart(4, '0')}`, place(map.namespaces, p.ns ?? 'shop'), place(map.nodes, p.node ?? 'n1'), -1, set, p.health ?? 0, p.health ?? 0, 0])
+    map.pods.push([`pod-${String(i).padStart(4, '0')}`, place(map.namespaces, p.ns ?? 'shop'), place(map.nodes, p.node ?? 'n1'), -1, set, p.health ?? 0, p.health ?? 0, 0, p.ended ? 1 : 0])
   })
   return map
 }

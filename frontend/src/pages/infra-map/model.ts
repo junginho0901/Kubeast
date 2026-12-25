@@ -47,6 +47,8 @@ export interface MapPod {
   state: MapState
   reason: string
   restarts: number
+  /** Succeeded or Failed: no Service sends to it */
+  ended: boolean
   /** places in services */
   services: number[]
 }
@@ -69,7 +71,7 @@ export interface MapService {
   name: string
   state: MapState
   /** why the state is not its pods' */
-  why: 'noSelector' | 'noPods' | 'podsNotRead' | null
+  why: 'externalName' | 'noSelector' | 'noPods' | 'podsNotRead' | null
   pods: number[]
   entries: number[]
 }
@@ -110,7 +112,7 @@ const byPlace = (a: { namespace: string; name: string }, b: { namespace: string;
 export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
   const { pods: map } = reads
 
-  const pods: MapPod[] = map.pods.map(([name, ns, node, owner, , health, reason, restarts]) => ({
+  const pods: MapPod[] = map.pods.map(([name, ns, node, owner, , health, reason, restarts, ended]) => ({
     id: selectionId('Pod', map.namespaces[ns], name),
     namespace: map.namespaces[ns],
     name,
@@ -119,6 +121,7 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
     state: POD_STATES[health],
     reason: map.reasons[reason],
     restarts,
+    ended: ended === 1,
     services: [],
   }))
 
@@ -126,7 +129,7 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
   const labelSets = new Map<string, Map<number, number[]>>()
   map.pods.forEach((row, i) => {
     const set = row[4]
-    if (set < 0) return
+    if (set < 0 || pods[i].ended) return
     const namespace = pods[i].namespace
     let sets = labelSets.get(namespace)
     if (!sets) labelSets.set(namespace, (sets = new Map()))
@@ -136,7 +139,9 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
   })
 
   const services: MapService[] = [...itemsOf(reads.services)].sort(byPlace).map((svc, s) => {
-    const selector = Object.entries(svc.selector ?? {})
+    // an ExternalName Service sends elsewhere, whatever selector it kept
+    const external = svc.type === 'ExternalName'
+    const selector = external ? [] : Object.entries(svc.selector ?? {})
     const matched: number[] = []
     // An empty selector selects no pod, not every pod.
     if (selector.length > 0) {
@@ -149,7 +154,7 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
     for (const i of matched) pods[i].services.push(s)
     // No pod found where the pods were not read says nothing about the Service.
     const read = !map.read_namespaces || map.read_namespaces.includes(svc.namespace)
-    const why = selector.length === 0 ? 'noSelector' : matched.length > 0 ? null : read ? 'noPods' : 'podsNotRead'
+    const why = external ? 'externalName' : selector.length === 0 ? 'noSelector' : matched.length > 0 ? null : read ? 'noPods' : 'podsNotRead'
     return {
       id: selectionId('Service', svc.namespace, svc.name),
       namespace: svc.namespace,

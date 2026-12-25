@@ -1936,8 +1936,8 @@ export interface PodNodeSummary {
   source: 'index' | 'list'
 }
 
-/** One pod of the Infra Map: name, namespace, node, owner and label set (places in PodMap's lists, -1 = none), health (0 ok, 1 warn, 2 error), reason (a place) and restarts. */
-export type PodMapRow = [name: string, namespace: number, node: number, owner: number, labels: number, health: 0 | 1 | 2, reason: number, restarts: number]
+/** One pod of the Infra Map: name, namespace, node, owner and label set (places in PodMap's lists, -1 = none), health (0 ok, 1 warn, 2 error), reason (a place), restarts and ended (1 = Succeeded or Failed). */
+export type PodMapRow = [name: string, namespace: number, node: number, owner: number, labels: number, health: 0 | 1 | 2, reason: number, restarts: number, ended: 0 | 1]
 
 export interface PodMap {
   /** "" is the pods not yet scheduled */

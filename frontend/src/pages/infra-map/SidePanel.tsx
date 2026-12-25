@@ -46,6 +46,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
     if (f.kind === 'services') {
       const why = model.services[f.index].why
       if (why === 'noPods') return t('infraMap.why.noPods', { defaultValue: 'No pod matches its selector' })
+      if (why === 'externalName') return t('infraMap.why.externalName', { defaultValue: 'It sends to a name outside the cluster' })
       if (why === 'noSelector') return t('infraMap.why.noSelector', { defaultValue: 'It has no selector' })
       if (why === 'podsNotRead') return t('infraMap.why.podsNotRead', { defaultValue: 'The pods of this namespace were not read' })
       return t('infraMap.pods', { defaultValue: '{{count}} pods', count: model.services[f.index].pods.length })

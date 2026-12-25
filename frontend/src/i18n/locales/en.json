@@ -3027,6 +3027,7 @@
     "why": {
       "noPods": "No pod matches its selector",
       "noSelector": "It has no selector",
+      "externalName": "It sends to a name outside the cluster",
       "podsNotRead": "The pods of this namespace were not read"
     },
     "pods_one": "{{count}} pod",

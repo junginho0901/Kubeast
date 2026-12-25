@@ -93,13 +93,12 @@ describe('layoutInfraMap', () => {
     expect(error.s[0]).toBeGreaterThan(ok[0].s[0])
   })
 
-  it('keeps unscheduled pods on their own plate, no higher than the tallest node', () => {
+  it('keeps unscheduled pods on their own plate, no higher than fourteen layers over short nodes', () => {
     const specs: PodSpec[] = [...range(20, () => ({ node: 'n1' })), ...range(900, (i) => ({ node: '', health: (i % 3 === 0 ? 1 : 0) as 0 | 1 }))]
     const { layout } = drawn(reads({ pods: podMap(specs), nodes: { items: [node('n1')] } }))
     const plate = layout.plates.find((p) => p.kind === 'unscheduled')!
-    const tallest = Math.max(...layout.pods.slice(0, 20).map((p) => p!.p[1]))
     for (const p of layout.pods.slice(20).filter((b): b is MapBox => !!b)) {
-      expect(p.p[1]).toBeLessThanOrEqual(tallest + 1e-6)
+      expect(p.p[1]).toBeLessThanOrEqual(0.5 + 13 * 0.6 + 0.25 + 1e-6)
       expect(Math.abs(p.p[0] - plate.x) + p.s[0] / 2).toBeLessThanOrEqual(plate.w / 2 + 1e-6)
       expect(Math.abs(p.p[2] - plate.z) + p.s[2] / 2).toBeLessThanOrEqual(plate.d / 2 + 1e-6)
     }
@@ -113,6 +112,17 @@ describe('layoutInfraMap', () => {
     expect(layout.unscheduledHidden).toBeGreaterThan(2000)
     expect(layout.pods.filter((b) => !b).length).toBe(layout.unscheduledHidden)
     expect(specs.flatMap((s, i) => (s.health === 2 && !layout.pods[i] ? [i] : []))).toEqual([])
+  })
+
+  // nodes, pods on each, not scheduled
+  it.each([[1, 20, 900], [3, 10, 500], [3, 4, 1000], [1, 10, 2000], [10, 30, 1000]])('keeps the plate narrow with %i nodes of %i pods and %i waiting', (nodes, each, waiting) => {
+    const specs: PodSpec[] = [...range(nodes * each, (i) => ({ node: `n${i % nodes}` })), ...range(waiting, () => ({ node: '' }))]
+    const { layout } = drawn(reads({ pods: podMap(specs), nodes: { items: range(nodes, (i) => node(`n${i}`, `z${i % 2}`)) } }))
+    expect(layout.plates.find((p) => p.kind === 'unscheduled')!.w).toBeLessThanOrEqual(3 * 5.2 + 1.2 + 1e-6)
+    // short node towers do not make short waiting ones: at least 3 columns of 14 layers
+    expect(waiting - layout.unscheduledHidden).toBeGreaterThanOrEqual(Math.min(waiting, 3 * 14))
+    const drawnAt = layout.pods.slice(nodes * each).filter((b): b is MapBox => !!b)
+    expect(new Set(drawnAt.map((b) => b.p[1])).size).toBeGreaterThanOrEqual(10)
   })
 
   it('draws unscheduled pods with no node at all', () => {
