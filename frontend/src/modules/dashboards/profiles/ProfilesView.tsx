@@ -6,7 +6,9 @@ import { useSearchParams } from 'react-router-dom'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Chip } from '@/components/ui/Chip'
 import { LinkButton } from '@/components/ui/LinkButton'
+import { Flame } from '@/components/ui/icons'
 import { LoadingSection } from '@/components/ui/LoadingSection'
+import { PageHead } from '@/components/ui/PageHead'
 import { ResultSection } from '@/components/ui/ResultSection'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
@@ -332,6 +334,16 @@ export default function ProfilesView() {
 
   return (
     <div className="mx-auto flex w-full max-w-[1800px] flex-col gap-3 pb-16" data-testid="profiles-screen">
+      <PageHead
+        className="items-start"
+        title={(
+          <>
+            <Flame aria-hidden className="mr-3 inline h-7 w-7 align-middle text-fg-neutral-muted" />
+            <span className="align-middle">{t('dashboards.signal.profilesTitle')}</span>
+          </>
+        )}
+        description={t('dashboards.signal.profilesSubtitle')}
+      />
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run() }}>
         {choices.length > 1 && (
           <div className="flex flex-col gap-1 text-xs font-semibold text-fg-neutral">
