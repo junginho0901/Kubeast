@@ -6155,6 +6155,7 @@
   "logs": {
     "ended": "The log ended: this run of the container is over. If it starts again, press Follow again.",
     "endedAll": "No pod is followed any more.",
+    "unopened": "The log has not opened yet. Over HTTP/1.1 a browser keeps only six connections to one address: if other logs are open here or in other tabs, close or minimize one.",
     "followAgain": "Follow again",
     "podEnded": "Pod {{pod}} ended: its log writes no more.",
     "podEndedLooking": "Pod {{pod}} ended. Its next run is looked for, for up to 6 minutes.",
@@ -6344,6 +6345,15 @@
     "tryAgain": "Try again"
   },
   "dock": {
+    "maximize": "Maximize",
+    "restore": "Restore size",
+    "moveToDock": "Move to Dock",
+    "moveToSplit": "Move to Split",
+    "noRoom": "The screen is too narrow for the Split",
+    "splitName": "Split: {{title}}",
+    "resizeDock": "Dock height",
+    "resizeSplit": "Split width",
+    "hintCycle": "{{key}} moves between the page, Dock and Split.",
     "minimize": "Minimize",
     "close": "Close {{title}}",
     "windowName": "Dock: {{title}}",
@@ -6361,7 +6371,7 @@
     "unsaved": "Unsaved YAML",
     "alreadyUnsaved": "This object is already in the Dock with unsaved YAML, so nothing was pinned. Save or cancel the edit in this drawer, or close the drawer and finish the one in the Dock first.",
     "kioskLogs": "The kiosk view shows no Dock, so nothing was opened.",
-    "logResumed": "Minimized {{from}} – {{to}}. Lines from that time are read again, up to {{max}} for each pod. Lines of a container that restarted are in Previous container.",
+    "logResumed": "Not shown {{from}} – {{to}}. Lines from that time are read again, up to {{max}} for each pod. Lines of a container that restarted are in Previous container.",
     "ended": "Disconnected"
   },
   "attach": {

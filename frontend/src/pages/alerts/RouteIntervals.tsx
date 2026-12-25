@@ -1,7 +1,9 @@
-import { useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import HoverCard from '@/components/ui/HoverCard'
+import { widthBesideSplit } from '@/components/ui/anchored'
+import { LayerContext } from '@/hooks/menuLayer'
 import { LinkButton } from '@/components/ui/LinkButton'
 import type { IntervalState, TimeHold } from '@/services/api/alertInbox'
 import { formatTime } from '@/utils/time'
@@ -71,9 +73,10 @@ function IntervalName({ name, state, storeNow }: { name: string; state?: Interva
   }
   // fixed to the window: the table scrolls sideways and would cut a box placed inside it. It touches the name, so the
   // pointer reaches it, and opens upwards in the lower half of the window.
+  const onPage = useContext(LayerContext) === null
   const open = (el: HTMLElement) => {
     const r = el.getBoundingClientRect()
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - 328))
+    const left = Math.max(8, Math.min(r.left, widthBesideSplit(r.left, onPage) - 328))
     setAt(r.top > window.innerHeight / 2 ? { bottom: window.innerHeight - r.top, left } : { top: r.bottom, left })
   }
   return (

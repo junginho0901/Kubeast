@@ -6880,6 +6880,7 @@
   "logs": {
     "ended": "로그가 끝났습니다. 컨테이너의 이번 실행이 끝났습니다. 다시 시작하면 Follow again을 누르십시오.",
     "endedAll": "따라가는 Pod가 더 없습니다.",
+    "unopened": "로그가 아직 열리지 않았습니다. HTTP/1.1에서는 브라우저가 한 주소에 연결을 6개까지만 둡니다. 이 탭이나 다른 탭에 로그가 더 열려 있으면 하나를 닫거나 Minimize하세요.",
     "followAgain": "Follow again",
     "podEnded": "Pod {{pod}}의 로그가 끝났습니다. 더 쓰지 않습니다.",
     "podEndedLooking": "Pod {{pod}}의 로그가 끝났습니다. 다시 실행되는지 최대 6분 동안 찾습니다.",
@@ -7067,6 +7068,15 @@
     "tryAgain": "Try again"
   },
   "dock": {
+    "maximize": "Maximize",
+    "restore": "원래 크기",
+    "moveToDock": "Dock으로 옮기기",
+    "moveToSplit": "Split으로 옮기기",
+    "noRoom": "화면이 좁아 Split을 둘 수 없습니다",
+    "splitName": "Split: {{title}}",
+    "resizeDock": "Dock 높이",
+    "resizeSplit": "Split 너비",
+    "hintCycle": "{{key}} 키로 본문, Dock, Split을 옮겨 다닙니다.",
     "minimize": "Minimize",
     "close": "{{title}} 닫기",
     "windowName": "Dock: {{title}}",
@@ -7084,7 +7094,7 @@
     "unsaved": "저장 안 한 YAML",
     "alreadyUnsaved": "이 객체는 저장 안 한 YAML과 함께 이미 Dock에 있어 Pin하지 않았습니다. 이 드로어의 편집을 저장하거나 취소하거나, 드로어를 닫고 Dock 창의 편집을 먼저 마치십시오.",
     "kioskLogs": "kiosk 화면에는 Dock이 보이지 않아 열지 않았습니다.",
-    "logResumed": "{{from}} ~ {{to}}에 내려 둔 창입니다. 그 사이의 줄은 Pod마다 {{max}}줄까지 다시 읽습니다. 재시작한 컨테이너의 앞 줄은 Previous container에 있습니다.",
+    "logResumed": "{{from}} ~ {{to}}에는 보이지 않던 창입니다. 그 사이의 줄은 Pod마다 {{max}}줄까지 다시 읽습니다. 재시작한 컨테이너의 앞 줄은 Previous container에 있습니다.",
     "ended": "연결 끊김"
   },
   "attach": {

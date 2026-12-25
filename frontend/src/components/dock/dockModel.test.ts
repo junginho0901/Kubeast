@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_TERMINALS, MAX_WINDOWS, closeWindows, emptyDock, isShown, minimize, openDetailWindow, openLogsWindow, openWindow, restore, setDirty, setTab, setStatus, windowTitle, type DockState, type TerminalSpec } from './dockModel'
+import { MAX_TERMINALS, MAX_WINDOWS, closeWindows, emptyDock, minimize, openDetailWindow, openLogsWindow, openWindow, move, placed, restore, setDirty, setTab, setStatus, toggleMaximized, windowTitle, type DockState, type TerminalSpec } from './dockModel'
 
 const shell = (pod: string): TerminalSpec => ({ mode: 'shell', namespace: 'ns', pod, container: 'c', command: '/bin/sh' })
 const open = (state: DockState, spec: TerminalSpec, cluster = 'a', selected = cluster) => openWindow(state, spec, cluster, selected)
+
+const isShown = (s: DockState, w: DockState['windows'][number], selected: string) => Object.values(placed(s, selected, false)).includes(w)
 
 describe('the Dock windows', () => {
   it('opens nothing without a cluster, or for a cluster no longer selected', () => {
@@ -90,5 +92,55 @@ describe('detail windows', () => {
     expect(setTab(s, 2, 'info')).toBe(s)
     s = setTab(setDirty(s, 2, true), 2, 'yaml')
     expect(s.windows[1]).toMatchObject({ tab: 'yaml', dirty: true })
+  })
+})
+
+describe('the Split and a maximized window', () => {
+  const at = (s: DockState, room = true, cluster = 'a') => {
+    const p = placed(s, cluster, room)
+    return { dock: p.dock?.instance, split: p.split?.instance, maximized: p.maximized?.instance }
+  }
+  const three = () => ['p', 'q', 'r'].reduce((s, pod) => openWindow(s, { mode: 'shell', namespace: 'ns', pod, container: 'c', command: 'sh' }, 'a', 'a').state, emptyDock())
+
+  it('draws one window in each place, two at most, without reordering them', () => {
+    const s = move(three(), 1, 'split')
+    expect(at(s)).toEqual({ dock: 3, split: 1, maximized: undefined })
+    expect(s.windows.map((w) => w.instance)).toEqual([1, 2, 3])
+    // the place a window left shows the last one there
+    expect(at(move(s, 3, 'split'))).toEqual({ dock: 2, split: 3, maximized: undefined })
+    expect(at(move(s, 1, 'dock'))).toEqual({ dock: 1, split: undefined, maximized: undefined })
+    expect(at(minimize(s, 1))).toEqual({ dock: 3, split: undefined, maximized: undefined })
+    expect(at(closeWindows(s, (w) => w.instance === 3))).toEqual({ dock: 2, split: 1, maximized: undefined })
+  })
+
+  it('draws the window last brought forward where there is no room, and keeps each place', () => {
+    const s = move(three(), 1, 'split')
+    expect(at(s, false)).toEqual({ dock: 1, split: undefined, maximized: undefined })
+    expect(at(restore(s, 2), false).dock).toBe(2)
+    expect(restore(s, 2).windows[0].place).toBe('split')
+    // folding it folds the box: the other place's window does not take it
+    expect(at(minimize(s, 1), false).dock).toBeUndefined()
+    // the one in front is another cluster's: this cluster's own still shows
+    const other = openWindow(s, { mode: 'shell', namespace: 'ns', pod: 'z', container: 'c', command: 'sh' }, 'b', 'b').state
+    expect(at(other, false).dock).toBeDefined()
+  })
+
+  it('draws a maximized window alone, until another is brought forward or it is folded', () => {
+    const s = toggleMaximized(move(three(), 1, 'split'), 1)
+    expect(at(s)).toEqual({ dock: undefined, split: undefined, maximized: 1 })
+    expect(at(toggleMaximized(s, 1))).toEqual({ dock: 3, split: 1, maximized: undefined })
+    expect(restore(s, 2).maximized).toBeUndefined()
+    expect(restore(s, 1).maximized).toBe(1)
+    expect(minimize(s, 1).maximized).toBeUndefined()
+    expect(closeWindows(s, (w) => w.instance === 1).maximized).toBeUndefined()
+    // another cluster's maximized window covers nothing
+    expect(at(s, true, 'b')).toEqual({ dock: undefined, split: undefined, maximized: undefined })
+  })
+
+  it('opens a window again in the place its ended one had', () => {
+    const ended = setStatus(move(three(), 1, 'split'), 1, 'ended')
+    const again = openWindow(ended, { mode: 'shell', namespace: 'ns', pod: 'p', container: 'c', command: 'sh' }, 'a', 'a').state
+    expect(again.windows[0].place).toBe('split')
+    expect(at(again).split).toBe(again.windows[0].instance)
   })
 })

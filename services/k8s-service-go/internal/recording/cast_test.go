@@ -173,3 +173,28 @@ func TestS3StoreRefusesAnUnreadableSecret(t *testing.T) {
 		t.Fatalf("empty secret dir: %v", err)
 	}
 }
+
+// A new size is an event of its own, inside the size cap, and no part of the transcript.
+func TestSessionResize(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "r.cast")
+	s, err := newSession("r1", path, 80, 24, "", 1<<20, fakeClock())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Resize(100, 30)
+	s.Output([]byte("hi"))
+	s.Close()
+	s.Resize(1, 1)
+	cast, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(cast), `"r","100x30"]`) || strings.Contains(string(cast), "1x1") {
+		t.Fatalf("cast = %s", cast)
+	}
+	if got := Transcript(cast); got != "hi\n" {
+		t.Fatalf("transcript = %q", got)
+	}
+	var none *Session
+	none.Resize(1, 1)
+}

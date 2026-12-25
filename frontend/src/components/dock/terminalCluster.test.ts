@@ -18,6 +18,7 @@ vi.mock('@xterm/xterm', () => ({
     dispose() {}
     attachCustomKeyEventHandler() {}
     onData() { return { dispose() {} } }
+    onResize() { return { dispose() {} } }
   },
 }))
 vi.mock('@xterm/addon-fit', () => ({ FitAddon: class { fit() {} } }))

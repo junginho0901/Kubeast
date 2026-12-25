@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { LogSettings } from '@/components/logs/logKeep'
-import type { DetailSpec, DockState, LogsSpec, TerminalSpec, TerminalStatus, YamlDraft } from './dockModel'
+import type { DetailSpec, DockPlace, DockState, LogsSpec, TerminalSpec, TerminalStatus, YamlDraft } from './dockModel'
 
 export interface DockApi {
   /** Opens a terminal window on `cluster`, which the button took as it was pressed. False where it was refused. */
@@ -25,6 +25,8 @@ export interface DockStore {
   restore: (instance: number) => void
   minimize: (instance: number) => void
   close: (instance: number) => void
+  move: (instance: number, place: DockPlace) => void
+  maximize: (instance: number) => void
   setStatus: (instance: number, status: TerminalStatus) => void
   setTab: (instance: number, tab: string) => void
   draftOf: (instance: number) => YamlDraft | undefined
