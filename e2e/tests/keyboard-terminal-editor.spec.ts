@@ -7,7 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { runKind } from './kind-names'
 
 // Keyboard only, on `self` (D5 keyboard flows 1 and 3, WCAG 2.2 2.1.2 and 2.4.3): a pod's terminal keeps Tab and Escape
-// for the shell and lets Tab leave it after Ctrl+M (Ctrl+Shift+M on a Mac), which the line under it names; the YAML
+// for the shell and lets Tab leave it for the Dock's Taskbar after Ctrl+M (Ctrl+Shift+M on a Mac), which the line under it names; the YAML
 // window's Edit focuses the editor and a saved Apply focuses Edit again; a picked namespace gives the focus back to its
 // button. The namespace, its ConfigMap and pod are of this run and removed after.
 
@@ -30,14 +30,15 @@ const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-kbd-')), 'ku
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 
-type Focus = { body: boolean; inTerminal: boolean; inEditor: boolean; inWindow: boolean; inDrawer: boolean; label: string | null; title: string | null; text: string }
+type Focus = { body: boolean; tag: string; inTerminal: boolean; inEditor: boolean; onTaskbar: boolean; inDrawer: boolean; label: string | null; title: string | null; text: string }
 const focused = (page: Page): Promise<Focus> => page.evaluate(() => {
   const a = document.activeElement as HTMLElement | null
   return {
     body: !a || a === document.body,
     inTerminal: !!a?.closest('.xterm'),
     inEditor: !!a?.closest('.monaco-editor'),
-    inWindow: !!a?.closest('[class*="fixed"][class*="inset-0"]'),
+    onTaskbar: !!a?.hasAttribute('data-dock-tab'),
+    tag: a?.tagName ?? '',
     inDrawer: !!a?.closest('[data-testid="resource-drawer"]'),
     label: a?.getAttribute('aria-label') ?? null,
     title: a?.getAttribute('title') ?? null,
@@ -72,7 +73,7 @@ test.describe('keyboard: terminal, YAML editor and pickers', () => {
     await page.keyboard.press('Enter')
     const rows = page.locator('.xterm-rows').last()
     await expect(rows).toContainText(tr('pods.exec.connected'), { timeout: 20_000 })
-    expect((await focused(page)).inTerminal).toBe(true)
+    await expect.poll(async () => (await focused(page)).inTerminal, { timeout: 5_000 }).toBe(true)
 
     await page.keyboard.type(`echo kbd-$((40+2))`)
     await page.keyboard.press('Enter')
@@ -92,12 +93,14 @@ test.describe('keyboard: terminal, YAML editor and pickers', () => {
     await page.keyboard.press('Tab')
     const out = await focused(page)
     expect(out.inTerminal).toBe(false)
-    expect(out.inWindow).toBe(true)
-    expect(out.label).toBe(tr('common.close'))
+    expect(out.onTaskbar).toBe(true)
 
+    // the Dock is not a modal: Escape leaves it open, Delete on its Taskbar button closes it
     await page.keyboard.press('Escape')
+    await expect(page.locator('.xterm')).toHaveCount(1)
+    await page.keyboard.press('Delete')
     await expect(page.locator('.xterm')).toHaveCount(0)
-    expect((await focused(page)).title).toBe(tr('pods.exec.openExec'))
+    expect((await focused(page)).tag).toBe('MAIN')
   })
 
   test('Edit focuses the editor, the hint names Monaco’s Tab switch, and a saved Apply focuses Edit', async ({ page }) => {
@@ -121,7 +124,10 @@ test.describe('keyboard: terminal, YAML editor and pickers', () => {
     await page.keyboard.press('Tab')
     const round = await focused(page)
     expect(round.inDrawer).toBe(true)
-    expect(round.label).toBe(tr('common.close'))
+    expect(round.label).toBe(tr('dock.pin'))
+    await page.keyboard.press('Tab')
+    expect((await focused(page)).label).toBe(tr('common.close'))
+    await page.keyboard.press('Shift+Tab')
     await page.keyboard.press('Shift+Tab')
     expect((await focused(page)).inEditor).toBe(true)
     await page.keyboard.press('Shift+Tab')

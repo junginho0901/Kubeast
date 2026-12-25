@@ -252,8 +252,9 @@ func TestAPodReadThatFailedIsNotSlowedDown(t *testing.T) {
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
 	body := string(raw)
-	if !strings.Contains(body, "one") || strings.Contains(body, "retry:") || strings.Contains(body, "event: finish") {
-		t.Fatalf("body %q, want the line, no retry and no finish", body)
+	// the one retry is the browser's usual time, set again once the log is open
+	if !strings.Contains(body, "one") || !strings.Contains(body, "retry: 3000\n") || strings.Contains(body, "retry: 60000") || strings.Contains(body, "event: finish") {
+		t.Fatalf("body %q, want the line, the usual retry and no finish", body)
 	}
 }
 

@@ -96,7 +96,7 @@ export function refusalOf(err: unknown): string | null {
 }
 
 /** Asks the server for the removal. Evict that a budget refuses throws as the server answered: nothing goes on to a delete. */
-export async function removePod(mode: PodRemovalMode, namespace: string, name: string, created?: number): Promise<void> {
-  if (mode === 'evict') return api.evictPod(namespace, name, created)
-  return api.deletePod(namespace, name, mode === 'force', created)
+export async function removePod(mode: PodRemovalMode, namespace: string, name: string, created?: number, cluster?: string): Promise<void> {
+  if (mode === 'evict') return api.evictPod(namespace, name, created, cluster)
+  return api.deletePod(namespace, name, mode === 'force', created, cluster)
 }

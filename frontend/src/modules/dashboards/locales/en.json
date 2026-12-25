@@ -3891,6 +3891,7 @@
       "tailOf": "Following {{pod}}",
       "stopTail": "Stop",
       "waiting": "Waiting for lines…",
+      "tailGap": "Followed again. Lines between the one above and the next may be missing: at most {{max}} of the newest are read, from the run of the container that is current.",
       "tailEnded": "The stream ended.",
       "tailKept": "The last {{count}} lines are kept.",
       "tailKept_one": "The last {{count}} line is kept.",

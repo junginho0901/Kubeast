@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/util/validation"
 
@@ -432,7 +433,9 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		// 이미 client 에 error 이벤트 전송됨
 		_ = h.recordAuditAfterClose(r, "k8s.pod.logs.read", "pod", name, namespace, err, nil, after)
-		sayStreamEnded(ctx, w, flusher)
+		if !sayStreamEnded(ctx, w, flusher) && ctx.Err() == nil {
+			h.sayLogNotOpened(ctx, w, flusher, namespace, name, container, err)
+		}
 		return
 	}
 	defer stream.Close()
@@ -442,6 +445,11 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 		flusher.Flush()
 		return
 	}
+
+	// The log is open: an earlier opening of this stream that failed may have asked the browser to wait a minute, and it
+	// keeps that time for every later cut until told another.
+	fmt.Fprint(w, "retry: 3000\n\n")
+	flusher.Flush()
 
 	// Line scanner — 큰 로그 줄도 받게 64KiB → 1MiB buffer.
 	scanner := bufio.NewScanner(stream)
@@ -498,6 +506,35 @@ func (h *Handler) PodLogsSSE(w http.ResponseWriter, r *http.Request) {
 	slog.Info("pod logs sse ended", "namespace", namespace, "pod", name)
 }
 
+// A browser opens a stream that closes with no word again within seconds, and each time leaves a failed row. A followed log
+// that could not be opened is told to stop where asking again gives the same answer (the pod is gone or its run over, the
+// read is refused or not a valid one), to ask at its usual time where the container has still to start (the server has
+// already waited for it), and to ask slowly otherwise.
+func (h *Handler) sayLogNotOpened(ctx context.Context, w http.ResponseWriter, flusher http.Flusher, namespace, name, container string, err error) {
+	state, _ := h.podLogState(ctx, namespace, name, container, 0)
+	if state == podOver || apierrors.IsNotFound(err) || apierrors.IsForbidden(err) || apierrors.IsUnauthorized(err) ||
+		(apierrors.IsBadRequest(err) && !logNotStartedYet(err.Error())) {
+		// the slow time too, for a reader that does not listen for finish and opens the stream again
+		fmt.Fprintf(w, "retry: %d\nevent: finish\ndata: {\"reason\":\"not_read\"}\n\n", slowRetryMs)
+	} else if logNotStartedYet(err.Error()) {
+		// said, not left out: an earlier opening may have asked for the slow time, which the browser keeps
+		fmt.Fprint(w, "retry: 3000\n\n")
+	} else {
+		fmt.Fprintf(w, "retry: %d\n\n", slowRetryMs)
+	}
+	flusher.Flush()
+}
+
+// logNotStartedYet says a refused log read is of a container that has still to start.
+func logNotStartedYet(msg string) bool {
+	for _, marker := range []string{"waiting to start", "podinitializing", "containercreating", "is waiting"} {
+		if containsLower(msg, marker) {
+			return true
+		}
+	}
+	return false
+}
+
 // retryStreamPodLogs — Pod 가 ContainerCreating 등 아직 초기화 중인 경우
 // exponential backoff 으로 재시도. 성공 시 io.ReadCloser 반환, 영구 실패 시
 // SSE error 이벤트 전송 후 error 반환.
@@ -512,15 +549,7 @@ func (h *Handler) retryStreamPodLogs(ctx context.Context, w http.ResponseWriter,
 		}
 
 		errMsg := err.Error()
-		retryable := false
-		for _, marker := range []string{"waiting to start", "podinitializing", "containercreating", "is waiting"} {
-			if containsLower(errMsg, marker) {
-				retryable = true
-				break
-			}
-		}
-
-		if !retryable || attempt >= maxRetries {
+		if !logNotStartedYet(errMsg) || attempt >= maxRetries {
 			slog.Error("stream pod logs failed", "err", err)
 			fmt.Fprintf(w, "event: error\ndata: %s\n\n", escapeSSE(response.Public(err)))
 			flusher.Flush()

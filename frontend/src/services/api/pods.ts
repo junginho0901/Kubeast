@@ -47,7 +47,8 @@ export const podsApi = {
     // the container before its last restart (the pod's logs route, previous=1)
     previous = false,
     // only the lines of the last `sinceSeconds` (1 to 604800); `timestamps` puts each line's time before it
-    options?: { sinceSeconds?: number; timestamps?: boolean },
+    // `cluster` is named by a Dock window, which reads its own cluster and not the one selected
+    options?: { sinceSeconds?: number; timestamps?: boolean; cluster?: string },
   ): Promise<string> => {
     const { data } = await client.get(
       `/cluster/namespaces/${namespace}/pods/${podName}/logs`,
@@ -59,6 +60,7 @@ export const podsApi = {
           ...(previous ? { previous: '1' } : {}),
           ...(options?.sinceSeconds ? { since_seconds: options.sinceSeconds } : {}),
           ...(options?.timestamps ? { timestamps: 'true' } : {}),
+          ...(options?.cluster ? { cluster: options.cluster } : {}),
         },
       },
     )
@@ -116,8 +118,9 @@ export const podsApi = {
   },
 
   /** Removes a pod through the eviction API, which keeps to PodDisruptionBudgets: 409 `pdb_blocked` when one does not allow it now. */
-  evictPod: async (namespace: string, podName: string, created?: number): Promise<void> => {
-    await client.post(`/cluster/namespaces/${namespace}/pods/${podName}/evict`, null, created ? { params: { created } } : undefined)
+  evictPod: async (namespace: string, podName: string, created?: number, cluster?: string): Promise<void> => {
+    const params = { ...(created ? { created } : {}), ...(cluster ? { cluster } : {}) }
+    await client.post(`/cluster/namespaces/${namespace}/pods/${podName}/evict`, null, created || cluster ? { params } : undefined)
   },
 
   getPodRbac: async (

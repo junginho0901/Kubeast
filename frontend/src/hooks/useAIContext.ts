@@ -1,6 +1,7 @@
-import { useEffect, useId, useMemo, useRef } from 'react'
+import { useContext, useEffect, useId, useMemo, useRef } from 'react'
 
 import { usePageContext, type VisibleDataLayer } from '@/components/PageContext'
+import { AsPartContext } from './aiPart'
 import { equalLayer } from '@/utils/aiContext/equalLayer'
 import { throttle } from '@/utils/aiContext/throttle'
 import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
@@ -34,6 +35,7 @@ export function useAIContext(
 ): void {
   const { registerLayer, unregisterLayer } = usePageContext()
   const id = useId()
+  const inPart = useContext(AsPartContext)
   const lastLayerRef = useRef<VisibleDataLayer | null>(null)
 
   const throttledRegister = useMemo(
@@ -60,7 +62,7 @@ export function useAIContext(
     }
 
     lastLayerRef.current = next
-    throttledRegister(id, enforceTokenBudget(next), input.part)
+    throttledRegister(id, enforceTokenBudget(next), input.part ?? inPart)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps)
 

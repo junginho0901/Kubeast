@@ -395,7 +395,7 @@ describe('the drawer', () => {
     const [title] = elementsOf(tree, (_props, type) => type === 'h2')
     expect(title.props.ref).toBe(titleRef)
     expect(title.props.tabIndex).toBe(-1)
-    expect(drawerSrc).toContain('useDrawerFocus(objectId, panelRef, titleRef)')
+    expect(drawerSrc).toContain('useDrawerFocus(objectId, panelRef, titleRef, dockWindow ? null : undefined)')
     expect(drawerSrc).toContain('ref={panelRef}')
     expect(drawerSrc).toContain('titleRef={titleRef}')
     expect(drawerSrc).toMatch(/if \(!canGoBack\) focusListOnClose\(\)\s+close\(\)/)

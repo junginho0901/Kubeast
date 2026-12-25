@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Bug } from '@/components/ui/icons'
-import { Dialog, DialogOverlay } from '@/components/ui/Dialog'
+import { Dialog } from '@/components/ui/Dialog'
 import Select from '@/components/ui/Select'
-import PodDebugTerminal from '@/components/PodDebugTerminal'
+import { useDock } from '@/components/dock/DockContext'
+import { useCluster } from '@/contexts/ClusterContext'
 import { useCanI } from '@/hooks/useCanCreate'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { debugButtonShown, debugDrawn, debugNoImageNoteShown, debugRunsAs } from '@/utils/podDebugStatus'
 import { Table, TableBody, TableHead } from '@/components/ui/Table'
 import { ActionButton } from '@/components/ui/ActionButton'
-import { DialogSurface } from '@/components/ui/DialogSurface'
 
 interface Props {
   name: string
@@ -50,8 +50,9 @@ function PodDebugOn({ name, namespace, describe, images }: Props & { images: str
   // debug key alone (the one the server asks), so a role with the debug key and no exec key still sees the button.
   const canAttach = useCanI('resource.pod.debug', 'create', { group: '', resource: 'pods', subresource: 'attach', namespace, name })
   const [asking, setAsking] = useState(false)
-  const [choice, setChoice] = useState<{ target: string; image: string } | null>(null)
-  const [open, setOpen] = useState<{ target: string; image: string } | null>(null)
+  const { currentCluster } = useCluster()
+  const [choice, setChoice] = useState<{ clusterId: string; target: string; image: string } | null>(null)
+  const { openTerminal } = useDock()
   const containers: string[] = ((describe?.containers ?? []) as Array<{ name: string }>).map((c) => c.name)
   const rows = (describe?.ephemeral_containers ?? []) as EphemeralRow[]
 
@@ -61,7 +62,7 @@ function PodDebugOn({ name, namespace, describe, images }: Props & { images: str
         <ActionButton
           size="xsmall"
           data-testid="pod-debug-button"
-          onClick={() => { setChoice({ target: containers[0], image: images[0] }); setAsking(true) }}
+          onClick={() => { setChoice({ clusterId: currentCluster, target: containers[0], image: images[0] }); setAsking(true) }}
         >
           <Bug className="w-3.5 h-3.5" />
           Debug
@@ -105,7 +106,7 @@ function PodDebugOn({ name, namespace, describe, images }: Props & { images: str
           footer={
             <>
               <ActionButton size="small" className="hit-area-40" onClick={() => setAsking(false)}>{tr('common.cancel', 'Cancel')}</ActionButton>
-              <ActionButton size="small" variant="brandSolid" data-testid="pod-debug-confirm" onClick={() => { setOpen(choice); setAsking(false) }}>
+              <ActionButton size="small" variant="brandSolid" data-testid="pod-debug-confirm" onClick={() => { openTerminal(choice.clusterId, { mode: 'debug', namespace, pod: name, target: choice.target, image: choice.image }); setAsking(false) }}>
                 Add and open
               </ActionButton>
             </>
@@ -159,13 +160,6 @@ function PodDebugOn({ name, namespace, describe, images }: Props & { images: str
             </p>
           </div>
         </Dialog>
-      )}
-      {open && (
-        <DialogOverlay onClose={() => setOpen(null)} label={tr('podDebug.windowLabel', 'Debug {{name}}', { name })}>
-          <DialogSurface className="w-full max-w-4xl h-[70vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
-            <PodDebugTerminal podName={name} namespace={namespace} target={open.target} image={open.image} onClose={() => setOpen(null)} />
-          </DialogSurface>
-        </DialogOverlay>
       )}
     </div>
   )

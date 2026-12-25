@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { terminalStatus, type TerminalStatus } from '@/components/dock/dockModel'
+import { fitIfDrawn, focusIfHere, watchSize } from '@/components/dock/terminalView'
 import { useTranslation } from 'react-i18next'
 import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { handleUnauthorized } from '@/services/auth'
-import { getCurrentClusterID } from '@/services/clusterRef'
 import { parseNodeShellStatus } from '@/utils/nodeShellStatus'
 import { podDebugStatusLines } from '@/utils/podDebugStatus'
 import { uiLang } from '@/utils/uiLang'
@@ -18,10 +19,15 @@ import { recolourTerminal, terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
 
 interface Props {
+  /** The cluster the window opened on. */
+  clusterId: string
   podName: string
   namespace: string
   target: string
   image: string
+  shown?: boolean
+  actions?: ReactNode
+  onStatus?: (status: TerminalStatus) => void
   onClose: () => void
 }
 
@@ -37,8 +43,11 @@ const buildWsUrl = (path: string, params: Record<string, string>) => {
  * The terminal of a debug container added to a pod. It opens once and does not open again by itself: a new open adds
  * another container, which Kubernetes cannot remove, so a window that ended is closed and opened anew by the person.
  */
-export default function PodDebugTerminal({ podName, namespace, target, image, onClose }: Props) {
+export default function PodDebugTerminal({ clusterId, podName, namespace, target, image, shown = true, actions, onStatus, onClose }: Props) {
   const { t } = useTranslation()
+  // the socket effect reads it: showing and hiding a window does not open its session again
+  const shownRef = useRef(shown)
+  shownRef.current = shown
   const containerRef = useRef<HTMLDivElement>(null)
   const wsRef = useRef<WebSocket | null>(null)
   const termRef = useRef<Terminal | null>(null)
@@ -53,11 +62,15 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
   }, [colorMode])
   const [status, setStatus] = useState<'connecting' | 'starting' | 'connected' | 'error' | 'closed'>('connecting')
   const { tabMovesFocus, attach, hintId } = useTerminalTabFocus()
-  useAIContext({
+  useAIContext(shown ? {
     source: 'PodDebug',
+    part: true,
     summary: `Debug window of pod ${podName}, target container ${target}, image ${image}: ${status}`,
     data: { pod: podName, target, image, status },
-  }, [podName, target, image, status])
+  } : null, [shown, podName, target, image, status])
+  useEffect(() => {
+    onStatus?.(terminalStatus(status))
+  }, [status, onStatus])
 
   useEffect(() => {
     const term = new Terminal({
@@ -71,12 +84,11 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
     term.loadAddon(fit)
     if (containerRef.current) {
       term.open(containerRef.current)
-      fit.fit()
+      fitIfDrawn(fit, containerRef.current)
     }
     attach(term)
     term.writeln(tRef.current('podDebug.connectingTo', { defaultValue: 'Adding a debug container to {{pod}}…', pod: podName }))
 
-    const clusterId = getCurrentClusterID()
     const ws = new WebSocket(buildWsUrl(`/api/v1/cluster/namespaces/${namespace}/pods/${podName}/debug/ws`, {
       target,
       image,
@@ -94,8 +106,10 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
         const s = parseNodeShellStatus(event.data)
         if (s) {
           for (const line of podDebugStatusLines(s, tRef.current)) if (line) term.writeln(line)
-          if (s.status === 'starting') setStatus('connected')
-          else if (s.status !== 'waiting') setStatus('error')
+          if (s.status === 'starting') {
+            setStatus('connected')
+            focusIfHere(term, containerRef.current, shownRef.current)
+          } else if (s.status !== 'waiting') setStatus('error')
         } else {
           term.writeln(event.data)
         }
@@ -131,10 +145,12 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
     const disposable = term.onData((data) => {
       if (ws.readyState === WebSocket.OPEN) ws.send(data)
     })
-    const handleResize = () => fit.fit()
+    const handleResize = () => fitIfDrawn(fit, containerRef.current)
     window.addEventListener('resize', handleResize)
+    const unwatchSize = watchSize(containerRef.current, handleResize)
     return () => {
       window.removeEventListener('resize', handleResize)
+      unwatchSize()
       disposable.dispose()
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         try {
@@ -144,7 +160,7 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
       }
       term.dispose()
     }
-  }, [podName, namespace, target, image, attach])
+  }, [clusterId, podName, namespace, target, image, attach])
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -165,18 +181,21 @@ export default function PodDebugTerminal({ podName, namespace, target, image, on
                     : t('podDebug.statusError', { defaultValue: 'Not opened' })}
           </p>
         </div>
-        <IconButton
-          className="shrink-0"
-          hitArea
-          icon={<X className="w-4 h-4" />}
-          aria-label={t('common.close', { defaultValue: 'Close' })}
-          onClick={() => {
-            try {
-              if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) wsRef.current.send('exit\r')
-            } catch { /* socket already closing */ }
-            onClose()
-          }}
-        />
+        <div className="flex items-center gap-2">
+          {actions}
+          <IconButton
+            className="shrink-0"
+            hitArea
+            icon={<X className="w-4 h-4" />}
+            aria-label={t('common.close', { defaultValue: 'Close' })}
+            onClick={() => {
+              try {
+                if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) wsRef.current.send('exit\r')
+              } catch { /* socket already closing */ }
+              onClose()
+            }}
+          />
+        </div>
       </div>
       <div className="min-h-0 min-w-0 flex-1 [&_.xterm-viewport]:bg-transparent! [&_.xterm]:p-2" style={{ backgroundColor: terminalTheme(colorMode === 'hc').background }} ref={containerRef} />
       <TerminalKeyHint id={hintId} tabMovesFocus={tabMovesFocus} />

@@ -50,7 +50,7 @@ describe('role, team, user and workload actions', () => {
 describe('review follow-ups A to E', () => {
   it('A: the two action lines sit above the AI toggle; the CronJob lines have no timer of their own', () => {
     for (const f of ['components/resource-detail/workload-actions/useWorkloadActions.tsx', 'components/resource-detail/workload-info/WorkloadDialogs.tsx']) expect(src(f)).toContain('<SnackbarNotice')
-    expect(src('ui-components.css')).toMatch(/\.snackbar-region \{\s*position: fixed;\s*right: 1rem;[^}]*bottom: 5rem;/)
+    expect(src('ui-components.css')).toMatch(/\.snackbar-region \{\s*position: fixed;\s*right: 1rem;[^}]*bottom: min\(calc\(5rem \+ var\(--app-dock-h, 0px\)\), calc\(100dvh - 5rem\)\);/)
     // no wider than the bar: the clear part of a wider box took the clicks of the buttons under it
     expect(src('ui-components.css')).toMatch(/\.snackbar-region \{[^}]*width: fit-content;/)
     expect(src('components/resource-detail/workload-info/useWorkloadData.ts')).not.toMatch(/setTimeout\(\(\) => setTriggerToast/)

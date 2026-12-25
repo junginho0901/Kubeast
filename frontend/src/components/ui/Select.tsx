@@ -3,8 +3,9 @@ import { Trans, useTranslation } from 'react-i18next'
 import { Check, ChevronDown, X } from '@/components/ui/icons'
 import { useDismiss } from '@/hooks/useDismiss'
 import { FIELD_SIZE, type FieldSize } from './fieldSize'
+import { useListPlace, useListRoom } from './anchored'
 import { placeOutside } from './listOutside'
-import { clipOf, nextOptionIndex, pickOption, placeList, scrollTopToShow, showOption } from '../dropdownPick'
+import { nextOptionIndex, pickOption, scrollTopToShow, showOption } from '../dropdownPick'
 
 // Shaped after SEED Design's Select, Apache-2.0.
 export interface SelectOption {
@@ -101,31 +102,26 @@ export default function Select({
   // close on a press outside or Escape
   useDismiss(isOpen, containerRef, setIsOpen)
 
-  // placement="auto": the side is worked out as the list opens, before it is painted, from the room the field has
-  const [placed, setPlaced] = useState<ReturnType<typeof placeList>>({ side: 'down', maxHeight: null })
-  useLayoutEffect(() => {
-    if (!isOpen || placement !== 'auto') return
-    const box = containerRef.current
-    const list = listRef.current
-    if (!box || !list) return
-    // the list is fixed to the field's box (a label above the trigger is in it), so the room is measured from the box
-    setPlaced(placeList(box.getBoundingClientRect(), clipOf(box, { height: window.innerHeight }), list.scrollHeight))
-  }, [isOpen, placement, options.length])
+  // the side is worked out as the list opens, before it is painted, from the room the field has: for placement="auto",
+  // and for a list that opens downward while a Dock is on the screen. It is fixed to the field's box (a label above the
+  // trigger is in it), so the room is measured from the box
+  const placed = useListPlace(isOpen && placement !== 'up', containerRef, listRef, placement === 'auto', options.length)
+  const room = useListRoom()
   const hasListHints = options.some((o) => o.listHint)
   // inside a Popover or Menu box, which scrolls and so clips: the list is placed on the window instead
   const [out, setOut] = useState<{ side: 'up' | 'down'; style: CSSProperties } | null>(null)
   useLayoutEffect(() => {
     const box = containerRef.current
     if (!isOpen || !box?.closest?.('.menu-float')) return
-    const put = () => setOut(placeOutside(box.getBoundingClientRect(), window.innerHeight, hasListHints))
+    const put = () => setOut(placeOutside(box.getBoundingClientRect(), room(box).height, hasListHints, window.innerHeight))
     put()
     document.addEventListener('scroll', put, true)
     return () => {
       document.removeEventListener('scroll', put, true)
       setOut(null)
     }
-  }, [isOpen, hasListHints])
-  const side = out?.side ?? (placement === 'auto' ? placed.side : placement)
+  }, [isOpen, hasListHints, room])
+  const side = out?.side ?? (placement === 'up' ? 'up' : placed.side)
 
   const selected = options.find((o) => o.value === value)
   const shown = selected?.label ?? placeholder ?? t('common.selectOption', 'Select…')
@@ -220,7 +216,7 @@ export default function Select({
 
       {/* dropdown panel: the field's width; a list with notes may grow to fit them on one line (up to 24rem) */}
       {isOpen && (
-        <div id={listId} ref={listRef} role="listbox" aria-labelledby={label ? labelId : triggerId} style={out?.style ?? (placement === 'auto' && placed.maxHeight ? { maxHeight: placed.maxHeight } : undefined)} className={`absolute ${side === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 ${hasListHints ? 'min-w-full w-max max-w-[min(24rem,90vw)]' : 'w-full'} menu z-200 max-h-[260px] overflow-y-auto`}>
+        <div id={listId} ref={listRef} role="listbox" aria-labelledby={label ? labelId : triggerId} style={out?.style ?? (placement !== 'up' && placed.maxHeight ? { maxHeight: placed.maxHeight } : undefined)} className={`absolute ${side === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 ${hasListHints ? 'min-w-full w-max max-w-[min(24rem,90vw)]' : 'w-full'} menu z-200 max-h-[260px] overflow-y-auto`}>
           {options.map((opt, i) => {
             const isSelected = opt.value === value
             const head = opt.group && opt.group !== options[i - 1]?.group ? opt.group : null

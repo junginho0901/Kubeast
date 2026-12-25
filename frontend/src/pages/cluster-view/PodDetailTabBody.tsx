@@ -29,6 +29,7 @@ export function PodDetailTabBody({ manifest, describeData, describeError, podRea
     setContainerSearchQuery,
     activeTab,
     showExec,
+    closeDetailModal,
   } = useClusterView()
 
   if (!selectedPod) return null
@@ -76,6 +77,7 @@ export function PodDetailTabBody({ manifest, describeData, describeError, podRea
           containerSearchQuery={containerSearchQuery}
           onContainerSearchChange={setContainerSearchQuery}
           tr={tr}
+          onPinned={closeDetailModal}
         />
       )}
 

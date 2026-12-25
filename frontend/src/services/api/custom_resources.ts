@@ -2,6 +2,7 @@
 // generic instance lookup that dispatches by group/version/plural.
 
 import { client } from './client'
+import { toCluster } from './toCluster'
 import type { CRDInfo, CustomResourceInstanceInfo, CustomResourceInstanceList } from './types'
 
 // asked with with_unlisted=1, k8s-service answers the instances with the kinds it could not list; one from before
@@ -24,8 +25,8 @@ export const customResourcesApi = {
     return data
   },
 
-  deleteCRD: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/crds/${name}`)
+  deleteCRD: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/crds/${name}`, toCluster(cluster))
   },
 
   // Instances
@@ -46,7 +47,7 @@ export const customResourcesApi = {
     return data
   },
 
-  deleteCustomResourceInstance: async (group: string, version: string, plural: string, namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/custom-resources/${group}/${version}/${plural}/${namespace}/${name}`)
+  deleteCustomResourceInstance: async (group: string, version: string, plural: string, namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/custom-resources/${group}/${version}/${plural}/${namespace}/${name}`, toCluster(cluster))
   },
 }

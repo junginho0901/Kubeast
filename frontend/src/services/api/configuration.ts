@@ -5,6 +5,7 @@
 // ConfigMap / Secret.
 
 import { client, OF_WINDOW } from './client'
+import { toCluster } from './toCluster'
 import type {
   ConfigMapInfo,
   LeaseInfo,
@@ -31,8 +32,8 @@ export const configurationApi = {
     return data
   },
 
-  deletePriorityClass: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/priorityclasses/${name}`)
+  deletePriorityClass: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/priorityclasses/${name}`, toCluster(cluster))
   },
 
   // RuntimeClass
@@ -48,8 +49,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteRuntimeClass: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/runtimeclasses/${name}`)
+  deleteRuntimeClass: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/runtimeclasses/${name}`, toCluster(cluster))
   },
 
   // Lease
@@ -72,8 +73,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteLease: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/leases/${name}`)
+  deleteLease: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/leases/${name}`, toCluster(cluster))
   },
 
   // ResourceQuotas
@@ -96,8 +97,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteResourceQuota: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/resourcequotas/${name}`)
+  deleteResourceQuota: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/resourcequotas/${name}`, toCluster(cluster))
   },
 
   // LimitRanges
@@ -125,8 +126,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteLimitRange: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/limitranges/${name}`)
+  deleteLimitRange: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/limitranges/${name}`, toCluster(cluster))
   },
 
   // Admission policies (admissionregistration.k8s.io/v1, read-only). The list
@@ -164,8 +165,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteMutatingWebhookConfiguration: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/mutatingwebhookconfigurations/${name}`)
+  deleteMutatingWebhookConfiguration: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/mutatingwebhookconfigurations/${name}`, toCluster(cluster))
   },
 
   // ValidatingWebhookConfigurations
@@ -181,8 +182,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteValidatingWebhookConfiguration: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/validatingwebhookconfigurations/${name}`)
+  deleteValidatingWebhookConfiguration: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/validatingwebhookconfigurations/${name}`, toCluster(cluster))
   },
 
   // ConfigMaps
@@ -205,8 +206,8 @@ export const configurationApi = {
     return data
   },
 
-  deleteConfigMap: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/configmaps/${name}`)
+  deleteConfigMap: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/configmaps/${name}`, toCluster(cluster))
   },
 
   // Secrets
@@ -234,7 +235,7 @@ export const configurationApi = {
     return typeof data === 'string' ? { yaml: data } : data
   },
 
-  deleteSecret: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/secrets/${name}`)
+  deleteSecret: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/secrets/${name}`, toCluster(cluster))
   },
 }

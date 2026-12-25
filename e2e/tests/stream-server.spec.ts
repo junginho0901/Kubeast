@@ -126,7 +126,7 @@ test.describe('terminals and followed logs on their own server', () => {
     const since = new Date(Date.now() - 2000).toISOString()
     const area = await openLogsTab(page)
 
-    // the terminal window of the Pod drawer, for the Reconnect button
+    // the Dock window the Pod drawer's Exec opens, for the Reconnect button
     const drawer = await page.context().newPage()
     await drawer.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=${NS}&detail=Pod/${NS}/${POD}`)
     await drawer.getByTitle(/Open terminal|터미널 열기/).first().click()

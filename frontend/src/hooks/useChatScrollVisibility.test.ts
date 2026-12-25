@@ -75,6 +75,15 @@ describe('the chat button while reading', () => {
     stop()
   })
 
+  it('also protects the button the Dock lifted above the corner', () => {
+    const p = page(), stop = p.start()
+    Object.assign(p.rect, { top: 468, bottom: 516 })
+    p.fire('pointermove', p.doc, { pointerType: 'mouse', clientX: 1390, clientY: 450 })
+    p.scroll(30)
+    expect(p.change).not.toHaveBeenCalled()
+    stop()
+  })
+
   it('also protects the button after the drawer moves it left', () => {
     const p = page(), stop = p.start()
     Object.assign(p.rect, { left: 636, right: 684 })
