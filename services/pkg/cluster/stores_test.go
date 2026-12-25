@@ -1,6 +1,7 @@
 package cluster
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -98,6 +99,10 @@ func TestStoreKindsOfASignal(t *testing.T) {
 	}
 	if got := StoreKinds(SignalProfiles); len(got) != 1 || got[0] != StoreKindPyroscope {
 		t.Errorf("profiles store kinds = %v", got)
+	}
+	// the profile reads know Parca; no store can be saved as one until StoreKinds lists it
+	if slices.Contains(StoreKinds(SignalProfiles), StoreKindParca) {
+		t.Error("a Parca store can be registered")
 	}
 	if got := StoreKinds("events"); got != nil {
 		t.Errorf("an unknown signal has kinds %v", got)

@@ -3,6 +3,7 @@ package profiles
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"time"
@@ -153,7 +154,7 @@ func (s *Store) Top(ctx context.Context, sc Scope, f Filter, start, end time.Tim
 	if limit < 1 || limit > 50 {
 		limit = 10
 	}
-	fb, query, err := s.fetch(ctx, sc, f, start, end)
+	fb, _, query, err := s.fetch(ctx, sc, f, start, end, true)
 	res := TopResult{Type: f.Type, EffectiveQuery: query, Units: unitsOf(f.Type, fb), Functions: []Function{}}
 	if err != nil {
 		return res, err
@@ -182,7 +183,11 @@ func (s *Store) TopCompared(ctx context.Context, sc Scope, f Filter, start, end 
 	if err != nil || shift <= 0 {
 		return res, err
 	}
-	fb, _, err := s.fetch(ctx, sc, f, start.Add(-shift), end.Add(-shift))
+	fb, _, _, err := s.fetch(ctx, sc, f, start.Add(-shift), end.Add(-shift), true)
+	// a type first kept since then has nothing there, which the first read told apart from a type that is wrong
+	if errors.Is(err, errTypeAbsent) {
+		fb, err = flamebearer{}, nil
+	}
 	if err != nil {
 		return res, err
 	}
@@ -224,8 +229,8 @@ type RenderResult struct {
 
 // Render reads the flame graph of the filter over a range.
 func (s *Store) Render(ctx context.Context, sc Scope, f Filter, start, end time.Time) (RenderResult, error) {
-	fb, query, err := s.fetch(ctx, sc, f, start, end)
-	res := RenderResult{Type: f.Type, EffectiveQuery: query, Units: unitsOf(f.Type, fb), Names: []string{}, Levels: [][]int64{}}
+	fb, cut, query, err := s.fetch(ctx, sc, f, start, end, false)
+	res := RenderResult{Type: f.Type, EffectiveQuery: query, Units: unitsOf(f.Type, fb), Names: []string{}, Levels: [][]int64{}, Cut: cut}
 	if err != nil {
 		return res, err
 	}

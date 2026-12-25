@@ -107,8 +107,10 @@ func profileFilter(r *http.Request) (profiles.Filter, error) {
 func profileReadStatus(err error) int {
 	var se *profiles.StoreError
 	switch {
-	case errors.Is(err, profiles.ErrInvalidRequest):
+	case errors.Is(err, profiles.ErrInvalidRequest), errors.Is(err, profiles.ErrTooLarge):
 		return http.StatusBadRequest
+	case errors.Is(err, profiles.ErrScopeUnsupported):
+		return http.StatusForbidden
 	case errors.As(err, &se) && se.Status == http.StatusBadRequest:
 		return http.StatusBadRequest
 	case errors.Is(err, profiles.ErrNotConfigured), errors.Is(err, profiles.ErrNotServed):
@@ -171,6 +173,12 @@ func (h *Handler) profileReadIn(w http.ResponseWriter, r *http.Request, kind str
 		if len(scoped) > 0 {
 			counts = withNamespaces(counts, scoped)
 		}
+		if k, err := h.profileStore.Kind(r.Context(), string(id)); err == nil && k == profiles.KindParca {
+			if counts == nil {
+				counts = map[string]interface{}{}
+			}
+			counts["store_kind"] = k
+		}
 		return profileAudit(kind, f, effective, start, end, source, counts)
 	}
 	prepare := func() (err error) {
@@ -195,6 +203,9 @@ func (h *Handler) profileReadIn(w http.ResponseWriter, r *http.Request, kind str
 	outcome := "200"
 	if rerr != nil {
 		outcome = strconv.Itoa(profileReadStatus(rerr))
+	}
+	if errors.Is(rerr, profiles.ErrScopeUnsupported) {
+		outcome = "denied"
 	}
 	if werr := h.recordLogRead(r, p, door.readOf(), outcome, "k8s.profiles.query", auditNamespace("", scoped), rerr, after()); werr != nil {
 		h.refuseUnaudited(w, r, werr)
@@ -303,7 +314,7 @@ func (h *Handler) serveProfileList(w http.ResponseWriter, r *http.Request, kind 
 	if kind == "types" {
 		out, err = h.profileStore.Types(r.Context(), sc, start, end)
 	} else {
-		out, cut, err = h.profileStore.Labels(r.Context(), sc, r.URL.Query().Get("label"), start, end)
+		out, cut, err = h.profileStore.LabelsOfType(r.Context(), sc, r.URL.Query().Get("type"), r.URL.Query().Get("label"), start, end)
 	}
 	if err != nil {
 		response.Error(w, profileReadStatus(err), response.Public(err))
@@ -347,7 +358,12 @@ func (h *Handler) serveProfileStatus(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, err)
 		return
 	}
-	out := map[string]interface{}{"available": true, "kind": profiles.KindPyroscope}
+	// the kind is not known while the cluster's settings cannot be read
+	kind, err := h.profileStore.Kind(r.Context(), string(id))
+	if err != nil {
+		kind = profiles.KindPyroscope
+	}
+	out := map[string]interface{}{"available": true, "kind": kind}
 	if err := h.profileStore.Ready(r.Context(), string(id)); err != nil && !errors.Is(err, profiles.ErrNotServed) {
 		out["available"], out["message"] = false, response.Public(err)
 	}

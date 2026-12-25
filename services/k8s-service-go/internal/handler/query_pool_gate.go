@@ -49,6 +49,9 @@ const (
 	queryPoolHeapPerFlameByte  = 6
 	queryPoolHeapPerMetricByte = 7
 	queryPoolHeapPerTopByte    = 8
+	// A byte of a profile store's label or type list, and of a split, which decodes such a list (measured 5.6 on a
+	// Parca store's label values).
+	queryPoolHeapPerProfileListByte = 6
 	// A byte of a metrics store's names or metadata, and of its exemplars (measured:
 	// TestTheMemoryOfNameAndExemplarReads), rounded up.
 	queryPoolHeapPerNameByte     = 5
@@ -385,8 +388,8 @@ func answersRangeValue(query string) bool {
 
 // ReadGate holds a read's answer to the room the pod has, until the answer is written: an instant or range read of
 // the metrics takes its room before the store is asked (past the permission check and the kept answers), a read of
-// logs, traces or profiles, and of metric names or exemplars past poolFreeBytes, as the store's answer comes in. One that waited queryPoolGateWait is answered 503 with a
-// Retry-After.
+// logs, traces or profiles as the store's answer comes in; a list of metric names, exemplars or a profile store's labels
+// or types only past poolFreeBytes. One that waited queryPoolGateWait is answered 503 with a Retry-After.
 func (p *QueryPool) ReadGate(next http.Handler) http.Handler {
 	return p.gate.middleware(queryPoolGateWait, next)
 }
@@ -515,6 +518,8 @@ func poolHeapPerByte(r *http.Request) int64 {
 		return queryPoolHeapPerFlameByte
 	case strings.HasSuffix(path, "/profiles/top"):
 		return queryPoolHeapPerTopByte
+	case isProfileList(path), strings.HasSuffix(path, "/profiles/series"):
+		return queryPoolHeapPerProfileListByte
 	case strings.HasSuffix(path, "/prometheus/labels"), strings.HasSuffix(path, "/prometheus/metrics"):
 		return queryPoolHeapPerNameByte
 	case strings.HasSuffix(path, "/prometheus/query_exemplars"):
@@ -528,9 +533,17 @@ func poolHeapPerByte(r *http.Request) int64 {
 	return queryPoolHeapPerStoreByte
 }
 
+// isProfileList says path is a profile store's list of label names, label values or types.
+func isProfileList(path string) bool {
+	return strings.HasSuffix(path, "/profiles/labels") || strings.HasSuffix(path, "/profiles/types")
+}
+
 // poolFreeBytes is the heap a read of names or exemplars may take without room: an ordinary store's list, asked as a
 // person types, does not wait behind the large answers.
 func poolFreeBytes(r *http.Request) int64 {
+	if isProfileList(r.URL.Path) {
+		return queryPoolSmallBytes
+	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/prometheus/") {
 		switch poolHeapPerByte(r) {
 		case queryPoolHeapPerNameByte, queryPoolHeapPerExemplarByte:

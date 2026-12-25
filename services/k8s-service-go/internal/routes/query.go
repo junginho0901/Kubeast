@@ -59,8 +59,8 @@ func RegisterQuery(r chi.Router, h *handler.Handler) *handler.QueryPool {
 	// minute of the status routes
 	prom.Get("/api/v1/profiles/status", pool.ProfileStatus)
 	profiles := r.With(handler.QueryOrigin)
-	profiles.Get("/api/v1/profiles/types", pool.ProfileTypes)
-	profiles.Get("/api/v1/profiles/labels", pool.ProfileLabels)
+	profiles.Get("/api/v1/profiles/types", pool.Gated(pool.ProfileTypes))
+	profiles.Get("/api/v1/profiles/labels", pool.Gated(pool.ProfileLabels))
 	profiles.Get("/api/v1/profiles/render", pool.SharedLog(pool.Gated(pool.ProfileRender)))
 	profiles.Get("/api/v1/profiles/top", pool.SharedLog(pool.Gated(pool.ProfileTop)))
 	profiles.Get("/api/v1/profiles/series", pool.Gated(pool.ProfileSeries))

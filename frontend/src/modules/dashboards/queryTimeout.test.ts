@@ -94,4 +94,15 @@ describe('the time a query read waits', () => {
     expect(sent.map((s) => s.timeout)).toEqual([QUERY_TIMEOUT_MS, QUERY_TIMEOUT_MS, STORE_QUERY_TIMEOUT_MS, STORE_QUERY_TIMEOUT_MS, STORE_QUERY_TIMEOUT_MS])
     expect(client.defaults.timeout).toBeLessThan(QUERY_TIMEOUT_MS)
   })
+
+  it('of the label list of a profile store carries the profile type', async () => {
+    const params: unknown[] = []
+    client.defaults.adapter = async (config) => {
+      params.push(config.params)
+      return { data: { labels: [] }, status: 200, statusText: 'OK', headers: {}, config }
+    }
+    const range = { start: '2026-12-15T00:00:00Z', end: '2026-12-15T01:00:00Z' }
+    await profileApi.labels('c1', range, 'pod', 'main', 'memory:inuse_space:bytes:space:bytes')
+    expect(params).toEqual([expect.objectContaining({ label: 'pod', source: 'main', type: 'memory:inuse_space:bytes:space:bytes' })])
+  })
 })

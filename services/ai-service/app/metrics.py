@@ -16,6 +16,7 @@ import asyncio
 import time
 
 import re
+import weakref
 
 from fastapi import FastAPI, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, REGISTRY, Counter, Gauge, Histogram, generate_latest
@@ -79,7 +80,8 @@ _POOL_COLLECTOR = DBPoolCollector()
 REGISTRY.register(_POOL_COLLECTOR)
 
 
-_TEMPLATES: dict[int, list[tuple[frozenset[str], "re.Pattern[str]", str]]] = {}
+# by the app itself, not its id(): an id is given again once its app is gone, and the next app would get the old routes
+_TEMPLATES: "weakref.WeakKeyDictionary[FastAPI, list[tuple[frozenset[str], re.Pattern[str], str]]]" = weakref.WeakKeyDictionary()
 
 
 def _templates(app: FastAPI) -> list[tuple[frozenset[str], "re.Pattern[str]", str]]:
@@ -89,13 +91,13 @@ def _templates(app: FastAPI) -> list[tuple[frozenset[str], "re.Pattern[str]", st
     FastAPI matches prefixed routers lazily, so app.routes does not list their
     templates. Computed once per app.
     """
-    table = _TEMPLATES.get(id(app))
+    table = _TEMPLATES.get(app)
     if table is None:
         table = []
         for path, operations in (app.openapi().get("paths") or {}).items():
             regex, _fmt, _conv = compile_path(path)
             table.append((frozenset(m.upper() for m in operations), regex, path))
-        _TEMPLATES[id(app)] = table
+        _TEMPLATES[app] = table
     return table
 
 

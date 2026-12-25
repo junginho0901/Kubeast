@@ -1,5 +1,6 @@
 # /metrics on ai-service: the Prometheus text format with the shared
 # kubeast_http_* names, the route label as a template, probes not counted.
+import gc
 import os
 import re
 from pathlib import Path
@@ -141,3 +142,18 @@ def test_no_pool_series_before_the_database_service_nor_for_sqlite(monkeypatch, 
     assert "kubeast_db_pool_" not in TestClient(build(True)).get("/metrics").text
     monkeypatch.setattr(database, "db_service", database.DatabaseService(f"sqlite+aiosqlite:///{tmp_path / 'pool.db'}"))
     assert "kubeast_db_pool_" not in TestClient(build(True)).get("/metrics").text
+
+
+def test_an_app_at_a_gone_apps_address_gets_its_own_routes():
+    """Python gives a gone object's id() again, so routes kept by id would name another app's templates."""
+    seen: set[int] = set()
+    reused = 0
+    for n in range(300):
+        app = FastAPI()
+        app.add_api_route(f"/r{n}/{{item}}", lambda item: item, methods=["GET"])
+        reused += id(app) in seen
+        seen.add(id(app))
+        assert metrics.route_template(app, {"path": f"/r{n}/a", "method": "GET"}) == f"/r{n}/{{item}}"
+        del app
+        gc.collect()
+    assert reused, "no id came back, so this run showed nothing"

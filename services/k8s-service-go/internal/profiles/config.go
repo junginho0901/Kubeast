@@ -1,7 +1,8 @@
-// Package profiles reads a profile store (Pyroscope's HTTP API) for one cluster's profiles: the profile types, label
-// names and values, a flame graph over a range and the top functions of it. Every read gets the cluster's (and, for a
-// namespace-limited caller, the namespaces') label in its selector; the caller's own labels are equality matches on
-// other labels only. Written from the HTTP API reference (grafana.com/docs/pyroscope, reference-server-api).
+// Package profiles reads a profile store (Pyroscope's or Parca's HTTP API) for one cluster's profiles: the profile
+// types, label names and values, a flame graph over a range and the top functions of it. Every read gets the cluster's
+// (and, for a namespace-limited caller, the namespaces') label in its selector, and a Parca store refuses such a
+// caller; the caller's own labels are equality matches on other labels only. The Pyroscope reads are written from its
+// HTTP API reference (grafana.com/docs/pyroscope, reference-server-api).
 package profiles
 
 import (
@@ -14,8 +15,11 @@ import (
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 )
 
-// KindPyroscope is the one kind of profile store.
-const KindPyroscope = "pyroscope"
+// The kinds of profile store. The install's store is a Pyroscope one.
+const (
+	KindPyroscope = "pyroscope"
+	KindParca     = "parca"
+)
 
 // AnswerBytes is the most of a flame graph the pool answers (256 KiB); past it the deepest levels are cut.
 const AnswerBytes = 256 << 10

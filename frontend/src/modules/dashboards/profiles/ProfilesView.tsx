@@ -192,24 +192,24 @@ export default function ProfilesView() {
   const completingValue = draft.value !== null && draft.name !== ''
   const completionOn = !!cluster && !!typesRange && draft.name !== '' && /^[A-Za-z_][A-Za-z0-9_]*$/.test(draft.name)
   const names = useQuery({
-    queryKey: ['dashboards', 'profiles', 'labels', cluster, sourceArg ?? '', typesRange?.start],
-    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, undefined, sourceArg)),
-    enabled: completionOn && !completingValue,
+    queryKey: ['dashboards', 'profiles', 'labels', cluster, sourceArg ?? '', typesRange?.start, chosenType],
+    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, undefined, sourceArg, chosenType)),
+    enabled: completionOn && !completingValue && !!chosenType,
     staleTime: LABEL_STALE_MS,
     retry: false,
   })
   const values = useQuery({
-    queryKey: ['dashboards', 'profiles', 'labelValues', cluster, sourceArg ?? '', draft.name, typesRange?.start],
-    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, draft.name, sourceArg)),
-    enabled: completionOn && completingValue,
+    queryKey: ['dashboards', 'profiles', 'labelValues', cluster, sourceArg ?? '', draft.name, typesRange?.start, chosenType],
+    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, draft.name, sourceArg, chosenType)),
+    enabled: completionOn && completingValue && !!chosenType,
     staleTime: LABEL_STALE_MS,
     retry: false,
   })
   // the label names of the split box: read once when the box is first used, and kept a minute
   const splitNames = useQuery({
-    queryKey: ['dashboards', 'profiles', 'labels', cluster, sourceArg ?? '', typesRange?.start],
-    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, undefined, sourceArg)),
-    enabled: !!cluster && !!typesRange && labelsWanted,
+    queryKey: ['dashboards', 'profiles', 'labels', cluster, sourceArg ?? '', typesRange?.start, chosenType],
+    queryFn: () => dashboardQueries.run(() => profileApi.labels(cluster as string, typesRange as { start: string; end: string }, undefined, sourceArg, chosenType)),
+    enabled: !!cluster && !!typesRange && labelsWanted && !!chosenType,
     staleTime: LABEL_STALE_MS,
     retry: false,
   })
@@ -220,6 +220,8 @@ export default function ProfilesView() {
     staleTime: READ_STALE_MS,
     retry: false,
   })
+  // the completion list in use, when its read failed
+  const completion = completionOn ? (completingValue ? values : names) : null
   const suggestions = useMemo(() => {
     if (completingValue) return (values.data?.labels ?? []).filter((v) => v.startsWith(draft.value ?? '')).slice(0, 20).map((v) => `${draft.name}=${v}`)
     return (names.data?.labels ?? []).filter((n) => n.startsWith(draft.name)).slice(0, 20)
@@ -386,6 +388,7 @@ export default function ProfilesView() {
         <ActionButton size="small" onClick={addLabel} data-testid="profiles-label-add">{t('dashboards.profiles.addLabel')}</ActionButton>
         <ActionButton type="submit" variant="brandSolid" size="small" disabled={!chosenType || !resolved || bFromSkipped || bToSkipped} data-testid="profiles-run">{t('dashboards.profiles.run')}</ActionButton>
       </form>
+      {completion?.isError && <p role="alert" className="text-xs text-fg-critical" data-testid="profiles-label-failed">{t('dashboards.profiles.labelsFailed', { reason: profileFailure([completion.error]) ?? '' })}</p>}
       {labels.length > 0 && (
         <ul className="flex flex-wrap gap-2 text-xs" data-testid="profiles-labels">
           {labels.map((l) => <li key={l}><Chip size="tiny" onRemove={() => setLabels(labels.filter((x) => x !== l))} removeLabel={t('dashboards.profiles.removeLabel', { label: l })}>{l}</Chip></li>)}
@@ -426,8 +429,8 @@ export default function ProfilesView() {
           {splitBy && picked.length !== 2 && <span className="text-fg-neutral-muted" data-testid="profiles-pick-two">{t('dashboards.profiles.pickTwo')}</span>}
           {splitBy && picked.length > 0 && <span className="text-fg-neutral-muted" data-testid="profiles-picked">{picked.map((v) => `${splitBy}=${v}`).join(' · ')}</span>}
         </div>
-        {splitNames.isFetching && !splitNames.data && <p className="text-fg-neutral-muted" data-testid="profiles-split-names-reading">{t('dashboards.profiles.reading')}</p>}
-        {splitNames.isError && <p role="alert" className="text-fg-critical" data-testid="profiles-split-names-failed">{t('dashboards.profiles.failed', { reason: profileFailure([splitNames.error]) ?? '' })}</p>}
+        {((splitNames.isFetching && !splitNames.data) || (labelsWanted && types.isFetching && !types.data)) && <p className="text-fg-neutral-muted" data-testid="profiles-split-names-reading">{t('dashboards.profiles.reading')}</p>}
+        {splitNames.isError && <p role="alert" className="text-fg-critical" data-testid="profiles-split-names-failed">{t('dashboards.profiles.labelsFailed', { reason: profileFailure([splitNames.error]) ?? '' })}</p>}
         {splitNames.data?.truncated && <p className="text-fg-neutral-muted" data-testid="profiles-split-names-cut">{t('dashboards.profiles.namesCut', { count: splitNames.data.labels.length })}</p>}
         {splitRun && !series.data && !series.isError && <p className="text-fg-neutral-muted" data-testid="profiles-split-reading">{t('dashboards.profiles.reading')}</p>}
         {series.isError && <p role="alert" className="text-fg-critical" data-testid="profiles-split-failed">{t('dashboards.profiles.failed', { reason: splitFail?.reason ?? '' })}</p>}

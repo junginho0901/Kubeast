@@ -1,0 +1,15 @@
+=== types
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: null
+< error: "profile store did not answer in time"
+< error is: ["profile store did not answer in time"]

@@ -14,8 +14,9 @@ func TestProfileStoresOfKeepsTheReadableOnesAndTheirDefault(t *testing.T) {
 		{Signal: cluster.SignalProfiles, Name: "noaddr", Kind: "pyroscope", ClusterValue: "c1"},
 		{Signal: cluster.SignalProfiles, Name: "novalue", Kind: "pyroscope", URL: "http://p"},
 		{Signal: cluster.SignalTraces, Name: "tempo", Kind: "tempo", URL: "http://t", ClusterValue: "c1"},
+		{Signal: cluster.SignalProfiles, Name: "parca", Kind: cluster.StoreKindParca, URL: "http://parca:7070", ClusterValue: "c1"},
 	})
-	if len(got) != 1 {
+	if len(got) != 2 || got[1].Place.Kind != "parca" {
 		t.Fatalf("got %d stores: %+v", len(got), got)
 	}
 	p := got[0]

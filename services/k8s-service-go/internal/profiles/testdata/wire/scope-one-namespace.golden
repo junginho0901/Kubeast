@@ -1,0 +1,133 @@
+=== types
+> POST /pyro/querier.v1.QuerierService/ProfileTypes HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["47"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(47): {"end":"1800003600123","start":"1800000000123"}
+< answer: [{"id":"memory:alloc:bytes:space:bytes","name":"memory","sampleType":"alloc","sampleUnit":"bytes"},{"id":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","name":"process_cpu"}]
+< error: none
+=== label names
+> POST /pyro/querier.v1.QuerierService/LabelNames HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["105"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(105): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop.v2\"}"],"start":"1800000000123"}
+< answer: {"cut":false,"names":["\u003ca\u0026b\u003e","namespace","pod"]}
+< error: none
+=== label values
+> POST /pyro/querier.v1.QuerierService/LabelValues HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["118"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(118): {"end":"1800003600123","matchers":["{cluster=\"prod-1\",namespace=\"shop.v2\"}"],"name":"pod","start":"1800000000123"}
+< answer: {"cut":false,"names":["a","b"]}
+< error: none
+=== ready
+> GET /pyro/ready HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: null
+< error: none
+=== top
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop.v2%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":100,"functions":[{"name":"b","self":40,"selfPercent":40,"total":40,"totalPercent":40},{"name":"c","self":30,"selfPercent":30,"total":30,"totalPercent":30}],"more":2,"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== top compared
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop.v2%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1799913600&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop.v2%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1799917200
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":100,"functions":[{"name":"b","self":40,"selfPercent":40,"total":40,"totalPercent":40,"before_self_pct":25},{"name":"c","self":30,"selfPercent":30,"total":30,"totalPercent":30,"before_self_pct":0},{"name":"a","self":20,"selfPercent":20,"total":60,"totalPercent":60,"before_self_pct":75},{"name":"total","self":10,"selfPercent":10,"total":100,"totalPercent":100,"before_self_pct":0}],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== render
+> GET /pyro/pyroscope/render HTTP/1.1
+> query: format=json&from=1800000000&maxNodes=2048&query=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds%7Bcluster%3D%22prod-1%22%2Cnamespace%3D%22shop.v2%22%2Cservice_name%3D%22api+%3C%26%3E%22%2Cpod%3D%22api-1%22%2Carch%3D%22amd64+%28v3%29%22%2Czone%3D%22z%7C1%22%7D&until=1800003600
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(0): 
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":100,"names":["total","a","b","c"],"levels":[[0,100,10,0],[0,60,20,1,0,30,30,3],[0,40,40,2]],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== series
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["296"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(296): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[{"value":"","total":7,"pct":43.75},{"value":"p00","total":4,"pct":25},{"value":"p01","total":3,"pct":18.75},{"value":"p02","total":2,"pct":12.5}],"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none
+=== series cut, read twice
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["296"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(296): {"end":"1800003600123","groupBy":["pod"],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","limit":51,"profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+> POST /pyro/querier.v1.QuerierService/SelectSeries HTTP/1.1
+> query: 
+> Accept: ["application/json"]
+> Accept-Encoding: ["gzip"]
+> Authorization: ["Bearer fixed-token"]
+> Connect-Protocol-Version: ["1"]
+> Content-Length: ["280"]
+> Content-Type: ["application/json"]
+> User-Agent: ["Go-http-client/1.1"]
+> X-Scope-Orgid: ["tenant-1"]
+> body(280): {"end":"1800003600123","groupBy":[],"labelSelector":"{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}","profileTypeID":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","start":"1800000000123","step":36}
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[{"value":"p00","total":52,"pct":2.6},{"value":"p01","total":51,"pct":2.55},{"value":"p02","total":50,"pct":2.5},{"value":"p03","total":49,"pct":2.45},{"value":"p04","total":48,"pct":2.4},{"value":"p05","total":47,"pct":2.35},{"value":"p06","total":46,"pct":2.3},{"value":"p07","total":45,"pct":2.25},{"value":"p08","total":44,"pct":2.2},{"value":"p09","total":43,"pct":2.15},{"value":"p10","total":42,"pct":2.1},{"value":"p11","total":41,"pct":2.05},{"value":"p12","total":40,"pct":2},{"value":"p13","total":39,"pct":1.95},{"value":"p14","total":38,"pct":1.9},{"value":"p15","total":37,"pct":1.85},{"value":"p16","total":36,"pct":1.8},{"value":"p17","total":35,"pct":1.75},{"value":"p18","total":34,"pct":1.7},{"value":"p19","total":33,"pct":1.65},{"value":"p20","total":32,"pct":1.6},{"value":"p21","total":31,"pct":1.55},{"value":"p22","total":30,"pct":1.5},{"value":"p23","total":29,"pct":1.45},{"value":"p24","total":28,"pct":1.4},{"value":"p25","total":27,"pct":1.35},{"value":"p26","total":26,"pct":1.3},{"value":"p27","total":25,"pct":1.25},{"value":"p28","total":24,"pct":1.2},{"value":"p29","total":23,"pct":1.15},{"value":"p30","total":22,"pct":1.1},{"value":"p31","total":21,"pct":1.05},{"value":"p32","total":20,"pct":1},{"value":"p33","total":19,"pct":0.95},{"value":"p34","total":18,"pct":0.9},{"value":"p35","total":17,"pct":0.85},{"value":"p36","total":16,"pct":0.8},{"value":"p37","total":15,"pct":0.75},{"value":"p38","total":14,"pct":0.7},{"value":"p39","total":13,"pct":0.65},{"value":"p40","total":12,"pct":0.6},{"value":"p41","total":11,"pct":0.55},{"value":"p42","total":10,"pct":0.5},{"value":"p43","total":9,"pct":0.45},{"value":"p44","total":8,"pct":0.4},{"value":"p45","total":7,"pct":0.35},{"value":"p46","total":6,"pct":0.3},{"value":"p47","total":5,"pct":0.25},{"value":"p48","total":4,"pct":0.2},{"value":"p49","total":3,"pct":0.15}],"more":1,"effectiveQuery":"process_cpu:cpu:nanoseconds:cpu:nanoseconds{cluster=\"prod-1\",namespace=\"shop.v2\",service_name=\"api \u003c\u0026\u003e\",pod=\"api-1\",arch=\"amd64 (v3)\",zone=\"z|1\"}"}
+< error: none

@@ -492,9 +492,9 @@ export const profileApi = {
     const { data } = await client.get(`${QUERY_BASE}/profiles/types`, { ...storeQueryConfig(cluster, { ...range, ...(source ? { source } : {}) }, 'profiles'), signal })
     return data
   },
-  // the label names, or with `label` the values of that name
-  labels: async (cluster: string, range: { start: string; end: string }, label?: string, source?: string, signal?: AbortSignal): Promise<{ labels: string[]; truncated?: boolean }> => {
-    const { data } = await client.get(`${QUERY_BASE}/profiles/labels`, { ...storeQueryConfig(cluster, { ...range, ...(label ? { label } : {}), ...(source ? { source } : {}) }, 'profiles'), signal })
+  // the label names, or with `label` the values of that name, of profile type `type` (a Parca store needs one)
+  labels: async (cluster: string, range: { start: string; end: string }, label?: string, source?: string, type?: string, signal?: AbortSignal): Promise<{ labels: string[]; truncated?: boolean }> => {
+    const { data } = await client.get(`${QUERY_BASE}/profiles/labels`, { ...storeQueryConfig(cluster, { ...range, ...(label ? { label } : {}), ...(source ? { source } : {}), ...(type ? { type } : {}) }, 'profiles'), signal })
     return data
   },
   // one profile split by the values of a label, each with its share (one read of the store, two when it cut its answer at 51; asked on a press)
