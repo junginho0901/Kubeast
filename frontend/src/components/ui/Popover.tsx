@@ -85,7 +85,7 @@ function Box({ anchorRef, onClose, title, 'aria-label': label, align, className 
       data-closing={closing ? '' : undefined}
       inert={closing || undefined}
       className={`menu menu-float overflow-y-auto ${className}`}
-      style={{ ...style, zIndex: layer }}
+      style={{ zIndex: layer, ...style }}
       onClick={(e) => e.stopPropagation()}
       onKeyDown={onKeyDown}
     >

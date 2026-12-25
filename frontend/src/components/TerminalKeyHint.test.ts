@@ -8,7 +8,6 @@ import ko from '@/i18n/locales/ko.json'
 import TerminalKeyHint from './TerminalKeyHint'
 import podExecSrc from './PodExecTerminal.tsx?raw'
 import nodeShellSrc from './NodeShellTerminal.tsx?raw'
-import podExecPanelSrc from '@/pages/cluster-view/PodExecPanel.tsx?raw'
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -35,13 +34,12 @@ describe('the line under a terminal says how to leave it by keyboard', () => {
     expect(hint('MacIntel', true, 'ko').text).toBe('Tab이 초점을 터미널 밖으로 옮깁니다. Tab을 다시 셸로 보내려면 Ctrl+Shift+M 키를 누르세요.')
   })
 
-  // The node shell and the pod exec are two components; Cluster View's Exec tab is the pod exec one.
+  // The node shell and the pod exec are two components; Cluster View's Exec tab opens the pod exec one in the Dock.
   it('is under both terminals, each giving its xterm the same key filter', () => {
     for (const src of [podExecSrc, nodeShellSrc]) {
       expect(src).toContain('useTerminalTabFocus()')
       expect(src).toMatch(/term\.open\(containerRef\.current\)[\s\S]*?\n {4}attach\(term\)/)
       expect(src).toContain('<TerminalKeyHint id={hintId} tabMovesFocus={tabMovesFocus} />')
     }
-    expect(podExecPanelSrc).toContain('<PodExecTerminal')
   })
 })

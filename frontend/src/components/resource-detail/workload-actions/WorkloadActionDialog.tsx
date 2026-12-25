@@ -9,6 +9,7 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { drawerResourceType } from '../crDetail'
 import { detectArgoApp } from '../gitops'
+import { useWindowWrite } from '../useWindowWrite'
 import { WorkloadActionBody } from './WorkloadActionBody'
 import { scalingHpa, specReplicas, templateContainers, workloadActionReady, type WorkloadAction } from './workloadActions'
 
@@ -34,6 +35,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   const { t } = useTranslation()
   const tr = (k: string, fb: string, o?: Record<string, unknown>) => t(k, { defaultValue: fb, ...o })
   const qc = useQueryClient()
+  const send = useWindowWrite()
   const argoCfg = useClusterFeatures().data?.gitops?.argocd
   const { data: object, error: readError } = useQuery({
     queryKey: ['workload-action-object', kind, namespace, name],
@@ -68,21 +70,21 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   const image = imageTyped ?? currentImage
 
   const run = useMutation({
-    mutationFn: async (): Promise<string> => {
+    mutationFn: () => send(async (cluster): Promise<string> => {
       const target = { kind, namespace, name }
       if (action === 'restart') {
-        await api.restartWorkload(namespace, name, kind)
+        await api.restartWorkload(namespace, name, kind, cluster)
         return tr('workloadActions.restart.done', '{{kind}} {{name}} is restarting.', target)
       }
       if (action === 'scale') {
-        const res = await api.scaleWorkload(namespace, name, kind, Number(replicas.trim()))
+        const res = await api.scaleWorkload(namespace, name, kind, Number(replicas.trim()), cluster)
         return tr('workloadActions.scale.done', '{{kind}} {{name}}: replicas {{from}} → {{to}}.', { ...target, from: res.previous, to: res.replicas })
       }
-      const res = await api.setWorkloadImage(namespace, name, kind, container, image)
+      const res = await api.setWorkloadImage(namespace, name, kind, container, image, cluster)
       return res.unchanged
         ? tr('workloadActions.image.unchanged', '{{container}} has {{image}} already: nothing was sent.', { container: res.container, image: res.image })
         : tr('workloadActions.image.done', '{{container}}: {{from}} → {{to}}.', { container: res.container, from: res.previous, to: res.image })
-    },
+    }),
     onSuccess: (message) => {
       qc.invalidateQueries({ queryKey: ['workload-describe', kind, namespace, name] })
       qc.invalidateQueries({ queryKey: ['resource-json', kind, namespace, name] })
@@ -94,6 +96,7 @@ export function WorkloadActionDialog({ action, kind, namespace, name, onClose, o
   const errorText = run.error ? failureText(run.error) : undefined
   useAIContext({
     source: 'WorkloadActionDialog',
+    part: false,
     summary: `${LABEL_EN[action]} confirm window — ${kind} ${namespace}/${name}`,
     data: {
       action, kind, namespace, name,

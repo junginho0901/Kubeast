@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import Select from '@/components/ui/Select'
 import PodLogView from '@/components/logs/PodLogView'
 import { WORKLOAD_LOG_KINDS } from '@/components/logs/logStream'
+import { useDock } from '@/components/dock/DockContext'
+import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
 import { InfoSection } from './DetailCommon'
 import { podLogTail, type PodLogRead } from './podLogTail'
@@ -18,6 +20,8 @@ interface Props {
 export default function WorkloadLogsSection({ kind, namespace, name, containerNames = [] }: Props) {
   const { t } = useTranslation()
   const [container, setContainer] = useState('')
+  const { openLogs } = useDock()
+  const { currentCluster } = useCluster()
   const [read, setRead] = useState<PodLogRead>({ shown: false, data: undefined })
   useEffect(() => {
     if (!containerNames.includes(container) && containerNames.length > 0) setContainer(containerNames[0])
@@ -41,6 +45,7 @@ export default function WorkloadLogsSection({ kind, namespace, name, containerNa
           workload={{ kind, name }}
           container={container}
           onRead={setRead}
+          onPin={(settings) => openLogs(currentCluster, { namespace, workload: { kind, name }, container }, settings)}
           leading={
             <Select
               size="xsmall"

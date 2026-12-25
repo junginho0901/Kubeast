@@ -4,6 +4,7 @@
 // are upstream DRA objects (alpha/beta in recent k8s).
 
 import { client } from './client'
+import { toCluster } from './toCluster'
 import type {
   PrometheusStatus,
   ClusterFeatures,
@@ -77,8 +78,8 @@ export const gpuApi = {
     return data
   },
 
-  deleteDeviceClass: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/deviceclasses/${name}`)
+  deleteDeviceClass: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/deviceclasses/${name}`, toCluster(cluster))
   },
 
   // ResourceClaims (DRA)
@@ -101,8 +102,8 @@ export const gpuApi = {
     return data
   },
 
-  deleteResourceClaim: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/resourceclaims/${name}`)
+  deleteResourceClaim: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/resourceclaims/${name}`, toCluster(cluster))
   },
 
   // ResourceClaimTemplates (DRA)
@@ -125,8 +126,8 @@ export const gpuApi = {
     return data
   },
 
-  deleteResourceClaimTemplate: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/resourceclaimtemplates/${name}`)
+  deleteResourceClaimTemplate: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/resourceclaimtemplates/${name}`, toCluster(cluster))
   },
 
   // ResourceSlices (DRA)
@@ -142,7 +143,7 @@ export const gpuApi = {
     return data
   },
 
-  deleteResourceSlice: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/resourceslices/${name}`)
+  deleteResourceSlice: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/resourceslices/${name}`, toCluster(cluster))
   },
 }

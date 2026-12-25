@@ -14,6 +14,8 @@ vi.mock('react-i18next', async (original) => ({ ...(await original<typeof import
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: server.features }) }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, permissions: { '*': ['*'] } }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
+vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
+vi.mock('@/components/dock/DockContext', () => ({ useDock: () => ({ openTerminal: () => true }) }))
 vi.mock('../useDetailLabel', () => ({ useDetailLabel: () => (s: string) => s }))
 
 const data = {

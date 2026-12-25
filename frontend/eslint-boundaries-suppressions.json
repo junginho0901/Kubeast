@@ -29,11 +29,6 @@
       "count": 2
     }
   },
-  "src/components/TerminalKeyHint.test.ts": {
-    "no-restricted-imports": {
-      "count": 1
-    }
-  },
   "src/components/chatMarkdown.test.ts": {
     "no-restricted-imports": {
       "count": 2

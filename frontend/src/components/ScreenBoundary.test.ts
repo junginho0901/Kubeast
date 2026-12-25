@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// ScreenBoundary (Layout's route outlet, detail drawer and floating chat) keeps an error a child throws while drawing to
-// its own place: the catalog's line and the error's message there, Retry (and Close for the drawer and the chat), the
-// sibling beside it drawn as before; the same address keeps the line, another one draws the child again, and with no
+// ScreenBoundary (Layout's route outlet, detail drawer and floating chat, and a Dock window) keeps an error a child
+// throws while drawing to its own place: the catalog's line and the error's message there, Retry (and Close for all but
+// the screen), the sibling beside it drawn as before; the same address keeps the line, another one draws the child again, and with no
 // error the child is drawn alone. The tree runs in react-dom with a few DOM parts, as ModelUses.test.ts does.
 
 vi.hoisted(() => {
@@ -77,12 +77,14 @@ import { createRoot, type Root } from 'react-dom/client'
 
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
+import { propsOf, walk, type FakeNode as Drawn } from '@/testing/fakeDom'
+import { ResourceDetailContext } from './ResourceDetailContext'
 import ScreenBoundary from './ScreenBoundary'
 
 catalogs.en = en
 catalogs.ko = ko
 
-type Place = 'screen' | 'drawer' | 'chat'
+type Place = 'screen' | 'drawer' | 'chat' | 'dock'
 let root: Root | null = null
 let container: { textContent: string } | null = null
 const caught: unknown[] = []
@@ -146,6 +148,44 @@ describe('ScreenBoundary', () => {
     expect(text).toContain(en.common.close)
     expect(text.startsWith('the sidebar')).toBe(true)
     expect(caught).toHaveLength(1)
+  })
+
+  it("a Dock window's place says its own line, Retry draws it again and Close closes that window alone", async () => {
+    const closeWindow = vi.fn()
+    const closeDrawer = vi.fn()
+    container = (document as unknown as { container: () => { textContent: string } }).container()
+    root = createRoot(container as unknown as Element, { onCaughtError: (error) => { caught.push(error) } })
+    const drawWindow = (throws: boolean) => act(async () => {
+      root!.render(createElement(ResourceDetailContext.Provider,
+        { value: { target: null, open: () => {}, close: closeDrawer, goBack: () => {}, canGoBack: false } },
+        createElement(ScreenBoundary, { at: '1', place: 'dock', onClose: closeWindow, children: createElement(Screen, { throws }) })))
+    })
+    const press = (label: string) => act(async () => {
+      propsOf(walk(container as unknown as Drawn).find((n) => n.nodeName === 'BUTTON' && n.textContent === label)!).onClick()
+    })
+    await drawWindow(true)
+    expect(container.textContent).toContain(en.layout.dockFailed)
+    expect(container.textContent).toContain("Cannot read properties of undefined (reading 'map')")
+    await press(en.common.close)
+    expect(closeWindow).toHaveBeenCalledTimes(1)
+    expect(closeDrawer).not.toHaveBeenCalled()
+    await drawWindow(false)
+    await press(en.common.retry)
+    expect(container.textContent).toBe('the screen')
+  })
+
+  it('says that it threw through onFail, and with noRetry offers Close alone', async () => {
+    const failed = vi.fn()
+    container = (document as unknown as { container: () => { textContent: string } }).container()
+    root = createRoot(container as unknown as Element, { onCaughtError: (error) => { caught.push(error) } })
+    await act(async () => {
+      root!.render(createElement(ResourceDetailContext.Provider,
+        { value: { target: null, open: () => {}, close: () => {}, goBack: () => {}, canGoBack: false } },
+        createElement(ScreenBoundary, { at: '1', place: 'dock', noRetry: true, onFail: failed, onClose: () => {}, children: createElement(Screen, { throws: true }) })))
+    })
+    expect(failed).toHaveBeenCalledTimes(1)
+    const buttons = walk(container as unknown as Drawn).filter((n) => n.nodeName === 'BUTTON').map((n) => n.textContent)
+    expect(buttons).toEqual([en.common.close])
   })
 
   it('keeps the line at the same address and draws the child again at another', async () => {

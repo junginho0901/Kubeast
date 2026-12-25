@@ -122,7 +122,7 @@ function MenuList({ 'aria-label': label, onClose, anchorRef, at, from, startAt =
         data-closing={closing ? '' : undefined}
         inert={closing || undefined}
         className={`menu menu-float overflow-y-auto ${className}`}
-        style={{ ...style, zIndex: layer }}
+        style={{ zIndex: layer, ...style }}
         onKeyDown={onKeyDown}
         // a portal's presses still bubble to the row or window it was opened from
         onClick={(e) => e.stopPropagation()}

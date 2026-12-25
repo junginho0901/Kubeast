@@ -21,7 +21,7 @@ import PodLogsSection from './PodLogsSection'
 import { podLogTail, type PodLogRead } from './podLogTail'
 import DiagnosisSection from './diagnosis/DiagnosisSection'
 import { diagnosePod, diagnosisLayer } from './diagnosis/diagnose'
-import { PodTerminalPicker, PodTerminalWindow } from './pod-terminal/PodTerminals'
+import { PodTerminalPicker } from './pod-terminal/PodTerminals'
 import { usePodTerminals } from './pod-terminal/usePodTerminals'
 import PodDebugSection from './pod-terminal/PodDebugSection'
 import { useCluster } from '@/contexts/ClusterContext'
@@ -58,8 +58,8 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
   const dl = useDetailLabel()
 
   const [logRead, setLogRead] = useState<PodLogRead>({ shown: false, data: undefined })
-  const term = usePodTerminals()
-  const { setExecTarget } = term
+  const term = usePodTerminals(name, namespace)
+  const { openExec } = term
   const [resizeTarget, setResizeTarget] = useState<{ container: string; requests?: { cpu?: string; memory?: string } } | null>(null)
   const { data: features } = useClusterFeatures()
   const { currentCluster } = useCluster()
@@ -496,7 +496,7 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
                 index={i}
                 variant="container"
                 namespace={namespace}
-                onExec={setExecTarget}
+                onExec={openExec}
                 canExec={canExec}
                 execTooltip={t('pods.exec.openExec', { defaultValue: 'Open terminal' })}
                 onResize={(container, requests) => setResizeTarget({ container, requests })}
@@ -823,7 +823,6 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
       {/* Logs Viewer */}
       <PodLogsSection name={name} namespace={namespace} containerNames={containerNames} onRead={setLogRead} />
 
-      <PodTerminalWindow term={term} name={name} namespace={namespace} />
       {resizeTarget && (
         <ContainerResizeModal
           namespace={namespace}

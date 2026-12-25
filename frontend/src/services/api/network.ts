@@ -4,6 +4,7 @@
 // live in gateway.ts.
 
 import { client, OF_WINDOW } from './client'
+import { toCluster } from './toCluster'
 import type {
   EndpointInfo,
   EndpointSliceInfo,
@@ -50,8 +51,8 @@ export const networkApi = {
     return data
   },
 
-  deleteService: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/services/${name}`)
+  deleteService: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/services/${name}`, toCluster(cluster))
   },
 
   // Ingresses
@@ -91,12 +92,12 @@ export const networkApi = {
     return data
   },
 
-  deleteIngress: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/ingresses/${name}`)
+  deleteIngress: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/ingresses/${name}`, toCluster(cluster))
   },
 
-  deleteIngressClass: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/ingressclasses/${name}`)
+  deleteIngressClass: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/ingressclasses/${name}`, toCluster(cluster))
   },
 
   // Endpoints
@@ -119,8 +120,8 @@ export const networkApi = {
     return data
   },
 
-  deleteEndpoint: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/endpoints/${name}`)
+  deleteEndpoint: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/endpoints/${name}`, toCluster(cluster))
   },
 
   // EndpointSlices
@@ -143,8 +144,8 @@ export const networkApi = {
     return data
   },
 
-  deleteEndpointSlice: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/endpointslices/${name}`)
+  deleteEndpointSlice: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/endpointslices/${name}`, toCluster(cluster))
   },
 
   // NetworkPolicies
@@ -167,8 +168,8 @@ export const networkApi = {
     return data
   },
 
-  deleteNetworkPolicy: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/networkpolicies/${name}`)
+  deleteNetworkPolicy: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/networkpolicies/${name}`, toCluster(cluster))
   },
 
   getEffectiveNetworkPolicies: async (namespace: string, kind: string, name: string): Promise<NetpolEffective> => {

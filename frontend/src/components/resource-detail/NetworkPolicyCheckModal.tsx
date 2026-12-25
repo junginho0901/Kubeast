@@ -147,6 +147,7 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
   useEffect(() => { if (res) answerRef.current?.scrollIntoView?.({ block: 'nearest' }) }, [res])
   useAIContext({
     source: 'NetworkPolicyCheckModal',
+    part: false,
     summary: `NetworkPolicy connection check window — ${self}`,
     data: { action: 'networkpolicy-check', self, result: res ? { result: res.result, source: res.source.ref, destination: res.destination.ref, checks: res.checks, unevaluated: res.unevaluated } : undefined, error: errorText },
   }, [self, res, errorText])

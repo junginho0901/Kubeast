@@ -40,6 +40,10 @@ interface Props {
   onGoBack: () => void
   onTabChange: (tab: TabId) => void
   onDeleteClick: () => void
+  // opens this object in a Dock window; none where it cannot be
+  onPin?: () => void
+  // a Dock window's own buttons, before Close
+  frameActions?: ReactNode
   t: TFunction
 }
 
@@ -61,6 +65,8 @@ export function ResourceDetailHeader({
   onGoBack,
   onTabChange,
   onDeleteClick,
+  onPin,
+  frameActions,
   t,
 }: Props) {
   const KindIcon = kindIconComponent(kind)
@@ -107,6 +113,12 @@ export function ResourceDetailHeader({
               icon={<ArrowLeft className="w-4 h-4" />}
             />
           )}
+          {onPin && (
+            <ActionButton size="xsmall" onClick={onPin} data-testid="detail-pin" aria-label={t('dock.pin', { defaultValue: 'Pin to Dock' })}>
+              {t('dock.pin', { defaultValue: 'Pin to Dock' })}
+            </ActionButton>
+          )}
+          {frameActions}
           <IconButton size="tiny" hitArea onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} icon={<X className="w-4 h-4" />} />
         </div>
       </div>

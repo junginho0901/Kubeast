@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { createdSecondsOf, pdbBlockOf, podReplacedOf, refusalOf, removePod, type PdbBlock, type PodRemovalMode } from '@/components/resource-detail/podRemoval'
+import { getCurrentClusterID } from '@/services/clusterRef'
 import { announceDeleted } from '@/services/createdNoticeStore'
 import { failureText } from '@/utils/failureText'
 import { useClusterView } from '../ClusterViewContext'
@@ -41,13 +42,15 @@ export function usePodDelete() {
     const target = deleteTargetPod
     const podKey = `${target.namespace}/${target.name}`
     setDeletingPods((prev) => new Set(prev).add(podKey))
+    const cluster = getCurrentClusterID()
     try {
       await removePod(mode, target.namespace, target.name, createdSecondsOf((target as { created_at?: string }).created_at))
       if (selectedPod?.name === target.name && selectedPod?.namespace === target.namespace) {
         closeDetailModal()
       }
       closeDeleteModal()
-      announceDeleted(window.location.pathname, { kind: 'Pod', name: target.name, namespace: target.namespace })
+      // an answer that comes after another cluster was selected says nothing on that cluster's page
+      if (getCurrentClusterID() === cluster) announceDeleted(window.location.pathname, { kind: 'Pod', name: target.name, namespace: target.namespace })
       void queryClient.invalidateQueries({ queryKey: ['workloads', 'pods'] })
       void queryClient.invalidateQueries({ queryKey: ['workloads', 'pods-page'] })
     } catch (error) {

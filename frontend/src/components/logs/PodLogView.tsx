@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useContext, memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronUp, Download, Radio } from '@/components/ui/icons'
 import { api } from '@/services/api'
@@ -17,7 +17,8 @@ import { useResultFor } from '@/hooks/useResultFor'
 import { LINE_CHOICES, LOG_KEPT, SINCE_CHOICES, byLevel, matchesIn, rowText, shownPart, shownTail, LINE_SHOWN_CHARS, type LevelChoice, type LogRow } from './logRows'
 import { useLogView, type LogMode } from './useLogView'
 import { useStickyScroll } from './useStickyScroll'
-import { LOG_REQUEST_EVENT, type LogRequest } from './logRequest'
+import type { LogKeep, LogSettings } from './logKeep'
+import { LOG_REQUEST_EVENT, LogScopeContext, type LogRequest, type LogScope } from './logRequest'
 import type { PodLogRead } from './logLayer'
 import { isImeKey } from '@/utils/ime'
 
@@ -39,6 +40,12 @@ interface Props {
   /** Listens to the diagnosis' "Logs" action (the Pod drawer's one view). */
   listenForRequests?: boolean
   onContainer?: (container: string) => void
+  /** Puts this log in a Dock window, set as it is here. Without it there is no Pin button. */
+  onPin?: (settings: LogSettings) => void
+  /** A Dock window's cluster: the reads go to it, whichever is selected. */
+  clusterId?: string
+  /** A Dock window's kept lines and settings. */
+  keep?: LogKeep
 }
 
 const SINCE_LABEL: Record<number, [string, string]> = {
@@ -99,23 +106,25 @@ function shortName(name: string, all: string[]): string {
  * Pod drawer, the workload drawer). Keeps the last 5,000 lines, stops following when the box is scrolled up and holds the
  * new lines apart, filters what it holds by level and text, and says what it could not read, which pod and why.
  */
-export default function PodLogView({ namespace, pod, workload, container, leading, size = 'md', manual = false, defaultMode, onRead, listenForRequests = false, onContainer }: Props) {
+export default function PodLogView({ namespace, pod, workload, container, leading, size = 'md', manual = false, defaultMode, onRead, listenForRequests = false, onContainer, onPin, clusterId, keep }: Props) {
   const { t } = useTranslation()
   const tr = (k: string, fb: string, o?: Record<string, unknown>) => t(k, { defaultValue: fb, ...o })
   const merged = !!workload
-  const [mode, setMode] = useState<LogMode>(merged ? 'follow' : defaultMode)
-  const [previous, setPrevious] = useState(false)
-  const [lines, setLines] = useState(100)
-  const [since, setSince] = useState(0)
-  const [level, setLevel] = useState<LevelChoice>('all')
-  const [find, setFind] = useState('')
+  // a Dock window drawn again is set as it was left
+  const kept = keep?.view
+  const [mode, setMode] = useState<LogMode>(kept?.mode ?? (merged ? 'follow' : defaultMode))
+  const [previous, setPrevious] = useState(kept?.previous ?? false)
+  const [lines, setLines] = useState(kept?.lines ?? 100)
+  const [since, setSince] = useState(kept?.since ?? 0)
+  const [level, setLevel] = useState<LevelChoice>(kept?.level ?? 'all')
+  const [find, setFind] = useState(kept?.find ?? '')
   const [atKey, setAtKey] = useState<number | null>(null)
-  const [stamps, setStamps] = useState(true)
-  const [wrap, setWrap] = useState(true)
-  const [json, setJson] = useState(false)
+  const [stamps, setStamps] = useState(kept?.stamps ?? true)
+  const [wrap, setWrap] = useState(kept?.wrap ?? true)
+  const [json, setJson] = useState(kept?.json ?? false)
   const [started, setStarted] = useState(!manual)
-  const [again, setAgain] = useState(0)
-  const [chosen, setChosen] = useState<string[]>([])
+  const [again, setAgain] = useState(kept?.again ?? 0)
+  const [chosen, setChosen] = useState<string[]>(kept?.chosen ?? [])
   const [choosing, setChoosing] = useState(false)
   const [whole, setWhole] = useState<ReadonlySet<number>>(new Set())
   const [downloadLines, setDownloadLines] = useState(1000)
@@ -137,14 +146,22 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
     pods: chosen,
     enabled: started && !!container,
     again,
-    tr: (k, fb) => tr(k, fb),
+    tr: (k, fb, o) => tr(k, fb, o),
+    clusterId,
+    keep,
   })
 
+  useEffect(() => {
+    if (keep) keep.view = { mode, previous, lines, since, level, find, stamps, wrap, json, chosen, again }
+  }, [keep, mode, previous, lines, since, level, find, stamps, wrap, json, chosen, again])
+
   // a request of the diagnosis: this container, the one before its last restart where it says so
+  const scope = useContext(LogScopeContext)
   useEffect(() => {
     if (!listenForRequests) return
     const on = (e: Event) => {
-      const r = (e as CustomEvent<LogRequest>).detail ?? {}
+      const r = (e as CustomEvent<LogRequest & { scope?: LogScope }>).detail ?? {}
+      if ((r.scope ?? 'drawer') !== scope) return
       if (r.container) onContainer?.(r.container)
       setPrevious(!!r.previous)
       setStarted(true)
@@ -152,7 +169,7 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
     }
     window.addEventListener(LOG_REQUEST_EVENT, on)
     return () => window.removeEventListener(LOG_REQUEST_EVENT, on)
-  }, [listenForRequests, onContainer])
+  }, [listenForRequests, onContainer, scope])
 
   const held = view.store.rows
   const shown = useMemo(() => byLevel(held, level), [held, level])
@@ -229,7 +246,8 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
     setDownloading(true)
     setDownloadFailed(null)
     try {
-      save(await api.getPodLogs(namespace, pod, container, downloadLines, previous, since ? { sinceSeconds: since } : undefined))
+      const options = since || clusterId ? { ...(since ? { sinceSeconds: since } : {}), ...(clusterId ? { cluster: clusterId } : {}) } : undefined
+      save(await api.getPodLogs(namespace, pod, container, downloadLines, previous, options))
     } catch (error) {
       setDownloadFailed(failureText(error))
     } finally {
@@ -327,6 +345,11 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         {(manual || effectiveMode === 'once' || followOver) && (
           <ActionButton size="small" data-testid="log-load" onClick={reopen} prefixIcon={view.phase === 'reading' ? <ProgressCircle size={14} /> : <Download className="w-3 h-3" />}>
             {followOver ? tr('logs.followAgain', 'Follow again') : started ? tr('logs.refresh', 'Refresh') : tr('logs.load', 'Load logs')}
+          </ActionButton>
+        )}
+        {onPin && !!container && (
+          <ActionButton size="small" data-testid="log-pin" onClick={() => onPin({ mode: 'follow', previous, lines, since, level, find, stamps, wrap, json, chosen, again: 0 })}>
+            {tr('dock.pin', 'Pin to Dock')}
           </ActionButton>
         )}
       </div>
@@ -505,7 +528,8 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
         ref={box}
         tabIndex={0}
         data-testid="pod-log-box"
-        className={`${sm ? 'max-h-[400px] p-3 text-xs' : 'flex-1 min-h-0 p-4 text-sm'} bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl font-mono text-fg-neutral overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}
+        // a Dock window is 320px high: its log keeps some height, and the window scrolls
+        className={`${sm ? 'max-h-[400px] p-3 text-xs' : `flex-1 ${keep ? 'min-h-[8rem]' : 'min-h-0'} p-4 text-sm`} bg-bg-layer-basement border border-stroke-neutral-muted rounded-xl font-mono text-fg-neutral overflow-auto focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-stroke-focus-ring ${wrap ? 'whitespace-pre-wrap break-all' : 'whitespace-pre'}`}
       >
         {body && <div>{body}</div>}
         {shown.map((r) => (

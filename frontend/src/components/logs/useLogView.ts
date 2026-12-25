@@ -5,6 +5,8 @@ import { SESSION_ENDED_EVENT } from '@/services/auth'
 import { liveSessionEndText } from '@/utils/liveSessionEnd'
 import { STREAM_LIMIT_EVENT, followLimitText } from '@/utils/serverShutdown'
 import { failureText } from '@/utils/failureText'
+import { formatTime } from '@/utils/time'
+import { resumeSeconds, resumeTail, startOver, timesOf, unsettled, type LogKeep } from './logKeep'
 import { LOG_BATCH_MS, LineDedup, addRows, clearRows, emptyStore, resumeRows, type LogRow, type RowStore } from './logRows'
 import { parseMerged, parsePodEnd, parsePods, parseRefusal, parseSingle, streamUrl, type PodEnd } from './logStream'
 
@@ -27,7 +29,11 @@ export interface LogViewInput {
   /** Counts up to read a one-time log again, or open a followed one again. */
   again: number
   /** Words for the view's own notes. */
-  tr: (key: string, fallback: string) => string
+  tr: (key: string, fallback: string, opts?: Record<string, unknown>) => string
+  /** The cluster of the window the view is in; without one, the cluster on screen. */
+  clusterId?: string
+  /** Where a Dock window holds the lines while the view is not drawn. The same object for the window's life. */
+  keep?: LogKeep
 }
 
 export type LogPhase = 'idle' | 'reading' | 'open' | 'ended' | 'failed' | 'refused'
@@ -57,6 +63,8 @@ export interface LogView {
 }
 
 const CUT = 'The connection was cut and picked up again. Lines of a pod that was more than 5 seconds behind may be missing here.'
+// under the 30 s a resumed read reaches back past the last line
+const LATE_OPEN_MS = 20_000
 
 /**
  * One log view's lines: a followed log (one EventSource of one pod's, or of a workload's pods merged) or a one-time read.
@@ -65,7 +73,21 @@ const CUT = 'The connection was cut and picked up again. Lines of a pod that was
  * connection is the browser's EventSource to open again, which the view says.
  */
 export function useLogView(input: LogViewInput): LogView {
-  const [store, setStore] = useState<RowStore>(emptyStore)
+  const { keep } = input
+  const [store, setStore] = useState<RowStore>(() => keep?.store ?? emptyStore())
+  // with a keep its store is the one: an update made after the view has gone would not run, and the line would be lost
+  // while the dedup counts it as had
+  const update = useCallback(
+    (fn: (s: RowStore) => RowStore) => {
+      if (!keep) {
+        setStore(fn)
+        return
+      }
+      keep.store = fn(keep.store)
+      setStore(keep.store)
+    },
+    [keep],
+  )
   const [phase, setPhase] = useState<LogPhase>('idle')
   const [reason, setReason] = useState<string | null>(null)
   const [podNames, setPodNames] = useState<string[]>([])
@@ -89,13 +111,18 @@ export function useLogView(input: LogViewInput): LogView {
   const pause = useCallback(() => setPaused(true), [setPaused])
   const resume = useCallback(() => {
     setPaused(false)
-    setStore((s) => resumeRows(s))
-  }, [setPaused])
-  const clear = useCallback(() => setStore((s) => clearRows(s)), [])
+    update((s) => resumeRows(s))
+  }, [setPaused, update])
+  const clear = useCallback(() => update((s) => clearRows(s)), [update])
 
-  const { namespace, pod, workload, container, mode, previous, tailLines, sinceSeconds, enabled, again } = input
+  const { namespace, pod, workload, container, mode, previous, tailLines, sinceSeconds, enabled, again, clusterId } = input
   const podsKey = (input.pods ?? []).join(',')
   const workloadKey = workload ? `${workload.kind}/${workload.name}` : ''
+  // a kept log opened too long after its address was made is asked for once more, with the range worked out again
+  const [reopen, setReopen] = useState(0)
+  const reopened = useRef(false)
+  // what that second asking has still to say: a connection cut since is not the window having been away
+  const carried = useRef<{ from: number | null; note: string | null } | null>(null)
 
   useEffect(() => {
     setStore(emptyStore())
@@ -112,6 +139,24 @@ export function useLogView(input: LogViewInput): LogView {
       setPhase('idle')
       return
     }
+    // the same read as the lines kept were made with goes on from them, anything else starts over
+    let since: number | null = null
+    if (keep) {
+      // `again` reads a one-time log again (Refresh); a followed one keeps its lines and goes on (Follow again)
+      const key = JSON.stringify([namespace, pod ?? '', workloadKey, container, mode, previous, tailLines, sinceSeconds, mode === 'once' ? again : 0])
+      // Follow again may drop chosen pods that are gone, and their lines stay; choosing other pods starts over
+      const same = keep.key === key && (keep.podsKey === podsKey || keep.podsAgain !== again)
+      if (same && mode === 'once' && keep.read) {
+        setStore(keep.store)
+        setPhase('ended')
+        return
+      }
+      since = same && mode === 'follow' ? resumeSeconds(keep, Date.now()) : null
+      if (since === null) startOver(keep, key)
+      keep.podsKey = podsKey
+      keep.podsAgain = again
+      setStore(keep.store)
+    }
     setPhase('reading')
 
     let timer: ReturnType<typeof setTimeout> | null = null
@@ -122,7 +167,7 @@ export function useLogView(input: LogViewInput): LogView {
       if (buffered.length === 0) return
       const add = buffered
       buffered = []
-      setStore((s) => addRows(s, add, pausedRef.current))
+      update((s) => addRows(s, add, pausedRef.current))
       // the log has lines now: what it said of a start that failed is no longer what the screen is about
       if (clearReason) setReason(null)
     }
@@ -134,12 +179,13 @@ export function useLogView(input: LogViewInput): LogView {
     if (mode === 'once' && pod) {
       let cancelled = false
       void api
-        .getPodLogs(namespace, pod, container, tailLines, previous, { sinceSeconds: sinceSeconds || undefined, timestamps: true })
+        .getPodLogs(namespace, pod, container, tailLines, previous, { sinceSeconds: sinceSeconds || undefined, timestamps: true, ...(clusterId ? { cluster: clusterId } : {}) })
         .then((text) => {
           if (cancelled) return
           const lines = text.split('\n')
           if (lines[lines.length - 1] === '') lines.pop()
-          setStore((s) => addRows(s, lines.map((l) => ({ ...parseSingle(l), name: pod })), false))
+          update((s) => addRows(s, lines.map((l) => ({ ...parseSingle(l), name: pod })), false))
+          if (keep) keep.read = true
           setPhase('ended')
         })
         .catch((err: unknown) => {
@@ -153,17 +199,34 @@ export function useLogView(input: LogViewInput): LogView {
     }
 
     const names: string[] = pod ? [pod] : []
-    const dedup = new LineDedup()
+    const dedup = keep?.dedup ?? new LineDedup()
     const merged = !!workload
+    if (since !== null) dedup.resumed()
+    // said before the first new line of a window drawn again; Follow again was never away
+    const carry = carried.current
+    carried.current = null
+    let awaySince = since !== null && keep?.again === again ? (carry ? carry.from : keep.closedAt) : null
+    let resumeNote = since !== null ? carry?.note ?? null : null
+    // the times to go back to if this connection closes while it may still be sending what was missed
+    let before = since !== null && keep ? timesOf(keep) : null
+    const madeAt = Date.now()
+    // the server has said the log is over: nothing is left to send; or that it could not be read: what was missed was not sent
+    let done = false
+    let notRead = false
+    // this EventSource has had a line: opened again by the browser it goes on after it, else from its address's range
+    let got = false
+    const perPod = since !== null ? resumeTail(merged, tailLines, keep?.pods ?? 0) : tailLines
+    let opened = false
     const url = streamUrl({
       namespace,
       pod,
       workload,
       container,
-      tailLines,
-      sinceSeconds,
+      tailLines: perPod,
+      // the period chosen is what a first read covers, not what was missed since
+      sinceSeconds: since ?? sinceSeconds,
       pods: podsKey ? podsKey.split(',') : undefined,
-      clusterId: getCurrentClusterID() || undefined,
+      clusterId: clusterId ?? (getCurrentClusterID() || undefined),
     })
     const es = new EventSource(url, { withCredentials: true })
     let dropped = false
@@ -174,7 +237,24 @@ export function useLogView(input: LogViewInput): LogView {
     let renumber = false
 
     es.onopen = () => {
+      if (since !== null && !got && !reopened.current && Date.now() - madeAt > LATE_OPEN_MS) {
+        reopened.current = true
+        carried.current = { from: awaySince, note: resumeNote }
+        es.close()
+        setReopen((n) => n + 1)
+        return
+      }
+      reopened.current = false
       setPhase('open')
+      if (keep) {
+        opened = true
+        keep.openedAt = Date.now()
+      }
+      if (awaySince !== null) {
+        const values = { from: formatTime(awaySince), to: formatTime(Date.now()), max: perPod.toLocaleString() }
+        awaySince = null
+        resumeNote = `» ${trRef.current('dock.logResumed', 'Minimized {{from}} – {{to}}. Lines from that time are read again, up to {{max}} for each pod. Lines of a container that restarted are in Previous container.', values)}`
+      }
       if (dropped) {
         dropped = false
         cutPending = merged
@@ -185,8 +265,17 @@ export function useLogView(input: LogViewInput): LogView {
     es.onmessage = (e) => {
       const line = merged ? parseMerged(e.data) : parseSingle(e.data)
       if (!line) return
+      got = true
+      if (keep) {
+        keep.again = again
+        keep.lastLineAt = Date.now()
+      }
       const name = names[line.pod] ?? `#${line.pod}`
       if (!dedup.accept(name, line.stamp, line.text)) return
+      if (resumeNote) {
+        hold({ pod: -1, name: '', stamp: '-', text: resumeNote })
+        resumeNote = null
+      }
       if (cutPending) {
         cutPending = false
         hold({ pod: -1, name: '', stamp: '-', text: `» ${trRef.current('logs.cut', CUT)}` })
@@ -205,6 +294,7 @@ export function useLogView(input: LogViewInput): LogView {
         setPodEnds((prev) => Object.fromEntries(Object.entries(prev).filter(([n]) => !listed.has(n))))
       }
       for (const x of p.pods) names[x.i] = x.name
+      if (keep) keep.pods = new Set(p.pods.map((x) => x.name)).size
       // a pod listed again under a later number came back under its name: what was told of its run that ended is not told
       // of the new one. Its earlier numbers stay in the list, and say nothing new of it
       setPodEnds((prev) => Object.fromEntries(Object.entries(prev).filter(([n, e]) => !p.pods.some((x) => x.name === n && x.i > e.i))))
@@ -230,9 +320,12 @@ export function useLogView(input: LogViewInput): LogView {
     es.addEventListener('finish', (e) => {
       es.close()
       flush(false)
-      // a log that stopped at a line over 1 MiB said why in an error event: the container did not stop writing
-      const tooLong = String((e as MessageEvent).data ?? '').includes('line_too_long')
-      if (!tooLong) setNote(merged ? trRef.current('logs.endedAll', 'No pod is followed any more.') : trRef.current('logs.ended', 'The log ended: the container writes no more.'))
+      // a log that stopped at a line over 1 MiB, or could not be read, said why in an error event: the container did not
+      // stop writing
+      const why = String((e as MessageEvent).data ?? '')
+      notRead = why.includes('not_read')
+      done = !notRead
+      if (!why.includes('line_too_long') && !why.includes('not_read')) setNote(merged ? trRef.current('logs.endedAll', 'No pod is followed any more.') : trRef.current('logs.ended', 'The log ended: this run of the container is over. If it starts again, press Follow again.'))
       setPhase((p) => (p === 'open' || p === 'reading' ? 'ended' : p))
     })
     // A dropped connection is the browser's to open again; a closed one is a permanent failure.
@@ -247,6 +340,10 @@ export function useLogView(input: LogViewInput): LogView {
         setPhase('failed')
         setReason((r) => r ?? trRef.current('clusterView.logs.streamError', 'Could not stream the logs. Open them again.'))
       } else {
+        if (keep && opened && !dropped) {
+          keep.closedAt = Date.now()
+          if (!unsettled(keep)) before = timesOf(keep)
+        }
         dropped = true
       }
     })
@@ -264,10 +361,17 @@ export function useLogView(input: LogViewInput): LogView {
     return () => {
       es.close()
       if (timer) clearTimeout(timer)
+      if (keep) {
+        // the lines on their way and those held apart while paused stay with the window: the dedup has them as had
+        keep.store = resumeRows(addRows(keep.store, buffered, pausedRef.current))
+        if (done || (notRead && !before)) keep.openedAt = null
+        if (opened && !dropped) keep.closedAt = Date.now()
+        if (before && (notRead || unsettled(keep))) Object.assign(keep, before)
+      }
       buffered = []
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `input.tr` is read through a ref, so a language change does not reopen the stream
-  }, [enabled, namespace, pod, workloadKey, container, mode, previous, tailLines, sinceSeconds, podsKey, again, setPaused])
+  }, [enabled, namespace, pod, workloadKey, container, mode, previous, tailLines, sinceSeconds, podsKey, again, clusterId, keep, setPaused, update, reopen])
 
   return { store, phase, reason, podNames, total, allPods, podEnds, looking, stopped, note, paused, pause, resume, clear }
 }

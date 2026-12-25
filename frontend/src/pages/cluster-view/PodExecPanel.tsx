@@ -1,13 +1,13 @@
-import { useRef } from 'react'
-import PodExecTerminal from '@/components/PodExecTerminal'
+import { useRef, useState } from 'react'
+import { useDock } from '@/components/dock/DockContext'
+import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterView } from './ClusterViewContext'
+import { ActionButton } from '@/components/ui/ActionButton'
 import { FieldButton } from '@/components/ui/FieldButton'
 import { Menu, MenuItem } from '@/components/ui/Menu'
-import { EditorFrame } from '@/components/ui/EditorFrame'
+import { Terminal } from '@/components/ui/icons'
 
-// Exec 탭의 본체 — container/shell 커스텀 dropdown + PodExecTerminal.
-// PodExecTerminal 의 key 는 ns-name-container-command 조합으로 강제 remount (=
-// container/shell 바꿀 때마다 새 세션). useClusterEffects 가 외부 클릭 close 처리.
+// Exec 탭의 본체 — container/shell 커스텀 dropdown + Exec 단추. 터미널은 Dock 창으로 열린다.
 
 export function PodExecPanel() {
   const {
@@ -16,11 +16,15 @@ export function PodExecPanel() {
     execCommand, setExecCommand,
     isExecContainerDropdownOpen, setIsExecContainerDropdownOpen,
     isExecShellDropdownOpen, setIsExecShellDropdownOpen,
-    selectTab,
+    closeDetailModal,
     tr,
   } = useClusterView()
   const containerRef = useRef<HTMLButtonElement>(null)
   const shellRef = useRef<HTMLButtonElement>(null)
+  const { currentCluster } = useCluster()
+  // the cluster the tab was opened on
+  const [clusterId] = useState(currentCluster)
+  const { openTerminal } = useDock()
 
   if (!selectedPod) return null
 
@@ -69,17 +73,16 @@ export function PodExecPanel() {
             </Menu>
           )}
         </div>
+        <ActionButton
+          size="xsmall"
+          onClick={() => {
+            if (openTerminal(clusterId, { mode: 'shell', namespace: selectedPod.namespace, pod: selectedPod.name, container: execContainer, command: execCommand })) closeDetailModal()
+          }}
+        >
+          <Terminal className="w-3.5 h-3.5" />
+          Exec
+        </ActionButton>
       </div>
-      <EditorFrame kind="terminal" className="flex-1 min-h-[400px]">
-        <PodExecTerminal
-          key={`${selectedPod.namespace}-${selectedPod.name}-${execContainer}-${execCommand}`}
-          podName={selectedPod.name}
-          namespace={selectedPod.namespace}
-          container={execContainer}
-          command={execCommand}
-          onClose={() => selectTab('summary')}
-        />
-      </EditorFrame>
     </div>
   )
 }

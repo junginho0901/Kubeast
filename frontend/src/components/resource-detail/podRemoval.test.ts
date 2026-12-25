@@ -52,21 +52,21 @@ describe('the ways a pod is removed', () => {
 
   it('each way asks the server for its own call', async () => {
     await removePod('evict', 'shop', 'web-1')
-    expect(api.evictPod).toHaveBeenCalledWith('shop', 'web-1', undefined)
+    expect(api.evictPod).toHaveBeenCalledWith('shop', 'web-1', undefined, undefined)
     expect(api.deletePod).not.toHaveBeenCalled()
     await removePod('delete', 'shop', 'web-1')
-    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, undefined)
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, undefined, undefined)
     await removePod('force', 'shop', 'web-1')
-    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, undefined)
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, undefined, undefined)
   })
 
   it('each way names the pod that was shown, so a pod of the same name made since is not removed', async () => {
-    await removePod('evict', 'shop', 'web-1', 1797674400)
-    expect(api.evictPod).toHaveBeenLastCalledWith('shop', 'web-1', 1797674400)
-    await removePod('delete', 'shop', 'web-1', 1797674400)
-    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, 1797674400)
-    await removePod('force', 'shop', 'web-1', 1797674400)
-    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, 1797674400)
+    await removePod('evict', 'shop', 'web-1', 1797674400, 'c1')
+    expect(api.evictPod).toHaveBeenLastCalledWith('shop', 'web-1', 1797674400, 'c1')
+    await removePod('delete', 'shop', 'web-1', 1797674400, 'c1')
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, 1797674400, 'c1')
+    await removePod('force', 'shop', 'web-1', 1797674400, 'c1')
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, 1797674400, 'c1')
   })
 
   it('a creation time is read as unix seconds, and an unreadable one names no pod', () => {

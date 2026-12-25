@@ -9,6 +9,8 @@ import { Check } from '@/components/ui/icons'
 import { LogFilesView, LogSourceToggle, type LogSource } from '@/components/LogFilesView'
 import { LogSearchView } from '@/components/LogSearchView'
 import PodLogView from '@/components/logs/PodLogView'
+import { useDock } from '@/components/dock/DockContext'
+import { useCluster } from '@/contexts/ClusterContext'
 import { useLogSearchAvailable } from '@/hooks/useLogSearchAvailable'
 import { useLogFilesAvailable } from '@/hooks/useLogFilesAvailable'
 import { Fieldset } from '@/components/ui/Field'
@@ -31,6 +33,8 @@ interface Props {
   containerSearchQuery: string
   onContainerSearchChange: (q: string) => void
   tr: (key: string, fallback: string, options?: Record<string, any>) => string
+  /** The log went to a Dock window: the Pod window closes, since the Dock lies behind it. */
+  onPinned?: () => void
 }
 
 export function PodLogsTab({
@@ -40,7 +44,10 @@ export function PodLogsTab({
   containerSearchQuery,
   onContainerSearchChange,
   tr,
+  onPinned,
 }: Props) {
+  const { openLogs } = useDock()
+  const { currentCluster } = useCluster()
   const [isContainerDropdownOpen, setIsContainerDropdownOpen] = useState(false)
   const logFilesAvailable = useLogFilesAvailable(pod.namespace)
   const logSearchAvailable = useLogSearchAvailable()
@@ -132,6 +139,9 @@ export function PodLogsTab({
             leading={containerPicker}
             defaultMode="follow"
             onRead={setRead}
+            onPin={(settings) => {
+              if (openLogs(currentCluster, { namespace: pod.namespace, pod: pod.name, container: selectedContainer }, settings)) onPinned?.()
+            }}
           />
         </div>
       )}

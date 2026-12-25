@@ -90,7 +90,7 @@ function state(pod: string) {
 const drawerUrl = (pod: string) => `/workloads/pods?cluster=${CLUSTER}&namespace=${NS}&detail=${encodeURIComponent(`Pod/${NS}/${pod}`)}`
 const rowsOf = (page: Page) => page.locator('.xterm-rows').last()
 
-// The real window: the Pod drawer's Attach button, then the terminal ready for keys.
+// The real window: the Pod drawer's Attach button, which opens it in the Dock, then the terminal ready for keys.
 async function openWindow(page: Page, pod: string) {
   await page.goto(drawerUrl(pod))
   await page.locator(DRAWER).last().getByTestId('pod-attach-button').click({ timeout: 30_000 })
@@ -164,11 +164,11 @@ test.describe('attach leaves the program as it was', () => {
     await expect(page.getByTestId('attach-held-key')).toBeVisible()
     const before = state('keep')
 
-    // 1 the close button
-    await page.getByRole('button', { name: tr('common.close'), exact: true }).last().click()
+    // 1 the window's close button
+    await page.getByTestId('dock-panel').getByRole('button', { name: tr('common.close'), exact: true }).click()
     await expectSame(page, 'keep', before, keep)
-    // 2 a click outside the window
-    await page.mouse.click(4, 4)
+    // 2 the close button beside the window's Taskbar button
+    await page.getByRole('button', { name: tr('dock.close').replace('{{title}}', 'Attach keep / app'), exact: true }).click()
     await expect(page.locator('.xterm')).toHaveCount(0)
     await expectSame(page, 'keep', before, keep)
     // 3 the tab closed
@@ -249,7 +249,7 @@ test.describe('attach leaves the program as it was', () => {
     await expect.poll(() => kubectl(`-n ${NS} logs ticker --tail=40`), { timeout: 20_000, message: 'the pasted letters never reached the program' }).toContain('abcdef')
     const echoed = kubectl(`-n ${NS} logs ticker --tail=60`)
     expect(echoed).not.toMatch(/\^[CDSZ\\]/)
-    await page.getByRole('button', { name: tr('common.close'), exact: true }).last().click()
+    await page.getByTestId('dock-panel').getByRole('button', { name: tr('common.close'), exact: true }).click()
     const first = lastTick('ticker')
     await page.waitForTimeout(6000)
     expect(lastTick('ticker')).toBeGreaterThanOrEqual(first + 4)
@@ -370,7 +370,7 @@ test.describe('attach leaves the program as it was', () => {
     await expect.poll(async () => (await rowsOf('catpod')).filter((r) => (r.Result ?? r.result) === 'failure').length, { timeout: 15_000, message: 'the control: a refused attach must be a failed row' }).toBeGreaterThan(0)
 
     await openWindow(page, 'ticker')
-    await page.getByRole('button', { name: tr('common.close'), exact: true }).last().click()
+    await page.getByTestId('dock-panel').getByRole('button', { name: tr('common.close'), exact: true }).click()
     await page.waitForTimeout(3000)
     const rows = await rowsOf('ticker')
     expect(rows.length - had, JSON.stringify(rows.slice(0, 3))).toBe(1)

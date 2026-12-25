@@ -1,7 +1,8 @@
+import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
 import { InfoSection } from '../DetailCommon'
 import { ResourceLink } from '../ResourceLink'
-import { requestLogs } from '@/components/logs/logRequest'
+import { LogScopeContext, requestLogs } from '@/components/logs/logRequest'
 import { diagnosisTitle, type Diagnosis, type DiagnosisAction, type DiagnosisItem } from './diagnose'
 import { LinkButton } from '@/components/ui/LinkButton'
 import { AlertTriangle, CircleAlert, Info } from '@/components/ui/icons'
@@ -13,12 +14,14 @@ const MARK = {
   info: [Info, 'text-fg-neutral-muted'],
 } as const
 
-function scrollToPart(target: string) {
-  document.querySelector(`[data-diagnosis-target="${target}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+// within the drawer or Dock window the press was made in: both may show the same parts
+function scrollToPart(from: Element, target: string) {
+  ;(from.closest('[data-detail-scope]') ?? document).querySelector(`[data-diagnosis-target="${target}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 function Action({ action, namespace }: { action: DiagnosisAction; namespace: string }) {
   const { t } = useTranslation()
+  const scope = useContext(LogScopeContext)
   if (action.kind === 'secret') return <ResourceLink kind="Secret" name={action.name ?? ''} namespace={namespace} />
   if (action.kind === 'pvc') return <ResourceLink kind="PersistentVolumeClaim" name={action.name ?? ''} namespace={namespace} />
   if (action.kind === 'pod') return <ResourceLink kind="Pod" name={action.name ?? ''} namespace={namespace} />
@@ -31,9 +34,9 @@ function Action({ action, namespace }: { action: DiagnosisAction; namespace: str
       : t('diagnosis.action.events', { defaultValue: 'Events' })
   return (
     <LinkButton
-      onClick={() => {
-        if (action.kind === 'logs') requestLogs({ container: action.container, previous: action.previous })
-        scrollToPart(target)
+      onClick={(e: { currentTarget: Element }) => {
+        if (action.kind === 'logs') requestLogs({ container: action.container, previous: action.previous }, scope)
+        scrollToPart(e.currentTarget, target)
       }}
     >
       {label}

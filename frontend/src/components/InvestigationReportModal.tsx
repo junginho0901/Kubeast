@@ -42,7 +42,7 @@ export default function InvestigationReportModal({ id, load, onClose }: {
     retry: false,
     staleTime: Infinity,
   })
-  useAIContext(data ? reportLayer(data) : null, [data])
+  useAIContext(data ? { ...reportLayer(data), part: false } : null, [data])
   // The investigator has one identity; the first call that reached the cluster shows it.
   const ranAs = data?.tool_calls.find((c) => c.access?.impersonation)?.access
 

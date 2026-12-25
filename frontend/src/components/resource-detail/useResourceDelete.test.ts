@@ -1,18 +1,24 @@
 /* eslint-disable react-hooks/rules-of-hooks -- the hook runs as a plain function here: react's state, refs and effects and the mutation are stood in below */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import drawerSource from '../ResourceDetailDrawer.tsx?raw'
+import { setCurrentClusterRef } from '@/services/clusterRef'
 import { useResourceDelete } from './useResourceDelete'
+
+vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 
 // A delete pressed in the drawer answers a moment later. When back, forward or a link moved the drawer to another object
 // meanwhile, the answer is about the object the delete was pressed for: that one is named as deleted and read again, and
 // the drawer of the other object stays open with nothing of that delete in it.
 
 // The hook's state between calls, as React keeps it between renders; effects run after each call, as after a commit.
+const drawn = vi.hoisted(() => ({ frame: null as null | { cluster: string } }))
 const slots: unknown[] = []
 let cursor = 0
 let effects: (() => void)[] = []
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
+  // null in the drawer, a Dock window's frame in one
+  useContext: () => drawn.frame,
   useState: (init: unknown) => {
     const at = cursor++
     if (!(at in slots)) slots[at] = init
@@ -75,10 +81,12 @@ const render = (target: ReturnType<typeof configMap> | null) => {
 const settle = () => new Promise((r) => setTimeout(r, 0))
 
 beforeEach(() => {
+  setCurrentClusterRef('c1')
   slots.length = 0
   invalidated.length = 0
   announced.length = 0
   close.mockClear()
+  drawn.frame = null
   api.deleteConfigMap.mockClear()
   api.deletePod.mockClear()
   api.evictPod.mockClear()
@@ -92,11 +100,20 @@ describe('a delete that answers after the drawer moved to another object', () =>
     render(configMap('b'))
     answer.resolve()
     await settle()
-    expect(api.deleteConfigMap).toHaveBeenCalledWith('shop', 'a')
+    expect(api.deleteConfigMap).toHaveBeenCalledWith('shop', 'a', 'c1')
     expect(announced).toEqual([{ kind: 'ConfigMap', name: 'a', namespace: 'shop' }])
     expect(close).not.toHaveBeenCalled()
     expect(invalidated).toContainEqual(['configmap-describe', 'shop', 'a'])
     expect(invalidated).not.toContainEqual(['configmap-describe', 'shop', 'b'])
+  })
+
+  it('says nothing of it on the page of another cluster selected since', async () => {
+    render(configMap('a')).deleteObject()
+    setCurrentClusterRef('c2')
+    answer.resolve()
+    await settle()
+    expect(api.deleteConfigMap).toHaveBeenCalledWith('shop', 'a', 'c1')
+    expect(announced).toEqual([])
   })
 
   it('shows the other object\'s Delete window no delete under way, nor the refusal of the first', async () => {
@@ -118,6 +135,24 @@ describe('a delete that answers while the drawer still shows its object', () => 
     await settle()
     expect(close).toHaveBeenCalledTimes(1)
     expect(announced).toEqual([{ kind: 'ConfigMap', name: 'a', namespace: 'shop' }])
+  })
+
+  it('keeps a drawer that shows the same name on another cluster since', async () => {
+    render(configMap('a')).deleteObject()
+    setCurrentClusterRef('c2')
+    render(configMap('a'))
+    answer.resolve()
+    await settle()
+    expect(close).not.toHaveBeenCalled()
+  })
+
+  it('closes its Dock window whichever cluster is selected by then', async () => {
+    drawn.frame = { cluster: 'c1' }
+    render(configMap('a')).deleteObject()
+    setCurrentClusterRef('c2')
+    answer.resolve()
+    await settle()
+    expect(close).toHaveBeenCalledTimes(1)
   })
 
   it('says why it was refused in that object\'s Delete window', async () => {
@@ -143,12 +178,12 @@ describe('a pod removed from the drawer', () => {
 
   it('Evict asks for an eviction, Delete for a delete, Force delete for a delete with no grace', () => {
     opened().deleteObject('evict', 1797674400)
-    expect(api.evictPod).toHaveBeenCalledWith('shop', 'web-1', 1797674400)
+    expect(api.evictPod).toHaveBeenCalledWith('shop', 'web-1', 1797674400, 'c1')
     expect(api.deletePod).not.toHaveBeenCalled()
     opened().deleteObject('force', 1797674400)
-    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, 1797674400)
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', true, 1797674400, 'c1')
     opened().deleteObject('delete', 1797674400)
-    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, 1797674400)
+    expect(api.deletePod).toHaveBeenLastCalledWith('shop', 'web-1', false, 1797674400, 'c1')
   })
 
   it('a pod replaced by another of the same name says so and nothing else is asked', async () => {

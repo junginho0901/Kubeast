@@ -12,6 +12,7 @@ import { retryUnlessRefused } from '@/services/queryDefaults'
 import { keepSameRead } from '@/utils/keepSameRead'
 
 import { objectResourceType } from './crDetail'
+import { useWindowWrite } from './useWindowWrite'
 import { encodeSecretYaml, yamlOpenedOf, type TabId } from './utils'
 
 interface Target {
@@ -34,6 +35,7 @@ interface Args {
 
 export function useResourceYaml({ target, tab, canEditYaml }: Args) {
   const queryClient = useQueryClient()
+  const send = useWindowWrite()
   const [yamlRefreshNonce, setYamlRefreshNonce] = useState(0)
   const [isYamlDirty, setIsYamlDirty] = useState(false)
 
@@ -84,15 +86,13 @@ export function useResourceYaml({ target, tab, canEditYaml }: Args) {
     const yaml = asSavedText(rawYaml)
     // what left this text leaves the object: a merge patch alone would leave what it does not name
     const began = opened === undefined ? undefined : yamlOpenedOf(asSavedText(opened), yaml)
-    let answer: { unchanged?: boolean; kept_masked?: string[] } | undefined
-    if (kind === 'Node') answer = await api.applyNodeYaml(name, yaml, began)
-    else if (kind === 'Namespace') answer = await api.applyNamespaceYaml(name, yaml, began)
-    else if (kind === 'CustomResourceDefinition') answer = await api.applyResourceYaml('customresourcedefinitions', name, yaml, undefined, began)
-    else if (kind === 'CustomResourceInstance') {
-      const { resourceType } = savedTo()
-      answer = await api.applyResourceYaml(resourceType, name, yaml, ns || undefined, began)
-    }
-    else answer = await api.applyResourceYaml(type, name, yaml, ns || undefined, began)
+    const answer = await send<{ unchanged?: boolean; kept_masked?: string[] }>((cluster) => {
+      if (kind === 'Node') return api.applyNodeYaml(name, yaml, began, cluster)
+      if (kind === 'Namespace') return api.applyNamespaceYaml(name, yaml, began, cluster)
+      if (kind === 'CustomResourceDefinition') return api.applyResourceYaml('customresourcedefinitions', name, yaml, undefined, began, cluster)
+      if (kind === 'CustomResourceInstance') return api.applyResourceYaml(savedTo().resourceType, name, yaml, ns || undefined, began, cluster)
+      return api.applyResourceYaml(type, name, yaml, ns || undefined, began, cluster)
+    })
     return { kept: answer?.kept_masked?.length ?? 0, unchanged: answer?.unchanged === true }
   }
 
@@ -101,7 +101,7 @@ export function useResourceYaml({ target, tab, canEditYaml }: Args) {
   const handlePreviewYaml = (rawYaml: string, opened: string) => {
     const yaml = asSavedText(rawYaml)
     const { resourceType, namespace } = savedTo()
-    return api.previewResourceYaml(resourceType, name, yaml, namespace, yamlOpenedOf(asSavedText(opened), yaml))
+    return send((cluster) => api.previewResourceYaml(resourceType, name, yaml, namespace, yamlOpenedOf(asSavedText(opened), yaml), cluster))
   }
 
   const invalidateAfterApply = useCallback(() => {

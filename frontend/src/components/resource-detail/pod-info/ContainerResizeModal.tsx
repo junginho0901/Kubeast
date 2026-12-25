@@ -9,6 +9,7 @@ import { Field } from '@/components/ui/Field'
 import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { bytesToMiB, cpuToMillis, memoryToBytes } from '@/utils/resourceQuantity'
+import { useWindowWrite } from '../useWindowWrite'
 
 interface Props {
   namespace: string
@@ -24,6 +25,7 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
   const { t } = useTranslation()
   const tr = (k: string, fb: string, o?: Record<string, unknown>) => t(k, { defaultValue: fb, ...o })
   const queryClient = useQueryClient()
+  const send = useWindowWrite()
   const currentCpu = cpuToMillis(requests?.cpu)
   const currentMem = bytesToMiB(memoryToBytes(requests?.memory))
   const [cpu, setCpu] = useState(currentCpu === null ? '' : String(currentCpu))
@@ -39,11 +41,11 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
 
   const resize = useMutation({
     mutationFn: () =>
-      api.resizeOptimization(namespace, {
+      send((cluster) => api.resizeOptimization(namespace, {
         kind: 'Pod', name: pod, container,
         ...(cpuChanged ? { cpu_request_m: cpuN as number } : {}),
         ...(memChanged ? { mem_request_bytes: (memN as number) * 1024 * 1024 } : {}),
-      }),
+      }, cluster)),
     onSuccess: (res) => {
       setResult(res)
       queryClient.invalidateQueries({ queryKey: ['pod-describe', namespace, pod] })
@@ -53,6 +55,7 @@ export default function ContainerResizeModal({ namespace, pod, container, reques
   const errorText = (resize.error as any)?.response?.data?.detail ?? (resize.error as any)?.response?.data?.error ?? (resize.error as Error | null)?.message
   useAIContext({
     source: 'ContainerResizeModal',
+    part: false,
     summary: `resource resize window — Pod ${namespace}/${pod}, container ${container}`,
     data: { action: 'resize', kind: 'Pod', namespace, name: pod, container, requests, result: row ? { result: row.result, reason: row.reason } : undefined, error: errorText },
   }, [namespace, pod, container, requests, row, errorText])

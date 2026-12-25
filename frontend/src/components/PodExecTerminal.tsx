@@ -1,11 +1,12 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { terminalStatus, type TerminalStatus } from '@/components/dock/dockModel'
+import { fitIfDrawn, focusIfHere, watchSize } from '@/components/dock/terminalView'
 import { useTranslation } from 'react-i18next'
 import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { handleUnauthorized } from '@/services/auth'
-import { getCurrentClusterID } from '@/services/clusterRef'
 import { uiLang } from '@/utils/uiLang'
 import { recolourTerminal, terminalTheme } from '@/components/terminalTheme'
 import { getColorMode, terminalContrast, useColorMode } from '@/utils/colorMode'
@@ -43,6 +44,8 @@ import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type 
  */
 
 interface PodExecTerminalProps {
+  /** The cluster the window opened on: every socket, a reconnect's too, goes to it. */
+  clusterId: string
   podName: string
   namespace: string
   container: string
@@ -54,6 +57,11 @@ interface PodExecTerminalProps {
    * questions (a cursor position) as a terminal does; those answers carry no control key.
    */
   mode?: 'shell' | 'attach'
+  /** False while the window is hidden: it then takes no focus, no size and no place in the chat's context. */
+  shown?: boolean
+  /** Buttons of the frame around the terminal, before Close. */
+  actions?: ReactNode
+  onStatus?: (status: TerminalStatus) => void
   onClose: () => void
 }
 
@@ -72,9 +80,12 @@ const buildWsUrl = (path: string, params?: Record<string, string>) => {
   return `${wsBase}${path}${query}`
 }
 
-export default function PodExecTerminal({ podName, namespace, container, command = '/bin/sh', mode = 'shell', onClose }: PodExecTerminalProps) {
+export default function PodExecTerminal({ clusterId, podName, namespace, container, command = '/bin/sh', mode = 'shell', shown = true, actions, onStatus, onClose }: PodExecTerminalProps) {
   const { t } = useTranslation()
   const colorMode = useColorMode()
+  // the socket effect reads it: showing and hiding a window does not open its session again
+  const shownRef = useRef(shown)
+  shownRef.current = shown
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -104,11 +115,15 @@ export default function PodExecTerminal({ podName, namespace, container, command
   const keyRepeat = useRef(false)
   const heldTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   // The window's layer for the floating chat: what the window shows, never what the program prints in it.
-  useAIContext(isAttach ? {
+  useAIContext(isAttach && shown ? {
     source: 'PodAttach',
+    part: true,
     summary: `Attach window of pod ${podName}, container ${container}: ${status}`,
     data: { pod: podName, container, mode: 'attach', connected: status === 'connected' },
-  } : null, [isAttach, podName, container, status])
+  } : null, [isAttach, shown, podName, container, status])
+  useEffect(() => {
+    onStatus?.(terminalStatus(status))
+  }, [status, onStatus])
 
   useEffect(() => {
     const term = new Terminal({
@@ -122,7 +137,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
 
     if (containerRef.current) {
       term.open(containerRef.current)
-      fit.fit()
+      fitIfDrawn(fit, containerRef.current)
     }
     attach(term)
 
@@ -133,7 +148,6 @@ export default function PodExecTerminal({ podName, namespace, container, command
     }))
 
     // Auth rides on the HttpOnly login cookie (same origin); never in the URL.
-    const clusterId = getCurrentClusterID()
     const wsUrl = buildWsUrl(
       `/api/v1/cluster/namespaces/${namespace}/pods/${podName}/${isAttach ? 'attach' : 'exec'}/ws`,
       {
@@ -161,7 +175,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
       againRef.current = 0
       setStatus('connected')
       term.writeln(tRef.current('pods.exec.connected', { defaultValue: 'Connected.' }))
-      term.focus()
+      focusIfHere(term, containerRef.current, shownRef.current)
     }
 
     // A container without the requested shell (distroless images, most
@@ -264,8 +278,9 @@ export default function PodExecTerminal({ podName, namespace, container, command
       if (send) ws.send(send)
     })
 
-    const handleResize = () => fit.fit()
+    const handleResize = () => fitIfDrawn(fit, containerRef.current)
     window.addEventListener('resize', handleResize)
+    const unwatchSize = watchSize(containerRef.current, handleResize)
     // xterm sends a repeating key as often as the keyboard repeats it; the filter must know it is the same press
     const root = containerRef.current
     const noteRepeat = (e: KeyboardEvent) => { keyRepeat.current = e.repeat }
@@ -282,6 +297,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
       if (againTimer) clearTimeout(againTimer)
       if (heldTimer.current) clearTimeout(heldTimer.current)
       window.removeEventListener('resize', handleResize)
+      unwatchSize()
       if (root) {
         root.removeEventListener('keydown', noteRepeat, true)
         root.removeEventListener('keyup', noteUp, true)
@@ -296,7 +312,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
       }
       term.dispose()
     }
-  }, [podName, namespace, container, command, isAttach, attempt, attach])
+  }, [clusterId, podName, namespace, container, command, isAttach, attempt, attach])
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -335,6 +351,7 @@ export default function PodExecTerminal({ podName, namespace, container, command
               {t('serverShutdown.reconnect', { defaultValue: 'Reconnect' })}
             </ActionButton>
           )}
+          {actions}
           <IconButton
             className="shrink-0"
             hitArea

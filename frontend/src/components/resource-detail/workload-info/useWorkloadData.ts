@@ -10,6 +10,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { replicaSetOwnerRow } from '../netstoreDetail'
 import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
+import { useWindowWrite } from '../useWindowWrite'
 import { useWorkloadDiagnosis } from '../diagnosis/useWorkloadDiagnosis'
 import { perPodCpuQuery } from './perPodCpuQuery'
 import { useOwnedWatchedResources } from './useOwnedWatchedResources'
@@ -147,8 +148,9 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
   })
   const { pods: ownedPods, counted: podsCounted, podsEnabled, podsLoaded, podsRefused, jobs: liveJobs, jobsEnabled } = owned
 
+  const send = useWindowWrite()
   const suspendMut = useMutation({
-    mutationFn: (suspend: boolean) => api.suspendCronJob(namespace as string, name, suspend),
+    mutationFn: (suspend: boolean) => send((cluster) => api.suspendCronJob(namespace as string, name, suspend, cluster)),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['workload-describe', kind, namespace, name] })
       qc.invalidateQueries({ queryKey: ['workloads', 'cronjobs'] })
@@ -156,7 +158,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
   })
 
   const triggerMut = useMutation({
-    mutationFn: () => api.triggerCronJob(namespace as string, name),
+    mutationFn: () => send((cluster) => api.triggerCronJob(namespace as string, name, cluster)),
     onSuccess: (data) => {
       setTriggerDialogOpen(false)
       setTriggerToast({ type: 'success', message: tr('cronjob.runNowSuccess', 'Created Job {{name}}', { name: data.job_name }) })
@@ -179,7 +181,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
   })
 
   const rollbackMut = useMutation({
-    mutationFn: (revision: number) => api.rollbackWorkload(namespace as string, name, kind, revision),
+    mutationFn: (revision: number) => send((cluster) => api.rollbackWorkload(namespace as string, name, kind, revision, cluster)),
     onSuccess: (_data, revision) => {
       setRollbackDialogOpen(false)
       setSelectedRevision(null)

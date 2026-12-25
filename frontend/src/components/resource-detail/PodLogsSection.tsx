@@ -4,6 +4,8 @@ import { InfoSection } from './DetailCommon'
 import { LogFilesView, LogSourceToggle, type LogSource } from '@/components/LogFilesView'
 import { LogSearchView } from '@/components/LogSearchView'
 import PodLogView from '@/components/logs/PodLogView'
+import { useDock } from '@/components/dock/DockContext'
+import { useCluster } from '@/contexts/ClusterContext'
 import { useLogSearchAvailable } from '@/hooks/useLogSearchAvailable'
 import { useLogFilesAvailable } from '@/hooks/useLogFilesAvailable'
 
@@ -19,6 +21,8 @@ interface Props {
 
 export default function PodLogsSection({ name, namespace, containerNames, onRead }: Props) {
   const [logContainer, setLogContainer] = useState<string>('')
+  const { openLogs } = useDock()
+  const { currentCluster } = useCluster()
   const logSectionRef = useRef<HTMLDivElement>(null)
   const logFilesAvailable = useLogFilesAvailable(namespace)
   const logSearchAvailable = useLogSearchAvailable()
@@ -65,6 +69,7 @@ export default function PodLogsSection({ name, namespace, containerNames, onRead
               onRead={onRead}
               listenForRequests
               onContainer={setLogContainer}
+              onPin={(settings) => openLogs(currentCluster, { namespace, pod: name, container: logContainer }, settings)}
             />
           )}
         </div>

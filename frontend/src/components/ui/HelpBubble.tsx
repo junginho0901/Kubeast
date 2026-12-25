@@ -93,7 +93,7 @@ function Bubble({ id, anchorRef, layer, closing, onClose, title, description, cl
       data-closing={closing ? '' : undefined}
       inert={closing || undefined}
       className="help-bubble"
-      style={{ ...style, maxHeight: undefined, zIndex: layer }}
+      style={{ zIndex: layer, ...style, maxHeight: undefined }}
       onClick={(e) => e.stopPropagation()}
     >
       <div className="min-w-0">

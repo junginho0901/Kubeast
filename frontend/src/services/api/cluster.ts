@@ -6,6 +6,7 @@
 import axios from 'axios'
 
 import { client, CLUSTER_PROBE_TIMEOUT_MS, OF_WINDOW } from './client'
+import { toCluster } from './toCluster'
 import type { DrainStatusAnswer, YamlApplied, YamlOpened, YamlPreviewAnswer } from './types'
 import type {
   ClusterIssuesResponse,
@@ -46,8 +47,8 @@ export const clusterApi = {
   },
 
   // "Apply without restart": the row's recommendation on the workload's running pods (resize subresource).
-  resizeOptimization: async (namespace: string, body: ResizeRequest): Promise<ResizeResult> => {
-    const { data } = await client.post(`/cluster/namespaces/${namespace}/optimization/resize`, body)
+  resizeOptimization: async (namespace: string, body: ResizeRequest, cluster?: string): Promise<ResizeResult> => {
+    const { data } = await client.post(`/cluster/namespaces/${namespace}/optimization/resize`, body, toCluster(cluster))
     return data
   },
 
@@ -71,8 +72,8 @@ export const clusterApi = {
     return data
   },
 
-  applyNamespaceYaml: async (name: string, yaml: string, opened?: YamlOpened): Promise<{ status: string; unchanged?: boolean }> => {
-    const { data } = await client.post(`/cluster/namespaces/${name}/yaml/apply`, { yaml, opened })
+  applyNamespaceYaml: async (name: string, yaml: string, opened?: YamlOpened, cluster?: string): Promise<{ status: string; unchanged?: boolean }> => {
+    const { data } = await client.post(`/cluster/namespaces/${name}/yaml/apply`, { yaml, opened }, toCluster(cluster))
     return data
   },
 
@@ -96,8 +97,8 @@ export const clusterApi = {
     return data
   },
 
-  deleteNamespace: async (name: string): Promise<{ deleted: boolean }> => {
-    const { data } = await client.delete(`/cluster/namespaces/${name}`)
+  deleteNamespace: async (name: string, cluster?: string): Promise<{ deleted: boolean }> => {
+    const { data } = await client.delete(`/cluster/namespaces/${name}`, toCluster(cluster))
     return data
   },
 
@@ -141,26 +142,26 @@ export const clusterApi = {
     return data
   },
 
-  applyResourceYaml: async (resourceType: string, name: string, yaml: string, namespace?: string, opened?: YamlOpened): Promise<YamlApplied & { kept_masked?: string[] }> => {
+  applyResourceYaml: async (resourceType: string, name: string, yaml: string, namespace?: string, opened?: YamlOpened, cluster?: string): Promise<YamlApplied & { kept_masked?: string[] }> => {
     const { data } = await client.post('/cluster/resources/yaml/apply', {
       resource_type: resourceType,
       resource_name: name,
       namespace: namespace && namespace !== '-' ? namespace : undefined,
       yaml,
       opened,
-    })
+    }, toCluster(cluster))
     return data
   },
 
   // what applyResourceYaml would change, worked out by the cluster without saving anything
-  previewResourceYaml: async (resourceType: string, name: string, yaml: string, namespace?: string, opened?: YamlOpened): Promise<YamlPreviewAnswer> => {
+  previewResourceYaml: async (resourceType: string, name: string, yaml: string, namespace?: string, opened?: YamlOpened, cluster?: string): Promise<YamlPreviewAnswer> => {
     const { data } = await client.post('/cluster/resources/yaml/preview', {
       resource_type: resourceType,
       resource_name: name,
       namespace: namespace && namespace !== '-' ? namespace : undefined,
       yaml,
       opened,
-    })
+    }, toCluster(cluster))
     return data
   },
 
@@ -214,27 +215,27 @@ export const clusterApi = {
     return data
   },
 
-  applyNodeYaml: async (name: string, yaml: string, opened?: YamlOpened): Promise<YamlApplied> => {
-    const { data } = await client.post(`/cluster/nodes/${name}/yaml/apply`, { yaml, opened })
+  applyNodeYaml: async (name: string, yaml: string, opened?: YamlOpened, cluster?: string): Promise<YamlApplied> => {
+    const { data } = await client.post(`/cluster/nodes/${name}/yaml/apply`, { yaml, opened }, toCluster(cluster))
     return data
   },
 
-  deleteNode: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/nodes/${name}`)
+  deleteNode: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/nodes/${name}`, toCluster(cluster))
   },
 
-  cordonNode: async (name: string): Promise<{ status: string; unschedulable: boolean }> => {
-    const { data } = await client.post(`/cluster/nodes/${name}/cordon`)
+  cordonNode: async (name: string, cluster?: string): Promise<{ status: string; unschedulable: boolean }> => {
+    const { data } = await client.post(`/cluster/nodes/${name}/cordon`, undefined, toCluster(cluster))
     return data
   },
 
-  uncordonNode: async (name: string): Promise<{ status: string; unschedulable: boolean }> => {
-    const { data } = await client.post(`/cluster/nodes/${name}/uncordon`)
+  uncordonNode: async (name: string, cluster?: string): Promise<{ status: string; unschedulable: boolean }> => {
+    const { data } = await client.post(`/cluster/nodes/${name}/uncordon`, undefined, toCluster(cluster))
     return data
   },
 
-  drainNode: async (name: string): Promise<{ status: string; drain_id: string }> => {
-    const { data } = await client.post(`/cluster/nodes/${name}/drain`)
+  drainNode: async (name: string, cluster?: string): Promise<{ status: string; drain_id: string }> => {
+    const { data } = await client.post(`/cluster/nodes/${name}/drain`, undefined, toCluster(cluster))
     return data
   },
 

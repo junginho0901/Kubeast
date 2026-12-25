@@ -5,15 +5,18 @@
 // 는 hook 자체 보유. close() 가 setTarget(null) 호출 → drawer unmount → hook
 // 자체 unmount 라 추가 reset 불필요.
 
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
+import { DockWindowContext } from '../dock/DockWindowContext'
 import { flushSync } from 'react-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { api } from '@/services/api'
+import { getCurrentClusterID } from '@/services/clusterRef'
 import { announceDeleted } from '@/services/createdNoticeStore'
 
 import { drawerObjectKey } from './crDetail'
+import { useWindowWrite } from './useWindowWrite'
 import { createdSecondsOf, pdbBlockOf, podReplacedOf, refusalOf, removePod, type PdbBlock, type PodRemovalMode } from './podRemoval'
 
 interface Target {
@@ -35,6 +38,8 @@ interface Pressed {
   mode: PodRemovalMode
   /** the creation time (unix seconds) of the pod the window was opened on */
   created?: number
+  /** the cluster selected when the delete was pressed */
+  cluster: string
 }
 
 const objectOf = (t: Target | null): string =>
@@ -48,6 +53,8 @@ interface Args {
 export function useResourceDelete({ target, close }: Args) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const send = useWindowWrite()
+  const dockWindow = useContext(DockWindowContext)
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   // what the cluster answered an Evict: a PodDisruptionBudget does not allow it now, or the caller may not evict. Both stay
@@ -71,195 +78,195 @@ export function useResourceDelete({ target, close }: Args) {
   }, [shown])
 
   const deleteMutation = useMutation({
-    mutationFn: async ({ kind, ns, name, target, mode, created }: Pressed) => {
+    mutationFn: ({ kind, ns, name, target, mode, created }: Pressed) => send(async (cluster) => {
       if (kind === 'Pod' && ns) {
-        await removePod(mode, ns, name, created)
+        await removePod(mode, ns, name, created, cluster)
         return
       }
       if (kind === 'Namespace') {
-        await api.deleteNamespace(name)
+        await api.deleteNamespace(name, cluster)
         return
       }
       if (kind === 'Node') {
-        await api.deleteNode(name)
+        await api.deleteNode(name, cluster)
         return
       }
       if (kind === 'Deployment' && ns) {
-        await api.deleteDeployment(ns, name)
+        await api.deleteDeployment(ns, name, cluster)
         return
       }
       if (kind === 'StatefulSet' && ns) {
-        await api.deleteStatefulSet(ns, name)
+        await api.deleteStatefulSet(ns, name, cluster)
         return
       }
       if (kind === 'DaemonSet' && ns) {
-        await api.deleteDaemonSet(ns, name)
+        await api.deleteDaemonSet(ns, name, cluster)
         return
       }
       if (kind === 'Job' && ns) {
         // the Job the drawer shows, by the time it was made when the drawer knows it: one made since under the same name is a 409
         const made = (target?.rawJson as { metadata?: { creationTimestamp?: unknown } } | undefined)?.metadata?.creationTimestamp
-        await api.deleteJob(ns, name, createdSecondsOf(made))
+        await api.deleteJob(ns, name, createdSecondsOf(made), cluster)
         return
       }
       if (kind === 'ReplicaSet' && ns) {
-        await api.deleteReplicaSet(ns, name)
+        await api.deleteReplicaSet(ns, name, cluster)
         return
       }
       if (kind === 'CronJob' && ns) {
-        await api.deleteCronJob(ns, name)
+        await api.deleteCronJob(ns, name, cluster)
         return
       }
       if (kind === 'PersistentVolumeClaim' && ns) {
-        await api.deletePVC(ns, name)
+        await api.deletePVC(ns, name, cluster)
         return
       }
       if (kind === 'PersistentVolume') {
-        await api.deletePV(name)
+        await api.deletePV(name, cluster)
         return
       }
       if (kind === 'StorageClass') {
-        await api.deleteStorageClass(name)
+        await api.deleteStorageClass(name, cluster)
         return
       }
       if (kind === 'VolumeAttachment') {
-        await api.deleteVolumeAttachment(name)
+        await api.deleteVolumeAttachment(name, cluster)
         return
       }
       if (kind === 'Service' && ns) {
-        await api.deleteService(ns, name)
+        await api.deleteService(ns, name, cluster)
         return
       }
       if (kind === 'Endpoints' && ns) {
-        await api.deleteEndpoint(ns, name)
+        await api.deleteEndpoint(ns, name, cluster)
         return
       }
       if (kind === 'EndpointSlice' && ns) {
-        await api.deleteEndpointSlice(ns, name)
+        await api.deleteEndpointSlice(ns, name, cluster)
         return
       }
       if (kind === 'Ingress' && ns) {
-        await api.deleteIngress(ns, name)
+        await api.deleteIngress(ns, name, cluster)
         return
       }
       if (kind === 'IngressClass') {
-        await api.deleteIngressClass(name)
+        await api.deleteIngressClass(name, cluster)
         return
       }
       if (kind === 'NetworkPolicy' && ns) {
-        await api.deleteNetworkPolicy(ns, name)
+        await api.deleteNetworkPolicy(ns, name, cluster)
         return
       }
       if (kind === 'Gateway' && ns) {
-        await api.deleteGateway(ns, name)
+        await api.deleteGateway(ns, name, cluster)
         return
       }
       if (kind === 'GatewayClass') {
-        await api.deleteGatewayClass(name)
+        await api.deleteGatewayClass(name, cluster)
         return
       }
       if (kind === 'HTTPRoute' && ns) {
-        await api.deleteHTTPRoute(ns, name)
+        await api.deleteHTTPRoute(ns, name, cluster)
         return
       }
       if (kind === 'GRPCRoute' && ns) {
-        await api.deleteGRPCRoute(ns, name)
+        await api.deleteGRPCRoute(ns, name, cluster)
         return
       }
       if (kind === 'ReferenceGrant' && ns) {
-        await api.deleteReferenceGrant(ns, name)
+        await api.deleteReferenceGrant(ns, name, cluster)
         return
       }
       if (kind === 'BackendTLSPolicy' && ns) {
-        await api.deleteBackendTLSPolicy(ns, name)
+        await api.deleteBackendTLSPolicy(ns, name, cluster)
         return
       }
       if (kind === 'DeviceClass') {
-        await api.deleteDeviceClass(name)
+        await api.deleteDeviceClass(name, cluster)
         return
       }
       if (kind === 'ResourceClaim' && ns) {
-        await api.deleteResourceClaim(ns, name)
+        await api.deleteResourceClaim(ns, name, cluster)
         return
       }
       if (kind === 'ResourceClaimTemplate' && ns) {
-        await api.deleteResourceClaimTemplate(ns, name)
+        await api.deleteResourceClaimTemplate(ns, name, cluster)
         return
       }
       if (kind === 'ResourceSlice') {
-        await api.deleteResourceSlice(name)
+        await api.deleteResourceSlice(name, cluster)
         return
       }
       if (kind === 'ServiceAccount' && ns) {
-        await api.deleteServiceAccount(ns, name)
+        await api.deleteServiceAccount(ns, name, cluster)
         return
       }
       if (kind === 'Role' && ns) {
-        await api.deleteRole(ns, name)
+        await api.deleteRole(ns, name, cluster)
         return
       }
       if (kind === 'RoleBinding' && ns) {
-        await api.deleteRoleBinding(ns, name)
+        await api.deleteRoleBinding(ns, name, cluster)
         return
       }
       if (kind === 'ClusterRole') {
-        await api.deleteClusterRole(name)
+        await api.deleteClusterRole(name, cluster)
         return
       }
       if (kind === 'ClusterRoleBinding') {
-        await api.deleteClusterRoleBinding(name)
+        await api.deleteClusterRoleBinding(name, cluster)
         return
       }
       if (kind === 'ConfigMap' && ns) {
-        await api.deleteConfigMap(ns, name)
+        await api.deleteConfigMap(ns, name, cluster)
         return
       }
       if (kind === 'Secret' && ns) {
-        await api.deleteSecret(ns, name)
+        await api.deleteSecret(ns, name, cluster)
         return
       }
       if (kind === 'HorizontalPodAutoscaler' && ns) {
-        await api.deleteHPA(ns, name)
+        await api.deleteHPA(ns, name, cluster)
         return
       }
       if (kind === 'VerticalPodAutoscaler' && ns) {
-        await api.deleteVPA(ns, name)
+        await api.deleteVPA(ns, name, cluster)
         return
       }
       if (kind === 'PodDisruptionBudget' && ns) {
-        await api.deletePDB(ns, name)
+        await api.deletePDB(ns, name, cluster)
         return
       }
       if (kind === 'PriorityClass') {
-        await api.deletePriorityClass(name)
+        await api.deletePriorityClass(name, cluster)
         return
       }
       if (kind === 'RuntimeClass') {
-        await api.deleteRuntimeClass(name)
+        await api.deleteRuntimeClass(name, cluster)
         return
       }
       if (kind === 'Lease' && ns) {
-        await api.deleteLease(ns, name)
+        await api.deleteLease(ns, name, cluster)
         return
       }
       if (kind === 'ResourceQuota' && ns) {
-        await api.deleteResourceQuota(ns, name)
+        await api.deleteResourceQuota(ns, name, cluster)
         return
       }
       if (kind === 'LimitRange' && ns) {
-        await api.deleteLimitRange(ns, name)
+        await api.deleteLimitRange(ns, name, cluster)
         return
       }
       if (kind === 'MutatingWebhookConfiguration') {
-        await api.deleteMutatingWebhookConfiguration(name)
+        await api.deleteMutatingWebhookConfiguration(name, cluster)
         return
       }
       if (kind === 'ValidatingWebhookConfiguration') {
-        await api.deleteValidatingWebhookConfiguration(name)
+        await api.deleteValidatingWebhookConfiguration(name, cluster)
         return
       }
       if (kind === 'CustomResourceDefinition') {
-        await api.deleteCRD(name)
+        await api.deleteCRD(name, cluster)
         return
       }
       if (kind === 'CustomResourceInstance') {
@@ -269,13 +276,13 @@ export function useResourceDelete({ target, close }: Args) {
         const crdN = (rj?.crd_name as string) || ''
         const pl = crdN ? crdN.split('.')[0] : ''
         if (g && v && pl) {
-          await api.deleteCustomResourceInstance(g, v, pl, ns || '-', name)
+          await api.deleteCustomResourceInstance(g, v, pl, ns || '-', name, cluster)
           return
         }
       }
       throw new Error(t('common.deleteNotSupported', 'Delete is not supported for this resource.'))
-    },
-    onSuccess: async (_data, { kind, ns, name, target: deleted }) => {
+    }),
+    onSuccess: async (_data, { kind, ns, name, target: deleted, cluster }) => {
       // Unmount the drawer before invalidating: the describe queries below
       // belong to the object that no longer exists, and an invalidated query
       // only refetches while something still renders it. close() alone only
@@ -285,10 +292,11 @@ export function useResourceDelete({ target, close }: Args) {
       if (objectOf(deleted) === shownRef.current) {
         setDeleteDialogOpen(false)
         setDeleteError(null)
-        flushSync(() => close())
+        // the drawer may show this name on another cluster since; a Dock window is closed by its own number
+        if (dockWindow || getCurrentClusterID() === cluster) flushSync(() => close())
       }
-      // the drawer is gone, so the page says what was deleted (components/CreatedNotice)
-      announceDeleted(window.location.pathname, { kind, name, namespace: ns })
+      // the drawer is gone, so the page says what was deleted (components/CreatedNotice); not on another cluster's page
+      if (getCurrentClusterID() === cluster) announceDeleted(window.location.pathname, { kind, name, namespace: ns })
       if (kind === 'Pod' && ns) {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: ['workloads', 'pods'] }),
@@ -595,7 +603,7 @@ export function useResourceDelete({ target, close }: Args) {
     // the delete of the object shown now; under way only for that object, not for one the drawer showed before
     deleteObject: (mode: PodRemovalMode = 'delete', created?: number) => {
       setPdb(null)
-      deleteMutation.mutate({ kind, ns, name, target, mode, created })
+      deleteMutation.mutate({ kind, ns, name, target, mode, created, cluster: getCurrentClusterID() })
     },
     deletePending: deleteMutation.isPending && objectOf(deleteMutation.variables?.target ?? null) === shown,
   }

@@ -82,8 +82,10 @@ test.describe('list rows and the drawer with the keyboard only', () => {
     await expect(titleOf(page, 'e2e-kbd-b')).toBeFocused()
     expect(await page.evaluate(() => window.scrollY), 'Space opened the row, it did not scroll the page').toBe(before)
 
-    // the header's next stop after the title is Close (no Back: nothing was opened before it)
+    // the header's stops after the title are Pin to Dock and Close (no Back: nothing was opened before it)
     const close = drawer(page).getByRole('button', { name: 'Close', exact: true })
+    await page.keyboard.press('Tab')
+    await expect(drawer(page).getByRole('button', { name: 'Pin to Dock', exact: true })).toBeFocused()
     await page.keyboard.press('Tab')
     await expect(close).toBeFocused()
     await page.keyboard.press('Enter')

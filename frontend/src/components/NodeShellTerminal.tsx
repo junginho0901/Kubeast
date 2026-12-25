@@ -1,11 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { terminalStatus, type TerminalStatus } from '@/components/dock/dockModel'
+import { fitIfDrawn, focusIfHere, watchSize } from '@/components/dock/terminalView'
+import { useAIContext } from '@/hooks/useAIContext'
 import { useTranslation } from 'react-i18next'
 import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import '@xterm/xterm/css/xterm.css'
 import { handleUnauthorized } from '@/services/auth'
-import { getCurrentClusterID } from '@/services/clusterRef'
 import { nodeShellStatusLines, parseNodeShellStatus } from '@/utils/nodeShellStatus'
 import { uiLang } from '@/utils/uiLang'
 import { recolourTerminal, terminalTheme } from '@/components/terminalTheme'
@@ -17,9 +19,14 @@ import { IconButton } from '@/components/ui/IconButton'
 import { RECONNECT_AGAIN_MS, reconnectAgain, terminalEnd, terminalEndText, type TerminalEnd } from '@/utils/serverShutdown'
 
 interface NodeShellTerminalProps {
+  /** The cluster the window opened on: every socket, a reconnect's too, goes to it. */
+  clusterId: string
   nodeName: string
   namespace?: string
   image?: string
+  shown?: boolean
+  actions?: ReactNode
+  onStatus?: (status: TerminalStatus) => void
   onClose: () => void
   title?: string
 }
@@ -39,9 +46,11 @@ const buildWsUrl = (path: string, params?: Record<string, string>) => {
   return `${wsBase}${path}${query}`
 }
 
-export default function NodeShellTerminal({ nodeName, namespace, image, onClose, title }: NodeShellTerminalProps) {
+export default function NodeShellTerminal({ clusterId, nodeName, namespace, image, shown = true, actions, onStatus, onClose, title }: NodeShellTerminalProps) {
   const { t } = useTranslation()
   const colorMode = useColorMode()
+  const shownRef = useRef(shown)
+  shownRef.current = shown
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<Terminal | null>(null)
   const fitRef = useRef<FitAddon | null>(null)
@@ -65,6 +74,15 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
   // One more try by itself for a Reconnect the server refused before the socket opened (reconnectAgain).
   const againRef = useRef(0)
   const { tabMovesFocus, attach, hintId } = useTerminalTabFocus()
+  useAIContext(shown ? {
+    source: 'NodeShell',
+    part: true,
+    summary: `node shell window — Node ${nodeName}`,
+    data: { action: 'node shell', kind: 'Node', name: nodeName },
+  } : null, [shown, nodeName])
+  useEffect(() => {
+    onStatus?.(terminalStatus(status))
+  }, [status, onStatus])
 
   useEffect(() => {
     const term = new Terminal({
@@ -78,14 +96,13 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
 
     if (containerRef.current) {
       term.open(containerRef.current)
-      fit.fit()
+      fitIfDrawn(fit, containerRef.current)
     }
     attach(term)
 
     term.writeln(tRef.current('nodes.shell.connectingTo', 'Connecting to {{node}}…', { node: nodeName }))
 
     // Auth rides on the HttpOnly login cookie (same origin); never in the URL.
-    const clusterId = getCurrentClusterID()
     const wsUrl = buildWsUrl(`/api/v1/cluster/nodes/${nodeName}/debug-shell/ws`, {
       ...(namespace ? { namespace } : {}),
       ...(image ? { image } : {}),
@@ -109,7 +126,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
       againRef.current = 0
       setStatus('starting')
       term.writeln(tRef.current('nodes.shell.connected', 'Connected.'))
-      term.focus()
+      focusIfHere(term, containerRef.current, shownRef.current)
     }
 
     ws.onmessage = (event) => {
@@ -167,8 +184,9 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
       }
     })
 
-    const handleResize = () => fit.fit()
+    const handleResize = () => fitIfDrawn(fit, containerRef.current)
     window.addEventListener('resize', handleResize)
+    const unwatchSize = watchSize(containerRef.current, handleResize)
 
     termRef.current = term
     fitRef.current = fit
@@ -176,6 +194,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
     return () => {
       if (againTimer) clearTimeout(againTimer)
       window.removeEventListener('resize', handleResize)
+      unwatchSize()
       disposable.dispose()
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         try {
@@ -185,7 +204,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
       }
       term.dispose()
     }
-  }, [nodeName, namespace, image, attempt, attach])
+  }, [clusterId, nodeName, namespace, image, attempt, attach])
 
   return (
     <div className="flex h-full min-h-0 min-w-0 flex-col">
@@ -220,6 +239,7 @@ export default function NodeShellTerminal({ nodeName, namespace, image, onClose,
               {t('serverShutdown.reconnect', 'Reconnect')}
             </ActionButton>
           )}
+          {actions}
           <IconButton
             className="shrink-0"
             hitArea

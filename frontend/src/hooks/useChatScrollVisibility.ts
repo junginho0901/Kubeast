@@ -38,10 +38,9 @@ export function watchChatScroll(doc: Document, win: Window, button: () => HTMLBu
     if (el?.contains(doc.activeElement)) return true
     if (!pointer) return false
     if (pointer.x >= win.innerWidth - 110 && pointer.y >= win.innerHeight - 110) return true
-    if (pointer.y < win.innerHeight - 110) return false
     if (!el) return false
     const rect = el.getBoundingClientRect()
-    // The drawer moves the button away from the corner; approaching that button also keeps it available.
+    // The drawer moves the button away from the corner and the Dock lifts it; approaching it also keeps it available.
     return pointer.x >= rect.left - 24 && pointer.x <= rect.right + 24
       && pointer.y >= rect.top - 24 && pointer.y <= rect.bottom + 24
   }

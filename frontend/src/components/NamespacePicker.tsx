@@ -7,6 +7,7 @@ import { useDismiss } from '@/hooks/useDismiss'
 import { MAX_NAMESPACES } from '@/hooks/useNamespaceParam'
 import { Checkbox } from '@/components/ui/Checkbox'
 import { PickerPanel, PickerRow } from '@/components/ui/PickerList'
+import { useListPlace } from '@/components/ui/anchored'
 
 interface Props {
   namespaces: { name: string }[] | undefined
@@ -29,6 +30,8 @@ export function NamespacePicker({ namespaces, selected, onChange, allLabel, size
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   useDismiss(open, ref, setOpen)
+  const list = useRef<HTMLDivElement>(null)
+  const placed = useListPlace(open, ref, list, false, namespaces?.length ?? 0)
   const full = selected.length >= MAX_NAMESPACES
   const label = selected.length === 0
     ? allLabel
@@ -49,7 +52,7 @@ export function NamespacePicker({ namespaces, selected, onChange, allLabel, size
         value={label}
       />
       {open && (
-        <PickerPanel className="absolute top-full left-0 mt-2 w-full z-100 max-h-[240px] overflow-y-auto">
+        <PickerPanel ref={list} style={placed.maxHeight ? { maxHeight: placed.maxHeight } : undefined} className={`absolute ${placed.side === 'up' ? 'bottom-full mb-2' : 'top-full mt-2'} left-0 w-full z-100 max-h-[240px] overflow-y-auto`}>
           <PickerRow
             data-testid={testId ? `${testId}-opt-all` : undefined}
             onClick={() => {

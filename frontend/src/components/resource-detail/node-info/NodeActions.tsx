@@ -2,10 +2,11 @@ import { useId } from 'react'
 import { AlertTriangle, CheckCircle2, Clock } from '@/components/ui/icons'
 import { ActionFailure } from '@/components/ActionFailure'
 import { Callout } from '@/components/ui/Callout'
-import { Dialog, DialogOverlay } from '@/components/ui/Dialog'
+import { Dialog } from '@/components/ui/Dialog'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { ProgressCircle } from '@/components/ui/ProgressCircle'
-import NodeShellTerminal from '@/components/NodeShellTerminal'
+import { useDock } from '@/components/dock/DockContext'
+import { useCluster } from '@/contexts/ClusterContext'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
@@ -14,7 +15,6 @@ import type { useNodeData } from './useNodeData'
 import { Tx } from '../DetailCommon'
 import { useDetailLabel } from '../useDetailLabel'
 import { ActionButton } from '@/components/ui/ActionButton'
-import { DialogSurface } from '@/components/ui/DialogSurface'
 
 type NodeData = ReturnType<typeof useNodeData>
 
@@ -47,18 +47,19 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
     drainPods,
     startDrain,
     drainId,
-    showNodeShell,
-    setShowNodeShell,
     nodeShellSettings,
     isLinuxNode,
   } = data
+  const { currentCluster } = useCluster()
+  const { openTerminal } = useDock()
 
-  // the drain confirmation and the node shell window: which node, not the terminal's output
-  useAIContext(drainDialogOpen || showNodeShell ? {
+  // the drain confirmation: which node (the node shell window tells its own)
+  useAIContext(drainDialogOpen ? {
     source: 'NodeActions',
-    summary: drainDialogOpen ? `drain confirm window — Node ${name}` : `node shell window — Node ${name}`,
-    data: { action: drainDialogOpen ? 'drain' : 'node shell', kind: 'Node', name, error: drainDialogOpen ? drainError || undefined : undefined },
-  } : null, [drainDialogOpen, showNodeShell, name, drainError])
+    part: false,
+    summary: `drain confirm window — Node ${name}`,
+    data: { action: 'drain', kind: 'Node', name, error: drainError || undefined },
+  } : null, [drainDialogOpen, name, drainError])
 
   const showDrainStatus = drainStatus !== 'idle' || !!drainId || !!drainError
   const drainMeta = drainStatus === 'success'
@@ -99,7 +100,10 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
           )}
           {maySeeShell && nodeShellSettings.isEnabled && (
             <ActionButton
-              onClick={() => setShowNodeShell(true)}
+              onClick={() => {
+                // what the settings say now: changing them later leaves the open shell alone. A running drain keeps its drawer.
+                openTerminal(currentCluster, { mode: 'node', node: name, namespace: nodeShellSettings.namespace, image: nodeShellSettings.linuxImage }, { keepDrawer: isDrainMut })
+              }}
               disabled={!isLinuxNode}
               title={isLinuxNode ? undefined : dl('Linux only')}
               size="xsmall"
@@ -165,19 +169,6 @@ export default function NodeActions({ name, tr, data }: NodeActionsProps) {
         {drainError && <div className="mt-4 text-sm text-fg-critical">{drainError}</div>}
       </Dialog>
 
-      {/* Node Shell */}
-      {showNodeShell && (
-        <DialogOverlay onClose={() => setShowNodeShell(false)} label={tr('nodes.shell.windowLabel', 'Node shell {{name}}', { name })}>
-          <DialogSurface className="w-full max-w-5xl h-[80vh] overflow-hidden" onClick={e => e.stopPropagation()}>
-            <NodeShellTerminal
-              nodeName={name}
-              namespace={nodeShellSettings.namespace}
-              image={nodeShellSettings.linuxImage}
-              onClose={() => setShowNodeShell(false)}
-            />
-          </DialogSurface>
-        </DialogOverlay>
-      )}
     </>
   )
 }

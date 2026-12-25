@@ -1,15 +1,60 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { scrollMovesButton } from '@/hooks/menuLayer'
-import { clipOf, LIST_EDGE_GAP } from '../dropdownPick'
+import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
+import { LayerContext, scrollMovesButton } from '@/hooks/menuLayer'
+import { clipOf, LIST_EDGE_GAP, LIST_MIN_HEIGHT, placeList } from '../dropdownPick'
 import { swallowNextClick } from './swallowClick'
 
 const EDGE = 8
 const GAP = 4
 const MAX_HEIGHT = 480
+// less room than this above the Dock, for a box that needs more, and it is drawn over the Dock instead
+const MIN_ROOM = 96
+const OVER_DOCK = 1101
 
 export interface AnchorRect { top: number; bottom: number; left: number; right: number }
 
 export interface Placement { top: number; left: number; maxHeight: number; side: 'top' | 'bottom' }
+
+/** The height a box opened on the page is placed in: down to the Dock's top edge (null: no Dock on the screen), or the
+ * whole window and over the Dock where the anchor is under that edge or neither side of it has room. */
+export function heightAboveDock(anchor: { top: number; bottom: number }, ownHeight: number, windowHeight: number, dockTop: number | null): { height: number; over: boolean } {
+  if (dockTop === null) return { height: windowHeight, over: false }
+  const room = Math.max(dockTop - anchor.bottom - GAP - EDGE, anchor.top - GAP - EDGE)
+  const over = anchor.top >= dockTop || room < Math.min(ownHeight, MIN_ROOM)
+  return { height: over ? windowHeight : dockTop, over }
+}
+
+// the Dock's box as drawn: its Taskbar alone when minimized, no height on a kiosk screen
+function dockTop(): number | null {
+  const box = globalThis.document?.querySelector?.('[data-dock]')?.getBoundingClientRect()
+  return box && box.height > 0 ? box.top : null
+}
+
+/** The room of a list opened under a field, what Select, SuggestInput, NamespacePicker and the popover panels take:
+ * on the page the window down to the Dock's top edge; the whole window in a drawer or a modal (both above the Dock),
+ * with no Dock, and for a field in the Dock or under its edge. dock: a Dock is on the screen, so a list may have to
+ * open another way than down. */
+export function useListRoom(): (field: Element) => { height: number; dock: boolean } {
+  const onPage = useContext(LayerContext) === null
+  return useCallback((field: Element) => {
+    const top = onPage ? dockTop() : null
+    return { height: top !== null && field.getBoundingClientRect().top < top ? top : window.innerHeight, dock: top !== null }
+  }, [onPage])
+}
+
+const DOWN: ReturnType<typeof placeList> = { side: 'down', maxHeight: null }
+
+/** The side and height of an open list kept in its field's flow. auto: the side follows the room even with no Dock;
+ * else it opens downward until a Dock is on the screen. rows: the list is measured again as their number changes. */
+export function useListPlace(open: boolean, box: RefObject<HTMLElement | null>, list: RefObject<HTMLElement | null>, auto: boolean, rows: number, minHeight?: number) {
+  const room = useListRoom()
+  const [placed, setPlaced] = useState(DOWN)
+  useLayoutEffect(() => {
+    if (!open || !box.current || !list.current) return
+    const { height, dock } = room(box.current)
+    setPlaced(auto || dock ? placeList(box.current.getBoundingClientRect(), clipOf(box.current, { height }), list.current.scrollHeight, minHeight) : DOWN)
+  }, [open, box, list, auto, rows, minHeight, room])
+  return placed
+}
 
 /** Below the anchor, above it when there is more room there, kept 8px inside the window. */
 export function placeAnchored(
@@ -64,7 +109,9 @@ export interface AnchoredOptions {
  */
 export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, open, swallow, matchWidth, cap }: AnchoredOptions) {
   const ref = useRef<HTMLDivElement>(null)
-  const [place, setPlace] = useState<Placement | null>(null)
+  const [place, setPlace] = useState<(Placement & { over: boolean }) | null>(null)
+  // a drawer or a modal is above the Dock already
+  const onPage = useContext(LayerContext) === null
   const pressed = useRef(false)
   const left = at && ('x' in at ? at.x : at.left)
   const right = at && ('x' in at ? at.x : at.right)
@@ -82,8 +129,10 @@ export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, 
     const put = () => {
       const wide = anchor.right - anchor.left
       if (matchWidth && wide > el.offsetWidth) el.style.minWidth = `${Math.min(wide, window.innerWidth - 2 * EDGE)}px`
-      const next = placeAnchored(anchor, { width: el.offsetWidth, height: el.scrollHeight }, { width: window.innerWidth, height: window.innerHeight }, align, prefer, gap, cap)
-      setPlace((was) => (was && was.top === next.top && was.left === next.left && was.maxHeight === next.maxHeight && was.side === next.side ? was : next))
+      const own = { width: el.offsetWidth, height: el.scrollHeight }
+      const room = heightAboveDock(anchor, own.height, window.innerHeight, onPage ? dockTop() : null)
+      const next = { ...placeAnchored(anchor, own, { width: window.innerWidth, height: room.height }, align, prefer, gap, cap), over: room.over }
+      setPlace((was) => (was && was.top === next.top && was.left === next.left && was.maxHeight === next.maxHeight && was.side === next.side && was.over === next.over ? was : next))
     }
     put()
     // content that arrives late would otherwise grow a box above its button over that button
@@ -92,7 +141,7 @@ export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, 
     sizes.observe(el)
     for (const child of el.children ?? []) sizes.observe(child)
     return () => sizes.disconnect()
-  }, [open, anchorRef, left, right, top, bottom, align, prefer, gap, matchWidth, cap])
+  }, [open, anchorRef, left, right, top, bottom, align, prefer, gap, matchWidth, cap, onPage])
 
   useEffect(() => {
     if (!open) return
@@ -121,7 +170,7 @@ export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, 
   }, [open, anchorRef, from, onClose, swallow])
 
   const style: CSSProperties = place
-    ? { position: 'fixed', top: place.top, left: place.left, maxHeight: place.maxHeight }
+    ? { position: 'fixed', top: place.top, left: place.left, maxHeight: place.maxHeight, ...(place.over ? { zIndex: OVER_DOCK } : {}) }
     : { position: 'fixed', top: 0, left: 0, visibility: 'hidden' }
   return { ref, style, side: place?.side ?? prefer ?? 'bottom', placed: place !== null, pressed }
 }
@@ -135,10 +184,21 @@ export function popoverClasses(anchor: { top: number; bottom: number; left: numb
 }
 
 export function usePopoverPlace(open: boolean, box: RefObject<HTMLElement | null>, panel: RefObject<HTMLElement | null>): string {
+  const room = useListRoom()
   const [place, setPlace] = useState('top-full mt-1 left-0')
   useLayoutEffect(() => {
     if (!open || !box.current || !panel.current) return
-    setPlace(popoverClasses(box.current.getBoundingClientRect(), clipOf(box.current, { height: window.innerHeight }), { width: panel.current.offsetWidth, height: panel.current.offsetHeight }, window.innerWidth))
-  }, [open, box, panel])
+    const { height, dock } = room(box.current)
+    const anchor = box.current.getBoundingClientRect()
+    const clip = clipOf(box.current, { height })
+    let tall = panel.current.offsetHeight
+    // with a Dock on the screen a panel neither side holds is cut to the larger one and scrolls
+    const most = Math.max(LIST_MIN_HEIGHT, clip.bottom - anchor.bottom - LIST_EDGE_GAP, anchor.top - clip.top - LIST_EDGE_GAP)
+    if (dock && tall > most) {
+      tall = most
+      Object.assign(panel.current.style, { maxHeight: `${most}px`, overflowY: 'auto' })
+    }
+    setPlace(popoverClasses(anchor, clip, { width: panel.current.offsetWidth, height: tall }, window.innerWidth))
+  }, [open, box, panel, room])
   return place
 }

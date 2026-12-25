@@ -3,6 +3,7 @@
 // pods.ts.
 
 import { client, OF_WINDOW } from './client'
+import { toCluster } from './toCluster'
 import type {
   CronJobInfo,
   DaemonSetInfo,
@@ -49,8 +50,8 @@ export const workloadsApi = {
     return data
   },
 
-  deleteDeployment: async (namespace: string, deploymentName: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/deployments/${deploymentName}`)
+  deleteDeployment: async (namespace: string, deploymentName: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/deployments/${deploymentName}`, toCluster(cluster))
   },
 
   // StatefulSets
@@ -73,8 +74,8 @@ export const workloadsApi = {
     return data
   },
 
-  deleteStatefulSet: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/statefulsets/${name}`)
+  deleteStatefulSet: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/statefulsets/${name}`, toCluster(cluster))
   },
 
   // DaemonSets
@@ -97,8 +98,8 @@ export const workloadsApi = {
     return data
   },
 
-  deleteDaemonSet: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/daemonsets/${name}`)
+  deleteDaemonSet: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/daemonsets/${name}`, toCluster(cluster))
   },
 
   // Jobs
@@ -149,16 +150,16 @@ export const workloadsApi = {
     return data
   },
 
-  deleteCronJob: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/cronjobs/${name}`)
+  deleteCronJob: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/cronjobs/${name}`, toCluster(cluster))
   },
 
-  suspendCronJob: async (namespace: string, name: string, suspend: boolean): Promise<void> => {
-    await client.patch(`/cluster/namespaces/${namespace}/cronjobs/${name}/suspend`, { suspend })
+  suspendCronJob: async (namespace: string, name: string, suspend: boolean, cluster?: string): Promise<void> => {
+    await client.patch(`/cluster/namespaces/${namespace}/cronjobs/${name}/suspend`, { suspend }, toCluster(cluster))
   },
 
-  triggerCronJob: async (namespace: string, name: string): Promise<{ job_name: string }> => {
-    const { data } = await client.post(`/cluster/namespaces/${namespace}/cronjobs/${name}/trigger`)
+  triggerCronJob: async (namespace: string, name: string, cluster?: string): Promise<{ job_name: string }> => {
+    const { data } = await client.post(`/cluster/namespaces/${namespace}/cronjobs/${name}/trigger`, undefined, toCluster(cluster))
     return data
   },
 
@@ -187,8 +188,8 @@ export const workloadsApi = {
     return data
   },
 
-  deleteReplicaSet: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/replicasets/${name}`)
+  deleteReplicaSet: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/replicasets/${name}`, toCluster(cluster))
   },
 
   // Workload revisions / rollback (Deployment / DaemonSet / StatefulSet)
@@ -208,9 +209,9 @@ export const workloadsApi = {
     return data
   },
 
-  rollbackWorkload: async (namespace: string, name: string, kind: string, revision: number): Promise<void> => {
+  rollbackWorkload: async (namespace: string, name: string, kind: string, revision: number, cluster?: string): Promise<void> => {
     const plural = kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets'
-    await client.post(`/cluster/namespaces/${namespace}/${plural}/${name}/rollback`, { revision })
+    await client.post(`/cluster/namespaces/${namespace}/${plural}/${name}/rollback`, { revision }, toCluster(cluster))
   },
 
   // The buttons of a Deployment, StatefulSet or DaemonSet (k8s-service workload_actions.go); a DaemonSet has no scale.
@@ -225,8 +226,8 @@ export const workloadsApi = {
     return data
   },
 
-  setWorkloadImage: async (namespace: string, name: string, kind: string, container: string, image: string): Promise<{ container: string; previous: string; image: string; unchanged?: boolean }> => {
-    const { data } = await client.patch(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/image`, { container, image })
+  setWorkloadImage: async (namespace: string, name: string, kind: string, container: string, image: string, cluster?: string): Promise<{ container: string; previous: string; image: string; unchanged?: boolean }> => {
+    const { data } = await client.patch(`/cluster/namespaces/${namespace}/${workloadPlural(kind)}/${name}/image`, { container, image }, toCluster(cluster))
     return data
   },
 
@@ -250,8 +251,8 @@ export const workloadsApi = {
     return data
   },
 
-  deleteHPA: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/hpas/${name}`)
+  deleteHPA: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/hpas/${name}`, toCluster(cluster))
   },
 
   // VPA
@@ -274,8 +275,8 @@ export const workloadsApi = {
     return data
   },
 
-  deleteVPA: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/vpas/${name}`)
+  deleteVPA: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/vpas/${name}`, toCluster(cluster))
   },
 
   // PDB
@@ -298,7 +299,7 @@ export const workloadsApi = {
     return data
   },
 
-  deletePDB: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/pdbs/${name}`)
+  deletePDB: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/pdbs/${name}`, toCluster(cluster))
   },
 }

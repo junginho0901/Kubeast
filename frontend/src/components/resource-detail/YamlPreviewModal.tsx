@@ -45,6 +45,7 @@ export default function YamlPreviewModal({ kind, namespace, name, text, opened, 
   const view = previewView(read)
   useAIContext({
     source: 'YamlPreview',
+    part: false,
     summary: `YAML save preview — ${kind} ${namespace ? `${namespace}/` : ''}${name}`,
     data: previewLayer({ kind, namespace, name, read }),
   }, [kind, namespace, name, read])

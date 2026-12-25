@@ -14,6 +14,7 @@ import { formatBytes } from '@/pages/dashboard/utils'
 import { parseQuantityToBytes } from '@/pages/storage/pvcs/pvcHelpers'
 import { eventsNewestFirst } from '../detailFormat'
 import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
+import { useWindowWrite } from '../useWindowWrite'
 import { nodeEventNamesNode } from '../useDrawerFollowsEvents'
 import { nodeAllocatedView, readyChangedAt } from './nodeAllocated'
 import { changesAllocated } from './nodePodsChange'
@@ -44,7 +45,6 @@ export function useNodeData(name: string) {
   // the drain's nodes still cordoned once it failed or was interrupted (null: not read)
   const [drainCordoned, setDrainCordoned] = useState<string[] | null>(null)
   const [drainPods, setDrainPods] = useState<{ done: number; total: number } | null>(null)
-  const [showNodeShell, setShowNodeShell] = useState(false)
   const [metricsAvailable] = useState(true)
 
   const { data: nodeDescribe, isLoading, isError, error } = useQuery({
@@ -224,16 +224,17 @@ export function useNodeData(name: string) {
     applyEvent: applyNodeEvent,
   })
 
+  const send = useWindowWrite()
   const cordonMut = useMutation({
-    mutationFn: (n: string) => api.cordonNode(n),
+    mutationFn: (n: string) => send((cluster) => api.cordonNode(n, cluster)),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['cluster', 'nodes'] }); await qc.invalidateQueries({ queryKey: ['cluster', 'nodes', 'describe', name] }) },
   })
   const uncordonMut = useMutation({
-    mutationFn: (n: string) => api.uncordonNode(n),
+    mutationFn: (n: string) => send((cluster) => api.uncordonNode(n, cluster)),
     onSuccess: async () => { await qc.invalidateQueries({ queryKey: ['cluster', 'nodes'] }); await qc.invalidateQueries({ queryKey: ['cluster', 'nodes', 'describe', name] }) },
   })
   const drainMut = useMutation({
-    mutationFn: (n: string) => api.drainNode(n),
+    mutationFn: (n: string) => send((cluster) => api.drainNode(n, cluster)),
     onSuccess: (data) => { setDrainId(data.drain_id); setDrainStatus('draining'); setDrainError(null) },
     onError: (err: any) => { setDrainStatus('error'); setDrainError(err?.response?.data?.detail || err?.message || t('common.failed.generic', { defaultValue: 'Failed' })) },
   })
@@ -346,8 +347,6 @@ export function useNodeData(name: string) {
     drainMut,
     isSchedulingMut,
     isDrainMut,
-    showNodeShell,
-    setShowNodeShell,
     nodeShellSettings,
     isLinuxNode,
   }

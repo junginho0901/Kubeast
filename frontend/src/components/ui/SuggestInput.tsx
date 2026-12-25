@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent } from 'react'
+import { useId, useRef, useState, type InputHTMLAttributes, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { isImeKey } from '@/utils/ime'
-import { clipOf, placeList, scrollTopToShow } from '../dropdownPick'
+import { scrollTopToShow } from '../dropdownPick'
+import { useListPlace } from './anchored'
 import { FIELD_SIZE, type FieldSize } from './fieldSize'
 import { SuggestList, SuggestOption } from './SuggestList'
 
@@ -41,11 +42,7 @@ export default function SuggestInput({ value, onChange, suggestions, wrapperClas
   const listed = rows.length > 0
   const at = active < rows.length ? active : -1
 
-  const [placed, setPlaced] = useState<ReturnType<typeof placeList>>({ side: 'down', maxHeight: null })
-  useLayoutEffect(() => {
-    if (!listed || !box.current || !list.current) return
-    setPlaced(placeList(box.current.getBoundingClientRect(), clipOf(box.current, { height: window.innerHeight }), list.current.scrollHeight, SUGGEST_MIN_HEIGHT))
-  }, [listed, rows.length])
+  const placed = useListPlace(listed, box, list, true, rows.length, SUGGEST_MIN_HEIGHT)
 
   const move = (to: number) => {
     setActive(to)

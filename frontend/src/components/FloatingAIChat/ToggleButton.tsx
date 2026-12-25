@@ -37,7 +37,7 @@ export function ToggleButton({ onClick, visible, docked, buttonRef, scrollHidden
       title={t('floatingChat.openTitle', { shortcut: shortcut.label, defaultValue: 'Open AI Chat ({{shortcut}})' })}
       icon={<MessageSquare className="h-5 w-5" />}
       data-testid="floating-chat-toggle"
-      className={`fixed bottom-6 right-6 z-1300 h-[3rem] w-[3rem] transition-all duration-200 ease-out motion-reduce:transition-none ${
+      className={`fixed bottom-[calc(var(--spacing)*6+var(--app-dock-h,0px))] right-6 z-1300 h-[3rem] w-[3rem] transition-all duration-200 ease-out motion-reduce:transition-none ${
         docked ? 'min-[1348px]:right-[756px]' : ''
       } ${
         visible

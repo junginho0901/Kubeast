@@ -341,6 +341,69 @@ describe('the live tail', () => {
     expect(one('logs-tail').textContent).toContain('Not followed')
   })
 
+  const source = () => FakeSource.made[FakeSource.made.length - 1]
+  const emit = (data: string, at: string) => source().onmessage?.({ data, lastEventId: `2026-12-26T00:00:${at}Z#0` })
+  const fire = (name: string, data?: string) => source().listeners.get(name)?.[0]({ data })
+  const times = (text: string) => (one('logs-tail').textContent ?? '').split(text).length - 1
+  const follow = async () => {
+    await show([mk(1, 'a')], { kind: 'logs' }, { cluster: 'c-1' })
+    await call(one('logs-tail-open'), 'onClick')
+  }
+
+  it('closes a log that ended instead of letting the browser open it again, and goes on under its lines on a press', async () => {
+    await follow()
+    await act(async () => { emit('last words', '01'); fire('finish', '{"reason":"ended"}') })
+    expect(source().closed).toBe(true)
+    expect(FakeSource.made).toHaveLength(1)
+    expect(one('logs-tail').textContent).toContain('The log ended')
+    await call(one('logs-tail-again'), 'onClick')
+    expect(FakeSource.made).toHaveLength(2)
+    expect(source().url).toMatch(/^\/api\/v1\/cluster\/namespaces\/apps\/pods\/web-1\/logs\/stream\?container=main&tail_lines=500&since_seconds=3[01]&cluster=c-1$/)
+    // the last line comes again: nothing lies between it and the next
+    await act(async () => { emit('last words', '01'); emit('next run', '02') })
+    expect(times('last words')).toBe(1)
+    expect(times('next run')).toBe(1)
+    expect(one('logs-tail').textContent).not.toContain('may be missing')
+  })
+
+  it('says that lines may be missing when the new stream sends none of those shown', async () => {
+    await follow()
+    await act(async () => { emit('last words', '01'); fire('finish', '{"reason":"ended"}') })
+    await call(one('logs-tail-again'), 'onClick')
+    expect(one('logs-tail').textContent).not.toContain('may be missing')
+    await act(async () => { emit('far later', '40'); emit('and on', '41') })
+    expect(times('may be missing')).toBe(1)
+    const text = one('logs-tail').textContent ?? ''
+    expect(text.indexOf('last words')).toBeLessThan(text.indexOf('may be missing'))
+    expect(text.indexOf('may be missing')).toBeLessThan(text.indexOf('far later'))
+  })
+
+  it.each(['line_too_long', 'not_read'])('gives the server\'s reason, not that the run is over, on %s', async (reason) => {
+    await follow()
+    await act(async () => { fire('error', 'a line is longer than 1 MiB; the log stops there'); fire('finish', `{"reason":"${reason}"}`) })
+    expect(one('logs-tail').textContent).toContain('1 MiB')
+    expect(one('logs-tail').textContent).not.toContain('The log ended')
+  })
+
+  it('drops what an earlier connection failed on once the next one opens and sends lines', async () => {
+    await follow()
+    await act(async () => { source().onopen?.(); fire('error', 'the API server did not answer') })
+    expect(one('logs-tail').textContent).toContain('did not answer')
+    await act(async () => { source().onopen?.(); emit('back again', '05') })
+    expect(one('logs-tail').textContent).not.toContain('did not answer')
+  })
+
+  it('offers following again when the stream is closed for good or refused at the cap', async () => {
+    await follow()
+    await act(async () => { fire('error') })
+    expect(all('logs-tail-again')).toHaveLength(0)
+    source().readyState = FakeSource.CLOSED
+    await act(async () => { fire('error') })
+    await call(one('logs-tail-again'), 'onClick')
+    await act(async () => { fire('stream-limit', 'account') })
+    expect(all('logs-tail-again')).toHaveLength(1)
+  })
+
   it('offers following in the toolbar only where the lines are of one pod', async () => {
     await show([mk(1, 'a'), mk(2, 'b', { pod: 'web-2' })])
     expect(all('logs-tail-open')).toHaveLength(0)

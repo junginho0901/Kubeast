@@ -62,6 +62,7 @@ export default function WorkloadDialogs({
   const action = triggerDialogOpen ? 'run now' : rollbackDialogOpen ? 'rollback' : null
   useAIContext(action ? {
     source: 'WorkloadDialogs',
+    part: false,
     summary: `${action === 'rollback' ? 'rollback' : 'run now'} confirm window — ${target}`,
     data: { action, target, selected_revision: action === 'rollback' ? selectedRevision : undefined },
   } : null, [action, target, selectedRevision])

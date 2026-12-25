@@ -218,7 +218,7 @@ describe('the drawer\'s keys', () => {
   it('is the listener the drawer adds on window while it is open, bubbling', () => {
     expect(drawerSrc).toContain('const onKeyDown = drawerKeydown(() => panelRef.current, isTopModal, () => handleCloseRef.current(), document)')
     expect(drawerSrc).toContain("window.addEventListener('keydown', onKeyDown)\n")
-    expect(drawerSrc).toContain('useModalStackEntry(!!target)')
+    expect(drawerSrc).toContain('useModalStackEntry(!!target && !dockWindow)')
   })
 })
 

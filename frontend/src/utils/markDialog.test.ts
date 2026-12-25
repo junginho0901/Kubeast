@@ -38,14 +38,11 @@ describe('a window straight in ModalOverlay is a dialog named by its heading', (
     expect(r.attrs.role).toBeUndefined()
     expect(readFileSync(join(__dirname, '../components/ui/DialogOverlay.tsx'), 'utf8')).toContain('if (el) markDialog(el, labelAtOpen.current)')
   })
-  it('names a window with no heading by the label it is given, and the exec and node shell windows give one', () => {
+  it('names a window with no heading by the label it is given', () => {
     const r = root({})
     markDialog(r as never, 'Exec web-1')
     expect(r.attrs.role).toBe('dialog')
     expect(r.attrs['aria-label']).toBe('Exec web-1')
     expect(r.attrs['aria-labelledby']).toBeUndefined()
-    const src = (p: string) => readFileSync(join(__dirname, '..', p), 'utf8')
-    expect(src('components/resource-detail/pod-terminal/PodTerminals.tsx')).toContain("label={tr('pod.exec.windowLabel'")
-    expect(src('components/resource-detail/node-info/NodeActions.tsx')).toContain("label={tr('nodes.shell.windowLabel'")
   })
 })

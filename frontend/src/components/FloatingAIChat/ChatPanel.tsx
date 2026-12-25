@@ -330,7 +330,7 @@ export function ChatPanel({
       data-testid="floating-chat-panel"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`flex h-[min(70vh,640px)] flex-col overflow-hidden shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none origin-bottom-right focus:outline-hidden ${
+      className={`flex h-[min(70vh,640px,calc(100dvh-var(--app-dock-h,0px)-3rem))] flex-col overflow-hidden shadow-xl transition-all duration-200 ease-out motion-reduce:transition-none origin-bottom-right focus:outline-hidden ${
         docked ? 'min-[1348px]:right-[756px] min-[1348px]:w-[min(440px,calc(100vw-1028px))]' : ''
       } ${
         visible

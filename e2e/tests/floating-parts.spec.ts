@@ -1,15 +1,19 @@
-import { readFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { GROUND, lowContrast, MODES, settled } from './contrast'
-import { bearer, login, stamp } from './dashboards-ui-support'
+import { bearer, createDashboard, dashboardOf, login, prom, removeDashboard, stamp } from './dashboards-ui-support'
+import { runKind } from './kind-names'
+import { skipUnlessKit } from './kit-flag'
 import { turnToRow } from './list-pages'
 
 // The console's floating parts by keyboard, each on a screen that draws one (frontend/src/components/ui): a window
 // (Dialog), a question (AlertDialog), a menu (Menu), a message (Snackbar) and the icon rail's panel (SideNavigation), and
 // how they come with reduced motion. narrow-sidebar.spec.ts holds the menu window under 768 px and the fold by a person.
-// Nothing changes on a cluster: Run now is answered in the browser, and the role a question asks about is the run's own.
+// The lists with the Dock open run their own pod (image busybox:1.37 on the kind node), removed after. Else nothing changes on a cluster: Run now is answered in the browser, and the role a question asks about is the run's own.
 
 const EN = JSON.parse(readFileSync(join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 const focusInside = (box: Locator) => box.evaluate((el) => el.contains(document.activeElement))
@@ -190,6 +194,104 @@ test.describe('a list opened in a window', () => {
     await expect(page.getByRole('menu')).toHaveCount(0)
     expect(await height(), 'closed again').toBe(closed)
   })
+})
+
+// The open Dock covers the foot of the page: an open list keeps above it, and its last row is reached by the keys
+test.describe('a list with the Dock open', () => {
+  const NS = `e2e-floating-${stamp()}`
+  const SIZES = [{ width: 390, height: 844 }, { width: 1280, height: 720 }]
+  let admin = ''
+  let dashboard = ''
+  let kubectl = (_args: string) => ''
+
+  test.beforeAll(async ({ request }) => {
+    test.setTimeout(180_000)
+    const file = join(mkdtempSync(join(tmpdir(), 'e2e-floating-')), 'kubeconfig')
+    writeFileSync(file, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+    kubectl = (args) => execSync(`kubectl --kubeconfig ${file} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kubectl(`create namespace ${NS}`)
+    kubectl(`-n ${NS} run shell --image=busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never --command -- sleep 3600`)
+    kubectl(`-n ${NS} wait --for=condition=Ready pod/shell --timeout=120s`)
+    admin = await login(request)
+    const features = await (await request.get('/api/v1/cluster/features?cluster=self', { headers: bearer(admin) })).json()
+    if (!features.modules?.enabled?.includes('dashboards')) return
+    const spec = { time: { from: 'now-1h', to: 'now' }, panels: { up: { kind: 'timeseries', title: 'Up', queries: [prom('A', 'up')] } }, layout: { items: [{ panel: 'up', x: 0, y: 0, w: 24, h: 8 }] } }
+    const made = dashboardOf(`${NS}-d`, `E2E ${NS}`, spec)
+    dashboard = (await createDashboard(request, admin, { ...made, metadata: { ...made.metadata, scope: { cluster: 'self' } } })).id
+  })
+
+  test.afterAll(async ({ request }) => {
+    if (dashboard) await removeDashboard(request, admin, dashboard)
+    kubectl(`delete namespace ${NS} --ignore-not-found --wait=false`)
+  })
+
+  // a shell in the Dock, then another page without a reload, which would close it
+  async function withDock(page: Page, to: string) {
+    await page.goto(`/workloads/pods?cluster=self&namespace=${NS}&detail=${encodeURIComponent(`Pod/${NS}/shell`)}`)
+    await page.getByTitle(EN.pods.exec.openExec).first().click({ timeout: 30_000 })
+    await expect(page.locator('[data-dock-window]:not([hidden])')).toHaveCount(1)
+    await page.evaluate((url) => {
+      window.history.pushState({}, '', url)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }, to)
+  }
+
+  // as it opened: focusing a row may scroll the page and bring a list that hung behind the Dock back into sight
+  // The px between the list's end and the Dock: below 0, the Dock covers it
+  async function roomAboveDock(page: Page, list: Locator) {
+    const top = (await page.locator('[data-dock]').boundingBox())!.y
+    const box = (await list.boundingBox())!
+    expect(box.y, 'the list starts on the screen').toBeGreaterThanOrEqual(0)
+    return top - box.y - box.height
+  }
+
+  // End walks to the last row: nothing lies over it
+  async function lastRowIsReached(rows: Locator) {
+    const last = rows.last()
+    await expect.poll(() => last.evaluate((el) => {
+      const r = el.getBoundingClientRect()
+      return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+    }), { message: 'the focused last row is in sight' }).toBe(true)
+  }
+
+  for (const size of SIZES) {
+    test(`the time zone of a dashboard at ${size.width}×${size.height}`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize(size)
+      await withDock(page, `/dashboards/${dashboard || 'none'}?cluster=self`)
+      skipUnlessKit('E2E_DASHBOARDS', dashboard ? '' : 'the dashboards module is off for self')
+      await page.getByTestId('dashboard-time-range').click()
+      // on a narrow screen the popover is a sheet from the foot, which the Dock covers unless it stands on it
+      const popover = page.getByTestId('dashboard-time-popover')
+      await expect(popover).toBeVisible()
+      await settled(page)
+      expect(await roomAboveDock(page, popover), 'the panel ends above the Dock').toBeGreaterThanOrEqual(0)
+      const zone = page.getByTestId('dashboard-time-zone')
+      await zone.focus()
+      await page.keyboard.press('Enter')
+      const list = page.getByTestId('dashboard-time-popover').getByRole('listbox')
+      await expect(list).toBeVisible()
+      await page.keyboard.press('End')
+      await expect(list.getByRole('option').last()).toBeFocused()
+      expect(await roomAboveDock(page, list), 'the list ends above the Dock').toBeGreaterThanOrEqual(0)
+      await lastRowIsReached(list.getByRole('option'))
+    })
+
+    test(`the namespaces of a list screen at ${size.width}×${size.height}`, async ({ page }) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize(size)
+      await withDock(page, '/configuration/configmaps?cluster=self')
+      const button = page.getByRole('button', { name: EN.configMapsPage.allNamespaces }).first()
+      await button.click({ timeout: 30_000 })
+      const list = page.locator('.picker-panel')
+      await expect(list).toBeVisible()
+      await expect(list.locator('button.menu-item', { hasText: NS })).toBeAttached()
+      expect(await roomAboveDock(page, list), 'the list ends above the Dock').toBeGreaterThanOrEqual(0)
+      await list.locator('button.menu-item').last().focus()
+      expect(await roomAboveDock(page, list), 'the list still ends above the Dock').toBeGreaterThanOrEqual(0)
+      await lastRowIsReached(list.locator('button.menu-item'))
+    })
+  }
 })
 
 test.describe('a message', () => {

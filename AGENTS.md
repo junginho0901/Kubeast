@@ -132,6 +132,11 @@ _, _ = h.auditStore.Write(r.Context(), rec)
 - 여러 사람에게 같은 바이트를 보내는 답(노드 목록 · 노드 칸 답은 묶였든 아니든, Pods 화면 · 노드 지도 답, `handler.Shared` · `handler.SharedList`가 기다린 사람에게 주는 답)은 `writeShared`로 쓴다(`internal/handler/shared_write.go`). 256 KiB를 넘는 본문은 64 KiB씩, 자리 16개 중 하나를 쥐고 쓰고, 한 덩어리가 100 ms를 넘게 걸린 느린 읽는 이는 그 덩어리 뒤에 자리를 내놓고, 자리를 기다린 시간이 본문마다 합쳐 1초에 닿으면 남은 것을 자리 없이 쓴다(읽지 않는 이가 자리를 쥐어도 멈추지 않게, `kubeast_shared_writes_without_place_total`이 센다). 자리를 받을 때마다 기다린 시간은 그만둔 받기도 `kubeast_shared_write_place_wait_seconds`(`places="big_write"`)에 남는다. 첫 덩어리를 쓴 뒤 다음 차례를 기다리다 요청이 떠나면 연결을 끊는다(`http.ErrAbortHandler`) — 잘린 본문이 다 받은 것처럼 끝나지 않게. 초마다 다시 만드는 노드 목록을 기다리던 사람들이 한꺼번에 쓰면 소켓마다 커널이 한 벌씩 쥐기 때문이다. 같은 바이트를 여럿에게 보내는 새 답도 이 함수로 쓴다.
 - 노드 목록(`nodeSummaries`)은 바뀜과 초마다 저장소를 읽되, 저장된 노드가 바뀌었거나 나이 칸이 다르게 읽히는 행만 다시 만들고(행마다 JSON을 둔다, `nodeListRowsOf`) 모든 행이 그대로면 목록과 JSON을 그대로 준다. 바이트는 전체를 다시 만든 것과 같다(`TestTheNodeListIsWhatTheWholeBuildMade`). 행에서 시계를 따라 바뀌는 칸은 나이 하나다 — 시계를 읽는 칸을 새로 넣으면 `nodeListRowsOf`의 나이 비교 옆에 넣고 `TestTheNodeRowMovesWithTheClockOnlyInItsAge`의 칸 목록을 고친다.
 
+## 화면: Dock
+
+- 터미널(exec · attach · debug · 노드 셸)은 Dock(`frontend/src/components/dock`)에서 열린다. Dock은 클러스터가 바뀌면 다시 올리는 상자(`key={currentCluster}`) 밖에 있어 셸이 남는다. 로그 보기가 Pin to Dock한 로그와 상세 드로어가 Pin한 객체도 여기 창이 되며, 보이는 동안에만 그려져 읽는다. 상세 창은 드로어 부품을 `DockWindowContext` 아래에 그린 것이다(쓰기는 창의 클러스터). `components/dock`은 모듈을 가져오지 않으므로 레이아웃이 `DockDetail`을 넘긴다.
+- 그 밖에 사는 부품은 `getCurrentClusterID()`를 읽지 않고, 창을 연 클러스터를 prop으로 받는다. 창 안의 쓰기는 `useWindowWrite`(`components/resource-detail`)로 그 클러스터를 댄다. `DockProvider`만 열기 요청의 클러스터가 지금 고른 것과 다른지 거절하려고 읽는다.
+
 ## 빌드 / 배포
 
 - **빌드/배포는 항상 `scripts/rebuild-kind.sh` 를 통해 수행**한다. 직접 docker/kubectl 명령을 돌리지 않는다.

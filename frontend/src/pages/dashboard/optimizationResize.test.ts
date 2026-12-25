@@ -26,7 +26,7 @@ describe('Optimization resize', () => {
   it('a row without an apiVersion (an older server) posts the body as before', async () => {
     const post = vi.spyOn(client, 'post').mockResolvedValue({ data: {} })
     await api.resizeOptimization('shop', optimizationResizeRequest(row({ cpu_recommend_m: undefined })))
-    expect(post.mock.calls).toEqual([['/cluster/namespaces/shop/optimization/resize', { kind: 'StatefulSet', name: 'web', container: 'app', cpu_request_m: undefined, mem_request_bytes: 100 << 20, api_version: undefined }]])
+    expect(post.mock.calls).toEqual([['/cluster/namespaces/shop/optimization/resize', { kind: 'StatefulSet', name: 'web', container: 'app', cpu_request_m: undefined, mem_request_bytes: 100 << 20, api_version: undefined }, undefined]]) // no cluster named: the console's own
     expect(JSON.parse(JSON.stringify(post.mock.calls[0][1]))).toEqual({ kind: 'StatefulSet', name: 'web', container: 'app', mem_request_bytes: 100 << 20 })
   })
 

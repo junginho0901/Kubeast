@@ -6,6 +6,9 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, a?: 
 vi.mock('@/hooks/useLogFilesAvailable', () => ({ useLogFilesAvailable: () => false }))
 vi.mock('@/hooks/useLogSearchAvailable', () => ({ useLogSearchAvailable: () => false }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
+const dock = vi.hoisted(() => ({ openLogs: vi.fn(() => true) }))
+vi.mock('@/components/dock/DockContext', () => ({ useDock: () => dock }))
+vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 
 import PodLogView from '@/components/logs/PodLogView'
 import PodLogsSection from './PodLogsSection'
@@ -37,6 +40,16 @@ describe('the Pod drawer split into its logs and terminal parts', () => {
     expect(views).toHaveLength(1)
     expect(views[0].props).toMatchObject({ namespace: 'shop', pod: 'web-0', container: 'app', manual: true, defaultMode: 'once', onRead })
     expect(elementsOf(tree, (p) => p['data-diagnosis-target'] === 'logs')).toHaveLength(1)
+  })
+
+  it('pins the log to a Dock window of the cluster on screen', () => {
+    const settings = { mode: 'once' }
+    const pin = (tree: unknown) => (logViews(tree)[0].props.onPin as (s: unknown) => void)(settings)
+    pin(fakeRender(() => PodLogsSection({ name: 'web-0', namespace: 'shop', containerNames: ['app'] })))
+    expect(dock.openLogs).toHaveBeenLastCalledWith('c1', { namespace: 'shop', pod: 'web-0', container: 'app' }, settings)
+    fakeUnmount()
+    pin(fakeRender(() => WorkloadLogsSection({ kind: 'Deployment', namespace: 'shop', name: 'web', containerNames: ['app'] })))
+    expect(dock.openLogs).toHaveBeenLastCalledWith('c1', { namespace: 'shop', workload: { kind: 'Deployment', name: 'web' }, container: 'app' }, settings)
   })
 
   it('draws a workload drawer logs as one log view of the workload\'s pods that follows, and nothing for a kind that has no logs of its own', () => {

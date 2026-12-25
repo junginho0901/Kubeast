@@ -4,6 +4,7 @@
 // API group, not the legacy Ingress / Service surface in network.ts.
 
 import { client } from './client'
+import { toCluster } from './toCluster'
 import type {
   BackendTLSPolicyInfo,
   GatewayPoliciesResponse,
@@ -35,8 +36,8 @@ export const gatewayApi = {
     return data
   },
 
-  deleteGateway: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/gateways/${name}`)
+  deleteGateway: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/gateways/${name}`, toCluster(cluster))
   },
 
   // GatewayClasses
@@ -52,8 +53,8 @@ export const gatewayApi = {
     return data
   },
 
-  deleteGatewayClass: async (name: string): Promise<void> => {
-    await client.delete(`/cluster/gatewayclasses/${name}`)
+  deleteGatewayClass: async (name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/gatewayclasses/${name}`, toCluster(cluster))
   },
 
   // HTTPRoutes
@@ -76,8 +77,8 @@ export const gatewayApi = {
     return data
   },
 
-  deleteHTTPRoute: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/httproutes/${name}`)
+  deleteHTTPRoute: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/httproutes/${name}`, toCluster(cluster))
   },
 
   // GRPCRoutes
@@ -100,8 +101,8 @@ export const gatewayApi = {
     return data
   },
 
-  deleteGRPCRoute: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/grpcroutes/${name}`)
+  deleteGRPCRoute: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/grpcroutes/${name}`, toCluster(cluster))
   },
 
   // ReferenceGrants
@@ -124,8 +125,8 @@ export const gatewayApi = {
     return data
   },
 
-  deleteReferenceGrant: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/referencegrants/${name}`)
+  deleteReferenceGrant: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/referencegrants/${name}`, toCluster(cluster))
   },
 
   // BackendTLSPolicies
@@ -148,8 +149,8 @@ export const gatewayApi = {
     return data
   },
 
-  deleteBackendTLSPolicy: async (namespace: string, name: string): Promise<void> => {
-    await client.delete(`/cluster/namespaces/${namespace}/backendtlspolicies/${name}`)
+  deleteBackendTLSPolicy: async (namespace: string, name: string, cluster?: string): Promise<void> => {
+    await client.delete(`/cluster/namespaces/${namespace}/backendtlspolicies/${name}`, toCluster(cluster))
   },
 
   // Policies of every implementation (label-discovered CRDs + Envoy Gateway /

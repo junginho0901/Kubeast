@@ -207,7 +207,7 @@ test.describe('terminals and followed logs past an account\'s cap', () => {
     await page.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=${NS}&detail=${encodeURIComponent(`Pod/${NS}/${POD}`)}`)
     const drawer = page.locator(DRAWER).last()
     await drawer.getByTitle(tr('pods.exec.openExec')).first().click({ timeout: 20_000 })
-    const rows = page.locator('.xterm-rows').last()
+    const rows = page.getByTestId('dock-panel').locator('.xterm-rows').last() // the drawer closes, the Dock holds it
     await expect.poll(async () => squash((await rows.textContent()) || ''), { timeout: 20_000 }).toContain(squash(tr('serverShutdown.terminalLimit')))
     const reconnect = page.getByRole('button', { name: tr('serverShutdown.reconnect'), exact: true })
     await expect(reconnect).toHaveCount(1)

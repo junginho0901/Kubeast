@@ -71,7 +71,7 @@ describe('the layers of every screen', () => {
     'InvestigationModal', 'ResourceDetailDrawer', 'DeleteConfirm', 'ResourceYamlCreateDialog', 'ConfirmDialog', 'NetworkPolicyCheckModal',
     'DetailUnreadable', 'PodInfo', 'NamespaceInfo', 'WorkloadInfo', 'NodeInfo', 'WorkloadDialogs', 'ContainerResizeModal', 'NodeActions',
     'WorkloadActionDialog', 'HygieneSignoffWindow', 'NamespaceCreateDialog', 'OptimizationModal', 'StorageModal', 'ResourceModal', 'IssuesModal',
-    'BulkActionDialog', 'GoToWindow', 'YamlPreview', 'PodAttach', 'PodDebug', 'PodDeleteModal', 'PodDetailModal', 'HelmRevisionDetail', 'HelmUpgradePreview', 'HelmUninstallModal', 'HelmTestResult', 'HelmRollbackModal',
+    'BulkActionDialog', 'GoToWindow', 'YamlPreview', 'PodDeleteModal', 'PodDetailModal', 'HelmRevisionDetail', 'HelmUpgradePreview', 'HelmUninstallModal', 'HelmTestResult', 'HelmRollbackModal',
     'access-review-role-permissions', // a dialog of an admin screen, which the chat never reads (privateScreens)
   ])
   const files = () => srcSources().filter((f) => /AIContextInput|useAIContext|useNoticeLayer/.test(f.text))
