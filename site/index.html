@@ -26,8 +26,9 @@
     }
     root.lang = lang === 'ko' ? 'ko' : 'en'
     // The demo's address (interactions.js builds it here too): the frame's data-src, ?phone=1 for the narrow layout, and
-    // the screen and the language in the hash. The frame gets it as soon as the parser has made it, on its first screen
-    // (interactions.js routes.chat), so the demo loads beside the page's own files, under a picture of that screen.
+    // the screen and the language in the hash. The frame gets it, on its first screen (interactions.js routes.chat), when
+    // the reader has left the first screen and rests from scrolling (starting the demo stops the page's drawing for a
+    // moment), or at once when the reader comes near it; a picture of that screen stands over the frame until the demo has drawn.
     var demo = window.KubeastDemo = {
       drawn: false,
       phone: function () { return matchMedia('(max-width: 760px)').matches },
@@ -56,11 +57,22 @@
       var snapshot = document.getElementById('demo-snapshot'), frame = document.getElementById('product-demo')
       if (!frame) return
       observer.disconnect()
-      var phone = demo.phone()
-      if (snapshot) demo.picture(snapshot, phone)
+      if (snapshot) demo.picture(snapshot, demo.phone())
       frame.style.visibility = 'hidden'
-      // Chrome ignores a src set here while the page is being parsed, so it is set in a task of its own.
-      setTimeout(function () { if (!frame.getAttribute('src')) frame.src = demo.address(frame, phone, '/ai-chat') })
+      var rest = 0
+      var near = new IntersectionObserver(function (entries) { if (entries[entries.length - 1].isIntersecting) start() }, { rootMargin: '100% 0px' })
+      function start() {
+        clearTimeout(rest)
+        near.disconnect()
+        removeEventListener('scroll', wait)
+        if (!frame.getAttribute('src')) frame.src = demo.address(frame, demo.phone(), '/ai-chat')
+      }
+      function wait() {
+        clearTimeout(rest)
+        if (scrollY > innerHeight) rest = setTimeout(start, 700)
+      }
+      near.observe(frame)
+      addEventListener('scroll', wait, { passive: true })
     }).observe(root, { childList: true, subtree: true })
   })()
 </script>
@@ -69,6 +81,8 @@
 <link rel="stylesheet" href="refinement.css">
 <link rel="stylesheet" href="panels.css">
 <link rel="stylesheet" href="integrations.css">
+<link rel="stylesheet" href="tale.css">
+<noscript><style>.tale,.tale-stage,.tale .hero{position:static;height:auto;margin:0 auto!important}.tale-words,.tale-more,.tale-foot,.tale-win{display:none}</style></noscript>
 </head>
 <body>
 <a class="skip-link" href="#try"><span lang="ko">체험 영역으로 이동</span><span lang="en">Skip to the interactive demo</span></a>
@@ -88,9 +102,11 @@
 </header>
 
 <main>
+  <!-- The story: the scroll moves one drawn console window through eleven scenes (tale.js, tale.css). Names and numbers are made up. -->
+  <div class="tale" id="tale"><div class="tale-stage">
   <section class="hero" id="hero">
     <div class="hero-text">
-      <p class="eyebrow"><span class="dot"></span><span lang="en">Open source · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.8.5">v0.8.5</a> · <a href="https://github.com/junginho0901/Kubeast/security/advisories/GHSA-xqmg-x5wc-gv3x">Security advisory</a></span><span lang="ko">오픈소스 · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.8.5">v0.8.5</a> · <a href="https://github.com/junginho0901/Kubeast/security/advisories/GHSA-xqmg-x5wc-gv3x">보안 공지</a></span></p>
+      <p class="eyebrow"><span class="dot"></span><span lang="en">Open source · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.9.0">v0.9.0</a> · <a href="https://github.com/junginho0901/Kubeast/security/advisories/GHSA-xqmg-x5wc-gv3x">Security advisory</a></span><span lang="ko">오픈소스 · MIT · <a href="https://github.com/junginho0901/Kubeast/releases/tag/v0.9.0">v0.9.0</a> · <a href="https://github.com/junginho0901/Kubeast/security/advisories/GHSA-xqmg-x5wc-gv3x">보안 공지</a></span></p>
       <h1 id="hero-title">
         <span lang="en">The Kubernetes<span class="tm">®</span> console with an AI that <em>reads your clusters</em></span>
         <span lang="ko"><em>클러스터를 읽는 AI</em>,<br>Kubernetes<span class="tm">®</span><br>콘솔 안에.</span>
@@ -102,18 +118,36 @@
         <a class="btn btn-ghost" href="#features"><span lang="en">See it work</span><span lang="ko">영상으로 보기</span></a>
       </div>
       <div class="snippet">
-        <code>helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5</code>
-        <button type="button" class="copy" data-copy="helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 --namespace kubeast --create-namespace" aria-label="Copy"><span lang="en">Copy</span><span lang="ko">복사</span></button>
+        <code>helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0</code>
+        <button type="button" class="copy" data-copy="helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 --namespace kubeast --create-namespace" aria-label="Copy"><span lang="en">Copy</span><span lang="ko">복사</span></button>
       </div>
     </div>
     <div class="hero-art" id="particles" role="img" aria-label="Kubeast particle logo"></div>
   </section>
+  <ol class="tale-words">
+    <li><b><span lang="ko"><span class="nb">클러스터가</span> <span class="nb">몇 개든</span> <span class="nb">한 화면에서</span></span><span lang="en">Every cluster in one console</span></b><p><span lang="ko">개발도 운영도, 서울도 도쿄도.</span><span lang="en">Dev or prod, Seoul or Tokyo.</span></p></li>
+    <li><b><span lang="ko">어디가 문제인지 먼저</span><span lang="en">What is wrong comes first</span></b><p><span lang="ko">이슈부터 보고 시작하세요.</span><span lang="en">Start from the issue.</span></p></li>
+    <li><b><span lang="ko">보던 화면에서 묻기</span><span lang="en">Ask from the screen you are on</span></b><p><span lang="ko">왜 그런지, 바로.</span><span lang="en">Get to the why, right there.</span></p></li>
+    <li><b><span lang="ko">비밀번호는 AI에게도 비밀</span><span lang="en">Secrets stay out of the AI</span></b><p><span lang="ko">가린 채로 읽습니다.</span><span lang="en">It only ever reads them masked.</span></p></li>
+    <li><b><span lang="ko">무엇이 바뀌었는지 시간순으로</span><span lang="en">What changed, in order</span></b><p><span lang="ko">장애는 대개 변경 뒤에 옵니다.</span><span lang="en">Most incidents follow a change.</span></p></li>
+    <li><b><span lang="ko">지표로 한 번 더 확인</span><span lang="en">Check it against the metrics</span></b><p><span lang="ko">그래프를 말로 읽어 줍니다.</span><span lang="en">The graph, in plain words.</span></p><small><a lang="ko" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/ko/upgrade-0.9.0.md#2-모듈-켜기">Dashboards: 선택 기능 · 기본 꺼짐 · alpha</a><a lang="en" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/upgrade-0.9.0.md#2-turning-the-module-on">Dashboards: optional · off by default · alpha</a></small></li>
+    <li><b><span lang="ko">승인해야 바뀝니다</span><span lang="en">Nothing changes until you approve</span></b><p><span lang="ko">마지막 결정은 사람이 합니다.</span><span lang="en">The last call is yours.</span></p></li>
+    <li><b><span lang="ko">회복까지 확인</span><span lang="en">See it recover</span></b><p><span lang="ko">24개 모두, 다시 준비됨.</span><span lang="en">All 24 pods, ready again.</span></p></li>
+    <li><b><span lang="ko">말로 대시보드 만들기</span><span lang="en">Describe it, get a dashboard draft</span></b><p><span lang="ko">질의를 몰라도 됩니다.</span><span lang="en">No query language needed.</span></p><small><a lang="ko" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/ko/upgrade-0.9.0.md#2-모듈-켜기">Dashboards: 선택 기능 · 기본 꺼짐 · alpha</a><a lang="en" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/upgrade-0.9.0.md#2-turning-the-module-on">Dashboards: optional · off by default · alpha</a></small></li>
+    <li><b><span lang="ko">누가 무엇을 했는지 기록으로</span><span lang="en">A record of who did what</span></b><p><span lang="ko">AI가 한 일까지 남습니다.</span><span lang="en">The AI’s part included.</span></p></li>
+    <li><b><span lang="ko">다음 알림은 AI가 먼저</span><span lang="en">Next time, the AI looks first</span></b><p><span lang="ko">열어 보면 조사가 끝나 있습니다.</span><span lang="en">Open the alert. The report is there.</span></p><small><span lang="ko">선택 기능 · 기본 꺼짐</span><span lang="en">Optional · off by default</span></small></li>
+  </ol>
+  <div class="tale-more"><b><span lang="ko">나머지도 이 안에</span><span lang="en">And the rest, in the same place</span></b><ul><li><span lang="ko">브라우저 터미널</span><span lang="en">Terminal in the browser</span></li><li><span lang="ko">실시간 로그</span><span lang="en">Live logs</span></li><li><span lang="ko">Helm 롤백</span><span lang="en">Helm rollback</span></li><li><span lang="ko">비용</span><span lang="en">Cost</span></li><li>Resource Graph</li><li>GPU</li><li><span lang="ko">임시 권한</span><span lang="en">Temporary access</span></li><li><span lang="ko">세션 녹화</span><span lang="en">Session recording</span></li><li>Policy Reports</li><li>Argo CD · Flux</li><li>MCP</li><li>SSO</li></ul></div>
+  <div class="tale-foot"><div class="tale-ticks"></div><a href="#try"><span lang="ko">건너뛰고 직접 체험</span><span lang="en">Skip to the demo</span></a></div>
+  <div class="tale-win" aria-hidden="true"></div>
+  </div></div>
+  <p class="tale-end"><span lang="ko">이제 직접 눌러 보세요</span><span lang="en">Now try it yourself</span></p>
 
 <section class="try-section" id="try" aria-label="Kubeast demo">
   <div class="demo-shell" id="demo-shell">
-    <div class="demo-toolbar"><div class="demo-label"><img src="icon.svg" alt="" width="24" height="24"><b>Kubeast</b></div><div class="demo-controls" id="demo-controls" role="group" aria-label="Demo screens"><button type="button" data-demo-route="chat" aria-pressed="true">AI Chat</button><button type="button" data-demo-route="overview" aria-pressed="false">Overview</button><button type="button" data-demo-route="cluster" aria-pressed="false">Cluster View</button><button type="button" data-demo-route="pods" aria-pressed="false">Pods</button><button type="button" data-demo-route="monitoring" aria-pressed="false">Monitoring</button><button type="button" data-demo-route="cost" aria-pressed="false">Cost</button><button type="button" data-demo-route="helm" aria-pressed="false">Helm</button><button type="button" data-demo-route="audit" aria-pressed="false">Audit</button></div></div>
-    <div class="demo-viewport" id="demo-viewport"><div class="demo-canvas"><img class="demo-snapshot" id="demo-snapshot" data-src="media/demo-chat-en.webp" width="1280" height="700" alt="The demo's AI Chat screen, loading" fetchpriority="high"><iframe id="product-demo" data-src="demo/" title="Kubeast — eight screens with sample data" referrerpolicy="no-referrer"></iframe></div></div>
-    <figure class="demo-poster" id="demo-poster" hidden><video muted playsinline loop preload="none"></video><div class="demo-poster-text" hidden></div><figcaption><p></p><span class="demo-pc-note"><span lang="ko">PC에서 전체 체험</span><span lang="en">Try all eight screens on a computer</span></span></figcaption></figure>
+    <div class="demo-toolbar"><div class="demo-label"><img src="icon.svg" alt="" width="24" height="24"><b>Kubeast</b></div><div class="demo-controls" id="demo-controls" role="group" aria-label="Demo screens"><button type="button" data-demo-route="chat" aria-pressed="true">AI Chat</button><button type="button" data-demo-route="dashboards" aria-pressed="false">Dashboards</button><button type="button" data-demo-route="overview" aria-pressed="false">Overview</button><button type="button" data-demo-route="cluster" aria-pressed="false">Cluster View</button><button type="button" data-demo-route="pods" aria-pressed="false">Pods</button><button type="button" data-demo-route="monitoring" aria-pressed="false">Monitoring</button><button type="button" data-demo-route="cost" aria-pressed="false">Cost</button><button type="button" data-demo-route="helm" aria-pressed="false">Helm</button><button type="button" data-demo-route="audit" aria-pressed="false">Audit</button></div></div>
+    <div class="demo-viewport" id="demo-viewport"><div class="demo-canvas"><img class="demo-snapshot" id="demo-snapshot" data-src="media/demo-chat-en.webp" width="1280" height="700" alt="The demo's AI Chat screen, loading" fetchpriority="high"><iframe id="product-demo" data-src="demo/" title="Kubeast — nine screens with sample data" referrerpolicy="no-referrer"></iframe></div></div>
+    <figure class="demo-poster" id="demo-poster" hidden><video muted playsinline loop preload="none"></video><div class="demo-poster-text" hidden></div><figcaption><p></p><span class="demo-pc-note"><span lang="ko">PC에서 전체 체험</span><span lang="en">Try all nine screens on a computer</span></span></figcaption></figure>
     <p class="demo-state" id="demo-state" aria-live="polite"></p>
   </div>
 </section>
@@ -129,7 +163,6 @@
     <button class="depth-choice" type="button" data-depth="audit" aria-pressed="false"><b><span lang="ko">감사 추적</span><span lang="en">Audit trail</span></b><span lang="ko">누가 무엇을 했는지 대상과 결과를 함께 확인합니다.</span><span lang="en">See who acted, on what and with what result.</span></button>
   </div><div id="depth-copy" class="copy-stack workflow-description" aria-live="polite"></div></div><div class="depth-detail copy-stack" id="depth-detail"></div></div>
 </section>
-
 
 <section class="explain-section" id="how" aria-label="Kubeast features">
   <div class="explain-grid">
@@ -158,7 +191,7 @@
      operations.md, features.md, security-audit.md, database-backup-restore.md, configuration.md, high-availability.md,
      metrics.md and supply-chain.md. Each entry of integrations.js says in `tested` whether it was run against the real
      product; the page does not show it. -->
-<section class="integrations-section" id="integrations" aria-labelledby="integrations-title" data-docs-tag="v0.8.5">
+<section class="integrations-section" id="integrations" aria-labelledby="integrations-title" data-docs-tag="v0.9.0">
   <div class="section-head"><h2 id="integrations-title"><span lang="ko">함께 쓰는 도구</span><span lang="en">Integrations</span></h2><p><span lang="ko">Kubeast와 함께 쓰는 도구입니다. <br>분류를 고른 뒤 로고를 눌러 Kubeast에서 어떻게 쓰는지 확인하세요.</span><span lang="en">The tools Kubeast works with. <br>Pick a category, then select a logo to see what Kubeast does with it.</span></p></div>
   <div class="int-box">
     <div class="int-tabs" role="group" aria-label="Categories · 분류"></div>
@@ -190,7 +223,7 @@
       <button type="button" class="arch-box" data-arch="secrets" aria-pressed="false"><b>Kubernetes Secret</b><small><span lang="ko">클러스터 kubeconfig&nbsp;· API&nbsp;키</span><span lang="en">Cluster kubeconfigs&nbsp;· API&nbsp;keys</span></small></button>
       <button type="button" class="arch-box" data-arch="cache" aria-pressed="false"><b>Valkey</b><small><span lang="ko">캐시&nbsp;· 끄면 메모리</span><span lang="en">Cache&nbsp;· or in&nbsp;memory</span></small></button></div>
   </div><div class="arch-notes copy-stack" id="arch-notes" aria-live="polite"></div></div>
-  <div class="capability-strip"><article><h3><span lang="ko">여러 클러스터, 같은 작업 흐름</span><span lang="en">One workflow across clusters</span></h3><p><span lang="ko">클러스터별 권한과 Namespace 범위를 지키며 리소스를 살펴봅니다. 로그, 터미널, Helm 릴리스도 선택한 클러스터에서 이어 갑니다.</span><span lang="en">Browse within each cluster’s permissions and namespace scope. Continue into logs, terminals and Helm releases on the selected cluster.</span></p></article><article><h3><span lang="ko">비용·정책·관측을 함께</span><span lang="en">Cost, policy and observability</span></h3><p><span lang="ko">리소스를 보면서 OpenCost 비용, Kyverno 정책 보고서, Prometheus 지표를 확인하세요. Loki나 VictoriaLogs에서 로그를 찾고, AI는 Tempo와 Jaeger, VictoriaTraces의 트레이스를 읽습니다.</span><span lang="en">Read OpenCost allocations, Kyverno reports and Prometheus metrics alongside resources. Search logs in Loki or VictoriaLogs, and let the AI read traces from Tempo, Jaeger or VictoriaTraces.</span></p><small><span lang="ko">해당 도구의 설치와 클러스터 연결 설정이 필요합니다.</span><span lang="en">Requires the corresponding tools and cluster connections.</span></small></article><article><h3><span lang="ko">특수한 리소스까지</span><span lang="en">Beyond everyday workloads</span></h3><p><span lang="ko">같은 콘솔에서 기본 워크로드부터 GPU와 DRA 자원, Gateway API, 네트워크 흐름까지 확인해 별도 도구를 오갈 일이 줄어듭니다.</span><span lang="en">Explore GPU and DRA resources, Gateway API and network flows in the same console as everyday workloads.</span></p><small><span lang="ko">GPU 드라이버·해당 CRD·흐름 제공자 등 기능별 조건이 있습니다.</span><span lang="en">Requires the relevant GPU drivers, CRDs or flow providers.</span></small></article></div>
+  <div class="capability-strip"><article><h3><span lang="ko">여러 클러스터, 같은 작업 흐름</span><span lang="en">One workflow across clusters</span></h3><p><span lang="ko">클러스터별 권한과 Namespace 범위를 지키며 리소스를 살펴봅니다. 로그, 터미널, Helm 릴리스도 선택한 클러스터에서 이어 갑니다.</span><span lang="en">Browse within each cluster’s permissions and namespace scope. Continue into logs, terminals and Helm releases on the selected cluster.</span></p></article><article><h3><span lang="ko">비용·정책·관측을 함께</span><span lang="en">Cost, policy and observability</span></h3><p><span lang="ko">리소스를 보면서 OpenCost 비용, Kyverno 정책 보고서, Prometheus 지표를 확인하세요. Loki나 VictoriaLogs에서 로그를 찾고, AI는 Tempo와 Jaeger, VictoriaTraces의 트레이스를 읽습니다. 선택 기능인 대시보드 모듈을 켜면 트레이스를 화면에서도 봅니다.</span><span lang="en">Read OpenCost allocations, Kyverno reports and Prometheus metrics alongside resources. Search logs in Loki or VictoriaLogs, and let the AI read traces from Tempo, Jaeger or VictoriaTraces. With the optional dashboards module on, you see traces on screen too.</span></p><small><span lang="ko">해당 도구의 설치와 클러스터 연결 설정이 필요합니다.</span><span lang="en">Requires the corresponding tools and cluster connections.</span></small></article><article><h3><span lang="ko">특수한 리소스까지</span><span lang="en">Beyond everyday workloads</span></h3><p><span lang="ko">같은 콘솔에서 기본 워크로드부터 GPU와 DRA 자원, Gateway API, 네트워크 흐름까지 확인해 별도 도구를 오갈 일이 줄어듭니다.</span><span lang="en">Explore GPU and DRA resources, Gateway API and network flows in the same console as everyday workloads.</span></p><small><span lang="ko">GPU 드라이버·해당 CRD·흐름 제공자 등 기능별 조건이 있습니다.</span><span lang="en">Requires the relevant GPU drivers, CRDs or flow providers.</span></small></article></div>
 </section>
 
 <section class="features" id="features">
@@ -237,14 +270,14 @@
           <p lang="ko">알림 조사를 켜면 Alertmanager나 Grafana<span class="tm">®</span>에서 보낸 알림을 AI가 읽기 전용 권한으로 먼저 조사해 보고서로 남깁니다.</p>
           <ol class="steps">
             <li data-step="inbox"><span lang="en">The alert lands in the inbox</span><span lang="ko">받은편지함에 도착한 알림</span></li>
-            <li data-step="alert"><span lang="en">Open it: labels, handling, status</span><span lang="ko">라벨, 처리 상태, 조사 진행까지 한눈에</span></li>
+            <li data-step="alert"><span lang="en">What it means, what to do first</span><span lang="ko">알림의 뜻과 먼저 할 일</span></li>
             <li data-step="report"><span lang="en">The report: what was checked, likely cause</span><span lang="ko">확인한 내용과 가장 유력한 원인</span></li>
           </ol>
         </div>
       </article>
 
-      <article class="card" data-clip="dashboard">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard.jpg" data-src="media/dashboard.mp4"></video><span class="play" aria-hidden="true"></span></div>
+      <article class="card" data-clip="overview">
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/overview.jpg" data-src="media/overview.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Many clusters, one screen</span><span lang="ko">여러 클러스터를, 한 화면에서</span></h3>
           <p lang="en">Check each cluster for issues and switch clusters in one click. You see only the clusters your account can access.</p>
@@ -285,7 +318,93 @@
         </div>
       </article>
 
-      <!-- The six above show first; app.js hides the six marked data-more behind the button under the list. -->
+      <!-- The six above show first; app.js hides the nine marked data-more behind the button under the list. -->
+      <article class="card" data-clip="dashboard-ai-draft" data-more>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard-ai-draft.jpg" data-src="media/dashboard-ai-draft.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="card-body">
+          <h3><span lang="en">Describe it, get a draft</span><span lang="ko">말로 대시보드 만들기</span></h3>
+          <p lang="en">The AI proposes panels and queries from what you write. You check the plan and save it. Optional dashboards module, off by default, alpha.</p>
+          <p lang="ko">보고 싶은 것을 적으면 AI가 패널과 질의를 제안합니다. 계획을 보고 직접 저장합니다. 선택 기능인 대시보드 모듈(기본 꺼짐, alpha)이 필요합니다.</p>
+          <ol class="steps">
+            <li data-step="write"><span lang="en">Write what you want to see</span><span lang="ko">보고 싶은 것을 적습니다</span></li>
+            <li data-step="plan"><span lang="en">The AI tries each query and shows a plan</span><span lang="ko">AI가 질의를 돌려 보고 계획을 보여 줍니다</span></li>
+            <li data-step="editor"><span lang="en">Put it into the editor</span><span lang="ko">편집기에 넣어 확인합니다</span></li>
+            <li data-step="save"><span lang="en">You save it</span><span lang="ko">저장은 사람이 합니다</span></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="card" data-clip="dashboard-explain" data-more>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard-explain.jpg" data-src="media/dashboard-explain.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="card-body">
+          <h3><span lang="en">Ask what a panel shows</span><span lang="ko">패널이 말하는 것 읽기</span></h3>
+          <p lang="en">Filter a dashboard in your own words, ask the AI to explain a panel and open the query it read in Explore. Optional dashboards module, off by default, alpha.</p>
+          <p lang="ko">말로 대시보드 필터를 걸고, AI에게 패널 설명을 받고, AI가 읽은 질의를 Explore에서 엽니다. 선택 기능인 대시보드 모듈(기본 꺼짐, alpha)이 필요합니다.</p>
+          <ol class="steps">
+            <li data-step="filter"><span lang="en">Filter in your own words</span><span lang="ko">말로 필터를 겁니다</span></li>
+            <li data-step="explain"><span lang="en">The AI explains the panel</span><span lang="ko">패널을 설명합니다</span></li>
+            <li data-step="query"><span lang="en">Open the query it read</span><span lang="ko">읽은 질의를 직접 봅니다</span></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="card" data-clip="chat-to-panel" data-more>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/chat-to-panel.jpg" data-src="media/chat-to-panel.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="card-body">
+          <h3><span lang="en">Keep an answer as a panel</span><span lang="ko">채팅 답을 대시보드로</span></h3>
+          <p lang="en">Save a graph from AI Chat to a dashboard you can change. Optional dashboards module, off by default, alpha.</p>
+          <p lang="ko">AI Chat이 그린 그래프를 내가 고칠 수 있는 대시보드에 저장합니다. 선택 기능인 대시보드 모듈(기본 꺼짐, alpha)이 필요합니다.</p>
+          <ol class="steps">
+            <li data-step="ask"><span lang="en">Ask for a graph</span><span lang="ko">그래프로 묻습니다</span></li>
+            <li data-step="save"><span lang="en">Save it as a panel</span><span lang="ko">패널로 저장합니다</span></li>
+            <li data-step="panel"><span lang="en">It stays on the dashboard</span><span lang="ko">대시보드에 남습니다</span></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="card" data-clip="changes" data-more>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/changes.jpg" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="card-body">
+          <h3><span lang="en">What changed, what connects</span><span lang="ko">무엇이 바뀌었고, 어떻게 이어져 있는지</span></h3>
+          <p lang="en">Change History shows events alongside rollouts. Resource Graph shows object relationships and, with Cilium Hubble, who talks to whom.</p>
+          <p lang="ko">Change History에서 이벤트와 롤아웃을 시간순으로 보세요. Resource Graph는 리소스의 연결 관계를 보여 줍니다. Cilium Hubble이 있으면 실제 통신 상대도 표시합니다.</p>
+          <ol class="steps">
+            <li data-step="timeline"><span lang="en">Events and rollouts of a namespace</span><span lang="ko">Namespace의 이벤트와 롤아웃</span></li>
+            <li data-step="graph"><span lang="en">How its objects connect</span><span lang="ko">리소스 연결 관계</span></li>
+            <li data-step="traffic"><span lang="en">Who actually talks to whom, by port</span><span lang="ko">실제로 누가 누구와, 어느 포트로 통신하는지</span></li>
+            <li data-step="why"><span lang="en">Why a connection is dropped</span><span lang="ko">연결이 왜 막혔는지</span></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="card" data-clip="terminal" data-more>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/terminal.jpg" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="card-body">
+          <h3><span lang="en">A terminal in the browser</span><span lang="ko">브라우저 속 터미널</span></h3>
+          <p lang="en">Open a pod shell without a local kubeconfig if your role allows exec (Admin by default). Enable session recording to replay each session.</p>
+          <p lang="ko">노트북에 kubeconfig가 없어도 파드 셸을 엽니다. 기본 권한은 Admin이며 녹화를 켜면 셸 세션을 다시 볼 수 있습니다.</p>
+          <ol class="steps">
+            <li data-step="exec"><span lang="en">Open a shell from the pod</span><span lang="ko">파드에서 셸 열기</span></li>
+            <li data-step="commands"><span lang="en">Run commands</span><span lang="ko">명령 실행</span></li>
+            <li data-step="replay"><span lang="en">Replay the recording</span><span lang="ko">녹화된 세션 다시 보기</span></li>
+          </ol>
+        </div>
+      </article>
+
+      <article class="card" data-clip="masking" data-more>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/masking.jpg" data-src="media/masking.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="card-body">
+          <h3><span lang="en">Secrets stay out of the AI</span><span lang="ko">비밀번호는 AI에게도 비밀로</span></h3>
+          <p lang="en">Passwords, keys, tokens and credentials in URLs are masked before anything reaches the model. Secret values never leave.</p>
+          <p lang="ko">모델에 보내기 전에 비밀번호, 키, 토큰과 주소 속 계정 정보를 가립니다. Secret 값은 보내지 않습니다.</p>
+          <ol class="steps">
+            <li data-step="ask"><span lang="en">Ask for a config with credentials</span><span lang="ko">비밀번호가 든 설정을 물어도</span></li>
+            <li data-step="masked"><span lang="en">The values arrive masked</span><span lang="ko">값은 가려진 채로 전달되고</span></li>
+            <li data-step="audit"><span lang="en">The audit log counts what was masked</span><span lang="ko">무엇을 가렸는지 감사 로그에 남습니다</span></li>
+          </ol>
+        </div>
+      </article>
+
       <article class="card" data-clip="resource-drawer" data-more>
         <div class="thumb"><video muted playsinline preload="none" data-poster="media/resource-drawer.jpg" data-src="media/resource-drawer.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
@@ -314,49 +433,6 @@
         </div>
       </article>
 
-      <article class="card" data-clip="terminal" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/terminal.jpg" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
-        <div class="card-body">
-          <h3><span lang="en">A terminal in the browser</span><span lang="ko">브라우저 속 터미널</span></h3>
-          <p lang="en">Open a pod shell without a local kubeconfig if your role allows exec (Admin by default). Enable session recording to replay each session.</p>
-          <p lang="ko">노트북에 kubeconfig가 없어도 파드 셸을 엽니다. 기본 권한은 Admin이며 녹화를 켜면 셸 세션을 다시 볼 수 있습니다.</p>
-          <ol class="steps">
-            <li data-step="exec"><span lang="en">Open a shell from the pod</span><span lang="ko">파드에서 셸 열기</span></li>
-            <li data-step="commands"><span lang="en">Run commands</span><span lang="ko">명령 실행</span></li>
-            <li data-step="replay"><span lang="en">Replay the recording</span><span lang="ko">녹화된 세션 다시 보기</span></li>
-          </ol>
-        </div>
-      </article>
-
-      <article class="card" data-clip="changes" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/changes.jpg" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
-        <div class="card-body">
-          <h3><span lang="en">What changed, what connects</span><span lang="ko">무엇이 바뀌었고, 어떻게 이어져 있는지</span></h3>
-          <p lang="en">Change History shows events alongside rollouts. Resource Graph shows object relationships and, with Cilium Hubble, who talks to whom.</p>
-          <p lang="ko">Change History에서 이벤트와 롤아웃을 시간순으로 보세요. Resource Graph는 리소스의 연결 관계를 보여 줍니다. Cilium Hubble이 있으면 실제 통신 상대도 표시합니다.</p>
-          <ol class="steps">
-            <li data-step="timeline"><span lang="en">Events and rollouts of a namespace</span><span lang="ko">Namespace의 이벤트와 롤아웃</span></li>
-            <li data-step="graph"><span lang="en">How its objects connect</span><span lang="ko">리소스 연결 관계</span></li>
-            <li data-step="traffic"><span lang="en">Who actually talks to whom, by port</span><span lang="ko">실제로 누가 누구와, 어느 포트로 통신하는지</span></li>
-            <li data-step="why"><span lang="en">Why a connection is dropped</span><span lang="ko">연결이 왜 막혔는지</span></li>
-          </ol>
-        </div>
-      </article>
-
-      <article class="card" data-clip="masking" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/masking.jpg" data-src="media/masking.mp4"></video><span class="play" aria-hidden="true"></span></div>
-        <div class="card-body">
-          <h3><span lang="en">Secrets stay out of the AI</span><span lang="ko">비밀번호는 AI에게도 비밀로</span></h3>
-          <p lang="en">Passwords, keys, tokens and credentials in URLs are masked before anything reaches the model. Secret values never leave.</p>
-          <p lang="ko">모델에 보내기 전에 비밀번호, 키, 토큰과 주소 속 계정 정보를 가립니다. Secret 값은 보내지 않습니다.</p>
-          <ol class="steps">
-            <li data-step="ask"><span lang="en">Ask for a config with credentials</span><span lang="ko">비밀번호가 든 설정을 물어도</span></li>
-            <li data-step="masked"><span lang="en">The values arrive masked</span><span lang="ko">값은 가려진 채로 전달되고</span></li>
-            <li data-step="audit"><span lang="en">The audit log counts what was masked</span><span lang="ko">무엇을 가렸는지 감사 로그에 남습니다</span></li>
-          </ol>
-        </div>
-      </article>
-
       <article class="card" data-clip="security-audit" data-more>
         <div class="thumb"><video muted playsinline preload="none" data-poster="media/security-audit.jpg" data-src="media/security-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
@@ -371,7 +447,7 @@
         </div>
       </article>
     </div>
-    <button type="button" class="btn btn-ghost more-clips" id="more-clips" aria-controls="clips" aria-expanded="true" hidden><span class="more-clips-open"><span lang="en">See 6 more recordings</span><span lang="ko">녹화 6개 더 보기</span></span><span class="more-clips-close"><span lang="en">Show fewer</span><span lang="ko">접기</span></span></button>
+    <button type="button" class="btn btn-ghost more-clips" id="more-clips" aria-controls="clips" aria-expanded="true" hidden><span class="more-clips-open"><span lang="en">See 9 more recordings</span><span lang="ko">녹화 9개 더 보기</span></span><span class="more-clips-close"><span lang="en">Show fewer</span><span lang="ko">접기</span></span></button>
   </section>
 
   <section class="more">
@@ -385,12 +461,12 @@
       <div class="tile"><b>Policy Reports</b><span lang="en">Kyverno and Trivy Operator results</span><span lang="ko">Kyverno와 Trivy Operator 결과를 한곳에서</span></div>
       <div class="tile"><b>Cost</b><span lang="en">OpenCost per namespace and workload</span><span lang="ko">OpenCost로 보는 Namespace·워크로드별 비용</span></div>
       <div class="tile"><b>Argo CD guard</b><span lang="en">Once turned on, warn or block edits to objects Argo CD manages</span><span lang="ko">켜 두면 Argo CD가 관리하는 리소스는 수정 전에 경고하거나 막습니다</span></div>
-      <div class="tile"><b>Logs &amp; traces</b><span lang="en">Logs from Loki or VictoriaLogs in the console and the AI. Traces from Tempo, Jaeger or VictoriaTraces for the AI</span><span lang="ko">Loki와 VictoriaLogs 로그는 콘솔과 AI가 읽고, Tempo와 Jaeger, VictoriaTraces의 트레이스는 AI가 읽습니다</span></div>
+      <div class="tile"><b>Logs &amp; traces</b><span lang="en">Logs from Loki or VictoriaLogs in the console and the AI. Traces from Tempo, Jaeger or VictoriaTraces for the AI, and on screen with the optional dashboards module</span><span lang="ko">Loki와 VictoriaLogs 로그는 콘솔과 AI가 읽습니다. Tempo와 Jaeger, VictoriaTraces의 트레이스는 AI가 읽고, 선택 기능인 대시보드 모듈을 켜면 화면에서도 봅니다</span></div>
       <div class="tile"><b>English · 한국어</b><span lang="en">The console in both languages</span><span lang="ko">콘솔 전체를 두 언어로</span></div>
       <div class="tile"><b><span lang="en">Alert incidents</span><span lang="ko">알림 묶음</span></b><span lang="en">Related alerts grouped into one incident, with one AI investigation for all of them when you ask</span><span lang="ko">관련 있는 알림을 한 사건으로 묶고, 버튼을 누르면 AI가 묶음 전체를 한 번에 조사합니다</span></div>
       <div class="tile"><b><span lang="en">Backup AI models</span><span lang="ko">예비 AI 모델</span></b><span lang="en">When a provider refuses a call, the next model on your list answers</span><span lang="ko">공급자가 호출을 거절하면 정해 둔 다음 모델이 이어서 답합니다</span></div>
       <div class="tile"><b>Network Path</b><span lang="en">Follow an Ingress or Service to its pods and find the first hop that stops it. Alpha, off by default</span><span lang="ko">Ingress나 Service에서 파드까지 따라가 처음 막히는 곳을 찾습니다. 알파 기능이며 기본은 꺼져 있습니다</span></div>
-      <div class="tile"><b><span lang="en">Color modes</span><span lang="ko">색 모드</span></b><span lang="en">Default, dark, light and a high contrast mode for low vision</span><span lang="ko">기본, 어두운 색, 밝은 색과 저시력 사용자를 위한 고대비 모드</span></div>
+      <div class="tile"><b><span lang="en">Color modes</span><span lang="ko">색 모드</span></b><span lang="en">Four brightness modes (Default, Dark, Light, High contrast) and three point colors (Blueberry, Carrot, Broccoli). Carrot and Broccoli go with Light or Dark</span><span lang="ko">밝기 넷(Default, Dark, Light, High contrast)과 포인트 색 셋(Blueberry, Carrot, Broccoli). Carrot과 Broccoli는 Light나 Dark에서 고릅니다</span></div>
     </div>
   </section>
 
@@ -408,18 +484,18 @@
         </div>
         <button type="button" class="copy" data-copy-tab aria-label="Copy"><span lang="en">Copy</span><span lang="ko">복사</span></button>
       </div>
-      <pre class="tab-panel active" data-panel="helm"><code><span class="prompt">$</span> helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.8.5 \
+      <pre class="tab-panel active" data-panel="helm"><code><span class="prompt">$</span> helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
     --namespace kubeast --create-namespace</code></pre>
-      <pre class="tab-panel" data-panel="script"><code><span class="prompt">$</span> curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.8.5/install.sh
+      <pre class="tab-panel" data-panel="script"><code><span class="prompt">$</span> curl -fsSLo install.sh https://raw.githubusercontent.com/junginho0901/Kubeast/v0.9.0/install.sh
 <span class="prompt">$</span> less install.sh   <span class="comment"># read it first</span>
 <span class="prompt">$</span> bash install.sh</code></pre>
-      <pre class="tab-panel" data-panel="docker"><code><span class="prompt">$</span> git clone --branch v0.8.5 --depth 1 https://github.com/junginho0901/Kubeast.git
+      <pre class="tab-panel" data-panel="docker"><code><span class="prompt">$</span> git clone --branch v0.9.0 --depth 1 https://github.com/junginho0901/Kubeast.git
 <span class="prompt">$</span> cd Kubeast
 <span class="prompt">$</span> ./install-docker.sh   <span class="comment"># then connect a cluster on the Setup page</span></code></pre>
     </div>
     <p class="install-note">
-      <span lang="en">The admin password, more clusters, turning on AI and connecting a cluster to Docker: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.5/docs/getting-started.md">Getting started →</a></span>
-      <span lang="ko">관리자 비밀번호, 클러스터 추가, AI 설정, Docker에 클러스터 연결까지: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.5/docs/ko/getting-started.md">시작 가이드 →</a></span>
+      <span lang="en">The admin password, more clusters, turning on AI and connecting a cluster to Docker: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/getting-started.md">Getting started →</a></span>
+      <span lang="ko">관리자 비밀번호, 클러스터 추가, AI 설정, Docker에 클러스터 연결까지: <a class="doc" data-doc="getting-started.md" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/ko/getting-started.md">시작 가이드 →</a></span>
     </p>
   </section>
 
@@ -449,7 +525,7 @@
     </details>
     <details>
       <summary><span lang="en">How much does it need?</span><span lang="ko">자원은 얼마나 필요한가요?</span></summary>
-      <div class="answer"><p lang="en">A minimal install without AI fits on a small node; measured numbers per install size are in <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.5/docs/architecture.md">Architecture</a>.</p><p lang="ko">AI를 뺀 최소 설치라면 작은 노드 하나로 충분합니다. 설치 구성별 실측값은 <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.8.5/docs/ko/architecture.md">아키텍처 문서</a>에서 확인하세요.</p></div>
+      <div class="answer"><p lang="en">A minimal install without AI fits on a small node; measured numbers per install size are in <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/architecture.md">Architecture</a>.</p><p lang="ko">AI를 뺀 최소 설치라면 작은 노드 하나로 충분합니다. 설치 구성별 실측값은 <a class="doc" data-doc="architecture.md" href="https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/ko/architecture.md">아키텍처 문서</a>에서 확인하세요.</p></div>
     </details>
     <details>
       <summary><span lang="en">Is it free?</span><span lang="ko">무료인가요?</span></summary>
@@ -462,7 +538,7 @@
   <div class="foot-brand"><img id="footer-mark" src="icon.svg" alt="" width="22" height="22"> Kubeast</div>
   <nav>
     <a href="https://github.com/junginho0901/Kubeast">GitHub</a>
-    <a class="doc" data-doc="" href="https://github.com/junginho0901/Kubeast/tree/v0.8.5/docs"><span lang="en">Docs</span><span lang="ko">문서</span></a>
+    <a class="doc" data-doc="" href="https://github.com/junginho0901/Kubeast/tree/v0.9.0/docs"><span lang="en">Docs</span><span lang="ko">문서</span></a>
     <a href="https://github.com/junginho0901/Kubeast/releases">Releases</a>
     <span>MIT License</span>
   </nav>
@@ -522,5 +598,6 @@
 <script src="interactions.js"></script>
 <script src="motion.js"></script>
 <script src="integrations.js"></script>
+<script src="tale.js"></script>
 </body>
 </html>

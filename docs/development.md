@@ -143,6 +143,11 @@ The demo in the page (`site/demo/`) is built by `site-demo/build.sh` from the re
 ```bash
 scripts/site-media.sh              # every clip
 scripts/site-media.sh logs helm    # only these
+
+# the same in steps, so the shop can run for more than an hour before the dashboard clips draw it
+scripts/site-media.sh up
+scripts/site-media.sh record
+scripts/site-media.sh down
 ```
 
 - The script puts a recording shop (`e2e/demo/shop.yaml`) and a three-revision Helm release (`e2e/demo/chart`) on the second cluster and removes them after.
@@ -150,7 +155,8 @@ scripts/site-media.sh logs helm    # only these
 - Each clip includes only what the script records between `show()` and `hide()`. The recording omits page loads and waits, such as the time an investigation takes.
 - `step(id)` marks where the clip's step list on the site moves on. The script writes those times to `site/media/steps.js`.
 - Recording needs `ffmpeg` (`brew install ffmpeg`) and the same `E2E_USER_EMAIL` and `E2E_USER_PASSWORD` as the E2E.
-- The AI clips (`ai-chat`, `floating-chat`, `alert-investigation`, `masking`) need a default model that answers well. Run `scripts/kind-model-subscription.sh up`, record, then run `down`.
+- The AI clips (`ai-chat`, `floating-chat`, `alert-investigation`, `masking`, `dashboard-ai-draft`, `dashboard-explain`, `chat-to-panel`) need a default model that answers well. Run `scripts/kind-model-subscription.sh up`, record, then run `down`.
+- The three dashboard clips need the dashboards module on. `changes` records on the Cilium cluster of `scripts/kind-cilium.sh`: register it in the console as `kubeast-cilium` and set `features.networkFlows` for it, or the clip shows no ports.
 - When a screen changes, record its clip again.
 - Recording `floating-chat` also writes `docs/images/floating-chat.gif`, the picture at the top of both READMEs.
 - The deploy adds `?v=<commit>` to the stylesheet, the scripts and the clips in `index.html`, because Pages serves files with `max-age=600` and a reload fetches only the page. The checked-in `index.html` has none.
@@ -158,7 +164,7 @@ scripts/site-media.sh logs helm    # only these
   - At a few moments after load, check that the page is as wide as the screen and the large view is inside it.
   - WebKit counts a video's own width as a grid item's minimum, so the grids use `minmax(0, 1fr)`.
   - Chrome on Android keeps a page width it once widened for, so the floating names are measured after placing and the first screen clips sideways.
-- `site/particles.js` is the console's sign-in particle logo (`frontend/src/components/login/LoginHero.tsx`, `frontend/src/utils/particles.ts`) in plain JavaScript. Change them together.
+- `site/particles.js` is the console's sign-in particle logo (`frontend/src/components/login/LoginHero.tsx`, `frontend/src/utils/particles.ts`) in plain JavaScript. Change them together. Only the site's page scrolls, so what keeps the dots smooth meanwhile (the glow goes off, the names fly in without a blur) is in the site's file alone.
   - On the sign-in page, the canvas is fixed to the window. On the site, the canvas covers the page's first screen and scrolls with it, because a fixed canvas redrawn on scroll trails the page by a frame.
   - The dots still come in from anywhere in the window.
 

@@ -28,7 +28,7 @@
 
   if (window.KubeastParticles) window.KubeastParticles.mount(document.getElementById('particles'))
 
-  document.querySelectorAll('[data-copy], [data-copy-tab]').forEach(function (btn) {
+  document.querySelectorAll('button[data-copy], [data-copy-tab]').forEach(function (btn) {
     btn.addEventListener('click', function () {
       var text = btn.dataset.copy
       if (btn.hasAttribute('data-copy-tab')) {
@@ -137,8 +137,8 @@
     players.forEach(function (_, thumb) { onScreen.observe(thumb) })
   }
 
-  // Six recordings first: the button under the list shows the six marked data-more and hides them again. Without the
-  // script all twelve stay on the page and the button stays hidden. A card being hidden stops, and focus inside it
+  // Six recordings first: the button under the list shows the nine marked data-more and hides them again. Without the
+  // script all fifteen stay on the page and the button stays hidden. A card being hidden stops, and focus inside it
   // moves to the button.
   var moreButton = document.getElementById('more-clips')
   var moreCards = cards.filter(function (card) { return card.hasAttribute('data-more') })
@@ -228,7 +228,7 @@
   }
   function go(step) {
     currentIndex = (currentIndex + step + cards.length) % cards.length
-    // previous and next go through all twelve; landing on a hidden one opens the list, so the close and the focus
+    // previous and next go through all fifteen; landing on a hidden one opens the list, so the close and the focus
     // that follows go back to a card on the page
     if (cards[currentIndex].hidden) showMore(true)
     opener = cards[currentIndex]
