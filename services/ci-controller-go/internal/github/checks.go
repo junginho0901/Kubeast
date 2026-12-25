@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"time"
 	"unicode/utf8"
+
+	"github.com/junginho0901/kubeast/services/pkg/githubapp"
 )
 
 // CheckRun is a build's result as GitHub shows it on a commit and its pull
@@ -143,7 +145,7 @@ func (c *Client) CreateCheckRun(ctx context.Context, repo string, r CheckRun) (i
 	var out struct {
 		ID int64 `json:"id"`
 	}
-	if err := c.rest(ctx, http.MethodPost, "/repos/"+repo+"/check-runs", r.body(false, c.App.now()), http.StatusCreated, &out); err != nil {
+	if err := c.rest(ctx, http.MethodPost, "/repos/"+repo+"/check-runs", r.body(false, c.App.Clock()), http.StatusCreated, &out); err != nil {
 		return 0, err
 	}
 	if out.ID <= 0 {
@@ -164,7 +166,7 @@ func (c *Client) UpdateCheckRun(ctx context.Context, repo string, id int64, r Ch
 	if err := r.validate(true); err != nil {
 		return err
 	}
-	return c.rest(ctx, http.MethodPatch, "/repos/"+repo+"/check-runs/"+strconv.FormatInt(id, 10), r.body(true, c.App.now()), http.StatusOK, nil)
+	return c.rest(ctx, http.MethodPatch, "/repos/"+repo+"/check-runs/"+strconv.FormatInt(id, 10), r.body(true, c.App.Clock()), http.StatusOK, nil)
 }
 
 // rest sends one REST call as the installation. A 401 drops the cached
@@ -180,7 +182,7 @@ func (c *Client) rest(ctx context.Context, method, path string, body any, want i
 		if err != nil {
 			return err
 		}
-		req, err := http.NewRequestWithContext(ctx, method, c.App.baseURL()+path, bytes.NewReader(data))
+		req, err := http.NewRequestWithContext(ctx, method, c.App.APIBase()+path, bytes.NewReader(data))
 		if err != nil {
 			return err
 		}
@@ -188,8 +190,8 @@ func (c *Client) rest(ctx context.Context, method, path string, body any, want i
 		req.Header.Set("Authorization", "Bearer "+tok.Value)
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-GitHub-Api-Version", APIVersion)
-		req.Header.Set("User-Agent", UserAgent)
-		resp, err := c.App.client().Do(req)
+		req.Header.Set("User-Agent", c.App.UserAgent())
+		resp, err := c.App.HTTPClient().Do(req)
 		if err != nil {
 			return fmt.Errorf("github: %s: %w", op, err)
 		}
@@ -203,7 +205,7 @@ func (c *Client) rest(ctx context.Context, method, path string, body any, want i
 			continue
 		}
 		if resp.StatusCode != want {
-			return apiError(resp, raw, op)
+			return githubapp.NewAPIError(resp, raw, op)
 		}
 		if out != nil {
 			if err := json.Unmarshal(raw, out); err != nil {
