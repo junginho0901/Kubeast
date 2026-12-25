@@ -74,8 +74,8 @@ const faultOnsetOn = () => kubectl('-n kubeast get configmap kubeast-config -o j
 
 // a row of the API without the second copy of its object, which the tool leaves out
 const listed = ({ resource: _copy, ...row }: Obj) => row
-// the API's summary without its clock
-const counted = (s: Obj) => { const { time_range: _clock, ...rest } = s; return rest }
+// the API's summary without its clocks (read_at is when one server's kept read was made)
+const counted = (s: Obj) => { const { time_range: _clock, read_at: _read, ...rest } = s; return rest }
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
   const res = await request.post('/api/v1/auth/login', { data: { email, password } })

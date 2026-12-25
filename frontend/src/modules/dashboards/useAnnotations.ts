@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { api } from '@/services/api'
+import { retryUnlessTimedOut } from '@/services/queryDefaults'
 import type { PrometheusRangeSeries, TimelineResult } from '@/services/api/types'
 import { queryApi } from './api'
 import { handAnnotationsApi, handMarksWithPanels, notesKey, notesRange } from './handAnnotations'
@@ -67,7 +68,7 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     staleTime: 60_000,
     refetchInterval: every,
     refetchIntervalInBackground: false,
-    retry,
+    retry: live ? false : retryUnlessTimedOut(1),
   })
   const queries = cfg?.queries ?? []
   const step = queryStepFor(fromMs, toMs)

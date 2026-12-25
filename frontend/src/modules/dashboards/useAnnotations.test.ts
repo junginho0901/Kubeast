@@ -97,7 +97,8 @@ describe('reading again', () => {
       return qc.getQueryCache().findAll()
     }
     expect(queries(true).map((q) => (q.options as { retry?: unknown }).retry)).toEqual([false, false, false])
-    expect(queries(false).map((q) => (q.options as { retry?: unknown }).retry)).toEqual([1, 1, 1])
+    // the timeline's one more try leaves out a read that ran out of time (retryUnlessTimedOut)
+    expect(queries(false).map((q) => (q.options as { retry?: unknown }).retry)).toEqual([1, expect.any(Function), 1])
     const range = vi.spyOn(queryApi, 'range').mockResolvedValue({ available: true, results: [] })
     const asked = queries(true).find((q) => q.queryKey[1] === 'annotation-queries')!
     await (asked.options as unknown as { queryFn: () => Promise<unknown> }).queryFn()
