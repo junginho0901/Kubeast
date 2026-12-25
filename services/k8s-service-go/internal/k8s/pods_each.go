@@ -78,6 +78,7 @@ func eachPage[L metav1.ListInterface](ctx context.Context, opts metav1.ListOptio
 			return nil
 		}
 		opts.ResourceVersion, opts.ResourceVersionMatch = "", ""
+		markPaged(ctx)
 		if err := read.nextPage(ctx); err != nil {
 			return err
 		}

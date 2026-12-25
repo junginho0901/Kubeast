@@ -42,6 +42,7 @@ type windowCluster struct {
 	hold            chan struct{}
 	released        sync.Once
 	onCacheRead     func(namespace string)
+	onNextPage      func(r *http.Request) // as kubeast:cache asks a page after the first
 	reviewsTogether int
 	events          []corev1.Event
 
@@ -146,6 +147,10 @@ func (a *windowCluster) serve(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, map[string]interface{}{"apiVersion": "apps/v1", "kind": kind, "metadata": map[string]string{}, "items": []interface{}{}})
 		return
 	}
+	if strings.HasSuffix(r.URL.Path, "/pods") {
+		writeJSON(w, &corev1.PodList{TypeMeta: metav1.TypeMeta{Kind: "PodList", APIVersion: "v1"}, ListMeta: metav1.ListMeta{ResourceVersion: "9"}})
+		return
+	}
 	namespace := ""
 	switch {
 	case r.URL.Path == "/api/v1/events":
@@ -168,6 +173,9 @@ func (a *windowCluster) serve(w http.ResponseWriter, r *http.Request) {
 	a.mu.Unlock()
 	if user == overviewCacheUser && first && a.onCacheRead != nil {
 		a.onCacheRead(namespace)
+	}
+	if user == overviewCacheUser && !first && a.onNextPage != nil {
+		a.onNextPage(r)
 	}
 	if user == overviewCacheUser && first && a.hold != nil {
 		select {
@@ -322,15 +330,15 @@ func timelineSaid(t *testing.T, res *TimelineResult, err error) string {
 	}
 	summary := map[string]interface{}{}
 	for k, v := range res.Summary {
-		if k != "time_range" {
+		if k != "time_range" && k != "read_at" {
 			summary[k] = v
 		}
 	}
 	return answerJSON(t, map[string]interface{}{"events": res.Events, "rollouts": res.RolloutHistory, "summary": summary})
 }
 
-// Forty different people opening the Timeline of every namespace at one moment have the cluster's events read twice as
-// kubeast:cache (the first one's read and one for everyone who came during it) and never as themselves, and each gets
+// Forty different people opening the Timeline of every namespace at one moment have the cluster's events read once as
+// kubeast:cache (more than one page, so the read is kept) and never as themselves, and each gets
 // what its own read gives. One who leaves while it waits gets its own error at once.
 func TestACrowdOpeningTheTimelineReadsTheEventsOnceForEveryoneWhoMayListThem(t *testing.T) {
 	api := &windowCluster{may: func(string, string) bool { return true }, hold: make(chan struct{}), events: windowEvents(time.Now().Truncate(time.Second))}
@@ -348,8 +356,8 @@ func TestACrowdOpeningTheTimelineReadsTheEventsOnceForEveryoneWhoMayListThem(t *
 	}
 	// the first caller's read is held at its first page; every other caller waits for the read after it
 	b, key := s.defaultBundle.Load(), eventWindowKey("", metav1.ListOptions{}, 500, "")
-	if !eventually(t, 5*time.Second, func() bool { return b.eventWindows.Waiting(key) == n-1 }) {
-		waiting := b.eventWindows.Waiting(key)
+	if !eventually(t, 5*time.Second, func() bool { return b.keptEvents.reads.Waiting(key) == n-1 }) {
+		waiting := b.keptEvents.reads.Waiting(key)
 		api.release()
 		wg.Wait()
 		t.Fatalf("%d callers wait for the next read, want %d", waiting, n-1)
@@ -367,8 +375,8 @@ func TestACrowdOpeningTheTimelineReadsTheEventsOnceForEveryoneWhoMayListThem(t *
 
 	pages, reads := api.count(overviewCacheUser)
 	t.Logf("%d timelines at once: %d reads of the events as kubeast:cache (%d pages), %d pages as the callers, %d reviews", n, reads, pages, api.pagesByCallers(), api.reviewsSeen())
-	if reads != 2 || api.pagesByCallers() != 0 {
-		t.Errorf("reads of the events: %d as kubeast:cache (want 2), %d pages as the callers (want 0)", reads, api.pagesByCallers())
+	if reads != 1 || api.pagesByCallers() != 0 {
+		t.Errorf("reads of the events: %d as kubeast:cache (want 1), %d pages as the callers (want 0)", reads, api.pagesByCallers())
 	}
 	for i, got := range answers {
 		res, err := own.GetNamespaceTimeline(wideCaller(fmt.Sprintf("u%02d@example.com", i)), "", 24, 500, "")
@@ -539,13 +547,14 @@ func TestPeopleAnsweredByOneEventReadShareItsEventsAndRows(t *testing.T) {
 			events[i] = &evs[0]
 		}()
 	}
-	// the first read is held at its first page; the others wait for the one after it, the same read for both kinds
+	// the first read of each kind is held at its first page; the others wait for the one after it
 	b, key := s.defaultBundle.Load(), eventWindowKey("", metav1.ListOptions{}, 500, "")
-	if !eventually(t, 5*time.Second, func() bool { return b.eventWindows.Waiting(key) == 2*n-1 }) {
-		waiting := b.eventWindows.Waiting(key)
+	waiting := func() (int, int) { return b.keptEvents.reads.Waiting(key), b.eventWindows.Waiting(key) }
+	if !eventually(t, 5*time.Second, func() bool { timelines, events := waiting(); return timelines == n-1 && events == n-1 }) {
+		timelines, events := waiting()
 		api.release()
 		wg.Wait()
-		t.Fatalf("%d callers wait for the next read, want %d", waiting, 2*n-1)
+		t.Fatalf("%d timelines and %d event lists wait for the next read, want %d each", timelines, events, n-1)
 	}
 	api.release()
 	wg.Wait()
