@@ -44,6 +44,44 @@ func (l *limitedReceiver) taken() [][]byte {
 	return append([][]byte(nil), l.bodies...)
 }
 
+// legacyPagerDutyEvent is the event as it was before the sender moved to
+// services/pkg/notify.
+func legacyPagerDutyEvent(routingKey, severity string, e Event) map[string]any {
+	if severity == "" {
+		severity = "warning"
+	}
+	if e.Result != "success" && (severity == "info" || severity == "warning") {
+		severity = "error"
+	}
+	return map[string]any{
+		"routing_key":  routingKey,
+		"event_action": "trigger",
+		"dedup_key":    fmt.Sprintf("kubeast-audit-%d", e.ID),
+		"payload": map[string]any{
+			"summary":        truncate(e.Line(), 1000),
+			"source":         "kubeast",
+			"severity":       severity,
+			"timestamp":      e.Time.UTC().Format(time.RFC3339),
+			"component":      e.Service,
+			"group":          e.Cluster,
+			"class":          e.Action,
+			"custom_details": e,
+		},
+	}
+}
+
+// sent is the bodies a sink posts for events, whatever their size.
+func sent(t *testing.T, format string, secrets map[string]string, events []Event) [][]byte {
+	t.Helper()
+	recv := &limitedReceiver{max: 1 << 30, status: http.StatusAccepted}
+	srv := httptest.NewServer(recv)
+	defer srv.Close()
+	if err := webhook(t, format, srv.URL, secrets, nil).Send(context.Background(), events); err != nil {
+		t.Fatal(err)
+	}
+	return recv.taken()
+}
+
 func longTargetEvents(n, targetLen int) []Event {
 	t0 := time.Date(2026, 11, 26, 12, 0, 0, 0, time.UTC)
 	var out []Event
@@ -178,11 +216,11 @@ func TestTeamsBatchOverTheLimitGoesOutInCardsUnderIt(t *testing.T) {
 func TestTeamsOneLineOverTheLimitIsCut(t *testing.T) {
 	events := longTargetEvents(1, 0)
 	events[0].TargetType = strings.Repeat("t", 40<<10)
-	cards := teamsBodies(events, 0, 1)
-	if len(cards) != 1 || len(cards[0].body) > teamsMaxBytes {
-		t.Fatalf("%d cards, first %d bytes", len(cards), len(cards[0].body))
+	cards := sent(t, "teams", nil, events)
+	if len(cards) != 1 || len(cards[0]) > teamsMaxBytes {
+		t.Fatalf("%d cards, first %d bytes", len(cards), len(cards[0]))
 	}
-	lines := teamsLines(t, cards[0].body)
+	lines := teamsLines(t, cards[0])
 	if len(lines) != 1 || len([]rune(lines[0])) != 1000 || !strings.HasSuffix(lines[0], "…") || !strings.HasPrefix(lines[0], "k8s.configmap.update success") {
 		t.Fatalf("line %.80q… (%d characters)", lines[0], len([]rune(lines[0])))
 	}
@@ -216,7 +254,7 @@ func TestPagerDutyEventUnderTheLimitIsUnchanged(t *testing.T) {
 		t.Fatalf("%d events sent, want %d", len(got), len(events))
 	}
 	for i, e := range events {
-		want := mustJSON(pagerDutyEvent("R1", "", e))
+		want := mustJSON(legacyPagerDutyEvent("R1", "", e))
 		if len(want) > pagerDutyMaxEventBytes {
 			t.Fatalf("case is over the limit: event %d is %d bytes", e.ID, len(want))
 		}
@@ -275,7 +313,7 @@ func TestPagerDutyEventOverTheLimitDropsBeforeAndAfter(t *testing.T) {
 func TestPagerDutyEventStillOverTheLimitKeepsANoteOnly(t *testing.T) {
 	e := sampleEvents()[0]
 	e.UserAgent = strings.Repeat("u", 600000)
-	body := pagerDutyBody("R1", "", e)
+	body := sent(t, "pagerduty", map[string]string{"routingKey": "R1"}, []Event{e})[0]
 	if len(body) > pagerDutyMaxEventBytes {
 		t.Fatalf("%d bytes", len(body))
 	}

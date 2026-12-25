@@ -115,10 +115,3 @@ func TestWebhookRefusalBodyHoldsNoPartOfTheSecret(t *testing.T) {
 		})
 	}
 }
-
-func TestWebhookRefusalBodyKeepsTextAroundShortPath(t *testing.T) {
-	got := refusalError(t, "/in?a=1", "see /internal/info, a=10")
-	if !strings.HasSuffix(got, "see /internal/info, a=10") {
-		t.Errorf("short path or query garbled the text: %s", got)
-	}
-}

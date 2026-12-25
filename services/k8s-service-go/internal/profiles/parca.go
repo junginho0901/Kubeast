@@ -49,13 +49,25 @@ func (n *jsonInt) UnmarshalJSON(b []byte) error {
 	}
 	v, err := strconv.ParseInt(s, 10, 64)
 	if err != nil {
-		u, uerr := strconv.ParseUint(s, 10, 64)
-		if uerr != nil {
-			return fmt.Errorf("not a whole number: %q", s)
-		}
-		v = int64(u)
+		return errors.New("not a whole number")
 	}
 	*n = jsonInt(v)
+	return nil
+}
+
+// jsonUint is jsonInt for an address, which uses all 64 bits.
+type jsonUint uint64
+
+func (n *jsonUint) UnmarshalJSON(b []byte) error {
+	s := strings.Trim(string(b), `"`)
+	if s == "null" {
+		return nil
+	}
+	v, err := strconv.ParseUint(s, 10, 64)
+	if err != nil {
+		return errors.New("not a whole number")
+	}
+	*n = jsonUint(v)
 	return nil
 }
 
@@ -464,7 +476,7 @@ type parcaTable struct {
 	Root        parcaNode `json:"root"`
 	StringTable []string  `json:"stringTable"`
 	Locations   []struct {
-		Address jsonInt `json:"address"`
+		Address jsonUint `json:"address"`
 		Lines   []struct {
 			FunctionIndex jsonInt `json:"functionIndex"`
 		} `json:"lines"`

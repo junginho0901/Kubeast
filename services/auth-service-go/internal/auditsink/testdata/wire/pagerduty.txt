@@ -1,0 +1,66 @@
+requests: 2
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 564
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-41","event_action":"trigger","payload":{"class":"k8s.pod.delete","component":"k8s","custom_details":{"id":41,"time":"2026-10-05T07:01:02Z","service":"k8s","action":"k8s.pod.delete","result":"success","actor_email":"alice@example.com","target_type":"pod","target_id":"nginx","cluster":"test2","namespace":"default"},"group":"test2","severity":"warning","source":"kubeast","summary":"k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+---
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 528
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-42","event_action":"trigger","payload":{"class":"access.request.create","component":"auth","custom_details":{"id":42,"time":"2026-10-05T07:01:03Z","service":"auth","action":"access.request.create","result":"failure","error":"denied \u003cx\u003e","actor_email":"bob@example.com"},"group":"","severity":"error","source":"kubeast","summary":"access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u003cx\u003e","timestamp":"2026-10-05T07:01:03Z"},"routing_key":"R1"}
+===
+requests: 4
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 1204
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-1","event_action":"trigger","payload":{"class":"k8s.pod.delete","component":"","custom_details":{"id":1,"time":"2026-10-05T07:01:02Z","action":"k8s.pod.delete","result":"failure","error":"first\r\nsecond\teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","actor_email":"a_b@example.com","target_type":"pod","target_id":"[click](https://example.test/) **bold** @everyone \u003c@\u00261\u003e `code` \u0026 #1 |x| ~y~ \\z"},"group":"","severity":"error","source":"kubeast","summary":"k8s.pod.delete failure · a_b@example.com · pod [click](https://example.test/) **bold** @everyone \u003c@\u00261\u003e `code` \u0026 #1 |x| ~y~ \\z · 2026-10-05T07:01:02Z · error: first  second eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+---
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 429
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-2","event_action":"trigger","payload":{"class":"k8s.node.drain","component":"","custom_details":{"id":2,"time":"2026-10-05T07:01:02Z","action":"k8s.node.drain","result":"unknown","actor_user_id":"u-1","cluster":"prod"},"group":"prod","severity":"error","source":"kubeast","summary":"k8s.node.drain unknown · u-1 · prod · 2026-10-05T07:01:02Z","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+---
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 441
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-3","event_action":"trigger","payload":{"class":"admin.cluster.register","component":"","custom_details":{"id":3,"time":"2026-10-05T07:01:02Z","action":"admin.cluster.register","result":"success","before":{"a":1},"after":{"a":"\u003c2\u003e"}},"group":"","severity":"info","source":"kubeast","summary":"admin.cluster.register success · 2026-10-05T07:01:02Z","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+---
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 474
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-4","event_action":"trigger","payload":{"class":"access.request.create","component":"","custom_details":{"id":4,"time":"2026-10-05T07:01:02Z","action":"access.request.create","result":"success","error":"접근 거부 ✓","namespace":"team"},"group":"","severity":"info","source":"kubeast","summary":"access.request.create success · team · 2026-10-05T07:01:02Z · error: 접근 거부 ✓","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+===
+requests: 2
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 565
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-41","event_action":"trigger","payload":{"class":"k8s.pod.delete","component":"k8s","custom_details":{"id":41,"time":"2026-10-05T07:01:02Z","service":"k8s","action":"k8s.pod.delete","result":"success","actor_email":"alice@example.com","target_type":"pod","target_id":"nginx","cluster":"test2","namespace":"default"},"group":"test2","severity":"critical","source":"kubeast","summary":"k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+---
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 531
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-42","event_action":"trigger","payload":{"class":"access.request.create","component":"auth","custom_details":{"id":42,"time":"2026-10-05T07:01:03Z","service":"auth","action":"access.request.create","result":"failure","error":"denied \u003cx\u003e","actor_email":"bob@example.com"},"group":"","severity":"critical","source":"kubeast","summary":"access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u003cx\u003e","timestamp":"2026-10-05T07:01:03Z"},"routing_key":"R1"}
