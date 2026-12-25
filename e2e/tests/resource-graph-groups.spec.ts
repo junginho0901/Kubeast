@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Resource Graph pod groups (group_pods): the healthy pods of an owner with more than 10 pods and the same lines
 // are one box whose lines stand for every pod, a failing pod stays a box of its own, a StatefulSet's per-pod PVCs
@@ -18,7 +19,7 @@ const EMAIL = process.env.E2E_USER_EMAIL || 'admin'
 const PASSWORD = process.env.E2E_USER_PASSWORD || ''
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-rg-groups-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

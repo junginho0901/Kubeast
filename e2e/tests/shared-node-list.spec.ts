@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Shared live node lists (features.sharedWatch with nodes on): five people keep the Nodes page of `self` open while a
 // node is made, labelled, cordoned and deleted. Only those the cluster lets list and watch nodes across the cluster see
@@ -30,7 +31,7 @@ const STAMP = Date.now().toString(36)
 const NODES = '/api/v1/nodes'
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-sharednodes-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const tryKubectl = (args: string) => {

@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // What stays out of a tool's answer, an audit row and a window, called over MCP and the API with no model: a Secret in the
 // shapes kubectl does not print, a terminal's command in its row, what a read took out in its row's count, a server's
@@ -21,9 +22,9 @@ const STUB = 'http://model-stub.kubeast-devtools.svc.cluster.local:8090'
 type Obj = any
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-leak-edges-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string[], input?: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8', input }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', input }).trim()
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 const stamp = () => Date.now().toString(36)

@@ -1,0 +1,137 @@
+{
+  "id": "aws-exporter",
+  "title": "CloudWatch exporter",
+  "description": "Whether the CloudWatch exporter is up, how often it calls AWS, how many billed metric requests it makes and which calls fail.",
+  "tags": [
+    "template",
+    "aws"
+  ],
+  "optional": [
+    "yace_cloudwatch_request_errors"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "aws-exporter",
+      "title": "CloudWatch exporter",
+      "description": "Whether the CloudWatch exporter is up, how often it calls AWS, how many billed metric requests it makes and which calls fail.",
+      "tags": [
+        "template:aws-exporter"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        }
+      ],
+      "panels": {
+        "up": {
+          "title": "Exporter up",
+          "kind": "stat",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "up{job=~\".*yet-another-cloudwatch-exporter.*\"}",
+              "legend": "{{instance}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "none"
+          }
+        },
+        "api-calls": {
+          "title": "CloudWatch API calls per hour",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (api_name) (increase(yace_cloudwatch_requests_total[1h]))",
+              "legend": "{{api_name}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "billed-requests": {
+          "title": "Billed metric requests, 30 days at this rate",
+          "description": "The last hour times 720. It reads low for the first hour after the exporter starts.",
+          "kind": "stat",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum(increase(yace_cloudwatch_getmetricdata_metrics_billable_requests_total[1h])) * 720",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "api-errors": {
+          "title": "CloudWatch API errors per hour",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (api_name) (increase(yace_cloudwatch_request_errors[1h]))",
+              "legend": "{{api_name}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "up",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "api-calls",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "billed-requests",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "api-errors",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

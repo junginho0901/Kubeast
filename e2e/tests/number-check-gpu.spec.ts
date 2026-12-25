@@ -7,6 +7,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { readEveryPage } from './list-pages'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The GPU Dashboard, GPU Nodes and GPU Pods screens' numbers are the cluster's, on test2 with fake GPUs
 // (scripts/kind-gpu.sh up: the node advertises nvidia.com/gpu and nvidia.com/mig-1g.5gb with GPU Feature Discovery's
@@ -29,7 +30,7 @@ const SCREENS = [
   { path: '/gpu/pods', cluster: 'test2' },
 ]
 const CLUSTER = SCREENS[0].cluster
-const NODE = `${CLUSTER}-control-plane`
+const NODE = `${runKind(CLUSTER)}-control-plane`
 const NS = 'e2e-gpu-num'
 const READ_GROUP = 'kubeast:role:read'
 // NVIDIA k8s-device-plugin's chart as its README installs it: release nvdp, DaemonSet <release>-nvidia-device-plugin
@@ -47,7 +48,7 @@ type Obj = any
 type Table = { columnDefinitions: { name: string }[]; rows: { cells: unknown[]; object: Obj }[] }
 
 // test2's kubectl, and the API server's Table — what `kubectl get` prints — through the kubeconfig's client certificate
-const kc = (() => { try { return execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
+const kc = (() => { try { return execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-gpu-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

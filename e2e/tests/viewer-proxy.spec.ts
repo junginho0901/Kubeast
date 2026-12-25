@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // D6: the Read group (kubeast:viewer) may GET the cluster's Prometheus and OpenCost through the API server proxy and
 // nothing else. The dev second cluster lists monitoring/prometheus:9090 and opencost/opencost:9003 in
@@ -17,7 +18,7 @@ const PW = 'E2e-vproxy-throwaway-1!'
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-vproxy-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

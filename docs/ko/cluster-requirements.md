@@ -421,6 +421,8 @@ kubectl --context <cluster> get --raw "/api/v1/namespaces/monitoring/services/pr
 Kubeast에서 Admin → Clusters → 편집 → Prometheus의 "연결 확인"을 누르면 `클러스터 안에서 찾음: <ns>/<service>:<port>`가 표시됩니다.
 Read 사용자에게도 조회를 허용하려면 §1의 `viewerProxyServices`에 이 주소를 추가하세요.
 
+CloudWatch exporter로 읽는 AWS 지표는 선택입니다: [AWS 지표](aws-metrics.md). exporter가 없으면 Check의 "CloudWatch exporter" 줄은 꺼짐이고 AWS 템플릿은 "데이터 없음"입니다.
+
 ## 4. OpenCost (비용)
 
 - 찾는 방법: Kubeast는 `opencost`·`kubecost`·`monitoring`·`cost` Namespace에서 이름에 `opencost`가 들어가고 포트가 9003인 Service를 찾은 뒤 `/healthz`로 확인합니다.

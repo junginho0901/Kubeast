@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The Admin reads of Kubeast's own records (investigations, ai_models, session_recordings) and an alert window's report
 // (alerts_inbox with with_report), called over MCP with no model and held to the API the same screen reads, value by
@@ -29,8 +30,8 @@ const SENDER_LINK = 'http://alertmanager.e2e:9093'
 type Obj = any
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-admin-records-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8' }).trim()
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8' }).trim()
 const psql = (sql: string) => kubectl(['-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql])
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })

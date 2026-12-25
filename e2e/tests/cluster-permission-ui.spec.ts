@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext, type Browser, type BrowserContext
 
 import { waitUntilListed } from './number-check.cr-shared'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // What a Write user and a Read user limited to one namespace are shown is the cluster's answer for the identity Kubeast
 // acts as (X-Kubeast-Access, then kubectl auth can-i): a drawer's "Delete <Kind>" and the Create buttons of Endpoints,
@@ -139,7 +140,7 @@ async function refusal(drawer: Locator): Promise<string> {
 test.describe('buttons and drawers follow the cluster\'s answer', () => {
   test.beforeAll(async () => {
     test.setTimeout(120_000)
-    const which = spawnSync('kind', ['get', 'kubeconfig', '--name', KIND_CLUSTER], { encoding: 'utf8' })
+    const which = spawnSync('kind', ['get', 'kubeconfig', '--name', runKind(KIND_CLUSTER)], { encoding: 'utf8' })
     if (which.status !== 0) {
       ready = `no kind cluster ${KIND_CLUSTER} (kind get kubeconfig)`
       return

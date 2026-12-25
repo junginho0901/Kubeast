@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The Endpoints, IngressClass, ReplicaSet, PersistentVolume, StorageClass and VolumeAttachment drawers show what the
 // cluster has: on `self`, with number-check.netstore-fixture.yaml in a namespace of its own and what the spec adds to
@@ -16,14 +17,14 @@ import { test, expect, type Page } from '@playwright/test'
 
 const NS = 'e2e-netstore'
 const CLUSTER = 'self'
-const NODE = 'kubeast-control-plane'
+const NODE = `${runKind('kubeast')}-control-plane`
 const DRAWER = '[data-testid="resource-drawer"]'
-const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.netstore-fixture.yaml'), 'utf8')
+const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.netstore-fixture.yaml'), 'utf8').replaceAll('kubeast-control-plane', `${runKind('kubeast')}-control-plane`)
 // the sections of other features, with number checks of their own (metrics, policy reports, the network views, log
 // search): left out of what is read and of what is expected
 const OTHER_FEATURES = ['Real-time resource usage', 'Policy violations', 'NetworkPolicies', 'Recent flows', 'Network drops', 'Top talkers', 'Log search']
 
-const kc = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kc = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-netstore-drawers-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

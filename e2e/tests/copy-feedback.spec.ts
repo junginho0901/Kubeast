@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // A Copy the browser refuses — the Clipboard API and the execCommand fallback both, as on a page some browsers
 // will not let write — says so instead of "Copied"; a value shown only once (a new API key) keeps the line, so
@@ -89,7 +90,7 @@ test.describe('a Copy that went through says so and keeps saying it', () => {
   const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-copy-')), 'kubeconfig')
   const SECRET = `e2e-copy-${Date.now().toString(36)}`
   test.beforeAll(() => {
-    fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
     execSync(`kubectl --kubeconfig ${kubeconfig} -n default create secret generic ${SECRET} --from-literal=token=e2e-copy-value`, { stdio: 'pipe' })
   })
   test.afterAll(() => {

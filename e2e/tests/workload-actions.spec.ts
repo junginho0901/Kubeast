@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The buttons of a Deployment, StatefulSet or DaemonSet — Restart, Scale, Set image — pressed through the drawer's
 // header and a list row's menu on `self`, each held to what kubectl then reads and to its audit row. Objects are made in
@@ -21,7 +22,7 @@ const DAEMON = `wl-ds-${STAMP}`
 const DRAWER = '[data-testid="resource-drawer"]'
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-wl-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

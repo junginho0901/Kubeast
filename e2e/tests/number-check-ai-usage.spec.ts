@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of two of Kubeast's own screens against the API and the database:
 // - AI Usage: for each grouping (user, model, cluster) the rows on every page are the answer's, the answer's group
@@ -45,9 +46,9 @@ const ACTION: Record<Source, string> = { chat: 'ai.chat.complete', investigation
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-ai-usage-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const psql = (sql: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
 
 async function login(request: APIRequestContext): Promise<string> {
   const res = await request.post('/api/v1/auth/login', { data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD } })

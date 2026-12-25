@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page, type Route } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The tables of the pods that use a ConfigMap, a Secret, a ServiceAccount, a RoleBinding's accounts and a NetworkPolicy's
 // selector, on cluster `self` in a namespace of this run's. The server answers each table's first page from its pod rows;
@@ -14,7 +15,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 const NS = 'e2e-big-ns-drawers'
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-big-ns-drawers-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

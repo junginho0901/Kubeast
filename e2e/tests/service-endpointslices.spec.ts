@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A Service's backends come from its EndpointSlices, not the deprecated Endpoints API: the Service describe, the
 // connectivity check, the namespace resource graph and the AI service check all agree with
@@ -21,7 +22,7 @@ const MCP = '/api/v1/ai/mcp'
 const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'application/json' }
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-eps-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

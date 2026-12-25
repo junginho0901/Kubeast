@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The pod removal window beside pod-evict.spec.ts (which holds the budget refusal): a pod a controller keeps says nothing about "nothing
 // will create it again" and an eviction replaces it; Force delete is offered only for a pod already Terminating and sends force=true. Runs on
@@ -14,7 +15,7 @@ const CLUSTER = 'self'
 const NS = `e2e-podchoice-${Date.now().toString(36)}`
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-pod-choice-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

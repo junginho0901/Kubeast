@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Number check of the dashboard's Issues on self: each number of a row counts one thing, as kubectl has it — a
 // crash-looping pod's restarts (kubectl's RESTARTS) and how many times its newest Warning event happened (the
@@ -14,7 +15,7 @@ const POD = 'crash'
 const JOB = { namespace: 'default', name: 'e2e-failing-job' } // deploy/kind/fixtures.yaml
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-issues-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 

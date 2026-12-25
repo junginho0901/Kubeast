@@ -84,7 +84,11 @@ ALB_METRICS = [
     ("target_response_time_average", 0.12),
     ("active_connection_count_sum", 450),
 ]
-ALB_TARGET_METRICS = [("healthy_host_count_minimum", 3), ("un_healthy_host_count_maximum", 0)]
+ALB_TARGET_METRICS = [
+    ("healthy_host_count_minimum", 3),
+    ("un_healthy_host_count_minimum", 0),
+    ("un_healthy_host_count_maximum", 0),
+]
 NLB_METRICS = [
     ("active_flow_count_average", 220),
     ("new_flow_count_sum", 5400),

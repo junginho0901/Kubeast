@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { kitOn, skipUnlessKit } from './kit-flag'
+import { runKind } from './kind-names'
 
 // streams.enabled: the terminals and followed logs go to k8s-service-stream (SERVER_ROLE stream), the rest to
 // k8s-service (SERVER_ROLE api). A replaced stream server ends the followed log at once — the tab reconnects and goes
@@ -20,7 +21,7 @@ const KUBEAST_NS = 'kubeast'
 const STAMP = Date.now().toString(36)
 const POD = `e2e-stream-${STAMP}`
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-stream-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

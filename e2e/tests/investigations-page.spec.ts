@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Admin → Investigations (features.alertInvestigation on in the dev values): the reports listed, one opened in the
 // dialog (report, alert labels, tool calls), the ?id= link the audit summary carries, and nothing for a Read user.
@@ -16,7 +17,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 function webhookToken(): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-inv-page-'))
   const kc = path.join(dir, 'kubeconfig')
-  fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
   const b64 = execSync(`kubectl --kubeconfig ${kc} -n kubeast get secret kubeast-secrets -o jsonpath={.data.ALERT_WEBHOOK_TOKEN}`, { encoding: 'utf8' })
   return Buffer.from(b64.trim(), 'base64').toString()
 }

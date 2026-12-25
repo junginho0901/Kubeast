@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type APIResponse } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Account B, of the same roles as account A, sends the ids of A's objects: each read, change and delete is refused and A's object stays.
 
@@ -14,9 +15,9 @@ const PW = 'E2e-objids-pass1!'
 const stamp = () => Date.now().toString(36)
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-objids-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const psql = (sql: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-v', 'ON_ERROR_STOP=1', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
 const quote = (s: string) => `'${s.split("'").join("''")}'`
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 

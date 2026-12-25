@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A cluster's log store as a Loki Service in it, read through its API server as the person searching
 // (log_search_service): on kind the Loki of scripts/kind-logsearch.sh runs in the second cluster (kubeast-b, Kubeast id
@@ -23,7 +24,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 function storeKubectl(args: string): string | null {
   try {
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-logproxy-')), 'kubeconfig')
-    fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${STORE_CLUSTER}`, { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(STORE_CLUSTER)}`, { encoding: 'utf8' }), { mode: 0o600 })
     return execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
   } catch {
     return null

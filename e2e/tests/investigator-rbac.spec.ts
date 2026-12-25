@@ -3,6 +3,7 @@ import { execSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { runKind } from './kind-names'
 
 // The alert investigator acts in a cluster as user and group kubeast:investigator
 // (templates/impersonation-investigator.yaml, features.alertInvestigation on in the dev values): it reads what an
@@ -10,7 +11,7 @@ import path from 'node:path'
 // from scripts/add-kind-cluster.sh --addons, the first one from the chart.
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-investigator-'))
   const kcPath = path.join(dir, 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })

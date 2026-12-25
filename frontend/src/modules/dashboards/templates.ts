@@ -14,8 +14,10 @@ export interface Template {
   tags: string[]
   // templates of one variant group draw the same thing from differently named metrics; the gallery shows the one the cluster has
   variant?: string
-  // the metric names the template's Prometheus queries read
+  // the metric names the template's Prometheus queries read, without the optional ones
   requires: string[]
+  // metric names its panels also read that a working setup can lack: they never block the template
+  optional?: string[]
   panels: number
   dashboard: Dashboard
 }
@@ -38,6 +40,18 @@ export const templateIdsOf = (tags: readonly string[] | undefined): string[] => 
 
 /** The metric names a template needs that the cluster does not have. */
 export const missingMetrics = (t: Pick<Template, 'requires'>, names: ReadonlySet<string>): string[] => t.requires.filter((n) => !names.has(n))
+
+/** The optional metric names of a template that were not among the names read. */
+export const missingOptional = (t: Pick<Template, 'optional'>, names: ReadonlySet<string>): string[] => (t.optional ?? []).filter((n) => !names.has(n))
+
+/**
+ * The series selector that narrows the read of metric names to those the templates read, so a store with more names
+ * than one answer holds does not cut the list; '' when no template names a metric. The names are plain metric names.
+ */
+export function namesSelector(items: readonly Pick<Template, 'requires' | 'optional'>[]): string {
+  const names = [...new Set(items.flatMap((t) => [...t.requires, ...(t.optional ?? [])]))].sort()
+  return names.length ? `{__name__=~"${names.join('|')}"}` : ''
+}
 
 /**
  * What the tab says of a template: inUse when a dashboard the person can see was made from it, unknown while the

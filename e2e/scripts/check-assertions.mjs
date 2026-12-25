@@ -21,6 +21,32 @@ const OUTCOME = /\.(toContainText|toHaveText|toBe|toEqual|toStrictEqual|toMatch|
 const TEST = /^\s*test(?:\.(?:only|skip|fixme|fail|slow))?\(\s*(['"`])(.+?)\1|^\s*test\(\s*([A-Za-z_$][\w$.]*)\s*,/gm
 const HELPER = /^(?:async\s+)?function\s+(\w+)\s*\([^)]*\)[^{]*\{([\s\S]*?)^\}/gm
 
+// A kind cluster's name reaches `kind`, a kubectl context or a node container only through runKind (tests/kind-names.ts):
+// one written into a spec or a helper would send a run on a cluster of its own to the dev clusters.
+const FIXED_KIND = [
+  /kind get kubeconfig (?:--internal )?--name (?!\$\{(?:shq\()?runKind\()[\w$]/,
+  /['"]kubeconfig['"],\s*['"]--name['"],(?!\s*(?:runKind\(|KIND\]))/,
+  /kind-kubeast\b|kind-test2\b/,
+  /kubeast(?:-b)?-control-plane/,
+]
+// made-up names a test reads back, and the fixtures' node name, which the specs replace when they read the file
+const FIXED_KIND_ALLOWED = ['tests/shown-names.spec.ts', 'tests/screen-consistency.spec.ts']
+const sources = (d) => readdirSync(join(root, d), { withFileTypes: true })
+  .flatMap((e) => (e.isDirectory() ? sources(`${d}/${e.name}`) : e.name.endsWith('.ts') ? [`${d}/${e.name}`] : []))
+const fixed = []
+for (const file of ['tests', 'fault', 'guard', 'actions', 'demo'].filter((d) => existsSync(join(root, d))).flatMap(sources)) {
+  if (FIXED_KIND_ALLOWED.includes(file)) continue
+  readFileSync(join(root, file), 'utf8').split('\n').forEach((line, i) => {
+    // comments may name the dev clusters, and replaceAll names the text it replaces
+    const code = line.replace(/^\s*(\/\/|\*|\/\*).*/, '').replace(/\.replaceAll\('kubeast-control-plane',/, '.replaceAll(,')
+    if (FIXED_KIND.some((re) => re.test(code))) fixed.push(`${file}:${i + 1} ${line.trim().slice(0, 120)}`)
+  })
+}
+if (fixed.length) {
+  console.error(`${fixed.length} line(s) name a kind cluster without runKind (tests/kind-names.ts):\n  ${fixed.join('\n  ')}`)
+  process.exit(1)
+}
+
 const problems = []
 const specs = DIRS.flatMap((d) => (existsSync(join(root, d)) ? readdirSync(join(root, d)) : [])
   .filter((f) => f.endsWith('.spec.ts')).sort().map((f) => (d === 'tests' ? f : `${d}/${f}`)))

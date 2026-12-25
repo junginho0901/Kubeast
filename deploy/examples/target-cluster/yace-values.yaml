@@ -1,0 +1,107 @@
+# prometheus-community/prometheus-yet-another-cloudwatch-exporter 0.52.0 (YACE v0.69.0) for the AWS dashboard templates.
+#   helm install yace prometheus-community/prometheus-yet-another-cloudwatch-exporter --version 0.52.0 \
+#     -n cloudwatch-exporter --create-namespace -f deploy/examples/target-cluster/yace-values.yaml
+# Replace every <...>. The role needs cloudwatch:GetMetricData, cloudwatch:ListMetrics and tag:GetResources.
+# AWS bills every metric read with GetMetricData. Delete the jobs of services you do not have.
+# Only tagged resources are read. A tag value listed in exportedTagsOnMetrics becomes a metric label.
+serviceAccount:
+  name: yace
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::<ACCOUNT_ID>:role/<ROLE_NAME>
+serviceMonitor:
+  enabled: true
+  relabelings:
+    # keep the exporter's namespace from becoming the namespace label of AWS metrics
+    - action: labeldrop
+      regex: namespace
+  metricRelabelings:
+    # _info series carry every tag of a resource as a label; no template reads them
+    - action: drop
+      sourceLabels: [__name__]
+      regex: aws_.+_info
+extraArgs:
+  scraping-interval: 300
+  disable-account-alias-lookup: true
+config: |-
+  apiVersion: v1alpha1
+  sts-region: <REGION>
+  discovery:
+    exportedTagsOnMetrics:
+      AWS/ApplicationELB: [Name]
+      AWS/NetworkELB: [Name]
+      AWS/NATGateway: [Name]
+      AWS/RDS: [Name]
+    jobs:
+      - type: AWS/ApplicationELB
+        regions: [<REGION>]
+        searchTags: [{key: <TAG_KEY>, value: ^<TAG_VALUE>$}]
+        dimensionNameRequirements: [LoadBalancer]
+        period: 300
+        length: 300
+        delay: 300
+        nilToZero: true
+        metrics:
+          - {name: RequestCount, statistics: [Sum]}
+          - {name: HTTPCode_Target_5XX_Count, statistics: [Sum]}
+          - {name: HTTPCode_ELB_5XX_Count, statistics: [Sum]}
+          - {name: ActiveConnectionCount, statistics: [Sum]}
+          - {name: TargetResponseTime, statistics: [Average], nilToZero: false}
+      - type: AWS/ApplicationELB
+        regions: [<REGION>]
+        searchTags: [{key: <TAG_KEY>, value: ^<TAG_VALUE>$}]
+        dimensionNameRequirements: [TargetGroup, LoadBalancer]
+        period: 300
+        length: 300
+        delay: 300
+        metrics:
+          - {name: HealthyHostCount, statistics: [Minimum]}
+          - {name: UnHealthyHostCount, statistics: [Minimum, Maximum]}
+      - type: AWS/NetworkELB
+        regions: [<REGION>]
+        searchTags: [{key: <TAG_KEY>, value: ^<TAG_VALUE>$}]
+        dimensionNameRequirements: [LoadBalancer]
+        period: 300
+        length: 300
+        delay: 300
+        metrics:
+          - {name: ActiveFlowCount, statistics: [Average]}
+          - {name: NewFlowCount, statistics: [Sum]}
+          - {name: ProcessedBytes, statistics: [Sum]}
+          - {name: TCP_Target_Reset_Count, statistics: [Sum]}
+      - type: AWS/NetworkELB
+        regions: [<REGION>]
+        searchTags: [{key: <TAG_KEY>, value: ^<TAG_VALUE>$}]
+        dimensionNameRequirements: [TargetGroup, LoadBalancer]
+        period: 300
+        length: 300
+        delay: 300
+        metrics:
+          - {name: HealthyHostCount, statistics: [Minimum]}
+          - {name: UnHealthyHostCount, statistics: [Minimum, Maximum]}
+      - type: AWS/NATGateway
+        regions: [<REGION>]
+        searchTags: [{key: <TAG_KEY>, value: ^<TAG_VALUE>$}]
+        period: 300
+        length: 300
+        delay: 300
+        nilToZero: true
+        metrics:
+          - {name: BytesOutToDestination, statistics: [Sum]}
+          - {name: BytesInFromDestination, statistics: [Sum]}
+          - {name: ActiveConnectionCount, statistics: [Maximum]}
+          - {name: ErrorPortAllocation, statistics: [Sum]}
+          - {name: PacketsDropCount, statistics: [Sum]}
+      - type: AWS/RDS
+        regions: [<REGION>]
+        searchTags: [{key: <TAG_KEY>, value: ^<TAG_VALUE>$}]
+        dimensionNameRequirements: [DBInstanceIdentifier]
+        period: 300
+        length: 300
+        delay: 300
+        metrics:
+          - {name: CPUUtilization, statistics: [Average]}
+          - {name: DatabaseConnections, statistics: [Average]}
+          - {name: FreeableMemory, statistics: [Average]}
+          - {name: FreeStorageSpace, statistics: [Minimum]}
+          - {name: ReadLatency, statistics: [Average]}
+          - {name: WriteLatency, statistics: [Average]}

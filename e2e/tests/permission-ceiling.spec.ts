@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // M16: nobody may hand out more than they hold. A "limited admin" who can
 // manage users and roles but is not a global admin cannot make anyone Admin,
@@ -21,7 +22,7 @@ const CHART_BOUND = 'e2e-chart-bound'
 // The role names the install's chart binds, as auth-service reads them.
 function chartBoundRoles(): string[] {
   const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ceiling-')), 'kubeconfig')
-  fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
   return execFileSync('kubectl', ['--kubeconfig', kc, '-n', 'kubeast', 'get', 'configmap', 'kubeast-config', '-o', 'jsonpath={.data.IMPERSONATION_CUSTOM_ROLES}'], { encoding: 'utf8' }).split(',')
 }
 

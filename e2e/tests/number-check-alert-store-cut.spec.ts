@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page, type Route } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // What a silence would mute, and the alert store's limit, said: the second cluster's Alertmanager (NodePort 31093,
 // features.alertStore for cluster default, dev maxAlerts 100) gets 105 alerts of one name, so the silence window
@@ -34,7 +35,7 @@ const q = (s: string) => encodeURIComponent(s)
 // the second cluster's Alertmanager, asked from its node (the laptop does not reach the kind network)
 function am(method: 'GET' | 'POST', urlPath: string, body?: unknown): string {
   const data = body === undefined ? '' : `-H 'Content-Type: application/json' --data-binary @-`
-  return execSync(`docker exec -i kubeast-b-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${urlPath}'`, {
+  return execSync(`docker exec -i ${runKind('kubeast-b')}-control-plane curl -sf -X ${method} ${data} 'http://127.0.0.1:31093${urlPath}'`, {
     encoding: 'utf8', input: body === undefined ? undefined : JSON.stringify(body), stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024,
   })
 }
@@ -108,7 +109,7 @@ test.describe('number check — the alert store limit', () => {
       test.skip(true, 'no Alertmanager on NodePort 31093')
     }
     const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-store-cut-')), 'kubeconfig')
-    fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
     const webhookToken = Buffer.from(execSync(`kubectl --kubeconfig ${kc} -n kubeast get secret kubeast-secrets -o jsonpath={.data.ALERT_WEBHOOK_TOKEN}`, { encoding: 'utf8' }).trim(), 'base64').toString()
 
     const run = Date.now().toString(36)

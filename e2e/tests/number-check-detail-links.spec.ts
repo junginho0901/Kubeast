@@ -7,6 +7,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { leaveOutUnlessKit } from './kit-flag'
 
 import { waitUntilListed } from './number-check.cr-shared'
+import { runKind } from './kind-names'
 
 // Every screen that opens a drawer for an object it names passes the object's apiVersion, so one Kind of two groups
 // opens the right group's object with its own CRD: on default, in a namespace of this run's own, a Widget of
@@ -41,7 +42,7 @@ type Obj = any
 function kubectlFor(kindName: string): ((args: string, input?: string) => string) | null {
   let kc: string
   try {
-    kc = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }

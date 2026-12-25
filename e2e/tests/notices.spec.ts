@@ -5,6 +5,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { kindOf, readsByGet } from './live-frames'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Re-QA PR-5: the console says what really happened instead of "no … found"
 // or a blank page —
@@ -39,7 +40,7 @@ async function adminHeaders(request: APIRequestContext) {
 
 function kubectl(args: string, input?: string) {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-notices-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
   return execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
 
@@ -363,7 +364,7 @@ test.describe('notices instead of "nothing here"', () => {
       const access = JSON.parse(Buffer.from(header, 'base64url').toString('utf8')) as { user?: string; groups?: string[]; impersonation?: boolean }
       test.skip(access.impersonation !== true, 'impersonation is off: Kubeast lists as its own service account, which the cluster refuses nothing')
       const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-notices-')), 'kubeconfig')
-      fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+      fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
       const canList = (r: string) => {
         const args = ['--kubeconfig', kc, 'auth', 'can-i', 'list', r, '-A', '--as', access.user ?? '', ...(access.groups ?? []).flatMap((g) => ['--as-group', g])]
         return (spawnSync('kubectl', args, { encoding: 'utf8' }).stdout || '').trim() === 'yes'

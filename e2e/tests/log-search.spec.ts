@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Log search (features.logSearch) against the kind setup of scripts/kind-logsearch.sh: one Loki in the
 // second cluster, a collector per cluster. A Job prints a unique line; the search finds it by text and by
@@ -22,7 +23,7 @@ type Line = { ts: string; namespace: string; pod: string; container: string; lin
 
 function kubectl(args: string): string {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-logsearch-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
   return execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
 const tryKubectl = (args: string) => { try { return kubectl(args) } catch { return null } }

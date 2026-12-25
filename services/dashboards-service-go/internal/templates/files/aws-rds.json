@@ -1,0 +1,237 @@
+{
+  "id": "aws-rds",
+  "title": "AWS RDS",
+  "description": "CPU, connections, memory, storage and latency of RDS database instances, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+  "tags": [
+    "template",
+    "aws"
+  ],
+  "optional": [
+    "aws_rds_free_storage_space_minimum"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "aws-rds",
+      "title": "AWS RDS",
+      "description": "CPU, connections, memory, storage and latency of RDS database instances, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+      "tags": [
+        "template:aws-rds"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "account",
+          "label": "Account",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_rds_cpuutilization_average",
+            "label": "account_id"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "region",
+          "label": "Region",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_rds_cpuutilization_average",
+            "label": "region"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "name",
+          "label": "Name tag",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_rds_cpuutilization_average",
+            "label": "tag_Name"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        }
+      ],
+      "panels": {
+        "cpu": {
+          "title": "CPU (average)",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (account_id, region, dimension_DBInstanceIdentifier) (aws_rds_cpuutilization_average{dimension_DBInstanceIdentifier!=\"\",account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_DBInstanceIdentifier}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percent"
+          }
+        },
+        "connections": {
+          "title": "Connections (average)",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (account_id, region, dimension_DBInstanceIdentifier) (aws_rds_database_connections_average{dimension_DBInstanceIdentifier!=\"\",account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_DBInstanceIdentifier}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "memory": {
+          "title": "Freeable memory (average)",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "min by (account_id, region, dimension_DBInstanceIdentifier) (aws_rds_freeable_memory_average{dimension_DBInstanceIdentifier!=\"\",account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_DBInstanceIdentifier}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "storage": {
+          "title": "Free storage (lowest)",
+          "description": "Aurora does not report this metric.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "min by (account_id, region, dimension_DBInstanceIdentifier) (aws_rds_free_storage_space_minimum{dimension_DBInstanceIdentifier!=\"\",account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_DBInstanceIdentifier}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes"
+          }
+        },
+        "read-latency": {
+          "title": "Read latency (average)",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (account_id, region, dimension_DBInstanceIdentifier) (aws_rds_read_latency_average{dimension_DBInstanceIdentifier!=\"\",account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_DBInstanceIdentifier}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "s"
+          }
+        },
+        "write-latency": {
+          "title": "Write latency (average)",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (account_id, region, dimension_DBInstanceIdentifier) (aws_rds_write_latency_average{dimension_DBInstanceIdentifier!=\"\",account_id=~\"$account\",region=~\"$region\",tag_Name=~\"$name\"})",
+              "legend": "{{dimension_DBInstanceIdentifier}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "s"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "cpu",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "connections",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "memory",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "storage",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "read-latency",
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "write-latency",
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

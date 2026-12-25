@@ -624,6 +624,7 @@
       "state": { "have": "Has data", "none": "No data", "inUse": "In use", "unknown": "Not checked" },
       "missing": "Missing metrics: {{names}}",
       "moreMissing": "and {{count}} more",
+      "notSeen": "Not seen in the last hour: {{names}}. Panels of these metrics stay empty until there is data.",
       "madeFrom": "Made from it:",
       "use": "Use this template",
       "useNamed": "Use the template {{title}}",

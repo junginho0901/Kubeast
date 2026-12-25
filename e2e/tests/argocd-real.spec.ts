@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A real Argo CD (scripts/kind-argocd.sh up: the core install on the second cluster, `default`) syncing the
 // podinfo chart into e2e-argo as Application e2e-podinfo. gitops-guard.spec.ts and ai-admin-tools.spec.ts check
@@ -22,7 +23,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-argocd-'))
 const kc = path.join(dir, 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kc} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
 
 // the live Application as kubectl reads it, or null without Argo CD

@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { kitOn } from './kit-flag'
+import { runKind } from './kind-names'
 
 // ai_service.py refactor (1,782 → 311줄, 5 신규 모듈로 분리) 회귀 spec.
 // 분리된 5 모듈 (intent / quantities / optimization / diagnostics / oneshot) 의
@@ -18,7 +19,7 @@ const SEND_RE = /^전송$|^send$/i
 // check the answer against what kube-system really runs.
 function kubeSystemPods(): string[] {
   const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-chat-')), 'kubeconfig')
-  fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
   return execSync(`kubectl --kubeconfig ${kc} -n kube-system get pods -o jsonpath='{.items[*].metadata.name}'`, { encoding: 'utf8' })
     .trim().split(/\s+/).filter(Boolean)
 }

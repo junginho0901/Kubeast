@@ -1,5 +1,6 @@
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A cluster can name its own log store (Admin → Clusters → Edit): URL, credentials kept in a Secret, tenant and
 // the value of its cluster label there — used for that cluster before the deployment's features.logSearch. On
@@ -64,7 +65,7 @@ test.describe("a cluster's own log store", () => {
     expect(features.logSearch.clusters).toContain(OWN)
 
     // a port nobody listens on: the search for this cluster fails, the other cluster's still answers
-    expect((await patch(request, admin, { log_search_url: 'http://kubeast-b-control-plane:31999' })).status()).toBe(200)
+    expect((await patch(request, admin, { log_search_url: `http://${runKind('kubeast-b')}-control-plane:31999` })).status()).toBe(200)
     const down = await status(request, admin, OWN)
     expect(down.available).toBe(false)
     expect(down.source).toBe('cluster')

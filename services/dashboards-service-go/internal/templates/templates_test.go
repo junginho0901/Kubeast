@@ -2,6 +2,7 @@ package templates
 
 import (
 	"io/fs"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -59,6 +60,33 @@ func TestEveryTemplateQueryReadsAMetricAndEveryPanelIsPlaced(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// The Templates tab asks for all the templates' metric names in one read, which the labels route cuts at 200 values;
+// the names go into a regular expression there, so each must be a plain metric name.
+func TestOptionalMetricsArePanelMetricsAndAllNamesFitOneRead(t *testing.T) {
+	plain := regexp.MustCompile(`^[a-zA-Z_:][a-zA-Z0-9_:]*$`)
+	all := map[string]bool{}
+	for _, tpl := range All() {
+		read := RequiredMetrics(&tpl.Dashboard)
+		for _, n := range tpl.Optional {
+			if !slices.Contains(read, n) {
+				t.Errorf("%s: optional %s is read by no panel", tpl.ID, n)
+			}
+			if slices.Contains(tpl.Requires, n) {
+				t.Errorf("%s: %s is both required and optional", tpl.ID, n)
+			}
+		}
+		for _, n := range read {
+			if !plain.MatchString(n) {
+				t.Errorf("%s: %q is not a plain metric name", tpl.ID, n)
+			}
+			all[n] = true
+		}
+	}
+	if len(all) > 200 {
+		t.Errorf("the templates read %d metric names, more than one read returns (200)", len(all))
 	}
 }
 

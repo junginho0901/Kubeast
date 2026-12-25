@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 import { Client } from '@modelcontextprotocol/sdk/client/index.js'
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The MCP server (/api/v1/ai/mcp, chart mcp.enabled — on in the dev values): an external AI agent connects with a
 // Kubeast API key and gets the chat's read tools, run as that user on the cluster it names, masked, and audited as
@@ -30,7 +31,7 @@ const MODULE_READS = ['dashboards_panel_query', 'dashboards_get', 'dashboards_se
 const stamp = () => Date.now().toString(36)
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-mcp-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

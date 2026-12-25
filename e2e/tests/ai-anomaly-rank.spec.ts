@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The AI tool anomaly_rank through the MCP endpoint, so the checks are exact. A namespace of this run on self holds a
 // crashing Deployment; the same namespace on the second cluster (default, which has a Prometheus) holds a pod that exits
@@ -62,7 +63,7 @@ type Sample = { metric: Record<string, string>; value: [number, string] }
 
 function kubectlFor(kindName: string): ((args: string, input?: string) => string) | null {
   try {
-    const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-anomaly-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (args: string, input?: string) =>

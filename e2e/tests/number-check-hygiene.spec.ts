@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Number check of Cluster hygiene on self: a check's "(N)" in the picker is the rows picking it lists (exempt
 // findings too under "All severities"), the Checks tab gives a check's findings by their own severity as the cards
@@ -16,11 +17,11 @@ const NS = 'e2e-hygiene-counts'
 const MANY = 5100
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-hygiene-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 << 20 }).trim()
 const psql = (sql: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
 
 // a certificate that expires in five days: critical (the dev install's critical line is seven days)
 function shortLivedCert(dir: string): { crt: string; key: string } {

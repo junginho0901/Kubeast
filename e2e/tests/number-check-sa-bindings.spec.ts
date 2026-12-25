@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A ServiceAccount drawer's Effective permissions on self count what the API server applies to it, the subjects a pod's RBAC
 // tab matches: the ServiceAccount itself, its user name, the group of every ServiceAccount and of its namespace. Compared with
@@ -25,7 +26,7 @@ type Subject = { kind: string; name: string; namespace?: string; apiGroup?: stri
 type Binding = { metadata: { name: string; namespace?: string }; roleRef: { kind: string; name: string }; subjects?: Subject[] }
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-sa-bindings-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string[], input?: string) => execFileSync('kubectl', ['--kubeconfig', kubeconfig, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 
 const group = (name: string): Subject => ({ kind: 'Group', apiGroup: RBAC, name })

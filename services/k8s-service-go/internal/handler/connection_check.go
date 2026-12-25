@@ -23,13 +23,14 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 	"golang.org/x/sync/singleflight"
 )
 
 // Admin → Clusters → Check asks a cluster's authorizer and its stores, as the admin who pressed the button, and answers
 // what is missing with the piece that fixes it (internal/connectioncheck holds the rows). Nothing runs in the background:
-// a press is about 27 requests to the API server, at most 50 with custom roles, and the answer stands 30 s per cluster and
+// a press is about 28 requests to the API server, at most 50 with custom roles, and the answer stands 30 s per cluster and
 // person in this pod (the cache is per pod, docs/high-availability.md).
 const (
 	connectionCheckTTL      = 30 * time.Second
@@ -764,7 +765,7 @@ func unionNames(a, b []string) []string {
 }
 
 // metricRows asks the cluster's Prometheus what series it has: one query for the presence of each, one for the nodes'
-// instance labels.
+// instance labels, one for the CloudWatch exporter.
 func (c *connCheck) metricRows() []connectioncheck.Row {
 	c.mu.Lock()
 	ok := c.promOK
@@ -792,8 +793,33 @@ func (c *connCheck) metricRows() []connectioncheck.Row {
 		}
 		rows = append(rows, row)
 	}
-	rows = append(rows, c.nodeMatchRow())
+	rows = append(rows, c.nodeMatchRow(), c.awsExporterRow())
 	return rows
+}
+
+// awsExporterRow reads what a CloudWatch exporter in the cluster left in Prometheus; Kubeast asks AWS nothing.
+func (c *connCheck) awsExporterRow() connectioncheck.Row {
+	label := k8s.PrometheusNamespaceLabelName()
+	res, err := c.h.svc.PrometheusQuery(c.ctx, connectioncheck.AWSExporterQuery(label))
+	if err != nil {
+		return connectioncheck.Row{ID: "aws_exporter", State: connectioncheck.Unchecked, Detail: "Prometheus could not be asked: " + askedErr(err)}
+	}
+	var samples []connectioncheck.AWSSample
+	for _, r := range res {
+		part, _ := r.Metric["m"].(string)
+		namespace, _ := r.Metric[label].(string)
+		account, _ := r.Metric["account_id"].(string)
+		exported, _ := r.Metric["exported_namespace"].(string)
+		samples = append(samples, connectioncheck.AWSSample{Part: part, Namespace: namespace, Exported: exported, Account: account, Value: r.Value})
+	}
+	sharedName, sharedValue, _ := c.h.svc.PrometheusSharedLabel(c.ctx)
+	return connectioncheck.AWSExporterRow(samples, label, sharedName, sharedValue, namespaceLimitedReadsOn())
+}
+
+// namespaceLimitedReadsOn: either switch lets a grant limited to namespaces read the cluster's Prometheus, the console's
+// reads or the query pool's (that pod's switch, which the chart also puts into the shared config).
+func namespaceLimitedReadsOn() bool {
+	return k8s.PrometheusNamespaceScopedOn() || pkgconfig.EnvSwitch("QUERY_POOL_NAMESPACE_SCOPE")
 }
 
 func (c *connCheck) nodeMatchRow() connectioncheck.Row {

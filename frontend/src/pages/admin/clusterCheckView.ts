@@ -55,6 +55,7 @@ const ROW_TITLES: Record<string, string> = {
   prometheus: 'Prometheus',
   metric_presence: 'Metrics Kubeast reads',
   node_label_match: 'Node labels',
+  aws_exporter: 'CloudWatch exporter',
   opencost: 'OpenCost',
   log_store: 'Log store',
   log_labels: 'Log labels',

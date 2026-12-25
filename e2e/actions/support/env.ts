@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
+import { runKind } from '../../tests/kind-names'
 
 /** Same default as playwright.config.ts; contexts the drivers open themselves need it explicitly. */
 export const BASE_URL = process.env.E2E_BASE_URL || 'http://localhost:30080'
@@ -14,9 +15,9 @@ export const NS2 = 'qa-sweep-2'
 /** Cluster id as registered in Kubeast (the picker option data-testid=cluster-option-<id>). */
 export const TARGET_CLUSTER = process.env.E2E_ACTIONS_CLUSTER || 'test2'
 /** kind cluster name the seed targets; the Kubeast registration above must point at it. */
-export const TARGET_KIND = process.env.E2E_ACTIONS_KIND || 'test2'
+export const TARGET_KIND = runKind(process.env.E2E_ACTIONS_KIND || 'test2')
 /** A second kind cluster, not registered in Kubeast, for the cluster-register driver. */
-export const EXTRA_KIND = process.env.E2E_ACTIONS_EXTRA_KIND || 'kubeast-np'
+export const EXTRA_KIND = runKind(process.env.E2E_ACTIONS_EXTRA_KIND || 'kubeast-np')
 
 export const SEED_DIR = path.join(__dirname, '..', 'seed')
 export const KUBECONFIG = process.env.E2E_ACTIONS_KUBECONFIG || path.join(SEED_DIR, `.kubeconfig-${TARGET_KIND}`)

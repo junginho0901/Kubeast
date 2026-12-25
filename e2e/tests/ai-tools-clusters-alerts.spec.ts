@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Two AI tools called through the MCP endpoint, so the checks are exact and no model runs:
 // - clusters_list: what the cluster picker lists (GET /api/v1/clusters?accessibleOnly=true) and, for a holder of
@@ -32,8 +33,8 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 const badNamespace = (run: string) => `E2E_SYM1_${run}`
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ai-sym1-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8' }).trim()
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8' }).trim()
 const psql = (sql: string) => kubectl(['-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql])
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {
@@ -252,7 +253,7 @@ print(json.dumps({
 `
     const readPicker = async () => ((await (await request.get('/api/v1/clusters?accessibleOnly=true', { headers: bearer(admin) })).json()).items as Obj[]).filter((c) => c.id === INBOX_CLUSTER)
     const pickerBefore = await readPicker()
-    const out = JSON.parse(execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', '-i', 'deploy/ai-service', '--', 'python', '-'], { input: script, encoding: 'utf8' })) as Obj
+    const out = JSON.parse(execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', '-i', 'deploy/ai-service', '--', 'python', '-'], { input: script, encoding: 'utf8' })) as Obj
     const picker = await readPicker()
     expect(picker.map((c) => c.id), 'the admin reads that cluster').toEqual([INBOX_CLUSTER])
 

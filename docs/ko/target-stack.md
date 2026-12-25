@@ -64,6 +64,7 @@ values 파일이 정하는 것과 이유입니다.
 - Kubeast 설정: `features.prometheus.enabled`를 켭니다. 오퍼레이터의 `prometheus-operated` Service(포트 9090)는 어느 네임스페이스에 있든 레이블로 찾으므로 따로 정할 것이 없습니다. 클러스터에 Prometheus가 둘 이상이면 `prometheus-operated`가 모두를 고르니, Admin → Clusters → Edit → Prometheus의 "Service in the cluster"에 읽을 쪽의 Service를 지정하고 다음 항목에서도 그 Service를 쓰세요.
 - Read 사용자는 Kubeast가 읽는 Service가 `auth.impersonation.viewerProxyServices`에 있을 때만 API 서버 프록시로 읽습니다: `monitoring/prometheus-operated:9090`([Kubeast settings](#kubeast-settings) 참고). 없으면 403을 받습니다.
 - 확인: Admin → Clusters → Edit → Prometheus의 "Check connection". 또는 `kubectl get --raw /api/v1/namespaces/monitoring/services/prometheus-operated:9090/proxy/-/healthy`.
+- 선택: CloudWatch exporter로 보는 AWS 지표, [AWS 지표](aws-metrics.md).
 
 <a id="opencost"></a>
 ## OpenCost

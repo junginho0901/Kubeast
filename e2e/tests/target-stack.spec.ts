@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // docs/target-stack.md followed from nothing: scripts/kind-target-stack.sh up and register make a kind cluster
 // (TARGET_CLUSTER, default kubeast-target) holding the standard stack and register it with Kubeast. Here that cluster's
@@ -25,7 +26,7 @@ const NS = 'default'
 
 function kubectlFor(kindName: string): ((args: string, input?: string) => string) | null {
   try {
-    const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-target-stack-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (args: string, input?: string) =>

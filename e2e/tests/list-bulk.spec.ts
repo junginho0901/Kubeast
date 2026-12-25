@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // A bulk action on a list: the boxes choose rows, the window names every pod with its namespace and the cluster, asks for
 // the count, and sends one delete per pod. A pod chosen and gone before the send reads "Already gone". What is chosen
@@ -16,7 +17,7 @@ const NS = `e2e-bulk-${STAMP}`
 const PODS = Array.from({ length: 6 }, (_, i) => `bulk-${i}`)
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-list-bulk-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

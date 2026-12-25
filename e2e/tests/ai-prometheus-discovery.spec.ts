@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The AI's Prometheus discovery tools — prometheus_metrics, prometheus_labels, prometheus_rules,
 // prometheus_targets — driven through the MCP endpoint so the checks are exact. Cluster `default` reads its
@@ -21,13 +22,13 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 
 function kubectlFor(kindName: string) {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-promdisc-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' }), { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
 const kubectlSecond = kubectlFor('kubeast-b')
 // The second cluster's Prometheus asked directly (its NodePort, from the kind node), to compare with what the tools return.
 const promAPI = (p: string) =>
-  JSON.parse(execSync(`docker exec kubeast-b-control-plane curl -sf 'http://127.0.0.1:30090${p}'`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })).data
+  JSON.parse(execSync(`docker exec ${runKind('kubeast-b')}-control-plane curl -sf 'http://127.0.0.1:30090${p}'`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })).data
 
 async function login(request: APIRequestContext): Promise<string> {
   const res = await request.post('/api/v1/auth/login', { data: { email: EMAIL, password: PASSWORD } })

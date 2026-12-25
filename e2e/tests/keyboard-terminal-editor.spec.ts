@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // Keyboard only, on `self` (D5 keyboard flows 1 and 3, WCAG 2.2 2.1.2 and 2.4.3): a pod's terminal keeps Tab and Escape
 // for the shell and lets Tab leave it after Ctrl+M (Ctrl+Shift+M on a Mac), which the line under it names; the YAML
@@ -24,7 +25,7 @@ function tr(key: string, vars: Record<string, string> = {}): string {
   return value.replace(/\{\{(\w+)\}\}/g, (all, k: string) => vars[k] ?? all)
 }
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-kbd-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

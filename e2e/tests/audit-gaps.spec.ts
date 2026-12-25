@@ -4,6 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Audit rows that used to be missing or mislabelled, checked against the audit
 // log itself: a live log stream is a recorded sensitive read, a refused sign-in
@@ -239,7 +240,7 @@ test.describe('audit gaps', () => {
   test('a refused or unreachable kubeconfig is a failure row and the cluster keeps its own', async ({ request }) => {
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
     const since = new Date(Date.now() - 2000).toISOString()
-    const ca = /certificate-authority-data: (\S+)/.exec(execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }))![1]
+    const ca = /certificate-authority-data: (\S+)/.exec(execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }))![1]
     const kubeconfig = (tls: string) => `apiVersion: v1\nkind: Config\nclusters:\n- name: x\n  cluster:\n    server: https://10.255.255.1:6443\n    ${tls}\n`
       + 'users:\n- name: x\n  user:\n    token: e2e-not-a-token\ncontexts:\n- name: x\n  context: {cluster: x, user: x}\ncurrent-context: x\n'
     const insecure = kubeconfig('insecure-skip-tls-verify: true')
@@ -295,7 +296,7 @@ test.describe('audit gaps', () => {
     const admin = await login(request, ADMIN_EMAIL, ADMIN_PASSWORD)
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-audit-'))
     const kc = path.join(dir, 'kubeconfig')
-    fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
     const kubectl = (args: string, input?: string) => execSync(`kubectl --kubeconfig ${kc} -n kubeast ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], input })
     const name = withUndo(`e2e-audit-cr-${Date.now().toString(36)}`, (n) => kubectl(`delete modelconfig ${n} --ignore-not-found`))
     const since = new Date(Date.now() - 2000).toISOString()

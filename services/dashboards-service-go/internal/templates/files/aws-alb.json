@@ -1,0 +1,267 @@
+{
+  "id": "aws-alb",
+  "title": "AWS Application Load Balancer",
+  "description": "Requests, 5xx errors, response time, connections and target health of application load balancers, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+  "tags": [
+    "template",
+    "aws"
+  ],
+  "optional": [
+    "aws_applicationelb_httpcode_elb_5_xx_count_sum",
+    "aws_applicationelb_httpcode_target_5_xx_count_sum",
+    "aws_applicationelb_target_response_time_average",
+    "aws_applicationelb_active_connection_count_sum"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "aws-alb",
+      "title": "AWS Application Load Balancer",
+      "description": "Requests, 5xx errors, response time, connections and target health of application load balancers, from a CloudWatch exporter. Values are 5 to 15 minutes old.",
+      "tags": [
+        "template:aws-alb"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "5m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "account",
+          "label": "Account",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_applicationelb_request_count_sum",
+            "label": "account_id"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "region",
+          "label": "Region",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_applicationelb_request_count_sum",
+            "label": "region"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        },
+        {
+          "name": "lb",
+          "label": "Load balancer",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "aws_applicationelb_request_count_sum",
+            "label": "dimension_LoadBalancer"
+          },
+          "refresh": "load",
+          "multi": true,
+          "includeAll": true,
+          "allValue": ".*",
+          "current": {
+            "text": ["All"],
+            "value": ["$__all"]
+          }
+        }
+      ],
+      "panels": {
+        "requests": {
+          "title": "Requests per 5 minutes",
+          "description": "With the example exporter values, 0 can also mean CloudWatch gave no value.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_applicationelb_request_count_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "target-5xx": {
+          "title": "Target 5xx per 5 minutes",
+          "description": "An empty panel means no error when CloudWatch reported none for two weeks. It is also empty when the exporter is down or its calls fail: check the CloudWatch exporter template.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_applicationelb_httpcode_target_5_xx_count_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "elb-5xx": {
+          "title": "Load balancer 5xx per 5 minutes",
+          "description": "An empty panel means no error when CloudWatch reported none for two weeks. It is also empty when the exporter is down or its calls fail: check the CloudWatch exporter template.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_applicationelb_httpcode_elb_5_xx_count_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "response-time": {
+          "title": "Target response time (average)",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (account_id, region, dimension_LoadBalancer) (aws_applicationelb_target_response_time_average{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "s"
+          }
+        },
+        "connections": {
+          "title": "Active connections (average)",
+          "description": "The 5-minute sum of the per-minute counts, divided by 5.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (account_id, region, dimension_LoadBalancer) (aws_applicationelb_active_connection_count_sum{dimension_TargetGroup=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"}) / 5",
+              "legend": "{{dimension_LoadBalancer}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "healthy": {
+          "title": "Healthy targets (lowest)",
+          "description": "Each load balancer node sees its own count, so the value can spike for a moment.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "min by (account_id, region, dimension_LoadBalancer, dimension_TargetGroup) (aws_applicationelb_healthy_host_count_minimum{dimension_TargetGroup!=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_TargetGroup}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        },
+        "unhealthy": {
+          "title": "Unhealthy targets (lowest)",
+          "description": "The count every load balancer node agrees on (the Minimum statistic, which AWS recommends for alarms). The _maximum series shows what only some nodes see. With externalTrafficPolicy: Local and instance targets, a node without a pod counts as unhealthy.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "min by (account_id, region, dimension_LoadBalancer, dimension_TargetGroup) (aws_applicationelb_un_healthy_host_count_minimum{dimension_TargetGroup!=\"\",dimension_AvailabilityZone=\"\",account_id=~\"$account\",region=~\"$region\",dimension_LoadBalancer=~\"$lb\"})",
+              "legend": "{{dimension_TargetGroup}} ({{account_id}} {{region}})"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "requests",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "target-5xx",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "elb-5xx",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "response-time",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "connections",
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "healthy",
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "unhealthy",
+            "x": 0,
+            "y": 24,
+            "w": 24,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

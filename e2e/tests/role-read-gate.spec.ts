@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Browser, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // k8s-service's read gate (internal/handler/read_gate.go). The role screen's read permissions decide before the cluster
 // does: a custom role reads a list only with resource.objects.read or resource.*.read, whatever its group is bound to. The
@@ -21,8 +22,8 @@ const RPC = { Accept: 'application/json, text/event-stream', 'Content-Type': 'ap
 const MIGRATION = path.resolve(__dirname, '../../services/pkg/dbmigrate/migrations/00022_custom_roles_keep_lists.sql')
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-readgate-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const tryKubectl = (args: string[]) => {
   try {
     return kubectl(args)
@@ -411,7 +412,7 @@ print(json.dumps({
     'tool': call('POST', os.environ.get('TOOL_SERVER_URL', 'http://tool-server:8086') + '/tools/call', token, {'name': 'k8s_get_resources', 'arguments': {'cluster': CLUSTER, 'resource_type': 'configmaps', 'namespace': 'default'}}),
 }))
 `
-    const out = JSON.parse(execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', '-i', 'deploy/ai-service', '--', 'python', '-'], { input: script, encoding: 'utf8' }))
+    const out = JSON.parse(execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', '-i', 'deploy/ai-service', '--', 'python', '-'], { input: script, encoding: 'utf8' }))
     test.skip(out.off === true, 'alert investigation (the investigator token) is off')
     expect(out.list.status, out.list.body).toBe(200)
     expect(out.list.body).toContain('kube-root-ca.crt')

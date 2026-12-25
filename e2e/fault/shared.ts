@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { expect, request as playwrightRequest, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from '../tests/session-token'
+import { runKind } from '../tests/kind-names'
 
 // What the fault tests under e2e/fault share: the dev install's kubectl, sign-in, the pods of a Deployment, a
 // port-forward to one pod, a probe that keeps sending requests and writes down every answer, and the restore steps.
@@ -16,7 +17,7 @@ export const ADMIN_PASSWORD = process.env.E2E_USER_PASSWORD || ''
 export const BASE = process.env.E2E_BASE_URL || 'http://localhost:30080'
 export const NS = process.env.E2E_FAULT_NAMESPACE || 'kubeast'
 export const CLUSTER = 'self'
-const KIND = process.env.E2E_FAULT_KIND || 'kubeast'
+const KIND = runKind(process.env.E2E_FAULT_KIND || 'kubeast')
 const REPO = path.join(__dirname, '..', '..')
 
 export const STAMP = Date.now().toString(36)
@@ -72,13 +73,13 @@ export function rotationCluster(): RotationCluster | null {
 export function kindKubectl(kind: string): ((args: string[], input?: string) => string) | null {
   let kc: string
   try {
-    kc = execFileSync('kind', ['get', 'kubeconfig', '--name', kind], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execFileSync('kind', ['get', 'kubeconfig', '--name', runKind(kind)], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }
   const file = path.join(kcDir, `kubeconfig-${kind}`)
   fs.writeFileSync(file, kc, { mode: 0o600 })
-  return (args, input) => execFileSync('kubectl', ['--kubeconfig', file, '--context', `kind-${kind}`, ...args], {
+  return (args, input) => execFileSync('kubectl', ['--kubeconfig', file, '--context', `kind-${runKind(kind)}`, ...args], {
     encoding: 'utf8', input, timeout: 120_000, stdio: ['pipe', 'pipe', 'pipe'],
   }).trim()
 }
@@ -217,8 +218,8 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
 // kind again, since the worker's copy goes with the worker.
 const shq = (a: string) => `'${a.replace(/'/g, `'\\''`)}'`
 export function whenGone(commands: string[][], kind = KIND): () => void {
-  const run = commands.map((c) => `kubectl --kubeconfig "$kc" --context ${shq(`kind-${kind}`)} ${c.map(shq).join(' ')}`).join('; ')
-  const script = `while kill -0 "$PARENT" 2>/dev/null; do sleep 2; done; kc=$(mktemp) || exit 1; kind get kubeconfig --name ${shq(kind)} > "$kc" && { ${run}; }; rm -f "$kc"`
+  const run = commands.map((c) => `kubectl --kubeconfig "$kc" --context ${shq(`kind-${runKind(kind)}`)} ${c.map(shq).join(' ')}`).join('; ')
+  const script = `while kill -0 "$PARENT" 2>/dev/null; do sleep 2; done; kc=$(mktemp) || exit 1; kind get kubeconfig --name ${shq(runKind(kind))} > "$kc" && { ${run}; }; rm -f "$kc"`
   const child = spawn('sh', ['-c', script], { detached: true, stdio: 'ignore', env: { ...process.env, PARENT: String(process.pid) } })
   child.unref()
   return () => { try { process.kill(-child.pid!, 'SIGKILL') } catch { /* it ran already */ } }

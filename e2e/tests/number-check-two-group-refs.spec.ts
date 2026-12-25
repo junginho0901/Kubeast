@@ -8,6 +8,7 @@ import { kitOn, leaveOutUnlessKit } from './kit-flag'
 
 import { everyPage } from './drawer-pages'
 import { waitUntilListed } from './number-check.cr-shared'
+import { runKind } from './kind-names'
 
 // One Kind of two groups with one name, where a screen picked by Kind and name: on default, a StatefulSet of apps/v1
 // and one of a group of this run's own (as OpenKruise's Advanced StatefulSet is Kind StatefulSet of apps.kruise.io),
@@ -34,7 +35,7 @@ type Obj = any
 function kubectlFor(kindName: string): ((args: string, input?: string) => string) | null {
   let kc: string
   try {
-    kc = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }

@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
 import { pageScroll, pagerRange, readEveryPage } from './list-pages'
+import { runKind } from './kind-names'
 
 // Number check of the Timeline on self: the cards count every event of the window, the list holds the newest 500 of
 // the type chosen — with 520 recent Normal events and 5 Warning events two hours old, the Warning list is those 5,
@@ -17,7 +18,7 @@ const NORMAL = 520
 const WARNING = 5
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-timeline-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 << 20 }).trim()
 

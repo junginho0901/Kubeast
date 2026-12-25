@@ -10,6 +10,7 @@ import { leaveOutUnlessKit, skipUnlessKit } from './kit-flag'
 import { arg } from './number-check.gateway-shared'
 import { goToPageWith } from './list-pages'
 import { CR_CRD, GWPOL_CRD, VPA17_MISSING, crInstances, numbersPolicies, vpa17, vpaFixture, vpaPrintsWideColumns, waitUntilListed, writeNumbersPolicyStatus, writeVpaStatus, writeWidgetStatus } from './number-check.cr-shared'
+import { runKind } from './kind-names'
 
 // The VPA, CustomResourceDefinition and custom resource drawers, the drawer of a kind Kubeast has no view for, and the
 // policy violations of a drawer opened from Policy Reports show what the cluster has: on test2, in a namespace of its
@@ -39,7 +40,7 @@ type Kube = { kubectl: (args: string, input?: string) => string; table: (apiPath
 function kube(kindName: string): Kube | null {
   let kc: string
   try {
-    kc = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }

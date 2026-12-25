@@ -415,6 +415,10 @@ data:
 {{- end }}
   {{- /* dig: values an earlier chart's --reuse-values lacks render as this chart's defaults */}}
   PROMETHEUS_NAMESPACE_SCOPED_READS: {{ dig "namespaceScopedReads" false .Values.features.prometheus | quote }}
+{{- /* the query pool has its own env; the connection check reads it here to say who can read a namespace's series */}}
+{{- if (include "kubeast.queryPool" . | fromYaml).namespaceScope }}
+  QUERY_POOL_NAMESPACE_SCOPE: "true"
+{{- end }}
   PROMETHEUS_CLUSTER_LABEL: {{ .Values.features.prometheus.clusterLabel | quote }}
   PROMETHEUS_DISCOVER: {{ .Values.features.prometheus.discover | quote }}
 {{- with .Values.features.prometheus.service }}

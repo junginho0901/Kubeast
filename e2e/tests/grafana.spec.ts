@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Reading the stores through Grafana and taking Grafana's alerts (scripts/kind-grafana.sh: a Grafana 13 in the second
 // cluster with its Prometheus and the log-search Loki as data sources, a Viewer service account token in the Secret
@@ -20,7 +21,7 @@ const NS = 'kube-system'
 
 function kubectlFor(kindName: string) {
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-grafana-')), 'kubeconfig')
-  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' }), { mode: 0o600 })
   return (args: string, input?: string) =>
     execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 }
@@ -177,7 +178,7 @@ test.describe('Grafana in front of the stores', () => {
         type: 'webhook',
         version: 'v1',
         settings: {
-          url: `http://kubeast-control-plane:30080/api/v1/alerts/webhook?cluster=${CLUSTER}`,
+          url: `http://${runKind('kubeast')}-control-plane:30080/api/v1/alerts/webhook?cluster=${CLUSTER}`,
           httpMethod: 'POST',
           authorization_scheme: 'Bearer',
           authorization_credentials: webhookToken,
@@ -198,7 +199,7 @@ test.describe('Grafana in front of the stores', () => {
     const d = await get(request, admin, `/api/v1/ai/investigations/${(await find()).id}`)
     expect(d.status, `investigation error: ${d.error}`).toBe('done')
     expect(d.namespace).toBe(NS)
-    expect(d.alertmanager_url).toBe('http://kubeast-b-control-plane:31300/')
+    expect(d.alertmanager_url).toBe(`http://${runKind('kubeast-b')}-control-plane:31300/`)
     expect(d.annotations.summary).toBe('CoreDNS check from a Grafana alert')
 
     // Grafana's test sends firing and nothing after it: close the inbox row as a resolved notification would

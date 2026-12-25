@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // A drawer whose own read (describe) failed says so where its fields would be, with the server's reason, instead of a
 // fixed sentence ("Failed to load describe data", "Some detailed fields are unavailable"), "No data" or a value it
@@ -27,7 +28,7 @@ const DRAWERS: { what: string; detail: string; notShown?: string }[] = [
   { what: 'Deployment', detail: 'Deployment/kube-system/coredns', notShown: 'Some detailed fields are unavailable right now.' },
   { what: 'Service', detail: 'Service/default/kubernetes', notShown: 'Failed to load describe data. Showing summary from list.' },
   { what: 'StorageClass', detail: 'StorageClass/standard', notShown: 'Some detailed StorageClass fields are unavailable right now.' },
-  { what: 'Node', detail: 'Node/kubeast-control-plane', notShown: 'Failed to load node details.' },
+  { what: 'Node', detail: `Node/${runKind('kubeast')}-control-plane`, notShown: 'Failed to load node details.' },
   { what: 'Namespace', detail: 'Namespace/default', notShown: 'Failed to load.' },
   { what: 'ClusterRoleBinding', detail: 'ClusterRoleBinding/cluster-admin' },
   { what: 'RoleBinding', detail: 'RoleBinding/kube-system/kube-proxy' },
@@ -35,7 +36,7 @@ const DRAWERS: { what: string; detail: string; notShown?: string }[] = [
   { what: 'Secret', detail: 'Secret/kubeast/kubeast-secrets' },
   { what: 'ServiceAccount', detail: 'ServiceAccount/kube-system/coredns' },
   { what: 'CustomResourceDefinition', detail: 'CustomResourceDefinition/modelconfigs.ai.kubeast.io' },
-  { what: 'Pod', detail: 'Pod/kube-system/etcd-kubeast-control-plane' },
+  { what: 'Pod', detail: `Pod/kube-system/etcd-${runKind('kubeast')}-control-plane` },
   { what: 'EndpointSlice', detail: 'EndpointSlice/default/kubernetes' },
   { what: 'IngressClass', detail: `IngressClass/${INGRESS_CLASS}` },
   { what: 'Ingress', detail: 'Ingress/default/e2e-fixture' },
@@ -47,7 +48,7 @@ const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-drawer-r
 const ingressClass = `{"apiVersion":"networking.k8s.io/v1","kind":"IngressClass","metadata":{"name":"${INGRESS_CLASS}"},"spec":{"controller":"example.com/e2e-none"}}`
 const podTemplate = `{"apiVersion":"v1","kind":"PodTemplate","metadata":{"name":"${POD_TEMPLATE}","namespace":"default"},"template":{"metadata":{"labels":{"app":"e2e-read-failures"}},"spec":{"containers":[{"name":"c","image":"registry.k8s.io/pause:3.10"}]}}}`
 test.beforeAll(() => {
-  fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
   execSync(`kubectl --kubeconfig ${kubeconfig} create -f -`, { input: ingressClass, stdio: ['pipe', 'pipe', 'pipe'] })
   execSync(`kubectl --kubeconfig ${kubeconfig} create -f -`, { input: podTemplate, stdio: ['pipe', 'pipe', 'pipe'] })
 })
@@ -114,7 +115,7 @@ test.describe('what a drawer could not read is not 0 or None', () => {
   test('a Pod opened from the Pods list: the reason, and the readiness the list shows, not 0 ready', async ({ page }) => {
     await failing(page, (p) => p.startsWith('/api/v1/cluster/') && p.endsWith('/describe'))
     await page.goto('/workloads/pods?cluster=self&namespace=kube-system')
-    const row = page.locator('tbody:not([aria-hidden="true"]) tr').filter({ hasText: 'etcd-kubeast-control-plane' }).first()
+    const row = page.locator('tbody:not([aria-hidden="true"]) tr').filter({ hasText: `etcd-${runKind('kubeast')}-control-plane` }).first()
     const listed = (await row.innerText()).match(/\b(\d+\/\d+)\b/)?.[1]
     expect(listed, "the list row's Ready").toMatch(/^\d+\/\d+$/)
     await row.click()

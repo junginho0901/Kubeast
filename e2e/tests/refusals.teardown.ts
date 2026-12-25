@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test as teardown, expect } from '@playwright/test'
 
 import { REFUSAL_LINES, refusals, serverLogs } from './cluster-refusals'
+import { runKind } from './kind-names'
 
 // Runs once every project that depends on setup has finished (the setup project's teardown): no line of
 // REFUSAL_LINES in the logs of SERVERS since the run started (E2E_RUN_STARTED, playwright.config.ts), each pod there at
@@ -17,7 +18,7 @@ const KUBEAST_NS = 'kubeast'
 function kubeastKubectl(): ((args: string[]) => string) | null {
   try {
     const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-refusals-')), 'kubeconfig')
-    fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8' }), { mode: 0o600 })
+    fs.writeFileSync(kc, execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8' }), { mode: 0o600 })
     // a run's logs can pass 1 MiB, execFileSync's default buffer
     return (args) => execFileSync('kubectl', ['--kubeconfig', kc, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 256 * 1024 * 1024, timeout: 120_000 })
   } catch {

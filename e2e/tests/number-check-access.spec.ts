@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page, type Response } from '@playwright/test'
 import { rowsOfFirstPage } from './list-pages'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of Access Requests and Access Review against the API and the database:
 // - Access Requests: a user of this run asks for Write on `default` and an admin rejects it, 205 times, then one
@@ -37,9 +38,9 @@ const soft = expect.configure({ soft: true })
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-access-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const psql = (sql: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', 'kind-kubeast', '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kcPath, '--context', `kind-${runKind('kubeast')}`, '-n', 'kubeast', 'exec', 'deploy/postgres', '--', 'psql', '-U', 'kubeast', '-d', 'kubeast', '-tAc', sql], { encoding: 'utf8' }).trim()
 const dbCount = (sql: string) => Number(psql(sql))
 
 async function login(request: APIRequestContext, email: string, password: string): Promise<string> {

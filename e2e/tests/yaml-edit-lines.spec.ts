@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext, type Page } from '@playwright/tes
 
 import { waitUntilListed } from './number-check.cr-shared'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A save of a YAML window takes out of the object what left the text its edit began from, each kind in the patch its API
 // takes: a strategic merge patch by each list's merge key, a JSON merge patch for a custom resource, labels and annotations
@@ -25,7 +26,7 @@ const NODE_LABEL = `e2e-yaml-edit-${run}`
 const DRAWER = '[data-testid="resource-drawer"]'
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-yaml-edit-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const objectOf = (args: string) => JSON.parse(kubectl(`${args} -o json`))

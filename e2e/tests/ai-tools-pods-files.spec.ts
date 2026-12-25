@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Six AI tools called through the MCP endpoint, so the checks are exact and no model runs. Each is held value for value
 // to the route its screen calls, and to the cluster:
@@ -32,9 +33,9 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 const runId = () => Date.now().toString(36)
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-ai-sym4-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string[], input?: string) =>
-  execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+  execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const tryKubectl = (args: string[]) => {
   try {
     return kubectl(args)

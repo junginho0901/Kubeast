@@ -7,6 +7,7 @@ import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 
 import { GW, arg, gatewayFixture, gatewayVersions, routeConds, summary, writeGatewayStatus } from './number-check.gateway-shared'
+import { runKind } from './kind-names'
 
 // Every Gateway API drawer's numbers are the cluster's: on test2, with number-check.gateway-fixture.yaml in a namespace
 // of its own, the statuses a controller would write and events about the objects, each of the six drawers — opened
@@ -29,7 +30,7 @@ type Kube = { kubectl: (args: string, input?: string) => string; table: (apiPath
 function test2(): Kube | null {
   let kc: string
   try {
-    kc = execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }

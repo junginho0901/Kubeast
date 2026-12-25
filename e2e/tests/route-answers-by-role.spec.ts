@@ -6,6 +6,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { getRoutes } from './get-routes'
+import { runKind } from './kind-names'
 
 // A reader's answer to every GET route holds no field the admin's answer lacks and no value under a secret's name; a refusal passes.
 
@@ -16,8 +17,8 @@ const NS = `e2e-byrole-${Date.now().toString(36)}`
 const SECRET_VALUE = `e2e-byrole-value-${Date.now().toString(36)}`
 
 const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-byrole-')), 'kubeconfig')
-fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
-const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', 'kind-kubeast', ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
+fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
+const kubectl = (args: string[]) => execFileSync('kubectl', ['--kubeconfig', kc, '--context', `kind-${runKind('kubeast')}`, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 const SECRET_NAMES = new Set([

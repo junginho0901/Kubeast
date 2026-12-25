@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
 import { kitOn } from './kit-flag'
+import { runKind } from './kind-names'
 
 // AI Chat 회귀 — Phase 2.3 의 streaming.py 추출 (4a~4c) 의 자동 검증.
 // 이전엔 사용자가 brower 로 매 PR 확인했지만 토큰 비용은 자동/수동 동일하고
@@ -22,7 +23,7 @@ const STOP_RE = /^중단$|^stop$/i
 // check the answer against what kube-system really runs.
 function kubeSystemPods(): string[] {
   const kc = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-chat-')), 'kubeconfig')
-  fs.writeFileSync(kc, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+  fs.writeFileSync(kc, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
   return execSync(`kubectl --kubeconfig ${kc} -n kube-system get pods -o jsonpath='{.items[*].metadata.name}'`, { encoding: 'utf8' })
     .trim().split(/\s+/).filter(Boolean)
 }

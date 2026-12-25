@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
 import { ACT, ADMIN_EMAIL, ADMIN_PASSWORD, bearer, dropPerson, makePerson, type Person } from './dashboards-crud-support'
+import { runKind } from './kind-names'
 
 // A cluster can name the labels and attributes its collector writes, where they differ from the install's (Admin → Clusters →
 // Edit → Label names; Check → Use for this cluster). Cluster "self" gets Promtail-style log names while cluster "default"
@@ -104,7 +105,7 @@ test.describe("a cluster's own label names", () => {
     else {
       expect(features.traceStore?.clusters, `E2E_TRACING=1 but features.traceStore.clusters has no ${OWN}`).toContain(OWN)
       const args = [
-        'traces', '--otlp-endpoint', 'kubeast-b-control-plane:31318', '--otlp-http', '--otlp-insecure', '--service', traceService, '--traces', '2',
+        'traces', '--otlp-endpoint', `${runKind('kubeast-b')}-control-plane:31318`, '--otlp-http', '--otlp-insecure', '--service', traceService, '--traces', '2',
         '--otlp-attributes', 'k8s.cluster.name="kubeast"', '--otlp-attributes', `k8s.namespace.name="${NS}"`,
       ]
       const traceYaml = [

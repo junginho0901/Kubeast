@@ -7,6 +7,7 @@ import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { readEveryPage } from './list-pages'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // AMD's and Intel's GPUs on the GPU Dashboard, GPU Nodes, GPU Pods, the Node drawer and in the floating chat, counted
 // by the rules NVIDIA's are (number-check-gpu.spec.ts): the GPU resources of the three companies Kubernetes' "Schedule
@@ -21,7 +22,7 @@ import { sessionToken } from './session-token'
 // e2e-gpu-vendors and the nodes are made here and removed after (pods first), also when a test fails.
 
 const CLUSTER = 'test2'
-const NODE = `${CLUSTER}-control-plane`
+const NODE = `${runKind(CLUSTER)}-control-plane`
 const NS = 'e2e-gpu-vendors'
 const FAKE = 'kubeast.dev/e2e-fake-gpu-node'
 const AMD_NODE = `${CLUSTER}-gpu-amd`
@@ -34,12 +35,12 @@ type Obj = any
 type Table = { columnDefinitions: { name: string }[]; rows: { cells: unknown[]; object: Obj }[] }
 
 // test2's kubectl, and the API server's Table — what `kubectl get` prints — through the kubeconfig's client certificate
-const kc = (() => { try { return execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
+const kc = (() => { try { return execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-gpu-vendors-'))
 const kcPath = path.join(tmp, 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
-  execSync(`kubectl --kubeconfig ${kcPath} --context kind-${CLUSTER} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim()
+  execSync(`kubectl --kubeconfig ${kcPath} --context kind-${runKind(CLUSTER)} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 64 * 1024 * 1024 }).trim()
 const pick = (k: string) => (kc.match(new RegExp(`${k}: (\\S+)`)) ?? [])[1] ?? ''
 function apiTable(apiPath: string): Promise<Table> {
   const server = new URL(pick('server'))

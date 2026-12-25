@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A terminal and the Cluster View Logs tab left quiet past 60 s (nginx's and AWS ALB's idle cut) through the kind
 // gateway: both still work afterwards, the tab shows each line once and as kubectl logs prints it, and the followed
@@ -18,7 +19,7 @@ const STAMP = Date.now().toString(36)
 const POD = `e2e-idle-${STAMP}`
 const QUIET_MS = 75_000
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-idle-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

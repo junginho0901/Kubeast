@@ -5,6 +5,7 @@ import path from 'node:path'
 
 import { test, expect, type APIRequestContext } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Number check of the dashboard's count cards on self: each count is what the user's own identity in the cluster
 // lists, as kubectl as that identity — a custom role whose group the cluster lets list namespaces and services only
@@ -22,7 +23,7 @@ const EMAIL = `e2e-dash-${stamp}@example.com`
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Requested-With': 'XMLHttpRequest' })
 
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-dashboard-')), 'kubeconfig')
-fs.writeFileSync(kcPath, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kcPath, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const asUser = `--as=${EMAIL} --as-group=kubeast:authenticated --as-group=${GROUP}`
 
@@ -167,7 +168,7 @@ test.describe('Number check — the Unknown bar, the storage badges and the opti
   const kubectlB = (args: string) => {
     if (!kcB) {
       kcB = path.join(path.dirname(kcPath), 'kubeconfig-b')
-      fs.writeFileSync(kcB, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+      fs.writeFileSync(kcB, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
     }
     return execSync(`kubectl --kubeconfig ${kcB} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
   }
@@ -312,7 +313,7 @@ test.describe('Number check — the Cluster Resource Utilization Pods slot', () 
     test.setTimeout(180_000)
     const kcB = path.join(path.dirname(kcPath), 'kubeconfig-b-pods')
     try {
-      fs.writeFileSync(kcB, execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' }), { mode: 0o600 })
+      fs.writeFileSync(kcB, execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' }), { mode: 0o600 })
     } catch {
       test.skip(true, 'kind cluster kubeast-b not found')
     }

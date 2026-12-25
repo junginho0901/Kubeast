@@ -7,6 +7,7 @@ import { test, expect, type Page } from '@playwright/test'
 
 import { everyPage, pagesOf, type Pages } from './drawer-pages'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A policy report's result may pick its resources by label (resourceSelector) instead of naming them. On `default`, in
 // a namespace of its run with a hand-written report (Kyverno's report controller leaves those alone): each object whose
@@ -18,7 +19,7 @@ const run = Date.now().toString(36)
 const NS = `e2e-polsel-${run}`
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kc = execSync('kind get kubeconfig --name kubeast-b', { encoding: 'utf8' })
+const kc = execSync(`kind get kubeconfig --name ${runKind('kubeast-b')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-polsel-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

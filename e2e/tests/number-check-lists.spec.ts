@@ -12,6 +12,7 @@ import { kindUp, needsKind } from './kind-up'
 import { GW, ancestor, arg, condition, gatewayFixture, gatewayVersions, routeConds, summary, writeGatewayStatus } from './number-check.gateway-shared'
 import { CR_CRD, GWPOL_CRD, NUM_SVC, VPA17_MISSING, crInstances, numbersPolicies, vpa17, vpaFixture, vpaPrintsWideColumns, waitUntilListed, writeNumbersPolicyStatus, writeVpaStatus, writeWidgetStatus } from './number-check.cr-shared'
 import { closeLiveSockets, frameOf, kindOf, watchIsOn, watchTurnsOn } from './live-frames'
+import { runKind } from './kind-names'
 
 // Every list screen's numbers are the cluster's: in namespace e2e-numbers of `self`, or of test2 for the Gateway API and VPA
 // (objects whose numbers are not zero and not alike, made here and removed after), each screen's rows are the cluster's objects, each column the
@@ -26,7 +27,7 @@ const NS = 'e2e-numbers'
 type Table = { columnDefinitions: { name: string; priority?: number }[]; rows: { cells: unknown[]; object: { metadata: { name: string } } }[] }
 type Kube = { kubectl: (args: string, input?: string) => string; apiTable: (apiPath: string) => Promise<Table> }
 function kube(kindName: string): Kube {
-  const kc = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+  const kc = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-check-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kc, { mode: 0o600 })
   const pick = (k: string) => (kc.match(new RegExp(`${k}: (\\S+)`)) ?? [])[1] ?? ''
@@ -61,7 +62,7 @@ const items = (plural: string, clusterScoped = false, allNamespaces = false, clu
   JSON.parse(on(cluster).kubectl(`get ${plural} ${allNamespaces ? '-A ' : clusterScoped ? '' : `-n ${NS} `}-o json`)).items
 const cond = (o: Obj, type: string) => (o.status?.conditions ?? []).find((c: Obj) => c.type === type)?.status
 
-const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.fixture.yaml'), 'utf8')
+const FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.fixture.yaml'), 'utf8').replaceAll('kubeast-control-plane', `${runKind('kubeast')}-control-plane`)
 const DRAWER = '[data-testid="resource-drawer"]'
 
 // a screen value and the cluster's are the same when they say the same thing in Kubeast's words: an empty value
@@ -449,7 +450,7 @@ const SCREENS: Screen[] = [
 ]
 
 // cluster screens on `self`: every object of the kind, with number-check.cluster-fixture.yaml so none is empty
-const CLUSTER_FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.cluster-fixture.yaml'), 'utf8')
+const CLUSTER_FIXTURE = fs.readFileSync(path.join(__dirname, 'number-check.cluster-fixture.yaml'), 'utf8').replaceAll('kubeast-control-plane', `${runKind('kubeast')}-control-plane`)
 // kubectl marks a default class by its name: "standard (default)"
 const defaultByName = (v: string) => (v.endsWith(' (default)') ? 'Yes' : 'No')
 // storageutil.IsDefaultAnnotation, and kubectl's printStorageClassList: of the annotated classes the newest, at equal
@@ -1749,7 +1750,7 @@ test.describe('number check — list screens', () => {
           apiVersion: 'storage.k8s.io/v1',
           kind: 'VolumeAttachment',
           metadata: { name: VA },
-          spec: { attacher: 'numbers.kubeast.io', nodeName: 'kubeast-control-plane', source: { persistentVolumeName: 'num-live-pv' } },
+          spec: { attacher: 'numbers.kubeast.io', nodeName: `${runKind('kubeast')}-control-plane`, source: { persistentVolumeName: 'num-live-pv' } },
         }))
         kubectl(status({ attached: false, attachError: { time: at, message: 'num-live attach failed' } }))
         await watching(s, VA)

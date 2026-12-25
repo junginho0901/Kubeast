@@ -21,6 +21,11 @@ const FAULT = process.env.E2E_FAULT === '1'
 // E2E_RUN_STARTED exported in the shell from an earlier run is reused.
 process.env.E2E_RUN_STARTED ||= new Date().toISOString()
 
+// A run on a cluster of its own (tests/kind-names.ts) must say where that install answers: the default address is the dev one's.
+if ((process.env.E2E_KIND_CLUSTER || 'kubeast') !== 'kubeast' && !process.env.E2E_BASE_URL) {
+  throw new Error('E2E_KIND_CLUSTER names another cluster than kubeast: set E2E_BASE_URL to its address')
+}
+
 // E2E config — runs against the kind cluster's gateway (port 8000).
 // Snapshots are committed-equivalent baselines that the refactor PRs
 // must not change. The baseline pass is captured on `main`; subsequent

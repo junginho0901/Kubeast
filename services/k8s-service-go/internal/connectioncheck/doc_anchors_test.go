@@ -47,7 +47,7 @@ func anchorsOf(t *testing.T, path string) map[string]bool {
 
 // Every page and anchor a fix points at is in the docs, in English and in Korean: the link the screen draws lands on its section.
 func TestEveryDocAnchorIsAHeadingOfItsPage(t *testing.T) {
-	docs := []string{DocRBAC, DocMetrics, DocStack, DocPrometheus, DocLoki, DocTempo, DocSettings}
+	docs := []string{DocRBAC, DocMetrics, DocStack, DocPrometheus, DocLoki, DocTempo, DocSettings, DocAWS}
 	sections := []Section{{Rows: make([]Row, len(docs))}}
 	for i, d := range docs {
 		sections[0].Rows[i].Fix = &Fix{Doc: d}

@@ -7,6 +7,7 @@ import path from 'node:path'
 import { test, expect, type Page } from '@playwright/test'
 import { closeLiveSockets, watchTurnsOn } from './live-frames'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // The DRA screens' numbers are the cluster's, on test2 with the DRA example driver (scripts/kind-gpu.sh up — eight
 // mock GPUs of gpu.example.com on the node): the four lists' rows, columns and cards against the API server's Table
@@ -33,7 +34,7 @@ type Table = { columnDefinitions: { name: string }[]; rows: { cells: unknown[]; 
 
 // test2's kubectl, and the API server's Table — what `kubectl get` prints — through the kubeconfig's client certificate
 // a stopped test2 leaves this empty and the tests skip, instead of the whole run failing to load this file
-const kc = (() => { try { return execSync(`kind get kubeconfig --name ${CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
+const kc = (() => { try { return execSync(`kind get kubeconfig --name ${runKind(CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }) } catch { return '' } })()
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-number-dra-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

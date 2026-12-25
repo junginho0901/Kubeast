@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page, type Route } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The pod tables of a Service, a PodDisruptionBudget, a ReplicaSet, a DaemonSet and a Job on cluster `self`, in a namespace
 // of this run's. Each table's first page comes from the server's pod rows; a set past the line (300 pods) is stood in by
@@ -15,7 +16,7 @@ import { test, expect, type Locator, type Page, type Route } from '@playwright/t
 const NS = 'e2e-owner-pod-tables'
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kubeconfig = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kubeconfig = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-owner-pod-tables-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Locator, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // A list row opened its drawer on a click only, and the drawer left the focus behind it as it opened and dropped it
 // to the page as it closed (WCAG 2.2 2.1.1, 2.4.3). With the keyboard only, no mouse: Tab reaches a ConfigMaps row,
@@ -14,7 +15,7 @@ const CLUSTER = 'self'
 const NS = `e2e-kbd-${Date.now().toString(36)}`
 
 function kubectlFor(kindName: string) {
-  const kubeconfig = execSync(`kind get kubeconfig --name ${kindName}`, { encoding: 'utf8' })
+  const kubeconfig = execSync(`kind get kubeconfig --name ${runKind(kindName)}`, { encoding: 'utf8' })
   const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-keyboard-rows-')), 'kubeconfig')
   fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
   return (args: string) => execSync(`kubectl --kubeconfig ${kcPath} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // A drawer's tables fit the drawer: at 1440×900 no table in the Pod, PodDisruptionBudget, Deployment, Service,
 // PersistentVolumeClaim, PersistentVolume, StorageClass and Node drawers is wider than its box, and no header word is
@@ -12,10 +13,10 @@ import { test, expect, type Page } from '@playwright/test'
 // made here and removed after.
 
 const NS = 'e2e-drawer-fit'
-const NODE = 'kubeast-control-plane'
+const NODE = `${runKind('kubeast')}-control-plane`
 const DRAWER = '[data-testid="resource-drawer"]'
 
-const kc = execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' })
+const kc = execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' })
 const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-drawer-fit-')), 'kubeconfig')
 fs.writeFileSync(kcPath, kc, { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>

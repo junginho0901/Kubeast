@@ -5634,6 +5634,7 @@
         "prometheus": "Prometheus",
         "metric_presence": "Kubeast가 읽는 지표",
         "node_label_match": "Node 레이블",
+        "aws_exporter": "CloudWatch exporter",
         "opencost": "OpenCost",
         "log_store": "로그 저장소",
         "log_labels": "로그 레이블",

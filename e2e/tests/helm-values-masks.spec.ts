@@ -6,6 +6,7 @@ import { gunzipSync, gzipSync } from 'node:zlib'
 
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // A release's editor without resource.secret.reveal reads its values masked. A placeholder left where it was shown stands
 // for the value, on the Values tab's save and on the API's: the release's values and what they render stay, and the edit
@@ -29,7 +30,7 @@ const SECRETS = [PASSWORD_VALUE, URL_PASSWORD]
 const API = `/api/v1/helm/releases/${NS}/${RELEASE}`
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-helmmask-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string, input?: string) =>
   execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], maxBuffer: 16 * 1024 * 1024 }).trim()
 const tryKubectl = (args: string) => {

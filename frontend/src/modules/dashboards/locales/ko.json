@@ -615,6 +615,7 @@
       "state": { "have": "데이터 있음", "none": "데이터 없음", "inUse": "쓰는 중", "unknown": "확인 안 함" },
       "missing": "없는 지표: {{names}}",
       "moreMissing": "외 {{count}}개",
+      "notSeen": "최근 1시간에 없음: {{names}}. 데이터가 생길 때까지 이 지표의 패널은 비어 있습니다.",
       "madeFrom": "이 템플릿으로 만든 것:",
       "use": "이 템플릿 쓰기",
       "useNamed": "템플릿 {{title}} 쓰기",

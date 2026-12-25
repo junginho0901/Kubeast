@@ -388,6 +388,8 @@ kubectl --context <cluster> get --raw "/api/v1/namespaces/monitoring/services/pr
 
 In Kubeast, Admin → Clusters → Edit → Prometheus "Check connection" shows `Found inside the cluster: <ns>/<service>:<port>`. To open it to Read users, put this address in `viewerProxyServices` from §1.
 
+AWS metrics read through a CloudWatch exporter are optional: [AWS metrics](aws-metrics.md). Without the exporter the Check line "CloudWatch exporter" reads Off and the AWS templates say "No data".
+
 ## 4. OpenCost (cost)
 
 - To find OpenCost, Kubeast searches the `opencost`, `kubecost`, `monitoring` and `cost` namespaces for Services with `opencost` in the name and port 9003. It checks candidates at `/healthz` and caches a match for 10 minutes or a miss for 5 minutes.

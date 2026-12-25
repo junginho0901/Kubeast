@@ -6,6 +6,7 @@ import { test, expect, type APIRequestContext } from '@playwright/test'
 
 import { everyPage, pagesOf } from './drawer-pages'
 import { sessionToken } from './session-token'
+import { runKind } from './kind-names'
 
 // Top talkers from the Network Flow Monitor stand-in of deploy/kind/devtools.yaml (nfm-stub), which the dev
 // values make cluster self's monitor kubeast-monitor. The spec gives it rows that name this install's own pods —
@@ -26,7 +27,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}`, 'X-Reques
 
 function selfKubectl(): ((...args: string[]) => string) | null {
   try {
-    const kubeconfig = execFileSync('kind', ['get', 'kubeconfig', '--name', 'kubeast'], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    const kubeconfig = execFileSync('kind', ['get', 'kubeconfig', '--name', runKind('kubeast')], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
     const kcPath = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-nfm-')), 'kubeconfig')
     fs.writeFileSync(kcPath, kubeconfig, { mode: 0o600 })
     return (...args: string[]) => execFileSync('kubectl', ['--kubeconfig', kcPath, ...args], { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()

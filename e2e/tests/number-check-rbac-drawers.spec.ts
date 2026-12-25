@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 
 import { test, expect, type Page } from '@playwright/test'
+import { runKind } from './kind-names'
 
 // The drawers of the cluster's configuration, RBAC and admission kinds show the numbers the cluster has: on self, with
 // number-check.rbac-drawers-fixture.yaml, Leases of known renew times and events about the objects, each drawer of
@@ -28,7 +29,7 @@ type Kubectl = (args: string, input?: string) => string
 function selfKubectl(): Kubectl | null {
   let kc: string
   try {
-    kc = execSync(`kind get kubeconfig --name ${KIND_CLUSTER}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    kc = execSync(`kind get kubeconfig --name ${runKind(KIND_CLUSTER)}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
   } catch {
     return null
   }

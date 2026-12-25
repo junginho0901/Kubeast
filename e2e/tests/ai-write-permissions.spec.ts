@@ -7,6 +7,7 @@ import { test, expect, type APIRequestContext, type Browser } from '@playwright/
 import { sessionToken } from './session-token'
 import { kitOn } from './kit-flag'
 import * as dashboards from './dashboards-ui-support'
+import { runKind } from './kind-names'
 
 // Pod exec and a rollout undo ask for the screens' permissions through the AI too (resource.pod.exec,
 // resource.workload.rollback, next to ai.tool.*): over MCP and in the chat, Write is not offered exec and is told what
@@ -28,7 +29,7 @@ const MARKER = '/tmp/e2e-ai-write-marker'
 const FAKE = { command: 'fake-e2e-pass-1', patch: 'fake-e2e-pass-2', manifest: 'fake-e2e-pass-3' }
 
 const kubeconfig = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-aiwrite-')), 'kubeconfig')
-fs.writeFileSync(kubeconfig, execSync('kind get kubeconfig --name kubeast', { encoding: 'utf8' }), { mode: 0o600 })
+fs.writeFileSync(kubeconfig, execSync(`kind get kubeconfig --name ${runKind('kubeast')}`, { encoding: 'utf8' }), { mode: 0o600 })
 const kubectl = (args: string) => execSync(`kubectl --kubeconfig ${kubeconfig} ${args}`, { encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim()
 const tryKubectl = (args: string) => {
   try {
