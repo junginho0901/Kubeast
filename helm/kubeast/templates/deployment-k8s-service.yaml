@@ -1,20 +1,26 @@
 {{- /* One Deployment (SERVER_ROLE all) or, with streams.enabled, two of the same image: k8s-service (api) and
        k8s-service-stream (stream), which serves the terminals and followed logs and drains them when replaced. With
        the dashboards module's query pool (kubeast.queryPool) one more, k8s-service-query (query), which serves only the
-       dashboards' Prometheus and log store reads (templates/modules/dashboards-query.yaml has its Service). */}}
+       dashboards' Prometheus and log store reads (templates/modules/dashboards-query.yaml has its Service). With
+       alerting.mode c one more, k8s-service-alert-engine, which serves no route but its probes and metrics
+       (templates/modules/alert-engine.yaml). */}}
 {{- $pool := include "kubeast.queryPool" $ | fromYaml }}
-{{- range $role := concat (ternary (list "api" "stream") (list "all") $.Values.streams.enabled) (ternary (list "query") (list) (not (empty $pool))) }}
-{{- $name := get (dict "stream" "k8s-service-stream" "query" "k8s-service-query") $role | default "k8s-service" }}
+{{- $alertEngine := include "kubeast.alertEngine" $ | fromYaml }}
+{{- range $role := concat (ternary (list "api" "stream") (list "all") $.Values.streams.enabled) (ternary (list "query") (list) (not (empty $pool))) (ternary (list "alert-engine") (list) (not (empty $alertEngine))) }}
+{{- $name := get (dict "stream" "k8s-service-stream" "query" "k8s-service-query" "alert-engine" "k8s-service-alert-engine") $role | default "k8s-service" }}
 {{- $query := eq $role "query" }}
+{{- $engine := eq $role "alert-engine" }}
+{{- /* a server of its own that serves none of the console's screens */}}
+{{- $apart := or $query $engine }}
 {{- /* $api: not the stream server — the query server too, but for its replicas, resources and the stores it serves no route of */}}
 {{- $api := ne $role "stream" }}
 {{- $streams := has $role (list "all" "stream") }}
 {{- /* the store credentials and Hubble / NFM secrets only where their routes are served; the recording spool where terminals open */}}
-{{- $nfTLS := and $api (not $query) $.Values.features.networkFlows.enabled $.Values.features.networkFlows.tls.existingSecret }}
-{{- $nfm := and $api (not $query) $.Values.features.networkFlowMonitor.enabled $.Values.features.networkFlowMonitor.existingSecret }}
-{{- $recording := and $.Values.sessionRecording.enabled (or $streams (and (not $query) $.Values.sessionRecording.secret)) }}
+{{- $nfTLS := and $api (not $apart) $.Values.features.networkFlows.enabled $.Values.features.networkFlows.tls.existingSecret }}
+{{- $nfm := and $api (not $apart) $.Values.features.networkFlowMonitor.enabled $.Values.features.networkFlowMonitor.existingSecret }}
+{{- $recording := and $.Values.sessionRecording.enabled (or $streams (and (not $apart) $.Values.sessionRecording.secret)) }}
 ---
-# --- K8s Service{{ if eq $role "stream" }} (terminals and followed logs){{ end }}{{ if $query }} (the dashboards' query pool){{ end }} ---
+# --- K8s Service{{ if eq $role "stream" }} (terminals and followed logs){{ end }}{{ if $query }} (the dashboards' query pool){{ end }}{{ if $engine }} (the alert engine){{ end }} ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -27,6 +33,9 @@ spec:
   {{- if not $pool.autoscaling.enabled }}
   replicas: {{ include "kubeast.number" $pool.replicas }}
   {{- end }}
+  {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
+  {{- else if $engine }}
+  replicas: {{ int64 $alertEngine.replicas }}
   {{- include "kubeast.rollingUpdate" $ | nindent 2 }}
   {{- else if $api }}
   {{- include "kubeast.replicas" (dict "root" $ "key" "k8sService") | nindent 2 }}
@@ -72,6 +81,11 @@ spec:
           {{- include "kubeast.containerSecurityContext" $ | nindent 10 }}
           {{- if $query }}
           {{- with $pool.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- else if $engine }}
+          {{- with $alertEngine.resources }}
           resources:
             {{- toYaml . | nindent 12 }}
           {{- end }}
@@ -129,6 +143,33 @@ spec:
             {{- with $pool.signalLinks }}
             - name: SIGNAL_LINKS
               value: {{ toJson . | quote }}
+            {{- end }}
+            {{- range $off := list "SESSION_RECORDING_ENABLED" "NETWORK_FLOWS_ENABLED" "NETWORK_FLOW_MONITOR_ENABLED" "ALERT_STORE_ENABLED" }}
+            - name: {{ $off }}
+              value: "false"
+            {{- end }}
+            {{- end }}
+            {{- if $engine }}
+            # the alert engine: its own database pool and limits, where it asks about rule owners, and off the screens'
+            # stores, so it reads none of their files
+            - name: DB_POOL_MAX_K8S
+              value: {{ dig "k8sServiceAlertEngine" "maxConns" 5 ($.Values.postgresql.pool | default dict) | int64 | quote }}
+            - name: AUTH_SERVICE_URL
+              value: "http://auth-service:8004"
+            {{- if and $.Values.ai.enabled $.Values.features.alertInvestigation.enabled }}
+            # the alert inbox is told of the engine's alerts
+            - name: ALERT_ENGINE_INBOX_URL
+              value: "http://ai-service:8001"
+            {{- end }}
+            - name: ALERT_ENGINE_MAX_QUERIES_PER_SECOND
+              value: {{ $alertEngine.maxQueriesPerSecond | int64 | quote }}
+            - name: ALERT_ENGINE_MAX_QUERIES_PER_STORE
+              value: {{ $alertEngine.maxConcurrentQueriesPerStore | int64 | quote }}
+            - name: ALERT_ENGINE_MAX_ACTIVE_INSTANCES
+              value: {{ $alertEngine.maxActiveInstances | int64 | quote }}
+            {{- with $alertEngine.evalDelaySeconds }}
+            - name: ALERT_ENGINE_EVAL_DELAY_SEC
+              value: {{ . | quote }}
             {{- end }}
             {{- range $off := list "SESSION_RECORDING_ENABLED" "NETWORK_FLOWS_ENABLED" "NETWORK_FLOW_MONITOR_ENABLED" "ALERT_STORE_ENABLED" }}
             - name: {{ $off }}
@@ -246,7 +287,7 @@ spec:
                   name: {{ . | quote }}
                   key: authorization
             {{- end }}
-            {{- if $.Values.features.logSearch.enabled }}
+            {{- if and $.Values.features.logSearch.enabled (not $engine) }}
             {{- with $.Values.features.logSearch.auth.existingSecret }}
             - name: LOG_SEARCH_AUTH_HEADER
               valueFrom:
@@ -255,7 +296,7 @@ spec:
                   key: authorization
             {{- end }}
             {{- end }}
-            {{- if $.Values.features.traceStore.enabled }}
+            {{- if and $.Values.features.traceStore.enabled (not $engine) }}
             {{- with $.Values.features.traceStore.auth.existingSecret }}
             - name: TRACE_STORE_AUTH_HEADER
               valueFrom:
@@ -264,7 +305,7 @@ spec:
                   key: authorization
             {{- end }}
             {{- end }}
-            {{- if and (eq (toString (dig "dashboards" "enabled" false ($.Values.modules | default dict))) "true") $.Values.features.profileStore.enabled }}
+            {{- if and (eq (toString (dig "dashboards" "enabled" false ($.Values.modules | default dict))) "true") $.Values.features.profileStore.enabled (not $engine) }}
             {{- with $.Values.features.profileStore.auth.existingSecret }}
             - name: PROFILE_STORE_AUTH_HEADER
               valueFrom:
@@ -273,7 +314,7 @@ spec:
                   key: authorization
             {{- end }}
             {{- end }}
-            {{- if and $.Values.features.alertStore.enabled (not $query) }}
+            {{- if and $.Values.features.alertStore.enabled (not $apart) }}
             {{- with $.Values.features.alertStore.auth.existingSecret }}
             - name: ALERT_STORE_AUTH_HEADER
               valueFrom:
@@ -285,8 +326,17 @@ spec:
             {{- end }}
             {{- with include "kubeast.awsEnv" $ }}{{ nindent 12 . }}{{- end }}
             {{- with include "kubeast.customCAGoEnv" $ }}{{ . | trim | nindent 12 }}{{ end }}
-          {{- if or $.Values.postgresql.sslRootCert.secretName $recording $.Values.customCAs $nfTLS $nfm }}
+          {{- $contacts := list }}
+          {{- if $engine }}
+          {{- $contacts = $alertEngine.contactPointSecrets | default list }}
+          {{- end }}
+          {{- if or $.Values.postgresql.sslRootCert.secretName $recording $.Values.customCAs $nfTLS $nfm $contacts }}
           volumeMounts:
+            {{- range $i, $secret := $contacts }}
+            - name: alert-contact-{{ $i }}
+              mountPath: /etc/kubeast/alert-contacts/{{ $secret }}
+              readOnly: true
+            {{- end }}
             {{- with include "kubeast.dbCAVolumeMount" $ }}{{ . | trim | nindent 12 }}{{ end }}
             {{- with include "kubeast.recordingVolumeMounts" (dict "root" $ "spool" $streams) }}{{ . | trim | nindent 12 }}{{ end }}
             {{- with include "kubeast.customCAVolumeMount" $ }}{{ . | trim | nindent 12 }}{{ end }}
@@ -320,8 +370,15 @@ spec:
               sleep:
                 seconds: {{ $.Values.streams.preStopSeconds | int }}
           {{- end }}
-      {{- if or $.Values.postgresql.sslRootCert.secretName $recording $.Values.customCAs $nfTLS $nfm }}
+      {{- if or $.Values.postgresql.sslRootCert.secretName $recording $.Values.customCAs $nfTLS $nfm $contacts }}
       volumes:
+        {{- range $i, $secret := $contacts }}
+        # optional: a Secret that is not there yet fails that contact point's sends, not the engine
+        - name: alert-contact-{{ $i }}
+          secret:
+            secretName: {{ $secret | quote }}
+            optional: true
+        {{- end }}
         {{- with include "kubeast.dbCAVolume" $ }}{{ . | trim | nindent 8 }}{{ end }}
         {{- with include "kubeast.recordingVolumes" (dict "root" $ "spool" $streams) }}{{ . | trim | nindent 8 }}{{ end }}
         {{- with include "kubeast.customCAVolume" $ }}{{ . | trim | nindent 8 }}{{ end }}

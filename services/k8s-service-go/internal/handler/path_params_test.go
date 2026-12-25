@@ -147,15 +147,15 @@ func TestANameNoObjectCanHaveIsA400(t *testing.T) {
 }
 
 // main.go is where the groups get PathParams: the protected routes before the cluster, the read gate and the namespace
-// check read a parameter, and the recordings' and the /internal routes' groups.
+// check read a parameter, and the recordings', the alert engine's and the /internal routes' groups.
 func TestTheServerUnescapesTheParametersOfEveryGroup(t *testing.T) {
 	raw, err := os.ReadFile("../../cmd/server/main.go")
 	if err != nil {
 		t.Fatal(err)
 	}
 	src := string(raw)
-	if n := strings.Count(src, "r.Use(handler.PathParams)"); n != 3 {
-		t.Fatalf("%d groups take PathParams, want 3", n)
+	if n := strings.Count(src, "r.Use(handler.PathParams)"); n != 4 {
+		t.Fatalf("%d groups take PathParams, want 4", n)
 	}
 	first, cluster := strings.Index(src, "r.Use(handler.PathParams)"), strings.Index(src, "r.Use(h.ClusterMiddleware)")
 	if cluster < 0 || first > cluster {

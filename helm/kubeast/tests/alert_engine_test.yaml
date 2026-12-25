@@ -1,0 +1,305 @@
+suite: the alert engine's Deployment, Service, PodDisruptionBudget and NetworkPolicies (alerting.mode c)
+templates:
+  - modules/alert-engine.yaml
+  - deployment-k8s-service.yaml
+  - configmap.yaml
+  - secret.yaml
+  - networkpolicy.yaml
+  - checks/db-connections.yaml
+tests:
+  - it: renders nothing in mode a
+    template: modules/alert-engine.yaml
+    set:
+      networkPolicy.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing in mode b
+    template: modules/alert-engine.yaml
+    set:
+      alerting.mode: b
+      networkPolicy.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing on the values of a release before alerting
+    template: modules/alert-engine.yaml
+    set:
+      alerting: null
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: adds no engine Deployment outside mode c
+    template: deployment-k8s-service.yaml
+    set:
+      alerting.mode: b
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: runs two engine pods of the k8s-service image in mode c, with the engine's settings
+    template: deployment-k8s-service.yaml
+    documentSelector:
+      path: metadata.name
+      value: k8s-service-alert-engine
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 2
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SERVER_ROLE, value: alert-engine}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DB_POOL_MAX_K8S, value: "5"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: AUTH_SERVICE_URL, value: "http://auth-service:8004"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: SESSION_RECORDING_ENABLED, value: "false"}
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_ENGINE_EVAL_DELAY_SEC}
+          any: true
+
+  - it: takes the engine's settings
+    template: deployment-k8s-service.yaml
+    documentSelector:
+      path: metadata.name
+      value: k8s-service-alert-engine
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.replicas: 1
+      alerting.engine.maxQueriesPerSecond: 3
+      alerting.engine.maxConcurrentQueriesPerStore: 4
+      alerting.engine.maxActiveInstances: 500
+      alerting.engine.evalDelaySeconds: 0
+    asserts:
+      - equal:
+          path: spec.replicas
+          value: 1
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_ENGINE_MAX_QUERIES_PER_SECOND, value: "3"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_ENGINE_MAX_QUERIES_PER_STORE, value: "4"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_ENGINE_MAX_ACTIVE_INSTANCES, value: "500"}
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_ENGINE_EVAL_DELAY_SEC, value: "0"}
+
+  - it: stops the render on a setting out of its range
+    template: modules/alert-engine.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.replicas: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: alerting.engine.replicas must be a whole number, 1 or more
+
+  - it: writes the rule cap and the history retention to the ConfigMap in mode c
+    template: configmap.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+    asserts:
+      - equal:
+          path: data.ALERT_ENGINE_MAX_RULES_PER_CLUSTER
+          value: "100"
+      - equal:
+          path: data.RETENTION_ALERT_HISTORY_DAYS
+          value: "30"
+
+  - it: writes neither outside mode c
+    template: configmap.yaml
+    asserts:
+      - notExists:
+          path: data.ALERT_ENGINE_MAX_RULES_PER_CLUSTER
+      - notExists:
+          path: data.RETENTION_ALERT_HISTORY_DAYS
+
+  - it: stops the render on a history retention of no day
+    template: deployment-k8s-service.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      retention.alertHistoryDays: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: retention.alertHistoryDays must be a whole number of days, 1 or more
+
+  - it: stops the render on a rule cap of none
+    template: modules/alert-engine.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.maxRulesPerCluster: 0
+    asserts:
+      - failedTemplate:
+          errorPattern: alerting.engine.maxRulesPerCluster must be a whole number, 1 or more
+
+  - it: renders a Service and a PodDisruptionBudget, and no policy without networkPolicy.enabled
+    template: modules/alert-engine.yaml
+    set:
+      alerting.mode: c
+      networkPolicy.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: opens the database, Redis and auth-service to the engine's pods, and nothing into them
+    template: modules/alert-engine.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-k8s-service-alert-engine
+    set:
+      alerting.mode: c
+      networkPolicy.enabled: true
+    asserts:
+      - equal:
+          path: spec.policyTypes
+          value: [Ingress, Egress]
+      - notExists:
+          path: spec.ingress
+      - contains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app: auth-service
+            ports:
+              - protocol: TCP
+                port: 8004
+      - notContains:
+          path: spec.egress
+          content:
+            to:
+              - podSelector:
+                  matchLabels:
+                    app: ai-service
+            ports:
+              - protocol: TCP
+                port: 8001
+
+  - it: opens ai-service to the engine while alerts are investigated
+    template: modules/alert-engine.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-alert-engine-ai
+    set:
+      alerting.mode: c
+      networkPolicy.enabled: true
+      features.alertInvestigation.enabled: true
+    asserts:
+      - equal:
+          path: spec.ingress[0].from[0].podSelector.matchLabels.app
+          value: k8s-service-alert-engine
+
+  - it: names the inbox to the engine while alerts are investigated
+    template: deployment-k8s-service.yaml
+    documentSelector:
+      path: metadata.name
+      value: k8s-service-alert-engine
+    set:
+      alerting.mode: c
+      features.alertInvestigation.enabled: true
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: ALERT_ENGINE_INBOX_URL, value: "http://ai-service:8001"}
+
+  - it: counts the engine's pools and lock connections
+    template: checks/db-connections.yaml
+    set:
+      alerting.mode: c
+      postgresql.maxConnections: 173
+    asserts:
+      - failedTemplate:
+          errorPattern: can hold up to 174 database connections
+
+  - it: mounts the contact points' Secrets into the engine's pods, each optional
+    template: deployment-k8s-service.yaml
+    documentSelector:
+      path: metadata.name
+      value: k8s-service-alert-engine
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.contactPointSecrets: [{name: ops-slack}]
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].volumeMounts
+          content: {name: alert-contact-0, mountPath: /etc/kubeast/alert-contacts/ops-slack, readOnly: true}
+      - contains:
+          path: spec.template.spec.volumes
+          content: {name: alert-contact-0, secret: {secretName: ops-slack, optional: true}}
+
+  - it: mounts none of them into the API's pods
+    template: deployment-k8s-service.yaml
+    documentSelector:
+      path: metadata.name
+      value: k8s-service
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.contactPointSecrets: [{name: ops-slack}]
+    asserts:
+      - notContains:
+          path: spec.template.spec.volumes
+          content: {name: alert-contact-0}
+          any: true
+
+  - it: names the contact points' Secrets, addresses and allowed hosts in the ConfigMap
+    template: configmap.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.contactPointSecrets: [{name: ops-slack}, {name: ops-bot, baseURL: "https://bot.example.test"}]
+      alerting.engine.contactPointAllowedHosts: [hooks.example.test, bot.example.test]
+    asserts:
+      - equal:
+          path: data.ALERT_ENGINE_CONTACT_SECRETS
+          value: ops-slack,ops-bot
+      - equal:
+          path: data.ALERT_ENGINE_CONTACT_BASE_URLS
+          value: '{"ops-bot":"https://bot.example.test"}'
+      - equal:
+          path: data.ALERT_ENGINE_CONTACT_ALLOWED_HOSTS
+          value: hooks.example.test,bot.example.test
+
+  - it: stops the render on a name that is not a Secret's
+    template: modules/alert-engine.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: true
+      alerting.engine.contactPointSecrets: [{name: ../db}]
+    asserts:
+      - failedTemplate:
+          errorPattern: is not the name of a Secret
+
+  - it: adds the engine's own egress rules
+    template: modules/alert-engine.yaml
+    documentSelector:
+      path: metadata.name
+      value: RELEASE-NAME-k8s-service-alert-engine
+    set:
+      alerting.mode: c
+      networkPolicy.enabled: true
+      alerting.engine.egress: [{to: [{ipBlock: {cidr: 192.0.2.0/24}}], ports: [{protocol: TCP, port: 587}]}]
+    asserts:
+      - contains:
+          path: spec.egress
+          content: {to: [{ipBlock: {cidr: 192.0.2.0/24}}], ports: [{protocol: TCP, port: 587}]}

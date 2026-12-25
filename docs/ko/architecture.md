@@ -47,6 +47,7 @@ AI Tool-calling 흐름
 | `k8s-service` | Go | 8002 | K8s 리소스 CRUD, WS 로그/exec, 토폴로지, Helm, GPU/DRA, 멀티클러스터 풀 |
 | `k8s-service-stream` | Go | 8002 | `streams.enabled`일 때만: k8s-service와 같은 이미지(`SERVER_ROLE=stream`)로 Pod exec·노드 셸·실시간 로그를 맡음 |
 | `k8s-service-query` | Go | 8002 | `modules.dashboards.enabled`와 그 `queryPool`일 때만: k8s-service와 같은 이미지(`SERVER_ROLE=query`)로 게이트웨이 `/api/v1/obs/` 뒤의 대시보드 Prometheus · 로그 저장소 읽기를 맡음. informer와 상태 확인은 없음 |
+| `k8s-service-alert-engine` | Go | — | `alerting.mode: c`일 때만: k8s-service와 같은 이미지(`SERVER_ROLE=alert-engine`)로 알림 규칙을 평가하고 알림을 보냄. 한 번에 파드 하나가 일함 |
 | `session-service` | Go | 8003 | 채팅 세션 / 메시지 기록 |
 | `tool-server` | Go | — | AI 도구 호출 백엔드 (kubectl 실행) |
 | `model-config-controller` | Go (controller-runtime) | — | `ModelConfig` CRD 컨트롤러 |

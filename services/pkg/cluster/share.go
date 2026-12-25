@@ -74,22 +74,9 @@ func StoreKey(rawURL, tenant string) string {
 		return ""
 	}
 	scheme := strings.ToLower(u.Scheme)
-	host := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	host, port := hostPort(u)
 	if host == "" {
 		return ""
-	}
-	if a, err := netip.ParseAddr(host); err == nil {
-		host = a.Unmap().String()
-	}
-	switch host {
-	case "localhost", "127.0.0.1", "::1":
-		host = "loopback"
-	default:
-		host = serviceHost(host)
-	}
-	port := u.Port()
-	if n, err := strconv.Atoi(port); err == nil {
-		port = strconv.Itoa(n)
 	}
 	if (scheme == "http" && port == "80") || (scheme == "https" && port == "443") {
 		port = ""
@@ -102,6 +89,48 @@ func StoreKey(rawURL, tenant string) string {
 	}
 	path := strings.TrimRight(strings.ReplaceAll(u.Path, "|", "%7C"), "/")
 	return scheme + "://" + host + path + "|" + strings.Join(tenantSet(tenant), "|")
+}
+
+// hostPort is u's host and port as StoreKey writes them; "" for no host.
+func hostPort(u *url.URL) (host, port string) {
+	host = strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
+	if host == "" {
+		return "", ""
+	}
+	if a, err := netip.ParseAddr(host); err == nil {
+		host = a.Unmap().String()
+	}
+	switch host {
+	case "localhost", "127.0.0.1", "::1":
+		host = "loopback"
+	default:
+		host = serviceHost(host)
+	}
+	port = u.Port()
+	if n, err := strconv.Atoi(port); err == nil {
+		port = strconv.Itoa(n)
+	}
+	return host, port
+}
+
+// StoreAddr is the server behind a store's address, "host:port" with the scheme's port written out; "" for an address
+// that is not one. The alert engine limits the queries in flight by it, whatever the path or tenant.
+func StoreAddr(rawURL string) string {
+	u, err := url.Parse(strings.TrimSpace(rawURL))
+	if err != nil {
+		return ""
+	}
+	host, port := hostPort(u)
+	if host == "" {
+		return ""
+	}
+	if port == "" {
+		port = "80"
+		if strings.EqualFold(u.Scheme, "https") {
+			port = "443"
+		}
+	}
+	return net.JoinHostPort(host, port)
 }
 
 // serviceHost writes the forms of a Kubernetes Service's name one way, "svc.ns.svc": svc (in the install's namespace,

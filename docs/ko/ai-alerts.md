@@ -91,7 +91,7 @@ Kubeast는 에이전트의 Client ID Metadata Document를 가져오지 않습니
   - 토큰이 틀리면 401, 알 수 없는 클러스터이거나 기능이 꺼져 있으면 404를 반환합니다.
 - 거르기: `firing`이면서 `severity` 라벨이 `severities`(기본 critical·warning)에 포함된 알림만 받습니다.
   - 클러스터와 fingerprint가 같은 알림이 `dedupeHours`(24) 안에 다시 오면 `repeat_count`만 올립니다(Alertmanager는 4시간마다 다시 보냅니다).
-  - 웹훅으로 시작하는 조사에는 시간당 `maxPerHour`(6)와 UTC 하루 `dailyTokenBudget`(200,000 토큰)이 적용됩니다. 어느 한도든 넘으면 `skipped`로 기록합니다. 받은편지함에서 사용자가 요청한 조사(아래 "지금 조사")에는 별도 한도인 `manualDailyTokenBudget`이 적용됩니다.
+  - 웹훅으로 시작하는 조사에는 시간당 `maxPerHour`(6)와 UTC 하루 `dailyTokenBudget`(200,000 토큰)이 적용됩니다. 어느 한도든 넘으면 `skipped`로 기록합니다. 받은편지함에서 사용자가 요청한 조사(아래 "지금 조사")에는 별도 한도인 `manualDailyTokenBudget`이 적용됩니다. Kubeast 알림 엔진(`alerting.mode: c`)의 알림은 각각 절반까지만 씁니다. `maxPerHour: 1`이면 엔진 알림은 조사하지 않습니다. 엔진이 알림을 넘기는 Alertmanager가 이 웹훅으로도 보내면 같은 알림이 돌아옵니다. `kubeast_fingerprint` 주석이 저장된 엔진 알림을 가리키면 중복으로 세고 다시 저장하지 않습니다(규칙 자체에 대한 안내 알림은 엔진이 받은편지함에 넣지 않으므로 저장됩니다).
 
     dev 설치에서 657번 측정했을 때 조사 한 건에 약 6만 토큰이 들었습니다. 200,000 토큰이면 하루 약 3번 조사할 수 있습니다. `evidenceCheck`나 `ledger`를 켜면 모델을 호출할 때마다 지시가 추가되고 보고서를 한 번 더 요청할 수 있어 조사 횟수가 줄어듭니다. 0은 한도를 두지 않는 설정입니다.
   - ai-service 복제본이 여러 개여도 시간당 한도를 지킵니다. 여러 복제본에 동시에 도착한 알림은 개수 세기와 행 쓰기를 PostgreSQL 트랜잭션 잠금으로 하나씩 처리하므로, 한 시간에 `maxPerHour`보다 하나 더 들어가는 일이 없습니다.

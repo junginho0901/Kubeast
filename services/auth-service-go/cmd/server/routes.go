@@ -68,6 +68,10 @@ func publicAuthRoutes(r chi.Router, authHandler *handler.AuthHandler, setupHandl
 	// The alert investigator's short token (features.alertInvestigation):
 	// ai-service asks with the internal token, per investigation.
 	r.With(internalauth.Middleware(internalAPIToken)).Post("/internal/investigator-token", authHandler.InvestigatorToken)
+	// The alert engine's check of a rule's owner (alerting.mode c).
+	if authHandler.AlertEngineEnabled() {
+		r.With(internalauth.Middleware(internalAPIToken)).Post("/internal/owner-grants", authHandler.OwnerGrants)
+	}
 	// API key → access token (Authorization: Bearer kbk_…); the gateway
 	// rate-limits it like sign-in.
 	r.With(jsonbody.NoFields).Post("/token", authHandler.ExchangeAPIKey)

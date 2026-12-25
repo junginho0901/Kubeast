@@ -463,3 +463,20 @@ func TestConnectionCheckOpenCostRowForASearchThatCouldNotLook(t *testing.T) {
 		t.Fatalf("rows = %+v", rows)
 	}
 }
+
+// The alert engine's questions are asked with alerting.mode c alone.
+func TestConnectionCheck_AlertEngineRowsInModeCAlone(t *testing.T) {
+	for _, mode := range []string{"a", "b", "c"} {
+		api := &fakeAPI{}
+		h, _ := connectionCheckHandler(t, api)
+		h.cfg.AlertingMode = mode
+		resp := decodeCheck(t, askConnectionCheck(h, auth.PermClustersUpdate))
+		events, group := checkRow(resp, "alert_engine"), checkRow(resp, "alert_engine_group")
+		if (mode == "c") != (events.ID != "") || (mode == "c") != (group.ID != "") {
+			t.Errorf("mode %s: events %+v, group %+v", mode, events, group)
+		}
+		if mode == "c" && events.State != connectioncheck.Ok {
+			t.Errorf("events: %+v", events)
+		}
+	}
+}

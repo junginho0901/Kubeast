@@ -103,37 +103,44 @@ func (h *Handler) ClusterMiddleware(next http.Handler) http.Handler {
 			sr.trail = &accesstrail.Recorder{}
 			r = r.WithContext(accesstrail.NewContext(r.Context(), sr.trail))
 		}
-		// The API server's first answer decides at once, so a terminal or a followed log trying the cluster closes it.
-		var answered atomic.Bool
-		ctx, calls := k8s.WithClusterCalls(r.Context(), id, func() {
-			answered.Store(true)
-			if trial.IsZero() {
-				h.svc.ClusterAnswered(id)
-			} else {
-				h.svc.MarkClusterUp(id)
-			}
-		})
+		ctx, done := h.clusterCalls(r.Context(), id, trial, start)
 		r = r.WithContext(ctx)
-		defer func() {
-			end := "answered"
-			switch {
-			case calls.Unreached():
-				h.svc.MarkClusterDown(id)
-				end = "unreached"
-			case trial.IsZero() || answered.Load():
-			case calls.Unanswered():
-				h.svc.TrialUnanswered(id, trial)
-				end = "unanswered"
-			case calls.Began() || calls.WaitedOut():
-				end = "began" // the period admit booked from the trial's start stands, whoever ended its call or the check it waited on
-			default:
-				h.svc.TrialAskedNothing(id, trial)
-				end = "gave_back"
-			}
-			logTrialEnd(c, trial, start, end)
-		}()
+		defer done()
 		next.ServeHTTP(sr, r)
 	})
+}
+
+// clusterCalls records what the calls made with the returned context get from cluster id, which was admitted at start,
+// and by done books it on the cluster's breaker.
+func (h *Handler) clusterCalls(ctx context.Context, id cluster.ID, trial, start time.Time) (context.Context, func()) {
+	// The API server's first answer decides at once, so a terminal or a followed log trying the cluster closes it.
+	var answered atomic.Bool
+	ctx, calls := k8s.WithClusterCalls(ctx, id, func() {
+		answered.Store(true)
+		if trial.IsZero() {
+			h.svc.ClusterAnswered(id)
+		} else {
+			h.svc.MarkClusterUp(id)
+		}
+	})
+	return ctx, func() {
+		end := "answered"
+		switch {
+		case calls.Unreached():
+			h.svc.MarkClusterDown(id)
+			end = "unreached"
+		case trial.IsZero() || answered.Load():
+		case calls.Unanswered():
+			h.svc.TrialUnanswered(id, trial)
+			end = "unanswered"
+		case calls.Began() || calls.WaitedOut():
+			end = "began" // the period admit booked from the trial's start stands, whoever ended its call or the check it waited on
+		default:
+			h.svc.TrialAskedNothing(id, trial)
+			end = "gave_back"
+		}
+		logTrialEnd(string(id), trial, start, end)
+	}
 }
 
 // giveBackInfoAfter is how long a trial that gave its try back took before its line is Info; a quicker one (a cached answer) is Debug.

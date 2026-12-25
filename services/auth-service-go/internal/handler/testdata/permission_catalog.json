@@ -173,6 +173,14 @@
       {
         "key": "resource.alert.investigate",
         "description": "Start an AI investigation of an alert now (Alerts inbox)"
+      },
+      {
+        "key": "resource.alertrule.write",
+        "description": "Change alert rules (needs a grant of the whole cluster)"
+      },
+      {
+        "key": "resource.alertreceiver.write",
+        "description": "Change where alerts are sent in alerting.mode b (not used yet; not in Read or Write; Admin holds it)"
       }
     ]
   },
@@ -630,6 +638,10 @@
       {
         "key": "admin.clusters.delete",
         "description": "Remove clusters"
+      },
+      {
+        "key": "admin.alerting.manage",
+        "description": "Alerting settings of the install"
       },
       {
         "key": "admin.roles.*",

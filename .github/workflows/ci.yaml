@@ -121,6 +121,10 @@ jobs:
       - name: internal/nodeshells and internal/drains
         working-directory: services/k8s-service-go
         run: go test -race ./internal/nodeshells/ ./internal/drains/
+      # the alert engine's evaluations, store limit and breakers; its database tests skip here
+      - name: internal/alertengine
+        working-directory: services/k8s-service-go
+        run: go test -race ./internal/alertengine/
       # -short leaves out the three tests that measure a pod row's heap bytes over 50 000 to 100 000 rows
       # (TestPodRowMemory*), which the go job runs: under -race the runtime turns its tiny allocator off.
       - name: internal/k8s and internal/flight

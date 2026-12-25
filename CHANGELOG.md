@@ -4,6 +4,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ## [Unreleased]
 
+### Added
+
+- The server side of an alert engine for metric rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The console has no pages for it yet. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
+
+### Changed
+
+- Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
+
 ### Fixed
 
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.

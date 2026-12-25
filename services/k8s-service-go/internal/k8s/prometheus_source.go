@@ -716,9 +716,9 @@ func promExternalRead(ctx context.Context, src *promSource) error {
 
 type promSourceCtxKey struct{}
 
-// WithPromSource names the metrics store a read is for (empty: the cluster's default store). Only the query pool sets
-// it (handler.PromSourceFromQuery): the console's reads never do, so they read the cluster's default store whatever
-// the request says.
+// WithPromSource names the metrics store a read is for (empty: the cluster's default store). Only the query pool
+// (handler.PromSourceFromQuery), the alert engine's reads and the check of a rule's save or preview set it: the console's
+// reads never do, so they read the cluster's default store whatever the request says.
 func WithPromSource(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, promSourceCtxKey{}, name)
 }

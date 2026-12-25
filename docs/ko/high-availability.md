@@ -18,6 +18,7 @@ Kubeast는 기본으로 서비스마다 파드를 1개씩 띄웁니다.
 | tool-server | Redis가 있으면 됨 | 클러스터의 kubeconfig를 길어야 10초. 클러스터가 바뀐 것을 Redis로 듣습니다 | `redis.enabled: true` |
 | dashboards-service(`modules.dashboards.enabled`) | 됨: `modules.dashboards.replicas`(기본 1, 2 이상이고 `pdb.enabled`이면 PodDisruptionBudget이 붙음) 또는 `modules.dashboards.autoscaling` | 각 파드는 `audit.Guarded`의 상태(session-service와 같음)와 AI 평가를 마지막으로 정리한 시각(`aiFeedbackPruned`, 나이로만 지우므로 두 파드가 동시에 해도 문제없음)을 메모리에 보관합니다. 대시보드와 그 버전은 데이터베이스에 저장하고, 쓰기는 자기 트랜잭션에서 잠근 행으로 확인을 다시 합니다. 삭제한 대시보드의 보관 기간이 끝나 지우는 일은 쓰기 안에서 `FOR UPDATE SKIP LOCKED`로 행을 잡고 돕니다. `modules.dashboards.temporary.enabled`이면 끝난 임시 대시보드를 파드 하나씩 돌아가며 정리하며, 풀 밖의 자기 연결에 Postgres advisory lock을 쥡니다(`services/pkg/turnlock`) | — |
 | k8s-service-query(`modules.dashboards.queryPool`) | 됨: `modules.dashboards.queryPool.replicas` 또는 그 `autoscaling` | 각 파드는 Prometheus 답 캐시, 사람마다 1분 셈, 로그 읽기 감사 행의 창을 메모리에 보관합니다([아래](#2대-이상이면-달라지는-것)). informer와 상태 확인은 돌리지 않고 잠금도 쥐지 않습니다 | — |
+| k8s-service-alert-engine(`alerting.mode: c`) | 됨: `alerting.engine.replicas`(기본 2). 풀 밖의 자기 연결로 PostgreSQL advisory lock을 쥔 파드 하나가 평가하고, 나머지는 넘겨받으려고 기다립니다 | 이끄는 동안 메모리에 보관: 규칙의 일정, 지표 저장소마다의 차단기, 규칙 주인에 대해 auth-service가 답한 것(10초, auth-service에 닿지 않는 동안은 5분까지), 갖고 있는 알림 수, 발송에 실패한 묶음이나 받는 곳의 대기 시간. 보낼 것은 쌓아 두지 않고 차례마다 데이터베이스에서 다시 읽으며, 최근 15초 안에 잠금을 쥐고 있음이 확인될 때만 보냅니다. 알림과 그 상태·이력은 데이터베이스에 있고, 주도권을 잃은 파드의 쓰기는 거기서 거절되므로 새 파드는 쓰인 것에서 이어 갑니다 | — |
 | ModelConfig controller | 안 됨, 1대 | 없음. 한 번에 한 파드만 일하므로(리더 선출) 차트는 1대를 띄웁니다 | — |
 | postgres(차트 내장) | 안 됨, 1대 | 데이터 | 노드가 죽어도 남는 데이터베이스가 필요하면 바깥 PostgreSQL을 쓰세요(`postgresql.enabled: false`) |
 | redis(차트 내장) | 안 됨, 1대 | 캐시와 바뀜 알림뿐. 새 파드는 비어서 시작하고 캐시는 다시 찹니다. Redis가 답하지 않는 동안 k8s-service의 화면은 클러스터에서 읽습니다. 캐시 명령은 0.5초 안에 그만두고, 그 뒤 3초 동안 캐시는 Redis를 건너뜁니다. Redis가 받지 못한 캐시 항목 지우기는 캐시가 Redis를 다시 읽기 전에 통째로 비워서 메웁니다 | — |
@@ -50,6 +51,7 @@ Kubeast는 기본으로 서비스마다 파드를 1개씩 띄웁니다.
 | ai-service | 15 | `postgresql.pool.aiService.maxConns` |
 | dashboards-service | 5 | `postgresql.pool.dashboardsService.maxConns`, `modules.dashboards.enabled`일 때만. 차트는 파드 수(`modules.dashboards.replicas`, 기본 1. HPA를 켜면 `modules.dashboards.autoscaling.maxReplicas`)와 배포 중의 여분 파드까지 셉니다: (replicas + 1) × 5, 기본 10. `modules.dashboards.temporary.enabled`이면 그 파드마다 정리용 잠금 연결(풀 밖) 1개를 더 세어 기본 2가 늘어납니다 |
 | k8s-service-query | 3 | `postgresql.pool.k8sServiceQuery.maxConns`, `modules.dashboards.queryPool`일 때만. 잠금 없음 |
+| k8s-service-alert-engine | 5, 더하기 1 | `postgresql.pool.k8sServiceAlertEngine.maxConns`, `alerting.mode: c`일 때만. 그리고 풀 밖의 자기 연결을 쓰는 리더 잠금. 파드 수(`alerting.engine.replicas`)와 배포 중의 여분 파드까지 셉니다: (replicas + 1) × 6, 기본 18 |
 | ModelConfig controller | 4 | `postgresql.pool.modelConfigController.maxConns`. 1대 |
 | 마이그레이션 | 도는 동안 4 | 마이그레이션 풀(`dbsession.MigrationPoolMaxConns`) |
 | tool-server, frontend, gateway | 0 | — |

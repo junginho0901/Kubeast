@@ -28,6 +28,8 @@ const (
 	HealthStatus int64 = 0x6b62686c74687374
 	// dashboards-service's sweep of temporary dashboards that have ended (internal/temporary, "kbdashex")
 	DashboardsExpire int64 = 0x6b62646173686578
+	// k8s-service's alert engine, the one replica that evaluates, held with services/pkg/pglock ("kbalrtng")
+	AlertEngine int64 = 0x6b62616c72746e67
 )
 
 // releaseWait bounds the unlock and the close of the lock's connection at the end of a turn, which have a context of

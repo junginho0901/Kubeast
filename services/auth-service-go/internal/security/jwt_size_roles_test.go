@@ -76,7 +76,7 @@ func seededWrite() []string {
 		"resource.cronjob.suspend", "resource.cronjob.trigger", "resource.secret.reveal", "resource.alert.silence",
 		"resource.pod.logfile",
 		"resource.helm.read", "resource.helm.rollback", "resource.helm.upgrade", "resource.helm.test",
-		"resource.dashboard.write", "ai.tool.*", "ai.mcp.use",
+		"resource.dashboard.write", "resource.alertrule.write", "ai.tool.*", "ai.mcp.use",
 	}
 }
 
