@@ -1,4 +1,4 @@
-// The project site's demo: eight screens of the released console (v0.8.2, imported unchanged from its source) on
+// The project site's demo: screens of the released console (release.json, imported unchanged from its source) on
 // sample data answered in the page. ./sample/install goes first so no console module runs before the stand-ins.
 import './sample/install'
 import React, { lazy, Suspense, useEffect, type ReactNode } from 'react'
@@ -13,6 +13,9 @@ import { queryDefaults } from '@/services/queryDefaults'
 import { ClusterProvider } from '@/contexts/ClusterProvider'
 import { PageContextProvider } from '@/components/PageContextProvider'
 import ConfirmProvider from '@/components/ConfirmProvider'
+import SnackbarProvider from '@/components/ui/Snackbar'
+import { TitleTooltip } from '@/components/ui/Tooltip'
+import { restoreColorMode } from '@/utils/colorMode'
 import { ResourceDetailProvider } from '@/components/ResourceDetailProvider'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceDetailDrawer from '@/components/ResourceDetailDrawer'
@@ -22,6 +25,16 @@ import i18n from '@/i18n'
 import { advance, podLogText } from './sample/cluster'
 import { setLang } from './sample/notice'
 import './demo.css'
+
+// As the console's main.tsx and public/color-mode.js do: the colour mode (the default one, as nothing is stored), and on
+// Windows and Linux the font served with the app.
+restoreColorMode()
+if (!/Mac|iP(hone|ad|od)/.test(navigator.platform)) {
+  const sheet = document.createElement('link')
+  sheet.rel = 'stylesheet'
+  sheet.href = import.meta.env.BASE_URL + 'fonts/pretendard/pretendard.css'
+  document.head.appendChild(sheet)
+}
 
 const Pods = lazy(() => import('@/pages/workloads/Pods'))
 const Dashboard = lazy(() => import('@/pages/Dashboard'))
@@ -33,10 +46,32 @@ const ReleaseDetail = lazy(() => import('@/pages/helm/ReleaseDetail'))
 const AdminAudit = lazy(() => import('@/pages/AdminAudit'))
 const AIChat = lazy(() => import('@/pages/AIChat'))
 
+const Dashboards = lazy(() => import('@/modules/dashboards/DashboardListPage'))
+const DashboardView = lazy(() => import('@/modules/dashboards/DashboardViewPage'))
+const DashboardHistory = lazy(() => import('@/modules/dashboards/DashboardHistoryPage'))
+const FloatingAIChat = lazy(() => import('@/components/FloatingAIChat'))
+const Explore = lazy(() => import('@/modules/dashboards/explore/ExplorePage'))
+
+// The console writes "Open in Explore" as a link to its own root, in a new window. Here the root is the project site's,
+// so the demo opens that address in its own page.
+document.addEventListener('click', (event) => {
+  const link = (event.target as Element).closest?.('a[href^="/explore?"]')
+  if (!link) return
+  event.preventDefault()
+  event.stopPropagation()
+  location.hash = '#' + link.getAttribute('href')
+}, true)
+
+// A panel's style or the panel itself is copied to be pasted while editing another dashboard, which the demo does not
+// offer: demo.css hides the two items, and here the menu's arrow keys pass over them.
+document.addEventListener('keydown', () => {
+  for (const item of document.querySelectorAll('[data-testid="panel-menu-copy-style"], [data-testid="panel-menu-copy-panel"]')) item.removeAttribute('role')
+}, true)
+
 const client = new QueryClient({ defaultOptions: { queries: queryDefaults } })
 const samplePod = '/workloads/pods?cluster=default&detail=Pod/commerce/checkout-api-7b9bc96fc8-8vn4z'
 
-// The resource drawer's tabs, as v0.8.2's module registry gives them to it (LazyResourceDetailDrawer in the console's
+// The resource drawer's tabs, as the console's module registry gives them to it (LazyResourceDetailDrawer in the console's
 // Layout passes drawerTabs(), the console module's Info and YAML in frontend/src/modules/console/contract.ts). The demo
 // does not import the registry: its contract names every page of the console, which the demo's build would then carry.
 const drawerTabs: DrawerTab[] = [
@@ -71,7 +106,7 @@ class ScreenBoundary extends React.Component<{ at: string; children: ReactNode }
   }
 }
 
-// Live logs in the Pod window. v0.8.2's Pod window reads a Pod's logs once per Load or Refresh (the console's followed
+// Live logs in the Pod window. The released Pod window reads a Pod's logs once per Load or Refresh (the console's followed
 // log is Cluster View's, which streams them); in the demo the lines written since are put into that read every 0.5–2 s
 // while the window shows them, and nothing is read once it closes. false keeps the console's own behaviour.
 const LIVE_DRAWER_LOGS = false
@@ -154,6 +189,7 @@ function Tour() {
           <Link to="/workloads/pods?cluster=default">Pods</Link>
           <Link to={samplePod}>{ko ? '상세·로그' : 'Details & logs'}</Link>
           <Link to="/ai-chat?cluster=default">AI Chat</Link>
+          <Link to="/dashboards?cluster=default">Dashboards</Link>
         </nav>
       )}
       <main className={location.pathname === '/ai-chat' ? 'tour-chat' : 'tour-resources'}>
@@ -168,10 +204,16 @@ function Tour() {
             <Route path="/workloads/pods" element={<Pods />} />
             <Route path="/admin/audit" element={<AdminAudit />} />
             <Route path="/ai-chat" element={<AIChat />} />
+            <Route path="/dashboards" element={<Dashboards />} />
+            <Route path="/dashboards/:id" element={<DashboardView />} />
+            <Route path="/dashboards/:id/history" element={<DashboardHistory />} />
+            <Route path="/explore" element={<Explore />} />
             <Route path="*" element={<Navigate to="/overview?cluster=default" replace />} />
           </Routes>
           <Drawn />
         </Suspense>
+        {/* a panel's "Ask the AI" opens it; the other screens of the demo have the AI Chat screen */}
+        {location.pathname.startsWith('/dashboards/') && <Suspense fallback={null}><FloatingAIChat /></Suspense>}
       </main>
     </ResourceDetailProvider>
   )
@@ -191,6 +233,7 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={client}>
       <HashRouter>
         <PageContextProvider>
+        <SnackbarProvider>
           <ConfirmProvider>
             <ClusterProvider>
               <RequireAuth>
@@ -200,8 +243,10 @@ createRoot(document.getElementById('root')!).render(
               </RequireAuth>
             </ClusterProvider>
           </ConfirmProvider>
+        </SnackbarProvider>
         </PageContextProvider>
       </HashRouter>
+      <TitleTooltip />
     </QueryClientProvider>
   </React.StrictMode>,
 )

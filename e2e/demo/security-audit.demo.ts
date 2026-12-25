@@ -5,11 +5,11 @@ import { beat, clip } from './clip'
 // The admin's checks: the audit log's chain verified, who holds what access right now, and the risky settings of
 // the shop's workloads.
 test('security-audit', async ({ page }) => {
-  const c = clip(page, 'security-audit')
+  const c = await clip(page, 'security-audit')
   await page.goto('/admin/audit')
   await expect(page.getByTestId('audit-integrity')).toBeVisible({ timeout: 15_000 })
   await page.waitForLoadState('networkidle')
-  c.show()
+  await c.show()
   c.step('verify')
   await beat(page, 1500)
   await page.getByTestId('audit-integrity-verify').click()

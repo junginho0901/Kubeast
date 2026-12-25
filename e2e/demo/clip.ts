@@ -13,7 +13,11 @@ const OUT = path.resolve(__dirname, '../test-results/clips')
  * A clip of the page's video. Only the time between show() and hide() is kept, so page loads and waits
  * (an investigation, an upload) do not end up on the site.
  */
-export function clip(page: Page, name: string) {
+export async function clip(page: Page, name: string) {
+  // Every clip is recorded in the console's Default colours, whatever the saved sign-in state holds.
+  await page.addInitScript((key) => {
+    try { localStorage.setItem(key, 'default') } catch { /* about:blank has no storage */ }
+  }, COLOR_MODE_KEY)
   // Times count from here. A script opens a page right after this and waits only with a page on screen: whether
   // the video starts at the page's creation or at its first frame, both are then this moment.
   const t0 = Date.now()
@@ -23,7 +27,11 @@ export function clip(page: Page, name: string) {
   // A time of the recording as a time of the kept clip: what is kept of the parts before it.
   const kept = (t: number) => parts.reduce((s, [from, to]) => s + Math.max(0, Math.min(to, t) - from), 0)
   return {
-    show: () => { parts.push([now()]) },
+    /** Starts keeping the recording; fails when the screen is not in the Default colours. */
+    show: async () => {
+      await expectDefaultColours(page)
+      parts.push([now()])
+    },
     hide: () => { parts[parts.length - 1].push(now()) },
     /** The site's step list for this clip moves to `id` here (site/v2 lights it while the clip plays). */
     step: (id: string) => { steps.push([id, now()]) },
@@ -39,6 +47,20 @@ export function clip(page: Page, name: string) {
       const marks = Object.fromEntries(steps.map(([id, t]) => [id, Math.round(kept(t) * 10) / 10]))
       fs.writeFileSync(path.join(OUT, `${name}.steps.json`), JSON.stringify(marks) + '\n')
     },
+  }
+}
+
+const COLOR_MODE_KEY = 'kubeast.colorMode' // frontend/src/utils/colorMode.ts
+
+// Default is <html> with neither data-color-mode nor data-accent (applyColorMode removes both).
+async function expectDefaultColours(page: Page) {
+  const seen = await page.evaluate((key) => ({
+    stored: localStorage.getItem(key),
+    mode: document.documentElement.getAttribute('data-color-mode'),
+    accent: document.documentElement.getAttribute('data-accent'),
+  }), COLOR_MODE_KEY)
+  if (seen.stored !== 'default' || seen.mode !== null || seen.accent !== null) {
+    throw new Error(`the screen is not in the Default colours: ${JSON.stringify(seen)}`)
   }
 }
 

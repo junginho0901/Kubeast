@@ -1,5 +1,6 @@
 // Answers the demo's API requests from the sample data, in the page. A write changes only that data and says so; what the
 // demo has not prepared answers "not in the demo" instead of an error from a server.
+import { release } from '../release.json'
 import { chatRoute, type Answer } from './chat'
 import { advance, clusterRead, clusterWrite, optimization } from './cluster'
 import { unifiedDiff } from './diff'
@@ -93,7 +94,7 @@ function writeRoute(method: string, route: string, params: URLSearchParams, body
 function readRoute(route: string, params: URLSearchParams): Reply {
   if (route === '/auth/me') return ok(me)
   if (route === '/auth/access-requests/config') return ok({ enabled: false, max_hours: 0, roles: [], help_text: '', help_url: '' })
-  if (route === '/ai/config') return ok({ model: lang() === 'ko' ? '예시 답변(모델 없음)' : 'Sample answers (no model)', app_name: 'Kubeast', version: 'v0.8.2' })
+  if (route === '/ai/config') return ok({ model: lang() === 'ko' ? '예시 답변(모델 없음)' : 'Sample answers (no model)', app_name: 'Kubeast', version: release })
   if (route === '/auth/oidc/config') return ok({ enabled: false })
   if (route === '/clusters') return ok({ items: [{ id: 'default', display_name: 'Commerce Production', mode: 'external', is_self_cluster: false, health_status: 'healthy', created_by: 'platform-operator', created_at: created, updated_at: created }] })
   if (route === '/system/deployment-mode') return ok({ mode: 'k8s' })
@@ -109,7 +110,11 @@ function readRoute(route: string, params: URLSearchParams): Reply {
   // Features the sample cluster has off answer as such a cluster does.
   if (route === '/cluster/logsearch/status') return ok({ enabled: false, available: false, clusters: [] })
   if (route === '/cluster/policyreports/status') return ok({ enabled: false, installed: false, group: '' })
-  if (route === '/cluster/prometheus/status') return ok({ available: false, source: 'none' })
+  // Dashboards and Explore read a metrics store (./dashboards). The console's other screens ask it through these two
+  // routes and are answered that there is nothing to draw, so their pages stay as they are without one.
+  if (route === '/cluster/prometheus/status') return ok({ available: true, source: 'proxy' })
+  if (route === '/cluster/prometheus/query' || route === '/cluster/prometheus/query_range') return ok({ available: false, results: [] })
+  if (/^\/cluster\/namespaces\/[^/]+\/networkdrops$/.test(route)) return ok({ available: false, reason: 'not_in_demo' })
   const cluster = clusterRead(route, params)
   if (cluster) return { status: cluster.status, data: cluster.data }
   return unsupported(false)
@@ -153,11 +158,15 @@ function optimizationStream(params: URLSearchParams): Reply {
 }
 
 // One request of the demo. `path` is the URL path as the console sends it (/api/v1/…, /health).
-export function handle(method: string, url: URL, bodyText: string): Reply {
+export function handle(method: string, url: URL, bodyText: string): Reply | Promise<Reply> {
   const route = url.pathname.replace(/^\/api\/v1/, '')
   const params = url.searchParams
   const body = parseBody(bodyText)
   advance()
+  // the Dashboards and Explore screens' data, fetched when one of them first asks
+  if (/^\/(obs|dashboards)(\/|$)/.test(route) || route === '/ai/screen-assist' || route === '/ai/screen-analysis') {
+    return import('./dashboards').then((m) => m.dashboardRoute(method, route, params, body) ?? unsupported(method !== 'GET'))
+  }
   const chat = chatRoute(method, route, params, body)
   if (chat) return chat
   if (method === 'GET' && route === '/ai/suggest-optimization/stream') return optimizationStream(params)

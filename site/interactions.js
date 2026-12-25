@@ -77,7 +77,7 @@
       alerts:arch(['알림 조사','Alert investigation'],['Alertmanager나 Grafana가 웹훅으로 알림을 보내면 AI가 읽기 전용 그룹으로 먼저 클러스터를 조사해 보고서를 남깁니다.','When the webhook receives an Alertmanager or Grafana alert, the AI investigates it first and saves a report. It reads the cluster using a dedicated read-only group.'],[['선택 기능이며 기본으로 꺼져 있습니다. 차트 값 features.alertInvestigation.enabled로 켭니다.','Off by default. Set features.alertInvestigation.enabled to enable it.'],['시간당 조사 수와 하루 토큰 예산으로 사용량을 제한합니다.','An hourly cap and a daily token budget limit how much it runs.']]),
       models:arch(['모델 제공자','Model providers'],['AI 서비스가 설정한 모델 제공자에 질문과 도구 결과를 보냅니다. OpenAI, Anthropic, Gemini와 직접 운영하는 Ollama 같은 OpenAI 호환 API를 쓸 수 있습니다.','The AI service sends questions and tool results to the model provider you set up: OpenAI, Anthropic, Gemini, or an OpenAI-compatible API such as Ollama run in-house.'],[['비밀번호·키·토큰 같은 값과 Secret 값은 보내기 전에 가립니다.','Passwords, keys, tokens and Secret values are masked before anything is sent.'],['내부 Ollama 모델을 쓰면 데이터가 네트워크 밖으로 나가지 않습니다.','With an in-house model in Ollama, the data stays in your network.']]),
       clusters:arch(['등록한 클러스터','Registered clusters'],['Kubeast를 설치한 클러스터는 처음부터 연결되며 다른 클러스터는 kubeconfig로 추가합니다. 기본 설정에서 화면과 AI 도구는 로그인한 사용자 역할로 요청하고 클러스터 RBAC가 권한을 다시 확인합니다.','Kubeast starts connected to its own cluster. Add other clusters with a kubeconfig. By default, both the UI and AI tools use the signed-in user’s role, so the target cluster checks each request against its own RBAC.'],[['Read는 view, Write는 edit, Admin은 cluster-admin을 바탕으로 한 그룹으로 요청합니다.','Read goes as a group built on view, Write on edit and Admin on cluster-admin.'],['클러스터의 감사 로그에도 요청한 사람이 남습니다.','The cluster’s own audit log names the person who asked.']]),
-      observability:arch(['관측 도구','Observability tools'],['클러스터마다 Prometheus 지표, OpenCost 비용, Kyverno 정책 보고서, Hubble 네트워크 흐름, Loki나 VictoriaLogs 로그를 연결할 수 있습니다. Tempo, Jaeger, VictoriaTraces의 트레이스는 AI 도구가 읽습니다.','Per cluster, connect Prometheus metrics, OpenCost costs, Kyverno policy reports, Hubble network flows and Loki or VictoriaLogs logs. The AI tools read traces from Tempo, Jaeger or VictoriaTraces.'],[['도구마다 설치와 연결이 필요합니다. 로그 검색, 트레이스, 네트워크 흐름은 기본으로 꺼져 있습니다.','Install and connect each tool. Log search, traces and network flows are off by default.'],['클러스터 안의 Prometheus·OpenCost·Hubble은 API 서버를 거쳐 사용자 권한으로 읽습니다.','Prometheus, OpenCost and Hubble inside a cluster are read through its API server, as the user.']]),
+      observability:arch(['관측 도구','Observability tools'],['클러스터마다 Prometheus 지표, OpenCost 비용, Kyverno 정책 보고서, Hubble 네트워크 흐름, Loki나 VictoriaLogs 로그를 연결할 수 있습니다. Tempo, Jaeger, VictoriaTraces의 트레이스는 AI 도구가 읽고, 선택 기능인 대시보드 모듈을 켜면 화면에서도 봅니다.','Per cluster, connect Prometheus metrics, OpenCost costs, Kyverno policy reports, Hubble network flows and Loki or VictoriaLogs logs. The AI tools read traces from Tempo, Jaeger or VictoriaTraces, and with the optional dashboards module on you see them on screen too.'],[['도구마다 설치와 연결이 필요합니다. 로그 검색, 트레이스, 네트워크 흐름은 기본으로 꺼져 있습니다.','Install and connect each tool. Log search, traces and network flows are off by default.'],['클러스터 안의 Prometheus·OpenCost·Hubble은 API 서버를 거쳐 사용자 권한으로 읽습니다.','Prometheus, OpenCost and Hubble inside a cluster are read through its API server, as the user.']]),
       postgres:arch(['PostgreSQL','PostgreSQL'],['사용자, 역할, 등록한 클러스터, 대화 기록과 감사 기록은 PostgreSQL 하나에 보관합니다. 차트로 클러스터 안에 설치하거나 직접 운영하는 PostgreSQL을 연결합니다.','One PostgreSQL database stores users, roles, registered clusters, conversations and audit records. Use the chart’s in-cluster database or your own.'],[['클러스터의 kubeconfig와 모델 API 키는 데이터베이스가 아닌 Secret에 둡니다.','Cluster kubeconfigs and model API keys live in Secrets, not in the database.'],['감사 기록을 앞선 기록과 해시로 연결해 수정이나 삭제 여부를 검증할 수 있습니다.','A hash links each audit record to the previous one so changes and deletions can be detected.']]),
       sinks:arch(['감사 기록 사본','Audit copies'],['감사 로그 원본은 PostgreSQL에 보관합니다. 사본은 S3(Object Lock), 웹훅(SIEM, Slack 등), 이메일 또는 파일로 내보낼 수 있습니다.','PostgreSQL keeps the audit log. Send copies to S3 with Object Lock, a webhook for a SIEM or Slack, email or a file.'],[['선택 기능이며 기본으로는 아무 곳에도 보내지 않습니다. 차트 값 audit.sinks로 정합니다.','No copies are sent by default. Configure destinations in audit.sinks.'],['아직 보내지 못한 기록은 보존 기간이 지나도 지우지 않습니다.','Records not yet sent are kept even past the retention period.']]),
       secrets:arch(['Kubernetes Secret','Kubernetes Secrets'],['등록한 클러스터의 kubeconfig는 Auth 서비스가 Kubeast의 Namespace에 Secret으로 저장합니다. 모델 API 키와 로그인 서명 키도 Secret에 둡니다.','Auth stores each registered cluster’s kubeconfig as a Secret in Kubeast’s namespace. Model API keys and the sign-in signing keys are Secrets too.'],[['Kubeast가 설치된 클러스터에서 이 Namespace의 Secret 조회와 변경은 전체 관리자만 할 수 있습니다.','On the cluster it runs in, only global admins may read those Secrets or change anything in that namespace.'],['Secret은 데이터베이스 백업에 들어가지 않으니 따로 보관합니다.','Back up Secrets separately. The database dump excludes them.']]),
@@ -99,28 +99,28 @@
   document.getElementById('trace-reset').addEventListener('click',()=>{state.trace='0';renderTrace();});
   new MutationObserver(renderAll).observe(root,{attributes:true,attributeFilter:['lang']});
 
-  // The demo: eight screens of the released console (demo/, built by site-demo/build.sh) on sample data answered in the
-  // page, never by a server. It starts loading as the page opens: the script in the page's head gives the frame its
-  // address (KubeastDemo) as soon as the parser has made it, and this takes it over from there. A picture of AI Chat
+  // The demo: nine screens of the released console (demo/, built by site-demo/build.sh) on sample data answered in the
+  // page, never by a server. The script in the page's head gives the frame its address (KubeastDemo) while the
+  // reader is on the way to it, or a press on a screen's button does before that; this takes it over from there. A picture of AI Chat
   // (KubeastDemo.picture) stands over the frame until the demo has drawn its first screen.
   // On a phone the frame holds AI Chat only; the other screens show their recording or a short note.
   (()=>{
     const demo=window.KubeastDemo,shell=document.getElementById('demo-shell'),frame=document.getElementById('product-demo'),viewport=document.getElementById('demo-viewport'),canvas=viewport.querySelector('.demo-canvas'),poster=document.getElementById('demo-poster'),video=poster.querySelector('video'),posterText=poster.querySelector('.demo-poster-text'),caption=poster.querySelector('figcaption p'),line=document.getElementById('demo-state'),snapshot=document.getElementById('demo-snapshot');
     const narrow=matchMedia('(max-width: 760px)'),still=matchMedia('(prefers-reduced-motion: reduce)');
-    const routes={overview:'/overview',cluster:'/cluster-view',pods:'/workloads/pods',monitoring:'/monitoring',cost:'/cost',helm:'/helm/releases',audit:'/admin/audit',chat:'/ai-chat'};
-    const clips={overview:'dashboard',pods:'resource-drawer',helm:'helm',audit:'access-audit'};
+    const routes={dashboards:'/dashboards/service-overview',overview:'/overview',cluster:'/cluster-view',pods:'/workloads/pods',monitoring:'/monitoring',cost:'/cost',helm:'/helm/releases',audit:'/admin/audit',chat:'/ai-chat'};
+    const clips={dashboards:'dashboard-explain',overview:'overview',pods:'resource-drawer',helm:'helm',audit:'access-audit'};
     const notes={cluster:['Cluster View','지도와 카드에서 Node별 Pod 배치를 보고 Pod를 열어 실시간 로그를 확인하세요.','See each node’s Pods on a map and as cards. Open a Pod to follow logs.'],monitoring:['Monitoring','Node와 Pod의 CPU와 메모리 사용량을 표에서 Namespace별로 봅니다.','Node and Pod CPU and memory usage in tables, narrowed by namespace.'],cost:['Cost','기간을 골라 Namespace와 워크로드별 OpenCost 비용을 비교하세요.','OpenCost allocations by namespace and workload, over the window you choose.']};
-    let route='chat',mode='',loaded=false,started=!!frame.getAttribute('src'),chosen=false,fitted=null,ready=false,waited=false,late=0,leave=0;
-    const shown=()=>mode==='phone'?'chat':route;
+    let route='chat',mode='',loaded=false,chosen=false,fitted=null,ready=false,waited=false,late=0,leave=0;
+    const shown=()=>mode==='phone'?'chat':route,started=()=>!!frame.getAttribute('src');
     const hash=()=>demo.hash(routes[shown()]);
     const address=()=>demo.address(frame,mode==='phone',routes[shown()]);
     // The picture comes back with each new page of the frame that opens on AI Chat.
     function picture(){clearTimeout(leave);snapshot.classList.remove('leaving');snapshot.removeAttribute('aria-hidden');snapshot.hidden=shown()!=='chat';if(!snapshot.hidden)demo.picture(snapshot,mode==='phone');}
-    function open(){started=true;loaded=false;fitted=null;ready=false;waited=false;demo.drawn=false;clearTimeout(late);frame.style.visibility='hidden';picture();frame.src=address();}
+    function open(){loaded=false;fitted=null;ready=false;waited=false;demo.drawn=false;clearTimeout(late);frame.style.visibility='hidden';picture();frame.src=address();}
     // A frame still loading is opened again only for another address, so the head's start is not loaded twice.
-    function go(){if(!started)return open();if(!loaded){if(frame.getAttribute('src')!==address())open();return;}try{if(frame.contentWindow.location.hash!==hash())frame.contentWindow.location.hash=hash();}catch(e){open();}}
+    function go(){if(!started())return open();if(!loaded){if(frame.getAttribute('src')!==address())open();return;}try{if(frame.contentWindow.location.hash!==hash())frame.contentWindow.location.hash=hash();}catch(e){open();}}
     // The page's language in the frame's own address: what is open there (a drawer, a release's page) stays.
-    function speak(){if(!started||!loaded)return go();try{const at=frame.contentWindow.location,[path,query='']=at.hash.slice(1).split('?'),params=new URLSearchParams(query);if(params.get('lang')===root.lang)return;params.set('lang',root.lang);at.hash='#'+path+'?'+params.toString();}catch(e){open();}}
+    function speak(){if(!started()||!loaded)return go();try{const at=frame.contentWindow.location,[path,query='']=at.hash.slice(1).split('?'),params=new URLSearchParams(query);if(params.get('lang')===root.lang)return;params.set('lang',root.lang);at.hash='#'+path+'?'+params.toString();}catch(e){open();}}
     function stopVideo(){video.pause();}
     function showRecording(key){
       const clip=clips[key],card=clip&&document.querySelector('.card[data-clip="'+clip+'"]');
@@ -132,18 +132,18 @@
       if(mode==='phone')return shown()===route?t('준비된 질문을 누르거나 같은 질문을 입력해 보세요.','Pick a prepared question or type it.'):'';
       return route==='chat'?t('예시 질문을 보내고 도구 결과와 대화 기록을 확인하세요.','Send a sample question and explore tool results and history.'):route==='cluster'?t('예시 데이터 · Pod 카드를 누르면 로그가 열리고 새 줄이 이어서 나옵니다.','Sample data · click a Pod card to open its log, which follows new lines.'):route==='pods'||route==='helm'?t('지우기·적용 같은 버튼은 이 페이지의 예시 데이터만 바꿉니다.','Buttons such as delete and apply change only this page’s sample data.'):t('예시 데이터 · 필터와 항목을 눌러 살펴보세요.','Sample data · explore the filters and items.');
     }
-    function show(){
+    function show(first){
       press('data-demo-route',route);
       const recording=mode==='phone'&&route!=='chat';
       viewport.hidden=recording;poster.hidden=!recording;if(shown()!=='chat')snapshot.hidden=true;
-      if(recording)showRecording(route);else{stopVideo();go();}
+      if(recording)showRecording(route);else{stopVideo();if(!first||started())go();}
       line.textContent=hint();
     }
     function fit(){
       if(mode==='phone'){canvas.style.width=canvas.style.height=viewport.style.height=frame.style.transform='';return;}
       const scale=Math.min(1,Math.max(.74,viewport.clientWidth/1280));canvas.style.width=(1280*scale)+'px';canvas.style.height=(700*scale)+'px';viewport.style.height=(700*scale)+'px';frame.style.transform='scale('+scale+')';
     }
-    function setMode(){const next=narrow.matches?'phone':'desktop';if(next===mode)return;const before=mode;mode=next;shell.dataset.mode=mode;if(!chosen)route='chat';fit();if(before&&started){loaded=false;show();}else{press('data-demo-route',route);line.textContent=hint();}}
+    function setMode(){const next=narrow.matches?'phone':'desktop';if(next===mode)return;const before=mode;mode=next;shell.dataset.mode=mode;if(!chosen)route='chat';fit();if(before&&started()){loaded=false;show();}else{press('data-demo-route',route);line.textContent=hint();}}
     // On a computer the frame is a 1280×700 window, on a phone AI Chat at the phone's width and 640 px tall: demo-frame.css
     // fits each screen into it, added once to each page of the frame, when it has loaded or drawn, whichever comes first.
     // The frame shows once the sheet is in and the demo has drawn (or 5 s after its page has loaded, if the demo never
@@ -164,18 +164,18 @@
       if(still.matches){snapshot.hidden=true;return;}
       snapshot.classList.add('leaving');leave=setTimeout(()=>{snapshot.hidden=true;snapshot.classList.remove('leaving');},300);
     }
-    function onLoad(){loaded=true;fitScreens();clearTimeout(late);late=setTimeout(()=>{waited=true;reveal();},5000);}
+    function onLoad(){if(!started())return;loaded=true;fitScreens();clearTimeout(late);late=setTimeout(()=>{waited=true;reveal();},5000);}
     frame.addEventListener('load',onLoad);
     demo.ondrawn=()=>{fitScreens();reveal();};
     // The frame the head started may have loaded, and drawn, before this script ran.
-    try{if(started&&frame.contentWindow.location.href!=='about:blank'&&frame.contentDocument.readyState==='complete')onLoad();}catch(e){}
+    try{if(started()&&frame.contentWindow.location.href!=='about:blank'&&frame.contentDocument.readyState==='complete')onLoad();}catch(e){}
     if(demo.drawn)demo.ondrawn();
     document.querySelectorAll('[data-demo-route]').forEach(button=>button.addEventListener('click',()=>{route=button.dataset.demoRoute;chosen=true;show();}));
     new ResizeObserver(fit).observe(viewport);
     narrow.addEventListener('change',setMode);
     setMode();
-    show();
-    new MutationObserver(()=>{if(!poster.hidden)showRecording(route);if(!snapshot.hidden)demo.picture(snapshot,mode==='phone');line.textContent=hint();if(started)speak();}).observe(root,{attributes:true,attributeFilter:['lang']});
+    show(true);
+    new MutationObserver(()=>{if(!poster.hidden)showRecording(route);if(!snapshot.hidden)demo.picture(snapshot,mode==='phone');line.textContent=hint();if(started())speak();}).observe(root,{attributes:true,attributeFilter:['lang']});
   })();
   const lightbox=document.getElementById('lightbox');
   document.addEventListener('keydown',event=>{
@@ -185,7 +185,8 @@
     if(event.shiftKey&&(document.activeElement===first||!lightbox.contains(document.activeElement))){event.preventDefault();last.focus();}
     else if(!event.shiftKey&&(document.activeElement===last||!lightbox.contains(document.activeElement))){event.preventDefault();first.focus();}
   },true);
-  // Closing gives focus to the card of the clip the large view showed last (app.js keeps it in data-clip as previous and next move).
+  // Closing gives focus to the card of the clip the large view showed last (app.js keeps it in data-clip as previous and next
+  // move).
   new MutationObserver(()=>{const open=!lightbox.hidden;document.querySelector('main').inert=open;document.querySelector('header.top').inert=open;document.querySelector('footer').inert=open;const card=!open&&document.querySelector('.card[data-clip="'+lightbox.dataset.clip+'"]');if(card)card.focus({preventScroll:true});}).observe(lightbox,{attributes:true,attributeFilter:['hidden']});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)document.querySelectorAll('video').forEach(video=>video.pause());});
   renderAll();

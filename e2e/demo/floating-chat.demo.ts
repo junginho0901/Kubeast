@@ -6,11 +6,11 @@ import { beat, clip, kubectl } from './clip'
 // the screen shows.
 test('floating-chat', async ({ page }) => {
   const pod = kubectl('kubeast-b', ['-n', 'shop', 'get', 'pod', '-l', 'app=checkout-api', '-o', 'jsonpath={.items[0].metadata.name}'])
-  const c = clip(page, 'floating-chat')
+  const c = await clip(page, 'floating-chat')
   await page.goto(`/workloads/pods?cluster=default&detail=Pod/shop/${pod}`)
   await expect(page.locator('[data-testid="resource-drawer"]')).toContainText(pod, { timeout: 20_000 })
   await page.waitForLoadState('networkidle')
-  c.show()
+  await c.show()
   c.step('screen')
   await beat(page, 2500)
   await page.getByTestId('floating-chat-toggle').click()
@@ -24,12 +24,15 @@ test('floating-chat', async ({ page }) => {
   await input.press('Enter')
   const send = panel.getByRole('button', { name: 'Send' })
   await expect(send).toHaveCount(0, { timeout: 10_000 })
-  // The answer's own text (tool blocks left out) has started.
+  // The answer's own text (tool blocks left out) has started. The wait for it is cut.
+  await beat(page, 1500)
+  c.hide()
   await page.waitForFunction(() => {
     const box = document.querySelector('[data-testid="floating-chat-panel"]')?.cloneNode(true) as HTMLElement | undefined
     box?.querySelectorAll('.md-details, textarea, button').forEach((d) => d.remove())
     return (box?.textContent ?? '').includes('PAYMENT_GATEWAY_URL')
   }, undefined, { timeout: 180_000 })
+  await c.show()
   c.step('answer')
   await expect(send).toBeVisible({ timeout: 180_000 })
   await beat(page, 1500)

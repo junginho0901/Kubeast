@@ -5,7 +5,7 @@ import { XRW, beat, clip, demoUser } from './clip'
 // The chat asked for a ConfigMap that holds credentials: the tool result the model got shows them masked, and the
 // audit log's row for that tool call counts what was masked. The switch to the admin's session is cut.
 test('masking', async ({ page, playwright, baseURL }) => {
-  const c = clip(page, 'masking')
+  const c = await clip(page, 'masking')
   await page.goto('/')
   const admin = await playwright.request.newContext({ baseURL, storageState: '.auth/user.json', extraHTTPHeaders: XRW })
   const sam = await demoUser(admin, 'Sam Park', 'sam@example.com', 'Write')
@@ -15,18 +15,21 @@ test('masking', async ({ page, playwright, baseURL }) => {
     await page.goto('/ai-chat?cluster=default')
     await page.waitForLoadState('networkidle')
     const input = page.getByPlaceholder(/message/i)
-    c.show()
+    await c.show()
     c.step('ask')
     await beat(page, 1000)
     await input.pressSequentially('Show me the checkout-config ConfigMap in the shop namespace.', { delay: 35 })
     await beat(page, 500)
     await page.getByRole('button', { name: /^send$/i }).click()
     await expect(input).toBeDisabled({ timeout: 10_000 })
+    await beat(page, 4000)
+    c.hide() // the wait for the answer is cut
     await expect(input).toBeEnabled({ timeout: 180_000 })
     // The answer shows the ConfigMap as the tool gave it to the model.
     const answer = page.locator('[data-testid="chat-message"][data-message-role="assistant"]').last()
     await expect(answer).toContainText('REDACTED')
     await expect(answer).not.toContainText('Autumn-Sale-2026')
+    await c.show()
     c.step('masked')
     await answer.locator('pre').filter({ hasText: 'REDACTED' }).first().evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'smooth' }))
     await beat(page, 4500)
@@ -42,7 +45,7 @@ test('masking', async ({ page, playwright, baseURL }) => {
     await page.getByRole('button', { name: /^Search$/ }).first().click()
     const row = page.locator('main tbody tr').filter({ hasText: /configmap/i }).first()
     await expect(row).toBeVisible({ timeout: 15_000 })
-    c.show()
+    await c.show()
     c.step('audit')
     await beat(page, 1500)
     await row.click()

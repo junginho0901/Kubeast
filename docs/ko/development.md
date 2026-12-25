@@ -140,6 +140,11 @@ main에 반영할 때마다 `.github/workflows/pages.yaml`이 GitHub Pages로 �
 ```bash
 scripts/site-media.sh              # 전부
 scripts/site-media.sh logs helm    # 이것만
+
+# 나눠서 실행. 대시보드 영상은 최근 1시간을 그리므로 가게를 1시간 넘게 먼저 올려 둡니다
+scripts/site-media.sh up
+scripts/site-media.sh record
+scripts/site-media.sh down
 ```
 
 - 스크립트는 두 번째 클러스터에 녹화용 가게(`e2e/demo/shop.yaml`)와 리비전 3개짜리 Helm 릴리스(`e2e/demo/chart`)를 올렸다가 끝나면 지웁니다.
@@ -147,7 +152,8 @@ scripts/site-media.sh logs helm    # 이것만
 - 영상에는 `show()`부터 `hide()`까지의 장면만 남습니다. 페이지를 불러오거나 조사가 끝나기를 기다리는 시간은 잘라냅니다.
   사이트에서 영상의 다음 단계를 표시할 지점은 `step(id)`로 지정합니다. 녹화 스크립트가 각 지점의 시각을 `site/media/steps.js`에 기록합니다.
 - `ffmpeg`(`brew install ffmpeg`)와, E2E에서 쓰는 것과 같은 `E2E_USER_EMAIL`·`E2E_USER_PASSWORD`가 필요합니다.
-  AI 영상(`ai-chat`·`floating-chat`·`alert-investigation`·`masking`)에는 답을 잘하는 기본 모델이 있어야 합니다(`scripts/kind-model-subscription.sh up` → 녹화 → `down`).
+  AI 영상(`ai-chat`·`floating-chat`·`alert-investigation`·`masking`·`dashboard-ai-draft`·`dashboard-explain`·`chat-to-panel`)에는 답을 잘하는 기본 모델이 있어야 합니다(`scripts/kind-model-subscription.sh up` → 녹화 → `down`).
+- 대시보드 영상 셋은 대시보드 모듈이 켜져 있어야 합니다. `changes`는 `scripts/kind-cilium.sh`의 Cilium 클러스터에서 녹화합니다. 콘솔에 `kubeast-cilium`으로 등록하고 `features.networkFlows`를 설정해야 영상에 포트가 나옵니다.
 - 화면을 수정했다면 변경된 장면이 나오는 영상만 다시 녹화하세요.
 - `floating-chat`을 녹화하면 두 README 맨 위 그림인 `docs/images/floating-chat.gif`도 함께 만들어집니다.
 - Pages는 파일을 `max-age=600`으로 제공하므로 새로고침하면 페이지 자체만 다시 내려받습니다. 그래서 배포할 때 `index.html`이 불러오는 스타일, 스크립트, 영상의 주소에 `?v=<커밋>`을 붙입니다. 저장소에 있는 `index.html`에는 이 값이 없습니다.
@@ -157,7 +163,7 @@ scripts/site-media.sh logs helm    # 이것만
   - 페이지를 불러온 뒤 몇 시점에서 페이지 폭이 화면 폭과 같은지, 확대 창이 화면 안에 들어오는지 봅니다.
   - WebKit은 영상의 원래 폭을 격자 칸의 최소 폭으로 세므로 격자에 `minmax(0, 1fr)`를 씁니다.
   - 안드로이드 크롬은 한 번 넓힌 페이지 폭을 그대로 두므로, 떠다니는 이름은 자리를 잡은 뒤에 폭을 재고 첫 화면은 가로로 잘라 냅니다.
-- 콘솔 로그인 화면의 입자 로고는 `frontend/src/components/login/LoginHero.tsx`와 `frontend/src/utils/particles.ts`에 있습니다. 사이트는 같은 로고를 순수 자바스크립트로 구현한 `site/particles.js`를 사용하므로 로고를 수정할 때는 양쪽에 반영하세요.
+- 콘솔 로그인 화면의 입자 로고는 `frontend/src/components/login/LoginHero.tsx`와 `frontend/src/utils/particles.ts`에 있습니다. 사이트는 같은 로고를 순수 자바스크립트로 구현한 `site/particles.js`를 사용하므로 로고를 수정할 때는 양쪽에 반영하세요. 스크롤되는 것은 사이트뿐이라, 스크롤하는 동안 점을 매끄럽게 하는 부분(번짐을 끄고 이름을 흐림 없이 날아오게 함)은 사이트 파일에만 있습니다.
   로그인 화면에서는 캔버스가 창에 고정됩니다. 사이트에서는 첫 화면 전체에 캔버스를 깔고 페이지와 함께 스크롤합니다. 창에 고정한 채 스크롤할 때마다 다시 그리면 로고가 페이지보다 늦게 움직이기 때문입니다. 점들이 화면 곳곳에서 날아와 모이는 효과는 같습니다.
 
 ### 프론트엔드

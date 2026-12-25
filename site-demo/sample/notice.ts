@@ -28,9 +28,9 @@ function styles() {
   const style = document.createElement('style')
   style.id = 'demo-notice-style'
   style.textContent = [
-    '.demo-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;max-width:calc(100% - 32px);padding:10px 16px;border-radius:10px;background:#0b2230;border:1px solid #5fd0e6;color:#e6f7fb;font:500 14px/1.4 InterVariable,system-ui,sans-serif;box-shadow:0 10px 30px #0008;transition:opacity .2s}',
+    '.demo-toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:2147483000;max-width:calc(100% - 32px);padding:10px 16px;border-radius:10px;background:#0b2230;border:1px solid #5fd0e6;color:#e6f7fb;font:500 14px/1.4 system-ui,sans-serif;box-shadow:0 10px 30px #0008;transition:opacity .2s}',
     '.demo-toast[data-kind=unsupported]{border-color:#94a3b8}',
-    '.demo-chips{position:fixed;left:16px;right:16px;bottom:96px;z-index:2147482000;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:#0f1b26f2;border:1px solid #2f6d84;font:13px/1.4 InterVariable,system-ui,sans-serif;color:#cfe6ef}',
+    '.demo-chips{position:fixed;left:16px;right:16px;bottom:96px;z-index:2147482000;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 12px;border-radius:12px;background:#0f1b26f2;border:1px solid #2f6d84;font:13px/1.4 system-ui,sans-serif;color:#cfe6ef}',
     // beside AI Chat's conversation list (16rem), which a phone's screen does not have
     'html:not(.tour-phone) .demo-chips{left:calc(16rem + 16px)}',
     '.demo-chips b{font-weight:600;margin-right:4px}',

@@ -5,11 +5,11 @@ import { beat, clip } from './clip'
 // The shop's settings release (three revisions, put there by scripts/site-media.sh): history, the first revision
 // against the current one, then the rollback preview, cancelled.
 test('helm', async ({ page }) => {
-  const c = clip(page, 'helm')
+  const c = await clip(page, 'helm')
   await page.goto('/helm/releases?cluster=default')
   const row = page.locator('tbody tr', { hasText: 'storefront-settings' }).first()
   await expect(row).toBeVisible({ timeout: 30_000 })
-  c.show()
+  await c.show()
   c.step('history')
   await beat(page, 2000)
   await row.click()
@@ -21,7 +21,7 @@ test('helm', async ({ page }) => {
   const first = page.locator('table tbody tr').filter({ has: page.getByRole('button', { name: /rollback/i }) }).last()
   c.step('diff')
   await first.locator('td').first().click()
-  const revision = page.locator('[role="dialog"]:not([data-testid="resource-drawer"]), div.fixed.inset-0:has(button)').last()
+  const revision = page.getByRole('dialog').filter({ has: page.getByRole('button', { name: 'Diff vs current', exact: true }) })
   await expect(revision).toBeVisible()
   await beat(page, 1200)
   await revision.getByRole('button', { name: /diff/i }).first().click()

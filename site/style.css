@@ -310,9 +310,12 @@ html[lang="ko"] .hero h1 { letter-spacing: -0.02em; line-height: 1.18; }
 }
 .card[data-clip="ai-chat"] { --crop-x: 452; --crop-y: 72; --crop-w: 828; }
 .card[data-clip="floating-chat"] { --crop-x: 238; --crop-y: 218; --crop-w: 896; }
-.card[data-clip="alert-investigation"] { --crop-x: 236; --crop-y: 18; --crop-w: 808; }
-/* dashboard keeps the whole frame: the cluster list it switches from opens in the sidebar, and its summary cards reach
+.card[data-clip="alert-investigation"] { --crop-x: 236; --crop-y: 18; --crop-w: 840; }
+/* overview keeps the whole frame: the cluster list it switches from opens in the sidebar, and its summary cards reach
    the right edge */
+/* the page beside the sidebar */
+.card[data-clip="dashboard-ai-draft"], .card[data-clip="chat-to-panel"] { --crop-x: 236; --crop-y: 40; --crop-w: 1044; }
+.card[data-clip="dashboard-explain"] { --crop-x: 236; --crop-y: 22; --crop-w: 1044; }
 .card[data-clip="helm"] { --crop-x: 236; --crop-y: 22; --crop-w: 1024; }
 .card[data-clip="access-audit"] { --crop-x: 228; --crop-y: 28; --crop-w: 1052; }
 /* from the search box of the list to the drawer */
@@ -320,8 +323,8 @@ html[lang="ko"] .hero h1 { letter-spacing: -0.02em; line-height: 1.18; }
 .card[data-clip="logs"] { --crop-x: 128; --crop-y: 30; --crop-w: 1024; }
 /* the Exec and Play buttons are near the right edge */
 .card[data-clip="terminal"] { --crop-x: 184; --crop-y: 10; --crop-w: 1080; }
-.card[data-clip="changes"] { --crop-x: 238; --crop-y: 110; --crop-w: 1000; }
-.card[data-clip="masking"] { --crop-x: 236; --crop-y: 125; --crop-w: 1024; }
+.card[data-clip="changes"] { --crop-x: 238; --crop-y: 22; --crop-w: 1040; }
+.card[data-clip="masking"] { --crop-x: 236; --crop-y: 100; --crop-w: 1024; }
 .card[data-clip="security-audit"] { --crop-x: 236; --crop-y: 25; --crop-w: 1024; }
 .play {
   position: absolute;

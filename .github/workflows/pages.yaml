@@ -28,7 +28,7 @@ jobs:
       # Pages serves files with max-age=600 and a reload fetches only the page again: the commit on each file the
       # page loads makes a reload after a deploy fetch the new ones (the demo's own files carry their hashes).
       - run: |
-          sed -i -E "s#(href|src|poster|data-src)=\"(style\.css|concept\.css|refinement\.css|panels\.css|integrations\.css|app\.js|particles\.js|interactions\.js|motion\.js|integrations\.js|demo/|media/[^\"?]+|official-icons/[^\"?]+)\"#\1=\"\2?v=${GITHUB_SHA::8}\"#g" site/index.html
+          sed -i -E "s#(href|src|poster|data-src)=\"(style\.css|concept\.css|refinement\.css|panels\.css|integrations\.css|tale\.css|app\.js|particles\.js|interactions\.js|motion\.js|integrations\.js|tale\.js|demo/|media/[^\"?]+|official-icons/[^\"?]+)\"#\1=\"\2?v=${GITHUB_SHA::8}\"#g" site/index.html
           grep -c "?v=${GITHUB_SHA::8}" site/index.html
           grep -q "data-src=\"demo/?v=${GITHUB_SHA::8}\"" site/index.html
           test -f site/demo/index.html

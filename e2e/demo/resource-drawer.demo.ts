@@ -4,10 +4,10 @@ import { beat, clip } from './clip'
 
 // The storefront Deployment in its drawer, then a YAML edit (replicas 2 → 3) applied in place.
 test('resource-drawer', async ({ page }) => {
-  const c = clip(page, 'resource-drawer')
+  const c = await clip(page, 'resource-drawer')
   await page.goto('/workloads/deployments?cluster=default')
   await expect(page.locator('main tbody tr').first()).toBeVisible({ timeout: 30_000 })
-  c.show()
+  await c.show()
   c.step('find')
   await beat(page, 1500)
   await page.getByPlaceholder(/search/i).first().pressSequentially('storefront', { delay: 60 })

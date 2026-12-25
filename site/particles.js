@@ -201,9 +201,12 @@
       var shift = { x: 0, y: 0 }
       var view = { w: 0, h: 0 }
       function place() {
-        var r = box.getBoundingClientRect()
-        shift.x = r.left + window.scrollX
-        shift.y = r.top + window.scrollY
+        // the place in the page at rest: the scroll moves and shrinks the box, and pins what holds it
+        shift.x = shift.y = 0
+        for (var el = box; el; el = el.offsetParent) {
+          shift.x += el.offsetLeft
+          if (getComputedStyle(el).position !== 'sticky') shift.y += el.offsetTop
+        }
         view.w = document.documentElement.clientWidth
         view.h = Math.max(window.innerHeight, shift.y + h)
       }
@@ -239,7 +242,10 @@
           }
           item.p.width = actual
           var intro = enter ? makeIntro(item.p.x + item.p.width / 2, item.p.y + item.p.height / 2, area, wordRand, WORD_TIMING) : null
-          if (intro) el.style.opacity = '0'
+          if (intro) {
+            el.style.opacity = '0'
+            el.style.transition = 'none'
+          }
           return { el: el, p: item.p, intro: intro, cur: { x: 0, y: 0 } }
         })
       var dustRand = seeded(99)
@@ -264,6 +270,7 @@
         return s
       }
       var start = -1
+      var lastY = window.scrollY, movedAt = -1000
       var eased = { x: 0, y: 0 }
       var cancelled = false
 
@@ -275,7 +282,12 @@
         ctx.setTransform(1, 0, 0, 1, 0, 0)
         ctx.clearRect(0, 0, canvas.width, canvas.height)
         // the first screen scrolled out of the window: nothing of it to draw
-        if (window.scrollY > view.h) return
+        if (window.scrollY > view.h || box.style.visibility === 'hidden') return
+        if (window.scrollY !== lastY) {
+          lastY = window.scrollY
+          movedAt = time
+        }
+        var moving = !still && time - movedAt < 250
         ctx.setTransform(dpr, 0, 0, dpr, shift.x * dpr, shift.y * dpr)
         var target = pointer ? { x: (pointer.x - cx) / cx, y: (pointer.y - cy) / cy } : { x: 0, y: 0 }
         eased.x += (target.x - eased.x) * 0.06
@@ -304,11 +316,10 @@
               oy = at.y - hy
               if (at.p < 1) {
                 wd.el.style.opacity = String(Math.min(1, at.p * 1.8))
-                wd.el.style.filter = 'blur(' + ((1 - at.e) * 6).toFixed(2) + 'px)'
               } else {
                 wd.intro = null
                 wd.el.style.opacity = ''
-                wd.el.style.filter = ''
+                wd.el.style.transition = ''
               }
             }
             wd.el.style.transform = 'translate3d(' + (wd.cur.x + ox).toFixed(2) + 'px,' + (wd.cur.y + oy).toFixed(2) + 'px,0)'
@@ -325,11 +336,14 @@
             if (a.p >= 1) d.intro = null
           } else {
             d.fade = 1
+            d.glow = Math.max(0, Math.min(1, d.glow + (moving ? -0.05 : 0.03)))
             if (!still) stepDot(d, pointer, time)
           }
+          // the glow is most of the drawing: it comes on once the dot is in its place, and goes while the page scrolls
+          if (!d.glow) continue
           var twinkle = still ? 1 : 0.85 + 0.15 * Math.sin(time * 0.002 + d.phase * 3)
           var rr = d.radius * 2.6
-          ctx.globalAlpha = d.fade * d.alpha * twinkle * 0.28
+          ctx.globalAlpha = d.glow * d.alpha * twinkle * 0.28
           ctx.drawImage(sprite(d.color), d.x - rr, d.y - rr, rr * 2, rr * 2)
         }
         ctx.globalCompositeOperation = 'source-over'
@@ -384,7 +398,7 @@
             radius: (big ? 1.9 + rand() * 0.9 : 0.8 + rand() * 0.9) * (s.edge ? 1.15 : 1) * (step / 4.5),
             color: dotColor(s, size, rand),
             alpha: s.edge ? 1 : s.white ? 0.95 : 0.62 + rand() * 0.3,
-            phase: rand() * Math.PI * 2, fade: 1,
+            phase: rand() * Math.PI * 2, fade: 1, glow: intro ? 0 : 1,
           }
         })
         if (enter) played = true
