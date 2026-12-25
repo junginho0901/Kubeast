@@ -8,7 +8,7 @@
 .page-scrolls:has([data-testid="stat-value-namespaces"]) > * { margin-block: 0 16px; }
 .page-scrolls:has([data-testid="stat-value-namespaces"]) > .page-head p { display: inline-block; margin: 8px 14px 0 0; }
 .page-scrolls > :has(> * [data-testid="stat-value-namespaces"]) { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px; }
-.page-scrolls > :has(> * [data-testid="stat-value-namespaces"]) > .card { padding: 16px 18px; }
+.page-scrolls > :has(> * [data-testid="stat-value-namespaces"]) > .stat { padding: 16px 18px; }
 .page-scrolls > :has(> * [data-testid="stat-value-namespaces"]) + * > .card { padding: 20px; }
 .page-scrolls > :has(> * [data-testid="stat-value-namespaces"]) + * ~ :not(.card:has(> .grid > .btn-secondary)) { display: none; }
 .page-scrolls:has([data-testid="stat-value-namespaces"]) > .card:has(> .grid > .btn-secondary) { margin-bottom: 0; padding: 18px 20px; }
@@ -46,27 +46,27 @@
 .tour-resources section[style*="70vh"] { height: calc(70vh - 12px) !important; }
 
 /* AI Chat: the welcome block's space, so the message box stays inside the frame. */
-.tour-chat .py-10.justify-center { padding-block: 24px; }
-.tour-chat .py-10.justify-center p.mb-8 { margin-bottom: 24px; }
+.tour-chat .flex-1.justify-center:has(h2) { padding-block: 16px; }
+.tour-chat .flex-1.justify-center:has(h2) h2 + p { margin-bottom: 16px; }
 
 /* Phone (?phone=1 sets .tour-phone): AI Chat at the phone's width and 640 px tall. The column keeps to the frame, so the
    message box stays at the bottom; the welcome is smaller, and scrolls in its own box where a screen is shorter still. */
-.tour-phone .tour-chat .flex.h-screen > .flex-1 { min-width: 0; min-height: 0; }
+.tour-phone .tour-chat [data-testid="chat-session-sidebar-panel"] ~ * { min-width: 0; min-height: 0; }
 .tour-phone .tour-chat .min-h-\[100px\] { min-height: 0; padding: 12px 16px; }
 .tour-phone .tour-chat .min-h-\[100px\] > .flex-1 > .flex { flex-wrap: wrap; gap: 4px 10px; }
-.tour-phone .tour-chat .py-10.justify-center { min-height: 0; overflow-y: auto; justify-content: flex-start; padding: 12px 16px; }
-.tour-phone .tour-chat .py-10.justify-center > div { margin-block: auto; }
-.tour-phone .tour-chat .py-10.justify-center .mb-6 { margin-bottom: 10px; }
-.tour-phone .tour-chat .py-10.justify-center [class*="clamp(220px"] { width: 104px; height: 104px; }
-.tour-phone .tour-chat .py-10.justify-center h2 { font-size: 20px; line-height: 28px; }
-.tour-phone .tour-chat .py-10.justify-center p.mb-8 { margin-bottom: 12px; }
-.tour-phone .tour-chat .py-10.justify-center .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.tour-phone .tour-chat .py-10.justify-center .grid button { padding: 10px 14px; font-size: 14px; line-height: 20px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) { min-height: 0; overflow-y: auto; justify-content: flex-start; padding: 12px 16px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) > div { margin-block: auto; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) .mb-4 { margin-bottom: 10px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) [class*="clamp(220px"] { width: 104px; height: 104px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) h2 { font-size: 20px; line-height: 28px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) h2 + p { margin-bottom: 12px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) .grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.tour-phone .tour-chat .flex-1.justify-center:has(h2) .grid button { padding: 10px 14px; font-size: 14px; line-height: 20px; }
 .tour-phone .tour-chat .p-4.border-t { padding: 12px; }
 .tour-phone .tour-chat .p-4.border-t > .flex { gap: 8px; }
 .tour-phone .tour-chat .p-4.border-t textarea { min-width: 0; }
 .tour-phone .tour-chat .p-4.border-t .btn { padding-inline: 14px; }
-.tour-phone .tour-chat [data-testid="chat-messages"] .p-6 { padding: 12px; gap: 8px; }
+.tour-phone .tour-chat [data-testid="chat-message"] { padding: 12px; gap: 8px; }
 .tour-phone .tour-chat [data-testid="chat-messages"] .prose { padding: 12px; font-size: 14px; }
 .tour-phone .tour-chat [data-testid="chat-messages"] .chat-table-wrap table { font-size: 12px; line-height: 18px; }
 .tour-phone .tour-chat [data-testid="chat-messages"] .chat-table-wrap :is(th, td) { padding: 5px 4px; }
@@ -76,7 +76,7 @@
 }
 /* A frame 266 px wide (a 320 px phone): the English questions take more lines, so the welcome's mark and buttons are smaller. */
 @media (max-width: 290px) {
-  .tour-phone .tour-chat .py-10.justify-center [class*="clamp(220px"] { width: 64px; height: 64px; }
-  .tour-phone .tour-chat .py-10.justify-center .grid { gap: 6px; }
-  .tour-phone .tour-chat .py-10.justify-center .grid button { padding-block: 8px; }
+  .tour-phone .tour-chat .flex-1.justify-center:has(h2) [class*="clamp(220px"] { width: 64px; height: 64px; }
+  .tour-phone .tour-chat .flex-1.justify-center:has(h2) .grid { gap: 6px; }
+  .tour-phone .tour-chat .flex-1.justify-center:has(h2) .grid button { padding-block: 8px; }
 }

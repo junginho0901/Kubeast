@@ -3,7 +3,7 @@
 import { listRows as clusterList } from './cluster'
 import { unifiedDiff } from './diff'
 import { auditRows, cost, deletePod, describe, findRelease, logs, nodes, optimization, overview, podMetrics, pods, readValues, revisionText } from './fixtures'
-import { incident } from './logs'
+import { incident, signalAt, signalEnd } from './logs'
 import { hideSuggestions, lang, notice, showSuggestions } from './notice'
 
 type Row = Record<string, any>
@@ -28,20 +28,16 @@ function money(amount: number): string {
 
 // ---- The graph exploration: CPU 30 min -> 1 h -> 5xx rate and p95 -> what the graphs cannot tell
 
-const end = incident / 1000 + 22 * 60
-function series(label: string, minutes: number, kind: string, offset = 0) {
+const end = signalEnd
+function series(label: string, minutes: number, kind: 'cpu' | 'errors' | 'latency') {
   return {
     label, points: Array.from({ length: minutes + 1 }, (_, i) => {
-      const minute = 60 - minutes + i
-      const bump = Math.max(0, 1 - Math.abs(minute - (60 - 22 + riseAt)) / 10)
-      const value = kind === 'cpu' ? 0.08 + offset + 0.01 * Math.sin(minute * 0.55) + bump * 0.30
-        : kind === 'errors' ? 0.2 + Math.max(0, Math.sin(minute * 0.4)) * 0.2 + bump * 6.2
-          : 0.085 + offset + 0.015 * Math.sin(minute * 0.35) + bump * 1.55
-      return [end - (minutes - i) * 60, Number(value.toFixed(3))]
+      const at = end - (minutes - i) * 60
+      return [at, Number(signalAt(kind, at).toFixed(3))]
     }),
   }
 }
-function chartCall(kind: string, minutes: number, ko: boolean): Call {
+function chartCall(kind: 'cpu' | 'errors' | 'latency', minutes: number, ko: boolean): Call {
   const query = kind === 'cpu' ? 'sum(rate(container_cpu_usage_seconds_total{namespace="commerce",pod=~"checkout-api.*"}[5m]))'
     : kind === 'errors' ? '100 * sum(rate(http_requests_total{namespace="commerce",service="checkout-api",status=~"5.."}[5m])) / sum(rate(http_requests_total{namespace="commerce",service="checkout-api"}[5m]))'
       : 'histogram_quantile(0.95, sum by (le, service) (rate(http_request_duration_seconds_bucket{namespace="commerce",service="payment-gateway"}[5m])))'
@@ -333,7 +329,7 @@ export function approvalRead(id: string | null, sessionId: string | null): { sta
 
 export interface Answer { status: number; data?: any; stream?: (signal?: AbortSignal | null) => ReadableStream<Uint8Array> }
 
-export function chatRoute(method: string, path: string, params: URLSearchParams, body: Row): Answer | null {
+export function chatRoute(method: string, path: string, params: URLSearchParams, body: Row): Answer | Promise<Answer> | null {
   if (path === '/sessions') {
     if (method === 'GET') return { status: 200, data: [...sessions.values()].reverse().map(summary) }
     if (method === 'POST') return { status: 200, data: summary(create(String(body.title || 'New conversation').slice(0, 100))) }
@@ -350,6 +346,9 @@ export function chatRoute(method: string, path: string, params: URLSearchParams,
       return { status: 200, data: { ok: true } }
     }
   }
+  // thumbs on an answer, kept for nothing: the demo has no summary of earlier turns
+  if (/^\/ai\/sessions\/[^/]+\/answer-notes$/.test(path) && method === 'GET') return { status: 200, data: { marks: {}, summary: null } }
+  if (/^\/ai\/sessions\/[^/]+\/messages\/[^/]+\/feedback$/.test(path)) return method === 'DELETE' ? { status: 204 } : { status: 200, data: { value: body.value, note: String(body.note ?? '') } }
   if (path === '/ai/tool-approvals' && method === 'GET') return approvalRead(null, params.get('session_id'))
   const approval = path.match(/^\/ai\/tool-approvals\/([^/]+)(?:\/(approve|reject))?$/)
   if (approval) {
@@ -362,16 +361,28 @@ export function chatRoute(method: string, path: string, params: URLSearchParams,
     if (!s) return { status: 404, data: { detail: 'Conversation not found.' } }
     const question = String(body.message ?? params.get('message') ?? '')
     const ko = /[가-힣ㄱ-ㅎ]/.test(question) || (!/[a-z]/i.test(question) && lang() === 'ko')
-    return { status: 200, stream: (signal) => streamTurn(s, question, ko, signal) }
+    const reply = (turn?: Turn): Answer => ({ status: 200, stream: (signal) => streamTurn(s, question, ko, signal, turn) })
+    // a question asked on a dashboard: about one of its panels ("Ask the AI about this panel") or the page itself (the
+    // floating chat's own suggestions), answered from the sample numbers
+    const page = chat[2] === 'floating-chat' ? location.hash.match(/^#\/dashboards\/([^/?]+)/)?.[1] : undefined
+    if (page || /panel|패널/i.test(question)) {
+      return import('./dashboards').then(({ askedPanel, askedScreen }) => {
+        const panel = askedPanel(question, ko)
+        if (panel) return reply({ question, calls: [call('prometheus_query', { query: panel.expr }, panel.result)], answer: panel.answer })
+        const screen = page && !topicOf(question) ? askedScreen(question, page, ko) : null
+        return reply(screen ? { question, calls: [], answer: screen.answer } : undefined)
+      })
+    }
+    return reply()
   }
   return null
 }
 
 const access = { cluster: 'default', kind: 'person', user: 'operator@northstar.example', groups: ['kubeast:role:operations'], role: 'Operations', namespaces: [], impersonation: true, mode: 'read' }
 
-function streamTurn(s: Session, question: string, ko: boolean, signal?: AbortSignal | null): ReadableStream<Uint8Array> {
+function streamTurn(s: Session, question: string, ko: boolean, signal?: AbortSignal | null, prepared?: Turn): ReadableStream<Uint8Array> {
   hideSuggestions()
-  const turn = answerFor(s, question, ko)
+  const turn = prepared ?? answerFor(s, question, ko)
   const calls = numbered(turn.calls)
   const user = msg('user', question)
   s.messages.push(user)

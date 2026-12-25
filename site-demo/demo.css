@@ -1,23 +1,23 @@
-/* The released console's stylesheet and Tailwind sources (v0.8.2, extracted by build.sh), then the demo frame only. */
+/* The released console's stylesheet and Tailwind sources (extracted by build.sh), then the demo frame only. */
 @import "./.release/frontend/src/index.css";
 @source "./.release/frontend/src";
 
-html, body, #root { margin: 0; min-height: 100%; background: var(--color-slate-950); }
-body { font-family: InterVariable, system-ui, sans-serif; }
+html, body, #root { margin: 0; min-height: 100%; background: var(--color-bg-layer-basement); }
 .tour-resources { padding: 24px; min-height: 100vh; }
 .tour-chat { height: 100vh; overflow: hidden; }
 .tour-chat > div { height: 100%; min-height: 0; }
-.tour-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: #151a22; border-bottom: 1px solid #303a49; padding: 12px 20px; min-height: 54px; }
-.tour-nav a { padding: 8px 12px; border-radius: 8px; font-size: 14px; color: #d3e6f2; background: #202935; }
-.tour-nav small { margin-left: auto; color: #94a3b8; }
+.tour-nav { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; background: var(--color-bg-layer-default); border-bottom: 1px solid var(--color-slate-700); padding: 12px 20px; min-height: 54px; }
+.tour-nav a { padding: 8px 12px; border-radius: 8px; font-size: 14px; color: var(--color-slate-200); background: var(--color-slate-800); }
+.tour-nav small { margin-left: auto; color: var(--color-slate-400); }
 .tour-nav ~ .tour-chat { height: calc(100vh - 62px); }
-.tour-loading { padding: 40px; color: #cbd5e1; font-size: 14px; }
-.tour-error { box-sizing: border-box; min-height: 100vh; padding: 40px; color: #cbd5e1; font-size: 14px; background: var(--color-slate-950); }
+/* copied to be pasted while editing, which the demo does not offer */
+[data-testid="panel-menu-copy-style"], [data-testid="panel-menu-copy-panel"] { display: none !important; }
+.tour-loading { padding: 40px; color: var(--color-slate-300); font-size: 14px; }
+.tour-error { box-sizing: border-box; min-height: 100vh; padding: 40px; color: var(--color-slate-300); font-size: 14px; background: var(--color-bg-layer-basement); }
 .tour-error p { margin: 0 0 8px; }
-.tour-error .tour-error-reason { color: #94a3b8; font-size: 13px; overflow-wrap: anywhere; }
-.tour-error a { display: inline-block; margin-top: 8px; padding: 8px 12px; border-radius: 8px; color: #d3e6f2; background: #202935; }
+.tour-error .tour-error-reason { color: var(--color-slate-400); font-size: 13px; overflow-wrap: anywhere; }
+.tour-error a { display: inline-block; margin-top: 8px; padding: 8px 12px; border-radius: 8px; color: var(--color-slate-200); background: var(--color-slate-800); }
 
-/* Phone: the released AI Chat keeps a 16rem conversation list beside the chat; the narrow frame shows the chat only. */
-.tour-phone .tour-chat .flex.h-screen > .w-64 { display: none; }
+/* Phone: the narrow frame shows the chat only, without the released AI Chat's button for its conversation list. */
+.tour-phone .tour-chat div:has(> [data-testid="chat-session-sidebar-toggle"]) { display: none; }
 .tour-phone .tour-chat .grid-cols-2 { grid-template-columns: 1fr; }
-.tour-phone .tour-chat .px-8 { padding-left: 0; padding-right: 0; }

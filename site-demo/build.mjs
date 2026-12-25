@@ -1,7 +1,7 @@
-// Builds the demo into site/demo/ for GitHub Pages. Run through build.sh, which extracts the v0.8.2 console into
+// Builds the demo into site/demo/ for GitHub Pages. Run through build.sh, which extracts the released console into
 // .release/ and links its node_modules here. KUBEAST_DEMO_BASE sets the path the demo is served at (default
 // /Kubeast/demo/, the project site; /site/demo/ or similar for a local preview).
-import { existsSync, mkdirSync, copyFileSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { createRequire } from 'node:module'
@@ -10,20 +10,20 @@ const here = dirname(fileURLToPath(import.meta.url))
 const release = resolve(here, '.release')
 const frontend = resolve(release, 'frontend')
 const outDir = resolve(here, '../site/demo')
-const commit = '49b1e68c1176af833db6c12237cee35f024e6a8b'
+const { release: version, commit } = JSON.parse(readFileSync(resolve(here, 'release.json'), 'utf8'))
 const base = process.env.KUBEAST_DEMO_BASE || '/Kubeast/demo/'
 
 if (!existsSync(resolve(release, 'SOURCE')) || readFileSync(resolve(release, 'SOURCE'), 'utf8').trim() !== commit) {
-  throw new Error('site-demo/.release does not hold the v0.8.2 console; run site-demo/build.sh')
+  throw new Error('site-demo/.release does not hold the console of release.json; run site-demo/build.sh')
 }
 if (!existsSync(resolve(frontend, 'node_modules'))) throw new Error('site-demo/.release/frontend has no node_modules; run site-demo/build.sh')
 if (!/^\/([^/]+\/)*$/.test(base)) throw new Error('KUBEAST_DEMO_BASE must start and end with /')
 
-// The public files the demo needs, and no others: the console's font (with its licence) and icon.
+// The public files the demo needs, and no others: the console's icon, its font for Windows and Linux (with the licence)
+// and the field descriptions its YAML editor reads.
 const publicDir = resolve(release, 'public-demo')
-for (const file of ['fonts/InterVariable.woff2', 'fonts/Inter-LICENSE.txt', 'icon.svg']) {
-  mkdirSync(dirname(resolve(publicDir, file)), { recursive: true })
-  copyFileSync(resolve(frontend, 'public', file), resolve(publicDir, file))
+for (const file of ['icon.svg', 'fonts/pretendard', 'field-docs']) {
+  cpSync(resolve(frontend, 'public', file), resolve(publicDir, file), { recursive: true })
 }
 
 const require = createRequire(resolve(frontend, 'package.json'))
@@ -32,14 +32,16 @@ const { build } = await load('vite')
 const react = (await load('@vitejs/plugin-react')).default
 const tailwind = (await load('@tailwindcss/vite')).default
 
-// A few released components write the console's icon as "/icon.svg", the root of a console install. Under the project
-// site that is another site's root, so the demo build points them at its own copy. The source files are not changed.
+// The console writes its icon as "/icon.svg", the root of a console install (utils/colorMode brandIcon). Under the
+// project site that is another site's root, so the demo build points it at its own copy. The source files are not changed.
 const iconUnderBase = {
   name: 'kubeast-demo-icon-path',
   enforce: 'pre',
   transform(code, id) {
-    if (!id.startsWith(resolve(frontend, 'src')) || !id.endsWith('.tsx') || !code.includes('src="/icon.svg"')) return null
-    return { code: code.replaceAll('src="/icon.svg"', "src={import.meta.env.BASE_URL + 'icon.svg'}"), map: null }
+    if (id !== resolve(frontend, 'src/utils/colorMode.ts')) return null
+    const changed = code.replace("return '/icon.svg'", "return import.meta.env.BASE_URL + 'icon.svg'")
+    if (changed === code) this.error('the console no longer writes its icon path as the demo build expects')
+    return { code: changed, map: null }
   },
 }
 
@@ -88,12 +90,13 @@ await build({
 
 // What the output must not hold: a local path or address, or a request to another host than the page's.
 const forbidden = [/\/Users\//, /127\.0\.0\.1/, /localhost:\d/, /\.release\//]
+const docs = join(outDir, 'field-docs') // Kubernetes' own field descriptions, one of which names 127.0.0.1
 const files = []
 const walk = (dir) => { for (const name of readdirSync(dir)) { const path = join(dir, name); statSync(path).isDirectory() ? walk(path) : files.push(path) } }
 walk(outDir)
 for (const file of files.filter((f) => /\.(html|js|css|json)$/.test(f))) {
   const text = readFileSync(file, 'utf8')
-  for (const rule of forbidden) if (rule.test(text)) throw new Error(file + ' holds ' + rule)
+  for (const rule of forbidden) if (rule.test(text) && !(rule === forbidden[1] && file.startsWith(docs))) throw new Error(file + ' holds ' + rule)
 }
-writeFileSync(resolve(outDir, 'demo-source.json'), JSON.stringify({ release: 'v0.8.2', commit, entry: 'site-demo/main.tsx', base, files: files.length }, null, 2) + '\n')
+writeFileSync(resolve(outDir, 'demo-source.json'), JSON.stringify({ release: version, commit, entry: 'site-demo/main.tsx', base, files: files.length }, null, 2) + '\n')
 console.log('demo built into ' + outDir + ' (' + files.length + ' files, base ' + base + ')')
