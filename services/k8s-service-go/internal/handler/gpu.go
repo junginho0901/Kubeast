@@ -388,6 +388,10 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	if NetworkPathOn() {
 		features["networkPath"] = map[string]interface{}{"enabled": true}
 	}
+	if ServiceKnowledgeOn() {
+		// the names too: a window reads the context again when what it holds under one of them changes
+		features["serviceKnowledge"] = map[string]interface{}{"enabled": true, "keys": serviceKnowledgeKeys().Named()}
+	}
 	if h.firstRowsOn {
 		features["sharedWatch"] = map[string]interface{}{"firstRows": true}
 	}

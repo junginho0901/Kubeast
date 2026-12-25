@@ -29,6 +29,7 @@ A target cluster is any cluster Kubeast manages, including its own. For the requ
 | Policy reports | The PolicyReport CRD and a tool that creates reports — §5 | `features.policyReports.enabled` (on) | "Not installed" notice |
 | GPU and DRA (screens, AI `gpu`) | NVIDIA, AMD or Intel device plugin and their node labels, DCGM exporter, DRA API — §6 | — | GPU counts and utilization are empty, or the DRA lists say "not installed" |
 | VPA, Gateway API, Admission Policy, Ingress latency | The matching CRDs and controllers — §7 | — | Lists are empty with "not installed" |
+| SLOs in the service knowledge read | Sloth or Pyrra resources in the app's namespace — §24 | `serviceKnowledge.enabled` (off) | The annotation's SLO alone |
 | Apply without restart (resize) | Kubernetes 1.35 or later — §8 | `features.inPlaceResize.enabled` (on) | The button is hidden and the API returns 409 |
 | Node shell | Privileged pods allowed, and the image — §9 | `nodeShell.enabled` (off) | Pod creation fails |
 | Log files inside containers | `ls` and `tail` in the image, exec permission — §10 | `features.logFiles.enabled` (off) | 422 "cannot be read" |
@@ -60,7 +61,7 @@ Kubeast sends requests with the identity of the signed-in person (impersonation)
 | What | Why | Where |
 | --- | --- | --- |
 | ClusterRole `kubeast-impersonator` + binding (group `kubeast:impersonator`) | Kubeast's credentials may impersonate only users and the fixed groups. The role also grants `get` on the `kube-system` Namespace alone. Kubeast reads its UID to detect duplicate registrations and reject a replacement kubeconfig for a different cluster ([Installation and first setup — Connect your cluster](getting-started.md#3-log-in-and-connect-a-cluster-connect-your-cluster)). Without this permission, registration succeeds without a UID and skips both checks. Reapply RBAC if the cluster's bindings predate 2026-11-19. | [`helm/kubeast/files/impersonation-rbac.yaml`](../helm/kubeast/files/impersonation-rbac.yaml) |
-| Group bindings `kubeast:viewer` (view + `kubeast:cluster-reader`), `kubeast:operator` (edit) and `kubeast:admin` (cluster-admin) | These bindings define cluster access for Read, Write and Admin. `kubeast:cluster-reader` covers cluster-scoped objects, Roles and RoleBindings that `view` omits. Reapply RBAC for Roles and RoleBindings if your bindings predate 2026-10-27. It also covers Leases, IngressClasses, DeviceClasses, ResourceSlices, Gateway API, VPA and policy report kinds that their installers don't add to `view`. For those kinds, reapply RBAC if the bindings predate 2026-11-01. Secrets remain excluded. | Same file |
+| Group bindings `kubeast:viewer` (view + `kubeast:cluster-reader`), `kubeast:operator` (edit) and `kubeast:admin` (cluster-admin) | These bindings define cluster access for Read, Write and Admin. `kubeast:cluster-reader` covers cluster-scoped objects, Roles and RoleBindings that `view` omits. Reapply RBAC for Roles and RoleBindings if your bindings predate 2026-10-27. It also covers Leases, IngressClasses, DeviceClasses, ResourceSlices, Gateway API, VPA and policy report kinds that their installers don't add to `view`. For those kinds, reapply RBAC if the bindings predate 2026-11-01. It adds `get`, `list` and `watch` on Sloth and Pyrra SLO resources in 0.9.1 (§24). Secrets remain excluded. | Same file |
 | Custom role groups `kubeast:role:<name>`, namespace-scoped grants | Use these groups for custom roles and namespace-limited grants. List screens need `watch` on the kind to show live updates. If a role can only list it, the screen shows the initial results and a notice explaining why updates stopped. Open windows watch workload or HPA events, a Node's pods, a Namespace drawer's Namespace, and the bindings and roles on a pod's RBAC tab. A namespace-limited grant can't watch Namespaces. For the custom resources of a CRD or a selected kind, the window requests a `list` of one item before `watch`, without sending an object to the browser. | `auth.impersonation.customRoles` → `templates/impersonation-custom-roles.yaml` |
 | Prometheus, OpenCost and Loki proxy GET for Read | When Read views cost and graphs, or searches logs in a Loki Service (§14) | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
 | Admin's `nodes/proxy` get, for the AI tools `nodes_stats_summary` and `nodes_log` | These tools read a node's kubelet stats summary and query logs through the API server proxy. `kubeast:admin` already has access through cluster-admin. A custom role needs `admin.nodes.read`, and its group needs get on both `nodes` and `nodes/proxy`. For `nodes_log`, enable `enableSystemLogHandler: true` and `enableSystemLogQuery: true` on the kubelet (NodeLogQuery, GA in 1.36). The tool reports that logs are unavailable when those settings are off. kind disables query by default. | Chart `impersonation-rbac` (cluster-admin), kubelet settings |
@@ -997,6 +998,35 @@ auth:
 ```
 
 Remove from the ClusterRole the groups of a tool you do not run. Kubeast writes nothing to these objects.
+
+## 24. Service knowledge: SLO resources (alpha)
+
+With `serviceKnowledge.enabled` (off by default), `GET /api/v1/cluster/service-context` also reads the SLO resources of a tool you already run. Without one, or with its CRD absent, the answer holds the annotation's SLO alone and says nothing about it.
+
+| Tool | Resource | Joined to a workload when | Read from it |
+| --- | --- | --- | --- |
+| [Sloth](https://github.com/slok/sloth) | `prometheusservicelevels.sloth.slok.dev` (`v1`) | `spec.service` is the app's name | Each `spec.slos[]` name and objective. It states no window, so none is shown |
+| [Pyrra](https://github.com/pyrra-dev/pyrra) | `servicelevelobjectives.pyrra.dev` (`v1alpha1`) | The resource's label `app.kubernetes.io/name` is the app's name | The resource's name, `spec.target` and `spec.window` (a window written as more than one number and unit, or in years, is left out) |
+
+- The app's name is the workload's label `app.kubernetes.io/name`, else the workload's name.
+- Only resources in the workload's own namespace are read, so that a grant limited to namespaces stays inside them. Keep the resource in the app's namespace, and label a Pyrra resource as above. The examples of both projects put it in `monitoring`, where it joins nothing; use the annotation `service.kubeast.io/slo` instead if you cannot move it.
+- A resource whose `app.kubernetes.io/instance` differs from the workload's is not joined. When two apps of one name run in a namespace, label both sides with `app.kubernetes.io/instance`; without it the SLO shows on both. Each line names its resource (`resource`).
+- One answer lists each resource kind once, 500 at most, and holds 20 SLOs; `slo_truncated` says when there were more. The lists have two seconds together; what was not read in time is named in `slo_unread`, and no `slo_mismatch` is claimed while something was not read.
+- When the cluster's API discovery fails, the resources count as absent for a minute and `slo_unread` does not name them.
+- **Permissions**: the person needs `list` on the two resources. `kubeast:cluster-reader` gives `get`, `list` and `watch` on them to the Read and Write roles, whatever the switch says; **re-apply the RBAC** on a cluster where it was applied before 0.9.1 (§1). A custom role or a namespace-limited grant adds the rule to its own ClusterRole. A person who may not list one gets the rest of the answer with its name in `slo_unread`.
+- The investigator identity is not given them. To give it, add to `features.alertInvestigation.extraRules`:
+
+  ```yaml
+  - apiGroups: [sloth.slok.dev]
+    resources: [prometheusservicelevels]
+    verbs: [get, list]
+  - apiGroups: [pyrra.dev]
+    resources: [servicelevelobjectives]
+    verbs: [get, list]
+  ```
+
+- **Check**: `kubectl --context <cluster> get prometheusservicelevels,servicelevelobjectives -A`
+- Read from the CRDs of Sloth v0.16.0 and Pyrra v0.10.2, not verified on a cluster.
 
 ## Verified versions (2026-10-13)
 

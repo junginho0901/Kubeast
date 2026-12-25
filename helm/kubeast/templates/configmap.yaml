@@ -445,6 +445,17 @@ data:
   TIMELINE_DIFF_ENABLED: {{ dig "enabled" false $timelineDiff | quote }}
   {{- $networkPath := dig "networkPath" (dict) .Values.features }}
   NETWORK_PATH_ENABLED: {{ dig "enabled" false $networkPath | quote }}
+  {{- $serviceKnowledge := .Values.serviceKnowledge | default (dict) }}
+  {{- if dig "enabled" false $serviceKnowledge }}
+  SERVICE_KNOWLEDGE_ENABLED: "true"
+  SERVICE_KNOWLEDGE_KEYS: {{ dig "keys" (dict) $serviceKnowledge | toJson | quote }}
+  {{- end }}
+  {{- if dig "serviceKnowledge" false .Values.ai }}
+  {{- if not (dig "enabled" false $serviceKnowledge) }}
+  {{- fail "ai.serviceKnowledge needs serviceKnowledge.enabled: the line a describe starts with is read from that API" }}
+  {{- end }}
+  AI_SERVICE_KNOWLEDGE: "true"
+  {{- end }}
   {{- with .Values.features.alertInvestigation }}
   ALERT_INVESTIGATION_SEVERITIES: {{ join "," .severities | quote }}
   ALERT_INVESTIGATION_DEDUPE_HOURS: {{ .dedupeHours | int64 | quote }}

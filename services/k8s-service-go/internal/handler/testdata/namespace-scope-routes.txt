@@ -341,6 +341,7 @@ GET /api/v1/runtimeclasses cluster-object
 GET /api/v1/runtimeclasses/{name}/describe cluster-object
 GET /api/v1/runtimeclasses/{name}/yaml cluster-object
 GET /api/v1/secrets/all narrowed
+GET /api/v1/service-context resource-one
 GET /api/v1/serviceaccounts/all narrowed
 GET /api/v1/services/all narrowed
 GET /api/v1/statefulsets/all narrowed

@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Any, Optional, Sequence
 
-from app.services import cause_naming, cause_object
+from app.services import cause_naming, cause_object, service_knowledge
 from app.services.ai import formatters, limits
 from app.services.ai.debug_dump import log, safe_error
 
@@ -29,8 +29,8 @@ def results(service: Any, tool_calls: Sequence[dict]) -> list[tuple[str, Any, st
     for entry in tool_calls:
         tool = str(entry.get("function") or "")
         text = entry.get("result")
-        out.append((tool, entry.get("args") or {},
-                    formatters._truncate_tool_result_for_llm(text, chars, tool=tool) if isinstance(text, str) and text else ""))
+        read = formatters._truncate_tool_result_for_llm(text, chars, tool=tool) if isinstance(text, str) and text else ""
+        out.append((tool, entry.get("args") or {}, service_knowledge.without_line(tool, read)))
     return out
 
 

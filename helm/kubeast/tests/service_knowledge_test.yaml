@@ -1,0 +1,67 @@
+suite: Service knowledge — serviceKnowledge
+templates:
+  - configmap.yaml
+tests:
+  - it: adds no key to the ConfigMap by default
+    asserts:
+      - notExists:
+          path: data.SERVICE_KNOWLEDGE_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - notExists:
+          path: data.SERVICE_KNOWLEDGE_KEYS
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: passes the switch and the names when on
+    set:
+      serviceKnowledge.enabled: true
+      serviceKnowledge.keys.owner: team
+      serviceKnowledge.keys.slo: ""
+    asserts:
+      - equal:
+          path: data.SERVICE_KNOWLEDGE_ENABLED
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+      - equal:
+          path: data.SERVICE_KNOWLEDGE_KEYS
+          value: '{"lifecycle":"service.kubeast.io/lifecycle","owner":"team","runbook":"service.kubeast.io/runbook","slo":"","tier":"service.kubeast.io/tier"}'
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: renders off from a chart without serviceKnowledge (helm upgrade --reuse-values)
+    set:
+      serviceKnowledge: null
+    asserts:
+      - notExists:
+          path: data.SERVICE_KNOWLEDGE_ENABLED
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: passes the AI its switch only when on
+    set:
+      serviceKnowledge.enabled: true
+      ai.serviceKnowledge: true
+    asserts:
+      - equal:
+          path: data.AI_SERVICE_KNOWLEDGE
+          value: "true"
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: adds no AI key by default
+    set:
+      serviceKnowledge.enabled: true
+    asserts:
+      - notExists:
+          path: data.AI_SERVICE_KNOWLEDGE
+        documentSelector: {path: metadata.name, value: kubeast-config}
+
+  - it: stops a render with the AI's line on and its API off
+    set:
+      ai.serviceKnowledge: true
+    asserts:
+      - failedTemplate:
+          errorPattern: "ai.serviceKnowledge needs serviceKnowledge.enabled"
+
+  - it: refuses a name that is not a qualified name
+    set:
+      serviceKnowledge.keys.owner: "not a name"
+    asserts:
+      - failedTemplate:
+          errorPattern: "/serviceKnowledge/keys/owner"

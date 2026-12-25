@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 from typing import Any, Optional
 
+from app.services import service_knowledge
 from app.services.prompt_fence import inside_arrows
 from app.services.redact import Numbers, redact_text
 
@@ -83,6 +84,7 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
         + (_RULES if rules else "- When something is a guess, say it is a guess.\n")
         + (onset_rules(rules) if fault_onset else "")
         + (_VERDICT if verdict else "")
+        + (service_knowledge.LINE + "\n" if service_knowledge.on() else "")
         + (mode.INVESTIGATION_DONE if cause_mode else "- When you know enough, stop calling tools and write the report.\n\n")
         + f"Write the report in {lang}, in Markdown, under exactly these {_COUNT[len(names)]} headings (keep them in English):\n"
         f"{headings}\n"

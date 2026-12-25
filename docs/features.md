@@ -729,6 +729,15 @@ Where the cluster has Recent flows or the Hubble metrics, the Resource Graph hea
 - Who may see it: `resource.networkflow.read`, plus what the source needs (the Relay permission of §16, or Prometheus).
 - What the target cluster needs is in [Cluster requirements §18](cluster-requirements.md#18-resource-graph-traffic-lines).
 
+### Service context
+
+What the authors of a workload declared about the service it runs, shown in the windows of a workload and of a pod (`serviceKnowledge.enabled`, alpha, off by default).
+
+- The owner, tier, lifecycle, runbook and SLO are read from annotations, else labels of the same name, on the Deployment, StatefulSet, DaemonSet, CronJob, Job or ReplicaSet; `serviceKnowledge.keys` renames them. A pod's window shows its workload's values and names that workload.
+- The SLOs of Sloth and Pyrra resources in the workload's namespace are listed beside the annotation's ([Cluster requirements §24](cluster-requirements.md#24-service-knowledge-slo-resources-alpha)).
+- Everything is read as the signed-in user. A value of the wrong form, or one that looks like a credential, is named as invalid and its text is not shown.
+- With `ai.serviceKnowledge` (alpha, off by default) the AI's describe of a workload or a pod starts with one marked line of these facts, so the authors' text reaches the model.
+
 ## ⎈ Helm release management
 
 - View the release list, details, history, values, manifest and resources

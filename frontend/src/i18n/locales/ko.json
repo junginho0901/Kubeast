@@ -7179,5 +7179,23 @@
       "expand": "메뉴 펴기",
       "pending": "대기 중인 접근 요청: {{count}}건"
     }
+  },
+  "serviceContext": {
+    "title": "Service context",
+    "owner": "Owner",
+    "tier": "Tier",
+    "lifecycle": "Lifecycle",
+    "runbook": "Runbook",
+    "slo": "SLO",
+    "source": "출처: {{source}}",
+    "declaredOn": "{{object}}에 선언된 값",
+    "invalid": "값의 형식이 맞지 않거나 자격 증명처럼 보입니다.",
+    "sloMismatch": "어노테이션과 SLO 리소스의 값이 다릅니다.",
+    "sloTruncated": "SLO가 모두 나열되지는 않았습니다.",
+    "sloUnread": "{{source}} SLO 리소스를 읽지 못했습니다.",
+    "copySnippet": "Copy annotation snippet",
+    "copied": "복사했습니다.",
+    "copyFailed": "복사하지 못했습니다.",
+    "readFailed": "Service context를 읽지 못했습니다: {{reason}}"
   }
 }

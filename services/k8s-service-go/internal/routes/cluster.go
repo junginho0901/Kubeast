@@ -22,6 +22,9 @@ func RegisterCluster(r chi.Router, h *handler.Handler) {
 	// Cluster feature flags (used by frontend to opt out of e.g. Prometheus).
 	r.Get("/api/v1/features", h.GetClusterFeatures)
 
+	// What a workload's author declared about its service (serviceKnowledge.enabled)
+	r.Get("/api/v1/service-context", h.GetServiceContext)
+
 	// Dashboard quick actions
 	r.Get("/api/v1/issues", h.GetClusterIssues)
 	// What differs from the window before, ranked (features.anomalyRank; the AI tool anomaly_rank)

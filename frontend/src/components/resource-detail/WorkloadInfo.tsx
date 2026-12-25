@@ -25,6 +25,7 @@ import WorkloadDialogs from './workload-info/WorkloadDialogs'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
 import WorkloadLogsSection from './WorkloadLogsSection'
 import DiagnosisSection from './diagnosis/DiagnosisSection'
+import ServiceContextSection from './ServiceContextSection'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { LinkButton } from '@/components/ui/LinkButton'
 
@@ -172,6 +173,7 @@ export default function WorkloadInfo({ name, namespace, kind, rawJson, writesBlo
 
       {needsDescribe && <DescribeFailure error={describe ? null : describeError} showingRow />}
       {needsDescribe && <DescribeStale error={describeError} readAt={dataUpdatedAt} />}
+      <ServiceContextSection kind={kind} namespace={namespace} name={name} annotations={annotations} labels={labels} />
 
       <WorkloadKindInfo
         isJob={isJob}

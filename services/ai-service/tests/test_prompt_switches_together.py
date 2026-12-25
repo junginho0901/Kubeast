@@ -5,6 +5,7 @@ import itertools
 
 import pytest
 
+from app.services import service_knowledge
 from app.services.ai import prompts
 
 LINES = {
@@ -17,6 +18,7 @@ LINES = {
     "AI_CAUSE_NAMING": prompts.CAUSE_NAMING_LINES,
     "AI_QUIET_CHANGES": {prompts._STATE_RULE: prompts.CONFIG_CHANGE_RULE},
     "AI_EDGE_GAP": {prompts._LANGUAGE_HEADING: prompts.EDGE_GAP_SECTION + "\n\n" + prompts._LANGUAGE_HEADING},
+    "AI_SERVICE_KNOWLEDGE": {prompts._LANGUAGE_HEADING: service_knowledge.LINE + "\n\n" + prompts._LANGUAGE_HEADING},
 }
 SWITCHES = (*LINES, "CALL_GRAPH_ENABLED")
 SETS = [on for n in range(len(SWITCHES) + 1) for on in itertools.combinations(SWITCHES, n)]
@@ -44,6 +46,9 @@ def test_only_these_lines_are_taken_by_two_switches():
         ("AI_CAUSE_QUESTIONS", "AI_QUIET_CHANGES"): [prompts._STATE_RULE],
         # the way between two services is a section after how to name causes
         ("AI_CAUSE_NAMING", "AI_EDGE_GAP"): [prompts._LANGUAGE_HEADING],
+        # the line on what a describe declares goes right before the language section, after both
+        ("AI_CAUSE_NAMING", "AI_SERVICE_KNOWLEDGE"): [prompts._LANGUAGE_HEADING],
+        ("AI_EDGE_GAP", "AI_SERVICE_KNOWLEDGE"): [prompts._LANGUAGE_HEADING],
     }
 
 
@@ -75,6 +80,11 @@ def test_each_switch_that_is_on_says_its_lines(monkeypatch, on):
     if "AI_EDGE_GAP" in on:
         expected[prompts._LANGUAGE_HEADING] = expected.get(prompts._LANGUAGE_HEADING, prompts._LANGUAGE_HEADING).replace(
             prompts._LANGUAGE_HEADING, prompts.EDGE_GAP_SECTION + "\n\n" + prompts._LANGUAGE_HEADING)
+    if "AI_SERVICE_KNOWLEDGE" in on:
+        expected[prompts._LANGUAGE_HEADING] = expected.get(prompts._LANGUAGE_HEADING, prompts._LANGUAGE_HEADING).replace(
+            prompts._LANGUAGE_HEADING, service_knowledge.LINE + "\n\n" + prompts._LANGUAGE_HEADING)
+    else:
+        assert "SERVICE_CONTEXT" not in text
     if rule is not None:
         expected[prompts._STATE_RULE] = (prompts.CAUSE_STATE_RULE if cause else prompts._STATE_RULE) + "\n" + rule
     quiet = changes and "AI_QUIET_CHANGES" in on  # it says nothing without the changes view

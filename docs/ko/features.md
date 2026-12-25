@@ -786,6 +786,15 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 - 볼 수 있는 사람: `resource.networkflow.read`와 출처에 필요한 권한(§16의 Relay 권한 또는 Prometheus).
 - 대상 클러스터의 준비 사항은 [클러스터 요구사항 §18](cluster-requirements.md#18-resource-graph-통신-선)에 있습니다.
 
+### Service context
+
+워크로드의 작성자가 그 서비스에 대해 적은 값을 워크로드와 파드의 창에 보입니다(`serviceKnowledge.enabled`, alpha, 기본 꺼짐).
+
+- 소유자, 등급, 수명 단계, 런북, SLO를 Deployment, StatefulSet, DaemonSet, CronJob, Job, ReplicaSet의 어노테이션(없으면 같은 이름의 라벨)에서 읽습니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 파드 창은 그 워크로드의 값을 보이고 어느 워크로드인지 적습니다.
+- 워크로드의 네임스페이스에 있는 Sloth · Pyrra 리소스의 SLO도 어노테이션의 값과 함께 나열합니다([클러스터 준비물 §24](cluster-requirements.md#24-서비스-지식-slo-리소스-alpha)).
+- 모두 로그인한 사용자의 권한으로 읽습니다. 형식이 틀렸거나 자격 증명처럼 보이는 값은 칸 이름만 알리고 글은 보이지 않습니다.
+- `ai.serviceKnowledge`(alpha, 기본 꺼짐)를 켜면 AI가 워크로드나 파드를 describe할 때 답 맨 앞에 이 값들을 표시한 한 줄이 붙으므로, 작성자가 쓴 글이 모델에 갑니다.
+
 ## ⎈ Helm 릴리스 관리
 
 - 릴리스 목록 / 상세 / 히스토리 / values / 매니페스트 / 리소스 보기

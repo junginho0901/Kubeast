@@ -7,11 +7,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Added
 
 - The server side of an alert engine for metric rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The console has no pages for it yet. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
+- Who owns a service, its tier, lifecycle, runbook and SLO in a workload's and a pod's window, read from the workload's annotations or labels and from Sloth and Pyrra SLOs (`serviceKnowledge.enabled`, alpha, off by default); `ai.serviceKnowledge` also gives them to the AI's describe.
 
 ### Changed
 
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
+- `kubeast:cluster-reader` can read Sloth's and Pyrra's SLO resources, with the switches off too: apply the RBAC again on the other registered clusters.
 
 ### Fixed
 

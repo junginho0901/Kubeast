@@ -13,6 +13,7 @@ import json
 import re
 from typing import Any, Optional
 
+from app.services import service_knowledge
 from app.services.ai.tool_results import RAW_TEXT_TOOLS
 
 # Statuses a tool answers with in place of a read (tool-server; container_required also ai-service's dispatch). A Helm
@@ -107,10 +108,11 @@ def no_log(tool: str, raw: Any) -> bool:
 
 
 def log_text(tool: str, text: str) -> str:
-    """What the model reads of a call without tool-server's own line of which containers' logs held or have no line: the
-    containers, and the file in the kubelet's words, that it names are not in a log."""
+    """What the model reads of a call without tool-server's own lines: of a pod log, which containers' logs held or have no
+    line (the containers, and the file in the kubelet's words, that it names are not in a log); of a describe, what the
+    author declared about the service (app/services/service_knowledge.py)."""
     if tool != "k8s_get_pod_logs":
-        return text
+        return service_knowledge.without_line(tool, text)
     return "" if _SAYS_NO_LINE.fullmatch(text) else _NO_LOG_OF.sub("", text)
 
 
