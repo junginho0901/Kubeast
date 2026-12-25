@@ -94,7 +94,7 @@ Admin → Clusters → Check에 "CloudWatch exporter" 한 줄이 있습니다. �
 
 ## 대시보드
 
-[Templates 탭](dashboards.md)에 AWS Application Load Balancer, AWS Network Load Balancer, AWS NAT Gateway, AWS RDS, CloudWatch exporter가 있습니다. 다른 서비스는 exporter에 작업을 더하고 대시보드를 직접 만듭니다.
+[Templates 탭](dashboards.md)에 AWS Application Load Balancer, AWS Network Load Balancer, AWS NAT Gateway, AWS RDS, CloudWatch exporter가 있습니다. 리소스 템플릿 4개로 만든 대시보드는 모든 계정 · 리전 · 리소스를 고른 상태로 열립니다. 세 목록은 서로를 좁히지 않아, 맞지 않는 값을 함께 고르면 데이터가 없습니다. 다른 서비스는 exporter에 작업을 더하고 대시보드를 직접 만듭니다.
 
 ## 판
 
