@@ -52,6 +52,27 @@ func TestTopIsWorkedOutByCode(t *testing.T) {
 	}
 }
 
+func TestUnitsAreThoseOfTheTypeID(t *testing.T) {
+	// flameJSON says "samples", as Pyroscope does for a CPU profile in nanoseconds
+	s, _ := newTestStore(t, func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(flameJSON)) })
+	for id, want := range map[string]string{
+		"process_cpu:cpu:nanoseconds:cpu:nanoseconds": "nanoseconds",
+		"memory:inuse_space:bytes:space:bytes":        "bytes",
+		"goroutine:goroutine:count:goroutine:count":   "samples",
+		"plain": "samples",
+	} {
+		f := Filter{Type: id}
+		top, err := s.Top(context.Background(), Scope{Cluster: "c1"}, f, time.Now().Add(-time.Hour), time.Now(), 2)
+		if err != nil || top.Units != want {
+			t.Errorf("top of %s: units %q (%v), want %q", id, top.Units, err, want)
+		}
+		flame, err := s.Render(context.Background(), Scope{Cluster: "c1"}, f, time.Now().Add(-time.Hour), time.Now())
+		if err != nil || flame.Units != want {
+			t.Errorf("flame of %s: units %q (%v), want %q", id, flame.Units, err, want)
+		}
+	}
+}
+
 func TestRecursionCountsItsTotalOnce(t *testing.T) {
 	fb := flamebearer{Names: []string{"root", "f"}, Levels: [][]int64{{0, 10, 0, 0}, {0, 10, 4, 1}, {0, 6, 6, 1}}}
 	funcs, _ := topOf(fb, 10)

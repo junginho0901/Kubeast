@@ -60,3 +60,11 @@ describe('the Profiles store picked again', () => {
     expect(dropdown(draw(), 'dashboards.profiles.type').value).toBe(TYPES[0].id)
   })
 })
+
+describe('the Profiles screen', () => {
+  it('has the title and the line under it that the other signal screens have', () => {
+    const head = elementsOf(draw(), (p) => p.description === 'dashboards.signal.profilesSubtitle')
+    expect(head).toHaveLength(1)
+    expect(elementsOf(head[0]!.props.title, (p) => p.children === 'dashboards.signal.profilesTitle')).toHaveLength(1)
+  })
+})
