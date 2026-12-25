@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test'
+import { settled } from './contrast'
 
 // Two small layout fixes: the AI chat conversation list's cards are as high as their title and message count, with
 // even padding and a 4 px gap (they kept a fixed 76 px slot with 12 px left under the text), and the AI model form's
@@ -47,6 +48,7 @@ test.describe('Chat list and model field', () => {
     await field.click()
     const withNote = page.getByTestId('model-option-claude-sonnet-5-5')
     await expect(withNote).toContainText('recommended')
+    await settled(page) // the list grows as it opens
     // one line each: the entry with a note is as high as the one without
     const height = (testId: string) => page.getByTestId(testId).evaluate((el) => Math.round(el.getBoundingClientRect().height))
     expect(await height('model-option-claude-sonnet-5-5')).toBe(await height('model-option-claude-opus-5-5'))

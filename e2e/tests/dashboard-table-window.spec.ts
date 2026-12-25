@@ -78,8 +78,13 @@ test.describe('table panel: a long page is windowed', () => {
     const at = await focused.boundingBox()
     expect(at && head && at.y >= head.y + head.height - 1).toBe(true)
     await page.keyboard.press('PageDown')
-    const afterPage = Number(await page.locator('tr[data-testid="table-panel-row"]:focus').getAttribute('data-row-index'))
-    expect(afterPage).toBeGreaterThan(25 + 3)
+    // the focus moves once the list has scrolled and drawn the row
+    await expect.poll(async () => Number(await focused.getAttribute('data-row-index'))).toBeGreaterThan(25 + 3)
+    // and the row stops above the sticky footer
+    await expect.poll(async () => {
+      const [row, bar] = [await focused.boundingBox(), await page.getByTestId('table-panel-footer').boundingBox()]
+      return !!row && !!bar && row.y + row.height <= bar.y + 1
+    }).toBe(true)
     await page.keyboard.press('End')
     await expect(page.locator('tr[data-testid="table-panel-row"]:focus')).toHaveAttribute('data-row-index', String(ROWS - 1))
     expect(await rows.count()).toBeLessThan(80)
