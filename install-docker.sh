@@ -166,6 +166,9 @@ cd "$ROOT"
 # want to build from source: add  -f docker-compose.build.yml ... up -d --build
 $COMPOSE pull 2>&1 || warn "Some images could not be pulled yet; continuing."
 $COMPOSE up -d 2>&1
+# An upgrade replaces the containers behind the gateway but not the gateway, whose nginx looked their addresses up when
+# it started (and holds the nginx.conf file from before a git checkout).
+$COMPOSE restart gateway 2>&1
 
 # ─── Wait for services ───
 info "Waiting for services to be healthy..."
