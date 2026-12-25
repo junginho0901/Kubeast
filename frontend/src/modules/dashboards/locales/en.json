@@ -3395,6 +3395,7 @@
       "split": "Split",
       "splitCut": "The largest {{count}} values",
       "namesCut": "Only the first {{count}} label names are listed.",
+      "labelsFailed": "The label list could not be read: {{reason}}",
       "splitNoTotals": "This store does not give a share per value.",
       "splitNoValue": "(no {{by}})",
       "compareValues": "Compare the two",

@@ -1,0 +1,40 @@
+=== types, no store
+< answer: null
+< error: "profile store is not configured for this cluster"
+< error is: ["profile store is not configured for this cluster"]
+=== ready, no store
+< answer: null
+< error: "profile store is not configured for this cluster"
+< error is: ["profile store is not configured for this cluster"]
+=== labels, bad label
+< answer: null
+< error: "invalid request: label \"a\\\"b\""
+< error is: ["invalid request"]
+=== top, bad type
+< answer: {"type":"bad type","total":0,"functions":[],"effectiveQuery":""}
+< error: "invalid request: type is a profile type ID such as process_cpu:cpu:nanoseconds:cpu:nanoseconds"
+< error is: ["invalid request"]
+=== top, bad service
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"functions":[],"effectiveQuery":""}
+< error: "invalid request: the value of service_name"
+< error is: ["invalid request"]
+=== render, scope label matched
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","units":"nanoseconds","total":0,"names":[],"levels":[],"effectiveQuery":""}
+< error: "invalid request: label \"cluster\" cannot be matched"
+< error is: ["invalid request"]
+=== series, bad by
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"a\"b","units":"nanoseconds","items":[],"effectiveQuery":""}
+< error: "invalid request: label \"a\\\"b\""
+< error is: ["invalid request"]
+=== series, bad type
+< answer: {"type":"a b","by":"pod","items":[],"effectiveQuery":""}
+< error: "invalid request: type is a profile type ID such as process_cpu:cpu:nanoseconds:cpu:nanoseconds"
+< error is: ["invalid request"]
+=== series, bad pod
+< answer: {"type":"process_cpu:cpu:nanoseconds:cpu:nanoseconds","by":"pod","units":"nanoseconds","items":[],"effectiveQuery":""}
+< error: "invalid request: the value of pod"
+< error is: ["invalid request"]
+=== types, settings unreadable
+< answer: null
+< error: "the cluster's settings could not be read or its client could not be made"
+< error is: ["the cluster's settings could not be read or its client could not be made"]

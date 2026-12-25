@@ -61,7 +61,8 @@ func TestTheQueryRoutesThatCanAnswerMuchHoldRoomAtTheGate(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"status":"success",`)
-		if strings.Contains(r.URL.Path, "/label") || strings.HasSuffix(r.URL.Path, "/query_exemplars") {
+		if strings.Contains(r.URL.Path, "/label") || strings.HasSuffix(r.URL.Path, "/query_exemplars") ||
+			strings.HasSuffix(r.URL.Path, "/LabelNames") || strings.HasSuffix(r.URL.Path, "/ProfileTypes") {
 			// names and exemplars past what an ordinary store sends, which is read without room
 			_, _ = io.WriteString(w, strings.Repeat(" ", 1<<20))
 		}
@@ -123,6 +124,8 @@ func TestTheQueryRoutesThatCanAnswerMuchHoldRoomAtTheGate(t *testing.T) {
 		"/api/v1/traces/trace?id=0bf92f3577b34da6a3ce929d0e0e4736",
 		"/api/v1/profiles/render?type=process_cpu:cpu:nanoseconds:cpu:nanoseconds&service=api",
 		"/api/v1/profiles/top?type=process_cpu:cpu:nanoseconds:cpu:nanoseconds&service=api",
+		"/api/v1/profiles/types",
+		"/api/v1/profiles/labels",
 	} {
 		answered := make(chan string, 1)
 		go func() {

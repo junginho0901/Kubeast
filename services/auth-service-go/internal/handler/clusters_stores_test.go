@@ -49,6 +49,7 @@ func TestCheckStoreRefusals(t *testing.T) {
 		{"metrics Service + tenant", cluster.Store{Signal: cluster.SignalMetrics, Name: "m", Kind: "prometheus", Service: "monitoring/thanos-query:9090", Tenant: "team-a"}, storeNeeds{}, "tenant: a metrics store named as a Service"},
 		{"metrics service with a header", cluster.Store{Signal: cluster.SignalMetrics, Name: "m", Kind: "prometheus", Service: "monitoring/prom:9090"}, storeNeeds{hasAuth: true}, "sends no Authorization header"},
 		{"profiles kind", cluster.Store{Signal: cluster.SignalProfiles, Name: "p", Kind: "tempo", URL: "https://p.example"}, storeNeeds{}, "kind: one of pyroscope"},
+		{"parca is not registered yet", cluster.Store{Signal: cluster.SignalProfiles, Name: "p", Kind: cluster.StoreKindParca, URL: "https://p.example", ClusterValue: "c"}, storeNeeds{}, "kind: one of pyroscope"},
 		{"profiles without a cluster value", cluster.Store{Signal: cluster.SignalProfiles, Name: "p", Kind: "pyroscope", URL: "https://p.example"}, storeNeeds{}, "cluster_value: required for a profile store"},
 		{"profiles by a Service", cluster.Store{Signal: cluster.SignalProfiles, Name: "p", Kind: "pyroscope", Service: "mon/pyroscope:4040", ClusterValue: "c"}, storeNeeds{}, "service: a profile store is read by its URL"},
 		{"signal", with(func(s *cluster.Store) { s.Signal = "events" }), storeNeeds{}, "signal"},
