@@ -164,7 +164,7 @@ describe('the service context of a window', () => {
     }
     const html = draw()
     expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; [run](https://evil.test) a@b.test')
-    expect(html).not.toMatch(/<img|<script|<b>|href=/)
+    expect(html).not.toMatch(/<img|<script|<b>|href=/i)
   })
 
   it.each(['javascript:alert(1)', 'data:text/html,x', '/admin', 'file:///etc/passwd'])('makes no link of a runbook %s', (value) => {
