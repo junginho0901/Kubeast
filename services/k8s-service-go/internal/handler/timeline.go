@@ -53,12 +53,30 @@ func (h *Handler) serveNamespaceTimeline(w http.ResponseWriter, r *http.Request,
 		h.handleError(w, err)
 		return
 	}
-	if queryParamBool(r, "with_ended", false) {
+	withEnded := queryParamBool(r, "with_ended", false)
+	if withEnded {
 		h.svc.MarkTimelineEnded(ctx, result, time.Now())
 	}
 
-	h.svc.Cache().Set(ctx, cacheKey, result, 30*time.Second)
+	if keep := timelineKeepFor(result, withEnded, time.Now()); keep > 0 {
+		h.svc.Cache().Set(ctx, cacheKey, result, keep)
+	}
 	response.JSON(w, http.StatusOK, result)
+}
+
+// timelineKeepFor is how long a person's timeline answer is kept (0: not at all): 30 s with no kept read in it
+// (FreshUntil zero). An answer of kept reads alone is made from their rows each time, which checks the person again; one
+// that costs reads of its own to make again (ended marks, a read that is not kept) is kept, and no longer than the kept
+// reads answer.
+func timelineKeepFor(result *k8s.TimelineResult, withEnded bool, now time.Time) time.Duration {
+	keep := 30 * time.Second
+	switch {
+	case result.FreshUntil.IsZero():
+		return keep
+	case !withEnded && !result.ReadAnew:
+		return 0
+	}
+	return max(0, min(keep, result.FreshUntil.Sub(now)))
 }
 
 // sharedTimeline is the timeline through sharedForAll. One with a list it could not read is not whole.

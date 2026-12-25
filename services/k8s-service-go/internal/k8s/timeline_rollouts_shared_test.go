@@ -631,9 +631,10 @@ func cacheReads(api *rolloutCluster) map[string]int {
 	return out
 }
 
-// Forty different people opening the Timeline of every namespace at one moment have each rollout kind of the cluster
-// read twice as kubeast:cache (the first one's read and one for everyone who came during it) and never as themselves,
-// and each gets what its own reads give. One who leaves while it waits gets its own error at once.
+// Forty different people opening the Timeline of every namespace at one moment have a rollout kind of more than one page
+// read once as kubeast:cache (kept for everyone who came during it), one of a single page twice (the first one's read and
+// one for those who came during it), and none as themselves, and each gets what its own reads give. One who leaves while
+// it waits gets its own error at once.
 func TestACrowdOpeningTheTimelineReadsTheRolloutsOnceForEveryoneWhoMayListThem(t *testing.T) {
 	r := rand.New(rand.NewPCG(7, 11))
 	api := randomRollouts(r, time.Now().Truncate(time.Second), 20*time.Hour)
@@ -654,7 +655,7 @@ func TestACrowdOpeningTheTimelineReadsTheRolloutsOnceForEveryoneWhoMayListThem(t
 	// the first caller's read of each kind is held at its first page; every other caller waits for the read after it
 	b := s.defaultBundle.Load()
 	waiting := func() []int {
-		return []int{b.deploymentWindows.Waiting(""), b.replicaSetWindows.Waiting(""), b.revisionWindows.Waiting("")}
+		return []int{b.keptDeployments.reads.Waiting(""), b.keptReplicaSets.reads.Waiting(""), b.keptRevisions.reads.Waiting("")}
 	}
 	if !eventually(t, 10*time.Second, func() bool { w := waiting(); return w[0] == n-1 && w[1] == n-1 && w[2] == n-1 }) {
 		w := waiting()
@@ -665,6 +666,7 @@ func TestACrowdOpeningTheTimelineReadsTheRolloutsOnceForEveryoneWhoMayListThem(t
 	// one of them asking again, its reviews answered already, so the only wait is the reads'
 	ctx, cancel := context.WithTimeout(wideCaller("u00@example.com"), 100*time.Millisecond)
 	defer cancel()
+	ctx, _ = withReadAge(ctx) // as the Timeline asks: it waits with the crowd
 	start := time.Now()
 	_, err := s.getNamespaceRolloutHistory(ctx, "", time.Now().Add(-24*time.Hour))
 	if took := time.Since(start); err == nil || !strings.Contains(err.Error(), "not listed") || took > 2*time.Second {
@@ -675,9 +677,9 @@ func TestACrowdOpeningTheTimelineReadsTheRolloutsOnceForEveryoneWhoMayListThem(t
 
 	reads := cacheReads(api)
 	t.Logf("%d timelines at once: reads as kubeast:cache %v, %d pages as the callers, %d reviews", n, reads, api.pagesByCallers(), api.reviewsSeen())
-	for _, kind := range rolloutKinds {
-		if reads[kind] != 2 {
-			t.Errorf("%d reads of %s as kubeast:cache, want 2", reads[kind], kind)
+	for kind, want := range map[string]int{"deployments": 2, "replicasets": 1, "controllerrevisions": 1} {
+		if reads[kind] != want {
+			t.Errorf("%d reads of %s as kubeast:cache, want %d", reads[kind], kind, want)
 		}
 	}
 	if api.pagesByCallers() != 0 {

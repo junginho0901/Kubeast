@@ -4,6 +4,9 @@
 import { client } from './client'
 import type { ResourceGraphOptions, ResourceGraphResponse, TimelineResult, TopologyGraph } from './types'
 
+// The first read of a large cluster's timeline takes longer than the client's 10 s; 60 s is what the gateway waits.
+export const TIMELINE_TIMEOUT_MS = 60_000
+
 export const topologyApi = {
   // Topology (graph)
   getNamespaceTopology: async (namespace: string): Promise<TopologyGraph> => {
@@ -22,6 +25,7 @@ export const topologyApi = {
   getClusterTimeline: async (hours: number = 24, limit: number = 500, type?: string, shared?: boolean): Promise<TimelineResult> => {
     const { data } = await client.get('/cluster/timeline', {
       params: { hours, limit, type, shared },
+      timeout: TIMELINE_TIMEOUT_MS,
     })
     return data
   },
@@ -29,6 +33,7 @@ export const topologyApi = {
   getNamespaceTimeline: async (namespace: string, hours: number = 24, limit: number = 500, type?: string, shared?: boolean): Promise<TimelineResult> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/timeline`, {
       params: { hours, limit, type, shared },
+      timeout: TIMELINE_TIMEOUT_MS,
     })
     return data
   },
@@ -36,6 +41,7 @@ export const topologyApi = {
   getResourceTimeline: async (namespace: string, kind: string, name: string, hours: number = 24, limit: number = 500): Promise<TimelineResult> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/timeline/${kind}/${name}`, {
       params: { hours, limit },
+      timeout: TIMELINE_TIMEOUT_MS,
     })
     return data
   },

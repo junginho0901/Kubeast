@@ -27,10 +27,11 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useAdaptiveRowsPerPage } from '@/hooks/useAdaptiveRowsPerPage'
 import { usePagedItems } from '@/hooks/usePagedItems'
 import { usePageSize } from '@/utils/pageSize'
-import { absoluteTitle, formatAge, formatDate } from '@/utils/time'
+import { absoluteTitle, formatAge, formatDate, formatTime } from '@/utils/time'
 import { rolloutsCount } from './timelineCards'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import RevisionDiffPanel from '@/components/resource-detail/workload-info/RevisionDiffPanel'
+import { retryUnlessTimedOut } from '@/services/queryDefaults'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
@@ -80,6 +81,8 @@ export default function Timeline() {
     queryKey: ['timeline', allNamespaces ? '*' : namespace, hours, eventFilter],
     queryFn: () => (allNamespaces ? api.getClusterTimeline(hours, 500, eventType) : api.getNamespaceTimeline(namespace, hours, 500, eventType)),
     staleTime: 15000,
+    // past the limit the Refresh button asks again
+    retry: retryUnlessTimedOut(1),
   })
 
   // a refused read leaves the screen only its refusal: none of the numbers held from before
@@ -142,6 +145,7 @@ export default function Timeline() {
           total_events: totalEvents, total_rollouts: totalRollouts, warnings,
           listed_events: timeline.events?.length ?? 0, events_matching: timeline.summary.events_matching,
           rollouts_error: timeline.summary.rollouts_error,
+          read_at: timeline.summary.read_at,
         },
         // the page of the list on screen; recent_items stays the newest of the whole window, whichever page is open
         shown: { page, total_pages: totalPages, from: total === 0 ? 0 : (page - 1) * rowsPerPage + 1, to: Math.min(page * rowsPerPage, total), of: total },
@@ -272,6 +276,11 @@ export default function Timeline() {
                 type: eventFilter,
                 defaultValue: 'The newest {{shown}} of the {{total}} {{type}} events in this range are listed.',
               })}
+        </p>
+      )}
+      {held?.summary.read_at && (
+        <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-read-at" title={absoluteTitle(held.summary.read_at)}>
+          {t('timeline.readAt', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A list this large is read once in 30 seconds.' })}
         </p>
       )}
       {held?.summary.rollouts_error && (

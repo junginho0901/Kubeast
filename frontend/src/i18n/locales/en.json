@@ -4405,7 +4405,8 @@
     "listCount": "{{rows}} items ({{events}} events · {{rollouts}} rollouts)",
     "eventsCapped": "The newest {{shown}} of the {{total}} events in this range are listed.",
     "eventsCappedType": "The newest {{shown}} of the {{total}} {{type}} events in this range are listed.",
-    "rolloutsError": "The rollouts could not be read, so none are listed."
+    "rolloutsError": "The rollouts could not be read, so none are listed.",
+    "readAt": "Read at {{time}}. A list this large is read once in 30 seconds."
   },
   "adminOrg": {
     "title": "Teams",

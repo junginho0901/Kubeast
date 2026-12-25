@@ -13,6 +13,16 @@ import { isForbiddenError, type Member } from '@/services/api'
 export const retryUnlessRefused = (times: number) => (failureCount: number, error: unknown): boolean =>
   failureCount < times && !isForbiddenError(error)
 
+/**
+ * retryUnlessRefused, and a read that ran out of time (the client's limit or the gateway's 504) not tried again: the
+ * same read would take as long, and the cluster would be listed again for it.
+ */
+export const retryUnlessTimedOut = (times: number) => (failureCount: number, error: unknown): boolean => {
+  const failed = error as { code?: string; response?: { status?: number } } | null
+  if (failed?.code === 'ECONNABORTED' || failed?.response?.status === 504) return false
+  return retryUnlessRefused(times)(failureCount, error)
+}
+
 type FailedRead = { response?: { status?: number; headers?: Record<string, unknown> & { get?: (name: string) => unknown } } } | null
 
 /** The wait a failed answer's Retry-After asks for (RFC 9110 10.2.3: seconds or a date), in ms; null without one. */

@@ -188,10 +188,12 @@ func since[T any](items []T, created func(*T) time.Time, cutoff time.Time) []T {
 // (rolloutWindow), else read as the caller.
 func (s *Service) rolloutDeployments(ctx context.Context, namespace string) (map[string]bool, error) {
 	b := s.bundleForCtx(ctx)
-	keys, shared, err := rolloutWindow(ctx, s, b, b.deploymentWindowsOf(), "deployments", namespace, readRolloutDeployments)
+	reads, kept := b.deploymentWindowsOf()
+	keys, shared, err := rolloutWindow(ctx, s, b, reads, kept, deploymentKeysBytes, "deployments", namespace, readRolloutDeployments)
 	if err != nil || shared {
 		return keys, err
 	}
+	readAgeOf(ctx).readAnew()
 	return readRolloutDeployments(ctx, s.clientsetCtx(ctx), namespace)
 }
 
@@ -199,7 +201,8 @@ func (s *Service) rolloutDeployments(ctx context.Context, namespace string) (map
 // them there (rolloutWindow), else read as the caller.
 func (s *Service) rolloutReplicaSets(ctx context.Context, namespace string, cutoff time.Time) ([]rolloutRS, error) {
 	b := s.bundleForCtx(ctx)
-	all, shared, err := rolloutWindow(ctx, s, b, b.replicaSetWindowsOf(), "replicasets", namespace,
+	reads, kept := b.replicaSetWindowsOf()
+	all, shared, err := rolloutWindow(ctx, s, b, reads, kept, replicaSetBytes, "replicasets", namespace,
 		func(ctx context.Context, client kubernetes.Interface, namespace string) ([]rolloutRS, error) {
 			return readRolloutReplicaSets(ctx, client, namespace, time.Time{})
 		})
@@ -209,6 +212,7 @@ func (s *Service) rolloutReplicaSets(ctx context.Context, namespace string, cuto
 	if shared {
 		return since(all, func(rs *rolloutRS) time.Time { return rs.created.Time }, cutoff), nil
 	}
+	readAgeOf(ctx).readAnew()
 	return readRolloutReplicaSets(ctx, s.clientsetCtx(ctx), namespace, cutoff)
 }
 
@@ -216,7 +220,8 @@ func (s *Service) rolloutReplicaSets(ctx context.Context, namespace string, cuto
 // there (rolloutWindow), else read as the caller.
 func (s *Service) rolloutRevisions(ctx context.Context, namespace string, cutoff time.Time) ([]rolloutCR, error) {
 	b := s.bundleForCtx(ctx)
-	all, shared, err := rolloutWindow(ctx, s, b, b.revisionWindowsOf(), "controllerrevisions", namespace,
+	reads, kept := b.revisionWindowsOf()
+	all, shared, err := rolloutWindow(ctx, s, b, reads, kept, revisionBytes, "controllerrevisions", namespace,
 		func(ctx context.Context, client kubernetes.Interface, namespace string) ([]rolloutCR, error) {
 			return readRolloutRevisions(ctx, client, namespace, time.Time{})
 		})
@@ -226,36 +231,38 @@ func (s *Service) rolloutRevisions(ctx context.Context, namespace string, cutoff
 	if shared {
 		return since(all, func(cr *rolloutCR) time.Time { return cr.created.Time }, cutoff), nil
 	}
+	readAgeOf(ctx).readAnew()
 	return readRolloutRevisions(ctx, s.clientsetCtx(ctx), namespace, cutoff)
 }
 
-func (b *clientBundle) deploymentWindowsOf() *flight.Group[map[string]bool] {
+func (b *clientBundle) deploymentWindowsOf() (*flight.Group[map[string]bool], *keptWindows[map[string]bool]) {
 	if b == nil {
-		return nil
+		return nil, nil
 	}
-	return &b.deploymentWindows
+	return &b.deploymentWindows, &b.keptDeployments
 }
 
-func (b *clientBundle) replicaSetWindowsOf() *flight.Group[[]rolloutRS] {
+func (b *clientBundle) replicaSetWindowsOf() (*flight.Group[[]rolloutRS], *keptWindows[[]rolloutRS]) {
 	if b == nil {
-		return nil
+		return nil, nil
 	}
-	return &b.replicaSetWindows
+	return &b.replicaSetWindows, &b.keptReplicaSets
 }
 
-func (b *clientBundle) revisionWindowsOf() *flight.Group[[]rolloutCR] {
+func (b *clientBundle) revisionWindowsOf() (*flight.Group[[]rolloutCR], *keptWindows[[]rolloutCR]) {
 	if b == nil {
-		return nil
+		return nil, nil
 	}
-	return &b.revisionWindows
+	return &b.revisionWindows, &b.keptRevisions
 }
 
 // rolloutWindow is resource (an apps kind the Timeline's rollouts read) of namespace read once as kubeast:cache for
 // everyone asking at that moment whose identity may list it there (SelfSubjectAccessReview through mayListGroup, 60 s):
 // what that identity's own list gives. The run that answers a caller started after it asked (reads). shared false says
 // to read as the caller: no cache identity, a caller limited to namespaces asking for all of them, a review that
-// refuses or fails, or kubeast:cache refused resource there within the last minute.
-func rolloutWindow[T any](ctx context.Context, s *Service, b *clientBundle, reads *flight.Group[T], resource, namespace string,
+// refuses or fails, or kubeast:cache refused resource there within the last minute. The Timeline's may be answered by a
+// read of the last while (kept).
+func rolloutWindow[T any](ctx context.Context, s *Service, b *clientBundle, reads *flight.Group[T], kept *keptWindows[T], size func(T) int64, resource, namespace string,
 	read func(ctx context.Context, client kubernetes.Interface, namespace string) (T, error)) (T, bool, error) {
 	var none T
 	if b == nil || b.cacheClient == nil || (namespace == "" && len(scopeFromCtx(ctx)) > 0) || rolloutsRefusedTo(b, resource, namespace) {
@@ -265,13 +272,21 @@ func rolloutWindow[T any](ctx context.Context, s *Service, b *clientBundle, read
 	if may, err := s.mayListGroup(ctx, b, "apps", resource, namespace); err != nil || !may {
 		return none, false, nil
 	}
-	w, _, err := reads.Do(ctx, namespace, func(ctx context.Context) (T, error) {
-		// none of the caller's values but the record of its calls: kubeast:cache's own identity
-		plain, cancel := context.WithCancel(carryClusterCalls(context.Background(), ctx))
-		defer context.AfterFunc(ctx, cancel)()
-		defer cancel()
-		return read(plain, b.cacheClient, namespace)
-	})
+	var w T
+	var err error
+	if readAgeOf(ctx) != nil {
+		w, err = kept.do(ctx, namespace, size, func(ctx context.Context) (T, error) {
+			return read(ctx, b.cacheClient, namespace)
+		})
+	} else {
+		w, _, err = reads.Do(ctx, namespace, func(ctx context.Context) (T, error) {
+			// none of the caller's values but the record of its calls: kubeast:cache's own identity
+			plain, cancel := context.WithCancel(carryClusterCalls(context.Background(), ctx))
+			defer context.AfterFunc(ctx, cancel)()
+			defer cancel()
+			return read(plain, b.cacheClient, namespace)
+		})
+	}
 	if apierrors.IsForbidden(err) {
 		b.rolloutsRefused.Store(resource+"\x00"+namespace, time.Now().Add(accessCheckTTL()))
 		return none, false, nil

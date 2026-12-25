@@ -122,6 +122,8 @@ export interface TimelineResult {
     time_range: { start: string; end: string }
     /** the rollout lists could not be read: why (the rollouts are then none, not zero) */
     rollouts_error?: string
+    /** when the earliest kept read in the answer started; only with a read of more than one page */
+    read_at?: string
   }
 }
 

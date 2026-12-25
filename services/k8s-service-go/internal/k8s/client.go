@@ -102,6 +102,12 @@ type clientBundle struct {
 	replicaSetWindows flight.Group[[]rolloutRS]
 	revisionWindows   flight.Group[[]rolloutCR]
 	rolloutsRefused   sync.Map
+	// keptEvents, keptDeployments, keptReplicaSets and keptRevisions are the same reads for the Timeline, those of more
+	// than one page kept for a while (timeline_kept.go)
+	keptEvents      keptWindows[*eventWindow]
+	keptDeployments keptWindows[map[string]bool]
+	keptReplicaSets keptWindows[[]rolloutRS]
+	keptRevisions   keptWindows[[]rolloutCR]
 	// metricsServed is this cluster's answer to whether it serves metrics.k8s.io and when it was taken; metricsServedRead
 	// is one read of it for everyone asking (metrics.go)
 	metricsServed     atomic.Pointer[metricsVerdict]
