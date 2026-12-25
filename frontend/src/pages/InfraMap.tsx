@@ -52,9 +52,18 @@ export default function InfraMap() {
   const selectedId = params.get('selected') ?? ''
   const selected = useMemo(() => (model ? findSelected(model, selectedId) : null), [model, selectedId])
   const related = useMemo(() => (model && selected ? relatedTo(model, selected) : null), [model, selected])
-  const lines = useMemo(() => (model ? linesOf(model, related, shown) : { lines: [], podLinesLeft: 0 }), [model, related, shown])
+  const lines = useMemo(() => (model ? linesOf(model, related, shown) : { lines: [], podLinesLeft: 0, entryLinesLeft: 0 }), [model, related, shown])
   const colorMode = useColorMode()
-  const palette = useMemo(() => (draws ? pagePalette(baseColorMode(colorMode) !== 'light') : null), [draws, colorMode])
+  // a colour that cannot be read takes the drawing away, not the list
+  const palette = useMemo(() => {
+    if (!draws) return null
+    try {
+      return pagePalette(baseColorMode(colorMode) !== 'light')
+    } catch (e) {
+      console.error(e)
+      return null
+    }
+  }, [draws, colorMode])
 
   const select = useCallback(
     (found: Found | null) => {
@@ -136,7 +145,9 @@ export default function InfraMap() {
       ) : !map ? (
         <LoadingSection />
       ) : map.over.length > 0 || !model || !layout ? (
-        <Callout tone="warning" title={t('infraMap.tooMany', { defaultValue: 'Too many to draw. Choose a namespace, or use Cluster View.' })} action={openClusterView} data-testid="infra-map-over">
+        <Callout tone="warning" title={namespace
+          ? t('infraMap.tooManyInNamespace', { defaultValue: 'Too many to draw in this namespace. Use Cluster View.' })
+          : t('infraMap.tooMany', { defaultValue: 'Too many to draw. Choose a namespace, or use Cluster View.' })} action={openClusterView} data-testid="infra-map-over">
           {map.over.map((o) => (
             <p key={o.what}>{t('infraMap.over', { defaultValue: '{{what}}: {{count}} (the map draws up to {{limit}})', what: OVER[o.what], count: o.count, limit: o.limit })}</p>
           ))}
@@ -154,6 +165,7 @@ export default function InfraMap() {
               action={<ActionButton size="small" onClick={() => setAnyway(true)}>Open 3D anyway</ActionButton>}
             />
           )}
+          {draws && !palette && <Callout tone="warning" title={t('infraMap.noColours', { defaultValue: 'The page colours could not be read, so the map is not drawn.' })} />}
           {lost && (
             <Callout
               tone="warning"
@@ -164,7 +176,7 @@ export default function InfraMap() {
             />
           )}
           <div className="flex min-w-0 flex-col gap-3 min-[820px]:flex-row">
-            {draws && !lost && (
+            {draws && !lost && palette && (
               <InfraMapCanvas
                 key={`${canvasKey}-${anyway}`}
                 data={{ model, layout, palette, related, lines: lines.lines, shown }}
@@ -184,6 +196,7 @@ export default function InfraMap() {
               shown={shown}
               onShown={setShown}
               podLinesLeft={lines.podLinesLeft}
+              entryLinesLeft={lines.entryLinesLeft}
             />
           </div>
         </>

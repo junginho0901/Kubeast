@@ -48,7 +48,8 @@ export function useInfraMap(namespace: string, clusterWide: boolean) {
     const fresh = await pods.refetch({ throwOnError: true })
     if (!fresh.data || fresh.data.over) return
     await refreshAll([nodes, services, ingresses, routes].map((q) => q.refetch({ throwOnError: true })))
-  })
+    // selecting writes ?selected=, which reads nothing again: the failure and the time it was read at stay
+  }, ['selected'])
 
   const layers = { nodes: layerRead(nodes), services: layerRead(services), ingresses: layerRead(ingresses), routes: layerRead(routes) }
   const off = { items: [] }

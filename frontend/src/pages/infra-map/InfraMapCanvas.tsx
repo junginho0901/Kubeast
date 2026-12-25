@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import type { ViewName } from './camera'
-import { placeLabels, type Label } from './labels'
+import { labelsOf, placeLabels, type Label } from './labels'
 import { createScene, type MapScene, type SceneData } from './scene'
 import type { Found } from './view'
 
@@ -25,39 +25,6 @@ const TONE: Record<Label['tone'], string> = {
   error: 'bg-bg-layer-default text-fg-neutral border-stroke-critical-solid',
 }
 
-function labelsOf(scene: MapScene, data: SceneData, names: { entries: string; services: string; nodes: string; unscheduled: string; noZone: string }, selected: Found | null, hover: Found | null): Label[] {
-  const out: Label[] = []
-  const add = (key: string, text: string, p: [number, number, number], priority: number, tone: Label['tone']) => {
-    const at = scene.project(p)
-    if (at) out.push({ key, text, x: at.x, y: at.y, priority, tone })
-  }
-  const { model, layout, shown } = data
-  const is = (found: Found | null, kind: Found['kind'], i: number) => found?.kind === kind && found.index === i
-  for (const kind of ['nodes', 'pods', 'services', 'entries'] as const) {
-    if ((kind === 'services' && !shown.services) || (kind === 'entries' && !shown.entries)) continue
-    model[kind].forEach((object, i) => {
-      const box = layout[kind][i]
-      if (!box) return
-      const problem = object.state === 'error' || object.state === 'warn'
-      const priority = is(hover, kind, i) ? 0 : is(selected, kind, i) ? 1 : problem ? 2 : kind === 'entries' ? 4 : kind === 'services' ? 5 : 6
-      // a healthy pod has a name only under the pointer or selected
-      if (kind === 'pods' && priority > 2) return
-      add(object.id, object.name, [box.p[0], box.p[1] + box.s[1] / 2, box.p[2]], priority, object.state === 'error' ? 'error' : object.state === 'warn' ? 'warn' : 'plain')
-    })
-  }
-  for (const plate of layout.plates) {
-    if ((plate.kind === 'namespace' && !shown.services) || (plate.kind === 'entries' && !shown.entries)) continue
-    if (plate.kind === 'entries') continue
-    const text = plate.kind === 'unscheduled' ? (layout.unscheduledHidden ? `${names.unscheduled} (+${layout.unscheduledHidden})` : names.unscheduled) : plate.name || names.noZone
-    add(`plate:${plate.kind}:${plate.name}`, text, [plate.x, plate.y, plate.z + plate.d / 2], 3, 'layer')
-  }
-  const side = (key: string, text: string, y: number) => add(key, text, [-layout.width / 2 - 2, y, 0], 1.5, 'layer')
-  if (shown.entries && layout.entries.length) side('layer:entries', names.entries, layout.entries[0].p[1])
-  if (shown.services && layout.services.length) side('layer:services', names.services, layout.services[0].p[1])
-  if (layout.nodes.length || layout.pods.length) side('layer:nodes', names.nodes, 1)
-  return out
-}
-
 export default function InfraMapCanvas({ data, selected, label, strict, onSelect, onUnavailable, onLost }: Props) {
   const { t } = useTranslation()
   const box = useRef<HTMLDivElement>(null)
@@ -71,11 +38,12 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
   const [view, setView] = useState<ViewName>('3d')
 
   const names = {
-    entries: 'Ingresses',
+    entries: 'Ingresses, HTTPRoutes',
     services: 'Services',
     nodes: 'Nodes, Pods',
     unscheduled: 'Not scheduled',
     noZone: t('infraMap.noZone', { defaultValue: 'No zone' }),
+    nodeNotRead: t('infraMap.nodeNotRead', { defaultValue: 'status not read' }),
   }
   // what the frame callback reads is the newest of each, not what the scene was made with
   const latest = useRef({ data, names, selected })
@@ -85,7 +53,8 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     const el = box.current
     const { data, names, selected } = latest.current
     if (!scene.current || !el || !data.palette) return
-    setLabels(placeLabels(labelsOf(scene.current, data as SceneData, names, selected, hover.current), { width: el.clientWidth, height: el.clientHeight }))
+    const made = scene.current
+    setLabels(placeLabels(labelsOf((p) => made.project(p), data, names, selected, hover.current), { width: el.clientWidth, height: el.clientHeight }))
   }, [])
 
   const events = useRef({ onUnavailable, onLost })
@@ -197,6 +166,10 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
           onPointerMove={move}
           onPointerUp={up}
           onPointerCancel={up}
+          onPointerLeave={() => {
+            hover.current = null
+            relabel()
+          }}
           onKeyDown={keys}
         />
         <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -207,6 +180,9 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
           ))}
         </div>
       </div>
+      <p className="text-center text-xs text-fg-neutral-muted" data-testid="infra-map-legend">
+        {t('infraMap.legend', { defaultValue: '✕ Error (circle) · ▲ Warning (triangle) · other colours tell namespaces apart · Drag or arrows turn, Shift+drag moves, wheel or + − zooms, Esc deselects' })}
+      </p>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <SegmentedControl
           value={view}

@@ -72,18 +72,21 @@ export interface Lines {
   lines: Line[]
   /** pod lines of the selection that are not drawn */
   podLinesLeft: number
+  /** Ingress and HTTPRoute lines that are not drawn */
+  entryLinesLeft: number
 }
 
 export function linesOf(model: InfraMapModel, related: Related | null, shown: { services: boolean; entries: boolean }): Lines {
   const lines: Line[] = []
   let podLinesLeft = 0
+  let entryLinesLeft = 0
   if (shown.services && shown.entries) {
     let count = 0
-    for (let e = 0; e < model.entries.length && count < MAX_ENTRY_LINES; e++) {
+    for (let e = 0; e < model.entries.length; e++) {
       for (const s of model.entries[e].services) {
         if (related && !(related.entries.has(e) && related.services.has(s))) continue
-        if (count++ >= MAX_ENTRY_LINES) break
-        lines.push({ from: { kind: 'entries', index: e }, to: { kind: 'services', index: s } })
+        if (count++ >= MAX_ENTRY_LINES) entryLinesLeft++
+        else lines.push({ from: { kind: 'entries', index: e }, to: { kind: 'services', index: s } })
       }
     }
   }
@@ -98,5 +101,5 @@ export function linesOf(model: InfraMapModel, related: Related | null, shown: { 
       }
     }
   }
-  return { lines, podLinesLeft }
+  return { lines, podLinesLeft, entryLinesLeft }
 }

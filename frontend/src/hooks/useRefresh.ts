@@ -61,13 +61,22 @@ export async function refreshAll(reads: Promise<unknown>[]): Promise<void> {
 // with { throwOnError: true }), turns the spinner for at least REFRESH_SPIN_MS, and keeps why the last read failed
 // and when, until a read succeeds or the address changes (another namespace, cluster or page: the failure was not
 // about what that shows). RefreshFailure says it under the header.
-export function useRefresh(read: () => Promise<unknown>): { refresh: () => Promise<void>; refreshing: boolean; failure: RefreshFailed | null } {
+/** The page a failure is about: its address without the parameters in `keeps`, which change nothing that was read. */
+export function addressRead(pathname: string, search: string, keeps: string[] = []): string {
+  if (!keeps.length) return pathname + search
+  const params = new URLSearchParams(search)
+  for (const name of keeps) params.delete(name)
+  return `${pathname}?${params}`
+}
+
+export function useRefresh(read: () => Promise<unknown>, keeps?: string[]): { refresh: () => Promise<void>; refreshing: boolean; failure: RefreshFailed | null } {
   const [refreshing, setRefreshing] = useState(false)
   const [failure, setFailure] = useState<RefreshFailed | null>(null)
   const { pathname, search } = useLocation()
-  const [shownAt, setShownAt] = useState(pathname + search)
-  if (shownAt !== pathname + search) {
-    setShownAt(pathname + search)
+  const address = addressRead(pathname, search, keeps)
+  const [shownAt, setShownAt] = useState(address)
+  if (shownAt !== address) {
+    setShownAt(address)
     if (failure) setFailure(null)
   }
   const running = useRef(false)

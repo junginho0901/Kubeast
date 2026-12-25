@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 
+// the address the screen calls
+import { POD_MAP_PATH } from '../../frontend/src/services/api/podMapPath'
+
 // Infra Map's list says what the API says: the nodes listed, and the pods of each namespace.
 
 const INFRA_MAP = { path: '/infra-map', cluster: 'self' }
@@ -13,7 +16,7 @@ test('Infra Map counts the nodes and the pods of each namespace as the API does'
 
   const nodes = (await api('/api/v1/cluster/nodes')) as unknown[]
   await expect(page.getByText(`Nodes (${nodes.length})`)).toBeVisible()
-  const map = (await api('/api/v1/pods/map')) as { namespaces: string[]; pods: [string, number][] }
+  const map = (await api(`/api/v1${POD_MAP_PATH}`)) as { namespaces: string[]; pods: [string, number][] }
   for (const [i, namespace] of map.namespaces.entries()) {
     const count = map.pods.filter((p) => p[1] === i).length
     await expect(list.getByRole('listitem').filter({ has: page.getByRole('button', { name: namespace, exact: true }) })).toContainText(new RegExp(`\\b${count} pods?\\b`))

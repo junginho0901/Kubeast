@@ -56,7 +56,9 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
   const geometries = {
     box: new THREE.BoxGeometry(1, 1, 1),
     round: new RoundedBoxGeometry(1, 1, 1, 2, 0.12),
+    // an error is a circle and a warning a triangle, so that they differ without their colours
     ring: new THREE.RingGeometry(0.62, 0.74, 32).rotateX(-Math.PI / 2),
+    triangle: new THREE.RingGeometry(0.68, 0.9, 3, 1, Math.PI / 2).rotateX(-Math.PI / 2),
     tube: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true),
   }
   const solid = new THREE.MeshLambertMaterial()
@@ -133,6 +135,7 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
     const lit = (kind: Kind, i: number, c: Rgb): Rgb => (related && !related[kind].has(i) ? mix(c, palette.bg, dimBlend) : c)
 
     const problems: Array<{ p: Vec3; r: number }> = []
+    const warnings: Array<{ p: Vec3; r: number }> = []
     for (const kind of KINDS) {
       if ((kind === 'services' && !shown.services) || (kind === 'entries' && !shown.entries)) continue
       const boxes: Array<MapBox | null> = data.layout[kind]
@@ -143,8 +146,10 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
         place(o, box)
         const object = model[kind][i]
         const state = object.state
-        if (state === 'error' && kind !== 'entries') problems.push({ p: [box.p[0], box.p[1] + box.s[1] / 2 + 0.06, box.p[2]], r: Math.max(box.s[0], 0.8) })
-        return lit(kind, i, kind === 'nodes' ? (state === 'ok' ? palette.node : stateColour(state, null)) : stateColour(state, (object as { namespace: string }).namespace))
+        if (state === 'error' || state === 'warn') (state === 'error' ? problems : warnings).push({ p: [box.p[0], box.p[1] + box.s[1] / 2 + 0.06, box.p[2]], r: Math.max(box.s[0], 0.8) })
+        // a node that was not read is paler than one that is Ready
+        if (kind === 'nodes') return lit(kind, i, state === 'ok' ? palette.node : state === 'unknown' ? mix(palette.node, palette.bg, 0.65) : stateColour(state, null))
+        return lit(kind, i, stateColour(state, (object as { namespace: string }).namespace))
       })
       picks.push({ mesh, kind, ids })
     }
@@ -190,6 +195,11 @@ export function createScene(canvas: HTMLCanvasElement, options: { strict: boolea
       return palette.error
     }
     instances(geometries.ring, flat, problems.length, ring)
+    instances(geometries.triangle, flat, warnings.length, (i, o) => {
+      o.position.set(...warnings[i].p)
+      o.scale.set(warnings[i].r, 1, warnings[i].r)
+      return palette.warn
+    })
     if (problems.length && !options.still) ripples = { mesh: instances(geometries.ring, ripple, problems.length, ring), at: problems }
 
     if (refit) fit()

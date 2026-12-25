@@ -1,5 +1,7 @@
-// The map as a list: what is selected, what has a problem, the namespaces, the nodes, and which layers are drawn.
+// The map as a list: what is selected, what has a problem, the namespaces, every Ingress, HTTPRoute, Service and node,
+// and which layers are drawn.
 // It is what the keyboard and a screen reader read; the canvas adds nothing to it.
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Accordion } from '@/components/ui/Accordion'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -9,12 +11,28 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { namespaceSeries, type InfraMapModel, type MapState } from './model'
 import { relatedTo, type Found, type Kind } from './view'
 
-const MOST_PROBLEMS = 100
-const MOST_RELATED = 30
+/** rows a list shows before "Show more", and how many more each press adds */
+const ROWS = 100
+const RELATED_ROWS = 30
 const KIND_OF: Record<Exclude<Kind, 'entries'>, string> = { pods: 'Pod', nodes: 'Node', services: 'Service' }
 const TONE: Record<MapState, string> = { ok: 'text-fg-neutral-muted', unknown: 'text-fg-neutral-muted', warn: 'text-fg-warning', error: 'text-fg-critical' }
 
 const kindName = (model: InfraMapModel, f: Found) => (f.kind === 'entries' ? model.entries[f.index].kind : KIND_OF[f.kind])
+
+function Rows({ rows, step, row }: { rows: Found[]; step: number; row: (f: Found) => React.ReactNode }) {
+  const { t } = useTranslation()
+  const [count, setCount] = useState(step)
+  return (
+    <>
+      <ul className="flex flex-col gap-1">{rows.slice(0, count).map(row)}</ul>
+      {rows.length > count && (
+        <LinkButton size="sm" onClick={() => setCount(count + step)}>
+          {t('infraMap.showMore', { defaultValue: 'Show more ({{count}} left)', count: rows.length - count })}
+        </LinkButton>
+      )}
+    </>
+  )
+}
 
 interface Props {
   model: InfraMapModel
@@ -24,9 +42,10 @@ interface Props {
   shown: { services: boolean; entries: boolean }
   onShown: (shown: { services: boolean; entries: boolean }) => void
   podLinesLeft: number
+  entryLinesLeft: number
 }
 
-export default function SidePanel({ model, selected, onSelect, onNamespace, shown, onShown, podLinesLeft }: Props) {
+export default function SidePanel({ model, selected, onSelect, onNamespace, shown, onShown, podLinesLeft, entryLinesLeft }: Props) {
   const { t } = useTranslation()
   const { open } = useResourceDetail()
 
@@ -42,7 +61,9 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
       const p = model.pods[f.index]
       return [p.reason, t('infraMap.restarts', { defaultValue: '{{count}} restarts', count: p.restarts }), p.node || 'Not scheduled'].join(' · ')
     }
-    if (f.kind === 'nodes') return [model.nodes[f.index].status, model.nodes[f.index].zone].filter(Boolean).join(' · ')
+    if (f.kind === 'nodes') return model.nodes[f.index].state === 'unknown'
+      ? t('infraMap.nodeNotRead', { defaultValue: 'status not read' })
+      : [model.nodes[f.index].status, model.nodes[f.index].zone].filter(Boolean).join(' · ')
     if (f.kind === 'services') {
       const why = model.services[f.index].why
       if (why === 'noPods') return t('infraMap.why.noPods', { defaultValue: 'No pod matches its selector' })
@@ -63,7 +84,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
     const o = model[f.kind][f.index]
     return (
       <li key={o.id} className="min-w-0">
-        <LinkButton tone="neutral" size="sm" className="max-w-full text-left break-all" onClick={() => onSelect(f)}>
+        <LinkButton tone="neutral" size="sm" className="max-w-full text-left break-all" aria-current={selected?.kind === f.kind && selected.index === f.index ? 'true' : undefined} onClick={() => onSelect(f)}>
           {kindName(model, f)} {'namespace' in o ? `${o.namespace}/` : ''}{o.name}
         </LinkButton>{' '}
         <span className={`text-xs ${TONE[o.state]}`}>{states[o.state]}</span>
@@ -92,10 +113,10 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
       for (const index of r[kind]) if (kind !== selected.kind || index !== selected.index) related.push({ kind, index })
     }
   }
-  const more = (n: number) => n > 0 && <p className="text-xs text-fg-neutral-muted">{t('infraMap.more', { defaultValue: 'and {{count}} more', count: n })}</p>
 
   return (
     <aside className="flex min-w-0 flex-col gap-4 min-[820px]:max-h-[calc(100vh-200px-var(--app-bar-h,0px))] min-[820px]:w-80 min-[820px]:overflow-y-auto" aria-label={t('infraMap.list', { defaultValue: 'Map as a list' })}>
+      <div aria-live="polite" className="empty:hidden">
       {selected && current && (
         <section className="rounded-r4 border border-stroke-neutral-muted bg-bg-layer-default p-3" data-testid="infra-map-selected">
           <h2 className="text-sm font-bold text-fg-neutral break-all">{kindName(model, selected)} {current.name}</h2>
@@ -117,15 +138,18 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
           {podLinesLeft > 0 && (
             <p className="mt-2 text-xs text-fg-neutral-muted">{t('infraMap.linesLeft', { defaultValue: '{{count}} pod lines are not drawn', count: podLinesLeft })}</p>
           )}
-          {related.length > 0 && <ul className="mt-2 flex flex-col gap-1">{related.slice(0, MOST_RELATED).map(row)}</ul>}
-          {more(related.length - MOST_RELATED)}
+          {related.length > 0 && (
+            <div className="mt-2">
+              <Rows key={`${selected.kind}/${selected.index}`} rows={related} step={RELATED_ROWS} row={row} />
+            </div>
+          )}
         </section>
       )}
+      </div>
       <section data-testid="infra-map-problems">
         <h2 className="mb-1 text-sm font-bold text-fg-neutral">{t('infraMap.problems', { defaultValue: 'Problems' })} ({problems.length})</h2>
         {problems.length === 0 && <p className="text-sm text-fg-neutral-muted">{t('infraMap.noProblems', { defaultValue: 'None in what was read' })}</p>}
-        <ul className="flex flex-col gap-1">{problems.slice(0, MOST_PROBLEMS).map(row)}</ul>
-        {more(problems.length - MOST_PROBLEMS)}
+        <Rows rows={problems} step={ROWS} row={row} />
       </section>
       <section data-testid="infra-map-namespaces">
         <h2 className="mb-1 text-sm font-bold text-fg-neutral">{t('infraMap.namespaces', { defaultValue: 'Namespaces' })}</h2>
@@ -139,15 +163,28 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
           ))}
         </ul>
       </section>
-      {model.nodes.length > 0 && (
-        <Accordion variant="inline" title={`${t('infraMap.nodes', { defaultValue: 'Nodes' })} (${model.nodes.length})`}>
-          <ul className="mt-1 flex flex-col gap-1">{model.nodes.map((_, index) => row({ kind: 'nodes', index }))}</ul>
-        </Accordion>
+      {(
+        [
+          ['entries', 'Ingresses, HTTPRoutes'],
+          ['services', 'Services'],
+          ['nodes', t('infraMap.nodes', { defaultValue: 'Nodes' })],
+        ] as const
+      ).map(([kind, title]) =>
+        model[kind].length === 0 ? null : (
+          <Accordion key={kind} variant="inline" title={`${title} (${model[kind].length})`} summaryProps={{ 'data-testid': `infra-map-list-${kind}` }}>
+            <div className="mt-1">
+              <Rows rows={model[kind].map((_, index) => ({ kind, index }))} step={ROWS} row={row} />
+            </div>
+          </Accordion>
+        ),
+      )}
+      {entryLinesLeft > 0 && (
+        <p className="text-xs text-fg-neutral-muted">{t('infraMap.entryLinesLeft', { defaultValue: 'Ingress and HTTPRoute lines not drawn: {{count}}', count: entryLinesLeft })}</p>
       )}
       <section className="flex flex-col gap-1">
         <h2 className="text-sm font-bold text-fg-neutral">{t('infraMap.layers', { defaultValue: 'Layers' })}</h2>
         <Checkbox label="Services" checked={shown.services} onCheckedChange={(services) => onShown({ ...shown, services })} />
-        <Checkbox label="Ingresses" checked={shown.entries} onCheckedChange={(entries) => onShown({ ...shown, entries })} />
+        <Checkbox label="Ingresses, HTTPRoutes" checked={shown.entries} onCheckedChange={(entries) => onShown({ ...shown, entries })} />
       </section>
     </aside>
   )

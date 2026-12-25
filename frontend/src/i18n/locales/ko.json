@@ -2954,6 +2954,12 @@
     "clusterMetrics": "클러스터 리소스 사용률"
   },
   "infraMap": {
+    "nodeNotRead": "상태를 읽지 않음",
+    "legend": "✕ 오류(원) · ▲ 경고(삼각형) · 다른 색은 Namespace 구분 · 끌기·화살표로 돌리기, Shift+끌기로 옮기기, 휠·+ −로 확대, Esc로 선택 해제",
+    "showMore": "더 보기({{count}}개 남음)",
+    "entryLinesLeft": "그리지 않은 Ingress·HTTPRoute 선: {{count}}개",
+    "noColours": "화면 색을 읽지 못해 지도를 그리지 않습니다.",
+    "tooManyInNamespace": "이 Namespace는 그리기에 너무 많습니다. Cluster View를 쓰세요.",
     "allNamespaces": "전체 Namespace",
     "description": "클러스터의 Ingress, Service, Node, Pod를 3D로 봅니다. 화면을 열 때와 Refresh를 누를 때 읽습니다.",
     "namespace": "Namespace",
@@ -2988,7 +2994,6 @@
     "list": "목록으로 보는 지도",
     "deselect": "선택 해제",
     "linesLeft": "그리지 않은 Pod 선: {{count}}개",
-    "more": "외 {{count}}개",
     "problems": "문제",
     "noProblems": "읽은 범위에는 없습니다",
     "namespaces": "Namespace",

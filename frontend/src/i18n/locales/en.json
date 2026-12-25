@@ -2999,6 +2999,12 @@
     }
   },
   "infraMap": {
+    "nodeNotRead": "status not read",
+    "legend": "✕ Error (circle) · ▲ Warning (triangle) · other colours tell namespaces apart · Drag or arrows turn, Shift+drag moves, wheel or + − zooms, Esc deselects",
+    "showMore": "Show more ({{count}} left)",
+    "entryLinesLeft": "Ingress and HTTPRoute lines not drawn: {{count}}",
+    "noColours": "The page colours could not be read, so the map is not drawn.",
+    "tooManyInNamespace": "Too many to draw in this namespace. Use Cluster View.",
     "allNamespaces": "All namespaces",
     "description": "Ingresses, Services, nodes and pods of the cluster in 3D. Read when the screen opens and on Refresh.",
     "namespace": "Namespace",
@@ -3037,7 +3043,6 @@
     "list": "Map as a list",
     "deselect": "Deselect",
     "linesLeft": "Pod lines not drawn: {{count}}",
-    "more": "and {{count}} more",
     "problems": "Problems",
     "noProblems": "None in what was read",
     "namespaces": "Namespaces",

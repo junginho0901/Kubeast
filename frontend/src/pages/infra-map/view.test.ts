@@ -4,7 +4,7 @@ import { fitDistance, FOV, towardCamera, VIEWS } from './camera'
 import { MAX_LABELS, placeLabels, type Label } from './labels'
 import { buildInfraMap } from './model'
 import { mix, readPalette, type Rgb } from './palette'
-import { findSelected, linesOf, MAX_POD_LINES, relatedTo } from './view'
+import { findSelected, linesOf, MAX_ENTRY_LINES, MAX_POD_LINES, relatedTo } from './view'
 
 const range = <T,>(n: number, f: (i: number) => T): T[] => Array.from({ length: n }, (_, i) => f(i))
 
@@ -28,7 +28,7 @@ describe('a selection', () => {
   })
 
   it('draws only the Ingress lines with nothing selected', () => {
-    expect(linesOf(model, null, shown)).toEqual({ lines: [{ from: { kind: 'entries', index: 0 }, to: { kind: 'services', index: expect.any(Number) } }], podLinesLeft: 0 })
+    expect(linesOf(model, null, shown)).toEqual({ lines: [{ from: { kind: 'entries', index: 0 }, to: { kind: 'services', index: expect.any(Number) } }], podLinesLeft: 0, entryLinesLeft: 0 })
   })
 
   it('draws the selection pod lines up to the limit and counts the rest', () => {
@@ -36,6 +36,17 @@ describe('a selection', () => {
     const { lines, podLinesLeft } = linesOf(model, related, shown)
     expect(lines.filter((l) => l.to.kind === 'pods')).toHaveLength(MAX_POD_LINES)
     expect(podLinesLeft).toBe(200 - MAX_POD_LINES)
+  })
+
+  it('counts the Ingress lines past the limit instead of leaving them out quietly', () => {
+    const two = buildInfraMap(
+      reads({
+        services: { items: [svc('a', 'a'), svc('b', 'b')] },
+        ingresses: { items: range(MAX_ENTRY_LINES, (i) => ({ name: `i${i}`, namespace: 'shop', hosts: [], backends: ['a', 'b'] })) },
+      }),
+    )
+    const { lines, entryLinesLeft } = linesOf(two, null, shown)
+    expect([lines.length, entryLinesLeft]).toEqual([MAX_ENTRY_LINES, MAX_ENTRY_LINES])
   })
 
   it('selects nothing for what is not on the map', () => {

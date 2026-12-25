@@ -1,6 +1,8 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
 
 import { sessionToken } from './session-token'
+// the address the screen calls
+import { POD_MAP_PATH } from '../../frontend/src/services/api/podMapPath'
 
 // Infra Map: what a browser without a fast 3D is told, what the list says of a problem and of a name with markup, the
 // reads (on entry and Refresh only) and a map past its limit. The answers are stood in, so no cluster object is made.
@@ -51,13 +53,13 @@ async function loginUI(page: Page, email: string, password: string) {
   await page.waitForFunction(() => !document.querySelector('input[autocomplete="email"]'), { timeout: 20_000 })
 }
 
-const READS = /\/api\/v1\/(pods\/map|cluster\/(nodes|services\/all|ingresses\/all|httproutes\/all))(\?|$)/
+const READS = new RegExp(`/api/v1(${POD_MAP_PATH}|/cluster/(nodes|services/all|ingresses/all|httproutes/all))(\\?|$)`)
 
 async function standIn(page: Page, pods: object = POD_MAP) {
   await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'en') } catch { /* private mode */ } })
-  await page.route('**/api/v1/pods/map**', (route) => route.fulfill({ json: pods }))
+  await page.route(`**/api/v1${POD_MAP_PATH}**`, (route) => route.fulfill({ json: pods }))
   await page.route(/\/api\/v1\/cluster\/nodes(\?|$)/, (route) => route.fulfill({ json: [{ name: 'n1', status: 'Ready', labels: {} }] }))
-  await page.route('**/api/v1/cluster/services/all**', (route) => route.fulfill({ json: [SERVICE] }))
+  await page.route('**/api/v1/cluster/services/all**', (route) => route.fulfill({ json: [SERVICE, { ...SERVICE, name: 'headless-none', selector: null }] }))
   await page.route('**/api/v1/cluster/ingresses/all**', (route) => route.fulfill({ json: [] }))
   await page.route('**/api/v1/cluster/httproutes/all**', (route) => route.fulfill({ json: [] }))
 }
@@ -83,6 +85,24 @@ test.describe('Infra Map', () => {
     await expect(page.getByTestId('infra-map-canvas')).toBeVisible()
   })
 
+  test('selects the box pressed on the drawing', async ({ page }) => {
+    await standIn(page)
+    await page.goto('/infra-map?cluster=self')
+    const canvas = page.getByTestId('infra-map-canvas')
+    const anyway = page.getByRole('button', { name: 'Open 3D anyway' })
+    await expect(canvas.or(anyway)).toBeVisible()
+    if (await anyway.isVisible()) await anyway.click()
+    await page.getByRole('checkbox', { name: 'Services' }).uncheck()
+    await page.getByRole('checkbox', { name: 'Ingresses, HTTPRoutes' }).uncheck()
+    await page.getByRole('button', { name: 'Top', exact: true }).click()
+    // a name stands with its foot on the top of its box
+    const name = canvas.locator('xpath=../../div[@aria-hidden="true"]/div').filter({ hasText: 'onerror' })
+    await expect(name).toBeVisible()
+    const at = (await name.boundingBox())!
+    await page.mouse.click(at.x + at.width / 2, at.y + at.height + 2)
+    await expect(page.getByTestId('infra-map-selected')).toContainText('CrashLoopBackOff')
+  })
+
   test('has the list without any 3D, a problem in it opening its card, and markup in a name shown as text', async ({ page }) => {
     let dialogs = 0
     page.on('dialog', async (d) => { dialogs++; await d.dismiss() })
@@ -95,6 +115,10 @@ test.describe('Infra Map', () => {
     await expect(page.getByTestId('infra-map-selected')).toContainText('CrashLoopBackOff')
     await expect(page.getByTestId('infra-map-selected')).toContainText('7 restarts')
     await expect(page).toHaveURL(/[?&]selected=Pod/)
+    // a Service with no selector is no problem: its own list has it
+    await page.getByTestId('infra-map-list-services').click()
+    await page.getByRole('button', { name: 'Service e2e-map/headless-none' }).click()
+    await expect(page.getByTestId('infra-map-selected')).toContainText('It has no selector')
     expect(dialogs).toBe(0)
   })
 
@@ -116,9 +140,10 @@ test.describe('Infra Map', () => {
   test('says what is over the limit and reads nothing more', async ({ page }) => {
     await standIn(page, { ...POD_MAP, pods: [], total: 3001, over: true })
     let others = 0
-    page.on('request', (r) => { if (READS.test(r.url()) && !r.url().includes('/pods/map')) others++ })
+    page.on('request', (r) => { if (READS.test(r.url()) && !r.url().includes(POD_MAP_PATH)) others++ })
     await page.goto('/infra-map?cluster=self')
     await expect(page.getByTestId('infra-map-over')).toContainText('Pods: 3001 (the map draws up to 3000)')
+    await page.waitForTimeout(2000)
     expect(others).toBe(0)
   })
 
@@ -129,7 +154,7 @@ test.describe('Infra Map', () => {
     try {
       await page.addInitScript(() => { try { localStorage.setItem('i18nextLng', 'en') } catch { /* private mode */ } })
       await loginUI(page, user.email, PW)
-      const answered = page.waitForResponse((r) => r.url().includes('/api/v1/pods/map'))
+      const answered = page.waitForResponse((r) => r.url().includes(`/api/v1${POD_MAP_PATH}`))
       await page.goto('/infra-map?cluster=self')
       const map = (await (await answered).json()) as { namespaces: string[]; read_namespaces: string[] | null }
       expect([map.namespaces, map.read_namespaces]).toEqual([['kube-system'], ['kube-system']])
