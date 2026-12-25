@@ -252,6 +252,8 @@ test.describe('every screen in every colour mode', () => {
         if (filled.length > 1) tooMany.push(`${path}: ${filled.map((b) => `"${b.text}"`).join(', ')}`)
         const worded = await page.locator('main button').evaluateAll((bs) => bs
           .filter((b) => b.getBoundingClientRect().width > 0 && (b.textContent ?? '').trim() !== '')
+          // a list's row is named by what it lists: a conversation titled "New chat" is no create button
+          .filter((b) => !b.classList.contains('list-row'))
           .map((b) => {
             const s = getComputedStyle(b)
             // a button of a table's row is drawn smaller than one of the page or a section

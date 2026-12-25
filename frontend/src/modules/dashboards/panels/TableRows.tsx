@@ -64,6 +64,8 @@ export default function TableRows<R extends { key: string }>({ shown, virtual, s
     scrollPaddingStart: bars.head,
     scrollPaddingEnd: bars.foot,
     getItemKey: (i) => shown[i]?.key ?? i,
+    // the height as drawn: rounded to a pixel, the rows above add up to an offset that leaves a focused row partly under the footer
+    measureElement: (el) => el.getBoundingClientRect().height,
   })
   const items = virtual ? virtualizer.getVirtualItems() : []
   const active = Math.min(activeAt, Math.max(0, shown.length - 1))
