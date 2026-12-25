@@ -12,6 +12,7 @@ import type {
   PDBInfo,
   ReplicaSetInfo,
   RevisionDiff,
+  ServiceContext,
   StatefulSetInfo,
   VPAInfo,
 } from './types'
@@ -19,6 +20,15 @@ import type {
 const workloadPlural = (kind: string) => (kind === 'Deployment' ? 'deployments' : kind === 'DaemonSet' ? 'daemonsets' : 'statefulsets')
 
 export const workloadsApi = {
+  getServiceContext: async (resourceType: string, namespace: string, name: string, cluster?: string, signal?: AbortSignal): Promise<ServiceContext> => {
+    const { data } = await client.get('/cluster/service-context', {
+      params: { resource_type: resourceType, namespace, resource_name: name, ...(cluster ? { cluster } : {}) },
+      signal,
+      ...OF_WINDOW,
+    })
+    return data
+  },
+
   // Deployments
   getDeployments: async (namespace: string, forceRefresh = false): Promise<DeploymentInfo[]> => {
     const { data } = await client.get(`/cluster/namespaces/${namespace}/deployments`, {

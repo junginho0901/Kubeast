@@ -130,6 +130,20 @@ tests:
             resources: ["policyreports", "clusterpolicyreports"]
             verbs: ["get", "list", "watch"]
         documentIndex: 1
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+        documentIndex: 1
+      - contains:
+          path: rules
+          content:
+            apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
+            verbs: ["get", "list", "watch"]
+        documentIndex: 1
       - equal:
           path: rules[0].apiGroups
           value: [""]

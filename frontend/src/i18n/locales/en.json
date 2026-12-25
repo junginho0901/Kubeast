@@ -6459,5 +6459,23 @@
       "expand": "Expand menu",
       "pending": "Access requests waiting: {{count}}"
     }
+  },
+  "serviceContext": {
+    "title": "Service context",
+    "owner": "Owner",
+    "tier": "Tier",
+    "lifecycle": "Lifecycle",
+    "runbook": "Runbook",
+    "slo": "SLO",
+    "source": "from {{source}}",
+    "declaredOn": "Declared on {{object}}",
+    "invalid": "Not a valid value, or it looks like a credential",
+    "sloMismatch": "The annotation and the SLO resource differ",
+    "sloTruncated": "Not every SLO is listed",
+    "sloUnread": "Could not read the {{source}} SLO resources",
+    "copySnippet": "Copy annotation snippet",
+    "copied": "Copied",
+    "copyFailed": "Could not copy",
+    "readFailed": "Could not read the service context: {{reason}}"
   }
 }

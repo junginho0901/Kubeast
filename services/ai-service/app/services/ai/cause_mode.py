@@ -46,7 +46,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Collection, Iterable, Mapping, Optional, Sequence
 
-from app.services import switch
+from app.services import service_knowledge, switch
 from app.services.ai import cause_ledger, cause_verify, trace_first
 from app.services.investigation import numbers
 
@@ -1000,6 +1000,7 @@ class Turn:
         if step != self._step:
             self._step, self._last = step, []
         self._last.append(bool(ok))
+        text = service_knowledge.without_line(name, text)
         self.calls.append(cause_verify.Call(number, str(name or ""), args if isinstance(args, dict) else {},
                                             bool(ok), text if ok and isinstance(text, str) else ""))
 

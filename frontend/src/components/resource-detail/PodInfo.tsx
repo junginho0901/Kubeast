@@ -7,6 +7,7 @@ import { InfoSection, InfoRow, KeyValueTags, ConditionsTable, EventsSection, Sum
 import { fmtRel, fmtTs } from './detailFormat'
 import { ResourceLink } from './ResourceLink'
 import { useDetailLabel } from './useDetailLabel'
+import ServiceContextSection from './ServiceContextSection'
 import { useClusterFeatures, usePrometheusQueries } from '@/hooks/usePrometheusQuery'
 import { PrometheusSection, MetricBar } from './PrometheusMetrics'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -374,6 +375,8 @@ export default function PodInfo({ name, namespace, rawJson }: Props) {
           {podDescribe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{podDescribe.uid}</span>} />}
         </div>
       </InfoSection>
+
+      <ServiceContextSection kind="Pod" namespace={namespace} name={name} />
 
       {/* Spec Details */}
       <InfoSection title="Spec">

@@ -182,6 +182,11 @@ func handleDescribeResource(ctx context.Context, args map[string]interface{}, he
 	if resultDetails() || pastHints() {
 		out = withEventsReason(out, namespace)
 	}
+	if serviceKnowledge() {
+		// a marker the describe itself holds, in an annotation say, does not close as the line's does
+		out = serviceContextLine(ctx, headers, resourceType, resourceName, namespace) +
+			strings.ReplaceAll(out, "SERVICE_CONTEXT>>>", "SERVICE_CONTEXT>>")
+	}
 	return out, nil
 }
 

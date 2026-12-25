@@ -38,6 +38,11 @@ DEFS = {
         "type": ["array", "string", "null"],
     },
     "map": {"type": ["object", "null"]},
+    "labelName": {
+        "description": "an annotation or label name (a Kubernetes qualified name), or empty",
+        "type": ["string", "null"],
+        "pattern": "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$",
+    },
     "stringMap": {
         "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
         "type": ["object", "null"],
@@ -94,6 +99,9 @@ JOINED = [
 # Maps copied into the manifest where Kubernetes takes strings only.
 STRING_MAPS = ["podAnnotations.*"]
 
+# Names of annotations or labels, held to the qualified-name form.
+LABEL_NAMES = ["serviceKnowledge.keys.*"]
+
 # Whole-number defaults that may take a fraction: the PromQL threshold.
 FRACTION = ["metrics.prometheusRule.p95Seconds"]
 
@@ -133,7 +141,7 @@ def node(value, path):
     if isinstance(value, float):
         return ref("number")
     if isinstance(value, str):
-        return ref("text")
+        return ref("labelName" if matches(path, LABEL_NAMES) else "text")
     return {}
 
 

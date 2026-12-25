@@ -1309,6 +1309,14 @@ ai:
   # tool is not offered. Off: the tool and its requests are as before.
   # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
   alertRouting: true
+  # With serviceKnowledge.enabled (required: the render stops without it): a
+  # describe of a workload or a pod starts with one marked line of what its
+  # author and the authors of its SLO resources declared (owner, tier,
+  # lifecycle, runbook, SLO), read from k8s-service as the caller, and the
+  # chat's and an investigation's instructions say how to read that line. The
+  # text is the authors' own and reaches the model. Off: as before.
+  # Stage: alpha, not run yet: the AI evaluation with it off and on (docs/configuration.md "Stages of new values").
+  serviceKnowledge: false
   # Finding a cause past the first failure. issues and anomaly_rank add Service
   # rows: MixedBackends (its selector matches the pods of several apps; one
   # image with one command, or one app.kubernetes.io/name or instance, is one
@@ -2563,6 +2571,22 @@ features:
     listReads: false
     firstRows: false
     firstRowsCheck: false
+
+# Service knowledge (alpha): GET /api/v1/cluster/service-context answers who owns a workload, its tier, lifecycle, runbook
+# and SLO as its author declared them in annotations, else labels of the same name, on the Deployment, StatefulSet,
+# DaemonSet, CronJob, Job or ReplicaSet (a pod is followed up to it; its template is not read), and the SLOs of Sloth
+# and Pyrra resources in the workload's namespace. Read as the signed-in user; nothing is stored, fetched or used in
+# any permission. Off: the route answers 404, /cluster/features does not name it and the ConfigMap is unchanged.
+serviceKnowledge:
+  enabled: false
+  # The annotation or label name each fact is read from, a Kubernetes qualified name; "" reads nothing for it.
+  # kubeast.io/owner is never read: the deploy module marks its own objects with it.
+  keys:
+    owner: service.kubeast.io/owner
+    tier: service.kubeast.io/tier
+    lifecycle: service.kubeast.io/lifecycle
+    runbook: service.kubeast.io/runbook
+    slo: service.kubeast.io/slo
 
 # Argo CD guard. An object that carries Argo CD's tracking annotation
 # (argocd.argoproj.io/tracking-id, naming the object itself) is badged with
