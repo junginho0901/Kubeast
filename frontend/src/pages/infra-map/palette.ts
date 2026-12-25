@@ -21,7 +21,7 @@ export const PALETTE_VARIABLES = {
   warn: '--color-bg-warning-solid',
 } as const
 
-const SERIES = [1, 2, 3, 6, 8, 9, 10]
+const SERIES = [1, 2, 3, 6, 8, 10]
 
 export function mix(a: Rgb, b: Rgb, share: number): Rgb {
   return [0, 1, 2].map((i) => Math.round(a[i] * (1 - share) + b[i] * share)) as Rgb

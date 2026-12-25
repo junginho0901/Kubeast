@@ -79,7 +79,7 @@ describe('the palette', () => {
 
   it('fails on an empty or unreadable variable instead of drawing black', () => {
     expect(() => readPalette(() => '', parse, false)).toThrow('--color-bg-layer-default')
-    expect(() => readPalette((n) => (n === '--color-series-9' ? 'nonsense' : '#fff'), parse, false)).toThrow('--color-series-9')
+    expect(() => readPalette((n) => (n === '--color-series-8' ? 'nonsense' : '#fff'), parse, false)).toThrow('--color-series-8')
   })
 
   it('reads every colour and blends between two', () => {
