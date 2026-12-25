@@ -43,7 +43,8 @@ const common = { title: 't', fromMs: 0, toMs: 120_000 }
 const result = { frames: [{ refId: 'A', name: 'x', labels: {}, times: [0], values: [3] }, { refId: 'B', name: 'y', labels: {}, times: [0], values: [5] }], moreSeries: 0, logs: [], logsTruncated: false }
 const draw = (kind: string, Comp: (p: never) => unknown, tooltip?: unknown, extra: Record<string, unknown> = {}) =>
   renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(Comp as never, { ...common, result, panel: { kind, options: { ...(tooltip ? { tooltip } : {}), ...extra } } } as never)))
-const titles = (html: string) => (html.match(/<title>/g) ?? []).length
+// a chart of shapes names a spot by an svg <title>, a bar (an HTML element) by its title attribute
+const titles = (html: string) => (html.match(/<title>|<span title="[^>]*data-testid="barchart-bar"/g) ?? []).length
 
 describe('the distribution panels follow the tooltip mode', () => {
   it('writes a title a spot by default, none when hidden, every series when all', () => {
@@ -56,6 +57,12 @@ describe('the distribution panels follow the tooltip mode', () => {
       if (kind !== 'barchart') expect(all.length, kind).toBeGreaterThan(single.length)
       else expect(titles(all)).toBeGreaterThan(0)
     }
+  })
+  it('writes no <title> outside an svg: React moves one to the head, where it takes the browser tab\'s name', () => {
+    for (const [kind, Comp, extra] of [['piechart', PieChartPanel, {}], ['histogram', HistogramPanel, { bucketCount: 4 }], ['barchart', BarChartPanel, {}]] as const) {
+      expect(draw(kind, Comp as never, undefined, extra).replace(/<svg[\s\S]*?<\/svg>/g, ''), kind).not.toContain('<title')
+    }
+    expect(draw('barchart', BarChartPanel)).toMatch(/<span title="[^"]*3"/)
   })
   it('a pie of all lists both slices in each title', () => {
     expect(draw('piechart', PieChartPanel, { mode: 'multi' })).toContain('x · 3 · 37.5%\ny · 5 · 62.5%')

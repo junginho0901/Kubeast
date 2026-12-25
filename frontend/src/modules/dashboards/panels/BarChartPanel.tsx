@@ -170,9 +170,8 @@ function BarChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: P
     const dim = legend.opacityOf(kept[b.s])
     const shown = dim === 1 ? style : { ...style, opacity: dim }
     return (
-      <span key={`${x}-${b.s}`} className="absolute block forced-color-adjust-none" style={clickable ? { ...shown, cursor: 'pointer' } : shown} data-testid="barchart-bar" data-token={g.token} data-percent={g.length.toFixed(1)}
+      <span key={`${x}-${b.s}`} title={title ?? undefined} className="absolute block forced-color-adjust-none" style={clickable ? { ...shown, cursor: 'pointer' } : shown} data-testid="barchart-bar" data-token={g.token} data-percent={g.length.toFixed(1)}
         {...(clickable ? { onClick: (e: { clientX: number; clientY: number }) => click.show(e, () => menuOf(b), `${model.xs[x]} · ${series}${text}`), 'data-menu': 'bar' } : {})}>
-        {title !== null && <title>{title}</title>}
         {menu && itemCount(menu) > 0 && <StatTileMenu name={`${model.xs[x]}${series ? ` · ${model.series[b.s].name}` : ''}`} value={text} items={menu} style={room} />}
       </span>
     )
