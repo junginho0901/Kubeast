@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus"
+
+	"github.com/junginho0901/kubeast/services/pkg/notify"
 )
 
 // Store is the database side of the dispatcher (postgres.go).
@@ -31,7 +33,7 @@ type Locker interface {
 const (
 	readPage    = 500
 	settleDelay = 5 * time.Second
-	maxBackoff  = 5 * time.Minute
+	maxBackoff  = notify.MaxRetryAfter
 	sendTimeout = 60 * time.Second
 	lockRetry   = 5 * time.Second // short: after a rollout the new pod takes over soon after the old one exits
 )
@@ -164,8 +166,8 @@ func (d *Dispatcher) runSink(ctx context.Context, s *sinkRun) {
 				backoff = maxBackoff
 			}
 			wait = backoff
-			if ra := (*retryAfterError)(nil); errors.As(sendErr, &ra) && ra.after > wait {
-				wait = ra.after
+			if ra := (*notify.RetryAfterError)(nil); errors.As(sendErr, &ra) && ra.After > wait {
+				wait = ra.After
 			}
 			log.Warn("audit sink: send failed; retrying", "err", sendErr, "retry_in", wait.String(), "cursor", cursor)
 		case full:
@@ -177,23 +179,6 @@ func (d *Dispatcher) runSink(ctx context.Context, s *sinkRun) {
 			return
 		}
 	}
-}
-
-// sentBeforeError is a Send that failed after its first n events went out.
-type sentBeforeError struct {
-	n   int
-	err error
-}
-
-func (e *sentBeforeError) Error() string { return e.err.Error() }
-func (e *sentBeforeError) Unwrap() error { return e.err }
-
-// sentBefore is err of a Send whose first n events went out before it.
-func sentBefore(n int, err error) error {
-	if n <= 0 {
-		return err
-	}
-	return &sentBeforeError{n: n, err: err}
 }
 
 // step reads one page past cursor, sends what the filter keeps in chunks of
@@ -225,9 +210,9 @@ func (d *Dispatcher) step(ctx context.Context, s *sinkRun, cursor int64) (next i
 			_ = d.store.Fail(ctx, s.cfg.Name, err.Error())
 			// Events a Send got out before it failed are not sent again.
 			first := i
-			if sb := (*sentBeforeError)(nil); errors.As(err, &sb) && sb.n < end-i {
-				s.sent.Add(int64(sb.n))
-				first += sb.n
+			if sb := (*notify.SentBeforeError)(nil); errors.As(err, &sb) && sb.N < end-i {
+				s.sent.Add(int64(sb.N))
+				first += sb.N
 			}
 			upTo := matched[first].ID - 1
 			if upTo > cursor {

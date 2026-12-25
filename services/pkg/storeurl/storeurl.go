@@ -1,6 +1,7 @@
 // Package storeurl is the address rule for the metrics and log store URLs registered on a cluster. Whoever may edit a
 // cluster names an address that k8s-service then calls with its own network position, so the rule runs when the URL is
-// saved, before each request and when a name has resolved to an address.
+// saved, before each request and when a name has resolved to an address. Rule runs it for other addresses a service
+// sends to, the installer's too, to which only the first line applies.
 //
 //   - Cloud metadata and link-local addresses are never called.
 //   - The service's own machine (loopback, unspecified) and addresses nothing answers on are called only when their host
@@ -40,11 +41,47 @@ const AllowedHostsEnv = "CLUSTER_STORE_ALLOWED_HOSTS"
 
 const allowedHostsValue = "features.clusterStoreAllowedHosts"
 
+// Rule says which addresses may be connected to. Cloud metadata and link-local addresses never are.
+type Rule struct {
+	// Installer: whoever installed Kubeast wrote the address, so nothing else is refused.
+	Installer bool
+	// Setting is the values path of the allow list, for the words of a refusal.
+	Setting string
+	// Allowed is the allow list, in lower case, read on every check; nil is an empty one.
+	Allowed func() []string
+}
+
+// Refusal is why a Rule refused an address. It names no address.
+type Refusal string
+
+func (r Refusal) Error() string { return string(r) }
+
+const errMetadata = Refusal("cloud metadata and link-local addresses are not allowed")
+
+func (r Rule) ownHost() Refusal {
+	return Refusal("this address is the service's own machine; to use it, add the host to " + r.Setting)
+}
+
+func (r Rule) noAnswer() Refusal {
+	return Refusal("nothing answers on this address; to use it, add the host to " + r.Setting)
+}
+
+func (r Rule) notOnList() Refusal { return Refusal("this host is not in " + r.Setting) }
+
+func (r Rule) allowed() []string {
+	if r.Allowed == nil {
+		return nil
+	}
+	return r.Allowed()
+}
+
+// storeRule is the rule of the URLs registered on a cluster.
+var storeRule = Rule{Setting: allowedHostsValue, Allowed: allowedHosts}
+
 var (
-	errMetadata  = errors.New("cloud metadata and link-local addresses are not allowed")
-	errOwnHost   = errors.New("this address is the service's own machine; to use it, add the host to " + allowedHostsValue)
-	errNoAnswer  = errors.New("nothing answers on this address; to use it, add the host to " + allowedHostsValue)
-	errNotOnList = errors.New("this host is not in " + allowedHostsValue)
+	errOwnHost   = storeRule.ownHost()
+	errNoAnswer  = storeRule.noAnswer()
+	errNotOnList = storeRule.notOnList()
 )
 
 var metadataHosts = map[string]bool{"metadata.google.internal": true, "metadata.goog": true, "metadata": true, "instance-data": true}
@@ -174,29 +211,41 @@ func CheckURL(raw string) error {
 	if err != nil {
 		return err
 	}
-	host := normalize(u.Hostname())
+	return storeRule.CheckHost(u.Hostname())
+}
+
+// CheckHost is the rule for a host as written, without port or brackets.
+func (r Rule) CheckHost(host string) error {
+	host = normalize(host)
 	addr, addrErr := netip.ParseAddr(host)
 	if metadataHosts[host] || (addrErr == nil && in(addr, metadataNetworks)) {
 		return errMetadata
 	}
-	allowed := allowedHosts()
+	if r.Installer {
+		return nil
+	}
+	allowed := r.allowed()
 	if listed(host, allowed) {
 		return nil
 	}
 	if len(allowed) > 0 {
-		return errNotOnList
+		return r.notOnList()
 	}
 	if host == "localhost" || strings.HasSuffix(host, ".localhost") || (addrErr == nil && in(addr, ownHostNetworks)) {
-		return errOwnHost
+		return r.ownHost()
 	}
 	if addrErr == nil && in(addr, noAnswerNetworks) {
-		return errNoAnswer
+		return r.noAnswer()
 	}
 	return nil
 }
 
 // checkDialled is the same rule for the address a dial reached: hostListed is the operator having vouched for the name.
 func checkDialled(address string, hostListed bool) error {
+	return storeRule.checkDialled(address, hostListed)
+}
+
+func (r Rule) checkDialled(address string, hostListed bool) error {
 	ap, err := netip.ParseAddrPort(address)
 	if err != nil {
 		return fmt.Errorf("cannot read the address %q: %w", address, err)
@@ -208,33 +257,42 @@ func checkDialled(address string, hostListed bool) error {
 	case hostListed:
 		return nil
 	case in(a, ownHostNetworks):
-		return errOwnHost
+		return r.ownHost()
 	case in(a, noAnswerNetworks):
-		return errNoAnswer
+		return r.noAnswer()
 	}
 	return nil
 }
 
-func dial(ctx context.Context, network, addr string) (net.Conn, error) {
+// Dial connects like a net.Dialer and checks the address a name resolved to before the connection is made.
+func (r Rule) Dial(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, _, err := net.SplitHostPort(addr)
 	if err != nil {
 		return nil, err
 	}
-	hostListed := listed(normalize(host), allowedHosts())
+	hostListed := r.Installer || listed(normalize(host), r.allowed())
 	d := net.Dialer{
 		Timeout:   30 * time.Second,
 		KeepAlive: 30 * time.Second,
 		Control: func(_, address string, _ syscall.RawConn) error {
-			return checkDialled(address, hostListed)
+			return r.checkDialled(address, hostListed)
 		},
 	}
 	return d.DialContext(ctx, network, addr)
 }
 
-type checkedTransport struct{ next http.RoundTripper }
+// dial is Dial under the rule of the registered stores.
+func dial(ctx context.Context, network, addr string) (net.Conn, error) {
+	return storeRule.Dial(ctx, network, addr)
+}
+
+type checkedTransport struct {
+	next http.RoundTripper
+	rule Rule
+}
 
 func (t checkedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	if err := CheckURL(req.URL.String()); err != nil {
+	if err := t.rule.CheckHost(req.URL.Hostname()); err != nil {
 		return nil, err
 	}
 	return t.next.RoundTrip(req)
@@ -266,5 +324,28 @@ func Client(timeout time.Duration) *http.Client {
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	transport.MaxIdleConnsPerHost = IdleConnsPerHost
 	transport.DialContext = dial
-	return &http.Client{Timeout: timeout, Transport: checkedTransport{transport}, CheckRedirect: stayOnHost}
+	return &http.Client{Timeout: timeout, Transport: checkedTransport{transport, storeRule}, CheckRedirect: stayOnHost}
+}
+
+// ProxyAnswer is the status a proxy refused a tunnel with, without its words.
+type ProxyAnswer int
+
+func (p ProxyAnswer) Error() string { return fmt.Sprintf("the proxy answered HTTP %d", int(p)) }
+
+// Transport is the default transport's proxy and pool settings with both checks of the rule. A default transport
+// that something replaced with another kind keeps only the check of the host as written.
+func (r Rule) Transport() http.RoundTripper {
+	next := http.DefaultTransport
+	if t, ok := next.(*http.Transport); ok {
+		t = t.Clone()
+		t.DialContext = r.Dial
+		t.OnProxyConnectResponse = func(_ context.Context, _ *url.URL, _ *http.Request, res *http.Response) error {
+			if res.StatusCode != http.StatusOK {
+				return ProxyAnswer(res.StatusCode)
+			}
+			return nil
+		}
+		next = t
+	}
+	return checkedTransport{next, r}
 }

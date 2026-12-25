@@ -37,7 +37,7 @@ func (c *fakeClock) wait(_ context.Context, d time.Duration) bool {
 func teamsSink(t *testing.T, url string, clock *fakeClock) *webhookSink {
 	t.Helper()
 	w := webhook(t, "teams", "", map[string]string{"url": url}, nil).(*webhookSink)
-	w.now, w.wait = clock.now, clock.wait
+	w.n.Now, w.n.Wait = clock.now, clock.wait
 	return w
 }
 
@@ -146,7 +146,7 @@ func TestTeamsCardGapCountsFromTheSend(t *testing.T) {
 			clock := &fakeClock{at: time.Unix(1_800_000_000, 0)}
 			w := teamsSink(t, srv.URL, clock)
 			start := &lateStart{clock: clock, late: 20 * time.Millisecond, base: srv.Client().Transport, answer: answer}
-			w.client.Transport = start
+			w.n.Client.Transport = start
 			if err := w.Send(context.Background(), longTargetEvents(45, 200)); err != nil {
 				t.Fatal(err)
 			}
@@ -177,14 +177,14 @@ func TestTeamsCardsSentBeforeAFailureAreNotSentAgain(t *testing.T) {
 		t.Fatal(err)
 	}
 	clock := &fakeClock{at: time.Unix(1_800_000_000, 0)}
-	sink.(*webhookSink).now, sink.(*webhookSink).wait = clock.now, clock.wait
+	sink.(*webhookSink).n.Now, sink.(*webhookSink).n.Wait = clock.now, clock.wait
 	store := &memStore{rows: events, cursors: map[string]int64{}, fails: map[string]int{}}
 	s := run(sc, sink)
 	d := &Dispatcher{store: store}
 
 	next, _, err := d.step(context.Background(), s, 0)
 	var ra *retryAfterError
-	if !errors.As(err, &ra) || ra.after != 7*time.Second {
+	if !errors.As(err, &ra) || ra.After != 7*time.Second {
 		t.Fatalf("want the 429 with its Retry-After of 7s, got %v", err)
 	}
 	if next != 20 || store.cursors["teams"] != 20 || s.sent.Load() != 20 || s.failures.Load() != 1 {
@@ -239,7 +239,7 @@ func TestTheDispatcherWaitsAtLeastTheRetryAfter(t *testing.T) {
 				waits = append(waits, w)
 				return false
 			}}
-			sink := &failOnce{err: sentBefore(0, &retryAfterError{err: errors.New("webhook teams: HTTP 429: "), after: tc.after})}
+			sink := &failOnce{err: sentBefore(0, &retryAfterError{Err: errors.New("webhook teams: HTTP 429: "), After: tc.after})}
 			d.runSink(context.Background(), run(SinkConfig{Name: "teams", Type: "webhook", StartFrom: "beginning"}, sink))
 			if len(waits) != 1 || waits[0] != tc.want {
 				t.Fatalf("waits %v, want [%v]", waits, tc.want)
@@ -276,7 +276,7 @@ func TestOnlyTeamsKeepsRetryAfter(t *testing.T) {
 	defer srv.Close()
 	err := webhook(t, "slack", "", map[string]string{"url": srv.URL}, nil).Send(context.Background(), sampleEvents())
 	var ra *retryAfterError
-	if err == nil || errors.As(err, &ra) || err.Error() != "webhook slack: HTTP 429: " {
+	if err == nil || errors.As(err, &ra) || err.Error() != "webhook slack: HTTP 429" {
 		t.Fatalf("slack 429: %v", err)
 	}
 

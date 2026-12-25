@@ -1,0 +1,49 @@
+requests: 5
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 22280
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+len=22280 sha256=e6ed195edb3a2f98821f32fa42bceb40d7f1684ac6334eb4c029e7dd20587450
+---
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 22280
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+len=22280 sha256=8b7b85029acfb572556d0ce8b69d45e3089d802728a70aeb1586238070863019
+---
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 22280
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+len=22280 sha256=676178ed253fb833689f47c6d1b711d38e9f8bc8790f6cadcf88c03c8b5fe43f
+---
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 22280
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+len=22280 sha256=69089fc216481ade86e4983f52a5091d8040144d64d30febbf103390b7e2dfce
+---
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 11309
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+len=11309 sha256=9429055663e92fa21e8a4cb8bcee93725a1c2b5c55aa219bd33bc464cee54b7a
+===
+requests: 1
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 1426
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"Kubeast: 1 audit event (k8s.configmap.update)","type":"TextBlock","weight":"Bolder","wrap":true},{"inlines":[{"text":"k8s.configmap.update success · alice@example.com · tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt…","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}

@@ -1,9 +1,7 @@
-// Package github is the controller's connection to GitHub as a GitHub App:
-// it signs the app's JWT, keeps installation access tokens, and asks the
-// GraphQL API for what polling and a build need — the heads of many
-// repositories in one query, and a commit with its pipeline file in
-// another. Everything a webhook says is read again here before a build.
-package github
+// Package githubapp is the identity of a GitHub App: it signs the app's JWT
+// and gets and keeps installation access tokens. Each service that calls
+// GitHub as the app makes its own REST and GraphQL calls.
+package githubapp
 
 import (
 	"bytes"
@@ -19,6 +17,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -34,8 +33,9 @@ const APIVersion = "2026-03-10"
 // https://<host>/api/v3.
 const DefaultBaseURL = "https://api.github.com"
 
-// UserAgent is sent with every call; GitHub refuses REST calls without one.
-const UserAgent = "kubeast-ci-controller"
+// DefaultUserAgent is sent when App.Agent is empty; GitHub refuses REST calls
+// without a User-Agent.
+const DefaultUserAgent = "kubeast-ci-controller"
 
 // RefreshBefore is how long before its expiry an installation token is
 // replaced. A token is valid for an hour, and a build pod clones a few
@@ -50,27 +50,37 @@ type App struct {
 	Key *rsa.PrivateKey
 	// BaseURL is the REST API root. Empty: DefaultBaseURL.
 	BaseURL string
-	// Permissions, when set, narrow every installation token to these
+	// Permissions, when set, narrow the tokens of InstallationToken to these
 	// (for example contents: read, checks: write, metadata: read).
 	Permissions map[string]string
 	HTTP        *http.Client
 	Now         func() time.Time
+	// Agent is the User-Agent of every call. Empty: DefaultUserAgent.
+	Agent string
 
 	mu     sync.Mutex
 	tokens map[int64]Token
+
+	// repoMu is apart from mu, which InstallationToken holds while GitHub answers.
+	repoMu     sync.Mutex
+	repoTokens map[repoKey]Token
 }
 
-// Token is an installation access token. String never shows its value.
+// Token is an installation access token. Printing, logging and JSON leave its
+// value out.
 type Token struct {
-	Value     string
+	Value     string `json:"-"`
 	ExpiresAt time.Time
 }
+
+// LogValue keeps the value out of a structured log.
+func (t Token) LogValue() slog.Value { return slog.StringValue(t.String()) }
 
 func (t Token) String() string {
 	return fmt.Sprintf("installation token (expires %s)", t.ExpiresAt.UTC().Format(time.RFC3339))
 }
 
-// MinKeyBits is the smallest app key the controller signs with: 2048 bits,
+// MinKeyBits is the smallest app key the app signs with: 2048 bits,
 // NIST SP 800-57 Part 1's minimum for RSA through 2030.
 const MinKeyBits = 2048
 
@@ -122,25 +132,36 @@ func parsePrivateKey(data []byte) (*rsa.PrivateKey, error) {
 	}
 }
 
-func (a *App) now() time.Time {
+// Clock is the app's time: Now when set.
+func (a *App) Clock() time.Time {
 	if a.Now != nil {
 		return a.Now()
 	}
 	return time.Now()
 }
 
-func (a *App) baseURL() string {
+// APIBase is the REST API root, without a trailing slash.
+func (a *App) APIBase() string {
 	if a.BaseURL == "" {
 		return DefaultBaseURL
 	}
 	return strings.TrimRight(a.BaseURL, "/")
 }
 
-func (a *App) client() *http.Client {
+// HTTPClient is the client every call goes through.
+func (a *App) HTTPClient() *http.Client {
 	if a.HTTP != nil {
 		return a.HTTP
 	}
 	return &http.Client{Timeout: 30 * time.Second}
+}
+
+// UserAgent is the User-Agent of every call.
+func (a *App) UserAgent() string {
+	if a.Agent != "" {
+		return a.Agent
+	}
+	return DefaultUserAgent
 }
 
 // JWT signs the app's JSON Web Token: RS256, issued 60 seconds in the past
@@ -153,7 +174,7 @@ func (a *App) JWT() (string, error) {
 	if err := checkKeySize(a.Key); err != nil {
 		return "", err
 	}
-	now := a.now().Unix()
+	now := a.Clock().Unix()
 	header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"RS256","typ":"JWT"}`))
 	claims, err := json.Marshal(map[string]any{"iat": now - 60, "exp": now + 5*60, "iss": a.ID})
 	if err != nil {
@@ -176,14 +197,14 @@ func (a *App) InstallationToken(ctx context.Context, installation int64) (Token,
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if t, ok := a.tokens[installation]; ok && a.now().Before(t.ExpiresAt.Add(-RefreshBefore)) {
+	if t, ok := a.tokens[installation]; ok && a.Clock().Before(t.ExpiresAt.Add(-RefreshBefore)) {
 		return t, nil
 	}
 	var body map[string]any
 	if len(a.Permissions) > 0 {
 		body = map[string]any{"permissions": a.Permissions}
 	}
-	t, err := a.fetchToken(ctx, installation, body)
+	t, err := a.scopedToken(ctx, installation, body)
 	if err != nil {
 		return Token{}, err
 	}
@@ -201,53 +222,60 @@ func (a *App) Forget(installation int64) {
 	delete(a.tokens, installation)
 }
 
-// fetchToken asks for an installation token; fields, when set, narrow it
-// (permissions, repositories).
-func (a *App) fetchToken(ctx context.Context, installation int64, fields map[string]any) (Token, error) {
+// scopedToken asks GitHub for a new installation token, which is not cached;
+// fields, when set, narrow it (permissions, repositories).
+func (a *App) scopedToken(ctx context.Context, installation int64, fields map[string]any) (Token, error) {
+	t, _, err := a.requestToken(ctx, installation, fields)
+	return t, err
+}
+
+// requestToken also returns the answer's repositories field.
+func (a *App) requestToken(ctx context.Context, installation int64, fields map[string]any) (Token, json.RawMessage, error) {
 	jwt, err := a.JWT()
 	if err != nil {
-		return Token{}, err
+		return Token{}, nil, err
 	}
 	var body io.Reader
 	if len(fields) > 0 {
 		b, err := json.Marshal(fields)
 		if err != nil {
-			return Token{}, err
+			return Token{}, nil, err
 		}
 		body = bytes.NewReader(b)
 	}
-	url := a.baseURL() + "/app/installations/" + strconv.FormatInt(installation, 10) + "/access_tokens"
+	url := a.APIBase() + "/app/installations/" + strconv.FormatInt(installation, 10) + "/access_tokens"
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, body)
 	if err != nil {
-		return Token{}, err
+		return Token{}, nil, err
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("Authorization", "Bearer "+jwt)
 	req.Header.Set("X-GitHub-Api-Version", APIVersion)
-	req.Header.Set("User-Agent", UserAgent)
+	req.Header.Set("User-Agent", a.UserAgent())
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	resp, err := a.client().Do(req)
+	resp, err := a.HTTPClient().Do(req)
 	if err != nil {
-		return Token{}, fmt.Errorf("github: installation %d token: %w", installation, err)
+		return Token{}, nil, fmt.Errorf("github: installation %d token: %w", installation, err)
 	}
 	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return Token{}, fmt.Errorf("github: installation %d token: %w", installation, err)
+		return Token{}, nil, fmt.Errorf("github: installation %d token: %w", installation, err)
 	}
 	if resp.StatusCode != http.StatusCreated {
-		return Token{}, apiError(resp, data, fmt.Sprintf("installation %d token", installation))
+		return Token{}, nil, NewAPIError(resp, data, fmt.Sprintf("installation %d token", installation))
 	}
 	var out struct {
-		Token     string    `json:"token"`
-		ExpiresAt time.Time `json:"expires_at"`
+		Token        string          `json:"token"`
+		ExpiresAt    time.Time       `json:"expires_at"`
+		Repositories json.RawMessage `json:"repositories"`
 	}
 	if err := json.Unmarshal(data, &out); err != nil || out.Token == "" || out.ExpiresAt.IsZero() {
-		return Token{}, fmt.Errorf("github: installation %d token: an answer without a token or expiry", installation)
+		return Token{}, nil, fmt.Errorf("github: installation %d token: an answer without a token or expiry", installation)
 	}
-	return Token{Value: out.Token, ExpiresAt: out.ExpiresAt}, nil
+	return Token{Value: out.Token, ExpiresAt: out.ExpiresAt}, out.Repositories, nil
 }
 
 // APIError is a refusal from GitHub. Message is GitHub's own message field,
@@ -276,7 +304,8 @@ func (e *APIError) RateLimited() bool {
 	return e.Status == http.StatusTooManyRequests || (e.Status == http.StatusForbidden && e.RetryAfter > 0)
 }
 
-func apiError(resp *http.Response, body []byte, op string) *APIError {
+// NewAPIError reads GitHub's refusal of the call op from its response.
+func NewAPIError(resp *http.Response, body []byte, op string) *APIError {
 	e := &APIError{Op: op, Status: resp.StatusCode}
 	var msg struct {
 		Message string `json:"message"`

@@ -1,4 +1,4 @@
-package github
+package githubapp
 
 import (
 	"crypto/rand"

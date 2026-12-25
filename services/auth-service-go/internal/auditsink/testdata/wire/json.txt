@@ -1,0 +1,20 @@
+requests: 1
+POST /hook?key=v
+Accept-Encoding: gzip
+Content-Length: 418
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+X-Kubeast-Signature: sha256=bd95c42b43307eb6303b74cee3addceadae6b427ad28100f49d1a5c588b2bcf0
+
+{"events":[{"id":41,"time":"2026-10-05T07:01:02Z","service":"k8s","action":"k8s.pod.delete","result":"success","actor_email":"alice@example.com","target_type":"pod","target_id":"nginx","cluster":"test2","namespace":"default"},{"id":42,"time":"2026-10-05T07:01:03Z","service":"auth","action":"access.request.create","result":"failure","error":"denied \u003cx\u003e","actor_email":"bob@example.com"}],"source":"kubeast"}
+===
+requests: 1
+POST /hook?key=v
+Accept-Encoding: gzip
+Content-Length: 1009
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"events":[{"id":1,"time":"2026-10-05T07:01:02Z","action":"k8s.pod.delete","result":"failure","error":"first\r\nsecond\teeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee","actor_email":"a_b@example.com","target_type":"pod","target_id":"[click](https://example.test/) **bold** @everyone \u003c@\u00261\u003e `code` \u0026 #1 |x| ~y~ \\z"},{"id":2,"time":"2026-10-05T07:01:02Z","action":"k8s.node.drain","result":"unknown","actor_user_id":"u-1","cluster":"prod"},{"id":3,"time":"2026-10-05T07:01:02Z","action":"admin.cluster.register","result":"success","before":{"a":1},"after":{"a":"\u003c2\u003e"}},{"id":4,"time":"2026-10-05T07:01:02Z","action":"access.request.create","result":"success","error":"접근 거부 ✓","namespace":"team"}],"source":"kubeast"}
+===
+requests: 0

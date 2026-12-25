@@ -10,7 +10,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
-	"unicode"
+
+	"github.com/junginho0901/kubeast/services/pkg/notify"
 )
 
 // Event is one audit row as it leaves Kubeast (docs/audit-log-plan.md §4).
@@ -55,16 +56,9 @@ func (e Event) Line() string {
 	}
 	parts = append(parts, e.Time.UTC().Format(time.RFC3339))
 	if e.Error != "" {
-		parts = append(parts, "error: "+truncate(e.Error, 200))
+		parts = append(parts, "error: "+notify.Truncate(e.Error, 200))
 	}
-	return strings.Map(controlToSpace, strings.Join(parts, " · "))
-}
-
-func controlToSpace(r rune) rune {
-	if unicode.IsControl(r) || unicode.In(r, unicode.Zl, unicode.Zp, unicode.Bidi_Control) {
-		return ' '
-	}
-	return r
+	return notify.OneLine(strings.Join(parts, " · "))
 }
 
 // Summary is a short title for a batch ("3 audit events: k8s.pod.delete, …").
@@ -85,12 +79,4 @@ func Summary(events []Event) string {
 		noun = "event"
 	}
 	return fmt.Sprintf("Kubeast: %d audit %s (%s)", len(events), noun, strings.Join(actions, ", "))
-}
-
-func truncate(s string, n int) string {
-	r := []rune(s)
-	if len(r) <= n {
-		return s
-	}
-	return string(r[:n-1]) + "…"
 }

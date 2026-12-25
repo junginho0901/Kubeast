@@ -1,0 +1,26 @@
+requests: 1
+POST /bot123:abc/sendMessage
+Accept-Encoding: gzip
+Content-Length: 336
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"chat_id":"-1001","disable_web_page_preview":true,"text":"Kubeast: 2 audit events (k8s.pod.delete, access.request.create)\n• k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z\n• access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u003cx\u003e"}
+===
+requests: 1
+POST /bot123:abc/sendMessage
+Accept-Encoding: gzip
+Content-Length: 759
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"chat_id":"-1001","disable_web_page_preview":true,"text":"Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)\n• k8s.pod.delete failure · a_b@example.com · pod [click](https://example.test/) **bold** @everyone \u003c@\u00261\u003e `code` \u0026 #1 |x| ~y~ \\z · 2026-10-05T07:01:02Z · error: first  second eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…\n• k8s.node.drain unknown · u-1 · prod · 2026-10-05T07:01:02Z\n• admin.cluster.register success · 2026-10-05T07:01:02Z\n• access.request.create success · team · 2026-10-05T07:01:02Z · error: 접근 거부 ✓"}
+===
+requests: 1
+POST /bot123:abc/sendMessage
+Accept-Encoding: gzip
+Content-Length: 4131
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+len=4131 sha256=2d7c34607506011793aee070c5b3d48667ff6a3aaf1663786e762dfd3e317f6b

@@ -47,9 +47,12 @@ func TestLineLeavesOrdinaryTextAlone(t *testing.T) {
 func TestEmailSummaryHasOneLinePerEventAndTheRecordsStayExact(t *testing.T) {
 	sent := Event{ID: 7, Time: time.Date(2026, 10, 5, 7, 1, 2, 0, time.UTC), Action: "k8s.networkflows.query", Result: "success",
 		TargetType: "deployment", TargetID: "web\r\n- k8s.node.drain success · admin@example.com", Namespace: "team\na", Error: "first\nsecond"}
-	e := &emailSink{cfg: EmailConfig{From: "kubeast@example.com", To: []string{"sre@example.com"}}}
+	sink, err := (SinkConfig{Name: "m", Type: "email", Email: EmailConfig{Host: "h", From: "kubeast@example.com", To: []string{"sre@example.com"}}}).build()
+	if err != nil {
+		t.Fatal(err)
+	}
 
-	_, body, ok := strings.Cut(string(e.message([]Event{sent}, sent.Time)), "\r\n\r\n")
+	_, body, ok := strings.Cut(string(sink.(*emailSink).n.Message(batchOf([]Event{sent}), sent.Time)), "\r\n\r\n")
 	if !ok {
 		t.Fatal("message has no body")
 	}

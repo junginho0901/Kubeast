@@ -1,0 +1,21 @@
+starttls refused | smtp starttls: 502
+  > EHLO localhost
+  > STARTTLS
+mail from refused | smtp mail from: 550
+  > EHLO localhost
+  > MAIL FROM:<kubeast@example.com>
+rcpt refused | smtp rcpt sre@example.com: 550
+  > EHLO localhost
+  > MAIL FROM:<kubeast@example.com>
+  > RCPT TO:<sre@example.com>
+data refused | smtp data: 554
+  > EHLO localhost
+  > MAIL FROM:<kubeast@example.com>
+  > RCPT TO:<sre@example.com>
+  > RCPT TO:<ops@example.com>
+  > DATA
+tls against a plain server | smtp dial 127.0.0.1:<port>: tls: first record does not look like a TLS handshake
+no answer | smtp dial 127.0.0.1:<port>: dial tcp 127.0.0.1:<port>: connect: connection refused
+default port  | smtp dial 127.0.0.1:587: dial tcp 127.0.0.1:587: operation was canceled
+default port starttls | smtp dial 127.0.0.1:587: dial tcp 127.0.0.1:587: operation was canceled
+default port none | smtp dial 127.0.0.1:25: dial tcp 127.0.0.1:25: operation was canceled

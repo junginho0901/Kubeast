@@ -1,0 +1,11 @@
+POST https://api.telegram.org/bot123:abc/sendMessage
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"chat_id":"-1001","disable_web_page_preview":true,"text":"Kubeast: 1 audit event (k8s.pod.delete)\n• k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z"}
+---
+POST https://events.pagerduty.com/v2/enqueue
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-41","event_action":"trigger","payload":{"class":"k8s.pod.delete","component":"k8s","custom_details":{"id":41,"time":"2026-10-05T07:01:02Z","service":"k8s","action":"k8s.pod.delete","result":"success","actor_email":"alice@example.com","target_type":"pod","target_id":"nginx","cluster":"test2","namespace":"default"},"group":"test2","severity":"warning","source":"kubeast","summary":"k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
