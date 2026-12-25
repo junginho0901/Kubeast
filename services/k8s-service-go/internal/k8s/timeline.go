@@ -29,6 +29,10 @@ type TimelineResult struct {
 	Events         []map[string]interface{} `json:"events"`
 	RolloutHistory []map[string]interface{} `json:"rollout_history"`
 	Summary        map[string]interface{}   `json:"summary"`
+	// FreshUntil is when the oldest kept read in it stops answering (timeline_kept.go); zero with none.
+	FreshUntil time.Time `json:"-"`
+	// ReadAnew says it also holds a read that is not kept, made again at the next asking.
+	ReadAnew bool `json:"-"`
 }
 
 // GetNamespaceTimeline returns events and rollout history for a namespace within the given time window; eventType
@@ -42,6 +46,7 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	var rollouts []map[string]interface{}
 	var eventsErr, rolloutsErr error
 
+	ctx, age := withReadAge(ctx)
 	wg.Add(2)
 	eventsCtx, eventsLeft := noteRefusedNamespaces(ctx)
 	rolloutsCtx, rolloutsLeft := noteRefusedNamespaces(ctx)
@@ -71,6 +76,11 @@ func (s *Service) GetNamespaceTimeline(ctx context.Context, namespace string, ho
 	}
 	if len(partly) > 0 {
 		res.Summary["not_read_in"] = partly
+	}
+	readAt, until, anew := age.when()
+	if !readAt.IsZero() {
+		res.Summary["read_at"] = readAt.UTC().Format(time.RFC3339)
+		res.FreshUntil, res.ReadAnew = until, anew
 	}
 	return res, nil
 }

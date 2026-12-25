@@ -5,10 +5,11 @@
 // is a route of the dashboards module, and a failure stays the panel's (listStatus false) and out of the list status.
 
 import { client } from '@/services/api/client'
+import { TIMELINE_TIMEOUT_MS } from '@/services/api/topology'
 import type { ClusterIssuesResponse, TimelineResult } from '@/services/api/types'
 
 export async function readTimeline(cluster: string, hours: number, limit: number, type: string, signal?: AbortSignal): Promise<TimelineResult> {
-  const { data } = await client.get('/cluster/timeline', { params: { hours, limit, ...(type ? { type } : {}), cluster }, listStatus: false as const, signal })
+  const { data } = await client.get('/cluster/timeline', { params: { hours, limit, ...(type ? { type } : {}), cluster }, listStatus: false as const, signal, timeout: TIMELINE_TIMEOUT_MS })
   return data
 }
 
