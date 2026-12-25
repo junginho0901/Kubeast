@@ -9,7 +9,7 @@ import { XRW, beat, clip, kubectl } from './clip'
 // recordings are sent resolved first, and the inbox is shown firing and critical only, so the dev cluster's
 // test alerts stay out of the picture.
 test('alert-investigation', async ({ page }) => {
-  const c = clip(page, 'alert-investigation')
+  const c = await clip(page, 'alert-investigation')
   await page.goto('/alerts?cluster=default')
   const name = 'KubePodCrashLooping'
   const labels = { alertname: name, severity: 'critical', namespace: 'shop', deployment: 'checkout-api', container: 'api' }
@@ -60,7 +60,7 @@ test('alert-investigation', async ({ page }) => {
   await page.getByRole('option', { name: 'critical', exact: true }).click()
   await expect(page.getByTestId(`alert-row-${row.id}`)).toBeVisible({ timeout: 15_000 })
   await page.waitForLoadState('networkidle')
-  c.show()
+  await c.show()
   c.step('inbox')
   await beat(page, 2000)
   await page.getByTestId(`alert-row-${row.id}`).getByText(/restarting repeatedly/).click()
@@ -77,6 +77,13 @@ test('alert-investigation', async ({ page }) => {
   for (let i = 0; i < 6; i++) {
     await page.mouse.wheel(0, 250)
     await beat(page, 900)
+  }
+  // "Open in Explore" beside a call the investigation read, when the report made such a call (dashboards module on).
+  const explore = report.getByTestId('explore-link').first()
+  if (await explore.count()) {
+    await explore.scrollIntoViewIfNeeded()
+    await explore.hover()
+    await beat(page, 2000)
   }
   await beat(page, 1500)
   await c.save()

@@ -2,63 +2,79 @@
 window.KUBEAST_STEPS = {
   "access-audit": {
     "approve": 8.3,
-    "audit": 15,
+    "audit": 14.8,
     "request": 0
   },
   "ai-chat": {
-    "answer": 6.8,
+    "answer": 18.9,
     "ask": 0,
-    "tools": 4.9
+    "tools": 4.1
   },
   "alert-investigation": {
     "alert": 2.1,
     "inbox": 0,
-    "report": 4.7
+    "report": 4.6
   },
   "changes": {
-    "graph": 5.8,
+    "graph": 5.7,
     "timeline": 0,
-    "traffic": 8.8,
-    "why": 13.7
+    "traffic": 8.7,
+    "why": 13.5
   },
-  "dashboard": {
-    "cards": 0,
-    "issues": 2.5,
-    "switch": 8.8
+  "chat-to-panel": {
+    "ask": 0,
+    "panel": 12.5,
+    "save": 8.4
+  },
+  "dashboard-ai-draft": {
+    "editor": 11.5,
+    "plan": 6,
+    "save": 15,
+    "write": 0
+  },
+  "dashboard-explain": {
+    "explain": 7.3,
+    "filter": 0,
+    "query": 14.5
   },
   "floating-chat": {
-    "answer": 9.2,
-    "ask": 3,
+    "answer": 8.6,
+    "ask": 2.9,
     "screen": 0
   },
   "helm": {
-    "diff": 6.9,
+    "diff": 6.8,
     "history": 0,
-    "rollback": 12.6
+    "rollback": 12.5
   },
   "logs": {
-    "crash": 12,
+    "crash": 12.3,
     "stream": 0
   },
   "masking": {
     "ask": 0,
-    "audit": 18,
-    "masked": 10
+    "audit": 18.1,
+    "masked": 10.0
+  },
+  "overview": {
+    "cards": 0,
+    "issues": 2.5,
+    "switch": 8.8
   },
   "resource-drawer": {
-    "applied": 13.9,
-    "drawer": 3.6,
+    "applied": 14.6,
+    "drawer": 3.5,
     "edit": 6.6,
     "find": 0
   },
   "security-audit": {
-    "hygiene": 9,
+    "hygiene": 8.9,
     "review": 5.2,
     "verify": 0
   },
   "terminal": {
-    "commands": 5.3,
+    "commands": 5.5,
     "exec": 0,
-    "replay": 16
+    "replay": 16.2
   }
 };

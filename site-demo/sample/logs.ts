@@ -19,6 +19,18 @@ const CRASH_TAKES = 3500
 // audit records, the alert and the graphs of the prepared answers are placed from it.
 export const incident = Math.floor(boot / 60_000) * 60_000 - 25 * 60_000
 
+// The graphs' signals around the change, over the hour that ends 22 minutes after it: checkout-api's CPU in cores and its
+// share of 5xx answers in percent, and payment-gateway's p95 latency in seconds. The chat's graphs and the dashboards
+// draw the same ones.
+export const signalEnd = incident / 1000 + 22 * 60
+export function signalAt(kind: 'cpu' | 'errors' | 'latency', seconds: number): number {
+  const minute = 60 - (signalEnd - seconds) / 60
+  const bump = Math.max(0, 1 - Math.abs(minute - (60 - 22 + 5)) / 10)
+  return kind === 'cpu' ? 0.08 + 0.01 * Math.sin(minute * 0.55) + bump * 0.30
+    : kind === 'errors' ? 0.2 + Math.max(0, Math.sin(minute * 0.4)) * 0.2 + bump * 6.2
+      : 0.085 + 0.015 * Math.sin(minute * 0.35) + bump * 1.55
+}
+
 // A crash-looping container's runs, from when its Pod was made (`at`): one every 20 s, and one under way as the page opens.
 const firstRun = (at: number) => at + (at === incident ? (boot - 2000 - incident) % CRASH_EVERY : 0)
 export const crashRuns = (at: number, now = Date.now()) => 1 + Math.max(0, Math.floor((now - firstRun(at)) / CRASH_EVERY))

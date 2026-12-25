@@ -79,7 +79,7 @@ window.fetch = async function demoFetch(input: RequestInfo | URL, init?: Request
   const signal = init?.signal ?? request?.signal ?? null
   const text = init?.body != null ? await bodyText(init.body) : request && method !== 'GET' && method !== 'HEAD' ? await request.clone().text() : ''
   await wait(60, signal)
-  return toResponse(handle(method, url, text), signal)
+  return toResponse(await handle(method, url, text), signal)
 }
 
 // The console's axios client is made with axios.create after this module has run, so it takes the fetch adapter too.
@@ -110,7 +110,7 @@ XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body?: Document 
   if (!isApi(target.url)) { console.warn('[demo] refused', target.url.href); window.setTimeout(() => settle(0, '', {}), 0); return }
   void bodyText(body).then(async (text) => {
     await wait(60)
-    const reply = handle(target.method, target.url, text)
+    const reply = await handle(target.method, target.url, text)
     if (reply.stream) { settle(501, JSON.stringify(unsupported(false).data), { 'Content-Type': 'application/json' }); return }
     settle(reply.status, reply.text ?? (reply.status === 204 ? '' : JSON.stringify(reply.data ?? null)), reply.headers || { 'Content-Type': 'application/json' })
   })

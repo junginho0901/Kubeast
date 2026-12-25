@@ -5,11 +5,11 @@ import { XRW, beat, clip } from './clip'
 // A shell in a storefront pod from its drawer, then the recording of that session played back.
 // The wait for the upload between the two is cut.
 test('terminal', async ({ page }) => {
-  const c = clip(page, 'terminal')
+  const c = await clip(page, 'terminal')
   const since = new Date().toISOString()
   await page.goto('/workloads/pods?cluster=default')
   await expect(page.locator('main tbody tr').first()).toBeVisible({ timeout: 30_000 })
-  c.show()
+  await c.show()
   c.step('exec')
   await beat(page, 1500)
   await page.getByPlaceholder(/search/i).first().pressSequentially('storefront', { delay: 60 })
@@ -50,7 +50,7 @@ test('terminal', async ({ page }) => {
 
   await page.goto('/admin/session-recordings')
   await expect(page.getByTestId(`recording-row-${id}`)).toBeVisible({ timeout: 20_000 })
-  c.show()
+  await c.show()
   c.step('replay')
   await beat(page, 2000)
   await page.getByTestId(`recording-play-${id}`).click()

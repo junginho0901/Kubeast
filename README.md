@@ -15,6 +15,7 @@ With Kubeast you can:
 - Manage multiple clusters, set RBAC per user and cluster, and approve temporary access requests
 - Roll back, upgrade, uninstall and test Helm releases
 - Monitor GPU and DRA, read Prometheus metrics, search logs in Loki, view topology and open a Node Shell
+- Build [dashboards](docs/dashboards.md) from each cluster's metrics, logs and traces, with AI help for drafts and panel explanations (optional module, off by default, alpha)
 - Record terminal sessions and track every write and sensitive operation in a hash-chained audit log
 - Use model tools with passwords, keys and tokens masked from the results before they reach the model
 - Connect external AI agents through the MCP server

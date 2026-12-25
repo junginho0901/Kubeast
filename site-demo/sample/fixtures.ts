@@ -7,8 +7,9 @@ import { fromYaml } from './yaml'
 export { created, deletePod, describe, logs, nodes, optimization, overview, podMetrics, pods } from './cluster'
 type Row = Record<string, any>
 
-// The built-in Write role's permissions in v0.8.2 (auth-service repository.SeedSystemRoles) less resource.secret.reveal,
-// plus admin.audit.read for the Audit screen: a custom role, as an operator might have. No exec, rollback of workloads,
+// The built-in Write role's permissions (auth-service repository.SeedSystemRoles) less resource.secret.reveal and
+// resource.dashboard.write (dashboards are read only here), plus admin.audit.read for the Audit screen: a custom role,
+// as an operator might have. No exec, rollback of workloads,
 // Helm uninstall or Secret values, so every Secret reads masked.
 const writePermissions = [
   'menu.*', 'resource.*.read', 'resource.*.create', 'resource.*.edit', 'resource.*.delete',
@@ -21,7 +22,7 @@ export const me = {
   created_at: created, updated_at: created, permissions_matrix: { default: writePermissions },
   cluster_roles: { default: 'Operations' }, cluster_namespaces: {}, token_ttl_minutes: 0,
 }
-export const features = { prometheus: { enabled: false }, ai: { enabled: true }, cost: { enabled: true }, policyReports: { enabled: false }, alertInvestigation: { enabled: false }, alertStore: { enabled: false, clusters: [] }, networkFlows: { enabled: false, clusters: [] }, logSearch: { enabled: false, clusters: [] }, logFiles: { enabled: false, maxLines: 100, namespaces: [] }, tracing: { enabled: false }, writeGuardedNamespaces: [] }
+export const features = { modules: { enabled: ['dashboards'] }, prometheus: { enabled: true }, ai: { enabled: true }, cost: { enabled: true }, policyReports: { enabled: false }, alertInvestigation: { enabled: false }, alertStore: { enabled: false, clusters: [] }, networkFlows: { enabled: false, clusters: [] }, logSearch: { enabled: false, clusters: [] }, logFiles: { enabled: false, maxLines: 100, namespaces: [] }, tracing: { enabled: false }, writeGuardedNamespaces: [] }
 
 // ---- Cost: OpenCost's allocation of the workloads' requests (list prices of a default on-prem install)
 

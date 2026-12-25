@@ -4,6 +4,7 @@
 // Invented names on *.northstar.example; nodes on 192.0.2.0/24 and clients on 198.51.100.0/24 (documentation ranges),
 // Pods and Services on 10.0.0.0/8. No real cluster, account, key or address.
 import { boot, crashEnded, crashRunAt, crashRunEnd, crashRuns, incident, logText, type LogSource, type LogStyle } from './logs'
+import { unifiedDiff } from './diff'
 import { fromYaml, toYaml } from './yaml'
 
 type Obj = Record<string, any>
@@ -1106,10 +1107,11 @@ const ownedBy = (p: Obj, owner: string) => {
   return false
 }
 export function podPage(params: URLSearchParams) {
-  const ns = params.get('namespace') || ''
+  const ns = params.get('namespace') || '', several = (params.get('namespaces') || '').split(',').filter(Boolean)
   const filters: Obj = {}
   let scoped = all('Pod', ns || undefined)
   if (ns) filters.namespace = ns
+  if (several.length) { filters.namespaces = several; scoped = scoped.filter((p) => several.includes(p.metadata.namespace)) }
   const owner = params.get('owner'), sa = params.get('service_account'), cmName = params.get('config_map'), secret = params.get('secret'), selector = params.get('label_selector')
   if (owner) { filters.owner = owner; scoped = scoped.filter((p) => ownedBy(p, owner)) }
   if (sa) { filters.service_account = sa; const accounts = sa.split(','); scoped = scoped.filter((p) => accounts.includes(p.metadata.namespace + '/' + p.spec.serviceAccountName)) }
@@ -1126,17 +1128,20 @@ export function podPage(params: URLSearchParams) {
   if (key[sort]) rows = [...rows].sort((a, b) => { const x = key[sort](a), y = key[sort](b); return (typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true })) * (sort === 'health' ? 1 : dir) })
   const offset = Math.max(0, Number(params.get('offset')) || 0), limit = Math.min(500, Math.max(1, Number(params.get('limit')) || 50))
   const card = (p: Obj) => { const s = podStatusText(p); return p.status.phase === 'Failed' || errorStatus(s) ? 'error' : s === 'Terminating' ? 'terminating' : p.status.phase === 'Pending' ? 'pending' : p.status.phase === 'Succeeded' ? 'completed' : p.status.phase === 'Running' && podReady(p) ? 'ready' : 'not_ready' }
-  const count = (c: string) => scoped.filter((p) => card(p) === c).length
+  // the cards count before the state a pressed card keeps
+  const counted = rows, state = params.get('state')
+  if (state) { filters.state = state; rows = rows.filter((p) => (state === 'restarted' ? restartsOf(p) > 0 : card(p) === state)) }
+  const count = (c: string) => counted.filter((p) => card(p) === c).length
   const reasons: Record<string, number> = {}
-  for (const p of scoped) { const s = podStatusText(p); if (s !== 'Running' && s !== 'Completed') reasons[s] = (reasons[s] || 0) + 1 }
+  for (const p of counted) { const s = podStatusText(p); if (s !== 'Running' && s !== 'Completed') reasons[s] = (reasons[s] || 0) + 1 }
   const byNs: Record<string, number> = {}
   for (const p of rows) byNs[p.metadata.namespace] = (byNs[p.metadata.namespace] || 0) + 1
   const top = Number(params.get('group_top')) || 20
   const groups = Object.entries(byNs).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([name, n]) => ({ name, count: n }))
   return {
     items: rows.slice(offset, offset + limit).map(podRow), total: rows.length, not_running: rows.filter((p) => !['Running', 'Completed', 'Succeeded'].includes(podStatusText(p))).length,
-    stats: { total: scoped.length, ready: count('ready'), not_ready: count('not_ready'), pending: count('pending'), terminating: count('terminating'), error: count('error'), restarted: scoped.filter((p) => restartsOf(p) > 0).length, completed: count('completed'),
-      top_reasons: Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([reason, n]) => ({ reason, count: n })), health: { ok: scoped.filter((p) => health(p) === 'ok').length, warn: scoped.filter((p) => health(p) === 'warn').length, error: scoped.filter((p) => health(p) === 'error').length } },
+    stats: { total: counted.length, ready: count('ready'), not_ready: count('not_ready'), pending: count('pending'), terminating: count('terminating'), error: count('error'), restarted: counted.filter((p) => restartsOf(p) > 0).length, completed: count('completed'),
+      top_reasons: Object.entries(reasons).sort((a, b) => b[1] - a[1]).map(([reason, n]) => ({ reason, count: n })), health: { ok: counted.filter((p) => health(p) === 'ok').length, warn: counted.filter((p) => health(p) === 'warn').length, error: counted.filter((p) => health(p) === 'error').length } },
     revision: 'site-demo-' + revision, source: 'index', filters,
     ...(params.get('groups') ? { by_namespace: groups.length > top ? [...groups.slice(0, top), { name: '(other)', count: groups.slice(top).reduce((t, g) => t + g.count, 0) }] : groups } : {}),
   }
@@ -1747,6 +1752,7 @@ export function clusterRead(route: string, params: URLSearchParams): Answer | nu
     if (e === 'logs' && kind === 'Pod') return podLog(b, d, params.get('container') || undefined, Number(params.get('tail_lines')) || 100)
     if (e === 'rbac' && kind === 'Pod') return ok(podRbac(o, params.get('include_authenticated') === 'true'))
     if (e === 'jobs' && kind === 'CronJob') return ok(cronJobJobs(o))
+    if (e === 'revisions' && parts[6] === 'diff') return revisionDiff(o, params)
     if (e === 'revisions') {
       if (kind === 'Deployment') {
         return ok(owned(o, 'ReplicaSet').map((r) => ({ revision: Number(r.metadata.annotations['deployment.kubernetes.io/revision']), images: images(r.spec.template), created_at: r.metadata.creationTimestamp, is_current: r.metadata.annotations['deployment.kubernetes.io/revision'] === o.metadata.annotations['deployment.kubernetes.io/revision'], name: r.metadata.name, replicas: r.status.replicas || 0 })).sort((x, y) => y.revision - x.revision))
@@ -1772,11 +1778,33 @@ export function clusterRead(route: string, params: URLSearchParams): Answer | nu
   return null
 }
 
+// The Pod templates of two kept revisions; with none asked, the newest and the one before it.
+function revisionDiff(w: Obj, params: URLSearchParams): Answer {
+  const kept = w.kind === 'Deployment'
+    ? owned(w, 'ReplicaSet').map((r) => ({ revision: revisionOf(r), template: r.spec.template, at: r.metadata.creationTimestamp }))
+    : owned(w, 'ControllerRevision').map((r) => ({ revision: r.revision as number, template: r.data.spec.template, at: r.metadata.creationTimestamp }))
+  kept.sort((a, b) => a.revision - b.revision)
+  const to = Number(params.get('to')) ? kept.find((r) => r.revision === Number(params.get('to'))) : kept[kept.length - 1]
+  const from = Number(params.get('from')) ? kept.find((r) => r.revision === Number(params.get('from'))) : to && kept[kept.indexOf(to) - 1]
+  if (!from || !to) return notFound('There is no earlier revision to compare')
+  const text = (r: typeof to) => toYaml({ ...r.template, $patch: undefined, metadata: { ...r.template.metadata, labels: { ...r.template.metadata?.labels, 'pod-template-hash': undefined } } })
+  const diff = unifiedDiff(`${w.metadata.name}@${from.revision}`, `${w.metadata.name}@${to.revision}`, text(from), text(to))
+  return ok({ kind: w.kind, name: w.metadata.name, namespace: w.metadata.namespace, from: from.revision, to: to.revision, from_created: from.at, to_created: to.at, diff, identical: !diff })
+}
+
 export function clusterWrite(method: string, route: string, body: Obj): Answer | null {
   const parts = route.split('/').slice(1).map(decodeURIComponent)
   if (parts[0] !== 'cluster') return null
   const [, a, b, c, d, e] = parts
   if (method === 'POST' && a === 'resources' && b === 'yaml' && c === 'create') return createYaml(String(body.yaml ?? ''), String(body.namespace ?? ''))
+  if (method === 'POST' && a === 'resources' && b === 'yaml' && c === 'preview') {
+    const kind = kindOf(String(body.resource_type || ''))
+    const o = kind && find(kind, body.namespace ? String(body.namespace) : undefined, String(body.resource_name || ''))
+    if (!o) return notFound(`${body.resource_type} "${body.resource_name}"`)
+    const diff = unifiedDiff('now', 'edited', toYaml(objectJson(o)), String(body.yaml ?? ''))
+    const count = (sign: string) => diff.split('\n').filter((l) => l.startsWith(sign) && !l.startsWith(sign.repeat(3))).length
+    return { status: 200, data: { diff, lines_added: count('+'), lines_removed: count('-'), unchanged: !diff } }
+  }
   if (method === 'POST' && a === 'resources' && b === 'yaml' && c === 'apply') {
     const kind = kindOf(String(body.resource_type || ''))
     const o = kind && find(kind, body.namespace ? String(body.namespace) : undefined, String(body.resource_name || ''))
@@ -1811,6 +1839,29 @@ export function clusterWrite(method: string, route: string, body: Obj): Answer |
     const o = kind && d ? find(kind, b, d) : undefined
     if (!o) return d ? notFound(`${c} "${d}"`) : null
     if (method === 'DELETE' && !e) { deleteObject(o); return done({ message: 'deleted' }) }
+    if (kind === 'Pod' && method === 'POST' && e === 'evict') { deleteObject(o); return done({ message: 'evicted' }) }
+    if (['Deployment', 'StatefulSet', 'DaemonSet'].includes(kind)) {
+      const containers: Obj[] = o.spec.template.spec.containers
+      // a changed spec, then its controller's turn
+      const applied = (data: Obj) => { if (o.metadata.generation !== undefined) o.metadata.generation += 1; o.metadata.resourceVersion = String(++resourceVersion); reconcile(o); return done(data) }
+      if (method === 'POST' && e === 'restart') {
+        const at = iso(Date.now())
+        o.spec.template.metadata = { ...o.spec.template.metadata, annotations: { ...o.spec.template.metadata?.annotations, 'kubectl.kubernetes.io/restartedAt': at } }
+        return applied({ restarted_at: at })
+      }
+      if (method === 'PATCH' && e === 'scale' && kind !== 'DaemonSet') {
+        const previous: number = o.spec.replicas ?? 1
+        o.spec.replicas = Math.max(0, Math.min(20, Math.floor(Number(body.replicas) || 0)))
+        return applied({ previous, replicas: o.spec.replicas })
+      }
+      if (method === 'PATCH' && e === 'image') {
+        const container = containers.find((x) => x.name === body.container)
+        if (!container) return notFound(`container "${body.container}"`)
+        const previous: string = container.image
+        container.image = String(body.image || previous)
+        return applied({ container: container.name, previous, image: container.image, unchanged: container.image === previous })
+      }
+    }
     if (kind === 'CronJob' && method === 'PATCH' && e === 'suspend') { o.spec.suspend = !!body.suspend; return done({ suspend: o.spec.suspend }) }
     if (kind === 'CronJob' && method === 'POST' && e === 'trigger') {
       const letter = placeFor()
