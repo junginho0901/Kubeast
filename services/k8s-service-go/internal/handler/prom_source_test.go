@@ -65,7 +65,9 @@ func TestPromSourceFromQueryCarriesAStoreNameAndRefusesTheRest(t *testing.T) {
 // else, and that middleware is on the pool's routes (routes/query.go) and no other routes, so the console's graphs, the
 // AI's cause search and the console chat read the cluster's default store whatever ?source= says.
 func TestOnlyTheQueryPoolNamesAMetricsStore(t *testing.T) {
-	allowed := map[string]bool{"handler/prom_source.go": true, "k8s/prometheus_source.go": true}
+	// engine_read.go names the store a rule names: the engine's reads, and a rule's save and preview, whose request names
+	// it in its body, never by ?source=.
+	allowed := map[string]bool{"handler/prom_source.go": true, "k8s/prometheus_source.go": true, "k8s/engine_read.go": true}
 	routeAllowed := map[string]bool{"routes/query.go": true, "handler/prom_source.go": true, "k8s/prometheus_source.go": true}
 	err := filepath.WalkDir("..", func(path string, d os.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {

@@ -434,7 +434,11 @@ func (v *JWTValidator) Validate(tokenStr string) (TokenPayload, error) {
 	if f, ok := claims["exp"].(float64); ok && f > 0 {
 		expiresAt = int64(f)
 	}
+	// Only the investigator has a token: the alert engine's identity is made inside its process (WithAlertEngine).
 	sys, _ := claims["sys"].(string)
+	if sys != "" && sys != SystemInvestigator {
+		return TokenPayload{}, fmt.Errorf("invalid token: unknown system identity")
+	}
 	payload := TokenPayload{UserID: userID, Email: email, Role: role, Perms: perms, Roles: ParseRoles(claims["roles"]), Namespaces: ParseNamespaces(claims["ns"]), TokenVersion: claimedTV, AuthTime: authTime, ExpiresAt: expiresAt, APIKeyID: akid, System: sys}
 	byLookup := GrantsByLookup(claims)
 	if byLookup {

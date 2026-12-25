@@ -10,8 +10,9 @@ from datetime import datetime
 from urllib.parse import urlsplit, urlunsplit
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import select, text
 
+from app.database import AlertInboxItem
 from app.services.investigation import store, webhook
 from app.services.investigation.settings import InvestigationSettings
 
@@ -130,3 +131,35 @@ async def test_the_hourly_lock_waits_past_the_session_limits(replicas):
         after = tuple((await s.execute(limits)).one())
     assert held == (store.HOURLY_CAP_LOCK_WAIT, store.HOURLY_CAP_LOCK_WAIT)
     assert after == ("15s", "30s")
+
+
+def engine_message(name, fingerprint):
+    return webhook.AmWebhook(
+        version="4", groupKey="kubeast-engine", receiver="kubeast-engine",
+        alerts=[webhook.AmAlert(status="firing", labels={"alertname": name, "severity": "critical"},
+                                startsAt="2026-11-14T02:59:00Z", fingerprint=fingerprint)],
+    )
+
+
+async def test_two_replicas_hold_the_engine_to_half_of_the_hourly_cap(replicas):
+    cfg = InvestigationSettings(enabled=True, webhook_token="t", internal_token="i", max_per_hour=4, daily_token_budget=0)
+    await asyncio.gather(*(
+        webhook.gate_and_queue(replicas[i % 2], cfg, "self", engine_message(f"A{i}", f"e{i}"), NOW, source="engine")
+        for i in range(6)))
+    rows, _ = await store.list_rows(replicas[0])
+    assert sorted(r.status for r in rows).count("queued") == 2
+    assert await store.count_since(replicas[0], store.hour_ago(NOW), engine=True) == 2
+    assert await store.tokens_since(replicas[0], store.day_start(NOW), engine=True) == 0
+    await asyncio.gather(*(
+        webhook.gate_and_queue(replicas[i % 2], cfg, "self", engine_message(f"B{i}", f"w{i}"), NOW) for i in range(4)))
+    rows, _ = await store.list_rows(replicas[0])
+    assert sorted(r.status for r in rows).count("queued") == 4
+
+
+async def test_one_alert_of_the_engine_given_to_two_replicas_at_once_is_stored_once(replicas):
+    cfg = InvestigationSettings(enabled=True, webhook_token="t", internal_token="i", automatic=False)
+    counts = await asyncio.gather(*(
+        webhook.gate_and_queue(db, cfg, "self", engine_message("A", "e"), NOW, source="engine") for db in replicas))
+    assert [c["stored"] for c in counts] == [1, 1]
+    async with replicas[0].async_session() as s:
+        assert len((await s.execute(select(AlertInboxItem))).scalars().all()) == 1

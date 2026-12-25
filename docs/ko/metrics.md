@@ -19,6 +19,18 @@ Kubeast는 콘솔 자체의 상태를 Prometheus 텍스트 포맷으로 내보�
 | `kubeast_ai_model_requests_total` | counter | `service`, `outcome` | 기동 뒤 ai-service가 모델 제공자에 보낸 요청 수(채팅, 떠 있는 도우미, 알림 조사, 대화 요약, 연결 시험). `outcome`은 제공자가 답했으면 `ok`(나중에 끊긴 스트림도 `ok`), 아니면 받은 거절의 종류 `credit`, `rate`, `auth`, `unavailable`, `address`(Kubeast가 모델 주소를 거절해 보내지 않음), `other`입니다. 자리를 받지 못한 Claude Code 실행은 아무것도 보내지 않았으므로 세지 않습니다(`kubeast_claude_code_busy_total`). 제공자 · 모델 라벨은 없습니다 |
 | `kubeast_ai_investigations_total` | counter | `service`, `outcome` | 기동 뒤 이 ai-service가 끝낸 알림 조사 수: `done`, `failed`(실패한 실행, 그리고 멈추는 서버에 두 번 끊겼거나 시간 한도를 넘긴 것), `skipped`(웹훅이 건너뜀으로 저장했거나 작업자가 꺼낼 때 건너뜀 — 상한, 하루 예산, 제공자 멈춤) |
 | `kubeast_ai_tool_calls_total` | counter | `service`, `tool`, `outcome` | 기동 뒤 채팅, 떠 있는 채팅, 알림 조사가 부른 도구 수. `ai.tool.call` 행 하나에 하나씩 셉니다(행을 저장했든 못 했든). `tool`은 도구 이름이고, Kubeast에 없는 이름이면 `other`입니다. `outcome`은 `ok`(도구가 답함 — `not_found`와 승인을 기다리는 쓰기도 여기), `error`(도구가 오류로 답했거나 답하지 못함), `refused`(금지, 허용 안 됨, 감사 로그를 쓸 수 없음, 속도 제한, 바쁜 로그 저장소, 또는 알림 조사가 부를 수 없는 도구), `repeated`(`ai.refuseRepeatedReads`가 막음 — 아무것도 돌지 않음)입니다. 바깥 에이전트의 MCP 호출은 세지 않습니다. 첫 호출 전에는 시계열이 없습니다 |
+| `kubeast_alert_engine_leader` | gauge 0/1 | `service` | 평가를 맡은 엔진 파드에서 1(`alerting.mode: c`, `k8s-service-alert-engine`). 아래 줄들은 그 파드에서 움직입니다 |
+| `kubeast_alert_engine_last_eval_timestamp_seconds` | gauge | `service` | 리더에서 Watchdog의 네 조건이 모두 참이던 마지막 시각(1970년부터의 초) |
+| `kubeast_alert_engine_rules` | gauge | `service` | 리더가 갖고 있는 규칙 수 |
+| `kubeast_alert_engine_instances` | gauge | `service`, `state` | 상태별 알림 인스턴스 수 |
+| `kubeast_alert_engine_evaluations_total` | counter | `service`, `result` | 규칙 평가 수: `ok`, `nodata`, `error` |
+| `kubeast_alert_engine_evaluations_missed_total` | counter | `service`, `store` | 앞 평가가 끝나지 않아 지나갔거나 결과를 쓰지 못한 규칙의 차례 수. `store`는 지표 저장소 주소 |
+| `kubeast_alert_engine_query_duration_seconds` | histogram | `service` | 규칙 하나가 지표 저장소에 질의한 시간 |
+| `kubeast_alert_engine_store_breaker_open` | gauge 0/1 | `service`, `store` | 지표 저장소가 답하지 못해 규칙 질의를 멈춰 둔 동안 1 |
+| `kubeast_alert_engine_notifications_total` | counter | `service`, `kind` | 보낸 알림. 받는 곳 종류별 (`kind`에는 알림 받은편지함 `inbox`도 있음) |
+| `kubeast_alert_engine_notifications_failed_total` | counter | `service`, `kind` | 실패한 발송. 기다렸다가 다시 보냅니다 |
+| `kubeast_alert_engine_condition` | gauge 0/1 | `service`, `name` | 리더에서 본 Watchdog 조건: `scheduler`, `evaluations`, `grouper`, `database` |
+| `kubeast_alert_engine_watchdog_last_sent_timestamp_seconds` | gauge | `service` | Watchdog을 마지막으로 보낸 시각. 보내기 전은 0 |
 | `kubeast_audit_store_up` | gauge 0/1 | `service` | 이 값은 감사 저장소의 ping 결과입니다. k8s-service의 `audit.Guarded.Status`는 수집할 때마다 캐시나 시험 쓰기 없이 최대 500 ms 동안 별도로 ping합니다. `Ready`와는 측정 대상이 다릅니다. 쓰기에 실패했거나 저장소 복구 후 준비 확인을 아직 통과하지 못했다면 1이어도 쓰기를 거절할 수 있습니다. 쓰기 실패는 `kubeast_audit_write_failures_total`로 집계합니다. 0은 ping이 500 ms 안에 성공하지 않았다는 뜻입니다. 쓰기, Secret 열람, exec, AI 쓰기 도구 요청을 503으로 거절할지는 서비스별 준비 확인으로 결정합니다. Go에서는 ping과 시험 쓰기에 각각 최대 2초를 줍니다. ai-service는 한 번에 하나씩 확인하며 시작 후 2초 안에 응답합니다. 2초가 지나면 요청을 거절하고 확인 작업은 백그라운드에서 정리합니다 · 정리 중에는 새 요청도 즉시 거절합니다. 마감 후 30초가 지나도 정리가 끝나지 않으면 기존 확인 작업을 분리하고 새 확인을 시작할 수 있습니다. 동시에 분리할 수 있는 작업은 최대 2개입니다 |
 | `kubeast_audit_write_failures_total` | counter | `service` | 서비스 시작 이후 감사 로그에 저장하지 못한 기록 수 |
 | `kubeast_ws_subscriptions` | gauge | `service` | k8s-service에서 현재 유지하는 watch 수입니다. `multicluster.wsMaxSubscriptions` 한도에 포함되는 실시간 목록의 WebSocket 구독과 Helm 릴리스 스트림의 Secret watch를 셉니다. 터미널·실시간 로그 수는 watch 대기·시작 자리 지표 다음의 두 항목에서 확인하세요 |

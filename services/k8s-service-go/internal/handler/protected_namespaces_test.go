@@ -430,6 +430,7 @@ func TestNoRouteReadsTheInstallNamespacesSecrets(t *testing.T) {
 func TestRoutesSayWhatTheyDo(t *testing.T) {
 	r := chi.NewRouter()
 	r.Group(func(g chi.Router) { routes.Register(g, &handler.Handler{}, ws.NewMultiplexer(nil)) })
+	r.Group(func(g chi.Router) { routes.RegisterAlertEngine(g, &handler.Handler{}) })
 	var secretReads, terminals, logReads []string
 	writes := 0
 	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {

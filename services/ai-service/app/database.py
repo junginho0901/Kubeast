@@ -269,6 +269,8 @@ class AlertInboxItem(Base):
     alertmanager_url = Column(Text, nullable=False, default="")
     receiver = Column(String, nullable=False, default="")
     group_key = Column(Text, nullable=False, default="")
+    # who sent it: "webhook" or Kubeast's own engine (00062)
+    source = Column(String, nullable=False, default="webhook", server_default="webhook")
     acked_by = Column(String, nullable=False, default="")
     acked_at = Column(DateTime, nullable=True)
     assignee = Column(String, nullable=False, default="")
@@ -294,7 +296,7 @@ class ClaudeCodeSlot(Base):
 
 # Schema version this build needs — the newest file in
 # services/pkg/dbmigrate/migrations (goose records it in goose_db_version).
-REQUIRED_SCHEMA_VERSION = 61
+REQUIRED_SCHEMA_VERSION = 62
 
 
 async def read_schema_version(engine) -> int:

@@ -41,7 +41,7 @@ func proxyStream(ctx context.Context, rc *rest.RESTClient, req *rest.Request) (i
 		return nil, failedProxyAnswer(nil, err)
 	}
 	if resp.StatusCode >= http.StatusOK && resp.StatusCode <= http.StatusPartialContent {
-		return resp.Body, proxyAnswer{}
+		return resp.Body, proxyAnswer{code: resp.StatusCode}
 	}
 	defer resp.Body.Close()
 	body, _ := io.ReadAll(io.LimitReader(resp.Body, proxypath.MaxStatusBytes+1))

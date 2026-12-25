@@ -139,6 +139,11 @@ func TestValidate_SysClaim(t *testing.T) {
 	if p.System != "" {
 		t.Fatalf("a sign-in token carries no sys claim, got %q", p.System)
 	}
+	for _, sys := range []string{SystemAlertEngine, "other"} {
+		if _, err := v.Validate(signClaims(t, s.key, "kid-a", jwt.MapClaims{"sys": sys})); err == nil {
+			t.Fatalf("a token naming the system identity %q was accepted", sys)
+		}
+	}
 }
 
 func TestMiddleware_PendingRoleIsScoped(t *testing.T) {

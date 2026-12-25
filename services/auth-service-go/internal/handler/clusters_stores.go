@@ -144,6 +144,8 @@ type storeAudit struct {
 	Auth         bool           `json:"auth"`
 	AuthChange   string         `json:"auth_change,omitempty"`
 	Deleted      bool           `json:"deleted,omitempty"`
+	// AlertRules: the rules that read this store when it was changed or deleted, a number or "unknown" (alerting.mode c).
+	AlertRules any `json:"alert_rules,omitempty"`
 }
 
 func auditOfStore(s cluster.Store, authChange string) *storeAudit {
@@ -347,7 +349,15 @@ func (h *ClustersHandler) UpdateClusterStore(w http.ResponseWriter, r *http.Requ
 		}
 	}
 	h.invalidateK8sBundle(r, id)
-	h.audit(r, auditStoreUpdate, payload, string(id), beforeAudit, auditOfStore(*updated, authChange), nil)
+	after := auditOfStore(*updated, authChange)
+	// what a rule reads changes with the address and with which store is the default
+	if updated.URL != before.URL || updated.Service != before.Service || updated.IsDefault != before.IsDefault {
+		read := *before
+		// a store made the default is from now on what the rules that name none read
+		read.IsDefault = before.IsDefault || updated.IsDefault
+		after.AlertRules = h.alertRulesOfStore(r, id, read)
+	}
+	h.audit(r, auditStoreUpdate, payload, string(id), beforeAudit, after, nil)
 	response.JSON(w, http.StatusOK, updated)
 }
 
@@ -372,6 +382,7 @@ func (h *ClustersHandler) DeleteClusterStore(w http.ResponseWriter, r *http.Requ
 	h.invalidateK8sBundle(r, id)
 	after := auditOfStore(*deleted, "")
 	after.Deleted = true
+	after.AlertRules = h.alertRulesOfStore(r, id, *deleted)
 	h.audit(r, auditStoreDelete, payload, string(id), auditOfStore(*deleted, ""), after, nil)
 	w.WriteHeader(http.StatusNoContent)
 }

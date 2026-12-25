@@ -16,6 +16,7 @@ excludeTemplates:
   - flowschemas.yaml
   - gateway.yaml
   - hpa.yaml
+  - impersonation-alert-engine.yaml
   - impersonation-custom-roles.yaml
   - impersonation-investigator.yaml
   - impersonation-rbac.yaml
@@ -38,6 +39,7 @@ excludeTemplates:
   - target-rbac-configmap.yaml
   - modules/dashboards.yaml
   - modules/dashboards-query.yaml
+  - modules/alert-engine.yaml
   - NOTES.txt
 release:
   name: kubeast

@@ -12,6 +12,7 @@ func TestKeysDiffer(t *testing.T) {
 	keys := map[string]int64{
 		"AuthRetention": AuthRetention, "ChatRetention": ChatRetention, "AuditSinks": AuditSinks,
 		"AuditChain": AuditChain, "AuditChainAnchor": AuditChainAnchor, "HealthStatus": HealthStatus, "DashboardsExpire": DashboardsExpire,
+		"AlertEngine": AlertEngine,
 	}
 	raw, err := os.ReadFile("../../ai-service/app/services/investigation/store.py")
 	if err != nil {
@@ -44,6 +45,7 @@ func TestEachJobTakesItsKeyFromTheList(t *testing.T) {
 		"../../auth-service-go/internal/auditchain/store.go":     "turnlock.AuditChainAnchor",
 		"../../k8s-service-go/cmd/server/main.go":                "turnlock.HealthStatus",
 		"../../dashboards-service-go/internal/temporary/lock.go": "turnlock.DashboardsExpire",
+		"../../k8s-service-go/cmd/server/alert_engine.go":        "turnlock.AlertEngine",
 	} {
 		raw, err := os.ReadFile(file)
 		if err != nil {

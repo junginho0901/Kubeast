@@ -1,0 +1,66 @@
+{{- if eq (toString (dig "mode" "a" (.Values.alerting | default dict))) "c" }}
+{{- if not .Values.auth.impersonation.enabled }}
+{{- fail "alerting.mode c needs auth.impersonation.enabled: without it the alert engine would read as Kubeast's own service account" }}
+{{- end }}
+{{- /*
+The alert engine (alerting.mode c) is not a person and holds no token: its k8s-service process acts in a cluster as
+user and group kubeast:alert-engine (services/pkg/auth/alert_engine.go). This allows impersonating that group and binds
+it to the list of events; the metrics Services it may read are in impersonation-viewer-proxy.yaml.
+Apply to every registered cluster alert rules read (scripts/render-target-rbac.sh renders it with the rest).
+*/}}
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeast-impersonator-alert-engine
+  labels:
+    {{- include "kubeast.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["groups"]
+    verbs: ["impersonate"]
+    resourceNames: ["kubeast:alert-engine"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubeast-impersonator-alert-engine
+  labels:
+    {{- include "kubeast.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubeast-impersonator-alert-engine
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: kubeast:impersonator
+  - kind: ServiceAccount
+    name: k8s-service
+    namespace: {{ include "kubeast.namespace" . }}
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: kubeast:alert-engine
+  labels:
+    {{- include "kubeast.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: kubeast:alert-engine
+  labels:
+    {{- include "kubeast.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: kubeast:alert-engine
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: kubeast:alert-engine
+{{- end }}

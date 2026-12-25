@@ -80,6 +80,17 @@ in bash, zsh and PowerShell.
     (postgresql.pool × the pods while a rollout runs, 4 for the migrations, 10 kept).
     Keep its max_connections above that.
 {{- end }}
+{{- if eq (toString (dig "mode" "a" (.Values.alerting | default dict))) "c" }}
+{{- $marked := false }}
+{{- range .Values.auth.impersonation.viewerProxyServices }}{{ if eq (toString .alertEngine) "true" }}{{ $marked = true }}{{ end }}{{ end }}
+{{- if not $marked }}
+
+▸ Alert engine: no metrics Service is marked for it
+
+    alerting.mode is c and no auth.impersonation.viewerProxyServices entry has alertEngine: true, so the engine
+    may read no Prometheus through a cluster's API server. A metrics store at a URL needs no mark.
+{{- end }}
+{{- end }}
 {{- if include "kubeast.albShutdownSetByChart" . }}
 
 ▸ Behind an AWS ALB that sends to pod IPs

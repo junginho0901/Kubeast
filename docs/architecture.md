@@ -46,6 +46,7 @@ The NGINX gateway routes every incoming request to the microservices. PostgreSQL
 | `k8s-service` | Go | 8002 | K8s resource CRUD, WS logs/exec, topology, Helm, GPU/DRA, multi-cluster pool |
 | `k8s-service-stream` | Go | 8002 | With `streams.enabled` only: the same image as k8s-service (`SERVER_ROLE=stream`) taking pod exec, the node shell and the followed logs |
 | `k8s-service-query` | Go | 8002 | With `modules.dashboards.enabled` and its `queryPool` only: the same image as k8s-service (`SERVER_ROLE=query`) taking the dashboards' Prometheus and log store reads behind the gateway's `/api/v1/obs/`, with no informers or health checks |
+| `k8s-service-alert-engine` | Go | — | With `alerting.mode: c` only: the same image as k8s-service (`SERVER_ROLE=alert-engine`) evaluating alert rules and sending notifications; one pod works at a time |
 | `session-service` | Go | 8003 | Chat sessions / message history |
 | `tool-server` | Go | — | AI Tool call backend (runs kubectl) |
 | `model-config-controller` | Go (controller-runtime) | — | `ModelConfig` CRD controller |

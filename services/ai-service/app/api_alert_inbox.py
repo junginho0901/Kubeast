@@ -106,6 +106,8 @@ def item_of(row, status: str, investigation=None) -> dict[str, Any]:
         "done_by": row.done_by,
         "done_at": _iso(row.done_at),
         "investigation": investigation_of(investigation),
+        # only an alert of Kubeast's own engine says where it is from
+        **({"source": row.source} if row.source != "webhook" else {}),
         # only an alert that is in an incident, or was suggested to one, says so
         **({"incident_id": row.incident_id, "incident_state": row.incident_state} if row.incident_id or row.incident_state else {}),
     }

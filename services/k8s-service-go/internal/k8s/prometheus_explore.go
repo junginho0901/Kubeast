@@ -71,24 +71,31 @@ func unsupportedPathError(err error) bool {
 // each writes ("VictoriaMetrics is Healthy." / "Prometheus Server is Healthy."),
 // "" when it cannot tell.
 func (s *Service) prometheusFlavor(ctx context.Context, src *promSource) string {
-	var body []byte
+	body, _ := s.prometheusHealth(ctx, src)
+	return flavorOf(body)
+}
+
+// prometheusHealth is the store's /-/healthy text; ok is false when it gave none.
+func (s *Service) prometheusHealth(ctx context.Context, src *promSource) (body []byte, ok bool) {
 	if src.ext != nil {
 		b, code, err := src.ext.do(ctx, "/-/healthy")
 		if err != nil || code != http.StatusOK {
-			return ""
+			return nil, false
 		}
-		body = b
-	} else {
-		rc, err := s.proxyClientCtx(ctx)
-		if err != nil {
-			return ""
-		}
-		a := proxyGet(ctx, rc.Get().AbsPath(src.proxy.proxyBase()).Suffix("-", "healthy"))
-		if a.err != nil {
-			return ""
-		}
-		body = a.body
+		return b, true
 	}
+	rc, err := s.proxyClientCtx(ctx)
+	if err != nil {
+		return nil, false
+	}
+	a := proxyGet(ctx, rc.Get().AbsPath(src.proxy.proxyBase()).Suffix("-", "healthy"))
+	if a.err != nil {
+		return nil, false
+	}
+	return a.body, true
+}
+
+func flavorOf(body []byte) string {
 	switch text := string(body); {
 	case strings.Contains(text, "VictoriaMetrics"):
 		return "victoriametrics"

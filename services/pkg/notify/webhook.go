@@ -57,6 +57,8 @@ type WebhookConfig struct {
 	Format   string `json:"-"`
 	ChatID   string `json:"chatId,omitempty"`
 	Severity string `json:"severity,omitempty"`
+	// RetryAfterAll takes a Retry-After of any format's 429 or 503 as a RetryAfterError; without it Teams' 429 alone.
+	RetryAfterAll bool `json:"-"`
 }
 
 // Webhook posts batches to one destination. It keeps the Teams card gap, so one
@@ -453,7 +455,8 @@ func (w *Webhook) do(d destination, req *http.Request) error {
 	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		// The status alone: a receiver's words can repeat what was sent to it.
 		err := fmt.Errorf("webhook %s: HTTP %d", w.cfg.Format, resp.StatusCode)
-		if w.cfg.Format == "teams" && resp.StatusCode == http.StatusTooManyRequests {
+		if status := resp.StatusCode; w.cfg.Format == "teams" && status == http.StatusTooManyRequests ||
+			w.cfg.RetryAfterAll && (status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable) {
 			if after := RetryAfter(resp.Header.Get("Retry-After"), w.Now()); after > 0 {
 				return &RetryAfterError{Err: err, After: after}
 			}

@@ -624,6 +624,8 @@ func consolePermissions() []permissionCategory {
 		{90, "Alerts", []perm{
 			{"resource.alert.silence", "Create and expire alert silences"},
 			{"resource.alert.investigate", "Start an AI investigation of an alert now (Alerts inbox)"},
+			{"resource.alertrule.write", "Change alert rules (needs a grant of the whole cluster)"},
+			{"resource.alertreceiver.write", "Change where alerts are sent in alerting.mode b (not used yet; not in Read or Write; Admin holds it)"},
 		}},
 		{100, "Network", []perm{
 			{"resource.networkflow.read", "Read network flows and drop counts (Hubble)"},
@@ -755,6 +757,7 @@ func coreAdminPermissions() []permissionCategory {
 			{"admin.clusters.create", "Register clusters"},
 			{"admin.clusters.update", "Update cluster settings"},
 			{"admin.clusters.delete", "Remove clusters"},
+			{"admin.alerting.manage", "Alerting settings of the install"},
 			{"admin.roles.*", "Role management"},
 			{"admin.roles.create", "Create roles"},
 			{"admin.roles.update", "Update roles"},

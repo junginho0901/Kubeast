@@ -359,7 +359,7 @@ func TestEveryReadReachesTheServiceThroughTheGatewaysAPILocations(t *testing.T) 
 	for route := range routes {
 		rest, isAPI := strings.CutPrefix(route, "/api/v1/")
 		if !isAPI {
-			if !slices.Contains([]string{"/", "/health", "/livez", "/readyz", "/ready", "/metrics", "/internal/clusters/{id}/kubeconfig", "/internal/clusters/{id}/store-services"}, route) {
+			if !slices.Contains([]string{"/", "/health", "/livez", "/readyz", "/ready", "/metrics", "/internal/clusters/{id}/kubeconfig", "/internal/clusters/{id}/store-services", "/internal/clusters/{id}/alert-rule-count"}, route) {
 				t.Errorf("GET %s is not under /api/, where the gateway's answers are no-store", route)
 			}
 			continue

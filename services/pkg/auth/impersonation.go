@@ -69,6 +69,9 @@ func (p TokenPayload) Impersonation(clusterID string) (user string, groups []str
 		if p.System == SystemInvestigator {
 			return UserInvestigator, []string{GroupInvestigator}
 		}
+		if p.System == SystemAlertEngine {
+			return UserAlertEngine, []string{GroupAlertEngine}
+		}
 		return user, []string{GroupAuthenticated}
 	}
 	user = strings.TrimSpace(os.Getenv(userPrefixEnv)) + user
@@ -283,6 +286,19 @@ func (t *impersonatingRoundTripper) kubeastOwnRead(req *http.Request) bool {
 	return ok && two && group != "" && version != "" && !strings.Contains(version, "/")
 }
 
+// refuse ends req unsent.
+func (t *impersonatingRoundTripper) refuse(req *http.Request, why error) (*http.Response, error) {
+	if req.Body != nil {
+		_ = req.Body.Close()
+	}
+	msg, attrs := "cluster request with no person refused", []any{"cluster", t.clusterID, "method", req.Method, "path", req.URL.Path}
+	if why != ErrNoPerson {
+		msg = "cluster request of the alert engine refused"
+	}
+	slog.Warn(msg, attrs...)
+	return nil, why
+}
+
 func (t *impersonatingRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) {
 	p, ok := FromContext(req.Context())
 	if !ok {
@@ -292,11 +308,18 @@ func (t *impersonatingRoundTripper) RoundTrip(req *http.Request) (*http.Response
 		if own, _ := req.Context().Value(kubeastOwnKey{}).(bool); own && t.kubeastOwnRead(req) {
 			return t.base.RoundTrip(req)
 		}
-		if req.Body != nil {
-			_ = req.Body.Close()
+		return t.refuse(req, ErrNoPerson)
+	}
+	// The engine's identity goes out of the engine's process alone, for its own cluster and its two reads; that
+	// process sends nobody else's through here. Finding a cluster's Prometheus goes out as kubeast:cache on a client of
+	// its own (discoveryClient).
+	if engine := p.System == SystemAlertEngine; engine || AlertEngineProcess() {
+		if !engine || !AlertEngineProcess() || len(p.Perms[t.clusterID]) == 0 {
+			return t.refuse(req, ErrNoPerson)
 		}
-		slog.Warn("cluster request with no person refused", "cluster", t.clusterID, "method", req.Method, "path", req.URL.Path)
-		return nil, ErrNoPerson
+		if !alertEngineMaySend(req, t.serverPath) {
+			return t.refuse(req, ErrAlertEngineRequest)
+		}
 	}
 	user, groups := p.Impersonation(t.clusterID)
 	r2 := req.Clone(req.Context())

@@ -946,6 +946,23 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 */}}
 {{- define "kubeast.gatewayNginxConf" -}}
 {{- $conf := .Files.Get "files/nginx.conf" -}}
+{{- if eq (toString (dig "mode" "a" (.Values.alerting | default dict))) "c" -}}
+{{- $alertEngine := `        # Kubeast's own alert engine (alerting.mode c): its rules, silences and state.
+        location /api/v1/alertengine/ {
+            proxy_pass http://k8s-service/api/v1/alertengine/;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+
+` -}}
+{{- if not (contains "        location /api/v1/topology {\n" $conf) -}}
+{{- fail "alerting.mode c: files/nginx.conf has no \"location /api/v1/topology {\" line to put the alert engine's location before" -}}
+{{- end -}}
+{{- $conf = replace "        location /api/v1/topology {\n" (print $alertEngine "        location /api/v1/topology {\n") $conf -}}
+{{- end -}}
 {{- if .Values.streams.enabled -}}
 {{- $conf = regexReplaceAll `(location ~ \^/api/v1/[^\n]*(?:\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)|/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream|debug-shell/ws)\$ \{\n(?:[ \t]*rewrite [^\n]*\n)?[ \t]*proxy_pass http://)k8s-service;` $conf "${1}k8s-service-stream;" -}}
 {{- $nodeShell := `        # A node shell as API clients open it (streams.enabled): to the stream server, kept open while quiet.
@@ -1214,6 +1231,10 @@ plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connect
 {{- if dig "enabled" false $streams -}}
 {{- $total = add $total (mul (add (int (dig "replicas" 1 $streams)) 1) (int (dig "k8sService" "maxConns" 0 $pool))) -}}
 {{- end -}}
+{{- /* the alert engine (alerting.mode c): its pods and one while a rollout surges, each with its pool and the connection of its leader lock */ -}}
+{{- with include "kubeast.alertEngine" . | fromYaml -}}
+{{- $total = add $total (mul (add (int .replicas) 1) (add (int (dig "k8sServiceAlertEngine" "maxConns" 5 $pool)) 1)) -}}
+{{- end -}}
 {{- /* dashboards-service (templates/modules/dashboards.yaml): its pods (modules.dashboards.replicas) and one while a rollout surges. */ -}}
 {{- if eq (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true" -}}
 {{- $dashPods := int (dig "dashboards" "replicas" 1 (.Values.modules | default dict)) -}}
@@ -1233,6 +1254,53 @@ plus one while it rolls (its strategy's maxSurge 1). templates/checks/db-connect
 {{- end -}}
 {{- end -}}
 {{- $total -}}
+{{- end -}}
+
+{{/*
+The alert engine's settings (alerting.engine), as YAML, while alerting.mode is c; empty otherwise. Read with dig, so
+values without alerting.engine render as this chart's defaults. deployment-k8s-service.yaml (role alert-engine),
+templates/modules/alert-engine.yaml and kubeast.dbConnections read it.
+*/}}
+{{- define "kubeast.alertEngine" -}}
+{{- $alerting := .Values.alerting | default dict -}}
+{{- if eq (toString (dig "mode" "a" $alerting)) "c" -}}
+{{- $engine := dig "engine" (dict) $alerting | default dict -}}
+{{- $settings := dict "resources" (dig "resources" (dict "requests" (dict "cpu" "100m" "memory" "128Mi") "limits" (dict "memory" "512Mi")) $engine | default dict) -}}
+{{- range $setting := list (list "replicas" 2) (list "maxQueriesPerSecond" 10) (list "maxConcurrentQueriesPerStore" 2) (list "maxActiveInstances" 10000) (list "maxRulesPerCluster" 100) -}}
+{{- $key := index $setting 0 -}}
+{{- $value := dig $key (index $setting 1) $engine -}}
+{{- if not (and (include "kubeast.wholeNumber" $value) (ge (int $value) 1)) -}}
+{{- fail (printf "alerting.engine.%s must be a whole number, 1 or more (got %v)" $key $value) -}}
+{{- end -}}
+{{- $_ := set $settings $key (int $value) -}}
+{{- end -}}
+{{- $delay := toString (dig "evalDelaySeconds" "" $engine) -}}
+{{- if and (ne $delay "") (ne $delay "<nil>") -}}
+{{- $given := dig "evalDelaySeconds" "" $engine -}}
+{{- if not (and (include "kubeast.wholeNumber" $given) (ge (int $given) 0)) -}}
+{{- fail (printf "alerting.engine.evalDelaySeconds must be empty or a whole number of seconds, 0 or more (got %v)" $given) -}}
+{{- end -}}
+{{- $_ := set $settings "evalDelaySeconds" (toString (int $given)) -}}
+{{- end -}}
+{{- /* a name becomes a mount path */ -}}
+{{- $secrets := list -}}
+{{- $baseURLs := dict -}}
+{{- range $entry := dig "contactPointSecrets" (list) $engine | default list -}}
+{{- $name := toString (get $entry "name") -}}
+{{- if or (not (regexMatch "^[a-z0-9]([-a-z0-9.]{0,251}[a-z0-9])?$" $name)) (contains ".." $name) (has $name $secrets) -}}
+{{- fail (printf "alerting.engine.contactPointSecrets: %q is not the name of a Secret, or is named twice" $name) -}}
+{{- end -}}
+{{- $secrets = append $secrets $name -}}
+{{- with get $entry "baseURL" -}}
+{{- $_ := set $baseURLs $name (toString .) -}}
+{{- end -}}
+{{- end -}}
+{{- $_ := set $settings "contactPointSecrets" $secrets -}}
+{{- $_ := set $settings "contactPointBaseURLs" $baseURLs -}}
+{{- $_ := set $settings "contactPointAllowedHosts" (dig "contactPointAllowedHosts" (list) $engine | default list) -}}
+{{- $_ := set $settings "egress" (dig "egress" (list) $engine | default list) -}}
+{{- toYaml $settings -}}
+{{- end -}}
 {{- end -}}
 
 {{/*

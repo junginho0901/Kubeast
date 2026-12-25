@@ -50,6 +50,9 @@ check "custom roles and proxy services" \
 check "log files, investigator and FlowSchemas" \
   --set features.logFiles.enabled=true --set 'features.logFiles.namespaces[0]=team-a' --set 'features.logFiles.paths[0]=/var/log/app/*.log' \
   --set features.alertInvestigation.enabled=true --set multicluster.flowSchemas.enabled=true
+check "alert engine" --set alerting.mode=c \
+  --set 'auth.impersonation.viewerProxyServices[0].namespace=monitoring' --set 'auth.impersonation.viewerProxyServices[0].service=prometheus' --set 'auth.impersonation.viewerProxyServices[0].port=9090' \
+  --set 'auth.impersonation.viewerProxyServices[0].alertEngine=true'
 # an install release that leaves the log files RoleBindings out still gives them to a registered cluster
 check "log files without bindings in the release" \
   --set features.logFiles.enabled=true --set 'features.logFiles.namespaces[0]=team-a' --set 'features.logFiles.paths[0]=/var/log/app/*.log' \

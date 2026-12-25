@@ -1,0 +1,5 @@
+{{- /* alerting.mode is a, b or c: another value stops the render instead of the services reading it as a. */}}
+{{- $mode := toString (dig "mode" "a" (.Values.alerting | default dict)) }}
+{{- if not (has $mode (list "a" "b" "c")) }}
+{{- fail (printf "alerting.mode must be a, b or c (got %q)" $mode) }}
+{{- end }}

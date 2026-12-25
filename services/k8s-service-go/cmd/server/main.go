@@ -20,6 +20,7 @@ import (
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alertrules"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alerts"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/cache"
@@ -75,7 +76,8 @@ func main() {
 	// Setup structured logger
 	logger.Setup(cfg.AppName, cfg.Debug)
 
-	// One image, four roles (SERVER_ROLE): all (the default), api, stream, query. A value it does not know stops it.
+	// One image, five roles (SERVER_ROLE): all (the default), api, stream, query, alert-engine. A value it does not
+	// know stops it.
 	role, roleErr := config.ParseRole(cfg.ServerRole)
 	if roleErr != nil {
 		slog.Error("invalid server role", "err", roleErr)
@@ -162,6 +164,15 @@ func main() {
 	}
 	registry := cluster.NewPostgresRegistry(pgPool, secretStore)
 
+	// Before any cluster client is made: only this process may send the alert engine's identity, and nothing else.
+	if role == config.RoleAlertEngine {
+		if why := engineStartRefusal(cfg); why != "" {
+			slog.Error(why)
+			os.Exit(1)
+		}
+		auth.SetAlertEngineProcess(true)
+	}
+
 	shareLimits := sharedWatchLimits(cfg)
 	// Init Kubernetes service (cluster-aware; starts even if unconfigured).
 	startCtx, startCancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -201,6 +212,10 @@ func main() {
 	syncCtx, syncCancel := context.WithCancel(context.Background())
 	defer syncCancel()
 	go changes.Run(syncCtx, k8sSvc)
+	if role == config.RoleAlertEngine {
+		runAlertEngine(cfg, k8sSvc, registry, pgPool, auditStore)
+		return
+	}
 	// Init JWT validator
 	jwtValidator := auth.NewJWTValidator(auth.JWKSConfig{
 		JWKSURL:         cfg.AuthJWKSURL,
@@ -631,6 +646,22 @@ func main() {
 		r.Get("/api/v1/recordings/{id}/cast", h.GetRecordingCast)
 	})
 
+	// The alert engine's rules, silences and state (alerting.mode c): no cluster middleware, since a list spans
+	// clusters and a save may name several; each handler checks the caller's grant per cluster.
+	engineAPI := role.ServesAPI() && cfg.AlertingMode == "c"
+	if engineAPI {
+		h.SetAlertEngine(alertrules.NewStore(pgPool))
+		h.SetAlertContactSecrets(alertContactSecrets())
+		r.Group(func(r chi.Router) {
+			r.Use(func(next http.Handler) http.Handler {
+				return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)
+			})
+			r.Use(handler.PathParams)
+			r.Use(audit.RequireWritable(auditStore, "/api/v1/alertengine/rules/preview"))
+			routes.RegisterAlertEngine(r, h)
+		})
+	}
+
 	// Internal-only (NOT routed via the gateway): tool-server fetches a cluster's
 	// kubeconfig at runtime so its kubectl targets the selected cluster (step 14).
 	// The caller must be a known service (X-Internal-Token) AND carry the user's
@@ -654,6 +685,9 @@ func main() {
 		r.Post("/internal/clusters/validate", h.ValidateKubeconfig)
 		r.Post("/internal/clusters/{id}/validate", h.ValidateCluster)
 		r.Get("/internal/clusters/{id}/store-services", h.StoreServices)
+		if engineAPI {
+			r.Get("/internal/clusters/{id}/alert-rule-count", h.AlertRuleCount)
+		}
 	})
 
 	srv := newHTTPServer(fmt.Sprintf(":%d", cfg.Port), r)

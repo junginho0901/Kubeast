@@ -1,0 +1,100 @@
+suite: alert engine RBAC — alerting.mode c alone, events and the marked metrics Services and nothing more
+templates:
+  - impersonation-alert-engine.yaml
+  - impersonation-viewer-proxy.yaml
+  - NOTES.txt
+set:
+  auth.impersonation.viewerProxyServices:
+    - {namespace: monitoring, service: prometheus, port: 9090, alertEngine: true}
+    - {namespace: monitoring, service: opencost, port: 9003}
+tests:
+  - it: renders nothing and leaves the Read proxy as it was outside mode c
+    asserts:
+      - template: impersonation-alert-engine.yaml
+        hasDocuments:
+          count: 0
+      - template: impersonation-viewer-proxy.yaml
+        hasDocuments:
+          count: 2
+
+  - it: lets the engine list events and nothing else
+    template: impersonation-alert-engine.yaml
+    set:
+      alerting.mode: c
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: metadata.name
+          value: kubeast:alert-engine
+        documentIndex: 2
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [""], resources: ["events"], verbs: ["list"]}
+        documentIndex: 2
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [""], resources: ["groups"], verbs: ["impersonate"], resourceNames: ["kubeast:alert-engine"]}
+        documentIndex: 0
+      - equal:
+          path: subjects
+          value:
+            - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:impersonator"}
+            - {kind: ServiceAccount, name: k8s-service, namespace: NAMESPACE}
+        documentIndex: 1
+      - equal:
+          path: subjects
+          value:
+            - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:alert-engine"}
+        documentIndex: 3
+
+  - it: gives the engine the marked Service alone, in a Role of its own
+    template: impersonation-viewer-proxy.yaml
+    set:
+      alerting.mode: c
+    asserts:
+      - hasDocuments:
+          count: 4
+      - equal:
+          path: metadata.name
+          value: kubeast:alert-engine-proxy
+        documentIndex: 2
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [""], resources: ["services/proxy"], verbs: ["get"], resourceNames: ["prometheus:9090"]}
+        documentIndex: 2
+      - equal:
+          path: subjects
+          value:
+            - {apiGroup: rbac.authorization.k8s.io, kind: Group, name: "kubeast:alert-engine"}
+        documentIndex: 3
+
+  - it: warns in the notes when no Service is marked for the engine
+    template: NOTES.txt
+    set:
+      alerting.mode: c
+      auth.impersonation.viewerProxyServices:
+        - {namespace: monitoring, service: prometheus, port: 9090}
+    asserts:
+      - matchRegexRaw:
+          pattern: "Alert engine: no metrics Service is marked for it"
+
+  - it: does not warn when a Service is marked
+    template: NOTES.txt
+    set:
+      alerting.mode: c
+    asserts:
+      - notMatchRegexRaw:
+          pattern: "no metrics Service is marked for it"
+
+  - it: stops the render in mode c without impersonation
+    template: impersonation-alert-engine.yaml
+    set:
+      alerting.mode: c
+      auth.impersonation.enabled: false
+    asserts:
+      - failedTemplate:
+          errorPattern: "alerting.mode c needs auth.impersonation.enabled"

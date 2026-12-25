@@ -3,7 +3,7 @@ Each service's pool is postgresql.pool.<service>.maxConns (the DB_POOL_MAX_* val
 PostgreSQL takes postgresql.maxConnections; past that a pod's pool cannot open a connection, so the sum the pods can
 hold (kubeast.dbConnections) must fit. An external database's limit is not known here: NOTES.txt prints the sum.
 */}}
-{{- $services := list "authService" "sessionService" "k8sService" "aiService" "modelConfigController" "dashboardsService" "k8sServiceQuery" }}
+{{- $services := list "authService" "sessionService" "k8sService" "aiService" "modelConfigController" "dashboardsService" "k8sServiceQuery" "k8sServiceAlertEngine" }}
 {{- range $key, $v := .Values.postgresql.pool }}
 {{- if not (has $key $services) }}
 {{- fail (printf "postgresql.pool.%s: no such service. The keys are %s." $key (join ", " $services)) }}

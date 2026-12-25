@@ -872,6 +872,8 @@ export interface ClusterFeatures {
   networkPath?: { enabled: boolean }
   // Chart features.sharedWatch.firstRows (with listReads): a shared list's first rows come over its watch's socket (services/firstRows).
   sharedWatch?: { firstRows?: boolean }
+  // Chart alerting.mode: present only in mode b or c.
+  alerting?: { mode: 'b' | 'c' }
 }
 
 // Policy reports (wgpolicyk8s.io/v1alpha2 PolicyReport / ClusterPolicyReport as Kyverno and others write them).

@@ -745,6 +745,10 @@ async def claim_refusal(cfg: inv_settings.InvestigationSettings, db, row, now) -
     budget = cfg.manual_daily_token_budget if manual else cfg.daily_token_budget
     if budget and await store.tokens_since(db, store.day_start(now), manual=manual) >= budget:
         return skip_reasons.manual_daily_token_budget(budget) if manual else skip_reasons.daily_token_budget(budget)
+    # the engine's half is looked at again here: tokens count once a run has ended, so rows queued together all passed
+    if budget and not manual and await store.tokens_since(db, store.day_start(now), engine=True) >= budget // 2 \
+            and await store.engine_sent(db, row.cluster, row.fingerprint):
+        return skip_reasons.engine_daily_token_budget(budget // 2)
     return ""
 
 
