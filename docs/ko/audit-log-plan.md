@@ -78,6 +78,11 @@ AGENTS.md와 CLAUDE.md는 감사 로그의 기준으로 이 문서를 가리킵�
   - 싱크 전송에 실패해도 요청 처리는 계속됩니다. 커서는 이동하지 않으며 지수 백오프로 재시도합니다. 재시도 간격은 최대 5분입니다.
     - 이 상태는 메트릭 `kubeast_audit_sink_pending`·`_failures_total`·`_last_success_timestamp_seconds`와 알람 `KubeastAuditSinkStalled`로 드러납니다.
     - 전송 자체를 기록하면 전송할 때마다 새 기록이 생기므로 감사 로그에는 전송 결과를 남기지 않습니다.
+  - `webhook`·`email` 싱크가 보낼 수 있는 주소와 실패 시 남는 내용입니다. 업그레이드할 때 확인하세요.
+    - 싱크 주소는 설치한 사람이 정하는 값이므로 사설 대역과 파드 자신의 루프백은 허용합니다. 클라우드 메타데이터 주소와 링크 로컬 주소는 거절하며 허용하는 설정은 없습니다. 대상은 `169.254.0.0/16`, `fe80::/10`, `fd00:ec2::254`, `fd20:ce::254`, `100.100.100.200`, `168.63.129.16`과 이름 `metadata`, `metadata.google.internal`, `metadata.goog`, `instance-data`입니다. 노드의 링크 로컬 주소에 있는 수신기나 `metadata`라는 이름만으로 부르는 Service는 다른 주소나 이름을 써야 합니다. 이름은 풀린 주소로 한 번 더 확인합니다. `HTTP_PROXY`·`HTTPS_PROXY`를 거치면 적힌 호스트만 확인하며, 링크 로컬 주소에 있는 프록시도 거절합니다. 거절되면 auth-service 로그에 `webhook <format>: cloud metadata and link-local addresses are not allowed`(메일은 `smtp: …`)가 남습니다. 행은 남아 있다가 주소를 고치면 전송됩니다.
+    - 리다이렉트는 따라가지 않습니다. 수신기가 넘겨주는 최종 주소를 설정하세요.
+    - 거절된 전송은 상태만 남깁니다. webhook은 `webhook <format>: HTTP <code>`, 메일은 실패한 단계와 응답 코드(`smtp auth: 535`)입니다. 수신 측이 보낸 설명은 Kubeast가 아니라 수신 측 로그에서 확인하세요. 수신 측이 보낸 내용 때문에 연결이 실패한 경우에도 `not an HTTP answer`, `the certificate is not trusted`처럼 정해진 문구만 남깁니다.
+    - 서버가 메일을 받아들이면(데이터 뒤 250) `QUIT`에서 어떻게 끝나든 전송 성공으로 처리합니다. 이전에는 `QUIT`이 거절되거나 끊기면 같은 행을 다시 보냈습니다.
   - 레코드(snake_case)는 기록할 때 이미 마스킹하므로 내보낼 때는 다음 DB 필드를 그대로 씁니다.
     - `id, time, service, action, result, error, actor_user_id, actor_email, target_type, target_id, target_email, cluster, namespace, path, request_ip, user_agent, request_id, before, after`
   - 차트의 `audit.sinks[]`에서 싱크를 설정합니다. 비밀값은 Secret 이름으로만 참조하세요. Object Lock(WORM)은 버킷의 기본 보존 정책을 따릅니다. Kubeast에는 쓰기용 `s3:PutObject`가 필요합니다. 앵커 digest를 다시 읽거나 버킷이 덮어쓰기를 거부한 배치를 대조할 때는 `s3:GetObject`도 필요합니다.

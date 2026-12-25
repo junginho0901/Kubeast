@@ -1,0 +1,16 @@
+requests: 2
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 651
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-41","event_action":"trigger","payload":{"class":"k8s.pod.delete","component":"k8s","custom_details":{"id":41,"time":"2026-10-05T07:01:02Z","service":"k8s","action":"k8s.pod.delete","result":"success","actor_email":"alice@example.com","target_type":"pod","target_id":"nginx","cluster":"test2","namespace":"default","note":"before and after removed: the event was over the 512000 bytes PagerDuty takes"},"group":"test2","severity":"warning","source":"kubeast","summary":"k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z","timestamp":"2026-10-05T07:01:02Z"},"routing_key":"R1"}
+---
+POST /v2/enqueue
+Accept-Encoding: gzip
+Content-Length: 443
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"dedup_key":"kubeast-audit-42","event_action":"trigger","payload":{"class":"access.request.create","component":"auth","custom_details":{"note":"custom details removed: the event was over the 512000 bytes PagerDuty takes"},"group":"","severity":"error","source":"kubeast","summary":"access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u003cx\u003e","timestamp":"2026-10-05T07:01:03Z"},"routing_key":"R1"}

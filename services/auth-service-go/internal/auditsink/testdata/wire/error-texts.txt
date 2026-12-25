@@ -1,0 +1,28 @@
+json 500 | webhook json: HTTP 500
+teams 429 | webhook teams: HTTP 429
+teams 429 retry-after | webhook teams: HTTP 429
+slack 404 echo | webhook slack: HTTP 404
+discord 400 long | webhook discord: HTTP 400
+telegram 401 echo | webhook telegram: HTTP 401
+pagerduty 400 | webhook pagerduty: HTTP 400
+json 307 | webhook json: HTTP 307: the address answered with a redirect, which is not followed; set the address it redirects to
+json no answer | webhook json: Post <webhook url>: dial tcp 127.0.0.1:1: connect: connection refused
+slack no answer | webhook slack: Post <webhook url>: dial tcp 127.0.0.1:1: connect: connection refused
+teams no answer | webhook teams: Post <webhook url>: dial tcp 127.0.0.1:1: connect: connection refused
+discord no answer | webhook discord: Post <webhook url>: dial tcp 127.0.0.1:1: connect: connection refused
+telegram no answer | webhook telegram: Post <webhook url>: dial tcp 127.0.0.1:1: connect: connection refused
+pagerduty no answer | webhook pagerduty: Post <webhook url>: dial tcp 127.0.0.1:1: connect: connection refused
+slack bad address | webhook slack: parse <webhook url>: net/url: invalid control character in URL
+build webhook  | webhook json needs a url (the sink Secret's url key, or webhook.url)
+build webhook slack | webhook slack needs a url (the sink Secret's url key, or webhook.url)
+build webhook teams | webhook teams needs a url (the sink Secret's url key, or webhook.url)
+build webhook discord | webhook discord needs a url (the sink Secret's url key, or webhook.url)
+build webhook telegram | telegram needs the sink Secret's botToken and webhook.chatId
+build webhook telegram | telegram needs the sink Secret's botToken and webhook.chatId
+build webhook pagerduty | pagerduty needs the sink Secret's routingKey
+build webhook pagerduty | webhook.severity "page": info, warning, error or critical
+build webhook irc | webhook.format "irc": json, slack, teams, discord, telegram or pagerduty
+build email  | email needs host, from and at least one to address
+build email  | email needs host, from and at least one to address
+build email ssl | email.tls "ssl": starttls, tls or none
+build email none | email login over a connection without TLS is refused (set email.tls)

@@ -1,0 +1,17 @@
+requests: 1
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 724
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"Kubeast: 2 audit events (k8s.pod.delete, access.request.create)","type":"TextBlock","weight":"Bolder","wrap":true},{"inlines":[{"text":"k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"},{"inlines":[{"text":"access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u003cx\u003e","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}
+===
+requests: 1
+POST /workflows/0/invoke?api-version=1&sig=x
+Accept-Encoding: gzip
+Content-Length: 1303
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"attachments":[{"content":{"$schema":"http://adaptivecards.io/schemas/adaptive-card.json","body":[{"text":"Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)","type":"TextBlock","weight":"Bolder","wrap":true},{"inlines":[{"text":"k8s.pod.delete failure · a_b@example.com · pod [click](https://example.test/) **bold** @everyone \u003c@\u00261\u003e `code` \u0026 #1 |x| ~y~ \\z · 2026-10-05T07:01:02Z · error: first  second eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"},{"inlines":[{"text":"k8s.node.drain unknown · u-1 · prod · 2026-10-05T07:01:02Z","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"},{"inlines":[{"text":"admin.cluster.register success · 2026-10-05T07:01:02Z","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"},{"inlines":[{"text":"access.request.create success · team · 2026-10-05T07:01:02Z · error: 접근 거부 ✓","type":"TextRun"}],"spacing":"Small","type":"RichTextBlock"}],"type":"AdaptiveCard","version":"1.4"},"contentType":"application/vnd.microsoft.card.adaptive","contentUrl":null}],"type":"message"}

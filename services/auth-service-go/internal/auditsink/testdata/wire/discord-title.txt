@@ -1,0 +1,8 @@
+requests: 1
+POST /api/webhooks/0/x
+Accept-Encoding: gzip
+Content-Length: 237
+Content-Type: application/json
+User-Agent: kubeast-audit-sink
+
+{"allowed_mentions":{"parse":[]},"content":"Kubeast: 1 audit event (ai.model_config.update)\n• ai.model\\_config.update success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z","flags":4,"username":"Kubeast"}
