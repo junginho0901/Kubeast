@@ -3,7 +3,6 @@ package profiles
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -126,16 +125,9 @@ func parseSeries(body []byte, by string, startMs, endMs int64) (map[string]float
 }
 
 // Series splits the profile of the filter over a range by the label by and answers the values, the largest share
-// first, at most MaxSeriesValues. The store's SelectSeries is asked with a step of a hundredth of the range (at least
-// 15 s) and a `limit` of MaxSeriesValues+1 (its top N series by total value; Pyroscope 1.9 and later), and the point
-// at the range's start, which holds the step before it, and the points outside the range are not counted. A store that
-// does not serve it (404) answers the label's values among the filter's profiles (LabelValues takes the same selector),
-// with no totals.
-// The answer holds about a hundred points per series, so the limit keeps it from growing with the number of values.
-// A store that gave more series than the limit allows (it ignored the limit) is counted exactly in More. An answer of
-// exactly MaxSeriesValues+1 series was cut by the limit: the share's whole is then read once more, grouped by nothing and
-// with no limit, and More is 1 (at least one value more). That second read failing is the answer's error, since shares of
-// the shown values alone would read as shares of the whole.
+// first, at most MaxSeriesValues. A store that cannot split answers the values the label has among the filter's profiles,
+// with no totals. A store that gave more series than that is counted exactly in More; one that cut its answer gives 1
+// (at least one value more).
 func (s *Store) Series(ctx context.Context, sc Scope, f Filter, by string, start, end time.Time) (SeriesResult, error) {
 	res := SeriesResult{Type: f.Type, By: by, Units: unitOf(f.Type), Items: []SeriesItem{}}
 	if !labelName.MatchString(by) {
@@ -144,73 +136,28 @@ func (s *Store) Series(ctx context.Context, sc Scope, f Filter, by string, start
 	if err := CheckType(f.Type); err != nil {
 		return res, err
 	}
-	rd, err := s.at(ctx, sc.Cluster)
+	b, matchers, err := s.open(ctx, sc, f)
 	if err != nil {
 		return res, err
 	}
-	sel, err := s.selectorOf(rd, sc, f)
+	res.EffectiveQuery = f.Type + selectorText(matchers)
+	sp, err := b.split(ctx, matchers, f.Type, by, start, end)
 	if err != nil {
 		return res, err
 	}
-	res.EffectiveQuery = f.Type + sel
-	// about a hundred points over the range, at least 15 s apart (the default scrape interval of Alloy's pyroscope.scrape
-	// and the default Minimal step of Grafana's Pyroscope data source). Each point holds the step that ends at it, so
-	// parseSeries leaves out the point at the start, the step before the range, and a range that is not a whole number
-	// of steps leaves out less than one step at its end
-	step := math.Ceil(end.Sub(start).Seconds() / 100)
-	if step < seriesMinStep {
-		step = seriesMinStep
+	if sp.units != "" {
+		res.Units = sp.units
 	}
-	ask := map[string]interface{}{
-		"profileTypeID": f.Type, "labelSelector": sel, "start": ms(start), "end": ms(end), "groupBy": []string{by}, "step": step,
-		"limit": MaxSeriesValues + 1,
+	if sp.noTotals {
+		if sp.listed != nil {
+			return valuesOnly(res, sp.listed), nil
+		}
+		return seriesValuesOnly(ctx, b, matchers, by, start, end, res)
 	}
-	body, err := rd.call(ctx, "SelectSeries", ask)
-	if err != nil {
-		if errors.Is(err, ErrNotServed) {
-			return s.seriesValuesOnly(ctx, sc, sel, by, start, end, res)
-		}
-		return res, err
-	}
-	sums, given, err := parseSeries(body, by, start.UnixMilli(), end.UnixMilli())
-	if err != nil {
-		return res, err
-	}
-	whole := 0.0
-	for _, v := range sums {
-		whole += v
-	}
-	cut := given == MaxSeriesValues+1
-	if cut {
-		// the limit kept the largest values only, so the whole they are a share of is read as one series of everything
-		delete(ask, "limit")
-		ask["groupBy"] = []string{}
-		all, err := rd.call(ctx, "SelectSeries", ask)
-		if err != nil {
-			return res, err
-		}
-		sumsAll, _, err := parseSeries(all, by, start.UnixMilli(), end.UnixMilli())
-		if err != nil {
-			return res, err
-		}
-		shown := whole
-		whole = 0
-		for _, v := range sumsAll {
-			whole += v
-		}
-		// the whole cannot be less than the values it holds: an empty or smaller answer would read as 0 % for every value.
-		// Sums added in another order differ in their last bits, so a whole short of them by rounding alone is them.
-		if whole < shown*(1-1e-9) {
-			return res, fmt.Errorf("%w: the whole profile is less than the values listed", ErrSeriesShape)
-		}
-		if whole < shown {
-			whole = shown
-		}
-	}
-	for v, t := range sums {
+	for v, t := range sp.values {
 		p := 0.0
-		if whole > 0 {
-			p = float64(int64(t/whole*10000+0.5)) / 100
+		if sp.whole > 0 {
+			p = float64(int64(t/sp.whole*10000+0.5)) / 100
 		}
 		res.Items = append(res.Items, SeriesItem{Value: v, Total: t, Pct: p})
 	}
@@ -224,18 +171,23 @@ func (s *Store) Series(ctx context.Context, sc Scope, f Filter, by string, start
 		res.More = len(res.Items) - MaxSeriesValues
 		res.Items = res.Items[:MaxSeriesValues]
 	}
-	if cut && res.More == 0 {
+	if sp.more && res.More == 0 {
 		res.More = 1
 	}
 	return res, nil
 }
 
-func (s *Store) seriesValuesOnly(ctx context.Context, sc Scope, sel, by string, start, end time.Time, res SeriesResult) (SeriesResult, error) {
+func seriesValuesOnly(ctx context.Context, b backend, matchers []string, by string, start, end time.Time, res SeriesResult) (SeriesResult, error) {
 	// a list the store cut holds far more than a series answer keeps, so More below already says there are more
-	values, _, err := s.labels(ctx, sc, sel, by, start, end)
+	values, _, err := listLabels(ctx, b, matchers, res.Type, by, start, end)
 	if err != nil {
 		return res, err
 	}
+	return valuesOnly(res, values), nil
+}
+
+// valuesOnly is res with the values and no totals, at most MaxSeriesValues.
+func valuesOnly(res SeriesResult, values []string) SeriesResult {
 	res.NoTotals = true
 	for _, v := range values {
 		res.Items = append(res.Items, SeriesItem{Value: v})
@@ -244,5 +196,5 @@ func (s *Store) seriesValuesOnly(ctx context.Context, sc Scope, sel, by string, 
 		res.More = len(res.Items) - MaxSeriesValues
 		res.Items = res.Items[:MaxSeriesValues]
 	}
-	return res, nil
+	return res
 }

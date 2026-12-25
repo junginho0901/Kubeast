@@ -112,7 +112,7 @@ describe('wiring', () => {
     const v = read('profiles/ProfilesView.tsx')
     expect(v).toContain('enabled: !!cluster && !!applied,')
     expect(v).toContain('enabled: !!cluster && !!applied?.b,')
-    expect(v).toContain('enabled: completionOn && !completingValue,')
+    expect(v).toContain('enabled: completionOn && !completingValue && !!chosenType,')
     expect(v).toContain('useDebounced(labelText, LABEL_DEBOUNCE_MS)')
   })
   it('opens ProfilesView from the Profiles screen only with a source', () => {

@@ -29,8 +29,11 @@ const (
 // StoreKindPrometheus is the one kind of a metrics store.
 const StoreKindPrometheus = "prometheus"
 
-// StoreKindPyroscope is the one kind of a profiles store.
+// StoreKindPyroscope is the one kind of a profiles store that can be registered.
 const StoreKindPyroscope = "pyroscope"
+
+// StoreKindParca is a kind the profile reads know but StoreKinds does not list yet, so no store can be saved as it.
+const StoreKindParca = "parca"
 
 const (
 	// InstallStoreName is the name the install-wide store (features.logSearch, features.traceStore) has in a cluster's
