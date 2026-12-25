@@ -25,7 +25,7 @@
 - 역할 편집 화면에 키 열일곱 개의 Dashboards 범주가 생깁니다. 기본 역할 Read는 `ai.tool.dashboards_search`·`ai.tool.dashboards_get`·`ai.tool.dashboards_signal_links`·`ai.tool.dashboards_versions`·`ai.tool.dashboards_version_get`·`ai.tool.dashboards_panel_query`·`ai.tool.dashboards_profiles`·`ai.tool.dashboards_panel_state`·`ai.tool.dashboards_analysis`를, Write는 `resource.dashboard.write`를 얻습니다(나머지 키는 `ai.tool.*`로 갖습니다). 모듈을 끄면 이 키가 여는 것은 없습니다([1.2](#12-역할)).
 - `GET /api/v1/cluster/prometheus/query`가 `time`을 받습니다([1.3](#13-k8s-service의-instant-질의)).
 - 모듈을 켜는 법은 [2](#2-모듈-켜기)에 있습니다. 서비스 두 개, 게이트웨이 경로, NetworkPolicy, 데이터베이스 연결, 살펴볼 값입니다.
-- Docker Compose는 이주들을 적용하고, 이 모듈은 돌리지 않습니다.
+- Docker Compose는 이주들을 적용하고, 이 모듈은 돌리지 않습니다. `v0.9.0`을 checkout한 폴더에서 `./install-docker.sh --port <쓰는 포트>`로 올리세요. `docker compose up -d`를 직접 실행한다면 그 뒤에 `docker compose restart gateway`도 실행하세요. 게이트웨이가 옛 컨테이너의 주소를 기억하고 있어 콘솔이 502로 답합니다.
 - 차트에 든 PostgreSQL 파드는 새 이미지 `postgres:18.7-alpine3.25` 때문에 한 번 다시 뜹니다. 미러나 허용 목록에는 그 이미지를 먼저 더하세요([1.4](#14-차트에-든-postgresql-이미지)).
 - 세션 상세 답(`GET /sessions/{id}`)에 `cluster_id` 칸이 더해집니다. 대화를 시작한 클러스터이며 모듈이 켜져 있든 꺼져 있든 생깁니다. 패널로 저장이 이 칸을 읽고, 모르는 칸을 무시하는 클라이언트에는 달라지는 것이 없습니다(`session-service-go/internal/handler/session.go:231`).
 - 0.8.5로 되돌려도 스키마 61 데이터베이스가 남으며, 0.8.5는 그 위에서 돕니다([5](#5-085로-되돌리기)).

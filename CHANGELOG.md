@@ -204,6 +204,7 @@ First take the `ai.tool.dashboards_*`, `resource.dashboard.*` and `resource.pod.
 
 ### Fixed
 
+- Docker Compose: an upgrade with `install-docker.sh` restarts the gateway too. It kept the addresses of the containers the upgrade replaced, so the console could answer 502 until `docker compose restart gateway`.
 - The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
 - A cluster role given on a cluster that is not registered answers 404 `Unknown cluster`, as a request for one does, not 500.
 - A Slack webhook or workflow trigger address and a Discord webhook address written anywhere in a text now have their path after the fixed part masked, and an Azure Logic Apps callback address has its `sig` masked (`<REDACTED:webhook>`). A Secret written in YAML flow style with an empty value or a stray `]` no longer breaks off or stalls the masking.

@@ -68,6 +68,8 @@ token=$(printf '{"email":"admin","password":"%s"}' "$password" \
 me=$(curl -s -o /dev/null -w '%{http_code}' -H @<(printf 'Authorization: Bearer %s\n' "$token") "http://localhost:${PORT}/api/v1/auth/me") || true
 [[ "$me" == 200 ]] || { echo "::error::the sign-in cookie's token was refused: GET /api/v1/auth/me answered $me"; show_logs; exit 1; }
 echo "signed in"
+screen=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${PORT}/") || true
+[[ "$screen" == 200 ]] || { echo "::error::the console's first page answered $screen"; show_logs; exit 1; }
 
 # A service that crashes after start shows as a restart within a few seconds.
 sleep 20
