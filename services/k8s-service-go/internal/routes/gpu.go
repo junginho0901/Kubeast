@@ -19,8 +19,8 @@ func RegisterGPU(r chi.Router, h *handler.Handler) {
 
 	// Prometheus integration. The reads the dashboards' /api/v1/obs/ reaches with the query pool off refuse ?source=:
 	// only the pool reads a named store.
-	nostore := r.With(handler.RefuseStoreChoice)
-	nostore.Get("/api/v1/prometheus/status", h.GetPrometheusStatus)
+	nostore := r.With(handler.RefuseStoreChoice, h.ConsoleReadRoom)
+	r.With(handler.RefuseStoreChoice).Get("/api/v1/prometheus/status", h.GetPrometheusStatus)
 	nostore.With(handler.QueryOriginAI).Get("/api/v1/prometheus/query", h.PrometheusQuery)
 	nostore.With(handler.QueryOriginAI).Get("/api/v1/prometheus/query_range", h.PrometheusQueryRange)
 	nostore.Get("/api/v1/prometheus/metrics", h.PrometheusMetrics)
@@ -29,9 +29,9 @@ func RegisterGPU(r chi.Router, h *handler.Handler) {
 	if h.ModuleOn("dashboards") {
 		nostore.Get("/api/v1/prometheus/query_exemplars", h.PrometheusQueryExemplars)
 	}
-	r.Get("/api/v1/prometheus/rules", h.PrometheusRules)
-	r.Get("/api/v1/prometheus/targets", h.PrometheusTargets)
-	r.Get("/api/v1/prometheus/tsdb", h.PrometheusTSDBStatus)
+	r.With(h.ConsoleReadRoom).Get("/api/v1/prometheus/rules", h.PrometheusRules)
+	r.With(h.ConsoleReadRoom).Get("/api/v1/prometheus/targets", h.PrometheusTargets)
+	r.With(h.ConsoleReadRoom).Get("/api/v1/prometheus/tsdb", h.PrometheusTSDBStatus)
 	// The AI's alerts_list (features.alertStore): the cluster's alerts and the silences on them.
 	r.Get("/api/v1/alertstore/alerts", h.AlertStoreAlerts)
 	// The AI's alerts_list routing=true (ai.alertRouting): the store's route tree and receivers by name and kind.

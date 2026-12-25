@@ -56,6 +56,8 @@ const (
 	// TestTheMemoryOfNameAndExemplarReads), rounded up.
 	queryPoolHeapPerNameByte     = 5
 	queryPoolHeapPerExemplarByte = 12
+	// A byte of a log store's label names or values (measured: TestWhatEachAnswerCostsAgainstWhatTheGateCounts).
+	queryPoolHeapPerLabelByte = 6
 	// queryPoolSeriesGuess is the series a range read is taken to answer before its answer says.
 	queryPoolSeriesGuess = 20
 	// queryPoolInFlightDefault is the budget where the process has no memory limit to take half of.
@@ -414,8 +416,10 @@ type gateRoom struct {
 	first   int64 // what an instant or range read takes before the store is asked
 	perByte int64 // the heap a byte of a store's answer takes, as it is read
 	free    int64 // the heap of a store's answer that is taken without room
-	read    atomic.Int64
-	busy    atomic.Bool
+	// lazy: no room is taken before the store is asked, and an answer within free takes none at all (the console's reads)
+	lazy bool
+	read atomic.Int64
+	busy atomic.Bool
 	// asked is when the request's first read got its first room and asked the store (the request's start before that);
 	// guarded by r.g.mu
 	asked    time.Time
@@ -428,11 +432,14 @@ func (g *gateRoom) refused(ctx context.Context, err error) error {
 		return err
 	}
 	g.busy.Store(true)
-	queryPoolRefusals.WithLabelValues("busy").Inc()
+	g.countRefusal()
 	return k8s.ErrReadRoom
 }
 
 func (g *gateRoom) Admit(ctx context.Context) error {
+	if g.lazy {
+		return nil
+	}
 	wait, cancel := context.WithTimeout(ctx, g.wait)
 	defer cancel()
 	err := g.r.admit(wait, g.first)
@@ -445,7 +452,20 @@ func (g *gateRoom) Admit(ctx context.Context) error {
 }
 
 func (g *gateRoom) Grow(ctx context.Context, samples int) error {
-	return g.refused(ctx, g.r.grow(ctx, poolSamplesCost(int64(samples)), g.wait))
+	cost := poolSamplesCost(int64(samples))
+	if g.lazy && cost <= g.free {
+		return nil
+	}
+	return g.refused(ctx, g.r.grow(ctx, cost, g.wait))
+}
+
+// countRefusal adds a read refused for being busy to its server's count.
+func (g *gateRoom) countRefusal() {
+	if g.lazy {
+		consoleReadRefusals.Inc()
+		return
+	}
+	queryPoolRefusals.WithLabelValues("busy").Inc()
 }
 
 // Hold settles the room of the read this request made. One whose answer was already held (kept, or another caller's
@@ -465,7 +485,11 @@ func (g *gateRoom) Hold(ctx context.Context, samples, histogram int) error {
 		return nil
 	}
 	bytes := int64(samples-histogram)*queryPoolBytesPerHeldSample + int64(histogram)*queryPoolBytesPerHistogram
-	if bytes <= queryPoolSmallBytes {
+	small := int64(queryPoolSmallBytes)
+	if g.lazy {
+		small = g.free
+	}
+	if bytes <= small {
 		return nil
 	}
 	wait, cancel := context.WithTimeout(ctx, g.wait)
@@ -485,7 +509,7 @@ func (g *gateRoom) Late() bool {
 	waited := g.r.waited > 0 && g.r.waited*queryPoolLateShare >= time.Since(g.asked)
 	g.r.g.mu.Unlock()
 	if waited && !g.busy.Swap(true) {
-		queryPoolRefusals.WithLabelValues("busy").Inc()
+		g.countRefusal()
 	}
 	return waited
 }
@@ -524,6 +548,8 @@ func poolHeapPerByte(r *http.Request) int64 {
 		return queryPoolHeapPerNameByte
 	case strings.HasSuffix(path, "/prometheus/query_exemplars"):
 		return queryPoolHeapPerExemplarByte
+	case strings.HasSuffix(path, "/logsearch/labels"):
+		return queryPoolHeapPerLabelByte
 	case strings.Contains(path, "/logsearch/"):
 		// a LogQL query that does not start at a stream selector answers numbers
 		if q := strings.TrimSpace(r.URL.Query().Get("q")); q != "" && !strings.HasPrefix(q, "{") {
@@ -541,7 +567,7 @@ func isProfileList(path string) bool {
 // poolFreeBytes is the heap a read of names or exemplars may take without room: an ordinary store's list, asked as a
 // person types, does not wait behind the large answers.
 func poolFreeBytes(r *http.Request) int64 {
-	if isProfileList(r.URL.Path) {
+	if isProfileList(r.URL.Path) || strings.HasSuffix(r.URL.Path, "/logsearch/labels") {
 		return queryPoolSmallBytes
 	}
 	if strings.HasPrefix(r.URL.Path, "/api/v1/prometheus/") {
@@ -585,7 +611,11 @@ func (g *byteGate) middleware(wait time.Duration, next http.Handler) http.Handle
 		res := &reservation{g: g, person: payload.UserID}
 		defer res.release()
 		room := &gateRoom{r: res, wait: wait, first: poolReadCost(r), perByte: poolHeapPerByte(r), free: poolFreeBytes(r), asked: time.Now()}
-		ctx := readroom.With(k8s.WithReadRoom(r.Context(), room), room)
-		next.ServeHTTP(&busyWriter{ResponseWriter: w, room: room}, r.WithContext(ctx))
+		serveInRoom(room, next, w, r)
 	})
+}
+
+func serveInRoom(room *gateRoom, next http.Handler, w http.ResponseWriter, r *http.Request) {
+	ctx := readroom.With(k8s.WithReadRoom(r.Context(), room), room)
+	next.ServeHTTP(&busyWriter{ResponseWriter: w, room: room}, r.WithContext(ctx))
 }

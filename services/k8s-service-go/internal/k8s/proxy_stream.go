@@ -2,6 +2,8 @@ package k8s
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"mime"
 	"net/http"
@@ -54,6 +56,58 @@ func proxyStream(ctx context.Context, rc *rest.RESTClient, req *rest.Request) (i
 		message = strings.TrimSpace(string(text))
 	}
 	return nil, failedProxyAnswer(body, apierrors.NewGenericServerResponse(resp.StatusCode, http.MethodGet, schema.GroupResource{}, "", message, 0, true))
+}
+
+// maxPromAnswerBytes is the most of a metrics store's answer a read that takes it whole holds, after any decompression.
+const maxPromAnswerBytes = 32 << 20
+
+// maxExemplarAnswerBytes is the cap of an exemplar answer, a byte of which takes 12 of the heap: at 32 MiB one answer
+// would be past the whole of the query pool's budget on a default pod.
+const maxExemplarAnswerBytes = 16 << 20
+
+var errPromAnswerTooLarge = errors.New("the metrics store's answer is too large to read")
+
+// promAnswerCap is the most bytes read of the answer to promPath.
+func promAnswerCap(promPath string) int64 {
+	if strings.HasPrefix(promPath, "/api/v1/query_exemplars?") {
+		return maxExemplarAnswerBytes
+	}
+	return maxPromAnswerBytes
+}
+
+// readPromBody reads r, the answer to promPath, to its end, and fails with errPromAnswerTooLarge once it is past the
+// cap, where a cut answer would read as a broken one. Only a read of a query says what to do about it: the lists have
+// no query, range or step to narrow.
+func readPromBody(r io.Reader, promPath string) ([]byte, error) {
+	limit := promAnswerCap(promPath)
+	body, err := io.ReadAll(io.LimitReader(r, limit+1))
+	if err == nil && int64(len(body)) > limit {
+		advice := ""
+		if strings.HasPrefix(promPath, "/api/v1/query") {
+			advice = ": narrow the query, or take a shorter range or a longer step"
+		}
+		return nil, fmt.Errorf("%w (over %d MiB)%s", errPromAnswerTooLarge, limit>>20, advice)
+	}
+	return body, err
+}
+
+// proxyGetBounded is proxyGet holding at most promPath's cap of a good answer; wrap, where given, sees what is read.
+// A good answer past it fails with ErrPrometheusUpstream.
+func proxyGetBounded(ctx context.Context, rc *rest.RESTClient, req *rest.Request, promPath string, wrap func(io.Reader) io.Reader) (proxyAnswer, error) {
+	stream, a := proxyStream(ctx, rc, req)
+	if a.err != nil {
+		return a, nil
+	}
+	defer stream.Close()
+	r := io.Reader(stream)
+	if wrap != nil {
+		r = wrap(r)
+	}
+	a.body, a.err = readPromBody(r, promPath)
+	if errors.Is(a.err, errPromAnswerTooLarge) {
+		return a, fmt.Errorf("%w: %w", ErrPrometheusUpstream, a.err)
+	}
+	return a, nil
 }
 
 // failedAnswerIsText is client-go's isTextResponse.

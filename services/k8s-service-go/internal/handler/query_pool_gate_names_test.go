@@ -261,3 +261,26 @@ func TestTheMemoryOfNameAndExemplarReads(t *testing.T) {
 		t.Errorf("100 callers of the kept names took %d MiB", peak>>20)
 	}
 }
+
+// With the gate full, a large list of a log store's label values is refused and an ordinary one is not.
+func TestSmallLogLabelListsPassAFullGate(t *testing.T) {
+	g := newByteGate(64 << 20)
+	for _, person := range []string{"a", "b"} {
+		r, err := g.reserve(context.Background(), person, g.budget/2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer r.release()
+	}
+	g.mu.Lock()
+	g.over = &reservation{g: g, person: "c"}
+	g.mu.Unlock()
+	for _, c := range []struct{ values, want int }{{500, http.StatusOK}, {100000, http.StatusServiceUnavailable}} {
+		body := `{"status":"success","data":[` + joinedItems(c.values, func(i int) string { return fmt.Sprintf(`"api-%07d"`, i) }) + `]}`
+		pool := NewQueryPool(answerHandler(t, "log labels", body, 0), QueryPoolOptions{})
+		code, got := namesGet(g.middleware(100*time.Millisecond, http.HandlerFunc(pool.LogLabels)), "/api/v1/logsearch/labels?namespace=ns&label=pod", "u0")
+		if code != c.want {
+			t.Errorf("%d values: %d %.300s, want %d", c.values, code, got, c.want)
+		}
+	}
+}
