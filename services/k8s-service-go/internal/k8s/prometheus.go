@@ -741,7 +741,10 @@ func (s *Service) prometheusViaProxyRead(ctx context.Context, info *promServiceI
 		req = req.Suffix(promPath)
 	}
 
-	a := proxyGet(ctx, req)
+	a, err := proxyGetBounded(ctx, rc, req, promPath, nil)
+	if err != nil {
+		return nil, err
+	}
 	if a.err != nil {
 		return nil, promProxyError(info, a)
 	}

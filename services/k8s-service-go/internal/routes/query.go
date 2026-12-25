@@ -46,7 +46,7 @@ func RegisterQuery(r chi.Router, h *handler.Handler) *handler.QueryPool {
 	// the log, trace and profile reads wait for room too, as the store's answer comes in
 	logs.Get("/api/v1/logsearch/query", pool.SharedLog(pool.Gated(pool.LogQL)))
 	logs.Get("/api/v1/logsearch/logql", pool.SharedLog(pool.Gated(pool.LogQLSearch)))
-	r.Get("/api/v1/logsearch/labels", pool.LogLabels)
+	r.Get("/api/v1/logsearch/labels", pool.Gated(pool.LogLabels))
 	r.Get("/api/v1/logsearch/estimate", pool.LogEstimate)
 
 	// the trace store's reads (features.traceStore): through the log reads' door, its minute and its folded rows

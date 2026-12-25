@@ -535,6 +535,7 @@ func main() {
 		m.Registry.MustRegister(handler.QueryPoolCollectors()...)
 	} else if role.ServesAPI() {
 		m.Registry.MustRegister(handler.QueryOriginCollectors()...)
+		m.Registry.MustRegister(handler.ConsoleReadCollectors()...)
 	}
 	if role.ServesStreams() {
 		m.Gauge("kubeast_terminals_open", "Open terminals (pod exec, node shell).",

@@ -11,7 +11,7 @@ import (
 )
 
 // ErrBusy is a read refused because no room for its answer came in time.
-var ErrBusy = errors.New("this server is busy with other large dashboard queries: try again shortly, or take a longer step or a shorter range")
+var ErrBusy = errors.New("this server is busy with other large reads: try again shortly, or narrow the query, take a shorter range or a longer step")
 
 // Room holds the memory of one caller's read. Bytes says n more bytes of a store's answer are in, and waits for room.
 type Room interface {

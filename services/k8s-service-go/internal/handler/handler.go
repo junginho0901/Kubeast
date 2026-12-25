@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -129,6 +130,9 @@ type Handler struct {
 	watchLimits *ws.Multiplexer
 	// streamCaps count each account's open terminals and followed logs on this server (nil in tests: no cap).
 	streamCaps *streamcap.Caps
+	// consoleGate holds the console's large store reads to the memory the server has (ConsoleReadRoom).
+	consoleGateOnce sync.Once
+	consoleGate     *byteGate
 }
 
 // SetRecorder turns on terminal session recording (internal/recording).

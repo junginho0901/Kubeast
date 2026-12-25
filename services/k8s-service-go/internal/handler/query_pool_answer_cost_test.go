@@ -119,6 +119,8 @@ func answerKinds() []answerKind {
 		{"log lines", lokiLines, logs + url.QueryEscape(`{pod="p"}`) + span, func(p *QueryPool) http.HandlerFunc { return p.LogQLSearch }},
 		{"log metric", lokiMatrix, "/api/v1/logsearch/logql?step=60&q=" + url.QueryEscape(`sum by (pod) (count_over_time({pod="p"}[1m]))`) + span,
 			func(p *QueryPool) http.HandlerFunc { return p.LogQLSearch }},
+		{"log labels", `{"status":"success","data":[` + joinedItems(200000, func(i int) string { return fmt.Sprintf(`"api-%07d"`, i) }) + `]}`,
+			"/api/v1/logsearch/labels?namespace=ns&label=pod" + span, func(p *QueryPool) http.HandlerFunc { return p.LogLabels }},
 		{"trace search", search, "/api/v1/traces/search?q=%7B%7D&limit=100" + span, func(p *QueryPool) http.HandlerFunc { return p.TraceSearch }},
 		{"one trace", trace, "/api/v1/traces/trace?id=0bf92f3577b34da6a3ce929d0e0e4736", func(p *QueryPool) http.HandlerFunc { return p.TraceByID }},
 		{"trace metrics", traceMetrics, "/api/v1/traces/metrics?q=%7B%7D%7Crate()" + span, func(p *QueryPool) http.HandlerFunc { return p.TraceMetrics }},

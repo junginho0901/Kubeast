@@ -17,7 +17,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | 입력 | 규칙 | 코드 |
 | --- | --- | --- |
 | 본문, auth-service | `MAX_REQUEST_BODY_BYTES`로 정한 1 MiB까지 받습니다. 읽은 본문이 한도를 넘으면 상한을 담은 413을 반환한 뒤 연결을 닫습니다 | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:389`, `services/auth-service-go/internal/config/config.go:459` |
-| 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:572`, `services/k8s-service-go/internal/config/config.go:379` |
+| 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:573`, `services/k8s-service-go/internal/config/config.go:379` |
 | 본문, session-service | 1 MiB까지, 같은 방식 | `services/session-service-go/cmd/server/main.go:141`, `services/pkg/limits/body.go:19` |
 | 본문, ai-service | 1 MiB(`MAX_REQUEST_BODY_BYTES`)를 넘으면 413을 반환합니다. `ai.attachments.enabled`를 켜면 두 채팅 경로(`/api/v1/ai/sessions/{id}/chat`, `/api/v1/ai/sessions/{id}/floating-chat`)는 대신 `ai.attachments.maxRequestMB`(기본 25 MiB)까지 받습니다. `Content-Length`가 한도를 넘으면 즉시 거절하고, 길이가 없으면 본문을 읽다가 한도를 넘는 시점에 거절합니다 | `services/ai-service/main.py:167-174`, `services/ai-service/app/request_body_limit.py:17-63`, `services/ai-service/app/config.py:58`, `services/ai-service/app/services/ai/attachments.py:25` |
 | 게이트웨이를 지나는 본문 | k8s-service 위치는 4 MiB, ai-service · auth-service · session-service 위치는 1 MiB까지(`client_max_body_size`). 대시보드 모듈을 켜면 `/api/v1/dashboards`도 1 MiB까지입니다. `ai.attachments.enabled`를 켜면 두 채팅 경로는 `ai.attachments.maxRequestMB`(기본 25 MiB)까지 받습니다. 넘는 본문은 JSON 413 | `helm/kubeast/files/nginx.conf:104-105`, `:148-157`, `:158-159`, `helm/kubeast/templates/_helpers.tpl:985-1014`, `helm/kubeast/files/modules/dashboards.yaml:13` |
