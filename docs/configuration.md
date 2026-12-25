@@ -475,6 +475,11 @@ ai:
                            # mail addresses among them go to the model provider as they are unless ai.redaction.pii is on (off by default);
                            # the configuration's structure is kept 30 s; with an alert name or labels the cluster's alerts and the silences are read
                            # at each call; one read of the alert read budget; off: the tool and its requests are as before
+  serviceKnowledge: false # (alpha) needs serviceKnowledge.enabled (the render stops without it): k8s_describe_resource of a workload or a pod
+                           # starts with one marked line of the owner, tier, lifecycle, runbook and SLO its author and the authors of
+                           # its SLO resources declared, read from k8s-service as the caller (3 seconds; without an answer the describe
+                           # is as before; MCP clients and the floating chat get the line too; it is at most 1,000 characters, SLOs that do not fit left out and said so), and the chat's
+                           # and an investigation's instructions say how to read it; off: as before
   causeDiscovery: true    # (alpha) a cause past the first failure: issues and anomaly_rank add Service rows (pods of several apps, a
                            # target port not declared, a selector not as last applied; one Services list) and each row's timing, issues
                            # with a namespace what changed near each row (the changes view over 24 hours, one NetworkPolicy list),
@@ -801,6 +806,26 @@ features:
                              # twice, so the memory firstRows saves is spent again: it is for a first try of firstRows. The off
                              # list's checkFirstRows turns it on while the servers run
 
+# Service knowledge (alpha): GET /api/v1/cluster/service-context?resource_type=&resource_name=&namespace= answers who owns a workload,
+# its tier (0 to 3), lifecycle (experimental, production, deprecated), runbook (an https address) and SLO ("99.9/30d") as its author
+# declared them in an annotation, else a label of the same name, on the Deployment, StatefulSet, DaemonSet, CronJob, Job or
+# ReplicaSet; a pod is followed up to it and its template is not read. Read as the signed-in user. A value of the wrong form, or
+# one that looks like a credential, is named as invalid and its text is left out. A value with hidden characters is of the wrong
+# form, as is an owner with spaces around it; a runbook's domain in non-ASCII letters is written in its xn-- form. Turning the
+# switch on or off changes the ConfigMap, so the Deployments that read it restart. The values are the author's text: they take part
+# in no permission. A deploy module's Score file annotations are not copied onto the objects it makes; set these on the objects
+# with a patches entry (metadata.annotations....). The SLOs of Sloth and Pyrra resources in the workload's own namespace are
+# listed too (docs/cluster-requirements.md). On, a workload's and a pod's window show these under "Service context", with a button
+# that copies the annotation names; a workload that declares nothing shows neither. Off: the route answers 404, the windows ask nothing and the ConfigMap is unchanged
+serviceKnowledge:
+  enabled: false             # (alpha)
+  keys:                      # (alpha) the annotation or label name of each fact; "" reads nothing for it, kubeast.io/owner is never read
+    owner: service.kubeast.io/owner
+    tier: service.kubeast.io/tier
+    lifecycle: service.kubeast.io/lifecycle
+    runbook: service.kubeast.io/runbook
+    slo: service.kubeast.io/slo
+
 # Multi-cluster load/failure isolation tuning
 multicluster:
   maxClusters: 20
@@ -974,6 +999,8 @@ Values used by a default install are beta, except the `ai.*` values that are on 
 | `features.nodeNeighbors.enabled` | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on, and a run on the kind dev install with it on |
 | `features.timelineDiff.enabled` | false | alpha | Go unit tests (credential-looking values never in the diff); a run on the kind dev install with it on is pending |
 | `features.networkPath.enabled` | false | alpha | Go unit tests with a fake cluster (the traces, the switch and the namespace grant); a run on the kind dev install with it on is pending |
+| `ai.serviceKnowledge` | false | alpha | The AI evaluation with it off and on beside `serviceKnowledge.enabled` (chat and alert investigations), questions about the owner, the tier and the SLO among them, the planted instruction cases with it on, and a run on the kind dev install with both on |
+| `serviceKnowledge.enabled`, `serviceKnowledge.keys.owner`, `.tier`, `.lifecycle`, `.runbook`, `.slo` | false, `service.kubeast.io/<field>` | alpha | Go unit tests with a fake cluster (the value checks, the pod's way to its workload, the namespace grant, the Sloth and Pyrra resources) and the chart's tests; a run on the kind dev install with it on, and with their CRDs, is pending |
 | `features.nodeNeighbors.busiestCPU` (nothing without `enabled`) | false | alpha | The AI evaluation's `03_node_cpu_saturated` with it off and on beside `enabled`, the planted instruction cases with it on, and a run on the kind dev install with both on |
 | `features.prometheus.tenant` | "" | alpha | Grafana Mimir with multi-tenancy on as `features.prometheus.url`, without it (its 401) and with it (the screens' numbers), and Mimir with multi-tenancy off without it |
 | `features.prometheus.namespaceScopedReads` | false | alpha | Not run yet: a user limited to two namespaces on the kind dev install, reading series of both and of a third through the console API and the AI tools with it off and on |

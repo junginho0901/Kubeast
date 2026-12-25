@@ -816,6 +816,24 @@ export interface AttachmentLimits {
   resendTurns: number
 }
 
+/** GET /service-context: the text the authors of a workload and of its SLO resources declared; a field left out was not declared. */
+export interface ServiceContext {
+  found: boolean
+  /** the workload the values are declared on: a pod's is found from the pod */
+  target?: { resource_type: string; namespace: string; name: string }
+  owner?: { value: string; source: string }
+  tier?: { value: string; source: string }
+  lifecycle?: { value: string; source: string }
+  runbook?: { value: string; source: string }
+  slo?: { name?: string; target: string; window?: string; source: string; resource?: string }[]
+  slo_mismatch?: boolean
+  slo_truncated?: boolean
+  slo_unread?: string[]
+  invalid?: string[]
+  /** the annotation or label name each field is read from */
+  keys?: Record<string, string>
+}
+
 export interface ClusterFeatures {
   // Where this caller's writes are refused whatever its permissions say (services/pkg/protectedns).
   writeGuardedNamespaces?: string[]
@@ -854,6 +872,8 @@ export interface ClusterFeatures {
   cost?: { enabled: boolean }
   // Compare two revisions of a workload (features.timelineDiff, alpha): present only when on.
   timelineDiff?: { enabled: boolean }
+  // Chart serviceKnowledge.enabled: a workload's and a pod's window show what was declared about the service; only when on.
+  serviceKnowledge?: { enabled: boolean; keys?: Record<string, string> }
   // Security → Policy Reports and the drawer's "Policy violations" section (wgpolicyk8s.io, features.policyReports).
   policyReports?: { enabled: boolean }
   // Admin → Investigations: alert → AI investigation reports (ai-service, features.alertInvestigation, needs AI).

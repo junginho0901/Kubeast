@@ -10,6 +10,7 @@
     "list": {"type": ["array", "null"]},
     "listOrText": {"description": "a list; the chart joins it with commas, so one string is read as one entry", "type": ["array", "string", "null"]},
     "map": {"type": ["object", "null"]},
+    "labelName": {"description": "an annotation or label name (a Kubernetes qualified name), or empty", "type": ["string", "null"], "pattern": "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$"},
     "stringMap": {
       "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
       "type": ["object", "null"],
@@ -546,6 +547,7 @@
         "toolResultsCompact": {"$ref": "#/definitions/switch"},
         "traceInsights": {"$ref": "#/definitions/switch"},
         "alertRouting": {"$ref": "#/definitions/switch"},
+        "serviceKnowledge": {"$ref": "#/definitions/switch"},
         "causeDiscovery": {"$ref": "#/definitions/switch"},
         "causeMode": {"$ref": "#/definitions/switch"},
         "providers": {
@@ -1424,6 +1426,22 @@
             "listReads": {"$ref": "#/definitions/switch"},
             "firstRows": {"$ref": "#/definitions/switch"},
             "firstRowsCheck": {"$ref": "#/definitions/switch"}
+          }
+        }
+      }
+    },
+    "serviceKnowledge": {
+      "type": ["object", "null"],
+      "properties": {
+        "enabled": {"$ref": "#/definitions/switch"},
+        "keys": {
+          "type": ["object", "null"],
+          "properties": {
+            "owner": {"$ref": "#/definitions/labelName"},
+            "tier": {"$ref": "#/definitions/labelName"},
+            "lifecycle": {"$ref": "#/definitions/labelName"},
+            "runbook": {"$ref": "#/definitions/labelName"},
+            "slo": {"$ref": "#/definitions/labelName"}
           }
         }
       }

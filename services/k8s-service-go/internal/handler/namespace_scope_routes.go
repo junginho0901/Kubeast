@@ -67,6 +67,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"POST /api/v1/resources/yaml/apply":   scopeResourceApply,
 	"POST /api/v1/resources/yaml/preview": scopeResourceApply,
 	"POST /api/v1/resources/yaml/create":  scopeResourceCreate,
+	"GET /api/v1/service-context":         scopeResourceOne,
 
 	// Lists of one kind across namespaces
 	"GET /api/v1/configmaps/all":             scopeNarrowed,

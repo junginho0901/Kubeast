@@ -288,6 +288,7 @@
   "/api/v1/runtimeclasses/{name}/describe": {"tool": "k8s_describe_resource", "args": {"resource_type": "runtimeclasses", "resource_name": "y"}},
   "/api/v1/runtimeclasses/{name}/yaml": {"tool": "k8s_get_resource_yaml", "args": {"resource_type": "runtimeclasses", "resource_name": "y"}},
   "/api/v1/secrets/all": {"tool": "k8s_get_resources", "args": {"resource_type": "secrets", "all_namespaces": true}},
+  "/api/v1/service-context": {"tool": "k8s_describe_resource", "args": {"resource_type": "deployments", "resource_name": "y", "namespace": "x"}, "note": "With ai.serviceKnowledge on, a describe of a workload or a pod starts with what this route answers; off, it is not read.", "reads": "/api/v1/service-context"},
   "/api/v1/serviceaccounts/all": {"tool": "k8s_get_resources", "args": {"resource_type": "serviceaccounts", "all_namespaces": true}},
   "/api/v1/services/all": {"tool": "k8s_get_resources", "args": {"resource_type": "services", "all_namespaces": true}},
   "/api/v1/statefulsets/all": {"tool": "k8s_get_resources", "args": {"resource_type": "statefulsets", "all_namespaces": true}},

@@ -453,6 +453,11 @@ ai:
                            # 그 안의 메일 주소는 ai.redaction.pii를 켜지 않으면(기본 꺼짐) 모델 제공자에게 그대로 전달됩니다.
                            # 설정의 구조는 30초 동안 두고, 알림 이름이나 레이블을 주면 이 클러스터의 알림과 무음을 호출마다 읽습니다.
                            # 알림 조회 한도는 한 번으로 셉니다. 끄면 도구와 요청은 전과 같습니다
+  serviceKnowledge: false # (alpha) MCP 클라이언트와 floating chat의 describe에도 그 줄이 나옵니다. serviceKnowledge.enabled가 있어야 합니다(없으면 렌더가 멈춥니다): 워크로드나 파드의 k8s_describe_resource 답이
+                           # 작성자와 SLO 리소스 작성자가 적은 소유자, 등급, 수명 단계, 런북, SLO를 표시한 한 줄로 시작합니다. k8s-service를
+                           # 부른 사람 신원으로 읽고(3초. 답이 없으면 describe는 전과 같음. 줄은 1,000자 이하이고 안 들어가는 SLO는 빼고
+                           # 뺐다고 적음) 채팅과 조사 지침이 그 줄을 읽는 법을 적습니다.
+                           # 끄면 전과 같습니다
   causeDiscovery: true    # (alpha) 처음 보인 고장 너머의 원인: issues와 anomaly_rank에 Service 행(여러 앱의 파드를 고름, 선언되지 않은
                            # 대상 포트, 마지막으로 적용한 것과 다른 셀렉터. Services 목록 한 번)과 행마다 timing, 네임스페이스를 준
                            # issues에 행마다 그 무렵 바뀐 것(24시간 changes 보기, NetworkPolicy 목록 한 번), logsearch와 loki_query에
@@ -763,6 +768,25 @@ features:
                              # 다른 자리, 행 내용은 없음). 목록마다 두 번 읽으므로 firstRows가 아끼는 메모리를 다시 씁니다. firstRows를
                              # 처음 켜 볼 때 쓰는 값입니다. 끄기 목록의 checkFirstRows는 서버가 도는 중 이 값을 켭니다
 
+# 서비스 지식(alpha): GET /api/v1/cluster/service-context?resource_type=&resource_name=&namespace=는 워크로드의 작성자가 Deployment,
+# StatefulSet, DaemonSet, CronJob, Job, ReplicaSet의 주석(없으면 같은 이름의 라벨)에 적은 소유자, 등급(0~3), 수명 단계(experimental,
+# production, deprecated), 런북(https 주소), SLO("99.9/30d")를 답합니다. 파드는 그 워크로드까지 올라가며 파드 템플릿은 읽지 않습니다.
+# 로그인한 사용자의 권한으로 읽습니다. 형식이 틀렸거나 자격 증명처럼 보이는 값은 칸 이름만 invalid에 넣고 글은 뺍니다. 눈에 보이지 않는
+# 글자가 든 값과 앞뒤에 공백이 있는 owner도 형식이 틀린 값이고, 런북의 ASCII가 아닌 도메인은 xn-- 꼴로 적습니다. 켜거나 끄면 ConfigMap이
+# 바뀌어 그것을 읽는 Deployment들이 다시 뜹니다. 값은 작성자가
+# 쓴 글이라 어떤 권한에도 쓰지 않습니다. 배포 모듈은 Score 파일의 주석을 만든 객체에 옮기지 않으므로, 객체에 달려면 patches에
+# metadata.annotations... 경로를 씁니다. 워크로드와 같은 네임스페이스에 있는 Sloth · Pyrra 리소스의 SLO도 함께 답합니다
+# (docs/ko/cluster-requirements.md). 켜면 워크로드와 파드의 창에 "Service context"로 이 값들이 보이고, 주석 이름을 복사하는 버튼이
+# 있습니다. 적은 것이 없는 워크로드에는 둘 다 보이지 않습니다. 끄면 라우트는 404를 답하고, 창은 아무것도 묻지 않으며, ConfigMap은 그대로입니다
+serviceKnowledge:
+  enabled: false             # (alpha)
+  keys:                      # (alpha) 칸마다 읽을 주석·라벨 이름. ""이면 읽지 않고, kubeast.io/owner는 늘 읽지 않습니다
+    owner: service.kubeast.io/owner
+    tier: service.kubeast.io/tier
+    lifecycle: service.kubeast.io/lifecycle
+    runbook: service.kubeast.io/runbook
+    slo: service.kubeast.io/slo
+
 # 멀티클러스터 부하/장애 격리 튜닝
 multicluster:
   maxClusters: 20
@@ -943,6 +967,8 @@ API 키 방식은 그대로 둡니다. `mcp.oauth.enabled`를 켜면 차트가 �
 | `features.nodeNeighbors.enabled` | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 기능을 켠 결과와 끈 결과 비교, 기능을 켠 kind 개발 환경에서의 동작 |
 | `features.timelineDiff.enabled` | false | alpha | Go 단위 시험(자격 증명처럼 보이는 값이 diff에 안 나옴). 켠 kind 개발 환경 실행은 아직입니다 |
 | `features.networkPath.enabled` | false | alpha | 가짜 클러스터를 쓴 Go 단위 시험(추적, 스위치, 네임스페이스 부여 범위). 기능을 켠 kind 개발 환경에서의 동작은 아직 안 봄 |
+| `ai.serviceKnowledge` | false | alpha | `serviceKnowledge.enabled`를 켜고 AI 평가에서 기능을 켠 결과와 끈 결과 비교(채팅과 알림 조사, 소유자 · 등급 · SLO를 묻는 질문 포함), 기능을 켰을 때 입력에 지시를 심은 사례, 둘 다 켠 kind 개발 환경에서의 동작 |
+| `serviceKnowledge.enabled`, `serviceKnowledge.keys.owner`, `.tier`, `.lifecycle`, `.runbook`, `.slo` | false, `service.kubeast.io/<칸>` | alpha | 가짜 클러스터를 쓴 Go 단위 시험(값 검사, 파드에서 워크로드까지, 네임스페이스 부여 범위, Sloth · Pyrra 리소스)과 차트 시험. 기능을 켠 kind 개발 환경(두 CRD 포함)에서의 동작은 아직 안 봄 |
 | `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 `enabled`와 함께 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
 | `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 지정하고 값이 없을 때(401) · 값을 넣었을 때(화면에 표시되는 수치) 비교, 멀티테넌시를 끈 Mimir에서 값을 생략했을 때의 동작 |
 | `features.prometheus.namespaceScopedReads` | false | alpha | 아직 돌리지 않음: kind 개발 설치에서 네임스페이스 둘로 한정된 사용자가 두 네임스페이스와 셋째 네임스페이스의 시리즈를 콘솔 API와 AI 도구로 읽는 시험(끈 때와 켠 때) |

@@ -2166,6 +2166,22 @@ AI chats kept 180 days:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   14: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -3602,7 +3618,8 @@ AI chats kept 180 days:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -3663,6 +3680,12 @@ AI chats kept 180 days:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -5565,6 +5588,22 @@ AI off:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   11: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -6593,7 +6632,8 @@ AI off:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -6654,6 +6694,12 @@ AI off:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -8965,6 +9011,22 @@ Secrets of your own:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   14: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -10279,7 +10341,8 @@ Secrets of your own:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -10340,6 +10403,12 @@ Secrets of your own:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -12663,6 +12732,22 @@ ci module on:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   14: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -14099,7 +14184,8 @@ ci module on:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -14160,6 +14246,12 @@ ci module on:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -16919,6 +17011,22 @@ dashboards module on:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   15: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -18355,7 +18463,8 @@ dashboards module on:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -18416,6 +18525,12 @@ dashboards module on:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -21169,6 +21284,22 @@ defaults:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   14: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -22605,7 +22736,8 @@ defaults:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -22666,6 +22798,12 @@ defaults:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -24981,6 +25119,22 @@ deploy module on:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   14: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -26417,7 +26571,8 @@ deploy module on:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -26478,6 +26633,12 @@ deploy module on:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -29012,6 +29173,22 @@ streams on:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   15: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -30520,7 +30697,8 @@ streams on:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -30581,6 +30759,12 @@ streams on:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1
@@ -32895,6 +33079,22 @@ two pods of each service:
           - get
           - list
           - watch
+      - apiGroups:
+          - sloth.slok.dev
+        resources:
+          - prometheusservicelevels
+        verbs:
+          - get
+          - list
+          - watch
+      - apiGroups:
+          - pyrra.dev
+        resources:
+          - servicelevelobjectives
+        verbs:
+          - get
+          - list
+          - watch
   14: |
     apiVersion: rbac.authorization.k8s.io/v1
     kind: ClusterRoleBinding
@@ -34443,7 +34643,8 @@ two pods of each service:
         # Read-only view of what the console lists and the built-in "view" role leaves
         # out: cluster-scoped objects (view is namespaced only), Roles and RoleBindings,
         # Leases, and custom resources whose installers do not aggregate them into view
-        # (Gateway API, VPA; policy reports where Kyverno does not). Secrets stay out.
+        # (Gateway API, VPA; policy reports where Kyverno does not; Sloth and Pyrra SLOs).
+        # Secrets stay out.
         apiVersion: rbac.authorization.k8s.io/v1
         kind: ClusterRole
         metadata:
@@ -34504,6 +34705,12 @@ two pods of each service:
             verbs: ["get", "list", "watch"]
           - apiGroups: ["wgpolicyk8s.io"]
             resources: ["policyreports", "clusterpolicyreports"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["sloth.slok.dev"]
+            resources: ["prometheusservicelevels"]
+            verbs: ["get", "list", "watch"]
+          - apiGroups: ["pyrra.dev"]
+            resources: ["servicelevelobjectives"]
             verbs: ["get", "list", "watch"]
         ---
         apiVersion: rbac.authorization.k8s.io/v1

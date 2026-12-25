@@ -14,7 +14,7 @@
 import re
 from typing import Collection
 
-from app.services import cause_naming, edge_gap, switch
+from app.services import cause_naming, edge_gap, service_knowledge, switch
 from app.services.ai import cause_mode, window_values
 from app.services.ai.tools import anomaly_rank_on, call_graph_on, cause_discovery_on, decisive_lines_on, quiet_changes_on, fault_onset_on, node_neighbors_on, timeline_changes_more_on, timeline_changes_on
 
@@ -758,6 +758,9 @@ def system_message() -> str:
     if edge_gap.on():
         heading = lines.get(_LANGUAGE_HEADING, _LANGUAGE_HEADING)
         lines[_LANGUAGE_HEADING] = _swapped(heading, _LANGUAGE_HEADING, EDGE_GAP_SECTION + "\n\n" + _LANGUAGE_HEADING)
+    if service_knowledge.on():
+        heading = lines.get(_LANGUAGE_HEADING, _LANGUAGE_HEADING)
+        lines[_LANGUAGE_HEADING] = _swapped(heading, _LANGUAGE_HEADING, service_knowledge.LINE + "\n\n" + _LANGUAGE_HEADING)
     rule = None
     if anomaly:
         lines.update(ANOMALY_RANK_LINES)

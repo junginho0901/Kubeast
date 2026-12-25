@@ -118,6 +118,13 @@ func (s *Service) ResolveGVR(ctx context.Context, group, resource string) (schem
 	return s.resolveGVR(ctx, group, resource)
 }
 
+// forgetResolved drops one answer of the cluster in ctx, for a read its version no longer serves.
+func (s *Service) forgetResolved(ctx context.Context, group, resource string) {
+	s.resolveMu.Lock()
+	delete(s.resolveCache, string(ctxClusterID(ctx))+"|"+group+"/"+resource)
+	s.resolveMu.Unlock()
+}
+
 // invalidateResolveCache forgets every discovery answer (kubeconfig reload).
 func (s *Service) invalidateResolveCache() {
 	s.resolveMu.Lock()

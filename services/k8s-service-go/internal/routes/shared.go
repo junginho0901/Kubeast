@@ -23,6 +23,7 @@ func routeSet(routes ...string) map[string]bool {
 var sharedReadRoutes = routeSet(
 	"/api/v1/can-i",
 	"/api/v1/overview",
+	"/api/v1/service-context",
 
 	"/api/v1/namespaces/{namespace}/describe",
 	"/api/v1/nodes/{name}/describe",

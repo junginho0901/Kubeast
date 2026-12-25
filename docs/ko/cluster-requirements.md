@@ -29,6 +29,7 @@ Kubeast가 등록한 클러스터에 설치하는 것은 노드 셸 파드 하�
 | 정책 보고서 | PolicyReport CRD와 보고서를 만드는 도구 — §5 | `features.policyReports.enabled`(켬) | "설치 안 됨" 안내 |
 | GPU·DRA(화면, AI `gpu`) | NVIDIA·AMD·Intel device plugin과 노드 라벨·DCGM exporter, DRA API — §6 | — | GPU 수·사용률이 비거나 DRA 목록이 "설치되어 있지 않음" |
 | VPA·Gateway API·Admission Policy·Ingress 지연 | 해당 CRD·컨트롤러 — §7 | — | 목록이 비고 "설치 안 됨" 표시 |
+| 서비스 지식 읽기의 SLO | 앱 네임스페이스의 Sloth 또는 Pyrra 리소스 — §24 | `serviceKnowledge.enabled`(끔) | 주석의 SLO만 |
 | 재시작 없이 적용(resize) | Kubernetes 1.35 이상 — §8 | `features.inPlaceResize.enabled`(켬) | 버튼이 숨겨지고 API는 409 |
 | 노드 셸 | privileged 모드 파드 허용과 이미지 — §9 | `nodeShell.enabled`(끔) | 파드 생성 실패 |
 | 컨테이너 안 로그 파일 | 이미지 안의 `ls`·`tail`, exec 권한 — §10 | `features.logFiles.enabled`(끔) | 422 "볼 수 없음" |
@@ -60,7 +61,7 @@ Kubeast는 로그인한 사람의 신원으로(impersonation) 클러스터에 �
 | 항목 | 필요한 이유 | 위치 |
 | --- | --- | --- |
 | ClusterRole `kubeast-impersonator` + 바인딩(그룹 `kubeast:impersonator`) | Kubeast 자격 증명으로 가장할 수 있는 범위를 사용자와 지정한 그룹으로 제한합니다. `kube-system` Namespace 하나에 대해서만 `get`도 허용합니다. Kubeast는 이 Namespace의 UID를 확인해 클러스터 중복 등록과 등록된 kubeconfig를 다른 클러스터의 것으로 교체하는 요청을 거부합니다([설치와 첫 설정 — 클러스터 연결](getting-started.md#3-로그인-후-클러스터-연결-connect-your-cluster)). 이 권한이 없으면 kubeconfig가 UID 없이 등록되고 두 검사를 건너뜁니다(2026-11-19부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요) | [`helm/kubeast/files/impersonation-rbac.yaml`](../../helm/kubeast/files/impersonation-rbac.yaml) |
-| 그룹 바인딩 `kubeast:viewer`(view + `kubeast:cluster-reader`) · `kubeast:operator`(edit) · `kubeast:admin`(cluster-admin) | Read·Write·Admin 역할이 클러스터에서 할 수 있는 범위. `kubeast:cluster-reader`는 `view`에 없는 클러스터 범위 객체와 Role·RoleBinding을 더합니다(Role·RoleBinding은 2026-10-27부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요). 설치하는 쪽이 `view`에 넣지 않는 Lease·IngressClass·DeviceClass·ResourceSlice와 Gateway API·VPA·정책 보고서 종류도 더합니다(2026-11-01부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요). Secret은 넣지 않습니다 | 같은 파일 |
+| 그룹 바인딩 `kubeast:viewer`(view + `kubeast:cluster-reader`) · `kubeast:operator`(edit) · `kubeast:admin`(cluster-admin) | Read·Write·Admin 역할이 클러스터에서 할 수 있는 범위. `kubeast:cluster-reader`는 `view`에 없는 클러스터 범위 객체와 Role·RoleBinding을 더합니다(Role·RoleBinding은 2026-10-27부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요). 설치하는 쪽이 `view`에 넣지 않는 Lease·IngressClass·DeviceClass·ResourceSlice와 Gateway API·VPA·정책 보고서 종류도 더합니다(2026-11-01부터 — 그 전에 RBAC를 적용한 클러스터는 다시 적용하세요). 0.9.1부터 Sloth · Pyrra SLO 리소스의 `get` · `list` · `watch`를 더합니다(§24). Secret은 넣지 않습니다 | 같은 파일 |
 | 커스텀 역할 그룹 `kubeast:role:<이름>`, Namespace 범위 부여 | 커스텀 역할이나 Namespace 범위로 권한을 부여할 때 사용합니다. 목록은 리소스 종류별 `watch`로 갱신합니다. list만 허용되고 watch는 거부되면 화면을 열었을 때 읽은 값을 유지하고 상단에 안내합니다. 상세 창이 열려 있는 동안 갱신하는 대상은 워크로드·HPA의 이벤트, Node의 파드, Namespace 서랍의 그 Namespace(Namespace 한정 부여는 Namespace watch가 거절되므로 빼고), 파드 RBAC 탭의 바인딩과 역할, CRD나 고른 Kind의 커스텀 리소스입니다. 커스텀 리소스는 항목 하나짜리 `list` 뒤에 `watch`하며 객체 자체는 브라우저로 보내지 않습니다 | `auth.impersonation.customRoles` → `templates/impersonation-custom-roles.yaml` |
 | Read의 Prometheus·OpenCost·Loki 프록시 GET | Read 역할이 비용과 그래프를 볼 때, Loki Service에서 로그를 검색할 때(§14) | `auth.impersonation.viewerProxyServices` → `templates/impersonation-viewer-proxy.yaml` |
 | Admin의 `nodes/proxy` get — AI 도구 `nodes_stats_summary`·`nodes_log` | API 서버 프록시를 거쳐 노드의 kubelet stats summary를 읽고 로그를 질의할 때 필요합니다. `kubeast:admin`(cluster-admin)에는 이미 들어 있고, 커스텀 역할로 Admin 도구를 쓰려면 역할에 `admin.nodes.read`를, 역할 그룹에 `nodes` get + `nodes/proxy` get을 넣어야 합니다. `nodes_log`에는 kubelet 설정 `enableSystemLogHandler: true` + `enableSystemLogQuery: true`(NodeLogQuery, 1.36 GA)도 필요하며, 꺼져 있으면 도구가 unavailable을 반환합니다. kind는 기본값에서 query가 꺼져 있습니다 | 차트 `impersonation-rbac`(cluster-admin) · kubelet 설정 |
@@ -1065,6 +1066,35 @@ auth:
 ```
 
 쓰지 않는 도구의 그룹은 ClusterRole에서 빼세요. Kubeast는 이 객체에 아무것도 쓰지 않습니다.
+
+## 24. 서비스 지식: SLO 리소스 (alpha)
+
+`serviceKnowledge.enabled`(기본 꺼짐)를 켜면 `GET /api/v1/cluster/service-context`가 이미 쓰는 도구의 SLO 리소스도 읽습니다. 도구가 없거나 CRD가 없으면 주석의 SLO만 답하고 이에 대해 아무 말도 하지 않습니다.
+
+| 도구 | 리소스 | 워크로드에 이어지는 조건 | 읽는 값 |
+| --- | --- | --- | --- |
+| [Sloth](https://github.com/slok/sloth) | `prometheusservicelevels.sloth.slok.dev`(`v1`) | `spec.service`가 앱 이름과 같을 때 | `spec.slos[]`의 이름과 objective. 기간 칸이 없어 기간은 비웁니다 |
+| [Pyrra](https://github.com/pyrra-dev/pyrra) | `servicelevelobjectives.pyrra.dev`(`v1alpha1`) | 리소스의 라벨 `app.kubernetes.io/name`이 앱 이름과 같을 때 | 리소스 이름, `spec.target`, `spec.window`(숫자와 단위 하나가 아니거나 연 단위인 기간은 비웁니다) |
+
+- 앱 이름은 워크로드의 라벨 `app.kubernetes.io/name`이고, 없으면 워크로드 이름입니다.
+- 워크로드와 같은 네임스페이스의 리소스만 읽습니다. 네임스페이스로 한정된 권한이 그 안에 머물게 하기 위해서입니다. 리소스를 앱의 네임스페이스에 두고, Pyrra 리소스에는 위 라벨을 붙이세요. 두 프로젝트의 예제는 `monitoring`에 두는데, 그러면 아무것도 이어지지 않습니다. 옮길 수 없으면 주석 `service.kubeast.io/slo`를 쓰세요.
+- 리소스의 `app.kubernetes.io/instance`가 워크로드의 값과 다르면 잇지 않습니다. 같은 이름의 앱이 한 네임스페이스에 둘이면 두 쪽에 `app.kubernetes.io/instance`를 붙이세요. 없으면 그 SLO가 둘 다에 보입니다. 줄마다 그 리소스 이름(`resource`)을 답합니다.
+- 한 번의 답은 리소스 종류마다 한 번, 최대 500개를 읽고 SLO는 20개까지 담습니다. 더 있으면 `slo_truncated`로 알립니다. 목록 읽기는 합쳐 2초까지이고, 그 안에 못 읽은 것은 `slo_unread`에 넣습니다. 못 읽은 것이 있으면 `slo_mismatch`를 말하지 않습니다.
+- 클러스터의 API discovery가 실패하면 1분 동안 리소스가 없는 것으로 보고 `slo_unread`에도 넣지 않습니다.
+- **권한**: 보는 사람에게 두 리소스의 `list`가 있어야 합니다. `kubeast:cluster-reader`가 스위치와 관계없이 Read · Write 역할에 두 리소스의 `get` · `list` · `watch`를 줍니다. 0.9.1 전에 RBAC를 적용한 클러스터는 **다시 적용하세요**(§1). 사용자 정의 역할과 네임스페이스 한정 권한은 자기 ClusterRole에 규칙을 더합니다. `list`가 없는 사람에게는 나머지를 답하고 그 도구 이름을 `slo_unread`에 넣습니다.
+- 조사 신원에는 주지 않습니다. 주려면 `features.alertInvestigation.extraRules`에 더하세요.
+
+  ```yaml
+  - apiGroups: [sloth.slok.dev]
+    resources: [prometheusservicelevels]
+    verbs: [get, list]
+  - apiGroups: [pyrra.dev]
+    resources: [servicelevelobjectives]
+    verbs: [get, list]
+  ```
+
+- **확인**: `kubectl --context <cluster> get prometheusservicelevels,servicelevelobjectives -A`
+- Sloth v0.16.0과 Pyrra v0.10.2의 CRD를 읽고 적었으며 클러스터에서 확인하지 않았습니다.
 
 ## 검증한 버전 (2026-10-13)
 

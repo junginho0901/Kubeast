@@ -64,7 +64,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | --- | --- | --- |
 | `display_name` | 있어야 하고 100 글자까지이며 글자나 숫자가 하나는 있어야 합니다. 클러스터 ID를 여기서 만듭니다(소문자로, 다른 글자가 이어진 곳은 `-` 하나로) | `services/auth-service-go/internal/handler/clusters.go:165-175`, `services/pkg/cluster/postgres.go:1149-1165` |
 | `mode` | `external` 또는 `self` | `services/auth-service-go/internal/handler/clusters.go:212-256` |
-| `kubeconfig` | client-go가 읽을 수 있는 YAML에 `clusters`와 `users`가 있어야 합니다. 등록 시점, 연결 시험, k8s-service에서 불러오는 시점에 표 아래 항목을 검사해 거절합니다. | `services/auth-service-go/internal/handler/clusters.go:218`, `:885-897`, `cluster_probe.go:24-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:374`, `:609`, `internal/k8s/probe.go:28`, `helm/kubeast/values.yaml:2689` |
+| `kubeconfig` | client-go가 읽을 수 있는 YAML에 `clusters`와 `users`가 있어야 합니다. 등록 시점, 연결 시험, k8s-service에서 불러오는 시점에 표 아래 항목을 검사해 거절합니다. | `services/auth-service-go/internal/handler/clusters.go:218`, `:885-897`, `cluster_probe.go:24-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:374`, `:609`, `internal/k8s/probe.go:28`, `helm/kubeast/values.yaml:2713` |
 | `api_server_url` | 비어 있거나, 호스트가 있는 `http` · `https` URL, 또는 `host:port`. 사용자 이름이나 비밀번호가 들어 있으면 안 됩니다 | `services/auth-service-go/internal/handler/clusters.go:127-143`, `:181`, `:361` |
 | `prometheus_url`, `log_search_url` | 절대 `http` · `https` URL. 사용자 이름 · 비밀번호(`prometheus_auth`, `log_search_auth`에 넣음), 쿼리 문자열, 프래그먼트가 없어야 합니다. 클라우드 메타데이터 · 링크 로컬 주소는 절대 안 됩니다. `features.clusterStoreAllowedHosts`가 있으면 거기 적힌 호스트만, 비어 있으면 `localhost`와 서비스 자신의 머신은 안 됩니다. 이름이 가리키는 주소는 k8s-service가 연결할 때 다시 검사합니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:124-147`, `clusters.go:471`, `:492`, `services/pkg/storeurl/storeurl.go:209-241`, `:248` |
 | `prometheus_service` | 비워 두거나 `namespace/service:port`를 지정합니다. 뒤에 API 경로를 붙일 수도 있습니다(`monitoring/vmselect-main:8481/select/0/prometheus`). 두 이름은 소문자 · 숫자 · `-`이고 양 끝은 글자나 숫자이며 63 글자까지, 포트는 1~65535, 경로는 `/` 사이에 글자 · 숫자 · `. _ ~ -`로 200 글자까지이고 `.`이나 `..` 마디는 안 됩니다. 이 Service는 클러스터의 API 서버를 거쳐 읽고, `prometheus_url`도 지정하면 URL이 우선합니다 | `services/auth-service-go/internal/handler/clusters.go:485-490`, `services/pkg/cluster/prometheus_service.go:10`, `:17-19`, `:49-64` |
@@ -133,7 +133,7 @@ kubectl 명령 줄에 들어가는 값은 쿠버네티스가 정한 형식으로
 | `patch_type` | `json`, `merge`, `strategic` 중 하나 | — | `services/tool-server/argcheck.go:65`, `:679-684` |
 | `timeout` | 숫자 뒤에 `ms`, `s`, `m`, `h` | — | `services/tool-server/argcheck.go:45`, `:686-691` |
 | `since` | 숫자와 `s` · `m` · `h`로 된 상대 시간(`5s`, `1h30m`), 1초부터 7일까지 | 20 | `services/tool-server/argcheck.go:47`, `:257-266` |
-| `field_selector` | 쉼표로 이은 `field=value`, `field==value`, `field!=value`. 필드는 점으로 이은 이름, 값은 공백 · 쉼표 없이 253 바이트까지. `k8s_get_events`에서는 이벤트 API가 고를 수 있는 필드만 | 512 | `services/tool-server/argcheck.go:364-393`, `:58-62`, `:694-705`, `handlers_read.go:316` |
+| `field_selector` | 쉼표로 이은 `field=value`, `field==value`, `field!=value`. 필드는 점으로 이은 이름, 값은 공백 · 쉼표 없이 253 바이트까지. `k8s_get_events`에서는 이벤트 API가 고를 수 있는 필드만 | 512 | `services/tool-server/argcheck.go:364-393`, `:58-62`, `:694-705`, `handlers_read.go:321` |
 | `kind`, `workload_kind` | 글자 하나, 그 뒤 글자와 숫자 | 63 | `services/tool-server/argcheck.go:51`, `:395-400` |
 | `query` | 이름 조각, 또는 레이블의 `key=value`. 글자, 숫자, `. _ / -`. 2 바이트 이상 | 126 | `services/tool-server/argcheck.go:55`, `:402-407` |
 | `resource` | 리소스 종류와, 있으면 점으로 이은 필드 경로 | 253 | `services/tool-server/argcheck.go:49`, `:409-414` |
