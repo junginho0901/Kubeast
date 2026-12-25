@@ -15,8 +15,8 @@ Kubeast has one maintainer, so the policy is kept small enough to be kept.
 
 | Release | Published | Gets fixes until |
 | --- | --- | --- |
-| 0.9.0 | 2026-12-27 | the next release is published |
-| 0.8.5 | 2026-12-23 | 2026-12-27 |
+| 0.9.0 | 2026-12-26 | the next release is published |
+| 0.8.5 | 2026-12-23 | 2026-12-26 |
 
 The release pull request that updates `CHANGELOG.md` updates this table too. It keeps the latest two releases.
 
