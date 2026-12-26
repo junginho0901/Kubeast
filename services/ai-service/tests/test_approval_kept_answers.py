@@ -108,7 +108,7 @@ class Pod:
         finally:
             Pod._install(before)
 
-    async def turn(self, *steps, session="s1", cluster="c1"):
+    async def turn(self, *steps, session="s1", cluster="c1", bearer="t"):
         """A turn begun: the model writes these steps, one model call each."""
         steps = list(steps)
 
@@ -116,7 +116,7 @@ class Pod:
             return _chunks(steps.pop(0))
 
         with self.running() as api:
-            service = await api._build_ai_service("Bearer t", cluster_name=cluster)
+            service = await api._build_ai_service(f"Bearer {bearer}", cluster_name=cluster)
             service.client = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
             return Turn(self, service.session_chat_stream(session, "how many?", audit_actor={"user_id": "u1", "email": "u1@example.com"}))
 
@@ -601,6 +601,39 @@ async def test_another_conversation_keeps_its_own(world):
     await other.rest()
     assert other.answers == [1, 1] and world.reads == reads, "its running turn's, in memory"
     assert await pod.ask(session="s2") == [3] and world.reads == reads + 1, "its next question reads"
+
+
+async def test_a_question_running_beside_another_takes_nothing_it_read(world):
+    """Two questions of one conversation at once: the first one's read ends after the second one began."""
+    pod = Pod(world)
+    world.hold_reads = [asyncio.Event()]
+    held = world.hold_reads[0]
+    first = await pod.turn([READ], [READ], "Read it.")
+    reading = asyncio.create_task(first.until("function_result"))
+    while not world.reads:
+        await asyncio.sleep(0)
+    world.replicas["c1"] = 3
+    second = await (await pod.turn([("get_cluster_overview", {})], [READ], "Read it.")).until("function_result")
+    held.set()
+    await reading
+    await second.rest()
+    assert second.answers == [3], "the read made for the first question is not the second one's"
+    await first.rest()
+    assert first.answers == [1, 1], "nor is the second one's read the first one's"
+
+
+async def test_two_people_asking_the_same_at_once_each_read(world, monkeypatch):
+    from app.services.ai import permissions
+
+    tokens = {uid: TokenPayload(user_id=uid, email=f"{uid}@example.com", role="Admin", permissions=("*",)) for uid in ("u1", "u2")}
+    monkeypatch.setattr(permissions, "decode_access_token", lambda t: tokens[t.split()[-1]])
+    await world.db.create_session("s3", user_id="u2", title="t")
+    pod = Pod(world)
+    first = await (await pod.turn([READ], [READ], "Read it.", bearer="u1")).until("function_result")
+    world.replicas["c1"] = 3
+    second = await (await pod.turn([READ], "Read it.", session="s3", bearer="u2")).rest()
+    await first.rest()
+    assert second.answers == [3] and first.answers == [1, 1]
 
 
 async def test_a_write_in_one_cluster_and_a_turn_in_another(world):

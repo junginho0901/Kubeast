@@ -149,19 +149,25 @@ def _writes(tool_context) -> int:
     return getattr(tool_context, "writes", 0)
 
 
-def _wrote(tool_context) -> None:
-    """A write ran, or failed part of the way: the answers the conversation keeps may be old."""
+def _forget(tool_context) -> None:
     tool_context.writes = _writes(tool_context) + 1
     tool_context.cache.clear()
 
 
-def wrote_in(session_id: str) -> None:
+def _wrote(tool_context) -> None:
+    """A write ran, or failed part of the way: what this turn and the others of its conversation keep may be old."""
+    _forget(tool_context)
+    if (session_id := getattr(tool_context, "session_id", None)) is not None:
+        wrote_in(session_id, but=tool_context)
+
+
+def wrote_in(session_id: str, but=None) -> None:
     """A write approved from its card, which does not come through here: what this pod keeps of its conversation."""
     from app.services.ai_service import ToolContext
 
     for tool_context in list(ToolContext.live):
-        if tool_context.session_id == session_id:
-            _wrote(tool_context)
+        if tool_context.session_id == session_id and tool_context is not but:
+            _forget(tool_context)
 
 
 def approved_write(messages) -> int:
