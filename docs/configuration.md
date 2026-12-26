@@ -810,13 +810,14 @@ features:
 # its tier (0 to 3), lifecycle (experimental, production, deprecated), runbook (an https address) and SLO ("99.9/30d") as its author
 # declared them in an annotation, else a label of the same name, on the Deployment, StatefulSet, DaemonSet, CronJob, Job or
 # ReplicaSet; a pod is followed up to it and its template is not read. Read as the signed-in user. A value of the wrong form, or
-# one that looks like a credential, is named as invalid and its text is left out. A value with hidden characters is of the wrong
+# one that looks like a credential, is named as invalid and its text is left out; so is a runbook whose query or fragment gives a value to a name such as key, auth, token, secret, password or signature. A value with hidden characters is of the wrong
 # form, as is an owner with spaces around it; a runbook's domain in non-ASCII letters is written in its xn-- form. Turning the
 # switch on or off changes the ConfigMap, so the Deployments that read it restart. The values are the author's text: they take part
 # in no permission. A deploy module's Score file annotations are not copied onto the objects it makes; set these on the objects
 # with a patches entry (metadata.annotations....). The SLOs of Sloth and Pyrra resources in the workload's own namespace are
-# listed too (docs/cluster-requirements.md). On, a workload's and a pod's window show these under "Service context", with a button
-# that copies the annotation names; a workload that declares nothing shows neither. Off: the route answers 404, the windows ask nothing and the ConfigMap is unchanged
+# listed too (docs/cluster-requirements.md); with slo=false on the request they are not read. On, a workload's and a pod's window show these under "Service context", with a button
+# that copies the annotation names; a workload that declares nothing shows neither. Off: the route answers 404, the windows ask nothing and the ConfigMap is unchanged.
+# With features.alertInvestigation on, an investigation reads them once, as the investigator, as it starts and its report window keeps them
 serviceKnowledge:
   enabled: false             # (alpha)
   keys:                      # (alpha) the annotation or label name of each fact; "" reads nothing for it, kubeast.io/owner is never read

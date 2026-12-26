@@ -51,7 +51,8 @@ func serviceKnowledgeKeys() k8s.ServiceContextKeys {
 var serviceContextTypes = []string{"deployments", "statefulsets", "daemonsets", "cronjobs", "jobs", "replicasets", "pods"}
 
 // GetServiceContext handles GET /api/v1/service-context?resource_type=&resource_name=&namespace=: the owner, tier,
-// lifecycle, runbook and SLO declared on the workload behind the object, read as the caller.
+// lifecycle, runbook and SLO declared on the workload behind the object, read as the caller. slo=false leaves the SLO
+// resources unread.
 func (h *Handler) GetServiceContext(w http.ResponseWriter, r *http.Request) {
 	if !ServiceKnowledgeOn() {
 		response.Error(w, http.StatusNotFound, "service knowledge is off (serviceKnowledge.enabled)")
@@ -68,7 +69,7 @@ func (h *Handler) GetServiceContext(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "resource_name and namespace must be names of an object and its namespace")
 		return
 	}
-	data, err := h.svc.ServiceContext(r.Context(), resourceType, namespace, name, serviceKnowledgeKeys())
+	data, err := h.svc.ServiceContext(r.Context(), resourceType, namespace, name, serviceKnowledgeKeys(), queryParam(r, "slo", "") != "false")
 	if err != nil {
 		h.handleError(w, err)
 		return

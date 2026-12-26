@@ -84,8 +84,8 @@ def test_required_version_matches_go_migrations():
     # for get_messages' last 100 of a chat and session-service's pages; 46 adds the dashboards module's
     # dash_library_panels and dash_library_panel_uses, which only dashboards-service reads and writes; 47 adds
     # dash_annotations, the dashboards module's hand-written notes, which only dashboards-service reads and writes; 53 adds dash_playlists and dash_playlist_items, the dashboards
-    # module's playlists; 54 adds dash_ai_feedback, the marks on the screen AI's answers, and 53 dash_dashboards.expires_at for temporary dashboards, all of which only dashboards-service reads and writes; 62 adds the alert engine's tables and alert_inbox.source; 63 adds dash_library_variables and dash_library_variable_uses, the dashboards module's library variables; 64 adds to dash_dashboards the columns of dashboards kept from files, which only dashboards-service reads and writes).
+    # module's playlists; 54 adds dash_ai_feedback, the marks on the screen AI's answers, and 53 dash_dashboards.expires_at for temporary dashboards, all of which only dashboards-service reads and writes; 62 adds the alert engine's tables and alert_inbox.source; 63 adds dash_library_variables and dash_library_variable_uses, the dashboards module's library variables; 64 adds to dash_dashboards the columns of dashboards kept from files, which only dashboards-service reads and writes; 65 adds alert_investigations.service_context, which ai-service writes and reads).
     import pathlib
     import re
     go = (pathlib.Path(__file__).resolve().parents[2] / "pkg" / "dbmigrate" / "dbmigrate.go").read_text()
-    assert database.REQUIRED_SCHEMA_VERSION == int(re.search(r"const Required int64 = (\d+)", go).group(1)) == 64
+    assert database.REQUIRED_SCHEMA_VERSION == int(re.search(r"const Required int64 = (\d+)", go).group(1)) == 65

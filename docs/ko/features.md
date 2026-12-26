@@ -817,8 +817,9 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 
 - 소유자, 등급, 수명 단계, 런북, SLO를 Deployment, StatefulSet, DaemonSet, CronJob, Job, ReplicaSet의 어노테이션(없으면 같은 이름의 라벨)에서 읽습니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 파드 창은 그 워크로드의 값을 보이고 어느 워크로드인지 적습니다.
 - 워크로드의 네임스페이스에 있는 Sloth · Pyrra 리소스의 SLO도 어노테이션의 값과 함께 나열합니다([클러스터 준비물 §24](cluster-requirements.md#24-서비스-지식-slo-리소스-alpha)).
-- 모두 로그인한 사용자의 권한으로 읽습니다. 형식이 틀렸거나 자격 증명처럼 보이는 값은 칸 이름만 알리고 글은 보이지 않습니다.
+- 창은 모두 로그인한 사용자의 권한으로 읽습니다. 형식이 틀렸거나 자격 증명처럼 보이는 값은 칸 이름만 알리고 글은 보이지 않습니다.
 - `ai.serviceKnowledge`(alpha, 기본 꺼짐)를 켜면 AI가 워크로드나 파드를 describe할 때 답 맨 앞에 이 값들을 표시한 한 줄이 붙으므로, 작성자가 쓴 글이 모델에 갑니다.
+- `features.alertInvestigation`을 켜면 알림 조사가 소유자, 등급, 수명 단계, 런북을 조사 신원으로 한 번 읽어 보고서에 남깁니다([AI 알림](ai-alerts.md)).
 
 ## ⎈ Helm 릴리스 관리
 

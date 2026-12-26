@@ -405,3 +405,26 @@ func TestServiceSLO_ReadsAsThePerson(t *testing.T) {
 		t.Fatalf("impersonated %q of %q", api.users, api.calls)
 	}
 }
+
+// slo=false is for a caller that keeps no SLO: no list and no discovery before one, where the resources are served or not.
+func TestServiceSLO_NotAskedFor(t *testing.T) {
+	for _, served := range []bool{true, false} {
+		h, api := newKnowledgeRig(t)
+		api.put("deployments", "web", "", annotated("slo", "99/30d"), nil)
+		if served {
+			api.sloth()
+			api.pyrra()
+		}
+		req := httptest.NewRequest(http.MethodGet, "/api/v1/service-context?resource_type=deployments&resource_name=web&namespace=shop&slo=false", nil)
+		rec := httptest.NewRecorder()
+		h.GetServiceContext(rec, req.WithContext(cluster.WithID(req.Context(), "c")))
+		var out k8s.ServiceContext
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("served %v: status %d, %v: %s", served, rec.Code, err, rec.Body.String())
+		}
+		// the annotation's SLO is part of the workload, which was read anyway
+		if len(api.calls) != 1 || len(api.discovery) != 0 || len(out.SLO) != 1 || len(out.SLOUnread) != 0 {
+			t.Fatalf("served %v: calls %q, discovery %q: %s", served, api.calls, api.discovery, rec.Body.String())
+		}
+	}
+}

@@ -66,6 +66,7 @@ from app.services.investigation import evidence
 from app.services.investigation import prompt as inv_prompt
 from app.services.investigation import settings as inv_settings
 from app.services.investigation import inbox, incidents, skip_reasons, store
+from app.services.investigation import service_context as inv_context
 from app.services.investigation import ledger
 from app.services.investigation import numbers
 from app.services.investigation import past as inv_past
@@ -322,6 +323,10 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
 
     token = await asyncio.wait_for(fetch_token(cfg, row.cluster, row.namespace), timeout=remaining())
     service = await build_service(cfg, token, row.cluster)
+    # beside the run, not before it: run_one takes the answer when the run ends (investigation/service_context.py)
+    reading = inv_context.start(row, token, incident=incidents.is_incident_investigation(row))
+    if reading is not None:
+        progress["service_context"] = reading
     progress.update(provider=service.provider or "", model=service.model or "")
     from app.services.ai import features as feature_gate
     tools = await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service)
@@ -662,6 +667,10 @@ async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
     progress: dict[str, Any] = {}
     try:
         fields = await investigate(cfg, row, progress)
+    except asyncio.CancelledError:
+        if "service_context" in progress:
+            progress["service_context"].cancel()
+        raise
     except asyncio.TimeoutError:
         status, error = "failed", f"timed out after {cfg.timeout_seconds}s"
     except InvestigationError as e:
@@ -675,6 +684,10 @@ async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
             error = f"{store.REFUSAL_PREFIX}{refusal.kind}{lifts}): {error}"
     if status == "failed":  # the tokens used before it failed count in the daily budget and AI usage too
         fields = used_fields(progress)
+    if "service_context" in progress:  # a failed run keeps it too
+        declared = await progress["service_context"]
+        if declared:
+            fields["service_context"] = declared
     duration_ms = int((time.monotonic() - started) * 1000)
     calls, iterations = len(fields.get("tool_calls") or []), fields.get("iterations")
     try:

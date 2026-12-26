@@ -2590,8 +2590,9 @@ features:
 # Service knowledge (alpha): GET /api/v1/cluster/service-context answers who owns a workload, its tier, lifecycle, runbook
 # and SLO as its author declared them in annotations, else labels of the same name, on the Deployment, StatefulSet,
 # DaemonSet, CronJob, Job or ReplicaSet (a pod is followed up to it; its template is not read), and the SLOs of Sloth
-# and Pyrra resources in the workload's namespace. Read as the signed-in user; nothing is stored, fetched or used in
-# any permission. Off: the route answers 404, /cluster/features does not name it and the ConfigMap is unchanged.
+# and Pyrra resources in the workload's namespace. Read as the signed-in user; nothing is fetched from a declared address
+# or used in any permission, and with features.alertInvestigation on a run reads as the investigator and keeps it in its report.
+# Off: the route answers 404, /cluster/features does not name it and the ConfigMap is unchanged.
 serviceKnowledge:
   enabled: false
   # The annotation or label name each fact is read from, a Kubernetes qualified name; "" reads nothing for it.

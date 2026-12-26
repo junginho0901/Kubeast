@@ -87,9 +87,10 @@ var serviceContextOwners = map[string]map[schema.GroupKind]string{
 }
 
 // ServiceContext reads the declared facts of the workload behind one object, as the caller: at most three gets, and
-// one list for each SLO resource the cluster serves.
+// one list for each SLO resource the cluster serves; without sloResources neither is read and the
+// discovery before them is not asked.
 // A pod or a controller whose owner is of another kind, or whose owner the caller cannot get, has no answer.
-func (s *Service) ServiceContext(ctx context.Context, resourceType, namespace, name string, keys ServiceContextKeys) (*ServiceContext, error) {
+func (s *Service) ServiceContext(ctx context.Context, resourceType, namespace, name string, keys ServiceContextKeys, sloResources bool) (*ServiceContext, error) {
 	out := &ServiceContext{SLOUnread: []string{}, Invalid: []string{}, Keys: keys.Named()}
 	meta, err := s.serviceContextMeta(ctx, resourceType, namespace, name)
 	if err != nil {
@@ -136,7 +137,9 @@ func (s *Service) ServiceContext(ctx context.Context, resourceType, namespace, n
 	if app == "" {
 		app = name
 	}
-	s.addSLOResources(ctx, out, namespace, app, meta.Labels[instanceLabel])
+	if sloResources {
+		s.addSLOResources(ctx, out, namespace, app, meta.Labels[instanceLabel])
+	}
 	return out, nil
 }
 
@@ -399,14 +402,36 @@ func validText(v string, most int) bool {
 // runbookHost is an ASCII host name; a domain in other letters is written in its xn-- form.
 var runbookHost = regexp.MustCompile(`^[A-Za-z0-9_]([A-Za-z0-9_.-]*[A-Za-z0-9_])?$`)
 
-// validRunbook takes an https address with an ASCII or IP host and no user information; nothing here ever fetches it.
+var (
+	queryName = regexp.MustCompile(`[?&#;]([^?&#;=]+)=[^&#;]`)
+	escaped   = regexp.MustCompile(`%[0-9A-Fa-f]{2}`)
+	// ai-service's investigation/service_context.py holds the same rule; both are tested with runbook_query_cases.json
+	credentialName = regexp.MustCompile(`^(key|auth|authkey|sig|pass|passwd|password|pwd|jwt)$|(token|secret|password|apikey|accesskey|privatekey|signature|credential|credentials|authorization)$`)
+)
+
+// credentialQuery says whether an address gives a value to a query or fragment name that reads as a credential's.
+func credentialQuery(v string) bool {
+	for _, m := range queryName.FindAllStringSubmatch(v, -1) {
+		name := escaped.ReplaceAllStringFunc(m[1], func(e string) string {
+			b, _ := strconv.ParseUint(e[1:], 16, 8)
+			return string([]byte{byte(b)})
+		})
+		if credentialName.MatchString(strings.NewReplacer("-", "", "_", "", ".", "").Replace(strings.ToLower(name))) {
+			return true
+		}
+	}
+	return false
+}
+
+// validRunbook takes an https address with an ASCII or IP host, no user information and no query that reads as a
+// credential; nothing here ever fetches it.
 func validRunbook(v string) bool {
 	if utf8.RuneCountInString(v) > 500 || !printable(v) || strings.ContainsRune(v, '\\') || strings.IndexFunc(v, unicode.IsSpace) >= 0 {
 		return false
 	}
 	u, err := url.Parse(v)
 	return err == nil && u.Scheme == "https" && u.Opaque == "" && u.User == nil &&
-		(runbookHost.MatchString(u.Hostname()) || net.ParseIP(u.Hostname()) != nil) && !looksLikeCredential(v)
+		(runbookHost.MatchString(u.Hostname()) || net.ParseIP(u.Hostname()) != nil) && !looksLikeCredential(v) && !credentialQuery(v)
 }
 
 var declaredSLO = regexp.MustCompile(`^(\d{1,2}(?:\.\d{1,4})?)/(\d{1,3}[dw])$`)

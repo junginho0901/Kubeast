@@ -19,6 +19,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: library variables. A variable kept on its own is linked by many dashboards, and a change to it reaches each of them; the AI checks a dashboard that links one before its card.
 - Dashboards from files, alpha and off by default (`modules.dashboards.provisioning`): dashboards-service keeps one dashboard for each `*.dashboard.json` key of the ConfigMaps named, which no person can change. The new permission `admin.dashboards.provisioning` is given to no role; a role that holds `admin.*` or `*` holds it from the upgrade on ([Upgrading from 0.9.0](docs/upgrade-0.9.1.md)).
 - Dashboards: one panel of a `*` dashboard reads several clusters through a cluster variable with `multi: true` (`multicluster.maxClustersPerPanel`, 10).
+- With `serviceKnowledge.enabled` and `features.alertInvestigation`, an alert investigation keeps the owner, tier, lifecycle and runbook that the alerted object's workload declared when the run started, and the report window shows them above the report; the copy kept for the report is not given to the model (with `ai.serviceKnowledge` the AI's describe still gives these facts). Migration 00065 adds the nullable column `alert_investigations.service_context`. A runbook address whose query or fragment gives a value to a name such as `key`, `token` or `password` is named as not valid and not shown.
 
 ### Changed
 

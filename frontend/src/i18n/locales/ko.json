@@ -7251,6 +7251,9 @@
   },
   "serviceContext": {
     "title": "Service context",
+    "target": "Target",
+    "fromObject": "객체 어노테이션에서 읽음",
+    "readAt": "조사 시점의 값, {{time}}",
     "owner": "Owner",
     "tier": "Tier",
     "lifecycle": "Lifecycle",
