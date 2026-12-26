@@ -55,6 +55,8 @@ export interface EngineRule extends EngineRuleFields {
   firing?: number
   pending?: number
   owner_locked?: boolean
+  // no contact point of the policy takes the cluster
+  no_receiver?: boolean
 }
 
 export interface RuleLine {

@@ -66,6 +66,14 @@ describe('a rule that read no series', () => {
   })
 })
 
+describe('a rule whose alerts no contact point takes', () => {
+  it('says so in its row', async () => {
+    calls.status.mockResolvedValue({ last_pass_at: null, rules: 1, missed_total: 0, stale: false, default_contact: true, watchdog: true })
+    calls.listRules.mockResolvedValue({ total: 1, items: [{ ...metricRule, no_receiver: true }] })
+    expect(byTestId(await show(), 'engine-rule-m')!.textContent).toContain(en.alertEngine.rules.noReceiver)
+  })
+})
+
 describe('turning on a rule', () => {
   it('says which permissions an event rule needs when the server refuses for want of one', async () => {
     calls.status.mockResolvedValue({ last_pass_at: null, rules: 1, missed_total: 0, stale: false, default_contact: true, watchdog: true })

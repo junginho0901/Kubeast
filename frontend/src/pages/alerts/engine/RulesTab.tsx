@@ -108,6 +108,7 @@ export default function RulesTab({ cluster, onHistory }: { cluster: string; onHi
                     {!r.enabled && r.disabled_reason && <span className="block text-xs text-fg-warning-contrast">{t(`alertEngine.disabled.${r.disabled_reason}`, { defaultValue: r.disabled_reason })}</span>}
                     {r.owner_locked && <span className="block text-xs text-fg-warning-contrast">{t('alertEngine.rules.ownerLocked')}</span>}
                     {r.enabled && r.health === 'nodata' && <span className="block text-xs text-fg-neutral-muted">{t('alertEngine.rules.noSeries')}</span>}
+                    {r.no_receiver && <span className="block text-xs text-fg-warning-contrast">{t('alertEngine.rules.noReceiver')}</span>}
                     {r.last_error && <span className="block break-words text-xs text-fg-critical">{r.last_error}</span>}
                   </td>
                   <td className="py-3 px-4"><Badge tone={healthTone[r.health ?? 'unknown'] ?? 'neutral'}>{t(`alertEngine.health.${r.health ?? 'unknown'}`, { defaultValue: r.health })}</Badge></td>
