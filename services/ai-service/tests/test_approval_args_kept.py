@@ -14,7 +14,7 @@ from app.services.ai import permissions
 FAKE = "fake-secret-value"
 
 PATCH = {
-    "resource_type": "deployment", "resource_name": "web", "namespace": "shop", "replicas": 2,
+    "resource_type": "deployment", "resource_name": "web", "namespace": "shop",
     "patch": {"spec": {"template": {"spec": {"containers": [{"name": "app", "image": "nginx:1.27", "env": [
         {"name": "DB_PASSWORD", "value": FAKE}, {"name": "LOG_LEVEL", "value": "debug"},
     ]}]}}}},
@@ -119,7 +119,7 @@ async def test_the_run_uses_the_real_arguments_and_only_then_the_row_is_masked(d
     assert answer["status"] == "executed"
     stored = await db.get_tool_approval(row.id)
     assert FAKE not in json.dumps(stored.args)
-    assert stored.args["replicas"] == 2 and stored.args["resource_name"] == "web"
+    assert stored.args["namespace"] == "shop" and stored.args["resource_name"] == "web"
     messages = await db.get_messages("s1")
     assert all(FAKE not in (m.content or "") and FAKE not in json.dumps(m.tool_calls or []) for m in messages)
     assert messages[-1].tool_calls[0]["args"]["resource_name"] == "web"

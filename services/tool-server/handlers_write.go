@@ -90,11 +90,12 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 		if force {
 			cmdArgs = append(cmdArgs, "--force")
 		}
-		if wait {
-			cmdArgs = append(cmdArgs, "--wait=true")
+		// false is said too: kubectl waits by default, and with --all passes over what is not found
+		if args["wait"] != nil && args["wait"] != "" {
+			cmdArgs = append(cmdArgs, "--wait="+strconv.FormatBool(wait))
 		}
-		if ignoreNotFound {
-			cmdArgs = append(cmdArgs, "--ignore-not-found=true")
+		if args["ignore_not_found"] != nil && args["ignore_not_found"] != "" {
+			cmdArgs = append(cmdArgs, "--ignore-not-found="+strconv.FormatBool(ignoreNotFound))
 		}
 		out, err := runKubectl(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
