@@ -179,3 +179,112 @@ func TestTraceExceptions_NoTraceReadSaysNothingOfFailedSpansInThem(t *testing.T)
 		t.Fatalf("%v %s", err, out)
 	}
 }
+
+// A trace cut at the span cap, or given in part by the store, says nothing of a call it was not read to hold.
+func TestTracesDiff_ATraceReadInPartClaimsNoAbsentCall(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	for name, flags := range map[string]string{
+		"cut":     `"total":1200,"hidden":0,"truncated":true`,
+		"partial": `"total":1,"hidden":0,"partial":true`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			fakeK8sService(t, func(r *http.Request) (int, string) {
+				if strings.HasSuffix(r.URL.Path, insightSlow) {
+					return 200, `{` + flags + `,"spans":[{"spanId":"s1","service":"cart","name":"GET /cart","durationMs":900}]}`
+				}
+				return 200, insightTrace(r.URL.Path)
+			})
+			out, err := handleTracesCompare(ctxFor("c1"), map[string]interface{}{"slow_trace_id": insightSlow, "base_trace_id": insightBase}, bearer())
+			if err != nil {
+				t.Fatal(err)
+			}
+			m := decode(t, out)
+			if m["only_in_base"] != nil || m["incomplete"].(map[string]interface{})["slow"] == nil {
+				t.Fatalf("an absent call is claimed: %s", out)
+			}
+			for _, r := range m["by_difference"].([]interface{}) {
+				row := r.(map[string]interface{})
+				if row["service"] == "db" && (row["slow_spans"] != nil || row["diff_ms"] != nil || row["base_ms"] != float64(50)) {
+					t.Fatalf("the unread side has figures: %s", out)
+				}
+			}
+		})
+	}
+}
+
+// A trace the store gave only part of may hold the failed span: the answer does not say none of them does.
+func TestTraceExceptions_ATraceReadInPartIsNotSaidToHoldNoFailedSpan(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/traces/search") {
+			return 200, `{"traces":[{"traceId":"` + insightSlow + `"}]}`
+		}
+		return 200, `{"total":1,"partial":true,"spans":[{"spanId":"s1","service":"cart","name":"GET /cart","status":"OK"}]}`
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{}", "group": "exceptions"}, bearer())
+	if err != nil || strings.Contains(out, "None of the traces read") || !strings.Contains(out, "read only in part") {
+		t.Fatalf("%v %s", err, out)
+	}
+}
+
+// Spans of another namespace do not take the comparison of what is shown away: hidden says they are not shown.
+func TestTracesDiff_SpansNotShownKeepTheComparison(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, insightSlow) {
+			return 200, `{"total":2,"hidden":1,"spans":[{"spanId":"s1","service":"cart","name":"GET /cart","durationMs":900}]}`
+		}
+		return 200, insightTrace(r.URL.Path)
+	})
+	out, err := handleTracesCompare(ctxFor("c1"), map[string]interface{}{"slow_trace_id": insightSlow, "base_trace_id": insightBase, "namespace": "shop"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	only, _ := m["only_in_base"].([]interface{})
+	if len(only) != 1 || m["incomplete"] != nil || m["hidden"].(map[string]interface{})["slow"] != float64(1) || !strings.Contains(m["note"].(string), "is not shown") {
+		t.Fatalf("%s", out)
+	}
+}
+
+// The base trace read in part: what only the slow one was read to hold is not claimed, its row has no base figures, and
+// the answer says how to read it.
+func TestTracesDiff_ABaseReadInPartClaimsNoAbsentCall(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, insightBase) {
+			return 200, `{"total":900,"truncated":true,"spans":[{"spanId":"b1","service":"cart","name":"GET /cart","durationMs":100}]}`
+		}
+		return 200, insightTrace(r.URL.Path)
+	})
+	out, err := handleTracesCompare(ctxFor("c1"), map[string]interface{}{"slow_trace_id": insightSlow, "base_trace_id": insightBase}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	note, _ := m["incomplete_note"].(string)
+	if m["only_in_slow"] != nil || !strings.Contains(note, "do not say the call is absent") || m["incomplete"].(map[string]interface{})["base"] == nil {
+		t.Fatalf("%s", out)
+	}
+	for _, r := range m["by_difference"].([]interface{}) {
+		row := r.(map[string]interface{})
+		if _, has := row["base_ms"]; row["service"] == "db" && (has || row["diff_ms"] != nil || row["slow_ms"] != float64(800)) {
+			t.Fatalf("the unread side has figures: %s", out)
+		}
+	}
+}
+
+// A trace with spans of another namespace may hold the failed span there.
+func TestTraceExceptions_ATraceWithSpansNotShownIsNotSaidToHoldNoFailedSpan(t *testing.T) {
+	t.Setenv("AI_TRACE_INSIGHTS", "true")
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/traces/search") {
+			return 200, `{"traces":[{"traceId":"` + insightSlow + `"}]}`
+		}
+		return 200, `{"total":4,"hidden":3,"spans":[{"spanId":"s1","service":"cart","name":"GET /cart","status":"OK"}]}`
+	})
+	out, err := handleTracesSearch(ctxFor("c1"), map[string]interface{}{"traceql": "{}", "group": "exceptions", "namespace": "shop"}, bearer())
+	if err != nil || strings.Contains(out, "None of the traces read") || !strings.Contains(out, "read only in part") {
+		t.Fatalf("%v %s", err, out)
+	}
+}

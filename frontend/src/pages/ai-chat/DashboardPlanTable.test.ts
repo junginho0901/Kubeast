@@ -8,8 +8,9 @@ import en from '../../i18n/locales/en.json'
 import ko from '../../i18n/locales/ko.json'
 import { ApprovalCard } from './ApprovalCard'
 import { DashboardPlanTable } from '@/components/DashboardPlanTable'
-import { heldPlans, planLayer, planOf, type DashboardPlan } from '@/components/dashboardPlan'
+import { heldPlans, planLayer, planOf, VARIABLE_CHECKS, type DashboardPlan } from '@/components/dashboardPlan'
 import { MessageBubble } from './MessageBubble'
+import screenPlans from './dashboardPlanVariables.fixture.json'
 
 // What the plan tells the floating chat is the layer the table registers.
 const layers: unknown[] = []
@@ -246,5 +247,58 @@ describe('the templates a card names', () => {
     } finally {
       modules.names = ['dashboards']
     }
+  })
+})
+
+// screenPlans is written as the ai-service test makes it (tests/test_dashboard_builder_variable_reads.py, which fails
+// when the check's plan and the file differ).
+describe('what the check read of each query variable', () => {
+  it('is kept from the plan the server makes', () => {
+    expect(planOf(screenPlans.no_value)?.variables).toMatchObject([{ name: 'namespace', check: 'empty' }, { name: 'nolabel', check: 'unchecked' }])
+    expect(planOf(screenPlans.answered)?.variables[0]).toMatchObject({ check: 'ok', values: 2 })
+  })
+
+  it('is said on the variable line: no value, not read, not checked, or how many values', () => {
+    const none = table(screenPlans.no_value)
+    expect(none).toContain('data-variable-check="empty"')
+    expect(none).toContain('✗ No data')
+    expect(none).toContain((screenPlans.no_value.variables[0].message as string).replaceAll("'", '&#x27;'))
+    expect(none).toContain('data-variable-check="unchecked"')
+    const failed = table(screenPlans.read_failed)
+    expect(failed).toContain('data-variable-check="error"')
+    expect(failed).toContain('the read was answered 500')
+    expect(table(screenPlans.answered)).toContain('✓ Data: 2 values')
+    expect(table(screenPlans.no_value, 'ko')).toContain('데이터 없음')
+  })
+
+  it('is told to the floating chat for the variables that did not answer', () => {
+    expect(planLayer(planOf(screenPlans.read_failed) as DashboardPlan).data.variables).toMatchObject([{ name: 'namespace', check: 'error' }, { name: 'nolabel', check: 'unchecked' }])
+    expect(planLayer(planOf(screenPlans.answered) as DashboardPlan).data.variables).toEqual([{ name: 'nolabel', check: 'unchecked', message: 'no label to read the values of' }])
+  })
+
+  it('has words for every check the server can give a variable', () => {
+    for (const lng of [en, ko]) {
+      for (const check of VARIABLE_CHECKS.filter((c) => c !== 'ok')) expect(lng.aiChat.plan.checks).toHaveProperty(check)
+    }
+  })
+})
+
+describe('a variable whose values the store cut at its limit', () => {
+  const cut = { ...screenPlans.answered, variables: [{ name: 'pod', kind: 'query', value: '(any)', check: 'ok', values: 200, truncated: true }] }
+
+  it('is said to have more than that many, on the card and to the floating chat', () => {
+    expect(table(cut)).toContain('✓ Data: more than 200 values')
+    expect(table(cut, 'ko')).toContain('값 200개 넘음')
+    expect(planLayer(planOf(cut) as DashboardPlan).data.variables).toEqual([{ name: 'pod', check: 'ok', values: 'more than 200' }])
+  })
+})
+
+describe('every check the server can give a variable', () => {
+  it('is kept and said', () => {
+    for (const check of VARIABLE_CHECKS) {
+      const plan = { ...screenPlans.answered, variables: [{ name: 'v', kind: 'query', value: '(any)', check, values: 1 }] }
+      expect(table(plan), check).toContain(`data-variable-check="${check}"`)
+    }
+    expect([...VARIABLE_CHECKS]).toEqual(['ok', 'empty', 'error', 'forbidden', 'no_store', 'unchecked', 'time', 'busy', 'not_checked'])
   })
 })

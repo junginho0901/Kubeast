@@ -51,9 +51,28 @@ func has(conds []map[string]interface{}, kind string) bool {
 	return false
 }
 
-// summary names the conditions in one word: the first of first that holds, else the first condition that holds,
+// The conditions whose False says something is broken, the one that explains the others first.
+var mustHold = []string{"Accepted", "Programmed", "ResolvedRefs"}
+
+// anyFalse says one condition of that type does not hold — of a route, that one of its parents says so.
+func anyFalse(conds []map[string]interface{}, kind string) bool {
+	for _, c := range conds {
+		if str(c, "type") == kind && isFalse(c) {
+			return true
+		}
+	}
+	return false
+}
+
+// summary names the conditions in one word: "<type>(False)" of the first of mustHold that does not hold, else the
+// first of first that holds, else the first condition that holds,
 // else the first that does not as "<type>(False)", else "Unknown" — the list pages' status column.
 func summary(conds []map[string]interface{}, first ...string) string {
+	for _, kind := range mustHold {
+		if anyFalse(conds, kind) {
+			return kind + "(False)"
+		}
+	}
 	for _, kind := range first {
 		if has(conds, kind) {
 			return kind
@@ -155,7 +174,7 @@ func Gateway(u *unstructured.Unstructured) map[string]interface{} {
 }
 
 // Route is an HTTPRoute or a GRPCRoute: hostnames, parent references, rules and their backends, and the conditions
-// of every parent the route reports on, pooled — accepted and resolved refs hold when one parent says so.
+// of every parent the route reports on, pooled — accepted and resolved refs hold when a parent says so and none denies it.
 func Route(u *unstructured.Unstructured) map[string]interface{} {
 	spec, status := object(u, "spec"), object(u, "status")
 	rules := maps(list(spec, "rules"))
@@ -184,8 +203,8 @@ func Route(u *unstructured.Unstructured) map[string]interface{} {
 	row["parent_refs_count"] = len(parentRefs)
 	row["backend_refs_count"] = backends
 	row["status"] = summary(conds, "Accepted", "ResolvedRefs")
-	row["accepted"] = has(conds, "Accepted")
-	row["resolved_refs"] = has(conds, "ResolvedRefs")
+	row["accepted"] = has(conds, "Accepted") && !anyFalse(conds, "Accepted")
+	row["resolved_refs"] = has(conds, "ResolvedRefs") && !anyFalse(conds, "ResolvedRefs")
 	row["conditions"] = conds
 	return row
 }

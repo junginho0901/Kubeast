@@ -15,6 +15,7 @@ import { useSignInOnSessionEnd } from '@/hooks/useSignInOnSessionEnd'
 import ForbiddenBanner from './ForbiddenBanner'
 import WatchProblemNotice from './WatchProblemNotice'
 import { CreatedNotice } from './CreatedNotice'
+import { UnviewableClusterNotice } from './UnviewableClusterNotice'
 import AccessHelp from './AccessHelp'
 import { ResourceDetailProvider } from './ResourceDetailProvider'
 import ResourceDetailDrawer from './LazyResourceDetailDrawer'
@@ -39,6 +40,7 @@ import { usePendingAccessRequestCount } from '@/hooks/usePendingAccessRequestCou
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useAskRefusedOnAccessChange } from '@/services/queryDefaults'
 import { useClusterList, useClusterSettled } from '@/hooks/useAccessibleClusterSelection'
+import { connectionState } from '@/utils/clusterHealth'
 import ClusterGate from './ClusterGate'
 import { aiEnabled, alertInvestigationEnabled, alertStoreEnabledFor, costEnabled, policyReportsEnabled } from '@/utils/features'
 import { resolveRouteMeta } from '@/utils/aiContext/routeMatcher'
@@ -46,6 +48,8 @@ import { ADMIN_PAGE_PERMISSIONS, isGlobalAdmin, readsHygiene } from '@/utils/adm
 import { MODULES, alertTabs, chatChartActions, enabledModules, goToSources, menuGroups, moduleOverlays, moduleRoutes } from '@/modules/registry'
 import { ModuleSlotsContext } from '@/modules/ModuleSlotsContext'
 import { useModulesOn } from '@/modules/useModulesOn'
+import { ModulesUnread } from '@/components/ModulesUnread'
+import { isForbiddenError } from '@/services/api'
 import type { MenuBelowProps } from '@/modules/contract'
 import { kioskActive } from '@/utils/kiosk'
 import { useObsSources } from '@/hooks/useObsSources'
@@ -112,6 +116,13 @@ function GoToButton({ onClick, keys }: { onClick: () => void; keys: { aria: stri
       </ActionButton>
     </div>
   )
+}
+
+// Not said to a person with no cluster to reach, nor over a refusal: the page says those, and a retry would not help.
+function UnreadModules({ error, retry, noCluster }: { error?: unknown; retry?: () => void; noCluster: boolean }) {
+  const { collapsed } = useSideNavigation()
+  if (noCluster || isForbiddenError(error)) return null
+  return <ModulesUnread error={error} retry={retry} compact={collapsed} />
 }
 
 interface AccountBoxProps {
@@ -183,7 +194,6 @@ export default function Layout() {
   const { currentCluster } = useCluster()
   const queryClient = useQueryClient()
   const menuOpen = useMenuWindowOpen()
-  const [clusterStatus, setClusterStatus] = useState<'connected' | 'disconnected' | 'checking'>('checking')
 
   const {
     data: me,
@@ -203,7 +213,9 @@ export default function Layout() {
   // none — we then show a "no accessible cluster" placeholder instead of the
   // resource pages, so the pages never mount and never fire cluster requests
   // that would all 403 (deny-by-default).
-  const { data: accessibleClusters } = useClusterList()
+  // the line under the menu is the selected cluster's last connection check, which the server makes every 60 s
+  const [serverDown, setServerDown] = useState(false)
+  const { data: accessibleClusters, isError: clusterListFailed } = useClusterList(60_000)
 
   // The nav scrolls on short viewports: keep the current page's entry in view
   // (deep links into the ADMIN section land below the fold otherwise). The
@@ -233,18 +245,11 @@ export default function Layout() {
   // only the server's 401 ends the sign-in; a read it could not answer keeps the page
   useSignInOnSessionEnd(isMeError, meError)
 
+  // asks only whether the server answers: what it says is of the default cluster
   useEffect(() => {
-    const checkClusterStatus = async () => {
-      try {
-        const health = await api.getHealth()
-        setClusterStatus(health.kubernetes === 'connected' ? 'connected' : 'disconnected')
-      } catch {
-        setClusterStatus('disconnected')
-      }
-    }
-
-    checkClusterStatus()
-    const interval = setInterval(checkClusterStatus, 5000)
+    const ask = () => api.getHealth().then(() => setServerDown(false), () => setServerDown(true))
+    void ask()
+    const interval = setInterval(ask, 5000)
     return () => clearInterval(interval)
   }, [])
 
@@ -324,7 +329,8 @@ export default function Layout() {
   const hygieneOn = canReadHygiene && !!hygieneConfig?.enabled
 
   // The sidebar: the menus of the modules on (modules/registry), each entry whose switch is on.
-  const modulesOn = useModulesOn().names
+  const modules = useModulesOn()
+  const modulesOn = modules.names
   const moduleSlots = useMemo(() => {
     const on = enabledModules(MODULES, modulesOn)
     return { routes: moduleRoutes(on).map((r) => r.path), alertTabs: alertTabs(on) }
@@ -462,13 +468,15 @@ export default function Layout() {
   }
 
   const pulse = ' animate-pulse motion-reduce:animate-none'
+  const connection = connectionState({ serverDown, listed: !!accessibleClusters, listFailed: clusterListFailed, health: accessibleClusters?.find((c) => c.id === currentCluster)?.health_status })
   const status = hasNoCluster
     ? { dot: 'bg-bg-neutral-solid-muted', text: t('layout.noAccessibleCluster', { defaultValue: 'No accessible cluster' }) }
-    : clusterStatus === 'checking'
-      ? { dot: `bg-mark-warning${pulse}`, text: t('layout.clusterChecking') }
-      : clusterStatus === 'connected'
-        ? { dot: `bg-mark-healthy${pulse}`, text: t('layout.clusterConnected') }
-        : { dot: `bg-bg-critical-solid${pulse}`, text: t('layout.clusterDisconnected') }
+    : {
+        checking: { dot: `bg-mark-warning${pulse}`, text: t('layout.clusterChecking') },
+        connected: { dot: `bg-mark-healthy${pulse}`, text: t('layout.clusterConnected') },
+        disconnected: { dot: `bg-bg-critical-solid${pulse}`, text: t('layout.clusterDisconnected') },
+        unknown: { dot: 'bg-bg-neutral-solid-muted', text: t('layout.clusterNotChecked') },
+      }[connection]
 
   const menu = navGroups
     .filter((group) => groupItems(group).length > 0)
@@ -541,7 +549,7 @@ export default function Layout() {
             groups={menu}
             openGroups={openGroups}
             onToggleGroup={toggleGroup}
-            footer={<AccountBox name={me?.name} email={me?.email} onLogout={handleLogout} status={status} />}
+            footer={<><UnreadModules error={modules.error} retry={modules.retry} noCluster={hasNoCluster} /><AccountBox name={me?.name} email={me?.email} onLogout={handleLogout} status={status} /></>}
           />
         }
       >
@@ -563,6 +571,7 @@ export default function Layout() {
             {!noAccessibleCluster && <ForbiddenBanner clusterKey={currentCluster || 'default'} />}
             {!noAccessibleCluster && <WatchProblemNotice />}
             <CreatedNotice fallback pathname={location.pathname} />
+            <UnviewableClusterNotice />
             {/* the selection is made here, and no page reads until it is settled: without a cluster chosen a read
                 goes without ?cluster= to the server's default cluster */}
             <ClusterGate fallback={<RouteFallback />}>

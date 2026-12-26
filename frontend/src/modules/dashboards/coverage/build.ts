@@ -66,6 +66,7 @@ export function buildCoverage(i: CoverageInput): Row[] {
     })
     const cells = {} as Record<Signal, Cell>
     let gaps = 0
+    const untold: Signal[] = []
     for (const s of SIGNALS) {
       const p = (panels.get(s) ?? []).sort(byVia).slice(0, HIT_MAX)
       const r = (rules.get(s) ?? []).sort(byVia).slice(0, HIT_MAX)
@@ -76,9 +77,10 @@ export function buildCoverage(i: CoverageInput): Row[] {
       const state: Cell['state'] = pointed ? 'covered' : !empty ? 'grouped' : blind ? 'unknown' : 'gap'
       // a cell only grouped queries draw is a gap that may be a cover: it counts as one unless what could cover it was not read
       if ((state === 'gap' || (state === 'grouped' && !blind)) && i.columns[s]) gaps++
+      if (blind && state !== 'covered' && i.columns[s]) untold.push(s)
       cells[s] = { panels: p, rules: r, state }
     }
-    return { workload, cells, gaps }
+    return { workload, cells, gaps, untold }
   })
 }
 

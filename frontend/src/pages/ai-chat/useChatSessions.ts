@@ -33,6 +33,8 @@ export function useChatSessions({ pinnedSessions }: Args) {
   const {
     data: sessionsInfinite,
     isLoading: sessionsLoading,
+    error: sessionsError,
+    refetch: refetchSessions,
     isFetchingNextPage: sessionsFetchingNextPage,
     fetchNextPage: fetchNextSessionsPage,
     hasNextPage: sessionsHasNextPage,
@@ -114,6 +116,8 @@ export function useChatSessions({ pinnedSessions }: Args) {
   return {
     sessionsList,
     sessionsLoading,
+    sessionsError,
+    refetchSessions,
     sessionsFetchingNextPage,
     fetchNextSessionsPage,
     sessionsHasNextPage,

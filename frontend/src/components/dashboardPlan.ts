@@ -29,6 +29,13 @@ export interface PlanVariable {
   kind: string
   value: string
   change?: string
+  // what the check's read of a query variable found (dashboard_builder._read_variables), with the number of values of an
+  // "ok" one and the server's reason of any other; none for a variable the check does not read
+  check?: string
+  values?: number
+  // the store cut the list at its limit: there are more than `values`
+  truncated?: boolean
+  message?: string
 }
 
 // A field's value as the plan shows it (dashboard_plan.field_value): its text, and how many items and letters past it.
@@ -94,6 +101,7 @@ export const FIELD_NAMES: readonly string[] = ['visibility', 'title', 'name', 'd
 // What a query's check found that keeps the dashboard from a card (dashboard_plan.PROBLEM_CHECKS).
 export const PROBLEM_CHECKS: ReadonlySet<string> = new Set(['error', 'empty', 'forbidden', 'out_of_scope', 'no_store'])
 export const CHECKS: readonly string[] = ['ok', 'empty', 'error', 'forbidden', 'out_of_scope', 'no_store', 'unchecked', 'kept', 'pending', 'time', 'busy']
+export const VARIABLE_CHECKS: readonly string[] = ['ok', 'empty', 'error', 'forbidden', 'no_store', 'unchecked', 'time', 'busy', 'not_checked']
 export const CHANGES: readonly string[] = ['added', 'changed', 'kept', 'removed']
 
 const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v)
@@ -104,6 +112,14 @@ const known = (v: unknown, among: readonly string[]): string | undefined => (typ
 function queryOf(v: unknown): PlanQuery | null {
   if (!isObject(v)) return null
   return { refId: text(v.refId), store: text(v.store), expr: text(v.expr), check: known(v.check, CHECKS) ?? 'pending', series: count(v.series), message: text(v.message) || undefined, source: text(v.source) || undefined }
+}
+
+function variableOf(v: Record<string, unknown>): PlanVariable {
+  const check = known(v.check, VARIABLE_CHECKS)
+  return {
+    name: text(v.name), kind: text(v.kind), value: text(v.value), change: known(v.change, CHANGES),
+    ...(check ? { check, values: count(v.values), ...(v.truncated === true ? { truncated: true } : {}), message: text(v.message) || undefined } : {}),
+  }
 }
 
 function valueOf(v: unknown): PlanValue | undefined {
@@ -146,7 +162,7 @@ export function planOf(value: unknown): DashboardPlan | null {
     tool: text(value.tool), title: text(value.title), name: text(value.name), cluster: text(value.cluster),
     time: { from: text(time.from), to: text(time.to) },
     variables: Array.isArray(value.variables)
-      ? value.variables.filter(isObject).map((v) => ({ name: text(v.name), kind: text(v.kind), value: text(v.value), change: known(v.change, CHANGES) }))
+      ? value.variables.filter(isObject).map(variableOf)
       : [],
     panels: value.panels.map(panelOf).filter((p): p is PlanPanel => p !== null),
     schema: Array.isArray(value.schema) ? value.schema.filter(isObject).map((p) => ({ path: text(p.path), message: text(p.message) })) : [],
@@ -184,6 +200,7 @@ export function planLayer(plan: DashboardPlan): { source: string; part?: boolean
   const verdict = plan.problems > 0
     ? `not saved: the check found ${plan.problems} problem${plan.problems === 1 ? '' : 's'}`
     : 'checked, waiting for the approval on its card'
+  const unanswered = plan.variables.filter((v) => (v.check && v.check !== 'ok') || v.truncated)
   return {
     source: 'DashboardPlan', part: true,
     summary: `Dashboard plan "${name}" on cluster ${plan.cluster || '-'}: ${plan.panels.length} panel${plan.panels.length === 1 ? '' : 's'}, ${verdict}.`,
@@ -194,6 +211,7 @@ export function planLayer(plan: DashboardPlan): { source: string; part?: boolean
       panels: plan.panels.map((p) => ({ id: p.id, title: p.title, kind: p.kind, ...(p.change ? { change: p.change } : {}), ...(p.problem ? { problem: p.problem } : {}), checks: p.queries.map((q) => q.check) })),
       // the fields it sets or changes besides panels and variables, by name (their values are on the card)
       fields: plan.fields.map((f) => (f.change ? `${f.field} (${f.change})` : f.field)),
+      ...(unanswered.length ? { variables: unanswered.map((v) => ({ name: v.name, check: v.check, ...(v.truncated ? { values: `more than ${v.values}` } : {}), ...(v.message ? { message: v.message } : {}) })) } : {}),
       ...(plan.report ? { conversion: { panels: plan.report.panels, ...plan.report.counts } } : {}),
       ...(plan.templates.length ? { templates: plan.templates.map((x) => x.id) } : {}),
       ...(plan.shortened.length ? { shortened: plan.shortened.map((s) => `${s.store}: the last ${spanText(s.read_seconds)} of ${spanText(s.time_seconds)}`) } : {}),

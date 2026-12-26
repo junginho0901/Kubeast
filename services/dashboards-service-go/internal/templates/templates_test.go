@@ -2,6 +2,7 @@ package templates
 
 import (
 	"io/fs"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -117,5 +118,25 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 		if strings.HasPrefix(n, "traces_span_metrics_") {
 			t.Errorf("the Tempo variant reads the OpenTelemetry name %s", n)
 		}
+	}
+}
+
+// A condition has three states. A panel that reads it takes those that are true, or both others: a node whose kubelet
+// stopped is "unknown", not "false".
+func TestNoTemplateReadsAConditionAndLeavesOutUnknown(t *testing.T) {
+	selector := regexp.MustCompile(`kube_[a-z_]*_status_(?:condition|ready|scheduled)\{[^}]*\}`)
+	entries, _ := fs.ReadDir(files, "files")
+	read := 0
+	for _, e := range entries {
+		raw, _ := fs.ReadFile(files, "files/"+e.Name())
+		for _, q := range selector.FindAllString(strings.ReplaceAll(string(raw), `\"`, `"`), -1) {
+			read++
+			if !strings.Contains(q, `status="true"`) && !strings.Contains(q, `status=~"false|unknown"`) {
+				t.Errorf("%s: %s", e.Name(), q)
+			}
+		}
+	}
+	if read == 0 {
+		t.Fatal("no condition selector was read")
 	}
 }

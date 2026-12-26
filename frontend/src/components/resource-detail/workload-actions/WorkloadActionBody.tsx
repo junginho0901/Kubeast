@@ -25,6 +25,8 @@ export interface WorkloadActionBodyProps {
   blocked: boolean
   // the HPA that scales the workload, which may set a scale back
   hpaName?: string | null
+  // the HPAs could not be read: said as the window of several says it, not left as "none"
+  hpaUnread?: boolean
   replicas: string
   onReplicas: (text: string) => void
   container: string
@@ -86,6 +88,11 @@ export function WorkloadActionBody(p: WorkloadActionBodyProps) {
           {p.hpaName && (
             <Callout tone="warning" className="mb-2" data-testid="workload-action-hpa">
               {tr('workloadActions.scale.hpa', 'HPA {{hpa}} scales this {{kind}} and may soon set its replicas back.', { hpa: p.hpaName, kind: p.kind })}
+            </Callout>
+          )}
+          {p.hpaUnread && (
+            <Callout tone="warning" className="mb-2" data-testid="workload-action-hpa-unread">
+              {tr('bulk.hpaUnknown', 'Could not read the HPAs: an autoscaler may set these back.')}
             </Callout>
           )}
           <p className="text-xs text-fg-neutral-muted" data-testid="workload-action-replicas-now">

@@ -11,7 +11,12 @@
 
 package k8s
 
-import "fmt"
+import (
+	"fmt"
+
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
+)
 
 // buildNetworkConfigGraph populates the resource graph with network and
 // configuration nodes/edges (Services, ConfigMaps, Secrets, Ingresses, HPAs,
@@ -134,15 +139,15 @@ func buildNetworkConfigGraph(
 			ID: npID, Kind: "NetworkPolicy",
 			Name: np.Name, Namespace: np.Namespace, Status: "Active",
 		})
-		if np.Spec.PodSelector.MatchLabels != nil {
-			for j := range res.pods {
-				pod := &res.pods[j]
-				if pod.namespace != np.Namespace {
-					continue
-				}
-				if selectorMatchesStr(np.Spec.PodSelector.MatchLabels, pod.labels) {
-					edges = append(edges, rgEdge{Source: npID, Target: rgNodeID("Pod", pod.namespace, pod.name), Type: RGEdgeNetworkPolicy})
-				}
+		// an empty podSelector selects every pod of the namespace; an invalid one, which the API server refuses, none
+		selector, err := metav1.LabelSelectorAsSelector(&np.Spec.PodSelector)
+		if err != nil {
+			continue
+		}
+		for j := range res.pods {
+			pod := &res.pods[j]
+			if pod.namespace == np.Namespace && selector.Matches(labels.Set(pod.labels)) {
+				edges = append(edges, rgEdge{Source: npID, Target: rgNodeID("Pod", pod.namespace, pod.name), Type: RGEdgeNetworkPolicy})
 			}
 		}
 	}

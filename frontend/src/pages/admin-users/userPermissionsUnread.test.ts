@@ -1,0 +1,29 @@
+import { createElement } from 'react'
+import { describe, expect, it, vi } from 'vitest'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
+import { UserDetailModal } from './UserDetailModal'
+
+// The user window while the roles cannot be read: it does not say the user has no permissions.
+
+vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: undefined }) }))
+vi.mock('@/components/ui/Dialog', () => ({ Dialog: ({ children }: { children: unknown }) => children }))
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_: string, o?: { defaultValue?: string; reason?: string }) => (o?.defaultValue ?? _).replace('{{reason}}', o?.reason ?? '') }) }))
+
+const none = () => {}
+const draw = (rolesError: unknown) => renderToStaticMarkup(createElement(UserDetailModal, {
+  detailUserId: 'u', rows: [{ id: 'u', name: 'u', email: 'u@example.com', role: { id: 1, name: 'ops' } } as never], roles: [], rolesError,
+  detailEditing: false, detailDraft: { name: 'u', team: '', role_id: 1 }, setDetailDraft: none, setDetailEditing: none, detailError: null, setDetailError: none,
+  teamOptions: [], canEditUsers: false, closeDetail: none, updateUserMutation: { isPending: false } as never, tr: (_, fallback) => fallback,
+}))
+
+describe('the user window and the roles', () => {
+  it('says they could not be read, not "No permissions assigned."', () => {
+    const html = draw({ response: { status: 500, data: { detail: 'store down' } } })
+    expect(html).toContain('data-testid="user-permissions-failed"')
+    expect(html).toContain('store down')
+    expect(html).not.toContain('No permissions assigned.')
+  })
+  it('says there are none when they were read', () => {
+    expect(draw(null)).toContain('No permissions assigned.')
+  })
+})

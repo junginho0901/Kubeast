@@ -156,12 +156,21 @@ describe('the confirm window', () => {
     ]
     expect(scalingHpa(hpas, 'Deployment', 'web')).toBe('web-hpa')
     expect(scalingHpa(hpas.slice(0, 2), 'Deployment', 'web'), 'another kind of that name').toBeNull()
-    expect(scalingHpa(undefined, 'Deployment', 'web'), 'not read').toBeNull()
+    expect(scalingHpa(undefined, 'Deployment', 'web'), 'no list to look in').toBeNull()
     const warned = body({ action: 'scale', hpaName: 'web-hpa', replicas: '5' })
     expect(warned.html).toContain('HPA web-hpa scales this Deployment and may soon set its replicas back.')
     expect(warned.ready).toBe(true)
     expect(body({ action: 'scale', replicas: '5' }).html).not.toContain('data-testid="workload-action-hpa"')
     expect(body({ action: 'restart', hpaName: 'web-hpa' }).html, 'restart does not set replicas').not.toContain('data-testid="workload-action-hpa"')
+  })
+
+  it('scale of a workload whose HPAs could not be read says so, as the window of several does, and still sends', () => {
+    const unread = body({ action: 'scale', hpaUnread: true, replicas: '5' })
+    expect(unread.html).toContain('data-testid="workload-action-hpa-unread"')
+    expect(unread.html).toContain('Could not read the HPAs: an autoscaler may set these back.')
+    expect(unread.ready).toBe(true)
+    expect(body({ action: 'scale', replicas: '5' }).html).not.toContain('workload-action-hpa-unread')
+    expect(body({ action: 'restart', hpaUnread: true }).html, 'restart does not set replicas').not.toContain('workload-action-hpa-unread')
   })
 
   it('set image lists the containers with the init ones marked, shows the image now and sends a different, valid one', () => {

@@ -32,6 +32,7 @@ import { pageOf } from '@/utils/listPages'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { teamsMatching } from './admin/adminListSearch'
 import { Avatar } from '@/components/ui/Avatar'
+import { ReadFailed } from '@/components/ReadFailed'
 
 // Admin → Teams: the teams users pick from, each with its member count. The page is as high as the screen and the
 // list pages the teams, as many as fit (or the footer's fixed choice); the search reads every team's name.
@@ -66,12 +67,15 @@ export default function AdminOrganizations() {
         : (await api.listOrganizations('team')).map((o) => ({ ...o, members: 0 })),
   })
 
-  const { data: allUsers = [] } = useQuery<Member[]>({
+  const { data: allUsers = [], error: usersError, isLoading: usersLoading, refetch: readUsersAgain } = useQuery<Member[]>({
     queryKey: ['admin-users', 'all'],
     queryFn: api.adminListAllUsers,
     enabled: canListUsers,
     staleTime: 10000,
   })
+
+  // with no users read, a team made by hand is counted by the server's number, and its people are not "none"
+  const usersUnread = allUsers.length === 0 && !!usersError
 
   // an SSO team's people come from the server (they are in no user's team field)
   const ssoSelected = selectedOrg?.type === 'oidc_team'
@@ -211,7 +215,7 @@ export default function AdminOrganizations() {
         {shown.rows.map((item, idx) => {
           const sso = item.type === 'oidc_team'
           const memberCount = canListUsers
-            ? sso
+            ? sso || usersUnread || usersLoading
               ? item.members
               : allUsers.filter((u) => u.team === item.name).length
             : null
@@ -317,7 +321,7 @@ export default function AdminOrganizations() {
               )}
               <span className="block">
                 {tr('adminOrg.teamMembers', 'Team members')}
-                {!(ssoSelected && (ssoMembersLoading || ssoMembersError)) && <span className="ml-2">({orgMembers.length})</span>}
+                {!(ssoSelected ? ssoMembersLoading || ssoMembersError : usersLoading || usersUnread) && <span className="ml-2">({orgMembers.length})</span>}
               </span>
             </>
           }
@@ -330,6 +334,10 @@ export default function AdminOrganizations() {
           {ssoSelected && ssoMembersError ? (
             <ResultSection size="small" tone="critical" title={tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(ssoMembersError) })} />
           ) : ssoSelected && ssoMembersLoading ? (
+            <LoadingSection size={24} testId="org-members-loading" label={tr('adminOrg.membersLoading', 'Reading the members…')} />
+          ) : !ssoSelected && usersUnread ? (
+            <ReadFailed error={usersError} onRetry={() => void readUsersAgain()} data-testid="org-members-failed" />
+          ) : !ssoSelected && usersLoading ? (
             <LoadingSection size={24} testId="org-members-loading" label={tr('adminOrg.membersLoading', 'Reading the members…')} />
           ) : orgMembers.length === 0 ? (
             <ResultSection size="small" title={tr('adminOrg.noMembers', 'No members in this organization.')} />

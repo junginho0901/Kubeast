@@ -280,6 +280,8 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
   const unlinkPanel = async () => {
     setLinkProblem(false)
     setUnreadMessage('')
+    // a link the read said is missing gave no content at all, and none can be read: unlinked, the panel would be empty
+    if (link?.missing) return
     if (link?.tooLarge) {
       try {
         const content = await contentToKeep(libraryPanelsApi, link)
@@ -299,7 +301,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     if (problems.length > 0) return
     // a linked panel is the library panel's: a change is saved to it or the panel is unlinked, never kept on the dashboard alone
     if (unreadEdited) {
-      setUnreadMessage(t('dashboards.library.unreadEdited'))
+      setUnreadMessage(t(link?.missing ? 'dashboards.library.unreadEditedMissing' : 'dashboards.library.unreadEdited'))
       return
     }
     if (link && libraryChanged) {

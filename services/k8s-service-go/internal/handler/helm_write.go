@@ -145,9 +145,9 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	var result *helm.UpgradeResult
 	var err error
 	if h.canForCluster(r, "resource.secret.reveal") {
-		result, err = h.helmSvc.UpgradeValues(r.Context(), ns, name, req.Values, req.DryRun)
+		result, err = h.helmSvc.UpgradeValues(r.Context(), ns, name, req.Values, req.DryRun, req.FromRevision)
 	} else {
-		result, err = h.helmSvc.UpgradeValuesWithoutReveal(r.Context(), ns, name, req.Values, req.DryRun)
+		result, err = h.helmSvc.UpgradeValuesWithoutReveal(r.Context(), ns, name, req.Values, req.DryRun, req.FromRevision)
 	}
 
 	if !req.DryRun {

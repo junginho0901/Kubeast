@@ -20,6 +20,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { ListPager } from '@/components/ui/TablePagination'
 import { Dialog } from '@/components/ui/Dialog'
 import { useAIContext } from '@/hooks/useAIContext'
+import { classifyReadFailure, failureFieldsOf } from '@/utils/aiContext/readFailure'
 import { buildResourceLink } from '@/utils/resourceLink'
 import type { IssueItem, IssueKind, IssueSeverity } from '../types'
 import { formatAge } from '../utils'
@@ -42,6 +43,8 @@ interface Props {
   // Derived data (parent computes these from the query result)
   isLoading: boolean
   error?: string
+  // the read's failure itself, told to the chat as refused or failed
+  readError?: unknown
   generatedAt?: string
   sortedIssues: IssueItem[]
   issuesByKind: Record<IssueKind, IssueItem[]>
@@ -62,6 +65,7 @@ export function IssuesModal({
   setSearchQuery,
   isLoading,
   error,
+  readError,
   generatedAt,
   sortedIssues,
   issuesByKind,
@@ -73,7 +77,13 @@ export function IssuesModal({
   const tr = (key: string, fallback: string, options?: Record<string, any>) =>
     t(key, { defaultValue: fallback, ...options })
 
-  useAIContext(open && !isLoading ? {
+  // issues that could not be read are not 0 issues
+  const failure = readError ? classifyReadFailure(readError) : null
+  useAIContext(open && !isLoading ? (failure ? {
+    source: 'IssuesModal',
+    summary: `cluster problem list — ${failure.refused ? 'no permission to view' : 'could not be read'}: ${failure.reason}`,
+    data: { filters: { window_minutes: windowMinutes ?? defaultWindowMinutes, include_restart_history: includeRestartHistory }, ...failureFieldsOf('', failure) },
+  } : {
     source: 'IssuesModal',
     summary: `cluster problem list — all ${issuesSummary.all}${issuesSummary.total !== issuesSummary.all ? `, by search ${issuesSummary.total}` : ''} (critical ${issuesSummary.critical}, warning ${issuesSummary.warning}, info ${issuesSummary.info})`,
     data: {
@@ -85,7 +95,7 @@ export function IssuesModal({
         restarts: i.restarts, failed: i.failed, events: i.events, last_seen: i.lastSeen, _link: i.name && i.kind !== 'MissingReference' ? buildResourceLink(i.kind, i.namespace, i.name, i.apiVersion?.includes('/') ? i.apiVersion : undefined) : undefined,
       })),
     },
-  } : null, [open, isLoading, issuesSummary, sortedIssues, searchQuery, windowMinutes, defaultWindowMinutes, includeRestartHistory, generatedAt, error])
+  }) : null, [open, isLoading, readError, issuesSummary, sortedIssues, searchQuery, windowMinutes, defaultWindowMinutes, includeRestartHistory, generatedAt, error])
 
   // a new search, window or restart choice, or the window opened again, starts at the first page
   const [page, setPage] = useState(1)

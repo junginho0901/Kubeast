@@ -122,6 +122,8 @@ export interface TimelineResult {
     time_range: { start: string; end: string }
     /** the rollout lists could not be read: why (the rollouts are then none, not zero) */
     rollouts_error?: string
+    /** a limited grant: the parts some of its namespaces did not give, each saying which and why */
+    not_read_in?: { events?: string; rollouts?: string }
   }
 }
 
@@ -725,6 +727,8 @@ export interface PrometheusStatus {
   label_name?: string
   // proxy: the Service was named in the settings (true) or found by discovery.
   configured?: boolean
+  // proxy, found by discovery: it did not answer the last search (absent = not said)
+  unanswered?: boolean
   message?: string
   // source none: why, as a catalog key for message (not_found, discover_off)
   reason?: string
@@ -2005,6 +2009,7 @@ export interface PVCInfo {
   created_at: string
   usage?: PVCUsage | null // only with getPVCs(..., usage = true)
   usage_blocked?: boolean // the metrics store is not read for this person
+  usage_unread?: 'refused' | 'failed' // Prometheus was asked for the usage and did not give it
 }
 
 export interface PVInfo {

@@ -144,6 +144,8 @@ export interface PanelShown {
   graph_off?: string
   // the sources of its calls that were not read, with why
   graph_unread?: string[]
+  // the lists a checks panel could not read, with why; `items` does not count them
+  issues_unread?: string[]
   // a stat panel's values by threshold state (ok, warning, critical, info), counts only
   stat_states?: Record<string, number>
   // a heatmap's bucket rows, a histogram's bins, a bar chart's bars or a pie's slices drawn (a count, no value or name), and

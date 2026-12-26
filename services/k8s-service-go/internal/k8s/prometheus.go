@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -93,11 +94,13 @@ func (i *promServiceInfo) ref() string {
 // leak into another (a real bug when the picker switches to a cluster without
 // Prometheus: the stale location 500s against the new cluster's API proxy).
 type promCache struct {
-	mu       sync.RWMutex
-	svc      *promServiceInfo
-	probed   bool
-	probedAt time.Time
-	search   singleflight.Group // searchOnce
+	mu  sync.RWMutex
+	svc *promServiceInfo
+	// unanswered: svc did not answer the last discovery and is still there, so it is kept and looked for again soon
+	unanswered bool
+	probed     bool
+	probedAt   time.Time
+	search     singleflight.Group // searchOnce
 }
 
 // A cluster's promCache lives on its clientBundle, so a kubeconfig rotation that
@@ -119,24 +122,36 @@ func (c *promCache) fresh(now time.Time) bool {
 		return false
 	}
 	ttl := promMissTTL
-	if c.svc != nil {
+	if c.svc != nil && !c.unanswered {
 		ttl = promCacheTTL
 	}
 	return now.Sub(c.probedAt) < ttl
 }
 
-// last is the Service last found, nil when the last discovery found none, and whether it still answers at now.
+// last is the Service last found, nil when none is known, and whether it still answers at now.
 func (c *promCache) last(now time.Time) (*promServiceInfo, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.svc, c.fresh(now)
 }
 
+// down says the Service kept did not answer the last discovery.
+func (c *promCache) down() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.unanswered
+}
+
 // keep remembers what a discovery that ended at now found.
-func (c *promCache) keep(svc *promServiceInfo, now time.Time) {
+func (c *promCache) keep(svc *promServiceInfo, now time.Time) { c.remember(svc, false, now) }
+
+// keepUnanswered remembers that a discovery that ended at now did not hear from svc, which is still there.
+func (c *promCache) keepUnanswered(svc *promServiceInfo, now time.Time) { c.remember(svc, true, now) }
+
+func (c *promCache) remember(svc *promServiceInfo, unanswered bool, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.svc, c.probed, c.probedAt = svc, true, now
+	c.svc, c.unanswered, c.probed, c.probedAt = svc, unanswered, true, now
 }
 
 // PrometheusFeatureEnabled reports whether the operator has explicitly
@@ -208,6 +223,10 @@ func (s *Service) PrometheusStatus(ctx context.Context) map[string]interface{} {
 		"source":     "proxy",
 		"endpoint":   src.proxy.ref() + " (via K8s API proxy)",
 		"configured": src.configured,
+	}
+	// kept although it did not answer: "available" stays true, or the screens would read it as no Prometheus at all
+	if b := s.bundleForCtx(ctx); !src.configured && b != nil && b.prom != nil && b.prom.down() {
+		out["unanswered"] = true
 	}
 	if flavor := s.prometheusFlavor(ctx, src); flavor != "" {
 		out["flavor"] = flavor
@@ -537,12 +556,36 @@ func (s *Service) getPromService(ctx context.Context) *promServiceInfo {
 		return svc
 	}
 	searchOnce(ctx, &c.search, func(ctx context.Context) {
-		if _, fresh := c.last(time.Now()); !fresh {
-			c.keep(s.discoverPrometheus(ctx), time.Now())
+		prev, fresh := c.last(time.Now())
+		if fresh {
+			return
 		}
+		found := s.discoverPrometheus(ctx)
+		// a Service found before that no longer answers is down, not gone: the queries go on saying it did not answer
+		if found == nil && prev != nil && !s.serviceGone(ctx, prev) {
+			c.keepUnanswered(prev, time.Now())
+			return
+		}
+		c.keep(found, time.Now())
 	})
 	svc, _ = c.last(time.Now())
 	return svc
+}
+
+// serviceGone says the Service of info is no longer there, or no longer has its port. A read that fails says nothing.
+// It has its own time: the search before it may have used all of its own on a candidate that does not answer.
+func (s *Service) serviceGone(ctx context.Context, info *promServiceInfo) bool {
+	cs := s.discoveryClient(ctx)
+	if cs == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	svc, err := cs.CoreV1().Services(info.Namespace).Get(ctx, info.Name, metav1.GetOptions{})
+	if err != nil {
+		return apierrors.IsNotFound(err)
+	}
+	return !slices.ContainsFunc(svc.Spec.Ports, func(p corev1.ServicePort) bool { return p.Port == info.Port })
 }
 
 // discoverPrometheus scans the TARGET cluster for a Prometheus service. The

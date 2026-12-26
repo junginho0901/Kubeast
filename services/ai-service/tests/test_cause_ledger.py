@@ -26,7 +26,7 @@ RULED_OUT = ("**Ruled out**\n"
 TEXT = "app-1 runs out of memory: its container was OOMKilled."
 
 
-SPECS = (("k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "ns-1"}, "OOMKilled"),
+SPECS = (("k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k", "namespace": "ns-1"}, "OOMKilled"),
          ("timeline", {"namespace": "ns-1"}, {"changes": []}),
          ("k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"}, "ok"))
 
@@ -326,7 +326,7 @@ def _text(*pieces, finish="stop"):
 
 
 READS = [
-    [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "ns-1"})],
+    [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k", "namespace": "ns-1"})],
     [_tool_chunk("c2", "timeline", {"namespace": "ns-1"})],
     [_tool_chunk("c3", "k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"})],
 ]

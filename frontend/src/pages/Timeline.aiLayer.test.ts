@@ -31,6 +31,7 @@ const HELD = {
 const open = (status: number | null, detail = '', held?: unknown) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
   qc.setQueryData(['namespaces'], [])
+  if (status === null && held) qc.setQueryData(KEY, held)
   if (status !== null) {
     const q = qc.getQueryCache().build(qc, { queryKey: KEY })
     q.setState({ ...q.state, data: held, status: 'error', error: Object.assign(new Error(detail), { response: { status, data: { detail } } }) as never, errorUpdatedAt: 1, errorUpdateCount: 1 })
@@ -70,3 +71,11 @@ describe('Timeline read again after it was read', () => {
   })
 })
 
+describe('Timeline of a grant with namespaces that were not read', () => {
+  it('says which are not counted, on the page and to the chat', () => {
+    expect(open(null, '', HELD).html).not.toContain('timeline-not-read-in')
+    const { html, layer } = open(null, '', { ...HELD, summary: { ...HELD.summary, not_read_in: { events: 'not read in b: forbidden' } } })
+    expect(html).toContain('not counted here: events not read in b: forbidden')
+    expect(layer?.data?.stats).toMatchObject({ not_read_in: { events: 'not read in b: forbidden' } })
+  })
+})

@@ -21,6 +21,7 @@ import { TextField } from '@/components/ui/TextField'
 import { Plus, MessageSquare, Trash2, Edit2, Check, X } from '@/components/ui/icons'
 import { NAME_MAX } from '@/utils/nameLimits'
 import { isImeKey } from '@/utils/ime'
+import { failureText } from '@/utils/failureText'
 import ScrollFog from '@/components/ui/ScrollFog'
 
 interface ContextMenuState {
@@ -33,6 +34,9 @@ interface Props {
   // session list
   sessionsList: Session[]
   sessionsLoading: boolean
+  /** the list could not be read: said in place of "no chat history" */
+  sessionsError?: unknown
+  refetchSessions?: () => void
   sessionsHasNextPage: boolean
   sessionsFetchingNextPage: boolean
   fetchNextSessions: () => void
@@ -81,6 +85,8 @@ interface Props {
 export function SessionSidebar({
   sessionsList,
   sessionsLoading,
+  sessionsError,
+  refetchSessions,
   sessionsHasNextPage,
   sessionsFetchingNextPage,
   fetchNextSessions,
@@ -111,6 +117,11 @@ export function SessionSidebar({
   listFailure = null,
   t,
 }: Props) {
+  // the list could not be read: said in place of "no chat history", or of "end of history" under the rows held
+  const listUnread = sessionsError ? (
+    <ResultSection size="small" className="py-4" tone="critical" title={t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(sessionsError) })} action={<ActionButton size="small" onClick={refetchSessions}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>} data-testid="session-list-failed" />
+  ) : null
+
   return (
     <>
       <div className="w-64 bg-bg-layer-default border-r border-stroke-neutral-muted flex flex-col">
@@ -180,7 +191,8 @@ export function SessionSidebar({
                   rows.push(
                     <div
                       key="__load_more__"
-                      style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: rowHeight }}
+                      // a failure takes the room its reason needs
+                      style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: sessionsError ? undefined : rowHeight }}
                       className="flex items-center justify-center text-fg-neutral-muted text-xs"
                     >
                       {sessionsHasNextPage ? (
@@ -196,6 +208,9 @@ export function SessionSidebar({
                         </ActionButton>
                       ) : sessionsFetchingNextPage ? (
                         t('aiChat.loadMoreLoading')
+                      ) : sessionsError ? (
+                        // the rows drawn may be one a new question wrote over a list that was never read
+                        listUnread
                       ) : (
                         t('aiChat.endOfHistory')
                       )}
@@ -265,6 +280,8 @@ export function SessionSidebar({
                 </div>
               )
             })()
+          ) : sessionsError ? (
+            listUnread
           ) : (
             <ResultSection size="small" className="py-4" title={t('aiChat.noSessions')} />
           )}

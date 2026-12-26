@@ -31,16 +31,17 @@ export default function OverviewTab({ detail }: { detail: HelmReleaseDetail }) {
       <span className="text-sm text-fg-neutral break-words">{value || '-'}</span>
     </div>
   )
-  const countRow = (label: string, pending: boolean, value: number) => (
+  const countRow = (label: string, pending: boolean, value: number | null) => (
     <div className="flex min-w-0 flex-col gap-1 border-b border-stroke-neutral-subtle/50 px-1 py-3">
       <span className="text-xs text-fg-neutral-muted">{label}</span>
-      <span className="text-sm font-semibold tabular-nums text-fg-neutral">{pending ? '…' : value}</span>
+      <span className="text-sm font-semibold tabular-nums text-fg-neutral">{pending ? '…' : value ?? '-'}</span>
     </div>
   )
 
   const updated = formatTime(detail.updated)
-  const resourceCount = resourcesQuery.data?.length ?? 0
-  const imageCount = imagesQuery.data?.length ?? 0
+  // a count that could not be read is "-", not 0
+  const resourceCount = resourcesQuery.isError && !resourcesQuery.data ? null : resourcesQuery.data?.length ?? 0
+  const imageCount = imagesQuery.isError && !imagesQuery.data ? null : imagesQuery.data?.length ?? 0
 
   return (
     <Card className="space-y-3">

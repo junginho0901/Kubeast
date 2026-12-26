@@ -55,6 +55,8 @@ export function AIChatBody() {
   const {
     sessionsList,
     sessionsLoading,
+    sessionsError,
+    refetchSessions,
     sessionsFetchingNextPage,
     fetchNextSessionsPage,
     sessionsHasNextPage,
@@ -177,6 +179,8 @@ export function AIChatBody() {
       <SessionSidebar
         sessionsList={sessionsList}
         sessionsLoading={sessionsLoading}
+        sessionsError={sessionsError}
+        refetchSessions={() => void refetchSessions()}
         sessionsHasNextPage={sessionsHasNextPage}
         sessionsFetchingNextPage={sessionsFetchingNextPage}
         fetchNextSessions={fetchNextSessionsPage}

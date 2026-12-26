@@ -42,6 +42,7 @@
     "expiresHint": "최대 {{max}}일",
     "daysRange": "만료는 1-{{max}}일 사이의 정수로 입력하세요.",
     "clusters": "클러스터",
+    "clustersUnread": "지금 발급하는 키는 좁혀지지 않아 접근할 수 있는 모든 클러스터에 닿습니다.",
     "clustersHint": "아무것도 고르지 않으면 내가 접근할 수 있는 모든 클러스터.",
     "allClusters": "접근 가능한 모든 클러스터",
     "ceiling": "역할 상한",
@@ -595,6 +596,7 @@
     "clusterChecking": "연결 확인 중…",
     "clusterConnected": "클러스터 연결됨",
     "clusterDisconnected": "클러스터 연결 안 됨",
+    "clusterNotChecked": "클러스터 상태 모름",
     "noAccessibleCluster": "접근 가능한 클러스터 없음",
     "screenFailed": "이 화면을 그리지 못했습니다. 새로고침하세요.",
     "detailsFailed": "이 상세 정보를 그리지 못했습니다. 새로고침하세요."
@@ -1932,6 +1934,8 @@
       "series": "데이터: 시리즈 {{count}}개",
       "tries": "확인 {{count}}번 실패",
       "removed": "빠지는 패널",
+      "valuesOver": "데이터: 값 {{count}}개 넘음",
+      "values": "데이터: 값 {{count}}개",
       "morePanels": "패널 {{count}}개는 보이지 않음",
       "document": "보낼 문서 그대로",
       "shortened": "확인은 {{store}} 질의를 대시보드 시간 {{time}} 가운데 마지막 {{read}}만 읽었습니다. 확인이 읽는 가장 긴 시간입니다.",
@@ -1968,7 +1972,8 @@
         "kept": "그대로, 확인 안 함",
         "pending": "확인 안 함",
         "time": "확인 못 함: 시간 끝남",
-        "busy": "확인 못 함: 분당 질의 수를 다 씀"
+        "busy": "확인 못 함: 분당 질의 수를 다 씀",
+        "not_checked": "확인 안 함: 한 번에 확인하는 변수 수를 넘음"
       },
       "changes": {
         "added": "추가",
@@ -2837,6 +2842,8 @@
       "fillsIn": "{{days}}일 뒤 가득 참",
       "usageUnavailableHint": "CSI 드라이버가 볼륨 통계를 내지 않거나 Prometheus가 kubelet을 수집하지 않습니다.",
       "usageBlocked": "관리자가 이 클러스터의 등록을 고칠 때까지 이 메트릭 저장소를 읽지 않습니다. 고칠 것은 Admin → Clusters → Check에 나옵니다.",
+      "usageRefused": "이 클러스터의 Prometheus를 읽을 권한이 없어 사용량을 표시하지 않습니다.",
+      "usageFailed": "Prometheus에서 사용량을 읽지 못했습니다. 다시 시도하세요. 관리자는 연결을 확인할 수 있습니다(Admin → Clusters → Check).",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC 상태",
@@ -4528,7 +4535,8 @@
     "listCount": "{{rows}}개 항목(이벤트 {{events}} · 롤아웃 {{rollouts}})",
     "eventsCapped": "이 기간의 이벤트 {{total}}개 중 최신 {{shown}}개를 보여 줍니다.",
     "eventsCappedType": "이 기간의 {{type}} 이벤트 {{total}}개 중 최신 {{shown}}개를 보여 줍니다.",
-    "rolloutsError": "롤아웃을 읽지 못해 목록에 넣지 못했습니다."
+    "rolloutsError": "롤아웃을 읽지 못해 목록에 넣지 못했습니다.",
+    "notReadIn": "일부 Namespace는 여기에 세지 않았습니다: {{parts}}"
   },
   "adminOrg": {
     "title": "Teams",
@@ -5126,6 +5134,7 @@
       "done": "되돌렸습니다: {{name}} 리비전 {{revision}}"
     },
     "upgrade": {
+      "releaseMoved": "미리보기 뒤에 release가 바뀌어 아무것도 저장하지 않았습니다. 창을 닫고 다시 미리보기 해서 차이를 확인하세요.",
       "edit": "Values 편집",
       "cancel": "취소",
       "preview": "변경 미리보기(Dry Run)",
@@ -5242,6 +5251,7 @@
     }
   },
   "cluster": {
+    "unviewable": "요청한 클러스터는 볼 수 없습니다. 대신 {{name}} 클러스터를 보여 줍니다.",
     "switching": "{{cluster}} 클러스터로 전환 중…",
     "picker": {
       "label": "클러스터",
@@ -5407,6 +5417,7 @@
         "serviceValue": "Service는 클러스터 값과 테넌트를 받지 않아 적용되지 않습니다. 비우거나 저장소를 URL로 적으세요.",
         "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "클러스터 안에서 찾음: {{endpoint}}",
+        "resultProxyDown": "{{endpoint}}: 클러스터에서 찾았지만 답하지 않음",
         "resultNone": "Prometheus 없음: {{message}}",
         "ok": "정상",
         "fail": "실패: {{message}}",

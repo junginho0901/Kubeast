@@ -224,6 +224,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         state: s.available ? tr('cluster.edit.prometheus.ok', 'OK') : tr('cluster.edit.prometheus.fail', 'failed: {{message}}', { message: s.message ?? '' }),
       })
     }
+    if (s.source === 'proxy' && s.unanswered) return tr('cluster.edit.prometheus.resultProxyDown', '{{endpoint}} was found and does not answer', { endpoint: s.endpoint })
     if (s.source === 'proxy') return tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
     const message = s.reason ? tr(`cluster.edit.prometheus.reason.${s.reason}`, s.message ?? '') : (s.message ?? '')
     return tr('cluster.edit.prometheus.resultNone', 'No Prometheus: {{message}}', { message })
@@ -428,7 +429,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
             <span className="text-t1 text-fg-neutral-subtle">{tr('cluster.edit.prometheus.checkNote', 'The check uses the saved settings. Save first, then check changed values.')}</span>
           </div>
           {promCheck.answer && (
-            <p role="status" data-testid="edit-prometheus-status" className={`mt-2 text-xs break-all ${promCheck.answer !== 'unsaved' && promCheck.answer.available ? 'text-fg-positive-contrast' : 'text-fg-warning-contrast'}`}>
+            <p role="status" data-testid="edit-prometheus-status" className={`mt-2 text-xs break-all ${promCheck.answer !== 'unsaved' && promCheck.answer.available && !promCheck.answer.unanswered ? 'text-fg-positive-contrast' : 'text-fg-warning-contrast'}`}>
               {promCheck.answer === 'unsaved' ? unsavedText : statusText(promCheck.answer)}
             </p>
           )}

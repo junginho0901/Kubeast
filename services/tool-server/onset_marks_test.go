@@ -1,7 +1,9 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,7 +15,7 @@ func TestOnsetMarks_EventsViewSaysWhatKeptFailingAfterEachRollout(t *testing.T) 
 	now := time.Now().UTC().Truncate(time.Second)
 	blip := timelineEvent("Pod", "orders-5d78c5b58-kz8st", "Warning", now.Add(-4*time.Minute+2*time.Second))
 	blip["reason"] = "Unhealthy"
-	loop := timelineEvent("Pod", "web-7d9f4-x2k", "Warning", now.Add(-time.Minute))
+	loop := timelineEvent("Pod", "web-7d9f4-x2k9p", "Warning", now.Add(-time.Minute))
 	loop["reason"], loop["count"], loop["first_seen"] = "BackOff", 12, now.Add(-19*time.Minute).Format(time.RFC3339)
 	old := timelineEvent("Pod", "notifier-1", "Warning", now.Add(-30*time.Second))
 	old["reason"], old["count"], old["first_seen"] = "BackOff", 30, now.Add(-50*time.Minute).Format(time.RFC3339)
@@ -53,7 +55,7 @@ func TestOnsetMarks_EventsViewSaysWhatKeptFailingAfterEachRollout(t *testing.T) 
 		t.Fatalf("%v", marks)
 	}
 	web := marks["web"].([]interface{})
-	if len(web) != 1 || web[0] != "Pod/web-7d9f4-x2k BackOff ×12 from "+now.Add(-19*time.Minute).Format(time.RFC3339) || got["symptom_after_note"] != symptomAfterNote {
+	if len(web) != 1 || web[0] != "Pod/web-7d9f4-x2k9p BackOff ×12 from "+now.Add(-19*time.Minute).Format(time.RFC3339) || got["symptom_after_note"] != symptomAfterNote {
 		t.Fatalf("%v %v", marks, got["symptom_after_note"])
 	}
 	// the list holds the newest 3 of 40 and its oldest is after the orders rollout: nothing can be said of any rollout
@@ -128,4 +130,56 @@ func mustJSON(t *testing.T, v interface{}) string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// A rollout's marks are of its own pods and ReplicaSets by the names its controller gives them: not a sibling's whose
+// name starts with its own (cart, cart-api), and a ReplicaSet that cannot make pods counts.
+func TestOnsetMarks_ARolloutTakesItsOwnObjectsOnly(t *testing.T) {
+	long := strings.Repeat("n", 52)
+	for _, c := range []struct {
+		kind, workload, objectKind, object string
+		own                                bool
+	}{
+		{"Deployment", "cart", "Pod", "cart-7d9f8b6c5d-x2x4k", true},
+		{"Deployment", "cart", "Pod", "cart-api-7d9f8b6c5d-x2x4k", false},
+		{"Deployment", "cart", "Pod", "cart-api-0", false},
+		{"Deployment", "cart", "Pod", "cart-x2x4k", false},
+		{"Deployment", "cart", "ReplicaSet", "cart-7d9f8b6c5d", true},
+		{"Deployment", "cart", "ReplicaSet", "cart-api-7d9f8b6c5d", false},
+		{"Deployment", long, "Pod", long + "-7d9f8x2x4k", true},
+		{"Deployment", long + "nnnnnnnn", "Pod", long + "nnnnnnx2x4k", true},
+		{"DaemonSet", "cart", "Pod", "cart-x2x4k", true},
+		{"DaemonSet", "cart", "Pod", "cart-api-x2x4k", false},
+		{"StatefulSet", "cart", "Pod", "cart-12", true},
+		{"StatefulSet", "cart", "Pod", "cart-api-0", false},
+		{"Deployment", "cart", "Service", "cart-7d9f8b6c5d", false},
+	} {
+		s := symptomSignal{namespace: "shop", kind: c.objectKind, name: c.object}
+		if got := s.touches(c.kind, c.workload, "shop"); got != c.own {
+			t.Errorf("%s %s takes %s %s: %v", c.kind, c.workload, c.objectKind, c.object, got)
+		}
+	}
+}
+
+// The same names judged here and by ai-service (tests/test_owned_names.py reads this file).
+func TestOwnsObject_SharedNames(t *testing.T) {
+	raw, err := os.ReadFile("testdata/owned_names.cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Kind       string `json:"kind"`
+		Workload   string `json:"workload"`
+		ObjectKind string `json:"object_kind"`
+		Name       string `json:"name"`
+		Own        bool   `json:"own"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) < 40 {
+		t.Fatalf("%d %v", len(cases), err)
+	}
+	for _, c := range cases {
+		if got := ownsObject(c.Kind, c.Workload, c.ObjectKind, c.Name); got != c.Own {
+			t.Errorf("%s %s takes %s %s: %v", c.Kind, c.Workload, c.ObjectKind, c.Name, got)
+		}
+	}
 }
