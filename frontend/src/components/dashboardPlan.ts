@@ -29,6 +29,8 @@ export interface PlanVariable {
   kind: string
   value: string
   change?: string
+  // the variable is a library variable's link
+  library?: boolean
 }
 
 // A field's value as the plan shows it (dashboard_plan.field_value): its text, and how many items and letters past it.
@@ -146,7 +148,7 @@ export function planOf(value: unknown): DashboardPlan | null {
     tool: text(value.tool), title: text(value.title), name: text(value.name), cluster: text(value.cluster),
     time: { from: text(time.from), to: text(time.to) },
     variables: Array.isArray(value.variables)
-      ? value.variables.filter(isObject).map((v) => ({ name: text(v.name), kind: text(v.kind), value: text(v.value), change: known(v.change, CHANGES) }))
+      ? value.variables.filter(isObject).map((v) => ({ name: text(v.name), kind: text(v.kind), value: text(v.value), change: known(v.change, CHANGES), ...(v.library === true ? { library: true } : {}) }))
       : [],
     panels: value.panels.map(panelOf).filter((p): p is PlanPanel => p !== null),
     schema: Array.isArray(value.schema) ? value.schema.filter(isObject).map((p) => ({ path: text(p.path), message: text(p.message) })) : [],

@@ -38,7 +38,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 
 `services/pkg/events`에는 이벤트 형식과 송신·수신 모듈을 정의할 수 있지만 아직 선언된 이벤트는 없으며 모듈끼리 이벤트를 주고받지도 않습니다. 첫 이벤트는 `ci` 모듈이 이미지를 빌드하면 `deploy` 모듈이 수신하는 이벤트입니다. 전달 방식은 이 이벤트를 도입할 때 정합니다.
 
-규칙 3에는 읽기 예외가 하나 있습니다. dashboards-service는 팀 공유를 위해 코어 테이블 `auth_users`(`team`), `auth_user_teams`, `organizations`(팀, `oidc_team` 포함)를 목록 질의 안에서 직접 읽으며, 둘 다 쓰지는 않습니다. 규칙 4의 테이블 소유 원칙은 아직 모든 정리 작업에 적용되지는 않습니다. AI 채팅은 session-service가 삭제합니다. 반면 콘솔 기능이 저장한 레코드(`session_recordings`, `hygiene_reviews`, `alert_investigations`, `alert_inbox`)는 보존 기간이 지나면 auth-service가 삭제합니다. 테이블마다 속한 부분과 쓰는 서비스는 [테이블](#테이블)에 있습니다.
+규칙 3에는 읽기 예외가 둘 있습니다. 첫째, dashboards-service는 팀 공유를 위해 코어 테이블 `auth_users`(`team`), `auth_user_teams`, `organizations`(팀, `oidc_team` 포함)를 목록 질의 안에서 직접 읽으며, 어느 것도 쓰지 않습니다. 둘째 예외로, 공유·팀 저장이 저장소 이름을 적으면 `cluster_stores`의 신호, 이름, 주소 종류를 읽으며 쓰지는 않습니다. `modules.dashboards.provisioning`을 켜면 셋째가 있습니다. 파일의 대시보드가 등록된 클러스터를 가리키는지 보려고 dashboards-service가 `clusters`의 id를 읽습니다(`services/pkg/clusterids`). 규칙 4의 테이블 소유 원칙은 아직 모든 정리 작업에 적용되지는 않습니다. AI 채팅은 session-service가 삭제합니다. 반면 콘솔 기능이 저장한 레코드(`session_recordings`, `hygiene_reviews`, `alert_investigations`, `alert_inbox`)는 보존 기간이 지나면 auth-service가 삭제합니다. 테이블마다 속한 부분과 쓰는 서비스는 [테이블](#테이블)에 있습니다.
 
 ## 테이블
 
@@ -57,7 +57,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `cluster_register_codes` | 코어 | auth-service | auth-service, 만료된 코드 |
 | `cluster_setup` | 코어 | auth-service | — |
 | `cluster_stores` | 코어 | auth-service(레지스트리, `services/pkg/cluster`)가 `clusters`의 옛 저장소 칸과 함께 기록합니다. k8s-service는 읽기만 합니다 | — |
-| `clusters` | 코어 | auth-service(레지스트리, `services/pkg/cluster`). k8s-service가 `health_status`와 해당 클러스터의 UID를 기록합니다 | — |
+| `clusters` | 코어 | auth-service(레지스트리, `services/pkg/cluster`). k8s-service가 `health_status`와 해당 클러스터의 UID를 기록합니다. dashboards-service는 대시보드 파일을 켠 때 id를 읽습니다 | — |
 | `ended_sign_ins` | 코어 | auth-service | auth-service(토큰 수명과 10분이 지나면) |
 | `oauth_clients` | 코어 | auth-service | — |
 | `oauth_codes` | 코어 | auth-service | — |
@@ -97,6 +97,8 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `dash_dashboards` | dashboards | dashboards-service | dashboards-service(`modules.dashboards.trash.keepDays`, 30일. 삭제는 행에 표시만 하고, 뒤의 삭제나 복원 때 지움) |
 | `dash_library_panels` | dashboards | dashboards-service | — (삭제는 행에 표시만 하고 행은 남음, 쓰는 곳이 있는 패널은 지우지 않음) |
 | `dash_library_panel_uses` | dashboards | dashboards-service | dashboards-service, 패널을 쓰는 대시보드를 저장하거나 지울 때마다 |
+| `dash_library_variables` | dashboards | dashboards-service | — (삭제는 행에 표시만 하고 행은 남음, 쓰는 곳이 있는 변수는 지우지 않음) |
+| `dash_library_variable_uses` | dashboards | dashboards-service | — (대시보드 저장이 행을 쓰며 대시보드와 함께 사라짐) |
 | `dash_annotations` | dashboards | dashboards-service | dashboards-service, 메모가 붙은 대시보드를 지울 때 함께 |
 | `dash_saved_views` | dashboards | dashboards-service | dashboards-service, 보기를 지울 때(만든 사람이 지움) |
 | `dash_stars` | dashboards | dashboards-service | — (사람마다 자기 표시이고, 대시보드 삭제는 행에 표시만 하므로 함께 남음) |

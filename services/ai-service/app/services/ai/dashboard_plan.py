@@ -291,6 +291,10 @@ def variable_value(variable: Dict[str, Any]) -> Optional[Value]:
     kind = variable.get("kind")
     if kind == "cluster":
         return Value("", shown="(the dashboard's cluster)")
+    default = _obj(variable.get("ext")).get("query")
+    if variable.get("libraryVariable") and kind in ("textbox", "constant") and isinstance(default, str):
+        # a library variable keeps no current value: the screens take its default before one of the dashboard's
+        return Value(default, shown=default or '""') if _usable(default) else None
     values = _plain_values(variable.get("current"))
     if "$__all" in values:
         all_value = variable.get("allValue")
@@ -797,7 +801,7 @@ def variable_checks(doc: Any, values: Dict[str, Optional[Value]], range_s: int, 
         fn = query.get("fn")
         if fn not in VARIABLE_FNS:
             continue
-        if old is not None and name in old and _equal(old[name], variable):
+        if old is not None and name in old and _same_variable(old[name], variable):
             continue
         label = query.get("label") if isinstance(query.get("label"), str) else ""
         found = VarCheck(name=name, fn=fn, label=label, selector="", source=str(variable.get("source") or ""))
@@ -828,6 +832,8 @@ def _variable_rows(doc: Any, values: Dict[str, Optional[Value]], before: Any = N
         value = values.get(name)
         row = {"name": _words(name, 60), "kind": _words(variable.get("kind"), 20),
                "value": _words(value.shown if value is not None else "(none)", 80)}
+        if _link_of(variable) is not None:
+            row["library"] = True
         if name in found:
             c = found[name]
             row["check"] = c.check
@@ -836,7 +842,7 @@ def _variable_rows(doc: Any, values: Dict[str, Optional[Value]], before: Any = N
             if c.message:
                 row["message"] = _words(c.message, MAX_MESSAGE_CHARS)
         if old is not None:
-            row["change"] = "kept" if name in old and _equal(old[name], variable) else "changed" if name in old else "added"
+            row["change"] = "kept" if name in old and _same_variable(old[name], variable) else "changed" if name in old else "added"
         rows.append(row)
     if old is not None:
         names = {r["name"] for r in rows}
@@ -989,6 +995,123 @@ def fields_of(doc: Any, *, before: Any = None, visibility: Optional[str] = None)
             row["after"] = field_value(after)
         rows.append(row)
     return rows[:MAX_FIELDS_SHOWN], max(0, len(rows) - MAX_FIELDS_SHOWN)
+
+
+# --- variables linked to the library ------------------------------------------------------------------------------------
+
+# dashboards-service's cap on the linked variables of a dashboard (maxVariableLinks) and its one sentence for every link
+# that may not be made: neither says anything of a library variable.
+MAX_VARIABLE_LINKS = 20
+NO_LIBRARY_VARIABLE = "no library variable you may use has this id: unlink or remove it"
+_LINK_ID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+# What a linked variable holds of its own; the rest is the library's definition.
+_OWN_MEMBERS = ("name", "kind", "current", "hide", "libraryVariable")
+
+
+def _link_of(variable: Any) -> Optional[str]:
+    ref = _obj(variable).get("libraryVariable")
+    if ref is None:
+        return None
+    found = _obj(ref).get("id")
+    return found.lower() if isinstance(found, str) else ""
+
+
+def _definition(variable: Any) -> Dict[str, Any]:
+    """A variable's definition members, an empty one left out as dashboards-service leaves it out."""
+    return {k: v for k, v in _obj(variable).items() if k not in _OWN_MEMBERS and v not in (None, False, 0, "", [], {})}
+
+
+def _linked(doc: Any) -> List[Tuple[int, Dict[str, Any], str]]:
+    return [(i, v, link) for i, v in enumerate(_list(spec_of(doc).get("variables")))
+            if (link := _link_of(v)) is not None and isinstance(v, dict)]
+
+
+def links_to_read(doc: Any, before: Any = None) -> Tuple[List[str], Optional[Dict[str, str]]]:
+    """(the ids of the library variables doc links and before does not, each once, to be read; the problem that keeps
+    them from being read: a new link past the cap)."""
+    links, had = _linked(doc), {link for _i, _v, link in _linked(before)}
+    new = list(dict.fromkeys(link for _i, _v, link in links if link not in had and _LINK_ID.fullmatch(link)))
+    added = [i for i, _v, link in links if link not in had]
+    if len(links) > MAX_VARIABLE_LINKS and (added or len(links) > len(_linked(before))):
+        at = added[0] if added else links[-1][0]
+        return [], {"path": f"spec.variables[{at}].libraryVariable.id",
+                    "message": f"a dashboard links at most {MAX_VARIABLE_LINKS} library variables"}
+    return new, None
+
+
+_FIELD_REF = re.compile(r"\$\{([A-Za-z_]\w*)[.\[][^}]*\}")
+
+
+def _read_names(text: Any) -> List[str]:
+    """variables_named, a reference to a field of a variable (${name.text}) among them, as the save reads it."""
+    return variables_named(_FIELD_REF.sub(r"${\1}", str(text or "")))
+
+
+def _same_variable(a: Any, b: Any) -> bool:
+    """_equal of two variables, a link compared by its id alone: a read adds the library's name, version and uses."""
+    return _equal(*({**_obj(v), "libraryVariable": _link_of(v)} if _link_of(v) is not None else v for v in (a, b)))
+
+
+def fill_links(doc: Any, found: Dict[str, Dict[str, Any]], *, before: Any = None, cluster: str = "*",
+               visibility: str = "", owner: str = "") -> Tuple[Any, List[Dict[str, str]]]:
+    """(doc with each linked variable given its definition, for the check and the plan; the links dashboards-service
+    would refuse at the save). found is the library's answer by id for the new links (links_to_read); a link before
+    already holds is filled from before, which the read filled in. doc itself is not changed."""
+    had = {link: v for _i, v, link in _linked(before)}
+    variables_ = list(_list(spec_of(doc).get("variables")))
+    names = [_obj(v).get("name") for v in variables_]
+    problems_: List[Dict[str, str]] = []
+    for i, own, link in _linked(doc):
+        def refuse(message: str, at: int = i) -> None:
+            problems_.append({"path": f"spec.variables[{at}].libraryVariable.id", "message": message})
+
+        kept = link in had
+        if kept:
+            source = had[link]
+            missing = _obj(source.get("libraryVariable")).get("missing")
+            source = None if missing else source
+            version = _obj(_obj(source).get("libraryVariable")).get("version")
+        else:
+            envelope = found.get(link)
+            if envelope is None:
+                refuse(NO_LIBRARY_VARIABLE)
+                continue
+            source, version = _obj(envelope.get("variable")), envelope.get("version")
+            of = envelope.get("cluster") or "*"
+            if of not in ("*", cluster or "*"):
+                refuse("this library variable is of another cluster: a dashboard links only library variables of its own "
+                       "cluster or of every cluster")
+                continue
+            if envelope.get("visibility") != "shared" and (
+                    visibility not in ("", "private") or (owner and envelope.get("owner_user_id") != owner)):
+                refuse("this library variable is private: only a private dashboard of its owner links it")
+                continue
+        sent = _definition(own)
+        if source is None:
+            if sent:
+                refuse(NO_LIBRARY_VARIABLE)
+            continue
+        asked = _obj(own.get("libraryVariable")).get("version")
+        if (sent and asked in (None, 0, version) and not (own.get("kind") == source.get("kind") and _equal(sent, _definition(source)))) or (
+                asked and asked == version and own.get("kind") != source.get("kind")):
+            refuse("the variable differs from its library variable: send {name, kind, libraryVariable: {id}} with no "
+                   "definition of its own, or remove libraryVariable to make the definition this dashboard's own")
+            continue
+        if not kept:
+            expr = _read_names(_obj(source.get("query")).get("expr"))
+            for name in expr:
+                if name not in names[:i]:
+                    refuse(f"it reads ${_words(name, 60)}: add a variable of that name above it first")
+            for name in _read_names(source.get("allValue")):
+                if name not in names and name not in expr:
+                    refuse(f"it reads ${_words(name, 60)}: add a variable of that name")
+        if not sent or asked not in (None, 0, version):  # the save drops an older version's definition: the link wins
+            filled = {**_definition(source), **{k: own[k] for k in _OWN_MEMBERS if k in own}}
+            filled["kind"] = source.get("kind")
+            variables_[i] = filled
+    if not isinstance(doc, dict) or not variables_:
+        return doc, problems_
+    return {**doc, "spec": {**spec_of(doc), "variables": variables_}}, problems_
 
 
 # --- a variable a change removes ----------------------------------------------------------------------------------------

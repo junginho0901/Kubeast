@@ -39,8 +39,8 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
         {tab === 'request' && (
           <ul className="space-y-0.5">
             {inspect.requests.map((r) => (
-              <li key={r.refId} className="font-mono [overflow-wrap:anywhere]">
-                {r.refId}: {r.skipped ? t('dashboards.inspect.notSent', { reason: r.skipped }) : `${r.kind}${r.instant ? ' instant' : ''} ${when(r.start)} - ${when(r.end)}${r.step ? ` step ${r.step}s` : ''}${r.tookMs === undefined ? '' : ` · ${r.tookMs} ms`}`}
+              <li key={`${r.refId} ${r.cluster ?? ''}`} className="font-mono [overflow-wrap:anywhere]">
+                {r.refId}{r.cluster ? ` · ${r.cluster}` : ''}: {r.skipped ? t('dashboards.inspect.notSent', { reason: r.skipped }) : `${r.kind}${r.instant ? ' instant' : ''} ${when(r.start)} - ${when(r.end)}${r.step ? ` step ${r.step}s` : ''}${r.tookMs === undefined ? '' : ` · ${r.tookMs} ms`}`}
                 {r.answer && !r.skipped && (
                   <span className="block text-fg-neutral-muted" data-testid="inspect-answer-span">
                     {t('dashboards.edit.qcard.answerSpan', { from: when(r.answer.from), to: when(r.answer.to) })}{r.answer.stepSec !== undefined ? ` · ${t('dashboards.edit.qcard.answerStep', { step: r.answer.stepSec })}` : ''}
@@ -85,8 +85,8 @@ export default function QueryInspector({ inspect, cluster, panelJson }: { inspec
         {tab === 'queries' && (
           <ul className="space-y-0.5">
             {inspect.requests.filter((r) => r.expr).map((r) => (
-              <li key={r.refId} className="font-mono [overflow-wrap:anywhere]">
-                {r.refId}: {r.expr}
+              <li key={`${r.refId} ${r.cluster ?? ''}`} className="font-mono [overflow-wrap:anywhere]">
+                {r.refId}{r.cluster ? ` · ${r.cluster}` : ''}: {r.expr}
                 {ruleable(r.kind, r.expr) && (
                   <Accordion title={t('dashboards.inspect.rule')} className="mt-0.5 font-sans" data-testid={`inspect-rule-${r.refId}`}>
                     <p className="text-fg-neutral-muted">{t('dashboards.inspect.ruleHint')}</p>

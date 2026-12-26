@@ -7,6 +7,7 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -330,6 +331,23 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, answer)
 }
 
+// multiClusterFeature is what the screens hold a panel over several clusters to: the most clusters it is asked of and,
+// with the query pool on (the chart gives this server the pool's limit), a person's metrics reads a minute on a pod.
+func (h *Handler) multiClusterFeature() map[string]interface{} {
+	if !slices.Contains(h.cfg.ModulesEnabled(), "dashboards") {
+		return nil
+	}
+	n := h.cfg.MaxClustersPerPanel
+	if n < 1 {
+		n = 10
+	}
+	out := map[string]interface{}{"maxClustersPerPanel": n}
+	if os.Getenv("QUERY_POOL_PER_PERSON_PER_MINUTE") != "" {
+		out["perPersonPerMinute"] = QueryPerPersonPerMinute()
+	}
+	return out
+}
+
 // GetClusterFeatures backs GET /api/v1/cluster/features. Returns the set of
 // optional integrations the operator has enabled. The frontend reads this
 // once at boot and uses it to skip e.g. all Prometheus queries when the
@@ -394,6 +412,10 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	}
 	if h.firstRowsOn {
 		features["sharedWatch"] = map[string]interface{}{"firstRows": true}
+	}
+	// A dashboard panel over several clusters (dashboards module): the key is absent with the module off.
+	if mc := h.multiClusterFeature(); mc != nil {
+		features["multiCluster"] = mc
 	}
 	// Absent in mode a (alerting.mode), so the answer is the bytes it was.
 	if m := h.cfg.AlertingMode; m == "b" || m == "c" {

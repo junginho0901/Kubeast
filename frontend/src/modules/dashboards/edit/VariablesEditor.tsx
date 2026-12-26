@@ -3,13 +3,17 @@ import { useTranslation } from 'react-i18next'
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from '@/components/ui/icons'
 
 import { ActionButton } from '@/components/ui/ActionButton'
+import { Badge } from '@/components/ui/Badge'
 import { Card } from '@/components/ui/Card'
 import { IconButton } from '@/components/ui/IconButton'
 import { ResultSection } from '@/components/ui/ResultSection'
 import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
 import type { Variable } from '../model'
+import { unlinkedVariable } from '../libraryVariables'
+import LibraryVariablePicker from './LibraryVariablePicker'
 import { moveVariable } from './draft'
 import VariableEditor from './VariableEditor'
+import LinkedVariableEditor from './LinkedVariableEditor'
 import VariableImpactDialog from './VariableImpactDialog'
 import VariableDeps from './VariableDeps'
 import { renameUses, variableUses, withRowVariables, type DocParts, type Use } from './variableImpact'
@@ -24,9 +28,10 @@ export type RenamedParts = Pick<DocParts, 'panels' | 'layout' | 'links'> & { var
 export default function VariablesEditor({ variables, onChange, cluster, doc, row, onOpenChange }: { variables: Variable[]; onChange: (vars: Variable[], parts?: RenamedParts) => void; cluster: string; doc?: RenamedParts; row?: number; onOpenChange?: (open: boolean) => void }) {
   const { t } = useTranslation()
   const [editing, setEditing] = useState<number | 'new' | null>(null)
+  const [picking, setPicking] = useState(false)
   const [impact, setImpact] = useState<{ mode: 'rename' | 'remove'; index: number; next?: Variable; uses: Use[] } | null>(null)
   // a window of the tab is open, with text typed into it: the editor holds its version on it
-  const windowOpen = editing !== null || impact !== null
+  const windowOpen = editing !== null || impact !== null || picking
   useEffect(() => {
     onOpenChange?.(windowOpen)
     return () => onOpenChange?.(false)
@@ -39,9 +44,17 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
     <div className="flex flex-col gap-3" data-testid="variables-editor">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.variables.hint')}</p>
-        <ActionButton prefixIcon={<Plus aria-hidden className="h-4 w-4" />} onClick={() => setEditing('new')} data-testid="variable-add">
-          {t('dashboards.edit.variables.add')}
-        </ActionButton>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* a row's and a tab's own variables take no library variable */}
+          {row === undefined && (
+            <ActionButton onClick={() => setPicking(true)} data-testid="variable-add-library">
+              {t('dashboards.libraryVariables.add')}
+            </ActionButton>
+          )}
+          <ActionButton prefixIcon={<Plus aria-hidden className="h-4 w-4" />} onClick={() => setEditing('new')} data-testid="variable-add">
+            {t('dashboards.edit.variables.add')}
+          </ActionButton>
+        </div>
       </div>
       <Card padding="none" scrollX>
         <Table data-list-bounded="" data-testid="variables-table">
@@ -57,14 +70,26 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
           <TableBody divided={false}>
             {variables.map((v, i) => (
               <tr key={`${v.name}-${i}`} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="variable-row">
-                <td className="px-4 py-2 font-mono text-xs">{v.name}</td>
+                <td className="px-4 py-2 font-mono text-xs">
+                  {v.name}
+                  {v.libraryVariable && (
+                    <Badge className="ml-2 font-sans" title={v.libraryVariable.missing ? t('dashboards.libraryVariables.missing') : t('dashboards.libraryVariables.badge', { name: v.libraryVariable.name ?? v.name, count: v.libraryVariable.uses ?? 0 })} data-testid="variable-library-mark">
+                      {t('dashboards.libraryVariables.mark')}
+                    </Badge>
+                  )}
+                  {v.libraryVariable?.missing && <p className="mt-1 font-sans text-fg-warning-contrast" data-testid="variable-library-missing">{t('dashboards.libraryVariables.missing')}</p>}
+                </td>
                 <td className="px-4 py-2 text-fg-neutral">{v.kind}</td>
                 <td className="px-4 py-2 text-fg-neutral">{v.label || '-'}</td>
                 <td className="px-4 py-2">
                   <div className="flex justify-end gap-1">
                     <IconButton size="tiny" disabled={i === 0} aria-label={t('dashboards.edit.variables.up', { name: v.name })} onClick={() => onChange(moveVariable(variables, i, -1))} data-testid="variable-up" icon={<ArrowUp aria-hidden className="h-3.5 w-3.5" />} />
                     <IconButton size="tiny" disabled={i === variables.length - 1} aria-label={t('dashboards.edit.variables.down', { name: v.name })} onClick={() => onChange(moveVariable(variables, i, 1))} data-testid="variable-down" icon={<ArrowDown aria-hidden className="h-3.5 w-3.5" />} />
-                    <IconButton size="tiny" aria-label={t('dashboards.edit.variables.edit', { name: v.name })} onClick={() => setEditing(i)} data-testid="variable-edit" icon={<Pencil aria-hidden className="h-3.5 w-3.5" />} />
+                    {/* one that was not filled in has no definition to edit or keep: it is only removed */}
+                    {!v.libraryVariable?.missing && <IconButton size="tiny" aria-label={t('dashboards.edit.variables.edit', { name: v.name })} onClick={() => setEditing(i)} data-testid="variable-edit" icon={<Pencil aria-hidden className="h-3.5 w-3.5" />} />}
+                    {v.libraryVariable && !v.libraryVariable.missing && (
+                      <ActionButton size="xsmall" aria-label={t('dashboards.libraryVariables.unlinkNamed', { name: v.name })} onClick={() => onChange(variables.map((x, j) => (j === i ? unlinkedVariable(x) : x)))} data-testid="variable-unlink">{t('dashboards.libraryVariables.unlink')}</ActionButton>
+                    )}
                     <IconButton size="tiny" aria-label={t('dashboards.edit.variables.remove', { name: v.name })} onClick={() => { const uses = usesOf(v.name, i); if (uses.length > 0) setImpact({ mode: 'remove', index: i, uses }); else onChange(variables.filter((_, j) => j !== i)) }} data-testid="variable-remove" icon={<Trash2 aria-hidden className="h-3.5 w-3.5" />} />
                   </div>
                 </td>
@@ -74,12 +99,16 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
           </TableBody>
         </Table>
       </Card>
-      {editing !== null && (
-        <VariableEditor
+      {editing !== null && (() => {
+        const Editor = typeof editing === 'number' && variables[editing].libraryVariable ? LinkedVariableEditor : VariableEditor
+        return (
+        <Editor
           variable={editing === 'new' ? undefined : variables[editing]}
           otherNames={names.filter((_, i) => i !== editing)}
           laterNames={typeof editing === 'number' ? names.slice(editing + 1) : []}
           cluster={cluster}
+          library={row === undefined}
+          onUnlink={typeof editing === 'number' ? () => { onChange(variables.map((x, j) => (j === editing ? unlinkedVariable(x) : x))); setEditing(null) } : undefined}
           onClose={() => setEditing(null)}
           onApply={(v) => {
             if (typeof editing === 'number' && v.name !== variables[editing].name) {
@@ -93,6 +122,15 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
             onChange(editing === 'new' ? [...variables, v] : variables.map((x, i) => (i === editing ? v : x)))
             setEditing(null)
           }}
+        />
+        )
+      })()}
+      {picking && (
+        <LibraryVariablePicker
+          cluster={cluster}
+          names={names}
+          onClose={() => setPicking(false)}
+          onPick={(v) => { onChange([...variables, v]); setPicking(false) }}
         />
       )}
       <VariableDeps variables={variables} />

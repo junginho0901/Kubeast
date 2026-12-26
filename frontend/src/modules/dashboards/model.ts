@@ -143,6 +143,15 @@ export interface LibraryRef {
   tooLarge?: boolean
 }
 
+// A variable's link to a library variable: id is what is stored; a read adds the rest.
+export interface VariableRef {
+  id: string
+  name?: string
+  version?: number
+  uses?: number
+  missing?: boolean
+}
+
 export interface VariableOption {
   text: string
   value: string
@@ -170,6 +179,8 @@ export interface Variable {
   // 0 shows the label and the picker, 1 the picker alone, 2 neither
   hide?: number
   ext?: Ext
+  // the library variable this one's definition is (libraryVariables.ts); a dashboard keeps only its name, value and hide
+  libraryVariable?: VariableRef
 }
 
 export interface LayoutItem {
@@ -262,6 +273,8 @@ export interface DashboardEnvelope {
   updated_at: string
   // when a temporary dashboard ends; the service leaves the key out for any other
   expires_at?: string
+  // the dashboard is kept from files: no person changes it; missing = its file is gone, so it can be deleted
+  provisioned?: Provisioned
 }
 
 // GET /api/v1/dashboards/teams.
@@ -275,6 +288,11 @@ export interface TeamChoices {
 }
 
 // A dashboard in GET /api/v1/dashboards.
+export interface Provisioned {
+  source: string
+  missing: boolean
+}
+
 export interface DashboardSummary {
   id: string
   name: string
@@ -288,6 +306,7 @@ export interface DashboardSummary {
   version: number
   updated_at: string
   expires_at?: string
+  provisioned?: Provisioned
   // the start of the description (at most 200 characters); the key is left out for none
   description?: string
 }

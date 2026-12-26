@@ -309,6 +309,9 @@
         "tooLarge": {
           "type": "boolean"
         },
+        "uid": {
+          "type": "string"
+        },
         "uses": {
           "type": "integer"
         },
@@ -908,6 +911,9 @@
         "label": {
           "type": "string"
         },
+        "libraryVariable": {
+          "$ref": "#/$defs/VariableRef"
+        },
         "multi": {
           "type": "boolean"
         },
@@ -989,6 +995,34 @@
       },
       "required": [
         "fn"
+      ],
+      "type": "object"
+    },
+    "VariableRef": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$",
+          "type": "string"
+        },
+        "missing": {
+          "type": "boolean"
+        },
+        "name": {
+          "type": "string"
+        },
+        "uid": {
+          "type": "string"
+        },
+        "uses": {
+          "type": "integer"
+        },
+        "version": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id"
       ],
       "type": "object"
     }

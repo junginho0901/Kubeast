@@ -455,6 +455,21 @@ modules:
     temporary:
       enabled: false
       maxHours: 168
+    # Dashboards from files: dashboards-service reads the *.dashboard.json keys of the ConfigMaps named here (each
+    # ConfigMap mounted on its own, a missing one as empty) at the start, when they change and every reconcileMinutes
+    # (0: not on a timer; otherwise 10 or more), and keeps one dashboard for each, which no person can change. A source
+    # has a name, 1 or more configMaps (20 in all over the sources, 10 sources at most), visibility shared (the
+    # default) or team with teams, the ids of Teams. Renaming a source makes new dashboards under the new name.
+    # Whoever can write these ConfigMaps can publish dashboards to everyone the source's visibility names.
+    # Stage: alpha, not run yet (docs/configuration.md "Stages of new values").
+    provisioning:
+      enabled: false
+      reconcileMinutes: 60
+      sources: []
+      # - name: platform
+      #   configMaps: [kubeast-dashboards-platform]
+      #   visibility: shared
+      #   teams: []
     # The query pool, with the module: k8s-service's image once more as k8s-service-query (SERVER_ROLE query), which
     # serves only the Prometheus and log store reads of the dashboards' panels and variables, behind the gateway's
     # /api/v1/obs/ — a crowd refreshing dashboards then takes its pods' memory and not the console's. It runs no
@@ -2644,6 +2659,10 @@ alerting:
 # cutting a cluster off on the kind dev install (docs/configuration.md "Stages of new values").
 multicluster:
   maxClusters: 20
+  # Dashboards module: the most clusters one panel of a `*` dashboard is asked of (its cluster variable's several
+  # values); each more is one more read a query a refresh. Read by the screens, not a permission limit.
+  # Stage: alpha, not run yet: a dashboard over that many registered clusters (docs/configuration.md "Stages of new values").
+  maxClustersPerPanel: 10
   healthcheckIntervalSec: 60
   queryCacheTTLSec: 30
   rateLimitQPS: 0

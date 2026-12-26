@@ -61,6 +61,7 @@ const (
 	errVersionConflict  = "version_conflict"
 	errNameTaken        = "name_taken"
 	errLocked           = "dashboard_locked"
+	errProvisioned      = "dashboard_provisioned"
 )
 
 // Lengths of what a person types (docs: a human-readable name up to 100 characters).
@@ -78,6 +79,8 @@ type API struct {
 	Store store.Store
 	// Library is the library panels' store; nil serves none (a library panel route is 404 and a link is refused).
 	Library store.LibraryStore
+	// LibraryVariables is the library variables' store; nil serves none.
+	LibraryVariables store.LibraryVariableStore
 	// Annotations is the hand-written annotations' store; nil serves none (an annotation route is 404).
 	Annotations store.AnnotationStore
 	// SavedViews is the saved views' store; nil serves none (a saved view route is 404 and a search finds none).
@@ -107,6 +110,11 @@ type API struct {
 	// GET /temporary is 404).
 	Temporary *Temporary
 	Keep      store.Retention
+	// Sources are the names of the sources of dashboard files this pod's settings hold: a row of another reads as one
+	// whose file is gone.
+	Sources []string
+	// Provisioning is the scans of the dashboard files; nil while they are off.
+	Provisioning Provisioning
 	// NewID makes a dashboard's id (a UUID).
 	NewID     func() string
 	ListLimit int
@@ -142,6 +150,7 @@ func (a *API) Routes(r chi.Router, writable func(http.Handler) http.Handler) {
 		r.Use(boundedValues)
 		r.Get("/teams", a.teamsList) // always routed, so the route table sees it; 404 while team sharing is off
 		a.libraryRoutes(r, writable)
+		a.libraryVariableRoutes(r, writable)
 		a.annotationRoutes(r, writable)
 		a.savedViewRoutes(r, writable)
 		a.starRoutes(r)
@@ -151,6 +160,7 @@ func (a *API) Routes(r chi.Router, writable func(http.Handler) http.Handler) {
 		a.playlistRoutes(r, writable)
 		a.aiFeedbackRoutes(r, writable)
 		a.temporaryRoutes(r)
+		a.provisionRoutes(r, writable)
 		r.Get("/", a.list)
 		r.Get("/panels", a.panels)
 		r.Post("/validate", a.validate)
@@ -232,10 +242,13 @@ type envelope struct {
 	UpdatedAt  time.Time       `json:"updated_at"`
 	// ExpiresAt is when a temporary dashboard ends; the key is left out for any other.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Provisioned is set for a dashboard kept from files; the key is left out for any other.
+	Provisioned *provisionedMark `json:"provisioned,omitempty"`
 }
 
-func envelopeOf(d store.Dashboard) envelope {
-	return envelope{Dashboard: d.Doc, Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpiresAt: d.ExpiresAt}
+func (a *API) envelopeOf(d store.Dashboard) envelope {
+	return envelope{Dashboard: d.Doc, Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, CreatedAt: d.CreatedAt, UpdatedAt: d.UpdatedAt, ExpiresAt: d.ExpiresAt,
+		Provisioned: a.provisionedOf(d.Provision)}
 }
 
 // summary is a dashboard in the list.
@@ -257,6 +270,8 @@ type summary struct {
 	Starred bool `json:"starred,omitempty"`
 	// ExpiresAt is when a temporary dashboard ends; the key is left out for any other.
 	ExpiresAt *time.Time `json:"expires_at,omitempty"`
+	// Provisioned is set for a dashboard kept from files; the key is left out for any other.
+	Provisioned *provisionedMark `json:"provisioned,omitempty"`
 }
 
 // shortDescription is a description cut to what a list row holds, on a character boundary.
@@ -329,8 +344,8 @@ func (w *write) store(before, after any, code string) {
 // fail answers the failure and stores its row.
 func (w *write) fail(rw http.ResponseWriter, status int, code, detail string, after any) {
 	w.store(nil, after, code)
-	if code == errLocked {
-		// a screen tells a locked dashboard from a version conflict or a taken name, which are 409 too, by the code
+	if code == errLocked || code == errProvisioned {
+		// a screen tells these from a version conflict or a taken name, which are 409 too, by the code
 		writeJSON(rw, status, map[string]string{"detail": detail, "code": code})
 		return
 	}
@@ -588,7 +603,7 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		items = append(items, summary{ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags, Scope: d.Scope,
-			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description)})
+			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt, Starred: d.Starred, ExpiresAt: d.ExpiresAt, Description: shortDescription(d.Description), Provisioned: a.provisionedOf(d.Provision)})
 	}
 	answer := map[string]any{"items": items, "total": len(items), "more": next != ""}
 	if next != "" {
@@ -609,6 +624,14 @@ func (a *API) list(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		answer["library_panels"] = hits
+		variables, err := a.libraryVariableHits(r, p, q)
+		if err != nil {
+			response.InternalError(w, r, err)
+			return
+		}
+		if len(variables) > 0 {
+			answer["library_variables"] = variables
+		}
 	}
 	writeJSON(w, http.StatusOK, answer)
 }
@@ -726,13 +749,13 @@ func (a *API) get(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		d.Doc = withoutRawSource(p, doc, d.Doc.Metadata.Scope.Cluster)
-		if shaped, asked, ok := part(w, r, d); !ok {
+		if shaped, asked, ok := a.part(w, r, d); !ok {
 			return
 		} else if asked {
 			writeJSON(w, http.StatusOK, shaped)
 			return
 		}
-		writeJSON(w, http.StatusOK, envelopeOf(d))
+		writeJSON(w, http.StatusOK, a.envelopeOf(d))
 	}
 }
 
@@ -820,7 +843,7 @@ func (a *API) version(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	doc.Metadata.ID, doc.Metadata.Version = d.Doc.Metadata.ID, v
-	doc, ok = a.resolved(w, r, doc)
+	doc, ok = a.resolvedAt(w, r, doc, &d.Doc)
 	if !ok {
 		return
 	}
@@ -917,7 +940,7 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	if row.refuse(w, p, PermWrite, cluster) {
 		return
 	}
-	doc, linkProblems, err := a.linkLibrary(r.Context(), p, doc, nil, false)
+	doc, panelValues, linkProblems, err := a.linkLibrary(r.Context(), p, doc, nil, false)
 	if err != nil {
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
@@ -925,6 +948,27 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 	}
 	if len(linkProblems) > 0 {
 		row.invalid(w, linkProblems)
+		return
+	}
+	linked, linkProblems, err := a.linkVariables(r.Context(), p, doc, nil, visibility, p.UserID, false, panelValues)
+	if err != nil {
+		row.store(nil, nil, err.Error())
+		response.InternalError(w, r, err)
+		return
+	}
+	if len(linkProblems) > 0 {
+		row.invalid(w, linkProblems)
+		return
+	}
+	doc = linked.stored
+	reach, err := a.reachProblems(r.Context(), p, &linked.filled, visibility, nil)
+	if err != nil {
+		row.store(nil, nil, err.Error())
+		response.InternalError(w, r, err)
+		return
+	}
+	if len(reach) > 0 {
+		row.invalid(w, reach)
 		return
 	}
 	doc.Metadata.ID = a.NewID()
@@ -936,6 +980,8 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 		row.fail(w, http.StatusConflict, errNameTaken, nameTakenDetail(doc), nil)
 	case errors.Is(err, store.ErrLibraryMissing):
 		row.fail(w, http.StatusBadRequest, errInvalid, libraryGoneDetail, nil)
+	case errors.Is(err, store.ErrLibraryVariableMissing):
+		row.fail(w, http.StatusBadRequest, errInvalid, variableGoneDetail, nil)
 	case err != nil:
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
@@ -953,9 +999,10 @@ func (a *API) create(w http.ResponseWriter, r *http.Request) {
 		}
 		row.store(nil, after, "")
 		a.libraryLinkRows(r, p, stored.Doc.Metadata.ID, stored.Doc.Metadata.Scope.Cluster, nil, linkMap(&stored.Doc))
+		a.variableLinkRows(r, p, stored.Doc.Metadata.ID, stored.Doc.Metadata.Scope.Cluster, nil, variableLinkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
 			stored.Doc = shown
-			writeJSON(w, http.StatusCreated, envelopeOf(stored))
+			writeJSON(w, http.StatusCreated, a.envelopeOf(stored))
 		}
 	}
 }
@@ -1033,7 +1080,7 @@ func (e *refusal) Error() string { return e.code + ": " + e.detail }
 // writeOne is the dashboard of the route's id for a write: a failure row and its answer when the id is no UUID (400, the
 // row naming no target), there is none, it is another's private one (404 both) or the caller may not write on its
 // cluster.
-func (a *API) writeOne(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write) (store.Dashboard, bool) {
+func (a *API) writeOne(w http.ResponseWriter, r *http.Request, p auth.TokenPayload, row *write, seenAlso ...func(store.Dashboard) bool) (store.Dashboard, bool) {
 	id := chi.URLParam(r, "id")
 	if !idShape.MatchString(id) {
 		row.fail(w, http.StatusBadRequest, errInvalid, badIDDetail, nil)
@@ -1041,7 +1088,8 @@ func (a *API) writeOne(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 	}
 	row.target(id, "")
 	d, err := a.Store.Get(r.Context(), id)
-	if errors.Is(err, store.ErrNotFound) || (err == nil && !a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams)) {
+	if errors.Is(err, store.ErrNotFound) || (err == nil && !a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams) &&
+		!slices.ContainsFunc(seenAlso, func(also func(store.Dashboard) bool) bool { return also(d) })) {
 		row.fail(w, http.StatusNotFound, errNotFound, "No dashboard has this id", nil)
 		return store.Dashboard{}, false
 	}
@@ -1106,17 +1154,52 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		}
 	}
 	_, restore := extra["restored_from"]
-	doc, linkProblems, err := a.linkLibrary(r.Context(), p, doc, &current.Doc, restore)
+	outOfDate := func(c *store.VersionConflict) {
+		row.store(before, map[string]any{"asked": c.Asked, "current": c.Current}, errVersionConflict)
+		writeError(w, http.StatusConflict, fmt.Sprintf("The dashboard is at version %d, not %d: read it again", c.Current, c.Asked))
+	}
+	// links refused to an editor out of date may be ones it did not add: it is told to read again
+	refuseLinks := func(problems []model.Problem) {
+		if asked != current.Doc.Metadata.Version {
+			outOfDate(&store.VersionConflict{Asked: asked, Current: current.Doc.Metadata.Version})
+			return
+		}
+		row.invalid(w, problems)
+	}
+	doc, panelValues, linkProblems, err := a.linkLibrary(r.Context(), p, doc, &current.Doc, restore)
 	if err != nil {
 		row.store(before, nil, err.Error())
 		response.InternalError(w, r, err)
 		return
 	}
 	if len(linkProblems) > 0 {
-		row.invalid(w, linkProblems)
+		refuseLinks(linkProblems)
 		return
 	}
+	linked, linkProblems, err := a.linkVariables(r.Context(), p, doc, &current.Doc, visibility, current.Owner, restore, panelValues)
+	if err != nil {
+		row.store(before, nil, err.Error())
+		response.InternalError(w, r, err)
+		return
+	}
+	if len(linkProblems) > 0 {
+		refuseLinks(linkProblems)
+		return
+	}
+	doc = linked.stored
 	if !row.storedFits(w, r, &doc) {
+		return
+	}
+	// What the stored document held is known of the version that was read alone; a save at another, or one that lets
+	// more people read it, is looked at whole.
+	prev := linked.filledBefore
+	if asked != current.Doc.Metadata.Version || widens(current.Visibility, store.TeamIDs(current.Teams), visibility, teamsFor(visibility, teams)) {
+		prev = nil
+	}
+	reach, err := a.reachProblems(r.Context(), p, &linked.filled, visibility, prev)
+	if err != nil {
+		row.store(before, nil, err.Error())
+		response.InternalError(w, r, err)
 		return
 	}
 	// The same checks again on the row the save holds, the version first: another write may have changed it since
@@ -1124,6 +1207,10 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 	check := func(h store.Held) error {
 		if e := a.stillWritable(r.Context(), p, h); e != nil {
 			return e
+		}
+		// before the version: whoever saves a row kept from files is told that, not to read it again
+		if h.Provision != nil {
+			return provisionedRefusal(p, h.Cluster, h.Provision)
 		}
 		if h.Version != asked {
 			return &store.VersionConflict{Asked: asked, Current: h.Version}
@@ -1144,6 +1231,9 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 				return e
 			}
 		}
+		if len(reach) > 0 {
+			return &unreached{reach}
+		}
 		return nil
 	}
 	// With team sharing the names go in the save's own transaction: a save that fails to write them is not made, so no
@@ -1161,18 +1251,23 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 	}
 	var conflict *store.VersionConflict
 	var refused *refusal
+	var out *unreached
 	switch {
+	case errors.As(err, &out):
+		row.invalid(w, out.problems)
 	case errors.As(err, &refused):
 		row.fail(w, refused.status, refused.code, refused.detail, refused.after)
 	case errors.As(err, &conflict):
-		row.store(before, map[string]any{"asked": conflict.Asked, "current": conflict.Current}, errVersionConflict)
-		writeError(w, http.StatusConflict, fmt.Sprintf("The dashboard is at version %d, not %d: read it again", conflict.Current, conflict.Asked))
+		outOfDate(conflict)
 	case errors.Is(err, store.ErrNameTaken):
 		row.store(before, nil, errNameTaken)
 		writeError(w, http.StatusConflict, nameTakenDetail(doc))
 	case errors.Is(err, store.ErrLibraryMissing):
 		row.store(before, nil, errInvalid)
 		writeError(w, http.StatusBadRequest, libraryGoneDetail)
+	case errors.Is(err, store.ErrLibraryVariableMissing):
+		row.store(before, nil, errInvalid)
+		writeError(w, http.StatusBadRequest, variableGoneDetail)
 	case errors.Is(err, store.ErrNotFound):
 		row.store(before, nil, errNotFound)
 		notFound(w)
@@ -1192,9 +1287,10 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		}
 		row.store(before, after, "")
 		a.libraryLinkRows(r, p, id, stored.Doc.Metadata.Scope.Cluster, linkMap(&current.Doc), linkMap(&stored.Doc))
+		a.variableLinkRows(r, p, id, stored.Doc.Metadata.Scope.Cluster, variableLinkMap(&current.Doc), variableLinkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
 			stored.Doc = shown
-			writeJSON(w, http.StatusOK, envelopeOf(stored))
+			writeJSON(w, http.StatusOK, a.envelopeOf(stored))
 		}
 	}
 }
@@ -1203,7 +1299,7 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 	row := a.begin(r, p, ActionUpdate)
 	current, ok := a.writeOne(w, r, p, row)
-	if !ok || !readsToWrite(w, p, row, current) {
+	if !ok || !readsToWrite(w, p, row, current) || refuseProvisioned(w, p, row, current) {
 		return
 	}
 	var body saveBody
@@ -1244,8 +1340,8 @@ func (a *API) update(w http.ResponseWriter, r *http.Request) {
 func (a *API) remove(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 	row := a.begin(r, p, ActionDelete)
-	current, ok := a.writeOne(w, r, p, row)
-	if !ok {
+	current, ok := a.writeOne(w, r, p, row, func(d store.Dashboard) bool { return a.clearsSource(p, d.Visibility, d.Provision) })
+	if !ok || current.Provision != nil && !a.sourceGone(current.Provision) && refuseProvisioned(w, p, row, current) {
 		return
 	}
 	// A delete reads no body: a body that is not empty or {} is refused, with its row.
@@ -1255,8 +1351,18 @@ func (a *API) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	before := facts(current.Doc, current.Visibility)
 	err := a.Store.Delete(r.Context(), current.Doc.Metadata.ID, checked(func(h store.Held) *refusal {
+		if a.clearsSource(p, h.Visibility, h.Provision) {
+			return storedRefusalOf(p, h.Cluster)
+		}
 		if e := a.stillWritable(r.Context(), p, h); e != nil {
 			return e
+		}
+		// a row kept from files is deleted once its file is gone, locked or not: nothing else could end it
+		if h.Provision != nil {
+			if a.sourceGone(h.Provision) {
+				return nil
+			}
+			return provisionedRefusal(p, h.Cluster, h.Provision)
 		}
 		return lockRefusal(h, nil, "", nil)
 	}))
@@ -1273,6 +1379,7 @@ func (a *API) remove(w http.ResponseWriter, r *http.Request) {
 	default:
 		row.store(before, nil, "")
 		a.libraryLinkRows(r, p, current.Doc.Metadata.ID, current.Doc.Metadata.Scope.Cluster, linkMap(&current.Doc), nil)
+		a.variableLinkRows(r, p, current.Doc.Metadata.ID, current.Doc.Metadata.Scope.Cluster, variableLinkMap(&current.Doc), nil)
 		a.purgeTrash(r, p, a.trashDays())
 		w.WriteHeader(http.StatusNoContent)
 	}
@@ -1287,7 +1394,7 @@ func (a *API) restore(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 	row := a.begin(r, p, ActionRestore)
 	current, ok := a.writeOne(w, r, p, row)
-	if !ok {
+	if !ok || refuseProvisioned(w, p, row, current) {
 		return
 	}
 	raw := chi.URLParam(r, "version")

@@ -96,6 +96,11 @@ export function variableUses(name: string, parts: DocParts, self?: { row: number
   })
   for (const v of variables) {
     if (v.name === name && !self) continue
+    // a linked variable's definition is the library variable's: a save sends the link only, so it is not rewritten here
+    if (v.libraryVariable) {
+      if ([v.query?.expr, v.regex, v.allValue].some((text) => reads(text, name))) out.push({ id: `v:${v.name}:library`, key: 'variable.library', params: { name: v.name }, mode: 'library', rewrite: () => {} })
+      continue
+    }
     for (const field of ['expr', 'regex', 'allValue'] as const) {
       const text = field === 'expr' ? v.query?.expr : v[field]
       if (reads(text, name)) out.push({ id: `v:${v.name}:${field}`, key: `variable.${field}`, params: { name: v.name }, mode: 'tick', rewrite: (d, f, t) => setVariableText(d.variables.find((x) => x.name === v.name), field, f, t) })

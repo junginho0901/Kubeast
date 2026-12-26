@@ -8,6 +8,9 @@ import { ALL, interpolate, interpolateLogQL, interpolateLogsQL, interpolatePromQ
 import { screenInterval } from './interval'
 import { formatDay, isDay, todayIn, validZone } from './dateVariable'
 import type { Variable, VariableOption } from './model'
+import { MAX_CLUSTERS_PER_PANEL, savedClusters } from './multiCluster'
+// (not from panelState, which imports this file)
+import { retryAfterMs } from '@/services/queryDefaults'
 
 export interface VariableQueryRequest {
   fn: string
@@ -48,8 +51,13 @@ export interface ResolvedVariable {
   // a query variable whose options the store cut (cutAt: the number of options All stands for, the static options included)
   truncated?: boolean
   cutAt?: number
+  // a label_values (or other) list asked of several clusters: those that did not answer, and why
+  partial?: { cluster: string; error: string }[]
   // a cut label_values or metrics list can be searched in the store as the person types: what the search needs (the variable's selector with the variables before it written in, its regex and sort)
   search?: { fn: 'label_values' | 'metrics'; expr: string; label?: string; cluster: string; source?: string; regex?: string; sort: number; extras: QueryOptionExtras }
+  // the library variable this one is, and one the viewer may not read or that is gone: nothing is asked for it
+  library?: { name: string; uses: number }
+  missing?: boolean
   // a kind not run yet (switch, adhoc), kept at its saved value
   notRun?: boolean
   // an ad hoc variable's filters (base filters first)
@@ -76,6 +84,8 @@ export interface VariableContext {
   scopeCluster: string
   // the console's selected cluster: the default of a cluster variable on a * dashboard
   selectedCluster: string
+  // the most clusters a panel is asked of (chart multicluster.maxClustersPerPanel); unset is MAX_CLUSTERS_PER_PANEL
+  maxClusters?: number
   // values in the address (var-<name>), one per entry
   selections: Record<string, string[]>
   builtIns?: Record<string, string>
@@ -215,17 +225,32 @@ export function pickValue(options: VariableOption[], multi: boolean, includeAll:
 
 const INTERVAL_AUTO = /^\$__auto_interval_\w+$|^auto$/
 
+// no answer, or a gateway's word for none; a refusal, a limit and a full server answered
+function unanswered(error: unknown): boolean {
+  const status = (error as { response?: { status?: number } } | null | undefined)?.response?.status
+  return status === undefined || status === 502 || status === 504 || (status === 503 && retryAfterMs(error) === null)
+}
+
 /**
  * Every variable at its value, in order. fetch answers a query variable's options; a failure keeps that variable at
  * its saved value and goes on, so one store that does not answer does not stop the dashboard.
  */
 export async function resolveVariables(variables: Variable[], ctx: VariableContext, fetch: VariableFetcher): Promise<ResolvedVariable[]> {
   const out: ResolvedVariable[] = []
+  // of several clusters, one that did not answer is not asked again by the later variables: its timeout is waited out once
+  const silent = new Map<string, unknown>()
   for (const v of variables) {
     const scope: Scope = { variables: toScope(out, true), fromMs: ctx.fromMs, toMs: ctx.toMs, interval: '', intervalMs: 0, builtIns: ctx.builtIns }
     const base: ResolvedVariable = {
       name: v.name, label: v.label || v.name, kind: v.kind, hide: v.hide ?? 0, multi: !!v.multi, includeAll: !!v.includeAll,
       allValue: v.allValue || undefined, options: [], value: [], text: [], ...(v.source ? { source: v.source } : {}),
+      ...(v.libraryVariable && !v.libraryVariable.missing ? { library: { name: v.libraryVariable.name ?? v.name, uses: v.libraryVariable.uses ?? 0 } } : {}),
+    }
+    // a library variable that was not filled in has no definition, so its kind says nothing: it has no value, and the
+    // error keeps a panel that names it from being asked with an empty one
+    if (v.libraryVariable?.missing) {
+      out.push({ ...base, error: 'the library variable cannot be read', missing: true })
+      continue
     }
     const saved = savedCurrent(v.current)
     const selection = ctx.selections[v.name]
@@ -258,9 +283,12 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
         const scoped = ctx.scopeCluster && ctx.scopeCluster !== '*'
         const clusters = scoped ? ctx.clusters.filter((c) => c.id === ctx.scopeCluster) : ctx.clusters
         const options = (scoped && clusters.length === 0 ? [{ id: ctx.scopeCluster, name: ctx.scopeCluster }] : clusters).map((c) => ({ text: c.name, value: c.id }))
-        const fallback = options.find((o) => o.value === ctx.selectedCluster)
-        const picked = pickValue(options, false, false, selection, fallback ? { value: [fallback.value], text: [fallback.text] } : null)
-        out.push({ ...base, multi: false, includeAll: false, options, ...picked })
+        const multi = !scoped && !!v.multi
+        // several values open on the saved default's clusters that exist, else on the one selected (never the first)
+        const saved = multi ? options.filter((o) => savedClusters(v).includes(o.value)) : []
+        const fallback = saved.length > 0 ? saved : options.filter((o) => o.value === ctx.selectedCluster)
+        const picked = pickValue(options, multi, false, selection, fallback.length > 0 ? { value: fallback.map((o) => o.value), text: fallback.map((o) => o.text) } : null)
+        out.push({ ...base, multi, includeAll: false, options, ...picked })
         continue
       }
       case 'custom':
@@ -312,15 +340,34 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           continue
         }
         const cluster = clusterOf(out, ctx)
+        const ask = (of: string) => fetch({
+          fn: q.fn, expr: written.text, label: q.label, store: v.store ?? 'prometheus', ...(v.source ? { source: v.source } : {}), cluster: of, fromMs: ctx.fromMs, toMs: ctx.toMs,
+        })
         try {
-          const read = await fetch({
-            fn: q.fn, expr: written.text, label: q.label, store: v.store ?? 'prometheus', ...(v.source ? { source: v.source } : {}), cluster, fromMs: ctx.fromMs, toMs: ctx.toMs,
-          })
-          const texts = Array.isArray(read) ? read : read.values
-          const cut = !Array.isArray(read) && read.truncated === true
+          // over several clusters the options are their union; one that does not answer is said beside the variable
+          const { ids } = clustersOf(out, ctx)
+          let texts: string[]
+          let cut: boolean
+          let partial: { cluster: string; error: string }[] = []
+          if (ids.length > 1) {
+            const answers = await Promise.allSettled(ids.map((id) => (silent.has(id) ? Promise.reject(silent.get(id)) : ask(id))))
+            const lost = answers.flatMap((a, i) => (a.status === 'rejected' && unanswered(a.reason) ? [{ id: ids[i], reason: a.reason }] : []))
+            // every cluster failing alike says nothing about one of them (a query the store cannot run)
+            if (lost.length < ids.length) for (const l of lost) silent.set(l.id, l.reason)
+            const read = answers.flatMap((a) => (a.status === 'fulfilled' ? [a.value] : []))
+            const failed = answers.flatMap((a, i) => (a.status === 'rejected' ? [{ cluster: ids[i], error: errorText(a.reason), reason: a.reason }] : []))
+            if (read.length === 0) throw failed[0].reason
+            texts = read.flatMap((r) => (Array.isArray(r) ? r : r.values))
+            cut = read.some((r) => !Array.isArray(r) && r.truncated === true)
+            partial = failed.map((f) => ({ cluster: f.cluster, error: f.error }))
+          } else {
+            const read = await ask(cluster)
+            texts = Array.isArray(read) ? read : read.values
+            cut = !Array.isArray(read) && read.truncated === true
+          }
           const options = queryOptions(texts, v.regex, v.sort ?? 0, queryOptionExtras(v.ext))
           const withAll = v.includeAll ? [{ text: 'All', value: ALL }, ...options] : options
-          out.push({ ...base, options: withAll, ...pickValue(withAll, !!v.multi, !!v.includeAll, selection, saved, ext.allowCustom === true || cut), ...(cut ? { truncated: true, cutAt: options.length, allowCustom: true } : {}), ...(cut && (q.fn === 'label_values' || q.fn === 'metrics') && (v.store ?? 'prometheus') === 'prometheus' ? { search: { fn: q.fn, expr: written.text, label: q.label, cluster, ...(v.source ? { source: v.source } : {}), regex: v.regex, sort: v.sort ?? 0, extras: queryOptionExtras(v.ext) } } : {}) })
+          out.push({ ...base, options: withAll, ...pickValue(withAll, !!v.multi, !!v.includeAll, selection, saved, ext.allowCustom === true || cut || partial.length > 0), ...(partial.length > 0 ? { partial } : {}), ...(cut ? { truncated: true, cutAt: options.length, allowCustom: true } : {}), ...(cut && ids.length < 2 && (q.fn === 'label_values' || q.fn === 'metrics') && (v.store ?? 'prometheus') === 'prometheus' ? { search: { fn: q.fn, expr: written.text, label: q.label, cluster, ...(v.source ? { source: v.source } : {}), regex: v.regex, sort: v.sort ?? 0, extras: queryOptionExtras(v.ext) } } : {}) })
         } catch (err) {
           out.push({ ...base, ...unreadOptions(), error: errorText(err) })
         }
@@ -364,6 +411,18 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
 export function clusterOf(variables: ResolvedVariable[], ctx: Pick<VariableContext, 'scopeCluster' | 'selectedCluster'>): string {
   if (ctx.scopeCluster && ctx.scopeCluster !== '*') return ctx.scopeCluster
   return variables.find((v) => v.kind === 'cluster')?.value[0] || ctx.selectedCluster
+}
+
+/**
+ * The clusters a dashboard's panels are asked of: clusterOf's one, or a `*` dashboard's cluster variable's several, at
+ * most maxClusters of them (the address and a saved default do not go through the picker's limit); chosen = how many
+ * the variable holds.
+ */
+export function clustersOf(variables: ResolvedVariable[], ctx: Pick<VariableContext, 'scopeCluster' | 'selectedCluster' | 'maxClusters'>): { ids: string[]; chosen: number } {
+  const scoped = ctx.scopeCluster && ctx.scopeCluster !== '*'
+  const values = scoped ? [] : [...new Set(variables.find((v) => v.kind === 'cluster')?.value.filter(Boolean) ?? [])]
+  if (values.length < 2) return { ids: [clusterOf(variables, ctx)], chosen: 1 }
+  return { ids: values.slice(0, ctx.maxClusters ?? MAX_CLUSTERS_PER_PANEL), chosen: values.length }
 }
 
 /**

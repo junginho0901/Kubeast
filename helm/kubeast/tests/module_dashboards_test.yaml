@@ -596,3 +596,218 @@ tests:
       - failedTemplate:
           errorPattern: modules.dashboards.replicas must be a whole number, 1 or more
         template: modules/dashboards.yaml
+
+  - it: without provisioning mounts no file and says nothing of it, also on values that do not have the block
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: null
+    asserts:
+      - notExists:
+          path: spec.template.spec.containers[0].volumeMounts
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - notExists:
+          path: spec.template.spec.volumes
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_PROVISIONING_RECONCILE_MINUTES, value: "60"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: data.MODULES_ON
+          value: dashboards
+        template: configmap.yaml
+
+  - it: with provisioning mounts each ConfigMap on its own, optional, beside the CAs
+    set:
+      modules.dashboards.enabled: true
+      postgresql.sslRootCert.secretName: db-ca-secret
+      customCAs: [{configMap: company-ca}]
+      modules.dashboards.provisioning:
+        enabled: true
+        reconcileMinutes: 0
+        sources:
+          - {name: platform, configMaps: [first.boards, second]}
+          - {name: sre, configMaps: [second], visibility: team, teams: [3, 4]}
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: DASHBOARD_PROVISIONING_SOURCES
+            value: '[{"configMaps":["first.boards","second"],"name":"platform","visibility":"shared"},{"configMaps":["second"],"name":"sre","teams":[3,4],"visibility":"team"}]'
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: DASHBOARD_PROVISIONING_RECONCILE_MINUTES, value: "0"}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[2]
+          value: {name: prov-0-0, mountPath: /provisioning/platform/first.boards, readOnly: true}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[3]
+          value: {name: prov-0-1, mountPath: /provisioning/platform/second, readOnly: true}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.containers[0].volumeMounts[4]
+          value: {name: prov-1-0, mountPath: /provisioning/sre/second, readOnly: true}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.volumes[0].name
+          value: db-ca
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.volumes[1].name
+          value: custom-ca
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.volumes[2]
+          value: {name: prov-0-0, configMap: {name: first.boards, optional: true}}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.volumes[3]
+          value: {name: prov-0-1, configMap: {name: second, optional: true}}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: spec.template.spec.volumes[4]
+          value: {name: prov-1-0, configMap: {name: second, optional: true}}
+        template: modules/dashboards.yaml
+        documentIndex: 0
+      - equal:
+          path: data.MODULES_ON
+          value: dashboards,dashboards-provisioning
+        template: configmap.yaml
+
+  - it: refuses a reconcileMinutes between 1 and 9
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, reconcileMinutes: 5, sources: [{name: a, configMaps: [a]}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.provisioning.reconcileMinutes must be 0 or a whole number of at least 10
+        template: modules/dashboards.yaml
+
+  - it: refuses provisioning without a source
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning.enabled: true
+    asserts:
+      - failedTemplate:
+          errorPattern: modules.dashboards.provisioning.sources must be a list of 1 to 10 sources
+        template: modules/dashboards.yaml
+
+  - it: refuses a source name that is no folder of its own
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: ../a, configMaps: [a]}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: must be a name of its own
+        template: modules/dashboards.yaml
+
+  - it: refuses two sources of one name
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [a]}, {name: a, configMaps: [b]}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: must be a name of its own
+        template: modules/dashboards.yaml
+
+  - it: refuses a source without a ConfigMap
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: names no ConfigMap
+        template: modules/dashboards.yaml
+
+  - it: refuses a ConfigMap name that is a path
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [../a]}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: is not a ConfigMap name, or is named twice
+        template: modules/dashboards.yaml
+
+  - it: refuses more than 20 ConfigMaps over the sources
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning:
+        enabled: true
+        sources:
+          - {name: a, configMaps: [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11]}
+          - {name: b, configMaps: [c1, c2, c3, c4, c5, c6, c7, c8, c9, c10]}
+    asserts:
+      - failedTemplate:
+          errorPattern: at most 20 ConfigMaps in all
+        template: modules/dashboards.yaml
+
+  - it: refuses a team source without teams
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [a], visibility: team}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: visibility team needs 1 to 20 team ids
+        template: modules/dashboards.yaml
+
+  - it: refuses teams on a shared source
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [a], teams: [1]}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: teams go with visibility team
+        template: modules/dashboards.yaml
+
+  - it: refuses a setting of a source it does not know, as a misspelt visibility would show the source to everyone
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [a], visibilty: team}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: '"a" has no setting "visibilty"'
+        template: modules/dashboards.yaml
+
+  - it: refuses team for teams
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [a], team: [3]}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: '"a" has no setting "team"'
+        template: modules/dashboards.yaml
+
+  - it: names a ConfigMap of digits as a text
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: ["123"]}]}
+    asserts:
+      - equal:
+          path: spec.template.spec.volumes[0].configMap.name
+          value: "123"
+        template: modules/dashboards.yaml
+        documentIndex: 0
+
+  - it: refuses a private source
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.provisioning: {enabled: true, sources: [{name: a, configMaps: [a], visibility: private}]}
+    asserts:
+      - failedTemplate:
+          errorPattern: visibility is shared or team
+        template: modules/dashboards.yaml

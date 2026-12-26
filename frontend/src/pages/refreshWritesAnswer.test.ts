@@ -13,6 +13,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   'pages/alerts/AlertInbox.tsx': { count: 2, why: 'the answers of the mutations save and investigate, which ran' },
   'pages/custom-resources/CustomResourceInstances.tsx': { count: 1, why: 'rows copied from the query of the kind just read; nothing is written when it holds no data' },
   'pages/ai-chat/hooks/useSessionMutations.ts': { count: 1, why: 'puts back the list a failed mutation had optimistically changed' },
+  'modules/dashboards/ProvisioningTab.tsx': { count: 1, why: 'the answer of the mutation that reads the files again, which ran; a refused one writes nothing' },
   'components/AnswerFeedback.tsx': { count: 1, why: 'the notes of the answer just saved by the mutation, which ran' },
   'components/resource-detail/useDrawerFollowsObject.ts': { count: 2, why: 'a watch frame of the object applied to the answer held; no read is swallowed' },
   'services/useHelmWatchList.ts': { count: 2, why: 'watch frames applied to the list held; the list read itself stays the query\'s' },

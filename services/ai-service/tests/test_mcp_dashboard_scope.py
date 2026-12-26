@@ -86,14 +86,26 @@ async def test_a_library_panel_of_a_cluster_not_readable_has_no_name_and_no_quer
     assert "C2 rate" in json.dumps(answer)
 
 
+async def test_a_search_with_only_unreadable_library_variables_is_the_answer_without_any(modules_on, gateway):
+    async def search(extra):
+        gateway.answers[("GET", "/api/v1/dashboards/")] = (200, {"items": [], "total": 0, "library_panels": [], **extra})
+        text, _ = await module_ai_tools.call(module_ai_tools.get("dashboards_search"), {}, authorization=AUTH,
+                                             cluster="c1", readable=lambda c: c == "c1")
+        return text.encode()
+
+    assert await search({"library_variables": [{"id": "x1", "cluster": "c2"}]}) == await search({})
+
+
 async def test_a_search_leaves_out_what_is_not_readable(modules_on, gateway):
     gateway.answers[("GET", "/api/v1/dashboards/")] = (200, {
         "items": [{"id": "a", "scope": {"cluster": "c1"}}, {"id": "b", "scope": {"cluster": "c2"}}, {"id": "c", "scope": {"cluster": "*"}}],
         "total": 3, "more": False,
         "saved_views": [{"id": "v1", "cluster": "c2"}, {"id": "v2", "cluster": "c1"}],
-        "library_panels": [{"id": "l1", "cluster": "c2"}, {"id": "l2"}]})
+        "library_panels": [{"id": "l1", "cluster": "c2"}, {"id": "l2"}],
+        "library_variables": [{"id": "x1", "cluster": "c2"}, {"id": "x2", "cluster": "*"}]})
     text, _ = await module_ai_tools.call(module_ai_tools.get("dashboards_search"), {}, authorization=AUTH, cluster="c1",
                                          readable=lambda c: c == "c1")
     answer = json.loads(text)
     assert [r["id"] for r in answer["items"]] == ["a", "c"] and answer["total"] == 2
     assert [r["id"] for r in answer["saved_views"]] == ["v2"] and [r["id"] for r in answer["library_panels"]] == ["l2"]
+    assert [r["id"] for r in answer["library_variables"]] == ["x2"]

@@ -34,6 +34,8 @@ interface Props {
   required?: boolean
   // the store cut the options at this many: the screen says so, and a value that is not listed may be typed
   cutAt?: number
+  // the most values a multi-value pick takes (a cluster variable): one more is not ticked, and the list says the limit
+  max?: number
   // a cut list that can be looked through in the store: asked after a pause in typing (two letters or more), one read at a time
   // (key: what the answers depend on — cluster, query, label, range; another key forgets what was remembered)
   search?: { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> }
@@ -45,7 +47,7 @@ interface Props {
 // which opens the options as radio buttons, or checkboxes for a multi-value variable, so the keyboard moves through
 // them as it does through any form (arrows within a radio group, Space to tick). Escape or a press outside closes it
 // and gives the focus back to the button; a long list gets a filter.
-export default function ChoicePicker({ label, hideLabel, options, value, multi, onChange, testId, disabled, allowCustom, required, cutAt, search, labels }: Props) {
+export default function ChoicePicker({ label, hideLabel, options, value, multi, onChange, testId, disabled, allowCustom, required, cutAt, max, search, labels }: Props) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [filter, setFilter] = useState('')
@@ -199,7 +201,9 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
       byPointer.current = false
       return
     }
-    const next = tick(draftRef.current ?? value, v, on)
+    const before = draftRef.current ?? value
+    if (on && max !== undefined && before.length >= max && !before.includes(v)) return
+    const next = tick(before, v, on)
     draftRef.current = next
     setDraft(next)
   }
@@ -261,9 +265,10 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
             />
           )}
           {cutAt !== undefined && <p className="px-2 pb-1 text-xs text-fg-warning-contrast" data-testid="choice-cut">{t('dashboards.variables.cutShown', { count: cutAt })}</p>}
+          {multi && max !== undefined && held.length >= max && <p className="px-2 pb-1 text-xs text-fg-warning-contrast" role="status" data-testid="choice-max">{t('dashboards.variables.pickMax', { count: max })}</p>}
           {multi && ticks.length > 0 && (
             <div className="flex gap-2 px-1 pb-1">
-              <ActionButton size="xsmall" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, true); draftRef.current = next; setDraft(next) }} data-testid="choice-select-all">{t('dashboards.variables.selectAll')}</ActionButton>
+              <ActionButton size="xsmall" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, true).slice(0, max); draftRef.current = next; setDraft(next) }} data-testid="choice-select-all">{t('dashboards.variables.selectAll')}</ActionButton>
               <ActionButton size="xsmall" onClick={() => { const next = tickMany(draftRef.current ?? value, ticks, false); draftRef.current = next; setDraft(next) }} data-testid="choice-select-none">{t('dashboards.variables.selectNone')}</ActionButton>
             </div>
           )}

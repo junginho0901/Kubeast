@@ -13,7 +13,7 @@ export const COPY_TARGETS_MAX = 200
 export function copyTargets(items: readonly DashboardSummary[], me: Grants | undefined, fromId: string): DashboardSummary[] {
   if (!me) return []
   return items
-    .filter((d) => d.id !== fromId && changesOn(me, d.scope.cluster))
+    .filter((d) => d.id !== fromId && !d.provisioned && changesOn(me, d.scope.cluster))
     .sort((a, b) => a.title.localeCompare(b.title))
     .slice(0, COPY_TARGETS_MAX)
 }

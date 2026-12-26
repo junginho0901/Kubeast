@@ -17,7 +17,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | 입력 | 규칙 | 코드 |
 | --- | --- | --- |
 | 본문, auth-service | `MAX_REQUEST_BODY_BYTES`로 정한 1 MiB까지 받습니다. 읽은 본문이 한도를 넘으면 상한을 담은 413을 반환한 뒤 연결을 닫습니다 | `services/pkg/limits/body.go:27-42`, `services/auth-service-go/cmd/server/main.go:389`, `services/auth-service-go/internal/config/config.go:459` |
-| 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:573`, `services/k8s-service-go/internal/config/config.go:379` |
+| 본문, k8s-service | 4 MiB까지(`MAX_REQUEST_BODY_BYTES`), 같은 방식 | `services/k8s-service-go/cmd/server/main.go:573`, `services/k8s-service-go/internal/config/config.go:381` |
 | 본문, session-service | 1 MiB까지, 같은 방식 | `services/session-service-go/cmd/server/main.go:141`, `services/pkg/limits/body.go:19` |
 | 본문, ai-service | 1 MiB(`MAX_REQUEST_BODY_BYTES`)를 넘으면 413을 반환합니다. `ai.attachments.enabled`를 켜면 두 채팅 경로(`/api/v1/ai/sessions/{id}/chat`, `/api/v1/ai/sessions/{id}/floating-chat`)는 대신 `ai.attachments.maxRequestMB`(기본 25 MiB)까지 받습니다. `Content-Length`가 한도를 넘으면 즉시 거절하고, 길이가 없으면 본문을 읽다가 한도를 넘는 시점에 거절합니다 | `services/ai-service/main.py:167-174`, `services/ai-service/app/request_body_limit.py:17-63`, `services/ai-service/app/config.py:58`, `services/ai-service/app/services/ai/attachments.py:25` |
 | 게이트웨이를 지나는 본문 | k8s-service 위치는 4 MiB, ai-service · auth-service · session-service 위치는 1 MiB까지(`client_max_body_size`). 대시보드 모듈을 켜면 `/api/v1/dashboards`도 1 MiB까지입니다. `ai.attachments.enabled`를 켜면 두 채팅 경로는 `ai.attachments.maxRequestMB`(기본 25 MiB)까지 받습니다. 넘는 본문은 JSON 413 | `helm/kubeast/files/nginx.conf:104-105`, `:148-157`, `:158-159`, `helm/kubeast/templates/_helpers.tpl:985-1014`, `helm/kubeast/files/modules/dashboards.yaml:13` |
@@ -64,7 +64,7 @@ Kubeast가 허용하는 입력과 검사 코드의 위치를 아래 표에서 �
 | --- | --- | --- |
 | `display_name` | 있어야 하고 100 글자까지이며 글자나 숫자가 하나는 있어야 합니다. 클러스터 ID를 여기서 만듭니다(소문자로, 다른 글자가 이어진 곳은 `-` 하나로) | `services/auth-service-go/internal/handler/clusters.go:165-175`, `services/pkg/cluster/postgres.go:1149-1165` |
 | `mode` | `external` 또는 `self` | `services/auth-service-go/internal/handler/clusters.go:212-256` |
-| `kubeconfig` | client-go가 읽을 수 있는 YAML에 `clusters`와 `users`가 있어야 합니다. 등록 시점, 연결 시험, k8s-service에서 불러오는 시점에 표 아래 항목을 검사해 거절합니다. | `services/auth-service-go/internal/handler/clusters.go:218`, `:885-897`, `cluster_probe.go:24-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:380`, `:609`, `internal/k8s/probe.go:28`, `helm/kubeast/values.yaml:2752` |
+| `kubeconfig` | client-go가 읽을 수 있는 YAML에 `clusters`와 `users`가 있어야 합니다. 등록 시점, 연결 시험, k8s-service에서 불러오는 시점에 표 아래 항목을 검사해 거절합니다. | `services/auth-service-go/internal/handler/clusters.go:218`, `:885-897`, `cluster_probe.go:24-27`, `services/pkg/cluster/exec.go:34-80`, `services/k8s-service-go/internal/k8s/client.go:380`, `:609`, `internal/k8s/probe.go:28`, `helm/kubeast/values.yaml:2771` |
 | `api_server_url` | 비어 있거나, 호스트가 있는 `http` · `https` URL, 또는 `host:port`. 사용자 이름이나 비밀번호가 들어 있으면 안 됩니다 | `services/auth-service-go/internal/handler/clusters.go:127-143`, `:181`, `:361` |
 | `prometheus_url`, `log_search_url` | 절대 `http` · `https` URL. 사용자 이름 · 비밀번호(`prometheus_auth`, `log_search_auth`에 넣음), 쿼리 문자열, 프래그먼트가 없어야 합니다. 클라우드 메타데이터 · 링크 로컬 주소는 절대 안 됩니다. `features.clusterStoreAllowedHosts`가 있으면 거기 적힌 호스트만, 비어 있으면 `localhost`와 서비스 자신의 머신은 안 됩니다. 이름이 가리키는 주소는 k8s-service가 연결할 때 다시 검사합니다 | `services/auth-service-go/internal/handler/clusters_prometheus.go:124-147`, `clusters.go:471`, `:492`, `services/pkg/storeurl/storeurl.go:209-241`, `:248` |
 | `prometheus_service` | 비워 두거나 `namespace/service:port`를 지정합니다. 뒤에 API 경로를 붙일 수도 있습니다(`monitoring/vmselect-main:8481/select/0/prometheus`). 두 이름은 소문자 · 숫자 · `-`이고 양 끝은 글자나 숫자이며 63 글자까지, 포트는 1~65535, 경로는 `/` 사이에 글자 · 숫자 · `. _ ~ -`로 200 글자까지이고 `.`이나 `..` 마디는 안 됩니다. 이 Service는 클러스터의 API 서버를 거쳐 읽고, `prometheus_url`도 지정하면 URL이 우선합니다 | `services/auth-service-go/internal/handler/clusters.go:485-490`, `services/pkg/cluster/prometheus_service.go:10`, `:17-19`, `:49-64` |
@@ -198,12 +198,12 @@ kubectl 명령 줄에 들어가는 값은 쿠버네티스가 정한 형식으로
 | --- | --- | --- |
 | 요청 본문, 가져오기 포함 (`MaxImportBytes`) | 1,048,576바이트(1 MiB)까지, 경로에서 한 번, 가져오기와 미리보기 경로에서 다시 검사합니다. 더 큰 본문은 413입니다(답은 한도를 알려 주고, 가져오기의 감사 행에 `limit_bytes`가 남습니다) | `services/dashboards-service-go/internal/api/transfer.go:24`, `services/pkg/limits/body.go:19` |
 | 사람이나 AI가 쓰는 대시보드 (`MaxSpecBytes`) | JSON으로 1,046,528바이트(1 MiB에서 2 KiB를 뺀 값)까지, 만들기·바꾸기와 JSON Patch가 만든 문서에 적용합니다. 더 크면 413입니다 | `services/dashboards-service-go/internal/model/size.go:22` |
-| 저장된 대시보드 (`MaxStoredBytes`) | 가져오기와 미리보기는 가져온 원본과 풀어 쓴 라이브러리 패널을 합친 대시보드를, 저장 뒤 보낼 꼴(id·version과 가져오기가 붙일 수 있는 가장 긴 이름 포함)로 쟀을 때 1,046,528바이트(`MaxSpecBytes`)를 넘으면 413입니다. 그런 대시보드는 다시 저장할 수 없기 때문입니다. 복원이 다시 저장하는 것은 JSON으로 4,194,304바이트(4 MiB)까지이고, 더 크면 413입니다 | `services/dashboards-service-go/internal/model/size.go:16`, `services/dashboards-service-go/internal/api/transfer.go:338` |
+| 저장된 대시보드 (`MaxStoredBytes`) | 가져오기와 미리보기는 가져온 원본과 풀어 쓴 라이브러리 패널을 합친 대시보드를, 저장 뒤 보낼 꼴(id·version과 가져오기가 붙일 수 있는 가장 긴 이름 포함)로 쟀을 때 1,046,528바이트(`MaxSpecBytes`)를 넘으면 413입니다. 그런 대시보드는 다시 저장할 수 없기 때문입니다. 복원이 다시 저장하는 것은 JSON으로 4,194,304바이트(4 MiB)까지이고, 더 크면 413입니다 | `services/dashboards-service-go/internal/model/size.go:16`, `services/dashboards-service-go/internal/api/transfer.go:348` |
 | JSON Patch (`MaxOperations`) | 연산 100개까지 | `services/dashboards-service-go/internal/jsonpatch/jsonpatch.go:20` |
-| 제목 (`maxTitle`) | 100자까지 | `services/dashboards-service-go/internal/api/api.go:68` |
-| 폴더 (`maxFolder`) | 100자까지 | `services/dashboards-service-go/internal/api/api.go:69` |
-| 버전 메모 (`maxMessage`) | 255자까지 | `services/dashboards-service-go/internal/api/api.go:70` |
-| 문서의 중첩 깊이 (`MaxJSONDepth`) | 객체와 배열이 서로 안에 든 단계가 64단계까지이고, 문서 자신의 객체가 첫 단계입니다. 패널의 options, `ext`, 변수의 `current`, 원본 문서처럼 들어온 그대로 두는 값도 포함합니다. 더 깊으면 `document`에서 400입니다 | `services/dashboards-service-go/internal/model/validate.go:233` |
+| 제목 (`maxTitle`) | 100자까지 | `services/dashboards-service-go/internal/api/api.go:69` |
+| 폴더 (`maxFolder`) | 100자까지 | `services/dashboards-service-go/internal/api/api.go:70` |
+| 버전 메모 (`maxMessage`) | 255자까지 | `services/dashboards-service-go/internal/api/api.go:71` |
+| 문서의 중첩 깊이 (`MaxJSONDepth`) | 객체와 배열이 서로 안에 든 단계가 64단계까지이고, 문서 자신의 객체가 첫 단계입니다. 패널의 options, `ext`, 변수의 `current`, 원본 문서처럼 들어온 그대로 두는 값도 포함합니다. 더 깊으면 `document`에서 400입니다 | `services/dashboards-service-go/internal/model/validate.go:246` |
 | U+0000이 든 글, http·https·경로가 아닌 링크 | 그 글의 경로에서 400 | `services/dashboards-service-go/internal/model/validate.go` |
 
 이 절의 숫자와 상수가 다르면 `TestInputRulesPageHoldsTheDashboardsLimits`(dashboards-service)가 실패합니다.

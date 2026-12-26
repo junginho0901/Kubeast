@@ -205,7 +205,8 @@ const STORE_OF_KIND: Record<string, string> = { logs: 'loki', logMetric: 'loki',
 
 /** The queries a panel tells the floating chat: its reference, data source and expression, as the screen lists them. */
 export function queriesShown(queries: ReadonlyArray<{ ref: string; source: string; expr?: string }>): Pick<PanelShown, 'queries' | 'queries_more'> {
-  const list = queries.filter((q) => q.expr?.trim())
+  // a query asked of several clusters is told once
+  const list = [...new Map(queries.filter((q) => q.expr?.trim()).map((q) => [`${q.ref}\n${q.source}\n${q.expr}`, q])).values()]
   if (list.length === 0) return {}
   const told = list.slice(0, QUERIES_TOLD).map((q): QueryShown => {
     const expr = (q.expr ?? '').trim()
@@ -243,7 +244,9 @@ export function panelShown(read: PanelRead, title: string, kind: string, request
   }
   const stale = staleDrawing(read)
   if (stale) shown.refresh_failed = refreshFailedShown(stale)
-  const r = read.result
+  // a cluster's values of an earlier read are drawn, not told as read now
+  const old = read.staleClusters ?? []
+  const r = read.result && old.length > 0 ? { ...read.result, frames: read.result.frames.filter((f) => !old.includes(f.of?.id ?? '')) } : read.result
   if (state === 'out_of_scope' && r?.outOfScope) shown.out_of_scope = r.outOfScope
   if (state === 'shown' && r) {
     if (r.logs.length > 0) shown.log_lines = r.logs.length

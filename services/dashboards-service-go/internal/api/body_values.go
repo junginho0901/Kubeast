@@ -4,7 +4,8 @@ package api
 // into hundreds of MB. So a request that may hold much (holdsMuch) takes one of maxHeavyAtOnce places before anything of
 // it is read, a write's body has its values counted before anything decodes them, and the values decoded at one time, of
 // bodies and of stored dashboards, are bounded over all requests. The turns are taken in one order, the place, the
-// body's values, the stored dashboard's, so no two requests wait for each other.
+// body's values, the stored dashboard's, so no two requests wait for each other. A scan of the dashboard files takes the
+// body's values too, for one file at a time (fileTurn).
 
 import (
 	"bytes"
@@ -14,11 +15,13 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"golang.org/x/sync/semaphore"
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/provision"
 	"github.com/junginho0901/kubeast/services/pkg/limits"
 )
 
@@ -37,6 +40,42 @@ const (
 // valuesWait is how long a request waits for all its turns together: under the 10 s the console's requests wait, so
 // the person reads that the service is busy.
 var valuesWait = 5 * time.Second
+
+// A file's turn is waited for longer than a request's, since no one reads the answer. While a scan holds it the database
+// is given less time than a request waits for a turn, so a database that hangs under a scan turns no person away; the
+// scan's own CPU time is not counted, or a slow pod would leave the same file undone at every scan.
+var (
+	fileWait = 30 * time.Second
+	fileHold = 3 * time.Second
+)
+
+// fileTurn waits for the turn of a dashboard file of values values. release may be called more than once.
+func fileTurn(ctx context.Context, values int) (release func(), err error) {
+	weight := int64(max(values, 1))
+	wait, stop := context.WithTimeout(ctx, fileWait)
+	defer stop()
+	if err := valueTurns.Acquire(wait, weight); err != nil {
+		if ctx.Err() == nil {
+			// not a late file: its folder and name are not known yet, so no file after it may be applied
+			return nil, fmt.Errorf("no turn for the values of a file within %v", fileWait)
+		}
+		return nil, err
+	}
+	return sync.OnceFunc(func() { valueTurns.Release(weight) }), nil
+}
+
+// fileDB runs one call of a file's scan on the database in what is left of the file's time (left).
+func fileDB(ctx context.Context, left *time.Duration, call func(context.Context) error) error {
+	bounded, cancel := context.WithTimeout(ctx, *left)
+	defer cancel()
+	start := time.Now()
+	err := call(bounded)
+	*left -= time.Since(start)
+	if err != nil && ctx.Err() == nil && bounded.Err() != nil {
+		return fmt.Errorf("%w: %w", provision.ErrLate, err)
+	}
+	return err
+}
 
 var (
 	heavyPlaces = semaphore.NewWeighted(maxHeavyAtOnce)

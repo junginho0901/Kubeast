@@ -18,7 +18,7 @@ import { stringToJsRegex, testRe } from './pattern'
 import { PLACE_TRANSFORMS, runPlaceTransform } from './geo'
 import type { NotRunWhy, Outside } from './locate'
 import { answeredAt, loadPlaces, tableOf, type PlaceKind } from './places'
-import { fieldName, framesToTableFormat, framesToTables, rowCount, tablesToFrames, takeRows, ROW_LIMIT, type Table } from './types'
+import { fieldName, framesToTableFormat, framesToTables, rowCount, tablesToFrames, takeRows, ROW_LIMIT, type Table, type Field } from './types'
 
 const OPS: Record<string, Op> = {
   reduce, calculateField, organize, filterFieldsByName, filterByRefId, filterByValue, limit, sortBy, joinByField,
@@ -97,8 +97,31 @@ function refIdsOf(t: Transform): RegExp | null | 'bad' {
   return stringToJsRegex(pattern) ?? 'bad'
 }
 
+// the steps that read across the series of a table set: on series of several clusters they run on each cluster's alone
+const PER_CLUSTER = new Set(['calculateField', 'configFromData'])
+
+function perCluster(op: Op, tables: Table[], options: Record<string, unknown>): Table[] {
+  // by field: a join on time puts the columns of several clusters in one table
+  const clusters = new Map(tables.flatMap((t) => t.fields.flatMap((f) => (f.of ? [[f.of.id, f.of] as const] : []))))
+  if (clusters.size < 2) return op(tables, options)
+  const made = [...clusters.values()].flatMap((of) => {
+    const own = tables.flatMap((t) => (t.fields.some((f) => f.of?.id === of.id) ? [{ ...t, fields: t.fields.filter((f) => !f.of || f.of.id === of.id) }] : []))
+    return op(own, options).map((t) => ({ ...t, fields: t.fields.map((f) => (f.type === 'number' && !f.of ? ofCluster(f, of) : f)) }))
+  })
+  return [...made, ...tables.filter((t) => !t.fields.some((f) => f.of))]
+}
+
+// a column a step made says which cluster it was worked out of
+const ofCluster = (f: Field, of: NonNullable<Field['of']>): Field =>
+  ({ ...f, of: { id: of.id, name: of.name }, ...(fieldName(f).endsWith(` · ${of.name}`) ? {} : { displayName: `${fieldName(f)} · ${of.name}` }) })
+
+// a step that writes the labels as columns keeps the column of clusters known
+const markClusters = (tables: Table[], several: boolean): Table[] =>
+  !several ? tables : tables.map((t) => ({ ...t, fields: t.fields.map((f) => (f.name === 'cluster' && f.type === 'string' && !f.clusterColumn ? { ...f, clusterColumn: true as const } : f)) }))
+
 export function runTransforms(input: Table[], transforms: Transform[], readAt = 0): TransformRun {
   const run: TransformRun = { input, tables: input, ran: [], notRun: [], steps: [], truncated: false }
+  const several = input.some((t) => t.fields.some((f) => f.of || f.clusterColumn))
   for (const [at, t] of transforms.entries()) {
     if (t.disabled) continue
     const op = OPS[t.id]
@@ -120,7 +143,7 @@ export function runTransforms(input: Table[], transforms: Transform[], readAt = 
     const rowsIn = rowsOf(picked)
     let out: Table[]
     let extra: Pick<TransformStep, 'outside' | 'unused'> = {}
-    if (op) out = op(picked, (t.options ?? {}) as Record<string, unknown>)
+    if (op) out = PER_CLUSTER.has(t.id) ? perCluster(op, picked, (t.options ?? {}) as Record<string, unknown>) : op(picked, (t.options ?? {}) as Record<string, unknown>)
     else {
       const got = runPlaceTransform(t.id, picked, (t.options ?? {}) as Record<string, unknown>, (kind) => tableOf(kind, readAt))
       // no step's result is drawn before the last one's: the whole list waits for the table
@@ -138,7 +161,7 @@ export function runTransforms(input: Table[], transforms: Transform[], readAt = 
       run.truncated = true
       return takeRows(x, Array.from({ length: ROW_LIMIT }, (_, i) => i))
     })
-    run.tables = [...out, ...rest]
+    run.tables = markClusters([...out, ...rest], several)
     run.ran.push(t.id)
     const total = t.id === 'smoothing' && !((t.options ?? {}) as Record<string, unknown>).windowSize ? smoothableCount(picked) : 0
     run.steps.push({ id: t.id, at, rowsIn, rowsOut: rowsOf(out), tables: run.tables, ...(total > SMOOTH_CHOOSE_MAX ? { capped: { chosen: SMOOTH_CHOOSE_MAX, total } } : {}), ...extra })

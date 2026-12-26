@@ -182,6 +182,15 @@ spec:
             {{- end }}
             - name: MC_MAX_CLUSTERS
               value: "{{ include "kubeast.number" $.Values.multicluster.maxClusters }}"
+            {{- if and $api (not $query) (eq (toString (dig "dashboards" "enabled" false ($.Values.modules | default dict))) "true") }}
+            - name: MC_MAX_CLUSTERS_PER_PANEL
+              value: {{ include "kubeast.quoteNumber" (dig "maxClustersPerPanel" 10 $.Values.multicluster) }}
+            {{- with $pool.perPersonPerMinute }}
+            # /cluster/features tells the screens the pool's limit, which paces a panel over several clusters
+            - name: QUERY_POOL_PER_PERSON_PER_MINUTE
+              value: {{ . | int64 | quote }}
+            {{- end }}
+            {{- end }}
             - name: MC_HEALTHCHECK_INTERVAL_SEC
               value: "{{ include "kubeast.number" $.Values.multicluster.healthcheckIntervalSec }}"
             - name: MC_QUERY_CACHE_TTL_SEC

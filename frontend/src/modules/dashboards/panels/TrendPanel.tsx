@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { formatValue, formattedText, tokenColor } from '../format'
 import { fieldFor, seriesCustom, type PanelProps } from './common'
-import { axisGroupsOf, customOf, thresholdBounds, thresholdsShownOf, tooltipOf, type Custom } from './timeseries'
+import { axisGroupsOf, belowIndex, customOf, thresholdBounds, thresholdsShownOf, tooltipOf, type Custom } from './timeseries'
 import { formatTime } from '../zoneTime'
 import { hiddenFrom, percentBands, stackPlanOf } from './seriesDraw'
 import { extentOf, spread, xAscending, xySeries } from './xy'
@@ -140,7 +140,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
   const probePoints: ProbePoint[] = series.flatMap((s, i) => (legend.gone.has(i) || tipOff.has(i) ? [] : s.points.flatMap((p, k) => (logs[groupOf(i)] && drawn[i].points[k].y <= 0 ? [] : [{ s: i, x: px(p.x), y: pys[groupOf(i)](drawn[i].points[k].y), vx: p.x, vy: p.y }]))))
   // a series filled down to another one (an override's custom.fillBelowTo): the area between the two lines where both have a point
   const belowAreas = fields.flatMap((f, i) => {
-    const j = f.fillBelowTo ? fields.findIndex((g) => g.name === f.fillBelowTo) : -1
+    const j = f.fillBelowTo ? belowIndex(fields, f) : -1
     if (j < 0 || j === i || legend.gone.has(i) || legend.gone.has(j)) return []
     const lower = new Map(drawn[j].points.map((p) => [p.x, p.y]))
     const both = drawn[i].points.filter((p) => lower.has(p.x))

@@ -51,6 +51,7 @@ IMPORT_PREVIEW_PATH = "/api/v1/dashboards/import/preview"
 MAX_REPORT_ITEMS = 20
 # The module's routes the check reads (the module's contract: dashboards-service, and the query pool's paths).
 VALIDATE_PATH = "/api/v1/dashboards/validate"
+LIBRARY_VARIABLE_PATH = "/api/v1/dashboards/library-variables/"
 INSTANT_PATH = "/api/v1/obs/prometheus/query"
 RANGE_PATH = "/api/v1/obs/prometheus/query_range"
 LOGS_PATH = "/api/v1/obs/logsearch/query"
@@ -1034,6 +1035,30 @@ async def _templates_plan(client, doc: Dict[str, Any], cluster: str, deadline: f
     return {"templates": hints} if hints else {}
 
 
+async def _library_variables(client, ids: Sequence[str], deadline: float) -> tuple[Dict[str, Dict[str, Any]], Optional[str]]:
+    """(the library variables of ids the person reads, by id; None), or (nothing, why) when one could not be asked. An id
+    the route refuses (400, 403, 404) is left out."""
+    gate = asyncio.Semaphore(AT_ONCE)
+
+    async def one(link: str):
+        async with gate:
+            return link, await client.request("GET", LIBRARY_VARIABLE_PATH + link)
+
+    try:
+        answers = await asyncio.wait_for(asyncio.gather(*(one(i) for i in ids)), max(0.0, deadline - time.monotonic()))
+    except Exception as e:  # dashboards-service did not answer, or not within the check's time
+        return {}, type(e).__name__
+    found: Dict[str, Dict[str, Any]] = {}
+    for link, response in answers:
+        if response.status_code in (400, 403, 404):
+            continue
+        data = _data(response)
+        if not 200 <= response.status_code < 300 or not isinstance(data, dict):
+            return {}, f"answered {response.status_code}"
+        found[link] = data
+    return found, None
+
+
 def _kept(service, name: str) -> Dict[Any, Any]:
     """A dict this answer's checks share (the service is the request's)."""
     value = getattr(service, name, None)
@@ -1292,21 +1317,35 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         return Card(named, _answer(refused, numbers), None)
     # A dashboard of every cluster reads the chat's cluster, as its screen reads the cluster the console picks.
     reads_on = cluster if named in ("", "*") else named
-    values = plans.values_of(doc)
+    headers = {"Authorization": authorization.strip()} if authorization and authorization.strip() else {}
+    # the query pool counts this check's reads apart from the screens' (kubeast_query_origin_reads_total, caller ai)
+    headers["X-Kubeast-Query-Origin"] = "ai"
+    client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
+    # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
+    # person; the write still sends the link. A document without a link is left as it is and nothing is read.
+    ids, too_many = plans.links_to_read(doc, before)
+    found, unread = await _library_variables(client, ids, deadline) if ids else ({}, None)
+    if unread is not None:
+        return Card(named, json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}), None)
+    link_refusals = [too_many] if too_many else []
+    checked = doc
+    if not too_many:
+        visibility = (read.get("visibility") if isinstance(read, dict) else None) if before is not None else (
+            (args or {}).get("visibility") or "private")
+        owner = (read.get("owner_user_id") if isinstance(read, dict) else None) if before is not None else None
+        checked, link_refusals = plans.fill_links(doc, found, before=before, cluster=_cluster_of(doc) or "*",
+                                                  visibility=visibility or "", owner=owner or "")
+    values = plans.values_of(checked)
     at = time.time() if now is None else now
     range_s, times = _times(doc, plans.range_seconds(doc), at)
     marks = plans.changed_ids(before, doc) if before is not None else None
     check = {pid for pid, mark in marks.items() if mark in ("added", "changed")} if marks is not None else None
     backend = await _log_backend(service, reads_on, deadline) if _names_log_store(doc) else "loki"
     # feeds: the hidden queries a formula draws from are read too, within the check's own reads and time
-    rows = plans.panels(doc, values, range_s, check=check, backend=backend, counters=True, before=before, feeds=True, times=times)
+    rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=before, feeds=True, times=times)
     if before is not None:
         plans.removed_variables_in_kept(rows, before, doc)
     ahead = _ahead(doc, rows, range_s, at)
-    headers = {"Authorization": authorization.strip()} if authorization and authorization.strip() else {}
-    # the query pool counts this check's reads apart from the screens' (kubeast_query_origin_reads_total, caller ai)
-    headers["X-Kubeast-Query-Origin"] = "ai"
-    client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
     try:
         schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
     except Exception as e:  # dashboards-service did not answer, or not within the check's time: the write would not either
@@ -1315,6 +1354,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         return Card(named, module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0], None)
     if before is None and schema is not None:
         schema = schema + link_problems(doc)
+    if link_refusals:
+        schema = (schema or []) + link_refusals
     answered, checks = _kept(service, "_dashboard_builder_answered"), _kept(service, "_dashboard_builder_checks")
     _reuse(rows, answered, reads_on, range_s)
     at_limit = _limit(rows, checks)
@@ -1325,12 +1366,12 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     _note_checks(rows, read, at_limit, checks, answered, reads_on, range_s)
     for query in (q for row in rows if row.id in ahead for q in row.queries if q.instant and q.check == "ok" and not q.message):
         query.message = ENDS_LATER
-    variable_reads = plans.variable_checks(doc, values, range_s, before=before)
+    variable_reads = plans.variable_checks(checked, values, range_s, before=before)
     await _read_variables(client, variable_reads, reads_on, range_s, deadline)
     failed = plans.failing(rows)
     counted = _counted(service, [pid for pid in failed if pid not in at_limit])
     tries = {pid: counted.get(pid, 0) for pid in failed}
-    plan = plans.plan_of(doc, tool=tool.name, cluster=named, rows=rows, values=values, schema=schema, tries=tries, before=before, variable_reads=variable_reads)
+    plan = plans.plan_of(checked, tool=tool.name, cluster=named, rows=rows, values=values, schema=schema, tries=tries, before=before, variable_reads=variable_reads)
     plan.update(_settings(doc, before, args))
     plan.update(_shortened(shortened, range_s, log_range))
     if before is None:

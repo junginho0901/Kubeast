@@ -15,10 +15,14 @@
 package variables
 
 import (
+	"cmp"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/model"
 )
 
 // All is the value of the All option.
@@ -70,6 +74,21 @@ func Prometheus(expr string, s Scope) (string, []string) {
 // reference is Grafana's variable syntax (scenes VARIABLE_REGEX): $var,
 // [[var]], [[var:format]], ${var}, ${var:format} and ${var<field path>}.
 var reference = regexp.MustCompile(`\$(\w+)|\[\[(\w+?)(?::(\w+))?\]\]|\$\{(\w+)((?:\.[^:^{}\[\]]+|\["[^"]*"\]|\['[^']*'\]|\[[^\]"']*\])*)(?::([^}]+))?\}`)
+
+// Names is the names of the variables text refers to, each once, in the order they come. A name no dashboard variable
+// may have (a regex's $1) and a built-in's ("__") are left out.
+func Names(text string) []string {
+	var out []string
+	for _, m := range reference.FindAllStringSubmatch(text, -1) {
+		name := cmp.Or(m[1], m[2], m[4])
+		if varName.MatchString(name) && !strings.HasPrefix(name, model.ReservedVariablePrefix) && !slices.Contains(out, name) {
+			out = append(out, name)
+		}
+	}
+	return out
+}
+
+var varName = regexp.MustCompile(model.VariableNamePattern)
 
 // value is a variable's value as the formats get it: one string or a list,
 // or a custom all value, which is written raw.

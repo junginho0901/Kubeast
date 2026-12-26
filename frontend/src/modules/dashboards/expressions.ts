@@ -292,10 +292,19 @@ export function runExpressions(queries: readonly Query[] | undefined, frames: Fr
   const unsupported = list.filter((q) => isExpressionTarget(q) && !isExpression(q) && typeof extOf(q).expression === 'string' && String(extOf(q).expression).trim() !== '').map((q) => q.refId)
   if (!list.some(isExpression)) return { frames, failed: unsupported }
   const exprs = new Map(list.filter(isExpression).map((q) => [q.refId, q]))
-  const groups = [...new Set(['', ...frames.map((f) => f.group ?? '')])]
+  // of a panel asked of several clusters each cluster is worked out apart too: no value of one meets another's
+  const keyOf = (f: Frame): string => `${f.group ?? ''}\n${f.of?.id ?? ''}`
+  const groups = frames.some((f) => f.of) ? [...new Set(frames.map(keyOf))] : [...new Set(['', ...frames.map((f) => f.group ?? '')])].map((g) => `${g}\n`)
   const failed = new Set<string>(unsupported)
-  const perGroup = groups.map((g) => {
-    const mine = frames.filter((f) => (f.group ?? '') === g)
+  const perGroup = groups.map((key) => {
+    const g = key.slice(0, key.indexOf('\n'))
+    const mine = frames.filter((f) => keyOf(f) === key)
+    const of = mine[0]?.of
+    const named = (id: string, labels: Record<string, string>): string => {
+      if (!of) return nameOf(id, labels)
+      const { cluster: _cluster, exported_cluster: _exported, ...rest } = labels
+      return `${nameOf(id, rest)} · ${of.name}`
+    }
     const tail = mine.find((f) => f.tail)?.tail ?? ''
     const by = new Map<string, Frame[]>()
     // a query of the panel with no series is an empty set
@@ -333,7 +342,7 @@ export function runExpressions(queries: readonly Query[] | undefined, frames: Fr
           }
         }
         if (!made) { state.set(id, 'failed'); failed.add(id); by.set(id, []); continue }
-        by.set(id, made.map((f) => ({ ...f, refId: id, name: nameOf(id, f.labels) + tail, ...(g ? { group: g, tail } : {}) })))
+        by.set(id, made.map((f) => ({ ...f, refId: id, name: named(id, f.labels) + tail, ...(of ? { of: { id: of.id, name: of.name } } : {}), ...(g ? { group: g, tail } : {}) })))
         state.set(id, 'done')
       }
     }

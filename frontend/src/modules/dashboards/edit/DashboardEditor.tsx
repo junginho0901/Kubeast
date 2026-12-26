@@ -49,6 +49,8 @@ import { draftOffered, mergeDraft, saveMessage } from '../ai/draft/draft'
 import { useAiChanged, type AiApply } from '../ai/useAiChanged'
 import DuplicateQueriesNote from './DuplicateQueriesNote'
 import { shareDuplicate } from '../sharedQuery'
+import { saveAsCopy } from '../provisioned'
+import { trashApi } from '../trash'
 import LibraryPicker from './LibraryPicker'
 import PanelEditor from './PanelEditor'
 import VariablesEditor from './VariablesEditor'
@@ -154,7 +156,9 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const locked = !isNew && lockedOf(envelope?.dashboard)
   const mayChange = allowed
   const noSave = !me.data || allowed ? undefined : mayWrite ? 'namespaces_only' : 'no_write'
-  const mayDelete = !isNew && mayChange && !locked
+  // one kept from files is not saved here (its file is what is changed): a copy is, and it is deleted once its file is gone
+  const provisioned = isNew ? undefined : envelope?.provisioned
+  const mayDelete = !isNew && mayChange && (provisioned ? provisioned.missing : !locked)
   const ownsIt = isNew || envelope?.owner_user_id === me.data?.id
   const dirty = isNew ? JSON.stringify(doc) !== JSON.stringify(blankDoc()) : JSON.stringify([doc, settings.visibility, settings.visibility === 'team' ? teamIdsOf(settings.teams) : []]) !== start.current
   const holding = dirty || panelEdit !== null || jsonOpen || saving || variableWindow
@@ -201,7 +205,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const step = (to: Dashboard) => setSettings((s) => settingsForm(to, s.visibility, s.teams))
   const undoChange = () => { if (history.canUndo) step(history.undo()) }
   const redoChange = () => { if (history.canRedo) step(history.redo()) }
-  useShortcuts('editor', { undo: undoChange, redo: redoChange, ...(mayChange ? { save: () => openSave() } : {}) }, !panelEdit && !saving && !picking)
+  useShortcuts('editor', { undo: undoChange, redo: redoChange, ...(mayChange && !provisioned ? { save: () => openSave() } : {}) }, !panelEdit && !saving && !picking)
   const discardRestored = () => {
     clearDraft(tabStorage(), draftId)
     const original = envelope ? copyOf(envelope.dashboard) : blankDoc()
@@ -324,10 +328,24 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
     if (dirty && !(await confirm({ title: t('dashboards.edit.live.discardTitle'), message: t('dashboards.edit.live.discardMessage'), confirmLabel: t('dashboards.edit.live.discardConfirm'), danger: true }))) return
     readAgain()
   }
+  const saveCopy = async () => {
+    setBusy(true)
+    setOutcome(null)
+    const result = await saveAsCopy(dashboardsApi, doc)
+    setBusy(false)
+    if (result.kind !== 'saved') return setOutcome(result)
+    left.current = true
+    clearDraft(tabStorage(), draftId)
+    navigate(`/dashboards/${encodeURIComponent(result.envelope.dashboard.metadata.id ?? '')}`)
+    void queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+  }
   const deleteDashboard = async () => {
     setDeleteError('')
     const title = doc.metadata.title
-    if (!(await confirm({ title: t('dashboards.edit.deleteTitle'), message: t('dashboards.edit.deleteMessage', { title }), confirmLabel: t('dashboards.edit.deleteConfirm'), danger: true, typeToConfirm: envelope?.dashboard.metadata.title }))) return
+    // how long Recently deleted keeps it is the installation's, which the trash's list says
+    const days = provisioned ? await trashApi.list().then((l) => l.keep_days, () => undefined) : undefined
+    const message = !provisioned ? t('dashboards.edit.deleteMessage', { title }) : days ? t('dashboards.provisioning.deleteMessage', { title, days }) : t('dashboards.provisioning.deleteMessageNoDays', { title })
+    if (!(await confirm({ title: t('dashboards.edit.deleteTitle'), message, confirmLabel: t('dashboards.edit.deleteConfirm'), danger: true, typeToConfirm: envelope?.dashboard.metadata.title }))) return
     try {
       await dashboardsApi.remove(id ?? '')
       left.current = true
@@ -375,7 +393,12 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
             <ActionButton onClick={redoChange} disabled={!history.canRedo} prefixIcon={<Redo2 aria-hidden className="h-4 w-4" />} title={t('dashboards.edit.redoHint')} data-testid="editor-redo">
               {t('dashboards.edit.redo')}
             </ActionButton>
-            {mayChange && (
+            {mayChange && provisioned && (
+              <ActionButton variant="brandSolid" onClick={() => void saveCopy()} loading={busy} disabled={busy} data-testid="editor-save-copy">
+                {t('dashboards.provisioning.saveAsCopy')}
+              </ActionButton>
+            )}
+            {mayChange && !provisioned && (
               <ActionButton variant="brandSolid" onClick={openSave} prefixIcon={<Save aria-hidden className="h-4 w-4" />} data-testid="editor-save">
                 {t('dashboards.edit.save')}
               </ActionButton>
@@ -404,7 +427,9 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
       {!isNew && !keptMine && (doc.metadata.version ?? 0) < baseVersion && <StaleDraftNotice where="editor" draft={doc} saved={envelope.dashboard} onKeep={() => setKeptMine(true)} onTake={() => void takeSaved()} />}
       {notKept && dirty && <p role="alert" className="text-xs text-fg-critical" data-testid="editor-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
 
-      {allowed && locked && <p className="text-xs text-fg-warning-contrast" data-testid="editor-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
+      {provisioned && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="editor-provisioned">{provisioned.missing ? t('dashboards.provisioning.gone') : t('dashboards.provisioning.managedHint', { source: provisioned.source })}</p>}
+      {provisioned && outcome && outcome.kind !== 'saved' && <p role="alert" className="text-xs text-fg-critical" data-testid="editor-copy-failed">{t('dashboards.provisioning.copyFailed', { reason: outcome.kind === 'invalid' ? outcome.problems.map((p) => `${p.path}: ${p.message}`).join('; ') : outcome.reason })}</p>}
+      {!provisioned && allowed && locked && <p className="text-xs text-fg-warning-contrast" data-testid="editor-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
       {noSave === 'no_write' && <p className="text-xs text-fg-warning-contrast" data-testid="editor-no-write">{t('dashboards.edit.noWrite', { permission: WRITE })}</p>}
       {noSave === 'namespaces_only' && <p className="text-xs text-fg-warning-contrast" data-testid="editor-limited">{t('dashboards.edit.limited')}</p>}
       {teamsHeld.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-teams-refresh-failed">{t('dashboards.edit.teamsRefreshFailed', { reason: errorText(teamChoices.error) })}</p>}

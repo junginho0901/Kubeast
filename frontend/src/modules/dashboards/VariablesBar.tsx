@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge } from '@/components/ui/Badge'
 import { LinkButton } from '@/components/ui/LinkButton'
@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/Chip'
 import { Switch } from '@/components/ui/Switch'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { ChevronDown, ChevronRight, RotateCcw, Rows3 } from '@/components/ui/icons'
+import { ChevronDown, ChevronRight, Library, RotateCcw, Rows3 } from '@/components/ui/icons'
 
 import { DateTextInput } from '@/components/ui/DateTextInput'
 import { isImeKey } from '@/utils/ime'
@@ -24,6 +24,20 @@ const FOLD_FROM = 4
 const USED_TITLES = 10
 // the panels a cut All is said to reach are named up to this many, then "and N more"
 const CUT_PANELS_SHOWN = 5
+
+// a library variable is marked beside its picker, with its name and how many dashboards use it
+function withLibraryMark(t: TFunction, v: ResolvedVariable, control: ReactNode): ReactNode {
+  if (!v.library) return control
+  const words = t('dashboards.libraryVariables.badge', { name: v.library.name, count: v.library.uses })
+  return (
+    <span key={v.name} className="flex items-center gap-1">
+      {control}
+      <span title={words} aria-label={words} role="img" data-testid={`dashboard-variable-library-${v.name}`}>
+        <Library aria-hidden className="h-3.5 w-3.5 text-fg-neutral-muted" />
+      </span>
+    </span>
+  )
+}
 
 // "Named in 3 panels: A, B, C" (the first ten titles)
 function usedBy(t: TFunction, titles: string[], key = 'usedBy'): string {
@@ -47,11 +61,12 @@ export type Suggest = (req: NonNullable<ReturnType<typeof suggestRequest>>, sour
 // variables (hide 1 keeps only the choice, hide 2 and constants show nothing), a field for a textbox, which takes its
 // value on Enter or when the field is left. A variable whose options could not be read keeps its saved value and
 // says why.
-export default function VariablesBar({ variables, onChange, viewerFilters = [], viewerOver = 0, onViewerFilters, usage, onFocusVariable, chained = [], foldUnused = true, className = 'shrink-0', suggest, searchOf, labelsOf, onReset }: { suggest?: Suggest; searchOf?: (v: ResolvedVariable) => { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> } | undefined; labelsOf?: (source?: string) => { key: string; run: (signal: AbortSignal) => Promise<string[]> }; onReset?: () => void; variables: ResolvedVariable[]; onChange: (name: string, values: string[]) => void; viewerFilters?: AdhocFilter[]; viewerOver?: number; onViewerFilters?: (next: AdhocFilter[]) => void; usage?: Record<string, string[]>; onFocusVariable?: (name: string | null) => void; chained?: string[]; foldUnused?: boolean; className?: string }) {
+export default function VariablesBar({ variables, onChange, viewerFilters = [], viewerOver = 0, onViewerFilters, usage, onFocusVariable, chained = [], foldUnused = true, className = 'shrink-0', suggest, searchOf, labelsOf, onReset, maxClusters }: { suggest?: Suggest; searchOf?: (v: ResolvedVariable) => { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> } | undefined; labelsOf?: (source?: string) => { key: string; run: (signal: AbortSignal) => Promise<string[]> }; onReset?: () => void; maxClusters?: number; variables: ResolvedVariable[]; onChange: (name: string, values: string[]) => void; viewerFilters?: AdhocFilter[]; viewerOver?: number; onViewerFilters?: (next: AdhocFilter[]) => void; usage?: Record<string, string[]>; onFocusVariable?: (name: string | null) => void; chained?: string[]; foldUnused?: boolean; className?: string }) {
   const { t } = useTranslation()
   const shown = variables.filter((v) => v.hide !== 2 && v.kind !== 'constant')
   const notes = variables.flatMap((v) => (
     v.unreadParent !== undefined ? [t('dashboards.variables.parentUnread', { name: v.name, parent: v.unreadParent })]
+      : v.missing ? [t('dashboards.variables.failed', { name: v.name, reason: t('dashboards.libraryVariables.missing') })]
       : v.error ? [t('dashboards.variables.failed', { name: v.name, reason: v.error })]
       : v.refused !== undefined ? [t('dashboards.variables.textboxRefused', { name: v.name, variable: v.refused })]
       : v.notRun ? [t('dashboards.variables.notRun', { name: v.name, kind: v.kind })]
@@ -64,6 +79,9 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
       ...(cut > 0 ? [t('dashboards.variables.adhocCut', { name: v.name, max: ADHOC_MAX })] : []),
     ]
   }))
+  // options read from several clusters, without those that did not answer
+  const clusterName = (id: string) => variables.find((v) => v.kind === 'cluster')?.options.find((o) => o.value === id)?.text ?? id
+  notes.push(...variables.flatMap((v) => (v.partial ?? []).map((p) => t('dashboards.variables.clusterFailed', { name: v.name, cluster: clusterName(p.cluster), reason: p.error }))))
   // the viewer's own filters of the address are held to the same checks and limit as a variable's
   const viewerSent = sendable(viewerFilters)
   notes.push(
@@ -130,7 +148,7 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
             {t('dashboards.variables.reset', 'Reset variables and filters')}
           </ActionButton>
         )}
-        {!closed && visible.map((v) => (v.kind === 'textbox'
+        {!closed && visible.map((v) => withLibraryMark(t, v, v.kind === 'textbox'
           ? <TextboxVariable key={v.name} variable={v} onChange={onChange} />
           : v.kind === 'switch' ? <SwitchVariable key={v.name} variable={v} onChange={onChange} />
           : v.kind === 'adhoc' ? (
@@ -154,6 +172,7 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
                 labels={v.kind === 'groupby' ? labelsOf?.(v.source) : undefined}
                 value={v.value}
                 multi={v.multi}
+                max={v.kind === 'cluster' && v.multi ? maxClusters : undefined}
                 allowCustom={v.allowCustom}
                 required={v.required}
                 onChange={(values) => onChange(v.name, values)}
