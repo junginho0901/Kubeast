@@ -118,6 +118,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
 - An incident says how many of its alerts came after its investigation started.
 - AI writes take only the arguments of the tool's definition (and the older spellings tool-server reads), with values they can use as written. Anything else is refused before the approval card, and again in tool-server for MCP. A delete passes `wait=false` and `ignore_not_found=false` to kubectl. An undo card names the revision it goes to, and the result says when the workload was rolled out after the card was made. An undo card made before the upgrade that names no revision is not run: ask for the undo again.
+- Credential masking, for Helm release views without `resource.secret.reveal` and for text sent to the AI, covers more forms of quoted values, values written over several lines and credentials in URLs. It finds a credential by its key's name or by its form; one with neither is not masked.
+- Helm: a Secret's template inside a value, with no key under `data` or `stringData`, is shown as `<REDACTED:secret>`, and saving the values keeps it.
+- ai-service: the time to mask a long text grows with the text's length.
+- Helm: in a failed revision's description and in the errors and audit rows of a rollback, test, uninstall or values change, values of the release are replaced or the message is cut. Secrets in a chart's own default values are not found.
 
 ### Security
 

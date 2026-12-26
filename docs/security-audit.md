@@ -266,6 +266,17 @@ Without `resource.secret.reveal` a release's values read masked, and the upgrade
 
 Kubeast does not hide those lines: the hash also stands on the object in the cluster for anyone who can read it, and hiding it from the preview would hide that a rollout is coming. Keep such a value in a Secret the chart references (`existingSecret`) and take its checksum from something other than the value, or do not give `helm` editing rights on a release to someone who must not be able to try guesses.
 
+Masking finds a credential by its key's name or by its form. One that has neither stays readable: a value that stands as its own argument after `--password`, one in a sentence, or one under a key with an ordinary name. Text sent to the AI is masked by the same rules. Keep credentials in Secrets.
+
+A revision's description and the error of a rollback, test or uninstall carry the words of whatever failed. Kubeast replaces in them the values the revision's Values tab hides (four characters or longer) and what reads as a credential by its form; only the release page and a revision opened with `resource.secret.reveal` show the description whole. In the answer to a values change sent without `resource.secret.reveal`, the stored values and such differences are removed and what the sender wrote stays; the rule by form is not applied there, so a `password=…` that is neither stored nor sent, such as a chart default, can show. The difference of the old and new object, which the Kubernetes API server writes into some refused updates, is removed with everything after its `Forbidden:` sentence up to the next object's error, since it can hold values of an earlier revision. When the hidden parts of a long text value cannot be told apart, the whole reason is replaced by a note. A value that stands in the release's name or namespace is not searched for. Audit rows written by an earlier version keep their text. It does not find:
+
+- a secret in the chart's own default values, which the Values tab does not hide either,
+- a hidden value that a template changed before it reached the message, such as its base64 or hash,
+- a value shorter than four characters,
+- a value that stands in the release's name or namespace, unless it reads as a credential by its form,
+- a value of an earlier revision that a message quotes outside such a difference, such as an admission webhook's words,
+- a value written in another encoding, such as a URL-escaped one.
+
 ## AI tool calls in the cluster's audit log
 
 Each AI tool call shows who the cluster saw it as and the cluster requests it made: the 🔐 line and "🧾 Cluster requests" in the chat's tool block, `after.access` and `after.requests` in its audit row.

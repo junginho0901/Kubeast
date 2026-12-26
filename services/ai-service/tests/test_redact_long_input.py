@@ -19,7 +19,11 @@ OLD_ENV_LIST_YAML = re.compile(
 )
 OLD_LIST_ITEM = re.compile(r"^([ \t]*-[ \t]+)((?:[ \t]*(?:[^ \t\r]|\r(?=.)))*)([ \t]*\r?)$")
 OLD_PRIVATE_KEY = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----")
-OLD_URL_CREDENTIALS = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@\"']+:)[^@\s\"']+(@)", re.A)
+# The loop's rule written as one regex: the user's name may be empty, and the password runs on to the last "@" before the
+# path.
+OLD_EMAIL = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b", re.A)
+OLD_JWT = re.compile(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\b", re.A)
+URL_PASSWORD = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@\"']*:)([^@\s\"']*@(?:[^@\s\"'/?#,]*@)*)", re.A)
 
 LIST_PARTS = ["-", "- ", " ", "\t", "  ", "\r", "a", "x y", ":", '"', "'", "#", "b"]
 KV_PARTS = [" ", "\t", "  ", "-", "- ", "export", "export ", '"', "password", "a", "b", ":", "=", ",", ", ", "\r", "x",
@@ -31,6 +35,9 @@ PK_PARTS = ["-----BEGIN PRIVATE KEY-----", "-----END PRIVATE KEY-----", "-----BE
             "-", "A1", "-----"]
 URL_PARTS = ["A", "a", "z", "1", "+", ".", "-", "://", ":", "/", "@", " ", "\t", '"', "'", "u", "p", "!", "\n",
              "postgres://", "user:pw@", "é", "_", "%"]
+
+EMAIL_PARTS = ["a", "b1", "_", "-", ".", "+", "%", "@", "@", "@x.io", ".com", "é", " ", "a@b.io", "c"]
+JWT_PARTS = ["eyJabcdefgh.abcdefgh.abcdefgh", "eyJ", "eyJ", "-", "_", ".", ".", "a", "abcdefgh", "abcdefgh", "eyJabcdefgh", " ", "é"]
 
 ROUNDS = 20000
 
@@ -117,11 +124,48 @@ def test_private_key_same_answer():
         assert (new, stats.kinds.get("private_key", 0)) == (old, n), repr(s)
 
 
+def test_email_same_answer():
+    masked = 0
+    for s in _texts(EMAIL_PARTS, 12, 8):
+        found = []
+        want, n = OLD_EMAIL.subn(lambda m: found.append(m.group(0)) or "<E>", s)
+        stats, given = redact.Stats(), []
+        got = redact._sub_emails(s, lambda address: given.append(address) or "<E>", stats)
+        assert (got, given, stats.kinds.get("email", 0)) == (want, found, n), repr(s)
+        masked += n
+    assert masked > 1000
+
+
+@pytest.mark.parametrize("unit", ["a-", "a@b-", "a@b.", "-@", "a@b.io"])
+def test_personal_data_in_a_long_line_is_read_in_time(unit):
+    text = unit * (N // len(unit))
+    assert _fastest(lambda: redact.redact_text(text, redact.Options(pii=True)), 2.0) < 2.0
+
+
+def test_jwt_same_answer():
+    only = redact.Options(disabled=frozenset({"key_name"}))
+    masked = 0
+    for s in _texts(JWT_PARTS, 14, 7):
+        want, n = OLD_JWT.subn("<REDACTED:jwt>", s)
+        assert redact.redact_text(s, only)[0] == want, repr(s)
+        masked += n
+    assert masked > 1000
+
+
 def test_url_credentials_same_answer():
     for s in _texts(URL_PARTS, 18, 6):
         stats = redact.Stats()
         new = redact._sub_url_credentials(s, stats)
-        old, n = OLD_URL_CREDENTIALS.subn(lambda m: m.group(1) + "<REDACTED:password>" + m.group(2), s)
+        found = []
+
+        def mask(m):
+            if m.group(2)[:-1] in ("", "<REDACTED:password>"):
+                return m.group(0)
+            found.append(m)
+            return m.group(1) + "<REDACTED:password>@"
+
+        old = URL_PASSWORD.sub(mask, s)
+        n = len(found)
         assert (new, stats.kinds.get("url_credentials", 0)) == (old, n), repr(s)
 
 
@@ -141,6 +185,8 @@ WORST = {
     "env list, tabs in the head": lambda: _line("", "!", N),
     "env list, tabs inside the value": lambda: _line("name: password\nvalue: a", "b", N),
     "private key, begins with no end": lambda: ("-----BEGIN PRIVATE KEY-----" * (N // 27 + 1))[:N],
+    "jwt, starts with no dot after them": lambda: "eyJ-" * (N // 4),
+    "jwt, starts after one dot": lambda: "eyJabcdefgh." + "eyJ-" * (N // 4),
     "url, a run of letters": lambda: "@://" + "A" * N,
     "url, letters and digits": lambda: "@://" + "A1" * (N // 2),
     "url, scheme repeated": lambda: "@" + "A://!:" * (N // 6),

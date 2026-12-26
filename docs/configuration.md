@@ -302,7 +302,7 @@ ai:
                            # (in-cluster Ollama, internal LLM gateway).
                            # api_key_env is OPENAI/ANTHROPIC/GEMINI_API_KEY, CLAUDE_CODE_OAUTH_TOKEN (claude-code only) or KUBEAST_AI_KEY_*
   redaction:
-    enabled: true          # credentials are masked in what leaves for the model: tool results, log analysis, resource explanations and the floating
+    enabled: true          # credentials found by key name or form are masked in what leaves for the model: tool results, log analysis, resource explanations and the floating
                            # chat's page. A Secret's data is stripped either way, and the screens are not affected
     pii: false             # true: e-mail addresses and phone, resident registration and card numbers too
     numbered: false        # (alpha) with redaction.pii: every personal-data kind as its kind and a number per chat answer or investigation (<PHONE_1>),
