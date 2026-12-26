@@ -61,8 +61,8 @@ describe('Optimization window table failure', () => {
 describe('Optimization window facts for the chat', () => {
   const row = { kind: 'Deployment', api_version: 'apps/v1', name: 'a', namespace: 'shop', container: 'c', pods: 1, flags: [] }
   const table = (n: number) => ({ namespace: 'shop', window_hours: 24, source: 'metrics-server', rows: Array.from({ length: n }, (_, i) => ({ ...row, name: `w${i}` })), totals: {}, resize_kinds: [] })
-  const shown = (n: number, answerContent: string, meta: unknown) => {
-    render(createElement(OptimizationModal, { ...(optimization('', undefined).props as object), table: table(n), answerContent, meta } as never))
+  const shown = (n: number, answerContent: string, meta: unknown, isStreaming = false) => {
+    render(createElement(OptimizationModal, { ...(optimization('', undefined).props as object), table: table(n), answerContent, meta, isStreaming } as never))
     return layers.at(-1)?.data
   }
 
@@ -74,7 +74,11 @@ describe('Optimization window facts for the chat', () => {
   it('says when the suggestion is not whole', () => {
     expect(shown(1, 'x'.repeat(2001), { finish_reason: 'stop' })).toMatchObject({ ai_suggestion_incomplete: true })
     expect(shown(1, 'half', { finish_reason: 'length' })).toMatchObject({ ai_suggestion_incomplete: true })
+    // stopped by the person or by an error (no finish reason came), and still being written
+    expect(shown(1, 'half', null)).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'half', { finish_reason: 'stop' }, true)).toMatchObject({ ai_suggestion_incomplete: true })
     expect(shown(1, 'whole', { finish_reason: 'stop' })).not.toHaveProperty('ai_suggestion_incomplete')
+    expect(shown(1, '', null)).not.toHaveProperty('ai_suggestion_incomplete')
   })
 })
 

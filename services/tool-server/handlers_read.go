@@ -353,7 +353,7 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 		out = grepLines(read, grep, tailLines)
 		// the header alone
 		if !strings.Contains(out, "\n") {
-			out += hiddenSearchNote(grep, redactOpts) + hiddenLinesNote(hiddenLines(read))
+			out += hiddenSearchNote(grep, redactOpts) + hiddenLinesNote(hiddenLines(read), false)
 			if resultDetails() {
 				out += logNoMatch(since, previous, allContainers)
 			}
@@ -393,15 +393,18 @@ func hiddenLines(masked string) (n int) {
 }
 
 // hiddenLinesNote follows a search without a match. It is the same whatever was searched for, so it tells nothing of a
-// hidden value.
-func hiddenLinesNote(n int) string {
-	switch n {
-	case 0:
+// hidden value. more: the count stopped at n.
+func hiddenLinesNote(n int, more bool) string {
+	count := strconv.Itoa(n)
+	switch {
+	case n == 0:
 		return ""
-	case 1:
-		return "\n# 1 of the lines read holds a value Kubeast hides (<REDACTED:…>): a search cannot find what is hidden there."
+	case n == 1:
+		return "\n# 1 of the lines read holds a value Kubeast hides (<REDACTED:…>). The rest of that line was searched; only a hidden value itself cannot be found."
+	case more:
+		count = "At least " + count
 	}
-	return fmt.Sprintf("\n# %d of the lines read hold a value Kubeast hides (<REDACTED:…>): a search cannot find what is hidden there.", n)
+	return fmt.Sprintf("\n# %s of the lines read hold a value Kubeast hides (<REDACTED:…>). The rest of those lines was searched; only a hidden value itself cannot be found.", count)
 }
 
 // grepLines keeps the last limit lines containing pattern (case-insensitive

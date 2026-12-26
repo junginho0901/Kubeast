@@ -34,14 +34,14 @@ const (
 )
 
 // pastReads names the reads that reach further back than the events of namespace ("" for every namespace). The log
-// read is worded for any store: loki_labels gives its label names and its level filter.
+// read is worded for any store: loki_labels gives its label names, and a level filter where it has one.
 func pastReads(namespace string) string {
 	logs, series := `{<namespace label>=~".+"}`, ""
 	if dns1123LabelRe.MatchString(namespace) {
 		logs, series = `{<namespace label>="`+namespace+`"}`, `{namespace="`+namespace+`"}`
 	}
 	return " What reaches further back, over a window that holds that time: loki_query (where offered) " + logs +
-		" <level filter>, with the names and the level filter loki_labels gives; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas" +
+		" <level filter>, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas" +
 		series + " and kube_statefulset_replicas" + series + ", whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total" +
 		series + "."
 }

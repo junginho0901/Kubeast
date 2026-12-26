@@ -63,6 +63,9 @@ const (
 	wholeLogMatchesHeld   = 200
 	wholeLogTailDefault   = 50
 	wholeLogTailMax       = 2000
+	// wholeLogHiddenCounted ends the count of lines with a hidden value: masking a line that holds one takes about 40µs,
+	// which over a long log would spend the read's time (wholeLogWait) and leave its last lines unread.
+	wholeLogHiddenCounted = 1000
 	// wholeLogEndLines are read again of a log whose read a budget stopped.
 	wholeLogEndLines = 200
 	// wholeLogEndBase numbers the lines of that second read, whose place in the log is known from its end only.
@@ -310,7 +313,7 @@ type wholeLogRead struct {
 	stacked int                   // the lines read as stack lines
 
 	matches       int
-	hidden        int // lines with a value Kubeast hides, counted while a search has no match
+	hidden        int // lines with a value Kubeast hides, up to wholeLogHiddenCounted, counted while a search has no match
 	matchFirst    logLineOut
 	matchLast     logLineOut
 	firstMatches  []logLineOut
@@ -556,7 +559,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 
 // countHidden counts a line of a search that has found nothing yet, where hiddenLinesNote may be said.
 func (r *wholeLogRead) countHidden(text string) {
-	if len(r.ask.needles) > 0 && r.matches == 0 {
+	if len(r.ask.needles) > 0 && r.matches == 0 && r.hidden < wholeLogHiddenCounted {
 		if masked, _ := redact.Text(text, r.creds); strings.Contains(masked, "<REDACTED:") {
 			r.hidden++
 		}

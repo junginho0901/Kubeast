@@ -209,9 +209,9 @@ export function OptimizationModal({
         saving_month_usd: r.saving_month_usd,
       })),
       ai_suggestion: answerContent ? answerContent.slice(0, 2000) : undefined,
-      ...(answerContent && (answerContent.length > 2000 || (meta?.finish_reason && meta.finish_reason !== 'stop')) ? { ai_suggestion_incomplete: true } : {}),
+      ...(answerContent && (answerContent.length > 2000 || isStreaming || meta?.finish_reason !== 'stop') ? { ai_suggestion_incomplete: true } : {}),
     },
-  } : null, [open, table, tableError, answerContent, meta])
+  } : null, [open, table, tableError, answerContent, isStreaming, meta])
 
   // edge fade and chevron while the table is wider than the dialog
   const { bodyRef } = useAdaptiveTable({ recalculationKey: `${open}:${table?.rows.length ?? 0}` })

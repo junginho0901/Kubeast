@@ -67,6 +67,20 @@ func TestASearchWithoutAMatchSaysHowManyLinesHoldHiddenValues(t *testing.T) {
 	}
 }
 
+// Masking a line that holds a hidden value is slow: over a long log the count stops, so the search still reads all of it.
+func TestTheCountOfHiddenLinesOfALongLogStops(t *testing.T) {
+	t.Setenv("AI_LOG_READ_WHOLE", "true")
+	var lines []fixLine
+	for i := range 1200 {
+		lines = append(lines, fixLine{at: logDay.Add(time.Duration(i) * time.Second), text: "INFO connect password=hunter" + strconv.Itoa(i)})
+	}
+	onePod(lines).serve(t)
+	out := callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "grep": "no-such-word"})
+	if !strings.Contains(out, "0 of 1200 lines matched") || !strings.Contains(out, "# At least 1000 of the lines read hold a value Kubeast hides") {
+		t.Fatal(out)
+	}
+}
+
 // With two or more trace stores the answer of a trace read names the store it was read from.
 func TestATraceAnswerNamesTheStoreRead(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -92,7 +106,8 @@ func TestPastReadsAskForTheLevelFilterNotAWord(t *testing.T) {
 				t.Errorf("%s: %s", backend, said)
 			}
 		}
-		if !strings.Contains(said, `{<namespace label>="shop"} <level filter>`) {
+		// loki_labels does not always have a level filter to give
+		if !strings.Contains(said, `{<namespace label>="shop"} <level filter>`) || !strings.Contains(said, "its level filter where it gives one") {
 			t.Errorf("%s: %s", backend, said)
 		}
 	}

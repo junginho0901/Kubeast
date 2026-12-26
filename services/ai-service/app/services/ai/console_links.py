@@ -411,8 +411,10 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     # the person who asks may open this very link (an investigation's are checked when a report is opened)
     if viewer and not may_open_explore(token, cluster, store, namespace):
         return []
+    # the trace store the answer was read from (tool-server names it on a cluster with two or more): Explore opens that one
+    source = _text(data.get("trace_store")) if store == "tempo" else ""
     try:
-        path = explore_path(store, expr, kind, window[0], window[1], cluster, namespace)
+        path = explore_path(store, expr, kind, window[0], window[1], cluster, namespace, source)
     except UnicodeEncodeError:
         return []
     return [{"store": store, "query": expr, "path": path, **({"namespace": namespace} if namespace else {})}]
