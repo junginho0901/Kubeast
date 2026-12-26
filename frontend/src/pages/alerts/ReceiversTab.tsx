@@ -52,6 +52,8 @@ export default function ReceiversTab() {
     retry: false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
+    // a kept list read before a create without an answer cannot say whether it arrived
+    refetchOnMount: (q) => (readLeft().some((x) => x.cluster === cluster && !!x.made && x.made > q.state.dataUpdatedAt) ? 'always' : true),
   })
   const list = read.data
   const warnings = list?.warnings ?? []
@@ -66,9 +68,10 @@ export default function ReceiversTab() {
   }
   const keep = (object: Omit<LeftSecret, 'cluster'>) => change((was) => withLeft(was, { ...object, cluster }))
   const drop = (namespace: string, name: string) => change((was) => was.filter((x) => !sameLeft(x, { cluster, namespace, name })))
-  // a new object a later list holds has arrived
-  const arrived = here.find((x) => since(x) && holds(x))
-  useEffect(() => { if (arrived) drop(arrived.namespace, arrived.name) })
+  // over: a new object a later list holds has arrived; a name the list holds in another version is another object
+  const replaced = (x: LeftSecret) => !read.isFetching && !!list?.receivers.some((r) => r.namespace === x.namespace && r.name === x.name && !!r.resourceVersion && r.resourceVersion !== x.resourceVersion)
+  const over = here.find((x) => (x.made ? since(x) && holds(x) : replaced(x)))
+  useEffect(() => { if (over) drop(over.namespace, over.name) })
   const written = list?.amTarget === 'alertmanagerconfig'
   // names, kinds and whether it may be edited: no address, mail server, user name or typed value goes to the chat
   useAIContext(list ? {
@@ -111,6 +114,13 @@ export default function ReceiversTab() {
       return
     }
     await send({ namespace: row.namespace, name: row.name, resourceVersion: row.resourceVersion! }, gone)
+  }
+  // from the button: where the list does not say the object is gone, the delete takes the object too, so it is asked first
+  const sendAgain = async (x: LeftSecret) => {
+    const { namespace, name, resourceVersion, made } = x
+    const gone = !!list && !list.truncated && !read.isError && !holds(x)
+    if (!made && !gone && !(await confirm({ title: t('alertReceivers.deleteTitle'), message: t('alertReceivers.deleteMessage', { name: `${namespace}/${name}` }), confirmLabel: t('alertReceivers.delete'), danger: true }))) return
+    await send({ namespace, name, resourceVersion, made }, true)
   }
   // again: the object is gone and the delete is for its Secret, so only "there is none" ends it
   const send = async (object: Omit<LeftSecret, 'cluster'>, again: boolean) => {
@@ -161,8 +171,8 @@ export default function ReceiversTab() {
           const name = `${x.namespace}/${x.name}`
           return (
             <div key={name} className="flex flex-col gap-1">
-              {!!x.made && <p className="text-xs text-fg-warning-contrast" data-testid="alert-receivers-made">{t('alertReceivers.madeLeft', { name })}</p>}
-              <ActionButton size="small" className="self-start" loading={!!sending && sameLeft(x, sending)} disabled={!!sending} onClick={() => void send({ namespace: x.namespace, name: x.name, resourceVersion: x.resourceVersion, made: x.made }, true)} data-testid="alert-receivers-again">{t('alertReceivers.deleteAgain', { name })}</ActionButton>
+              <p className="text-xs text-fg-warning-contrast" data-testid={x.made ? 'alert-receivers-made' : 'alert-receivers-left'}>{t(!x.made ? 'alertReceivers.deleteUndone' : list?.truncated ? 'alertReceivers.madeCut' : 'alertReceivers.madeLeft', { name })}</p>
+              <ActionButton size="small" className="self-start" loading={!!sending && sameLeft(x, sending)} disabled={!!sending} onClick={() => void sendAgain(x)} data-testid="alert-receivers-again">{t('alertReceivers.deleteAgain', { name })}</ActionButton>
             </div>
           )
         })}

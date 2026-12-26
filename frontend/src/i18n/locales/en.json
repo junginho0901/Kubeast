@@ -5863,6 +5863,8 @@
     "role": "Reading them takes rights on AlertmanagerConfigs, such as the ClusterRole kubeast:alert-receiver-editor (auth.impersonation.alertReceiverEditor, off by default).",
     "deleteAgain": "Delete {{name}} again",
     "madeLeft": "{{name}}: the save got no answer and the object is not in the list. It may still be saved late, so refresh the list first. If it is still not there, a Secret may be left; delete again to remove it.",
+    "madeCut": "{{name}}: the save got no answer. The list is cut, so it does not say whether the object is there. If it is not, a Secret may be left; delete again to remove it. An object that is there is not deleted.",
+    "deleteUndone": "{{name}}: a delete left its Secret or got no answer.",
     "deleteGone": "It is already gone.",
     "fromHint": "One address."
   },

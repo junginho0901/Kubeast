@@ -49,8 +49,7 @@ beforeEach(() => {
 })
 afterEach(async () => { await mounted?.unmount(); mounted = null })
 
-async function tab(permissions = ['resource.alertengine.read', 'resource.alertreceiver.write'], cluster = 'c1') {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+async function tab(permissions = ['resource.alertengine.read', 'resource.alertreceiver.write'], cluster = 'c1', qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   qc.setQueryData(['clusters-accessible'], [{ id: 'c1', display_name: 'one', health_status: 'healthy' }, { id: 'c2', display_name: 'two', health_status: 'healthy' }])
   qc.setQueryData(['me'], { permissions_matrix: { '*': permissions } })
   mounted = await mount(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, { initialEntries: [`/alerts?cluster=${cluster}`] },
@@ -146,6 +145,7 @@ describe('the Receivers & routes tab', () => {
     await press(m, 'alert-receivers-delete')
     await press(m, 'confirm-dialog-ok')
     await press(m, 'alert-receivers-again')
+    await press(m, 'confirm-dialog-ok')
     expect(m.props(m.find('alert-receivers-again')).disabled).toBe(true)
     await act(async () => { done({}) })
     await m.settle()
@@ -162,16 +162,21 @@ describe('the Receivers & routes tab', () => {
     api.remove.mockResolvedValueOnce({ warnings: ['secret_left'] }).mockResolvedValueOnce({ warnings: [] }).mockRejectedValueOnce(refused(504, 'unanswered')).mockRejectedValueOnce(refused(404, 'not_found'))
     const m = await tab()
     const remove = async () => { await press(m, 'alert-receivers-delete'); await press(m, 'confirm-dialog-ok') }
+    api.list.mockResolvedValueOnce(list()).mockResolvedValue(list({ receivers: [] }))
     await remove()
     await press(m, 'alert-receivers-again')
     expect(api.remove.mock.calls[1]).toEqual(['mon', 'team', '5', 'c1'])
     expect(m.find('alert-receivers-again')).toBeNull()
+    api.list.mockResolvedValueOnce(list()).mockResolvedValueOnce(list()).mockResolvedValue(list({ receivers: [] }))
+    await press(m, 'alert-receivers-refresh')
     await remove()
     await press(m, 'alert-receivers-again')
     expect(m.find('alert-receivers-status')?.textContent).toContain('already gone')
     expect(m.find('alert-receivers-again')).toBeNull()
     // gone before the press: the delete goes on, for its Secret
     api.remove.mockResolvedValue({})
+    api.list.mockResolvedValueOnce(list())
+    await press(m, 'alert-receivers-refresh')
     api.list.mockResolvedValueOnce(list({ receivers: [] }))
     await remove()
     expect(api.remove).toHaveBeenCalledTimes(5)
@@ -188,6 +193,7 @@ describe('the Receivers & routes tab', () => {
     await press(m, 'confirm-dialog-ok')
     expect(m.find('alert-receivers-again')?.textContent).toContain('mon/team')
     await press(m, 'alert-receivers-again')
+    await press(m, 'confirm-dialog-ok')
     expect(api.remove.mock.calls[2]).toEqual(['mon', 'team', '5', 'c1'])
     expect(m.find('alert-receivers-again')).not.toBeNull()
   })
@@ -346,6 +352,7 @@ describe('the Secrets that may be left', () => {
     expect([...kept.values()].join()).not.toContain('hooks.x.io')
     api.remove.mockResolvedValue({ warnings: [] })
     await m.click(agains(m).find((n) => n.textContent?.includes('mon/other'))!); await m.settle()
+    await press(m, 'confirm-dialog-ok')
     expect(api.remove).toHaveBeenLastCalledWith('mon', 'other', '5', 'c1')
     expect(agains(await reopen())).toHaveLength(2)
   })
@@ -392,6 +399,91 @@ describe('the Secrets that may be left', () => {
     api.list.mockResolvedValue(list())
     await press(m, 'alert-receivers-refresh')
     expect(m.find('alert-receivers-again')).toBeNull()
+  })
+})
+
+describe('Delete again where the object may still be there', () => {
+  // a delete of mon/team without an answer: the object stays
+  const unanswered = async (qc?: QueryClient) => {
+    api.remove.mockRejectedValueOnce(refused(504, 'unanswered')).mockResolvedValue({ warnings: [] })
+    const m = await tab(undefined, 'c1', qc)
+    await press(m, 'alert-receivers-delete')
+    await press(m, 'confirm-dialog-ok')
+    return m
+  }
+  const asked = async (m: Mounted) => {
+    await press(m, 'alert-receivers-again')
+    expect(api.remove).toHaveBeenCalledTimes(1)
+    await press(m, 'confirm-dialog-ok')
+    expect(api.remove).toHaveBeenCalledTimes(2)
+  }
+  const reopen = async () => { await mounted?.unmount(); mounted = null; return tab() }
+
+  it('asks first where the list holds the object, and says why the button is there', async () => {
+    await unanswered()
+    const m = await reopen()
+    expect(m.find('alert-receivers-left')?.textContent).toContain('mon/team')
+    await asked(m)
+  })
+
+  for (const [what, answer] of [
+    ['before the list has answered', () => api.list.mockReturnValue(new Promise(() => {}))],
+    ['where the list could not be read', () => api.list.mockRejectedValue(new Error('down'))],
+    ['where the list is cut', () => api.list.mockResolvedValue(list({ receivers: [], truncated: true }))],
+  ] as const) {
+    it(`asks first ${what}`, async () => {
+      await unanswered()
+      answer()
+      await asked(await reopen())
+    })
+  }
+
+  it('sends without asking where a whole list lacks the object', async () => {
+    await unanswered()
+    api.list.mockResolvedValue(list({ receivers: [] }))
+    await press(await reopen(), 'alert-receivers-again')
+    expect(api.remove).toHaveBeenCalledTimes(2)
+  })
+
+  it('takes the button away where the object of the name is another version', async () => {
+    await unanswered()
+    api.list.mockResolvedValue(list({ receivers: [{ ...row, resourceVersion: '9' }] }))
+    const m = await reopen()
+    expect(m.find('alert-receivers-again')).toBeNull()
+    expect(kept.get('kubeast.alerts.receivers.left')).toBe('[]')
+  })
+
+  it('does not say a new object is not in a cut list', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    api.list.mockResolvedValue(list({ truncated: true }))
+    const m = await tab()
+    await new Promise((done) => setTimeout(done, 5))
+    await press(m, 'alert-receivers-new')
+    await type(m, 'receiver-edit-object', 'zz')
+    await type(m, 'receiver-edit-name-0', 'chat')
+    await type(m, 'receiver-edit-secret-0', 'https://hooks.x.io/a')
+    await press(m, 'receiver-edit-save')
+    await press(m, 'receiver-edit-close')
+    await press(m, 'confirm-dialog-ok')
+    const said = m.find('alert-receivers-made')?.textContent
+    expect(said).toContain('The list is cut')
+    expect(said).not.toContain('is not in the list')
+  })
+
+  it('reads the list again on opening where the kept one is older than a save without an answer', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const first = await tab(undefined, 'c1', qc)
+    await new Promise((done) => setTimeout(done, 5))
+    await press(first, 'alert-receivers-new')
+    await type(first, 'receiver-edit-object', 'fresh')
+    await type(first, 'receiver-edit-name-0', 'chat')
+    await type(first, 'receiver-edit-secret-0', 'https://hooks.x.io/a')
+    await press(first, 'receiver-edit-save')
+    await mounted?.unmount()
+    mounted = null
+    const m = await tab(undefined, 'c1', qc)
+    expect(m.find('alert-receivers-made')?.textContent).toContain('mon/fresh')
   })
 })
 
