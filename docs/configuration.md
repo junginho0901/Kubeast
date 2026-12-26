@@ -832,7 +832,7 @@ serviceKnowledge:
 multicluster:
   maxClusters: 20
   maxClustersPerPanel: 10   # dashboards module: the most clusters one panel of a `*` dashboard is asked of; a limit of the screens, not of permissions
-  healthcheckIntervalSec: 60
+  healthcheckIntervalSec: 60   # 0 = no health check; a cluster then reads "unknown", not "healthy"
   rateLimitQPS: 0           # 0 = off
   breakerConsecutiveFails: 5  # requests in a row that could not reach the API server (no response to any call) that open a cluster's breaker; 0 = off, no request fails fast
   breakerOpenSec: 30        # an open breaker answers 503 this long, then lets one request try the cluster (0 = 30)

@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "unknown" instead of the "healthy" stored at registration.
 - An HTTPRoute or GRPCRoute with `PartiallyInvalid=True` reads "PartiallyInvalid" in its Status, not "Accepted".
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
