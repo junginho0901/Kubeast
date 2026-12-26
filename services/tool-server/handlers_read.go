@@ -604,9 +604,9 @@ func handleCheckServiceConnectivity(ctx context.Context, args map[string]interfa
 			result["ports"] = []map[string]interface{}{}
 			result["endpoints"] = map[string]interface{}{"ready": 0, "not_ready": 0, "total": 0}
 			result["namespace_exists"] = namespaceExists(ctx, headers, namespace)
-			candidates, scope, _ := listNames(ctx, headers, "services", scopedNamespaces(ctx), "")
+			candidates, scope, truncated, unread := listNames(ctx, headers, "services", scopedNamespaces(ctx), "")
 			result["similar"] = similarNames(serviceName, candidates)
-			result["searched"] = scope
+			setSearched(result, scope, truncated, unread)
 		case known && f.Status == "forbidden":
 			result["status"] = "Forbidden"
 		}
