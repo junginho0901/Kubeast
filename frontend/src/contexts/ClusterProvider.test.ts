@@ -819,6 +819,49 @@ describe('a link that names a cluster the person cannot view', () => {
     expect(drawerMounts.count).toBe(0)
   })
 
+  // the address of a release page keeps its cluster, so Back to it opens that cluster's release or none
+  it('Back to a release page opened without ?cluster= is on the cluster it was read on', async () => {
+    registry = ['a', 'b']
+    seen.length = 0
+    let go: (to: To | number) => void = () => {}
+    function Link() {
+      const navigate = useNavigate()
+      go = (to) => { void navigate(to as To) }
+      return null
+    }
+    await mount(createElement(Fragment, null, createElement(Link), body()), '/?cluster=a')
+    await until(() => seen.at(-1)?.cluster === 'a')
+    await act(async () => go('/helm/releases/shop/web'))
+    await until(() => seen.at(-1)?.search === '?cluster=a')
+    await act(async () => go('/helm/releases'))
+    await act(async () => pick('b'))
+    await until(() => seen.at(-1)?.cluster === 'b')
+    seen.length = 0
+    await act(async () => go(-1))
+    await until(() => seen.at(-1)?.path === '/helm/releases/shop/web')
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ cluster: 'a', search: '?cluster=a' })
+  })
+
+  // the cluster added to a release page's address is not a pick: a new tab starts on the one picked last
+  it('a release page opened without ?cluster= leaves the cluster another tab picked as the stored one', async () => {
+    registry = ['a', 'b']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', 'a')
+    let go: (to: To) => void = () => {}
+    function Link() {
+      go = useNavigate()
+      return null
+    }
+    await mount(createElement(Fragment, null, createElement(Link), body()), '/')
+    await until(() => seen.at(-1)?.cluster === 'a')
+    window.localStorage.setItem('kubeast:current-cluster', 'b')
+    await act(async () => go('/helm/releases/shop/web'))
+    await until(() => seen.at(-1)?.search === '?cluster=a')
+    await settle()
+    expect(window.localStorage.getItem('kubeast:current-cluster')).toBe('b')
+  })
+
   it('leaves a switch between clusters the person can view as it was', async () => {
     registry = ['a', 'b']
     seen.length = 0

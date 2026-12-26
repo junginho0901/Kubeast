@@ -48,6 +48,12 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The floating chat is told what "Why is it empty?" answered about the scrape targets.
 - A profile of more than 200,000 frames says that the rest is left out of the graph and the table.
 - The floating chat is told which dashboard variables did not take the address's or the saved value, and a panel with no title shows its own time and warning marks without the pointer on it.
+- Alerts: the object and the starting silence read `exported_namespace` and `exported_pod` (a scrape without `honorLabels`), and ConfigMap and Service alerts of kube-state-metrics name their object. Where the labels may name only the collector's Pod or Node, no object is offered and the alert says why; a silence that asks such a Pod says it ends when the Pod is replaced.
+- Alerts: where a scrape moved the object's namespace to `exported_namespace`, the table, the alert window, its context panel, its guided checks and "Open in dashboards" use that namespace and object, not the collector's.
+- Pods: with a server that does not filter by several namespaces, the cards' counts are no longer told to the chat, the status reason badges are not shown, and the chat is told that the rows and their total are of every namespace.
+- Helm: a long manifest, values, notes or diff is cut for the chat by bytes as well as characters, so Korean text is no longer dropped while the chat is told how many lines were sent.
+- Helm: a release page opened without `?cluster=` adds the cluster it reads to the address, so Back no longer opens another cluster's release of the same name.
+- Helm: the links to a release in the list and in a resource's Helm badge name the cluster, so a new tab or a copied link opens that cluster's release.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -64,6 +70,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
 - Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
 - Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- Dashboards: a `PATCH` that replaced a panel whose library panel was not read for its size with a panel of another kind that needs no query (an Alert list) was refused.
+- Dashboards: saving failed in the editor when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
+- AI: the cause mode did not count as a CronJob's own the pods of a "run now" Job whose name was cut for length (a CronJob name of 38 characters or more), nor those of a manual Job named as k9s names it (`<cronjob>-manual-<3 letters>`).
+- A node drain no longer evicts a new pod of the same name that was made while a PodDisruptionBudget held the eviction (a StatefulSet's): the eviction names the UID of the pod the drain listed, and that pod counts as gone.
 
 ## [0.9.1] - 2026-12-27
 

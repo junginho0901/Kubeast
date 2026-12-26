@@ -3,7 +3,7 @@ import type { ClusterFeatures } from '@/services/api/types'
 import type { ResourceDetailTarget } from '@/components/ResourceDetailContext'
 import { detailTarget } from '@/components/resource-detail/crDetail'
 import { aiEnabled, alertInvestigationEnabled } from '@/utils/features'
-import { certainlyCollectorPod, scrapeLabels, WORKLOAD_LABELS } from '@/utils/scrapeLabels'
+import { alertSubject, certainlyCollectorPod, scrapeLabels, WORKLOAD_LABELS } from '@/utils/scrapeLabels'
 
 // The object an alert is about, from the labels kube-state-metrics and the kube-prometheus rules put on it:
 // the most specific one first. `service` is left out (it names the scrape target there, not the object).
@@ -12,10 +12,12 @@ const NAMESPACED: [string, string][] = [
   ['job_name', 'Job'], ['cronjob', 'CronJob'], ['persistentvolumeclaim', 'PersistentVolumeClaim'],
   ['horizontalpodautoscaler', 'HorizontalPodAutoscaler'], ['replicaset', 'ReplicaSet'],
   ['poddisruptionbudget', 'PodDisruptionBudget'], ['resourcequota', 'ResourceQuota'], ['ingress', 'Ingress'],
+  ['configmap', 'ConfigMap'],
 ]
 const CLUSTER_SCOPED: [string, string][] = [['node', 'Node'], ['persistentvolume', 'PersistentVolume']]
 
-export function alertResource(labels: Record<string, string>): ResourceDetailTarget | null {
+export function alertResource(all: Record<string, string>): ResourceDetailTarget | null {
+  const { labels, service } = alertSubject(all)
   const namespace = labels.namespace
   // a custom resource's: kube-state-metrics' custom resource state metrics label every series with
   // customresource_group, _version and _kind, and name the object as their config's labelsFromPath does — `name`, or
@@ -25,12 +27,23 @@ export function alertResource(labels: Record<string, string>): ResourceDetailTar
   if (crKind && crName && labels.customresource_group && labels.customresource_version) {
     return detailTarget(crKind, crName, namespace, `${labels.customresource_group}/${labels.customresource_version}`)
   }
-  const scraped = scrapeLabels(labels)
   if (namespace) {
-    for (const [label, kind] of NAMESPACED) if (labels[label] && !scraped.includes(label)) return { kind, namespace, name: labels[label] }
+    for (const [label, kind] of NAMESPACED) if (labels[label]) return { kind, namespace, name: labels[label] }
+    if (service) return { kind: 'Service', namespace, name: labels.service }
   }
   for (const [label, kind] of CLUSTER_SCOPED) if (labels[label]) return { kind, name: labels[label] }
   return null
+}
+
+// The namespace of what the alert is about: the server keeps the `namespace` label, which is the collector's where the
+// scrape moved the object's.
+export function alertNamespace(a: Pick<AlertInboxItem, 'labels' | 'namespace'>): string {
+  return alertSubject(a.labels).labels.namespace || a.namespace
+}
+
+// No object is offered although the labels name a Pod or a Node: it is the collector's, or may be.
+export function alertTargetUnsure(labels: Record<string, string>): boolean {
+  return !!(labels.pod || labels.exported_pod || labels.node) && !alertResource(labels)
 }
 
 // The alert in the inbox, with its cluster so that the console is on it when the page draws.
@@ -40,7 +53,7 @@ export function inboxAlertHref(a: Pick<AlertInboxItem, 'id' | 'cluster'>): strin
 
 // The labels a silence takes its object from, the first the alert carries. The two cluster-scoped ones are last.
 const SILENCE_LABELS = ['pod', 'deployment', 'statefulset', 'daemonset', 'job_name', 'cronjob', 'persistentvolumeclaim',
-  'horizontalpodautoscaler', 'replicaset', 'node', 'persistentvolume']
+  'horizontalpodautoscaler', 'replicaset', 'configmap', 'node', 'persistentvolume']
 
 // The conditions a silence of this alert starts from: its name, namespace and the object it is about — narrow, so
 // it mutes this alert and not its neighbours. The cluster label is left out (the server adds it). What the alert is
@@ -48,6 +61,21 @@ const SILENCE_LABELS = ['pod', 'deployment', 'statefulset', 'daemonset', 'job_na
 // asks both the Pod and the object: a wrong guess must not widen it.
 export function silenceStart(labels: Record<string, string>, clusterLabel = 'cluster'): Record<string, string> {
   const usable = (label: string) => !!labels[label] && label !== clusterLabel
+  const out: Record<string, string> = {}
+  const take = (keys: string[]) => {
+    for (const key of keys) if (usable(key)) out[key] = labels[key]
+    return out
+  }
+  const subject = alertSubject(labels)
+  if (subject.moved) {
+    // the object's labels are asked under the names the alert carries them; with none, the exporter's Pod stays
+    const { labels: view, actual } = subject
+    const crName = [view.customresource_kind?.toLowerCase() ?? '', 'name'].find((k) => !!view[k])
+    const object = ['pod', ...WORKLOAD_LABELS, ...(subject.service ? ['service'] : []), 'node', 'persistentvolume'].find((k) => !!view[k] && usable(actual(k)))
+    const keys = view.customresource_kind && crName ? ['customresource_group', 'customresource_kind', crName]
+      : object ? [actual(object)] : ['pod']
+    return take(['alertname', 'namespace', 'exported_namespace', ...keys])
+  }
   const namespaced = !!labels.namespace
   const first = SILENCE_LABELS.find((label) => (namespaced || label === 'node' || label === 'persistentvolume') && usable(label))
   let keys = first ? [first] : []
@@ -57,15 +85,14 @@ export function silenceStart(labels: Record<string, string>, clusterLabel = 'clu
     const crName = [labels.customresource_kind?.toLowerCase() ?? '', 'name'].find(usable)
     const named = scraped && labels.customresource_kind && crName
       ? ['customresource_group', 'customresource_kind', crName].filter(usable)
-      : [...WORKLOAD_LABELS, ...(scraped ? ['node', 'persistentvolume'] : [])].filter(usable).slice(0, 1)
+      : [...WORKLOAD_LABELS, ...(subject.service ? ['service'] : []), ...(scraped ? ['node', 'persistentvolume'] : [])].filter(usable).slice(0, 1)
     keys = named.some((k) => k !== 'node' && k !== 'persistentvolume') && certainlyCollectorPod(labels) ? named : ['pod', ...named]
   } else if (namespaced && (!first || first === 'node' || first === 'persistentvolume')) {
     // a Node alone may be the scrape's relabel: the object beside it is asked too
     keys = [...keys, ...WORKLOAD_LABELS.filter(usable).slice(0, 1)]
   }
-  const out: Record<string, string> = {}
-  for (const key of ['alertname', 'namespace', ...keys]) if (usable(key)) out[key] = labels[key]
-  return out
+  // exported_pod and exported_node without a namespace: asked as they are, beside what the scrape kept
+  return take(['alertname', 'namespace', ...keys, 'exported_pod', 'exported_node'])
 }
 
 // What the alert store says now about a firing inbox alert: "firing", "silenced", "inhibited", "absent" (the

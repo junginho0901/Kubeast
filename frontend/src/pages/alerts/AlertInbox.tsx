@@ -46,6 +46,7 @@ import SilenceWindow from './engine/SilenceWindow'
 import { matcherText } from '@/components/alertEngine/notifyModel'
 import EngineTab from './engine/EngineTab'
 import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
+import { exporterPod } from '@/utils/scrapeLabels'
 import { engineTabs, type EngineTabId } from './engine/tabs'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
@@ -56,7 +57,7 @@ import { MODULES, alertPanels, alertScreenTabs, enabledModules } from '@/modules
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
-import { alertResource, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
+import { alertNamespace, alertResource, alertTargetUnsure, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
 import { severityClass, skipReason } from '@/utils/investigationFormat'
 import { investigateErrorText, investigateNowView } from '@/utils/investigateNow'
 import { formatAge, formatTime, utcTitle } from '@/utils/time'
@@ -271,7 +272,7 @@ export default function AlertInbox() {
       // the last read of the store failed: "live" is what it said at shown_from, or left out
       alert_store_failed: storeFailedTold,
       items: rows.map((r) => ({
-        alertname: r.alertname, severity: r.severity, namespace: r.namespace || undefined, status: r.status,
+        alertname: r.alertname, severity: r.severity, namespace: alertNamespace(r) || undefined, status: r.status,
         cluster: all ? r.cluster : undefined,
         source: r.source || undefined,
         live: (here(r.cluster) ? liveStateOf(r, store) : null) ?? undefined, summary: r.summary || undefined, starts_at: r.starts_at,
@@ -537,7 +538,7 @@ export default function AlertInbox() {
                     {all && (
                       <td className="py-3 px-4 text-xs truncate" title={clusterLabel(clusters, r.cluster)} data-testid="alert-row-cluster">{clusterLabel(clusters, r.cluster)}</td>
                     )}
-                    <td className="col-low py-3 px-4 font-mono text-xs whitespace-nowrap" title={r.namespace || undefined}>{r.namespace || '-'}</td>
+                    <td className="col-low py-3 px-4 font-mono text-xs whitespace-nowrap" title={alertNamespace(r) || undefined}>{alertNamespace(r) || '-'}</td>
                     <td className="py-3 px-4 text-xs">
                       {target && !here(r.cluster) ? (
                         <span className="block max-w-full truncate text-fg-neutral-muted" title={`${target.kind} ${target.name}`}>{target.kind}/{target.name}</span>
@@ -550,7 +551,7 @@ export default function AlertInbox() {
                         >
                           {target.kind}/{target.name}
                         </LinkButton>
-                      ) : '-'}
+                      ) : alertTargetUnsure(r.labels) ? <span title={tr('alertInbox.noObject', NO_OBJECT)}>-</span> : '-'}
                     </td>
                     <td className="py-3 px-4 text-xs whitespace-nowrap" title={utcTitle(r.starts_at)}>{formatAge(r.starts_at)}</td>
                     <td className="col-optional py-3 px-4 text-right text-xs">{r.received_count}</td>
@@ -597,6 +598,8 @@ function Marks({ item, tr }: { item: Pick<AlertInboxItem, 'acknowledged' | 'assi
 
 // by alert: the note of a window left by its own Switch button, read by the window drawn after it
 const keptNotes = new Map<string, string>()
+
+const NO_OBJECT = 'No object is offered: the labels name only the exporter that collected the metric, or do not say which object it is about.'
 
 function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
   id: string
@@ -668,6 +671,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
   const cut = storeCut(store.answer)
   const skip = data?.investigation?.status === 'skipped' ? skipReason(data.investigation, tr) : null
   const target = data ? alertResource(data.labels) : null
+  const namespace = data ? alertNamespace(data) : ''
   // The window opens by ?alert= on whatever cluster the console is on. A silence and the object are asked of the selected
   // one, so for an alert of another cluster neither is offered until that cluster is selected.
   const elsewhere = !!data?.cluster && !!currentCluster && data.cluster !== currentCluster
@@ -677,9 +681,12 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
 
   useAIContext(data ? {
     source: 'AlertDetailModal',
-    summary: `alert — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
+    summary: `alert — ${data.alertname} (${data.cluster}${namespace ? ` / ${namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
+      // the object the window offers, or that it offers none: a label beside it may be the collector's
+      object: target ? { kind: target.kind, namespace: target.namespace, name: target.name } : undefined,
+      object_unknown: alertTargetUnsure(data.labels) ? NO_OBJECT : undefined,
       source: data.source || undefined,
       // why "live" is missing: the store's list was cut before this alert, not answered yet, failed, or no store
       live_unknown: liveUnknown ?? undefined,
@@ -707,7 +714,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
     <>
       <Dialog
         title={data ? data.alertname || id : tr('alertInbox.detail', 'Alert')}
-        subtitle={data ? `${data.cluster}${data.namespace ? ' / ' + data.namespace : ''} · ${formatTime(data.starts_at)}` : undefined}
+        subtitle={data ? `${data.cluster}${namespace ? ' / ' + namespace : ''} · ${formatTime(data.starts_at)}` : undefined}
         icon={<BellRing className="w-5 h-5 text-fg-neutral-muted" />}
         size="lg"
         body="scroll"
@@ -802,10 +809,11 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
                   <ExternalLink className="w-3.5 h-3.5" /> {target.kind}/{target.name}
                 </LinkButton>
               )}
+              {alertTargetUnsure(data.labels) && <span className="text-fg-neutral-muted" data-testid="alert-detail-no-object">{tr('alertInbox.noObject', NO_OBJECT)}</span>}
               {data.generator_url && <ExternalHttpLink url={data.generator_url}>{tr('investigations.link.source', 'Source query')}</ExternalHttpLink>}
               {data.alertmanager_url && <ExternalHttpLink url={data.alertmanager_url}>{tr('investigations.link.sender', 'Alert sender')}</ExternalHttpLink>}
               {dashboardLinkShown && (
-                <LinkButton to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), data.namespace, data.cluster)} className="inline-flex items-center gap-1" data-testid="alert-open-in-dashboards">
+                <LinkButton to={metricsHref(alertRange(data.starts_at, data.resolved_at, Date.now()), namespace, data.cluster)} className="inline-flex items-center gap-1" data-testid="alert-open-in-dashboards">
                   <ExternalLink className="w-3.5 h-3.5" /> {tr('alertInbox.openInDashboards', 'Open in dashboards')}
                 </LinkButton>
               )}
@@ -940,11 +948,12 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
         )}
       </Dialog>
       {silenceOpen && data && silenceWith && !elsewhere && (
-        <SilenceModal initial={silenceStart(data.labels, silenceWith.clusterLabel)} maxHours={silenceWith.maxHours} onClose={() => setSilenceOpen(false)} />
+        <SilenceModal initial={silenceStart(data.labels, silenceWith.clusterLabel)} maxHours={silenceWith.maxHours} exporterPod={exporterPod(data.labels)} onClose={() => setSilenceOpen(false)} />
       )}
       {engineSilenceOpen && data && engineSilence && !elsewhere && (
         <SilenceWindow
           cluster={data.cluster}
+          exporterPod={exporterPod(data.labels)}
           initial={Object.entries(silenceStart(data.labels, engineSilence.clusterLabel)).map(([name, value]) => matcherText({ name, value, isRegex: false, isEqual: true })).join('\n')}
           onClose={() => setEngineSilenceOpen(false)}
         />

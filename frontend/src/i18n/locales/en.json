@@ -5916,6 +5916,7 @@
       "remove": "Remove condition",
       "add": "Add a condition",
       "clusterNote": "The condition for this cluster is added when it is made.",
+      "exporterPod": "`pod` is the exporter's own: when that Pod is replaced, this silence no longer matches.",
       "duration": "Duration",
       "hours": "{{n}} h",
       "days": "{{n}} d",
@@ -5961,6 +5962,7 @@
     "otherCluster": "This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.",
     "switchCluster": "Switch to {{cluster}}",
     "goneCluster": "This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.",
+    "noObject": "No object is offered: the labels name only the exporter that collected the metric, or do not say which object it is about.",
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",
