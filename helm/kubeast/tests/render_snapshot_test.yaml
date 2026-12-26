@@ -68,6 +68,8 @@ tests:
       - matchSnapshot: {}
         template: hpa.yaml
       - matchSnapshot: {}
+        template: impersonation-alert-editor.yaml
+      - matchSnapshot: {}
         template: impersonation-alert-engine.yaml
       - matchSnapshot: {}
         template: impersonation-custom-roles.yaml

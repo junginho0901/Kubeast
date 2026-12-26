@@ -66,6 +66,10 @@ func Read(obj *unstructured.Unstructured, trackingLabel string) (in Input, unsup
 		}
 	}
 
+	if len(in.Labels) > MaxLabels {
+		miss("metadata.labels")
+	}
+
 	spec := fields(obj.Object["spec"], "spec", "spec", false)
 	groups, _ := spec["groups"].([]any)
 	if len(groups) != 1 {

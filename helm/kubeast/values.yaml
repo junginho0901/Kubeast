@@ -185,6 +185,10 @@ auth:
   impersonation:
     enabled: true
     clusterRoles: true
+    # true: the ClusterRole kubeast:alert-editor (get, list, watch, create, update, delete on PrometheusRules; get, list
+    # on Prometheuses) bound to the Write group, for editing alert rules (alerting.mode b). Not bound to namespace-limited
+    # grants. scripts/render-target-rbac.sh renders it for registered clusters. Stage: alpha.
+    alertEditor: false
     # Goes before a person's email in the user name a cluster sees, e.g. "kubeast:user:".
     # Then a binding a cluster made of that address for its own sign-in (OIDC, IAM) is
     # not opened by a Kubeast account of the same address. Groups do not change. Empty

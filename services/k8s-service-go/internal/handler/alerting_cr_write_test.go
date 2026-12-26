@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -41,6 +42,7 @@ func writeRule(h *Handler, who auth.TokenPayload, in cluster.ID, method, target,
 	router := chi.NewRouter()
 	router.Put("/api/v1/alerting/rules/{namespace}/{name}", h.PutClusterAlertRule)
 	router.Delete("/api/v1/alerting/rules/{namespace}/{name}", h.DeleteClusterAlertRule)
+	router.Get("/api/v1/alerting/rules/{namespace}/{name}", h.GetClusterAlertRule)
 	r := httptest.NewRequest(method, target, strings.NewReader(body))
 	r = r.WithContext(cluster.WithID(auth.WithPayload(r.Context(), who), in))
 	w := httptest.NewRecorder()
@@ -168,6 +170,17 @@ func TestClusterAlertRuleWrites(t *testing.T) {
 		}
 	}
 
+	// more object labels than an input takes: a save would answer 400, so it is not called editable
+	crowded := edited(func(_, _, _ map[string]any) {})
+	labels := crowded.GetLabels()
+	for i := range alerting.MaxLabels + 1 {
+		labels[fmt.Sprintf("l%d", i)] = "x"
+	}
+	crowded.SetLabels(labels)
+	if ok, field := alerting.Editable(crowded, false, "direct", "c"); ok || field != "metadata.labels" {
+		t.Errorf("crowded labels: %v %q", ok, field)
+	}
+
 	// the object Kubeast renders is read back as the input that made it
 	full := alerting.Input{Namespace: "shop", Name: "r", Source: "panel", RuleKeys: []string{"k1"}, Labels: map[string]string{"release": "x"},
 		Rules: []alerting.Rule{{Alert: "A", Expr: "up == 0", For: "10m", Severity: "info", Summary: "s", Description: "d", Runbook: "https://example.com/r"}}}
@@ -245,7 +258,11 @@ func TestClusterAlertRuleWritesAskTheCluster(t *testing.T) {
 		"limited to the namespace":   {limited, "c"},
 		"a grant of another cluster": {auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"c": both}}, "d"},
 	} {
-		for method, target := range map[string]string{"PUT": "/api/v1/alerting/rules/shop/r", "DELETE": "/api/v1/alerting/rules/shop/r?resourceVersion=1"} {
+		targets := map[string]string{"PUT": "/api/v1/alerting/rules/shop/r", "DELETE": "/api/v1/alerting/rules/shop/r?resourceVersion=1"}
+		if name != "a reader" {
+			targets["GET"] = "/api/v1/alerting/rules/shop/r"
+		}
+		for method, target := range targets {
 			fake := &ruleTargetFake{}
 			h := &Handler{auditStore: &ruleAudit{}, alertingSettings: ruleSettings("direct"), alertingTarget: fake}
 			w := writeRule(h, c.who, c.in, method, target, `{"namespace":"shop","name":"r","rules":[{"alert":"A","expr":"up == 0","severity":"info"}]}`)

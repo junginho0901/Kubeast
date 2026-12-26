@@ -56,6 +56,7 @@ auth:
   impersonation:
     enabled: true
     clusterRoles: true
+    alertEditor: false  # (alpha) true: Write 그룹에 ClusterRole kubeast:alert-editor(PrometheusRule), alerting.mode b용 (cluster-requirements §1)
     userPrefix: ""  # 예: kubeast:user: — 사람의 주소 앞에 붙음. 주소로 묶은 User 바인딩은 적용되지 않게 됨(cluster-requirements §1)
     # kubeast:cache로 읽어 보여 주는 화면은 그 사람이 그것을 list·get할 수 있는지 먼저 묻습니다. 켜면 그 읽기 확인을
     # 그룹 집합마다 한 번 kubeast:group-check:<시작마다 만든 꼬리>로 묻고, 허용 답을 같은 그룹의 모든 사람에게 최대 1분
@@ -913,6 +914,7 @@ postgresql:
 | `multicluster.maxTerminalsPerAccount`, `multicluster.maxFollowedLogsPerAccount` | 20, 20 | beta | 돌려 봄: kind 개발 환경에서 기본값으로 stream-caps e2e를 실행했습니다(2026-11-19). 한 계정의 21번째 터미널과 실시간 로그는 열리지 않고 화면에 이유가 표시됐습니다. 하나를 닫으면 새로 열 수 있었습니다. |
 | `multicluster.maxStreamsPerServer` | 443 | beta | kind 개발 환경에서 한도에 도달했을 때 화면에 표시되는 이유. 기본값은 같은 환경의 부하 시험(2026-11-22)을 기준으로 정했습니다. 한도 없이 파드 하나에 터미널과 실시간 로그를 800개 열었을 때 하나당 약 0.37 MiB를 썼고, 800개에서 512 Mi의 79 %를 사용했습니다. |
 | `auth` 설정의 `customRoles` 옆 `sharedReadChecks.enabled`, `sharedReadChecks.excludeClusters` | false, [] | alpha | 돌려 봄: kind 개발 환경에서 기능을 켜고 전체 e2e를 두 번 실행했습니다. 실패는 없었고 100명이 동시에 화면을 열었을 때도 오류가 없었습니다. |
+| `auth.impersonation.alertEditor` | false | alpha | 아직 클러스터에서 돌려 보지 않았습니다. 확인한 것: 차트 렌더(`tests/impersonation_alert_editor_test.yaml`) |
 | `auth.oidc.entraGroups.enabled`, `auth.oidc.entraGroups.graphUrl`, `auth.oidc.entraGroups.securityGroupsOnly` | false, https://graph.microsoft.com, true | alpha | 실제 Entra ID 테넌트에서 그룹이 200개 넘는 사용자의 로그인. 단위 시험에서는 대역 공급자와 대역 Graph로 로그인을 확인했습니다. |
 | `auth.oidc.teamSync.enabled`, `auth.oidc.teamSync.prefix`, `auth.oidc.teamSync.mapping`, `auth.oidc.teamSync.maxGroups` | false, "", [], 200 | alpha | 실제 공급자(Keycloak, Entra, Google 그룹)에서 로그인해 SSO 팀이 만들어지고, 이름이 바뀌고, 빠지는지. 단위 시험에서는 대역 공급자로 로그인을, PostgreSQL로 동기화를, Teams 화면을 확인했습니다. |
 | `features.profileStore.enabled`, `.url`, `.auth.existingSecret`, `.tenant`, `.labels.cluster`, `.labels.namespace`, `.labels.service`, `.clusters`, `.defaultRange`, `.maxRange`, `.maxNodes`, `.timeout`, `.perUserPerMinute`, `.egressCIDRs`(모두 `features.profileStore` 아래) | 꺼짐, "", "", "", cluster, namespace, service_name, {}, 1h, 24h, 2048, 15s, 20, [] | alpha | 읽기 코드는 Pyroscope HTTP API 문서를 보고 썼습니다. 브라우저 시험이 kind 설치에서 Pyroscope 1.14.0을 읽었고(2026-12-23) 종류, 레이블, 플레임 그래프, 상위 함수가 답했습니다(`e2e/tests/profiles-reads.spec.ts`). 시험함: 클러스터·네임스페이스 레이블 셀렉터, 256 KiB 자르기, 상위 함수 목록(Go 단위 시험), 차트 렌더 |
