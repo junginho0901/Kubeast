@@ -333,12 +333,14 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           const steps = typeof ext.auto_count === 'number' ? ext.auto_count : 30
           const min = typeof ext.auto_min === 'string' ? ext.auto_min : '10s'
           let auto = '1m'
+          // the minimum where it is an interval
+          let floor = min
           try {
             auto = screenInterval(ctx.toMs - ctx.fromMs, steps, min).interval
-          } catch { /* a min that is no interval keeps 1m */ }
+          } catch { floor = '' /* a min that is no interval keeps 1m */ }
           // nothing is said of a step auto can give: a link carries the step auto was at its own range (${__all_variables}).
           // A value no range makes auto give was written by hand, and is said.
-          const odd = (dropped(withAll).dropped?.values ?? []).filter((x) => !INTERVAL_AUTO.test(x) && !isScreenStep(x, min))
+          const odd = (dropped(withAll).dropped?.values ?? []).filter((x) => !INTERVAL_AUTO.test(x) && !isScreenStep(x, floor))
           out.push({ ...base, options: withAll, value: [auto], text: ['auto'], ...(odd.length > 0 ? { dropped: { from: 'address' as const, values: odd } } : {}) })
           continue
         }
