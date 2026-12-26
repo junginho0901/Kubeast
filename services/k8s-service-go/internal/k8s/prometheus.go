@@ -77,11 +77,18 @@ type promServiceInfo struct {
 	// API server's proxy does not carry: a grant of the whole cluster reads it with a warning, one limited to
 	// namespaces is refused (ErrPrometheusServiceValue).
 	valueNotApplied bool
+	// refused: the discovery counted it found on the API server's 403 alone, with no answer of its own
+	refused bool
 }
 
 // proxyBase is the API server proxy path to the store's API root.
 func (i *promServiceInfo) proxyBase() string {
 	return fmt.Sprintf("/api/v1/namespaces/%s/services/%s:%d/proxy%s", i.Namespace, i.Name, i.Port, i.Path)
+}
+
+// same says a and b are one Service port.
+func (i *promServiceInfo) same(o *promServiceInfo) bool {
+	return i.Namespace == o.Namespace && i.Name == o.Name && i.Port == o.Port
 }
 
 // ref is the Service as the settings write it.
@@ -561,8 +568,16 @@ func (s *Service) getPromService(ctx context.Context) *promServiceInfo {
 			return
 		}
 		found := s.discoverPrometheus(ctx)
-		// a Service found before that no longer answers is down, not gone: the queries go on saying it did not answer
-		if found == nil && prev != nil && !s.serviceGone(ctx, prev) {
+		// a Service found before that no longer answers is down, not gone: the queries go on saying it did not answer.
+		// Another one the API server only refused to reach is no reason to leave one that did answer.
+		if prev != nil && (found == nil || found.refused && !prev.refused && !found.same(prev)) && !s.serviceGone(ctx, prev) {
+			// the search stops at the first it counts found, so one before prev says nothing about prev
+			if found != nil {
+				if ok, refused := s.askPrometheus(ctx, prev); ok && !refused {
+					c.keep(prev, time.Now())
+					return
+				}
+			}
 			c.keepUnanswered(prev, time.Now())
 			return
 		}
@@ -586,6 +601,15 @@ func (s *Service) serviceGone(ctx context.Context, info *promServiceInfo) bool {
 		return apierrors.IsNotFound(err)
 	}
 	return !slices.ContainsFunc(svc.Spec.Ports, func(p corev1.ServicePort) bool { return p.Port == info.Port })
+}
+
+// askPrometheus asks info again, as the discovery does.
+func (s *Service) askPrometheus(ctx context.Context, info *promServiceInfo) (found, refused bool) {
+	cs := s.discoveryClient(ctx)
+	if cs == nil {
+		return false, false
+	}
+	return probePrometheus(ctx, cs, info)
 }
 
 // discoverPrometheus scans the TARGET cluster for a Prometheus service. The
@@ -675,7 +699,8 @@ func namespaceCandidates(ctx context.Context, cs kubernetes.Interface, matchers 
 // firstVerified returns the first candidate that answers through the API server proxy.
 func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*promServiceInfo) *promServiceInfo {
 	for _, info := range candidates {
-		if verifyPrometheusProxy(ctx, cs, info) {
+		if ok, refused := probePrometheus(ctx, cs, info); ok {
+			info.refused = refused
 			return info
 		}
 	}
@@ -718,7 +743,8 @@ func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors 
 		for _, svc := range list.Items {
 			for _, port := range svc.Spec.Ports {
 				info := &promServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port}
-				if verifyPrometheusProxy(ctx, cs, info) {
+				if ok, refused := probePrometheus(ctx, cs, info); ok {
+					info.refused = refused
 					return info
 				}
 			}
@@ -733,19 +759,25 @@ func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors 
 // on the discovery identity's. The Service's own 401 or 403 does not: its API
 // cannot be read through the proxy.
 func verifyPrometheusProxy(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) bool {
+	found, _ := probePrometheus(ctx, cs, info)
+	return found
+}
+
+// probePrometheus is verifyPrometheusProxy, saying too whether "found" is the refusal and not an answer.
+func probePrometheus(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) (found, refused bool) {
 	rc, err := proxyClient(cs)
 	if err != nil {
-		return false
+		return false, false
 	}
 	a := proxyGet(ctx, rc.Get().AbsPath(info.proxyBase()).Suffix("-", "healthy"))
 	if a.err != nil {
 		if a.cluster && a.code == http.StatusForbidden {
-			return true
+			return true, true
 		}
 		slog.Debug("Prometheus verify failed", "status", a.code, "err", a.err)
-		return false
+		return false, false
 	}
-	return true
+	return true, false
 }
 
 // prometheusViaProxyUncached queries Prometheus through the K8s API server service

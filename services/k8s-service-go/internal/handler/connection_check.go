@@ -580,7 +580,11 @@ func (c *connCheck) prometheusRows() []connectioncheck.Row {
 	if !k8s.PrometheusFeatureEnabled() {
 		return []connectioncheck.Row{{ID: "prometheus", State: connectioncheck.Off, Detail: "features.prometheus.enabled is off"}}
 	}
-	status := c.h.svc.PrometheusStatus(c.ctx)
+	return c.prometheusRowsOf(c.h.svc.PrometheusStatus(c.ctx))
+}
+
+// prometheusRowsOf is the rows of the status read.
+func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connectioncheck.Row {
 	if why := c.h.svc.PrometheusSharedProblem(c.ctx); why != "" {
 		// red, and no read of the store goes out for the rows below: they would all be refused
 		fix := "set this cluster's cluster value (the cluster label value its series carry in the shared store); it is read again once it is set"

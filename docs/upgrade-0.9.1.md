@@ -20,6 +20,7 @@ From 0.8.5 or earlier, upgrade to 0.9.0 first ([Upgrading from 0.8.5 to 0.9.0](u
 - A write by the AI of an object that lives in a namespace is not run until the namespace is named, in AI Chat and over MCP.
 - In dashboards created from the built-in templates from now on, and in Drilldown from the upgrade on, the rate window grows from 1 minute to 4 minutes (with a 15-second scrape interval): short spikes look lower and wider. Dashboards you already have do not change.
 - `PUT .../values` of a Helm release takes `fromRevision` and answers 409 `release_moved` when a newer revision has arrived. A request without it saves as before.
+- The values of a Helm release with subcharts cannot be changed in Kubeast: the preview and the save are refused. A release does not store its subcharts, so saving new values rendered it without them and could delete their resources. Run `helm upgrade` with the original chart instead. 0.9.0 and earlier have this defect: until you upgrade, do not change the values of such a release in Kubeast.
 
 ## 3. After you upgrade
 
