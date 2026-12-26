@@ -99,10 +99,11 @@ func (t serviceAlertingTarget) writeReceiver(ctx context.Context, obj *unstructu
 		return nil, err
 	}
 	objects := client.Resource(alertmanagerConfigsResource).Namespace(obj.GetNamespace())
+	// Strict: a field the installed CRD does not know refuses the write instead of being dropped
 	if obj.GetResourceVersion() == "" {
-		return objects.Create(ctx, obj, metav1.CreateOptions{DryRun: dry})
+		return objects.Create(ctx, obj, metav1.CreateOptions{DryRun: dry, FieldValidation: metav1.FieldValidationStrict})
 	}
-	return objects.Update(ctx, obj, metav1.UpdateOptions{DryRun: dry})
+	return objects.Update(ctx, obj, metav1.UpdateOptions{DryRun: dry, FieldValidation: metav1.FieldValidationStrict})
 }
 
 func (t serviceAlertingTarget) DryRunReceiver(ctx context.Context, obj *unstructured.Unstructured) error {
