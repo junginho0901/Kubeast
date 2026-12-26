@@ -341,7 +341,7 @@ export const queryApi = {
 
   // label values (label set) or label names (none) on the series the selector matches, within since, or from start to end
   // (Unix seconds) for a range that ended before now
-  labels: async (cluster: string, opts: { label?: string; selector?: string; since?: string; start?: number; end?: number; source?: string }, signal?: AbortSignal): Promise<{ available: boolean; values?: string[]; names?: string[]; truncated?: boolean; warnings?: string[] }> => {
+  labels: async (cluster: string, opts: { label?: string; selector?: string; since?: string; start?: number; end?: number; source?: string }, signal?: AbortSignal): Promise<{ available: boolean; values?: string[]; names?: string[]; truncated?: boolean; warnings?: string[]; since?: string }> => {
     const params: Record<string, string> = {}
     if (opts.label) params.label = opts.label
     if (opts.selector) params.selector = opts.selector
@@ -362,7 +362,7 @@ export const queryApi = {
 
   // the log store's label names (no label) or one label's values on the streams of the range (start and end RFC 3339)
   // counts[i] is the line count of values[i] where the store's own answer gave one for every value (VictoriaLogs)
-  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean }> => {
+  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean; warnings?: string[] }> => {
     const params: Record<string, string> = { start: opts.start, end: opts.end }
     if (opts.label) params.label = opts.label
     const { data } = await client.get(readPath('/logsearch/labels', opts.namespace), { ...storeQueryConfig(cluster, params, undefined, opts.source), signal })

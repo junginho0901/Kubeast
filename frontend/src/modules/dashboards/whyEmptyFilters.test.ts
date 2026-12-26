@@ -54,12 +54,15 @@ async function ask(filters: AdhocFilter[], expr = 'up') {
   root = createRoot(container as unknown as Element)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const injected = injectPromQL(expr, filters).expr
-  await act(async () => {
-    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs: [injected], filters, since: '3600s' }))))
+  const draw = (since: string) => act(async () => {
+    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs: [injected], filters, since }))))
   })
+  await draw('3600s')
   await act(async () => { propsOf(byTestId(container, 'why-empty-ask')!).onClick?.({}) })
   // the reads and the render that follows them
-  for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+  const settle = async () => { for (let i = 0; i < 6; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) }) }
+  await settle()
+  return async (since: string) => { await draw(since); await settle() }
 }
 const text = () => walk(container).map((n) => (n.nodeType === 3 ? n.nodeValue ?? '' : '')).join(' ')
 
@@ -76,6 +79,15 @@ describe('why-empty with filters', () => {
     await ask([f('env', '=', 'staging')])
     expect(byTestId(container, 'why-empty-no-match')?.textContent).toBe('No series matches env = staging. env has: prod, dev')
     expect(api.get).not.toHaveBeenCalled()
+  })
+
+  it('reads once a press: a range that grows with the clock (today so far) asks nothing again', async () => {
+    api.labels.mockImplementation(labelsOf(SERIES))
+    const refresh = await ask([f('env', '=', 'staging')])
+    const read = api.labels.mock.calls.length
+    for (const since of ['3660s', '3720s', '3780s']) await refresh(since)
+    expect(api.labels).toHaveBeenCalledTimes(read)
+    expect(byTestId(container, 'why-empty-no-match')).toBeDefined()
   })
 
   it('says each filter matches alone but not together', async () => {

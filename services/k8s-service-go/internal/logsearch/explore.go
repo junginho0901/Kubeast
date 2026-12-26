@@ -37,6 +37,8 @@ type LabelsResult struct {
 	// Counts[i] is the number of lines with Values[i], where the store's own answer gave one for every value
 	// (VictoriaLogs field_values hits, whole list only); absent otherwise.
 	Counts []int64 `json:"counts,omitempty"`
+	// Warnings as Result.Warnings: a list made without all of the store's nodes may lack a value that is there.
+	Warnings []string `json:"warnings,omitempty"`
 	// Backend as Result.Backend.
 	Backend string `json:"backend,omitempty"`
 	// NamespaceLabel and ServiceLabel are the label names this install uses for them (LOG_SEARCH_LABEL_NAMESPACE and

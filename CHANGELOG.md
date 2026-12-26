@@ -24,6 +24,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `serviceKnowledge.enabled` and `features.alertInvestigation`, an alert investigation keeps the owner, tier, lifecycle and runbook that the alerted object's workload declared when the run started, and the report window shows them above the report; the copy kept for the report is not given to the model (with `ai.serviceKnowledge` the AI's describe still gives these facts). Migration 00065 adds the nullable column `alert_investigations.service_context`. A runbook address whose query or fragment gives a value to a name such as `key`, `token` or `password` is named as not valid and not shown.
 - With `alerting.mode: b`, the server side of alert rules kept as PrometheusRule objects of each cluster: where they are written is stored per cluster, and `/api/v1/alerting/` lists them with their state, checks a new one and exports it as YAML. Where the write target is direct, it also saves and deletes the objects Kubeast made, as the signed-in user, with audit rows `alert.rule.apply` and `alert.rule.delete`; an object Flux applies, or Argo CD manages in `block` mode, is refused, and so is one holding fields Kubeast does not edit. `GET /api/v1/alerting/rules/{namespace}/{name}` reads one object for editing. `auth.impersonation.alertEditor` (off) renders the ClusterRole `kubeast:alert-editor` for the Write group, also for registered clusters. With the dashboards module on, the Alerts screen's Rules tab then lists these objects and, for who holds `resource.alertrule.write` on the whole cluster, creates, checks, edits and deletes them or downloads the YAML; a panel's rule draft gets the same Check and Save.
 - With `alerting.mode: b`, **Admin > Data sources**: each cluster's own stores, and a window that sets where its alert rules and receivers are written (editing needs `admin.clusters.update`). `/admin/clusters?stores=<id>` opens a cluster's Stores window.
+- Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
 
 ### Changed
 
@@ -110,6 +111,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
 - Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
 - Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- Dashboards: a metric whose type the store gives as `unknown` or `untyped` is no longer treated as a gauge in the query builder, which warned about a correct `rate`.
 
 ### Security
 

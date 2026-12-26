@@ -22,6 +22,9 @@ describe('the kind of a metric', () => {
     ['node_load1', 'gauge', 'gauge'],
     ['node_load1', undefined, 'unknown'],
     ['', undefined, 'unknown'],
+    // a store that answers `unknown` or `untyped` has not said gauge
+    ['foo_requests', 'unknown', 'unknown'],
+    ['foo_requests', 'untyped', 'unknown'],
   ])('%s of type %s is %s', (name, type, kind) => {
     expect(metricKind(name, type)).toBe(kind)
   })
@@ -58,6 +61,10 @@ describe('the operations that suit a metric', () => {
 })
 
 describe('the warnings of a chain', () => {
+  it('says nothing of a rate of a metric whose kind the store does not know', () => {
+    expect(warnings(state('rate(foo_requests[5m])'), metricKind('foo_requests', 'unknown'))).toEqual([])
+  })
+
   const codes = (s: BuilderState, kind: Parameters<typeof warnings>[1]) => warnings(s, kind).map((w) => w.code)
 
   it('says a rate of a gauge and a counter read raw', () => {
