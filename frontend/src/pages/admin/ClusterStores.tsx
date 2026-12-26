@@ -45,7 +45,12 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const questionId = useId()
   const [error, setError] = useState<string | null>(null)
   const [checks, setChecks] = useState<Record<string, LogSearchStatus | 'busy' | 'failed'>>({})
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: key })
+    // the screens' features (store names, log label names) are old now. Not read again here: this window holds the key
+    // with skipToken, so the next screen that reads it does.
+    void queryClient.invalidateQueries({ queryKey: ['cluster-features', cluster.id], refetchType: 'none' })
+  }
 
   const remove = useMutation({
     mutationFn: (s: ClusterStore) => clusterStoresApi.remove(cluster.id, s.signal, s.name),
