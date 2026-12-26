@@ -154,9 +154,10 @@ func prometheusConnected(ctx context.Context, headers http.Header) bool {
 		return false
 	}
 	var reply struct {
-		Available bool `json:"available"`
+		Available  bool `json:"available"`
+		Unanswered bool `json:"unanswered"` // kept although it did not answer
 	}
-	return json.Unmarshal(body, &reply) == nil && reply.Available
+	return json.Unmarshal(body, &reply) == nil && reply.Available && !reply.Unanswered
 }
 
 // defaultOnlyNote: kubectl given no -n reads "default" alone, which "not found" must not hide.

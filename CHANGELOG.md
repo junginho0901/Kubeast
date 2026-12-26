@@ -39,6 +39,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Gateway API: an HTTPRoute with `PartiallyInvalid` is an issue and a route-check finding, and the chat is told an HTTPRoute or GRPCRoute that is not accepted or is partially invalid is a problem row.
+- The AI is no longer told that an unknown cluster status means never checked (health checks may be off), is told the StatefulSet exception and an unread metrics store of the optimization table, is told when the table or suggestion it gets is not whole, and no longer hears that a Prometheus that does not answer is connected.
 - AI approval cards of a write that names no namespace say so. Several types of a custom API group with no namespace are now refused before a card.
 - The AI no longer says no resource has a name when the lists it looked in could not be read.
 - On a cluster with two or more trace stores, the AI's trace tools take which one to read. With one store their definitions are unchanged.

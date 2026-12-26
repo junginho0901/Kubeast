@@ -549,7 +549,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "The clusters this user can see in Kubeast and their connection status, as the cluster picker lists them: id, display_name, mode, "
                 "is_self_cluster, health_status (the last connection check, at last_healthcheck_at: k8s-service probes each cluster every 60 seconds "
                 "unless multicluster.healthcheckIntervalSec changes or stops it, giving healthy or disconnected, and a person's Test in Admin → Clusters "
-                "also writes it, giving unreachable when it fails; unknown = never checked), current (the cluster this conversation reads) and namespaces "
+                "also writes it, giving unreachable when it fails; unknown = never checked, or health checks are off), current (the cluster this conversation reads) and namespaces "
                 "when the grant there is limited to them. Someone with admin.clusters.list gets every registered cluster, with reachable and the "
                 "API server, Prometheus and log store settings of Admin → Clusters. Never a kubeconfig or credential. Use it for \"which cluster "
                 "is not connected\" and \"which clusters do I have\"; every other tool reads the current cluster only."
@@ -1029,7 +1029,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "Requests versus actual usage per container of one namespace, with a recommendation: rows carry kind, name, container, pods, "
                 "cpu_request_m, cpu_usage_m, cpu_recommend_m, mem_request_bytes, mem_usage_bytes, mem_recommend_bytes and flags (over-provisioned, "
                 "no requests, near limit …), plus totals and — with OpenCost — the monthly cost and saving. Usage comes from Prometheus or "
-                "metrics-server over window_hours (default from settings). Prometheus reads only Pods running now: less after a rollout. Use it for \"is namespace X over-provisioned\", \"what should the requests "
+                "metrics-server over window_hours (default from settings). Prometheus reads only Pods running now: less after a rollout. Not so for a StatefulSet. store_failed or store_refused: the metrics store's history was not read, not that there is none. Use it for \"is namespace X over-provisioned\", \"what should the requests "
                 "of deployment Y be\". Rows with a recommendation come first."
             ),
             "parameters": {
