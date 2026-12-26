@@ -83,7 +83,7 @@ describe('the page of a fix', () => {
     const tag = (v: string | undefined) => docsBase(v)
     expect(tag('v0.9.0')).toBe('https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/')
     expect(tag('0.9.0')).toBe('https://github.com/junginho0901/Kubeast/blob/v0.9.0/docs/')
-    expect(tag('0.9.1-rc.1')).toBe('https://github.com/junginho0901/Kubeast/blob/v0.9.1-rc.1/docs/')
+    expect(tag('0.10.0-rc.1')).toBe('https://github.com/junginho0901/Kubeast/blob/v0.10.0-rc.1/docs/')
     for (const unknown of [undefined, '', 'main', 'refs/heads/x', 'v0.9', '0.9.0/../../x', 'dev']) {
       expect(tag(unknown), String(unknown)).toBe('https://github.com/junginho0901/Kubeast/blob/main/docs/')
     }

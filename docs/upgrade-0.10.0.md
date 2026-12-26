@@ -1,6 +1,6 @@
-**English** | [한국어](ko/upgrade-0.9.1.md)
+**English** | [한국어](ko/upgrade-0.10.0.md)
 
-# Upgrading from 0.9.0 to 0.9.1
+# Upgrading from 0.9.x to 0.10.0
 
 ## Service knowledge and SLO resources (alpha)
 
@@ -14,23 +14,23 @@
 
 - With `serviceKnowledge.enabled` and `features.alertInvestigation` on, an alert investigation reads the owner, tier, lifecycle and runbook of the alerted object when it starts and keeps them for the report window ([AI alerts](ai-alerts.md)). They are the object author's text, and they stay on the investigation after the annotation is removed or the switch turned off, until `retention.investigationDays` deletes the row. Whoever can open the report sees them.
 - The read is made as `kubeast:investigator` with the rights it already has: no RBAC change.
-- **Database:** migration 00065 adds the nullable column `alert_investigations.service_context`; it is empty for every earlier investigation and for every install with the switch off. A rollback to 0.9.0 (`helm rollback`) runs no Down migration: the column stays, 0.9.0 waits for schema 61 or later and does not read it.
+- **Database:** migration 00065 adds the nullable column `alert_investigations.service_context`; it is empty for every earlier investigation and for every install with the switch off. A rollback to 0.9.x (`helm rollback`) runs no Down migration: the column stays, 0.9.x waits for schema 61 or later and does not read it.
 
 ## Dashboards from files
 
-`modules.dashboards.provisioning` ([Dashboards](dashboards.md#dashboards-from-files)) is off after an upgrade, and nothing changes until it is turned on. The new permission `admin.dashboards.provisioning` is given to no role, but a role that already holds `admin.*` (or `*`) holds it from the upgrade on. Rolled back to 0.9.0, the dashboards made from files stay as ordinary ones that can be changed or deleted; after upgrading again, a scan writes the files over those changes and brings a deleted one back.
+`modules.dashboards.provisioning` ([Dashboards](dashboards.md#dashboards-from-files)) is off after an upgrade, and nothing changes until it is turned on. The new permission `admin.dashboards.provisioning` is given to no role, but a role that already holds `admin.*` (or `*`) holds it from the upgrade on. Rolled back to 0.9.x, the dashboards made from files stay as ordinary ones that can be changed or deleted; after upgrading again, a scan writes the files over those changes and brings a deleted one back.
 
-On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.0 does not read.
+On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.x does not read.
 
-## Rolling back to 0.9.0
+## Rolling back to 0.9.x
 
-0.9.0 does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
+0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
 
 The upgrade moves the database from schema 61 to 66; migrations 00062 to 00066 only add.
 
-0.9.0 runs on the database of 0.9.1, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.0 does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
+0.9.x runs on the database of 0.10.0, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.x does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
 
-1. Roll back, and see that no pod of 0.9.1 is left.
+1. Roll back, and see that no pod of 0.10.0 is left.
 2. Run this on the database of Kubeast. Each linked variable takes the library's definition as it is now, under its own name, value and hide, where the dashboard could be filled from it.
 
 ```sql
@@ -61,4 +61,4 @@ COMMIT;
 SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exists(spec, '$.variables[*].libraryVariable');
 ```
 
-A variable the dashboard could not be filled from (another person's private one, or one of another cluster) stays as its link, also in the trash and in older versions; 0.9.0 reads it without a definition. A dashboard grows by the definitions it takes, at most 16 KiB each, so one near the size limit of a save may be refused at its next save.
+A variable the dashboard could not be filled from (another person's private one, or one of another cluster) stays as its link, also in the trash and in older versions; 0.9.x reads it without a definition. A dashboard grows by the definitions it takes, at most 16 KiB each, so one near the size limit of a save may be refused at its next save.

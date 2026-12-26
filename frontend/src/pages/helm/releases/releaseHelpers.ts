@@ -72,7 +72,9 @@ export function sortReleases(
     }
     const as = String(av)
     const bs = String(bv)
-    return sortDir === 'asc' ? as.localeCompare(bs) : bs.localeCompare(as)
+    // by number inside a version, so 0.10.0 comes after 0.9.1
+    const options = sortKey === 'chartVersion' || sortKey === 'appVersion' ? { numeric: true } : undefined
+    return sortDir === 'asc' ? as.localeCompare(bs, undefined, options) : bs.localeCompare(as, undefined, options)
   })
   return out
 }
