@@ -52,7 +52,7 @@ from app.services.ai import features as feature_gate
 from app.services.ai import dashboard_panel_state, mcp_limits, module_ai_tools
 from app.services.ai.access import with_mode
 from app.services.ai.debug_dump import public_error, safe_error
-from app.services.ai import trace_insights, window_values
+from app.services.ai import charts, trace_insights, window_values
 from app.services.ai.tools import CONSOLE, anomaly_rank_on, module_tools, offer_alert_routing, offer_call_graph, offer_cause_discovery, offer_client_latency, offer_edge_gap, offer_ended_and_silence_scope, offer_quiet_changes, offer_fault_onset, offer_log_read_whole, offer_result_details, offer_result_shapes, offer_node_neighbors, offer_timeline_changes
 from app.services.k8s_client import K8sServiceClient
 from app.services.approval_token import ApprovalTokenUnavailable, sign as sign_approval
@@ -106,6 +106,7 @@ def _read_tools(entries: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str
             continue  # listed only where it is turned on (ANOMALY_RANK_ENABLED)
         if entries is not None:
             entries[fn["name"]] = entry
+        fn = charts.without_graphs([entry])[0]["function"]  # no MCP client is shown a graph
         tools[fn["name"]] = Tool(
             name=fn["name"],
             description=" ".join(str(fn.get("description", "")).split()),
@@ -355,7 +356,7 @@ def _store_view(names: List[str], features: Optional[Dict[str, Any]]) -> Dict[st
     """What the chat does for a cluster's trace and log store (features.offer_jaeger_store / offer_victorialogs_store), as list_clusters says it:
     the names left, the tools whose words differ, and the store kinds. Nothing differs on a cluster with Tempo and Loki."""
     entries = [READ_ENTRIES[n] for n in names if n in READ_ENTRIES]
-    offered = feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(entries, features), features)
+    offered = charts.without_graphs(feature_gate.offer_victorialogs_store(feature_gate.offer_jaeger_store(entries, features), features))
     left = {e["function"]["name"]: e["function"] for e in offered}
     words = {n: " ".join(str(fn.get("description", "")).split()) for n, fn in left.items()}
     out: Dict[str, Any] = {"names": [n for n in names if n not in READ_ENTRIES or n in left]}
