@@ -7,6 +7,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -34,13 +35,37 @@ const (
 )
 
 // pastReads names the reads that reach further back than the events of namespace ("" for every namespace).
-func pastReads(namespace string) string {
+func pastReads(namespace string) string { return pastReadsOf(logStoreIsVictoriaLogs(), namespace) }
+
+// forClusterStore rewrites the past-time reads of an answer of namespace where this cluster's log store is of another
+// kind than the installation's (a store of its own): k8s-service names the kind, one read, only where an answer holds them.
+func forClusterStore(ctx context.Context, headers http.Header, text, namespace string) string {
+	install := pastReads(namespace)
+	// the answer may hold the words as they are or inside a JSON string
+	quoted := func(s string) string { b, _ := json.Marshal(s); return strings.Trim(string(b), `"`) }
+	if !pastHints() || (!strings.Contains(text, install) && !strings.Contains(text, quoted(install))) {
+		return text
+	}
+	status, body, err := k8sServiceGet(ctx, headers, "/cluster/features", nil)
+	var reply struct {
+		LogSearch struct {
+			Backend string `json:"backend"`
+		} `json:"logSearch"`
+	}
+	if err != nil || status != http.StatusOK || json.Unmarshal(body, &reply) != nil || reply.LogSearch.Backend == "" {
+		return text
+	}
+	own := pastReadsOf(logStoreKindIsVictoriaLogs(reply.LogSearch.Backend), namespace)
+	return strings.ReplaceAll(strings.ReplaceAll(text, install, own), quoted(install), quoted(own))
+}
+
+func pastReadsOf(victoria bool, namespace string) string {
 	logs, series := `{k8s_namespace_name=~".+"}`, ""
 	if dns1123LabelRe.MatchString(namespace) {
 		logs, series = `{k8s_namespace_name="`+namespace+`"}`, `{namespace="`+namespace+`"}`
 	}
 	filter := ` |~ "(?i)error|refused|timeout" (loki_labels has the label names)`
-	if logStoreIsVictoriaLogs() {
+	if victoria {
 		logs, filter = `{k8s.namespace.name=~".+"}`, victoriaLogsPastReadsFilter
 		if dns1123LabelRe.MatchString(namespace) {
 			logs = `{k8s.namespace.name="` + namespace + `"}`

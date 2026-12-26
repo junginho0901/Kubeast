@@ -125,7 +125,11 @@ func handleGetResourcesOne(ctx context.Context, args map[string]interface{}, hea
 	}
 	// an expression prints nothing for an unset field as well
 	if (resultDetails() || (pastHints() && isEventsKind(resourceType))) && resourceName == "" && !outputExpression(output) {
-		out = withListReason(out, listEmpty(resourceType, namespace, allNamespaces))
+		of := namespace
+		if allNamespaces {
+			of = ""
+		}
+		out = forClusterStore(ctx, headers, withListReason(out, listEmpty(resourceType, namespace, allNamespaces)), of)
 	}
 	// chat asks for every namespace when none is given; a caller that does not (MCP) got the default one's list only
 	if resourceName == "" && namespace == "" && !allNamespaces {
@@ -223,7 +227,7 @@ func handleDescribeResourceOne(ctx context.Context, args map[string]interface{},
 	}
 	out := strings.Join(described, "\n\n")
 	if resultDetails() || pastHints() {
-		out = withEventsReason(out, namespace)
+		out = forClusterStore(ctx, headers, withEventsReason(out, namespace), namespace)
 	}
 	if serviceKnowledge() {
 		// a marker the describe itself holds, in an annotation say, does not close as the line's does
@@ -486,12 +490,14 @@ func handleGetEvents(ctx context.Context, args map[string]interface{}, headers h
 		})
 	}
 	if len(events) == 0 && (resultDetails() || pastHints()) {
-		return marshalJSON(map[string]interface{}{"events": events, "empty_reason": eventsEmpty(q.Get("namespace"), len(selectors) > 0)})
+		answer, err := marshalJSON(map[string]interface{}{"events": events, "empty_reason": eventsEmpty(q.Get("namespace"), len(selectors) > 0)})
+		return forClusterStore(ctx, headers, answer, q.Get("namespace")), err
 	}
 	if pastHints() && onlyPolicyViolations(events) {
 		// in front of the events, which the model may read cut
-		return marshalOrdered(map[string]interface{}{"events": events, "past_hint": policyEventsHint(q.Get("namespace"), len(selectors) > 0)},
+		answer, err := marshalOrdered(map[string]interface{}{"events": events, "past_hint": policyEventsHint(q.Get("namespace"), len(selectors) > 0)},
 			[]string{"past_hint"}, []string{"events"})
+		return forClusterStore(ctx, headers, answer, q.Get("namespace")), err
 	}
 	return marshalJSON(events)
 }
