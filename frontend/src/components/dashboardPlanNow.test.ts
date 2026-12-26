@@ -19,17 +19,16 @@ beforeAll(async () => {
 const plan = (query: Record<string, unknown>, unit = 'bytes') => planOf({
   panels: [{ id: 'm', title: 'Memory', kind: 'stat', unit, queries: [{ refId: 'A', store: 'prometheus', expr: 'x', check: 'ok', series: 5, ...query }] }],
 }) as DashboardPlan
-const write = (value: number, unit: string) => `${value}[${unit}]`
-const drawn = (p: DashboardPlan, given: typeof write | undefined = write) => renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(DashboardPlanTable, { plan: p, write: given }))).replaceAll('<!-- -->', '')
+const drawn = (p: DashboardPlan) => renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(DashboardPlanTable, { plan: p }))).replaceAll('<!-- -->', '')
 
 describe('the values of a checked query', () => {
   it('are written in the panel unit with the labels that tell the series apart', () => {
     const html = drawn(plan({ now: [{ labels: { pod: 'web-1' }, value: 536870912 }, { labels: { pod: 'web-2' }, value: 1024 }] }))
-    expect(html).toContain('The check read (the largest 2): web-1 536870912[bytes], web-2 1024[bytes]')
+    expect(html).toContain('The check read (the largest 2): web-1 512 MiB, web-2 1 KiB')
   })
 
   it('a single series with no labels is its number alone', () => {
-    expect(drawn(plan({ series: 1, now: [{ labels: {}, value: 0.25 }] }, 'percentunit'))).toContain('The check read: 0.25[percentunit]')
+    expect(drawn(plan({ series: 1, now: [{ labels: {}, value: 0.25 }] }, 'percentunit'))).toContain('The check read: 25%')
   })
 
   it('a plan without them, or with ones that are no numbers, reads as before', () => {
@@ -38,10 +37,6 @@ describe('the values of a checked query', () => {
       expect(html).toContain('Data: 5 series')
       expect(html).not.toContain('The check read')
     }
-  })
-
-  it('are left out on a screen that cannot write the unit', () => {
-    expect(drawn(plan({ now: [{ labels: {}, value: 1 }] }), null as never)).not.toContain('The check read')
   })
 
   it('are not told to the floating chat', () => {

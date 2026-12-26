@@ -11,7 +11,6 @@ import { DashboardPlanTable } from '@/components/DashboardPlanTable'
 import { useObsSources } from '@/hooks/useObsSources'
 import { previewPath } from '@/utils/draftPreview'
 import { turnUsageText } from '@/utils/turnUsage'
-import { formatValue, formattedText } from '../../format'
 import type { DashboardEnvelope } from '../../model'
 import { chipGridClass, chipShown } from '../../explore/metricChips'
 import type { CachedNames } from '../../explore/source'
@@ -20,8 +19,6 @@ import { useDashboardDraft } from './useDashboardDraft'
 
 // the view is not part of the editor's chunk, and the view loads the editor's parts the same way
 const DraftPreviewPane = lazy(() => import('./draftPreviewPane'))
-
-const writeValue = (value: number, unit: string) => formattedText(formatValue(value, unit))
 
 // "AI로 만들기" on the new-dashboard screen, above the editor's tabs. An example only fills the box (no model call);
 // "Make a draft" is the one press that calls the model, and its answer stays on this screen as a plan, a read-only
@@ -151,7 +148,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
           {draft.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-draft-say">{draft.say}</p>}
           {draft.plan && (
             <Accordion title={t('dashboards.ai.draft.plan')} open={!draft.card} data-testid="ai-draft-plan">
-              <DashboardPlanTable plan={draft.plan} write={writeValue} />
+              <DashboardPlanTable plan={draft.plan} />
             </Accordion>
           )}
           {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}

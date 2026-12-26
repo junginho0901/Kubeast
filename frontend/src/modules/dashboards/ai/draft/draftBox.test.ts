@@ -207,12 +207,6 @@ describe('the AI box of the new-dashboard screen', () => {
     expect(find(render(), 'ai-draft-retry')).toHaveLength(0)
   })
 
-  it('writes the checked values of its table in the panel unit', () => {
-    h.state = { ...h.state, phase: 'done', plan: { panels: [] } }
-    const table = elementsOf(render(), (p) => typeof p.write === 'function')[0] as El
-    expect((table.props.write as (v: number, unit: string) => string)(536870912, 'bytes')).toBe('512 MiB')
-  })
-
   it('shows a failure in an alert', () => {
     h.state = { ...h.state, phase: 'failed', error: 'permission required' }
     expect(find(render(), 'ai-draft-failed')[0].props.role).toBe('alert')
