@@ -2453,7 +2453,7 @@
       "samePod": "A pod can always reach itself.",
       "hostNetwork": "A host-network pod: the network plugin decides.",
       "targetPortMissing": "These pods do not declare the target port of the Service.",
-      "dnsEgressDenied": "The source may not reach cluster DNS (kube-dns in kube-system, UDP 53), so the Service name will not resolve; its IP still works."
+      "dnsEgressDenied": "The source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system, UDP 53), so the Service name may not resolve; its IP still works. This does not apply where the DNS pods carry other labels."
     },
     "sideNotIsolated": "not isolated: allowed",
     "sideAllowedBy": "allowed by {{rules}}",
@@ -2870,7 +2870,7 @@
       "subtitle": "Click to view nodes in each status"
     },
     "topPods": {
-      "title": "Top 5 pods by resource usage",
+      "title": "Top 5 pods by CPU usage",
       "metricsError": "Could not fetch pod metrics. Try again in a moment."
     },
     "autoRefresh": "Auto refresh every 5 seconds",
@@ -5408,13 +5408,13 @@
     "title": "DeviceClasses"
   },
   "gpuDashboardPage": {
+    "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "empty": "No GPU resources detected in this cluster.",
     "error": "Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.",
     "modelDist": {
       "empty": "No GPU models detected.",
       "title": "GPU models"
     },
-    "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "nodeAllocation": {
       "empty": "No GPU nodes available.",
       "notReady": "Not ready",
@@ -5426,13 +5426,13 @@
       "title": "Pod status"
     },
     "realtime": {
+      "noSeries": "Prometheus has no DCGM series (no dcgm-exporter is scraped), so GPU use is not read.",
       "avgMemUtil": "Avg memory utilization",
       "avgUtil": "Avg GPU utilization",
       "avgUtilOf": "The {{n}} of {{total}} GPUs that report utilization",
       "gpuCount": "Physical GPUs",
       "memUsed": "Memory used",
       "notAnswering": "Prometheus did not answer: {{reason}}",
-      "noSeries": "Prometheus has no DCGM series (no dcgm-exporter is scraped), so GPU use is not read.",
       "title": "Real-time GPU metrics"
     },
     "recentPods": {
@@ -5446,14 +5446,14 @@
     },
     "retry": "Retry",
     "status": {
+      "timeSlicingUnread": "Time-slicing not read",
+      "pluginNotRead": "Device plugin not read",
       "migDisabled": "MIG disabled",
       "migEnabled": "MIG enabled",
       "pluginDetail": "Plugin",
       "pluginHealthy": "Device plugin healthy",
       "pluginNotFound": "Device plugin not found",
       "pluginNotFoundNote": "{{vendors}} device plugin: not under the names Kubeast looks for. It may run under another name; the GPU counts come from the nodes.",
-      "timeSlicingUnread": "Time-slicing not read",
-      "pluginNotRead": "Device plugin not read",
       "pluginNotFoundNoteAny": "Device plugin: not under the names Kubeast looks for. It may run under another name; the GPU counts come from the nodes.",
       "pluginUnhealthy": "Device plugin unhealthy",
       "ready": "Ready",

@@ -39,6 +39,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- What the server could not read is no longer shown as absent, off or passed. GPU: time-slicing and device plugins that could not be read say so, a ConfigMap without a `timeSlicing` section no longer reads as time-slicing, MIG instances no longer overwrite each other, and Prometheus without DCGM series no longer shows "Live · 0 GPUs".
+- Network Path looks at every ready backend pod's policies, not the first one's, and does not say every sender is allowed beside Cilium or Calico policy objects.
+- Cluster Hygiene: unread pods are not "0 pods", clusters with Cilium or Calico policy kinds are told those are not read, unread past sign-offs are not "Not signed off yet", the CSV lists what was not read and that it was cut, kube-proxy started with `--proxy-mode=ipvs` is found, and Rocky, AlmaLinux and Oracle Linux 8 nodes are in the cgroup v1 check.
+- A ConfigMap's data count includes `binaryData`, a VPA of several containers shows each one's target, and the Dashboard's top pods card says it is ranked by CPU.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.
