@@ -15,6 +15,7 @@ import { RefreshFailure } from '@/components/RefreshFailure'
 
 import { useGPUDashboardData } from './gpu-dashboard/useGPUDashboardData'
 import { GPUDashboardLoading, GPUDashboardError, GPUDashboardEmpty } from './gpu-dashboard/GPUDashboardStates'
+import { DRAPublicationNotice } from './gpu-dashboard/DRAPublicationNotice'
 import { SummaryCardsRow } from './gpu-dashboard/SummaryCardsRow'
 import { RealtimeMetricsSection } from './gpu-dashboard/RealtimeMetricsSection'
 import { NodeAllocationSection } from './gpu-dashboard/NodeAllocationSection'
@@ -65,12 +66,19 @@ export default function GPUDashboard() {
     // a plugin not found is not an unhealthy one
     const unhealthy = plugins.filter((p) => devicePluginState(p) === 'unhealthy')
     const freeCount = Math.max(0, data.total_gpu_allocatable - data.total_gpu_used)
-    const prefix = unhealthy.length > 0 || allocationRate >= 90 ? '⚠️ ' : ''
+    const gone = data.dra_publication?.total ?? 0
+    const prefix = unhealthy.length > 0 || gone > 0 || allocationRate >= 90 ? '⚠️ ' : ''
     const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} allocated (${allocationRate}%), nodes: ${data.gpu_nodes.length}, Pod: ${data.gpu_pods.length}`
 
     const interpretations: string[] = []
     for (const p of unhealthy) {
       interpretations.push(`⚠️ ${p.vendor} device plugin unhealthy (ready ${p.ready}/${p.desired})`)
+    }
+    if (gone > 0) {
+      interpretations.push(`⚠️ DRA devices are held from ${gone} pool(s) no ResourceSlice publishes (dra_publication); their driver may not be running`)
+    }
+    if (data.dra_publication?.not_read) {
+      interpretations.push('DRA devices are held but ResourceSlices were not read: whether their drivers still publish them is unknown')
     }
     if (allocationRate >= 90) {
       interpretations.push(`⚠️ GPU allocation ${allocationRate}% — ${freeCount} free`)
@@ -138,6 +146,7 @@ export default function GPUDashboard() {
       data: {
         ...kpi,
         top_consumers: consumers_with_link,
+        ...(data.dra_publication ? { dra_publication: data.dra_publication } : {}),
         ...(interpretations.length > 0 ? { interpretations } : {}),
       },
     }
@@ -151,7 +160,7 @@ export default function GPUDashboard() {
   }
   // empty only without GPUs, without pods asking for one (pods can wait for GPU nodes that are not there yet) and without
   // a device plugin that has nodes to run on (one that is not ready leaves them with 0 GPUs)
-  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0 && !data.device_plugins?.some((p) => p.found && (p.desired ?? 0) > 0))) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} draPods={data?.dra_pods?.length ?? 0} />
+  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0 && !data.device_plugins?.some((p) => p.found && (p.desired ?? 0) > 0))) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} draPods={data?.dra_pods?.length ?? 0} publication={data?.dra_publication} />
 
   const { ready: nodeReadyCount, notReady: nodeNotReadyCount } = gpuNodeCounts(data.gpu_nodes)
   const gpuPodKeys = gpuHolderPods(data)
@@ -171,6 +180,8 @@ export default function GPUDashboard() {
       />
 
       <RefreshFailure failure={readAgainFailed} />
+
+      <DRAPublicationNotice publication={data.dra_publication} />
 
       <SummaryCardsRow
         data={data}

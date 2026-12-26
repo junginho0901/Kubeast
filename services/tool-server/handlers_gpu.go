@@ -90,6 +90,10 @@ func gpuDashboardNumbers(result, d map[string]interface{}) {
 	for _, key := range []string{"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_used", "total_gpu_waiting", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "dra_pods"} {
 		result[key] = d[key]
 	}
+	// the DRA pools no ResourceSlice publishes (or that the slices were not read), only when the dashboard says so
+	if said, ok := d["dra_publication"]; ok {
+		result["dra_publication"] = said
+	}
 
 	type modelCount struct {
 		name                               string
@@ -486,7 +490,7 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 	}
 	gpuCapRows(result)
 	return marshalOrdered(result,
-		[]string{"refused", "not_read", "not_served", "null_note", "hint", "truncated",
+		[]string{"refused", "not_read", "not_served", "null_note", "hint", "truncated", "dra_publication",
 			"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_used", "total_gpu_free", "total_gpu_waiting", "allocation_rate",
 			"vendors", "node_counts", "pod_counts", "pod_vendors", "models", "device_plugins", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "utilization"},
 		[]string{"device_classes_total", "device_classes", "resource_claim_templates_total", "resource_claim_templates",

@@ -670,3 +670,18 @@ func TestGPU_NoGPUsAreCountedNoneAndSaidSo(t *testing.T) {
 		t.Errorf("hint = %q", hint)
 	}
 }
+
+// The dashboard's word on DRA pools reaches the tool's answer as sent, and no key is added without it.
+func TestGPUDashboardNumbers_DRAPublication(t *testing.T) {
+	said := jsonMap{"total": 1.0, "unpublished": []interface{}{jsonMap{"driver": "gpu.example.com", "pool": "n1", "devices": 1.0}}}
+	result := jsonMap{}
+	gpuDashboardNumbers(result, jsonMap{"dra_publication": said})
+	if !reflect.DeepEqual(result["dra_publication"], said) {
+		t.Fatalf("dra_publication %#v", result["dra_publication"])
+	}
+	none := jsonMap{}
+	gpuDashboardNumbers(none, jsonMap{})
+	if _, ok := none["dra_publication"]; ok {
+		t.Fatal("dra_publication added without one")
+	}
+}

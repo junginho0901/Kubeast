@@ -60,6 +60,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		timeSlicingUnread bool
 		draPods           = []map[string]interface{}{}
 		gpuPods           = make([]map[string]interface{}, 0)
+		draPublication    map[string]interface{}
 		usedByNode        = map[string]map[string]int{}
 		waitingByVendor   = map[string]int{}
 	)
@@ -136,6 +137,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 			}
 			if claims, err := s.draClaims(dashCtx); err == nil {
 				draPods = drarow.ReservedPods(claims)
+				draPublication = s.draPublication(dashCtx, claims)
 			}
 		}()
 	}
@@ -281,7 +283,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		plugins = append(plugins, entry)
 	}
 
-	return map[string]interface{}{
+	out := map[string]interface{}{
 		"total_gpu_capacity":    totalCapacity,
 		"total_gpu_allocatable": totalAllocatable,
 		"total_gpu_used":        totalUsed,
@@ -294,7 +296,11 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		"time_slicing_enabled":  timeSlicingEnabled,
 		"time_slicing_config":   timeSlicingConfig,
 		"dra_pods":              draPods,
-	}, nil
+	}
+	if draPublication != nil {
+		out["dra_publication"] = draPublication
+	}
+	return out, nil
 }
 
 // ========== GPU helpers ==========
