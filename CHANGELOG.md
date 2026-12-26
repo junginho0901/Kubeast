@@ -116,6 +116,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Explore's AI help and the trace builder read the attribute names of a trace store registered by name.
 - An AI query for a VictoriaLogs store is refused only for marks LogsQL does not use; what cannot be told goes into the box with a notice.
 - Explore's query box and the Drilldown line read Prometheus label names and values over the range on screen when it ended before now.
+- "Traces" from a value's menu, Explore's correlation buttons and a heatmap area's trace summary filter by the cluster's own namespace attribute, not always `k8s.namespace.name`. On a Jaeger cluster those entries search by service name, or say why they cannot.
 
 ### Security
 
