@@ -16,7 +16,10 @@ const state = vi.hoisted(() => ({
   layers: [] as Array<{ source?: string; data?: Record<string, any> }>,
 }))
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+vi.mock('react-i18next', () => ({
+  useTranslation: () => ({ t: (key: string) => key }),
+  initReactI18next: { type: '3rdParty', init: () => {} }, // the dashboards module's pages load the real i18n
+}))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'a', setCurrentCluster: () => {} }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { source?: string } | null) => { if (input) state.layers.push(input) } }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true }) }))
