@@ -304,3 +304,24 @@ describe('the menu of a person who may not open every entry', () => {
     expect(menuOf(['resource.objects.read'])).not.toContain('href="/workloads/pods"')
   })
 })
+
+describe('the Data sources line of an administrator', () => {
+  const drawn = async (alerting: { mode: 'b' | 'c' } | undefined) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    qc.setQueryData(['me'], { id: 'u1', name: 'u1', role: { id: 2, name: 'Member', permissions: [] }, created_at: '', updated_at: '', permissions_matrix: { '*': ['admin.clusters.list'] } })
+    qc.setQueryData(['clusters-accessible'], [{ id: 'self', display_name: 'self' }])
+    qc.setQueryData(['cluster-features', 'self'], { prometheus: { enabled: true }, modules: { enabled: ['console'] }, ...(alerting ? { alerting } : {}) })
+    m = await mount(createElement(MemoryRouter, { initialEntries: ['/admin/clusters?cluster=self'] },
+      createElement(QueryClientProvider, { client: qc },
+        createElement(PageContextProvider, null, createElement(ConfirmProvider, null,
+          createElement(ClusterProvider, null, createElement(Layout)))))))
+    await m.settle()
+    return m.findAll((n) => n.attributes?.['data-testid'] === 'nav-data-sources').map((n) => n.attributes.href)
+  }
+
+  it('is in the Admin group with alerting.mode b, and not there with the dashboards module off otherwise', async () => {
+    expect(await drawn({ mode: 'b' })).toEqual(['/admin/data-sources'])
+    await m!.unmount()
+    expect(await drawn(undefined)).toEqual([])
+  })
+})

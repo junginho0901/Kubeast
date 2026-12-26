@@ -337,7 +337,9 @@ export default function Layout() {
   // The data sources of the selected cluster: a menu line of one signal shows only on `on`, never on a guess (unknown).
   const obs = useObsSources(undefined, { enabled: modulesOn.includes('dashboards') })
   const { obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles } = obsMenuSwitches(obs)
-  const { obsCalls, obsCoverage, obsStores } = obsLineSwitches(obs, { namespaceLimited: !!clusterNamespaces?.length, canListClusters: hasPermission('admin.clusters.list') })
+  // chart alerting.mode b: the Data sources line leads to its own screen, from the Admin group
+  const alertingB = clusterFeatures?.alerting?.mode === 'b'
+  const { obsCalls, obsCoverage, obsStores, alertTargets } = obsLineSwitches(obs, { namespaceLimited: !!clusterNamespaces?.length, canListClusters: hasPermission('admin.clusters.list'), alertingB })
   const navGroups: NavGroup[] = useMemo(() => menuGroups({
     obsAny,
     obsMetrics,
@@ -347,6 +349,7 @@ export default function Layout() {
     obsCalls,
     obsCoverage,
     obsStores,
+    alertTargets,
     ai: aiOn,
     alerts: alertsOn,
     fleet: fleetOn,
@@ -376,7 +379,7 @@ export default function Layout() {
       below: item.below,
       permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
     })),
-  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, fleetOn, modulesOn, obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles, obsCalls, obsCoverage, obsStores])
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, fleetOn, modulesOn, obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles, obsCalls, obsCoverage, obsStores, alertTargets])
   // The actions under a chat answer's graph: those of the modules on, for the floating chat and AI Chat alike.
   const chartActions = useMemo(() => chatChartActions(enabledModules(MODULES, modulesOn)), [modulesOn])
   // The windows over every screen: those of the modules on.

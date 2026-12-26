@@ -6,7 +6,7 @@ import type { MenuSwitch, ModuleContract } from '@/modules/contract'
 import { MODULES, alertPanels, alertTabs, drawerTabs, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
 import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
-const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'fleet', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'networkPath', 'obsAny', 'obsMetrics', 'obsLogs', 'obsTraces', 'obsProfiles', 'obsCalls', 'obsCoverage', 'obsStores']
+const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'fleet', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'networkPath', 'obsAny', 'obsMetrics', 'obsLogs', 'obsTraces', 'obsProfiles', 'obsCalls', 'obsCoverage', 'obsStores', 'alertTargets']
 // Switches that hold no entry: each signal line (Metrics, Logs, Traces, Profiles) has its entry now.
 const SIGNAL_SWITCHES: MenuSwitch[] = []
 const all = (value: boolean) => Object.fromEntries(SWITCHES.map((s) => [s, value])) as Record<MenuSwitch, boolean>
@@ -136,6 +136,7 @@ describe('module registry', () => {
     }
     const consolePaths = MODULES.find((m) => m.name === 'console')!.routes.map((r) => r.path)
     expect(consolePaths).toContain('admin/clusters')
+    expect(consolePaths).toContain('admin/data-sources')
   })
 
   it('opens an admin page for the keys adminAccess gives its address, each a key of the catalog', () => {

@@ -4561,7 +4561,6 @@
         "ai_tool_dashboards_version_get": "Read tool: one kept version of a dashboard as it was saved (also needs viewing the dashboards)",
         "ai_tool_dashboards_panel_query": "Read tool: run one panel's Prometheus queries as you and read a summary of the series (also needs viewing the dashboards)",
         "ai_tool_dashboards_profiles": "Read tool: a profile's top functions over a range for a service or pod, worked out by code (also needs viewing pods)",
-
         "ai_tool_dashboards_panel_state": "Read tool: each panel's state on a dashboard (over a threshold, no data, or why it is not drawn), worked out by code (also needs viewing the dashboards)",
         "ai_tool_dashboards_restore": "Bring back a kept version of a dashboard from the chat once approved (also needs changing the dashboards)",
         "ai_tool_dashboards_create": "Save a new dashboard from the chat once approved (also needs changing the dashboards)",
@@ -6524,6 +6523,60 @@
       "collapse": "Collapse menu",
       "expand": "Expand menu",
       "pending": "Access requests waiting: {{count}}"
+    }
+  },
+  "dataSources": {
+    "subtitle": "For each cluster you have access to: its own stores (a cluster with none reads the install's), and where alert settings are written.",
+    "tab": {
+      "stores": "Cluster stores",
+      "alerting": "Alerting targets"
+    },
+    "searchPlaceholder": "Search clusters by name…",
+    "cluster": "Cluster",
+    "empty": "No clusters. Only clusters you have access to are listed here.",
+    "view": "View",
+    "field": {
+      "writeTarget": "Rules",
+      "ruleNamespace": "Rule namespace",
+      "ruleLabel": "Rule label",
+      "ruleLabelKey": "Rule label name",
+      "ruleLabelValue": "Rule label value",
+      "ruleLabelHint": "A label your Prometheus selects rules by. Leave both empty to use what its Prometheus resource selects, where one can be told.",
+      "amTarget": "Receivers",
+      "amNamespace": "Receiver namespace",
+      "rulerStore": "Mimir store",
+      "rulerStoreNone": "None",
+      "ruleNamespaceHint": "Leave empty to use the namespace of the cluster's Prometheus, where one can be told."
+    },
+    "writeTarget": {
+      "direct": "Write to the cluster",
+      "export": "Download as YAML"
+    },
+    "amTarget": {
+      "none": "Not written",
+      "alertmanagerconfig": "AlertmanagerConfig",
+      "mimir": "Mimir Alertmanager"
+    },
+    "window": {
+      "title": "Alerting targets of {{name}}",
+      "subtitle": "Where Kubeast writes the alert rules and receivers of this cluster.",
+      "readOnly": "You can read these settings. Changing them needs the permission to edit clusters.",
+      "stale": "Someone else saved these settings first, so yours were not saved.",
+      "saved": "Saved the alerting targets of {{name}}",
+      "readKeep": "Read again and keep my changes",
+      "readDrop": "Read again and drop my changes",
+      "clashed": "Saved by someone else: {{value}}. Saving writes yours.",
+      "empty": "(empty)",
+      "clashedList": "Also changed by someone else: {{names}}. Saving writes yours."
+    },
+    "problem": {
+      "writeTarget": "Pick where rules are written.",
+      "namespace": "This is not a namespace name. Use up to 63 lowercase letters, digits and -, starting and ending with a letter or digit.",
+      "labelKey": "This is not a label name.",
+      "labelValue": "This is not a label value.",
+      "labelPair": "Fill in both the label name and the value, or leave both empty.",
+      "amTarget": "Pick where receivers are written.",
+      "rulerStore": "This cluster has no metrics store of that name."
     }
   },
   "serviceContext": {

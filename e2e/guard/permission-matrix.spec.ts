@@ -162,6 +162,7 @@ const SCREENS: Record<string, Screen> = {
   '/custom-resources/instances': { type: 'summary', reads: ['customresourcedefinitions.apiextensions.k8s.io'], crRows: true, forbiddenId: 'cr-instances-forbidden', limited: { rule: 'narrowed', beyond: [{ resource: 'customresourcedefinitions.apiextensions.k8s.io', named: 'custom resources' }] } },
   '/custom-resources/groups': list('customresourcedefinitions.apiextensions.k8s.io', 'CustomResourceDefinition', false, 'crdPage.create'),
   '/admin/clusters': { type: 'admin' },
+  '/admin/data-sources': { type: 'admin' },
   '/admin/users': { type: 'admin', probe: '/api/v1/auth/admin/users?limit=1' },
   '/admin/roles': { type: 'admin' },
   '/admin/access-requests': { type: 'admin' },

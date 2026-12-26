@@ -44,6 +44,7 @@ function Probe() {
   return createElement('div', null,
     createElement('span', { 'data-testid': 'at' }, `${at.pathname}${at.search}${at.hash}`),
     createElement('button', { 'data-testid': 'back', onClick: () => go(-1) }),
+    createElement('button', { 'data-testid': 'stores-button', onClick: () => go('/admin/clusters?cluster=c2&stores=c1') }),
     createElement('button', { 'data-testid': 'menu', onClick: () => go({ pathname: at.pathname, search: at.search, hash: '#stores' }) }))
 }
 
@@ -67,6 +68,29 @@ const press = async (m: Mounted, id: string) => { await m.click(m.find(id)); awa
 const hold = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 10)) }) }
 
 describe('closing the Stores window the Data sources line opened', () => {
+  it('opens the cluster ?stores names, not the chosen one, and takes it out on close', async () => {
+    const m = await page(['/admin/clusters?cluster=c2&stores=c1'], 0)
+    expect(m.find('stores-window')?.attributes['data-cluster']).toBe('c1')
+    await press(m, 'stores-window')
+    await hold()
+    expect(at(m)).toBe('/admin/clusters?cluster=c2')
+    expect(m.find('stores-window')).toBeNull()
+  })
+
+  it('goes back to the screen that pushed ?stores', async () => {
+    const m = await page(['/dashboards', '/admin/data-sources?cluster=c2'], 1)
+    await press(m, 'stores-button')
+    expect(m.find('stores-window')?.attributes['data-cluster']).toBe('c1')
+    await press(m, 'stores-window')
+    await hold()
+    expect(at(m)).toBe('/admin/data-sources?cluster=c2')
+  })
+
+  it('draws the list alone for a ?stores the list lacks', async () => {
+    const m = await page(['/admin/clusters?cluster=c2&stores=gone#stores'], 0)
+    expect(m.find('stores-window')).toBeNull()
+  })
+
   it('takes #stores out of the address, keeps the search, and the window does not come back', async () => {
     const m = await page(['/dashboards', '/admin/clusters?cluster=c2#stores'], 1)
     expect(m.find('stores-window')?.attributes['data-cluster']).toBe('c2')

@@ -16,6 +16,11 @@
       "pr": "#377"
     },
     {
+      "path": "/admin/data-sources",
+      "reason": "An admin screen (there with alerting.mode b alone; Page not found otherwise): nothing on it goes to the model (utils/aiContext/privateScreens.ts, PageContextProvider).",
+      "pr": "#377"
+    },
+    {
       "path": "/admin/users",
       "reason": "An admin screen: nothing on it goes to the model (utils/aiContext/privateScreens.ts, PageContextProvider).",
       "pr": "#377"

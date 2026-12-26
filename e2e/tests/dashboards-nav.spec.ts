@@ -12,6 +12,8 @@ test.describe('dashboards sidebar lines and the Service map screen', () => {
   const tag = stamp()
   let id = ''
   let callGraph = false
+  // chart alerting.mode b: the Data sources line is in the Admin group and opens its own screen
+  let alertingB = false
 
   test.beforeAll(async ({ request }) => {
     admin = await login(request)
@@ -21,6 +23,7 @@ test.describe('dashboards sidebar lines and the Service map screen', () => {
     id = made.id
     const features = await (await request.get('/api/v1/cluster/features', { headers: bearer(admin) })).json()
     callGraph = features?.callGraph?.enabled === true
+    alertingB = features?.alerting?.mode === 'b'
   })
 
   test.afterAll(async ({ request }) => {
@@ -48,11 +51,13 @@ test.describe('dashboards sidebar lines and the Service map screen', () => {
 
   test('the Data sources line leads an administrator to the Admin clusters page, and the Service map line follows the call graph', async ({ page }) => {
     await page.goto('/dashboards')
-    await expect(page.getByTestId('nav-data-sources')).toBeVisible()
     if (callGraph) await expect(page.getByTestId('nav-service-map')).toBeVisible()
     else await expect(page.getByTestId('nav-service-map')).toHaveCount(0)
+    // the admin group of the sidebar is open on an admin page
+    if (alertingB) await page.goto('/admin/audit')
+    await expect(page.getByTestId('nav-data-sources')).toBeVisible()
     await page.getByTestId('nav-data-sources').click()
-    await expect(page).toHaveURL(/\/admin\/clusters/)
+    await expect(page).toHaveURL(alertingB ? /\/admin\/data-sources/ : /\/admin\/clusters/)
   })
 
   test('the Service map screen asks for a namespace and reads no call graph until one is chosen', async ({ page }) => {

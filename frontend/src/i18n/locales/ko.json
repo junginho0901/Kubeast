@@ -4671,7 +4671,6 @@
         "ai_tool_dashboards_version_get": "읽기 도구: 대시보드의 보관된 한 버전을 저장된 그대로(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_panel_query": "읽기 도구: 패널 하나의 Prometheus 쿼리를 내 권한으로 돌려 시리즈 요약 읽기(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_profiles": "읽기 도구: 서비스나 Pod의 기간별 프로파일에서 상위 함수를 코드로 계산해 읽기(Pod 보기 권한도 필요)",
-
         "ai_tool_dashboards_panel_state": "읽기 도구: 대시보드 패널별 상태(기준 초과, 데이터 없음, 안 그려지는 이유)를 코드로 계산해 읽기(대시보드 보기 권한도 필요)",
         "ai_tool_dashboards_restore": "승인 뒤 채팅에서 대시보드의 보관된 버전 되돌리기(대시보드 바꾸기 권한도 필요)",
         "ai_tool_dashboards_create": "승인 뒤 채팅에서 새 대시보드 저장(대시보드 바꾸기 권한도 필요)",
@@ -7247,6 +7246,60 @@
       "collapse": "메뉴 접기",
       "expand": "메뉴 펴기",
       "pending": "대기 중인 접근 요청: {{count}}건"
+    }
+  },
+  "dataSources": {
+    "subtitle": "접근 권한이 있는 클러스터별로 자기 저장소(없으면 설치 공통 저장소를 읽습니다)와 알림 설정을 쓰는 곳이 보입니다.",
+    "tab": {
+      "stores": "Cluster stores",
+      "alerting": "Alerting targets"
+    },
+    "searchPlaceholder": "클러스터 이름 검색…",
+    "cluster": "Cluster",
+    "empty": "클러스터가 없습니다. 접근 권한이 있는 클러스터만 여기에 보입니다.",
+    "view": "보기",
+    "field": {
+      "writeTarget": "규칙",
+      "ruleNamespace": "규칙 Namespace",
+      "ruleLabel": "규칙 레이블",
+      "ruleLabelKey": "규칙 레이블 이름",
+      "ruleLabelValue": "규칙 레이블 값",
+      "ruleLabelHint": "Prometheus가 규칙을 고를 때 보는 레이블입니다. 둘 다 비우면 Prometheus 리소스가 고르는 값을 씁니다(하나로 정할 수 있을 때).",
+      "amTarget": "알림 받는 곳",
+      "amNamespace": "받는 곳 Namespace",
+      "rulerStore": "Mimir 저장소",
+      "rulerStoreNone": "없음",
+      "ruleNamespaceHint": "비우면 클러스터의 Prometheus가 있는 Namespace를 씁니다(하나로 정할 수 있을 때)."
+    },
+    "writeTarget": {
+      "direct": "클러스터에 쓰기",
+      "export": "YAML로 내려받기"
+    },
+    "amTarget": {
+      "none": "쓰지 않음",
+      "alertmanagerconfig": "AlertmanagerConfig",
+      "mimir": "Mimir Alertmanager"
+    },
+    "window": {
+      "title": "{{name}}의 Alerting targets",
+      "subtitle": "Kubeast가 이 클러스터의 알림 규칙과 받는 곳을 쓰는 위치입니다.",
+      "readOnly": "설정을 볼 수만 있습니다. 바꾸려면 클러스터 수정 권한이 필요합니다.",
+      "stale": "다른 사람이 먼저 저장해서 저장되지 않았습니다.",
+      "saved": "{{name}}의 Alerting targets를 저장했습니다",
+      "readKeep": "다시 읽고 내 변경 유지",
+      "readDrop": "다시 읽고 내 변경 버리기",
+      "clashed": "다른 사람이 저장한 값: {{value}}. 저장하면 내 값으로 바뀝니다.",
+      "empty": "(비어 있음)",
+      "clashedList": "다른 사람도 바꾼 칸: {{names}}. 저장하면 내 값으로 바뀝니다."
+    },
+    "problem": {
+      "writeTarget": "규칙을 쓸 곳을 고르세요.",
+      "namespace": "Namespace 이름이 아닙니다. 소문자, 숫자, -를 63자까지 쓰고, 글자나 숫자로 시작하고 끝나야 합니다.",
+      "labelKey": "레이블 이름으로 쓸 수 없는 값입니다.",
+      "labelValue": "레이블 값으로 쓸 수 없는 값입니다.",
+      "labelPair": "레이블 이름과 값을 둘 다 채우거나 둘 다 비우세요.",
+      "amTarget": "받는 곳을 쓸 위치를 고르세요.",
+      "rulerStore": "이 클러스터에 그 이름의 지표 저장소가 없습니다."
     }
   },
   "serviceContext": {
