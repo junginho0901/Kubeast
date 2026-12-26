@@ -1075,12 +1075,9 @@ async def _session_chat_turn(
             context_data = await db.get_context(session_id)
             if context_data:
                 service.tool_contexts[session_id].state = context_data.state or {}
-                restored = context_data.cache or {}
-                tc = TTLCache()
-                tc.update(restored)
-                if not service.tool_contexts[session_id].writes:  # an approved write ran while the copy was read
-                    service.tool_contexts[session_id].cache = tc
         tool_context = service.tool_contexts[session_id]
+        # A kept answer serves the question it was read for only: what changed since, outside the conversation, is not in it.
+        tool_context.cache = TTLCache()
         tool_dispatch.heard_of_writes(tool_context, messages_history)
 
         # The recent window goes verbatim; everything before it as one running summary
@@ -1981,12 +1978,8 @@ async def _session_chat_turn(
         turn_completed = True
         
         # Tool Context를 DB에 저장
-        tool_context.cache.drop_expired()
-        await db.update_context(
-            session_id,
-            state=tool_context.state,
-            cache=tool_context.cache
-        )
+        tool_context.cache.clear()
+        await db.update_context(session_id, state=tool_context.state, cache={})  # cache={} empties a row an older version filled
         
         # 세션 제목 자동 생성 (첫 메시지인 경우)
         if len(messages_history) <= 1:  # 시스템 메시지 + 첫 사용자 메시지

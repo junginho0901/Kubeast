@@ -2634,7 +2634,7 @@
       "running": "설명 중…",
       "run": "AI 설명",
       "source": {
-        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대)",
+        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대), 지금 도는 Pod의 기록만 사용 · 최근에 배포했으면 이보다 짧음",
         "metricsServer": "metrics-server · 순간값 1회",
         "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)"
       },

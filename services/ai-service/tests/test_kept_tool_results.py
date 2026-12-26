@@ -1,4 +1,4 @@
-"""The tool results a conversation keeps for five minutes (TTLCache), in memory and as its session_contexts row."""
+"""The tool results a turn keeps (TTLCache), for five minutes at most, and none of them for the next question."""
 import json
 from types import SimpleNamespace
 
@@ -23,36 +23,6 @@ def test_a_result_is_given_for_five_minutes_and_not_after(clock):
     assert "pods" not in cache
     with pytest.raises(KeyError):
         cache["pods"]
-
-
-def test_what_would_not_be_given_is_dropped(clock):
-    cache = TTLCache()
-    cache["old"] = "a"
-    clock.at += TTLCache.TTL
-    cache["new"] = "b"
-    cache.drop_expired()
-    assert sorted(cache) == ["new", "old"]  # at its last second it would still be given
-    clock.at += 1
-    cache.drop_expired()
-    assert list(cache) == ["new"] and cache["new"] == "b"
-
-
-def test_results_restored_from_the_row_are_dropped_by_their_own_time(clock):
-    cache = TTLCache()
-    cache["old"] = "a"
-    clock.at += TTLCache.TTL + 1
-    cache["new"] = "b"
-    restored = TTLCache()
-    restored.update(json.loads(json.dumps(cache)))  # as the JSON column gives it back: lists, with the times they were read
-    restored.drop_expired()
-    assert list(restored) == ["new"] and restored["new"] == "b"
-
-
-def test_an_entry_of_another_shape_in_a_row_is_dropped(clock):
-    restored = TTLCache()
-    restored.update({"text": "pods", "two": "ab", "none": None, "three": [clock.at, "a", "b"], "new": [clock.at, "b"]})
-    restored.drop_expired()
-    assert list(restored) == ["new"]
 
 
 def stream(chunks):
@@ -141,24 +111,15 @@ async def turn(monkeypatch, db, contexts, namespace):
     assert events[-1] == "data: [DONE]\n\n", events
 
 
-def kept(db):
-    return {key: value for key, (_, value) in db.rows[-1]["cache"].items()}
-
-
 @pytest.mark.asyncio
 @pytest.mark.parametrize("restarted", [False, True], ids=["same-pod", "restarted"])
-async def test_the_row_holds_the_results_of_the_last_five_minutes(monkeypatch, clock, restarted):
+async def test_no_result_is_kept_for_the_next_question(monkeypatch, clock, restarted):
     db, contexts = DB(), {}
     await turn(monkeypatch, db, contexts, "shop")
-    assert kept(db) == {"shop": "pods of shop"}
+    assert db.rows[-1]["cache"] == {}
 
-    clock.at += TTLCache.TTL  # still given, so still kept
+    # a row an older version filled
+    db.rows.append({"state": {}, "cache": {"old": [clock.at, "pods"]}})
     contexts = {} if restarted else contexts
     await turn(monkeypatch, db, contexts, "cart")
-    assert kept(db) == {"shop": "pods of shop", "cart": "pods of cart"}
-
-    clock.at += TTLCache.TTL
-    contexts = {} if restarted else contexts
-    await turn(monkeypatch, db, contexts, "pay")
-    assert kept(db) == {"cart": "pods of cart", "pay": "pods of pay"}
-    assert sorted(contexts["s1"].cache) == ["cart", "pay"]
+    assert db.rows[-1]["cache"] == {} and dict(contexts["s1"].cache) == {}

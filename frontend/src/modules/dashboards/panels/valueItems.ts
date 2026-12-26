@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 
+import { measuredLabels } from '@/utils/scrapeLabels'
 import type { Link } from '../model'
 import { navEntriesOf, type NavEntry, type NavEnv } from './valueNav'
 import { chipsShown, consoleAllowed, labelChips, rowLinks, type ChipKind, type LabelChip, type LinkAccess, type LinkRow, type RowLink } from './dataLinks'
@@ -79,7 +80,7 @@ export function valueItemsOf(args: {
   // the console's addresses follow the links' rule: the same cluster as the console, the module on, the Explore grant and no namespace limit
   const entries = nav && sameCluster && consoleAllowed(cluster, access) ? navEntriesOf(labels, row, nav, cluster) : []
   const at = row.valueTime === undefined ? NaN : Number(row.valueTime)
-  const ask = askAbout ? () => askAbout(askLabelsOf(labels), Number.isFinite(at) ? at : undefined) : undefined
+  const ask = askAbout ? () => askAbout(askLabelsOf(measuredLabels(labels)), Number.isFinite(at) ? at : undefined) : undefined
   return { chips, links: shown, ...(filters.length > 0 ? { filters } : {}), ...(variables.length > 0 ? { variables } : {}), ...(entries.length > 0 ? { nav: entries } : {}), ...(ask ? { ask } : {}) }
 }
 

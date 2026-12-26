@@ -77,7 +77,7 @@ function metricsOf(i: ObsInput): ObsSources['metrics'] {
 function logsOf(i: ObsInput): ObsSources['logs'] {
   const f = i.features
   const readable = i.permissionsReady === false ? false : i.can(OBS_READ_PERMISSION)
-  const names = f && !i.featuresFailed ? logNamesOf(f) : NO_LOG_NAMES
+  const names = f ? logNamesOf(f) : NO_LOG_NAMES
   if (!f || i.featuresFailed) return { state: 'unknown', stores: [], readable, choices: [], names }
   const here = f.logSearch?.enabled === true && !!i.cluster && (f.logSearch.clusters ?? []).includes(i.cluster)
   if (!here) return { state: 'off', stores: [], readable, choices: [], names }

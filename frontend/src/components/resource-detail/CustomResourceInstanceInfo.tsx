@@ -160,7 +160,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
     namespace,
     name,
   })
-  useResourceDetailOverlay({ kind: crKind, name, namespace, describe })
+  useResourceDetailOverlay({ kind: crKind, name, namespace, describe, apiVersion: group && version ? `${group}/${version}` : undefined })
 
   // Peer instances — same CRD's other instances (exclude self).
   const { data: allInstances, error: peersError } = useQuery({

@@ -9,7 +9,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
 import { usePermission } from '@/hooks/usePermission'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
-import { podNeedsALook } from '@/utils/aiContext/podCounts'
+import { podChatNotes, podNeedsALook } from '@/utils/aiContext/podCounts'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { Plus, RefreshCw } from '@/components/ui/icons'
@@ -245,6 +245,7 @@ spec:
           restarted: podStats.restarted,
           completed: podStats.completed,
           top_reasons: podStats.topReasons.map(([reason, count]) => ({ reason, count })),
+          top_reasons_are: podStats.topReasons.length < 4 ? undefined : 'the four most frequent statuses only',
         },
         ...summarizeList(pagedPods as unknown as Record<string, unknown>[], {
           total: shownTotal,
@@ -253,17 +254,9 @@ spec:
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'phase', 'status', 'ready', 'restart_count', 'node_name'],
           filterProblematic: (p) => podNeedsALook(p as unknown as PodListRow),
-          interpret: (items) => {
-            const out: string[] = []
-            const podsArr = items as unknown as PodListRow[]
-            const crashLoop = podsArr.filter((p) => /crashloop/i.test(p.status)).length
-            if (crashLoop > 0) out.push(`⚠️ ${crashLoop} Pod(s) in CrashLoopBackOff`)
-            const oom = podsArr.filter((p) => /oomkilled/i.test(p.status)).length
-            if (oom > 0) out.push(`⚠️ ${oom} Pod(s) OOMKilled`)
-            const highRestart = podsArr.filter((p) => (p.restart_count ?? 0) > 5).length
-            if (highRestart > 0) out.push(`⚠️ ${highRestart} Pod(s) with more than 5 restarts`)
-            return out
-          },
+          interpretsWholeList: true,
+          // the server's reasons are counted before the state filter, and an older server counts other namespaces too
+          interpret: (items) => podChatNotes(items as unknown as PodListRow[], stateFilter || !countsTheChoice ? [] : podStats.topReasons, pagedPods.length >= shownTotal),
           linkBuilder: (p) => {
             const pod = p as unknown as PodListRow
             return buildResourceLink('Pod', pod.namespace, pod.name)
@@ -271,7 +264,7 @@ spec:
         }),
       },
     }
-  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat])
+  }, [page, pagedPods, shownTotal, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, podStats, stateFilter, labelSelector, bulk.chat, countsTheChoice])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 

@@ -2679,7 +2679,7 @@
       "running": "Explaining…",
       "run": "Explain with AI",
       "source": {
-        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak)",
+        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no Prometheus or metrics-server in this cluster)"
       },

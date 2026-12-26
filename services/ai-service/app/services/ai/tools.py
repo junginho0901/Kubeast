@@ -1029,7 +1029,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "Requests versus actual usage per container of one namespace, with a recommendation: rows carry kind, name, container, pods, "
                 "cpu_request_m, cpu_usage_m, cpu_recommend_m, mem_request_bytes, mem_usage_bytes, mem_recommend_bytes and flags (over-provisioned, "
                 "no requests, near limit …), plus totals and — with OpenCost — the monthly cost and saving. Usage comes from Prometheus or "
-                "metrics-server over window_hours (default from settings). Use it for \"is namespace X over-provisioned\", \"what should the requests "
+                "metrics-server over window_hours (default from settings). Prometheus reads only Pods running now: less after a rollout. Use it for \"is namespace X over-provisioned\", \"what should the requests "
                 "of deployment Y be\". Rows with a recommendation come first."
             ),
             "parameters": {
