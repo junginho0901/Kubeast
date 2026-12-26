@@ -285,6 +285,8 @@ func evictWithRetry(ctx context.Context, cs kubernetes.Interface, pod *corev1.Po
 		switch {
 		case err == nil, apierrors.IsNotFound(err):
 			return nil
+		case apierrors.IsConflict(err) && replacedOrGone(ctx, cs, pod): // the UID the eviction names is not the one there
+			return nil
 		case apierrors.IsTooManyRequests(err): // blocked by a PodDisruptionBudget
 			select {
 			case <-ctx.Done():
@@ -295,6 +297,12 @@ func evictWithRetry(ctx context.Context, cs kubernetes.Interface, pod *corev1.Po
 			return err
 		}
 	}
+}
+
+// replacedOrGone says whether a read finds no pod of the name, or one of another UID.
+func replacedOrGone(ctx context.Context, cs kubernetes.Interface, pod *corev1.Pod) bool {
+	p, err := cs.CoreV1().Pods(pod.Namespace).Get(ctx, pod.Name, metav1.GetOptions{})
+	return apierrors.IsNotFound(err) || err == nil && p.UID != pod.UID
 }
 
 // waitForPodsGone waits until none of the evicted pods (by UID) exist any
@@ -366,11 +374,14 @@ func isDaemonSetPod(pod *corev1.Pod) bool {
 }
 
 func evictPod(ctx context.Context, clientset kubernetes.Interface, pod *corev1.Pod) error {
+	uid := pod.UID
 	eviction := &policyv1.Eviction{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      pod.Name,
 			Namespace: pod.Namespace,
 		},
+		// a pod of the same name made since the drain listed it is another pod
+		DeleteOptions: &metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &uid}},
 	}
 	return clientset.PolicyV1().Evictions(pod.Namespace).Evict(ctx, eviction)
 }

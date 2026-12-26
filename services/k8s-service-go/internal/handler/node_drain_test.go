@@ -8,6 +8,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -214,5 +215,65 @@ func TestWaitForPodsGone_AFailedReadIsNotAGonePod(t *testing.T) {
 	}
 	if err := wait(fake.NewSimpleClientset()); err != nil {
 		t.Fatalf("no pod of the name: %v", err)
+	}
+}
+
+// While a PodDisruptionBudget holds an eviction, the pod can go and another of its name come (a StatefulSet's). The
+// eviction names the UID, so the API server answers 409 and the drain takes the pod it was for as gone.
+func TestEvictAll_APodReplacedWhileThePDBHeldItIsNotEvicted(t *testing.T) {
+	evictRetryInterval = time.Millisecond
+	pod := drainTestPod("db-0")
+	replaced := drainTestPod("db-0")
+	replaced.UID = "uid-the-new-one"
+	cs := fake.NewSimpleClientset(&pod)
+	pods := corev1.SchemeGroupVersion.WithResource("pods")
+	calls := 0
+	cs.PrependReactor("create", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		if action.GetSubresource() != "eviction" {
+			return false, nil, nil
+		}
+		if calls++; calls == 1 {
+			if err := cs.Tracker().Update(pods, replaced.DeepCopy(), "app"); err != nil {
+				t.Error(err)
+			}
+			return true, nil, apierrors.NewTooManyRequests("Cannot evict pod as it would violate the pod's disruption budget.", 5)
+		}
+		opts := action.(k8stesting.CreateAction).GetObject().(*policyv1.Eviction).DeleteOptions
+		if opts != nil && opts.Preconditions != nil && opts.Preconditions.UID != nil && *opts.Preconditions.UID != replaced.UID {
+			return true, nil, apierrors.NewConflict(corev1.Resource("pods"), "db-0", errors.New("the UID in the precondition does not match the UID in record"))
+		}
+		_ = cs.Tracker().Delete(pods, "app", "db-0")
+		return true, nil, nil
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if blocked := evictAll(ctx, cs, []corev1.Pod{pod}, nil); len(blocked) != 0 {
+		t.Fatalf("the pod is gone: %v", blocked)
+	}
+	now, err := cs.CoreV1().Pods("app").Get(ctx, "db-0", metav1.GetOptions{})
+	if err != nil || now.UID != replaced.UID {
+		t.Fatalf("the new pod must not be evicted: %v", err)
+	}
+	if err := waitForPodsGone(ctx, cs, []corev1.Pod{pod}, nil); err != nil {
+		t.Fatalf("pod should count as gone: %v", err)
+	}
+}
+
+// A 409 while the pod is still there, or while it cannot be read, is reported as before.
+func TestEvictAll_AConflictOfAPodStillThereIsReported(t *testing.T) {
+	for _, unread := range []bool{false, true} {
+		pod := drainTestPod("db-0")
+		cs := fake.NewSimpleClientset(&pod)
+		cs.PrependReactor("create", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			return action.GetSubresource() == "eviction", nil, apierrors.NewConflict(corev1.Resource("pods"), "db-0", errors.New("try again"))
+		})
+		if unread {
+			cs.PrependReactor("get", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, apierrors.NewServiceUnavailable("the API server is restarting")
+			})
+		}
+		if blocked := evictAll(context.Background(), cs, []corev1.Pod{pod}, nil); len(blocked) != 1 || evictions(cs) != 1 {
+			t.Fatalf("unread %v: blocked %v, %d eviction calls", unread, blocked, evictions(cs))
+		}
 	}
 }
