@@ -1938,7 +1938,6 @@
       "codes": {
         "min_step": "최소 간격을 1m으로 적음: 1분마다 수집해도 그래프가 그려짐",
         "slow_series": "최소 간격을 5m로 적음: 이 지표는 5분마다 들어옴",
-        "unit": "단위 {{before}}는 패널이 모르는 단위라 short로 바꿈",
         "placed": "자리가 없던 패널을 놓음",
         "laid_out_again": "겹치거나 격자를 벗어난 패널을 다시 놓음",
         "layout_item_removed": "뺀 패널의 자리를 뺌",

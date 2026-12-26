@@ -171,7 +171,7 @@ function panelOf(v: unknown): PlanPanel | null {
   }
 }
 
-export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'unit', 'placed', 'laid_out_again', 'shared', 'threshold_removed']
+export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'placed', 'laid_out_again', 'shared', 'threshold_removed']
 export const SIGNALS: readonly string[] = ['requests', 'errors', 'latency', 'saturation', 'logs', 'traces', 'cpu', 'memory', 'disk', 'network', 'restarts', 'not_ready']
 export const SIGNAL_STATES: readonly string[] = ['present', 'unavailable', 'left_out', 'unknown']
 export const SIGNAL_REASONS: readonly string[] = ['no_store', 'forbidden', 'unread', 'names_unread', 'no_metric_name', 'not_checked', 'names_truncated', 'label_only']
