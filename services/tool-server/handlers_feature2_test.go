@@ -782,3 +782,31 @@ func TestNetworkTopFlows(t *testing.T) {
 		t.Fatalf("forbidden: %s %v", out, err)
 	}
 }
+
+// The "no release" hint is for an empty list only.
+func TestHelmList_HintOnlyWhenEmpty(t *testing.T) {
+	for body, empty := range map[string]bool{`{"items":[{"name":"web"}]}`: false, `{"items":[]}`: true, `{"items":null}`: true} {
+		fakeK8sService(t, func(r *http.Request) (int, string) { return 200, body })
+		out, err := handleHelmRead(ctxFor("c1"), map[string]interface{}{}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, hinted := decode(t, out)["hint"]; hinted != empty {
+			t.Fatalf("%s: %s", body, out)
+		}
+	}
+}
+
+// The "no container" hint is for an empty answer only.
+func TestOptimization_HintOnlyWhenEmpty(t *testing.T) {
+	for body, empty := range map[string]bool{`{"rows":[{"name":"a","cpu_request_m":100}]}`: false, `{"rows":[]}`: true, `{"rows":null}`: true} {
+		fakeK8sService(t, func(r *http.Request) (int, string) { return 200, body })
+		out, err := handleOptimization(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, hinted := decode(t, out)["hint"]; hinted != empty {
+			t.Fatalf("%s: %s", body, out)
+		}
+	}
+}

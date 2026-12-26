@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -76,11 +77,18 @@ type promServiceInfo struct {
 	// API server's proxy does not carry: a grant of the whole cluster reads it with a warning, one limited to
 	// namespaces is refused (ErrPrometheusServiceValue).
 	valueNotApplied bool
+	// refused: the discovery counted it found on the API server's 403 alone, with no answer of its own
+	refused bool
 }
 
 // proxyBase is the API server proxy path to the store's API root.
 func (i *promServiceInfo) proxyBase() string {
 	return fmt.Sprintf("/api/v1/namespaces/%s/services/%s:%d/proxy%s", i.Namespace, i.Name, i.Port, i.Path)
+}
+
+// same says a and b are one Service port.
+func (i *promServiceInfo) same(o *promServiceInfo) bool {
+	return i.Namespace == o.Namespace && i.Name == o.Name && i.Port == o.Port
 }
 
 // ref is the Service as the settings write it.
@@ -93,11 +101,13 @@ func (i *promServiceInfo) ref() string {
 // leak into another (a real bug when the picker switches to a cluster without
 // Prometheus: the stale location 500s against the new cluster's API proxy).
 type promCache struct {
-	mu       sync.RWMutex
-	svc      *promServiceInfo
-	probed   bool
-	probedAt time.Time
-	search   singleflight.Group // searchOnce
+	mu  sync.RWMutex
+	svc *promServiceInfo
+	// unanswered: svc did not answer the last discovery and is still there, so it is kept and looked for again soon
+	unanswered bool
+	probed     bool
+	probedAt   time.Time
+	search     singleflight.Group // searchOnce
 }
 
 // A cluster's promCache lives on its clientBundle, so a kubeconfig rotation that
@@ -119,24 +129,36 @@ func (c *promCache) fresh(now time.Time) bool {
 		return false
 	}
 	ttl := promMissTTL
-	if c.svc != nil {
+	if c.svc != nil && !c.unanswered {
 		ttl = promCacheTTL
 	}
 	return now.Sub(c.probedAt) < ttl
 }
 
-// last is the Service last found, nil when the last discovery found none, and whether it still answers at now.
+// last is the Service last found, nil when none is known, and whether it still answers at now.
 func (c *promCache) last(now time.Time) (*promServiceInfo, bool) {
 	c.mu.RLock()
 	defer c.mu.RUnlock()
 	return c.svc, c.fresh(now)
 }
 
+// down says the Service kept did not answer the last discovery.
+func (c *promCache) down() bool {
+	c.mu.RLock()
+	defer c.mu.RUnlock()
+	return c.unanswered
+}
+
 // keep remembers what a discovery that ended at now found.
-func (c *promCache) keep(svc *promServiceInfo, now time.Time) {
+func (c *promCache) keep(svc *promServiceInfo, now time.Time) { c.remember(svc, false, now) }
+
+// keepUnanswered remembers that a discovery that ended at now did not hear from svc, which is still there.
+func (c *promCache) keepUnanswered(svc *promServiceInfo, now time.Time) { c.remember(svc, true, now) }
+
+func (c *promCache) remember(svc *promServiceInfo, unanswered bool, now time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	c.svc, c.probed, c.probedAt = svc, true, now
+	c.svc, c.unanswered, c.probed, c.probedAt = svc, unanswered, true, now
 }
 
 // PrometheusFeatureEnabled reports whether the operator has explicitly
@@ -208,6 +230,10 @@ func (s *Service) PrometheusStatus(ctx context.Context) map[string]interface{} {
 		"source":     "proxy",
 		"endpoint":   src.proxy.ref() + " (via K8s API proxy)",
 		"configured": src.configured,
+	}
+	// kept although it did not answer: "available" stays true, or the screens would read it as no Prometheus at all
+	if b := s.bundleForCtx(ctx); !src.configured && b != nil && b.prom != nil && b.prom.down() {
+		out["unanswered"] = true
 	}
 	if flavor := s.prometheusFlavor(ctx, src); flavor != "" {
 		out["flavor"] = flavor
@@ -537,12 +563,53 @@ func (s *Service) getPromService(ctx context.Context) *promServiceInfo {
 		return svc
 	}
 	searchOnce(ctx, &c.search, func(ctx context.Context) {
-		if _, fresh := c.last(time.Now()); !fresh {
-			c.keep(s.discoverPrometheus(ctx), time.Now())
+		prev, fresh := c.last(time.Now())
+		if fresh {
+			return
 		}
+		found := s.discoverPrometheus(ctx)
+		// a Service found before that no longer answers is down, not gone: the queries go on saying it did not answer.
+		// Another one the API server only refused to reach is no reason to leave one that did answer.
+		if prev != nil && (found == nil || found.refused && !prev.refused && !found.same(prev)) && !s.serviceGone(ctx, prev) {
+			// the search stops at the first it counts found, so one before prev says nothing about prev
+			if found != nil {
+				if ok, refused := s.askPrometheus(ctx, prev); ok && !refused {
+					c.keep(prev, time.Now())
+					return
+				}
+			}
+			c.keepUnanswered(prev, time.Now())
+			return
+		}
+		c.keep(found, time.Now())
 	})
 	svc, _ = c.last(time.Now())
 	return svc
+}
+
+// serviceGone says the Service of info is no longer there, or no longer has its port. A read that fails says nothing.
+// It has its own time: the search before it may have used all of its own on a candidate that does not answer.
+func (s *Service) serviceGone(ctx context.Context, info *promServiceInfo) bool {
+	cs := s.discoveryClient(ctx)
+	if cs == nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Second)
+	defer cancel()
+	svc, err := cs.CoreV1().Services(info.Namespace).Get(ctx, info.Name, metav1.GetOptions{})
+	if err != nil {
+		return apierrors.IsNotFound(err)
+	}
+	return !slices.ContainsFunc(svc.Spec.Ports, func(p corev1.ServicePort) bool { return p.Port == info.Port })
+}
+
+// askPrometheus asks info again, as the discovery does.
+func (s *Service) askPrometheus(ctx context.Context, info *promServiceInfo) (found, refused bool) {
+	cs := s.discoveryClient(ctx)
+	if cs == nil {
+		return false, false
+	}
+	return probePrometheus(ctx, cs, info)
 }
 
 // discoverPrometheus scans the TARGET cluster for a Prometheus service. The
@@ -632,7 +699,8 @@ func namespaceCandidates(ctx context.Context, cs kubernetes.Interface, matchers 
 // firstVerified returns the first candidate that answers through the API server proxy.
 func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*promServiceInfo) *promServiceInfo {
 	for _, info := range candidates {
-		if verifyPrometheusProxy(ctx, cs, info) {
+		if ok, refused := probePrometheus(ctx, cs, info); ok {
+			info.refused = refused
 			return info
 		}
 	}
@@ -675,7 +743,8 @@ func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors 
 		for _, svc := range list.Items {
 			for _, port := range svc.Spec.Ports {
 				info := &promServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port}
-				if verifyPrometheusProxy(ctx, cs, info) {
+				if ok, refused := probePrometheus(ctx, cs, info); ok {
+					info.refused = refused
 					return info
 				}
 			}
@@ -690,19 +759,25 @@ func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors 
 // on the discovery identity's. The Service's own 401 or 403 does not: its API
 // cannot be read through the proxy.
 func verifyPrometheusProxy(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) bool {
+	found, _ := probePrometheus(ctx, cs, info)
+	return found
+}
+
+// probePrometheus is verifyPrometheusProxy, saying too whether "found" is the refusal and not an answer.
+func probePrometheus(ctx context.Context, cs kubernetes.Interface, info *promServiceInfo) (found, refused bool) {
 	rc, err := proxyClient(cs)
 	if err != nil {
-		return false
+		return false, false
 	}
 	a := proxyGet(ctx, rc.Get().AbsPath(info.proxyBase()).Suffix("-", "healthy"))
 	if a.err != nil {
 		if a.cluster && a.code == http.StatusForbidden {
-			return true
+			return true, true
 		}
 		slog.Debug("Prometheus verify failed", "status", a.code, "err", a.err)
-		return false
+		return false, false
 	}
-	return true
+	return true, false
 }
 
 // prometheusViaProxyUncached queries Prometheus through the K8s API server service

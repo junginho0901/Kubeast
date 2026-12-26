@@ -320,12 +320,12 @@ def shown_tool_args(tool: str, args: Any) -> Any:
 
 def pod_exec_row(args: dict, tool_input: dict[str, Any], **after: Any) -> dict[str, Any]:
     """The k8s.pod.exec row of an exec through an AI tool, the row the terminal writes, so a search or a sink filter on
-    that action finds both. There is no recording: it is one command and its result. A call without a namespace runs in
-    default (tool-server handleExecuteCommand)."""
+    that action finds both. There is no recording: it is one command and its result. A call without a namespace is not
+    run (tool-server handleExecuteCommand), and its row names none."""
     return {
         "action": "k8s.pod.exec",
         "target_type": "pod",
         "target_id": args.get("pod_name"),
-        "namespace": args.get("namespace") or "default",
+        "namespace": args.get("namespace"),
         "after": {"tool": EXEC_TOOL, **tool_input, **after},
     }

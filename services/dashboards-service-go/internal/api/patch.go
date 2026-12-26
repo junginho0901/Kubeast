@@ -128,7 +128,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	// empty.
 	for k, was := range shown.Spec.Panels {
 		if now, ok := doc.Spec.Panels[k]; ok && was.Library != nil && was.Library.TooLarge && now.Library == nil &&
-			contentOf(now) == contentOf(model.Panel{Kind: now.Kind}) {
+			holdsNothing(now) {
 			row.invalid(w, []model.Problem{{Path: "spec.panels." + k + ".libraryPanel", Message: "the library panel of this panel was not read (tooLarge), so unlinking it would leave the panel empty: give the panel its content or remove the panel"}})
 			return
 		}

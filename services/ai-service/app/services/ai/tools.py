@@ -1029,7 +1029,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "Requests versus actual usage per container of one namespace, with a recommendation: rows carry kind, name, container, pods, "
                 "cpu_request_m, cpu_usage_m, cpu_recommend_m, mem_request_bytes, mem_usage_bytes, mem_recommend_bytes and flags (over-provisioned, "
                 "no requests, near limit …), plus totals and — with OpenCost — the monthly cost and saving. Usage comes from Prometheus or "
-                "metrics-server over window_hours (default from settings). Use it for \"is namespace X over-provisioned\", \"what should the requests "
+                "metrics-server over window_hours (default from settings). Prometheus reads only Pods running now: less after a rollout. Use it for \"is namespace X over-provisioned\", \"what should the requests "
                 "of deployment Y be\". Rows with a recommendation come first."
             ),
             "parameters": {
@@ -1701,12 +1701,16 @@ ADMIN_READ_TOOLS: List[Dict] = [
     },
 ]
 
+# A write never picks a namespace (write_namespace.py).
+_WRITE_NAMESPACE = "네임스페이스. 네임스페이스에 속한 종류면 반드시 주세요 — 비우면 실행하지 않습니다. 모르면 추측하지 말고 사용자에게 물으세요. 클러스터 범위 종류만 생략합니다."
+_MANIFEST_NAMESPACE = "네임스페이스에 속한 객체는 문서마다 metadata.namespace를 적으세요 — 빠진 문서가 있으면 실행하지 않습니다. 모르면 사용자에게 물으세요."
+
 K8S_WRITE_TOOLS: List[Dict] = [
     {
         "type": "function",
         "function": {
             "name": "k8s_apply_manifest",
-            "description": "매니페스트 적용 (kubectl apply -f -).",
+            "description": "매니페스트 적용 (kubectl apply -f -). " + _MANIFEST_NAMESPACE,
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -1723,7 +1727,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
         "type": "function",
         "function": {
             "name": "k8s_create_resource",
-            "description": "리소스 생성 (kubectl create -f -).",
+            "description": "리소스 생성 (kubectl create -f -). " + _MANIFEST_NAMESPACE,
             "parameters": {
                 "type": "object",
                 "properties": {
@@ -1746,7 +1750,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름 (all=true일 때 생략 가능)"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "all": {"type": "boolean", "description": "모두 삭제"},
                     "force": {"type": "boolean", "description": "강제 삭제"},
                     "grace_period": {"type": "integer", "description": "grace period(초)"},
@@ -1767,7 +1771,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "patch": {"type": "object", "description": "패치 JSON 객체 또는 문자열"},
                     "patch_type": {
                         "type": "string",
@@ -1788,7 +1792,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "annotations": {"type": "object", "description": "추가할 annotations"},
                     "overwrite": {"type": "boolean", "description": "기존 값 덮어쓰기"},
                 },
@@ -1806,7 +1810,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "keys": {"type": "array", "items": {"type": "string"}, "description": "제거할 키 목록"},
                     "overwrite": {"type": "boolean", "description": "기존 값 덮어쓰기"},
                 },
@@ -1824,7 +1828,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "labels": {"type": "object", "description": "추가할 labels"},
                     "overwrite": {"type": "boolean", "description": "기존 값 덮어쓰기"},
                 },
@@ -1842,7 +1846,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "keys": {"type": "array", "items": {"type": "string"}, "description": "제거할 키 목록"},
                     "overwrite": {"type": "boolean", "description": "기존 값 덮어쓰기"},
                 },
@@ -1860,7 +1864,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "properties": {
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "replicas": {"type": "integer", "description": "replica 수"},
                 },
                 "required": ["resource_type", "resource_name", "replicas"],
@@ -1878,7 +1882,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                     "action": {"type": "string", "description": "restart/undo/pause/resume/status"},
                     "resource_type": {"type": "string", "description": "리소스 타입"},
                     "resource_name": {"type": "string", "description": "리소스 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (선택)"},
+                    "namespace": {"type": "string", "description": _WRITE_NAMESPACE},
                     "revision": {"type": "integer", "description": "undo revision"},
                     "timeout": {"type": "string", "description": "timeout (예: 60s)"},
                 },
@@ -1895,7 +1899,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                 "type": "object",
                 "properties": {
                     "pod_name": {"type": "string", "description": "Pod 이름"},
-                    "namespace": {"type": "string", "description": "네임스페이스 (기본: default)"},
+                    "namespace": {"type": "string", "description": "Pod의 네임스페이스. 비우면 실행하지 않습니다. 모르면 추측하지 말고 사용자에게 물으세요."},
                     "container": {"type": "string", "description": "컨테이너 이름 (선택)"},
                     "command": {
                         "type": "array",
@@ -1903,7 +1907,7 @@ K8S_WRITE_TOOLS: List[Dict] = [
                         "description": "실행할 명령 배열 (예: [\"ls\", \"/\"])",
                     },
                 },
-                "required": ["pod_name", "command"],
+                "required": ["pod_name", "namespace", "command"],
             },
         },
     },

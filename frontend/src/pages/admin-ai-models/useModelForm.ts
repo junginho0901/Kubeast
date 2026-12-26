@@ -44,7 +44,7 @@ export function useModelForm() {
   )
 
 
-  const { data: configs, isLoading } = useQuery({
+  const { data: configs, isLoading, error: configsError, refetch: refetchConfigs } = useQuery({
     queryKey: ['model-configs'],
     queryFn: () => api.listModelConfigs(),
   })
@@ -317,6 +317,8 @@ export function useModelForm() {
   return {
     configs,
     isLoading,
+    configsError,
+    refetchConfigs,
     editingId,
     isCreating,
     formName, setFormName,

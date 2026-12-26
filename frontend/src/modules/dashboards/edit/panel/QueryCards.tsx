@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { queryExample } from '../../explore/queryExample'
+import type { LogNames } from '@/utils/logNames'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight, Play, Plus, Square, Trash2 } from '@/components/ui/icons'
 
@@ -209,7 +211,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
                 testId={`panel-builder-${i}`}
               />
             ) : (
-              <CodeQuery store={store} value={q.expr ?? ''} onChange={(expr) => set(i, { expr })} onRun={onRun} cluster={cluster} source={q.source} />
+              <CodeQuery store={store} value={q.expr ?? ''} onChange={(expr) => set(i, { expr })} onRun={onRun} cluster={cluster} source={q.source} names={sources?.logs.names} />
             )}
             {problem(`queries.${i}.expr`) && <p className="text-xs text-fg-critical" data-testid="field-problem">{problem(`queries.${i}.expr`)}</p>}
 
@@ -312,7 +314,7 @@ export default function QueryCards({ queries, onChange, cluster, logStore, sourc
 }
 
 // A log or trace query: the code box with the store's own suggestions (the builders for these are not made yet).
-function CodeQuery({ store, value, onChange, onRun, cluster, source }: { store: string; value: string; onChange: (v: string) => void; onRun: () => void; cluster: string; source?: string }) {
+function CodeQuery({ store, value, onChange, onRun, cluster, source, names }: { store: string; value: string; onChange: (v: string) => void; onRun: () => void; cluster: string; source?: string; names?: LogNames }) {
   const { t } = useTranslation()
   const known = CODE_STORES.has(store)
   const completion = useCompletionSource((known ? store : 'loki') as QueryStore, cluster, undefined, undefined, source)
@@ -320,7 +322,7 @@ function CodeQuery({ store, value, onChange, onRun, cluster, source }: { store: 
   return (
     <QueryEditor
       store={store as QueryStore} value={value} onChange={onChange} onRun={onRun} source={completion} label={t('dashboards.explore.query')}
-      placeholderLead={t(`dashboards.explore.queryLead.${store}`)} placeholderExample={t(`dashboards.explore.queryExample.${store}`)}
+      placeholderLead={t(`dashboards.explore.queryLead.${store}`)} placeholderExample={queryExample(t, store, names)}
       hint={t('dashboards.explore.keys')} testId="panel-query-expr" minLines={2}
     />
   )

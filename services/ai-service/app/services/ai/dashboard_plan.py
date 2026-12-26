@@ -773,6 +773,8 @@ def changed_ids(before: Any, after: Any) -> Dict[str, str]:
 # variables: the rest are shown as not checked. A variable's answer is a note on the plan, never a problem that keeps the card.
 MAX_VARIABLE_CHECKS = 8
 VARIABLE_FNS = ("label_values", "label_names")
+# Each thing a variable's row can say of its read. The screen keeps only these (dashboardPlan.ts VARIABLE_CHECKS).
+VARIABLE_CHECKS = ("ok", "empty", "error", "forbidden", "no_store", "unchecked", "time", "busy", "not_checked")
 
 
 @dataclass
@@ -784,6 +786,7 @@ class VarCheck:
     selector: str
     check: str = "pending"
     values: int = 0
+    truncated: bool = False  # the store cut the list at its limit: there are more than values
     message: str = ""
     source: str = ""
 
@@ -839,6 +842,8 @@ def _variable_rows(doc: Any, values: Dict[str, Optional[Value]], before: Any = N
             row["check"] = c.check
             if c.check == "ok":
                 row["values"] = c.values
+                if c.truncated:
+                    row["truncated"] = True
             if c.message:
                 row["message"] = _words(c.message, MAX_MESSAGE_CHARS)
         if old is not None:

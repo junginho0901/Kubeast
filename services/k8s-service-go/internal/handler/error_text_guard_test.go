@@ -54,6 +54,7 @@ var allowedErrorText = map[string]string{
 	"handler/cost.go: response.Error(w, http.StatusNotFound, err.Error())":                 "ErrCostNotFound: a fixed sentence",
 	"handler/helm.go: response.Error(w, http.StatusNotFound, err.Error())":                 "helm.ErrNotFound: a fixed sentence",
 	"handler/helm.go: response.Error(w, http.StatusServiceUnavailable, err.Error())":       "helm.ErrBusy: a fixed sentence",
+	"handler/helm.go: response.JSON(w, http.StatusConflict":                                "helm.ErrReleaseMoved: a fixed sentence with two revision numbers",
 	"handler/node_debug.go: writeShellStatus(conn, shellStatus{Status: shellImageRejected": "the image name the person typed was refused",
 	"handler/pod_debug.go: writeShellStatus(conn, shellStatus{Status: shellImageRejected":  "the image name the person typed was refused",
 	"k8s/policyreports.go: out.SelectorError = err.Error()":                                "the label selector the person typed did not parse",

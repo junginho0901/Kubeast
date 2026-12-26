@@ -7,6 +7,7 @@ import { ALL, interpolate, interpolateLogQL, interpolateLogsQL, interpolatePromQ
 import { isLogsQLStats } from './logsql'
 import { mergeSources, tagSources } from './logview/drawer'
 import { injectFilters, type AdhocFilter } from './adhoc'
+import type { LogNames } from '@/utils/logNames'
 import type { LogStore } from './useLogStore'
 import type { TraceStore } from './useTraceStore'
 import { exactInterval, promInterpolate, promRange, promStep, screenInterval, statStepFloor, type PromQuery } from './interval'
@@ -160,6 +161,8 @@ export interface PanelContext {
   scope: Omit<Scope, 'interval' | 'intervalMs'>
   // the viewer's ad hoc filters, written into the selectors of the Prometheus and Loki queries (adhoc.ts)
   adhoc?: AdhocFilter[]
+  // the label names a Loki query takes the filters in (logNames.ts); absent = the plain ones
+  logNames?: LogNames
   utcOffsetSec?: number
   // the log store of the cluster the panel is drawn on, ctx.cluster (useLogStore); unset reads as Loki
   logStore?: LogStore | 'unreadable'
@@ -255,7 +258,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
     if (store === 'loki' || store === 'victorialogs') {
       const vl = store === 'victorialogs'
       const plain = vl ? interpolateLogsQL(q.expr, scope) : interpolateLogQL(q.expr, scope)
-      const written = { ...plain, text: injectFilters(store, plain.text, ctx.adhoc) }
+      const written = { ...plain, text: injectFilters(store, plain.text, ctx.adhoc, ctx.logNames) }
       const metric = vl ? isLogsQLStats(written.text) : isLogQLMetric(written.text)
       if (panel.kind === 'logs' ? metric : !NUMERIC_KINDS.includes(panel.kind)) {
         out.push({ kind: 'skipped', refId: q.refId, reason: panel.kind === 'logs' ? (vl ? 'logsqlStats' : 'logqlMetric') : 'store', store })
@@ -287,7 +290,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
         const sent = wholeSeconds(step)
         const stepped = atStep(scope, sent)
         const again = vl ? interpolateLogsQL(q.expr, stepped) : interpolateLogQL(q.expr, stepped)
-        const text = injectFilters(store, again.text, ctx.adhoc)
+        const text = injectFilters(store, again.text, ctx.adhoc, ctx.logNames)
         const { start, end } = promRange(lq, sent)
         const endSec = Number(end / SEC)
         const startSec = Math.min(Number(start / SEC), endSec - 1)
@@ -406,14 +409,14 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
  * before on screen while it reads; another variable value, cluster or range is another view, which draws nothing of
  * the one before.
  */
-export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'clusters' | 'range' | 'scope' | 'adhoc'>): string {
+export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'clusters' | 'range' | 'scope' | 'adhoc' | 'logNames'>): string {
   // the time's own variables ($__from, $__interval, …) written the same for every refresh
   const scope: Scope = { ...ctx.scope, fromMs: 0, toMs: 0, interval: '', intervalMs: 0 }
   const feeds = feedsOf(panel.queries)
   const queries = (panel.queries ?? []).filter((q) => !q.hide || feeds.has(q.refId)).map((q) => {
     const store = q.store || 'prometheus'
     const expr = isExpression(q) ? JSON.stringify(q.ext) : q.expr ?? ''
-    return [q.refId, store, store === 'prometheus' ? injectFilters(store, interpolatePromQL(expr, scope).text, ctx.adhoc) : store === 'loki' ? injectFilters(store, interpolateLogQL(expr, scope).text, ctx.adhoc) : store === 'tempo' ? interpolateLogQL(expr, scope).text : store === 'victorialogs' ? interpolateLogsQL(expr, scope).text : expr]
+    return [q.refId, store, store === 'prometheus' ? injectFilters(store, interpolatePromQL(expr, scope).text, ctx.adhoc) : store === 'loki' ? injectFilters(store, interpolateLogQL(expr, scope).text, ctx.adhoc, ctx.logNames) : store === 'tempo' ? interpolateLogQL(expr, scope).text : store === 'victorialogs' ? interpolateLogsQL(expr, scope).text : expr]
   })
   return JSON.stringify([ctx.clusters && ctx.clusters.length > 1 ? ctx.clusters.map((c) => c.id) : ctx.cluster, ctx.range ?? '', queries])
 }

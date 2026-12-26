@@ -561,6 +561,11 @@ func (c *connCheck) metricsServerRow() []connectioncheck.Row {
 	if have["metrics.k8s.io"] {
 		return []connectioncheck.Row{{ID: "metrics_server", State: connectioncheck.Ok, Detail: "metrics.k8s.io is served"}}
 	}
+	if slices.Contains(c.h.svc.APIGroupsNotAnswering(c.ctx), "metrics.k8s.io") {
+		// installed: nothing to install, the service behind it is what to look at
+		return []connectioncheck.Row{{ID: "metrics_server", State: connectioncheck.Warn, Detail: "metrics.k8s.io is registered and does not answer",
+			Verify: "kubectl --context <cluster> get apiservice v1beta1.metrics.k8s.io"}}
+	}
 	return []connectioncheck.Row{{ID: "metrics_server", State: connectioncheck.Missing, Detail: "metrics.k8s.io is not served: the node list, Monitoring and the node drawer show no usage",
 		Fix:    &connectioncheck.Fix{Kind: "command", Text: "helm install metrics-server metrics-server/metrics-server --version 3.14.0 -n kube-system", Doc: connectioncheck.DocMetrics},
 		Verify: "kubectl --context <cluster> get --raw /apis/metrics.k8s.io"}}
@@ -571,16 +576,23 @@ func (c *connCheck) crdRow() []connectioncheck.Row {
 	if err != nil {
 		return []connectioncheck.Row{{ID: "crds", State: connectioncheck.Unchecked, Detail: "discovery could not be read: " + askedErr(err)}}
 	}
-	var present, absent []string
+	var present, absent, silent []string
+	failed := c.h.svc.APIGroupsNotAnswering(c.ctx)
 	for _, k := range []struct{ group, name string }{{"wgpolicyk8s.io", "PolicyReport"}, {"autoscaling.k8s.io", "VerticalPodAutoscaler"}, {"gateway.networking.k8s.io", "Gateway API"}} {
 		if have[k.group] {
 			present = append(present, k.name)
+		} else if slices.Contains(failed, k.group) {
+			silent = append(silent, k.name)
 		} else {
 			absent = append(absent, k.name)
 		}
 	}
 	detail := "served: " + orNone(present) + "; not served: " + orNone(absent) + " (the screens of an absent kind stay empty)"
-	return []connectioncheck.Row{{ID: "crds", State: connectioncheck.Ok, Detail: detail}}
+	state := connectioncheck.Ok
+	if len(silent) > 0 {
+		state, detail = connectioncheck.Warn, detail+"; registered and not answering: "+strings.Join(silent, ", ")
+	}
+	return []connectioncheck.Row{{ID: "crds", State: state, Detail: detail}}
 }
 
 func orNone(items []string) string {
@@ -601,7 +613,11 @@ func (c *connCheck) prometheusRows() []connectioncheck.Row {
 	if !k8s.PrometheusFeatureEnabled() {
 		return []connectioncheck.Row{{ID: "prometheus", State: connectioncheck.Off, Detail: "features.prometheus.enabled is off"}}
 	}
-	status := c.h.svc.PrometheusStatus(c.ctx)
+	return c.prometheusRowsOf(c.h.svc.PrometheusStatus(c.ctx))
+}
+
+// prometheusRowsOf is the rows of the status read.
+func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connectioncheck.Row {
 	if why := c.h.svc.PrometheusSharedProblem(c.ctx); why != "" {
 		// red, and no read of the store goes out for the rows below: they would all be refused
 		fix := "set this cluster's cluster value (the cluster label value its series carry in the shared store); it is read again once it is set"
@@ -610,6 +626,9 @@ func (c *connCheck) prometheusRows() []connectioncheck.Row {
 		}
 		return []connectioncheck.Row{{ID: "prometheus", State: connectioncheck.Missing, Detail: why,
 			Fix: &connectioncheck.Fix{Kind: "values", Text: fix, Doc: connectioncheck.DocPrometheus}}}
+	}
+	if down, _ := status["unanswered"].(bool); down {
+		return []connectioncheck.Row{promDownRow(status)}
 	}
 	if avail, _ := status["available"].(bool); avail {
 		c.mu.Lock()
@@ -625,6 +644,12 @@ func (c *connCheck) prometheusRows() []connectioncheck.Row {
 	}
 	return []connectioncheck.Row{{ID: "prometheus", State: connectioncheck.Missing, Detail: statusText(status, "message"),
 		Fix: &connectioncheck.Fix{Kind: "values", Text: "see the Prometheus step", Doc: connectioncheck.DocPrometheus}}}
+}
+
+// promDownRow is the row of a Prometheus found before that does not answer now.
+func promDownRow(status map[string]interface{}) connectioncheck.Row {
+	return connectioncheck.Row{ID: "prometheus", State: connectioncheck.Missing, Detail: "Prometheus at " + statusText(status, "endpoint") + " is there and does not answer",
+		Fix: &connectioncheck.Fix{Kind: "values", Text: "check that the pods behind the Prometheus Service are ready", Doc: connectioncheck.DocPrometheus}}
 }
 
 func (c *connCheck) openCostRow() []connectioncheck.Row {

@@ -32,8 +32,20 @@ const (
 
 // How Secrets are read is in secret_read.go.
 
+// kubectlType is a resource type as kubectl knows it: it takes "pvc" and "pv" but not their plurals, which the chat's
+// prompt names.
+func kubectlType(t string) string {
+	switch strings.ToLower(t) {
+	case "pvcs":
+		return "pvc"
+	case "pvs":
+		return "pv"
+	}
+	return t
+}
+
 func handleGetResources(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
-	resourceType := argString(args, "resource_type", "")
+	resourceType := kubectlType(argString(args, "resource_type", ""))
 	if resourceType == "" {
 		return "", wrapBadRequest("resource_type parameter is required")
 	}
@@ -107,6 +119,10 @@ func handleGetResources(ctx context.Context, args map[string]interface{}, header
 	if (resultDetails() || (pastHints() && isEventsKind(resourceType))) && resourceName == "" && !outputExpression(output) {
 		out = withListReason(out, listEmpty(resourceType, namespace, allNamespaces))
 	}
+	// chat asks for every namespace when none is given; a caller that does not (MCP) got the default one's list only
+	if resourceName == "" && namespace == "" && !allNamespaces {
+		out = withDefaultNamespaceNote(out, outputExpression(output))
+	}
 	return stripCutSecret(ctx, out, resourceType), nil
 }
 
@@ -176,6 +192,9 @@ func handleDescribeResource(ctx context.Context, args map[string]interface{}, he
 		if err != nil {
 			return explainFailure(ctx, headers, err, kind, resourceName, namespace)
 		}
+		if others := describedInstead(out, resourceName); others != nil {
+			return notTheNamed(kind, resourceName, namespace, others)
+		}
 		described = append(described, out)
 	}
 	out := strings.Join(described, "\n\n")
@@ -188,6 +207,50 @@ func handleDescribeResource(ctx context.Context, args map[string]interface{}, he
 			strings.ReplaceAll(out, "SERVICE_CONTEXT>>>", "SERVICE_CONTEXT>>")
 	}
 	return out, nil
+}
+
+// describedSimilar: as many candidates as similarNames gives.
+const describedSimilar = 10
+
+// describedInstead reads what kubectl describe did for a name that no object has: it describes every object whose name
+// starts with it, under that object's "Name:" line. nil when the answer is the object asked for.
+func describedInstead(out, name string) []map[string]string {
+	var others []map[string]string
+	var last map[string]string
+	for _, line := range strings.Split(out, "\n") {
+		key, value, ok := strings.Cut(line, ":")
+		value = strings.TrimSpace(value)
+		switch {
+		case ok && key == "Name" && others == nil:
+			// the first object's name says which of the two this answer is
+			if value == name || !strings.HasPrefix(value, name) {
+				return nil
+			}
+			last = map[string]string{"name": value}
+			others = append(others, last)
+		case ok && key == "Name" && strings.HasPrefix(value, name):
+			last = map[string]string{"name": value}
+			others = append(others, last)
+		case ok && key == "Namespace" && last != nil:
+			last["namespace"] = value
+		}
+	}
+	return others
+}
+
+// notTheNamed answers a describe of a name no object has, with the objects kubectl described as candidates only.
+func notTheNamed(kind, name, namespace string, others []map[string]string) (string, error) {
+	if len(others) > describedSimilar {
+		others = others[:describedSimilar]
+	}
+	result := map[string]interface{}{
+		"status": "not_found", "kind": kind, "name": name, "namespace": namespace,
+		"similar": others, "hint": notFoundHint(kind, others),
+	}
+	if namespace == "" && typeScope(kind) == scopeNamespaced {
+		result["namespace"], result["note"] = "default", defaultOnlyNote
+	}
+	return marshalJSON(result)
 }
 
 func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {

@@ -91,6 +91,8 @@ export function useClusterNodesAISnapshot({
             const mem = parsePercent(node.memory_percent)
             return (cpu !== null && cpu > 85) || (mem !== null && mem > 85)
           },
+          // the counts below are those of every node
+          interpretsWholeList: true,
           interpret: () => {
             const out: string[] = []
             if (notReadyCount > 0) out.push(`⚠️ ${notReadyCount} nodes not Ready`)

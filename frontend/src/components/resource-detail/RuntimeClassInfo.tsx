@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { usePermission } from '@/hooks/usePermission'
 import { api } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
 import { InfoSection, InfoRow, InfoGrid, SummaryBadge, StatusBadge, KeyValueTags, EventsSection, Th, Tx, SummaryRow, SectionLoading, SectionEmpty } from './DetailCommon'
@@ -23,6 +24,7 @@ interface Props {
 }
 
 export default function RuntimeClassInfo({ name }: Props) {
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
   const dl = useDetailLabel()
   const { open: openDetail } = useResourceDetail()
   const { data: desc, isLoading, error: describeError, dataUpdatedAt } = useQuery({
@@ -164,7 +166,7 @@ export default function RuntimeClassInfo({ name }: Props) {
       <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount({ unread: usingPods.unread, total: usingTotal }) }}>
         <PodsReadNote pods={usingPods} />
         {usingPods.unread ? null : usingTotal === 0 ? (
-          <SectionEmpty><Tx>No pod in the cluster uses this RuntimeClass.</Tx></SectionEmpty>
+          <SectionEmpty>{limited ? <Tx>No pod in the namespaces you see uses this RuntimeClass.</Tx> : <Tx>No pod in the cluster uses this RuntimeClass.</Tx>}</SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
             <Table size="dense">

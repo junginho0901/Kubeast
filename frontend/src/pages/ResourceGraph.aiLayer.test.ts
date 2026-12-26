@@ -7,6 +7,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '../i18n/locales/en.json'
 import ResourceGraph from './ResourceGraph'
+import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
 
 // The floating chat is told what the page's notice says: a kind the user may not list is not a kind that has no objects.
 
@@ -36,12 +37,12 @@ beforeAll(async () => {
 })
 beforeEach(() => { layers.length = 0 })
 
-function open(graph: unknown): Layer {
+function open(graph: unknown, namespaces = ['default']): Layer {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
-  client.setQueryData(['namespaces'], [{ name: 'default' }])
-  client.setQueryData(['resource-graph', ['default'], true, 'none', []], graph)
+  client.setQueryData(['namespaces'], namespaces.map((name) => ({ name })))
+  client.setQueryData(['resource-graph', namespaces, true, 'none', []], graph)
   renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client },
-    createElement(MemoryRouter, null, createElement(ResourceGraph)))))
+    createElement(MemoryRouter, { initialEntries: [`/?namespace=${namespaces.join(',')}`] }, createElement(ResourceGraph)))))
   return layers[layers.length - 1]
 }
 
@@ -52,6 +53,18 @@ describe('ResourceGraph floating chat layer', () => {
     const layer = open({ nodes: [node], edges: [], forbidden_kinds: ['Secret', 'Role'] })
     expect(layer.data?.forbidden_kinds).toEqual(['Secret', 'Role'])
     expect(layer.summary).toContain('Secret, Role')
+  })
+
+  it('keeps the counts and the refused kinds within the summary limit however many namespaces', () => {
+    const names = Array.from({ length: 30 }, (_, i) => `team-checkout-prod-${String(i).padStart(2, '0')}`)
+    const layer = enforceTokenBudget(open({ nodes: [node], edges: [], forbidden_kinds: ['Secret', 'Role'] }, names) as never)
+    expect(layer.summary).toContain('30 namespaces')
+    expect(layer.summary).toContain('kinds without permission to view: Secret, Role')
+    expect((layer.data?.filters as { namespaces: string[] }).namespaces).toEqual(names)
+  })
+
+  it('names a few chosen namespaces in the summary', () => {
+    expect(open({ nodes: [node], edges: [] }, ['team-a', 'team-b']).summary).toContain('resource graph · team-a, team-b ·')
   })
 
   it('says nothing about refused kinds when there are none', () => {

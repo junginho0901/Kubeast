@@ -16,6 +16,7 @@ import (
 	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/client-go/kubernetes"
 
@@ -298,29 +299,61 @@ func evictWithRetry(ctx context.Context, cs kubernetes.Interface, pod *corev1.Po
 
 // waitForPodsGone waits until none of the evicted pods (by UID) exist any
 // more, telling left (when not nil) how many remain each time that changes.
+// A pod is gone when a read finds none of its name, or one of another UID (a
+// StatefulSet's replacement). Any other failed read says nothing about it: it
+// is asked again, and at the deadline it is reported as not known.
 func waitForPodsGone(ctx context.Context, cs kubernetes.Interface, pods []corev1.Pod, left func(int)) error {
+	pending := append([]corev1.Pod(nil), pods...)
+	failed := map[types.UID]error{} // the pods whose last answered read failed
 	last := len(pods)
 	for {
-		remaining := 0
-		for i := range pods {
-			p, err := cs.CoreV1().Pods(pods[i].Namespace).Get(ctx, pods[i].Name, metav1.GetOptions{})
-			if err == nil && p.UID == pods[i].UID {
-				remaining++
+		kept := pending[:0]
+		for _, pod := range pending {
+			p, err := cs.CoreV1().Pods(pod.Namespace).Get(ctx, pod.Name, metav1.GetOptions{})
+			switch {
+			case apierrors.IsNotFound(err), err == nil && p.UID != pod.UID:
+				delete(failed, pod.UID)
+				continue
+			case err == nil:
+				delete(failed, pod.UID)
+			case ctx.Err() == nil: // a read the deadline cut off leaves what the one before it found
+				failed[pod.UID] = err
 			}
+			kept = append(kept, pod)
 		}
-		if remaining != last && left != nil {
-			left(remaining)
+		pending = kept
+		if len(pending) != last && left != nil {
+			left(len(pending))
 		}
-		last = remaining
-		if remaining == 0 {
+		last = len(pending)
+		if len(pending) == 0 {
 			return nil
 		}
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("timed out waiting for %d pods to terminate", remaining)
-		case <-time.After(2 * time.Second):
+			return notGone(pending, failed)
+		case <-time.After(podsGoneInterval):
 		}
 	}
+}
+
+// podsGoneInterval is how long waitForPodsGone waits between rounds. A var so tests can shrink it.
+var podsGoneInterval = 2 * time.Second
+
+// notGone says what the wait knows at its deadline of the pods it did not see go.
+func notGone(pending []corev1.Pod, failed map[types.UID]error) error {
+	var unread error
+	for _, pod := range pending {
+		if err := failed[pod.UID]; err != nil {
+			unread = err
+			break
+		}
+	}
+	if unread == nil {
+		return fmt.Errorf("timed out waiting for %d pods to terminate", len(pending))
+	}
+	return fmt.Errorf("timed out with %d pods still terminating and %d pods that could not be read, so it is not known whether those are gone: %w",
+		len(pending)-len(failed), len(failed), unread)
 }
 
 func isDaemonSetPod(pod *corev1.Pod) bool {

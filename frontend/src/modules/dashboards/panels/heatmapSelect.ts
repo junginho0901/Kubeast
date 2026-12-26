@@ -292,11 +292,11 @@ export function presetsOf(i: PresetInput): Preset[] {
   const out: Preset[] = []
   const plan = tracePlan(i)
   if (plan) out.push({ id: 'traces', href: exploreHref({ store: 'tempo', expr: plan.q, kind: 'traces', from: plan.fromMs, to: plan.toMs, cluster: i.cluster }) })
-  // the logs: Loki's namespace label of the series' common namespace; no other label name is known here
+  // the logs: the store's namespace label (logNames.ts) of the series' common namespace; none told, no entry
   const logs = i.sources.logs
   const ns = commonLabels(i.frames).namespace
-  if (logs.state === 'on' && logs.readable && logs.stores.includes('loki') && ns && /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(ns)) {
-    out.push({ id: 'logs', href: exploreHref({ store: 'loki', expr: `{namespace="${ns}"}`, kind: 'logs', from: w.fromMs, to: w.toMs, cluster: i.cluster }) })
+  if (logs.state === 'on' && logs.readable && logs.stores.includes('loki') && logs.names.namespace && ns && /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/.test(ns)) {
+    out.push({ id: 'logs', href: exploreHref({ store: 'loki', expr: `{${logs.names.namespace}="${ns}"}`, kind: 'logs', from: w.fromMs, to: w.toMs, cluster: i.cluster }) })
   }
   // the metric over the span: the panel's first query of Prometheus as written
   const q = (i.panel.queries ?? []).find((x) => !x.hide && (x.store ?? 'prometheus') === 'prometheus' && !x.instant && (x.expr ?? '').trim() !== '')

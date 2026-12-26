@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api } from '@/services/api'
 import { failureText } from '@/utils/failureText'
-import { escapeRegex, promString } from '@/utils/promString'
+import { promString } from '@/utils/promString'
 import { usePrometheusQueries } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
 import { replicaSetOwnerRow } from '../netstoreDetail'
@@ -13,6 +13,7 @@ import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
 import { useWindowWrite } from '../useWindowWrite'
 import { useWorkloadDiagnosis } from '../diagnosis/useWorkloadDiagnosis'
 import { perPodCpuQuery } from './perPodCpuQuery'
+import { podNamePattern } from './podNamePattern'
 import { useOwnedWatchedResources } from './useOwnedWatchedResources'
 import { workloadDaemonSetStatus, workloadLayer, workloadReplicaView, workloadStrategy } from './workloadLayer'
 
@@ -102,9 +103,8 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
   }, [describe?.selector_expressions, spec.selector])
 
   // Prometheus workload-level metrics
-  // the workload's pods are <name>-<suffix>: the name matched as itself
-  const podPrefix = name ? `${escapeRegex(name)}-` : ''
-  const podMatch = `pod=~${promString(`${podPrefix}.+`)}`
+  // the names this kind gives its pods, so a sibling whose name starts with this one's is not summed in
+  const podMatch = `pod=~${promString(podNamePattern(kind, name))}`
   const nsFilter = namespace ? `namespace=${promString(namespace)}` : ''
   const promWorkloadMetrics = usePrometheusQueries(
     ['workload-detail', kind, namespace ?? '', name],

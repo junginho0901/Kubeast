@@ -20,6 +20,8 @@ export interface SpanLinksState {
 export interface TraceLayerInput {
   cluster: string
   traceId: string
+  // the trace store it is read from, when not the default one
+  source?: string
   state: TraceViewState
   reason?: string
   trace?: TraceAnswer
@@ -73,6 +75,7 @@ export function traceLayer(i: TraceLayerInput): AIContextInput {
       screen: 'trace',
       trace_id: i.traceId,
       cluster: i.cluster || undefined,
+      ...(i.source ? { trace_store: i.source } : {}),
       state: i.state,
       ...(i.reason ? { reason: i.reason } : {}),
       ...(i.rest ? { rest_of_trace: i.rest } : {}),

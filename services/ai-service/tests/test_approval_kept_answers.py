@@ -1,8 +1,8 @@
-"""A conversation keeps the answer of a read for five minutes: in the memory of the ai-service pod it ran on, and in
-session_contexts.cache when a turn ends. A write approved from its card runs outside the dispatch, so here the same read
-after it must reach the cluster: in the next turn, from the database copy, on another pod and in the turn that was
-running. The approval endpoint, the turn, the dispatch and the database are the real ones; a pod is the module state of
-one ai-service process, the model is a script and the cluster is one Deployment."""
+"""An answer keeps what it read while it is being written, in the memory of the ai-service pod that writes it; the next
+question reads the cluster again. A write approved from its card runs outside the dispatch, so here the same read after
+it must reach the cluster: in the next turn, on another pod and in the turn that was running. The approval endpoint, the
+turn, the dispatch and the database are the real ones; a pod is the module state of one ai-service process, the model is
+a script and the cluster is one Deployment."""
 import asyncio
 import contextlib
 import gc
@@ -254,18 +254,18 @@ ENDS = pytest.mark.parametrize("ends,status", [(_as_it_is, "executed"), (_failed
 async def test_the_next_turn_reads_the_cluster_again(world, ends, status):
     pod = Pod(world)
     card = await _card(pod, READ)
-    assert await pod.ask() == [1] and world.reads == 1, "kept, as long as nothing was written"
+    assert await pod.ask() == [1] and world.reads == 2, "a new question reads again, written or not"
     await ends(world)
     assert (await pod.decide(card))["status"] == status
-    assert await pod.ask() == [3] and world.reads == 2
-    assert await pod.ask(READ, READ) == [3, 3] and world.reads == 2, "what it read since is kept as any answer"
+    assert await pod.ask() == [3] and world.reads == 3
+    assert await pod.ask(READ, READ) == [3, 3] and world.reads == 4, "one question reads once"
 
 
 @ENDS
 async def test_the_database_copy_gives_no_answer_from_before_the_write(world, ends, status):
     pod = Pod(world)
     card = await _card(pod, READ)
-    assert (await world.db.get_context("s1")).cache
+    assert (await world.db.get_context("s1")).cache == {}
     await world.db.update_context("s1", state={"summary": "of the conversation"})
     await ends(world)
     await pod.decide(card)
@@ -274,16 +274,14 @@ async def test_the_database_copy_gives_no_answer_from_before_the_write(world, en
     assert await Pod(world).ask() == [3]
 
 
-async def test_a_rejected_write_leaves_both_copies(world):
+async def test_a_rejected_write_runs_nothing(world):
     pod = Pod(world)
     card = await _card(pod, READ)
-    copy = (await world.db.get_context("s1")).cache
     assert (await pod.decide(card, "reject"))["status"] == "rejected"
-    assert copy and (await world.db.get_context("s1")).cache == copy
-    assert await pod.ask() == [1] and await Pod(world).ask() == [1] and world.reads == 1
+    assert await pod.ask() == [1] and await Pod(world).ask() == [1] and world.reads == 3 and world.replicas == {}
 
 
-async def test_an_approval_that_was_not_run_leaves_both_copies(world, monkeypatch):
+async def test_an_approval_that_was_not_run_changes_nothing(world, monkeypatch):
     """The approve row could not be stored: the call is closed without being made."""
     from fastapi import HTTPException
 
@@ -298,16 +296,16 @@ async def test_an_approval_that_was_not_run_leaves_both_copies(world, monkeypatc
         m.setenv("AUDIT_FAIL_CLOSED", "true")
         with pytest.raises(HTTPException):
             await pod.decide(card)
-    assert world.replicas == {} and (await world.db.get_context("s1")).cache
-    assert await pod.ask() == [1] and world.reads == 1
+    assert world.replicas == {}
+    assert await pod.ask() == [1] and world.reads == 2
 
 
-async def test_a_role_that_lost_the_permission_runs_nothing_and_clears_nothing_here(world, monkeypatch):
+async def test_a_role_that_lost_the_permission_runs_nothing(world, monkeypatch):
     pod = Pod(world)
     card = await _card(pod, READ)
     monkeypatch.setattr("app.services.ai.permissions.app_permission_error", lambda *a, **k: "forbidden: not yours")
     assert (await pod.decide(card))["status"] == "failed"
-    assert world.replicas == {} and (await world.db.get_context("s1")).cache
+    assert world.replicas == {}
 
 
 async def test_a_run_cut_with_its_pod_leaves_no_answer_in_the_database_copy(world):
@@ -355,8 +353,7 @@ async def test_a_copy_that_could_not_be_cleared_fails_no_write(world, monkeypatc
     monkeypatch.setattr(world.db, "update_context", refused)
     assert (await pod.decide(card))["status"] == "executed"
     monkeypatch.setattr(world.db, "update_context", save)
-    assert (await world.db.get_context("s1")).cache, "still there"
-    assert await pod.ask() == [3] and await Pod(world).ask() == [3], "and gives no answer"
+    assert await pod.ask() == [3] and await Pod(world).ask() == [3]
 
 
 # --- the turn that was running ----------------------------------------------------------------------------------------
@@ -432,8 +429,8 @@ async def test_a_turn_that_ends_while_the_write_runs_brings_no_old_answer_back(w
     world.hold_write = asyncio.Event()
     run = asyncio.create_task(pod.decide(turn.approval))
     await world.called.wait()
-    await turn.rest()  # reads what is there before the write, and its end saves it
-    assert turn.answers == [1] and (await world.db.get_context("s1")).cache
+    await turn.rest()  # reads what is there before the write
+    assert turn.answers == [1]
     if not said:
         _unsaid(world, monkeypatch)
     world.hold_write.set()
@@ -453,8 +450,8 @@ async def test_a_run_the_shutdown_cuts_after_a_turn_ended_meanwhile_still_clears
     async with anyio.create_task_group() as requests:
         requests.start_soon(pod.decide, turn.approval)
         await world.called.wait()
-        await turn.rest()  # reads what is there before the write, and its end saves it
-        assert turn.answers == [1] and (await world.db.get_context("s1")).cache
+        await turn.rest()  # reads what is there before the write
+        assert turn.answers == [1]
         world.hold_write.set()
         await world.wrote.wait()
         requests.cancel_scope.cancel()
@@ -494,29 +491,29 @@ async def test_a_turn_that_was_reading_the_copy_while_the_write_ran_does_not_use
 @ENDS
 async def test_the_next_turn_on_another_pod_reads_the_cluster_again(world, ends, status):
     a, b = Pod(world), Pod(world)
-    card = await _card(a, READ)  # kept in a's memory and in the copy
+    card = await _card(a, READ)
     await ends(world)
     assert (await b.decide(card))["status"] == status
     assert await a.ask() == [3] and await b.ask() == [3] and await Pod(world).ask() == [3]
-    assert world.reads <= 3
+    assert world.reads == 4
 
 
-async def test_after_an_approved_write_the_answers_are_kept_on_each_pod_and_in_the_copy(world):
+async def test_after_an_approved_write_each_question_reads_on_each_pod(world):
     a, b = Pod(world), Pod(world)
     card = await _card(a, READ)
     await b.decide(card)
     assert await a.ask() == [3] and world.reads == 2
-    assert len((await world.db.get_context("s1")).cache) == 1, "the old answer goes, it is not carried along"
-    assert await a.ask() == [3] and await Pod(world).ask() == [3] and world.reads == 2
+    assert (await world.db.get_context("s1")).cache == {}
+    assert await a.ask() == [3] and await Pod(world).ask() == [3] and world.reads == 4
 
 
 async def test_a_turn_that_was_running_on_another_pod_ends_and_brings_no_old_answer_back(world):
     a, b = Pod(world), Pod(world)
     turn = await (await a.turn([READ, SCALE], "It waits.")).until("approval_required")
     await b.decide(turn.approval)
-    await turn.rest()  # writes what it kept over the cleared copy
-    assert (await world.db.get_context("s1")).cache
-    assert await Pod(world).ask() == [3], "from the copy"
+    await turn.rest()
+    assert (await world.db.get_context("s1")).cache == {}
+    assert await Pod(world).ask() == [3]
     assert await b.ask() == [3] and await a.ask() == [3]
 
 
@@ -540,7 +537,7 @@ async def test_a_turn_begun_before_the_approval_does_not_take_back_what_a_later_
     assert await a.ask() == [3] and world.reads == 2
     go.set()
     await reading
-    assert early.answers == [3] and world.reads == 2, "what the later turn read, kept as any answer"
+    assert early.answers == [3] and world.reads == 3, "the later turn has ended: nothing of its reads is kept"
 
 
 async def test_of_two_approved_writes_the_newer_message_counts_whatever_the_clocks_say(world, monkeypatch):
@@ -564,6 +561,34 @@ async def test_of_two_approved_writes_the_newer_message_counts_whatever_the_cloc
     assert await a.ask() == [7]
 
 
+# --- the next question ------------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("where", ["same pod", "another pod", "restarted"])
+async def test_the_next_question_reads_what_changed_outside_the_conversation(world, where):
+    a, b = Pod(world), Pod(world)
+    assert await a.ask() == [1] and world.reads == 1
+    world.replicas["c1"] = 7  # changed by hand, not through the conversation
+    pod = {"same pod": a, "another pod": b, "restarted": Pod(world)}[where]
+    assert await pod.ask() == [7] and world.reads == 2
+
+
+async def test_a_stopped_answer_leaves_nothing_for_the_next_question(world):
+    """A stopped answer never reaches its end, so only the next question's start drops what it kept."""
+    other = (READ[0], {"resource_type": "pods", "namespace": "other"})
+    pod = Pod(world)
+    first = await (await pod.turn([READ], [other], "Read it.")).until("function_result")
+    with pod.running():
+        await first.stream.aclose()
+    world.replicas["c1"] = 7
+    assert await pod.ask() == [7]
+
+
+async def test_within_one_question_an_answer_is_read_once(world):
+    pod = Pod(world)
+    assert await pod.ask(READ, READ) == [1, 1] and world.reads == 1
+
+
 # --- what is not touched ----------------------------------------------------------------------------------------------
 
 
@@ -575,7 +600,7 @@ async def test_another_conversation_keeps_its_own(world):
     reads = world.reads
     await other.rest()
     assert other.answers == [1, 1] and world.reads == reads, "its running turn's, in memory"
-    assert await pod.ask(session="s2") == [1] and world.reads == reads, "and its copy's"
+    assert await pod.ask(session="s2") == [3] and world.reads == reads + 1, "its next question reads"
 
 
 async def test_a_write_in_one_cluster_and_a_turn_in_another(world):
@@ -594,7 +619,7 @@ async def test_a_card_that_waits_in_a_saved_answer_is_no_write(world):
     await world.db.add_message("s1", "assistant", "stopped", tool_calls=[{"function": "k8s_scale", "approval_id": "a1", "approval_status": "pending"}])
     for odd in ("x", 5, {"approval_status": "executed"}, ["x", None]):
         await world.db.add_message("s1", "assistant", "odd", tool_calls=odd)
-    assert await pod.ask() == [1] and world.reads == 1
+    assert await pod.ask() == [1] and world.reads == 2
 
 
 async def test_a_turn_asks_the_database_nothing_more(world):
@@ -621,8 +646,7 @@ async def test_a_turn_asks_the_database_nothing_more(world):
     assert sorted(after) == sorted(in_memory), after
 
 
-async def test_with_nothing_approved_the_kept_answers_are_named_as_before(world):
+async def test_a_finished_answer_leaves_no_answer_in_the_database_copy(world):
     pod = Pod(world)
     await pod.ask()
-    kept = [key.split("|grant=")[0] for key in (await world.db.get_context("s1")).cache]
-    assert kept == [f"c1|k8s_get_resources_{json.dumps(READ[1], sort_keys=True)}"]
+    assert (await world.db.get_context("s1")).cache == {}

@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useAIContext } from '@/hooks/useAIContext'
 import type { PodPage } from '@/services/api'
 import { failureText } from '@/utils/failureText'
+import { nodeAttention, nodeReadiness } from '@/utils/nodeStatus'
 
 // Floating AI assistant 의 "현재 화면 컨텍스트" snapshot 을 빌드하고
 // useAIContext 로 등록하는 hook. Dashboard.tsx 의 80줄 inline useMemo +
@@ -21,14 +22,13 @@ interface Params {
 export function useDashboardAIContext({ overview, overviewError, nodes, topResources, problemPods }: Params): void {
   const aiSnapshot = useMemo(() => {
     if (!overview && !overviewError) return null
+    // a namespace-limited grant: the scoped overview's 0 nodes and PVs mean "not counted", as the cards' "—" says
+    const scoped = overview?.scoped === true
+    // unless the node list was read with a grant of its own: then the nodes are known, PVs still not
+    const nodesRead = Array.isArray(nodes) && nodes.length > 0
     // the widgets with reads of their own
     const widgets = {
-      nodes: Array.isArray(nodes)
-        ? (nodes as Array<{ name: string; status: string }>).slice(0, 10).map((n) => ({
-            name: n.name,
-            status: n.status,
-          }))
-        : undefined,
+      ...(Array.isArray(nodes) && !(scoped && nodes.length === 0) ? nodePart(nodes) : {}),
       // 화면 우측 위젯: Top 5 Pods / Top 3 Nodes (CPU·Memory 사용량 상위). A part with no rows the cluster refused or
       // failed shows that in their place (DashboardTopResources), so it goes as that with the reason, not as no rows.
       ...topPart('top_pods', topResources?.top_pods, topResources?.pod_metrics_refused, topResources?.pod_metrics_error, 5, (p: any) => ({
@@ -68,11 +68,16 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
     const podStatus = overview.pod_status || {}
     const running = podStatus['Running'] ?? 0
     const total = overview.total_pods ?? 0
-    const unhealthy = total - running
+    // a finished Job's pod is Succeeded, not a problem
+    const unhealthy = total - running - (podStatus['Succeeded'] ?? 0)
     const prefix = unhealthy > 0 ? '⚠️ ' : ''
-    const nodeLabel = typeof overview.node_count === 'number'
-      ? `nodes: ${overview.node_count}`
-      : 'no node information'
+    const nodeLabel = scoped
+      ? nodesRead
+        ? `nodes: ${nodes.length}, PVs not counted (namespace-limited access)`
+        : 'nodes and PVs not counted (namespace-limited access)'
+      : typeof overview.node_count === 'number'
+        ? `nodes: ${overview.node_count}`
+        : 'no node information'
     // pods the caller's identity may not list are not counted (null), not "0 pods"
     const podLabel = overview.total_pods === null ? 'no permission to list Pods' : `Pod ${running}/${total} Running${unhealthy > 0 ? `, problem ${unhealthy}` : ''}`
     const summary = `${prefix}cluster — ${nodeLabel}, ${podLabel}`
@@ -90,13 +95,14 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
       data: {
         cluster: {
           version: overview.cluster_version,
-          node_count: overview.node_count,
+          node_count: scoped ? (nodesRead ? nodes.length : null) : overview.node_count,
           total_namespaces: overview.total_namespaces,
           total_pods: overview.total_pods,
           total_services: overview.total_services,
           total_deployments: overview.total_deployments,
           total_pvcs: overview.total_pvcs,
-          total_pvs: overview.total_pvs,
+          total_pvs: scoped ? null : overview.total_pvs,
+          ...(scoped ? { not_counted: `${nodesRead ? 'total_pvs' : 'node_count and total_pvs'}: cluster-wide kinds are not counted for a namespace-limited grant; they are unknown, not zero` } : {}),
           refused: overview.refused,
         },
         pod_status: podStatus,
@@ -107,6 +113,15 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
   }, [overview, overviewError, nodes, topResources, problemPods])
 
   useAIContext(aiSnapshot, [aiSnapshot])
+}
+
+// Ten nodes in the card's order (not Ready first), with how many there are and how many are not Ready.
+function nodePart(nodes: Array<{ name: string; status: string }>): Record<string, unknown> {
+  return {
+    nodes: [...nodes].sort((a, b) => nodeAttention(a.status) - nodeAttention(b.status)).slice(0, 10).map((n) => ({ name: n.name, status: n.status })),
+    nodes_total: nodes.length,
+    nodes_not_ready: nodes.filter((n) => nodeReadiness(n.status) !== 'Ready').length,
+  }
 }
 
 // The overview read that did not answer, as the summary cards show it ("—", no number of an earlier answer): a

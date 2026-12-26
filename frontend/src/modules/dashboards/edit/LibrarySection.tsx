@@ -86,9 +86,9 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
             {changed && !link.missing && !link.tooLarge && (
               <ActionButton size="xsmall" onClick={() => void saveChanges()} loading={busy} disabled={busy} data-testid="library-save-changes">{t('dashboards.library.saveChanges')}</ActionButton>
             )}
-            <ActionButton size="xsmall" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</ActionButton>
+            {!link.missing && <ActionButton size="xsmall" onClick={onUnlink} disabled={busy} data-testid="library-unlink">{t('dashboards.library.unlink')}</ActionButton>}
           </div>
-          <p className="text-xs text-fg-neutral-muted">{t('dashboards.library.unlinkHint')}</p>
+          {!link.missing && <p className="text-xs text-fg-neutral-muted">{t('dashboards.library.unlinkHint')}</p>}
         </>
       ) : (
         <div className="flex flex-col gap-2">

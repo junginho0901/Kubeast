@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 
@@ -427,5 +428,112 @@ func TestServiceConnectivity_EndpointsThatWereReadAnswerTheBytesTheyDid(t *testi
 		if err != nil || out != c.want {
 			t.Errorf("%s: %v %s\nwant %s", c.name, err, out, c.want)
 		}
+	}
+}
+
+// kubectl takes the revision to go back to as --to-revision; status and history take --revision.
+func TestRollout_RevisionFlag(t *testing.T) {
+	for action, flag := range map[string]string{"undo": "--to-revision", "status": "--revision", "history": "--revision"} {
+		calls := fakeKubectl(t, func([]string) (string, error) { return "{}", nil })
+		if _, err := handleRollout(ctxFor("c1"), map[string]interface{}{"action": action, "resource_type": "deployment", "resource_name": "web", "namespace": "shop", "revision": 3}, bearer()); err != nil {
+			t.Fatal(action, err)
+		}
+		if got := strings.Join((*calls)[len(*calls)-1], " "); !strings.Contains(got, " "+flag+" 3") {
+			t.Errorf("%s: %s", action, got)
+		}
+	}
+}
+
+// A list cut at the output limit is not "nothing matched".
+func TestFindResource_ACutListSaysSo(t *testing.T) {
+	saved := outputMaxBytes
+	t.Cleanup(func() { outputMaxBytes = saved })
+	outputMaxBytes = 30
+	fakeKubectl(t, func([]string) (string, error) { return "shop   cart   <none>\nshop   checkout   <none>\n", nil })
+	out, err := handleFindResource(ctxFor("c1"), map[string]interface{}{"query": "checkout", "kinds": []interface{}{"deployments"}}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if m["truncated"] != true || m["hint"] != findListCutHint || len(m["matches"].([]interface{})) != 0 || !strings.Contains(out, "was cut") {
+		t.Fatalf("result: %s", out)
+	}
+}
+
+// A revision that cannot be read runs nothing: without the number kubectl would undo to the previous one.
+func TestRollout_UnreadableRevisionRunsNothing(t *testing.T) {
+	undo := func(revision interface{}) (*[][]string, error) {
+		calls := fakeKubectl(t, func([]string) (string, error) { return "{}", nil })
+		_, err := handleRollout(ctxFor("c1"), map[string]interface{}{"action": "undo", "resource_type": "deployment", "resource_name": "web", "namespace": "shop", "revision": revision}, bearer())
+		return calls, err
+	}
+	for _, bad := range []interface{}{json.Number("3.0"), json.Number("3e0"), "3.0", " 3", "v3", -2, json.Number("-2"), 2.7, 1e30, json.Number("9223372036854775808"), true, []interface{}{3}} {
+		if calls, err := undo(bad); !errors.Is(err, errBadRequest) || len(*calls) != 0 || !strings.Contains(err.Error(), "whole number") {
+			t.Errorf("%v: %v, ran %v", bad, err, *calls)
+		}
+	}
+	for _, good := range []interface{}{json.Number("3"), "3", 3, float64(3)} {
+		calls, err := undo(good)
+		if err != nil || !strings.Contains(strings.Join((*calls)[len(*calls)-1], " "), "--to-revision 3") {
+			t.Errorf("%v: %v, ran %v", good, err, *calls)
+		}
+	}
+	for _, previous := range []interface{}{nil, 0} {
+		calls, err := undo(previous)
+		if err != nil || strings.Contains(strings.Join((*calls)[len(*calls)-1], " "), "revision") {
+			t.Errorf("%v: %v, ran %v", previous, err, *calls)
+		}
+	}
+}
+
+// A cut list does not stop a namespace of that name from being found.
+func TestFindResource_ACutListStillFindsTheNamespace(t *testing.T) {
+	saved := outputMaxBytes
+	t.Cleanup(func() { outputMaxBytes = saved })
+	outputMaxBytes = 30
+	t.Setenv("AI_FIND_NAMESPACES", "true")
+	fakeKubectl(t, func(args []string) (string, error) {
+		if slices.Contains(args, "deployments") {
+			return "shop   cart   <none>\nshop   checkout   <none>\n", nil
+		}
+		return "payments\n", nil
+	})
+	out, err := handleFindResource(ctxFor("c1"), map[string]interface{}{"query": "payments", "kinds": []interface{}{"deployments"}}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if len(m["matches"].([]interface{})) != 1 || m["truncated"] != true || m["hint"] != findNamespaceOnlyHint {
+		t.Fatalf("result: %s", out)
+	}
+}
+
+// Inside one namespace there is nothing narrower to search.
+func TestFindResource_ACutListOfOneNamespaceDoesNotSayToNarrow(t *testing.T) {
+	saved := outputMaxBytes
+	t.Cleanup(func() { outputMaxBytes = saved })
+	outputMaxBytes = 30
+	fakeKubectl(t, func([]string) (string, error) { return "shop   cart   <none>\nshop   checkout   <none>\n", nil })
+	out, err := handleFindResource(ctxFor("c1"), map[string]interface{}{"query": "checkout", "namespace": "shop", "kinds": []interface{}{"deployments"}}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hint := decode(t, out)["hint"].(string); strings.Contains(hint, "search one namespace") || !strings.Contains(hint, "exact name") {
+		t.Fatalf("result: %s", out)
+	}
+}
+
+// The line the cut fell in is half a name and is not read.
+func TestFindResource_ACutLineIsNotAName(t *testing.T) {
+	saved := outputMaxBytes
+	t.Cleanup(func() { outputMaxBytes = saved })
+	outputMaxBytes = 33
+	fakeKubectl(t, func([]string) (string, error) { return "shop   cart   <none>\nshop   checkout   <none>\n", nil })
+	out, err := handleFindResource(ctxFor("c1"), map[string]interface{}{"query": "che", "kinds": []interface{}{"deployments"}}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(decode(t, out)["matches"].([]interface{})) != 0 {
+		t.Fatalf("result: %s", out)
 	}
 }

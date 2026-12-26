@@ -22,6 +22,7 @@ from typing import Any, Collection, Optional, Sequence
 from app.services import cause_object, switch
 from app.services.ai import cause_mode, cause_verify
 from app.services.ai.cause_verify import Call, Ref
+from app.services.owned_names import names_owned, owned
 
 MAX_SHOWN = 4  # objects one note names
 MAX_MARKED = 2  # P7
@@ -183,7 +184,7 @@ def _is_of(ref: Ref, workload: Ref) -> bool:
         return False
     if ref.kind == workload.kind:
         return ref.name == workload.name
-    return ref.kind in ("pod", "replicaset") and ref.name.startswith(workload.name + "-")
+    return ref.kind in ("pod", "replicaset") and owned(ref.name, workload.name, workload.kind)
 
 
 def _reads_of_workload(call: Call, workload: Ref) -> bool:
@@ -193,7 +194,6 @@ def _reads_of_workload(call: Call, workload: Ref) -> bool:
 def _failing_call(workload: Ref, calls: Sequence[Call]) -> Optional[int]:
     """The first call that shows the workload failing: a failing row of it or of its pods, or a state that says a
     container fails now in its own entry, in its own read, or on a line that names one of its pods."""
-    pod_of_it = re.compile(r"(?<![A-Za-z0-9_-])" + re.escape(workload.name) + r"-[a-z0-9]")
     for call in calls:
         if not call.ok:
             continue
@@ -206,7 +206,7 @@ def _failing_call(workload: Ref, calls: Sequence[Call]) -> Optional[int]:
                 return call.number
         if _reads_of_workload(call, workload) and cause_verify._ONGOING.search(call.text):
             return call.number
-        if not objects and any(pod_of_it.search(line) and cause_verify._ONGOING.search(line)
+        if not objects and any(names_owned(workload.name, workload.kind, line) and cause_verify._ONGOING.search(line)
                                for line in call.text.splitlines()):
             return call.number
     return None

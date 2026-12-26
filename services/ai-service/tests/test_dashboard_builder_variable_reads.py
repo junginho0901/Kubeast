@@ -3,6 +3,10 @@ dashboard's time up to a day: at most MAX_VARIABLE_CHECKS variables a draft, the
 answered is a note on the plan's variable row, never a problem that keeps the card. A change reads only the variables it
 adds or changes. No model call: the check is code."""
 import copy
+import inspect
+import json
+import re
+from pathlib import Path
 
 from app.services.ai import dashboard_builder, dashboard_plan, module_ai_tools
 from tests.module_tools_on import modules_on  # noqa: F401
@@ -10,6 +14,7 @@ from tests.test_dashboard_builder import AUTH, DOC, SAVED_ID, _doc, _panel, _per
 from tests.test_module_ai_tools import WRITER  # noqa: F401
 
 PATH = dashboard_builder.METRIC_NAMES_PATH
+SCREEN_PLANS = Path(__file__).parents[3] / "frontend/src/pages/ai-chat/dashboardPlanVariables.fixture.json"
 
 
 def draft(*variables):
@@ -127,3 +132,43 @@ async def test_a_change_reads_only_the_variables_it_adds_or_changes(modules_on, 
 async def test_a_dashboard_with_no_query_variable_makes_no_variable_read(modules_on, gateway):
     await card(draft(), gateway)
     assert variable_reads(gateway) == []
+
+
+async def test_the_screen_tests_read_the_plans_the_check_makes(modules_on, gateway):
+    """The approval card's screen test draws these plans from the file, so the two agree on a variable row's members."""
+    two = draft(labelled("namespace"), labelled("nolabel", label=""))
+    plans = {
+        "answered": (await card(two, gateway)).plan,
+        "no_value": (await card(two, gateway, (200, {"available": True, "values": []}))).plan,
+        "read_failed": (await card(two, gateway, (500, {"detail": "boom"}))).plan,
+    }
+    assert json.loads(json.dumps(plans)) == json.loads(SCREEN_PLANS.read_text())
+
+
+async def test_a_list_the_store_cut_says_there_are_more(modules_on, gateway):
+    cut = {"available": True, "values": [f"p{i}" for i in range(200)], "truncated": True}
+    made = await card(draft(labelled("namespace")), gateway, (200, cut))
+    (row,) = made.plan["variables"]
+    assert (row["check"], row["values"], row["truncated"]) == ("ok", 200, True)
+
+
+async def test_a_refused_variable_read_is_forbidden(modules_on, gateway):
+    made = await card(draft(labelled("namespace")), gateway, (403, {"detail": "no"}))
+    assert made.plan["variables"][0]["check"] == "forbidden"
+
+
+async def test_the_model_is_told_the_variables_that_did_not_answer_in_full(modules_on, gateway):
+    made = await card(draft(labelled("namespace")), gateway, (200, {"available": True, "values": []}))
+    assert dashboard_builder.pending_fields(made.plan)["variables"] == [
+        {"name": "namespace", "check": "empty", "message": "the store knows no value for it in the last 6h"}]
+    made = await card(draft(labelled("namespace")), gateway)
+    assert "variables" not in dashboard_builder.pending_fields(made.plan)
+
+
+def test_the_screen_knows_every_word_the_check_can_say_of_a_variable():
+    screen = (SCREEN_PLANS.parents[2] / "components/dashboardPlan.ts").read_text()
+    listed = re.search(r"VARIABLE_CHECKS: readonly string\[\] = \[(.*?)\]", screen).group(1)
+    assert tuple(re.findall(r"'(\w+)'", listed)) == dashboard_plan.VARIABLE_CHECKS
+    source = inspect.getsource(dashboard_plan.variable_checks) + inspect.getsource(dashboard_builder._read_variables)
+    said = set(re.findall(r'(?:found|read)\.check, (?:found|read)\.message = \(?"(\w+)"', source))
+    assert said | {"ok", "empty"} == set(dashboard_plan.VARIABLE_CHECKS)

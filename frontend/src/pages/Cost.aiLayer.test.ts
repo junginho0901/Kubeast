@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
+import ko from '@/i18n/locales/ko.json'
 import Cost from './Cost'
 
 // What the Cost page tells the floating chat when it has no table: OpenCost answered that it is not there, the status read
@@ -20,7 +21,7 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: Layer | null) => 
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
-  await i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } })
+  await i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: en }, ko: { translation: ko } }, interpolation: { escapeValue: false } })
 })
 beforeEach(() => { layers.length = 0; refreshLayers.length = 0 })
 
@@ -37,10 +38,25 @@ const errorOf = (status: number, detail: string, data?: unknown) => (qc: QueryCl
 }
 
 describe('Cost without a table, told to the floating chat', () => {
-  it('says OpenCost is not installed when it answered so', () => {
+  it('says OpenCost was not found, and where it was looked for, when it answered so', () => {
     const { html, layer } = open((qc) => qc.setQueryData(STATUS, { available: false }))
     expect(html).toContain('data-testid="cost-not-installed"')
-    expect(layer.data?.not_installed).toBe('opencost')
+    // only four namespaces are searched: not found there is not "not installed"
+    expect(html).toContain('OpenCost was not found on this cluster')
+    expect(html).toContain('in the namespaces opencost, kubecost, monitoring and cost')
+    expect(html).not.toContain('OpenCost is not installed')
+    expect(layer.summary).toContain('port 9003 in the namespaces opencost, kubecost, monitoring and cost')
+    expect(layer.data?.not_found).toBe('opencost')
+    expect(layer.data?.looked_for).toEqual({ service_name_contains: 'opencost', port: 9003, namespaces: ['opencost', 'kubecost', 'monitoring', 'cost'] })
+    expect(layer.data).not.toHaveProperty('not_installed')
+  })
+  it('says in Korean too that it was not found and where it was looked for', async () => {
+    await i18n.changeLanguage('ko')
+    const { html } = open((qc) => qc.setQueryData(STATUS, { available: false }))
+    await i18n.changeLanguage('en')
+    expect(html).toContain('OpenCost를 찾지 못했습니다')
+    expect(html).toContain('opencost · kubecost · monitoring · cost Namespace')
+    expect(html).not.toContain('설치되어 있지 않')
   })
   it('says a status read that did not answer failed, not that OpenCost is not installed', () => {
     const { html, layer } = open(errorOf(502, 'the cluster did not answer'))

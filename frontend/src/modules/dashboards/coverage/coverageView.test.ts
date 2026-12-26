@@ -94,7 +94,21 @@ describe('the table', () => {
       return { said, gaps: (layerSeen.mock.calls[0][0] as { data: { gaps_by_signal: Record<string, number> } }).data.gaps_by_signal.errors }
     }
     expect(gaps(0)).toEqual({ said: 0, gaps: 1 })
-    expect(gaps(2)).toEqual({ said: 1, gaps: 0 })
+    expect(gaps(2)).toEqual({ said: 1, gaps: 'unknown' })
+  })
+
+  it('says no gap only when the rules and the dashboards it needs were read, and gives the AI no count otherwise', () => {
+    const covered = { dashboardId: 'd', dashboardTitle: 'D', panel: 'p', title: 'P', queries: [{ store: '', expr: 'rate(http_requests_total{namespace="shop",deployment="web",code=~"5.."}[5m])' }], kind: 'timeseries' }
+    const said = (over: Partial<CoverageData>) => {
+      fakeUnmount()
+      layerSeen.mockReset()
+      const tree = fakeRender(() => CoverageView({ cluster: 'c1', data: data(over), columns: { ...columns, requests: false, errors: true }, aiOn: false }))
+      const empty = elementsOf(tree, (p) => (p as Record<string, unknown>)['data-testid'] === 'coverage-empty') as El[]
+      return { title: empty[0]?.props.title, gap: (layerSeen.mock.calls[0][0] as { data: { workloads_with_gap: unknown } }).data.workloads_with_gap }
+    }
+    expect(said({ rulesRead: false })).toEqual({ title: 'dashboards.coverage.gapsUntold', gap: 'unknown' })
+    expect(said({ listRead: false })).toEqual({ title: 'dashboards.coverage.gapsUntold', gap: 'unknown' })
+    expect(said({ panels: [covered] as unknown as CoverageData['panels'] })).toEqual({ title: 'dashboards.coverage.noGaps', gap: 0 })
   })
 
   it('has a column for each signal that has a source and no more', () => {

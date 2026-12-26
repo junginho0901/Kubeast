@@ -115,6 +115,8 @@ export interface PanelViewer {
 export interface PanelShown {
   title: string
   kind: string
+  // a panel with a relative time or a shift of its own, as the header says it, and the times it reads (not the dashboard's)
+  own_time?: { relative?: string; shift?: string; from: string; to: string }
   state: PanelState | 'not_drawn' | 'text' | 'not_read'
   reason?: string
   retry_after_s?: number
@@ -144,6 +146,8 @@ export interface PanelShown {
   graph_off?: string
   // the sources of its calls that were not read, with why
   graph_unread?: string[]
+  // the lists a checks panel could not read, with why; `items` does not count them
+  issues_unread?: string[]
   // a stat panel's values by threshold state (ok, warning, critical, info), counts only
   stat_states?: Record<string, number>
   // a heatmap's bucket rows, a histogram's bins, a bar chart's bars or a pie's slices drawn (a count, no value or name), and

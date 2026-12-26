@@ -40,4 +40,11 @@ describe('the library part of the panel editor', () => {
   it('does not for one that is missing', () => {
     expect(section({ id, missing: true })).not.toContain('data-testid="library-save-changes"')
   })
+  it('does not offer to unlink one that is missing, whose content is not here', () => {
+    const html = section({ id, missing: true })
+    expect(html).not.toContain('data-testid="library-unlink"')
+    expect(html).not.toContain('Unlinking keeps')
+    expect(html).toContain('You may not read the library panel of this panel, or it is not there')
+    expect(section({ id, name: 'Big', version: 3, uses: 5 })).toContain('data-testid="library-unlink"')
+  })
 })

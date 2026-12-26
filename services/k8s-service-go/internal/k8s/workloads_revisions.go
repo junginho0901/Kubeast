@@ -51,11 +51,8 @@ func (s *Service) getDeploymentRevisionHistory(ctx context.Context, namespace, n
 		return nil, err
 	}
 
-	// Get current template hash from the deployment
-	currentHash := deploy.Labels["pod-template-hash"]
-	if currentHash == "" && deploy.Spec.Template.Labels != nil {
-		currentHash = deploy.Spec.Template.Labels["pod-template-hash"]
-	}
+	// pod-template-hash is on the ReplicaSets and pods, not on the Deployment; the revision annotation is on both.
+	currentRevision := deploy.Annotations["deployment.kubernetes.io/revision"]
 
 	revisions := make([]map[string]interface{}, 0)
 	for _, rs := range rsList.Items {
@@ -85,15 +82,11 @@ func (s *Service) getDeploymentRevisionHistory(ctx context.Context, namespace, n
 			images = append(images, c.Image)
 		}
 
-		// Determine if this RS is the current one by matching template hash
-		rsHash := rs.Labels["pod-template-hash"]
-		isCurrent := rsHash != "" && rsHash == currentHash
-
 		revisions = append(revisions, map[string]interface{}{
 			"revision":   rev,
 			"images":     images,
 			"created_at": toISO(&rs.CreationTimestamp),
-			"is_current": isCurrent,
+			"is_current": revStr == currentRevision,
 			"name":       rs.Name,
 			"replicas":   rs.Status.Replicas,
 		})

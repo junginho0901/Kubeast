@@ -8,10 +8,16 @@ import { hasPermission, parsePermissions } from '@/utils/permissions'
 import { uiLang } from '@/utils/uiLang'
 import { changesOn } from '../access'
 import type { BuilderSource } from '../edit/builder/source'
-import type { QueryProblem } from '../explore/queryCheck'
+import { CHECK_LANG, checkLoaded, type QueryProblem } from '../explore/queryCheck'
 import { pickMetricNames, searchWord } from '../explore/metricChips'
 import { jobsOf, type Target } from '../diagnose'
 import { metricOf } from './metricOf'
+import { attributeNamesFor } from '../explore/exploreAi'
+import { answerFit } from '../explore/answerLanguage'
+import type { QueryStore } from '../explore/completion'
+import { DEFAULT_SUGGESTION_RANGE, SUGGESTION_CACHE_MS, completionSourceFor } from '../explore/useCompletionSource'
+import { isExpressionTarget } from '../expressions'
+import type { Panel, Query } from '../model'
 import { targetExprs, targetsNote, type TargetsNote } from './targetsNote'
 import { estimateInputTokens } from './tokens'
 import {
@@ -19,7 +25,6 @@ import {
   type AssistAnswer, type Change, type ReadSummary, type EditorDraft, type RequestInput, type Task, type TransformInfo,
 } from './assist'
 import { appliesTo, optionsOf } from '../edit/transforms/transformEdit'
-import type { Panel } from '../model'
 import { explainedUnits } from './analysis/units'
 
 // The panel editor's AI help, one request per press (C7): the hook never asks on its own. An answer's actions fill the
@@ -63,6 +68,8 @@ export interface AssistInput {
   empty: boolean
   shape?: Record<string, unknown>
   source: BuilderSource
+  // the source of a metrics store a query names
+  sourceFor?: (name: string) => { source: BuilderSource }
   window: { start: number; end: number; step: number } | null
   panel: { title: string; unit: string }
   // the panel as the form now holds it: an explanation says the unit each of its queries is drawn in
@@ -74,6 +81,8 @@ export interface AssistInput {
   // only when a transformation task is pressed, from the answer the panel already read
   transformInfo?: (step?: number) => TransformInfo
 }
+
+export interface AssistNotice { key: 'namesUnread' | 'languageUnsure' | 'otherLanguage'; params: Record<string, string> }
 
 export interface AssistState {
   // the buttons are shown: ai on, the grants held
@@ -107,6 +116,8 @@ export interface AssistState {
   dropped: number
   // the first syntax problem of a query proposal this screen refused ('' key = none)
   syntaxRefused: QueryProblem | null
+  // what the person should check of the last answer (`dashboards.ai.<key>`)
+  notices: AssistNotice[]
   run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number }) => Promise<void>
   choose: (field: string, value: string) => void
   // asks again with the choices made (the model's question answered)
@@ -158,6 +169,7 @@ export function useAssist(i: AssistInput): AssistState {
   const [tries, setTries] = useState(0)
   const [dropped, setDropped] = useState(0)
   const [syntaxRefused, setSyntaxRefused] = useState<QueryProblem | null>(null)
+  const [notices, setNotices] = useState<AssistNotice[]>([])
   // a press is one at a time, and this says so at once (the state above reaches a click only after the next render)
   const working = useRef(false)
   const triesNow = useRef(0)
@@ -181,6 +193,7 @@ export function useAssist(i: AssistInput): AssistState {
     setBusy(true)
     setFailure('')
     setSay('')
+    setNotices([])
     setAsks([])
     setExplanation('')
     setReadSummary(undefined)
@@ -194,19 +207,43 @@ export function useAssist(i: AssistInput): AssistState {
       const explain = task === 'explain_panel'
       // the two transformation tasks work on tables the panel has already read: no store is asked, no metric names listed
       const onTables = task === 'write_transform' || task === 'explain_transform'
+      // metric names are a metric store's; a log or trace store is told its own label or attribute names, those of the
+      // first query's store (the one the model writes when the person names none)
+      const asked = cur.draft.form.queries.filter((q) => !isExpressionTarget(q))
+      const storeOf = (q?: Query) => q?.store || 'prometheus'
+      const hasMetrics = asked.length === 0 || asked.some((q) => storeOf(q) === 'prometheus')
+      const lead = explain || onTables ? 'prometheus' : storeOf(asked[0])
       const metric = explain || onTables ? '' : metricOf(cur.draft.form.queries)
       // the list is cut at 200 names in alphabetical order, so a metric of the question can lie past it: only when the
       // plain list came back cut, the one word of the question (or of the query's metric) is read too (at most two reads
       // for a press), its names put first
       let names: string[] = []
-      if (!explain && !onTables) {
-        const all = await cur.source.metrics('')
+      // a query that reads a metrics store registered by name gets that store's names
+      const named = asked[0]?.source
+      const metricSource = lead === 'prometheus' && named && !named.includes('$') && cur.sourceFor ? cur.sourceFor(named).source : cur.source
+      if (!explain && !onTables && hasMetrics) {
+        const all = await metricSource.metrics('')
         const word = all.truncated ? searchWord(text) || searchWord(metric.replace(/[_:]/g, ' ')) : ''
-        const found = word ? (await cur.source.metrics(word)).items : []
+        const found = word ? (await metricSource.metrics(word)).items : []
         names = pickMetricNames(text || metric.replace(/[_:]/g, ' '), [...new Set([...found, ...all.items].map((m) => m.name))], 200)
       }
       const info = onTables ? cur.transformInfo?.(extra?.step) : undefined
-      const labels = metric ? (await cur.source.labelNames(metric)).items.slice(0, 100) : []
+      let labels: string[] = []
+      const notes: AssistNotice[] = []
+      if (lead === 'loki' || lead === 'victorialogs' || lead === 'tempo') {
+        // a store named by a variable is read as the preview reads it
+        const named = (cur.resolveQueries ? cur.resolveQueries([asked[0]])[0] : asked[0]).source
+        const store = completionSourceFor({
+          store: lead, cluster: cur.cluster, source: named && !named.includes('$') ? named : undefined, ...DEFAULT_SUGGESTION_RANGE,
+          // presses within a minute ask the same names, so they are read once
+          now: Math.floor(Date.now() / SUGGESTION_CACHE_MS) * SUGGESTION_CACHE_MS,
+          read: (key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: SUGGESTION_CACHE_MS }),
+        })
+        // a fix is often pressed with no words: the query and why it failed rank the names then
+        const read = await attributeNamesFor(store, text.trim() || `${asked[0].expr ?? ''} ${cur.error}`)
+        labels = read.names
+        if (read.failed) notes.push({ key: 'namesUnread', params: { reason: read.failed } })
+      } else if (metric && lead === 'prometheus') labels = (await metricSource.labelNames(metric)).items.slice(0, 100)
       const queries = explain && cur.resolveQueries ? cur.resolveQueries(cur.draft.form.queries) : cur.draft.form.queries
       // a fix reads the scrape targets of the jobs the queries name once (the check of "Why is this empty"), so a down target is told first
       // the queries as the panel sends them (variables written in), as the "Why is this empty" check reads them
@@ -239,6 +276,20 @@ export function useAssist(i: AssistInput): AssistState {
       setTries(data.tries)
       setDropped(data.dropped.length)
       setSyntaxRefused(null)
+      // the queries the answer writes, judged in their stores' languages before any reaches the draft
+      const otherLanguage = new Set<string>()
+      for (const action of data.actions) {
+        if (action.id !== 'set_query' || typeof action.args.expr !== 'string') continue
+        const target = cur.draft.form.queries.find((q) => q.refId === action.args.ref_id)
+        const store = target && !isExpressionTarget(target) ? storeOf(target) : ''
+        if (!(store in CHECK_LANG)) continue
+        const fit = await answerFit(store as QueryStore, action.args.expr)
+        if (fit === 'other') otherLanguage.add(String(action.args.ref_id))
+        // a query the draft refuses for its syntax is not there to check
+        else if (fit === 'unsure' && !checkLoaded(store as QueryStore, action.args.expr.trim())?.length) notes.push({ key: 'languageUnsure', params: {} })
+      }
+      if (otherLanguage.size > 0) notes.push({ key: 'otherLanguage', params: {} })
+      setNotices(notes)
       if (explain || task === 'explain_transform') {
         setExplanation(data.say)
         setReadSummary(data.summary)
@@ -254,7 +305,7 @@ export function useAssist(i: AssistInput): AssistState {
         // the draft as it is now: the person went on while the answer was awaited
         const now = latest.current
         const meanwhile = changedKeys(cur.draft, now.draft)
-        const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile })
+        const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile, otherLanguage })
         if (done.changes.length > 0) {
           const kept = stillAI(heldNow.current, after.current, now.draft)
           const fresh = done.changes.map((c) => c.key).filter((k) => !kept.some((c) => c.key === k))
@@ -296,5 +347,5 @@ export function useAssist(i: AssistInput): AssistState {
 
   const original = live.length > 0 && before.current ? withKeys(i.draft, before.current, live.map((c) => c.key)) : null
 
-  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, answers, tries, dropped, syntaxRefused, run, choose, answer, undo, forget }
+  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }

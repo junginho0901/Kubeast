@@ -16,6 +16,7 @@ Kubeast의 MCP 서버를 사용하면 에이전트에 kubeconfig를 직접 전�
 - 도구 결과는 모델에 전달하기 전에 마스킹하며, Secret 값은 항상 제거합니다.
 - `ai.redaction.pii`를 켜면 메일 주소는 `<EMAIL_1>`로 표시됩니다(한 글 안에서 같은 주소는 같은 번호). 전화번호·주민등록번호·카드 번호는 각각 `<REDACTED:phone>`·`<REDACTED:rrn>`·`<REDACTED:card>`로 표시됩니다. `ai.redaction.numbered`도 켜면(기본 끔) 네 종류 모두 종류와 번호로 표시됩니다(`<EMAIL_1>`, `<PHONE_1>`). 한 호출 안에서는 같은 값에 같은 번호를 사용합니다. 사람 이름·주소처럼 정해진 모양이 없는 글은 가릴 수 없으므로 수집하는 곳(앱 로그·수집기의 속성)에서 제외해야 합니다.
 - 도구를 호출할 때마다 `ai.mcp.call`을 감사 로그에 기록합니다. 기록에 실패하면 호출을 거부합니다.
+- `namespace`도 `all_namespaces`도 없이 부른 `k8s_get_resources`는 `default` 네임스페이스만 읽고, 답에 그렇게 적습니다. 파드가 25개를 넘는 목록은 예외로, 모든 네임스페이스를 다루며 `scope`에 그렇게 적습니다. AI 채팅은 이때 모든 네임스페이스를 요청합니다.
 - 쓰기 도구는 기본으로 제공하지 않으며, 운영자가 `mcp.writeTools`로 켜면 역할 상한이 Write인 키에만 엽니다.
 
 ```bash
@@ -292,6 +293,7 @@ Grafana 데이터소스 프록시 `…/api/datasources/proxy/uid/<Tempo UID>`를
   - `traces_tags`: 속성 이름·값
   - `traces_metrics`: TraceQL 지표 → 시리즈, 그래프로도 표시
   - `traces_compare`: 빠른·보통·느린 표본 + p50·p90
+- **일부만 읽은 트레이스**(스팬 상한에서 잘림, 저장소가 일부만 줌): 두 트레이스 ID를 준 `traces_compare`는 `incomplete`에 그 사실을 적고(`ai.traceInsights`), 어떤 스팬 이름을 읽지 못한 쪽의 수치를 주지 않으며, 그 이름을 다른 트레이스에만 있다고 올리지 않습니다.
 - 누가: 로그 검색과 같이 다음 조건을 모두 통과해야 합니다. 네임스페이스 한정 권한은 자기 네임스페이스만 읽습니다.
   - Pod 읽기 권한
   - 해당 네임스페이스에서 사용자 신원으로 `get pods/log`를 실행할 권한(클러스터에서 확인)

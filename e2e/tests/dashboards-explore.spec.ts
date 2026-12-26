@@ -109,6 +109,17 @@ test.describe('explore', () => {
     await expect(page.getByTestId('explore-not-run')).toBeVisible()
   })
 
+  test("an empty Logs box shows its example in the log store's own label name", async ({ page }) => {
+    // the features answer is stood in: a log store whose namespace label is k8s_namespace_name; nothing is read from it
+    await page.route('**/api/v1/cluster/features**', async (route) => {
+      const res = await route.fetch()
+      const logSearch = { enabled: true, clusters: [CLUSTER], backend: 'loki', labels: { namespace: 'k8s_namespace_name', pod: 'k8s_pod_name' } }
+      await route.fulfill({ response: res, json: { ...(await res.json()), logSearch } })
+    })
+    await page.goto(explore({ store: 'loki', kind: 'logs' }))
+    await expect(page.getByTestId('explore-query')).toContainText('{k8s_namespace_name="web"}', { timeout: 20_000 })
+  })
+
   test('"Add to dashboard" with a new dashboard: it is private, of the cluster, and holds the query as the one panel', async ({ page, request }) => {
     await page.goto(explore({ expr: EXPR }))
     await expect(page.getByTestId('explore-add')).toBeVisible({ timeout: 20_000 })

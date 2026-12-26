@@ -880,6 +880,58 @@ func lowerLibraryIDs(doc model.Dashboard) model.Dashboard {
 	return doc
 }
 
+// emptiedUnread refuses a save that unlinks a panel whose library panel the caller may not read, or that is not there,
+// into a panel that holds nothing: the read gave none of its content, so there is none to keep, and the save would empty
+// the panel for everyone. Both cases are answered alike. The store is read only when such a panel is sent.
+func (a *API) emptiedUnread(ctx context.Context, p auth.TokenPayload, doc, current model.Dashboard) ([]model.Problem, error) {
+	keys, ids := store.LibraryRefs(current)
+	var emptied, links []string
+	for i, k := range keys {
+		// a panel of another kind that reads no query is a new one at that name: the editor gives a removed panel's name
+		// to the next. One of a kind that reads queries is empty without them.
+		if now, ok := doc.Spec.Panels[k]; ok && now.Library == nil && (now.Kind == current.Spec.Panels[k].Kind || !readsNoQueries[now.Kind]) && holdsNothing(now) {
+			emptied, links = append(emptied, k), append(links, ids[i])
+		}
+	}
+	if len(emptied) == 0 {
+		return nil, nil
+	}
+	var found map[string]store.LibraryPanel
+	if a.Library != nil {
+		var err error
+		if found, err = a.Library.LibraryMany(ctx, links, func(*store.LibraryPanel, []byte) error { return nil }); err != nil {
+			return nil, err
+		}
+	}
+	var problems []model.Problem
+	for i, k := range emptied {
+		if l, ok := found[links[i]]; !ok || !mayReadLibrary(p, l.Visibility, l.Owner, l.Cluster) {
+			problems = append(problems, model.Problem{Path: "spec.panels." + k + ".libraryPanel", Message: "you may not read the library panel of this panel, or it is not there, so unlinking it would leave the panel empty: leave the link as it is, give the panel its content or remove the panel"})
+		}
+	}
+	return problems, nil
+}
+
+// readsNoQueries are the panel kinds that are whole without a query (the screen's readsNoQueries, the AI's
+// NO_QUERY_KINDS). A new kind left out of it is refused where it could have been saved, never the other way.
+var readsNoQueries = map[string]bool{"text": true, "alertlist": true, "dashlist": true, "annolist": true, "nodeGraph": true, "issues": true}
+
+// holdsNothing says whether a panel has nothing to show: no query, and no option but a text panel's mode and empty text.
+func holdsNothing(p model.Panel) bool {
+	if len(p.Queries) > 0 {
+		return false
+	}
+	var options map[string]any
+	if len(p.Options) > 0 && json.Unmarshal(p.Options, &options) != nil {
+		return false
+	}
+	delete(options, "mode")
+	if options["content"] == "" {
+		delete(options, "content")
+	}
+	return len(options) == 0
+}
+
 // linkLibrary prepares a document for a save: each linked panel must name a library panel the caller may read (one the
 // dashboard already uses at the same place stays, whoever reads it), and is stored as the link, the library panel's kind
 // and the dashboard's own repeat and show rule. A linked panel that carries other content than the library panel's, as
@@ -953,7 +1005,7 @@ func (a *API) linkLibrary(ctx context.Context, p auth.TokenPayload, doc model.Da
 			continue
 		}
 		if lk, dk := clusterKey(l.Cluster), clusterKey(doc.Metadata.Scope.Cluster); (!kept || moved) && lk != "*" && lk != dk {
-			msg := "the library panel is of another cluster: unlink the panel"
+			msg := "the library panel is of another cluster: remove the panel, or unlink the panel and give it content of its own"
 			if readable {
 				msg = fmt.Sprintf("library panel %q is of cluster %q: a dashboard links only library panels of its own cluster or of every cluster", l.Name, l.Cluster)
 			}
@@ -972,7 +1024,7 @@ func (a *API) linkLibrary(ctx context.Context, p auth.TokenPayload, doc model.Da
 		bare := contentOf(model.Panel{Kind: own.Kind})
 		if !readable {
 			if contentOf(own) != bare {
-				problems = append(problems, model.Problem{Path: path, Message: "you may not read the library panel of this panel: leave the link as it is, or unlink the panel"})
+				problems = append(problems, model.Problem{Path: path, Message: "you may not read the library panel of this panel: leave the link as it is, or unlink the panel and give it content of its own"})
 				continue
 			}
 		} else if panelDiffers(own, l.Version, h.content) {

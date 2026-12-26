@@ -625,7 +625,10 @@ const SCREENS_CLUSTER: Screen[] = [
 // Gateway API screens on test2, with number-check.gateway-fixture.yaml (number-check.gateway-shared.ts): the CRDs
 // print few columns (Hostnames, a GatewayClass's Controller, a Gateway's Class), so most are compared with what the
 // objects say
-const routeHolds = (o: Obj, type: string) => routeConds(o).some((c) => c.type === type && c.status === 'True')
+const routeHolds = (o: Obj, type: string) => {
+  const of = routeConds(o).filter((c) => c.type === type)
+  return of.some((c) => c.status === 'True') && !of.some((c) => c.status === 'False')
+}
 // a policy's conditions: the first ancestor that reports any
 const policyConds = (o: Obj): Obj[] => (o.status?.ancestors ?? []).find((a: Obj) => (a.conditions ?? []).length)?.conditions ?? []
 const routeScreen = (plural: string): Omit<Screen, 'path'> => ({

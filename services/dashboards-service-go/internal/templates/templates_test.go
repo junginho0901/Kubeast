@@ -107,7 +107,7 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 	for _, tpl := range All() {
 		byID[tpl.ID] = tpl
 	}
-	for _, id := range []string{"k8s-workloads", "k8s-pod-health"} {
+	for _, id := range []string{"k8s-workloads"} {
 		var ns bool
 		for _, v := range byID[id].Dashboard.Spec.Variables {
 			ns = ns || v.Name == "namespace" && v.Kind == model.VarQuery && !v.Multi && !v.IncludeAll
@@ -120,6 +120,14 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 				if strings.Contains(q.Expr, "by (namespace, pod") && !strings.Contains(q.Expr, `namespace="$namespace"`) {
 					t.Errorf("%s: %s reads every pod of the cluster: %s", id, pid, q.Expr)
 				}
+			}
+		}
+	}
+	// pod health counts the whole cluster in every panel: a table of one namespace among them reads as the cluster's
+	for pid, p := range byID["k8s-pod-health"].Dashboard.Spec.Panels {
+		for _, q := range p.Queries {
+			if strings.Contains(q.Expr, "namespace=") {
+				t.Errorf("k8s-pod-health: %s reads one namespace beside panels of the cluster: %s", pid, q.Expr)
 			}
 		}
 	}
@@ -145,5 +153,25 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 		if strings.HasPrefix(n, "traces_span_metrics_") {
 			t.Errorf("the Tempo variant reads the OpenTelemetry name %s", n)
 		}
+	}
+}
+
+// A condition has three states. A panel that reads it takes those that are true, or both others: a node whose kubelet
+// stopped is "unknown", not "false".
+func TestNoTemplateReadsAConditionAndLeavesOutUnknown(t *testing.T) {
+	selector := regexp.MustCompile(`kube_[a-z_]*_status_(?:condition|ready|scheduled)\{[^}]*\}`)
+	entries, _ := fs.ReadDir(files, "files")
+	read := 0
+	for _, e := range entries {
+		raw, _ := fs.ReadFile(files, "files/"+e.Name())
+		for _, q := range selector.FindAllString(strings.ReplaceAll(string(raw), `\"`, `"`), -1) {
+			read++
+			if !strings.Contains(q, `status="true"`) && !strings.Contains(q, `status=~"false|unknown"`) {
+				t.Errorf("%s: %s", e.Name(), q)
+			}
+		}
+	}
+	if read == 0 {
+		t.Fatal("no condition selector was read")
 	}
 }

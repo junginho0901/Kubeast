@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -50,7 +51,7 @@ func panelNames(items []panelMatch) []string {
 	return out
 }
 
-// A panel matches only when one of its Prometheus queries reads exactly the metric names the asked query reads, the
+// A panel matches only when one of its Prometheus queries reads every metric name the asked query reads, the
 // names read by the PromQL parser: not by text, labels or functions around them.
 func TestAPanelMatchesOnTheSameMetricNamesOnly(t *testing.T) {
 	hs := newHarness(t)
@@ -70,8 +71,9 @@ func TestAPanelMatchesOnTheSameMetricNamesOnly(t *testing.T) {
 		{"by name, whatever labels and functions", `increase(http_requests_total{code="500",job="x"}[1h])`, []string{"Web a/p0", "Web a/p2"}},
 		{"a regexp of plain names", `{__name__=~"http_requests_total"}`, []string{"Web a/p0", "Web a/p2"}},
 		{"a recording rule", `avg(job:http_requests:rate5m)`, []string{"Web a/p4"}},
-		{"two names must both be read", `a_total / b_total`, []string{"Web a/p5"}},
-		{"one of two names is not the same", `a_total`, nil},
+		{"two names must both be read", `a_total / http_requests_total`, nil},
+		{"both names", `a_total / b_total`, []string{"Web a/p5"}},
+		{"one of the two names a panel reads", `a_total`, []string{"Web a/p5"}},
 		{"a regexp that is not plain names reads none", `{__name__=~"http_.*"}`, nil},
 		{"a query that cannot be read", `rate(http_requests_total[`, nil},
 	} {
@@ -159,5 +161,38 @@ func TestOtherClustersDashboardsDoNotFillTheCandidates(t *testing.T) {
 	code, got := hs.panels(both, "c1", `up`)
 	if code != http.StatusOK || len(got) != 1 {
 		t.Fatalf("%d %v, want the c1 panel", code, panelNames(got))
+	}
+}
+
+// A dashboard of every cluster uses the metric on the cluster asked: it is answered to a person who may list it, a
+// panel of the metric alone before one that reads another beside it.
+func TestPanelMatchesHoldDashboardsOfEveryCluster(t *testing.T) {
+	hs := newHarness(t)
+	hs.create(admin, docOf("everywhere", "*", `up`), "shared")
+	hs.create(admin, docOf("mine", "*", `up`), "private")
+	hs.create(writer, docOf("ratio", "c1", `used / limit`), "shared")
+	hs.create(writer, docOf("older-alone", "c1", `used`), "shared")
+	hs.create(writer, docOf("newer-ratio", "c1", `used / limit`), "shared")
+	all := auth.TokenPayload{UserID: "u-all", Perms: auth.PermissionMatrix{"*": {"resource.*.read"}}}
+	if code, got := hs.panels(all, "c1", `up`); code != http.StatusOK || !slices.Equal(panelNames(got), []string{"Web everywhere/p0"}) {
+		t.Errorf("a reader of every cluster = %d %v", code, panelNames(got))
+	}
+	if code, got := hs.panels(reader, "c1", `up`); code != http.StatusOK || len(got) != 0 {
+		t.Errorf("a reader of c1 alone lists no dashboard of every cluster: %d %v", code, panelNames(got))
+	}
+	code, got := hs.panels(reader, "c1", `used`)
+	if code != http.StatusOK || len(got) != 3 || got[0].Title != "Web older-alone" {
+		t.Errorf("used = %d %v", code, got)
+	}
+}
+
+// A query that cannot be read is answered unread, so that the screen does not say no panel reads it.
+func TestAQueryThatCannotBeReadIsAnsweredUnread(t *testing.T) {
+	hs := newHarness(t)
+	for expr, unread := range map[string]bool{`rate(up[`: true, `up`: false} {
+		rec := hs.do(reader, http.MethodGet, "/panels?cluster=c1&expr="+url.QueryEscape(expr), nil)
+		if got := strings.Contains(rec.Body.String(), `"unread":true`); got != unread {
+			t.Errorf("%s: %d %s", expr, rec.Code, rec.Body.String())
+		}
 	}
 }

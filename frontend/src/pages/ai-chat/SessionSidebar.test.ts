@@ -65,3 +65,36 @@ describe('the rename row of a conversation', () => {
     }
   })
 })
+
+describe('a chat history that could not be read', () => {
+  const empty = (over: Record<string, unknown>) =>
+    renderToStaticMarkup(createElement(SessionSidebar, {
+      sessionsList: [], sessionsLoading: false, sessionsHasNextPage: false, sessionsFetchingNextPage: false,
+      fetchNextSessions: none, sessionsScrollRef: createRef<HTMLDivElement>(), sessionsScrollTop: 0, sessionsViewportHeight: 600,
+      handleSessionsScroll: none, selectedSessionId: null, createSessionMutation: { isPending: false },
+      isMultiSelectMode: false, selectedSessionIds: new Set<string>(), handleToggleMultiSelect: none, handleSelectAll: none,
+      handleDeselectAll: none, handleDeleteSelected: none,
+      editingSessionId: null, editingTitle: '', setEditingTitle: none, handleEditSession: none, handleSaveEdit: none,
+      handleCancelEdit: none, handleSelectSession: none, handleNewChat: none, handleDeleteSession: none,
+      contextMenu: null, handleContextMenu: none, handleCloseContextMenu: none, t: i18n.getFixedT('en'), ...over,
+    }))
+
+  it('says why, and does not say there is none', () => {
+    const html = empty({ sessionsError: { response: { status: 500, data: { detail: 'store down' } } } })
+    expect(html).toContain('data-testid="session-list-failed"')
+    expect(html).toContain('store down')
+    expect(html).not.toContain(i18n.getFixedT('en')('aiChat.noSessions'))
+  })
+
+  it('says so under the row a new question wrote, not "End of history."', () => {
+    const row = { id: 's1', title: 'new question', created_at: '', updated_at: '', message_count: 0 }
+    const html = empty({ sessionsList: [row], sessionsError: { response: { status: 500, data: { detail: 'store down' } } } })
+    expect(html).toContain('new question')
+    expect(html).toContain('data-testid="session-list-failed"')
+    expect(html).not.toContain(i18n.getFixedT('en')('aiChat.endOfHistory'))
+  })
+
+  it('says there is none when the read answered empty', () => {
+    expect(empty({})).toContain(i18n.getFixedT('en')('aiChat.noSessions'))
+  })
+})
