@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,6 +27,8 @@ import (
 type promServer struct {
 	found      bool
 	healthy403 bool
+	// down: the found Service's proxy answers 503, as one with no pod ready does.
+	down bool
 	// labelled: an "o11y/prometheus-server" Service on port 80 carries the
 	// prometheus chart's server labels (found by the cluster-wide label list).
 	labelled bool
@@ -87,7 +90,7 @@ func newPromServer(t *testing.T, found, healthy403 bool) (*kubernetes.Clientset,
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
 		ps.mu.Lock()
-		found, failing := ps.found, ps.failing
+		found, failing, down := ps.found, ps.failing, ps.down
 		ps.mu.Unlock()
 		switch {
 		case strings.HasSuffix(p, "/services"):
@@ -117,6 +120,9 @@ func newPromServer(t *testing.T, found, healthy403 bool) (*kubernetes.Clientset,
 				return
 			}
 			_, _ = w.Write([]byte(`{"items":[]}`))
+		case down && strings.HasPrefix(p, "/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/"):
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"ServiceUnavailable","code":503}`))
 		case found && p == "/api/v1/namespaces/monitoring/services/prometheus":
 			_, _ = w.Write([]byte(`{"metadata":{"name":"prometheus","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9090}]}}`))
 		case ps.healthy403 && strings.HasSuffix(p, "/proxy/-/healthy"):
@@ -698,5 +704,86 @@ func TestPrometheusStatus_ConfiguredServiceRefusedProxy(t *testing.T) {
 	b.promSvc = &promServiceInfo{Namespace: "monitoring", Name: "prometheus", Port: 9090}
 	if st := s.PrometheusStatus(context.Background()); st["available"] != true {
 		t.Fatalf("an existing Service behind a refused proxy = %v", st)
+	}
+}
+
+// A Service found before that stops answering stays the cluster's Prometheus, so a query says it did not answer, not
+// that there is none. It is looked for again as often as a miss is, and is given up once it is listed no more or for
+// another that answers.
+func TestPrometheusDiscovery_AFoundServiceThatStopsAnsweringIsKept(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	if !promAvailable(s) {
+		t.Fatal("not found")
+	}
+	srv.mu.Lock()
+	srv.down = true
+	srv.mu.Unlock()
+	passPromTime(s, promCacheTTL)
+	if !promAvailable(s) {
+		t.Fatal("a Prometheus that is down reads as none")
+	}
+	if st := s.PrometheusStatus(context.Background()); st["unanswered"] != true {
+		t.Errorf("status of the Service that is down: %v", st)
+	}
+	if _, err := s.PrometheusQueryRaw(context.Background(), "up"); !errors.Is(err, ErrPrometheusUpstream) {
+		t.Errorf("query of the Service that is down: %v", err)
+	}
+	lists, _ := srv.counts()
+	passPromTime(s, 59*time.Second)
+	if !promAvailable(s) {
+		t.Fatal("lost within the minute")
+	}
+	if now, _ := srv.counts(); now != lists {
+		t.Errorf("%d Service lists within the minute", now-lists)
+	}
+	// the lists fail: nothing says the Service is gone
+	srv.become(true, true)
+	passPromTime(s, 2*time.Second)
+	if !promAvailable(s) {
+		t.Error("given up on lists that failed")
+	}
+	// removed
+	srv.become(false, false)
+	passPromTime(s, promMissTTL)
+	if promAvailable(s) {
+		t.Error("a removed Service is still the cluster's Prometheus")
+	}
+}
+
+func TestPrometheusDiscovery_AnotherThatAnswersReplacesTheOneThatStopped(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	if !promAvailable(s) {
+		t.Fatal("not found")
+	}
+	srv.mu.Lock()
+	srv.down, srv.labelled = true, true
+	srv.mu.Unlock()
+	passPromTime(s, promCacheTTL)
+	if got := s.PrometheusStatus(context.Background())["endpoint"]; got != "o11y/prometheus-server:80 (via K8s API proxy)" {
+		t.Errorf("endpoint = %v", got)
+	}
+}
+
+// Whether the Service is gone is asked in its own time, and a port it no longer has is gone.
+func TestPrometheusServiceGone(t *testing.T) {
+	promDiscoveryEnv(t)
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	info := &promServiceInfo{Name: "prometheus", Namespace: "monitoring", Port: 9090}
+	if s.serviceGone(ended, info) {
+		t.Error("a Service that is there is gone")
+	}
+	if !s.serviceGone(context.Background(), &promServiceInfo{Name: "prometheus", Namespace: "monitoring", Port: 9091}) {
+		t.Error("a port the Service no longer has is still there")
+	}
+	srv.become(false, false)
+	if !s.serviceGone(ended, info) {
+		t.Error("a removed Service is kept when the search ran out of its time")
 	}
 }

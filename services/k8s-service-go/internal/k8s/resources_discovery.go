@@ -201,13 +201,15 @@ func preferredFirst(groups []*metav1.APIGroup, lists []*metav1.APIResourceList) 
 
 // ResourceServed reports whether the request's cluster serves resource in
 // group (any version) — false when its CRD is not installed. A discovery
-// failure counts as served, so the caller lists as it would without the check.
+// failure counts as served, so the caller lists as it would without the check,
+// and so does a group that is registered and does not answer: whether it has the
+// resource is not known.
 func (s *Service) ResourceServed(ctx context.Context, group, resource string) bool {
-	lists, err := s.GetAPIResources(ctx)
+	d, err := s.discover(ctx)
 	if err != nil {
 		return true
 	}
-	for _, l := range lists {
+	for _, l := range d.lists {
 		gv, err := schema.ParseGroupVersion(l.GroupVersion)
 		if err != nil || gv.Group != group {
 			continue
@@ -218,7 +220,7 @@ func (s *Service) ResourceServed(ctx context.Context, group, resource string) bo
 			}
 		}
 	}
-	return false
+	return slices.Contains(d.failed, group)
 }
 
 // ResolveResource resolves a resource type string to a GroupVersionResource.
@@ -428,4 +430,13 @@ func (s *Service) GetClusterConfig(ctx context.Context) (map[string]interface{},
 	}
 
 	return result, nil
+}
+
+// APIGroupsNotAnswering is the registered groups the cluster's last discovery read had no answer from.
+func (s *Service) APIGroupsNotAnswering(ctx context.Context) []string {
+	d, err := s.discover(ctx)
+	if err != nil {
+		return nil
+	}
+	return d.failed
 }

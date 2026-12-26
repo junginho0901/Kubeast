@@ -127,7 +127,7 @@ def test_the_names_the_mode_uses_are_tools_and_axes():
     ("k8s_get_resource_yaml", {"resource_type": "deployment", "resource_name": "app-1"}, {"workload_state", "config"}),
     ("k8s_get_resource_yaml", {"resource_type": "configmap", "resource_name": "coredns", "namespace": "kube-system"}, {"config", "dns"}),
     ("k8s_get_pod_logs", {"pod_name": "coredns-5d78c9869d-abcde", "namespace": "kube-system"}, {"logs", "dns"}),
-    ("k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "ns-1"}, {"logs"}),
+    ("k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k", "namespace": "ns-1"}, {"logs"}),
     ("k8s_jq_query", {"resource_type": "validatingwebhookconfigurations", "jq": ".items[].metadata.name"}, {"admission"}),
     ("k8s_get_events", {"namespace": "ns-1"}, {"workload_state"}),
     ("k8s_get_events", {"kind": "Node", "name": "node-1"}, {"workload_state", "scheduling"}),
@@ -292,7 +292,7 @@ def _turn(*names, report=False):
 
 def test_unread_axes_give_one_note_and_no_second():
     turn = _turn("k8s_get_pod_logs", "timeline", "network_policy_check")
-    turn.called("k8s_get_pod_logs", {"pod_name": "app-1-0"}, ok=True, step=1)
+    turn.called("k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"}, ok=True, step=1)
     note = turn.note_before_answer(steps_left=5)
     assert note is not None and turn.noted
     assert "what changed recently (timeline)" in note and "NetworkPolicies (network_policy_check)" in note
@@ -307,7 +307,7 @@ def test_unread_axes_give_one_note_and_no_second():
 def test_every_axis_read_gives_no_note():
     turn = _turn("k8s_get_pod_logs", "timeline")
     turn.called("timeline", {"view": "changes"}, ok=True, step=1)
-    turn.called("k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"}, ok=True, step=1)
+    turn.called("k8s_get_pod_logs", {"pod_name": "coredns-7d9f8-x2x4k", "namespace": "kube-system"}, ok=True, step=1)
     turn.called("timeline", {}, ok=True, step=2)
     assert turn.unread() == [] and turn.note_before_answer(steps_left=5) is None
     assert turn.record() == {"read": ["workload_state", "logs", "changes", "dns"], "tried": [], "unread": [], "noted": False}
@@ -316,7 +316,7 @@ def test_every_axis_read_gives_no_note():
 def test_failing_tools_give_no_note():
     turn = _turn("k8s_get_pod_logs", "timeline")
     turn.called("timeline", {"view": "changes"}, ok=True, step=1)
-    turn.called("k8s_get_pod_logs", {"pod_name": "app-1-0"}, ok=False, step=2)
+    turn.called("k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"}, ok=False, step=2)
     assert turn.failing() and turn.note_before_answer(steps_left=5) is None
     assert turn.record()["tried"] == ["logs"]
     turn.called("timeline", {}, ok=True, step=3)  # a round with an answer
@@ -430,7 +430,7 @@ def _notes(sent):
 @pytest.mark.asyncio
 async def test_the_chat_gives_one_note_and_the_first_answer_is_not_shown(monkeypatch):
     shown, saved, sent = await chat(monkeypatch, "Why does app-1 in ns-1 keep restarting?", [
-        [text_chunk("Let me look."), _tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "ns-1"})],
+        [text_chunk("Let me look."), _tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k", "namespace": "ns-1"})],
         [text_chunk("It runs out of memory.")],  # the draft: logs only
         [_tool_chunk("c2", "timeline", {"namespace": "ns-1", "view": "changes"})],
         [text_chunk("The limit was lowered at 10:02; it runs out of memory since.")],
@@ -448,8 +448,8 @@ async def test_the_chat_gives_one_note_and_the_first_answer_is_not_shown(monkeyp
 @pytest.mark.asyncio
 async def test_the_chat_with_every_axis_read_gives_no_note(monkeypatch):
     shown, saved, sent = await chat(monkeypatch, "app-1이 왜 계속 죽어?", [
-        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"})],
-        [_tool_chunk("c2", "k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "default"})],  # the symptom's own log
+        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-7d9f8-x2x4k", "namespace": "kube-system"})],
+        [_tool_chunk("c2", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k", "namespace": "default"})],  # the symptom's own log
         [text_chunk("DNS answers nothing.\n\n" + hypotheses(  # closed, nothing ruled out: no hypotheses' line
             "h1", {"id": "h1", "state": "cause", "resource": "Deployment/kube-system/coredns", "for": [1]},
             {"id": "h2", "state": "symptom", "resource": "Deployment/app-1", "for": [2]}))],
@@ -462,7 +462,7 @@ async def test_the_chat_with_every_axis_read_gives_no_note(monkeypatch):
 @pytest.mark.asyncio
 async def test_the_chat_with_failing_tools_gives_no_note(monkeypatch):
     shown, saved, sent = await chat(monkeypatch, "Why is app-1 down?", [
-        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0"})],
+        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"})],
         [text_chunk("The logs could not be read.")],
     ], {"k8s_get_pod_logs": {"error": "forbidden"}})
     assert shown == "The logs could not be read." and _notes(sent) == [] and len(sent) == 2
@@ -473,7 +473,7 @@ async def test_the_chat_with_failing_tools_gives_no_note(monkeypatch):
 @pytest.mark.asyncio
 async def test_the_chat_takes_another_question_as_before(monkeypatch):
     shown, saved, sent = await chat(monkeypatch, "Show me the logs of app-1.", [
-        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0"})],
+        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"})],
         [text_chunk("Here they are.")],
     ], {"k8s_get_pod_logs": "ok"})
     assert sent[0]["messages"][0]["content"] == prompts.system_message() and _notes(sent) == []
@@ -519,7 +519,7 @@ async def _investigator_turn(replies, results, max_steps=6):
 @pytest.mark.asyncio
 async def test_the_investigator_gives_one_note_and_keeps_the_later_report():
     turn, cause, sent = await _investigator_turn([
-        _completion(calls=[_call("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0"})]),
+        _completion(calls=[_call("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"})]),
         _completion("## Summary\nfirst"),
         _completion(calls=[_call("c2", "timeline", {"view": "changes"})]),
         _completion("## Summary\nsecond"),
@@ -533,7 +533,7 @@ async def test_the_investigator_gives_one_note_and_keeps_the_later_report():
 @pytest.mark.asyncio
 async def test_the_investigator_with_failing_tools_or_no_steps_left_reports_at_once():
     turn, cause, _ = await _investigator_turn([
-        _completion(calls=[_call("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0"})]),
+        _completion(calls=[_call("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"})]),
         _completion("## Summary\nno logs"),
     ], {"k8s_get_pod_logs": {"error": "forbidden"}})
     assert turn.answer == "## Summary\nno logs" and not cause.noted

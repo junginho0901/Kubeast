@@ -29,11 +29,13 @@ export default function UpgradePreviewModal({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
+  // another revision arrived after this preview: it is not what would be written over
+  const [moved, setMoved] = useState(false)
 
   const applyMutation = useMutation({
     onMutate: () => clearDone(),
     mutationFn: () =>
-      api.helm.upgradeValues(namespace, name, { values, dryRun: false }),
+      api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
@@ -44,6 +46,14 @@ export default function UpgradePreviewModal({
       onApplied()
     },
     onError: (err: any) => {
+      if (err?.response?.data?.code === 'release_moved') {
+        setMoved(true)
+        setError(t('helmReleaseDetail.upgrade.releaseMoved', 'The release changed after this preview, so nothing was saved. Close this, preview again and check the difference.'))
+        queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
+        queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
+        queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name] })
+        return
+      }
       setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the release history.'))
     },
   })
@@ -83,7 +93,7 @@ export default function UpgradePreviewModal({
           variant="brandSolid"
           data-testid="helm-upgrade-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={applying || noChange || !!preview.failed}
+          disabled={applying || noChange || moved || !!preview.failed}
           progressWords loading={applying}
         >
           {applying

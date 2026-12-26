@@ -37,8 +37,58 @@ type symptomSignal struct {
 
 var rolloutKinds = map[string]bool{"Deployment": true, "StatefulSet": true, "DaemonSet": true}
 
-// touches reports whether a signal can follow a change of kind/name in namespace: for a rollout its workload or a pod of
-// it (<name>-…), for another change anything in its namespace, a node's for every change.
+// the letters the API server names pods and pod template hashes from, and the longest generateName base it keeps before
+// a pod's 5 of them (63 in all)
+const (
+	nameLetters   = "bcdfghjklmnpqrstvwxz2456789"
+	generatedBase = 58
+)
+
+func allOf(s, letters string) bool { return s != "" && strings.Trim(s, letters) == "" }
+
+// templateHash reports whether s is a pod template hash: a short one without a digit is a name's part ("db", "gw").
+func templateHash(s string) bool {
+	return len(s) <= 10 && allOf(s, nameLetters) && (len(s) >= 4 || strings.ContainsAny(s, "0123456789"))
+}
+
+// ownsObject reports whether kind/name of a signal is a pod or a ReplicaSet the rollout kind/workload makes, by the names
+// its controller gives them (k8s-service's anomaly.PodPattern), so a sibling's whose name starts with this one's (cart,
+// cart-api) is not: a Deployment's ReplicaSet <name>-<hash> and pod <name>-<hash>-<5 letters>, a DaemonSet's pod
+// <name>-<5 letters>, a StatefulSet's <name>-<ordinal>.
+func ownsObject(kind, workload, objectKind, object string) bool {
+	head := workload + "-"
+	if objectKind == "ReplicaSet" {
+		hash, ok := strings.CutPrefix(object, head)
+		return ok && kind == "Deployment" && templateHash(hash)
+	}
+	if objectKind != "Pod" {
+		return false
+	}
+	if kind == "StatefulSet" {
+		ordinal, ok := strings.CutPrefix(object, head)
+		return ok && allOf(ordinal, "0123456789")
+	}
+	if len(object) < 5 || !allOf(object[len(object)-5:], nameLetters) {
+		return false
+	}
+	base := object[:len(object)-5]
+	if len(head) >= generatedBase {
+		return base == head[:generatedBase]
+	}
+	if kind != "Deployment" {
+		return base == head
+	}
+	rest, ok := strings.CutPrefix(base, head)
+	hash, dashed := strings.CutSuffix(rest, "-")
+	// a base cut at generatedBase may have lost the dash after the hash
+	if !dashed { // the dash, and maybe the end of the hash, cut at generatedBase
+		return ok && len(base) == generatedBase && len(hash) <= 10 && allOf(hash, nameLetters)
+	}
+	return ok && templateHash(hash)
+}
+
+// touches reports whether a signal can follow a change of kind/name in namespace: for a rollout its workload or a pod or
+// ReplicaSet of it, for another change anything in its namespace, a node's for every change.
 func (s symptomSignal) touches(kind, name, namespace string) bool {
 	switch {
 	case s.kind == "Node":
@@ -46,7 +96,7 @@ func (s symptomSignal) touches(kind, name, namespace string) bool {
 	case s.namespace != namespace:
 		return false
 	case rolloutKinds[kind]:
-		return (s.kind == kind && s.name == name) || (s.kind == "Pod" && strings.HasPrefix(s.name, name+"-"))
+		return (s.kind == kind && s.name == name) || ownsObject(kind, name, s.kind, s.name)
 	}
 	return true
 }

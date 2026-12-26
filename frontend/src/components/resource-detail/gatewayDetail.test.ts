@@ -12,9 +12,9 @@ describe('conditionStatus', () => {
     expect(conditionStatus(undefined, 'Accepted')).toBe('-')
   })
 
-  it('pools a route\'s parents: True when one parent says so, else the first parent\'s value', () => {
-    expect(conditionStatus([cond('Accepted', 'False'), cond('Accepted', 'True')], 'Accepted')).toBe('True')
-    expect(conditionStatus([cond('Accepted', 'Unknown'), cond('Accepted', 'False')], 'Accepted')).toBe('Unknown')
+  it('pools a route\'s parents: False when one parent says so, else True when one does, else the first parent\'s value', () => {
+    expect(conditionStatus([cond('Accepted', 'True'), cond('Accepted', 'False')], 'Accepted')).toBe('False')
+    expect(conditionStatus([cond('Accepted', 'Unknown'), cond('Accepted', 'True')], 'Accepted')).toBe('True')
   })
 })
 
@@ -22,7 +22,7 @@ describe('conditionStatus', () => {
 describe('conditionSummary', () => {
   it('names the conditions as the list pages do', () => {
     expect(conditionSummary([cond('Accepted', 'True'), cond('Programmed', 'True')], 'Programmed', 'Accepted')).toBe('Programmed')
-    expect(conditionSummary([cond('Programmed', 'False'), cond('Accepted', 'True')], 'Programmed', 'Accepted')).toBe('Accepted')
+    expect(conditionSummary([cond('Programmed', 'False'), cond('Accepted', 'True')], 'Programmed', 'Accepted')).toBe('Programmed(False)')
     expect(conditionSummary([cond('Ready', 'True')], 'Accepted')).toBe('Ready')
     expect(conditionSummary([cond('Accepted', 'False'), cond('Ready', 'Unknown')], 'Accepted')).toBe('Accepted(False)')
     expect(conditionSummary([], 'Accepted')).toBe('Unknown')

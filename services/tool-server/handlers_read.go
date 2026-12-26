@@ -32,8 +32,20 @@ const (
 
 // How Secrets are read is in secret_read.go.
 
+// kubectlType is a resource type as kubectl knows it: it takes "pvc" and "pv" but not their plurals, which the chat's
+// prompt names.
+func kubectlType(t string) string {
+	switch strings.ToLower(t) {
+	case "pvcs":
+		return "pvc"
+	case "pvs":
+		return "pv"
+	}
+	return t
+}
+
 func handleGetResources(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
-	resourceType := argString(args, "resource_type", "")
+	resourceType := kubectlType(argString(args, "resource_type", ""))
 	if resourceType == "" {
 		return "", wrapBadRequest("resource_type parameter is required")
 	}
@@ -106,6 +118,10 @@ func handleGetResources(ctx context.Context, args map[string]interface{}, header
 	// an expression prints nothing for an unset field as well
 	if (resultDetails() || (pastHints() && isEventsKind(resourceType))) && resourceName == "" && !outputExpression(output) {
 		out = withListReason(out, listEmpty(resourceType, namespace, allNamespaces))
+	}
+	// chat asks for every namespace when none is given; a caller that does not (MCP) got the default one's list only
+	if resourceName == "" && namespace == "" && !allNamespaces {
+		out = withDefaultNamespaceNote(out, outputExpression(output))
 	}
 	return stripCutSecret(ctx, out, resourceType), nil
 }

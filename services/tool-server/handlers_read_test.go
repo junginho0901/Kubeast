@@ -90,7 +90,9 @@ func emptyReads() []emptyRead {
 		{name: "names", handler: handleGetResources, args: args{"resource_type": "configmaps", "all_namespaces": true, "output": "name"},
 			kubectl: kubectlSays(""), off: "", on: []string{"deleted earlier"}, not: []string{"does not exist", "No namespace was given"}},
 		{name: "a JSON list", handler: handleGetResources, args: args{"resource_type": "configmaps", "output": "json"},
-			kubectl: kubectlSays(noListJSON), off: noListJSON, on: []string{`"empty_reason"`, `"items": []`, "No namespace was given"}},
+			kubectl: kubectlSays(noListJSON),
+			off:     `{"scope_note":"` + strings.TrimSpace(listNoNamespaceReason) + `",` + strings.TrimPrefix(strings.TrimSpace(noListJSON), "{") + "\n",
+			on:      []string{`"empty_reason"`, `"items": []`, "No namespace was given"}},
 
 		{name: "a table after a warning", handler: handleGetResources, args: args{"resource_type": "configmaps", "namespace": "shop"},
 			kubectl: kubectlSays("Warning: deprecated\n" + noPodsTable), off: "Warning: deprecated\n" + noPodsTable, on: []string{"deleted earlier"}},
@@ -197,6 +199,7 @@ func TestEmptyReads_OnAJSONListKeepsItsKeys(t *testing.T) {
 		}
 		on, off := decode(t, c.run(t, "true")), decode(t, c.run(t, ""))
 		delete(on, "empty_reason")
+		delete(off, "scope_note") // no namespace was given: said with the switch off too
 		if !reflect.DeepEqual(on, off) {
 			t.Fatalf("on %v, off %v", on, off)
 		}

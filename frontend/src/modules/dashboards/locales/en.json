@@ -979,7 +979,7 @@
       "linked": "This panel is the library panel \"{{name}}\" (version {{version}}), used in {{count}} dashboards. A change saved to the library panel reaches all of them.",
       "linked_one": "This panel is the library panel \"{{name}}\" (version {{version}}), used in {{count}} dashboard. A change saved to the library panel reaches all of them.",
       "linkedNew": "This panel is the library panel \"{{name}}\", not yet used by a saved dashboard.",
-      "missing": "The library panel of this panel is no longer there. Unlink it to keep the panel as it is.",
+      "missing": "You may not read the library panel of this panel, or it is not there. None of its content was loaded here, so the panel stays linked and cannot be unlinked.",
       "changed": "The panel differs from the library panel. Save the change to the library panel (it changes {{count}} dashboards), or unlink the panel to change only this dashboard.",
       "changed_one": "The panel differs from the library panel. Save the change to the library panel (it changes {{count}} dashboard), or unlink the panel to change only this dashboard.",
       "saveChanges": "Save changes to the library panel",
@@ -990,6 +990,7 @@
       "saved": "Library panel saved (version {{version}}).",
       "conflict": "Someone changed this library panel after you opened it, so nothing was saved. Close this editor and open the panel again to see their change.",
       "unreadEdited": "This library panel's content was not loaded, so what you typed would not be saved. Unlink the panel to keep its content here and change it, or close the editor.",
+      "unreadEditedMissing": "This library panel's content was not loaded, so what you typed would not be saved. Close the editor.",
       "unlinkUnread": "Not unlinked: the library panel's content could not be read ({{reason}}).",
       "panelTooLarge": "The library panel is too large to load here. Together, the library panels of this dashboard are more than a read fills in.",
       "panelMissing": "You may not read this library panel, or it is no longer there.",
@@ -2130,7 +2131,8 @@
       "usedIn": {
         "ask": "Dashboards using this metric",
         "list": "Panels that read this metric",
-        "none": "No stored panel reads this metric.",
+        "none": "No panel found that reads every metric of this query. The 20 most recently changed dashboards you can see that use them were looked into, not the queries of library panels.",
+        "unread": "No metric name could be read from this query, so no dashboard was looked into.",
         "failed": "The dashboards could not be asked. Try again."
       },
       "usedInAlerts": {
@@ -3353,6 +3355,7 @@
       "gapsOnly": "Only workloads with a gap",
       "noWorkloads": "This cluster has no Deployments.",
       "noGaps": "No workload has a gap.",
+      "gapsUntold": "Gaps cannot be told: not everything that could cover a workload was read.",
       "workload": "Workload",
       "signal": {
         "requests": "Requests",
@@ -3609,6 +3612,7 @@
           "permission": "{{source}}: not read, a permission is missing (resource.networkflow.read).",
           "failed": "{{source}}: could not be read."
         },
+        "mergedByName": "The call metrics have no namespace dimension: services are matched by name, so calls of a same-named service in another namespace are counted here too.",
         "edgeCalls": "{{from}} calls {{to}}",
         "edgeRequests": "{{count}} requests",
         "edgeFailed": "{{percent}}% failed",

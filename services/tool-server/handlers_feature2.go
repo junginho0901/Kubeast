@@ -244,7 +244,7 @@ func handleHelmRead(ctx context.Context, args map[string]interface{}, headers ht
 		}
 		capList(reply, "items", rowsCap)
 		reply["namespace"] = namespaceOrAll(namespace)
-		if total, _ := reply["items_total"].(float64); total == 0 {
+		if total, _ := reply["items_total"].(int); total == 0 {
 			reply["hint"] = "No Helm release in that scope. Workloads installed without Helm do not appear here; use k8s_get_resources."
 		}
 		return marshalJSON(reply)
@@ -453,7 +453,7 @@ func handleOptimization(ctx context.Context, args map[string]interface{}, header
 		reply["rows"] = rows
 	}
 	capList(reply, "rows", rowsCap)
-	if total, _ := reply["rows_total"].(float64); total == 0 {
+	if total, _ := reply["rows_total"].(int); total == 0 {
 		reply["hint"] = "No container with requests in that namespace, or no usage yet in the window."
 	}
 	return marshalJSON(reply)
@@ -558,6 +558,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		}
 	}
 	capList(reply, "nodes", graphNodesCap)
+	keptFirst(reply)
 	capList(reply, "edges", graphEdgesCap)
 	reply["namespace"] = namespace
 	if calls, ok := reply["calls"].(map[string]interface{}); ok {
@@ -578,6 +579,42 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	// the summary first, then the objects, the edges last
 	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
+}
+
+// keptFirst puts the edges a cut answer may lose last. After what owns and selects come the mounts and policy lines of
+// each owner's first pod: its other pods use the same, so one pod's lines still tie a change to the app.
+func keptFirst(reply map[string]interface{}) {
+	edges, _ := reply["edges"].([]interface{})
+	field := func(e interface{}, key string) string {
+		m, _ := e.(map[string]interface{})
+		s, _ := m[key].(string)
+		return s
+	}
+	owned, nth := map[string]int{}, map[string]int{}
+	for _, e := range edges {
+		if field(e, "type") == "owns" {
+			nth[field(e, "target")] = owned[field(e, "source")]
+			owned[field(e, "source")]++
+		}
+	}
+	rank := func(e interface{}) int {
+		pod := ""
+		switch field(e, "type") {
+		case "mounts":
+			pod = field(e, "source")
+		case "network_policy":
+			pod = field(e, "target")
+		case "sa_used_by":
+			return 2
+		default:
+			return 0
+		}
+		if nth[pod] == 0 {
+			return 1
+		}
+		return 2 + nth[pod]
+	}
+	sort.SliceStable(edges, func(i, j int) bool { return rank(edges[i]) < rank(edges[j]) })
 }
 
 // setCallsWindow sets the window of who calls whom: since_time (1h, 30m or an RFC3339 time) to until_time (RFC3339,

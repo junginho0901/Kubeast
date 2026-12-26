@@ -372,12 +372,15 @@ export const unreadSources = (calls: CallsAnswer): CallsAnswer['sources'] => cal
 /** The same as words for the floating chat: "traces: no_prometheus". */
 export const unreadWords = (calls: CallsAnswer): string[] => unreadSources(calls).map((s) => `${s.source}: ${s.reason}`)
 
+/** Whether calls of same-named services of other namespaces are counted here: a source read a metric with no namespace dimension. */
+export const mergedByName = (calls: CallsAnswer): boolean => calls.available && calls.edges.length > 0 && calls.sources.some((s) => s.read && !!s.detail?.includes('_unscoped'))
+
 /** What the node graph tells the frame (and so the AI): why it is not drawn (no namespace, call graph off with the reason the route gave) or how many boxes and calls it shows. */
 export function graphShown(s: { askable: boolean; namespace: string; calls: CallsAnswer | undefined; layout: GraphLayout | undefined; active: boolean; loading: boolean; error: unknown }): SelfShown {
   if (!s.askable) return { state: 'no_data', reason: s.namespace === '' ? 'no_namespace' : 'namespace_unset' }
   if (s.calls && !s.calls.available) return { state: 'no_data', graph_off: s.calls.reason || 'off' }
   const unread = s.calls && !s.error ? unreadWords(s.calls) : []
-  return { ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}), ...(unread.length > 0 ? { graph_unread: unread } : {}) }
+  return { ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}), ...(unread.length > 0 ? { graph_unread: unread } : {}), ...(s.calls && !s.error && mergedByName(s.calls) ? { graph_merged_by_name: true } : {}) }
 }
 
 export type GraphArrangement = 'layered' | 'grid'

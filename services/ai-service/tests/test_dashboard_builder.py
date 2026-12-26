@@ -354,7 +354,7 @@ async def test_a_passed_check_gives_the_plan_and_reads_each_query_as_the_person(
         ("rate", [("ok", 1)]), ("errors", [("ok", 1)]), ("logs", [("ok", 1)]), ("notes", [])]
     # the variable's own read (the gateway's default answer holds no label values): a note on its row, no problem
     assert plan["variables"] == [{"name": "namespace", "kind": "query", "value": "(any)", "check": "empty",
-                                  "message": "the store knows no value for it in the dashboard's time"}]
+                                  "message": "the store knows no value for it in the last 6h"}]
     (validate,) = reads(gateway, dashboard_builder.VALIDATE_PATH)
     assert json.loads(validate.content)["metadata"]["scope"] == {"cluster": "c1"}, "the chat's cluster, as the write sends it"
     assert sorted(r.url.params["query"] for r in reads(gateway, dashboard_builder.INSTANT_PATH)) == sorted([SENT_RATE, ERRORS])
@@ -364,7 +364,9 @@ async def test_a_passed_check_gives_the_plan_and_reads_each_query_as_the_person(
     assert {r.headers["authorization"] for r in gateway.seen} == {AUTH} and {r.url.params.get("cluster") for r in gateway.seen if r.method == "GET"} == {"c1"}
     assert {r.headers.get("x-kubeast-query-origin") for r in gateway.seen} == {"ai"}, "the pool counts the check's reads as the AI's (kubeast_query_origin_reads_total)"
     assert writes(gateway) == [], "nothing is written before the card"
-    assert dashboard_builder.pending_fields(plan) == {"checked": {"panels": 4, "queries": 3, "ok": 3}}
+    assert dashboard_builder.pending_fields(plan) == {
+        "checked": {"panels": 4, "queries": 3, "ok": 3},
+        "variables": [{"name": "namespace", "check": "empty", "message": "the store knows no value for it in the last 6h"}]}
 
 
 async def test_a_query_that_does_not_run_or_answers_nothing_keeps_the_dashboard_from_a_card(modules_on, gateway):

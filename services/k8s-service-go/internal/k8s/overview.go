@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -372,8 +373,15 @@ func (s *Service) getScopedOverviewUncached(ctx context.Context, scope []string)
 	podStatus := map[string]int{"Running": 0, "Pending": 0, "Failed": 0, "Succeeded": 0, "Unknown": 0}
 	totals := map[string]int{}
 	listed := map[string]bool{} // a kind the cluster let the caller list in at least one namespace of the grant
+	// a refusal leaves the kind out of that namespace; any other failure is the overview's, as it is for a caller of the
+	// whole cluster: a count without that namespace would read as the whole
+	var failed error
 	note := func(key string, n int, err error) {
 		if apierrors.IsForbidden(err) {
+			return
+		}
+		if err != nil {
+			failed = cmp.Or(failed, err)
 			return
 		}
 		totals[key] += n
@@ -384,6 +392,8 @@ func (s *Service) getScopedOverviewUncached(ctx context.Context, scope []string)
 		cs := s.clientsetCtx(ctx)
 		if _, err := cs.CoreV1().Namespaces().Get(ctx, ns, metav1.GetOptions{}); err == nil {
 			namespaces++
+		} else if !apierrors.IsForbidden(err) && !apierrors.IsNotFound(err) {
+			return nil, err
 		}
 		// counted a page at a time; a namespace refused part-way counts what was read
 		pods := 0
@@ -404,6 +414,9 @@ func (s *Service) getScopedOverviewUncached(ctx context.Context, scope []string)
 		note("total_deployments", lenIfListed(err, func() int { return len(dep.Items) }), err)
 		pvc, err := cs.CoreV1().PersistentVolumeClaims(ns).List(ctx, metav1.ListOptions{})
 		note("total_pvcs", lenIfListed(err, func() int { return len(pvc.Items) }), err)
+		if failed != nil {
+			return nil, failed
+		}
 	}
 	result := map[string]interface{}{
 		"scoped":           true,

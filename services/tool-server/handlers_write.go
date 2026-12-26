@@ -9,7 +9,9 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"math"
 	"net/http"
 	"strconv"
 )
@@ -301,7 +303,14 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 		return "", err
 	}
 	namespace := argString(args, "namespace", "")
-	revision := argInt(args, "revision", 0)
+	// a number that cannot be read is refused: dropping it would undo to the previous revision, not the one approved
+	revision := argInt(args, "revision", -1)
+	if raw := args["revision"]; raw == nil {
+		revision = 0
+	} else if f, ok := raw.(float64); revision < 0 || ok && (f != math.Trunc(f) || f > math.MaxInt32) {
+		given, _ := json.Marshal(raw)
+		return "", wrapBadRequest(fmt.Sprintf("revision must be a whole number of 0 or more, got %s; nothing was run", given))
+	}
 	timeout := argString(args, "timeout", "")
 
 	var notice string
@@ -316,7 +325,11 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 		cmdArgs = append(cmdArgs, "-n", namespace)
 	}
 	if revision > 0 {
-		cmdArgs = append(cmdArgs, "--revision", strconv.Itoa(revision))
+		flag := "--revision"
+		if action == "undo" {
+			flag = "--to-revision"
+		}
+		cmdArgs = append(cmdArgs, flag, strconv.Itoa(revision))
 	}
 	if timeout != "" {
 		cmdArgs = append(cmdArgs, "--timeout", timeout)

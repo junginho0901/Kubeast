@@ -149,10 +149,13 @@ client.interceptors.response.use(
         window.dispatchEvent(new CustomEvent(FORBIDDEN_EVENT, { detail }))
       } catch { /* non-browser */ }
     }
-    // A cluster read that failed on the server or on the way (5xx, timeout):
-    // the table says "could not load" instead of "no … found". metrics-server
-    // missing is a known state with its own notices, not a failure.
-    if (isListRead(error?.config) && (status === undefined || status >= 500) && !axios.isCancel(error) &&
+    // A cluster read that failed on the server or on the way (5xx, timeout), was
+    // turned away by the rate limit (429) or named a cluster that is gone (404
+    // "cluster not found"; any other 404 is an answer about one object): the table
+    // says "could not load" instead of "no … found". metrics-server missing is a
+    // known state with its own notices, not a failure.
+    const clusterGone = status === 404 && error?.response?.data?.detail === 'cluster not found'
+    if (isListRead(error?.config) && (status === undefined || status >= 500 || status === 429 || clusterGone) && !axios.isCancel(error) &&
         !isMetricsUnavailableResponse(error)) {
       // the server's own reason when it wrote one (a 5xx of k8s-service carries `detail`), not the client's "status code"
       const detail = error?.response?.data?.detail
@@ -167,7 +170,7 @@ export const FORBIDDEN_EVENT = 'kubeast:forbidden'
 /** `list` is false for a read saying `listStatus: false`: its refusal is not the list's. `cluster`: the one selected when the request went out. */
 export type ForbiddenDetail = { url: string; detail?: unknown; list: boolean; cluster?: string; params?: Record<string, unknown> }
 
-/** Dispatched on window for every GET /cluster/... outcome other than 403 (a read saying `listStatus: false` aside): ok, not installed, failed (5xx / network). */
+/** Dispatched on window for every GET /cluster/... outcome other than 403 (a read saying `listStatus: false` aside): ok, not installed, failed (5xx / network / 429 / cluster not found). */
 export const LIST_STATUS_EVENT = 'kubeast:list-status'
 export type ListStatusDetail = { url: string; state: 'ok' | 'notInstalled' | 'error'; code?: number; reason?: string; cluster?: string; params?: Record<string, unknown> }
 

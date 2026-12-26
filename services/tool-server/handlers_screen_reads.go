@@ -258,6 +258,15 @@ func handleStorageSummary(ctx context.Context, args map[string]interface{}, head
 	}) {
 		note = "usage is not read: this metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix)."
 	}
+	for _, claim := range kept {
+		m, _ := claim.(map[string]interface{})
+		switch m["usage_unread"] {
+		case "refused":
+			note = "usage is not read: this user may not read this cluster's Prometheus. It is not a driver or scrape gap."
+		case "failed":
+			note = "usage could not be read from Prometheus just now. It is not a driver or scrape gap."
+		}
+	}
 	sortByStatus(kept, pvcStatusRank)
 	reply := map[string]interface{}{
 		"namespace":         namespaceOrAll(namespace),

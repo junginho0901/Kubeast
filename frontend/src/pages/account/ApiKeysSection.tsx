@@ -27,6 +27,8 @@ import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { formatScope } from './apiKeyFormat'
 import { useMCPConfig } from './accountReady'
 import { Divider } from '@/components/ui/Divider'
+import { ReadFailed } from '@/components/ReadFailed'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 
 // Settings → API keys: the signed-in user's keys for automation. A key is
 // issued once (name, expiry, clusters, role ceiling), shown a single time,
@@ -44,8 +46,8 @@ export default function ApiKeysSection() {
   const mcp = mcpQuery.data
   const enabled = !!config?.enabled
   const maxDays = config?.max_days ?? 90
-  const { data: keys = [] } = useQuery({ queryKey: ['api-keys', 'mine'], queryFn: api.listMyAPIKeys, enabled })
-  const { data: clusters = [] } = useQuery({
+  const { data: keys = [], error: keysError, isLoading: keysLoading, refetch: readKeysAgain } = useQuery({ queryKey: ['api-keys', 'mine'], queryFn: api.listMyAPIKeys, enabled })
+  const { data: clusters = [], error: clustersError, refetch: readClustersAgain } = useQuery({
     queryKey: ['clusters-accessible'],
     queryFn: () => clustersApi.listClusters(true),
     staleTime: 30_000,
@@ -198,7 +200,11 @@ export default function ApiKeysSection() {
 
       {revokedName && <SnackbarNotice message={tr('apiKeys.revoked', 'Revoked: {{name}}', { name: revokedName })} tone="positive" testId="api-key-revoked" onShown={() => setRevokedName(null)} />}
 
-      {keys.length === 0 ? (
+      {keys.length === 0 && keysError ? (
+        <ReadFailed error={keysError} onRetry={() => void readKeysAgain()} data-testid="api-keys-failed" />
+      ) : keys.length === 0 && keysLoading ? (
+        <LoadingSection size={24} testId="api-keys-loading" />
+      ) : keys.length === 0 ? (
         <ResultSection size="small" title={tr('apiKeys.empty', 'No keys yet.')} />
       ) : (
         // the keys one person made by hand: left whole, not paged
@@ -335,7 +341,15 @@ export default function ApiKeysSection() {
                 label={tr('apiKeys.clusters', 'Clusters')}
                 hint={clusters.length === 0 ? undefined : tr('apiKeys.clustersHint', 'None selected = every cluster you can reach.')}
               >
-                {clusters.length === 0 ? (
+                {clusters.length === 0 && clustersError ? (
+                  // without the list the key cannot be narrowed: said before one is issued
+                  <>
+                    <ReadFailed error={clustersError} onRetry={() => void readClustersAgain()} data-testid="api-key-clusters-failed" />
+                    <p className="text-xs text-fg-warning-contrast" data-testid="api-key-clusters-all">
+                      {tr('apiKeys.clustersUnread', 'A key issued now is not narrowed: it reaches every cluster you can reach.')}
+                    </p>
+                  </>
+                ) : clusters.length === 0 ? (
                   <p className="text-xs text-fg-neutral-subtle">{allLabel}</p>
                 ) : (
                   <EditorFrame className="space-y-1 p-2" data-testid="api-key-clusters">

@@ -45,4 +45,12 @@ describe('a workload drawer\'s pod names', () => {
       }
     }
   })
+
+  it('answers for every pod name as tool-server and ai-service do', () => {
+    const file = new URL('../../../../../services/tool-server/testdata/owned_names.cases.json', import.meta.url)
+    const cases: { kind: string; workload: string; object_kind: string; name: string; own: boolean }[] = JSON.parse(readFileSync(file, 'utf8'))
+    const pods = cases.filter((c) => c.object_kind === 'Pod')
+    expect(pods.length).toBeGreaterThan(30)
+    expect(pods.filter((c) => takes(c.kind, c.workload, c.name) !== c.own)).toEqual([])
+  })
 })

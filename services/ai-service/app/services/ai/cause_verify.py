@@ -53,6 +53,7 @@ from typing import Any, Collection, Iterable, Optional, Sequence
 
 from app.services import cause_object
 from app.services.investigation import rca
+from app.services.owned_names import names_owned, owned
 
 CHECKS = ("cause_not_read", "start_up_only", "cause_ended", "victim", "report_block_differ", "unaddressed", "log_errors_unweighed",
           "log_read_once", "ruled_out_against_log", "logs_not_read", "previous_not_read")
@@ -215,21 +216,28 @@ def parse_ref(text: Any) -> Ref:
     return Ref()
 
 
-def _part(name: str, cause: Ref) -> bool:
-    """Whether an object named `name` is the cause, one of its pods or ReplicaSets, or the workload of a Pod or ReplicaSet."""
+def _part(name: str, cause: Ref, kind: str = "") -> bool:
+    """Whether an object named `name` is the cause, one of its pods or ReplicaSets, or the workload of a Pod or ReplicaSet.
+    `kind` is the object's, "" when not said (then it is judged as a workload's object by its name)."""
     if not name or not cause.name:
         return False
     if name == cause.name:
         return True
-    if (cause.kind in _OWNERS or not cause.kind) and name.startswith(cause.name + "-"):
+    if kind and kind not in _OWNERS and kind != "pod":  # a ConfigMap, a Service: named after it, as before
+        return (cause.kind in _OWNERS or not cause.kind) and name.startswith(cause.name + "-") or \
+            cause.kind in ("pod", "replicaset") and cause.name.startswith(name + "-")
+    if kind in _OWNERS and kind != "replicaset" and not (kind == "job" and cause.kind in ("cronjob", "")):
+        # another workload is no part of this one, though it may own the pod or ReplicaSet that is the cause
+        return cause.kind in ("pod", "replicaset") and owned(cause.name, name, "any")
+    if (cause.kind in _OWNERS or not cause.kind) and owned(name, cause.name, cause.kind):
         return True
-    return cause.kind in ("pod", "replicaset") and cause.name.startswith(name + "-")
+    return cause.kind in ("pod", "replicaset") and owned(cause.name, name, "any")
 
 
 def _same(ref: Ref, cause: Ref) -> bool:
     if cause.namespace and ref.namespace and cause.namespace != ref.namespace:
         return False
-    return _part(ref.name, cause)
+    return _part(ref.name, cause, ref.kind)
 
 
 def _word(name: str, text: str) -> bool:
@@ -382,7 +390,7 @@ def _targets(call: Call, cause: Ref) -> bool:
     if cause.namespace and call.ns() and call.ns() != cause.namespace:
         return False
     for ref in _arg_refs(call):
-        if (ref.namespace and cause.namespace and ref.namespace != cause.namespace) or not _part(ref.name, cause):
+        if (ref.namespace and cause.namespace and ref.namespace != cause.namespace) or not _part(ref.name, cause, ref.kind):
             continue
         if not ref.kind or not cause.kind or ref.kind == cause.kind or ref.name != cause.name:
             return True
@@ -390,8 +398,8 @@ def _targets(call: Call, cause: Ref) -> bool:
 
 
 def _names_a_part(cause: Ref, text: str) -> bool:
-    """Whether a text names one of the workload's pods or ReplicaSets (its name and a dash)."""
-    return re.search(r"(?<![A-Za-z0-9_-])" + re.escape(cause.name) + r"-[a-z0-9]", text or "") is not None
+    """Whether a text names one of the workload's pods or ReplicaSets."""
+    return names_owned(cause.name, cause.kind, text)
 
 
 def reads_of(cause: Ref, calls: Sequence[Call]) -> list[int]:
@@ -879,7 +887,7 @@ def _victim(cause: Ref, calls: Sequence[Call], reads: Sequence[int], answer: str
                 from_start = str(near.get("from_start") or "")
                 changed = Ref(kind_of(near.get("kind")), ref.namespace, str(near.get("name") or ""))
                 if not (from_start.endswith(" before") or from_start == "at the start") or not _is_name(changed.name) \
-                        or named(changed.name) or _part(changed.name, cause):
+                        or named(changed.name) or changed.name == cause.name and cause.kind in ("", changed.kind):
                     continue
                 when = _time(near.get("when"))
                 out.add(f"{changed.said()} changed{' at ' + _stamp(when) if when else ''}, before {ref.name} began "
@@ -972,7 +980,7 @@ def _victim(cause: Ref, calls: Sequence[Call], reads: Sequence[int], answer: str
 
 def _differ(main: Ref, st: Stated, report: str) -> Optional[Found]:
     if st.refs:
-        if any(_part(r.name, main) or _part(main.name, r) for r in st.refs) or _word(main.name, st.text):
+        if any(_part(r.name, main, r.kind) or _part(main.name, r, main.kind) for r in st.refs) or _word(main.name, st.text):
             return None
         other = st.main or st.refs[0]
         return Found("report_block_differ", f"- Report and block differ: the rca block's main cause is {main.said()}, but the "

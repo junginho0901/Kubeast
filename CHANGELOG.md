@@ -31,6 +31,56 @@ Fixes for 0.9.0.
 - The notes the floating chat is told of a list counted the page shown and read as the whole list's. Deployments, Jobs and Pods now count the whole list or write "On this page:", Deployments counts an unavailable one once, and problem rows say when they are one page's only; a whole list's are held to eight, with how many there are. The Pods statuses say they are the four most frequent.
 - The floating chat was given the first 4,096 characters of a Helm upgrade preview, revision diff or revision content with no word that they were cut. It now says so, with the lines sent of how many, the exact lines a diff adds and removes, and that the screen shows the whole text.
 - Optimization's usage from Prometheus is that of the Pods running now, so after a recent rollout it covers less than the window it named. The window, the floating chat and the AI's `optimization` tool now say so, and the window's source badge wraps on a narrow screen.
+- Resource Graph: a NetworkPolicy with an empty `podSelector` or with `matchExpressions` is linked to the pods it selects, and the AI's cause brief names it. Past a policy's tenth line the lines are drawn and not laid out, so a policy of a whole namespace does not freeze the screen. Where NetworkPolicies, or a cut graph's Service edges, were not read the brief says "not read" instead of none, and a cut tool answer keeps Service edges, then the mounts and policy lines of each workload's first pod, so a changed ConfigMap or Secret is still tied to its app.
+- Coverage: when the alerting rules or the dashboards could not be read, the map no longer says "No workload has a gap.", and the AI is given the gap counts as unknown instead of 0.
+- The connection line under the menu is that of the selected cluster, not of the default one: the server's connection check of each cluster (every 60 s), and disconnected while the server does not answer.
+- Cluster Hygiene: the AI is told which lists could not be read and which checks did not run.
+- Cluster Hygiene: the row of a webhook or of a Helm release's removed API opens the object it names, not a two-part name that no object has.
+- Service map and App map say when calls of a same-named service in another namespace are counted together because the call metrics have no namespace dimension.
+- Resource Graph: ConfigMaps and Secrets used by init containers, projected volumes and pull secrets are linked to their pods (the `kube-root-ca.crt` every token volume carries is left out), and a ServiceAccount to its StatefulSets, CronJobs and Jobs too.
+- GPU Dashboard: a cluster whose GPU nodes report 0 GPUs while a device plugin runs on them is no longer "No GPU resources detected".
+- Helm: the window of an earlier revision that could not be read says why, where its diff and sections showed "None", and the overview shows "-" for resources and images it could not count. The floating chat is told why the revision or its diff could not be read.
+- Dashboards: a checks list that shows one severity keeps the rows naming the lists it could not read, so it no longer says it found no issue over them. The floating chat counts the issues only, and is told the unread lists beside the count.
+- A list turned away by the rate limit (429) or asked of a cluster that is gone (404 "cluster not found") says it could not load, not "No items.".
+- Admin > AI Models: a model list that could not be read says why, with Retry, not that no model is registered.
+- AI chat: a conversation list that could not be read says why, with Retry, not that there is no history, also under the row a new question adds while the list still fails.
+- Overview: an Issues window that could not read the issues tells the floating chat so, not that there are 0.
+- API keys, Roles, Teams and Cluster access say when a list could not be read. They said there were no keys, no members or no cluster access, and counted 0 people.
+- When the list of features could not be read, a dashboard's address says so with a retry, as the sidebar does. It showed Page not found.
+- The Scale window of one workload says when the HPAs could not be read, as the window of several does.
+- The approval card of a dashboard the AI writes says what the check read of each query variable (no value, not read, not checked). It showed the variables with no result and only "Checked".
+- When a dashboard the AI writes has a variable with no value or one that was not read, the model is told so, not only the approval card.
+- The user window says when the roles could not be read. It said "No permissions assigned."
+- The new API key window says when the clusters could not be read, and that a key issued then reaches every cluster you can reach.
+- Deployment: the Rollback window marks the current revision and no longer offers it as a target.
+- A link to a cluster you cannot view, or one that is gone, says so and no longer opens the object of the same name on another cluster.
+- Helm: saving values no longer writes over a revision that arrived after the preview; it asks you to preview again. `PUT .../values` takes `fromRevision` and answers 409 `release_moved`; a request without it saves as before.
+- Gateway API: a route or Gateway whose Accepted, Programmed or ResolvedRefs condition is False shows that, not "Accepted"; one refusing parent is enough.
+- A Prometheus that was auto-discovered and stops answering is reported as not answering, not as missing.
+- The overview of a namespace-limited user fails when a read fails, instead of counting that namespace as zero.
+- An API group that is registered and does not answer is no longer reported as not installed.
+- AI chat: the Helm release list no longer says there is no release when it lists some.
+- AI chat: the optimization answer no longer says no container has requests when it lists some.
+- AI chat: rolling a workload back to a given revision now works (`--to-revision`).
+- AI chat: a resource search whose list was cut at the output limit says so instead of "nothing matched".
+- AI chat: a trace search that left matches out for your scope says how many spans, instead of "No trace matched".
+- AI: the cause mode's checks counted the pods of a workload whose name starts with another's as that one's too (`cart-api` as `cart`'s): its reads, error logs, failures and image changes.
+- MCP: the read tools' descriptions carry the words AI Chat adds for `ended_because`, window values and silences of scope all.
+- AI: `traces_compare` of two traces said a call was in only one of them when the other trace had been cut at 300 spans or read only in part.
+- AI: `traces_search` with `group: exceptions` said none of the traces read held a failed span when some were read only in part.
+- AI: `timeline`'s `symptom_after` of a rollout took in the failing pods of a workload whose name starts with its own (`cart-api` under `cart`), and missed a ReplicaSet that could not create pods.
+- MCP: a list asked with no namespace read `default` only and did not say so.
+- AI: the prompt named the resource types `pvcs` and `pvs`, which kubectl does not know.
+- AI: a ConfigMap, Secret or policy changed before a failure was not offered as its cause when its name started with the workload's (`cart-config` for `cart`).
+- **A Deployment's detail** no longer adds the pods of another workload whose name adds a short word to this one's (`cart` took `cart-db`'s) to its CPU, per-pod CPU, memory and restart counts: the screen now reads pod names as the AI tools do.
+- Dashboards: a JSON Patch (the API and the AI) that unlinks a library panel too large to be read and only gives it a title is refused; it saved an empty panel.
+- Dashboards: a panel whose library panel you may not read no longer says it is gone and to unlink it, and it cannot be unlinked: that saved an empty panel for everyone. The server refuses such a save too.
+- Node drain: a pod that could not be read while the drain waited for it to terminate is no longer counted as gone. A drain that cannot confirm every pod is gone ends as failed and says how many are not known, not as Completed.
+- "Dashboards using this metric" (Explore, and the panel links under an AI answer) finds dashboards of every cluster (`*`) and panels that read the metric beside another, such as usage divided by limit. When nothing is found it says how far it looked, and a query it cannot read is said to be unread.
+- Change History says which namespaces of a limited grant are not counted.
+- A namespace of a limited grant that was refused or deleted shows as `Unreadable`, not `Active`, and is not counted as active.
+- Overview → Storage and the AI's storage summary say when the volume usage was refused or could not be read, not that the CSI driver reports none.
+- The "Cluster overview" dashboard template's "Nodes not ready" counts nodes whose Ready condition is `unknown` too; a node whose kubelet stopped showed as 0. A dashboard already created from it keeps its query: change `status="false"` to `status=~"false|unknown"`.
 
 ## [0.9.0] - 2026-12-26
 

@@ -33,6 +33,9 @@ import { NAME_MAX } from '@/utils/nameLimits'
 import { rolesMatching } from './admin/adminListSearch'
 import { Avatar } from '@/components/ui/Avatar'
 import { Divider } from '@/components/ui/Divider'
+import { ReadFailed } from '@/components/ReadFailed'
+import { LoadingSection } from '@/components/ui/LoadingSection'
+import { failureText } from '@/utils/failureText'
 
 type PermCategory = { category: string; permissions: Array<{ key: string; description: string }> }
 
@@ -70,12 +73,16 @@ export default function AdminRoles() {
     queryFn: api.listRoles,
   })
 
-  const { data: allUsers = [] } = useQuery<Member[]>({
+  const { data: allUsers = [], error: usersError, isLoading: usersLoading, refetch: readUsersAgain } = useQuery<Member[]>({
     queryKey: ['admin-users', 'all'],
     queryFn: api.adminListAllUsers,
     enabled: canListUsers,
     staleTime: 10000,
   })
+
+  // with no users read there is nothing to count: no number, never 0
+  const usersUnread = allUsers.length === 0 && !!usersError
+  const membersKnown = canListUsers && !usersUnread && !usersLoading
 
   const roleMembers = usersRole
     ? allUsers.filter((u) => u.role?.id === usersRole.id)
@@ -92,7 +99,7 @@ export default function AdminRoles() {
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${isLoading}:${found.length}` })
   const shown = pageOf(found, page, rowsPerPage)
 
-  const { data: permCatalog = [] } = useQuery<PermCategory[]>({
+  const { data: permCatalog = [], error: permError, refetch: readPermsAgain } = useQuery<PermCategory[]>({
     queryKey: ['permissions'],
     queryFn: api.listPermissions,
   })
@@ -255,6 +262,12 @@ export default function AdminRoles() {
         <Card className="overflow-hidden"><Table><TableBody divided={false}><TableSkeletonRows columns={5} label={tr('adminRoles.loading', 'Loading...')} /></TableBody></Table></Card>
       ) : (
         <Card ref={containerRef} fill className="overflow-hidden">
+          {usersUnread && (
+            <p role="alert" data-testid="role-counts-failed" className="mt-2 shrink-0 text-sm text-fg-critical break-words">
+              {tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(usersError) })}
+            </p>
+          )}
+
           <div ref={bodyRef} className="overflow-x-auto flex-1 min-h-0">
           <Table data-testid="roles-table">
             <TableHead ref={theadRef}>
@@ -268,7 +281,7 @@ export default function AdminRoles() {
             </TableHead>
             <TableBody divided={false}>
               {shown.rows.map((role, idx) => {
-                const memberCount = canListUsers
+                const memberCount = membersKnown
                   ? allUsers.filter((u) => u.role?.id === role.id).length
                   : null
                 return (
@@ -370,7 +383,7 @@ export default function AdminRoles() {
             <>
               <span className="block">
                 {tr('adminRoles.usersWithRole', 'Users with this global (account-level) role')}
-                <span className="ml-2">({roleMembers.length})</span>
+                {membersKnown && <span className="ml-2">({roleMembers.length})</span>}
               </span>
               <span className="mt-0.5 block text-xs">
                 {tr(
@@ -386,7 +399,11 @@ export default function AdminRoles() {
             </ActionButton>
           }
         >
-          {roleMembers.length === 0 ? (
+          {usersUnread ? (
+            <ReadFailed error={usersError} onRetry={() => void readUsersAgain()} data-testid="role-members-failed" />
+          ) : usersLoading ? (
+            <LoadingSection size={24} testId="role-members-loading" />
+          ) : roleMembers.length === 0 ? (
             <ResultSection size="small" title={tr('adminRoles.noUsers', 'No users assigned to this role.')} />
           ) : (
             <Table size="dense" className="!text-sm leading-4 [&_tr>*]:py-2.5 [&_tr>*:first-child]:pl-0 [&_tr>*:last-child]:pr-0">
@@ -526,6 +543,9 @@ export default function AdminRoles() {
 
             {/* Permission grid */}
             <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1">
+              {permCatalog.length === 0 && permError && (
+                <ReadFailed error={permError} onRetry={() => void readPermsAgain()} data-testid="role-permissions-failed" />
+              )}
               {permCatalog.map((cat) => (
                 <div key={cat.category}>
                   <Divider className="mb-4" />

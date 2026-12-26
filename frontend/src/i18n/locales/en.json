@@ -42,6 +42,7 @@
     "expiresHint": "up to {{max}}",
     "daysRange": "Enter the expiry as a whole number of days from 1 to {{max}}.",
     "clusters": "Clusters",
+    "clustersUnread": "A key issued now is not narrowed: it reaches every cluster you can reach.",
     "clustersHint": "None selected = every cluster you can reach.",
     "allClusters": "All clusters you can reach",
     "ceiling": "Role ceiling",
@@ -597,6 +598,7 @@
     "clusterChecking": "Checking connection…",
     "clusterConnected": "Cluster connected",
     "clusterDisconnected": "Cluster disconnected",
+    "clusterNotChecked": "Cluster state unknown",
     "noAccessibleCluster": "No accessible cluster",
     "screenFailed": "This screen could not be drawn. Reload the page.",
     "detailsFailed": "These details could not be drawn. Reload the page."
@@ -1970,6 +1972,10 @@
       "tries": "Failed {{count}} checks",
       "tries_one": "Failed {{count}} check",
       "removed": "Removed panels",
+      "valuesOver": "Data: more than {{count}} values",
+      "valuesOver_one": "Data: more than {{count}} value",
+      "values": "Data: {{count}} values",
+      "values_one": "Data: {{count}} value",
       "morePanels": "{{count}} more panels are not shown",
       "morePanels_one": "{{count}} more panel is not shown",
       "document": "The document as it will be sent",
@@ -2009,7 +2015,8 @@
         "kept": "Unchanged, not checked",
         "pending": "Not checked",
         "time": "Not checked: out of time",
-        "busy": "Not checked: busy, your reads a minute are used up"
+        "busy": "Not checked: busy, your reads a minute are used up",
+        "not_checked": "Not checked: over the variables one check reads"
       },
       "changes": {
         "added": "added",
@@ -2884,6 +2891,8 @@
       "fillsIn": "Full in {{days}}d",
       "usageUnavailableHint": "The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet.",
       "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
+      "usageRefused": "You are not allowed to read this cluster's Prometheus, so usage is not shown.",
+      "usageFailed": "The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC status",
@@ -4405,7 +4414,8 @@
     "listCount": "{{rows}} items ({{events}} events · {{rollouts}} rollouts)",
     "eventsCapped": "The newest {{shown}} of the {{total}} events in this range are listed.",
     "eventsCappedType": "The newest {{shown}} of the {{total}} {{type}} events in this range are listed.",
-    "rolloutsError": "The rollouts could not be read, so none are listed."
+    "rolloutsError": "The rollouts could not be read, so none are listed.",
+    "notReadIn": "Some namespaces are not counted here: {{parts}}"
   },
   "adminOrg": {
     "title": "Teams",
@@ -4748,6 +4758,7 @@
       "done": "Rolled back {{name}} to revision {{revision}}"
     },
     "upgrade": {
+      "releaseMoved": "The release changed after this preview, so nothing was saved. Close this, preview again and check the difference.",
       "edit": "Edit values",
       "cancel": "Cancel",
       "preview": "Preview changes (dry-run)",
@@ -4865,6 +4876,7 @@
     }
   },
   "cluster": {
+    "unviewable": "You can't view the cluster that was asked for. {{name}} is shown instead.",
     "switching": "Switching to {{cluster}}…",
     "stores": {
       "find": "Find in the cluster",
@@ -5033,6 +5045,7 @@
         "serviceValue": "A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.",
         "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "Found inside the cluster: {{endpoint}}",
+        "resultProxyDown": "{{endpoint}} was found and does not answer",
         "resultNone": "No Prometheus: {{message}}",
         "ok": "OK",
         "fail": "failed: {{message}}",
