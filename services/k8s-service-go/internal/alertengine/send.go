@@ -298,6 +298,18 @@ func (n *notifier) failed(c alertrules.ContactPoint, group string, unmade bool, 
 	return whole
 }
 
+// failing says whether a group of the contact point, as it is set now, still waits after a failure.
+func (n *notifier) failing(c alertrules.ContactPoint) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for key, b := range n.backoffs {
+		if id, _, group := strings.Cut(key, "\x00"); group && id == c.ID && b.version == c.Version {
+			return true
+		}
+	}
+	return false
+}
+
 func (n *notifier) worked(id, group string) {
 	n.mu.Lock()
 	defer n.mu.Unlock()
@@ -411,7 +423,7 @@ func (n *notifier) deliver(ctx context.Context, c alertrules.ContactPoint, to se
 				return
 			}
 			whole := n.failed(c, g.Key, made != nil, err)
-			n.record(ctx, c, g.Key, len(g.Active)+len(g.Resolved), false, err)
+			c.LastError = n.record(ctx, c, g.Key, len(g.Active)+len(g.Resolved), false, err)
 			// the groups not tried are first next turn: those that failed wait, and go behind the others after
 			if failures++; whole || failures == failuresInARow {
 				return
@@ -422,7 +434,7 @@ func (n *notifier) deliver(ctx context.Context, c alertrules.ContactPoint, to se
 		n.worked(c.ID, g.Key)
 		// the log first: a slow audit store must not leave a sent message unlogged
 		kept := logged(n.writeLog(ctx, c.ID, g))
-		n.record(ctx, c, g.Key, len(g.Active)+len(g.Resolved), false, nil)
+		c.LastError = n.record(ctx, c, g.Key, len(g.Active)+len(g.Resolved), false, nil)
 		if !kept {
 			return
 		}
@@ -474,8 +486,9 @@ func (n *notifier) writeLog(ctx context.Context, contactID string, g groupSend) 
 	})
 }
 
-// record keeps what a send gave: the contact point's last error, the audit row and the counters.
-func (n *notifier) record(ctx context.Context, c alertrules.ContactPoint, group string, alerts int, test bool, failed error) {
+// record keeps what a send gave: the contact point's last error, the audit row and the counters. It returns what the
+// contact point then says: a group that goes on failing is not written over by another one's success.
+func (n *notifier) record(ctx context.Context, c alertrules.ContactPoint, group string, alerts int, test bool, failed error) string {
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), notifyDBWindow)
 	defer cancel()
 	said := ""
@@ -485,6 +498,9 @@ func (n *notifier) record(ctx context.Context, c alertrules.ContactPoint, group 
 		slog.Warn("alert engine: a notification was not sent", "contact_point", c.ID, "kind", c.Kind, "reason", said)
 	} else {
 		n.s.e.metrics.notifications.WithLabelValues(c.Kind).Inc()
+		if !test && n.failing(c) {
+			said = c.LastError
+		}
 	}
 	if said != c.LastError || test {
 		if _, err := n.s.e.db.pool.Exec(ctx, `UPDATE alert_contact_points SET last_error = $3 WHERE id = $1 AND version = $2`,
@@ -494,7 +510,7 @@ func (n *notifier) record(ctx context.Context, c alertrules.ContactPoint, group 
 	}
 	row, unsaid := n.auditOf(c, test, failed != nil)
 	if !row {
-		return
+		return said
 	}
 	after := map[string]any{"name": c.Name, "kind": c.Kind, "alerts": alerts}
 	if unsaid > 0 {
@@ -514,6 +530,7 @@ func (n *notifier) record(ctx context.Context, c alertrules.ContactPoint, group 
 	if _, err := n.s.e.audit.Write(ctx, rec); err != nil {
 		slog.Error("alert engine: a notification is not in the audit log", "contact_point", c.ID, "error", err)
 	}
+	return said
 }
 
 // test sends what the Test button asked for, whatever the backoff.

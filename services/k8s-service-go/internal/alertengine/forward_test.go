@@ -451,3 +451,22 @@ func TestAlertmanagerRequests(t *testing.T) {
 		t.Fatalf("a host off the list: %v", err)
 	}
 }
+
+// Two alerts that differ only in a value that is redacted stay two in an Alertmanager, which tells alerts apart by their
+// labels alone.
+func TestRedactedAlertsStayApartInAlertmanager(t *testing.T) {
+	a, b := firingAlert("fa", "c1"), firingAlert("fb", "c1")
+	a.Labels["password"], b.Labels["password"] = "hunter2", "swordfish"
+	first, second := postable(a, planStart), postable(b, planStart)
+	raw, _ := json.Marshal([]postableAlert{first, second})
+	if strings.Contains(string(raw), "hunter2") || strings.Contains(string(raw), "swordfish") {
+		t.Fatalf("not redacted: %s", raw)
+	}
+	if maps.Equal(first.Labels, second.Labels) {
+		t.Fatalf("one alert to an Alertmanager: %s", raw)
+	}
+	// an alert with nothing redacted keeps the labels it had
+	if plain := firingAlert("fc", "c1"); !maps.Equal(postable(plain, planStart).Labels, plain.Labels) {
+		t.Fatalf("%v", postable(plain, planStart).Labels)
+	}
+}
