@@ -46,3 +46,19 @@ describe('a signal screen whose sources are not known', () => {
     expect(seen.layers.at(-1)).toMatchObject({ data: { screen: 'metrics', state: 'sources_failed', sources_failed: { status: 502, reason: 'status read down' } } })
   })
 })
+
+describe('a signal screen of a person who may not read pod logs', () => {
+  const held = (state: string, readable: boolean) => ({ profiles: { state: 'off' }, metrics: { state: 'off' }, traces: { state: 'off' }, logs: { state, readable } })
+  it('says the right is missing, not that the cluster has no store', () => {
+    seen.sources = sources(held('on', false))
+    const html = draw('logs')
+    expect(html).toContain('You do not have permission to read logs on this cluster (it needs resource.pod.read).')
+    expect(html).not.toContain('has no logs')
+    expect(seen.layers.at(-1)).toMatchObject({ data: { screen: 'logs', state: 'no_permission' } })
+  })
+  it('keeps the no-store line where there is no store', () => {
+    seen.sources = sources(held('off', false))
+    expect(draw('logs')).toContain('This cluster has no logs to read here.')
+    expect(seen.layers.at(-1)).toMatchObject({ data: { screen: 'logs', state: 'no_source' } })
+  })
+})

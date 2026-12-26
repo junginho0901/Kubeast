@@ -12,6 +12,8 @@ export type TargetsNote = {
   up: number
   down: number
   last_error?: string
+  // how often the job's targets are scraped ("1m"; several as "15s, 1m"), none where the targets API did not say
+  scrape_interval?: string
 }
 
 const ERROR_CHARS = 120
@@ -33,6 +35,7 @@ export function targetsNote(targets: readonly Target[], exprs: readonly string[]
     const of = targets.filter((t) => t.job === job)
     const down = of.filter((t) => t.health !== 'up')
     const error = down.find((t) => t.last_error)?.last_error
-    return { job, up: of.length - down.length, down: down.length, ...(error ? { last_error: error.slice(0, ERROR_CHARS) } : {}) }
+    const every = [...new Set(of.flatMap((t) => (t.scrape_interval ? [t.scrape_interval] : [])))].sort().join(', ')
+    return { job, up: of.length - down.length, down: down.length, ...(error ? { last_error: error.slice(0, ERROR_CHARS) } : {}), ...(every ? { scrape_interval: every } : {}) }
   })
 }

@@ -3152,6 +3152,7 @@
       "gone": "Pod {{pod}}: 이 Node에 더 없습니다. 다른 Node에서 돌고 있으면 검색으로 찾을 수 있습니다.",
       "filtered": "Pod {{pod}}: Namespace 필터({{namespace}}) 밖에 있습니다.",
       "missing": "Node {{node}}: 이 클러스터에 없습니다.",
+      "existenceUnknown": "Node {{node}}: Node 목록을 읽지 못해 있는지 알 수 없습니다.",
       "matches": "'{{query}}'에 맞는 Pod에 테두리를 쳤습니다. 이 Node에 {{count}}개 있습니다."
     },
     "tabs": {
@@ -3182,6 +3183,7 @@
         "unknownReason": "알 수 없음",
         "terminated": "종료: {{reason}} (exit code: {{code}})"
       },
+      "initLabel": "초기화 컨테이너",
       "imageLabel": "이미지",
       "restartsLabel": "재시작",
       "none": "컨테이너가 없습니다."
@@ -3199,6 +3201,7 @@
       "createdAt": "생성 시각",
       "podIp": "Pod IP",
       "labels": "Labels",
+      "initContainers": "초기화 컨테이너",
       "containers": "컨테이너",
       "containerReady": "Ready",
       "containerNotReady": "Not ready",
@@ -3811,6 +3814,7 @@
       "lockoutHint": "실패가 거듭되면 계정이 잠시 잠깁니다. 비밀번호를 확인한 뒤 몇 분 후 다시 시도하세요.",
       "registerFailed": "계정을 만들지 못했습니다. 잠시 뒤 다시 시도하세요.",
       "ssoFailed": "SSO로 로그인하지 못했습니다. 다시 시도하세요.",
+      "ssoUnread": "SSO를 쓸 수 있는지 확인하지 못했습니다.",
       "ssoAccountConflict": "이 이름의 계정이 이미 있고 비밀번호로 로그인합니다. 관리자에게 문의하세요.",
       "ssoDenied": "인증 제공자에서 로그인을 취소했거나 거부했습니다. 다시 시도하세요.",
       "ssoDomain": "허용되지 않은 이메일 도메인입니다.",
@@ -3887,8 +3891,9 @@
     },
     "errors": {
       "failed": "설정을 적용하지 못했습니다. 다시 시도하세요.",
-      "timeout": "클러스터 연결이 시간 안에 끝나지 않았습니다. kubeconfig를 확인한 뒤 다시 시도하세요.",
-      "timeoutInCluster": "이 클러스터 연결 시간이 초과됐습니다. Kubeast Pod가 실행 중인지 확인한 뒤 다시 시도하세요."
+      "timeout": "클러스터는 등록됐지만 연결 확인이 시간 안에 끝나지 않았습니다. \"계속\"을 누르면 다시 확인합니다. kubeconfig를 바꾸려면 이 페이지를 새로 고친 뒤 Admin > Clusters에서 바꾸세요.",
+      "timeoutInCluster": "클러스터는 등록됐지만 연결 확인이 시간 안에 끝나지 않았습니다. Kubeast Pod가 실행 중인지 확인한 뒤 \"계속\"을 누르면 다시 확인합니다.",
+      "alreadyRegistered": "이미 등록된 클러스터가 있습니다. 앞서 누른 시도가 등록했을 수 있습니다. 이번 시도로 저장한 것은 없습니다. 이 페이지를 새로 고쳐 다음으로 간 뒤 Admin > Clusters에서 클러스터를 확인하세요."
     },
     "wizard": {
       "cluster": "클러스터",
@@ -5786,6 +5791,7 @@
   },
   "adminAIUsage": {
     "feedback": "모델별 답변 표시(좋음 +, 나쁨 −)",
+    "feedbackFailed": "답변 표시를 읽지 못했습니다.",
     "title": "AI Usage",
     "subtitle": "채팅 턴, Optimization의 AI 설명, 알림 조사마다 감사 기록이 남습니다. 이를 모아 요청·토큰·툴 호출을 보여 줍니다. 알림 조사는 채팅 행에 더하지 않고 따로 된 행으로 보입니다. 한도는 없고, 누가 얼마나 썼는지 봅니다.",
     "since": "시작일",
@@ -6631,6 +6637,7 @@
       "remove": "조건 지우기",
       "add": "조건 더하기",
       "clusterNote": "이 클러스터 조건은 만들 때 붙습니다.",
+      "exporterPod": "`pod`는 지표를 모은 Pod입니다. 그 Pod가 바뀌면 이 Silence는 맞지 않습니다.",
       "duration": "기간",
       "hours": "{{n}}시간",
       "days": "{{n}}일",
@@ -6675,6 +6682,7 @@
     "otherCluster": "{{cluster}} 클러스터의 알림인데 콘솔은 {{selected}}에 있습니다. 무음 처리나 객체 열기는 그 클러스터로 바꾼 뒤에 합니다.",
     "switchCluster": "클러스터 바꾸기: {{cluster}}",
     "goneCluster": "{{cluster}} 클러스터의 알림인데 내 클러스터 목록에 없습니다. 여기서는 무음 처리와 객체 열기를 할 수 없습니다.",
+    "noObject": "어느 객체의 알림인지 레이블로 알 수 없어 객체를 열지 않습니다. 레이블이 지표를 모은 Pod만 가리키거나 객체 이름이 없습니다.",
     "investigateNow": {
       "button": "지금 조사",
       "requestedBy": "{{who}} 요청 · {{when}}",

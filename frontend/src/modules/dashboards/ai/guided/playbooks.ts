@@ -1,5 +1,5 @@
 import { alertRange } from '@/utils/dashboardLink'
-import { scrapeLabels } from '@/utils/scrapeLabels'
+import { alertSubject } from '@/utils/scrapeLabels'
 
 // The guided checks (0.9.0): four symptoms, each a row of steps a person presses one at a time. The first step is drawn
 // by the screen from the alert window's own reads and fixed words (no model, no server read); each step after it is one
@@ -64,10 +64,10 @@ export function podWorkload(pod: string): string {
 
 // The workload an alert is about: its own label when it names one, else the name of the Pod without its ReplicaSet and
 // Pod suffixes. Null when none is a name the server's queries may carry.
-export function workloadOf(labels: Record<string, string>): string | null {
+export function workloadOf(all: Record<string, string>): string | null {
+  const { labels } = alertSubject(all)
   const direct = labels.deployment || labels.workload || labels.statefulset || labels.daemonset
-  const fromPod = scrapeLabels(labels).includes('pod') ? '' : podWorkload(labels.pod ?? '')
-  const name = direct || fromPod
+  const name = direct || podWorkload(labels.pod ?? '')
   return name && isName(name) ? name : null
 }
 

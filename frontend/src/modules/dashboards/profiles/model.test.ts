@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { nodeAt } from '../panels/flame/model'
 import { LABEL_DEBOUNCE_MS, LABEL_STALE_MS } from './ProfilesView'
 import {
-  diffStep, diffTrees, functionRows, groupOf, groupTree, invertTree, labelDraft, labelPairs, priorRange, sandwichOf, treeOfRender, unitText,
+  diffStep, diffTrees, functionRows, groupOf, groupTree, invertTree, labelDraft, labelPairs, priorRange, sandwichOf, treeOfRender, unitText, TREE_NODES_MAX,
 } from './model'
 
 // total 100: main.a (60, self 10) over main.c (50); main.b (40, self 40)
@@ -118,5 +118,16 @@ describe('wiring', () => {
   it('opens ProfilesView from the Profiles screen only with a source', () => {
     const s = read('signals/SignalScreen.tsx')
     expect(s.indexOf('!signalOn(sources, screen)')).toBeLessThan(s.indexOf("<ProfilesView />"))
+  })
+})
+
+describe('a tree past the node limit', () => {
+  it('says it was cut, and a whole one does not', () => {
+    const wide = [[0, TREE_NODES_MAX + 1, 0, 0], Array.from({ length: TREE_NODES_MAX + 1 }, () => [0, 1, 1, 1]).flat()]
+    let cut = 0
+    treeOfRender({ names, levels: wide }, () => { cut++ })
+    expect(cut).toBe(1)
+    treeOfRender({ names, levels }, () => { cut++ })
+    expect(cut).toBe(1)
   })
 })

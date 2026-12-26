@@ -44,3 +44,14 @@ describe('the queries the targets are looked for in', () => {
     expect(targetsNote([t('api', 'down')], targetExprs(queries))).toEqual([])
   })
 })
+
+describe('how often the targets of a job are scraped', () => {
+  it('is told per job, each interval once', () => {
+    const at = (scrape_interval: string): Target => ({ ...t('api', 'up'), scrape_interval })
+    expect(targetsNote([at('1m'), at('1m'), t('db', 'up')], ['up{job="api"}', 'up{job="db"}'])).toEqual([
+      { job: 'api', up: 2, down: 0, scrape_interval: '1m' },
+      { job: 'db', up: 1, down: 0 },
+    ])
+    expect(targetsNote([at('1m'), at('15s')], ['up{job="api"}'])[0].scrape_interval).toBe('15s, 1m')
+  })
+})

@@ -12,7 +12,7 @@ import '../../strings'
 import { queryApi } from '../../api'
 import { dashboardQueries, traceKey } from '../../queries'
 import { errorText } from '../../variableState'
-import { compareIdsOf, withoutCompare } from './compareParam'
+import { compareFromOf, compareIdsOf, withoutCompare } from './compareParam'
 import TraceDiffTable from './TraceDiffTable'
 import TraceInsights from '../TraceInsights'
 
@@ -24,15 +24,20 @@ export default function TraceCompareDrawer() {
   const navigate = useNavigate()
   const { currentCluster: cluster } = useCluster()
   const ids = compareIdsOf(location.search)
+  const from = compareFromOf(location.search)
   const reads = useQueries({
-    queries: (ids ?? []).map((id) => ({
-      queryKey: traceKey(cluster, id),
-      queryFn: ({ signal }: { signal?: AbortSignal }) => dashboardQueries.run(() => queryApi.trace(cluster, id, signal)),
-      enabled: !!cluster,
-      retry: false,
-      staleTime: 30_000,
-      refetchOnWindowFocus: false,
-    })),
+    queries: (ids ?? []).map((id, i) => {
+      const of = from[i].cluster ?? cluster
+      const source = from[i].source
+      return {
+        queryKey: traceKey(of, id, undefined, source),
+        queryFn: ({ signal }: { signal?: AbortSignal }) => dashboardQueries.run(() => queryApi.trace(of, id, signal, undefined, undefined, undefined, source)),
+        enabled: !!cluster,
+        retry: false,
+        staleTime: 30_000,
+        refetchOnWindowFocus: false,
+      }
+    }),
   })
   if (!ids) return null
   const close = () => navigate({ pathname: location.pathname, search: withoutCompare(location.search), hash: location.hash })
@@ -54,7 +59,7 @@ export default function TraceCompareDrawer() {
             : (
               <div className="flex flex-col gap-3">
                 <TraceDiffTable a={ra.data} b={rb.data} />
-                <TraceInsights traces={[ra.data, rb.data]} cluster={cluster} />
+                <TraceInsights traces={[ra.data, rb.data]} cluster={from[0].cluster ?? cluster} />
               </div>
             )}
     </Dialog>
