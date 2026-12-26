@@ -264,6 +264,34 @@ func TestLevelsOfAVictoriaLogsStore(t *testing.T) {
 	}
 }
 
+// The selector answered is what was read: the grant and the query's selecting part, no filter that was not sent.
+func TestVictoriaLogsLevelsAnswerTheSelectorTheyRead(t *testing.T) {
+	now := time.Now()
+	v := newVLStandIn(t, func(w http.ResponseWriter, _ *http.Request) {})
+	s := v.searcher(t, nil)
+	req := LevelsRequest{LabelsRequest: LabelsRequest{Cluster: "self", Start: now.Add(-time.Hour), End: now, Namespaces: []string{"apps", "web"}}}
+	_, grant, _, err := s.Levels(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for q, read := range map[string]string{
+		`{app="web"} k8s.pod.name:="web-0" severity:="error" secret not k8s.pod.name:x`: `{app="web"} k8s.pod.name:="web-0"`,
+		`k8s.pod.name:web-0 severity:error`:                                             `k8s.pod.name:web-0`,
+		`severity:error secret`:                                                         ``,
+	} {
+		req.Query = q
+		_, selector, _, err := s.Levels(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent := v.requests()
+		asked := sent[len(sent)-1].URL.Query().Get("query")
+		if want := strings.TrimSpace(grant + " " + read); selector != want || read != "" && asked != read {
+			t.Errorf("%s: selector %q, want %q; sent %q", q, selector, want, asked)
+		}
+	}
+}
+
 func TestLevelsOfALokiStoreStayInTheGrant(t *testing.T) {
 	var sent []string
 	v := newVLStandIn(t, func(w http.ResponseWriter, r *http.Request) {

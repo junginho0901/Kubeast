@@ -106,7 +106,7 @@ func TestWorkloadPodsOfLongNamesAreCutAsTheAPIServerCutsThem(t *testing.T) {
 	var cases []pods
 	for _, n := range []int{10, 46, 47, 50, 55, 56, 57, 58, 70} {
 		c := pods{w: &Workload{Kind: "Deployment", Name: name(n)}}
-		for _, hash := range []string{"b", "6d4b9c", "bcdfghjkl", "bcdfghjklm"} {
+		for _, hash := range []string{"4567", "6d4b9c", "bcdf45678", "bcdf456789"} {
 			c.pods = append(c.pods, generated(name(n)+"-"+hash+"-"))
 		}
 		cases = append(cases, c)

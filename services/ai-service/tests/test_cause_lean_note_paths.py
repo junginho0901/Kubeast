@@ -15,31 +15,32 @@ OTHERS = ("AI_CAUSE_LEAN_NOTE", "AI_CAUSE_TRACE_FIRST")
 SETS = {"mode": ("AI_CAUSE_MODE",), "a14": A14}
 
 SUBSCRIPTION = {
-    ("mode", "draft"): {"claude_code": "d0733c04dc224cfb53a7b044e6054535ef17abe75cd8caf6152af8e8a65ca309",
-                        "events": "c8def23675a170fb0b834288b3a7e80dd6e3fb8e2b746280f6cf1b5ec52f962e",
-                        "rows": "2f98b3804fd5bbdab21b644465f556d8cd62a3742f85680549e55ad7e8f429da",
+    ("mode", "draft"): {"claude_code": "811e64274f71a6193801c2e34401c6010c96cf4adc88f1d4eba04fef0adf6869",
+                        "events": "525dfebc8efa3236ab86200f6a88ea5999669ec6e400b8c434d4dcb4dba24c72",
+                        "rows": "6ac5c055577977a95c2f474aae5afe4c349e21f37c7b71ac9df525aa1ee68626",
                         "saved": "cb05735437c4f74240887925ffd5d5dc42032d20b1e951f6294d0cc073f2fefd"},
-    ("mode", "closed"): {"claude_code": "f7c389b450724b9d1b9da2046e2482d481a5654cfe1fb52bbcd76dc3c792a771",
-                         "events": "40b1bb002a149e6bfee2e398a11953964bae7dfb86dae7f16fee26b79c6004ab",
-                         "rows": "b95b74ded545dfc3f8d22a6a67f566639b52d3684e9b02ea06daf9427b0f82d0",
+    ("mode", "closed"): {"claude_code": "f2b75a47e5e62290319160589dab99920695a8ea75e9e585a8a68820ced87868",
+                         "events": "9b110aee1314a991c5a2f8d668f4ea620c923309e9a27c535a085991760fc8b3",
+                         "rows": "20875cf1b3cb36b5193d95bcfc5e2b93b2be592a480ccf69d394ad9db38ff0aa",
                          "saved": "a64204046a96dd78cc664a8b29563e868a552e176932f3411e3cd3690d598bab"},
-    ("a14", "draft"): {"claude_code": "08138c8300e2ed827f25a39a7597905a965992927a3a326d1bd8ffa2384994fc",
-                       "events": "b945c3498e2aef06e4bdad3781aa6b35f2272dfbec9383f639c5a34f476a6619",
-                       "rows": "90f377677cc43f58ac128250cb33c36399648728ba28a480f88693ce4c44cfed",
+    ("a14", "draft"): {"claude_code": "f4037472b6b887eee610a65fd1acb5c5fdd2be031ce9c4d082e7b279cb9c9557",
+                       "events": "507224efe60a8f87c4dc97570436c2e577d52a74b78a7f340c17faad0431939b",
+                       "rows": "e10df0506d4fc39854dc1d99c7833f2b9e4c1769d9c6a72b46b25d095df0f0f7",
                        "saved": "cb56e1850c9a97bc7523172d86f7f4070652ed0b6d65e0829caff9efc69e8ad9"},
-    ("a14", "closed"): {"claude_code": "28fe4f5b066b6735c734115a66dafdbf66fbd9e153fa07d5cbb6a7c46422e4d6",
-                        "events": "de58163ae0c653d53f012b632a22e046614a825efc711391aeb33cff0290fed8",
-                        "rows": "e8c4b251ca9c0066228245a8da16d389dd64017fbc812671997b06670122da2c",
+    ("a14", "closed"): {"claude_code": "4c49b42cd81e4d1236dc0d2c002d660b1db60bb768eabd50cdfde38c5f8339e1",
+                        "events": "3c781a9ec66cc25959a4d73c1ccba74760fc89e9aee445f89227b82d8a61fa46",
+                        "rows": "f5697fa36eb25719e9f1ba784495c260a5e062b6ed27739cae9f9135b98f26f1",
                         "saved": "3c04c282efbb969bed1f0f926b91f3f1bf5766ccf45f598c9c34a4d215234cb8"},
 }
 # v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.
 # 12-26: the hashes of what holds the description of prometheus_rules are taken anew (a shared store lists only the rules
 # labelled for this cluster, and the description no longer says they may cover every cluster); no other line changed.
+# 12-27: taken anew, the investigator's tools no longer offer a graph (charts.without_graphs); no other byte changed.
 INVESTIGATION = {
-    ("mode", "s"): "7d50a321076fa31c84e2279a66378f64111523ecdfaea18577c917856e5fb49e",
-    ("a14", "s"): "d5730cbb9505cfa10c5638a1e2d1bcb77b287a50b73034452ed1d8f16a9676ee",
-    ("mode", "requests to app-1 return 503 and time out"): "4dfba6fc62eefc185c05752f3d7a2ff1da862eedb96301d46eca437d64ae82b1",
-    ("a14", "requests to app-1 return 503 and time out"): "6a6fe8025c28db026fac3b4f77f6f07b53ce65274ed6dc40ba2e65a6ecfa1c7a",
+    ("mode", "s"): "5c44faf2a96f63ba9b1a258076fb6ae2591c15782c67a90c56bfc1930db72e65",
+    ("a14", "s"): "ceebd0ed6373c4a240f2f32f27897ec6d821e8d76446636551bdc837155eb927",
+    ("mode", "requests to app-1 return 503 and time out"): "e12f48be1a243a659dcdfadda62cf50824c7510d109670f8ebe1f2c53616706f",
+    ("a14", "requests to app-1 return 503 and time out"): "400a086756aaf99fdd44de64e22abae428e25a5df96c6fa294cd5dadc43e6439",
 }
 
 

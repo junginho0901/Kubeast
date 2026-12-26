@@ -1,9 +1,9 @@
 {
   "ag-6: every switch off on a subscription": {
-    "chat": "055b98af9a010587767ff31d8fcf4565b5413f7dc23362f7185ae19b903da68d",
-    "chat that read nothing": "cf6c379e04bd68f97d1d4adfc860bf7ea24b36e13220248b2c12bf33f5d9b72e",
+    "chat": "e212d500a0beaaa7b554f12e6e5a4cffcea5ef786aa5bc2e6483d99615881375",
+    "chat that read nothing": "e181408e8f818543f689586490998e105db65bd3c237e217b4d8c7f25680adf9",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "investigation": "f7b4bfef5c820159a4d25b5d69d81841d5d04ad46ba457694dbbcfaccd1433d7",
+    "investigation": "253e0c00ecdd0f441587ce5be11164bdda2460e903d766626fc1af630334d555",
     "investigation completions": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85"
   },
@@ -13,43 +13,43 @@
     "completed": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "out": "2001dc5df0eb705c5aa1b7de557c08f44b3e6d65009b24ee494d1ed942bd6462",
-    "progress": "839f6995ef2577b7e0213d6d7630cd154486b4a0745e3ec76c2100bcbf0e6a70",
-    "sent": "c30e7d37c59127319d71dd0261af40f80de58384ad2006115232e979e2c8759e"
+    "progress": "9deaeee3b8e6a0f476e1df4b16e35d0b108f69fafd496da7591ea3b8cf68d93d",
+    "sent": "5844604ca649af01507bae3be10cbe3da8bc9aaf4186ea2343e67ce2abb424b0"
   },
   "investigation: api-key mode on, conclusion": {
     "audits": "bc4f8c24bd17e8d0b65d028ec159ffd89a68f05741d800054d7ae12fb941ca44",
     "claude_code": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "completed": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-    "conclusion": "ba641090b936c0c14930a3c0d4b9e5e8105db0954fc7a967cc299115026303df",
+    "conclusion": "db6b7fb7bba588305f1e7cfa1594ef987a36773b226aadb6746e545d74e8ec6a",
     "out": "fdc95667b30f4d47f74b119fcb4169d87da86b5dd36531583dab7a6bb7a7dcbd",
-    "progress": "ef7fa59ac67a33a3c53fce75e1d5a3d7e7e887ba07813e9dd50631be88fea534",
-    "sent": "5378bc844195818263d32c59edc0dc9f5b4e6f8fe3b7a198ce6acae48d4d03e2"
+    "progress": "597b24e9a6e3c2546405046f1cfac3a6c5a2907e56e2344db6f17cfaba4c6c3d",
+    "sent": "59917e7be22e224ea558857634d95be59f0736fa9b54d480c973c01cd8c25052"
   },
   "investigation: subscription mode off": {
     "audits": "7c1ba6ef5d1c7b8a4154897a731511e81b813a13ca84bf1207d8d569968ece97",
-    "claude_code": "a63162e75e5f7a6ee470ff9190c5bfaa493918c9b9f5c8659a32b366dc26bbee",
-    "completed": "91380098a7a774ae48490a4d158330178c63bfdaeab380fdd502c225b1629fd0",
+    "claude_code": "943fc39dd059a32cade4a40897a2328ee4b555cb10417c0021e67fdaedf5d7fa",
+    "completed": "5a0b029fcaf2373f7b0dfdf02b9d4635c9fc22cc17383918da8a75ccef4a22b3",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "out": "c519c2a34d1001f18001eab1fc41bdb4d0dc6405b069f2f972fd342a9f7f456d",
-    "progress": "9480f0b414cb7c1f7ed984e519669b9afd229b176c79e004775159854c28c15b",
+    "progress": "9246aaf6cfb56d7ceac11ae45b6eb2409056ae63eaffac0ead25f73466e12f8e",
     "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   },
   "investigation: subscription mode off, closing call": {
     "audits": "ab57469d0ad0f3c500963cc1b49d32c2fae8eaf5363045690236f08ff9060725",
-    "claude_code": "4d3809d9d00db34c5bee9a1492023662968a16b6c1aa183960394adb84c88680",
-    "completed": "9cf8797721f3d0e71900210ac3a62e44da6ddf9d6d2fc129ae1a07783613c7cb",
+    "claude_code": "7ce7ddee5ad080b182bcabcb6257905369c7a03029a49a9001b83f28722ad677",
+    "completed": "16fdc0b12c89faa5b9fb2ac8d00edb77440ab838e2011aa10070ef3496f81baa",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "out": "6f94d80a0b27462cacb2f0a5de23d994b88c03798ae8a5eef0587f347739278e",
-    "progress": "0b76240a1f93dfb2785838872aabe2a1e1162fa1635a5866e1ae2a475dbc1950",
+    "progress": "a8d2fb6388e1258e10bc7f71abae6bc5287d77a0b337fc06a7d157ae531400c6",
     "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   },
   "investigation: subscription mode on, no note due": {
     "audits": "7c1ba6ef5d1c7b8a4154897a731511e81b813a13ca84bf1207d8d569968ece97",
-    "claude_code": "ec6bcceed9702b70c9122514f092af1db6abdc2f8bcf1256d813469731ba1638",
-    "completed": "b54fffeb58745d6d797d3fdd2d4dbc02bfe0124a3fcbfaa950d32407714aa619",
+    "claude_code": "8da8a4af7084a66e1bc557113bd4f8acce95b5fa7c3f87dcfafd7ec5ed14b0f2",
+    "completed": "7eb0114330743c3fd18a183618d963a055937e0f5423ff70e3b8db5c320128ae",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "out": "9a47b0f72c78bc7685002935a7077d0a3be12cb362dcbdf8a92f44e026cdb32c",
-    "progress": "61f5a886b7523bacde3705487fda2c71c152be5a14a692a9b0b746c57acb6696",
+    "progress": "6e297bf25a8e5e99fbc13aa88fa155fbe3b66c08cfe5ac677bb168f9446d786d",
     "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   },
   "once more: api-key mode=false": {
@@ -57,43 +57,43 @@
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "events": "e8d8bec9d2e94fb6f49062811f6843980633abee83c70ccfc58a1218bbd1e852",
     "ran": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "rows": "abde49d097a509333325efe1eaa15b4455ec21b177b52afaece14a5f4e32b2d3",
+    "rows": "bb188238111bb2f2b06edff6e2b603c090b4b12d0f1d1cf5b35cad4a62e49586",
     "saved": "d05a6c6618d6d303277941488a4925561b67eafd8549482fe78a51921afd86b0",
-    "sent": "63dd3bf3ba63f5e9e0ec616dd90bb7dc9208f2a6740011f817786a505f75a5fa"
+    "sent": "a3413764663949c13aafa91233f883c78b72b5025de92e1344bbb61d4d0e1a05"
   },
   "once more: api-key mode=true": {
     "claude_code": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
     "events": "8c36224ef9bcd3383d3b6e6b351ee764a6cfdf76796e46d5074c941135a40724",
     "ran": "7f298c0e01ad55293271790548f36397f497b978281a1d48abd87a6bdaf9cecc",
-    "rows": "7edf663e8d8be216cb3f5169ec2cd589bbcde8d54a0373806dfb92bb6f8aa8f5",
+    "rows": "788b71336b1efafe25687942f62d3f01c4e11009068ee8a7443355bbd31b0e5f",
     "saved": "27b7684170e2f8f66b247439ceff1b2ac1d01ba3537055d3985aa0d0bb572cd2",
-    "sent": "0deab0d14cfe4a20643d217ceef50507d6e4d7879bec121f4c3e690b24336348"
+    "sent": "50f1962da059ef74b5029825a0d40230bbd3d0de676119b5708cf529db0ae313"
   },
   "once more: subscription off": {
-    "claude_code": "9d70f53f66156b80df1ed2ada2f3683e5b90d6219b61abff1e3ea1f73dcbdd7d",
+    "claude_code": "7b5bd15166b989ed0f0f2550acccd3caa7bba0f1953638469684a1a45bc20bfa",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-    "events": "cbf3049959927b3c30cca862446d730a541b5b2572521d1cf80c233f5a6cb3bf",
+    "events": "c8e33042c1d2ee5ddee22935d20630d15a7f66c20f287025a16628049b110956",
     "ran": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
-    "rows": "d0f409fe99303dee4c258c9a33523561e20ef8b32fddf3b53766b21e94669042",
+    "rows": "7ebab77ddcaf0397c97176f0387c9d5afe95fe243ed1521a1a66ec43a407b3b4",
     "saved": "5ab9da1e5d9ce3eb8a49c37837761239967e4271e4570ee65359b71fbf3074be",
     "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   },
   "once more: subscription off, cause mode notes": {
-    "claude_code": "94552932e37a4c0744126559f74c617b958d465f077cc1906bded547fe37f823",
+    "claude_code": "a74aec654f6f71b89cafbea1cce0729a802cc130248b4a03a325ac8d8617ab48",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-    "events": "54e7557817abbbbfb8e84c571d66f2bd983f5c35f54a169985d0cd745f5ce70b",
+    "events": "d39cda0f68f105086a9e6f6361e30f19b0538eb5b437d0163d94aa863a2ce6a3",
     "ran": "6920b3dd8a46cf5d6ec974b2a05813cf634e2a1063b8bf7850aca18ae1c98dd7",
-    "rows": "b702bcddef3d021ba087cc8d9e65676cbc6e891f175cf6ed10d874faee1651b6",
+    "rows": "e126d71bbf15215f5f2642abd4a383f712d54f8a0f6671657da7adfb5bdfc85b",
     "saved": "42d00286b6acc0409f7f886a1532f91735c65a766ee884749d8bf9fc451e4bf3",
     "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   },
   "once more: subscription on, nothing put off": {
-    "claude_code": "9d70f53f66156b80df1ed2ada2f3683e5b90d6219b61abff1e3ea1f73dcbdd7d",
+    "claude_code": "7b5bd15166b989ed0f0f2550acccd3caa7bba0f1953638469684a1a45bc20bfa",
     "conclusion": "74234e98afe7498fb5daf1f36ac2d78acc339464f950703b8c019892f982b90b",
-    "events": "a26d55431f98b587fcb8364463f43910f359538fce899ac5f194a839c932c56d",
+    "events": "898b5af62de7da00802d9c08121715c0ef30c9ae89234375e0f00252dbd402f3",
     "ran": "d30d4be7abded27285c57b1df7b466f7d81778c67cf6100c6cb401667ed86bf0",
-    "rows": "9efa0a546e8df2f1d463eaf792466dcb1f19726efd510976ce475fef1f757a75",
+    "rows": "f98fa5a9633338664f28b37d3ad590fe21ac7254be2acea29e038d045ceff2d4",
     "saved": "7481e2b2d2b387695269bdaec868ec1eff70271d5070082dbe34895508e67ce2",
     "sent": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
   }

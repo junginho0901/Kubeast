@@ -42,6 +42,12 @@ function screenRound(ms: number): number {
   return 31536000000
 }
 
+/** Whether text is a step screenInterval can give at some range, or the minimum `low` written as it gives it. */
+export function isScreenStep(text: string, low = ''): boolean {
+  const written = (ms: number) => secondsToHms(ms / 1000)
+  return SCREEN_STEPS.some(([, to]) => written(to) === text) || written(31536000000) === text || (low !== '' && written(screenMs(low)) === text)
+}
+
 function secondsToHms(seconds: number): string {
   const inYear = seconds % 31536000
   const inDay = inYear % 86400

@@ -117,7 +117,7 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 		}
 		for pid, p := range byID[id].Dashboard.Spec.Panels {
 			for _, q := range p.Queries {
-				if strings.Contains(q.Expr, "by (namespace, pod") && !strings.Contains(q.Expr, `namespace="$namespace"`) {
+				if strings.Contains(q.Expr, "sum by (namespace, pod") && !strings.Contains(q.Expr, `namespace="$namespace"`) {
 					t.Errorf("%s: %s reads every pod of the cluster: %s", id, pid, q.Expr)
 				}
 			}

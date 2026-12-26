@@ -422,6 +422,10 @@ func (s *Searcher) Levels(ctx context.Context, req LevelsRequest) (levels *Level
 			part = selector
 		}
 		lines, err = v.levelLines(ctx, store, part, scope, req.Start, req.End)
+		// the selector answered is all that was read: the scope and, of a query, the filters sent
+		if part != selector && part != "*" {
+			selector += " " + part
+		}
 	} else {
 		if part == "" {
 			selector = cfg.LogQL(Request{Namespace: req.Namespace, Namespaces: req.Namespaces, HiddenNamespace: req.HiddenNamespace}, value)

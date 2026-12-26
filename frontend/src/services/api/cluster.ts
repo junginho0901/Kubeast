@@ -58,7 +58,7 @@ export const clusterApi = {
   // Dashboard "Optimization" table. Omitted window = the server default
   // (features.optimization.windowHours).
   getClusterOptimization: async (namespace: string, windowHours?: number): Promise<OptimizationResponse> => {
-    const { data } = await client.get('/cluster/optimization', { params: { namespace, window: windowHours } })
+    const { data } = await client.get('/cluster/optimization', { params: { namespace, window: windowHours }, timeout: 30000 })
     return data
   },
 

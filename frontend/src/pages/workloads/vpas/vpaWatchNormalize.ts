@@ -27,8 +27,13 @@ export function normalizeWatchVPAObject(obj: any): VPAInfo {
   if (recommendationProvided?.status) provided = String(recommendationProvided.status)
   const recs = status?.recommendation?.containerRecommendations
   if (Array.isArray(recs) && recs.length > 0) {
-    cpuTarget = recs[0]?.target?.cpu ?? ''
-    memoryTarget = recs[0]?.target?.memory ?? ''
+    // as the server's row: one container's target bare, several each named
+    const targets = (resource: 'cpu' | 'memory') => recs
+      .filter((r: any) => r?.target?.[resource])
+      .map((r: any) => (recs.length > 1 ? `${r.containerName} ${r.target[resource]}` : String(r.target[resource])))
+      .join(', ')
+    cpuTarget = targets('cpu')
+    memoryTarget = targets('memory')
   }
 
   return {

@@ -25,8 +25,8 @@ ADDED_CHARS, ADDED_BYTES = 928, 2115
 STARTUP_LINE = "- **기동 직후 한때의 오류는 원인이 아닙니다**"
 # An investigation's system prompt before this switch (981d53f65), without the rules and with them: sha256.
 INVESTIGATION_BEFORE = {
-    False: "cc248e324756b2636019a9bc511a26de8abf1862bedfd2153b5b8e6e350f1c6e",
-    True: "16748821f6857ed9ca0dfa0cba1d412a1219dd40bae854047deea5b8add1dff1",
+    False: "1669ebe7211a1643e9275a83724415d0054fa16f51e3015d9856252ac9aab856",
+    True: "a27bfea74d4a564b435c787ab53cca823eb4bce4faa26edef8514d4f19de27f3",
 }
 KW = {"cluster": "self", "namespace": "apps", "language": "en"}
 

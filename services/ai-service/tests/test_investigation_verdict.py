@@ -59,29 +59,29 @@ OFF_PROMPTS = {
     "instruction evidence=True hypotheses=False": "b39ced01d9ba4f29128e3f651b1a1b9cd73f0134e3fdc140a53d38fdc0d5f804",
     "instruction evidence=False hypotheses=True": "6b61aa568fb5ffa8ab928c7aae52acf8ad5a64d54253f876a7d3d9349b32dcd5",
     "instruction evidence=True hypotheses=True": "6044cc452fea13ee724d5b2b39e3857a345ff53e7e21557e397734d01bbd7777",
-    "system rules=False call_paths=False": "cc248e324756b2636019a9bc511a26de8abf1862bedfd2153b5b8e6e350f1c6e",
-    "system rules=False call_paths=True": "7f587764f20c648cc4185deaf8d9f6de8822e7da88ad3aa5349daa0ceb0bd418",
-    "system rules=True call_paths=False": "16748821f6857ed9ca0dfa0cba1d412a1219dd40bae854047deea5b8add1dff1",
-    "system rules=True call_paths=True": "44a6109ff1a6d51335ae73b48dc6c9d727b677cf22a4fd05d9eebb33f3ffc9d9",
+    "system rules=False call_paths=False": "1669ebe7211a1643e9275a83724415d0054fa16f51e3015d9856252ac9aab856",
+    "system rules=False call_paths=True": "9d6ecfec93d06a35a0770975c8e47cdccb5723cb4eb8a720290c9a299c476ee2",
+    "system rules=True call_paths=False": "a27bfea74d4a564b435c787ab53cca823eb4bce4faa26edef8514d4f19de27f3",
+    "system rules=True call_paths=True": "e9b85992d69ea67626cdbc658d42f681b42336d867d3d41ec1c1d90b46db85fd",
 }
 OFF_RUNS = {
-    "none": ({}, {"sent": "42872c33c787149bdfc0b8bd19f111994231311ba2cce97194b521514d43841c",
+    "none": ({}, {"sent": "089d38ef812b3a56e09b63b7b01c3ebce31dabb1537ccae9b9efc26bf3b843be",
                   "kept": "059d054d0779adf0fd929a4c0e6c96c83b3535d6c8f70b129170f434cc8d89bf",
                   "progress": "913d612e2d6753dd5bcf4f2398b47eaea5663bd19fb1f07eb2a139a030e93bf4"}),
-    "rules": ({"rules": True}, {"sent": "4e0c354cdbb8918632d024f20729a7721dcdb56153d16af3632d0a5340e4f69f",
+    "rules": ({"rules": True}, {"sent": "9a9266ff2bd258adc4914608d6c6edadc961e13ee7d0eeb2ceb746032c0f4daf",
                                 "kept": "059d054d0779adf0fd929a4c0e6c96c83b3535d6c8f70b129170f434cc8d89bf",
                                 "progress": "913d612e2d6753dd5bcf4f2398b47eaea5663bd19fb1f07eb2a139a030e93bf4"}),
-    "evidence": ({"evidence_check": True}, {"sent": "3812bf17ffaa64e992fbc1d7c7eeb21b3c8b73867b1f0aed7f6f51165d4780fe",
+    "evidence": ({"evidence_check": True}, {"sent": "5a6bed027dce8747fb996da689449cc248c18b22e3e7735471050a36dd0c0d4e",
                                             "kept": "859a62fa5aefd8569cb0beaeaba5198316db6afd3b5d382f54fec0193e2f3024",
                                             "progress": "0f9780e3ec08804a50c93456c8962ed62480171c10b030146aa43541fd42e3b9"}),
-    "ledger": ({"ledger": True}, {"sent": "2926aac1c63395e07500d6803393e01bce0165e125fb6866c91b293fe991ff5f",
+    "ledger": ({"ledger": True}, {"sent": "f52b19b5d7ab5ff27d16dc83874f8336161b4485933d1f641629a64646db37cb",
                                   "kept": "2c582c7c980c5c5cfc875f5b5226d2a46f7fef9ddfe24bc9f868166dfa6d072e",
                                   "progress": "207ab81d904e828d77b1446bc3c90c466d3b9bcc02149a42a6f5513b63773dfc"}),
-    "both": ({"evidence_check": True, "ledger": True}, {"sent": "0b99cbd5c5bc97f3d1becdfda4c54a74d985b7a1ab14dc3b010b2227f6ecf099",
+    "both": ({"evidence_check": True, "ledger": True}, {"sent": "8d6e62ffa56ddcc58f1426723aa453d6905669563bc0e7bc7722636b6a358a5f",
                                                         "kept": "2d890c8eabf89863d6f87d61448ddcca4ee3ce596898bac8ee64ec84530c4bae",
                                                         "progress": "b768dd2b416a35431f86b503160bccf3bf2c66b2e3ab3fdd2af140d35dd764f8"}),
     "both rules ko": ({"evidence_check": True, "ledger": True, "rules": True, "language": "ko"},
-                      {"sent": "7fa17f734eadfc4b353d3a4dc7dd16a6bd6ea90ad24084c816230542f1474c7b",
+                      {"sent": "fa10d8172f58af4d303dafdd3f868d2825ac44087263874e8eaf296a31c37d0f",
                        "kept": "2d890c8eabf89863d6f87d61448ddcca4ee3ce596898bac8ee64ec84530c4bae",
                        "progress": "b768dd2b416a35431f86b503160bccf3bf2c66b2e3ab3fdd2af140d35dd764f8"}),
 }
@@ -1625,3 +1625,21 @@ def test_each_list_an_issue_check_missed_is_in_the_lists_whole():
         facts, log = facts_of(("issues", {"namespace": "apps"}, json.dumps({"total": 0, "issues": [], "not_read": odd})))
         got = [n["check"] for n in verdict.lists(log, facts, [])["not_looked_at"] if "check" in n]
         assert got and all(c.startswith("issues") for c in got) and not facts.normal, odd
+
+
+@pytest.mark.parametrize("labels, namespace, names, place", [
+    # a kube-state-metrics series about a ConfigMap: the object, not the collector's pod
+    ({"configmap": "web-conf", "pod": "kube-state-metrics-7d-abcde"}, "monitoring", ("web-conf",), "monitoring"),
+    # honor_labels off: the object's namespace and pod are the exported_ ones, the plain ones the target's
+    ({"namespace": "ingress", "exported_namespace": "shop", "pod": "controller-1"}, "ingress", (), "shop"),
+    ({"exported_namespace": "shop", "exported_service": "web", "service": "controller"}, "ingress", ("web",), "shop"),
+    ({"exported_namespace": "shop", "deployment": "web", "pod": "controller-1"}, "ingress", ("web",), "shop"),
+    # a scraped target's own app and service_name labels are not the object's either
+    ({"exported_namespace": "shop", "app": "ingress", "service_name": "ingress"}, "ingress", (), "shop"),
+    # moved with no namespace beside it: the Pod's namespace and the Node cannot be told
+    ({"exported_pod": "db-0", "pod": "exporter-1", "node": "n-1"}, "monitoring", ("db-0",), ""),
+    ({"node": "n-1", "exported_node": "n-2"}, "monitoring", ("n-2",), "monitoring"),
+])
+def test_the_alerts_object_is_read_from_its_labels_as_the_screen_reads_it(labels, namespace, names, place):
+    alert = verdict.alert_of(labels, namespace)
+    assert (alert.names, alert.namespace) == (names, place)

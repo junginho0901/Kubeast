@@ -414,6 +414,14 @@ func (h *Handler) LogFileStream(w http.ResponseWriter, r *http.Request) {
 			offset = from.offset
 		}
 		first, e = read(offset, logFileReadMax)
+		// lines longer than logFileBytesPerLine leave fewer than asked in that window: read from further back, until the
+		// lines are there (one more for the partial first one), the file starts or a read's cap is reached
+		for window := int64(lines) * logFileBytesPerLine; e == nil && !resumeAt && window > 0 && window < logFileReadMax &&
+			offset > 0 && !first.truncated && bytes.Count(first.Bytes(), []byte{'\n'}) <= lines; {
+			window = min(window*4, logFileReadMax)
+			offset = max(0, st.size-window)
+			first, e = read(offset, logFileReadMax)
+		}
 	}
 	if e != nil {
 		h.refuseLogFile(w, r, namespace, pod, after, e)

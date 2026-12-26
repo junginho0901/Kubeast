@@ -170,7 +170,8 @@ func (c serviceRuleClusters) Check(ctx context.Context, id cluster.ID, store, ex
 		return check, false, err
 	}
 	// a store that does not list its rules says nothing about the name, and a save does not wait on that
-	same, _ := c.h.svc.StoreHasAlertRule(ctx, check.StoreName, name)
+	same, serr := c.h.svc.StoreHasAlertRule(ctx, check.StoreName, name)
+	check.Warnings = sameNameWarnings(check.Warnings, serr)
 	return check, same, nil
 }
 
@@ -530,7 +531,13 @@ type ruleLine struct {
 // ruleWarnings are what a save says beside its success.
 func (h *Handler) ruleWarnings(ctx context.Context, clusterID, name string, check k8s.RuleCheck, sameInCluster bool) []string {
 	out := append([]string{}, check.Warnings...)
-	if at, seen, err := h.engineStore.InboxSeen(ctx, clusterID, name); err == nil && seen {
+	switch at, seen, err := h.engineStore.InboxSeen(ctx, clusterID, name); {
+	case err != nil:
+		slog.WarnContext(ctx, "alert rule save: the alert inbox could not be read for the same name", "cluster", clusterID, "err", err)
+		if !slices.Contains(out, sameNameUnchecked) {
+			out = append(out, sameNameUnchecked)
+		}
+	case seen:
 		out = append(out, "same_name_inbox:"+at.UTC().Format(time.RFC3339))
 	}
 	if sameInCluster {
@@ -844,7 +851,8 @@ func (h *Handler) saveRule(w http.ResponseWriter, r *http.Request, p auth.TokenP
 		if rule.Name != old.Name {
 			warnings = h.ruleWarnings(r.Context(), rule.ClusterID, rule.Name, found, same)
 		} else {
-			warnings = found.Warnings
+			// the name is the rule's own, so nothing about the same name is said
+			warnings = slices.DeleteFunc(found.Warnings, func(w string) bool { return w == sameNameUnchecked })
 		}
 	}
 	stored, err := h.engineStore.Update(r.Context(), rule)
@@ -1097,4 +1105,16 @@ func (h *Handler) AlertRuleCount(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	response.JSON(w, http.StatusOK, map[string]int{"alert_rules": n})
+}
+
+// sameNameUnchecked: a rule or an alert of the same name could not be looked for.
+const sameNameUnchecked = "same_name_unchecked"
+
+// sameNameWarnings is what a save says when it could not look for a rule of the same name. A store that serves no rules
+// list says nothing about names, and saves there do not warn.
+func sameNameWarnings(warnings []string, err error) []string {
+	if err != nil && !errors.Is(err, k8s.ErrPrometheusNotServed) {
+		warnings = append(warnings, sameNameUnchecked)
+	}
+	return warnings
 }

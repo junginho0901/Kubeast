@@ -29,7 +29,7 @@ def test_the_switch_is_off_otherwise(monkeypatch, value):
 # sha256 of the chat's system prompt with the switch on: the prompt of 81f6eda1e (04927b8a0fc8…) with what a finding's window
 # before says ("no earlier data") and the node check's name for what it reads in the tool's guide and signature lines (774798c9…),
 # and in the order rule what to read first when the answer has no_baseline (ANOMALY_NO_BASELINE)
-ANOMALY_RANK_PROMPT = "19b2d2b881c09748b7e9efe8a04bc822c133ed87820e61de5edc19c7d3dfe1f7"
+ANOMALY_RANK_PROMPT = "d9e6e9e551396f3c5aa9d27248482cdcd75004df24ae7b742cea7e1d42ac511f"
 SWITCHES = ("AI_TIMELINE_CHANGES", "ANOMALY_RANK_ENABLED", "CALL_GRAPH_ENABLED")
 
 

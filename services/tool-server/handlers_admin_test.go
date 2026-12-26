@@ -1,6 +1,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -283,6 +284,29 @@ func TestNodesLog_QueryListingAndFailures(t *testing.T) {
 	for _, args := range []map[string]interface{}{{"source": "../etc/passwd"}, {"source": "a b"}, {"pattern": "x\ny"}} {
 		if err := validateToolArgs(args); !errors.Is(err, errBadRequest) {
 			t.Errorf("%v should be refused: %v", args, err)
+		}
+	}
+}
+
+// A figure the kubelet did not give is left out of the row and ranks after every given one, a 0 included.
+func TestTopPodsUnreportedFigure(t *testing.T) {
+	var pods []interface{}
+	if err := json.Unmarshal([]byte(`[{"podRef":{"namespace":"a","name":"none"}},
+		{"podRef":{"namespace":"a","name":"zero"},"cpu":{"usageNanoCores":0},"memory":{"workingSetBytes":0},"ephemeral-storage":{"usedBytes":0}}]`), &pods); err != nil {
+		t.Fatal(err)
+	}
+	for _, rank := range []string{"cpu", "memory", "ephemeral_storage"} {
+		got := topPods(pods, rank, 5)
+		if got[0]["name"] != "zero" || got[1]["name"] != "none" {
+			t.Errorf("rank %s: %v", rank, got)
+		}
+		for _, k := range []string{"cpu_cores", "memory_working_set_mib", "ephemeral_storage_mib"} {
+			if _, ok := got[1][k]; ok {
+				t.Errorf("rank %s: unreported %s is %v", rank, k, got[1][k])
+			}
+			if got[0][k] != 0.0 {
+				t.Errorf("rank %s: reported 0 %s is %v", rank, k, got[0][k])
+			}
 		}
 	}
 }

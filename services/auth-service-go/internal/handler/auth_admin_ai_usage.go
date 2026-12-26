@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -79,14 +80,25 @@ func (h *AuthHandler) AdminAIUsage(w http.ResponseWriter, r *http.Request) {
 		"truncated": report.Truncated,
 		"totals":    report.Totals,
 	}
-	// The marks people gave to answers, by model: only when grouped by model and only when there are any, so the
-	// answer of an install nobody marked on is what it was. A failed read leaves them out; the usage stands.
+	// The marks people gave to answers, by model: only when grouped by model, so the answer of an install nobody
+	// marked on is what it was. A failed read says feedback_failed; the usage stands.
 	if group == "model" {
-		if marks, err := h.repo.AIFeedbackByModel(r.Context(), since, until, repository.AIUsageLimit); err == nil && len(marks) > 0 {
-			answer["feedback"] = marks
-		}
+		marks, err := h.repo.AIFeedbackByModel(r.Context(), since, until, repository.AIUsageLimit)
+		addAIFeedback(answer, marks, err)
 	}
 	response.JSON(w, http.StatusOK, answer)
+}
+
+// addAIFeedback puts the marks on the answer, or says they could not be read (the log has why).
+func addAIFeedback(answer map[string]interface{}, marks []repository.AIFeedbackRow, err error) {
+	if err != nil {
+		slog.Warn("ai usage: the marks on answers could not be read", "err", err)
+		answer["feedback_failed"] = true
+		return
+	}
+	if len(marks) > 0 {
+		answer["feedback"] = marks
+	}
 }
 
 // aiUsageReadAfter is the after of an AI Usage admin.audit.read row: the

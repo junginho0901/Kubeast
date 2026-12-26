@@ -41,7 +41,7 @@ export interface PageContextValue extends RouteContextMeta {
 // the place of numbers that could not be read (utils/aiContext/metricsNotRead).
 export const NOTICE_SOURCES: ReadonlySet<string> = new Set([
   'WatchProblemNotice', 'ForbiddenBanner', 'RefreshFailure', 'TableEmptyRow', 'DescribeFailure', 'DescribeStale', 'ListReadFailure',
-  'MetricsNotRead',
+  'MetricsNotRead', 'ModulesUnread',
 ])
 
 // The chat reads the last overlay as the window on top. A notice is no window, whenever it came, and neither is a part of the

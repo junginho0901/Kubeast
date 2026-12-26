@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 
 import ModuleOn from './ModuleOn'
 import { ClusterProvider } from '@/contexts/ClusterProvider'
+import { PageContextProvider } from '@/components/PageContextProvider'
 import type { ClusterFeatures } from '@/services/api'
 
 // What an address of a module that is not always on draws (App.tsx puts its routes behind ModuleOn), for each answer
@@ -24,9 +25,10 @@ function draw(answer: Answer, { name = 'dashboards', before, page }: { name?: st
     q.setState({ ...q.state, status: 'error', error: new Error('Request failed with status code 500'), errorUpdatedAt: Date.now(), errorUpdateCount: 1, fetchFailureCount: 1 })
   }
   const html = renderToStaticMarkup(createElement(MemoryRouter, { initialEntries: ['/dashboards?cluster=self'] },
-    createElement(QueryClientProvider, { client: qc },
-      createElement(ClusterProvider, null,
-        createElement(ModuleOn, { name, off: createElement('p', null, 'not found'), children: page ?? createElement('p', null, 'the page') })))))
+    createElement(PageContextProvider, null,
+      createElement(QueryClientProvider, { client: qc },
+        createElement(ClusterProvider, null,
+          createElement(ModuleOn, { name, off: createElement('p', null, 'not found'), children: page ?? createElement('p', null, 'the page') }))))))
   const found = [html.includes('<p>the page</p>') && 'page', html.includes('<p>not found</p>') && 'off', html.includes('data-testid="route-loading"') && 'waits',
     html.includes('data-testid="modules-unread"') && html.includes('Could not read which features are on: ') && 'unread']
     .filter(Boolean)

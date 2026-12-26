@@ -520,10 +520,12 @@ func nodeSummary(name string, summary map[string]interface{}) map[string]interfa
 }
 
 // topPods ranks the pods of a Summary API reply by memory working set, cpu
-// or ephemeral storage and keeps the first n.
+// or ephemeral storage and keeps the first n. A figure the reply leaves out is
+// left out of the row, and a pod without the ranked one comes last.
 func topPods(pods []interface{}, rank string, n int) []map[string]interface{} {
 	type ranked struct {
 		key float64
+		has bool
 		pod map[string]interface{}
 	}
 	list := make([]ranked, 0, len(pods))
@@ -534,28 +536,39 @@ func topPods(pods []interface{}, rank string, n int) []map[string]interface{} {
 		}
 		ref := mapAt(m, "podRef")
 		row := map[string]interface{}{"namespace": ref["namespace"], "name": ref["name"]}
-		cpu, _ := numAt(m, "cpu", "usageNanoCores")
-		memWS, _ := numAt(m, "memory", "workingSetBytes")
-		eph, _ := numAt(m, "ephemeral-storage", "usedBytes")
-		row["cpu_cores"] = round2(cpu / 1e9)
-		row["memory_working_set_mib"] = round2(memWS / mib)
-		row["ephemeral_storage_mib"] = round2(eph / mib)
+		cpu, hasCPU := numAt(m, "cpu", "usageNanoCores")
+		memWS, hasMem := numAt(m, "memory", "workingSetBytes")
+		eph, hasEph := numAt(m, "ephemeral-storage", "usedBytes")
+		if hasCPU {
+			row["cpu_cores"] = round2(cpu / 1e9)
+		}
+		if hasMem {
+			row["memory_working_set_mib"] = round2(memWS / mib)
+		}
+		if hasEph {
+			row["ephemeral_storage_mib"] = round2(eph / mib)
+		}
 		if cs, ok := m["containers"].([]interface{}); ok {
 			row["containers"] = len(cs)
 		}
 		if v, ok := numAt(m, "process_stats", "process_count"); ok {
 			row["processes"] = int64(v)
 		}
-		key := memWS
+		key, has := memWS, hasMem
 		switch rank {
 		case "cpu":
-			key = cpu
+			key, has = cpu, hasCPU
 		case "ephemeral_storage":
-			key = eph
+			key, has = eph, hasEph
 		}
-		list = append(list, ranked{key, row})
+		list = append(list, ranked{key, has, row})
 	}
-	sort.SliceStable(list, func(i, j int) bool { return list[i].key > list[j].key })
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].has != list[j].has {
+			return list[i].has
+		}
+		return list[i].key > list[j].key
+	})
 	if len(list) > n {
 		list = list[:n]
 	}
