@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { lazy, Suspense, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -16,6 +16,7 @@ import { client } from '@/services/api/client'
 import { useCluster } from '@/contexts/ClusterContext'
 import { usePermission } from '@/hooks/usePermission'
 import { useObsSources } from '@/hooks/useObsSources'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import '../../strings'
 import { chatText } from '../ruleDraft'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -26,13 +27,18 @@ import { filterRules, ruleFixYaml, rulesView, sortRules, unhealthy, type RuleRow
 
 const SHOWN = 200
 
-// The Alerts screen's Rules tab: the cluster's alerting rules, state and health as the store reports them. Mounted only
+const RulesEditTab = lazy(() => import('./RulesEditTab'))
+
+// The Alerts screen's Rules tab: the editing screen (RulesEditTab) with alerting.mode b, else the cluster's alerting rules, state and health as the store reports them. Mounted only
 // once the tab is pressed, it reads /prometheus/rules once (again on Refresh); it has no timer and writes nothing.
 // A grant limited to namespaces sees part of the cluster, so it reads nothing here, as the Alerts screen itself.
 export default function AlertRulesTab() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { currentCluster: cluster } = useCluster()
+  // the editing screen reads and tells the AI for itself
+  const features = useClusterFeatures()
+  const editing = features.data?.alerting?.mode === 'b'
   const { clusterNamespaces } = usePermission()
   const limited = !!clusterNamespaces?.length
   // the same two answers the menu already holds (no read of its own): the fix button needs the AI and a write grant
@@ -53,7 +59,7 @@ export default function AlertRulesTab() {
       const { data } = await client.get<RulesAnswerFull>('/cluster/prometheus/rules', { params: { cluster, type: 'alert' }, signal, listStatus: false })
       return data
     },
-    enabled: !!cluster && !limited,
+    enabled: !!cluster && !limited && !editing && !features.isPlaceholderData,
     staleTime: 60_000,
     gcTime: 120_000,
     retry: false,
@@ -61,8 +67,9 @@ export default function AlertRulesTab() {
   })
   const view = useMemo(() => (read.data ? rulesView(read.data) : null), [read.data])
   const rows = useMemo(() => (view?.kind === 'rules' ? filterRules(sortRules(view.rows), text) : []), [view, text])
-  const layer = alertRulesLayer({ cluster, limited, error: limited ? null : read.error, view })
+  const layer = editing ? null : alertRulesLayer({ cluster, limited, error: limited ? null : read.error, view })
   useAIContext(layer, [layer?.summary, JSON.stringify(layer?.data ?? null)])
+  if (editing) return <Suspense fallback={<LoadingSection size={24} label={t('dashboards.alertRules.reading')} />}><RulesEditTab /></Suspense>
 
   return (
     <div className="flex flex-col gap-3" data-testid="alert-rules">

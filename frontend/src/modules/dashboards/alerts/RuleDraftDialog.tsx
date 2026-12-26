@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { TFunction } from 'i18next'
@@ -9,10 +9,13 @@ import { Chip, ChipGroup } from '@/components/ui/Chip'
 import { Dialog } from '@/components/ui/Dialog'
 import { Field, Fieldset } from '@/components/ui/Field'
 import { TextField, Textarea } from '@/components/ui/TextField'
+import type { DraftHold } from './RuleDraftSave'
 import { BACKTEST_RANGES, runBacktest, type BacktestAnswer } from './backtest'
 import { backtestLines, rangeText } from './backtestText'
 import { OPS, SEVERITIES, chatText, inputOf, noDataBlock, problems, ruleYaml, durationText, FOR_MAX_SECONDS, type Problem, type RuleInput, type RuleSeed } from './ruleDraft'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
+
+const RuleDraftSave = lazy(() => import('./RuleDraftSave'))
 
 const FOR_CHOICES = [0, 60, 300, 600, 900, 1800] as const
 
@@ -20,8 +23,9 @@ const problemText = (t: TFunction, p: Problem): string => t(`dashboards.alerts.p
 
 // A drafted alert rule: the PrometheusRule written from a panel's query or a trace explorer service and a threshold, one try
 // of it on a past range (one read, only when the button is pressed), and the hand-off to the AI chat, where the chat's own
-// approval card is the one place the rule is applied. Nothing here writes to the cluster.
-export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; cluster: string; onClose: () => void }) {
+// approval card is the one place the AI applies it. With `save` (alerting.mode b) the window can also write the rule
+// itself (RuleDraftSave); without it nothing here writes to the cluster.
+export default function RuleDraft({ seed, cluster, onClose, save = false }: { seed: RuleSeed; cluster: string; onClose: () => void; save?: boolean }) {
   const { t } = useTranslation()
   const [told, tell] = useState<{ message: string; testId: string } | null>(null)
   const navigate = useNavigate()
@@ -34,7 +38,23 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
 
-  const set = (patch: Partial<RuleInput>) => { setForm((f) => ({ ...f, ...patch })); setCopied('') }
+  const [edited, setEdited] = useState(false)
+  // what the save part holds: a write on its way, or typed values not written
+  const [hold, setHold] = useState<DraftHold | null>(null)
+  const set = (patch: Partial<RuleInput>) => { setForm((f) => ({ ...f, ...patch })); setCopied(''); setEdited(true) }
+  // the cluster's saved defaults, over the draft's own while the person has not touched them
+  const prefill = useCallback((d: { namespace: string; labelKey: string; labelValue: string }) => setForm((f) => ({
+    ...f,
+    ...(d.namespace && f.namespace === inputOf(seed).namespace ? { namespace: d.namespace } : {}),
+    ...(d.labelKey && !f.selectorKey && !f.selectorValue ? { selectorKey: d.labelKey, selectorValue: d.labelValue } : {}),
+  })), [seed])
+  const writing = !!hold?.busy
+  const unsaved = !!hold && !hold.saved && (edited || hold.typed)
+  const close = async () => {
+    if (writing) return
+    if (unsaved && !(await hold.mayDiscard())) return
+    onClose()
+  }
   const list = useMemo(() => problems(form), [form])
   const yaml = useMemo(() => ruleYaml(form), [form])
   const ok = list.length === 0
@@ -82,14 +102,16 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
       size="lg"
       body="scroll"
       title={t('dashboards.alerts.title')}
-      onClose={onClose}
+      onClose={() => void close()}
+      busy={writing}
+      closeOnOverlayClick={!writing && !unsaved}
       testId="rule-draft"
       footerStart={copied === 'failed' ? <span role="alert" className="text-fg-critical">{t('dashboards.alerts.copyFailed')}</span> : undefined}
       footer={(
         <>
-          <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
+          <ActionButton size="small" className="hit-area-40" onClick={() => void close()} disabled={writing} data-testid={save ? 'rule-close' : undefined}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>
           <ActionButton size="small" className="hit-area-40" onClick={() => void copy()} disabled={!ok} data-testid="rule-copy">{t('dashboards.alerts.copy')}</ActionButton>
-          <ActionButton size="small" variant="brandSolid" onClick={toChat} disabled={!ok} data-testid="rule-to-chat">{t('dashboards.alerts.toChat')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" onClick={toChat} disabled={!ok || writing} data-testid="rule-to-chat">{t('dashboards.alerts.toChat')}</ActionButton>
         </>
       )}
     >
@@ -180,6 +202,7 @@ export default function RuleDraft({ seed, cluster, onClose }: { seed: RuleSeed; 
             <pre className="max-h-64 overflow-auto p-2 font-mono text-xs text-fg-neutral" data-testid="rule-yaml">{ok ? yaml : t('dashboards.alerts.yamlWaiting')}</pre>
           </Box>
         </div>
+        {save && <Suspense fallback={null}><RuleDraftSave form={form} ok={ok} cluster={cluster} onHold={setHold} onDefaults={prefill} /></Suspense>}
       </div>
     </Dialog>
   )

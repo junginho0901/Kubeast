@@ -11,6 +11,12 @@ const source = (file: string): string => readFileSync(join(__dirname, file), 'ut
 const page = source('DashboardViewPage.tsx')
 
 describe('the view page and the panel menu', () => {
+  it('the alert rule draft gets its save part with alerting.mode b alone, on every draft window the page draws', () => {
+    const windows = page.match(/<RuleDraftDialog [^\n]*\/>/g) ?? []
+    expect(windows.length).toBeGreaterThan(0)
+    for (const line of windows) expect(line).toContain("save={clusterFeatures?.alerting?.mode === 'b'}")
+  })
+
   it('Time settings: the menu item opens the window, and the panel is drawn with the viewer\'s own time laid over it', () => {
     expect(page).toMatch(/timeSettings: \(\) => setTimeOf\(name\)/)
     expect(page).toMatch(/withPanelTime\(withQuick\(/)
