@@ -1983,7 +1983,7 @@
         "layout_item_removed": "the place of a removed panel was removed",
         "shared": "the same query as an earlier panel is read once",
         "threshold_removed": "removed a threshold nothing grounds ({{before}})",
-        "threshold_unsure": "AI-set value: not certain you gave this number for the threshold ({{before}})"
+        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})"
       },
       "signals": {
         "requests": "Requests",

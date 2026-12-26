@@ -3,7 +3,7 @@
 A number is grounded when the person said it (in another unit too: 80% and 0.8), when the same panel of the base or the
 template already had it, when the kind of value gives it (1 of a count, 100% of a limit), or when an alert rule over the
 same metrics compares with it. A number with no such ground whose digits the person did write, in words that do not say
-for sure it is this number, is kept and said to be the AI's; one whose digits they never wrote is taken out.
+for sure it is this number, is kept and said to be a value to check; one whose digits they never wrote is taken out.
 """
 from __future__ import annotations
 
@@ -43,6 +43,9 @@ _CORES = ("core", "cores", "cpu", "cpus", "코어")
 # attached to a number with no space, what is still a plain number
 _COUNTED = ("x", "req", "reqs", "requests", "rps", "qps", "rpm", "iops", "ops", "reqps")
 # every run of digits, in a name or a word too, and the powers a number may have been written without
+# what a number is a part of when it ends right before it: a name (web-, ip-10-0-), a date (2026-, 2026-12-); "80-90%" is two numbers
+_IN_A_NAME = re.compile(r"(?:[A-Za-z][\w.\-]*|\d-\d+|\d{4})-$")
+_NAME_BEFORE = 40
 _DIGITS = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?")
 _SCALES = (1.0, 0.01, 100.0) + tuple(base ** power for base in (1000.0, 1024.0) for power in range(1, 5))
 _DATA = re.compile(r"(?P<p>[kmgtp]i?)?(?P<base>bytes?|bits?|b)(?P<ps>ps)?", re.I)
@@ -123,7 +126,7 @@ def said_numbers(texts: Iterable[str]) -> List[Tuple[str, float, Tuple[float, ..
     for text in texts:
         text = text or ""
         for m in _NUMBER.finditer(text):
-            if re.search(r"[A-Za-z0-9]-$", text[:m.start()]):
+            if text[m.start() - 1:m.start()] == "-" and _IN_A_NAME.search(text[max(0, m.start() - _NAME_BEFORE):m.start()]):
                 continue
             n = float(m.group("n").replace(",", ""))
             for power in m.group("mag").replace(" ", ""):
@@ -133,9 +136,9 @@ def said_numbers(texts: Iterable[str]) -> List[Tuple[str, float, Tuple[float, ..
             if found:
                 out.extend((kind, n, tuple(n * size for size in sizes)) for kind, sizes in found)
             elif (m.group("gap") or unit.lower() in _COUNTED if unit
-                  else not re.match(r"[A-Za-z0-9_]", text[m.end():])):  # "5xx" and "3am" are no number
+                  else not re.match(r"[A-Za-z0-9_]", text[m.end():m.end() + 1])):  # "5xx" and "3am" are no number
                 out.append(("plain", n, ()))
-    return out
+    return list(dict.fromkeys(out))
 
 
 def _unit(unit: str) -> Tuple[Optional[str], Tuple[float, ...]]:
@@ -161,8 +164,8 @@ def _was_said(t: float, unit: str, mode: str, said) -> bool:
         if mode == "percentage":  # a share of min to max, whatever the unit
             if (kind == "percent" or (kind == "plain" and not bases)) and _same(t, n):
                 return True
-        elif kind == "plain" and bases:  # "500m" of a CPU is 0.5, and nothing else
-            if any(_same(t * (size if dimension is None else 1.0), bases[0]) for size in sizes):
+        elif kind == "plain" and bases:  # "500m" of a CPU is 0.5, and nothing else: no share and no time
+            if dimension is None and any(_same(t * size, bases[0]) for size in sizes):
                 return True
         elif kind == "plain":  # a bare number is in the panel's unit, or of the size its name says
             if (_same(t, n) or (dimension is None and any(_same(t * size, n) for size in sizes))
@@ -176,11 +179,19 @@ def _was_said(t: float, unit: str, mode: str, said) -> bool:
     return False
 
 
-def _may_be_said(t: float, texts: Sequence[str], said) -> bool:
-    """Whether the number can be made of digits the person wrote, however they wrote them."""
-    written = [float(d.replace(",", "")) for text in texts for d in _DIGITS.findall(text or "")]
-    written += [value for _kind, n, bases in said for value in (n, *bases)]
-    return any(_same(t, value * scale) for value in written for scale in _SCALES)
+def _near(value: float) -> str:
+    return f"{value:.9g}"
+
+
+def _written(texts: Sequence[str], said) -> frozenset:
+    """Every number the digits the person wrote stand for, however they wrote them."""
+    return frozenset(_near(float(d.replace(",", ""))) for text in texts for d in _DIGITS.findall(text or "")) | frozenset(
+        _near(value) for _kind, n, bases in said for value in (n, *bases))
+
+
+def _may_be_said(t: float, written: frozenset) -> bool:
+    """Whether the number can be made of digits the person wrote."""
+    return any(_near(abs(t) / scale) in written for scale in _SCALES)
 
 
 def _thresholds(panel: Dict[str, Any]) -> List[Tuple[tuple, Dict[str, Any], str]]:
@@ -272,6 +283,7 @@ def ground(doc: Any, *, changed: Optional[Iterable[str]] = None, said: Iterable[
     wanted = None if changed is None else set(changed)
     texts = list(said)
     numbers = said_numbers(texts)
+    written = _written(texts, numbers)
     ops: List[Dict[str, Any]] = []
     notes: List[Dict[str, Any]] = []
     for pid, panel in plans.panels_of(doc).items():
@@ -289,7 +301,7 @@ def ground(doc: Any, *, changed: Optional[Iterable[str]] = None, said: Iterable[
                 if (not _number(t) or _was_said(t, unit, mode, numbers) or _had(t, unit, mode, (before or {}).get(pid))
                         or _by_kind(t, unit, mode, panel) or _ruled(t, unit, mode, panel, rules)):
                     kept.append(step)
-                elif _may_be_said(t, texts, numbers):
+                elif _may_be_said(t, written):
                     kept.append(step)
                     unsure.append(t)
                 else:

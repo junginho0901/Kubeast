@@ -36,7 +36,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
-- AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as set by the AI.
+- AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as a value to check.
 
 ### Fixed
 

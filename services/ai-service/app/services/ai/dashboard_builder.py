@@ -1428,7 +1428,7 @@ class _Completion:
         ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before)
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
                                               before=self.before, rules=self.rules)
-        return ops + more, notes + said
+        return ops + more, said + notes  # a threshold's note first: the plan shows MAX_NOTES_SHOWN of them
 
 
 async def _alert_rules(client, cluster: str, deadline: float) -> List[str]:

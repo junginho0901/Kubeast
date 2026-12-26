@@ -105,3 +105,67 @@ def test_a_part_of_the_signals_asked_takes_no_reason_the_board_denies():
     out = dashboard_signals.checklist(doc, {"kind": "service", "whole": False}, stores={"metrics": "ok"}, names=[],
                                       left_out=[{"what": "error rate", "why": "no such metric", "signal": "errors"}])
     assert out["asked"] == [{"what": "error rate", "signal": "errors"}]
+
+
+@pytest.mark.parametrize("unit, value, words", [
+    ("percentunit", 0.01, "last 10m error rate per service"), ("percentunit", 0.05, "50m 전부터 이상해요"),
+    ("s", 0.1, "cpu request 100m 인 서비스들"),
+])
+def test_milli_grounds_nothing_on_a_share_or_a_time(unit, value, words):
+    assert _judged(unit, value, words) == "marked"
+
+
+@pytest.mark.parametrize("unit, value, words, how", [
+    ("short", 90, "노랑은 80-90% 구간", "said"), ("short", -5, "영하 10도 말고 -5 아래면", "marked"), ("short", -10, "영하 10도면 파랗게", "marked"),
+    ("short", 10, "ip-10-0-1 노드를 봐 줘", "marked"),
+])
+def test_ranges_negatives_and_names(unit, value, words, how):
+    assert _judged(unit, value, words) == how
+
+
+def test_a_threshold_note_comes_before_the_notes_of_each_query():
+    panels = {f"p{i}": _panel("stat", f"P{i}", "sum(rate(m%d_total[$__rate_interval]))" % i) for i in range(45)}
+    for p in panels.values():
+        p["fieldDefaults"] = {"unit": "percentunit", "thresholds": {"mode": "absolute",
+                                                                    "steps": [{"color": "state-ok"}, {"value": 0.05, "color": "state-crit"}]}}
+    _ops, notes = dashboard_builder._Completion(_doc(panels), None, ["last 5m error rate"])()
+    assert {n["code"] for n in notes[:len(panels)]} == {"threshold_unsure"}
+
+
+class _Seen:
+    """A pattern or the re module, noting how long each string it is given is."""
+
+    def __init__(self, real, lengths):
+        self.real, self.lengths = real, lengths
+
+    def __getattr__(self, name):
+        found = getattr(self.real, name)
+        if name not in ("search", "match", "findall"):
+            return found
+
+        def call(*args, **kwargs):
+            self.lengths.append((name, len(args[-1])))
+            return found(*args, **kwargs)
+        return call
+
+
+def _work(monkeypatch, repeats):
+    """(the longest slice searched for one number, strings read for their digits, comparisons) of one grounding."""
+    text = "GET /api/v2 200 1532 ip-10-0-1 0.003s\n" * repeats
+    sliced, digits, compared = [], [], []
+    with monkeypatch.context() as patched:
+        patched.setattr(dashboard_grounds, "re", _Seen(dashboard_grounds.re, sliced))
+        if hasattr(dashboard_grounds, "_IN_A_NAME"):
+            patched.setattr(dashboard_grounds, "_IN_A_NAME", _Seen(dashboard_grounds._IN_A_NAME, sliced))
+        patched.setattr(dashboard_grounds, "_DIGITS", _Seen(dashboard_grounds._DIGITS, digits))
+        same = dashboard_grounds._same
+        patched.setattr(dashboard_grounds, "_same", lambda a, b: compared.append(1) or same(a, b))
+        dashboard_grounds.ground(_threshold_doc("short", 41, 42, 43), said=[text])
+    return max((n for name, n in sliced if name in ("search", "match") and n != len(text)), default=0), len(digits), len(compared)
+
+
+def test_a_long_paste_costs_what_its_numbers_cost_not_its_length(monkeypatch):
+    short, long = _work(monkeypatch, 20), _work(monkeypatch, 2000)
+    assert long[0] <= 40  # what is looked at before or after one number
+    assert long[1] == 1  # the text is read for its digits once, not once per threshold
+    assert long[2] == short[2]  # the same numbers again are compared no more often
