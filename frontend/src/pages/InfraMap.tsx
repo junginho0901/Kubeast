@@ -20,7 +20,7 @@ import { failureText } from '@/utils/failureText'
 import { formatTime } from '@/utils/time'
 import InfraMapCanvas from './infra-map/InfraMapCanvas'
 import { layoutInfraMap } from './infra-map/layout'
-import type { LayerRead, MapOverLimit } from './infra-map/model'
+import { unreadLayers, type LayerRead, type MapOverLimit } from './infra-map/model'
 import { pagePalette } from './infra-map/palette'
 import { probe3d, type Probe } from './infra-map/probe'
 import SidePanel from './infra-map/SidePanel'
@@ -86,11 +86,12 @@ export default function InfraMap() {
   const summary = model
     ? t('infraMap.summary', { defaultValue: '{{nodes}} nodes, {{pods}} pods, {{errors}} errors, {{warnings}} warnings', nodes: model.nodes.length, pods: model.pods.length, errors, warnings })
     : ''
+  const unread = reads ? unreadLayers(reads).join(', ') : ''
   useAIContext(
     model
-      ? { source: 'base' as const, summary: `infra map · ${namespace || 'all namespaces'} · ${summary}`, data: { selected: selectedId || null, errors, warnings } }
+      ? { source: 'base' as const, summary: `infra map · ${namespace || 'all namespaces'} · ${unread ? `not read, so not counted: ${unread} · ` : ''}${summary}`, data: { selected: selectedId || null, errors, warnings, ...(unread ? { not_read: unread } : {}) } }
       : null,
-    [summary, namespace, selectedId],
+    [summary, unread, namespace, selectedId],
   )
 
   const notRead = (layer: string, read: LayerRead<unknown>) =>

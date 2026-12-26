@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { node, podMap, reads, svc } from './fixtures.test-util'
 import cases from './podMap.cases.json'
 import type { PodMap } from '@/services/api/types'
-import { buildInfraMap, mapOverLimits, namespaceSeries, worstState } from './model'
+import { buildInfraMap, mapOverLimits, namespaceSeries, unreadLayers, worstState } from './model'
 
 const ing = (name: string, backends: string[], namespace = 'shop', fallback?: string) => ({
   name,
@@ -175,5 +175,12 @@ describe('Services and their pods', () => {
       ['key', [], 'podsNotRead'],
       ['front', ['front-1'], null],
     ])
+  })
+})
+
+describe('unreadLayers', () => {
+  it('names the layers that were refused or failed, so their counts are not taken as none', () => {
+    expect(unreadLayers(reads())).toEqual([])
+    expect(unreadLayers(reads({ nodes: { failed: 'forbidden' }, routes: { failed: 'error' } }))).toEqual(['Nodes', 'HTTPRoutes'])
   })
 })

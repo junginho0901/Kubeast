@@ -242,6 +242,13 @@ export function buildInfraMap(reads: InfraMapReads): InfraMapModel {
   return { pods, nodes, services, entries }
 }
 
+const LAYER_NAMES = { nodes: 'Nodes', services: 'Services', ingresses: 'Ingresses', routes: 'HTTPRoutes' } as const
+
+/** The layers refused or failed: what the map counts leaves them out, so it is not read as none. */
+export function unreadLayers(reads: InfraMapReads): string[] {
+  return (Object.keys(LAYER_NAMES) as (keyof typeof LAYER_NAMES)[]).filter((layer) => 'failed' in reads[layer]).map((layer) => LAYER_NAMES[layer])
+}
+
 export interface MapOverLimit {
   what: 'pods' | 'nodes' | 'services' | 'entries'
   count: number
