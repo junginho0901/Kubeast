@@ -7,7 +7,9 @@ saves in the editor.
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional, Sequence
+
+from app.services.ai.language import detect_response_language
 
 TOOL_NAME = "dashboards_create"
 PERMISSION = f"ai.tool.{TOOL_NAME}"
@@ -26,6 +28,30 @@ SYSTEM = """You help a person start one new dashboard of this cluster on the new
 # Reads that answer a question themselves (the firing alerts, the rules, a GPU or issue summary): on this screen the
 # answer is a dashboard, so a model offered them lists the alerts in words instead of drawing them.
 ANSWER_TOOLS = frozenset({"alerts_list", "alerts_inbox", "prometheus_rules", "gpu", "issues", "optimization", "anomaly_rank", "cost"})
+
+
+# The reads of metric, label and tag names; and the lookups that read none of the cluster's data (who may, what exists),
+# which with the dashboards reads do not count as a tool the answer called.
+NAME_READS = frozenset({"prometheus_metrics", "prometheus_labels", "loki_labels", "traces_tags"})
+LOOKUPS = frozenset({"clusters_list", "can_i", "k8s_explain", "k8s_get_available_api_resources",
+                     "k8s_get_cluster_configuration"})
+READ_NAMES_TEXT = ("A request you say no to stays a no: call no tool for it. Otherwise the answer on this screen is a draft "
+                   f"of a dashboard: read the metric, label or tag names, then call {TOOL_NAME}. Only when nothing has a "
+                   "metric, log or trace to show it, make no draft and say what is missing; never put another metric in its "
+                   "place.")
+
+
+def ask_once_more(called: List[str], steps_left: int, question: str, history: Sequence[Any]) -> Optional[str]:
+    """What to tell the model once about an ended answer, or None. `called`: the tools the answer called; `steps_left`: the
+    model calls it may still make (names, the draft and the answer take three); `history`: the messages the turn reads."""
+    data = [name for name in called if name not in LOOKUPS
+            and (name == TOOL_NAME or not name.startswith("dashboards_"))]
+    if not data or steps_left < 3 or (NAME_READS | {TOOL_NAME}).intersection(data):
+        return None
+    # A follow-up after a draft: a new card would take the waiting one's place.
+    if any(getattr(m, "role", None) == "assistant" and TOOL_NAME in str(getattr(m, "content", "")) for m in history):
+        return None
+    return f"{READ_NAMES_TEXT} Write the answer in {detect_response_language(question)}, the language of the question."
 
 
 def tool_filter(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

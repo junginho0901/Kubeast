@@ -136,6 +136,7 @@ def test_a_passing_request_runs_the_chat_turn_with_the_drafts_prompt_tools_and_t
     assert got["system_prompt_override"] == draft.SYSTEM
     assert got["tool_filter"] is draft.tool_filter
     assert got["title_prefix"] == "[Dashboard] "
+    assert got["ask_if"] is draft.ask_once_more
     assert got["audit_actor"] == {"user_id": "u1"}
 
 
