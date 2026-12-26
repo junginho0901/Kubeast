@@ -39,6 +39,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The sign-in page says when it could not check whether single sign-on is available, with a Retry, instead of showing no button.
+- A Logs, Traces or Profiles screen opened by a person without the right to read it says the permission is missing, not that the cluster has no store.
+- Setup: pressing Continue again after the connection check timed out checks the registered cluster again; a changed input the server cannot take says it was not saved.
+- A failed "Load more" of the chat history and a failed member read on Roles say so with a Retry; the line that the features could not be read is told to the floating chat too.
+- Advanced Search's summary for the chat names failed and cut kinds before the expression, so a long expression no longer pushes them out.
+- A change in a cluster's Stores window makes the next screen read the cluster's features again.
+- AI Usage says when the marks on answers could not be read.
+- The AI's dashboard card marks a query variable of another store or function as not checked.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.
