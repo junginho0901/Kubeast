@@ -9,6 +9,8 @@ Kubeast는 콘솔 자체의 상태를 Prometheus 텍스트 포맷으로 내보�
 - 게이트웨이가 이 경로를 프록시하지 않으므로 클러스터 안의 스크레이퍼만 접근할 수 있습니다. `networkPolicy.enabled`를 켰다면 `metrics.networkPolicy.from`으로 접근을 허용하세요.
 - `METRICS_ENABLED=false`(차트 `metrics.enabled`)이면 404를 돌려줍니다.
 
+수집기 하나가 실패해도 Go 서비스(위에서 ai-service를 뺀 전부)는 읽은 지표로 200을 답합니다. 실패는 `promhttp_metric_handler_errors_total{cause="gathering"}`에 세고 스크레이프마다 로그 한 줄을 남깁니다. 스크레이프는 성공하므로 `up`은 1입니다. 알림은 이 카운터에 겁니다.
+
 ## 메트릭
 
 | 이름 | 종류 | 라벨 | 뜻 |
