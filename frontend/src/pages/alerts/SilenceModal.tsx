@@ -32,9 +32,11 @@ function toMatcher(r: Row): SilenceMatcher {
   return { name: r.name.trim(), value: r.value, isRegex: r.op === '=~' || r.op === '!~', isEqual: r.op === '=' || r.op === '=~' }
 }
 
-export default function SilenceModal({ initial, maxHours, onClose }: {
+export default function SilenceModal({ initial, maxHours, exporterPod, onClose }: {
   initial: Record<string, string>
   maxHours: number
+  // the alert's `pod` when it is the exporter's own
+  exporterPod?: string
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -127,6 +129,9 @@ export default function SilenceModal({ initial, maxHours, onClose }: {
             <LinkButton size="xs" onClick={() => setRows((all) => [...all, { name: '', op: '=', value: '' }])} className="inline-flex items-center gap-1 min-h-6">
               <Plus className="w-3.5 h-3.5" /> {tr('alertInbox.silence.add', 'Add a condition')}
             </LinkButton>
+            {exporterPod && matchers.some((m) => m.name === 'pod' && m.value === exporterPod) && (
+              <p className="text-xs text-fg-warning-contrast" data-testid="silence-exporter-pod">{tr('alertInbox.silence.exporterPod', "`pod` is the exporter's own: when that Pod is replaced, this silence no longer matches.")}</p>
+            )}
             <p className="text-xs text-fg-neutral-subtle">{tr('alertInbox.silence.clusterNote', 'The condition for this cluster is added when it is made.')}</p>
           </div>
         </section>

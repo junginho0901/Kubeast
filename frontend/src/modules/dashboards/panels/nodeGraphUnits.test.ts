@@ -78,8 +78,8 @@ describe('boxes as services or namespaces', () => {
     const g = layoutOf(answer(edges), { errorsOnly: false, unit: 'namespace' })
     expect(g.nodes.map((n) => n.id).sort()).toEqual(['ns:pay', 'ns:shop'])
     expect(g.edges).toHaveLength(1)
-    expect(g.edges[0]).toMatchObject({ from: 'ns:shop', to: 'ns:pay', requests: 40, errors: 1 })
-    expect(g.edges[0].ratio).toBeCloseTo(1 / 40)
+    // one of the two calls' failures were not read, so the line's are not known; the one read keeps it failing
+    expect(g.edges[0]).toMatchObject({ from: 'ns:shop', to: 'ns:pay', requests: 40, errors: null, ratio: null, failing: true })
   })
 
   it('keeps an unknown failure count unknown, and the workload unit as the route gave it', () => {

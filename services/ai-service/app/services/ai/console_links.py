@@ -453,7 +453,7 @@ def _panel_link(item: Any, expr: str, cluster: str) -> Optional[dict]:
         return None
     title = " / ".join(t for t in (_text(item.get("dashboard_title"))[:100], _text(item.get("panel_title"))[:100]) if t)
     return {"store": PANEL_STORE, "query": expr, "cluster": cluster, "title": title,
-            "path": f"/dashboards/{dashboard.lower()}?{urlencode({'viewPanel': panel})}"}
+            "path": f"/dashboards/{dashboard.lower()}?{urlencode({'viewPanel': panel, 'cluster': cluster})}"}
 
 
 async def panel_links(service: Any, expr: str, cluster: str, now: Optional[float] = None) -> list[dict]:
