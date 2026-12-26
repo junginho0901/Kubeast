@@ -29,6 +29,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
 import { Stat } from '@/components/ui/Stat'
+import { routeHasProblem } from './routeProblem'
 
 export default function GRPCRoutes() {
   const queryClient = useQueryClient()
@@ -188,7 +189,7 @@ export default function GRPCRoutes() {
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'hostnames', 'parent_refs_count', 'rule_count', 'backend_refs_count', 'accepted', 'resolved_refs', 'status'],
-          filterProblematic: (r) => (r as unknown as GRPCRouteInfo).resolved_refs === false,
+          filterProblematic: (r) => routeHasProblem(r as unknown as GRPCRouteInfo),
           linkBuilder: (r) => {
             const gr = r as unknown as GRPCRouteInfo
             return buildResourceLink('GRPCRoute', gr.namespace, gr.name)

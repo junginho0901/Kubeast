@@ -29,6 +29,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
 import { Stat } from '@/components/ui/Stat'
+import { routeHasProblem } from './routeProblem'
 
 export default function HTTPRoutes() {
   const queryClient = useQueryClient()
@@ -191,7 +192,7 @@ export default function HTTPRoutes() {
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'hostnames', 'parent_refs_count', 'rule_count', 'backend_refs_count', 'accepted', 'resolved_refs', 'status'],
-          filterProblematic: (r) => (r as unknown as HTTPRouteInfo).resolved_refs === false,
+          filterProblematic: (r) => routeHasProblem(r as unknown as HTTPRouteInfo),
           linkBuilder: (r) => {
             const ht = r as unknown as HTTPRouteInfo
             return buildResourceLink('HTTPRoute', ht.namespace, ht.name)
