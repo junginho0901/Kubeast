@@ -6640,6 +6640,7 @@
       "firing": "Firing {{count}}",
       "pending": "Pending {{count}}",
       "quiet": "Quiet",
+      "noSeries": "The last check returned no series. A condition that is not met does that, and so does a wrong metric name.",
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "deleteTitle": "Delete the rule",
@@ -6728,7 +6729,8 @@
       "sameNameCluster": "The cluster's Prometheus already has a rule with this name. You may get it twice.",
       "engineAccess": "Could not ask whether the engine may read the metrics store. Check the rule for an error after its first run.",
       "seriesEvents": "Some of these events are updated only about every half hour. Use a window of 40 minutes or more and a threshold of 1 or 2.",
-      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low."
+      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low.",
+      "noSeries": "The expression returns no series now. A condition that is not met does that, and so does a metric name that does not exist."
     },
     "noData": {
       "ok": "Treat as fine",

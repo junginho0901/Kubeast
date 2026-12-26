@@ -45,6 +45,27 @@ afterEach(async () => {
 
 const settle = async () => { for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) }) }
 
+async function show() {
+  const container = (document as unknown as { container: () => FakeNode }).container()
+  root = createRoot(container as unknown as Element)
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  await act(async () => { root!.render(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client }, createElement(RulesTab, { cluster: 'self', onHistory: () => undefined })))) })
+  await settle()
+  return container
+}
+
+const metricRule = { id: 'm', cluster_id: 'self', kind: 'metric', name: 'n', enabled: true, health: 'ok', firing: 0, pending: 0, severity: '', version: 1, interval_s: 60, for_s: 0, expr: 'x > 1', store_name: '', labels: {}, annotations: {} }
+
+describe('a rule that read no series', () => {
+  it('is not shown as a quiet one, and says why that may be', async () => {
+    calls.status.mockResolvedValue({ last_pass_at: null, rules: 1, missed_total: 0, stale: false, default_contact: true, watchdog: true })
+    calls.listRules.mockResolvedValue({ total: 1, items: [{ ...metricRule, health: 'nodata' }] })
+    const row = byTestId(await show(), 'engine-rule-m')!.textContent
+    expect(row).toContain(en.alertEngine.rules.noSeries)
+    expect(row).not.toContain(en.alertEngine.rules.quiet)
+  })
+})
+
 describe('turning on a rule', () => {
   it('says which permissions an event rule needs when the server refuses for want of one', async () => {
     calls.status.mockResolvedValue({ last_pass_at: null, rules: 1, missed_total: 0, stale: false, default_contact: true, watchdog: true })

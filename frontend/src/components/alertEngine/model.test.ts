@@ -65,6 +65,10 @@ describe('the engine rule form', () => {
     expect(fieldsOf({ ...emptyForm(), annotations: text }).annotations).toEqual(annotations)
   })
 
+  it('has words for a preview that reads no series', () => {
+    expect(warningOf('no_series')).toEqual({ key: 'alertEngine.warning.noSeries', values: {} })
+  })
+
   it('has words for the warnings of an event rule and of an unasked store', () => {
     expect(warningOf('series_events')).toEqual({ key: 'alertEngine.warning.seriesEvents', values: {} })
     expect(warningOf('events_incomplete')).toEqual({ key: 'alertEngine.warning.eventsIncomplete', values: {} })

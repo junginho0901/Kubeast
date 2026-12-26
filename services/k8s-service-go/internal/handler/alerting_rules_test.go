@@ -147,6 +147,8 @@ type engineClusters struct {
 	eventsErr   error
 	// running and most count the checks under way at once
 	running, most int
+	// empty answers a check with no series
+	empty bool
 }
 
 func (c *engineClusters) Known(context.Context, cluster.ID) error { return nil }
@@ -188,6 +190,9 @@ func (c *engineClusters) Check(ctx context.Context, id cluster.ID, _, _, _ strin
 		}
 	}
 	time.Sleep(wait)
+	if c.empty {
+		return k8s.RuleCheck{}, false, c.err
+	}
 	return k8s.RuleCheck{Series: 1}, false, c.err
 }
 
@@ -575,6 +580,20 @@ func TestAlertEnginePreviewsAnEventRule(t *testing.T) {
 	}
 	if got.Series != 2 || got.Events != 2 || !slices.Contains(got.Warnings, "series_events") || !slices.Contains(got.Warnings, "events_incomplete") {
 		t.Errorf("%+v", got)
+	}
+}
+
+// The preview of a metric rule says when its expression gives nothing now; a save does not.
+func TestAlertEnginePreviewSaysAMetricRuleReadsNoSeries(t *testing.T) {
+	rig := newEngineRig()
+	writer := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineWriter}}
+	rig.clusters.empty = true
+	w := rig.do(writer, "POST", "/api/v1/alertengine/rules/preview", `{"cluster_id":"a","name":"r","expr":"up == 0"}`)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"no_series"`) {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if w := rig.do(writer, "POST", "/api/v1/alertengine/rules", `{"cluster_ids":["a"],"name":"r","expr":"up == 0"}`); strings.Contains(w.Body.String(), "no_series") {
+		t.Fatalf("a save: %s", w.Body.String())
 	}
 }
 
