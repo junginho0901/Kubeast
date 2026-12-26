@@ -117,7 +117,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - An alert that fires again after it resolved no longer shows the earlier investigation as its own: it is named as of an earlier firing, and "Investigate now" starts one for this firing.
 - A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
 - An incident says how many of its alerts came after its investigation started.
-- GPU Dashboard and the AI's GPU read say when DRA devices are held from a pool that no ResourceSlice publishes (its driver may be gone), or that the ResourceSlices were not read.
+- GPU Dashboard and the AI's GPU read say when DRA devices are held from a pool that no ResourceSlice publishes (the driver or its node may be gone, or the kubelet just restarted), or that the ResourceSlices were not read.
 
 ### Security
 
