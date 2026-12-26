@@ -248,7 +248,7 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 		}
 	}
 	if timeSlicingConfig == nil && gfd.shared() {
-		timeSlicingConfig = map[string]interface{}{"node_label": "nvidia.com/gpu.replicas", "replicas": gfd.replicas}
+		timeSlicingConfig = map[string]interface{}{"node_label": gfd.label, "replicas": gfd.replicas}
 	}
 	var timeSlicingEnabled interface{} = timeSlicingConfig != nil
 	switch {
@@ -597,6 +597,8 @@ type gfdSharing struct {
 	replicas int
 	// NVIDIA GPU nodes in all, and those whose labels say how many replicas
 	nodes, counted int
+	// the label that gave replicas
+	label string
 }
 
 // saysNoneShared: every NVIDIA GPU node's labels give a replica count, and none time-slices.
@@ -604,6 +606,19 @@ func (g gfdSharing) saysNoneShared() bool { return g.nodes > 0 && g.counted == g
 
 func (g *gfdSharing) add(labels map[string]string) {
 	g.nodes++
+	// MIG's mixed strategy shares per profile: nvidia.com/mig-1g.5gb.replicas, with its own sharing strategy
+	for key, value := range labels {
+		base, found := strings.CutSuffix(key, ".replicas")
+		if !found || !strings.HasPrefix(base, "nvidia.com/mig-") {
+			continue
+		}
+		if strategy, ok := labels[base+".sharing-strategy"]; ok && strategy != "time-slicing" {
+			continue
+		}
+		if n, err := strconv.Atoi(strings.TrimSpace(value)); err == nil && n > 1 && n > g.replicas {
+			g.seen, g.replicas, g.label = true, n, key
+		}
+	}
 	_, product := labels["nvidia.com/gpu.product"]
 	raw, hasReplicas := labels["nvidia.com/gpu.replicas"]
 	if !product && !hasReplicas {
@@ -617,7 +632,7 @@ func (g *gfdSharing) add(labels map[string]string) {
 		return
 	}
 	if n, err := strconv.Atoi(strings.TrimSpace(raw)); err == nil && n > g.replicas {
-		g.replicas = n
+		g.replicas, g.label = n, "nvidia.com/gpu.replicas"
 	}
 }
 

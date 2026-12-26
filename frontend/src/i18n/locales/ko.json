@@ -215,6 +215,8 @@
       "saved": "{{when}}에 서명했습니다."
     },
     "message": {
+      "networkPolicyCRDsPodsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod와 CRD는 읽지 못했습니다)",
+      "networkPolicyCRDsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod {{pods}}개). CRD를 읽지 못해 다른 플러그인의 정책 종류는 알 수 없습니다",
       "networkPolicyOtherPodsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod는 읽지 못했습니다). {{kinds}} 정책은 읽지 않습니다",
       "networkPolicyOther": "Kubernetes NetworkPolicy가 없습니다(Pod {{pods}}개). {{kinds}} 정책은 읽지 않습니다",
       "networkPolicyPodsUnread": "NetworkPolicy가 없습니다(Pod는 읽지 못했습니다)",
@@ -2263,6 +2265,7 @@
     "source": "각 Node의 Network Flow Monitor 에이전트가 최근 {{w}} 동안 잰 값입니다(모니터 {{monitor}}). 양쪽 끝에서 잰 연결은 한 줄만 보입니다. 연결을 연 쪽에서 잰 값입니다."
   },
   "networkPath": {
+    "unevaluatedUnread": "이 종류의 정책은 읽지 못했습니다: {{kinds}}.",
     "featuresError": "켜진 기능을 읽지 못했습니다: {{reason}}",
     "intro": "Ingress, Gateway, 라우트, Service에서 Pod까지 객체를 따라가고 NetworkPolicy를 확인합니다. 객체만 읽으며 패킷은 보내지 않습니다.",
     "kind": "시작점",
@@ -2321,6 +2324,9 @@
       "netpol_not_isolated": "이 Pod를 격리하는 정책이 없습니다: 모든 보내는 쪽이 허용됩니다.",
       "netpol_isolated_some": "{{policies}} 정책이 격리합니다: 본 Pod {{checked}}개 중 {{isolated}}개(준비된 Pod {{total}}개). 보내는 쪽(From)을 적으면 판정합니다.",
       "netpol_other_policies": "{{kinds}} 객체가 있는데 판정하지 않으므로 정할 수 없습니다.",
+      "netpol_other_policies_unread": "{{kinds}} 정책을 읽지 못해 정할 수 없습니다.",
+      "netpol_denied_other_policies": "NetworkPolicy는 {{from}}의 접근을 막지만, {{kinds}} 정책은 판정하지 않으며 그 정책이 허용할 수 있습니다.",
+      "netpol_pods_unchecked": "백엔드 Pod 가운데 일부만 봤으므로 모두 닿는다고 할 수 없습니다.",
       "netpol_isolated_name_sender": "격리 정책: {{policies}}. 보내는 쪽(From)을 적으면 판정합니다.",
       "netpol_denied": "NetworkPolicy가 {{from}}의 이 Service 접근을 막습니다.",
       "netpol_denied_some": "NetworkPolicy가 {{from}}의 일부 포트나 Pod 접근을 막습니다.",
@@ -4892,7 +4898,7 @@
       "timeSlicingDisabled": "Time-Slicing 미사용"
     },
     "realtime": {
-      "noSeries": "Prometheus에 DCGM 시계열이 없어(dcgm-exporter를 수집하지 않음) GPU 사용량을 읽지 못했습니다.",
+      "noSeries": "Prometheus에 DCGM 시계열이 없어 GPU 사용량을 읽지 못했습니다. dcgm-exporter를 수집하는지 확인하세요.",
       "title": "실시간 GPU 메트릭",
       "avgUtil": "평균 GPU 사용률",
       "avgUtilOf": "GPU {{total}}개 중 사용률을 보고하는 {{n}}개의 평균입니다.",

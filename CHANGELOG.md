@@ -40,7 +40,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - What the server could not read is no longer shown as absent, off or passed. GPU: time-slicing and device plugins that could not be read say so, a ConfigMap without a `timeSlicing` section no longer reads as time-slicing, MIG instances no longer overwrite each other, and Prometheus without DCGM series no longer shows "Live · 0 GPUs".
-- Network Path looks at every ready backend pod's policies, not the first one's, and does not say every sender is allowed beside Cilium or Calico policy objects.
+- Network Path: without a sender it judges the policies of every ready backend pod of a Service with a selector (20 of one without), not the first one's; with one it does not say reachable after looking at only some pods; and beside Cilium or Calico policies, present or unreadable, it says neither that every sender is allowed nor that a NetworkPolicy's refusal is final.
 - Cluster Hygiene: unread pods are not "0 pods", clusters with Cilium or Calico policy kinds are told those are not read, unread past sign-offs are not "Not signed off yet", the CSV lists what was not read and that it was cut, kube-proxy started with `--proxy-mode=ipvs` is found, and Rocky, AlmaLinux and Oracle Linux 8 nodes are in the cgroup v1 check.
 - A ConfigMap's data count includes `binaryData`, a VPA of several containers shows each one's target, and the Dashboard's top pods card says it is ranked by CPU.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.

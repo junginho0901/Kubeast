@@ -270,7 +270,7 @@ export function gpuRealtimeAverages(metrics: Pick<GPUMetricsData, 'gpu_count' | 
 export const gpuPercentText = (value: number | null): string => (value === null ? '-' : `${Math.round(value)}%`)
 
 // The GPUs of a list that report a utilization series, which an average of them leaves the others out of.
-export const gpusReportingUtil = (gpus: GPUDeviceMetric[]): number => gpus.filter((g) => g.gpu_util !== null).length
+export const gpusReportingUtil = (gpus: GPUDeviceMetric[]): number => new Set(gpus.filter((g) => g.gpu_util !== null).map((g) => g.uuid)).size
 
 const meanOf = (values: Array<number | null>): number | null => {
   const read = values.filter((v): v is number => v !== null)

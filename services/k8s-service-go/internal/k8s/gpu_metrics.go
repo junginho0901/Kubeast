@@ -131,11 +131,18 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 	gpus := make([]map[string]interface{}, 0, len(gpuMap))
 	var totalUtil, totalMemUsed, totalMemFree float64
 	utilCount, memCount := 0, 0
-	physical := map[string]bool{}
+	physical, split := map[string]bool{}, map[string]bool{}
+	for _, g := range gpuMap {
+		if g.Instance != "" {
+			split[g.UUID] = true
+		}
+	}
 
 	for _, key := range sortedKeys(gpuMap) {
 		g := gpuMap[key]
 		physical[g.UUID] = true
+		// dcgm-exporter -d g+i writes the whole GPU beside its instances: its memory is theirs again, so not added
+		whole := g.Instance == "" && split[g.UUID]
 		var memTotal, memPercent interface{}
 		if g.MemoryUsedMB != nil && g.MemoryFreeMB != nil {
 			total := *g.MemoryUsedMB + *g.MemoryFreeMB
@@ -143,9 +150,11 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 			if total > 0 {
 				memPercent = (*g.MemoryUsedMB / total) * 100
 			}
-			totalMemUsed += *g.MemoryUsedMB
-			totalMemFree += *g.MemoryFreeMB
-			memCount++
+			if !whole {
+				totalMemUsed += *g.MemoryUsedMB
+				totalMemFree += *g.MemoryFreeMB
+				memCount++
+			}
 		}
 		if g.GPUUtil != nil {
 			totalUtil += *g.GPUUtil

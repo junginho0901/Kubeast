@@ -501,7 +501,8 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 			}
 		}
 		for _, pf := range sum.findings {
-			if excluded[pf.finding.Namespace] {
+			// kube-proxy's mode is the cluster's, not kube-system's: excluding the namespace keeps it, as the ConfigMap check does
+			if excluded[pf.finding.Namespace] && pf.finding.Check != "upgrade.kube-proxy.ipvs" {
 				continue
 			}
 			b.addPods(pf.finding, mergeExemptions(pf.own, parseExemption(nsAnnotations[pf.finding.Namespace])), pf.pods)
@@ -529,7 +530,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 				b.add(f, ex)
 			}
 			if !in.Failed["networkpolicies"] && !withPolicy[n.Name] {
-				f := networkPolicyFinding(podsPerNS[n.Name], in.Failed["pods"], others)
+				f := networkPolicyFinding(podsPerNS[n.Name], in.Failed["pods"], others, in.Failed["customresourcedefinitions"])
 				f.Name = n.Name
 				b.add(f, ex)
 			}
@@ -640,10 +641,15 @@ func otherPolicyKinds(crds []unstructured.Unstructured) string {
 
 // networkPolicyFinding is a namespace without a Kubernetes NetworkPolicy. It says neither a pod count that was not read
 // nor "no policy" where the cluster has policy kinds nobody read.
-func networkPolicyFinding(pods int, podsUnread bool, others string) HygieneFinding {
+func networkPolicyFinding(pods int, podsUnread bool, others string, crdsUnread bool) HygieneFinding {
 	f := HygieneFinding{Check: "ns.network-policy", Kind: "Namespace"}
 	n := strconv.Itoa(pods)
 	switch {
+	case crdsUnread && !podsUnread:
+		f.Message = "no Kubernetes NetworkPolicy (" + n + " pods); CRDs were not read, so other plugins' policy kinds are unknown"
+		f.MessageKey, f.MessageArgs = "networkPolicyCRDsUnread", msgArgs("pods", n)
+	case crdsUnread:
+		f.Message, f.MessageKey = "no Kubernetes NetworkPolicy (pods and CRDs not read)", "networkPolicyCRDsPodsUnread"
 	case others == "" && !podsUnread:
 		f.Message, f.MessageKey, f.MessageArgs = "no NetworkPolicy ("+n+" pods)", "networkPolicy", msgArgs("pods", n)
 	case others == "":

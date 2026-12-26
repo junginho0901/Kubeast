@@ -215,6 +215,8 @@
       "saved": "Signed off at {{when}}."
     },
     "message": {
+      "networkPolicyCRDsPodsUnread": "no Kubernetes NetworkPolicy (pods and CRDs not read)",
+      "networkPolicyCRDsUnread": "no Kubernetes NetworkPolicy ({{pods}} pods); CRDs were not read, so other plugins' policy kinds are unknown",
       "networkPolicyOtherPodsUnread": "no Kubernetes NetworkPolicy (pods not read); policies of {{kinds}} are not read",
       "networkPolicyOther": "no Kubernetes NetworkPolicy ({{pods}} pods); policies of {{kinds}} are not read",
       "networkPolicyPodsUnread": "no NetworkPolicy (pods not read)",
@@ -2313,6 +2315,7 @@
     "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once. The value is from the end that opened it."
   },
   "networkPath": {
+    "unevaluatedUnread": "Policies of these kinds could not be read: {{kinds}}.",
     "featuresError": "Could not read which features are on: {{reason}}",
     "intro": "Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.",
     "kind": "Start from",
@@ -2371,6 +2374,9 @@
       "netpol_not_isolated": "No policy isolates these pods: every sender is allowed.",
       "netpol_isolated_some": "Isolated by {{policies}}: {{isolated}} of the {{checked}} pods looked at ({{total}} ready). Name the sender (From) to decide.",
       "netpol_other_policies": "{{kinds}} objects are there and are not evaluated, so this cannot be decided.",
+      "netpol_other_policies_unread": "Policies of {{kinds}} could not be read, so this cannot be decided.",
+      "netpol_denied_other_policies": "NetworkPolicy denies {{from}}, but {{kinds}} policies are not evaluated and may allow it.",
+      "netpol_pods_unchecked": "Only some of the backend pods were looked at, so this cannot say every one is reached.",
       "netpol_isolated_name_sender": "Isolated by {{policies}}. Name the sender (From) to decide.",
       "netpol_denied": "NetworkPolicy denies {{from}} to reach this Service.",
       "netpol_denied_some": "NetworkPolicy denies {{from}} on some ports or pods.",
@@ -5426,7 +5432,7 @@
       "title": "Pod status"
     },
     "realtime": {
-      "noSeries": "Prometheus has no DCGM series (no dcgm-exporter is scraped), so GPU use is not read.",
+      "noSeries": "Prometheus has no DCGM series, so GPU use is not read. Check that dcgm-exporter is scraped.",
       "avgMemUtil": "Avg memory utilization",
       "avgUtil": "Avg GPU utilization",
       "avgUtilOf": "The {{n}} of {{total}} GPUs that report utilization",

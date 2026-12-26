@@ -495,8 +495,6 @@ func upgradeFindings(in HygieneInput, target int, excluded map[string]bool, nsAn
 	}
 }
 
-// podUpgradeFindings are the per-pod upgrade checks (run in the pod loop so
-// pods of one owner group into one finding and the pod's exemptions apply).
 // runsIPVSByFlag: a kube-proxy pod of kube-system started with --proxy-mode=ipvs. With --config the flag is ignored,
 // and the ConfigMap check reads the file's mode.
 func runsIPVSByFlag(p corev1.Pod) bool {
@@ -520,6 +518,8 @@ func runsIPVSByFlag(p corev1.Pod) bool {
 	return false
 }
 
+// podUpgradeFindings are the per-pod upgrade checks (run in the pod loop so
+// pods of one owner group into one finding and the pod's exemptions apply).
 func podUpgradeFindings(p corev1.Pod, target int) []HygieneFinding {
 	if target == 0 {
 		return nil

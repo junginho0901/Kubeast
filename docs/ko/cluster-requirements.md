@@ -540,7 +540,7 @@ Kubeast는 사용자 신원으로 `pods/exec`를 호출해 `ls`와 `tail`만 실
 "폐기 예정 API를 아직 부른다" 항목은 API 서버의 `/metrics`(`apiserver_requested_deprecated_apis`)를 읽습니다.
 여기에는 비리소스 URL 권한(`nonResourceURLs: ["/metrics"]`, `get`)이 필요하므로 cluster-admin(Kubeast Admin)으로 점검할 때만 값이 채워집니다. 권한이 없으면 그 항목만 수집 실패로 표시됩니다.
 
-kube-proxy 설정 점검은 `kube-system`의 ConfigMap `kube-proxy`와 `kube-proxy-config`를 읽습니다.
+kube-proxy 설정 점검은 `kube-system`의 ConfigMap `kube-proxy`와 `kube-proxy-config`, 그리고 그곳 `kube-proxy` Pod의 `--proxy-mode` 플래그를 읽습니다. kube-proxy에 둘 다 없으면(k3s는 자기 프로세스 안에서 돌림) 지적이 없어도 ipvs를 쓰지 않는다는 뜻이 아닙니다.
 
 ### 넓힌 Issues 점검과 신뢰성 점검(둘 다 기본 끔)
 

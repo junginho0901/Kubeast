@@ -14,6 +14,9 @@ import { Divider } from '@/components/ui/Divider'
 // Hosts per page of the panel (two columns): it sits above the table, so a fixed count rather than a fit
 const NODES_METRICS_HOSTS_PER_PAGE = 4
 
+// physical GPUs: MIG instances share their GPU's uuid
+const gpuCount = (gpus: GPUDeviceMetric[]) => new Set(gpus.map((g) => g.uuid)).size
+
 interface Props {
   gpusByHost: Map<string, GPUDeviceMetric[]>
   // the metrics read's error when the cluster's Prometheus is set but did not answer
@@ -55,12 +58,12 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
               <Divider tone="subtle" className="mb-3" />
               <div className="flex items-center justify-between text-sm text-fg-neutral mb-3">
                 <span className="font-medium break-all">{hostname}</span>
-                <span className="text-xs text-fg-neutral-muted shrink-0 ml-2">{gpus.length} GPU{gpus.length !== 1 ? 's' : ''}</span>
+                <span className="text-xs text-fg-neutral-muted shrink-0 ml-2">{gpuCount(gpus)} GPU{gpuCount(gpus) !== 1 ? 's' : ''}</span>
               </div>
               <div className="space-y-2">
                 {gpus.map((gpu) => (
-                  <div key={gpu.uuid} className="flex items-center gap-3" data-testid="gpu-nodes-gpu" data-uuid={gpu.uuid}>
-                    <span className="text-xs text-fg-neutral-muted w-16 shrink-0">GPU {gpu.gpu}</span>
+                  <div key={`${gpu.uuid}/${gpu.mig_instance_id ?? ''}`} className="flex items-center gap-3" data-testid="gpu-nodes-gpu" data-uuid={gpu.uuid}>
+                    <span className="text-xs text-fg-neutral-muted w-16 shrink-0 break-words">{gpu.mig_instance_id ? `GPU ${gpu.gpu} · MIG ${gpu.mig_profile || ''} #${gpu.mig_instance_id}` : `GPU ${gpu.gpu}`}</span>
                     <div className="flex-1 min-w-0 space-y-1">
                       <div className="flex items-center gap-2">
                         <span className="text-xs text-fg-neutral-subtle w-12 shrink-0 whitespace-nowrap">{tr('gpuDashboardPage.realtime.core', 'Core')}</span>

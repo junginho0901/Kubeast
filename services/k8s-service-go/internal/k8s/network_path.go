@@ -595,6 +595,10 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		}
 		switch chk.Result {
 		case npeval.Allowed:
+			if chk.Truncated {
+				hop.Code, hop.Params = "netpol_pods_unchecked", nil
+				return hop
+			}
 			if len(chk.Unevaluated) > 0 {
 				return otherPolicies(hop, chk.Unevaluated)
 			}
@@ -608,6 +612,11 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 			hop.Status, hop.Code = mixedVerdict(chk.Checks)
 		default:
 			hop.Code = "netpol_unknown"
+		}
+		// plugin policies add what is allowed: beside them a NetworkPolicy's refusal is not the last word
+		if hop.Status == PathBlocked && len(chk.Unevaluated) > 0 {
+			kinds, _ := otherKinds(chk.Unevaluated)
+			hop.Status, hop.Code, hop.Params["kinds"] = PathUnknown, "netpol_denied_other_policies", kinds
 		}
 		return hop
 	}
@@ -625,6 +634,8 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 	}
 	names := strings.Join(uniqueSorted(iso.policies), ", ")
 	switch {
+	case iso.isolated == 0 && iso.checked < len(pods):
+		hop.Code, hop.Params = "netpol_pods_unchecked", nil
 	case iso.isolated == 0 && iso.checked == len(pods):
 		if other := r.np.unevaluated(ctx, ns); len(other) > 0 {
 			return otherPolicies(hop, other)
@@ -640,15 +651,31 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 	return hop
 }
 
-// otherPolicies: policy kinds of plugins are there, which are not evaluated, so "allowed" cannot be said.
+// otherPolicies: policy kinds of plugins are there, or could not be read, and are not evaluated: "allowed" cannot be said.
 func otherPolicies(hop PathHop, other []NetpolUnevaluated) PathHop {
-	var kinds []string
-	for _, u := range other {
-		kinds = append(kinds, u.Kind)
-	}
+	kinds, there := otherKinds(other)
 	hop.Status, hop.Code = PathUnknown, "netpol_other_policies"
-	hop.Params = map[string]string{"kinds": strings.Join(uniqueSorted(kinds), ", ")}
+	if !there {
+		hop.Code = "netpol_other_policies_unread"
+	}
+	hop.Params = map[string]string{"kinds": kinds}
 	return hop
+}
+
+// otherKinds names the kinds with objects (there), or else the ones that could not be read (Count -1).
+func otherKinds(other []NetpolUnevaluated) (kinds string, there bool) {
+	var found, unread []string
+	for _, u := range other {
+		if u.Count < 0 {
+			unread = append(unread, u.Kind)
+		} else {
+			found = append(found, u.Kind)
+		}
+	}
+	if len(found) == 0 {
+		return strings.Join(uniqueSorted(unread), ", "), false
+	}
+	return strings.Join(uniqueSorted(found), ", "), true
 }
 
 type podIsolation struct {

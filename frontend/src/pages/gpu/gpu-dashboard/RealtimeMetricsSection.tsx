@@ -75,7 +75,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
         <span className="text-xs text-fg-neutral-subtle" data-testid="gpu-realtime-detected">
           {/* no DCGM series is no exporter scraped, not "0 GPUs" */}
           {metrics.gpu_count === 0
-            ? tr('gpuDashboardPage.realtime.noSeries', 'Prometheus has no DCGM series (no dcgm-exporter is scraped), so GPU use is not read.')
+            ? tr('gpuDashboardPage.realtime.noSeries', 'Prometheus has no DCGM series, so GPU use is not read. Check that dcgm-exporter is scraped.')
             : tr(metrics.gpu_count === 1 ? 'gpuDashboardPage.realtime.detectedOne' : 'gpuDashboardPage.realtime.detected', metrics.gpu_count === 1 ? '{{n}} GPU detected' : '{{n}} GPUs detected', { n: metrics.gpu_count })}
         </span>
       </div>

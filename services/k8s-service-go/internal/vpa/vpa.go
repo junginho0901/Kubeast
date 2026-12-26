@@ -123,9 +123,8 @@ func Info(u *unstructured.Unstructured) map[string]interface{} {
 		}
 		recommendations = append(recommendations, rec)
 	}
-	cpu, memory := "", ""
 	// one container's target bare; several, each named, as none of them stands for the pod
-	cpu, memory = targets(recommendations, "cpu"), targets(recommendations, "memory")
+	cpu, memory := targets(recommendations, "cpu"), targets(recommendations, "memory")
 	updatePolicy := object(spec, "updatePolicy")
 
 	return map[string]interface{}{

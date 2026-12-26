@@ -50,7 +50,8 @@ func TestHygiene_KubeProxyIPVSByFlag(t *testing.T) {
 	}{"flag": {[]string{"--proxy-mode=ipvs"}, 1}, "two words": {[]string{"--proxy-mode", "ipvs"}, 1},
 		"config file wins": {[]string{"--config=/x", "--proxy-mode=ipvs"}, 0}, "iptables": {[]string{"--proxy-mode=iptables"}, 0}} {
 		n := 0
-		for _, f := range EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0", Pods: []corev1.Pod{pod(c.args...)}}, HygieneOptions{}).Findings {
+		for _, f := range EvaluateHygiene(HygieneInput{ServerVersion: "v1.36.0", Pods: []corev1.Pod{pod(c.args...)}},
+			HygieneOptions{ExcludeNamespaces: []string{"kube-system", "kube-public", "kube-node-lease"}}).Findings {
 			if f.Check == "upgrade.kube-proxy.ipvs" {
 				n++
 			}
@@ -69,5 +70,13 @@ func TestHygiene_CgroupV1OfEL8Rebuilds(t *testing.T) {
 		if cgroupV1OSImage.MatchString(image) != want {
 			t.Errorf("%s: %v, want %v", image, !want, want)
 		}
+	}
+}
+
+// With CRDs unread, the check does not know what other policy kinds there are and says so.
+func TestHygiene_UnreadCRDsAreSaid(t *testing.T) {
+	f := nsFinding(t, HygieneInput{Failed: map[string]bool{"customresourcedefinitions": true}})
+	if f.MessageKey != "networkPolicyCRDsUnread" || !strings.Contains(f.Message, "Kubernetes NetworkPolicy") {
+		t.Errorf("%+v", f)
 	}
 }

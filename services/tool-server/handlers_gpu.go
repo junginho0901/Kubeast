@@ -208,6 +208,9 @@ func gpuDashboardNumbers(result, d map[string]interface{}) {
 
 	if gpuInt(d, "total_gpu_capacity") == 0 && len(pods) == 0 {
 		result["hint"] = "No GPU resources detected in this cluster: no node advertises a GPU (NVIDIA, AMD or Intel device plugin) and no pod asks for one."
+		if len(gpuRows(d["dra_pods"])) > 0 {
+			result["hint"] = "No node advertises a GPU and no pod asks for one as a resource. Pods hold devices through DRA, which these counts leave out (dra_pods)."
+		}
 	}
 }
 
@@ -257,7 +260,12 @@ func gpuUtilization(metrics map[string]interface{}, read bool) map[string]interf
 // gpuUnreadNote says what the averages leave out, as the screens' cards do: a GPU missing a series is not counted, not
 // counted as zero. Empty when every GPU reports.
 func gpuUnreadNote(rows []map[string]interface{}) string {
-	noUtil, noMemory := 0, 0
+	noUtil, noMemory, noun := 0, 0, "GPUs"
+	for _, g := range rows {
+		if g["mig_instance_id"] != nil {
+			noun = "GPUs or MIG instances"
+		}
+	}
 	for _, g := range rows {
 		if g["gpu_util"] == nil {
 			noUtil++
@@ -272,14 +280,14 @@ func gpuUnreadNote(rows []map[string]interface{}) string {
 	case noUtil == len(rows):
 		notes = append(notes, "No GPU reports a utilization series, so it is not counted, not zero.")
 	default:
-		notes = append(notes, fmt.Sprintf("%d of the %d GPUs report no utilization series: avg_gpu_util is the average of the others, and their gpu_util is null, not zero.", noUtil, len(rows)))
+		notes = append(notes, fmt.Sprintf("%d of the %d %s report no utilization series: avg_gpu_util is the average of the others, and their gpu_util is null, not zero.", noUtil, len(rows), noun))
 	}
 	switch {
 	case noMemory == 0:
 	case noMemory == len(rows):
 		notes = append(notes, "No GPU reports both memory series, so memory is not counted, not zero.")
 	default:
-		notes = append(notes, fmt.Sprintf("%d of the %d GPUs do not report both memory series: the memory numbers are of the others.", noMemory, len(rows)))
+		notes = append(notes, fmt.Sprintf("%d of the %d %s do not report both memory series: the memory numbers are of the others.", noMemory, len(rows), noun))
 	}
 	return strings.Join(notes, " ")
 }
@@ -429,6 +437,9 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 			return "", err
 		}
 		gpuDashboardNumbers(result, dashboard)
+		if on, has := dashboard["time_slicing_enabled"]; has && on == nil {
+			notRead["time_slicing"] = "a time-slicing ConfigMap could not be read and no node label says"
+		}
 	}
 
 	metrics := map[string]interface{}{}

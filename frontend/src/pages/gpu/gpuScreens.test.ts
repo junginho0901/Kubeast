@@ -102,6 +102,13 @@ describe('a GPU that reports only some of its series', () => {
     html(createElement(RealtimeMetricsSection, { metricsAvailable: true, metrics: SERIES, gpusByHost: new Map([['n1', [g]]]), gpuPodKeys: new Set<string>(), tr }))
   const nodesCard = (gpus: GPUDeviceMetric[]) => html(createElement(GPUNodesRealtimeMetrics, { gpusByHost: new Map([['n1', gpus]]) }))
 
+  it('counts a GPU split by MIG once and names each instance', () => {
+    const instance = (id: string) => ({ ...gpu('GPU-a', null, 50), mig_instance_id: id, mig_profile: '1g.5gb' })
+    const m = nodesCard([instance('7'), instance('8'), instance('9')]).replace(/<!-- -->/g, '')
+    expect(m).toContain('>1 GPU<')
+    expect(m).toContain('MIG 1g.5gb #9')
+  })
+
   it('the dashboard says "-" for what it did not read, with an empty bar', () => {
     const m = dashboardGpu(gpu('a', null, null))
     expect(text(m, 'gpu-realtime-core')).toBe('-')

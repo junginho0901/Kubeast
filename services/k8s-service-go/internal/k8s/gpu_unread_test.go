@@ -47,7 +47,7 @@ func TestGPUDashboard_AConfigMapAloneIsNotTimeSlicing(t *testing.T) {
 		labels map[string]string
 		cm     corev1.ConfigMap
 	}{
-		"no sharing in it":       {nil, mps},
+		"no sharing in it":      {nil, mps},
 		"labels say not shared": {map[string]string{"nvidia.com/gpu.product": "T4", "nvidia.com/gpu.replicas": "1"}, timeSlicingCM("kube-system", "time-slicing")},
 	} {
 		api := &listAPI{objects: map[string]any{

@@ -334,7 +334,9 @@ func TestPathNetworkPolicyLooksAtEveryBackendPod(t *testing.T) {
 // A plugin's policy objects are not evaluated: "every sender is allowed" cannot be said beside them.
 func TestPathNetworkPolicyWithOtherPolicyKindsIsUnknown(t *testing.T) {
 	r, _ := pathReaderOf([]runtime.Object{ingressTo("web")})
-	r.np.unevaluated = func(context.Context, string) []NetpolUnevaluated { return []NetpolUnevaluated{{Kind: "CiliumNetworkPolicy", Group: "cilium.io", Count: 1}} }
+	r.np.unevaluated = func(context.Context, string) []NetpolUnevaluated {
+		return []NetpolUnevaluated{{Kind: "CiliumNetworkPolicy", Group: "cilium.io", Count: 1}}
+	}
 	leg := traceOf(t, r, "ingress/shop/site", "").Legs[0]
 	if last := leg.Hops[len(leg.Hops)-1]; last.Status != PathUnknown || last.Code != "netpol_other_policies" {
 		t.Fatalf("%+v", last)

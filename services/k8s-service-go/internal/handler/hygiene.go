@@ -54,14 +54,14 @@ const (
 func (h *Handler) SetHygieneStore(s hygiene.Store) { h.hygieneStore = s }
 
 type hygieneResponse struct {
-	Cluster      string            `json:"cluster"`
-	IntervalDays int               `json:"interval_days"`
-	LastReview   *hygiene.Review   `json:"last_review"`
-	NextDue      *string           `json:"next_due"`
+	Cluster      string          `json:"cluster"`
+	IntervalDays int             `json:"interval_days"`
+	LastReview   *hygiene.Review `json:"last_review"`
+	NextDue      *string         `json:"next_due"`
 	// null when the past sign-offs could not be read: neither due nor not
-	Due              *bool `json:"due"`
-	LastReviewUnread bool  `json:"last_review_unread,omitempty"`
-	Report       k8s.HygieneReport `json:"report"`
+	Due              *bool             `json:"due"`
+	LastReviewUnread bool              `json:"last_review_unread,omitempty"`
+	Report           k8s.HygieneReport `json:"report"`
 }
 
 func (h *Handler) HygieneConfig(w http.ResponseWriter, r *http.Request) {
