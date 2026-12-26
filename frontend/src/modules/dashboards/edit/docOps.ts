@@ -21,10 +21,17 @@ export function newPlaceForm(doc: Dashboard, kind = 'timeseries'): PlaceForm {
   return { section: 0, x: String(at?.x ?? 0), y: String(at?.y ?? 0), w: String(size.w), h: String(size.h) }
 }
 
+/** The name the saved document holds this library panel's link under, when the draft has it no more: a person who may not read the library panel can save the link only there. */
+function savedNameOf(doc: Dashboard, panel: Panel, saved?: Dashboard): string | undefined {
+  const id = panel.libraryPanel?.id
+  if (!id) return undefined
+  return Object.entries(saved?.spec.panels ?? {}).find(([name, p]) => p.kind === panel.kind && p.libraryPanel?.id === id && !(name in (doc.spec.panels ?? {})))?.[0]
+}
+
 /** The document with a panel applied: one that is there moved by the numbers, a new one (no key) put in the first free place at its kind's size. A new one takes no name the saved document has: a save reads a panel under that name as the saved one. */
 export function applyPanelTo(doc: Dashboard, key: string | null, panel: Panel, place: PlaceForm, saved?: Dashboard): Dashboard {
   const out = copyOf(doc)
-  const name = key ?? newPanelKey(out.spec.panels ?? {}, saved?.spec.panels)
+  const name = key ?? savedNameOf(out, panel, saved) ?? newPanelKey(out.spec.panels ?? {}, saved?.spec.panels)
   out.spec.panels = { ...(out.spec.panels ?? {}), [name]: panel }
   if (key) {
     out.spec.layout = placePanel(out.spec.layout, name, { section: place.section, x: Number(place.x), y: Number(place.y), w: Number(place.w), h: Number(place.h) })
