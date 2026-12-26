@@ -5424,7 +5424,7 @@
   },
   "gpuDashboardPage": {
     "dra": {
-      "unpublished": "DRA: no ResourceSlice publishes these pools, which devices are held from: {{pools}}. Their driver may not be running.",
+      "unpublished": "DRA: no ResourceSlice publishes these pools, which devices are held from: {{pools}}. Their driver may not be running or their Node may be gone. The slices are also missing briefly after the Node's kubelet restarts.",
       "more": "{{count}} more",
       "notRead": "DRA devices are held, but the ResourceSlices were not read, so whether their drivers still publish them is unknown."
     },

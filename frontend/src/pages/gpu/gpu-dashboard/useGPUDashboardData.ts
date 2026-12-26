@@ -17,7 +17,7 @@ import { everyUntilRefused, retryUnlessRefused } from '@/services/queryDefaults'
 export function useGPUDashboardData() {
   const dashboardQuery = useQuery<GPUDashboardData>({
     queryKey: ['gpu', 'dashboard'],
-    queryFn: () => api.getGPUDashboard(),
+    queryFn: () => api.getGPUDashboard(false, true),
     refetchInterval: everyUntilRefused(30000),
     retry: retryUnlessRefused(2),
     retryDelay: 1000,

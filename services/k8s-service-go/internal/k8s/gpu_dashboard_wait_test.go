@@ -30,7 +30,7 @@ func TestGPUDashboard_WaitsItsTurnForTheNodesAndPodsItNeeds(t *testing.T) {
 	}
 	s.defaultBundle.Store(&clientBundle{clientset: slow})
 	for _, podsOnly := range []bool{true, false} {
-		res, err := s.gpuDashboard(context.Background(), podsOnly)
+		res, err := s.gpuDashboard(context.Background(), podsOnly, false)
 		if err != nil {
 			t.Fatalf("pods only %v: %v", podsOnly, err)
 		}

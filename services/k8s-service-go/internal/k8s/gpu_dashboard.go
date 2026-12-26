@@ -29,13 +29,19 @@ import (
 // ========== GPU Dashboard ==========
 
 func (s *Service) GetGPUDashboard(ctx context.Context) (map[string]interface{}, error) {
-	return s.gpuDashboard(ctx, false)
+	return s.gpuDashboard(ctx, false, false)
+}
+
+// GetGPUDashboardAndDRAPublication is GetGPUDashboard with dra_publication, for the readers that show it (the GPU
+// Dashboard and the AI's GPU read): the GPU Nodes and GPU Pods screens do not, and list no ResourceSlice.
+func (s *Service) GetGPUDashboardAndDRAPublication(ctx context.Context) (map[string]interface{}, error) {
+	return s.gpuDashboard(ctx, false, true)
 }
 
 // GetGPUPods is the dashboard's answer for the GPU Pods screen of a grant limited to namespaces, which the cluster
 // does not let list nodes: the pods it may see that ask for GPUs, and nothing about the nodes.
 func (s *Service) GetGPUPods(ctx context.Context) (map[string]interface{}, error) {
-	return s.gpuDashboard(ctx, true)
+	return s.gpuDashboard(ctx, true, false)
 }
 
 var (
@@ -44,7 +50,7 @@ var (
 	gpuNeededBudget = 40 * time.Second
 )
 
-func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]interface{}, error) {
+func (s *Service) gpuDashboard(ctx context.Context, podsOnly, publication bool) (map[string]interface{}, error) {
 	// Use a bounded context so slow external calls don't block the whole request
 	dashCtx, cancel := context.WithTimeout(ctx, gpuSideBudget)
 	defer cancel()
@@ -137,7 +143,9 @@ func (s *Service) gpuDashboard(ctx context.Context, podsOnly bool) (map[string]i
 			}
 			if claims, err := s.draClaims(dashCtx); err == nil {
 				draPods = drarow.ReservedPods(claims)
-				draPublication = s.draPublication(dashCtx, claims)
+				if publication {
+					draPublication = s.draPublication(dashCtx, claims)
+				}
 			}
 		}()
 	}

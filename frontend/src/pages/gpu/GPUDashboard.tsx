@@ -68,14 +68,14 @@ export default function GPUDashboard() {
     const freeCount = Math.max(0, data.total_gpu_allocatable - data.total_gpu_used)
     const gone = data.dra_publication?.total ?? 0
     const prefix = unhealthy.length > 0 || gone > 0 || allocationRate >= 90 ? '⚠️ ' : ''
-    const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} allocated (${allocationRate}%), nodes: ${data.gpu_nodes.length}, Pod: ${data.gpu_pods.length}`
+    const summary = `${prefix}GPU ${data.total_gpu_used}/${data.total_gpu_allocatable} allocated (${allocationRate}%), nodes: ${data.gpu_nodes.length}, Pod: ${data.gpu_pods.length}${gone > 0 ? `, DRA pools no ResourceSlice publishes (any DRA driver's): ${gone}` : ''}`
 
     const interpretations: string[] = []
     for (const p of unhealthy) {
       interpretations.push(`⚠️ ${p.vendor} device plugin unhealthy (ready ${p.ready}/${p.desired})`)
     }
     if (gone > 0) {
-      interpretations.push(`⚠️ DRA devices are held from ${gone} pool(s) no ResourceSlice publishes (dra_publication); their driver may not be running`)
+      interpretations.push(`⚠️ DRA devices are held from ${gone} pool(s) no ResourceSlice publishes (dra_publication): their driver may not be running, their node may be gone, or its kubelet just restarted and the driver has not published again yet`)
     }
     if (data.dra_publication?.not_read) {
       interpretations.push('DRA devices are held but ResourceSlices were not read: whether their drivers still publish them is unknown')

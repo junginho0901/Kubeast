@@ -43,7 +43,11 @@ describe('GPU Dashboard, DRA pools no ResourceSlice publishes', () => {
     expect(html).toContain('data-testid="gpu-dra-publication"')
     expect(html).toContain('gpu.example.com/n1')
     expect(html).toContain('1 more')
-    expect(layer?.summary).toContain('⚠️')
+    // not only the driver: the kubelet deletes a node's slices when it starts, with the driver running
+    expect(html).toContain('kubelet restarts')
+    expect(String(layer?.data?.interpretations)).toContain('kubelet just restarted')
+    // the ⚠️ in front of the GPU numbers says what it is for: the driver may not be a GPU's
+    expect(layer?.summary).toMatch(/^⚠️ .*DRA pools no ResourceSlice publishes \(any DRA driver's\): 2$/)
     expect(layer?.data?.dra_publication).toEqual(gone)
   })
   it('says the ResourceSlices were not read', () => {

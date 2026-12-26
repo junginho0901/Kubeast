@@ -4877,7 +4877,7 @@
   },
   "gpuDashboardPage": {
     "dra": {
-      "unpublished": "DRA: 장치가 잡혀 있는 다음 pool을 게시하는 ResourceSlice가 없습니다: {{pools}}. 해당 driver가 실행 중이 아닐 수 있습니다.",
+      "unpublished": "DRA: 장치가 잡혀 있는 다음 pool을 게시하는 ResourceSlice가 없습니다: {{pools}}. 해당 driver가 실행 중이 아니거나 Node가 없어졌을 수 있습니다. Node의 kubelet이 재시작한 직후에도 잠시 없습니다.",
       "more": "외 {{count}}개",
       "notRead": "DRA로 잡은 장치가 있지만 ResourceSlice를 읽지 못해 driver가 아직 게시하는지 알 수 없습니다."
     },
