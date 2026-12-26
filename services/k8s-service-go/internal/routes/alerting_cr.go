@@ -20,4 +20,8 @@ func RegisterAlertingCR(r chi.Router, h *handler.Handler) {
 	// a save reads the store's rules answer back
 	r.With(h.ConsoleReadRoom).Put("/api/v1/alerting/rules/{namespace}/{name}", h.PutClusterAlertRule)
 	r.Delete("/api/v1/alerting/rules/{namespace}/{name}", h.DeleteClusterAlertRule)
+
+	r.Get("/api/v1/alerting/receivers", h.ListClusterReceivers)
+	r.Put("/api/v1/alerting/receivers/{namespace}/{name}", h.PutClusterReceiver)
+	r.Delete("/api/v1/alerting/receivers/{namespace}/{name}", h.DeleteClusterReceiver)
 }

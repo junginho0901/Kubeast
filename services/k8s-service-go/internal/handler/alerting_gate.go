@@ -67,6 +67,10 @@ func (h *Handler) ruleTarget() alertingTarget {
 }
 
 func (t serviceAlertingTarget) RuleObjects(ctx context.Context) ([]unstructured.Unstructured, bool, error) {
+	return t.objects(ctx, prometheusRulesResource)
+}
+
+func (t serviceAlertingTarget) objects(ctx context.Context, resource schema.GroupVersionResource) ([]unstructured.Unstructured, bool, error) {
 	client, err := t.svc.DynamicFor(ctx)
 	if err != nil {
 		return nil, false, err
@@ -74,7 +78,7 @@ func (t serviceAlertingTarget) RuleObjects(ctx context.Context) ([]unstructured.
 	var out []unstructured.Unstructured
 	opts, size := metav1.ListOptions{Limit: ruleObjectPage}, 0
 	for page := 1; ; page++ {
-		list, err := client.Resource(prometheusRulesResource).List(ctx, opts)
+		list, err := client.Resource(resource).List(ctx, opts)
 		if err != nil {
 			return nil, false, err
 		}

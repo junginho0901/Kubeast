@@ -16,7 +16,7 @@ import { failureText } from '@/utils/failureText'
 import { BACKTEST_RANGES, runExprBacktest, type BacktestAnswer } from '../backtest'
 import { backtestLines, rangeText } from '../backtestText'
 import { SEVERITIES } from '../ruleDraft'
-import { emptyRule, formOf, inputOfForm, keepTyped, removedLabels, refusal, secondsOf, unread, whyObject, withoutRule, MOST_RULES, type Refused, type RuleForm } from './ruleForm'
+import { emptyRule, formOf, inputOfForm, keepTyped, removedLabels, refusal, sameForm, secondsOf, unread, whyObject, withoutRule, MOST_RULES, type Refused, type RuleForm } from './ruleForm'
 import { downloadYaml, refusedText } from './ruleText'
 import { CheckResult } from './ruleWords'
 
@@ -64,7 +64,7 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
   }
   const [refused, setRefused] = useState<Refused | null>(null)
   const [clashed, setClashed] = useState<string[]>([])
-  const [note, setNote] = useState<'' | 'gone' | 'notSaved' | 'reread'>('')
+  const [note, setNote] = useState<'' | 'gone' | 'notSaved' | 'reread' | 'saved'>('')
   const [busy, setBusy] = useState<'' | 'save' | 'check' | 'download' | 'read'>('')
   const [failed, setFailed] = useState('')
   const [check, setCheck] = useState<{ body: string; value: AlertingRuleCheck } | null>(null)
@@ -75,6 +75,8 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
   // the check said Prometheus will not read this: the next Save of the same body goes on
   const [held, setHeld] = useState('')
   const [unanswered, setUnanswered] = useState(false)
+  // what the check said when it failed, kept for a save that then got no answer
+  const [unchecked, setUnchecked] = useState('')
   const confirm = useConfirm()
   const abort = useRef<AbortController | null>(null)
   useEffect(() => () => abort.current?.abort(), [])
@@ -100,6 +102,7 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
     setBusy('save')
     setFailed('')
     setNote('')
+    setUnchecked('')
     // read once more first, to say why before anything is sent: an object Argo CD took over meanwhile has a new resourceVersion, which the server refuses as changed
     if (body.resourceVersion) {
       try {
@@ -107,11 +110,13 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
         if (!got.editable) setInfo(got)
         if (!got.editable || got.input.resourceVersion !== body.resourceVersion) {
           setRefused(got.editable ? CHANGED : null)
+          setHeld('')
           setBusy('')
           return
         }
       } catch (e) {
         // nothing was sent, so this is never "it may have been saved"
+        setHeld('')
         if ((e as { response?: { status?: number } }).response?.status === 404) setRefused(CHANGED)
         else setFailed(t('dashboards.rulesEdit.saveUnchecked', { reason: failureText(e) }))
         setBusy('')
@@ -137,6 +142,8 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
           setBusy('')
           return
         }
+        // a kind that is not unknown has the server's own sentence
+        if (r.kind !== 'unknown') setUnchecked(r.detail)
       }
     }
     setHeld('')
@@ -148,7 +155,7 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
       if (r.kind === 'unknown') setUnanswered(true)
       if (r.kind === 'unknown' && !body.resourceVersion) setPinned({ namespace: body.namespace, name: body.name })
       // the name is pinned to the write that got no answer: "it exists" is that write arriving, to be read like a conflict
-      setRefused(pinned && r.kind === 'exists' ? { ...r, kind: 'stale' } : r)
+      setRefused((pinned || target) && r.kind === 'exists' ? { ...r, kind: 'stale' } : r)
       setBusy('')
     }
   }
@@ -164,7 +171,7 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
       setInfo(got)
       setClashed(merged.clashed)
       setRefused(null)
-      setNote('reread')
+      setNote(refused?.kind === 'unknown' && sameForm(draft.form, now) ? 'saved' : 'reread')
     } catch (e) {
       if ((e as { response?: { status?: number } }).response?.status === 404) {
         // nothing is there: a save from here on makes the object
@@ -227,6 +234,9 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
   }
   const unplaced = refused?.problems.filter((p) => !/^(name|namespace|labels|rules\[\d+\]\.\w+)$/.test(p.field)) ?? []
 
+  // why the write is in doubt, or was refused; also beside Save, which a scrolled body leaves in sight
+  const why = refused ? [refusedText(t, refused), refused.kind === 'unknown' && unchecked ? t('dashboards.rulesEdit.checkFailed', { reason: unchecked }) : ''].filter(Boolean).join(' ') : ''
+
   const text = (i: number, key: 'alert' | 'summary' | 'description' | 'runbook' | 'for') => (
     <Field label={t(`dashboards.rulesEdit.field.${key}`)} problem={problem(`rules[${i}].${key}`)} hint={theirs(`rules.${i}.${key}`, draft?.saved.rules[i]?.[key])} announce className="min-w-0 flex-1">
       {(ids) => <TextField {...ids} size="small" readOnly={locked} value={form!.rules[i][key]} onChange={(e) => setRule(i, { [key]: e.target.value })} data-testid={`rule-edit-${key}-${i}`} />}
@@ -244,7 +254,7 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
       testId="rule-edit"
       footerStart={failed ? <SaveFailure text={failed} testId="rule-edit-failed" />
         : held !== '' && held === JSON.stringify(body) ? <SaveFailure text={t('dashboards.rulesEdit.unreadHeld')} testId="rule-edit-held" />
-          : refused && !stale ? <SaveFailure text={refusedText(t, refused)} testId="rule-edit-refused" /> : undefined}
+          : why ? <SaveFailure text={why} testId="rule-edit-refused" /> : undefined}
       footer={(
         <>
           <ActionButton size="small" className="hit-area-40" onClick={() => void close()} disabled={busy === 'save'} data-testid="rule-edit-close">{t('common.close', { defaultValue: 'Close' })}</ActionButton>
@@ -271,8 +281,8 @@ export default function RuleEditDialog({ cluster, target, defaults, writeTarget,
             </p>
           )}
           {stale && (
-            <div role="alert" className="flex flex-col gap-2 text-fg-critical-contrast" data-testid="rule-edit-stale">
-              <p>{refusedText(t, refused)}</p>
+            <div className="flex flex-col gap-2 text-fg-critical-contrast" data-testid="rule-edit-stale">
+              <p>{why}</p>
               <div className="flex flex-wrap gap-2">
                 <ActionButton size="small" loading={busy === 'read'} onClick={() => void readAgain(true)} disabled={!!busy} data-testid="rule-edit-keep">{t('dashboards.rulesEdit.readKeep')}</ActionButton>
                 <ActionButton size="small" onClick={() => void readAgain(false)} disabled={!!busy} data-testid="rule-edit-drop">{t('dashboards.rulesEdit.readDrop')}</ActionButton>

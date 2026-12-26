@@ -46,6 +46,7 @@ type Handler struct {
 	// nil outside tests.
 	alertingSettings alertingSettings
 	alertingTarget   alertingTarget
+	receiverTarget   receiverTarget // nil: the service
 	svc              *k8s.Service
 	cfg              config.Config
 	auditStore       audit.Writer

@@ -1,0 +1,37 @@
+suite: alert receiver editor RBAC — auth.impersonation.alertReceiverEditor, bound to no group
+templates:
+  - impersonation-alert-receiver-editor.yaml
+tests:
+  - it: renders nothing by default, also with alerting.mode b and the alert rule editor
+    set:
+      alerting.mode: b
+      auth.impersonation.alertEditor: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing without impersonation
+    set:
+      auth.impersonation.alertReceiverEditor: true
+      auth.impersonation.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: is one ClusterRole, no binding, no Secret, wildcard, patch or aggregation
+    set:
+      auth.impersonation.alertReceiverEditor: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ClusterRole
+      - equal:
+          path: rules
+          value:
+            - {apiGroups: [monitoring.coreos.com], resources: [alertmanagerconfigs], verbs: [get, list, create, update, delete]}
+            - {apiGroups: [monitoring.coreos.com], resources: [alertmanagers], verbs: [list]}
+      - notExists:
+          path: metadata.labels["rbac.authorization.k8s.io/aggregate-to-edit"]
+      - notExists:
+          path: metadata.labels["rbac.authorization.k8s.io/aggregate-to-admin"]

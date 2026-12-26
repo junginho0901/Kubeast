@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -36,12 +37,15 @@ type ruleWrite struct {
 	w               http.ResponseWriter
 	r               *http.Request
 	action          string
-	namespace, name string // empty when the path's is not a name: a refused value goes in no row
+	kind            string   // the row's target type
+	secrets         []string // values that no answer may hold
+	tail            string   // added to a refusal: what the write may have left behind
+	namespace, name string   // empty when the path's is not a name: a refused value goes in no row
 	after           map[string]any
 }
 
 func (h *Handler) newRuleWrite(w http.ResponseWriter, r *http.Request, action string) *ruleWrite {
-	return &ruleWrite{h: h, w: w, r: r, action: action, namespace: chi.URLParam(r, "namespace"), name: chi.URLParam(r, "name"),
+	return &ruleWrite{h: h, w: w, r: r, action: action, kind: "prometheusrule", namespace: chi.URLParam(r, "namespace"), name: chi.URLParam(r, "name"),
 		after: map[string]any{}}
 }
 
@@ -54,20 +58,29 @@ func (s *ruleWrite) row(err error) {
 	if id == "" {
 		namespace = ""
 	}
-	_ = s.h.recordAuditAfterClose(s.r, s.action, "prometheusrule", id, namespace, err, nil, audit.MustJSON(s.after))
+	_ = s.h.recordAuditAfterClose(s.r, s.action, s.kind, id, namespace, err, nil, audit.MustJSON(s.after))
 }
 
 // refuse answers detail with the reason's code, and records the code.
 func (s *ruleWrite) refuse(status int, reason, detail string) {
 	s.row(errors.New(reason))
+	for _, value := range s.secrets {
+		detail = strings.ReplaceAll(detail, value, "***")
+	}
+	detail += s.tail
 	response.JSON(s.w, status, map[string]string{"detail": detail, "reason": reason})
 }
 
-// sent answers what became of a write that failed. One the API server did not answer, or answered with a server error
-// (5xx), may have been stored.
-func (s *ruleWrite) sent(err error, listed bool) {
+// unanswered says err leaves it unknown whether the write was stored: no answer, or a server's error (5xx), which a
+// write that was stored can end in too.
+func unanswered(err error) bool {
 	var api apierrors.APIStatus
-	if !errors.As(err, &api) || api.Status().Code >= http.StatusInternalServerError {
+	return !errors.As(err, &api) || api.Status().Code >= http.StatusInternalServerError
+}
+
+// sent answers what became of a write that failed. One the API server did not answer may have been stored.
+func (s *ruleWrite) sent(err error, listed bool) {
+	if unanswered(err) {
 		s.refuse(http.StatusGatewayTimeout, "unanswered",
 			"the cluster did not answer in time; the write may have been made: read the list again")
 		return

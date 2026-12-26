@@ -27,26 +27,33 @@ func Saved(in Input, clusterID, userID string, existing *unstructured.Unstructur
 	out := &unstructured.Unstructured{Object: fresh}
 	labels, notes := out.GetLabels(), out.GetAnnotations()
 	notes[EditorAnnotation] = userID
-	if existing != nil {
-		kept, keptNotes := existing.GetLabels(), existing.GetAnnotations()
-		if kept == nil {
-			kept = map[string]string{}
-		}
-		if keptNotes == nil {
-			keptNotes = map[string]string{}
-		}
-		delete(keptNotes, RuleKeysAnnotation)
-		maps.Copy(kept, labels)
-		maps.Copy(keptNotes, notes)
-		labels, notes = kept, keptNotes
-		spec := out.Object["spec"]
-		out = existing.DeepCopy()
-		out.Object["spec"] = spec
-	}
 	out.SetLabels(labels)
 	out.SetAnnotations(notes)
+	if existing != nil {
+		out = over(out, existing)
+	}
 	out.SetResourceVersion(in.ResourceVersion)
 	return out, nil
+}
+
+// over is fresh over existing: the spec is fresh's whole; labels, annotations and owners others put on the existing
+// object stay.
+func over(fresh, existing *unstructured.Unstructured) *unstructured.Unstructured {
+	labels, notes := existing.GetLabels(), existing.GetAnnotations()
+	if labels == nil {
+		labels = map[string]string{}
+	}
+	if notes == nil {
+		notes = map[string]string{}
+	}
+	delete(notes, RuleKeysAnnotation)
+	maps.Copy(labels, fresh.GetLabels())
+	maps.Copy(notes, fresh.GetAnnotations())
+	out := existing.DeepCopy()
+	out.Object["spec"] = fresh.Object["spec"]
+	out.SetLabels(labels)
+	out.SetAnnotations(notes)
+	return out
 }
 
 // Loaded says whether the store's rules hold every rule of the input: "yes", or "pending".

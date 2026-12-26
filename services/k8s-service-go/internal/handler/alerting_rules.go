@@ -38,8 +38,9 @@ import (
 )
 
 const (
-	permAlertEngineRead = "resource.pod.read"
-	permAlertRuleWrite  = "resource.alertrule.write"
+	permAlertEngineRead    = "resource.pod.read"
+	permAlertRuleWrite     = "resource.alertrule.write"
+	permAlertReceiverWrite = "resource.alertreceiver.write"
 
 	alertRulesPerClusterDefault = 100
 	alertSaveClusters           = 50

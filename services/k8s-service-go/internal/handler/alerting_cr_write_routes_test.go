@@ -25,7 +25,7 @@ type directRules struct{}
 
 func (directRules) GetAlerting(_ context.Context, id cluster.ID) (cluster.Alerting, error) {
 	out := cluster.DefaultAlerting(id)
-	out.WriteTarget = cluster.WriteTargetDirect
+	out.WriteTarget, out.AMTarget = cluster.WriteTargetDirect, cluster.AMTargetAlertmanagerConfig
 	return out, nil
 }
 

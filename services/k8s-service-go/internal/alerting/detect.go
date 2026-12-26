@@ -64,13 +64,22 @@ func matches(sel *metav1.LabelSelector, set map[string]string) bool {
 // those also selects its namespace (an unset ruleNamespaceSelector: the Prometheus's own namespace only). namespaceLabels
 // is nil when the namespace could not be read, and then the namespace is not judged.
 func Watched(proms []unstructured.Unstructured, namespace string, objectLabels, namespaceLabels map[string]string) (selected, namespaceWatched bool) {
+	return watched(proms, "ruleSelector", "ruleNamespaceSelector", namespace, objectLabels, namespaceLabels)
+}
+
+// ReceiverWatched is Watched of the Alertmanager objects and an AlertmanagerConfig.
+func ReceiverWatched(alertmanagers []unstructured.Unstructured, namespace string, objectLabels, namespaceLabels map[string]string) (selected, namespaceWatched bool) {
+	return watched(alertmanagers, "alertmanagerConfigSelector", "alertmanagerConfigNamespaceSelector", namespace, objectLabels, namespaceLabels)
+}
+
+func watched(proms []unstructured.Unstructured, objectField, namespaceField, namespace string, objectLabels, namespaceLabels map[string]string) (selected, namespaceWatched bool) {
 	for i := range proms {
-		sel, ok := selector(&proms[i], "ruleSelector")
+		sel, ok := selector(&proms[i], objectField)
 		if !ok || !matches(sel, objectLabels) {
 			continue
 		}
 		selected = true
-		ns, ok := selector(&proms[i], "ruleNamespaceSelector")
+		ns, ok := selector(&proms[i], namespaceField)
 		switch {
 		case !ok:
 		case ns == nil:

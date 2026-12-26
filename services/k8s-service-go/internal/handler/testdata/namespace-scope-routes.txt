@@ -1,6 +1,7 @@
 DELETE /api/v1/alertengine/contact-points/{id} self-checked
 DELETE /api/v1/alertengine/rules/{id} self-checked
 DELETE /api/v1/alertengine/silences/{id} self-checked
+DELETE /api/v1/alerting/receivers/{namespace}/{name} path
 DELETE /api/v1/alerting/rules/{namespace}/{name} path
 DELETE /api/v1/alertstore/silences/{silenceID} self-checked
 DELETE /api/v1/clusterrolebindings/{name} cluster-object
@@ -60,6 +61,7 @@ GET /api/v1/alertengine/rules self-checked
 GET /api/v1/alertengine/rules/{id} self-checked
 GET /api/v1/alertengine/silences self-checked
 GET /api/v1/alertengine/status self-checked
+GET /api/v1/alerting/receivers whole-cluster
 GET /api/v1/alerting/rules whole-cluster
 GET /api/v1/alerting/rules/{namespace}/{name} path
 GET /api/v1/alertstore/alerts self-checked
@@ -415,6 +417,7 @@ PUT /api/v1/alertengine/contact-points/{id} self-checked
 PUT /api/v1/alertengine/policy self-checked
 PUT /api/v1/alertengine/rules/{id} self-checked
 PUT /api/v1/alertengine/rules/{id}/enabled self-checked
+PUT /api/v1/alerting/receivers/{namespace}/{name} path
 PUT /api/v1/alerting/rules/{namespace}/{name} path
 PUT /api/v1/helm/releases/{namespace}/{name}/values path
 PUT /api/v1/sharedwatch/off whole-cluster

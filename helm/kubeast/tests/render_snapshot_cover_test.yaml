@@ -18,6 +18,7 @@ excludeTemplates:
   - hpa.yaml
   - impersonation-alert-editor.yaml
   - impersonation-alert-engine.yaml
+  - impersonation-alert-receiver-editor.yaml
   - impersonation-custom-roles.yaml
   - impersonation-investigator.yaml
   - impersonation-rbac.yaml
