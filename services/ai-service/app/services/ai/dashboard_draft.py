@@ -11,6 +11,7 @@ import copy
 import json
 from typing import Any, Dict, List, Optional, Sequence
 
+from app.database import utcnow
 from app.services.ai import dashboard_base, dashboard_signals
 
 TOOL_NAME = "dashboards_create"
@@ -61,9 +62,13 @@ def with_fields(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+# What the code itself says of a held document: our instruction, so it stands outside the block that holds the data.
+CHANGE_LINE = ("The person has a dashboard document on the screen, given with the question as data. When the request changes it, "
+               "call dashboards_create with operations on it, only what the request asks; everything else stays as it is.")
+
+
 def base_block(document: Dict[str, Any]) -> str:
-    return ("The dashboard document the person has on the screen. To change it, call dashboards_create with operations on "
-            "it, only what the request asks; everything else stays as it is.\n" + json.dumps(document, ensure_ascii=False, separators=(",", ":")))
+    return "The dashboard document on the person's screen:\n" + json.dumps(document, ensure_ascii=False, separators=(",", ":"))
 
 
 NO_DRAFT_BEFORE = "The previous answer of this conversation made no draft."
@@ -78,13 +83,17 @@ def made_no_draft(messages: Sequence[Any]) -> bool:
                    for c in getattr(last, "tool_calls", None) or [])
 
 
-async def waiting_document(db, session_id: str, user_id: str, cluster: str) -> Optional[Dict[str, Any]]:
-    """The document of this conversation's newest waiting create card on this cluster, when it can be a base."""
-    rows = [r for r in await db.list_tool_approvals(session_id, user_id, pending_only=True) if r.tool == TOOL_NAME and r.cluster == cluster]
-    document = (rows[-1].args or {}).get("dashboard") if rows else None
+async def waiting_card(db, session_id: str, user_id: str, cluster: str) -> tuple:
+    """(document, visibility) of this conversation's newest waiting create card on this cluster that can still be approved
+    and can be a base; (None, None) without one. A card past its time is not one: nothing closes it until the next write."""
+    now = utcnow()
+    rows = [r for r in await db.list_tool_approvals(session_id, user_id, pending_only=True)
+            if r.tool == TOOL_NAME and r.cluster == cluster and r.expires_at > now]
+    args = (rows[-1].args or {}) if rows else {}
+    document = args.get("dashboard")
     if not isinstance(document, dict) or not isinstance(document.get("spec"), dict) or dashboard_base.too_big(document):
-        return None
-    return document
+        return None, None
+    return document, args.get("visibility")
 
 
 def tool_filter(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

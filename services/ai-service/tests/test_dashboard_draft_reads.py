@@ -1,10 +1,12 @@
 """What a draft turn reads before the model is called, the document a change applies to, and when a log query's zero is
 a true one. Fake model, fake stores."""
 import json
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
 
+from app.database import utcnow
 from app.services.ai import dashboard_base, dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero
 from app.services.ai import module_ai_tools
 from tests.module_tools_on import modules_on  # noqa: F401
@@ -102,15 +104,43 @@ def test_an_answer_with_no_card_is_said():
     assert not draft.made_no_draft([user, answer([{"function": "dashboards_create", "approval_id": "a"}]), user])
 
 
-async def test_the_newest_waiting_card_of_this_cluster_is_the_base():
-    def row(cluster, title, tool="dashboards_create"):
-        return SimpleNamespace(tool=tool, cluster=cluster, args={"dashboard": {"metadata": {"title": title}, "spec": {"panels": {}}}})
+async def test_the_newest_waiting_card_of_this_cluster_that_has_not_expired_is_the_base():
+    def row(cluster, title, tool="dashboards_create", left=300, **args):
+        return SimpleNamespace(tool=tool, cluster=cluster, expires_at=utcnow() + timedelta(seconds=left),
+                               args={"dashboard": {"metadata": {"title": title}, "spec": {"panels": {}}}, **args})
 
     async def rows(session_id, user_id, pending_only=True):
-        return [row("c1", "old"), row("c1", "new"), row("c2", "other"), row("c1", "patch", "dashboards_patch")]
+        return [row("c1", "old"), row("c1", "new", visibility="shared"), row("c1", "gone", left=-1), row("c2", "other"),
+                row("c1", "patch", "dashboards_patch")]
 
-    held = await draft.waiting_document(SimpleNamespace(list_tool_approvals=rows), "s", "u", "c1")
-    assert held["metadata"]["title"] == "new"
+    held, visibility = await draft.waiting_card(SimpleNamespace(list_tool_approvals=rows), "s", "u", "c1")
+    assert held["metadata"]["title"] == "new" and visibility == "shared"
+
+
+async def test_a_change_keeps_who_sees_the_card(modules_on, gateway):
+    service = _person(ADMIN)
+    service.dashboard_base, service.dashboard_visibility = _base(), "shared"
+    made = await _card(service, {"operations": [{"op": "remove", "path": "/spec/panels/mem"}]})
+    assert made.args["visibility"] == "shared"
+
+
+async def test_a_fix_reads_the_names_and_not_the_rest():
+    stores = _Stores(_answers())
+    out = await dashboard_material.gather(SimpleNamespace(), stores, "c1", "m", None, fix=True)
+    assert "Metric names" in out.text and "Log label" not in out.text and "Namespaces" not in out.text
+    assert "Template panels" not in out.text and out.unread == []
+    assert sorted(p for p, _ in stores.seen) == sorted([dashboard_builder.METRIC_NAMES_PATH, dashboard_builder.TEMPLATES_PATH])
+
+
+async def test_the_level_reads_filters_and_the_nearest_template_panels_come_first():
+    answers = _answers()
+    levels = {**_levels(), "filters": {"error": 'level=~"(?i)(error)"'}}
+    answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=["app"], levels=levels)
+    panel = lambda title: {"title": title, "fieldDefaults": {}}
+    answers[(dashboard_builder.TEMPLATES_PATH, "")] = _ok(items=[{"id": "web", "title": "Web", "requires": ["http_requests_total"],
+        "dashboard": {"spec": {"panels": {"a": panel("Sizes"), "b": panel("Latency")}}}}])
+    out = await _gather(_Stores(answers), message="show latency")
+    assert 'filters to copy (error: level=~"(?i)(error)")' in out.text and out.text.index("web/b:") < out.text.index("web/a:")
 
 
 async def _card(service, args):
@@ -176,6 +206,20 @@ async def test_a_turns_material_is_five_reads_where_the_names_fit_one_answer():
     stores = _Stores(_answers())
     await _gather(stores, traces=traces)
     assert len(stores.seen) + len(calls) == 5 and len({(p, q.get("label")) for p, q in stores.seen}) == 4
+
+
+async def test_a_turns_material_is_six_reads_at_most():
+    calls = []
+
+    async def traces():
+        calls.append("traces")
+        return json.dumps({"scopes": {}})
+
+    answers = _answers()
+    answers[(dashboard_builder.METRIC_NAMES_PATH, "__name__")] = _ok(values=NAMES, truncated=True)
+    stores = _Stores(answers)
+    await _gather(stores, traces=traces)
+    assert len(stores.seen) + len(calls) == 6
 
 
 async def test_the_card_reads_the_names_and_templates_only_once(modules_on, gateway):

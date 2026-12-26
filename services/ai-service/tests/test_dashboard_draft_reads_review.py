@@ -8,8 +8,9 @@ from types import SimpleNamespace
 import pytest
 
 from app import api_dashboard_draft as api
-from app.services.ai import dashboard_builder, dashboard_material, dashboard_zero, streaming
+from app.services.ai import dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero, streaming
 from tests.module_tools_on import modules_on  # noqa: F401
+from tests.test_cause_conclusion import catalog, chat, text_chunk, tokens_chunk
 from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway, reads  # noqa: F401
 from tests.test_dashboard_draft_reads import _answers, _base, _card, _gather, _ok, _Stores
 from tests.test_module_ai_tools import ADMIN
@@ -178,3 +179,31 @@ NOT_SEEN = {"lines": 100, "with_level": 100, "name": "level", "values": [{"value
 def test_a_victorialogs_zero_is_the_levels_only_when_nothing_else_could_leave_no_line(expr, levels, check):
     verdict = dashboard_zero.log_verdict(expr, levels, "the last 1h", "victorialogs", '{app="web"}')
     assert (verdict[0] if verdict else "empty") == check, verdict
+
+
+def test_a_held_document_keeps_the_turn_a_drafts_turn(modules_on):
+    tools = [{"type": "function", "function": {"name": "dashboards_create"}}]
+    assert dashboard_builder.wants_detail("x", tools, (), f"{draft.SYSTEM}\n- {draft.CHANGE_LINE}")
+
+
+async def test_every_chat_turn_offers_one_create_and_the_instruction_stands_outside_the_data(modules_on, monkeypatch):
+    held = []
+
+    async def card(*a, **kw):
+        return (_base(), "private") if held else (None, None)
+
+    monkeypatch.setattr(draft, "waiting_card", card)
+    monkeypatch.setattr("tests.test_cause_conclusion.ALL_TOOLS", catalog.module_tools())  # read with the module on
+
+    async def turn(question):
+        _e, _s, sent, _r = await chat(monkeypatch, [[text_chunk("ok"), tokens_chunk(50)]], question=question, offered=("dashboards_create",))
+        tool = sent[0]["tools"][0]
+        return json.dumps(tool, sort_keys=True), sent[0]["messages"]
+
+    first, _ = await turn("how many pods are there?")
+    held.append(1)
+    change, messages = await turn("remove the memory panel from the dashboard")
+    assert first == change and "operations" in first
+    said = [json.dumps(m, ensure_ascii=False) for m in messages]
+    assert any(draft.CHANGE_LINE in m and '"panels"' not in m for m in said)
+    assert any('\\"panels\\"' in m and draft.CHANGE_LINE not in m for m in said)

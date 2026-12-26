@@ -1210,19 +1210,23 @@ async def _session_chat_turn(
         if (numbers := getattr(getattr(service, "tool_server", None), "numbers", None)) is not None:
             numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message, screen_block]))
 
-        # A waiting draft card of this chat is the document a change asked for here applies to (dashboard_draft.py).
+        # A chat that can make a dashboard is given one definition of the create on every turn (the model's cache reads the
+        # list from its head); a waiting draft card of this chat is the document a change asked for here applies to.
         base_block = ""
-        if system_prompt_override is None and detail:
+        if system_prompt_override is None:
             from app.services.ai import dashboard_draft, permissions as _perms
             if any((t.get("function") or {}).get("name") == dashboard_draft.TOOL_NAME for t in tools):
-                try:
-                    held = await dashboard_draft.waiting_document(
-                        db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
-                except Exception:  # the cards could not be read: the turn goes on as one without a base
-                    held = None
+                tools = dashboard_draft.with_fields(tools)
+                held, visibility = None, None
+                if detail:
+                    try:
+                        held, visibility = await dashboard_draft.waiting_card(
+                            db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
+                    except Exception:  # the cards could not be read: the turn goes on as one without a base
+                        held = None
                 if held is not None:
-                    service.dashboard_base = held
-                    tools = dashboard_draft.with_fields(tools)
+                    service.dashboard_base, service.dashboard_visibility = held, visibility
+                    messages.append({"role": "system", "content": dashboard_draft.CHANGE_LINE})
                     masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
                     base_block = wrap_untrusted_context(masked)
 

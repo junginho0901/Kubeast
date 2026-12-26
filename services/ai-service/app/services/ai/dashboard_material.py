@@ -75,8 +75,9 @@ def _by_signal(names: Sequence[str], words: set, used: set) -> List[str]:
     return [f"- {signal}: {', '.join(row)}" for signal, row in sorted(found.items())]
 
 
-def _template_panels(templates: Any, names: set) -> List[str]:
-    out: List[str] = []
+def _template_panels(templates: Any, names: set, words: set) -> List[str]:
+    """The panels of the templates whose metrics are all here, those the person's words are in first."""
+    out: List[tuple] = []
     for t in templates if isinstance(templates, list) else []:
         requires = t.get("requires") if isinstance(t, dict) else None
         if not isinstance(requires, list) or not requires or any(r not in names for r in requires):
@@ -86,8 +87,18 @@ def _template_panels(templates: Any, names: set) -> List[str]:
             if not isinstance(panel, dict):
                 continue
             unit = (panel.get("fieldDefaults") or {}).get("unit")
-            out.append(f'- {_line(t.get("id"), 60)}/{_line(pid, 40)}: {_line(panel.get("title"), 60)}' + (f" ({_line(unit, 20)})" if unit else ""))
-    return out
+            row = f'- {_line(t.get("id"), 60)}/{_line(pid, 40)}: {_line(panel.get("title"), 60)}'
+            near = f'{row} {t.get("title") or ""}'.lower()
+            out.append((-sum(w in near for w in words), row + (f" ({_line(unit, 20)})" if unit else "")))
+    return [row for _score, row in sorted(out, key=lambda pair: pair[0])]
+
+
+def _filters(found: Any) -> str:
+    """The level read's own filters for a class of lines, to be copied into a query as they are."""
+    if not isinstance(found, dict):
+        return ""
+    rows = [f"{_line(kind, 30)}: {_line(text, 200)}" for kind, text in list(found.items())[:4] if isinstance(text, str) and text]
+    return f"; filters to copy ({'; '.join(rows)})" if rows else ""
 
 
 def _level(levels: Any) -> str:
@@ -97,9 +108,9 @@ def _level(levels: Any) -> str:
         return "no line in the newest read, so no level was seen"
     name = _line(levels.get("name") or "")
     if not name:
-        return f"none of the newest {levels.get('lines')} lines has a level name"
+        return f"none of the newest {levels.get('lines')} lines has a level name{_filters(levels.get('text_filters'))}"
     values = [_line(v.get("value"), 32) for v in levels.get("values") or [] if isinstance(v, dict)][:8]
-    return f"level is the {_line(levels.get('kind'), 20)} {name}, values seen: {', '.join(values)}"
+    return f"level is the {_line(levels.get('kind'), 20)} {name}, values seen: {', '.join(values)}{_filters(levels.get('filters'))}"
 
 
 async def _names_among(client, cluster: str, wanted: Sequence[str], deadline: float) -> Optional[List[str]]:
@@ -118,10 +129,11 @@ async def _not_offered() -> tuple:
 
 
 async def gather(service, client, cluster: str, message: str, traces: Optional[Callable[[], Awaitable[str]]],
-                 seconds: float = SECONDS, offered: Optional[set] = None) -> Material:
+                 seconds: float = SECONDS, offered: Optional[set] = None, fix: bool = False) -> Material:
     """The material of one turn. traces: the trace attribute names' read (the chat's traces_tags tool, as this person),
     None where the turn does not offer it. offered: the names of the tools the turn offers, so the model is given no name
-    it could not have read itself; None, all of them."""
+    it could not have read itself; None, all of them. fix: the turn changes a document it holds, so only the metric names
+    (and the templates, which say which names to ask for past a cut list) are read; the rest the tools find when needed."""
     def may(tool: str) -> bool:
         return offered is None or tool in offered
 
@@ -149,10 +161,10 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
     (names_state, names, cut), templates, spaces, logs, tags = await asyncio.gather(
         metric_names(),
         _get(client, builder.TEMPLATES_PATH, {"cluster": cluster}, deadline),
-        _get(client, builder.METRIC_NAMES_PATH, {"label": "namespace", "cluster": cluster}, deadline) if may(LABELS_TOOL) else _not_offered(),
+        _get(client, builder.METRIC_NAMES_PATH, {"label": "namespace", "cluster": cluster}, deadline) if may(LABELS_TOOL) and not fix else _not_offered(),
         _get(client, builder.LOG_LABELS_PATH, {"levels": "true", "cluster": cluster, "start": builder._rfc3339(now - 3600),
-                                               "end": builder._rfc3339(now)}, deadline) if may(LOGS_TOOL) else _not_offered(),
-        trace_names())
+                                               "end": builder._rfc3339(now)}, deadline) if may(LOGS_TOOL) and not fix else _not_offered(),
+        trace_names() if not fix else _not_offered())
 
     words = {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]{2,}", message.lower())}
     parts: List[str] = []
@@ -176,7 +188,7 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
     if items is None:
         out.unread.append(f"templates: {_WHY.get(templates[0], _WHY['unread'])}")
     elif names is not None:
-        panels = _template_panels(items, set(names))
+        panels = [] if fix else _template_panels(items, set(names), words)
         out.read["templates"] = len(items)
         if not known:
             out.unread.append(f"which templates' metrics are here: {_WHY['unread']}")

@@ -65,7 +65,7 @@ async def conversation():
     return await get_db_service()
 
 
-async def read_material(service, authorization: str, cluster: str, message: str):
+async def read_material(service, authorization: str, cluster: str, message: str, fix: bool = False):
     """The turn's material, None when it could not be gathered at all (the turn starts without it). Only what a tool
     this turn offers would read: a role without ai.tool.loki_labels gives the model no log label name here either. The
     whole of it, the cluster's features read among it, is held to the time."""
@@ -77,7 +77,7 @@ async def read_material(service, authorization: str, cluster: str, message: str)
             async def traces() -> str:
                 return await service._call_tool_server(dashboard_material.TAGS_TOOL, {})
         return await dashboard_material.gather(
-            service, dashboard_material.reader(authorization), cluster, message, traces, offered=offered)
+            service, dashboard_material.reader(authorization), cluster, message, traces, offered=offered, fix=fix)
 
     try:
         return await asyncio.wait_for(read(), dashboard_material.SECONDS + 1.0)
@@ -126,7 +126,6 @@ async def dashboard_draft(
     service = await build_service(authorization, cluster)
     audit_actor, audit_http = audit_meta(request, authorization)
     stream_args = dict(
-        system_prompt_override=draft.SYSTEM,
         title_prefix=draft.TITLE_PREFIX,
         audit_actor=audit_actor,
         audit_http=audit_http,
@@ -136,16 +135,17 @@ async def dashboard_draft(
     async def turn():
         # the base and the names are read inside the stream, so the keepalive covers them
         document = body.base.document if body.base is not None else None
+        visibility = None
         note = ""
         try:
             db = await conversation()
             if document is None:
-                document = await draft.waiting_document(db, session_id, payload.user_id, cluster)
+                document, visibility = await draft.waiting_card(db, session_id, payload.user_id, cluster)
             if draft.made_no_draft(await db.get_messages(session_id)):
                 note = draft.NO_DRAFT_BEFORE
         except Exception as e:  # the conversation could not be read: the turn goes on without what it holds
             logger.warning("dashboard draft: the conversation was not read: %s", type(e).__name__)
-        material = await read_material(service, authorization, cluster, body.message)
+        material = await read_material(service, authorization, cluster, body.message, fix=document is not None)
         if material is not None:
             service.dashboard_material = material
             await write_audit(
@@ -154,8 +154,10 @@ async def dashboard_draft(
                 path=request.url.path, request_ip=(audit_http or {}).get("ip"), user_agent=(audit_http or {}).get("user_agent"),
                 request_id=(audit_http or {}).get("request_id"),
             )
+        system = draft.SYSTEM
         if document is not None:
-            service.dashboard_base = document
+            service.dashboard_base, service.dashboard_visibility = document, visibility
+            system = f"{draft.SYSTEM}\n- {draft.CHANGE_LINE}"
         block = "\n\n".join(part for part in (
             note, material.text if material is not None else "", draft.base_block(document) if document is not None else "") if part)
         def tool_filter(tools):
@@ -164,7 +166,7 @@ async def dashboard_draft(
         def context(numbers):
             return redact_text(block, None, numbers)[0]
 
-        async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter,
+        async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter, system_prompt_override=system,
                                                         **({"extra_context_block": context} if block else {}), **stream_args):
             yield event
 

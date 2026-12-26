@@ -219,7 +219,7 @@ def wants_detail(message: Any, tools: Optional[Sequence[Dict[str, Any]]], histor
     if note(tools) is None:
         return False
     from app.services.ai import dashboard_draft
-    if override is not None and override == dashboard_draft.SYSTEM:
+    if override is not None and override.startswith(dashboard_draft.SYSTEM):
         return True
     if builds(message, tools):
         return True
@@ -1560,6 +1560,13 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     base, args, stopped = _from_base(service, tool, args)
     if stopped is not None:
         return Card(cluster, _answer(stopped, numbers), None)
+    if tool.name == "dashboards_create" and isinstance(args, dict):
+        # who sees it stays as the card or the earlier call had it when the change does not say
+        held = getattr(service, "dashboard_visibility", None)
+        if args is not written_args and held and not args.get("visibility"):
+            args = {**args, "visibility": held}
+        if args.get("visibility"):
+            service.dashboard_visibility = args["visibility"]
     named, answer, read = await module_ai_tools.changed_document(tool, args, authorization=authorization,
                                                                  cluster=cluster, numbers=numbers)
     if answer is not None:

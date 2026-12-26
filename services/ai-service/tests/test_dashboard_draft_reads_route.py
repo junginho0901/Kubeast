@@ -27,7 +27,8 @@ def test_a_base_reaches_the_turn_as_masked_material_and_operations_are_offered(c
     assert _post(client.make(), {"message": "drop the panel", "base": {"document": DOC, "from": "editor"}}).status_code == 200
     (call,) = client.stream
     block = call["extra_context_block"](None)
-    assert "operations" in block and '"title":"T"' in block and "hunter2" not in block and draft.NO_DRAFT_BEFORE in block
+    assert '"title":"T"' in block and "hunter2" not in block and draft.NO_DRAFT_BEFORE in block
+    assert call["system_prompt_override"] == f"{draft.SYSTEM}\n- {draft.CHANGE_LINE}" and draft.CHANGE_LINE not in block
     tools = call["tool_filter"]([{"type": "function", "function": {"name": "dashboards_create", "parameters": {"type": "object", "required": ["dashboard"]}}}])
     assert "operations" in tools[0]["function"]["parameters"]["properties"]
 
@@ -44,7 +45,7 @@ def test_without_a_base_a_new_draft_is_asked_as_before(client, monkeypatch):  # 
 def test_what_the_turn_read_is_one_audit_row_of_counts(client, monkeypatch):  # noqa: F811
     _db(monkeypatch)
 
-    async def read(service, authorization, cluster, message):
+    async def read(service, authorization, cluster, message, fix=False):
         return dashboard_material.Material(cluster, text="Metric names: secret_series_total", read={"metric_names": 3}, unread=["templates: x"])
 
     monkeypatch.setattr(api, "read_material", read)
