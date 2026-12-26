@@ -30,6 +30,7 @@ from app.services.ai import charts
 from app.services.ai import chat_steps
 from app.services.ai import console_links
 from app.services.ai import dashboard_builder
+from app.services.ai import facts
 from app.services.ai import formatters
 from app.services.ai import history as history_mod
 from app.services.ai import limits
@@ -952,6 +953,7 @@ async def _session_chat_turn(
     audit_actor: Optional[dict] = None,
     audit_http: Optional[dict] = None,
     attachments: Optional["attachments_mod.Turn"] = None,
+    time_zone: Optional[str] = None,
 ):
     """세션 기반 AI 챗봇 (스트리밍 + 세션 관리 + Tool Context).
 
@@ -1183,6 +1185,7 @@ async def _session_chat_turn(
             from app.services.ai.permissions import unavailable_note
             if note := unavailable_note(service):
                 messages.append({"role": "system", "content": note})
+        offered_names = [t.get("function", {}).get("name") for t in tools]  # before the cause mode picks its own
         # ai.causeMode: a cause question in AI Chat gets its tools and prompt, and the axes its calls read are counted.
         cause = (cause_mode.chat_turn(message, tools, grant=cause_mode.grant_of(service))
                  if system_prompt_override is None and not dashboard_builder.builds(message, tools) else None)
@@ -1213,6 +1216,9 @@ async def _session_chat_turn(
                 attachments_mod.redact_files, attachments, lambda text: redact_text(text, None, numbers)[0])
             attachments_mod.place(messages, attachments, saved_question, attachments_mod.limits())
             messages.append({"role": "system", "content": attachments_mod.SYSTEM_NOTE})
+        # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
+        # (ai/facts.py), after the files are placed on it.
+        facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"

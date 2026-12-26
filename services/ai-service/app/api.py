@@ -292,6 +292,12 @@ def _attachments_of(body):
     return {"attachments": turn} if turn.any else {}
 
 
+def _zone_of(header) -> dict:
+    """The screen's time zone as session_chat_stream's keyword, checked where it is used (app/services/ai/facts.py);
+    none without the header."""
+    return {"time_zone": header} if isinstance(header, str) else {}
+
+
 def _upstream_detail(response) -> str:
     try:
         return str(response.json().get("detail") or response.text)
@@ -306,6 +312,7 @@ async def session_chat(
     body: SessionChatRequest,
     authorization: str = Depends(bearer_or_cookie),
     x_cluster_name: Optional[str] = Header(None, alias="X-Cluster-Name"),
+    x_time_zone: Optional[str] = Header(None, alias="X-Time-Zone"),
 ):
     """
     세션 기반 AI 챗봇 (스트리밍)
@@ -332,6 +339,7 @@ async def session_chat(
                 message,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
+                **_zone_of(x_time_zone),
                 **files,
             )),
             media_type="text/event-stream",
@@ -799,6 +807,7 @@ async def floating_session_chat(
     request: Request,
     authorization: str = Depends(bearer_or_cookie),
     x_cluster_name: Optional[str] = Header(None, alias="X-Cluster-Name"),
+    x_time_zone: Optional[str] = Header(None, alias="X-Time-Zone"),
 ):
     """플로팅 AI 위젯 전용 세션 채팅.
 
@@ -830,6 +839,7 @@ async def floating_session_chat(
                 cluster_name=x_cluster_name,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
+                **_zone_of(x_time_zone),
                 **files,
             )),
             media_type="text/event-stream",

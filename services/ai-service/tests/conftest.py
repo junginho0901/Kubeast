@@ -48,3 +48,25 @@ def _fresh_audit_readiness():
     audit_writer._check = None  # 앞 시험의 이벤트 루프에서 띄운 확인은 이 시험의 확인이 아니다
     audit_writer._check_tasks.clear()
     yield
+
+
+# These hold a chat's requests to the bytes of an earlier release or of the person's own words. The block a turn adds to
+# the question (app/services/ai/facts.py: the time among it) is left out of them; test_chat_facts.py holds the block.
+_HELD_WITHOUT_CHAT_FACTS = {
+    "test_ask_once_more_subscription", "test_cause_mode_subscription", "test_chat_attachments",
+    "test_chat_attachments_subscription", "test_chat_steps", "test_dashboard_builder", "test_subscription_end_to_end",
+    "test_v079_switches_off",
+}
+
+
+@pytest.fixture(autouse=True)
+def _chat_without_facts(request, monkeypatch):
+    if request.module.__name__.rsplit(".", 1)[-1] not in _HELD_WITHOUT_CHAT_FACTS:
+        return
+    from app.services.ai import facts
+
+    async def nothing(*args, **kwargs):
+        return ""
+
+    monkeypatch.setattr(facts, "chat_note", nothing)
+    monkeypatch.setattr(facts, "attach", lambda messages, note: None)

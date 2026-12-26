@@ -499,6 +499,8 @@ export class ChatStreamManager {
         headers: {
           'Content-Type': 'application/json',
           ...getAuthHeaders(),
+          // the zone the screen shows times in: the model reads "today" and "yesterday" in it
+          'X-Time-Zone': Intl.DateTimeFormat().resolvedOptions().timeZone,
           ...extraHeaders,
         },
         signal: controller.signal,
