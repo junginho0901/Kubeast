@@ -12,6 +12,7 @@ import type { PodPage } from '@/services/api'
 // no number of them either.
 
 const told = vi.fn()
+let html = ''
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'self' }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined, isPlaceholderData: false }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (s: unknown) => told(s) }))
@@ -27,8 +28,9 @@ import Pods from './Pods'
 
 const answer = (filtered: boolean): PodPage => ({
   items: [{ name: 'web-0', namespace: 'shop', status: 'Running', phase: 'Running', ready: '1/1', restart_count: 0, node_name: 'node-1', pod_ip: '10.0.0.1', created_at: '2026-11-14T00:00:00Z' }],
-  total: 1,
-  stats: { total: 977, ready: 970, not_ready: 7, pending: 0, terminating: 0, error: 0, restarted: 0, completed: 0, top_reasons: [] },
+  // the old server's total counts every namespace too
+  total: 977,
+  stats: { total: 977, ready: 970, not_ready: 7, pending: 0, terminating: 0, error: 0, restarted: 0, completed: 0, top_reasons: [{ reason: 'CrashLoopBackOff', count: 7 }] },
   revision: 'r1',
   source: 'index',
   ...(filtered ? { filters: { namespaces: TWO } } : {}),
@@ -40,7 +42,7 @@ async function chatOf(cached: PodPage) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   client.setQueryData(['workloads', 'pods-page', { namespace: 'shop', namespaces: 'shop,web', offset: 0, limit: 50 }], cached)
   told.mockClear()
-  renderToStaticMarkup(createElement(MemoryRouter, null,
+  html = renderToStaticMarkup(createElement(MemoryRouter, null,
     createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(Pods)))))
   return told.mock.calls.map(([s]) => s).filter((s) => s?.source === 'base').at(-1) as { summary: string; data: Record<string, unknown> }
 }
@@ -51,7 +53,15 @@ describe('what the chat is told of Pods the screen did not count', () => {
     expect(chat.summary).not.toMatch(/\d/)
     expect(chat.data.stats).toBeUndefined()
     expect(chat.data.stats_not_counted).toEqual(expect.any(String))
-    expect(JSON.stringify(chat)).not.toContain('977')
+    // the rows are of every namespace, as the screen says above its table, and the chat is told so of their total
+    expect(chat.data.stats_not_counted).toContain('the rows and total_count are of every namespace')
+  })
+
+  it('shows no count of the reasons either', async () => {
+    await chatOf(answer(false))
+    expect(html).not.toContain('CrashLoopBackOff')
+    await chatOf(answer(true))
+    expect(html).toContain('CrashLoopBackOff')
   })
 
   it('has the counts when the server filtered', async () => {

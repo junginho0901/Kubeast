@@ -236,7 +236,7 @@ spec:
           label_selector: labelSelector || undefined,
         },
         ...bulk.chat,
-        stats_not_counted: countsTheChoice ? undefined : 'this server does not filter by several namespaces; the screen shows "-" for the counts',
+        stats_not_counted: countsTheChoice ? undefined : 'this server does not filter by several namespaces: the rows and total_count are of every namespace, and the screen shows "-" for the counts',
         stats: !countsTheChoice ? undefined : {
           total: podStats.total,
           ready: podStats.ready,
@@ -356,7 +356,7 @@ spec:
         testId="pods-stat-cards"
       />
 
-      {podStats.topReasons.length > 0 && (
+      {countsTheChoice && podStats.topReasons.length > 0 && (
         <div className="shrink-0">
           <div className="text-xs text-fg-neutral-muted mb-2">{tr('pods.topStatusReasons', 'Top status reasons')}</div>
           <div className="flex flex-wrap gap-2">
