@@ -34,7 +34,7 @@ func jobStatus(j *batchv1.Job) string {
 }
 
 // hpaStatus is an HPA's by its conditions, with how it is drawn: AbleToScale or ScalingActive False is broken;
-// ScalingDisabled (its target is scaled to 0) is stopped, as a suspended CronJob is.
+// ScalingDisabled (its target is scaled to 0) asks nothing, as Idle does.
 func hpaStatus(hpa *autoscalingv2.HorizontalPodAutoscaler) (status, health string) {
 	for _, kind := range []autoscalingv2.HorizontalPodAutoscalerConditionType{autoscalingv2.AbleToScale, autoscalingv2.ScalingActive} {
 		for _, c := range hpa.Status.Conditions {
@@ -42,7 +42,7 @@ func hpaStatus(hpa *autoscalingv2.HorizontalPodAutoscaler) (status, health strin
 				continue
 			}
 			if c.Reason == "ScalingDisabled" {
-				return "ScalingDisabled", "warn"
+				return "ScalingDisabled", ""
 			}
 			return string(kind) + "(False)", "error"
 		}

@@ -170,7 +170,7 @@ func TestBuildResourceGraph_StoppedCronJobAndHPA(t *testing.T) {
 		"HorizontalPodAutoscaler/ns/hpa-ok":    "Active ",
 		"HorizontalPodAutoscaler/ns/hpa-blind": "ScalingActive(False) error",
 		"HorizontalPodAutoscaler/ns/hpa-stuck": "AbleToScale(False) error",
-		"HorizontalPodAutoscaler/ns/hpa-off":   "ScalingDisabled warn",
+		"HorizontalPodAutoscaler/ns/hpa-off":   "ScalingDisabled ",
 	} {
 		if got := nodes[id].Status + " " + nodes[id].Health; got != want {
 			t.Errorf("%s: box %q, want %q", id, got, want)
