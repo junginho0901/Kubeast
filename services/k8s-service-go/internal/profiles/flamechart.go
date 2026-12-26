@@ -62,6 +62,7 @@ var (
 	errFlameNoRows = fmt.Errorf("%w: the store counted samples but sent no flame chart rows", errParcaShape)
 	errFlameTime   = fmt.Errorf("%w: a flame chart row's time is outside the range asked for, read as nanoseconds since the Unix epoch (the unit pprof writes time in)", errParcaShape)
 	errFlameUnit   = fmt.Errorf("%w: the flame chart's amounts are not in nanoseconds", errParcaShape)
+	errFlameMoment = fmt.Errorf("%w: this data cannot make a flame chart: stacks of one thread share a moment, so the time is the profile's and not each sample's", errParcaShape)
 	errNeedsLane   = fmt.Errorf("%w: a flame chart needs a cpu or thread_id label", ErrInvalidRequest)
 )
 
@@ -85,6 +86,8 @@ type FlameChart struct {
 	LanesCut  int         `json:"lanesCut"`
 	// Trimmed says the store itself cut samples away before answering.
 	Trimmed bool `json:"trimmed,omitempty"`
+	// BarsOutside counts the bars left out because their times are outside the range.
+	BarsOutside int `json:"barsOutside,omitempty"`
 	// NamespaceUnknown says the profiles carry no namespace label, so a lane may hold pods of one name from more than
 	// one namespace.
 	NamespaceUnknown bool   `json:"namespaceUnknown"`
@@ -97,8 +100,11 @@ func checkFlameChart(f Filter, start, end time.Time) error {
 	if err := parcaType(f.Type); err != nil {
 		return err
 	}
-	if !isDelta(f.Type) || strings.Split(f.Type, ":")[2] != "nanoseconds" {
-		return fmt.Errorf("%w: a flame chart needs a delta profile type measured in nanoseconds", ErrInvalidRequest)
+	// A count of samples with a period in time is answered multiplied by the period: Parca Agent sends CPU as
+	// samples:count:cpu:nanoseconds and nothing else.
+	parts := strings.Split(f.Type, ":")
+	if !isDelta(f.Type) || parts[2] != "nanoseconds" && !(parts[1] == "samples" && parts[2] == "count" && parts[4] == "nanoseconds") {
+		return fmt.Errorf("%w: a flame chart needs a delta profile type measured in nanoseconds, or a count of samples with a period in nanoseconds", ErrInvalidRequest)
 	}
 	if end.Sub(start) > flameChartMaxRange {
 		return fmt.Errorf("%w: a flame chart covers at most %s", ErrInvalidRequest, flameChartMaxRange)
@@ -146,6 +152,11 @@ func (p parca) flameChart(ctx context.Context, matchers []string, namespace, typ
 	res := FlameChart{Type: typeID, Units: "nanoseconds", From: start.UnixMilli(), Until: end.UnixMilli(),
 		Lanes: []FlameLane{}, Names: []string{}, Bars: [][5]int64{}, EffectiveQuery: typeID + selectorText(matchers)}
 	body, err := p.ask(ctx, "query", params, typeID, start, end)
+	// Parca's own refusal of two samples of one stack at one time
+	var se *StoreError
+	if errors.As(err, &se) && strings.Contains(se.Body, "multiple samples for the same timestamp") {
+		return res, errFlameMoment
+	}
 	if err != nil || body == nil {
 		return res, err
 	}
@@ -171,16 +182,40 @@ func (p parca) flameChart(ctx context.Context, matchers []string, namespace, typ
 	if err != nil {
 		return res, err
 	}
-	if len(chart.lanes) == 0 {
+	if len(chart.bars) == 0 {
 		return res, noFlameRows(body)
 	}
-	span := end.Sub(start)
-	for _, b := range chart.bars {
-		if at := time.Duration(b[2]); at < -flameChartSlack || at > span+flameChartSlack {
-			return res, errFlameTime
-		}
+	if res.BarsOutside = chart.withinRange(end.Sub(start)); len(chart.bars) == 0 {
+		return res, errFlameTime
+	}
+	if chart.sharesAMoment() {
+		return res, errFlameMoment
 	}
 	return res, chart.cut(&res)
+}
+
+// withinRange leaves out the bars whose time is outside a range of span, and counts them.
+func (c *flameBars) withinRange(span time.Duration) int {
+	n := len(c.bars)
+	c.bars = slices.DeleteFunc(c.bars, func(b [5]int64) bool {
+		at := time.Duration(b[2])
+		return at < -flameChartSlack || at > span+flameChartSlack
+	})
+	return n - len(c.bars)
+}
+
+// sharesAMoment says two stacks of one lane start at one time at one depth: the times are a profile's, not each
+// sample's, and drawn over each other the stacks would read as a part of their sum.
+func (c *flameBars) sharesAMoment() bool {
+	seen := make(map[[3]int64]bool, len(c.bars))
+	for _, b := range c.bars {
+		at := [3]int64{b[0], b[1], b[2]}
+		if seen[at] {
+			return true
+		}
+		seen[at] = true
+	}
+	return false
 }
 
 // noFlameRows is nil where the answer, with no row to draw, counted no samples either.
@@ -540,7 +575,7 @@ func cutName(v string) string {
 func (c flameBars) cut(res *FlameChart) error {
 	res.Lanes = append(res.Lanes, c.lanes...)
 	res.LanesCut, res.NamespaceUnknown = c.lanesCut, c.namespaceUnknown && len(c.lanes) > 0
-	res.Truncated = c.lanesCut > 0 || res.Trimmed
+	res.Truncated = c.lanesCut > 0 || res.Trimmed || res.BarsOutside > 0
 	bars := c.bars
 	slices.SortFunc(bars, func(a, b [5]int64) int {
 		return cmp.Or(cmp.Compare(a[1], b[1]), cmp.Compare(a[0], b[0]), cmp.Compare(a[2], b[2]))

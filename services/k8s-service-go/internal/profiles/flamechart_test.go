@@ -8,6 +8,7 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"net/url"
 	"reflect"
 	"runtime"
 	"slices"
@@ -189,11 +190,12 @@ func TestFlameChartRefusesBeforeItAsks(t *testing.T) {
 		f   Filter
 		end time.Time
 	}{
-		"16 minutes": {ok, flameStart.Add(16 * time.Minute)},
-		"no pod":     {Filter{Type: flameType}, flameEnd},
-		"not delta":  {Filter{Type: "parca_agent:cpu:nanoseconds:cpu:nanoseconds", Pod: "p"}, flameEnd},
-		"bytes":      {Filter{Type: "memory:alloc_space:bytes:space:bytes:delta", Pod: "p"}, flameEnd},
-		"count":      {Filter{Type: parcaCPU, Pod: "p"}, flameEnd},
+		"16 minutes":                     {ok, flameStart.Add(16 * time.Minute)},
+		"no pod":                         {Filter{Type: flameType}, flameEnd},
+		"not delta":                      {Filter{Type: "parca_agent:cpu:nanoseconds:cpu:nanoseconds", Pod: "p"}, flameEnd},
+		"bytes":                          {Filter{Type: "memory:alloc_space:bytes:space:bytes:delta", Pod: "p"}, flameEnd},
+		"count":                          {Filter{Type: "memory:alloc_objects:count:space:bytes:delta", Pod: "p"}, flameEnd},
+		"cpu counts with a count period": {Filter{Type: "parca_agent:samples:count:cpu:count:delta", Pod: "p"}, flameEnd},
 	} {
 		f := flameParca(t, nil)
 		if _, err := f.s.FlameChart(context.Background(), c1, c.f, flameStart, c.end); !errors.Is(err, ErrInvalidRequest) || len(f.asked) != 0 {
@@ -433,6 +435,7 @@ func TestFlameChartDoesNotReadAsNoSamples(t *testing.T) {
 	}{
 		"samples and no record":      {answerOf(nil, "123456789", "nanoseconds", "0"), "sent no flame chart rows"},
 		"samples and only the root":  {answerOf(flameRecord(t, false), "123456789", "nanoseconds", "0"), "sent no flame chart rows"},
+		"lanes with no bar":          {answerOf(flameRecord(t, false, flameRow{parent: 0, thread: "1"}, flameRow{parent: 1, name: "main"}), "5", "nanoseconds", "0"), "sent no flame chart rows"},
 		"times in milliseconds":      {answerOf(stack(millis), "1", "nanoseconds", "0"), "outside the range"},
 		"a time hours after":         {answerOf(stack((2 * time.Hour).Nanoseconds()), "1", "nanoseconds", "0"), "outside the range"},
 		"amounts that are not nanos": {answerOf(stack(0), "1", "count", "0"), "not in nanoseconds"},
@@ -450,6 +453,45 @@ func TestFlameChartDoesNotReadAsNoSamples(t *testing.T) {
 	for _, at := range []int64{-int64(time.Second), (10*time.Minute + time.Second).Nanoseconds()} {
 		if _, err := readFlame(answerOf(stack(at), "1", "nanoseconds", "0")); err != nil {
 			t.Errorf("at %d: %v", at, err)
+		}
+	}
+}
+
+// Parca Agent sends CPU as a count of samples, which Parca answers multiplied by their period, in nanoseconds.
+func TestFlameChartReadsAgentCPUSamples(t *testing.T) {
+	f := flameParca(t, flameRecord(t, false, movingThread...))
+	got, err := f.s.FlameChart(context.Background(), c1, Filter{Type: parcaCPU, Pod: "web-0"}, flameStart, flameEnd)
+	if err != nil || len(got.Bars) != 5 || got.Units != "nanoseconds" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+func TestFlameChartLeavesOutOnlyTheBarsOffTheRange(t *testing.T) {
+	rows := []flameRow{{parent: 0, thread: "1", cumulative: 1001}}
+	for i := range 1000 {
+		rows = append(rows, flameRow{parent: 1, name: "main", at: int64(i), cumulative: 1})
+	}
+	rows = append(rows, flameRow{parent: 1, name: "late", at: (2 * time.Hour).Nanoseconds(), cumulative: 1})
+	got, err := readFlame(flameParca(t, flameRecord(t, false, rows...)))
+	body, _ := json.Marshal(got)
+	if err != nil || len(got.Bars) != 1000 || !got.Truncated || !strings.Contains(string(body), `"barsOutside":1,`) || slices.Contains(got.Names, "late") {
+		t.Fatalf("%d bars, %v, %.300s", len(got.Bars), err, body)
+	}
+}
+
+// Samples written with their profile's time, not their own, put stacks of one thread on one moment: no time axis can
+// be drawn of them.
+func TestFlameChartRefusesStacksOfOneMoment(t *testing.T) {
+	record := flameRecord(t, false, flameRow{parent: 0, thread: "1", cumulative: 10},
+		flameRow{parent: 1, name: "a", cumulative: 9}, flameRow{parent: 1, name: "b", cumulative: 1})
+	for name, f := range map[string]*parcaFake{
+		"two stacks": flameParca(t, record),
+		"Parca refuses": newParca(t, func(string, url.Values) parcaAnswer {
+			return parcaAnswer{http.StatusInternalServerError, `{"code":13,"message":"multiple samples for the same timestamp is not allowed: 1"}`}
+		}),
+	} {
+		if _, err := readFlame(f); !errors.Is(err, errParcaShape) || !strings.Contains(err.Error(), "cannot make a flame chart") {
+			t.Errorf("%s: %v", name, err)
 		}
 	}
 }

@@ -39,7 +39,7 @@ func parcaFlameAnswer(t *testing.T, n int, lanes bool) string {
 		labels.Append(label)
 		parent.Append(int32(p))
 		cumulative.Append(1)
-		stamp.Append(now + int64(len(name)+p))
+		stamp.Append(now + int64(labels.Len()))
 		addr.Append(255)
 		cpu.AppendNull()
 		for b, v := range map[*array.BinaryDictionaryBuilder]string{function: name, thread: tid} {
