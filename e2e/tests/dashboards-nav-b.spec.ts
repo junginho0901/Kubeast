@@ -12,6 +12,9 @@ test.describe('alerts rules tab and dashboard link', () => {
   let admin = ''
   let skip = ''
   let id = ''
+  // alerting.mode b: the Rules tab is the editing screen, which alert-rules-edit.spec.ts tries
+  let editing = false
+  const EDITING = 'with alerting.mode b the Rules tab is the editing screen'
   const tag = stamp()
 
   test.beforeAll(async ({ request }) => {
@@ -21,6 +24,7 @@ test.describe('alerts rules tab and dashboard link', () => {
     // The Rules tab is drawn while the Alerts screen is open (Layout.tsx: alert investigations on, or the alert store on for the cluster).
     // That is read from the features, not from the page: a page that does not draw the tab then fails the test.
     const features = await (await request.get(`/api/v1/cluster/features?cluster=${CLUSTER}`, { headers: bearer(admin) })).json()
+    editing = features.alerting?.mode === 'b'
     const investigations = features.ai?.enabled !== false && features.alertInvestigation?.enabled === true
     const store = features.alertStore?.enabled === true && (features.alertStore.clusters ?? []).includes(CLUSTER)
     // deploy/kind/values.yaml turns both on for every kind run; the run script says so with E2E_ALERTS=1, and then an answer that has them off fails
@@ -46,6 +50,7 @@ test.describe('alerts rules tab and dashboard link', () => {
   })
 
   test('the Rules tab reads nothing until it is pressed, then lists the rules, failing ones first', async ({ page }) => {
+    test.skip(editing, EDITING)
     let reads = 0
     await page.route(RULES, async (route) => {
       reads += 1
@@ -80,6 +85,7 @@ test.describe('alerts rules tab and dashboard link', () => {
   })
 
   test('each rule row links to the coverage map filtered by its name, and fixing opens AI Chat with the draft without sending', async ({ page }) => {
+    test.skip(editing, EDITING)
     // a send is the POST that makes the conversation and the chat stream; the reads AI Chat makes on opening (/ai/config) are not one
     let sends = 0
     page.on('request', (req) => {
@@ -116,6 +122,7 @@ test.describe('alerts rules tab and dashboard link', () => {
   })
 
   test('a cluster with no Prometheus gets one grey line', async ({ page }) => {
+    test.skip(editing, EDITING)
     await page.route(RULES, (route) => route.fulfill({ json: { available: false } }))
     await page.goto(`/alerts?cluster=${CLUSTER}`)
     const tab = page.getByTestId('alert-tab-rules')
