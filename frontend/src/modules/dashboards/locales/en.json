@@ -504,7 +504,7 @@
         "picture": "Picture of the draft",
         "exploreLeaves": "Explore leaves this screen, and the draft with it. Put the draft into the editor first, or open it from the preview tab.",
         "range": "This picture: {{range}}",
-        "marksLater": "Rollout and event annotations show once the dashboard is saved.",
+        "marksLater": "Its annotations show once the dashboard is saved.",
         "retry": "Make a dashboard from this request",
         "use": "Put into the editor",
         "preview": "Preview ↗",

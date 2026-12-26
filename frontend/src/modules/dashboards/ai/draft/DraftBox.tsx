@@ -136,7 +136,8 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
       )}
 
       {shown && draft.card && (
-        <div>
+        <div className="flex flex-col items-start gap-2">
+          {draft.kept === true && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
           <ActionButton size="small" onClick={() => void draft.use(onUse)} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
         </div>
       )}
@@ -163,7 +164,6 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
               <ActionButton size="small" onClick={() => void draft.start(retry)} data-testid="ai-draft-retry">{t('dashboards.ai.draft.retry')}</ActionButton>
             </div>
           )}
-          {draft.card && draft.kept === true && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
           {failing.length > 0 && (
             <p className="text-xs text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-draft-why">{t('dashboards.ai.draft.why', { count: failing.length, panels: failing.join(', ') })}</p>
           )}

@@ -182,6 +182,12 @@ describe('the AI box of the new-dashboard screen', () => {
     }
   })
 
+  it('says beside the put-into-editor button that the draft is the earlier one', () => {
+    h.state = { ...h.state, phase: 'done', kept: true, plan: { panels: [] }, card: { id: 'abc', envelope: {} } }
+    const found = elementsOf(render(), (p) => ['ai-draft-kept', 'ai-draft-use', 'ai-draft-picture'].includes(String(p['data-testid']))) as El[]
+    expect(found.map((e) => e.props['data-testid'])).toEqual(['ai-draft-kept', 'ai-draft-use', 'ai-draft-picture'])
+  })
+
   it('has the put-into-editor button above the picture', () => {
     h.state = { ...h.state, phase: 'done', plan: { panels: [] }, card: { id: 'abc', envelope: {} } }
     const found = elementsOf(render(), (p) => p['data-testid'] === 'ai-draft-use' || p['data-testid'] === 'ai-draft-picture') as El[]

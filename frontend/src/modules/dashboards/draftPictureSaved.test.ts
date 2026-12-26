@@ -112,8 +112,10 @@ describe('the picture of an AI draft', () => {
     const plain = await line({})
     expect(plain).toContain('This picture: Last 1h')
     expect(plain).not.toContain('once the dashboard is saved')
-    expect(await line({ ext: { 'kubeast.annotations': { rollouts: true } } })).toContain('Rollout and event annotations show once the dashboard is saved.')
+    expect(await line({ time: { from: '2027-01-15T07:00:00Z', to: '2027-01-15T09:00:00Z' }, timezone: 'Asia/Kolkata' })).toContain('2027-01-15 12:30:00 to 2027-01-15 14:30:00 UTC+5:30')
+    expect(await line({ ext: { 'kubeast.annotations': { rollouts: true } } })).toContain('Its annotations show once the dashboard is saved.')
     expect(await line({ ext: { 'kubeast.annotations': { events: 'warning' } } })).toContain('once the dashboard is saved')
+    expect(await line({ ext: { 'kubeast.annotations': { queries: ['deploys > 0'] } } })).toContain('once the dashboard is saved')
   })
 
   it('has no way to Explore in the menu of its panels: it would leave the screen and lose the draft', async () => {

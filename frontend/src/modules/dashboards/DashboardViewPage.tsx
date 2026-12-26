@@ -71,7 +71,7 @@ import AnnotationLayerToggle from './AnnotationLayerToggle'
 import { useAnnotationLayers, useAnnotations, usePanelMarks } from './useAnnotations'
 import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFormOf } from './edit/docOps'
 import { ServiceProblems } from './edit/fields'
-import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone } from './timeRange'
+import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone, offsetText } from './timeRange'
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
 import { clusterOf, clustersOf, cutAllVariables, errorText, movedBy, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
 import { MAX_CLUSTERS_PER_PANEL, refreshFloorSeconds, type PanelCluster } from './multiCluster'
@@ -1285,8 +1285,8 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
       <NoticeContext.Provider value={notices}>
         <div className="flex flex-col gap-3" data-testid="dashboard-embedded">
           <p className="text-xs text-fg-neutral-muted" data-testid="dashboard-embedded-range">
-            {t('dashboards.ai.draft.range', { range: rangeLabel(range) })}
-            {hasSeries && sameCluster && (annotationConfig?.rollouts || (annotationConfig && annotationConfig.events !== 'none')) ? ` · ${t('dashboards.ai.draft.marksLater')}` : ''}
+            {t('dashboards.ai.draft.range', { range: rangeLabel(range) })}{resolved && offset !== utcOffsetSec('browser', resolved.toMs) ? ` ${offsetText(offset)}` : ''}
+            {hasSeries && sameCluster && annotationConfig ? ` · ${t('dashboards.ai.draft.marksLater')}` : ''}
           </p>
           {!resolved && <p className="text-sm text-fg-critical">{t('dashboards.view.rangeInvalid', { from: range.from, to: range.to })}</p>}
           <VariablesBar variables={resolvedVars} onChange={chooseVariable} suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} maxClusters={maxClusters} />
