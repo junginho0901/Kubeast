@@ -433,6 +433,27 @@ def is_traceql_metrics(expr: str) -> bool:
     return bool(_TRACEQL_METRICS.search(expr or ""))
 
 
+class LogBackend(str):
+    """The kind of the cluster's default log store, with the kinds of its named stores; `unread` when neither is known."""
+
+    def __new__(cls, default: str, *, kinds: Optional[Dict[str, str]] = None, unread: bool = False):
+        self = super().__new__(cls, default)
+        self.kinds, self.unread = kinds or {}, unread
+        return self
+
+
+def _store_kind(backend: str, store: str, source: str) -> str:
+    """The kind a log query's store has to be: its named source's, else the default's. Where that is not known the
+    query's own is taken (the read itself says when it is wrong)."""
+    if store not in LOG_STORES or not isinstance(backend, LogBackend):
+        return backend
+    if backend.unread:
+        return store
+    if source:
+        return backend.kinds.get(source) if backend.kinds.get(source) in LOG_STORES else store
+    return str(backend)
+
+
 def _store_problem(store: str, kind: str, expr: str, backend: str = "loki") -> str:
     """Why a query of this store does not draw in a panel of this kind, or "" when it does (queries.ts panelRequests).
     backend is the cluster's log store: a query names it, not the other one."""
@@ -711,8 +732,8 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 query.check = "kept"
             elif row.problem and kind not in DRAWN_KINDS:
                 query.check, query.message = "unchecked", "its panel is not drawn"
-            elif _store_problem(query.store, kind, expr, backend):
-                query.check, query.message = "error", _store_problem(query.store, kind, expr, backend)
+            elif wrong := _store_problem(query.store, kind, expr, _store_kind(backend, query.store, query.source)):
+                query.check, query.message = "error", wrong
             else:
                 try:
                     query.sent = written(expr, values, span, title)

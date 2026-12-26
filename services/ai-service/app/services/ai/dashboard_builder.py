@@ -375,7 +375,8 @@ def _names_log_store(doc: Any) -> bool:
 
 
 async def _log_backend(service, cluster: str, deadline: float) -> str:
-    """The cluster's log store (features.logSearch.backend): victorialogs, else loki (also when it cannot be read)."""
+    """The cluster's log stores (features.logSearch): the default's kind, "victorialogs" else "loki", with each named
+    store's kind; unread (plans.LogBackend) when the features cannot be read."""
     from app.services.ai import features
 
     k8s = getattr(service, "k8s_service", None)
@@ -385,9 +386,14 @@ async def _log_backend(service, cluster: str, deadline: float) -> str:
         found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
                                        max(0.0, deadline - time.monotonic()))
     except Exception:
-        return "loki"
+        found = None
+    if found is None:
+        return plans.LogBackend("loki", unread=True)
     log_search = found.get("logSearch") if isinstance(found, dict) else None
-    return "victorialogs" if isinstance(log_search, dict) and log_search.get("backend") == "victorialogs" else "loki"
+    log_search = log_search if isinstance(log_search, dict) else {}
+    stores = log_search.get("stores") if isinstance(log_search.get("stores"), list) else []
+    return plans.LogBackend("victorialogs" if log_search.get("backend") == "victorialogs" else "loki",
+                            kinds={s.get("name"): s.get("kind") for s in stores if isinstance(s, dict)})
 
 
 async def _read_log_metric(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:

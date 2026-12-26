@@ -17,3 +17,37 @@ def test_a_request_of_both_languages_is_a_build(modules_on, message):
 @pytest.mark.parametrize("message", ["dashboard 파드가 왜 죽었는지 봐줘", "grafana-dashboards 파드 메모리 그래프 그려줘", "dashboard 가 왜 느려?"])
 def test_a_question_about_a_dashboard_is_no_build(modules_on, message):
     assert not dashboard_builder.builds(message, offered(WRITER))
+
+
+def _service(log_search):
+    async def get_features():
+        if log_search is None:
+            raise RuntimeError("down")
+        return {"logSearch": log_search}
+    return SimpleNamespace(cluster_name="c1", k8s_service=SimpleNamespace(get_features=get_features))
+
+
+def _rows(backend, queries):
+    doc = {"spec": {"panels": {pid: {"kind": "logs", "title": pid, "queries": [{"refId": "A", "expr": "x" if q["store"] == "victorialogs" else '{a="b"}', **q}]} for pid, q in queries.items()},
+                    "layout": {"items": [{"panel": pid} for pid in queries]}}}
+    return {r.id: r.queries[0] for r in plans.panels(doc, {}, 3600, backend=backend)}
+
+
+async def _backend(monkeypatch, log_search):
+    monkeypatch.setattr(features, "_cache", {})
+    return await dashboard_builder._log_backend(_service(log_search), "c1", __import__("time").monotonic() + 5)
+
+
+async def test_a_named_store_is_checked_by_its_own_kind(monkeypatch):
+    backend = await _backend(monkeypatch, {"backend": "loki", "stores": [{"name": "vl", "kind": "victorialogs"}, {"name": "old", "kind": "loki"}]})
+    rows = _rows(backend, {"vl": {"store": "victorialogs", "source": "vl"}, "old": {"store": "loki", "source": "old"},
+                           "wrong": {"store": "loki", "source": "vl"}, "default": {"store": "victorialogs"}})
+    assert [rows[p].check for p in ("vl", "old", "wrong", "default")] == ["pending", "pending", "error", "error"]
+    assert "VictoriaLogs" in rows["wrong"].message and "Loki" in rows["default"].message
+
+
+async def test_an_unread_log_store_blocks_neither_language(monkeypatch):
+    backend = await _backend(monkeypatch, None)
+    rows = _rows(backend, {"vl": {"store": "victorialogs"}, "loki": {"store": "loki"}, "other": {"store": "nope"}})
+    assert [rows[p].check for p in ("vl", "loki", "other")] == ["pending", "pending", "error"]
+    assert backend != "victorialogs"  # the note keeps its Loki words
