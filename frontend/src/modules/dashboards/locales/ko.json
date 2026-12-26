@@ -4084,18 +4084,18 @@
       "pageOf": "{{pages}}쪽 중 {{page}}쪽"
     },
     "aiChecks": {
-      "groupLabelMissing": "묶은 라벨 \"{{label}}\"이 결과에 없습니다.",
+      "groupLabelMissing": "묶은 레이블 \"{{label}}\"이 결과에 없습니다.",
       "counterRaw": "{{metric}}은 카운터라 누적값입니다. 늘어난 양을 보려면 비율이나 증가량을 구합니다.",
       "rateOnGauge": "{{metric}}은 게이지입니다. 비율 함수는 카운터에 씁니다.",
       "rateMaybeNotCounter": "저장소는 {{metric}}이 카운터가 아닐 수 있다고 말합니다.",
-      "quantileNeedsLe": "histogram_quantile에는 le 라벨이 필요한데 묶기에서 빠졌습니다.",
+      "quantileNeedsLe": "histogram_quantile에는 le 레이블이 필요한데 묶기에서 빠졌습니다.",
       "quantileNeedsBucket": "histogram_quantile은 히스토그램 버킷을 읽는데 {{metric}}은 버킷이 아닙니다.",
       "quantileAveraged": "분위수를 평균했습니다. 전체의 분위수가 아닙니다.",
       "allNotNumbers": "시리즈는 있지만 숫자인 값이 없습니다.",
       "windowShorterThanStep": "창 {{window}}가 점 사이 간격 {{step}}보다 짧아 사이의 값을 건너뜁니다.",
       "logsTruncated": "가장 최근 {{count}}줄만 읽었습니다.",
       "counterInFunction": "{{metric}}은(는) 카운터인데 {{fn}}은(는) 누적값을 보통 값처럼 계산합니다. 비율이나 증가량으로 바꾸세요.",
-      "rateOfSum": "{{metric}}을(를) 먼저 합친 뒤 {{fn}}을(를) 구해, 시리즈 하나만 0부터 다시 세도 값이 튑니다. 시리즈마다 {{fn}}을(를) 먼저 구하세요.",
+      "rateOfSum": "{{metric}} 값을 먼저 합친 뒤 {{fn}} 계산을 해서, 시리즈 하나만 0부터 다시 세도 값이 튑니다. 시리즈마다 {{fn}} 계산을 먼저 하세요.",
       "unchecked": "이 질의는 확인하지 못했습니다.",
       "fix": {
         "rate": "초당 비율로",
@@ -4103,7 +4103,7 @@
         "raw": "값 그대로",
         "byLe": "le를 함께 묶기",
         "windowToStep": "창을 간격에 맞춤",
-        "pickLabel": "다른 라벨 고르기",
+        "pickLabel": "다른 레이블 고르기",
         "aiFix": "AI로 고치기"
       }
     },
@@ -4146,7 +4146,7 @@
       "noValue": "{{condition}}에 맞는 것이 없습니다.",
       "values": "{{label}}에 있는 값:",
       "use": "{{value}}(으)로 실행",
-      "labelMissing": "지표에 {{label}} 라벨이 없어 {{condition}}에 남는 것이 없습니다.",
+      "labelMissing": "지표에 {{label}} 레이블이 없어 {{condition}}에 남는 것이 없습니다.",
       "together": "조건 하나씩은 맞는 것이 있지만 함께 맞는 것은 없습니다.",
       "noSeries": "시간 범위의 끝에서 {{selector}}이 읽는 시리즈가 없습니다.",
       "step": "조건에 맞는 것은 있지만, 시간 범위의 끝에서 {{step}} 다음에 남는 것이 없습니다.",
@@ -4156,8 +4156,8 @@
       "match": "조건에 맞는 것은 있습니다. 이 시간 범위에서 더 찾은 까닭은 없습니다.",
       "limit": "한 번에 읽는 상한까지 봤고, 여기까지는 까닭을 찾지 못했습니다.",
       "noLines": "이 시간 범위에 맞는 줄이 없습니다.",
-      "noLabel": "이 시간 범위의 어느 줄에도 {{label}} 라벨이 없어, {{condition}} 조건에서 남는 것이 없습니다.",
-      "limited": "볼 수 있는 네임스페이스 안에서만 확인했습니다.",
+      "noLabel": "이 시간 범위의 어느 줄에도 {{label}} 레이블이 없어, {{condition}} 조건에서 남는 것이 없습니다.",
+      "limited": "볼 수 있는 Namespace 안에서만 확인했습니다.",
       "unknown": "질의의 조건은 판단하지 못했습니다."
     }
   }
