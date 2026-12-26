@@ -4078,7 +4078,8 @@
       "quantileAveraged": "분위수를 평균했습니다. 전체의 분위수가 아닙니다.",
       "allNotNumbers": "시리즈는 있지만 숫자인 값이 없습니다.",
       "windowShorterThanStep": "창 {{window}}가 점 사이 간격 {{step}}보다 짧아 사이의 값을 건너뜁니다.",
-      "logsTruncated": "처음 {{count}}줄만 읽었습니다.",
+      "logsTruncated": "가장 최근 {{count}}줄만 읽었습니다.",
+      "counterInFunction": "{{metric}}은(는) 카운터인데 {{fn}}은(는) 누적값을 보통 값처럼 계산합니다. 비율이나 증가량으로 바꾸세요.",
       "unchecked": "이 질의는 확인하지 못했습니다.",
       "fix": {
         "rate": "초당 비율로",

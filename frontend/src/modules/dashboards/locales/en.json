@@ -4161,7 +4161,8 @@
       "quantileAveraged": "This averages quantiles, which does not give a quantile of the whole.",
       "allNotNumbers": "Series came back, but none of their values is a number.",
       "windowShorterThanStep": "The window {{window}} is shorter than the {{step}} between points, so samples in between are skipped.",
-      "logsTruncated": "Only the first {{count}} lines were read.",
+      "logsTruncated": "Only the most recent {{count}} lines were read.",
+      "counterInFunction": "{{metric}} is a counter, and {{fn}} treats its totals as ordinary values. Take a rate or an increase instead.",
       "unchecked": "This query was not checked.",
       "fix": {
         "rate": "As a per-second rate",

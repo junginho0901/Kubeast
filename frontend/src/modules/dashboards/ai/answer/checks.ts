@@ -11,18 +11,18 @@ import { allValuesEmpty } from '../../panels/emptyReason'
 import type { PanelResult } from '../../panels/common'
 import type { Frame } from '../../queries'
 
-import { readLogsQL } from './logsql'
+import { readLogsQL, type Span } from './logsql'
 import { all, kid, parserFor, readTree, seconds, unquote, type MetricMeta, type Node } from './tree'
 
 export type CheckCode =
   | 'groupLabelMissing' | 'counterRaw' | 'rateOnGauge' | 'rateMaybeNotCounter' | 'quantileNeedsLe'
-  | 'quantileNeedsBucket' | 'quantileAveraged' | 'allNotNumbers' | 'windowShorterThanStep' | 'logsTruncated'
+  | 'quantileNeedsBucket' | 'quantileAveraged' | 'allNotNumbers' | 'windowShorterThanStep' | 'logsTruncated' | 'counterInFunction'
 
 export type Fix =
   // the query as the code corrects it: write it in the box
   | { id: 'rate' | 'increase' | 'raw' | 'byLe' | 'windowToStep'; query: string }
   // the person picks another grouping label (read the names then), and withLabel writes it
-  | { id: 'pickLabel'; from: number; to: number }
+  | { id: 'pickLabel'; places: Span[] }
   // nothing the code can write: hand it to the AI
   | { id: 'aiFix' }
 
@@ -54,10 +54,6 @@ export interface CheckInput {
   logs?: { count: number; truncated: boolean }
 }
 
-/** The query with another label in the place of the missing one. */
-export const withLabel = (query: string, fix: { from: number; to: number }, label: string): string =>
-  query.slice(0, fix.from) + label + query.slice(fix.to)
-
 interface Edit {
   from: number
   to: number
@@ -68,6 +64,10 @@ interface Edit {
 const edited = (query: string, edits: Edit[]): string =>
   edits.map((e, i) => ({ ...e, i })).sort((a, b) => b.from - a.from || b.i - a.i)
     .reduce((q, e) => q.slice(0, e.from) + e.text + q.slice(e.to), query)
+
+/** The query with another label in every place that names the missing one; a place written in quotes stays in them. */
+export const withLabel = (query: string, fix: { places: Span[] }, label: string): string =>
+  edited(query, fix.places.map((p) => ({ ...p, text: /^["'`]/.test(query.slice(p.from, p.to)) ? JSON.stringify(label) : label })))
 
 const duration = (s: number): string => (s % 3600 === 0 ? `${s / 3600}h` : s % 60 === 0 ? `${s / 60}m` : `${s}s`)
 
@@ -148,7 +148,12 @@ class Tree {
         if (this.constant(left)) return this.grouping(right)
         const a = this.grouping(left)
         const b = this.grouping(right).map((l) => l.name)
-        return a.length === b.length && a.every((l) => b.includes(l.name)) ? a : []
+        if (a.length !== b.length || !a.every((l) => b.includes(l.name))) return []
+        // one-to-one matching: the result has the labels of on() alone, or all but those of ignoring()
+        const match = /\b(on|ignoring)\s*\(([^)]*)\)/i.exec(matching)
+        if (!match) return a
+        const listed = match[2].split(',').map((s) => unquote(s.trim()))
+        return a.filter((l) => listed.includes(l.name) === (match[1].toLowerCase() === 'on'))
       }
       case 'UnaryExpr':
         return this.grouping(n.kids[n.kids.length - 1])
@@ -166,6 +171,15 @@ class Tree {
       default:
         return []
     }
+  }
+
+  /** Every place a `by`, `on` or `group_left` list names the label: those change together or the query breaks. */
+  namedIn(root: Node, name: string): Span[] {
+    return all(root, /^(AggregateModifier|Grouping|MatchingModifierClause|BinOpModifier)$/)
+      .filter((clause) => !/^\s*(without|ignoring)\b/i.test(this.text(clause)))
+      .flatMap((clause) => this.labels(clause))
+      .filter((l) => l.name === name)
+      .map(({ from, to }) => ({ from, to }))
   }
 
   private labels(by: Node): Label[] {
@@ -222,6 +236,7 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
   const raw: { name: string; node: Node; end: number }[] = []
   const gaugeRates: { name: string; call: Node; text: string }[] = []
   const rateCalls: { name: string; call: Node; text: string }[] = []
+  const inFunctions: { name: string; fn: string; head: Node }[] = []
   visit(root, [], (n, above) => {
     if (n.name === 'VectorSelector') {
       const name = t.name(n)
@@ -241,7 +256,16 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
       const name = t.name(selector)
       const call = { name, call: n, text: t.text(selector) + (offset ? query.slice(arg.to, offset.to) : '') }
       rateCalls.push(call)
-      if (name && metricKind(name, typeOf(name)) === 'gauge') gaugeRates.push(call)
+      // a `_total` the store types as a gauge: one of the two is wrong, and which cannot be told here
+      if (name && !/_total$/.test(name) && metricKind(name, typeOf(name)) === 'gauge') gaugeRates.push(call)
+    }
+    if (/^(delta|sum_over_time|avg_over_time)$/.test(fn)) {
+      // only where the series themselves are the argument: a subquery's values may be rates already
+      let arg = t.args(n)[0]
+      if (arg?.name === 'OffsetExpr' || arg?.name === 'StepInvariantExpr') arg = arg.kids[0]
+      const selector = arg?.name === 'MatrixSelector' ? kid(arg, 'VectorSelector') : undefined
+      const name = selector ? t.name(selector) : ''
+      if (name && isCounter(name, meta)) inFunctions.push({ name, fn, head: kid(n, 'FunctionIdentifier')! })
     }
     if (fn === 'histogram_quantile') quantile(t, input, n, finite, out)
   })
@@ -256,13 +280,18 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
     out.push({ code: 'counterRaw', params: { metric: raw[0].name }, fixes: [{ id: 'rate', query: wrap('rate') }, { id: 'increase', query: wrap('increase') }] })
   }
 
+  if (inFunctions.length > 0) {
+    const call = (to: 'rate' | 'increase') => edited(query, inFunctions.map((c) => ({ from: c.head.from, to: c.head.to, text: to })))
+    out.push({ code: 'counterInFunction', params: { metric: inFunctions[0].name, fn: inFunctions[0].fn }, fixes: [{ id: 'rate', query: call('rate') }, { id: 'increase', query: call('increase') }] })
+  }
+
   const asRaw = (calls: typeof gaugeRates): Fix => ({ id: 'raw', query: edited(query, calls.map((c) => ({ from: c.call.from, to: c.call.to, text: c.text }))) })
   if (gaugeRates.length > 0) out.push({ code: 'rateOnGauge', params: { metric: gaugeRates[0].name }, fixes: [asRaw(gaugeRates)] })
   else {
     for (const info of input.infos ?? []) {
-      // Prometheus' own remark, which goes by the name alone: not repeated where the store's type says counter
+      // Prometheus' own remark, which goes by the name alone: not repeated where the store gave the metric a type
       const name = /might not be a counter[^"]*"([^"]+)"/.exec(info)?.[1]
-      if (!name || typeOf(name)?.toLowerCase() === 'counter') continue
+      if (!name || typeOf(name)) continue
       const calls = rateCalls.filter((c) => c.name === name)
       if (calls.length === 0) continue
       out.push({ code: 'rateMaybeNotCounter', params: { metric: name }, fixes: [asRaw(calls)] })
@@ -339,23 +368,19 @@ function windowCheck(input: CheckInput, root: Node, out: Finding[]) {
 
 const bare = (label: string) => label.replace(/^(?:resource|span)?\./, '')
 
-function missingLabel(input: CheckInput, labels: Label[], out: Finding[]) {
+function missingLabel(input: CheckInput, labels: Label[], out: Finding[], places: (name: string) => Span[] = (name) => labels.filter((l) => l.name === name).map(({ from, to }) => ({ from, to }))) {
   const frames = input.frames ?? []
   if (frames.length === 0) return
   const missing = labels.find((l) => l.name !== '__name__' && !l.name.includes(':') && !frames.some((f) =>
     Object.entries(f.labels).some(([k, v]) => v !== '' && v !== 'nil' && bare(k) === bare(l.name))))
-  if (missing) out.push({ code: 'groupLabelMissing', params: { label: missing.name }, fixes: [{ id: 'pickLabel', from: missing.from, to: missing.to }] })
+  if (missing) out.push({ code: 'groupLabelMissing', params: { label: missing.name }, fixes: [{ id: 'pickLabel', places: places(missing.name) }] })
 }
 
 function logsqlGrouping(query: string): Label[] | null {
   const q = readLogsQL(query)
   if (!q) return null
   if (!q.keepsStats) return []
-  const at = query.search(/\|\s*stats\b/i)
-  return q.by.map((name) => {
-    const from = query.indexOf(name, at)
-    return { name, from, to: from + name.length }
-  })
+  return q.by.map((name, i) => ({ name: unquote(name), ...q.byAt[i] }))
 }
 
 // --- all of them ------------------------------------------------------------------------------------------------------
@@ -376,7 +401,8 @@ export function checkAnswer(input: CheckInput, parser: LRParser | null): CheckRe
       const labels = by?.kids.filter((k) => k.name === 'FieldExpression').map((k) => ({ name: query.slice(k.from, k.to), from: k.from, to: k.to })) ?? []
       missingLabel(input, labels, out)
     } else {
-      missingLabel(input, new Tree(query).grouping(root), out)
+      const tree = new Tree(query)
+      missingLabel(input, tree.grouping(root), out, (name) => tree.namedIn(root, name))
       if (store === 'prometheus') promqlChecks(input, root, out)
       windowCheck(input, root, out)
     }

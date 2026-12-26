@@ -61,5 +61,20 @@
   {"note": "a LogQL syntax error", "store": "loki", "query": "{a=\"b\"", "codes": [], "unchecked": true},
   {"note": "a TraceQL syntax error", "store": "tempo", "query": "{ duration > }", "codes": [], "unchecked": true},
   {"note": "an open LogsQL quote", "store": "victorialogs", "query": "error:\"x", "codes": [], "unchecked": true},
-  {"note": "a trace id is nothing to check", "store": "tempo", "query": "0123456789abcdef0123456789abcdef", "codes": []}
+  {"note": "a trace id is nothing to check", "store": "tempo", "query": "0123456789abcdef0123456789abcdef", "codes": []},
+  {"note": "on() keeps only the listed labels", "store": "prometheus", "query": "sum by (pod, resource) (a{resource=\"cpu\"}) / on (pod) sum by (pod, resource) (a{resource=\"memory\"})", "frames": [{"labels": {"pod": "a"}, "times": [0], "values": [1]}], "codes": []},
+  {"note": "a label listed in on() is still looked for", "store": "prometheus", "query": "sum by (pod, resource) (a) / on (pod) sum by (pod, resource) (b)", "frames": [{"labels": {"node": "a"}, "times": [0], "values": [1]}], "codes": ["groupLabelMissing"]},
+  {"note": "ignoring() drops the listed labels", "store": "prometheus", "query": "sum by (ns, phase) (x{phase=\"P\"}) / ignoring (phase) sum by (ns, phase) (x{phase=\"R\"})", "frames": [{"labels": {"ns": "a"}, "times": [0], "values": [1]}], "codes": []},
+  {"note": "LogQL ignoring() drops the listed labels", "store": "loki", "query": "sum by (app, level) (count_over_time({level=\"error\"}[5m])) / ignoring (level) sum by (app, level) (count_over_time({level=\"info\"}[5m]))", "frames": [{"labels": {"app": "a"}, "times": [0], "values": [1]}], "codes": []},
+  {"note": "the store types it unknown and doubts it", "store": "prometheus", "query": "rate(foo[5m])", "meta": {"foo": {"type": "unknown"}}, "infos": ["PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"foo\" (1:6)"], "codes": []},
+  {"note": "the store types it untyped and doubts it", "store": "prometheus", "query": "rate(foo[5m])", "meta": {"foo": {"type": "untyped"}}, "infos": ["PromQL info: metric might not be a counter, name does not end in _total/_sum/_count/_bucket: \"foo\" (1:6)"], "codes": []},
+  {"note": "a total the store types as a gauge", "store": "prometheus", "query": "rate(x_total[5m])", "meta": {"x_total": {"type": "gauge"}}, "codes": []},
+  {"note": "a quoted LogsQL field that is there", "store": "victorialogs", "query": "{app=\"shop\"} | stats by (\"kubernetes.pod.name\") count() c", "frames": [{"labels": {"kubernetes.pod.name": "a"}, "times": [0], "values": [1]}], "codes": []},
+  {"note": "delta of a counter", "store": "prometheus", "query": "delta(x_total[5m])", "codes": ["counterInFunction"], "fixes": {"increase": "increase(x_total[5m])", "rate": "rate(x_total[5m])"}},
+  {"note": "a counter summed over time", "store": "prometheus", "query": "sum(sum_over_time(x_total[5m] offset 1h))", "codes": ["counterInFunction"], "fixes": {"rate": "sum(rate(x_total[5m] offset 1h))"}},
+  {"note": "a counter averaged over time", "store": "prometheus", "query": "avg_over_time(http_requests_total[5m])", "codes": ["counterInFunction"], "fixes": {"rate": "rate(http_requests_total[5m])"}},
+  {"note": "delta of bytes", "store": "prometheus", "query": "delta(x_bytes[1h])", "codes": []},
+  {"note": "an average over time of up", "store": "prometheus", "query": "avg_over_time(up[1d]) * 100", "codes": []},
+  {"note": "a rate averaged over a subquery", "store": "prometheus", "query": "avg_over_time(rate(x_total[5m])[1h:5m])", "codes": []},
+  {"note": "delta of a total typed as a gauge", "store": "prometheus", "query": "delta(x_total[5m])", "meta": {"x_total": {"type": "gauge"}}, "codes": []}
 ]

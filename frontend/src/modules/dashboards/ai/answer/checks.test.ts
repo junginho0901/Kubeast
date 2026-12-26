@@ -32,6 +32,23 @@ describe('what is wrong with an answer that came back', () => {
     }
   })
 
+  it('writes the picked label in every place the query groups by the missing one', async () => {
+    for (const [store, query, label, want] of [
+      ['victorialogs', '* | stats count_uniq(user_id) by (user)', 'pod', '* | stats count_uniq(user_id) by (pod)'],
+      ['victorialogs', '* | stats by (a) count()', 'pod', '* | stats by (pod) count()'],
+      ['victorialogs', '* | stats sum(pod_bytes) s by (pod)', 'app', '* | stats sum(pod_bytes) s by (app)'],
+      ['victorialogs', '* | stats by ("a.b") count()', 'pod', '* | stats by ("pod") count()'],
+      ['prometheus', 'sum by (svc) (rate(a_total[5m])) / sum by (svc) (rate(b_total[5m]))', 'service', 'sum by (service) (rate(a_total[5m])) / sum by (service) (rate(b_total[5m]))'],
+      ['prometheus', 'sum by (svc) (a) / on (svc) sum by (svc) (b)', 'service', 'sum by (service) (a) / on (service) sum by (service) (b)'],
+      ['loki', 'sum by (svc) (count_over_time({a="b"} |= "x" [5m])) / sum by (svc) (count_over_time({a="b"}[5m]))', 'app', 'sum by (app) (count_over_time({a="b"} |= "x" [5m])) / sum by (app) (count_over_time({a="b"}[5m]))'],
+      ['prometheus', 'sum by (svc) (sum by (svc, pod) (up))', 'service', 'sum by (service) (sum by (service, pod) (up))'],
+    ] as const) {
+      const out = await runChecks({ store, query, frames: [{ labels: {}, values: [1] }] })
+      const fix = out.findings.flatMap((f) => f.fixes).find((f) => f.id === 'pickLabel')
+      expect(fix?.id === 'pickLabel' && withLabel(query, fix, label), query).toBe(want)
+    }
+  })
+
   it('every code is said in both languages, and each has a case that raises it', async () => {
     const [en, ko] = await Promise.all([import('../../locales/en.json'), import('../../locales/ko.json')])
     const raised = new Set((cases as unknown as Case[]).flatMap((c) => c.codes))

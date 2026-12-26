@@ -16,15 +16,33 @@ export interface LogsQL {
   stream: string[]
   time: string[]
   by: string[]
+  // where each of `by` stands in the query
+  byAt: Span[]
   stats: StatsFunction[]
   // false when a later pipe may rename or drop the fields `stats` gave
   keepsStats: boolean
   other: string[]
 }
 
-/** The text cut where `at` matches outside quotes and brackets. */
-function split(text: string, at: RegExp): string[] {
-  const out: string[] = []
+export interface Span {
+  from: number
+  to: number
+}
+
+export interface Piece extends Span {
+  text: string
+}
+
+/** The text cut where `at` matches outside quotes and brackets; each piece trimmed, with where it stands (`base` added). */
+function split(text: string, at: RegExp, base = 0): Piece[] {
+  const out: Piece[] = []
+  const push = (from: number, to: number) => {
+    const part = text.slice(from, to)
+    const trimmed = part.trim()
+    if (!trimmed) return
+    const start = base + from + part.length - part.trimStart().length
+    out.push({ text: trimmed, from: start, to: start + trimmed.length })
+  }
   let depth = 0
   let quote = ''
   let start = 0
@@ -37,16 +55,16 @@ function split(text: string, at: RegExp): string[] {
     else if (c === '(' || c === '{' || c === '[') depth++
     else if (c === ')' || c === '}' || c === ']') depth--
     else if (depth === 0 && at.test(c)) {
-      out.push(text.slice(start, i))
+      push(start, i)
       start = i + 1
     }
   }
-  out.push(text.slice(start))
-  return out.map((s) => s.trim()).filter(Boolean)
+  push(start, text.length)
+  return out
 }
 
 function filtersInto(q: LogsQL, text: string) {
-  const words = split(text, /\s/)
+  const words = split(text, /\s/).map((w) => w.text)
   // an `or` changes what each word means, so the whole filter stays one condition
   if (words.some((w) => w.toLowerCase() === 'or')) {
     q.filters.push(text)
@@ -69,22 +87,27 @@ function filtersInto(q: LogsQL, text: string) {
 
 export function readLogsQL(query: string): LogsQL | null {
   if (!query.trim() || query.length > READ_MAX_CHARS || pairProblems(query, 'logsql').length > 0) return null
-  const [first, ...pipes] = query.trim().startsWith('|') ? ['', ...split(query, /\|/)] : split(query, /\|/)
-  const q: LogsQL = { filters: [], stream: [], time: [], by: [], stats: [], keepsStats: true, other: [] }
-  if (first) filtersInto(q, first)
-  for (const pipe of pipes) {
+  const cut = split(query, /\|/)
+  const [first, ...pipes] = query.trim().startsWith('|') ? [undefined, ...cut] : cut
+  const q: LogsQL = { filters: [], stream: [], time: [], by: [], byAt: [], stats: [], keepsStats: true, other: [] }
+  if (first) filtersInto(q, first.text)
+  for (const piece of pipes as Piece[]) {
+    const pipe = piece.text
     const filter = /^(?:filter|where)\s+([\s\S]+)$/i.exec(pipe)
     const stats = /^stats\s+([\s\S]+)$/i.exec(pipe)
     if (filter && q.stats.length === 0) filtersInto(q, filter[1])
     else if (stats && q.stats.length === 0) {
       let rest = stats[1]
+      const restAt = piece.to - rest.length
       // `by (...)` anywhere, or a bare `(...)` before the first function (a function's own brackets follow its name)
       const by = /^\s*(?:by\s*)?\(([^()]*)\)|(?:^|\s)by\s*\(([^()]*)\)/i.exec(rest)
       if (by) {
-        q.by = split(by[1] ?? by[2], /,/)
+        const listed = split(by[1] ?? by[2], /,/, restAt + by.index + by[0].lastIndexOf('(') + 1)
+        q.by = listed.map((n) => n.text)
+        q.byAt = listed.map(({ from, to }) => ({ from, to }))
         rest = `${rest.slice(0, by.index)} ${rest.slice(by.index + by[0].length)}`
       }
-      for (const part of split(rest, /,/)) {
+      for (const { text: part } of split(rest, /,/)) {
         const f = /^([A-Za-z_][\w]*)\s*\(([\s\S]*?)\)/.exec(part)
         if (!f) {
           q.other.push(part)
