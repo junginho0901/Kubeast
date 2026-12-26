@@ -26,11 +26,12 @@ var readsNoObject = map[string]bool{
 // resource.objects.read opens none of these: it is what a custom role from before the gate holds, and that role does not
 // read them today.
 var readsAskTheirOwn = map[string]string{
-	"/api/v1/alerting/rules":              "resource.pod.read",
-	"/api/v1/alertstore/alerts":           "resource.pod.read",
-	"/api/v1/alertstore/routing":          "resource.pod.read",
-	"/api/v1/alertstore/silences":         "resource.pod.read",
-	"/api/v1/alertstore/silences/preview": "resource.pod.read",
+	"/api/v1/alerting/rules":                    "resource.pod.read",
+	"/api/v1/alerting/rules/{namespace}/{name}": "resource.pod.read",
+	"/api/v1/alertstore/alerts":                 "resource.pod.read",
+	"/api/v1/alertstore/routing":                "resource.pod.read",
+	"/api/v1/alertstore/silences":               "resource.pod.read",
+	"/api/v1/alertstore/silences/preview":       "resource.pod.read",
 
 	"/api/v1/connection-check": "admin.clusters.create",
 

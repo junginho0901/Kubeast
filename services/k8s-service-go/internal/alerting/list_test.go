@@ -12,7 +12,11 @@ import (
 )
 
 func object(name string, labels, notes map[string]string, alerts ...string) unstructured.Unstructured {
-	rules := []any{map[string]any{"record": "r", "expr": "up"}}
+	rules := []any{}
+	// a recording rule, which the list skips; in an object of Kubeast's own it would keep it from being edited
+	if labels[ManagedByLabel] != ManagedByKubeast {
+		rules = append(rules, map[string]any{"record": "r", "expr": "up"})
+	}
 	for _, a := range alerts {
 		rules = append(rules, map[string]any{"alert": a, "expr": "up==0", "for": "600s"})
 	}

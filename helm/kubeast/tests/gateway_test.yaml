@@ -14,8 +14,23 @@ tests:
         template: gateway.yaml
         documentIndex: 0
 
-  - it: has no alert engine location outside mode c
+  - it: routes the alert rules to k8s-service in mode b
+    set:
+      alerting.mode: b
     asserts:
+      - matchRegex:
+          path: data["nginx.conf"]
+          pattern: 'location /api/v1/alerting/ \{\n\s+proxy_pass http://k8s-service/api/v1/alerting/;'
+        template: gateway.yaml
+        documentIndex: 0
+
+  - it: has no alert engine or alert rules location outside their modes
+    asserts:
+      - notMatchRegex:
+          path: data["nginx.conf"]
+          pattern: '/api/v1/alerting/'
+        template: gateway.yaml
+        documentIndex: 0
       - notMatchRegex:
           path: data["nginx.conf"]
           pattern: '/api/v1/alertengine/'

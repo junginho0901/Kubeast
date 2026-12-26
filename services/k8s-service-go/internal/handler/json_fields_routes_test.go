@@ -37,6 +37,7 @@ var knownBodies = map[string]string{
 	"POST /api/v1/resources/yaml/create":                               `{"namespace":"shop","yaml":"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: fresh\n"}`,
 	"POST /api/v1/alertstore/silences":                                 `{"matchers":[{"name":"alertname","value":"X","isRegex":false,"isEqual":true}],"durationMinutes":60,"comment":"deploy"}`,
 	"POST /api/v1/alerting/rules/check":                                `{"namespace":"shop","name":"r","labels":{},"rules":[{"alert":"A","expr":"up == 0","for":"","severity":"info","summary":"","description":"","runbook":""}],"resourceVersion":"","source":"screen","ruleKeys":[],"confirmDuplicate":false}`,
+	"PUT /api/v1/alerting/rules/{namespace}/{name}":                    `{"namespace":"shop","name":"r","rules":[{"alert":"A","expr":"up == 0","severity":"info"}],"resourceVersion":"","confirmDuplicate":false}`,
 	"POST /api/v1/alerting/rules/export":                               `{"namespace":"shop","name":"r","rules":[{"alert":"A","expr":"up == 0","severity":"info"}]}`,
 	"POST /api/v1/alertengine/rules":                                   `{"cluster_ids":["default"],"kind":"metric","name":"r","store_name":"","expr":"up == 0","for_s":0,"keep_firing_for_s":0,"interval_s":60,"labels":{},"annotations":{},"severity":"","no_data_state":"ok","error_state":"error","enabled":true}`,
 	"POST /api/v1/alertengine/rules/preview":                           `{"cluster_id":"default","name":"r","expr":"up == 0"}`,
@@ -109,6 +110,7 @@ func fieldsRig(t *testing.T) (*argoRig, *auth.TokenPayload) {
 		t.Fatal(err)
 	}
 	h.SetAlertStore(s)
+	h.SetAlertingSettings(directRules{})
 	rig := &argoRig{cluster: a, audit: store, svc: svc, payload: globalAdminPayload()}
 	r := chi.NewRouter()
 	r.Use(chimiddleware.Recoverer)

@@ -963,6 +963,23 @@ the server's Content-Security-Policy line; tests/gateway_test.yaml fails on a lo
 {{- end -}}
 {{- $conf = replace "        location /api/v1/topology {\n" (print $alertEngine "        location /api/v1/topology {\n") $conf -}}
 {{- end -}}
+{{- if eq (toString (dig "mode" "a" (.Values.alerting | default dict))) "b" -}}
+{{- $alertRules := `        # The PrometheusRule objects of each cluster (alerting.mode b): list, check, export, save and delete.
+        location /api/v1/alerting/ {
+            proxy_pass http://k8s-service/api/v1/alerting/;
+            proxy_http_version 1.1;
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
+
+` -}}
+{{- if not (contains "        location /api/v1/topology {\n" $conf) -}}
+{{- fail "alerting.mode b: files/nginx.conf has no \"location /api/v1/topology {\" line to put the alert rules' location before" -}}
+{{- end -}}
+{{- $conf = replace "        location /api/v1/topology {\n" (print $alertRules "        location /api/v1/topology {\n") $conf -}}
+{{- end -}}
 {{- if .Values.streams.enabled -}}
 {{- $conf = regexReplaceAll `(location ~ \^/api/v1/[^\n]*(?:\(exec/ws\|attach/ws\|debug/ws\|logs/stream\|logfiles/stream\)|/workloads/\[\^/\]\+/\[\^/\]\+/logs/stream|debug-shell/ws)\$ \{\n(?:[ \t]*rewrite [^\n]*\n)?[ \t]*proxy_pass http://)k8s-service;` $conf "${1}k8s-service-stream;" -}}
 {{- $nodeShell := `        # A node shell as API clients open it (streams.enabled): to the stream server, kept open while quiet.
