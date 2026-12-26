@@ -25,7 +25,7 @@ With Kubeast you can:
 ## Quick start
 
 ```bash
-helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
+helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.1 \
   --namespace kubeast --create-namespace
 ```
 
@@ -39,6 +39,7 @@ The default k8s-service memory limit is 768 Mi. If hundreds of accounts will use
 | --- | --- |
 | [Installation and first setup](docs/getting-started.md) | 3 install methods, uninstall, first access, connecting a cluster, turning on AI |
 | [Upgrading from 0.9.x to 0.9.2](docs/upgrade-0.9.2.md) | Service knowledge and SLO resources (alpha, off by default), the target cluster RBAC to re-apply |
+| [Upgrading from 0.9.0 to 0.9.1](docs/upgrade-0.9.1.md) | No value and no database change; what to check in saved dashboards, silences and log label names, and rollback |
 | [Upgrading from 0.8.5 to 0.9.0](docs/upgrade-0.9.0.md) | The dashboards module (off by default), turning it on, the database from schema 43 to 61, the roles, rolling back |
 | [Upgrading from 0.8.4 to 0.8.5](docs/upgrade-0.8.5.md) | No value and no database change; model names in the AI Models lists, and rollback |
 | [Upgrading from 0.8.3 to 0.8.4](docs/upgrade-0.8.4.md) | What changes by itself (the Restart key, Claude subscription runs, live list sockets), new values, turning on the first rows of the shared live lists, and rollback |
