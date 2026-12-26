@@ -28,11 +28,11 @@ func TestAConditionThatDoesNotHoldIsShown(t *testing.T) {
 		"healthy":         {route(ok), "Accepted", true, true},
 		"missing backend": {route([]interface{}{condOf("Accepted", "True"), condOf("ResolvedRefs", "False")}), "ResolvedRefs(False)", true, false},
 		// Accepted=True beside PartiallyInvalid=True: some rules were dropped
-		"partially invalid":  {route([]interface{}{condOf("Accepted", "True"), condOf("ResolvedRefs", "True"), condOf("PartiallyInvalid", "True")}), "PartiallyInvalid", true, true},
-		"one parent drops":   {route(ok, []interface{}{condOf("Accepted", "True"), condOf("PartiallyInvalid", "True")}), "PartiallyInvalid", true, true},
-		"not invalid":        {route([]interface{}{condOf("Accepted", "True"), condOf("PartiallyInvalid", "False")}), "Accepted", true, false},
+		"partially invalid": {route([]interface{}{condOf("Accepted", "True"), condOf("ResolvedRefs", "True"), condOf("PartiallyInvalid", "True")}), "PartiallyInvalid", true, true},
+		"one parent drops":  {route(ok, []interface{}{condOf("Accepted", "True"), condOf("PartiallyInvalid", "True")}), "PartiallyInvalid", true, true},
+		"not invalid":       {route([]interface{}{condOf("Accepted", "True"), condOf("PartiallyInvalid", "False")}), "Accepted", true, false},
 		// the controller has not decided yet
-		"accepted unknown": {route([]interface{}{condOf("Accepted", "Unknown"), condOf("ResolvedRefs", "True")}), "Unknown", false, true},
+		"accepted unknown":   {route([]interface{}{condOf("Accepted", "Unknown"), condOf("ResolvedRefs", "True")}), "Unknown", false, true},
 		"one parent refuses": {route(ok, []interface{}{condOf("Accepted", "False"), condOf("ResolvedRefs", "True")}), "Accepted(False)", false, true},
 	} {
 		if c.row["status"] != c.status || c.row["accepted"] != c.accepted || c.row["resolved_refs"] != c.resolved {

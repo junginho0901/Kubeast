@@ -4,7 +4,7 @@ import hpaSource from '@/components/resource-detail/HPAInfo.tsx?raw'
 import ingressSource from '@/components/resource-detail/network-info/IngressDetail.tsx?raw'
 import workloadSource from '@/components/resource-detail/workload-info/useWorkloadData.ts?raw'
 import dashboardSource from '@/pages/dashboard/DashboardBody.tsx?raw'
-import { hpaReplicasQuery, ingressLatencyQuery, oncePerObject, POD_COUNT_QUERY } from './ksmQueries'
+import { hpaReplicasQuery, ingressLatencyQuery, oncePerObject, POD_COUNT_QUERY } from '@/utils/ksmQueries'
 
 describe('kube-state-metrics queries', () => {
   it('take each object once, whatever scrapes it twice, keeping the exported_* series apart', () => {
