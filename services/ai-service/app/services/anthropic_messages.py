@@ -30,6 +30,8 @@ from typing import Any, AsyncIterator, Optional
 
 import httpx
 
+from app.services.ai.chat_steps import NO_END
+
 log = logging.getLogger(__name__)
 
 API_VERSION = "2023-06-01"
@@ -51,6 +53,7 @@ STOP_REASONS = {
     "refusal": "content_filter",
     "model_context_window_exceeded": "length",
 }
+CONTEXT_FULL = "model_context_window_exceeded"
 SAMPLING = ("temperature", "top_p", "top_k")
 # claude-opus-4-1-20250805 → (4, 1), claude-3-5-haiku-20241022 → (3, 5), claude-sonnet-4-20250514 → (4, 0)
 _VERSION = re.compile(r"claude-(?:[a-z]+-)?(\d{1,2})(?:-(\d{1,2})(?!\d))?")
@@ -149,10 +152,10 @@ def _usage(u: dict) -> NS:
 
 
 def _chunk(msg_id: str, model: str, *, content: Optional[str] = None, tool_calls: Optional[list] = None,
-           finish_reason: Optional[str] = None) -> NS:
+           finish_reason: Optional[str] = None, context_full: bool = False) -> NS:
     delta = NS(role=None, content=content, tool_calls=tool_calls)
     return NS(id=msg_id, object="chat.completion.chunk", model=model, usage=None,
-              choices=[NS(index=0, delta=delta, finish_reason=finish_reason)])
+              choices=[NS(index=0, delta=delta, finish_reason=finish_reason, context_full=context_full)])
 
 
 class _Completions:
@@ -359,9 +362,12 @@ class AnthropicMessagesClient:
     def _completion(self, data: dict[str, Any], model: str) -> NS:
         content = data.get("content") or []
         text = "".join(b.get("text", "") for b in content if b.get("type") == "text")
+        stop = data.get("stop_reason") or ""
+        # the last block of a response cut at its length may be a call without its whole input: it is given no arguments
+        part = content[-1] if content and stop in ("max_tokens", CONTEXT_FULL) else None
         calls = [
             NS(id=b.get("id"), type="function",
-               function=NS(name=b.get("name"), arguments=json.dumps(b.get("input") or {}, ensure_ascii=False)))
+               function=NS(name=b.get("name"), arguments="" if b is part else json.dumps(b.get("input") or {}, ensure_ascii=False)))
             for b in content if b.get("type") == "tool_use"
         ]
         if calls:
@@ -369,7 +375,7 @@ class AnthropicMessagesClient:
         message = NS(role="assistant", content=text, tool_calls=calls or None)
         return NS(
             id=data.get("id"), object="chat.completion", model=data.get("model") or model, created=int(time.time()),
-            choices=[NS(index=0, message=message, finish_reason=STOP_REASONS.get(data.get("stop_reason") or "", "stop"))],
+            choices=[NS(index=0, message=message, finish_reason=STOP_REASONS.get(stop, "stop"), context_full=stop == CONTEXT_FULL)],
             usage=_usage(data.get("usage") or {}),
         )
 
@@ -445,7 +451,7 @@ class AnthropicMessagesClient:
         finally:
             await resp.aclose()
         self._remember(first_tool, thinking)
-        # a response closed with neither a stop reason nor message_stop was cut: it gives no finish reason
-        finish = STOP_REASONS.get(stop_reason or "", "stop") if stop_reason or ended else None
-        yield _chunk(msg_id, model, finish_reason=finish)
+        # the API ends every response with both: one closed with neither a stop reason nor message_stop was cut
+        finish = STOP_REASONS.get(stop_reason or "", "stop") if stop_reason or ended else NO_END
+        yield _chunk(msg_id, model, finish_reason=finish, context_full=stop_reason == CONTEXT_FULL)
         yield NS(id=msg_id, object="chat.completion.chunk", model=model, choices=[], usage=_usage(usage))

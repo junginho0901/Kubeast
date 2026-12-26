@@ -13,6 +13,7 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Optional, Sequence
 
+from app.services.ai import chat_steps
 from app.services.ai import limits
 from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
@@ -89,7 +90,7 @@ def server_calls(service, calls: Sequence[tuple[str, dict, str]]) -> list[dict[s
 
 
 def _finish(resp) -> str:
-    return str(getattr(resp.choices[0], "finish_reason", None) or "")
+    return chat_steps.finish_of(resp.choices[0]) or ""
 
 
 def _tool_choice_refused(service, err: Exception) -> bool:
@@ -169,14 +170,14 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
             "role": "assistant",
             "content": openai_compatible.text(msg.content),
             "tool_calls": [
-                {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments or "{}"},
+                {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": tool_calls.sent_args(c.function.arguments)},
                  **thought_signatures.kept(getattr(service, "provider", None), c)}
                 for c in calls
             ],
             **reasoning_text.kept(service, msg),
         })
         for c in calls:
-            args = tool_calls.read_args(c.function.arguments)
+            args = tool_calls.read_args(c.function.arguments, cut=c is calls[-1] and tool_calls.stopped_in(_finish(resp)))
             result = tool_calls.unreadable_result() if args is None else await run_tool(c.function.name, args, step)
             if cause is not None:
                 cause.recut(c.function.name, result, limits.tool_result_chars(service))

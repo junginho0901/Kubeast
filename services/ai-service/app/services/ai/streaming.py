@@ -184,6 +184,12 @@ def _ready_for_tool_block(out: str) -> str:
     return f"{out.rstrip()}\n{closing}\n\n" if closing else out
 
 
+def _under(written: str, line: str) -> str:
+    """A line of the server's for the end of an answer already shown: a code block the answer leaves open is closed first."""
+    closing = formatters.closing_fence(written)
+    return f"{'' if written.endswith(chr(10)) else chr(10)}{closing}\n\n{line}" if closing else f"\n\n{line}"
+
+
 def _with_cluster(service, usage: Optional[dict]) -> dict:
     """An answer's usage with the cluster it read, for the history a later question reads (ai/history_notes.py)."""
     from app.services.ai.permissions import effective_cluster
@@ -1273,6 +1279,7 @@ async def _session_chat_turn(
         asked_more = False  # an answer is asked once more at most, by ai.askOnceMore or by ai.causeNaming
         final = False
         last_finish_reason = not_started = None
+        context_full = usage_last = False
         iteration = 0
         # tool_calls_log: Tool call 정보 저장
         # parts: the turn in order: ("text", what the model wrote) / ("tool", call_id) — the saved answer
@@ -1623,6 +1630,8 @@ async def _session_chat_turn(
                 collected_reasoning: dict = {}  # a thinking model's reasoning text by key (reasoning_text)
                 stream_usage = None
                 last_finish_reason = None
+                context_full = False
+                usage_last = False  # the chunk with the usage alone, which a server that is asked for it sends last, came last
                 # how much of the text is on screen; an OpenAI-compatible endpoint's answer that opens a JSON object
                 # waits until it is whole, in case it is a tool call written as text (openai_compatible)
                 shown = 0
@@ -1635,13 +1644,15 @@ async def _session_chat_turn(
                     if getattr(chunk, "usage", None) is not None:
                         stream_usage = chunk.usage
                     if not chunk.choices:
+                        usage_last = usage_last or getattr(chunk, "usage", None) is not None
                         continue
+                    usage_last = False
                     delta = getattr(chunk.choices[0], "delta", None)
                     if delta is None:
                         continue
-                    fr = getattr(chunk.choices[0], "finish_reason", None)
+                    fr = chat_steps.finish_of(chunk.choices[0])
                     if fr:
-                        last_finish_reason = fr
+                        last_finish_reason, context_full = fr, chat_steps.context_full(chunk.choices[0])
                     reasoning_text.add_delta(service, collected_reasoning, delta)
 
                     # the text goes to the screen at once; a list of chunks gives its text chunks (openai_compatible)
@@ -1804,7 +1815,7 @@ async def _session_chat_turn(
                         "id": tc["id"],
                         "type": "function",
                         # a call with no input streams no argument text (Anthropic adapter): "{}" as the providers expect
-                        "function": {"name": tc["name"], "arguments": tc["arguments"] or "{}"},
+                        "function": {"name": tc["name"], "arguments": tool_calls.sent_args(tc["arguments"])},
                         **thought_signatures.kept(service.provider, tc),
                     })
                 assistant_msg = {
@@ -1819,9 +1830,11 @@ async def _session_chat_turn(
                 if before_calls.strip():
                     parts.append(("text", before_calls))  # what it wrote before these calls stays in front of them
 
-                for tc_dict in tc_list:
+                written_args = [collected_tool_calls[idx]["arguments"] for idx in sorted(collected_tool_calls)]
+                for nth, tc_dict in enumerate(tc_list, 1):
                     function_name = tc_dict["function"]["name"]
-                    function_args = tool_calls.read_args(tc_dict["function"]["arguments"])
+                    function_args = tool_calls.read_args(
+                        written_args[nth - 1], cut=nth == len(tc_list) and tool_calls.stopped_in(last_finish_reason))
                     unreadable = function_args is None
                     if unreadable:
                         function_args = {}
@@ -1868,7 +1881,8 @@ async def _session_chat_turn(
                 log.debug("[DEBUG] Streaming completed. finish_reason=%s, length=%d", last_finish_reason, len(assistant_content))
 
                 # 길이 제한으로 잘렸다면 이어서 최대 3회까지 추가 스트리밍
-                if last_finish_reason == "length" and not read_so_far:  # a subscription's closing run went on in Claude Code
+                # a subscription's closing run went on in Claude Code; a request that goes on in a full context is refused
+                if last_finish_reason == "length" and not read_so_far and not context_full:
                     max_continuations = 3
                     for continuation_index in range(1, max_continuations + 1):
                         log.debug("[DEBUG] Continuation %s/%s", continuation_index, max_continuations)
@@ -1906,13 +1920,13 @@ async def _session_chat_turn(
                                     elif not concluding and (upto := cause.visible(assistant_content)) > shown:
                                         yield f"data: {json.dumps({'content': assistant_content[shown:upto]}, ensure_ascii=False)}\n\n"
                                         shown = upto
-                            if chunk.choices and getattr(chunk.choices[0], "finish_reason", None):
-                                cont_finish_reason = chunk.choices[0].finish_reason
+                            if chunk.choices and (fr := chat_steps.finish_of(chunk.choices[0])):
+                                cont_finish_reason, context_full = fr, chat_steps.context_full(chunk.choices[0])
 
                         if continuation_text:
                             messages.append({"role": "assistant", "content": continuation_text})
                         last_finish_reason = cont_finish_reason or last_finish_reason
-                        if cont_finish_reason != "length":
+                        if cont_finish_reason != "length" or context_full:
                             break
 
                 asking = ask_again and not asked_again and bool(assistant_content.strip())
@@ -1961,12 +1975,16 @@ async def _session_chat_turn(
         if concluding and assistant_content:
             # the conclusion's answer, or the reading model's, which waited for it, as the chat shows it (cause_ledger)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
-        # how the answer's last writer ended; a subscription's run always says, the API-key path's may not
-        if conclusion is not None and conclusion.wrote and conclusion.finish_reason:
+        # how the answer's last writer ended; a subscription's run always says, the API-key path's may not: a server that
+        # gave no finish reason but sent its usage last did end its answer
+        if conclusion is not None and conclusion.wrote:
             ended = conclusion.finish_reason
+        elif delegated:
+            ended = turn_finish_reason
+        elif context_full and last_finish_reason == "length":
+            ended = chat_steps.CONTEXT_FULL
         else:
-            ended = turn_finish_reason if delegated else last_finish_reason or chat_steps.NO_END
-        wrote = bool(assistant_content.strip()) or any(kind == "text" and str(value).strip() for kind, value in parts)
+            ended = last_finish_reason or (None if usage_last else chat_steps.NO_END)
         explained = False  # the answer's place already says why it has no text
         # The last step wrote nothing either
         if final and not assistant_content.strip():
@@ -1974,10 +1992,12 @@ async def _session_chat_turn(
             log.warning("the chat's last model call (%s, %s) wrote no answer (finish reason %s)", iteration, limit_setting, last_finish_reason)
             assistant_content = chat_steps.no_answer(message, limit_setting, not_started or last_finish_reason)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
-        elif not wrote:  # an earlier step ended with no text at all (a filter, the length, or nothing said)
+        elif not assistant_content.strip():  # an earlier step ended with no text (a filter, the length, or nothing said)
             explained = True
             assistant_content = chat_steps.no_answer(message, limit_setting, ended, used_all=False)
             yield f"data: {json.dumps({'content': assistant_content}, ensure_ascii=False)}\n\n"
+            if delegated and not answer_apart and any(kind == "text" for kind, _ in parts):
+                parts.append(("text", assistant_content))  # below, only an answer with no text part is added
         elif system_prompt_override is None and cause_naming.on() and not asked_more:
             # ai.causeNaming: an rca block naming the workload while the results show what it reads changed, asked about once,
             # of the model that wrote the answer
@@ -2001,9 +2021,11 @@ async def _session_chat_turn(
 
         cut = ended if not explained and chat_steps.cut_note(message, ended) else None
         if cut:
-            line = "\n\n" + chat_steps.cut_note(message, cut)
+            in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
+            line = _under(str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content,
+                          chat_steps.cut_note(message, cut))
             yield f"data: {json.dumps({'content': line}, ensure_ascii=False)}\n\n"
-            if delegated and not answer_apart and any(kind == "text" for kind, _ in parts):
+            if in_parts:
                 parts.append(("text", line))
             else:
                 assistant_content += line

@@ -505,8 +505,8 @@ class DatabaseService:
             return message
 
     async def _reports_after(self, db, answer: Message) -> None:
-        """A card approved while its answer was still being written has its run's report saved first, so "executed"
-        read above "awaits your approval". The report is dated just after the answer that asked for it."""
+        """A card decided while its answer was still being written has its run's report, or the rejection, saved first, so
+        "executed" read above "awaits your approval". That message is dated just after the answer that asked for it."""
         from sqlalchemy import select
 
         if not isinstance(answer.tool_calls, list):
@@ -524,7 +524,8 @@ class DatabaseService:
         moved = 0
         for row in reversed(rows):
             first = row.tool_calls[0] if isinstance(row.tool_calls, list) and row.tool_calls else None
-            if isinstance(first, dict) and first.get("approval_status") and first.get("approval_id") in asked:
+            about = first.get("approval_id") if isinstance(first, dict) and first.get("approval_status") else (row.usage or {}).get("rejected")
+            if about in asked:
                 moved += 1
                 row.created_at = answer.created_at + timedelta(microseconds=moved)
 

@@ -18,6 +18,7 @@ from typing import Optional
 from prometheus_client import Counter
 
 from app.metrics import SERVICE
+from app.services.ai import chat_steps
 
 OK, ERROR, REFUSED, REPEATED = "ok", "error", "refused", "repeated"
 OUTCOMES = (OK, ERROR, REFUSED, REPEATED)
@@ -51,11 +52,12 @@ UNREADABLE_ARGS = ("The arguments of this call could not be read as a JSON objec
                    "read or changed. Call it again with complete arguments.")
 
 
-def read_args(raw: object) -> Optional[dict]:
+def read_args(raw: object, *, cut: bool = False) -> Optional[dict]:
     """A call's argument text as a dict, {} for a call with no input (no text, or null). None when it cannot be read: the
-    call is then not run, since with the arguments left out a read would cover more than was asked for."""
-    if raw is None or raw == "":
-        return {}
+    call is then not run, since with the arguments left out a read would cover more than was asked for. cut: the response
+    was stopped in this call (stopped_in), so no text means its arguments had not come yet."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None if cut else {}
     try:
         args = json.loads(raw)
     except (TypeError, ValueError):
@@ -63,6 +65,18 @@ def read_args(raw: object) -> Optional[dict]:
     if args is None:
         return {}
     return args if isinstance(args, dict) else None
+
+
+def stopped_in(finish_reason: object) -> bool:
+    """Whether the response's last call may have been cut by what ended it: its length, the provider's filter, or a
+    connection closed early. A server that gives no reason at all is not taken to have cut it."""
+    return finish_reason in ("length", "content_filter", chat_steps.NO_END)
+
+
+def sent_args(raw: object) -> str:
+    """The argument text the next request holds for the call: "{}" for one that cannot be read, since a server may refuse
+    the whole request for it (Ollama: "invalid tool call arguments"). The call's result says it was not read."""
+    return raw if isinstance(raw, str) and raw.strip() and read_args(raw) is not None else "{}"
 
 
 def unreadable_result() -> str:

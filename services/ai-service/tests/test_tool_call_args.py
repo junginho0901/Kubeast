@@ -97,4 +97,4 @@ async def test_a_call_without_usable_arguments_does_not_end_the_turn(monkeypatch
     assert executed == ([("list_clusters", {})] if arguments == "" else [])
     assert saved[-1]["role"] == "assistant" and saved[-1]["content"].endswith("Two clusters.")
     sent = [m for m in calls[1] if m.get("tool_calls")][0]
-    assert sent["tool_calls"][0]["function"]["arguments"] == (arguments or "{}")
+    assert sent["tool_calls"][0]["function"]["arguments"] == "{}"  # a server may refuse a request that holds text that is not JSON

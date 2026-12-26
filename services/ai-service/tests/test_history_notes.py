@@ -106,3 +106,21 @@ def test_messages_after_a_summarized_one_follow_the_conversations_order():
     moved = [NS(id=1), NS(id=4), NS(id=3), NS(id=5)]
     assert [m.id for m in history.after(moved, 4)] == [3, 5]
     assert [m.id for m in history.after(moved, 2)] == [4, 3, 5]
+
+
+async def test_no_reply_begins_with_a_note(world):
+    """The first message of the window and a run's report have no question right before them."""
+    for i in range(7):
+        await world.db.add_message("s1", "user", f"question {i}")
+        await world.db.add_message("s1", "assistant", f"answer {i}")
+    pod = Pod(world)
+    turn = await (await pod.turn([("k8s_scale", SCALE)], "It awaits your approval.")).rest()
+    await pod.decide(turn.approval)
+    script = Script(RuntimeError("429 rate limit"), answer("Yes."))
+    await ask(pod, script, "is web at 3?")
+    sent = script.seen[-1]
+    assert not [m for m in sent if m["role"] == "assistant" and "Console note" in m["content"]]
+    asked = next(m["content"] for m in sent if m["role"] == "user" and "how many?" in m["content"])
+    report = asked[asked.index("the message after that reply"):]
+    assert "the reply to this was written" in asked and "not recorded" not in report
+    assert sum(m["content"].count("Console note") for m in sent if m["role"] == "user") >= 6

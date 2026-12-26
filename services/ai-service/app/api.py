@@ -608,7 +608,8 @@ async def reject_tool_approval(
     if reason:
         # The person's words are data for the next turn, not an instruction: fenced as other user text is.
         text += f"\nReason the user gave (their words):\n<<<\n{inside_arrows(reason)}\n>>>"
-    await db.add_message(approval.session_id, "assistant", text)
+    # usage.rejected names the card, so the message goes after an answer still being written (database._reports_after)
+    await db.add_message(approval.session_id, "assistant", text, usage={"rejected": approval.id})
     _invalidate_caches()
     return _approval_dict(approval)
 

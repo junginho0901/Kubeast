@@ -568,11 +568,12 @@ async def test_a_last_answer_the_filter_stopped_part_way_says_it_was(monkeypatch
 
 
 @pytest.mark.asyncio
-async def test_an_answer_with_no_text_before_the_last_call_says_nothing_of_the_limit(monkeypatch):
-    """As before: only the limit has a sentence."""
+async def test_an_answer_with_no_text_before_the_last_call_says_so_and_nothing_of_the_limit(monkeypatch):
+    """What it wrote before a call is no answer: the turn does not end on it without a word."""
     monkeypatch.setenv("AI_CHAT_MAX_STEPS", "5")
     turn = await ask(monkeypatch, AlwaysCalls(answer=(), steps=1))
-    assert turn.content == ["Reading 1. "] and "maxSteps" not in turn.saved["content"]
+    assert turn.content == ["Reading 1. ", "The model ended its answer without writing any text. Ask again."]
+    assert turn.saved["content"].endswith(turn.content[-1]) and "maxSteps" not in turn.saved["content"]
 
 
 # --- a Claude subscription ---

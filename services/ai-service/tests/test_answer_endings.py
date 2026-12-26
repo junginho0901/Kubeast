@@ -51,7 +51,7 @@ async def test_an_answer_closed_with_no_finish_reason_says_it_may_be_cut(world):
     assert "without saying the answer had ended" in words(events)
     nxt = Script([chunk("Not known.", finish="stop")])
     await ask(Pod(world), nxt, "and then?")
-    assert "the response was closed before its end was said" in json.dumps(nxt.seen[0])
+    assert "the server did not say that the answer had ended" in json.dumps(nxt.seen[0])
 
 
 async def test_an_answer_still_cut_after_the_continuations_says_so(world):
@@ -101,7 +101,7 @@ def anthropic_events(stop, end=True):
     return sse(*events)
 
 
-@pytest.mark.parametrize("stop,end,finish", [("model_context_window_exceeded", True, "length"), (None, False, None),
+@pytest.mark.parametrize("stop,end,finish", [("model_context_window_exceeded", True, "length"), (None, False, "no_end"),
                                              ("end_turn", False, "stop"), (None, True, "stop")])
 async def test_anthropic_gives_the_reason_it_was_given(stop, end, finish):
     client = client_for(FakeAnthropic([anthropic_events(stop, end)]))
