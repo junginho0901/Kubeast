@@ -163,7 +163,8 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
       <div ref={box} className="relative h-[60vh] min-h-[320px] overflow-hidden rounded-r4 border border-stroke-neutral-muted min-[820px]:h-[calc(100vh-240px-var(--app-bar-h,0px))]">
         <div
           ref={holder}
-          className="h-full w-full"
+          // the canvas fills a box that clips: its focus ring is drawn inside
+          className="h-full w-full [&>canvas:focus-visible]:-outline-offset-2"
           onPointerDown={down}
           onPointerMove={move}
           onPointerUp={up}

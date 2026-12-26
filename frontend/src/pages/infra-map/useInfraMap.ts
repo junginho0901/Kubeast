@@ -1,6 +1,7 @@
 // The five reads of the map. Each is read on entry and on Refresh only: no interval, no focus or reconnect reread.
 import { useQuery } from '@tanstack/react-query'
 import { api, isForbiddenError } from '@/services/api'
+import { useHeldRead } from '@/hooks/useHeldRead'
 import { useRefresh, refreshAll } from '@/hooks/useRefresh'
 import { mapOverLimits, buildInfraMap, type InfraMapReads, type LayerRead } from './model'
 
@@ -51,6 +52,15 @@ export function useInfraMap(namespace: string, clusterWide: boolean) {
     // selecting writes ?selected=, which reads nothing again: the failure and the time it was read at stay
   }, ['selected'])
 
+  // a read again that failed while its rows are held (entering again, a namespace seen before) is said, not only a Refresh's
+  const held = [
+    { at: pods.dataUpdatedAt, failure: useHeldRead(pods, ['pods', key]).failure },
+    { at: nodes.dataUpdatedAt, failure: useHeldRead(nodes, ['nodes']).failure },
+    { at: services.dataUpdatedAt, failure: useHeldRead(services, ['services', key]).failure },
+    { at: ingresses.dataUpdatedAt, failure: useHeldRead(ingresses, ['ingresses', key]).failure },
+    { at: routes.dataUpdatedAt, failure: useHeldRead(routes, ['routes', key]).failure },
+  ].filter((r) => r.failure)
+
   const layers = { nodes: layerRead(nodes), services: layerRead(services), ingresses: layerRead(ingresses), routes: layerRead(routes) }
   const off = { items: [] }
   const all = enabled
@@ -66,8 +76,9 @@ export function useInfraMap(namespace: string, clusterWide: boolean) {
     retry: () => void pods.refetch(),
     refresh,
     refreshing,
-    failure,
-    readAt: pods.dataUpdatedAt,
+    failure: failure ?? held[0]?.failure ?? null,
+    // the oldest rows shown among the reads that failed
+    readAt: held.length ? Math.min(...held.map((r) => r.at)) : pods.dataUpdatedAt,
   }
 }
 

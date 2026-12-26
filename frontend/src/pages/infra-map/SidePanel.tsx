@@ -50,7 +50,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
   const { open } = useResourceDetail()
 
   const states: Record<MapState, string> = {
-    ok: 'OK',
+    ok: t('infraMap.state.ok', { defaultValue: 'OK' }),
     warn: t('infraMap.state.warn', { defaultValue: 'Warning' }),
     error: t('infraMap.state.error', { defaultValue: 'Error' }),
     unknown: t('infraMap.state.unknown', { defaultValue: 'Unknown' }),
@@ -59,7 +59,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
   const about = (f: Found): string => {
     if (f.kind === 'pods') {
       const p = model.pods[f.index]
-      return [p.reason, t('infraMap.restarts', { defaultValue: '{{count}} restarts', count: p.restarts }), p.node || 'Not scheduled'].join(' · ')
+      return [p.reason, t('infraMap.restarts', { defaultValue: '{{count}} restarts', count: p.restarts }), p.node || t('infraMap.notScheduled', { defaultValue: 'Not scheduled' })].join(' · ')
     }
     if (f.kind === 'nodes') return model.nodes[f.index].state === 'unknown'
       ? t('infraMap.nodeNotRead', { defaultValue: 'status not read' })
@@ -128,7 +128,7 @@ export default function SidePanel({ model, selected, onSelect, onNamespace, show
               size="small"
               onClick={() => open({ kind: kindName(model, selected), name: current.name, namespace: 'namespace' in current ? current.namespace : undefined })}
             >
-              Details
+              {t('infraMap.details', { defaultValue: 'Details' })}
             </ActionButton>
             {selected.kind === 'nodes' && (
               <LinkButton size="sm" to={`/cluster-view?node=${encodeURIComponent(current.name)}`}>Open Cluster View</LinkButton>

@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
+import { RefreshCw } from 'lucide-react'
 import { BetaTag } from '@/components/BetaTag'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -15,6 +16,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { usePermission } from '@/hooks/usePermission'
 import { api, isForbiddenError } from '@/services/api'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
 import { failureText } from '@/utils/failureText'
 import { formatTime } from '@/utils/time'
@@ -86,14 +88,6 @@ export default function InfraMap() {
   const summary = model
     ? t('infraMap.summary', { defaultValue: '{{nodes}} nodes, {{pods}} pods, {{errors}} errors, {{warnings}} warnings', nodes: model.nodes.length, pods: model.pods.length, errors, warnings })
     : ''
-  const unread = reads ? unreadLayers(reads).join(', ') : ''
-  useAIContext(
-    model
-      ? { source: 'base' as const, summary: `infra map · ${namespace || 'all namespaces'} · ${unread ? `not read, so not counted: ${unread} · ` : ''}${summary}`, data: { selected: selectedId || null, errors, warnings, ...(unread ? { not_read: unread } : {}) } }
-      : null,
-    [summary, unread, namespace, selectedId],
-  )
-
   const notRead = (layer: string, read: LayerRead<unknown>) =>
     'failed' in read
       ? read.failed === 'forbidden'
@@ -103,6 +97,29 @@ export default function InfraMap() {
   const notes = reads
     ? [notRead('Nodes', reads.nodes), notRead('Services', reads.services), notRead('Ingresses', reads.ingresses), notRead('HTTPRoutes', reads.routes)].filter(Boolean)
     : []
+
+  const errorTitle = !error ? '' : isForbiddenError(error)
+    ? t('common.forbiddenEmpty', { defaultValue: 'You do not have permission to view {{resource}} in this cluster.', resource: 'pods' })
+    : t('infraMap.readFailed', { defaultValue: 'Could not read the pods: {{reason}}', reason: failureText(error) })
+  const overTitle = !map?.over.length ? '' : namespace
+    ? t('infraMap.tooManyInNamespace', { defaultValue: 'Too many to draw in this namespace. Use Cluster View.' })
+    : t('infraMap.tooMany', { defaultValue: 'Too many to draw. Choose a namespace, or use Cluster View.' })
+  const overLines = (map?.over ?? []).map((o) => ({ what: o.what, text: t('infraMap.over', { defaultValue: '{{what}}: {{count}} (the map draws up to {{limit}})', what: OVER[o.what], count: o.count, limit: o.limit }) }))
+
+  // the chat is told what the page says: the map, why there is none, or why nothing is drawn. ?selected= is sent only when it names an object of the map.
+  const unread = reads ? unreadLayers(reads).join(', ') : ''
+  const nodesUnread = !!reads && 'failed' in reads.nodes
+  const at = `infra map · ${namespace || 'all namespaces'} · `
+  useAIContext(
+    error
+      ? { source: 'base' as const, summary: `${at}${errorTitle}`, data: failureFields('', error) }
+      : overTitle
+        ? { source: 'base' as const, summary: `${at}${overTitle} ${overLines.map((l) => l.text).join(' · ')}`, data: { over: map?.over } }
+        : model
+          ? { source: 'base' as const, summary: `${at}${unread ? `not read, so not counted: ${unread} · ` : ''}${nodesUnread ? 'the node count is of the nodes the pods name · ' : ''}${summary}`, data: { selected: selected ? selectedId : null, errors, warnings, ...(unread ? { not_read: unread } : {}) } }
+          : null,
+    [summary, unread, nodesUnread, namespace, selectedId, !!selected, errorTitle, overTitle, overLines.map((l) => l.text).join()],
+  )
 
   const openClusterView = <LinkButton size="sm" to="/cluster-view">Open Cluster View</LinkButton>
   const description = t('infraMap.canvasLabel', { defaultValue: '3D map: {{summary}}. The list beside it has the same objects; Open Cluster View shows one node.', summary })
@@ -126,7 +143,9 @@ export default function InfraMap() {
                 ...(namespaces ?? []).map((n) => ({ value: n.name, label: n.name })),
               ]}
             />
-            <ActionButton size="small" onClick={() => void refresh()} loading={refreshing} data-testid="infra-map-refresh">Refresh</ActionButton>
+            <ActionButton onClick={() => void refresh()} loading={refreshing} prefixIcon={<RefreshCw className="w-4 h-4" />} data-testid="infra-map-refresh">
+              {t('common.refresh', { defaultValue: 'Refresh' })}
+            </ActionButton>
             {openClusterView}
           </>
         }
@@ -138,20 +157,14 @@ export default function InfraMap() {
       {error ? (
         <Callout
           tone="critical"
-          title={isForbiddenError(error)
-            ? t('common.forbiddenEmpty', { defaultValue: 'You do not have permission to view {{resource}} in this cluster.', resource: 'pods' })
-            : t('infraMap.readFailed', { defaultValue: 'Could not read the pods: {{reason}}', reason: failureText(error) })}
+          title={errorTitle}
           action={isForbiddenError(error) ? undefined : <ActionButton size="small" onClick={retry}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>}
         />
       ) : !map ? (
         <LoadingSection />
       ) : map.over.length > 0 || !model || !layout ? (
-        <Callout tone="warning" title={namespace
-          ? t('infraMap.tooManyInNamespace', { defaultValue: 'Too many to draw in this namespace. Use Cluster View.' })
-          : t('infraMap.tooMany', { defaultValue: 'Too many to draw. Choose a namespace, or use Cluster View.' })} action={openClusterView} data-testid="infra-map-over">
-          {map.over.map((o) => (
-            <p key={o.what}>{t('infraMap.over', { defaultValue: '{{what}}: {{count}} (the map draws up to {{limit}})', what: OVER[o.what], count: o.count, limit: o.limit })}</p>
-          ))}
+        <Callout tone="warning" title={overTitle} action={openClusterView} data-testid="infra-map-over">
+          {overLines.map((l) => <p key={l.what}>{l.text}</p>)}
         </Callout>
       ) : (
         <>
@@ -163,7 +176,7 @@ export default function InfraMap() {
             <Callout
               tone="warning"
               title={t('infraMap.slow', { defaultValue: 'This browser would draw 3D without a graphics chip, which is slow.' })}
-              action={<ActionButton size="small" onClick={() => setAnyway(true)}>Open 3D anyway</ActionButton>}
+              action={<ActionButton size="small" onClick={() => setAnyway(true)}>{t('infraMap.openAnyway', { defaultValue: 'Open 3D anyway' })}</ActionButton>}
             />
           )}
           {draws && !palette && <Callout tone="warning" title={t('infraMap.noColours', { defaultValue: 'The page colours could not be read, so the map is not drawn.' })} />}
@@ -172,7 +185,7 @@ export default function InfraMap() {
               tone="warning"
               title={t('infraMap.lost', { defaultValue: 'The browser stopped the 3D drawing.' })}
               action={
-                <ActionButton size="small" onClick={() => { setLost(false); setCanvasKey((k) => k + 1) }}>Reload map</ActionButton>
+                <ActionButton size="small" onClick={() => { setLost(false); setCanvasKey((k) => k + 1) }}>{t('infraMap.reloadMap', { defaultValue: 'Reload map' })}</ActionButton>
               }
             />
           )}

@@ -3024,6 +3024,7 @@
     "slow": "This browser would draw 3D without a graphics chip, which is slow.",
     "lost": "The browser stopped the 3D drawing.",
     "state": {
+      "ok": "OK",
       "warn": "Warning",
       "error": "Error",
       "unknown": "Unknown"
@@ -3049,7 +3050,11 @@
     "nodes": "Nodes",
     "layers": "Layers",
     "restarts": "{{count}} restarts",
-    "pods": "{{count}} pods"
+    "pods": "{{count}} pods",
+    "notScheduled": "Not scheduled",
+    "details": "Details",
+    "openAnyway": "Open 3D anyway",
+    "reloadMap": "Reload map"
   },
   "clusterView": {
     "rbac": {
