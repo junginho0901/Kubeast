@@ -27,12 +27,20 @@ func (h *Handler) gitopsRoutePermission(r *http.Request) error {
 			// a workload's restart, which also takes the Restart key (requireRestartPermission)
 			return h.requireRestartPermission(r, kindFromPath(routePattern(r)))
 		}
-		return h.requirePermissionForCluster(r, perm)
+		if err := h.requirePermissionForCluster(r, perm); err != nil {
+			return err
+		}
+		if perm == permAlertRuleWrite {
+			return h.requireWholeCluster(r, perm)
+		}
+		return nil
 	}
 	return nil
 }
 
 var gitopsWritePermissions = map[string]string{
+	"DELETE /api/v1/alerting/rules/{namespace}/{name}":                              permAlertRuleWrite,
+	"PUT /api/v1/alerting/rules/{namespace}/{name}":                                 permAlertRuleWrite,
 	"DELETE /api/v1/clusterrolebindings/{name}":                                     "resource.clusterrolebinding.delete",
 	"DELETE /api/v1/clusterroles/{name}":                                            "resource.clusterrole.delete",
 	"DELETE /api/v1/crds/{name}":                                                    "resource.crd.delete",
