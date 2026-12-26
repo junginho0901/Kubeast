@@ -308,7 +308,7 @@ func readyEndpoints(slices []discoveryv1.EndpointSlice, namespace, service strin
 	return n
 }
 
-var cgroupV1OSImage = regexp.MustCompile(`(?i)^Amazon Linux 2(\s|$)|Ubuntu (16|18|20)\.04|CentOS Linux 7|Red Hat Enterprise Linux( Server)? [78]\.`)
+var cgroupV1OSImage = regexp.MustCompile(`(?i)^Amazon Linux 2(\s|$)|Ubuntu (16|18|20)\.04|CentOS Linux 7|Red Hat Enterprise Linux( Server)? [78]\.|^(Rocky Linux|AlmaLinux|Oracle Linux Server) [78]\.`)
 
 var kubeProxyIPVS = regexp.MustCompile(`(?m)^\s*mode:\s*["']?ipvs["']?\s*$`)
 
@@ -497,11 +497,42 @@ func upgradeFindings(in HygieneInput, target int, excluded map[string]bool, nsAn
 
 // podUpgradeFindings are the per-pod upgrade checks (run in the pod loop so
 // pods of one owner group into one finding and the pod's exemptions apply).
+// runsIPVSByFlag: a kube-proxy pod of kube-system started with --proxy-mode=ipvs. With --config the flag is ignored,
+// and the ConfigMap check reads the file's mode.
+func runsIPVSByFlag(p corev1.Pod) bool {
+	if p.Namespace != "kube-system" {
+		return false
+	}
+	for _, c := range p.Spec.Containers {
+		if c.Name != "kube-proxy" {
+			continue
+		}
+		args := append(append([]string{}, c.Command...), c.Args...)
+		ipvs := false
+		for i, a := range args {
+			if a == "--config" || strings.HasPrefix(a, "--config=") {
+				return false
+			}
+			ipvs = ipvs || a == "--proxy-mode=ipvs" || (a == "--proxy-mode" && i+1 < len(args) && args[i+1] == "ipvs")
+		}
+		return ipvs
+	}
+	return false
+}
+
 func podUpgradeFindings(p corev1.Pod, target int) []HygieneFinding {
-	if target == 0 || !hygieneCheckApplies("upgrade.pod.git-repo", target) {
+	if target == 0 {
 		return nil
 	}
 	var out []HygieneFinding
+	if hygieneCheckApplies("upgrade.kube-proxy.ipvs", target) && runsIPVSByFlag(p) {
+		out = append(out, HygieneFinding{Check: "upgrade.kube-proxy.ipvs",
+			Message:    "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
+			MessageKey: "kubeProxyIPVS"})
+	}
+	if !hygieneCheckApplies("upgrade.pod.git-repo", target) {
+		return out
+	}
 	for _, v := range p.Spec.Volumes {
 		if v.GitRepo != nil {
 			out = append(out, HygieneFinding{Check: "upgrade.pod.git-repo", Container: "",

@@ -74,6 +74,7 @@
     }
   },
   "clusterHygiene": {
+    "reviewUnread": "Past sign-offs could not be read",
     "title": "Cluster Hygiene",
     "subtitle": "Configuration risks read from the cluster as you. It covers Pod Security Standards, image tags, resources and Namespace policy. It also covers ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.",
     "cluster": "Cluster",
@@ -176,7 +177,7 @@
           "crd": "CRD storedVersions no longer served"
         },
         "deprecated-api": {
-          "requests": "Clients still calling deprecated APIs"
+          "requests": "Clients still calling deprecated APIs (as one API server counted them)"
         },
         "webhook": {
           "fail-closed": "Fail-closed webhooks without a backend or matching everything"
@@ -214,6 +215,9 @@
       "saved": "Signed off at {{when}}."
     },
     "message": {
+      "networkPolicyOtherPodsUnread": "no Kubernetes NetworkPolicy (pods not read); policies of {{kinds}} are not read",
+      "networkPolicyOther": "no Kubernetes NetworkPolicy ({{pods}} pods); policies of {{kinds}} are not read",
+      "networkPolicyPodsUnread": "no NetworkPolicy (pods not read)",
       "privileged": "privileged: {{containers}}",
       "hostNamespaces": "{{fields}}",
       "hostPath": "hostPath: {{paths}}",

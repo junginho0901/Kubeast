@@ -74,6 +74,7 @@
     }
   },
   "clusterHygiene": {
+    "reviewUnread": "지난 서명 기록을 읽지 못했습니다",
     "title": "Cluster Hygiene",
     "subtitle": "클러스터를 내 권한으로 읽어 설정상 위험을 모읍니다. 대상은 Pod Security Standards, 이미지 태그, 리소스, Namespace 정책입니다. ServiceAccount 토큰, RBAC, TLS 만료, 다음 Kubernetes 마이너 준비도 봅니다. 검토하고 내보내고 서명합니다.",
     "cluster": "클러스터",
@@ -176,7 +177,7 @@
           "crd": "CRD의 served 아닌 storedVersions"
         },
         "deprecated-api": {
-          "requests": "폐기 API를 아직 부르는 클라이언트"
+          "requests": "폐기 API를 아직 부르는 클라이언트(API 서버 한 대가 센 것)"
         },
         "webhook": {
           "fail-closed": "백엔드 없는·전부 매치하는 fail-closed 웹훅"
@@ -214,6 +215,9 @@
       "saved": "{{when}}에 서명했습니다."
     },
     "message": {
+      "networkPolicyOtherPodsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod는 읽지 못했습니다). {{kinds}} 정책은 읽지 않습니다",
+      "networkPolicyOther": "Kubernetes NetworkPolicy가 없습니다(Pod {{pods}}개). {{kinds}} 정책은 읽지 않습니다",
+      "networkPolicyPodsUnread": "NetworkPolicy가 없습니다(Pod는 읽지 못했습니다)",
       "privileged": "privileged 컨테이너: {{containers}}",
       "hostNamespaces": "호스트 Namespace 사용: {{fields}}",
       "hostPath": "hostPath: {{paths}}",

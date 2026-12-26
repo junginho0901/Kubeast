@@ -4,7 +4,9 @@ import (
 	"encoding/csv"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
@@ -56,7 +58,9 @@ type hygieneResponse struct {
 	IntervalDays int               `json:"interval_days"`
 	LastReview   *hygiene.Review   `json:"last_review"`
 	NextDue      *string           `json:"next_due"`
-	Due          bool              `json:"due"`
+	// null when the past sign-offs could not be read: neither due nor not
+	Due              *bool `json:"due"`
+	LastReviewUnread bool  `json:"last_review_unread,omitempty"`
 	Report       k8s.HygieneReport `json:"report"`
 }
 
@@ -170,14 +174,19 @@ func (h *Handler) GetHygiene(w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, http.StatusOK, map[string]interface{}{"cluster": clusterID, "report": rep})
 		return
 	}
-	resp := hygieneResponse{Cluster: clusterID, IntervalDays: h.cfg.HygieneIntervalDays, Report: rep, Due: true}
+	resp := hygieneResponse{Cluster: clusterID, IntervalDays: h.cfg.HygieneIntervalDays, Report: rep}
+	due := true
+	resp.Due = &due
 	if h.hygieneStore != nil {
-		if list, lerr := h.hygieneStore.List(r.Context(), clusterID, 1); lerr == nil && len(list) == 1 {
+		if list, lerr := h.hygieneStore.List(r.Context(), clusterID, 1); lerr != nil {
+			slog.Warn("hygiene: past sign-offs not read", "cluster", clusterID, "error", lerr)
+			resp.Due, resp.LastReviewUnread = nil, true
+		} else if len(list) == 1 {
 			last := list[0]
 			resp.LastReview = &last
-			due := last.ReviewedAt.AddDate(0, 0, h.cfg.HygieneIntervalDays).UTC()
-			s := due.Format(time.RFC3339)
-			resp.NextDue, resp.Due = &s, time.Now().After(due)
+			next := last.ReviewedAt.AddDate(0, 0, h.cfg.HygieneIntervalDays).UTC()
+			s := next.Format(time.RFC3339)
+			resp.NextDue, due = &s, time.Now().After(next)
 		}
 	}
 	response.JSON(w, http.StatusOK, resp)
@@ -427,6 +436,15 @@ func writeHygieneCSV(w io.Writer, rep k8s.HygieneReport) {
 		}
 		_ = cw.Write(hygieneCSVCells(f.Check, f.Severity, f.Kind, f.Namespace, f.Name, f.Container, pods, f.Message,
 			strconv.FormatBool(f.Exempt), f.ExemptReason, refs[f.Check], rep.GeneratedAt))
+	}
+	// what the report does not hold: a list that was not read, and findings past the cap
+	for _, c := range rep.Collectors {
+		_ = cw.Write(hygieneCSVCells("not-read", "", "", "", c.What, "", "", c.Error, "", "", "", rep.GeneratedAt))
+	}
+	if rep.Truncated {
+		total := rep.Counts.Critical + rep.Counts.Warning + rep.Counts.Info + rep.Counts.Exempt
+		_ = cw.Write(hygieneCSVCells("truncated", "", "", "", "", "", "",
+			fmt.Sprintf("only the %d most severe of the %d findings are listed", len(rep.Findings), total), "", "", "", rep.GeneratedAt))
 	}
 	cw.Flush()
 }
