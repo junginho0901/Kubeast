@@ -22,12 +22,13 @@ export function conditionHolds(conditions: Condition[] | undefined, type: string
 }
 
 // The list pages' Status column (gatewayrow.summary): "<type>(False)" of the first of MUST_HOLD that does not hold,
-// else the first of `first` that holds, else the first condition that
+// else PartiallyInvalid when it holds (some of a route's rules were dropped), else the first of `first` that holds, else the first condition that
 // holds, else the first that does not as "<type>(False)", else Unknown.
 export function conditionSummary(conditions: Condition[] | undefined, ...first: string[]): string {
   const list = (Array.isArray(conditions) ? conditions : []).filter((c) => String(c?.type ?? '') !== '')
   const broken = MUST_HOLD.find((type) => list.some((c) => String(c.type) === type && holds(c, 'false')))
   if (broken) return `${broken}(False)`
+  if (list.some((c) => String(c.type) === 'PartiallyInvalid' && holds(c, 'true'))) return 'PartiallyInvalid'
   const named = first.find((type) => list.some((c) => String(c.type) === type && holds(c, 'true')))
   if (named) return named
   const yes = list.find((c) => holds(c, 'true'))
