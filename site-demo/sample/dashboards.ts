@@ -359,6 +359,7 @@ export function askedScreen(question: string, id: string, ko: boolean): { answer
   const note = ko ? '\n\n(체험판에 준비한 답입니다. 모델을 부르지 않습니다.)' : '\n\n(Prepared for the demo; no model is called.)'
   const list = about.map((p) => `- **${p.panel}**: ${p.about}`).join('\n')
   const services = id === 'service-overview'
+  const scoped = (d.spec.variables as Row[]).some((v) => v.name === 'namespace')
   if (/문제|이슈|problem|issue|wrong/i.test(question)) {
     const minutes = Math.round((Date.now() - incident) / 60_000)
     return { answer: (ko
@@ -367,8 +368,8 @@ export function askedScreen(question: string, id: string, ko: boolean): { answer
   }
   if (/운영자|어떻게|operator|how should/i.test(question)) {
     return { answer: (ko
-      ? (services ? '1. **Error rate**에서 튀는 서비스를 찾습니다.\n2. 같은 시각의 **p95 latency**와 **Requests per second**를 비교합니다.\n3. 패널 메뉴의 "평소와 다른 구간 표시"로 시작 시각을 확인합니다.' : '1. 다시 시작하거나 대기 중인 항목이 있는지 봅니다.\n2. 위쪽에서 네임스페이스를 골라 범위를 좁힙니다.\n3. 문제가 있는 Pod의 상세와 로그를 확인합니다.')
-      : (services ? '1. Find the service that stands out in **Error rate**.\n2. Compare **p95 latency** and **Requests per second** at the same time.\n3. Use "Show unusual stretches" in the panel menu to see when it started.' : '1. See whether anything restarts or waits.\n2. Choose a namespace at the top to narrow the panels.\n3. Open the details and logs of the Pod in trouble.')) + note }
+      ? (services ? '1. **Error rate**에서 튀는 서비스를 찾습니다.\n2. 같은 시각의 **p95 latency**와 **Requests per second**를 비교합니다.\n3. 패널 메뉴의 "평소와 다른 구간 표시"로 시작 시각을 확인합니다.' : '1. 다시 시작하거나 대기 중인 항목이 있는지 봅니다.\n2. ' + (scoped ? '위쪽에서 네임스페이스를 골라 범위를 좁힙니다.' : '표의 네임스페이스로 어디의 문제인지 확인합니다.') + '\n3. 문제가 있는 Pod의 상세와 로그를 확인합니다.')
+      : (services ? '1. Find the service that stands out in **Error rate**.\n2. Compare **p95 latency** and **Requests per second** at the same time.\n3. Use "Show unusual stretches" in the panel menu to see when it started.' : '1. See whether anything restarts or waits.\n2. ' + (scoped ? 'Choose a namespace at the top to narrow the panels.' : 'Read which namespace each row is in.') + '\n3. Open the details and logs of the Pod in trouble.')) + note }
   }
   if (/화면|뭐|무엇|screen|what|this/i.test(question)) return { answer: (ko ? `**${d.metadata.title}** 대시보드입니다.\n\n` : `This is the **${d.metadata.title}** dashboard.\n\n`) + list + note }
   return null
