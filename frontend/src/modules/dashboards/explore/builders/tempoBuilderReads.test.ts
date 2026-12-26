@@ -5,7 +5,7 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 const tags = vi.hoisted(() => vi.fn())
 vi.mock('../../api', () => ({ queryApi: {}, traceApi: { tags } }))
-vi.mock('../../queries', () => ({ dashboardQueries: { run: <T,>(f: () => Promise<T>) => f() } }))
+vi.mock('../../queries', () => ({ dashboardQueries: { run: <T,>(f: () => Promise<T>) => f() }, labelRange: () => ({ since: '3600s' }) }))
 
 import SuggestInput from '@/components/SuggestInput'
 import { completionSource } from '../source'
@@ -55,12 +55,28 @@ describe('the trace builder reads', () => {
     expect(tags).toHaveBeenCalledTimes(2)
   })
 
-  it('gives no name lists for a named source other than the console default, so the boxes are typed in', async () => {
+  it('reads a named source\'s own lists, with its name', async () => {
     const src = completionSource({ store: 'tempo', cluster: 'c', source: 'other-tempo', fromMs: 0, toMs: 1, read: through() })
-    expect(src.traceNames).toBeUndefined()
     const tree = fakeRender(() => TempoBuilderPanel({ source: src, value: '', onChange: () => {}, onRun: () => {}, attempted: 0 }))
     ;(box(tree, 'service').props.onFocus as () => void)()
     await tick()
-    expect(tags).not.toHaveBeenCalled()
+    expect(tags.mock.calls.length).toBeGreaterThan(0)
+    expect(tags.mock.calls.every((c) => JSON.stringify(c).includes('other-tempo'))).toBe(true)
+  })
+
+  it('does not show one store\'s names under another, also when the first answers late', async () => {
+    let answer: (v: unknown) => void = () => {}
+    tags.mockImplementationOnce(() => new Promise((r) => { answer = r }))
+    let src = completionSource({ store: 'tempo', cluster: 'c', source: 'a', fromMs: 0, toMs: 1, read: through() })
+    const draw = () => fakeRender(() => TempoBuilderPanel({ source: src, value: '', onChange: () => {}, onRun: () => {}, attempted: 0 }))
+    const focus = () => (box(draw(), 'service').props.onFocus as () => void)()
+    focus()
+    src = completionSource({ store: 'tempo', cluster: 'c', source: 'b', fromMs: 0, toMs: 1, read: through() })
+    tags.mockResolvedValue({ values: ['of-b'] })
+    focus()
+    await tick()
+    answer({ values: ['of-a'] })
+    await tick()
+    expect(box(draw(), 'service').props.suggestions).toEqual(['of-b'])
   })
 })

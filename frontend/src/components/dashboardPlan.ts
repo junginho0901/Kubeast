@@ -11,6 +11,13 @@ export interface PlanQuery {
   series: number
   message?: string
   source?: string // the store it is read from, when not the cluster's default one
+  // the largest numbers the check's instant read answered, with the labels that tell their series apart; for the person alone
+  now?: PlanNow[]
+}
+
+export interface PlanNow {
+  labels: Record<string, string>
+  value: number
 }
 
 export interface PlanPanel {
@@ -111,9 +118,17 @@ const text = (v: unknown): string => (typeof v === 'string' ? v : '')
 const count = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.floor(v) : 0)
 const known = (v: unknown, among: readonly string[]): string | undefined => (typeof v === 'string' && among.includes(v) ? v : undefined)
 
+function nowOf(v: unknown): PlanNow[] | undefined {
+  const out = (Array.isArray(v) ? v : []).flatMap((x) => (isObject(x) && typeof x.value === 'number' && Number.isFinite(x.value)
+    ? [{ labels: Object.fromEntries(Object.entries(isObject(x.labels) ? x.labels : {}).map(([k, l]) => [k, text(l)])), value: x.value }]
+    : []))
+  return out.length ? out.slice(0, 3) : undefined
+}
+
 function queryOf(v: unknown): PlanQuery | null {
   if (!isObject(v)) return null
-  return { refId: text(v.refId), store: text(v.store), expr: text(v.expr), check: known(v.check, CHECKS) ?? 'pending', series: count(v.series), message: text(v.message) || undefined, source: text(v.source) || undefined }
+  const now = nowOf(v.now)
+  return { refId: text(v.refId), store: text(v.store), expr: text(v.expr), check: known(v.check, CHECKS) ?? 'pending', series: count(v.series), message: text(v.message) || undefined, source: text(v.source) || undefined, ...(now ? { now } : {}) }
 }
 
 function variableOf(v: Record<string, unknown>): PlanVariable {
