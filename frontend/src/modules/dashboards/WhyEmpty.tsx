@@ -66,10 +66,11 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
   const metrics = exprs.length > 0
   const read = useTargets(cluster, asked && filterDone && metrics)
   const verdict: Verdict | null = read.data?.available === false ? { kind: 'noTargets' } : read.data ? diagnose(read.data.targets ?? [], exprs) : null
-  useScreenNotice(`why-empty:${cluster}`, asked && read.isError ? failedNotice(read.error) : null)
+  const found = filtered.data && filtered.data.kind !== 'none' ? filtered.data : null
+  // the chat is told the verdict as the panel says it: its name, the jobs and counts, never a target's address or error
+  useScreenNotice(`why-empty:${cluster}`, !asked ? null : read.isError ? failedNotice(read.error) : !found && verdict ? verdictNotice(verdict) : null)
   // the chat is told the verdict's name and the filter's key, never a value
   useScreenNotice(`why-filters:${cluster}`, !asked ? null : filtered.isError ? failedNotice(filtered.error) : filtered.data && filtered.data.kind !== 'none' ? { why: filtered.data.kind, ...('key' in filtered.data ? { filter_key: filtered.data.key } : {}) } : null)
-  const found = filtered.data && filtered.data.kind !== 'none' ? filtered.data : null
   // the query's own conditions, once nothing before them explains it: a target down or a short window is the answer,
   // where the query names the job. Where it names none, the targets may not be its own
   const explained = verdict !== null && verdict.kind !== 'allUp' && verdict.kind !== 'noTargets' && jobsOf(exprs).length > 0
@@ -86,6 +87,16 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
       <ConditionSaid state={conditions} onQuery={onQuery} limited={limited} />
     </div>
   )
+}
+
+function verdictNotice(v: Verdict): Record<string, unknown> {
+  switch (v.kind) {
+    case 'noTargets': return { why: v.kind }
+    case 'jobMissing':
+    case 'allUp': return { why: v.kind, jobs: v.jobs }
+    case 'down': return { why: v.kind, down: v.targets.length + v.more, jobs: [...new Set(v.targets.map((t) => t.job))], ...(v.short ? { short_window: { window: v.short.window, scrape_interval: v.short.interval, jobs: v.short.jobs } } : {}) }
+    case 'shortWindow': return { why: v.kind, window: v.window, scrape_interval: v.interval, jobs: v.jobs }
+  }
 }
 
 /** The reads of the filter check: one per label key, each through the dashboard's query door, cut when the panel goes or the button is read again after a minute. */

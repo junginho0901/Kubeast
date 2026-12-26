@@ -39,6 +39,7 @@ type engineRules struct {
 	full     bool
 	counts   map[string]alertrules.SeriesCount
 	counted  int
+	inboxErr error
 }
 
 func (f *engineRules) SeriesCounts(_ context.Context, ids []string) (map[string]alertrules.SeriesCount, error) {
@@ -91,7 +92,7 @@ func (f *engineRules) Delete(_ context.Context, id string, _ int) error {
 }
 
 func (f *engineRules) InboxSeen(context.Context, string, string) (time.Time, bool, error) {
-	return time.Time{}, false, nil
+	return time.Time{}, false, f.inboxErr
 }
 
 func (f *engineRules) CountByStore(context.Context, string, string, bool) (int, error) { return 0, nil }

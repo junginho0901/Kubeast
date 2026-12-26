@@ -22,6 +22,10 @@ export function nodeNameSelector(name: string): string {
 // node-exporter's default diskstats exclusion (partitions, loop, ram), so hostmetrics adds up the same devices.
 const DISK_EXCLUDE = promString('(z?ram|loop|fd|(h|s|v|xv)d[a-z]|nvme\\d+n\\d+p)\\d+')
 
+// The node's own traffic goes through its physical interfaces; the pods' veth pairs, bridges and overlay devices carry
+// it again, so they are left out.
+const VIRTUAL_NET = 'device!~"lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}|ovs-system|ovn-k8s.+|genev.+|cbr.+|antrea.+|kube-bridge|wireguard.cali|(\\\\d|a|b|c|d|e|f){15}"'
+
 type Queries = Record<'cpu' | 'memory' | 'disk_read' | 'disk_write' | 'network_rx' | 'network_tx' | 'load1' | 'filesystem', string>
 
 // {a,b,…} from the matchers that are set (the cluster-wide queries have no node selector).
@@ -36,8 +40,8 @@ function nodeExporter(sel: string): Queries {
     memory: `(1 - sum(node_memory_MemAvailable_bytes${m(sel)}) / sum(node_memory_MemTotal_bytes${m(sel)})) * 100`,
     disk_read: `sum(rate(node_disk_read_bytes_total${m(sel)}[5m]))`,
     disk_write: `sum(rate(node_disk_written_bytes_total${m(sel)}[5m]))`,
-    network_rx: `sum(rate(node_network_receive_bytes_total${m('device!="lo"', sel)}[5m]))`,
-    network_tx: `sum(rate(node_network_transmit_bytes_total${m('device!="lo"', sel)}[5m]))`,
+    network_rx: `sum(rate(node_network_receive_bytes_total${m(VIRTUAL_NET, sel)}[5m]))`,
+    network_tx: `sum(rate(node_network_transmit_bytes_total${m(VIRTUAL_NET, sel)}[5m]))`,
     load1: `max(node_load1${m(sel)})`,
     filesystem: `(1 - sum(node_filesystem_avail_bytes${m('mountpoint="/"', sel)}) / sum(node_filesystem_size_bytes${m('mountpoint="/"', sel)})) * 100`,
   }
@@ -52,7 +56,7 @@ const one = (q: string) => `max without (otel_scope_name, otel_scope_version) ($
 
 function hostmetrics(sel: string): Queries {
   const disk = (dir: string) => `sum(${one(`rate(system_disk_io_bytes_total${m(`direction="${dir}"`, `device!~${DISK_EXCLUDE}`, sel)}[5m])`)})`
-  const net = (dir: string) => `sum(${one(`rate(system_network_io_bytes_total${m(`direction="${dir}"`, 'device!="lo"', sel)}[5m])`)})`
+  const net = (dir: string) => `sum(${one(`rate(system_network_io_bytes_total${m(`direction="${dir}"`, VIRTUAL_NET, sel)}[5m])`)})`
   return {
     cpu: `100 * (1 - sum(${one(`rate(system_cpu_time_seconds_total${m('state="idle"', sel)}[5m])`)}) / sum(${one(`system_cpu_logical_count${m(sel)}`)}))`,
     memory: `100 * sum(${one(`system_memory_usage_bytes${m('state="used"', sel)}`)}) / sum(${one(`system_memory_limit_bytes${m(sel)}`)})`,

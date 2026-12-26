@@ -229,10 +229,11 @@ export function gpuSeriesPod(gpu: GPUDeviceMetric, holders: Set<string>): string
   return gpu.exported_pod && holders.has(key) ? key : ''
 }
 
-export type DevicePluginState = 'healthy' | 'unhealthy' | 'missing'
+export type DevicePluginState = 'healthy' | 'unhealthy' | 'missing' | 'unread'
 
 // Not found under any name Kubeast looks for is not the same as found and not ready.
 export function devicePluginState(plugin: GPUDevicePlugin | null | undefined): DevicePluginState {
+  if (plugin?.unread) return 'unread'
   if (!plugin?.found) return 'missing'
   return (plugin.ready ?? 0) >= (plugin.desired ?? 0) ? 'healthy' : 'unhealthy'
 }
@@ -269,7 +270,7 @@ export function gpuRealtimeAverages(metrics: Pick<GPUMetricsData, 'gpu_count' | 
 export const gpuPercentText = (value: number | null): string => (value === null ? '-' : `${Math.round(value)}%`)
 
 // The GPUs of a list that report a utilization series, which an average of them leaves the others out of.
-export const gpusReportingUtil = (gpus: GPUDeviceMetric[]): number => gpus.filter((g) => g.gpu_util !== null).length
+export const gpusReportingUtil = (gpus: GPUDeviceMetric[]): number => new Set(gpus.filter((g) => g.gpu_util !== null).map((g) => g.uuid)).size
 
 const meanOf = (values: Array<number | null>): number | null => {
   const read = values.filter((v): v is number => v !== null)
