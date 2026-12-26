@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The AI no longer says no resource has a name when the lists it looked in could not be read.
 - On a cluster with two or more trace stores, the AI's trace tools take which one to read. With one store their definitions are unchanged.
 - AI reads: an empty trace search says only `resource.` and `span.` attributes were checked; a log search for a value that is hidden in logs says it cannot be found; a Pod's default-container and init containers have their restarts again; and with the Alert Inbox read only in part, one match no longer starts an investigation.
 - AI answers no longer say a namespace does not exist when it could not be read, give a cut Pod usage table as whole, or give the sums of a namespace-limited grant without saying they are of its namespaces alone.
