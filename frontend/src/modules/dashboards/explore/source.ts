@@ -7,6 +7,7 @@
 import { queryApi, traceApi, type MetricInfo } from '../api'
 import { dashboardQueries, labelRange } from '../queries'
 import { LOGSQL_FIELD_NAME } from '../logsql'
+import { NO_STORE_DETAIL } from '../noStore'
 import { LABEL_NAME, METRIC_NAME, languageWords, rank, type CompletionContext, type QueryStore, type Suggestion } from './completion'
 
 export interface SuggestAnswer {
@@ -22,6 +23,12 @@ export interface NameAnswer {
   names: string[]
   failed?: string
   truncated?: boolean
+  // the cluster has no such store (not a failed read)
+  missing?: boolean
+  // the list is the store's own fixed one (Jaeger's), not what its spans hold
+  fixed?: boolean
+  // the type, help and unit of the metric names the store told them of
+  info?: MetricInfo[]
 }
 
 export interface TraceNames {
@@ -46,11 +53,12 @@ export interface CompletionSource {
 }
 
 /** The names the cache holds, and whether they are the cluster's whole list: the read of every name (no word) came back uncut. */
-export interface CachedNames { names: string[]; complete: boolean }
+export interface CachedNames { names: string[]; complete: boolean; info?: MetricInfo[] }
 
 /** The metric names of the cache's kept name reads (`['dashboards','explore','metrics',cluster,source,word,'kept']` entries, as a query client lists them): every name once, none when no read has answered. */
 export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unknown]>): CachedNames | null {
   const seen = new Set<string>()
+  const info = new Map<string, MetricInfo>()
   let any = false
   let complete = false
   for (const [key, data] of entries) {
@@ -58,9 +66,12 @@ export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unk
     if (!value || value.available === false || !Array.isArray(value.metrics)) continue
     any = true
     if (Array.isArray(key) && key[key.length - 2] === '' && !value.truncated) complete = true
-    for (const m of value.metrics) seen.add(typeof m === 'string' ? m : m.name)
+    for (const m of value.metrics) {
+      seen.add(typeof m === 'string' ? m : m.name)
+      if (typeof m !== 'string' && (m.type || m.unit)) info.set(m.name, m)
+    }
   }
-  return any ? { names: [...seen], complete } : null
+  return any ? { names: [...seen], complete, ...(info.size ? { info: [...info.values()] } : {}) } : null
 }
 
 // A read kept for a while (the query client's fetchQuery in the page, the read itself in a test).
@@ -89,14 +100,24 @@ function reason(err: unknown): string {
   return typeof detail === 'string' && detail.trim() ? detail.trim() : e?.message || String(err)
 }
 
+// why a store's names were not read, and whether that is for there being no such store
+function unread(err: unknown): { failed: string; missing?: true } {
+  const failed = reason(err)
+  return NO_STORE_DETAIL.test(failed) ? { failed, missing: true } : { failed }
+}
+
 const nameOf = (m: MetricInfo | string) => (typeof m === 'string' ? { name: m } : m)
 
 export function completionSource({ store, cluster, source = '', fromMs, toMs, namespace, read, peek }: SourceOptions): CompletionSource {
   // decided as the source is made: one that was live then stays "back from now" while the screen is open
   const range = labelRange(fromMs, toMs)
   const rangeKey = Object.values(range).join('-')
-  // the trace store's attribute route takes at most a day (its range limit), whatever range the screen shows
-  const traceSince = `${Math.min(86_400, Math.max(60, Math.round((toMs - fromMs) / 1000)))}s`
+  // the trace store's attribute route takes at most a day (its range limit), whatever range the screen shows: the last
+  // day of it, up to now for a live range and at the range's own end for a past one
+  const traceWindow = 'since' in range
+    ? { since: `${Math.min(86_400, Math.max(60, Math.round((toMs - fromMs) / 1000)))}s` }
+    : { start: new Date(Math.max(fromMs, toMs - 86_400_000)).toISOString(), end: new Date(toMs).toISOString() }
+  const traceKey = Object.values(traceWindow).join('-')
 
   // a read kept for the cache's minute whether it answered or failed, so a person typing on does not ask again of a store that refused
   async function keep<T>(key: unknown[], task: () => Promise<T>): Promise<T> {
@@ -116,21 +137,22 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
   // the metric names read for each word, so a longer word is filtered from a shorter one's whole answer
   // the line count of each value of a log label, where the store's answer gave one for every value (VictoriaLogs)
   const lineCounts = new Map<string, Map<string, number>>()
-  const metricNames = new Map<string, { names: { name: string; type?: string; help?: string }[]; truncated: boolean }>()
+  const metricNames = new Map<string, { names: MetricInfo[]; truncated: boolean; missing?: boolean }>()
 
   async function metrics(prefix: string) {
     const pattern = prefix.toLowerCase()
     for (let k = pattern.length; k >= 0; k--) {
       const known = metricNames.get(pattern.slice(0, k))
       if (known && (!known.truncated || k === pattern.length)) {
-        return { names: known.names.filter((n) => n.name.toLowerCase().includes(pattern)), truncated: known.truncated && k === pattern.length }
+        return { names: known.names.filter((n) => n.name.toLowerCase().includes(pattern)), truncated: known.truncated && k === pattern.length, missing: known.missing }
       }
     }
     const answer = await keep(['dashboards', 'explore', 'metrics', cluster, source, pattern], () => dashboardQueries.run(() => (source ? queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, source) : queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX))))
     const names = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
     const truncated = !!answer.truncated
-    metricNames.set(pattern, { names, truncated })
-    return { names, truncated }
+    const missing = answer.available === false
+    metricNames.set(pattern, { names, truncated, missing })
+    return { names, truncated, missing }
   }
 
   async function labelNames(metric?: string): Promise<string[]> {
@@ -161,16 +183,16 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     ? {
         async tagNames(scope) {
           try {
-            const answer = await keep(['dashboards', 'explore', 'traceTagNames', cluster, source, scope, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { scope, since: traceSince, namespace, source: source || undefined })))
-            return { names: answer.scopes?.[scope] ?? [], truncated: answer.truncated }
+            const answer = await keep(['dashboards', 'explore', 'traceTagNames', cluster, source, scope, traceKey, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { scope, fixed: true, ...traceWindow, namespace, source: source || undefined })))
+            return { names: answer.scopes?.[scope] ?? [], truncated: answer.truncated, ...(answer.fixed_list ? { fixed: true } : {}) }
           } catch (err) {
-            return { names: [], failed: reason(err) }
+            return { names: [], ...unread(err) }
           }
         },
         async tagValues(tag) {
           if (!/^(?:resource\.|span\.)?[A-Za-z_][A-Za-z0-9_.-]*$/.test(tag)) return { names: [] }
           try {
-            const answer = await keep(['dashboards', 'explore', 'traceTagValues', cluster, source, tag, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { tag, since: traceSince, namespace, source: source || undefined })))
+            const answer = await keep(['dashboards', 'explore', 'traceTagValues', cluster, source, tag, traceKey, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { tag, ...traceWindow, namespace, source: source || undefined })))
             return { names: answer.values ?? [], truncated: answer.truncated }
           } catch (err) {
             return { names: [], failed: reason(err) }
@@ -185,13 +207,15 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
         const answer = await traceNames.tagNames(scope)
         return { ...answer, names: answer.names.map((n) => `${scope}.${n}`) }
       }))
-      return { names: scoped.flatMap((s) => s.names), failed: scoped.find((s) => s.failed)?.failed, truncated: scoped.some((s) => s.truncated) }
+      const fixed = scoped.some((s) => s.fixed)
+      // a fixed list is not every attribute the spans hold
+      return { names: scoped.flatMap((s) => s.names), failed: scoped.find((s) => s.failed)?.failed, truncated: fixed || scoped.some((s) => s.truncated), ...(fixed ? { fixed } : {}), ...(scoped.some((s) => s.missing) ? { missing: true } : {}) }
     }
     try {
       const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, '', start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { start, end, namespace, source: source || undefined })))
       return { names: answer.values ?? [], truncated: !!answer.truncated }
     } catch (err) {
-      return { names: [], failed: reason(err), truncated: false }
+      return { names: [], ...unread(err), truncated: false }
     }
   }
 
@@ -207,7 +231,8 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     metricNames: store !== 'prometheus' ? undefined : async (word) => {
       try {
         const answer = await metrics(word)
-        return { names: answer.names.map((n) => n.name), truncated: answer.truncated }
+        const info = answer.names.filter((n) => n.type || n.unit)
+        return { names: answer.names.map((n) => n.name), truncated: answer.truncated, ...(answer.missing ? { missing: true } : {}), ...(info.length ? { info } : {}) }
       } catch (err) {
         return { names: [], truncated: false, failed: reason(err) }
       }

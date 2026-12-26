@@ -439,9 +439,13 @@ export const traceApi = {
   },
 
   // the trace store's attribute names by scope (`scopes`), or one attribute's values (`values`) over the last `since`
-  // seconds. k8s-service's console route: the query pool does not serve it (the gateway holds it out on purpose).
-  tags: async (cluster: string, opts: { scope?: string; tag?: string; since: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ scopes?: Record<string, string[]>; values?: string[]; truncated?: boolean }> => {
-    const params: Record<string, string> = { since: opts.since }
+  // seconds, or from `start` to `end`. k8s-service's console route: the query pool does not serve it (the gateway holds it out on purpose).
+  tags: async (cluster: string, opts: { scope?: string; tag?: string; since?: string; start?: string; end?: string; fixed?: boolean; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ scopes?: Record<string, string[]>; values?: string[]; truncated?: boolean; fixed_list?: boolean }> => {
+    const params: Record<string, string> = {}
+    if (opts.since) params.since = opts.since
+    if (opts.start && opts.end) Object.assign(params, { start: opts.start, end: opts.end })
+    // the server says a list is the store's fixed one only to a caller that asks
+    if (opts.fixed) params.fixed = '1'
     if (opts.scope) params.scope = opts.scope
     if (opts.tag) params.tag = opts.tag
     const path = opts.namespace ? `/cluster/namespaces/${encodeURIComponent(opts.namespace)}/traces/tags` : '/traces/tags'

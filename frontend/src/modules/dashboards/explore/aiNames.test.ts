@@ -82,18 +82,19 @@ describe('the names found for a question', () => {
   it('does not search by a word of a namespace or cluster name the person wrote', async () => {
     const s = store([...MANY, 'kube_deployment_status_replicas'])
     const got = await findMetricNames(s.read, 'deployment of user-service의 in prod-east', { namespaces: ['user-service', 'user'], clusters: ['prod-east'] })
-    expect(s.asked).toEqual(['deployment'])
-    expect(got.words).toEqual(['deployment'])
+    expect(s.asked).toEqual(['deployment', 'user_service'])
+    expect(got.words).toEqual(['deployment', 'user_service'])
     expect(got.names).toEqual(['kube_deployment_status_replicas'])
   })
 
   it('keeps a word that only sits inside a longer name of the list, and a name the list does not have', async () => {
     const s = store(['x_service_total'])
     await findMetricNames(s.read, 'service errors in shop-service', { namespaces: ['my-service-2', 'service-a'] })
-    expect(s.asked).toEqual(['service', 'error'])
+    // one word of names found: the next word is read too
+    expect(s.asked).toEqual(['service', 'error', 'shop'])
   })
 
-  it('reads two words of a question at most', async () => {
+  it('stops once two words of a question are words of metric names', async () => {
     const s = store(['restart_total', 'memory_bytes', 'disk_bytes'])
     const got = await findMetricNames(s.read, 'restart memory disk')
     expect(s.asked).toEqual(['restart', 'memory'])
@@ -128,6 +129,93 @@ describe('the names found for a question', () => {
   it('takes a whole cache as a whole list', async () => {
     const got = await findMetricNames(store(['restart_total']).read, 'restart', { cached: { names: ['restart_total', 'up'], complete: true } })
     expect(got).toEqual({ names: ['restart_total', 'up'], cut: false, words: ['restart'] })
+  })
+})
+
+describe('the reads of a question', () => {
+  const NAMES = ['container_cpu_usage_seconds_total', 'node_memory_MemAvailable_bytes', 'redis_connected_clients', 'argocd_app_info', 'seen_total', 'all_total']
+
+  it('go past words no metric name holds, two at a time, five at most', async () => {
+    const s = store(NAMES)
+    const got = await findMetricNames(s.read, 'please give me the cpu usage')
+    expect(s.asked).toEqual(['please', 'give', 'cpu', 'usage'])
+    expect(got.names).toEqual(['container_cpu_usage_seconds_total'])
+    const none = store(NAMES)
+    await findMetricNames(none.read, 'alpha bravo charlie delta echo foxtrot')
+    expect(none.asked).toEqual(['alpha', 'bravo', 'charlie', 'delta', ''])
+  })
+
+  it('do not stop at letters inside another word of a name', async () => {
+    const s = store(NAMES.concat('overused_clients', 'misseen_total'))
+    await findMetricNames(s.read, 'see all cpu')
+    expect(s.asked).toEqual(['see', 'all', 'cpu'])
+  })
+
+  it('read a word that is also a namespace name after the others', async () => {
+    const s = store(NAMES)
+    const got = await findMetricNames(s.read, 'redis 연결 상태', { namespaces: ['redis', 'argocd'] })
+    expect(s.asked).toEqual(['redis'])
+    expect(got.names).toEqual(['redis_connected_clients'])
+    const both = store(NAMES)
+    await findMetricNames(both.read, 'argocd memory', { namespaces: ['argocd'] })
+    expect(both.asked).toEqual(['memory', 'argocd'])
+  })
+
+  it('leave no word\'s names out of a cut for another word\'s', async () => {
+    const s = store([...Array.from({ length: 300 }, (_, i) => `aaa_usage_${i}`), ...Array.from({ length: 300 }, (_, i) => `zzz_cpu_${i}`)])
+    const got = await findMetricNames(s.read, 'usage cpu')
+    expect(got.names.filter((n) => n.startsWith('zzz_')).length).toBe(100)
+  })
+
+  it('come from the whole cache alone for a word no name holds', async () => {
+    const s = store([])
+    const got = await findMetricNames(s.read, 'please cpu', { cached: { names: ['container_cpu_usage_seconds_total'], complete: true } })
+    expect(s.asked).toEqual(['cpu'])
+    expect(got.cut).toBe(false)
+  })
+
+  it('give the type and unit of the names they know them of', async () => {
+    const read: ReadNames = async () => ({ names: ['cpu_seconds_total', 'cpu_count'], info: [{ name: 'cpu_seconds_total', type: 'counter', unit: 'seconds' }] })
+    expect((await findMetricNames(read, 'cpu')).info).toEqual([{ name: 'cpu_seconds_total', type: 'counter', unit: 'seconds' }])
+    api.metrics.mockResolvedValue({ available: true, metrics: [{ name: 'cpu_seconds_total', type: 'counter', help: 'h', unit: 'seconds' }, { name: 'up' }] })
+    expect((await source('prometheus').metricNames?.(''))?.info).toEqual([{ name: 'cpu_seconds_total', type: 'counter', help: 'h', unit: 'seconds' }])
+  })
+
+  it('stop at a cluster with no store, which is said apart from a read that failed', async () => {
+    api.metrics.mockResolvedValue({ available: false })
+    const s = source('prometheus')
+    expect(await s.metricNames?.('cpu')).toEqual({ names: [], truncated: false, missing: true })
+    const got = await findMetricNames(s.metricNames!, 'please give me cpu usage')
+    expect(got.missing).toBe(true)
+    expect(got.words).toEqual(['please', 'give'])
+    api.logLabels.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 404, data: { detail: 'log search is not configured for this cluster' } } }))
+    expect(await source('loki').attributeRead?.()).toMatchObject({ names: [], missing: true })
+    api.logLabels.mockRejectedValue(new Error('refused'))
+    expect((await source('loki').attributeRead?.())?.missing).toBeUndefined()
+    traces.tags.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 404, data: { detail: 'trace store is not configured for this cluster' } } }))
+    expect(await source('tempo').attributeRead?.()).toMatchObject({ names: [], missing: true })
+  })
+
+  it('say that a Jaeger store\'s fixed list is not every attribute', async () => {
+    traces.tags.mockImplementation(async (_c: string, o: { fixed?: boolean }) => ({ scopes: { resource: ['service.name'] }, truncated: false, ...(o.fixed ? { fixed_list: true } : {}) }))
+    expect(await source('tempo').attributeRead?.()).toMatchObject({ fixed: true, truncated: true })
+    expect(await source('tempo').traceNames?.tagNames('resource')).toMatchObject({ fixed: true, truncated: false })
+  })
+})
+
+describe('the window trace attributes are read over', () => {
+  it('is the past range looked at, at most the last day of it', async () => {
+    traces.tags.mockResolvedValue({ scopes: {} })
+    const past = (hours: number) => completionSource({ store: 'tempo', cluster: 'c1', fromMs: FROM, toMs: FROM + hours * 3_600_000, read: (_k, r) => r() })
+    vi.useFakeTimers({ now: FROM + 100 * 3_600_000 })
+    await past(1).traceNames?.tagNames('span')
+    await past(48).traceNames?.tagValues('resource.a')
+    await completionSource({ store: 'tempo', cluster: 'c1', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: (_k, r) => r() }).traceNames?.tagNames('span')
+    vi.useRealTimers()
+    const sent = traces.tags.mock.calls.map((c) => c[1])
+    expect([sent[0].start, sent[0].end, sent[0].since]).toEqual([new Date(FROM).toISOString(), new Date(FROM + 3_600_000).toISOString(), undefined])
+    expect(sent[1].start).toBe(new Date(FROM + 24 * 3_600_000).toISOString())
+    expect([sent[2].since, sent[2].start]).toEqual(['3600s', undefined])
   })
 })
 
