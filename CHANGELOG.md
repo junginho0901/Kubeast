@@ -25,6 +25,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `alerting.mode: b`, the server side of alert rules kept as PrometheusRule objects of each cluster: where they are written is stored per cluster, and `/api/v1/alerting/` lists them with their state, checks a new one and exports it as YAML. Where the write target is direct, it also saves and deletes the objects Kubeast made, as the signed-in user, with audit rows `alert.rule.apply` and `alert.rule.delete`; an object Flux applies, or Argo CD manages in `block` mode, is refused, and so is one holding fields Kubeast does not edit. `GET /api/v1/alerting/rules/{namespace}/{name}` reads one object for editing. `auth.impersonation.alertEditor` (off) renders the ClusterRole `kubeast:alert-editor` for the Write group, also for registered clusters. With the dashboards module on, the Alerts screen's Rules tab then lists these objects and, for who holds `resource.alertrule.write` on the whole cluster, creates, checks, edits and deletes them or downloads the YAML; a panel's rule draft gets the same Check and Save.
 - With `alerting.mode: b`, **Admin > Data sources**: each cluster's own stores, and a window that sets where its alert rules and receivers are written (editing needs `admin.clusters.update`). `/admin/clusters?stores=<id>` opens a cluster's Stores window.
 - `GET …/logsearch/labels` can answer the level of the newest 100 log lines (`levels=true`, `levels=only&q=`): names and counts, no line text.
+- Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
+- The new-dashboard screen's AI draft is drawn in the box with its panels' data, under a line that gives its time range; the queries and checks fold under it, and a turn that made no draft can be asked again with one press. A dashboard plan, on AI Chat's approval card too, shows the values its check read.
 
 ### Changed
 
@@ -121,6 +123,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
 - An incident says how many of its alerts came after its investigation started.
 - AI writes take only the arguments of the tool's definition (and the older spellings tool-server reads), with values they can use as written. Anything else is refused before the approval card, and again in tool-server for MCP. A delete passes `wait=false` and `ignore_not_found=false` to kubectl. An undo card names the revision it goes to, and the result says when the workload was rolled out after the card was made. An undo card made before the upgrade that names no revision is not run: ask for the undo again.
+- Dashboards: a metric whose type the store gives as `unknown` or `untyped` is no longer treated as a gauge in the query builder, which warned about a correct `rate`.
+- Explore's AI help and the trace builder read the attribute names of a trace store registered by name.
+- An AI query for a VictoriaLogs store is refused only for marks LogsQL does not use; what cannot be told goes into the box with a notice.
+- Explore's query box and the Drilldown line read Prometheus label names and values over the range on screen when it ended before now.
+- "Traces" from a value's menu, Explore's correlation buttons and a heatmap area's trace summary filter by the cluster's own namespace attribute, not always `k8s.namespace.name`. On a Jaeger cluster those entries search by service name, or say why they cannot.
 
 ### Security
 

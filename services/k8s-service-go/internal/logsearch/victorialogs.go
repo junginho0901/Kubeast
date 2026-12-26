@@ -341,7 +341,7 @@ func (v *vlogs) labels(ctx context.Context, store Store, req LabelsRequest, valu
 	if err := json.Unmarshal(body, &lr); err != nil {
 		return LabelsResult{}, fmt.Errorf("log store: unreadable answer: %w", err)
 	}
-	res := LabelsResult{Label: req.Label, Values: []string{}, Selector: selector}
+	res := LabelsResult{Label: req.Label, Values: []string{}, Selector: selector, Warnings: vlPartial(resp)}
 	hits := map[string]int64{}
 	for _, x := range lr.Values {
 		if req.Label == "" && strings.HasPrefix(x.Value, "_") {

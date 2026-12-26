@@ -42,6 +42,8 @@ export function useDashboardDraft() {
   const heldRef = useRef<DraftCard | null>(null)
   const rejected = useRef(new Set<string>())
   const session = useRef<string | null>(null)
+  // the words of the last press, for the one that asks them again when the turn left no draft
+  const asked = useRef('')
   const read = useRef(new Set<string>())
   const using = useRef(false)
   const [readFailed, setReadFailed] = useState(false)
@@ -128,6 +130,7 @@ export function useDashboardDraft() {
   const start = useCallback(async (text: string) => {
     const message = text.trim()
     if (!message) return
+    asked.current = message
     // the card stays (and stays waiting) until the turn makes a new one; a second press before that keeps the first one's
     const prev = fresh ?? heldRef.current
     // a card that came before the effect replaced the held one leaves the held one behind
@@ -233,6 +236,9 @@ export function useDashboardDraft() {
     turnPlan,
     kept,
     card: shown,
+    // a card has come and its document is not read yet
+    waiting: waiting !== null && fresh === null,
+    request: asked.current,
     cardReadFailed: waiting !== null && readFailed && fresh === null,
     reread,
     usage,
