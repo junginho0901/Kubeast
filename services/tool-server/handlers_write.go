@@ -50,6 +50,23 @@ func handleCreateResource(ctx context.Context, args map[string]interface{}, head
 	})
 }
 
+// wholeArg is a whole number of 0 or more that a write is given: absent when the call holds none, ok false when what
+// it holds is not one.
+func wholeArg(args map[string]interface{}, key string, absent int) (int, bool) {
+	raw := args[key]
+	if raw == nil {
+		return absent, true
+	}
+	n := argInt(args, key, -1)
+	f, isFloat := raw.(float64)
+	return n, n >= 0 && !(isFloat && (f != math.Trunc(f) || f > math.MaxInt32))
+}
+
+func notWhole(args map[string]interface{}, key string) error {
+	given, _ := json.Marshal(args[key])
+	return wrapBadRequest(fmt.Sprintf("%s must be a whole number of 0 or more, got %s; nothing was run", key, given))
+}
+
 func handleDeleteResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := argString(args, "resource_type", "")
 	if resourceType == "" {
@@ -64,7 +81,11 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 		return "", wrapBadRequest("resource_name parameter is required unless all=true")
 	}
 	namespace := argString(args, "namespace", "")
-	grace := argInt(args, "grace_period", -1)
+	// refused like a revision: dropping it would delete with another grace period than the one approved
+	grace, ok := wholeArg(args, "grace_period", -1)
+	if !ok {
+		return "", notWhole(args, "grace_period")
+	}
 	force := argBool(args, "force")
 	wait := argBool(args, "wait")
 	ignoreNotFound := argBool(args, "ignore_not_found")
@@ -322,12 +343,9 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 	}
 	namespace := argString(args, "namespace", "")
 	// a number that cannot be read is refused: dropping it would undo to the previous revision, not the one approved
-	revision := argInt(args, "revision", -1)
-	if raw := args["revision"]; raw == nil {
-		revision = 0
-	} else if f, ok := raw.(float64); revision < 0 || ok && (f != math.Trunc(f) || f > math.MaxInt32) {
-		given, _ := json.Marshal(raw)
-		return "", wrapBadRequest(fmt.Sprintf("revision must be a whole number of 0 or more, got %s; nothing was run", given))
+	revision, ok := wholeArg(args, "revision", 0)
+	if !ok {
+		return "", notWhole(args, "revision")
 	}
 	timeout := argString(args, "timeout", "")
 
