@@ -17,6 +17,7 @@ export default function EngineStatusLine({ brief = false }: { brief?: boolean })
   return (
     <>
       {data.stale && <Callout tone="warning" className="shrink-0" data-testid="engine-stale">{t('alertEngine.status.stale', { time: last })}</Callout>}
+      {!!data.failing_contacts && <Callout tone="warning" className="shrink-0" data-testid="engine-sends-failing">{t('alertEngine.status.failing', { count: data.failing_contacts })}</Callout>}
       {!brief && data.watchdog === false && <p className="shrink-0 text-xs text-fg-warning-contrast" data-testid="engine-no-watchdog">{t('alertEngine.contacts.noWatchdog')}</p>}
       {!brief && <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="engine-status">{t('alertEngine.status.line', { time: last, rules: data.rules, missed: data.missed_total })}</p>}
     </>

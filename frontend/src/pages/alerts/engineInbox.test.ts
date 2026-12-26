@@ -200,6 +200,13 @@ describe('the engine on the first screen', () => {
   })
 })
 
+describe('messages that are not going out', () => {
+  it('are said on the first screen', async () => {
+    state.failing = 2
+    expect((await open(ALERT, '/alerts')).find('engine-sends-failing')).not.toBeNull()
+  })
+})
+
 describe('the Rules tab of a module beside the engine\'s', () => {
   it('is drawn alone, with no inbox and no alert store', async () => {
     Object.assign(state, { inbox: false, storeOn: false, modules: ['dashboards'] })

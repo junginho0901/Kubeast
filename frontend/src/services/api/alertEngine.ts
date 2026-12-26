@@ -84,6 +84,8 @@ export interface EngineStatus {
   default_contact?: boolean
   alertmanager_contact?: boolean
   watchdog?: boolean
+  // contact points whose last send failed
+  failing_contacts?: number
 }
 
 export interface Page<T> {

@@ -187,6 +187,12 @@ func TestPostgresSeriesCountsAndStatusFlags(t *testing.T) {
 	if st, err := s.Status(ctx); err != nil || !st.DefaultContact {
 		t.Fatalf("with a policy: %+v, %v", st, err)
 	}
+	if _, err := pool.Exec(ctx, `UPDATE alert_contact_points SET last_error = 'webhook slack: HTTP 500' WHERE id = $1`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.Status(ctx); err != nil || st.FailingContacts != 1 {
+		t.Fatalf("with a failed send: %+v, %v", st, err)
+	}
 	if _, err := s.CreateContactPoint(ctx, ContactPoint{ID: "am", Name: "am", Kind: "alertmanager", SecretName: "x", AllClusters: true}); err != nil {
 		t.Fatal(err)
 	}

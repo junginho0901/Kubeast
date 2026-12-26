@@ -6631,6 +6631,8 @@
       "failed": "Could not read the engine's status: {{reason}}",
       "never": "never",
       "stale": "The alert engine has not judged any rule for over 5 minutes (last: {{time}}). Alerts may not be sent. Check the alert engine pods.",
+      "failing_one": "The last send of {{count}} contact point failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
+      "failing_other": "The last send of {{count}} contact points failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
       "line": "Engine: last run {{time}} · rules {{rules}} · skipped checks {{missed}}"
     },
     "rules": {
