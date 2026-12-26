@@ -53,7 +53,10 @@ def _fresh_audit_readiness():
 # These hold a chat's requests to the bytes of an earlier release or of the person's own words. The block a turn adds to
 # the question (app/services/ai/facts.py: the time among it) is left out of them; test_chat_facts.py holds the block.
 _HELD_WITHOUT_CHAT_FACTS = {
-    "test_ask_once_more_subscription", "test_cause_mode_subscription", "test_chat_attachments",
+    "test_ask_once_more_subscription", "test_cause_brief_path", "test_cause_counter_check", "test_cause_lean_note",
+    "test_cause_lean_note_paths", "test_cause_mode_off", "test_cause_mode_subscription", "test_cause_naming_switch",
+    "test_cause_questions_switch", "test_chat_attachments",
+    "test_fault_onset_switch", "test_service_knowledge", "test_subscription_parity_bytes",
     "test_chat_attachments_subscription", "test_chat_steps", "test_dashboard_builder", "test_subscription_end_to_end",
     "test_v079_switches_off",
 }
@@ -69,4 +72,3 @@ def _chat_without_facts(request, monkeypatch):
         return ""
 
     monkeypatch.setattr(facts, "chat_note", nothing)
-    monkeypatch.setattr(facts, "attach", lambda messages, note: None)

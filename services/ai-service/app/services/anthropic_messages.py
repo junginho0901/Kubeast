@@ -261,7 +261,9 @@ class AnthropicMessagesClient:
             max_tokens += THINKING_HEADROOM
         body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": messages}
         if system:
-            body["system"] = "\n".join(system)
+            text = "\n".join(system)
+            # its own cache mark: the request's mark below sits on the question, which the next question does not repeat
+            body["system"] = [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}] if self._prompt_cache else text
 
         if tools:
             body["tools"] = [

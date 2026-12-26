@@ -42,7 +42,7 @@ def _question(request):
 
 
 async def turn(monkeypatch, chat="ai", question="errors today?", served=STORES_ON, perms=FULL, zone="Asia/Seoul",
-               clusters=None):
+               clusters=None, page=None, cluster="self"):
     """One turn: (the model's request, the question as saved). served None: k8s-service does not answer /features."""
     saved = []
     client = Scripted(says("Done."))
@@ -94,9 +94,9 @@ async def turn(monkeypatch, chat="ai", question="errors today?", served=STORES_O
         monkeypatch.setattr(importlib.import_module("app.services.ai.facts"), "fetch_clusters", fetch_clusters)
     tools = [_tool(n) for n in ("k8s_get_resources", "prometheus_query", "loki_query", "traces_search")]
     service = SimpleNamespace(
-        model="claude-haiku-5-5", provider="openai", user_role="admin", tier="default", cluster_name="self",
+        model="claude-haiku-5-5", provider="openai", user_role="admin", tier="default", cluster_name=cluster,
         client=client, tool_contexts={}, tool_server=SimpleNamespace(last_redacted=None), _authorization="Bearer t",
-        token=TokenPayload(user_id="u1", role="member", email="a@b", matrix={"self": perms}),
+        token=TokenPayload(user_id="u1", role="member", email="a@b", matrix={cluster: perms}),
         k8s_service=SimpleNamespace(get_features=get_features),
         _sanitize_history_content=lambda role, content: content,
         _build_language_directive=build_language_directive,
@@ -106,7 +106,7 @@ async def turn(monkeypatch, chat="ai", question="errors today?", served=STORES_O
     send = functools.partial(streaming.session_chat_stream, service)
     header = {} if zone is None else {"time_zone": zone}
     if chat == "floating":
-        events = FloatingAIService(SimpleNamespace(session_chat_stream=send)).session_chat_stream("s1", question, **header)
+        events = FloatingAIService(SimpleNamespace(session_chat_stream=send)).session_chat_stream("s1", question, page, **header)
     elif chat == "draft":
         events = send("s1", question, system_prompt_override=dashboard_draft.SYSTEM, tool_filter=dashboard_draft.tool_filter, **header)
     else:
@@ -148,12 +148,12 @@ async def test_the_three_reasons_read_differently_and_none_asks_to_connect_anyth
         features.clear_cache()
         request, _ = await turn(monkeypatch, chat, served=served, perms=perms)
         asked = _question(request)
-        logs[name] = [line for line in asked.splitlines() if line.startswith("- logs:")][0]
+        logs[name] = [line for line in asked.splitlines() if line.startswith("- log store:")][0]
         for line in asked.splitlines():
-            if line.startswith(("- logs:", "- metrics:", "- traces:")):
+            if line.startswith(("- log store:", "- metrics store:", "- trace store:")):
                 assert not any(word in line.lower() for word in ("connect", "install", "configure", "set up", "register"))
     assert "could not be checked this time" in logs["unread"]
-    assert logs["absent"] == "- logs: this cluster does not have it."
+    assert logs["absent"] == "- log store: Kubeast reads none for this cluster. Whether one runs in the cluster was not checked."
     assert "`resource.pod.read`" in logs["refused"] and "role in cluster self" in logs["refused"]
 
 
@@ -169,6 +169,6 @@ async def test_a_cluster_name_in_the_question_is_said_to_be_one(monkeypatch, cha
                 {"id": "c3", "display_name": "unmentioned"}]
     request, _ = await turn(monkeypatch, chat, question="demo-east에서 web이 왜 죽어? demo-west랑 비교해줘", clusters=clusters)
     asked = _question(request)
-    assert "<<<demo-east>>> in the question is the name of another cluster" in asked
-    assert "<<<demo-west>>> in the question is the name of the cluster this chat reads" in asked
+    assert "<<<demo-east>>> in the question is also the name of another cluster" in asked
+    assert "<<<demo-west>>> in the question is also the name of the cluster this chat reads" in asked
     assert "unmentioned" not in asked

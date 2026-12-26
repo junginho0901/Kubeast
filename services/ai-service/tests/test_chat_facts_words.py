@@ -54,7 +54,7 @@ async def test_a_cluster_list_that_is_not_answered_is_empty_and_kept_a_minute(mo
             raise RuntimeError("down")
 
     monkeypatch.setattr(facts, "ScopedClient", Down)
-    assert await facts.fetch_clusters("Bearer t") == [] and await facts.fetch_clusters("Bearer t") == []
+    assert await facts.fetch_clusters("Bearer t") is None and await facts.fetch_clusters("Bearer t") is None
     assert asked == ["Bearer t"]
     facts.clear_cache()
 

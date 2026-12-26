@@ -964,7 +964,7 @@ async def _session_chat_turn(
     확장점 4개(모두 선택적, 기본 None 은 기존 동작):
     - system_prompt_override: 시스템 프롬프트를 대체 (ex. 플로팅 어시스턴트)
     - tool_filter: tool 목록에 추가 필터 적용 (ex. READONLY 화이트리스트)
-    - extra_context_block: language directive 뒤에 추가 system 메시지 주입
+    - extra_context_block: 질문 끝에 붙는 자료 블록 (지시가 아님)
       (ex. 플로팅 위젯의 page_context 스냅샷). A callable is given the answer's personal-data table
       (redact.Numbers or None) and masks the block off the event loop after the history is read, before the
       first model call.
@@ -1159,11 +1159,8 @@ async def _session_chat_turn(
             if (numbers := getattr(getattr(service, "tool_server", None), "numbers", None)) is not None:
                 numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message]))
             extra_context_block = await asyncio.to_thread(extra_context_block, numbers)
-        if extra_context_block:
-            messages.append({
-                "role": "system",
-                "content": wrap_untrusted_context(extra_context_block),
-            })
+        # The screen changes from one question to the next: it goes with the question (below), not into the system text.
+        screen_block = wrap_untrusted_context(extra_context_block) if extra_context_block else ""
 
         log.debug("[DEBUG] Session %s: %d messages, context state keys: %s", session_id, len(messages), list(tool_context.state.keys()))
         
@@ -1207,7 +1204,7 @@ async def _session_chat_turn(
         # This answer's personal-data numbers start past the highest the model already reads here (earlier answers, the
         # summary, the question, the page), so a new value never takes a number an earlier answer gave another one.
         if (numbers := getattr(getattr(service, "tool_server", None), "numbers", None)) is not None:
-            numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message]))
+            numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message, screen_block]))
 
         if attachments:
             # The files on the messages the model reads, the text files masked with this answer's numbers, off the event
@@ -1219,6 +1216,8 @@ async def _session_chat_turn(
         # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
         # (ai/facts.py), after the files are placed on it.
         facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
+        if screen_block:
+            facts.attach(messages, screen_block)
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"
