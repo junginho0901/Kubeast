@@ -3845,6 +3845,7 @@
         "edgeCalls": "{{from}} calls {{to}}",
         "edgeRequests": "{{count}} requests",
         "edgeFailed": "{{percent}}% failed",
+        "edgeFailedSome": "some calls failed (not all were read)",
         "edgeP90": "p90 {{ms}} ms",
         "grid": "Grid",
         "loose": "Not connected to any other box ({{count}})",

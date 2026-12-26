@@ -61,7 +61,7 @@ export interface GraphLayout {
 export function endId(e: CallEnd): string {
   if (e.id) return e.id
   if (e.outside) return `outside:${e.outside}`
-  if (e.service && !e.name) return `service:${e.service}`
+  if (e.service && !e.name) return e.namespace ? `service:${e.namespace}/${e.service}` : `service:${e.service}`
   return `${e.namespace ?? ''}/${e.kind ?? ''}/${e.name ?? ''}`
 }
 

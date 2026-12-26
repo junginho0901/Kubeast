@@ -3772,6 +3772,7 @@
         "edgeCalls": "{{from}} → {{to}} 호출",
         "edgeRequests": "요청 {{count}}개",
         "edgeFailed": "{{percent}}% 실패",
+        "edgeFailedSome": "일부 호출 실패(실패 수를 다 읽지 못함)",
         "edgeP90": "p90 {{ms}} ms",
         "grid": "격자 배치",
         "loose": "다른 박스와 이어지지 않은 박스 ({{count}}개)",
