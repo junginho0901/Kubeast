@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -40,6 +41,13 @@ func TestThePoolPassesTheStoresInfos(t *testing.T) {
 			if got := read(tail); got != plain {
 				t.Errorf("%s %s: %s, want %s", name, tail, got, plain)
 			}
+		}
+		var mixed struct{ Infos, Warnings []string }
+		if err := json.Unmarshal([]byte(read(`,"warnings":["PromQL info: a","PromQL warning: b","PromQL information","part"]`)), &mixed); err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(mixed.Infos, []string{"PromQL info: a"}) || !slices.Equal(mixed.Warnings, []string{"PromQL warning: b", "PromQL information", "part"}) {
+			t.Errorf("%s: infos %q, warnings %q", name, mixed.Infos, mixed.Warnings)
 		}
 		var answer struct{ Infos, Warnings []string }
 		if err := json.Unmarshal([]byte(read(`,"infos":`+string(said))), &answer); err != nil {

@@ -40,6 +40,23 @@ const (
 	promCutWarningRunes = 300
 )
 
+// promInfoPrefix begins the text of a Prometheus annotation that is an info; Prometheus before 2.54, and Thanos, write it
+// among the warnings.
+const promInfoPrefix = "PromQL info: "
+
+// promInfosApart moves the infos a store wrote among its warnings to infos; any other text stays a warning.
+func promInfosApart(warnings, infos []string) ([]string, []string) {
+	var kept []string
+	for _, w := range warnings {
+		if strings.HasPrefix(w, promInfoPrefix) {
+			infos = append(infos, w)
+		} else {
+			kept = append(kept, w)
+		}
+	}
+	return kept, infos
+}
+
 // promCutWarnings is warnings kept for the answer: the first promCutMaxWarnings, each cut to promCutWarningRunes.
 func promCutWarnings(warnings []string) []string {
 	if len(warnings) == 0 {
@@ -261,11 +278,12 @@ func (s *Service) promFetchCut(ctx context.Context, src *promSource, promPath st
 		began := ReadClock()
 		if src.ext != nil {
 			kept, more, samples, warnings, err = s.prometheusExternalCut(ctx, src.ext, promPath, keep, &infos)
-			if err == nil && len(warnings) > 0 {
-				logStoreWarnings(ctxClusterID(ctx), promPath, warnings, time.Now())
-			}
 		} else {
 			kept, more, samples, warnings, err = s.prometheusProxyCut(ctx, src.proxy, promPath, keep, &infos)
+		}
+		warnings, infos = promInfosApart(warnings, infos)
+		if src.ext != nil && err == nil && len(warnings) > 0 {
+			logStoreWarnings(ctxClusterID(ctx), promPath, warnings, time.Now())
 		}
 		// once for the read the store was asked, whatever number of callers wait on it
 		observeStoreRead(ctx, began, samples, len(kept)+more, err)
