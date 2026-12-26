@@ -89,14 +89,14 @@ describe('Storage window: the list that could not be read is no zero', () => {
 })
 
 describe('a metrics store that did not answer', () => {
-  const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_failed: true }
+  const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [], store_failed: true, store_failed_reason: 'too many samples' }
 
   it('is said on screen and to the floating chat, not as a cluster without Prometheus', () => {
     layers.length = 0
     const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
-    expect(html).toContain('The metrics store did not answer')
+    expect(html).toContain('The metrics store could not be read, so its history is not used here: too many samples')
     expect(html).not.toContain('no Prometheus or metrics-server')
-    expect(layers.at(-1)?.data).toMatchObject({ store_failed: true })
+    expect(layers.at(-1)?.data).toMatchObject({ store_failed: true, store_failed_reason: 'too many samples' })
   })
 })
 

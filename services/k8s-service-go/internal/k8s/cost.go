@@ -132,7 +132,7 @@ type costServiceInfo struct {
 	Namespace string
 	Name      string
 	Port      int32
-	// refused: found on the API server\'s 403 alone, with no /healthz answer of its own
+	// refused: found on the API server's 403 alone, with no /healthz answer of its own
 	refused bool
 }
 

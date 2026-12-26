@@ -1516,7 +1516,8 @@ export interface OptimizationResponse {
   window_hours: number
   source: 'prometheus' | 'metrics-server' | 'none'
   store_refused?: boolean // the metrics store is not read for this person
-  store_failed?: boolean // the metrics store did not answer: usage is metrics-server's, or none
+  store_failed?: boolean // the metrics store could not be read: usage is metrics-server's, or none
+  store_failed_reason?: string
   generated_at: string
   rows: OptimizationRow[]
   totals: {

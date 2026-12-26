@@ -2262,6 +2262,7 @@
     "lost": "Hubble reported {{n}} lost events: some flows may be missing.",
     "podsUnread": "The Pods of this {{kind}} could not be listed: flows that name no workload may be missing.",
     "podsLeftOut": "{{n}} Pods of this {{kind}} were not asked for by name: flows that name no workload may be missing.",
+    "podsLeftOut_one": "{{n}} Pod of this {{kind}} was not asked for by name: flows that name no workload may be missing.",
     "lost_one": "Hubble reported {{n}} lost event: some flows may be missing."
   },
   "netdrops": {
@@ -2721,12 +2722,12 @@
         "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no Prometheus or metrics-server in this cluster)",
-        "noneStoreFailed": "No usage data (the metrics store did not answer, and metrics-server gave none)"
+        "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"
       },
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "({{count}} rows without usage kept at their requests)",
       "totalsUnmeasured_one": "({{count}} row without usage kept at its requests)",
-      "storeFailed": "The metrics store did not answer, so its history is not used here.",
+      "storeFailed": "The metrics store could not be read, so its history is not used here: {{reason}}",
       "totalsCost": "→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo",
       "pricing": "OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h",
       "table": {

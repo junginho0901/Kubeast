@@ -194,10 +194,10 @@ export function OptimizationModal({
 
   useAIContext(open && table && !tableError ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? '; the metrics store did not answer, so its history is not used' : ''}`,
+    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}`,
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
-      ...(table.store_failed ? { store_failed: true } : {}),
+      ...(table.store_failed ? { store_failed: true, store_failed_reason: table.store_failed_reason } : {}),
       ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout, except for a StatefulSet, whose Pods keep their names' } : {}),
       totals: table.totals,
       resize_kinds: table.resize_kinds,
@@ -226,7 +226,7 @@ export function OptimizationModal({
       : tbl.source === 'metrics-server'
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')
         : tbl.store_failed
-          ? tr('dashboard.optimization.source.noneStoreFailed', 'No usage data (the metrics store did not answer, and metrics-server gave none)')
+          ? tr('dashboard.optimization.source.noneStoreFailed', 'No usage data (the metrics store could not be read, and metrics-server gave none)')
           : tr('dashboard.optimization.source.none', 'No usage data (no Prometheus or metrics-server in this cluster)')
 
   const renderRow = (row: OptimizationRow) => (
@@ -413,7 +413,7 @@ export function OptimizationModal({
             )}
             {table?.store_failed && (
               <span className="text-xs text-fg-warning-contrast" data-testid="optimization-store-failed">
-                {tr('dashboard.optimization.storeFailed', 'The metrics store did not answer, so its history is not used here.')}
+                {tr('dashboard.optimization.storeFailed', 'The metrics store could not be read, so its history is not used here: {{reason}}', { reason: table.store_failed_reason })}
               </span>
             )}
             {table && table.source !== 'none' && table.rows.length > 0 && (
