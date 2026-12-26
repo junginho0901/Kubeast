@@ -131,13 +131,35 @@ def _terms(expr: str) -> List[str]:
     return [t for t in [*out, word] if t]
 
 
+# LogsQL pipes that leave a line where one came in. Another first word is a filter (the word filter may be left out).
+_KEEPING_PIPE = re.compile(r"(?:stats|sort|order|limit|head|fields|keep|delete|del|rm|drop|rename|mv|copy|cp|format|math|eval|len|"
+                           r"unpack_\w+|extract\w*|replace\w*|top|uniq|by|count\w*|sum\w*|avg|min|max|median|quantile|rate\w*)"
+                           r"(?=[\s(]|$)", re.I)
+
+
+def _pipes(expr: str) -> List[str]:
+    """The stages past a LogsQL query's filters, strings emptied."""
+    bare = re.sub(r"'(?:\\.|[^'\\])*'", '""', _STRINGS.sub('""', expr))
+    return [p.strip() for p in bare.split("|")[1:]]
+
+
+def _only_level(term: str) -> bool:
+    """A level filter and nothing else: one, or a group of nothing but them."""
+    term = term.lstrip("-!")
+    if term.startswith("(") and term.endswith(")"):
+        inside = _terms(term[1:-1])
+        return bool(inside) and all(t.lower() in ("and", "or", "not") or _only_level(t) for t in inside)
+    found = _MATCHER.fullmatch(term)
+    return found is not None and bool(_LEVEL_NAME.search(_unquoted(found.group("name"))))
+
+
 def _covered(expr: str, selector: str) -> bool:
     """Whether what the level read selected holds every filter of a LogsQL query but its level filters: only then do the
     lines it saw say that the zero is the level's. A pipe's filter is never part of a selection."""
-    if re.search(r"\|\s*(?:filter|where)\b", _STRINGS.sub('""', expr)):
+    if any(not _KEEPING_PIPE.match(p) or re.search(r"\bif\s*\(", p, re.I) for p in _pipes(expr)):
         return False
     held = set(_terms(selector))
-    return all(t in held or t == "*" or t.lower() in ("and", "not") or _level_filters(t.lstrip("-!")) for t in _terms(expr))
+    return all(t in held or t == "*" or t.lower() in ("and", "not") or _only_level(t) for t in _terms(expr))
 
 
 def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selector: str = "") -> Optional[Tuple[str, str]]:
@@ -180,6 +202,8 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     known = {name, *[str(n) for n in levels.get("metadata_names") or []]}
     seen = [str(v.get("value")) for v in levels.get("values") or [] if isinstance(v, dict)]
     seen += [str(v) for v in levels.get("unclassified") or [] if str(v) not in seen]
+    if store == "victorialogs" and any(_matches(op, value, v, False) for _, op, found, _ in asked for value in found for v in seen):
+        return None  # lines of that level are there with every other filter held: the zero is not the level's
     for asked_name, op, found, in_selector in asked:
         if name and not in_selector and asked_name not in known:  # a selector's own name has just matched lines
             return "empty", f"no log line in {where}; these lines carry their level as {name}, not {asked_name}"

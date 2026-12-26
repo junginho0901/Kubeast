@@ -66,16 +66,21 @@ async def conversation():
 
 
 async def read_material(service, authorization: str, cluster: str, message: str):
-    """The turn's material, None when it could not be gathered at all (the turn starts without it)."""
-    try:
+    """The turn's material, None when it could not be gathered at all (the turn starts without it). Only what a tool
+    this turn offers would read: a role without ai.tool.loki_labels gives the model no log label name here either. The
+    whole of it, the cluster's features read among it, is held to the time."""
+    async def read():
+        tools = await gate_tools(draft.tool_filter(service._get_tools_definition()), service)
+        offered = {(t.get("function") or {}).get("name") for t in tools}
         traces = None
-        offered = draft.tool_filter(service._get_tools_definition())
-        if (any((t.get("function") or {}).get("name") == dashboard_material.TAGS_TOOL for t in await gate_tools(offered, service))
-                and not permissions.tool_refusal(service, dashboard_material.TAGS_TOOL, {})):
+        if dashboard_material.TAGS_TOOL in offered and not permissions.tool_refusal(service, dashboard_material.TAGS_TOOL, {}):
             async def traces() -> str:
                 return await service._call_tool_server(dashboard_material.TAGS_TOOL, {})
-        return await asyncio.wait_for(dashboard_material.gather(
-            service, dashboard_material.reader(authorization), cluster, message, traces), dashboard_material.SECONDS + 1.0)
+        return await dashboard_material.gather(
+            service, dashboard_material.reader(authorization), cluster, message, traces, offered=offered)
+
+    try:
+        return await asyncio.wait_for(read(), dashboard_material.SECONDS + 1.0)
     except Exception as e:
         logger.warning("dashboard draft: no material: %s", type(e).__name__)
         return None

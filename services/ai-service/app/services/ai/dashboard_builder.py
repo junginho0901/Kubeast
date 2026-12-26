@@ -1399,8 +1399,8 @@ def _from_base(service, tool, args: Any) -> tuple:
     else to the one the turn holds (the draft's or the editor's: service.dashboard_base). (the held base, to check only
     what differs from it; the arguments with the whole document; the answer when there is nothing to check)."""
     base, sent = getattr(service, "dashboard_base", None), getattr(service, "dashboard_sent", None)
-    if (tool.name != "dashboards_create" or not isinstance(args, dict) or isinstance(args.get("dashboard"), dict)
-            or not isinstance(args.get("operations"), list)):
+    if (tool.name != "dashboards_create" or not isinstance(args, dict) or not isinstance(args.get("operations"), list)
+            or (isinstance(args.get("dashboard"), dict) and args["dashboard"])):  # {} beside operations is no document
         return None, args, None
     if base is None and sent is None:
         return None, args, {"status": "invalid", "error": "no_document",
@@ -1409,11 +1409,26 @@ def _from_base(service, tool, args: Any) -> tuple:
     try:
         edited = dashboard_base.apply(sent if sent is not None else base, args["operations"])
     except dashboard_base.Refused as e:
+        on = ("the document you were given" if sent is None else
+              "the document as your last call left it: what that call changed is in it already, so leave it out")
         return None, args, {"status": "invalid", "error": e.code,
-                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to the document you were given."}
+                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to {on}, "
+                                       "or the whole document in dashboard."}
     if edited.unchanged:
         return None, args, {"status": "unchanged", "message": "No card was made: the operations change nothing in the document. Tell the user so."}
     return base, {**{k: v for k, v in args.items() if k != "operations"}, "dashboard": edited.document}, None
+
+
+# What a draft turn's create also takes (dashboard_draft.with_fields): read by the check, never part of the write.
+CHECK_ONLY_ARGS = ("about", "left_out", "operations")
+
+
+def _stored_args(tool, written: Any, args: Any, completed: Any, cluster: str) -> Any:
+    """The arguments a create's card holds. A call that wrote what only the check reads keeps the body its run sends, the
+    whole document on this cluster and nothing else; any other is as before (None: the ones the model wrote)."""
+    if not isinstance(written, dict) or not any(k in written for k in CHECK_ONLY_ARGS):
+        return completed
+    return module_ai_tools.request_of(tool, completed if completed is not None else args, cluster)[2]
 
 
 def _completed_args(args: Any, before: Any, ops: List[Dict[str, Any]]) -> Any:
@@ -1541,10 +1556,10 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     from app.services.http_shared import ScopedClient
 
     deadline = time.monotonic() + CHECK_SECONDS
+    written_args = args
     base, args, stopped = _from_base(service, tool, args)
     if stopped is not None:
         return Card(cluster, _answer(stopped, numbers), None)
-    held_args = args if base is not None else None  # the write runs the whole document, not the operations
     named, answer, read = await module_ai_tools.changed_document(tool, args, authorization=authorization,
                                                                  cluster=cluster, numbers=numbers)
     if answer is not None:
@@ -1565,7 +1580,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             return Card(named, _answer({"status": "invalid", "message": message, "error": str(e)}, numbers), None)
     if not isinstance(doc, dict):
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
-    if tool.name == "dashboards_create":
+    if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
         service.dashboard_sent = doc  # operations of a later call of this answer apply to it
     if before is not None and _cluster_of(doc) != _cluster_of(before):
         # No plan: a card or a plan would name the cluster the dashboard is on, not the one the change writes.
@@ -1678,7 +1693,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if notes:
         plan["filled"] = notes[:MAX_NOTES_SHOWN]
     plan = _masked(plan, numbers)
-    completed = _completed_args(args, before, ops) or held_args
+    completed = _completed_args(args, before, ops)
+    if tool.name == "dashboards_create":
+        completed = _stored_args(tool, written_args, args, completed, cluster)
     if not failed and not schema:
         return Card(named, None, plan, completed)
     found = plans.problems(rows, schema, tries)

@@ -155,7 +155,9 @@ async def test_operations_after_a_refused_call_apply_to_what_was_sent(modules_on
     second = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/a/queries/0/expr", "value": "up"}]})
     # every panel is read again: what was sent was never accepted
     assert [r for r in reads(gateway, dashboard_builder.INSTANT_PATH) if "worse_total" in r.url.params["query"]]
-    assert second.args is None or "operations" not in second.args
+    assert second.answer is None and "operations" not in second.args
+    assert second.args["dashboard"]["spec"]["panels"]["a"]["queries"][0]["expr"] == "up"
+    assert "b" in second.args["dashboard"]["spec"]["panels"]
 
 
 async def test_operations_with_no_document_to_change_are_answered_with_why(modules_on, gateway):
@@ -164,7 +166,7 @@ async def test_operations_with_no_document_to_change_are_answered_with_why(modul
     assert made.plan is None and answer["error"] == "no_document" and "in dashboard" in answer["message"]
 
 
-async def test_a_turns_material_is_at_most_five_reads():
+async def test_a_turns_material_is_five_reads_where_the_names_fit_one_answer():
     calls = []
 
     async def traces():

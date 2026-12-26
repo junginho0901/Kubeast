@@ -42,8 +42,8 @@ _LEFT_OUT = {"type": "array", "maxItems": dashboard_signals.MAX_LEFT_OUT,
                  "required": ["what"]}}
 _OPERATIONS = {"type": "array", "maxItems": dashboard_base.MAX_OPERATIONS, "items": {"type": "object"},
                "description": "JSON Patch (RFC 6902) in place of dashboard, with only what changes: on the document given, or "
-                              "on the one you sent when its answer was invalid. The code holds that document; with neither, "
-                              "send dashboard. Never replace /spec, /spec/panels or /spec/layout whole."}
+                              "on it as your last call left it when that answer was invalid. The code holds that document; with "
+                              "neither, send dashboard. Never replace /spec, /spec/panels or /spec/layout whole."}
 
 
 def with_fields(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
