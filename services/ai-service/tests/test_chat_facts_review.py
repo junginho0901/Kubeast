@@ -117,10 +117,11 @@ def test_old_zone_names_are_read_where_the_system_has_no_alias_files(tmp_path):
     code = ("from app.services.ai import facts\n"
             "print([facts.zone_of(z) for z in ('Asia/Calcutta','Asia/Saigon','Asia/Katmandu','Europe/Kiev','America/Buenos_Aires')])")
     root = Path(__file__).resolve().parent.parent
+    assert "\ntzdata==" in (root / "requirements.txt").read_text()
+    pytest.importorskip("tzdata", reason="requirements.txt asks for tzdata and this environment does not have it")
     out = subprocess.run([sys.executable, "-c", code], cwd=root, env={**os.environ, "PYTHONTZPATH": str(tmp_path)},
                          capture_output=True, text=True, check=True).stdout
     assert out.strip() == "['Asia/Calcutta', 'Asia/Saigon', 'Asia/Katmandu', 'Europe/Kiev', 'America/Buenos_Aires']"
-    assert "\ntzdata==" in (root / "requirements.txt").read_text()
 
 
 def _page(at):
