@@ -13,9 +13,11 @@ import re
 _SAFE = frozenset("bcdfghjklmnpqrstvwxz2456789")
 # the longest generateName base the API server keeps before its five letters (63 in all): a longer one is cut
 _BASE = 58
-# a CronJob's Job: its schedule's minute, or manual-<unix second> (k8s-service's TriggerCronJob), and that Job's pod,
-# an indexed one too
-_CRON_RUN = re.compile(r"(?:manual-[0-9]{10}|[0-9]{8})(?:(?:-[0-9]+)?-([a-z0-9]{5}))?")
+# a CronJob's Job: its schedule's minute, manual-<unix second> (k8s-service's TriggerCronJob) or manual-<3 random
+# letters> (k9s), and that Job's pod, an indexed one too
+_CRON_RUN = re.compile(r"(?:manual-(?:[0-9]{10}|[bcdfghjklmnpqrstvwxz2456789]{3})|[0-9]{8})(?:(?:-[0-9]+)?-([a-z0-9]{5}))?")
+# what a long Job name's cut leaves of the minute or the second ("manual-" cut short too)
+_CUT_RUN = re.compile(r"manual-[0-9]{0,10}|[0-9]{1,8}")
 
 
 def _generated(part: str, least: int, most: int) -> bool:
@@ -45,6 +47,11 @@ def owned(name: str, owner: str, kind: str) -> bool:
                 return True
     if not name.startswith(head):
         return False
+    if kind in ("cronjob", "any") and len(name) == _BASE + 5 and _suffix(name[_BASE:]):
+        # the pod of a long Job name: "<job>-" cut at 58, or for an indexed Job the name cut before "-<index>-"
+        cut = re.sub(r"-[0-9]{1,5}-\Z", "", name[:_BASE])[len(head):]
+        if "manual-".startswith(cut) or _CUT_RUN.fullmatch(cut):
+            return True
     run = _CRON_RUN.fullmatch(name[len(head):]) if kind in ("cronjob", "any") else None
     if run and (run[1] is None or _suffix(run[1])):
         return True
