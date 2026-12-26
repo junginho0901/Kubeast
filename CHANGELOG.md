@@ -52,6 +52,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
 - Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
 
+### Security
+
+- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
+
 ## [0.9.1] - 2026-12-27
 
 Fixes for 0.9.0.
