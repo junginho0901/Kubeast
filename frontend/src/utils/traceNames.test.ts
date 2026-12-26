@@ -1,9 +1,11 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { correlationsFor } from '@/modules/dashboards/explore/correlate'
 import { scopeFilter, summaryPlan } from '@/modules/dashboards/panels/heatmapSelect'
 import { navEntriesOf, type NavEnv } from '@/modules/dashboards/panels/valueNav'
 import { obsSourcesOf, type ObsInput } from './obsSources'
+import { PLAIN_ATTRIBUTE, traceNamespaceKey } from './traceNames'
 
 // A cluster that names its namespace attribute otherwise is searched by that name, in every query a screen writes.
 
@@ -42,5 +44,31 @@ describe('the namespace attribute of a cluster\'s traces', () => {
     const frames = [{ refId: 'A', name: 'a', labels: { namespace: 'n1' }, times: [100], values: [1] }]
     const plan = summaryPlan({ panel: { kind: 'heatmap' } as never, cluster: 'c', sources: obsSourcesOf(input('team.space')), grid: grid as never, frames, unit: 's', selection: { c0: 1, c1: 2, r0: 1, r1: 2 }, fromMs: 0, toMs: 400_000 })
     expect(plan?.q).toContain('resource.team.space = "n1"')
+  })
+})
+
+describe('a name the server takes', () => {
+  it('is one the screen takes: the same rule as the server\'s', () => {
+    const go = readFileSync(new URL('../../../services/pkg/cluster/labelnames.go', import.meta.url), 'utf8')
+    const server = /traceAttribute\s*=\s*regexp\.MustCompile\(`([^`]+)`\)/.exec(go)?.[1]
+    // Go writes the dash escaped inside the class, which means the same
+    expect(PLAIN_ATTRIBUTE.source).toBe(server?.replace('\\-', '-'))
+    expect(traceNamespaceKey('2nd.space')).toBe('resource.2nd.space')
+  })
+})
+
+describe('the traces entry of a value on a Jaeger cluster', () => {
+  const jaeger = (labels: Record<string, string>) => navEntriesOf(labels, {} as never, { ...nav(), traceJaeger: true }, 'c').filter((e) => e.id === 'traces')
+
+  it('reads by the service the labels name', () => {
+    const [entry, ...rest] = jaeger({ namespace: 'n1', pod: 'p1', service: 'web' })
+    expect(rest).toEqual([])
+    expect(entry.field).toBe('service')
+    expect(new URL(entry.href!, 'http://x').searchParams.get('expr')).toBe('{ resource.service.name = "web" }')
+  })
+
+  it('has no address without a service, and says why', () => {
+    expect(jaeger({ namespace: 'n1', pod: 'p1' })).toEqual([{ id: 'traces', field: 'pod', why: 'jaeger' }])
+    expect(jaeger({ namespace: 'n1' })).toEqual([{ id: 'traces', field: 'namespace', why: 'jaeger' }])
   })
 })

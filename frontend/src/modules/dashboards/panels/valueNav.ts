@@ -19,6 +19,8 @@ export interface NavEnv {
   logNames?: LogNames
   // the attribute the cluster's traces name a namespace by (traceNames.ts); absent = the usual one
   traceNamespace?: string
+  // the cluster's trace store is Jaeger, which searches only by service name
+  traceJaeger?: boolean
   // the stores of this cluster the person may read (Explore's own list)
   offered: QueryStore[]
   // the store the panel itself reads (what the value is already from is not offered again)
@@ -45,6 +47,8 @@ export interface NavEntry {
   field?: string
   href?: string
   run?: () => void
+  // why the entry cannot be used
+  why?: 'jaeger'
 }
 
 // the narrowest field first: a pod says more than its namespace
@@ -114,11 +118,14 @@ export function navEntriesOf(all: Record<string, string>, row: LinkRow, nav: Nav
   const range = navRange(row, nav)
   const out: NavEntry[] = []
   const seen = new Set<string>()
+  let blocked: NavEntry | null = null
   for (const name of FIELD_ORDER) {
     const value = labels[name]
     if (!value) continue
-    for (const c of correlationsFor({ name, value }, nav.from, nav.offered, nav.logNames, nav.traceNamespace)) {
+    for (const c of correlationsFor({ name, value }, nav.from, nav.offered, nav.logNames, nav.traceNamespace, nav.traceJaeger)) {
       if (seen.has(c.store)) continue
+      // a later field (the service) may still be one the store can be asked by
+      if (c.why) { blocked ??= { id: 'traces', field: name, why: c.why }; continue }
       seen.add(c.store)
       const id = STORE_ID[c.store]
       if (!id) continue
@@ -126,6 +133,7 @@ export function navEntriesOf(all: Record<string, string>, row: LinkRow, nav: Nav
       out.push({ id, field: name, href: exploreHref({ store: c.store, expr, kind: c.kind, from: range.fromMs, to: range.toMs, cluster }) })
     }
   }
+  if (blocked && !seen.has('tempo')) out.push(blocked)
   const order: NavId[] = ['logs', 'traces', 'cpu']
   out.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   const open = nav.openTrace

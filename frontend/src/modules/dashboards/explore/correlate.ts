@@ -20,6 +20,8 @@ export interface Correlation {
   store: QueryStore
   expr: string
   kind: string
+  // why this query cannot be run on this cluster
+  why?: 'jaeger'
 }
 
 export const FIELDS_MAX = 6
@@ -56,7 +58,7 @@ export function fieldsOf(result: PanelResult | null | undefined): Field[] {
  * The queries that read a field in the stores other than the one it came from, among those the page offers (a store the
  * cluster lacks or the person may not read is not offered, so it is not here). The log store is the cluster's own.
  */
-export function correlationsFor(field: Field, from: QueryStore, offered: QueryStore[], names: LogNames = PLAIN_LOG_NAMES, traceNamespace?: string): Correlation[] {
+export function correlationsFor(field: Field, from: QueryStore, offered: QueryStore[], names: LogNames = PLAIN_LOG_NAMES, traceNamespace?: string, jaeger?: boolean): Correlation[] {
   if (!plainValue(field.value)) return []
   const v = field.value
   const out: Correlation[] = []
@@ -72,7 +74,8 @@ export function correlationsFor(field: Field, from: QueryStore, offered: QuerySt
   }
   if (has('tempo')) {
     const attr = field.name === 'service' ? 'resource.service.name' : field.name === 'pod' ? 'resource.k8s.pod.name' : field.name === 'namespace' ? traceNamespaceKey(traceNamespace) : ''
-    if (attr) out.push({ store: 'tempo', expr: `{ ${attr} = "${v}" }`, kind: 'table' })
+    // Jaeger answers a search only by service name (traces/jaeger_query.go)
+    if (attr) out.push({ store: 'tempo', expr: `{ ${attr} = "${v}" }`, kind: 'table', ...(jaeger && field.name !== 'service' ? { why: 'jaeger' as const } : {}) })
   }
   return out
 }

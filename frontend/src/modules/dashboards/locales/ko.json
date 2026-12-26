@@ -1009,6 +1009,9 @@
         "trace": "트레이스 열기",
         "breakdown": "Metrics에서 이 시리즈 나눠 보기"
       },
+      "navWhy": {
+        "jaeger": "Jaeger는 서비스 이름으로만 검색합니다"
+      },
       "filterWhy": {
         "key": "레이블 이름 형식이 아닙니다",
         "long": "값이 너무 깁니다",

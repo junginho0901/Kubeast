@@ -33,8 +33,9 @@ const STORE_NAME: Record<QueryStore, string> = {
 export default function CorrelateBar({ result, store, offered, names, onPick }: Props) {
   const { t } = useTranslation()
   // the console cluster's features, which the page already holds; no Prometheus status is asked for
-  const traceNamespace = useObsSources(undefined, { metrics: false }).traces.namespaceAttribute
-  const fields = useMemo(() => fieldsOf(result).map((f) => ({ f, c: correlationsFor(f, store, offered, names, traceNamespace) })).filter((x) => x.c.length > 0), [result, store, offered, names, traceNamespace])
+  const { namespaceAttribute: traceNamespace, stores } = useObsSources(undefined, { metrics: false }).traces
+  const jaeger = !!stores?.includes('jaeger')
+  const fields = useMemo(() => fieldsOf(result).map((f) => ({ f, c: correlationsFor(f, store, offered, names, traceNamespace, jaeger) })).filter((x) => x.c.length > 0), [result, store, offered, names, traceNamespace, jaeger])
   const [open, setOpen] = useState<Field | null>(null)
   if (fields.length === 0) return null
   const choices = open ? fields.find((x) => x.f.name === open.name && x.f.value === open.value)?.c ?? [] : []
@@ -55,7 +56,7 @@ export default function CorrelateBar({ result, store, offered, names, onPick }: 
         <ul className="flex flex-col gap-1" aria-label={t('dashboards.explore.correlate.choices')} data-testid="explore-correlate-choices">
           {choices.map((c) => (
             <li key={`${c.store}:${c.expr}`}>
-              <ListItem onPress={() => { onPick(c); setOpen(null) }} data-testid="explore-correlate-pick">
+              <ListItem onPress={() => { onPick(c); setOpen(null) }} disabled={!!c.why} detail={c.why ? t(`dashboards.valueMenu.navWhy.${c.why}`) : undefined} data-testid="explore-correlate-pick">
                 <span className="text-xs text-fg-neutral-muted">{t(STORE_NAME[c.store])}</span> <code className="break-all text-xs">{c.expr}</code>
               </ListItem>
             </li>
