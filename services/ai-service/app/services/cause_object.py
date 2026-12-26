@@ -217,7 +217,8 @@ def _yaml_refs(text: str) -> list[tuple[str, str]]:
             indent = len(below) - len(body)
             if indent <= key_at:
                 break
-            f = re.match(rf"^{field_name}:[ \t]*\"?([^\"\s]+)\"?[ \t]*$", body)
+            # a projected volume's source names its Secret by `name`, a secret volume by `secretName`
+            f = re.match(rf"^(?:{'name|secretName' if m.group(3) == 'secret' else field_name}):[ \t]*\"?([^\"\s]+)\"?[ \t]*$", body)
             if indent == key_at + 2 and f is not None:
                 out.append((kind, f.group(1)))
                 break

@@ -47,6 +47,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: saving failed in the editor when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
 - AI: the cause mode did not count as a CronJob's own the pods of a "run now" Job whose name was cut for length (a CronJob name of 38 characters or more), nor those of a manual Job named as k9s names it (`<cronjob>-manual-<3 letters>`).
 - A node drain no longer evicts a new pod of the same name that was made while a PodDisruptionBudget held the eviction (a StatefulSet's): the eviction names the UID of the pod the drain listed, and that pod counts as gone.
+- A cause question's server-read brief says how many more there are where it cut a list, names a second object of the same name in another namespace, and no longer says a webhook's Service does not exist when the resource graph was cut or Services could not be listed.
+- The check of an answer no longer counts a Service or ConfigMap as the cause's because its name begins with the cause's name.
+- An alert investigation reads a `configmap` label and `exported_namespace` for the alert's object as the screens do.
+- An alert investigation and the MCP server's tools no longer offer a graph under the answer, which only the chat draws.
 - Narrowing to a Deployment no longer takes the pods of a DaemonSet or a Job named after it (`cart`, `cart-db`): the part after its name has to be a pod-template-hash.
 - Finding Prometheus and OpenCost takes a Service that answers before one the API server only refuses to reach. A Service marked `kubeast.io/prometheus=true` is taken as before.
 - Optimization shows metrics-server's numbers, and says why, when the metrics store cannot be read, instead of an error. The store is given 15 seconds, and the screen waits 30.
