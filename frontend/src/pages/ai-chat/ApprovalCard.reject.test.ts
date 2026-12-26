@@ -32,3 +32,22 @@ describe('the approval card while it waits', () => {
     expect(html).not.toContain('approval-reject-reason')
   })
 })
+
+describe('a write that names no namespace', () => {
+  const card = (tool: string, args: Record<string, unknown>) =>
+    renderToStaticMarkup(createElement(ApprovalCard, { approvalId: 'a1', tool, args, initialStatus: 'pending' }))
+  const noted = 'data-testid="approval-no-namespace"'
+
+  it('says so on the card', () => {
+    expect(card('k8s_delete_resource', { resource_type: 'widgets', resource_name: 'w' })).toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: 'apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\nspec:\n  namespace: x\n' })).toContain(noted)
+    expect(card('k8s_create_resource', { yaml_content: 'kind: ConfigMap\nmetadata: {name: c, namespace: shop}\n---\nkind: Widget\nmetadata: {name: w}\n' })).toContain(noted)
+  })
+
+  it('says nothing where one is named, or for a tool that writes no object', () => {
+    expect(card('k8s_delete_resource', { resource_type: 'widgets', resource_name: 'w', namespace: 'shop' })).not.toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: 'kind: ConfigMap\nmetadata:\n  name: c\n  namespace: shop\n' })).not.toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: '{"kind":"ConfigMap","metadata":{"name":"c","namespace":"shop"}}' })).not.toContain(noted)
+    expect(card('k8s_cordon_node', { node_name: 'n1' })).not.toContain(noted)
+  })
+})

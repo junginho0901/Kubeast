@@ -1944,6 +1944,7 @@
       "hint": "Runs as you, with the arguments shown above.",
       "reasonLabel": "Why reject? (optional, the AI reads it on the next turn)",
       "reasonPlaceholder": "Why reject? (optional)",
+      "noNamespace": "No namespace is named: only cluster-wide objects can change.",
       "rejectConfirm": "Reject",
       "rejectBack": "Back",
       "requestFailed": "The request failed. Reload to check its state.",

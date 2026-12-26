@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- AI approval cards of a write that names no namespace say so. Several types of a custom API group with no namespace are now refused before a card.
 - The AI no longer says no resource has a name when the lists it looked in could not be read.
 - On a cluster with two or more trace stores, the AI's trace tools take which one to read. With one store their definitions are unchanged.
 - AI reads: an empty trace search says only `resource.` and `span.` attributes were checked; a log search for a value that is hidden in logs says it cannot be found; a Pod's default-container and init containers have their restarts again; and with the Alert Inbox read only in part, one match no longer starts an investigation.
