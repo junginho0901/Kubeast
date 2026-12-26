@@ -3666,6 +3666,7 @@
       "reading": "Reading the profile.",
       "empty": "No profile data for this selection.",
       "cut": "The deepest {{count}} levels were left out because the answer was too large.",
+      "nodesCut": "Only the first {{count}} frames of the profile were read into the graph and the table. The rest is left out.",
       "top": "Showing {{name}}: {{total}}",
       "reset": "Back to the root",
       "summary": "Flame graph, {{count}} rectangles",

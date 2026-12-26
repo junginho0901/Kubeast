@@ -334,6 +334,7 @@ First take the `ai.tool.dashboards_*`, `resource.dashboard.*` and `resource.pod.
 - Comparing two traces of a dashboard's search reads each from the cluster and trace store its row came from, not from the selected cluster's default store.
 - "Fix with AI" on a panel tells the model how often the jobs its query names are scraped.
 - An interval variable set to automatic says that an address value no automatic step can be (`var-iv=7m`) was not taken.
+- A profile of more than 200,000 frames says that the rest is left out of the graph and the table.
 - Docker Compose: an upgrade with `install-docker.sh` restarts the gateway too. It kept the addresses of the containers the upgrade replaced, so the console could answer 502 until `docker compose restart gateway`.
 - The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
 - A cluster role given on a cluster that is not registered answers 404 `Unknown cluster`, as a request for one does, not 500.
