@@ -191,3 +191,23 @@ def test_another_workloads_pod_is_not_a_cronjobs_at_any_length():
     # a Deployment's and a DaemonSet's pod of "<name>-manual"
     for name in ("cart-manual-7d9f8b6c5d-x2x4z", "cart-manual-x2x4z"):
         assert not owned(name, "cart", "cronjob"), name
+
+
+def test_another_workloads_pod_is_not_a_cronjobs_by_what_a_cut_leaves():
+    def pod(job):
+        return (job + "-")[:58] + "mv7kg"
+
+    # a CronJob "<name>-manual-<3 letters>": the letters read as k9s's, its schedule's minute as an index
+    for length in range(1, 38):
+        w = "n" * length
+        assert not owned(f"{w}-manual-gcp-29859360-mv7kg", w, "cronjob"), length
+    # at 46 letters and more no "run now" Job can be made (63 letters at most), so "manual" is another workload's
+    for length in range(46, 52):
+        w = "n" * length
+        for base in (f"{w}-manual", f"{w}-manual-7d9f8b6c5d", f"{w}-manual-4d9f8b6c5d"):
+            assert not owned(pod(base), w, "cronjob"), (length, base)
+    # a CronJob "<name>-manual" whose minute is cut: a "run now" second starts with 1, the minute does not
+    for length in range(1, 46):
+        w = "n" * length
+        for minute in ("29859360", "30239999"):
+            assert not owned(pod(f"{w}-manual-{minute}"), w, "cronjob"), (length, minute)
