@@ -170,7 +170,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - CSI 드라이버가 볼륨 통계를 내지 않으면(hostPath·local-path 등) N/A로 표시합니다.
   - 85%/97% 색 경계와 "4일 내 가득 참"은 kube-prometheus의 `KubePersistentVolumeFillingUp` 규칙과 같습니다.
 - Prometheus 소스(클러스터별) — 기본으로는 대상 클러스터 안에서 Prometheus Service를 찾아 API 서버 프록시로 질의합니다.
-  - 먼저 모든 Namespace에서 레이블로 찾습니다: `kubeast.io/prometheus=true` → prometheus 차트 서버 → Operator의 `prometheus-operated`.
+  - 먼저 모든 Namespace에서 레이블로 찾습니다: `kubeast.io/prometheus=true` → prometheus 차트 서버 → Operator의 `prometheus-operated`. `kubeast.io/prometheus=true`가 붙은 Service는 답하지 않는 동안에도 그것을 읽습니다.
   - 없으면 정해진 Namespace에서 이름에 `prometheus`가 든 9090 Service를 찾습니다.
   - 자동으로 찾지 못하면 Admin → Clusters → 편집의 **클러스터 안 Service**나 차트 `features.prometheus.service`에 직접 적으세요.
     - 형식은 `namespace/service:port`이고, API가 경로 아래 있으면 `…/경로`를 붙입니다.

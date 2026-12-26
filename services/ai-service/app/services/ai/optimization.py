@@ -39,12 +39,12 @@ FLAG_TEXT = {
 
 SOURCE_TEXT = {
     "en": {
-        "prometheus": "Prometheus over the last {window}h (CPU = 95th percentile of the 5m rate, memory = peak working set) of the Pods running now only, so less than that after a recent rollout",
+        "prometheus": "Prometheus over the last {window}h (CPU = 95th percentile of the 5m rate, memory = peak working set) of the Pods running now only, so less than that after a recent rollout (except for a StatefulSet, whose Pods keep their names)",
         "metrics-server": "metrics-server, one instant sample (no history: treat usage as a snapshot)",
         "none": "no usage data (neither Prometheus nor metrics-server answered)",
     },
     "ko": {
-        "prometheus": "Prometheus 최근 {window}시간 (CPU = 5분 rate의 95퍼센타일, 메모리 = 최대 working set), 지금 도는 Pod의 기록만 사용하므로 최근에 배포했으면 이보다 짧음",
+        "prometheus": "Prometheus 최근 {window}시간 (CPU = 5분 rate의 95퍼센타일, 메모리 = 최대 working set), 지금 도는 Pod의 기록만 사용하므로 최근에 배포했으면 이보다 짧음 (Pod 이름이 그대로인 StatefulSet은 제외)",
         "metrics-server": "metrics-server 순간값 1회 (이력 없음: 사용량은 한 시점 값)",
         "none": "사용량 데이터 없음 (Prometheus·metrics-server 모두 응답 없음)",
     },
@@ -53,6 +53,8 @@ SOURCE_TEXT = {
 TEXT = {
     "en": {
         "title": "Observed data",
+        "store_failed": "The metrics store could not be read, so its history is not used: {reason}",
+        "store_refused": "The metrics store is not read here until an admin fixes this cluster's registration",
         "source": "Usage source",
         "count": "Workload containers: {rows}, pods: {pods}",
         "totals": "Totals (all pods): CPU request {cpu} → recommended {cpu_rec}; memory request {mem} → recommended {mem_rec}",
@@ -63,6 +65,8 @@ TEXT = {
     },
     "ko": {
         "title": "관측 데이터",
+        "store_failed": "메트릭 저장소를 읽지 못해 그 이력은 쓰지 않았습니다: {reason}",
+        "store_refused": "관리자가 이 클러스터의 등록을 고치기 전까지 메트릭 저장소는 여기서 읽지 않습니다",
         "source": "사용량 출처",
         "count": "워크로드 컨테이너 {rows}개, Pod {pods}개",
         "totals": "합계(전체 Pod): CPU request {cpu} → 추천 {cpu_rec}; 메모리 request {mem} → 추천 {mem_rec}",
@@ -168,6 +172,10 @@ def render_optimization_table(data: Dict, lang: str = "en") -> str:
         f"- {text['source']}: {SOURCE_TEXT[ui_lang(lang)].get(source, source).format(window=window)}",
         f"- {text['count'].format(rows=len(rows), pods=totals.get('pods', 0))}",
     ]
+    if data.get("store_failed"):
+        lines.append("- " + text["store_failed"].format(reason=data.get("store_failed_reason") or "-"))
+    if data.get("store_refused"):
+        lines.append("- " + text["store_refused"])
     if source != "none" and totals.get("cpu_request_m") is not None:
         lines.append("- " + text["totals"].format(
             cpu=_m(totals.get("cpu_request_m")), cpu_rec=_m(totals.get("cpu_recommend_m")),

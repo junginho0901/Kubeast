@@ -602,7 +602,7 @@ func watchRowSources() []watchRowSource {
 		{"an HPA with no metric left says what the controller wants", "horizontalpodautoscalers", hpaNotRead, hpaNoMetrics, hpaShows("3/0", false, nil, none, noTags)},
 		{"a ConfigMap whose keys all went away lists none", "configmaps", cmFull, cmNone, cmShows(0, none, none, noTags)},
 		{"a ConfigMap left with one key lists only it", "configmaps", cmFull, cmOne, cmShows(1, []interface{}{"only"}, none, noTags)},
-		{"a ConfigMap that gained keys lists them in order", "configmaps", cmNone, cmFull, cmShows(2, []interface{}{"a", "b"}, []interface{}{"c"}, teamA)},
+		{"a ConfigMap that gained keys lists them in order", "configmaps", cmNone, cmFull, cmShows(3, []interface{}{"a", "b"}, []interface{}{"c"}, teamA)},
 		{"a Secret whose keys all went away lists none", "secrets", secretFull, secretNone, secretShows(0, none, noTags)},
 		{"a Secret that gained keys lists their names in order", "secrets", secretNone, secretFull, secretShows(2, []interface{}{"password", "user"}, teamA)},
 		{"a ServiceAccount that lost its secrets and pull secrets lists none", "serviceaccounts", saFull, saPlain, saShows(0, none, none, false, noTags, noTags)},

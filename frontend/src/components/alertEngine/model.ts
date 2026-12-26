@@ -112,7 +112,7 @@ export function fieldsOf(f: RuleForm): EngineRuleFields {
 export function warningOf(code: string): { key: string; values: Record<string, string> } | { text: string } {
   if (code.startsWith('same_name_inbox:')) return { key: 'alertEngine.warning.sameNameInbox', values: { time: code.slice('same_name_inbox:'.length) } }
   if (code === 'same_name_cluster_rule') return { key: 'alertEngine.warning.sameNameCluster', values: {} }
-  const known: Record<string, string> = { engine_access_unchecked: 'engineAccess', series_events: 'seriesEvents', events_incomplete: 'eventsIncomplete' }
+  const known: Record<string, string> = { same_name_unchecked: 'sameNameUnchecked', engine_access_unchecked: 'engineAccess', series_events: 'seriesEvents', events_incomplete: 'eventsIncomplete' }
   return known[code] ? { key: `alertEngine.warning.${known[code]}`, values: {} } : { text: code }
 }
 

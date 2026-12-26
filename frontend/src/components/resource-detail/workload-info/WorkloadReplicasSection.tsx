@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { InfoSection, InfoRow, InfoGrid, SummaryBadge, Tx, SummaryRow } from '../DetailCommon'
 import { PrometheusSection, MetricCard } from '../PrometheusMetrics'
 import { usePagination } from '../usePagination'
+import { PER_POD_LIMIT } from './perPodCpuQuery'
 import { busiestFirst, type PodSample } from './workloadInfoFormatters'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 
@@ -96,14 +97,14 @@ export default function WorkloadReplicasSection({
       <PrometheusSection available={promWorkloadMetrics.available} failure={promWorkloadMetrics.failure} title="Real-time resource usage">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
           {getWorkloadMetric('cpu') !== null && (
-            <MetricCard label="Total CPU" value={getWorkloadMetric('cpu')!} unit="m" thresholds={{ warn: 1000, danger: 2000 }} />
+            <MetricCard label="Total CPU" value={getWorkloadMetric('cpu')!} unit="m" thresholds={null} />
           )}
           {getWorkloadMetric('memory') !== null && (
             <MetricCard
               label="Total memory"
               value={getWorkloadMetric('memory')! / (1024 * 1024)}
               unit=" MiB"
-              thresholds={{ warn: 2048, danger: 4096 }}
+              thresholds={null}
             />
           )}
           {getWorkloadMetric('restarts') !== null && (
@@ -124,6 +125,7 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
   return (
     <div className="space-y-2" data-testid="per-pod-cpu">
       <div className="text-xs text-fg-neutral-muted font-medium"><Tx>Per-Pod CPU (millicores)</Tx></div>
+      {results.length >= PER_POD_LIMIT && <div className="text-xs text-fg-neutral-subtle" data-testid="per-pod-cpu-limit"><Tx text="At most the busiest {{n}} pods are listed." values={{ n: PER_POD_LIMIT }} /></div>}
       {paged.map((r) => {
         // null: Prometheus answered NaN or ±Inf, shown as "-" with an empty bar
         const cpu = r.value ?? 0
@@ -135,7 +137,7 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
               className="flex-1 min-w-[80px]"
               value={cpu}
               max={1000}
-              tone={cpu >= 500 ? 'critical' : cpu >= 200 ? 'warning' : 'brand'}
+              tone="brand"
             />
             <span className="text-xs font-mono text-fg-neutral w-14 text-right">{r.value === null ? '-' : `${r.value.toFixed(0)}m`}</span>
           </div>

@@ -66,12 +66,17 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
           <h2 className="text-section-title text-fg-neutral">
             {tr('gpuDashboardPage.realtime.title', 'Real-time GPU metrics')}
           </h2>
-          <span className="text-xs text-fg-positive">
-            {tr('gpuDashboardPage.realtime.live', 'Live')}
-          </span>
+          {metrics.gpu_count !== 0 && (
+            <span className="text-xs text-fg-positive">
+              {tr('gpuDashboardPage.realtime.live', 'Live')}
+            </span>
+          )}
         </div>
         <span className="text-xs text-fg-neutral-subtle" data-testid="gpu-realtime-detected">
-          {tr(metrics.gpu_count === 1 ? 'gpuDashboardPage.realtime.detectedOne' : 'gpuDashboardPage.realtime.detected', metrics.gpu_count === 1 ? '{{n}} GPU detected' : '{{n}} GPUs detected', { n: metrics.gpu_count })}
+          {/* no DCGM series is no exporter scraped, not "0 GPUs" */}
+          {metrics.gpu_count === 0
+            ? tr('gpuDashboardPage.realtime.noSeries', 'Prometheus has no DCGM series, so GPU use is not read. Check that dcgm-exporter is scraped.')
+            : tr(metrics.gpu_count === 1 ? 'gpuDashboardPage.realtime.detectedOne' : 'gpuDashboardPage.realtime.detected', metrics.gpu_count === 1 ? '{{n}} GPU detected' : '{{n}} GPUs detected', { n: metrics.gpu_count })}
         </span>
       </div>
 
@@ -110,10 +115,10 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
             <div className="text-xs font-medium text-fg-neutral mb-2 break-words">{hostname}</div>
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 md:grid-cols-2">
               {gpus.map((gpu) => (
-                <div key={gpu.uuid} className="space-y-1.5" data-testid="gpu-realtime-gpu" data-uuid={gpu.uuid}>
+                <div key={`${gpu.uuid}/${gpu.mig_instance_id ?? ''}`} className="space-y-1.5" data-testid="gpu-realtime-gpu" data-uuid={gpu.uuid}>
                   <div className="flex items-center justify-between text-xs">
                     <span className="text-fg-neutral-muted">
-                      GPU {gpu.gpu} {gpu.model_name ? `(${gpu.model_name})` : ''}
+                      GPU {gpu.gpu}{gpu.mig_instance_id ? ` · MIG ${gpu.mig_profile || ''} #${gpu.mig_instance_id}` : ''} {gpu.model_name ? `(${gpu.model_name})` : ''}
                     </span>
                   </div>
                   <div className="flex items-center gap-2">

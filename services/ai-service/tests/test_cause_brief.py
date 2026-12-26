@@ -397,3 +397,24 @@ def test_the_checks_read_the_briefs_reads_as_call_zero():
     turn.called("k8s_describe_resource", {"resource_type": "configmap", "resource_name": "x"}, ok=True, step=1, text="ok")
     assert [c.number for c in turn.calls] == [0, 0, 1]
     assert {"workload_state", "scheduling", "changes", "config"} <= turn.read
+
+
+# --- one name in two namespaces ------------------------------------------------------------------------------------
+
+
+def _rows(*places):
+    return {"candidates": [{"id": f"Deployment/{ns}/{name}", "kind": "Deployment", "namespace": ns, "name": name,
+                            "severity": "critical", "reason": "CrashLoopBackOff"} for ns, name in places]}
+
+
+@pytest.mark.parametrize("question, other", [
+    ("why is web failing?", ["Deployment/shop-b/web"]),
+    ("why is web failing in namespace shop-a?", None),     # the question chose
+    ("why are web and api failing?", ["Deployment/shop-b/web"]),  # api is another name, not a second web
+])
+def test_one_name_in_two_namespaces_is_said_with_why_one_was_taken(question, other):
+    p = plan(question, offered=("issues",))
+    drive(p, lambda tool, args: (True, json.dumps(_rows(("shop-a", "web"), ("shop-b", "web"), ("shop-c", "api")))))
+    scope = json.loads(p.brief(12000).text)["scope"]
+    assert scope.get("same_name_in") == other
+    assert ("taken" in scope) == bool(other)

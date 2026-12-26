@@ -1,6 +1,8 @@
 package k8s
 
 import (
+	"context"
+	"encoding/json"
 	"testing"
 
 	corev1 "k8s.io/api/core/v1"
@@ -103,5 +105,27 @@ func TestMatchesResizeTarget(t *testing.T) {
 	}
 	if !matchesResizeTarget(owned, ResizeRequest{Kind: "Deployment", Name: "web"}, owner) || matchesResizeTarget(owned, ResizeRequest{Kind: "StatefulSet", Name: "web"}, owner) {
 		t.Fatal("workload kinds match through the owner")
+	}
+}
+
+// A pod that cannot be read back after its resize was sent is not counted as resized.
+func TestResizeWorkload_UnreadPodIsNotResized(t *testing.T) {
+	s := newTwoGroupService(t, &tgAPI{pods: tgPods(), unreadable: map[string]bool{"web-x-1": true}})
+	res, err := s.ResizeWorkload(context.Background(), tgNS, ResizeRequest{Kind: "StatefulSet", Name: "web", Container: "app", APIVersion: tgOther, MemRequestBytes: i64(100 << 20)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, p := range res.Pods {
+		got[p.Pod] = p.Result
+		if p.Result == "unconfirmed" && p.Reason == "" {
+			t.Errorf("%s: no reason", p.Pod)
+		}
+	}
+	wire, _ := json.Marshal(res)
+	var counts struct{ Resized, Unconfirmed, Failed int }
+	_ = json.Unmarshal(wire, &counts)
+	if got["web-x-0"] != "resized" || got["web-x-1"] != "unconfirmed" || counts.Resized != 1 || counts.Unconfirmed != 1 || counts.Failed != 0 {
+		t.Fatalf("result = %s", wire)
 	}
 }

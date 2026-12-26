@@ -1,0 +1,74 @@
+suite: multicluster.healthcheckIntervalSec — auth-service is told only when k8s-service probes no cluster
+templates:
+  - configmap.yaml
+  - secret.yaml
+  - deployment-auth-service.yaml
+tests:
+  - it: is not told by default
+    template: deployment-auth-service.yaml
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+          any: true
+  - it: is told at 0
+    template: deployment-auth-service.yaml
+    set:
+      multicluster.healthcheckIntervalSec: 0
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+            value: "0"
+  - it: is told below 0
+    template: deployment-auth-service.yaml
+    set:
+      multicluster.healthcheckIntervalSec: -5
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+            value: "0"
+  - it: is not told with an empty value, which k8s-service reads as 60
+    template: deployment-auth-service.yaml
+    set:
+      multicluster.healthcheckIntervalSec: ""
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+          any: true
+  - it: is not told with null
+    template: deployment-auth-service.yaml
+    set:
+      multicluster.healthcheckIntervalSec: null
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+          any: true
+  - it: is not told with "08", which k8s-service reads as 8
+    template: deployment-auth-service.yaml
+    set:
+      multicluster.healthcheckIntervalSec: "08"
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+          any: true
+  - it: is not told at 60
+    template: deployment-auth-service.yaml
+    set:
+      multicluster.healthcheckIntervalSec: 60
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content:
+            name: MC_HEALTHCHECK_INTERVAL_SEC
+          any: true

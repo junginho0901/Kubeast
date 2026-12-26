@@ -721,7 +721,7 @@ func handleNetworkPolicyCheck(ctx context.Context, args map[string]interface{}, 
 	reply["note"] = "Kubernetes NetworkPolicy only, read as the signed-in user. result unknown: the answer depends on the network plugin " +
 		"(an ipBlock that covers a pod IP, a hostNetwork pod) or on namespace labels the user cannot read — say which. " +
 		"unevaluated lists other policy kinds (Cilium, Calico, AdminNetworkPolicy) in these namespaces that can change the answer. " +
-		"notes dns_egress_denied: the source may not reach cluster DNS, so a Service name will not resolve even where the pods are allowed."
+		"notes dns_egress_denied: the source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system), so a Service name may not resolve even where the pods are allowed."
 	return marshalJSON(reply)
 }
 
