@@ -57,10 +57,12 @@ export interface WhyProps {
  */
 export default function WhyEmpty({ cluster, exprs, filters = [], source, since, queries = [], onQuery, limited }: WhyProps) {
   const { t } = useTranslation()
-  const [asked, setAsked] = useState(false)
+  // what the label reads look back over is as it was at the press: it grows with the clock, and a refresh must not read again
+  const [pressed, setPressed] = useState<{ since?: string } | null>(null)
+  const asked = pressed !== null
   // with filters in effect the button looks at them first; the scrape targets are read only when they are not the reason
   const selector = filters.length > 0 ? firstSelector(exprs[0] ?? '', filters) : null
-  const filtered = useFilterVerdict(cluster, selector, filters, source, since, asked && selector !== null)
+  const filtered = useFilterVerdict(cluster, selector, filters, source, pressed?.since, asked && selector !== null)
   const filterDone = selector === null || filtered.data?.kind === 'none'
   // a panel of logs or traces has no metric query, and scraping says nothing of it
   const metrics = exprs.length > 0
@@ -74,10 +76,10 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
   // the query's own conditions, once nothing before them explains it: a target down or a short window is the answer,
   // where the query names the job. Where it names none, the targets may not be its own
   const explained = verdict !== null && verdict.kind !== 'allUp' && verdict.kind !== 'noTargets' && jobsOf(exprs).length > 0
-  const conditions = useConditionWhy(queries, since, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
+  const conditions = useConditionWhy(queries, pressed?.since, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
   return (
     <div className="flex flex-col items-center gap-1 text-xs text-fg-neutral-muted" data-testid="why-empty">
-      {!asked && <ActionButton size="xsmall" onClick={() => setAsked(true)} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
+      {!asked && <ActionButton size="xsmall" onClick={() => setPressed({ since })} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
       {asked && selector !== null && filtered.isPending && <p data-testid="why-empty-filters-reading">{t('dashboards.why.askFilters')}</p>}
       {asked && filtered.isError && <p data-testid="why-empty-filters-failed">{t('dashboards.why.filtersReadFailed', { reason: errorText(filtered.error) })}</p>}
       {found && <FilterSaid why={found} />}
