@@ -26,6 +26,12 @@
 
 0.9.2부터 `resource.configmap.edit`와 `resource.secret.reveal`이 둘 다 없는 사용자는 ConfigMap 값의 일부가 가려진 채 읽습니다. Alertmanager 자격 증명, URL의 비밀번호와 웹 주소 사용자 이름 자리의 긴 토큰, Slack·Discord·Logic Apps 웹훅 주소, 값 안에 적힌 Secret의 값입니다([기능](features.md)). `DB_PASSWORD: …`처럼 ConfigMap에 적힌 다른 비밀은 계속 보입니다. 기본 역할에서는 Read입니다. 끄는 설정은 없습니다. 값 전체가 필요한 역할에는 `resource.secret.reveal`을 주세요.
 
+## 저장소나 모델의 주소를 바꾸면 인증 정보를 다시 넣습니다
+
+- **주소만 바꾸는 대본은 이제 400을 받을 수 있습니다.** `PATCH /api/v1/clusters/{id}`(`prometheus_url`, `log_search_url`, `trace_store_url`)와 `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`(`url`)은 인증 정보가 저장되어 있고 요청에 인증 칸이 없으면 scheme, host, port가 다른 주소를 거절합니다. 새 주소와 함께 인증 정보(`prometheus_auth`, `log_search_auth`, `trace_store_auth`, `auth`)를 보내거나, `{"type":"none"}`을 보내 지웁니다. URL이 비어 있었거나 Service로 지정한 저장소도 다른 주소로 봅니다. 경로만 바꾸면 인증 정보는 그대로입니다.
+- **모델의 추가 헤더도 같습니다.** 추가 헤더가 저장된 모델에서 provider나 `base_url`의 scheme, host, port를 바꾸는 `PATCH /api/v1/ai/model-configs/{id}`는 400입니다. 헤더 값을 다시 보내거나(`***` 제외) `"extra_headers": {}`를 보내야 합니다.
+- 모델 편집 창에서 **Base URL**을 비우면 이제 저장된 주소가 지워집니다.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).

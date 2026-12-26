@@ -70,7 +70,7 @@ export default function AdminAIModels() {
               <ActionButton size="small" className="hit-area-40" onClick={resetForm} disabled={form.isSaving}>
                 {tr('common.cancel', 'Cancel')}
               </ActionButton>
-              <ActionButton size="small" variant="brandSolid" loading={form.isSaving} onClick={form.handleSubmit} disabled={form.isSaving || !form.formName || !form.formModel || !!unavailableReason || !!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused}
+              <ActionButton size="small" variant="brandSolid" loading={form.isSaving} onClick={form.handleSubmit} disabled={form.isSaving || !form.formName || !form.formModel || !!unavailableReason || !!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused || form.headersProblem}
                 title={unavailableReason ?? undefined}>
                 {tr('admin.aiModels.create', 'Create')}
               </ActionButton>

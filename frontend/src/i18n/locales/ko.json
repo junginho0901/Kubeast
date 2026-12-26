@@ -3371,6 +3371,8 @@
   },
   "admin": {
     "aiModels": {
+      "movedHeaders": "추가 헤더(JSON)",
+      "movedHeadersHint": "저장된 헤더({{names}})는 이전 provider 또는 주소용입니다. 값과 함께 다시 입력하거나, {}를 입력해 삭제하세요.",
       "title": "AI Models",
       "subtitle": "AI 서비스에서 사용할 모델 연결 정보를 관리합니다.",
       "add": "모델 추가",
@@ -5450,6 +5452,7 @@
       "removed": "{{user}} 접근을 뺐습니다."
     },
     "edit": {
+      "authMoved": "주소의 scheme, host, port가 달라졌습니다. 저장된 인증 정보는 새 주소로 보내지 않습니다. 다시 입력하거나 삭제하세요.",
       "rbac": {
         "title": "RBAC for this cluster"
       },
@@ -5552,6 +5555,8 @@
         "serviceWithAuth": "Service는 클러스터 API 서버를 거쳐 읽고, API 서버는 인증 정보를 넘기지 않습니다. 인증을 없음으로 둡니다."
       },
       "blocked": {
+        "lsAuthMoved": "저장 안 됨: 로그 검색 인증 정보를 새 주소로 보내지 않습니다(인증 항목 확인).",
+        "promAuthMoved": "저장 안 됨: Prometheus 인증 정보를 새 주소로 보내지 않습니다(인증 항목 확인).",
         "name": "아직 저장되지 않았습니다: 표시 이름이 비어 있습니다.",
         "promAuth": "아직 저장되지 않았습니다: Prometheus 인증에 자격 증명이 없습니다.",
         "promService": "아직 저장되지 않았습니다: Prometheus Service가 namespace/service:port 꼴이 아닙니다.",
@@ -5627,6 +5632,7 @@
       "auth": "인증",
       "isDefault": "이 신호의 기본 저장소",
       "problem": {
+        "authMoved": "주소의 scheme, host, port가 달라졌습니다. 저장된 인증 정보는 새 주소로 보내지 않습니다. 다시 입력하거나 삭제하세요.",
         "name": "이름: 소문자·숫자·- 1-32자이며 --는 쓸 수 없고, 양 끝은 글자나 숫자입니다.",
         "nameTaken": "이 클러스터에 같은 이름의 저장소가 이미 있습니다.",
         "kind": "저장소 종류를 고르세요.",

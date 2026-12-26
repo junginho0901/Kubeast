@@ -1000,6 +1000,26 @@ def _without_stored_values(request: dict, current) -> dict:
     return kept
 
 
+def _settle_headers(stored, data: dict) -> dict:
+    """What an update stores for its extra headers, decided on the row the database holds locked."""
+    from app.services import model_config_policy
+
+    model_config_policy.check_headers_stay(stored.provider, stored.base_url, stored.extra_headers, data)
+    if not data.get("extra_headers"):
+        return data
+    # Responses mask header values; a client echoing them back keeps the
+    # stored value instead of overwriting it with the mask.
+    held = stored.extra_headers or {}
+    unknown = [k for k, v in data["extra_headers"].items() if v == model_config_policy.MASK and k not in held]
+    if unknown:
+        raise model_config_policy.PolicyError(
+            f"extra_headers: no stored value for {', '.join(unknown)}; send the value itself"
+        )
+    return {**data, "extra_headers": {
+        k: (held.get(k, v) if v == model_config_policy.MASK else v) for k, v in data["extra_headers"].items()
+    }}
+
+
 @router.patch("/model-configs/{config_id}")
 async def update_model_config(config_id: int, raw: Request, payload=Depends(require_auth), request: dict = None):
     from app.database import get_db_service
@@ -1017,16 +1037,9 @@ async def update_model_config(config_id: int, raw: Request, payload=Depends(requ
         except ValidationError as e:
             raise HTTPException(status_code=400, detail=_validation_message(e))
         _check_model_config_policy(data, current)
-        if data.get("extra_headers"):
-            # Responses mask header values; a client echoing them back keeps the
-            # stored value instead of overwriting it with the mask.
-            from app.services.model_config_policy import MASK
-
-            stored = (current.extra_headers or {}) if current else {}
-            data["extra_headers"] = {k: (stored.get(k, v) if v == MASK else v) for k, v in data["extra_headers"].items()}
         before = model_config_audit.view(current)
         try:
-            config = await db.update_model_config(config_id, data)
+            config = await db.update_model_config(config_id, data, _settle_headers)
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         if not config:

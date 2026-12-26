@@ -27,6 +27,8 @@ Use a signed-in session to issue or revoke keys, change your password or cancel 
 
 Managing AI models requires `admin.ai_models.*` in the global permissions. A token obtained from a key never carries those permissions, regardless of the owner's role name.
 
+`admin.ai_models.*` is also the right to send ai-service's API keys (`OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `KUBEAST_AI_KEY_*`) to any public address: a connection test or a model list takes a key variable and a `base_url` from the request, without saving either. Give it only to people you would give those keys.
+
 Revoking a key or letting it expire prevents the next exchange. Services reject tokens already issued from that key within their token check interval (30 seconds). Only the owner can issue a key. An admin can revoke another person's key from the user details.
 
 ```bash

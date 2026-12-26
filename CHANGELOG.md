@@ -124,6 +124,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Helm: in a failed revision's description and in the errors and audit rows of a rollback, test, uninstall or values change, values of the release are replaced or the message is cut. Secrets in a chart's own default values are not found.
 - A user who can neither save a ConfigMap nor reveal Secrets now reads it with Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside hidden, and the console says so. Other secrets in a ConfigMap are still shown. A save that would write a hidden-value mark over a value is refused.
 - Reads and custom resource routes answer 400 to a name Kubernetes cannot have, and answer the error when the cluster's API list cannot be read.
+- A new scheme, host or port for a cluster's metrics, log, trace or profile store, or for a model, asks for the stored credentials or extra headers again, or removes them ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#a-new-store-or-model-address-asks-for-the-credentials-again)).
+- Emptying a model's Base URL in AI Models removes the stored address.
 
 ### Security
 
