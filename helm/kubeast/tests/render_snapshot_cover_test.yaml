@@ -16,6 +16,7 @@ excludeTemplates:
   - flowschemas.yaml
   - gateway.yaml
   - hpa.yaml
+  - impersonation-alert-editor.yaml
   - impersonation-alert-engine.yaml
   - impersonation-custom-roles.yaml
   - impersonation-investigator.yaml

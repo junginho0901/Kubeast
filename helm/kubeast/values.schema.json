@@ -115,6 +115,7 @@
           "properties": {
             "enabled": {"$ref": "#/definitions/switch"},
             "clusterRoles": {"$ref": "#/definitions/switch"},
+            "alertEditor": {"$ref": "#/definitions/switch"},
             "userPrefix": {"$ref": "#/definitions/text"},
             "sharedReadChecks": {
               "type": ["object", "null"],
