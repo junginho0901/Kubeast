@@ -224,8 +224,8 @@ func helmValuesAuditError(err error, values string) error {
 	if errors.Is(err, helm.ErrInvalidValues) {
 		return helm.ErrInvalidValues
 	}
-	if errors.Is(err, helm.ErrMaskedValues) {
-		return err // names keys, which the row keeps anyway
+	if errors.Is(err, helm.ErrMaskedValues) || errors.Is(err, helm.ErrSubcharts) {
+		return err // names keys or subcharts, no value
 	}
 	var parsed any
 	if yaml.Unmarshal([]byte(values), &parsed) != nil {

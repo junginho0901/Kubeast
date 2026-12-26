@@ -361,6 +361,9 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if err != nil {
 		return nil, err
 	}
+	if err := refuseSubchartLoss(cfg, current); err != nil {
+		return nil, err
+	}
 	cfg, pruned := notePrunes(cfg)
 	up := action.NewUpgrade(cfg)
 	up.Namespace = namespace
