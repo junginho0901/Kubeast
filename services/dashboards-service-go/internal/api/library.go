@@ -887,8 +887,8 @@ func (a *API) emptiedUnread(ctx context.Context, p auth.TokenPayload, doc, curre
 	keys, ids := store.LibraryRefs(current)
 	var emptied, links []string
 	for i, k := range keys {
-		// a panel of another kind that reads no query is a new one at that name: the editor gives a removed panel's name
-		// to the next. One of a kind that reads queries is empty without them.
+		// a panel of another kind that reads no query is a new one at that name: the API, and a screen of an earlier build,
+		// give a removed panel's name to the next one. One of a kind that reads queries is empty without them.
 		if now, ok := doc.Spec.Panels[k]; ok && now.Library == nil && (now.Kind == current.Spec.Panels[k].Kind || !readsNoQueries[now.Kind]) && holdsNothing(now) {
 			emptied, links = append(emptied, k), append(links, ids[i])
 		}
