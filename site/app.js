@@ -155,6 +155,20 @@
     moreButton.hidden = false
     showMore(false)
     moreButton.addEventListener('click', function () { showMore(moreButton.getAttribute('aria-expanded') !== 'true') })
+    // Hidden cards never come near, so their pictures load when the first six do, after those, and are there on the press.
+    if ('IntersectionObserver' in window) {
+      var ahead = new IntersectionObserver(function (entries) {
+        if (!entries.some(function (e) { return e.isIntersecting })) return
+        ahead.disconnect()
+        moreCards.forEach(function (card) {
+          var picture = new Image()
+          picture.fetchPriority = 'low'
+          picture.onload = function () { poster(card.querySelector('video')) }
+          picture.src = card.querySelector('video').dataset.poster
+        })
+      }, { rootMargin: '100% 0px' })
+      ahead.observe(document.getElementById('clips'))
+    }
   }
 
   // The large view: the clip grows out of its card to the middle of the screen, and back into it on close.

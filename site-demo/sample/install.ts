@@ -45,6 +45,9 @@ const isApi = (url: URL) => url.origin === location.origin && (url.pathname.star
 const isLocalData = (url: URL) => url.protocol === 'blob:' || url.protocol === 'data:'
 const refused = (url: URL) => new TypeError('The demo sends no request outside the page: ' + url.origin + url.pathname)
 
+// A write takes a moment, so its button shows that it is working. A read answers at once: a screen asks several in turn as
+// it opens, and a wait on each would add up.
+const takes = (method: string) => (method === 'GET' || method === 'HEAD' ? 0 : 60)
 const wait = (ms: number, signal?: AbortSignal | null) => new Promise<void>((resolve, reject) => {
   if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return }
   const timer = window.setTimeout(resolve, ms)
@@ -78,7 +81,7 @@ window.fetch = async function demoFetch(input: RequestInfo | URL, init?: Request
   const method = String(init?.method || request?.method || 'GET').toUpperCase()
   const signal = init?.signal ?? request?.signal ?? null
   const text = init?.body != null ? await bodyText(init.body) : request && method !== 'GET' && method !== 'HEAD' ? await request.clone().text() : ''
-  await wait(60, signal)
+  await wait(takes(method), signal)
   return toResponse(await handle(method, url, text), signal)
 }
 
@@ -109,7 +112,7 @@ XMLHttpRequest.prototype.send = function (this: XMLHttpRequest, body?: Document 
   }
   if (!isApi(target.url)) { console.warn('[demo] refused', target.url.href); window.setTimeout(() => settle(0, '', {}), 0); return }
   void bodyText(body).then(async (text) => {
-    await wait(60)
+    await wait(takes(target.method))
     const reply = await handle(target.method, target.url, text)
     if (reply.stream) { settle(501, JSON.stringify(unsupported(false).data), { 'Content-Type': 'application/json' }); return }
     settle(reply.status, reply.text ?? (reply.status === 204 ? '' : JSON.stringify(reply.data ?? null)), reply.headers || { 'Content-Type': 'application/json' })
