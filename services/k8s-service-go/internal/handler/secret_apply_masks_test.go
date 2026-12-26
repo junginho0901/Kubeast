@@ -44,6 +44,8 @@ type secretCluster struct {
 	bodies []string
 	made   []string
 	srv    *httptest.Server
+	// other answers the paths a test serves itself; true when it did
+	other func(http.ResponseWriter, *http.Request) bool
 }
 
 func newSecretCluster(t *testing.T) *secretCluster {
@@ -104,6 +106,9 @@ func (c *secretCluster) serve(w http.ResponseWriter, r *http.Request) {
 			{"name": "secrets", "singularName": "secret", "kind": "Secret", "namespaced": true, "verbs": []string{"get", "list", "create", "patch"}},
 			{"name": "configmaps", "singularName": "configmap", "kind": "ConfigMap", "namespaced": true, "verbs": []string{"get", "list", "create", "patch"}},
 		}})
+		return
+	}
+	if c.other != nil && c.other(w, r) {
 		return
 	}
 	c.mu.Lock()

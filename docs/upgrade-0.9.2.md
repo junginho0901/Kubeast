@@ -22,6 +22,10 @@
 
 On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.x does not read.
 
+## ConfigMap values are partly hidden
+
+From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secret.reveal` reads ConfigMaps with some values hidden: Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside ([Features](features.md)). Other secrets in a ConfigMap, such as `DB_PASSWORD: …`, are still shown. With the built-in roles this is Read. There is no switch: give a role that needs the whole value `resource.secret.reveal`.
+
 ## Rolling back to 0.9.x
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).

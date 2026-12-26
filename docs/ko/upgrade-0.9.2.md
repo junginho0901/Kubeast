@@ -22,6 +22,10 @@
 
 여러 클러스터가 함께 쓰는 지표 저장소에서는 cluster 라벨이 없는 규칙의 식과 주석이 더 보이지 않습니다. Rules 탭, coverage, AI가 그 수를 알리고, 이 클러스터에서 울리는 것은 이름과 상태가 보입니다. 규칙에 cluster 라벨을 붙이면 다시 보입니다. `alerting.mode: b`에서 클러스터의 알림 규칙을 쓸 대상은 새 표에 저장하며 0.9.x는 이 표를 읽지 않습니다.
 
+## ConfigMap 값의 일부를 가립니다
+
+0.9.2부터 `resource.configmap.edit`와 `resource.secret.reveal`이 둘 다 없는 사용자는 ConfigMap 값의 일부가 가려진 채 읽습니다. Alertmanager 자격 증명, URL의 비밀번호와 웹 주소 사용자 이름 자리의 긴 토큰, Slack·Discord·Logic Apps 웹훅 주소, 값 안에 적힌 Secret의 값입니다([기능](features.md)). `DB_PASSWORD: …`처럼 ConfigMap에 적힌 다른 비밀은 계속 보입니다. 기본 역할에서는 Read입니다. 끄는 설정은 없습니다. 값 전체가 필요한 역할에는 `resource.secret.reveal`을 주세요.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).

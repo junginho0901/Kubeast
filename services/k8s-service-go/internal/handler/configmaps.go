@@ -4,6 +4,7 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -36,12 +37,19 @@ func (h *Handler) GetConfigMapYAML(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
-	data, err := h.svc.GetConfigMapYAML(ctx, namespace, name)
+	var data string
+	var hidden []string
+	var err error
+	if h.hidesConfigMapValues(r) {
+		data, hidden, err = h.svc.HiddenConfigMapYAML(ctx, namespace, name)
+	} else {
+		data, err = h.svc.GetConfigMapYAML(ctx, namespace, name)
+	}
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{"yaml": data})
+	response.JSON(w, http.StatusOK, yamlAnswer(data, hidden))
 }
 
 // DescribeConfigMap handles GET /api/v1/namespaces/{namespace}/configmaps/{name}/describe.
@@ -53,6 +61,9 @@ func (h *Handler) DescribeConfigMap(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		h.handleError(w, err)
 		return
+	}
+	if h.hidesConfigMapValues(r) {
+		k8s.HideConfigMapAnswer(data)
 	}
 	response.JSON(w, http.StatusOK, data)
 }

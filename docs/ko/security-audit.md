@@ -298,6 +298,17 @@ revision의 설명(description)과 되돌리기·시험·삭제의 오류에는 
 - 위의 차이 밖에서 메시지가 인용한 이전 revision의 값(admission webhook의 문장 등)
 - URL 인코딩처럼 다르게 적힌 값
 
+## ConfigMap 값 가림이 다루지 않는 것
+
+ConfigMap을 저장할 수도 Secret을 볼 수도 없는 사용자에게는 ConfigMap 값의 일부를 가립니다([기능](features.md)). 콘솔이 보여 주는 범위를 줄이는 것이며, 비밀은 Secret에 두어야 합니다.
+
+- 거기 적은 꼴만 가립니다. 자기 이름의 키에 적은 비밀번호, `Authorization` 헤더, 개인 키, URL의 경로·쿼리에 든 토큰, 사용자 이름 자리의 짧은 토큰, `binaryData`의 내용은 보입니다.
+- ConfigMap만 가립니다. 다른 종류(커스텀 리소스, Pod의 `env`, 다른 주석)에 있는 같은 값은 보입니다.
+- 클러스터에서 ConfigMap을 읽을 수 있는 사람은 전부 읽습니다.
+- 가린 화면에서 복사한 YAML에는 가림 표시가 들어 있습니다. Kubeast는 저장을 거절하지만 `kubectl apply`는 거절하지 않습니다.
+- Advanced Search는 가린 글을 찾지 못합니다.
+- AI가 읽는 내용은 `ai.redaction`이 가리며, 위 규칙과는 따로입니다.
+
 ## 클러스터 감사 로그에서 AI 도구 호출 찾기
 
 AI 도구가 클러스터에 보낸 요청과 클러스터가 확인한 호출자 신원은 채팅 도구 블록의 🔐 줄과 "🧾 Cluster requests"에서 확인하세요. 감사 로그에서는 같은 호출의 `after.access`와 `after.requests`를 보면 됩니다.

@@ -277,6 +277,17 @@ A revision's description and the error of a rollback, test or uninstall carry th
 - a value of an earlier revision that a message quotes outside such a difference, such as an admission webhook's words,
 - a value written in another encoding, such as a URL-escaped one.
 
+## What hidden ConfigMap values do not cover
+
+Parts of a ConfigMap's values are hidden from a user who can neither save it nor reveal Secrets ([Features](features.md)). It is a matter of what the console shows, and a secret belongs in a Secret.
+
+- Only the shapes listed there are hidden. A password under a key of its own name, an `Authorization` header, a private key, a token in a URL's path or query, or a short one in its user name, and anything in `binaryData` are shown.
+- Only ConfigMaps. The same value in another kind (a custom resource, a Pod's `env`, another annotation) is shown.
+- Who can read the ConfigMap from the cluster reads it whole.
+- A YAML copied from a masked screen holds the marks. Kubeast refuses to save them; `kubectl apply` does not.
+- Advanced Search does not find a text that was hidden.
+- Reads by the AI are masked by `ai.redaction`, which these rules do not depend on.
+
 ## AI tool calls in the cluster's audit log
 
 Each AI tool call shows who the cluster saw it as and the cluster requests it made: the 🔐 line and "🧾 Cluster requests" in the chat's tool block, `after.access` and `after.requests` in its audit row.

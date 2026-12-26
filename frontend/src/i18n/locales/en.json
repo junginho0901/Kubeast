@@ -1,4 +1,8 @@
 {
+  "configMapInfo": {
+    "hiddenNote": "Some values of this ConfigMap are hidden (notification receiver addresses and tokens, passwords in URLs). This does not mean the rest holds no secret. Keep secrets in a Secret and have them read through the *_file fields.",
+    "partlyHidden": "Partly hidden"
+  },
   "oauth": {
     "consent": {
       "title": "Let {{name}} use Kubeast as you?",
@@ -3969,6 +3973,7 @@
     }
   },
   "advancedSearch": {
+    "hiddenConfigMaps": "ConfigMaps searched with some values hidden: {{total}}",
     "downloadCsv": "Download CSV",
     "csvPartial": "Only the first {{limit}} of {{types}} are in the file.",
     "csvFailed": "Not all of {{types}} is in the file: the read failed.",

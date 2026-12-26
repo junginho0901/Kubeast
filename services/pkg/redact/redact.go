@@ -52,6 +52,8 @@ type Options struct {
 	// the texts of one run (REDACTION_NUMBERED, chart ai.redaction.numbered, default false). Off: one address keeps one
 	// <EMAIL_n> within a text, the other kinds are <REDACTED:kind>, and no table is read.
 	Numbered bool
+	// alertmanager runs the Alertmanager rule with key_name off (Stored).
+	alertmanager bool
 }
 
 // Stats says what was replaced, for the audit row.
@@ -967,7 +969,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		s = replaceOnCredentialLines(inlineQuoted, s, maskInlineQuoted, &st, "key_name")
 		s = replaceOnCredentialLines(inlinePair, s, maskInlinePair, &st, "key_name")
 	}
-	if o.on("key_name") {
+	if o.on("key_name") || o.alertmanager {
 		s = maskAlertmanagerConfig(s, &st)
 	}
 	return redactPII(s, o, &st, n), st

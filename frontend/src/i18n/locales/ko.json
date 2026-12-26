@@ -1,4 +1,8 @@
 {
+  "configMapInfo": {
+    "hiddenNote": "이 ConfigMap의 값 일부를 숨겼습니다(알림 받는 곳의 주소와 토큰, URL의 비밀번호). 나머지 값이 비밀이 아니라는 뜻은 아닙니다. 비밀은 Secret에 두고 *_file 칸으로 읽게 하세요.",
+    "partlyHidden": "일부 숨김"
+  },
   "oauth": {
     "consent": {
       "title": "{{name}}에 내 이름으로 Kubeast를 쓰도록 허용할까요?",
@@ -4092,6 +4096,7 @@
     }
   },
   "advancedSearch": {
+    "hiddenConfigMaps": "ConfigMap {{total}}개는 값 일부를 숨긴 채 찾았습니다",
     "downloadCsv": "Download CSV",
     "csvPartial": "{{types}}: 처음 {{limit}}개만 파일에 있습니다.",
     "csvFailed": "{{types}} 중 일부가 파일에 없습니다. 읽기에 실패했습니다.",
