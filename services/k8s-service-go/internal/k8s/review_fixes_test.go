@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"testing"
 
+	appsv1 "k8s.io/api/apps/v1"
 	corev1 "k8s.io/api/core/v1"
 	discoveryv1 "k8s.io/api/discovery/v1"
 	networkingv1 "k8s.io/api/networking/v1"
@@ -24,6 +25,11 @@ func unreadKinds(count int) func(context.Context, string) []NetpolUnevaluated {
 	}
 }
 
+func denyIngress() *networkingv1.NetworkPolicy {
+	return &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "deny"},
+		Spec: networkingv1.NetworkPolicySpec{PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress}}}
+}
+
 // A kind that could not be listed is not said to exist, and beside plugin policies a refusal is not the last word.
 func TestPathPluginPolicies(t *testing.T) {
 	r, _ := pathReaderOf([]runtime.Object{ingressTo("web")})
@@ -31,9 +37,7 @@ func TestPathPluginPolicies(t *testing.T) {
 	if h := lastHop(t, r); h.Code != "netpol_other_policies_unread" {
 		t.Errorf("%+v", h)
 	}
-	deny := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "deny"},
-		Spec: networkingv1.NetworkPolicySpec{PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress}}}
-	r, _ = pathReaderOf([]runtime.Object{ingressTo("web"), deny})
+	r, _ = pathReaderOf([]runtime.Object{ingressTo("web"), denyIngress()})
 	r.np.unevaluated = unreadKinds(1)
 	r.from = &NetpolRef{Kind: "pod", Namespace: "edge", Name: "envoy-1"}
 	if h := lastHop(t, r); h.Status != PathUnknown || h.Code != "netpol_denied_other_policies" || h.Params["kinds"] != "CiliumNetworkPolicy" {
@@ -56,6 +60,40 @@ func TestPathSenderWithMorePodsThanLookedAtIsNotReachable(t *testing.T) {
 	r, _ := pathReaderOf(objects)
 	r.from = &NetpolRef{Kind: "pod", Namespace: "edge", Name: "envoy-1"}
 	if h := lastHop(t, r); h.Status != PathUnknown || h.Code != "netpol_pods_unchecked" {
+		t.Errorf("%+v", h)
+	}
+	// the pods looked at are refused: the rest were not, so only some are said to be
+	r, _ = pathReaderOf(append(objects, denyIngress()))
+	r.from = &NetpolRef{Kind: "pod", Namespace: "edge", Name: "envoy-1"}
+	if h := lastHop(t, r); h.Status != PathBlocked || h.Code != "netpol_denied_some" {
+		t.Errorf("%+v", h)
+	}
+}
+
+// The sender is judged by its template: having more pods than are read says nothing about the backends.
+func TestPathLargeSenderWithFewBackendsIsReachable(t *testing.T) {
+	labels := map[string]string{"app": "agent"}
+	objects := []runtime.Object{ingressTo("web"), &appsv1.DaemonSet{ObjectMeta: metav1.ObjectMeta{Namespace: "edge", Name: "agent"},
+		Spec: appsv1.DaemonSetSpec{Selector: &metav1.LabelSelector{MatchLabels: labels},
+			Template: corev1.PodTemplateSpec{ObjectMeta: metav1.ObjectMeta{Labels: labels}}}}}
+	for i := range netpolMaxPods + 10 {
+		objects = append(objects, npPod("edge", fmt.Sprintf("agent-%03d", i), fmt.Sprintf("10.244.2.%d", i), labels))
+	}
+	r, _ := pathReaderOf(objects)
+	r.from = &NetpolRef{Kind: "daemonset", Namespace: "edge", Name: "agent"}
+	if h := lastHop(t, r); h.Status != PathOK {
+		t.Errorf("%+v", h)
+	}
+}
+
+// A baseline policy is looked at after NetworkPolicy, so it cannot open what one refused.
+func TestPathBaselinePolicyDoesNotOpenARefusal(t *testing.T) {
+	r, _ := pathReaderOf([]runtime.Object{ingressTo("web"), denyIngress()})
+	r.np.unevaluated = func(context.Context, string) []NetpolUnevaluated {
+		return []NetpolUnevaluated{{Kind: "BaselineAdminNetworkPolicy", Group: "policy.networking.k8s.io", Count: 1}}
+	}
+	r.from = &NetpolRef{Kind: "pod", Namespace: "edge", Name: "envoy-1"}
+	if h := lastHop(t, r); h.Status != PathBlocked || h.Code != "netpol_denied" {
 		t.Errorf("%+v", h)
 	}
 }

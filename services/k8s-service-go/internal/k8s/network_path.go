@@ -595,7 +595,7 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		}
 		switch chk.Result {
 		case npeval.Allowed:
-			if chk.Truncated {
+			if chk.TargetTruncated {
 				hop.Code, hop.Params = "netpol_pods_unchecked", nil
 				return hop
 			}
@@ -608,14 +608,19 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 			}
 		case npeval.Denied:
 			hop.Status, hop.Code = PathBlocked, "netpol_denied"
+			if chk.TargetTruncated {
+				hop.Code = "netpol_denied_some"
+			}
 		case "mixed":
 			hop.Status, hop.Code = mixedVerdict(chk.Checks)
 		default:
 			hop.Code = "netpol_unknown"
 		}
 		// plugin policies add what is allowed: beside them a NetworkPolicy's refusal is not the last word
-		if hop.Status == PathBlocked && len(chk.Unevaluated) > 0 {
-			kinds, _ := otherKinds(chk.Unevaluated)
+		// a baseline policy is looked at only where no NetworkPolicy selects the pod
+		widening := slices.DeleteFunc(slices.Clone(chk.Unevaluated), func(u NetpolUnevaluated) bool { return u.Kind == "BaselineAdminNetworkPolicy" })
+		if hop.Status == PathBlocked && len(widening) > 0 {
+			kinds, _ := otherKinds(widening)
 			hop.Status, hop.Code, hop.Params["kinds"] = PathUnknown, "netpol_denied_other_policies", kinds
 		}
 		return hop
