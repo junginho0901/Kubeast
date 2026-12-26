@@ -2221,6 +2221,7 @@
     "checking": "Looking for OpenCost in this cluster…",
     "notInstalled": "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.",
     "disabled": "Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.",
+    "disabled": "Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.",
     "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
     "statusConsoleRefused": "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}",
     "statusFailed": "Could not check for OpenCost in this cluster: {{reason}}",
@@ -2715,13 +2716,15 @@
       "runTitle": "Ask the AI to explain this table",
       "running": "Explaining…",
       "run": "Explain with AI",
-      "source": {
+        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names",
         "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less",
-        "metricsServer": "metrics-server · one instant sample",
+        "none": "No usage data (no Prometheus or metrics-server in this cluster)",
+        "noneStoreFailed": "No usage data (the metrics store did not answer, and metrics-server gave none)"
         "none": "No usage data (no Prometheus or metrics-server in this cluster)"
       },
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "({{count}} rows without usage kept at their requests)",
+      "storeFailed": "The metrics store did not answer, so its history is not used here.",
       "totalsUnmeasured_one": "({{count}} row without usage kept at its requests)",
       "totalsCost": "→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo",
       "pricing": "OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h",

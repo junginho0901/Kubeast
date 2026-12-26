@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"strings"
@@ -57,6 +58,8 @@ type OptimizationResult struct {
 	ResizeKinds []string `json:"resize_kinds"`
 	// StoreRefused: the metrics store is not read for this person (cluster.ErrSharedStoreNoValue), which the screen says.
 	StoreRefused bool `json:"store_refused,omitempty"`
+	// StoreFailed: the metrics store did not answer, so the usage is metrics-server's or none.
+	StoreFailed bool `json:"store_failed,omitempty"`
 }
 
 // OptimizationTotals sums requests and recommendations over all pods of the rows.
@@ -103,11 +106,16 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 		return nil, err
 	}
 
-	usage, source, storeRefused := map[usageKey]usageSample{}, sourceNone, false
+	usage, source, storeRefused, storeFailed := map[usageKey]usageSample{}, sourceNone, false, false
 	if s.PrometheusAvailable(ctx) {
 		usage, err = s.prometheusUsage(ctx, namespace, windowHours)
 		// a store this person is not read leaves the table with metrics-server's numbers, as a cluster without one
-		if storeRefused = errors.Is(err, cluster.ErrSharedStoreNoValue); err != nil && !storeRefused {
+		storeRefused = errors.Is(err, cluster.ErrSharedStoreNoValue)
+		// so does a store that does not answer, saying so; a refusal of the person stays one
+		storeFailed = errors.Is(err, ErrPrometheusUpstream) && ctx.Err() == nil
+		if storeFailed {
+			slog.Warn("optimization: the metrics store did not answer, reading metrics-server", "namespace", namespace, "err", err)
+		} else if err != nil && !storeRefused {
 			return nil, err
 		}
 		if len(usage) > 0 {
@@ -130,7 +138,7 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
 	rows := acc.rows()
-	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
+	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
 	res.ResizeKinds = ResizeKinds()
 	applyCostPricing(res, s.costUnitPricesForCtx(ctx, windowHours))
 	return res, nil

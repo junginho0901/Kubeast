@@ -2174,6 +2174,7 @@
     "checking": "이 클러스터에서 OpenCost를 찾는 중…",
     "notInstalled": "이 클러스터에서 OpenCost를 찾지 못했습니다. Kubeast는 opencost · kubecost · monitoring · cost Namespace에서 이름에 opencost가 든 Service(포트 9003)를 찾습니다. 설치하지 않았다면 클러스터의 Prometheus 옆에 설치하고(opencost.io/docs/installation) 그 Prometheus가 OpenCost도 수집하게 하면 이 화면이 채워집니다.",
     "disabled": "이 설치에서는 Cost 기능이 꺼져 있어(features.cost.enabled=false) OpenCost를 찾지 않았습니다.",
+    "disabled": "이 설치에서는 Cost 기능이 꺼져 있어(features.cost.enabled=false) OpenCost를 찾지 않았습니다.",
     "statusRefused": "이 클러스터에서 OpenCost를 확인할 권한이 없습니다: {{reason}}",
     "statusConsoleRefused": "OpenCost가 있는지 확인하지 못했습니다. 콘솔의 읽기 계정이 이 클러스터의 Service 목록을 거절당했습니다: {{reason}}",
     "statusFailed": "이 클러스터에서 OpenCost를 확인하지 못했습니다: {{reason}}",
@@ -2668,12 +2669,14 @@
       "runTitle": "이 표를 AI에게 설명해 달라고 요청",
       "running": "설명 중…",
       "run": "AI 설명",
-      "source": {
+        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대), 지금 도는 Pod의 기록만 사용 · 최근에 배포했으면 이보다 짧음(Pod 이름이 그대로인 StatefulSet은 제외)",
         "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대), 지금 도는 Pod의 기록만 사용 · 최근에 배포했으면 이보다 짧음",
-        "metricsServer": "metrics-server · 순간값 1회",
+        "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)",
+        "noneStoreFailed": "사용량 데이터 없음(메트릭 저장소가 답하지 않았고 metrics-server 값도 없음)"
         "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)"
       },
       "totals": "요청 CPU {{cpuReq}} · 메모리 {{memReq}} → 추천 {{cpuRec}} · {{memRec}}",
+      "storeFailed": "메트릭 저장소가 답하지 않아 그 이력은 여기에 쓰지 않았습니다.",
       "totalsUnmeasured": "(사용량 없는 {{count}}행은 요청값 그대로)",
       "totalsCost": "→ 요청 기준 월 {{cost}}, 추천대로면 월 {{saving}} 절약",
       "pricing": "OpenCost 단가 · CPU {{cpu}}/core-h · 메모리 {{ram}}/GiB-h · 요청 × 730시간",

@@ -41,7 +41,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - Narrowing to a Deployment no longer takes the pods of another workload named after it (`cart`, `cart-db`): the part after its name has to be a pod-template-hash.
 - Finding Prometheus and OpenCost takes a Service that answers before one the API server only refuses to reach. A Service marked `kubeast.io/prometheus=true` is taken as before.
+- Optimization shows metrics-server's numbers, and says so, when the metrics store does not answer, instead of an error.
 - The Cost screen of an install with cost turned off says that, not that OpenCost was not found.
+- The optimization table no longer says a StatefulSet's usage covers less after a rollout: its Pods keep their names.
 
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
