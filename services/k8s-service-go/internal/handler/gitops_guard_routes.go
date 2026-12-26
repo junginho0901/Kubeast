@@ -30,7 +30,7 @@ func (h *Handler) gitopsRoutePermission(r *http.Request) error {
 		if err := h.requirePermissionForCluster(r, perm); err != nil {
 			return err
 		}
-		if perm == permAlertRuleWrite {
+		if perm == permAlertRuleWrite || perm == permAlertReceiverWrite {
 			return h.requireWholeCluster(r, perm)
 		}
 		return nil
@@ -41,6 +41,8 @@ func (h *Handler) gitopsRoutePermission(r *http.Request) error {
 var gitopsWritePermissions = map[string]string{
 	"DELETE /api/v1/alerting/rules/{namespace}/{name}":                              permAlertRuleWrite,
 	"PUT /api/v1/alerting/rules/{namespace}/{name}":                                 permAlertRuleWrite,
+	"DELETE /api/v1/alerting/receivers/{namespace}/{name}":                          permAlertReceiverWrite,
+	"PUT /api/v1/alerting/receivers/{namespace}/{name}":                             permAlertReceiverWrite,
 	"DELETE /api/v1/clusterrolebindings/{name}":                                     "resource.clusterrolebinding.delete",
 	"DELETE /api/v1/clusterroles/{name}":                                            "resource.clusterrole.delete",
 	"DELETE /api/v1/crds/{name}":                                                    "resource.crd.delete",

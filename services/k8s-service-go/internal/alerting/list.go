@@ -50,8 +50,12 @@ type Row struct {
 
 // Origin says where obj comes from and whether Argo CD or Flux applies it.
 func Origin(obj *unstructured.Unstructured, track gitops.Config) (source string, tracked bool) {
+	return origin(obj, ruleKind, track)
+}
+
+func origin(obj *unstructured.Unstructured, kind string, track gitops.Config) (source string, tracked bool) {
 	labels, notes := obj.GetLabels(), obj.GetAnnotations()
-	tracked = track.Detect(gitops.Object{Group: "monitoring.coreos.com", Kind: ruleKind, Namespace: obj.GetNamespace(),
+	tracked = track.Detect(gitops.Object{Group: "monitoring.coreos.com", Kind: kind, Namespace: obj.GetNamespace(),
 		Name: obj.GetName(), Labels: labels, Annotations: notes}).Managed || Flux(obj)
 	switch {
 	case notes["meta.helm.sh/release-name"] != "" || labels[ManagedByLabel] == "Helm":

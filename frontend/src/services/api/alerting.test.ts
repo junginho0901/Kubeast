@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest'
 const http = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() }))
 vi.mock('./client', () => ({ client: http }))
 
-import { ALERTING_TIMEOUT_MS, alertingApi } from './alerting'
+import { ALERTING_TIMEOUT_MS, alertingApi, alertingReceiverApi } from './alerting'
 
 describe('the rule object calls', () => {
   it('waits longer than the server works on one', () => {
@@ -23,8 +23,11 @@ describe('the rule object calls', () => {
     await alertingApi.export(body, 'c2')
     await alertingApi.put(body, 'c2')
     await alertingApi.remove('mon', 'a', '5', 'c2')
+    await alertingReceiverApi.list('c2')
+    await alertingReceiverApi.put('mon', 'a', body, 'c2')
+    await alertingReceiverApi.remove('mon', 'a', '5', 'c2')
     const sent = [...http.get.mock.calls.map((c) => c[1]), ...http.post.mock.calls.map((c) => c[2]), ...http.put.mock.calls.map((c) => c[2]), ...http.delete.mock.calls.map((c) => c[1])]
-    expect(sent).toHaveLength(6)
+    expect(sent).toHaveLength(9)
     for (const config of sent) expect(config).toMatchObject({ timeout: ALERTING_TIMEOUT_MS, params: { cluster: 'c2' } })
   })
 })

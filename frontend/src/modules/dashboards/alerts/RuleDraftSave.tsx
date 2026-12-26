@@ -31,7 +31,7 @@ export default function RuleDraftSave({ form, ok, cluster, onHold, onDefaults }:
   form: RuleInput
   ok: boolean
   cluster: string
-  onHold: (hold: DraftHold) => void
+  onHold: (hold: DraftHold | null) => void
   onDefaults: (defaults: { namespace: string; labelKey: string; labelValue: string }) => void
 }) {
   const { t } = useTranslation()
@@ -53,6 +53,8 @@ export default function RuleDraftSave({ form, ok, cluster, onHold, onDefaults }:
   const [pinned, setPinned] = useState<{ namespace: string; name: string } | null>(null)
   const [held, setHeld] = useState('')
   const [savedOnce, setSavedOnce] = useState(false)
+  // what the check said when it failed, kept for a save that then got no answer
+  const [unchecked, setUnchecked] = useState('')
   const defaults = here?.ruleDefaults
   const filled = useRef(false)
   useEffect(() => {
@@ -65,9 +67,10 @@ export default function RuleDraftSave({ form, ok, cluster, onHold, onDefaults }:
   const writes = target === 'direct' && cluster === currentCluster && !clusterNamespaces?.length && has('resource.alertrule.write')
   const unanswered = !!pinned
   useEffect(() => {
-    if (!writes) return
+    // a right or target lost while a write is on its way still has to free the window
+    if (!writes && busy !== 'save') return onHold(null)
     onHold({
-      busy: busy === 'save', typed, saved: savedOnce,
+      busy: busy === 'save', typed, saved: savedOnce && !unanswered,
       mayDiscard: () => confirm({ title: t('dashboards.rulesEdit.discardTitle'), message: t(unanswered ? 'dashboards.rulesEdit.discardUnknown' : 'dashboards.rulesEdit.discardMessage'), confirmLabel: t('dashboards.rulesEdit.discard'), danger: true }),
     })
   }, [writes, unanswered, busy, typed, savedOnce, onHold, confirm, t])
@@ -89,6 +92,7 @@ export default function RuleDraftSave({ form, ok, cluster, onHold, onDefaults }:
     setBusy(what)
     setFailed('')
     setSaid(null)
+    setUnchecked('')
     try {
       if (what === 'check') setCheck({ body, value: await alertingApi.check(input, cluster) })
       else if (what === 'download') downloadYaml(input.name, await alertingApi.export(input, cluster))
@@ -96,7 +100,10 @@ export default function RuleDraftSave({ form, ok, cluster, onHold, onDefaults }:
         // ask first whether Prometheus would read it, unless the check on screen is of this very body
         if (check?.body !== body) {
           const value = await alertingApi.check(input, cluster).catch((e) => {
-            if (refusal(e).problems.length) throw e
+            const r = refusal(e)
+            if (r.problems.length) throw e
+            // a kind that is not unknown has the server's own sentence
+            if (r.kind !== 'unknown') setUnchecked(r.detail)
             return undefined
           })
           if (value && unread(value)) {
@@ -172,6 +179,7 @@ export default function RuleDraftSave({ form, ok, cluster, onHold, onDefaults }:
         {unknown && <ActionButton size="small" loading={busy === 'read'} onClick={() => void readAgain()} disabled={!!busy} data-testid="rule-save-read">{t('dashboards.rulesEdit.readAgain')}</ActionButton>}
       </div>
       {no && no.kind !== 'exists' && <p role="alert" className="text-xs text-fg-critical" data-testid="rule-save-refused">{no.problems.length ? no.problems.map((p) => p.detail || p.code).join(' ') : refusedText(t, no)}</p>}
+      {unknown && unchecked && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="rule-save-unchecked">{t('dashboards.rulesEdit.checkFailed', { reason: unchecked })}</p>}
       {failed && <p role="alert" className="text-xs text-fg-critical">{failed}</p>}
       {said && <p role="status" className="text-xs text-fg-neutral" data-testid="rule-save-said">{said.text}</p>}
       {check && <CheckResult check={check.value} old={check.body !== body} />}

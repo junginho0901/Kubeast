@@ -310,6 +310,30 @@ describe('a panel’s rule draft', () => {
     expect(m.props(m.find('rule-save-save')).disabled).toBe(false)
   })
 
+  it('shows what the failed check said, and asks before dropping a second unanswered write', async () => {
+    api.put.mockResolvedValueOnce({ loaded: 'yes' }).mockRejectedValue(refused(504, 'unanswered'))
+    const m = await draft(true)
+    await press(m, 'rule-save-save')
+    api.check.mockRejectedValue({ response: { status: 502, data: { detail: 'failed calling webhook x' } } })
+    await type(m, 'rule-save-why', 'again')
+    await press(m, 'rule-save-save')
+    expect(m.find('rule-save-unchecked')?.textContent).toContain('failed calling webhook x')
+    await press(m, 'rule-close')
+    expect(shut).not.toHaveBeenCalled()
+  })
+
+  it('frees Close where the right to write went while a write was on its way', async () => {
+    let done: (v: object) => void = () => {}
+    api.put.mockImplementation(() => new Promise((resolve) => { done = resolve }))
+    const m = await draft(true)
+    await press(m, 'rule-save-save')
+    await act(async () => { qcSeen!.setQueryData(['me'], { permissions_matrix: { '*': [] } }) })
+    await m.settle()
+    await act(async () => { done({ loaded: 'yes' }) })
+    await m.settle()
+    expect(m.props(m.find('rule-close')).disabled).toBeFalsy()
+  })
+
   it('closes without asking where nothing here can be saved', async () => {
     const m = await draft(true, undefined, 'export')
     await type(m, 'rule-save-why', 'x')
@@ -422,6 +446,67 @@ describe('the edit window', () => {
     await press(m, 'rule-edit-save')
     expect(m.text()).toContain('it was not saved: timeout')
     expect(api.put).not.toHaveBeenCalled()
+  })
+
+  it('says beside Save that a write is in doubt, and after a read that the values are there', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    api.get.mockRejectedValue(refused(404, 'not_found'))
+    const m = await fresh()
+    await press(m, 'rule-edit-save')
+    expect(m.find('rule-edit-refused')?.textContent).toContain('not known whether it was saved')
+    api.get.mockResolvedValue(object('up > 1', '6'))
+    await press(m, 'rule-edit-keep')
+    expect(m.find('rule-edit-note')?.textContent).not.toContain('are saved')
+  })
+
+  it('says the values are saved only where the object read again holds them', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const m = await tab()
+    await press(m, 'alerting-rules-edit')
+    await type(m, 'rule-edit-expr-0', 'up > 9')
+    await press(m, 'rule-edit-save')
+    api.get.mockResolvedValue(object('up > 9', '6'))
+    await press(m, 'rule-edit-keep')
+    expect(m.find('rule-edit-note')?.textContent).toContain('are saved')
+    await type(m, 'rule-edit-expr-0', 'up > 10')
+    await press(m, 'rule-edit-save')
+    api.get.mockResolvedValue(object('up > 9', '6'))
+    await press(m, 'rule-edit-keep')
+    expect(m.find('rule-edit-note')?.textContent).toContain('Look at the values')
+  })
+
+  it('shows what the failed check said with a save that got no answer', async () => {
+    api.check.mockRejectedValue({ response: { status: 502, data: { detail: 'failed calling webhook x' } } })
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const m = await fresh()
+    await press(m, 'rule-edit-save')
+    expect(m.find('rule-edit-refused')?.textContent).toContain('failed calling webhook x')
+    expect(m.find('rule-edit-stale')?.textContent).toContain('failed calling webhook x')
+  })
+
+  it('leaves no held words once the object is found changed', async () => {
+    api.check.mockResolvedValue({ ok: true, yaml: 'y', warnings: [{ code: 'selector_mismatch' }] })
+    const m = await tab()
+    await press(m, 'alerting-rules-edit')
+    await type(m, 'rule-edit-expr-0', 'up > 9')
+    await press(m, 'rule-edit-save')
+    expect(m.find('rule-edit-held')).not.toBeNull()
+    api.get.mockResolvedValue(object('up > 3', '6'))
+    await press(m, 'rule-edit-save')
+    expect(m.find('rule-edit-held')).toBeNull()
+    expect(m.find('rule-edit-refused')).not.toBeNull()
+  })
+
+  it('reads "it exists" of an object that was deleted and made again as a change to read', async () => {
+    api.put.mockRejectedValueOnce(refused(409, 'exists'))
+    const m = await tab()
+    await press(m, 'alerting-rules-edit')
+    await type(m, 'rule-edit-expr-0', 'up > 9')
+    api.get.mockRejectedValue(refused(404, 'not_found'))
+    await press(m, 'rule-edit-save')
+    await press(m, 'rule-edit-keep')
+    await press(m, 'rule-edit-save')
+    expect(m.find('rule-edit-keep')).not.toBeNull()
   })
 
   it('marks a past try old when "for" changes', async () => {

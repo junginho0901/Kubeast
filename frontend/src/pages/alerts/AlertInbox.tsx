@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -75,6 +75,10 @@ import { Divider } from '@/components/ui/Divider'
 // (features.alertStore), a firing alert also shows what Alertmanager says now.
 
 const COLUMNS = 8
+
+const ReceiversTab = lazy(() => import('./ReceiversTab'))
+// console's own tab among the modules' screen tabs: every other tab leaves it with setScreenTab
+const RECEIVERS = 'receivers'
 
 const statusTone: Record<string, Tone> = {
   firing: 'critical',
@@ -175,11 +179,14 @@ export default function AlertInbox() {
   const engine = engineOn ? engineTabs({ reads: !clusterNamespaces?.length && has('resource.pod.read'), manages: has(NOTIFY_PERMISSION) }) : []
   // with no inbox and no alert store the engine's first tab is what the page has to show
   const activeEngine = activeScreenTab ? undefined : engine.find((x) => x.id === engineTab) ?? (inboxOff && !storeReadable ? engine[0] : undefined)
-  const routingShown = showRouting && storeReadable && !activeScreenTab && !activeEngine
-  const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown && !activeEngine
+  // alerting.mode b: the receivers as they are to be written (AlertmanagerConfig objects), beside the store's Routing tab
+  const modeB = features.data?.alerting?.mode === 'b' && !features.isPlaceholderData
+  const receiversShown = screenTab === RECEIVERS && modeB && !clusterNamespaces?.length
+  const routingShown = showRouting && storeReadable && !activeScreenTab && !activeEngine && !receiversShown
+  const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown && !activeEngine && !receiversShown
   // the incidents view needs the inbox (and so AI and the webhook) on; with the inbox off it has no button and no view
-  const incidentsShown = showIncidents && !inboxOff && !showSilences && !activeScreenTab && !routingShown && !activeEngine
-  const listHidden = silencesShown || incidentsShown || routingShown || !!activeScreenTab || !!activeEngine
+  const incidentsShown = showIncidents && !inboxOff && !showSilences && !activeScreenTab && !routingShown && !activeEngine && !receiversShown
+  const listHidden = silencesShown || incidentsShown || routingShown || receiversShown || !!activeScreenTab || !!activeEngine
   // making and ending silences: the store takes writes (features.alertStore.silences) and the user holds resource.alert.silence
   const silenceWith = storeOn && features.data?.alertStore?.silences && has('resource.alert.silence')
     ? { maxHours: features.data.alertStore.silenceMaxHours ?? 168, clusterLabel: features.data.alertStore.clusterLabel ?? 'cluster' }
@@ -332,7 +339,7 @@ export default function AlertInbox() {
               ]}
             />
           )}
-          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
+          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : receiversShown ? queryClient.invalidateQueries({ queryKey: ['alert-receivers'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
             {tr('alertInbox.refresh', 'Refresh')}
           </ActionButton>
           </div>
@@ -362,19 +369,19 @@ export default function AlertInbox() {
           {forbiddenText}
         </Callout>
       )}
-      {cut && !silencesShown && !routingShown && !activeEngine && (
+      {cut && !silencesShown && !routingShown && !receiversShown && !activeEngine && (
         <Callout tone="warning" className="shrink-0">
           {tr('alertInbox.storeCut', 'The alert store sent the first {{listed}} of its {{total}} alerts for this cluster (its limit, alertStore.maxAlerts). For an alert not among them, what Alertmanager says now is not shown.', cut)}
         </Callout>
       )}
 
-      {limitedSeconds !== null && !silencesShown && !routingShown && !activeEngine && (
+      {limitedSeconds !== null && !silencesShown && !routingShown && !receiversShown && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-store-limited">
           {tr('alertInbox.storeLimited', 'Alertmanager\'s state could not be read for now (request limit). Reading again in {{seconds}} s.', { seconds: limitedSeconds })}
         </Callout>
       )}
 
-      {storeFailed && !silencesShown && !routingShown && !activeEngine && (
+      {storeFailed && !silencesShown && !routingShown && !receiversShown && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-store-failed">
           {storeFailed.shownFrom !== null
             ? tr('alertInbox.storeFailedShown', 'Alertmanager\'s state could not be read: {{reason}}. What it said at {{time}} is shown.', { reason: storeFailed.reason, time: formatTime(storeFailed.shownFrom) })
@@ -432,6 +439,16 @@ export default function AlertInbox() {
             {tr('alertInbox.routing.tab', 'Routing')}
           </Chip>
         )}
+        {modeB && !clusterNamespaces?.length && (
+          <Chip
+            onClick={() => { setShowRouting(false); setShowSilences(false); setShowIncidents(false); setScreenTab(RECEIVERS) }}
+            data-testid="alert-tab-receivers"
+            selected={receiversShown}
+            size="medium"
+          >
+            {tr('alertReceivers.tab', 'Receivers & routes')}
+          </Chip>
+        )}
         {screenTabs.map((x) => (
           <Chip
             key={x.id}
@@ -473,8 +490,15 @@ export default function AlertInbox() {
       </div>
 
       {silencesShown && storeReadable && <SilenceList canExpire={!!silenceWith} />}
+      {routingShown && modeB && <p className="shrink-0 text-sm text-fg-neutral-muted" data-testid="routing-vs-receivers">{t('alertReceivers.routingNote')}</p>}
       {routingShown && <RoutingTab key={currentCluster} />}
       {activeEngine && <EngineTab tab={activeEngine.id} onTab={setEngineTab} />}
+      {receiversShown && modulesOnHere.known && !modulesOnHere.names.includes('dashboards') && <p className="shrink-0 text-sm text-fg-neutral-muted" data-testid="receivers-no-rules">{t('alertReceivers.needsDashboards')}</p>}
+      {receiversShown && (
+        <Suspense fallback={<LoadingSection size={24} label={tr('common.loading', 'Loading…')} />}>
+          <ReceiversTab key={currentCluster} />
+        </Suspense>
+      )}
       {incidentsShown && <IncidentList cluster={currentCluster} onOpenAlert={open} />}
       {activeScreenTab && (
         <Suspense fallback={<LoadingSection size={24} label={tr('common.loading', 'Loading…')} />}>

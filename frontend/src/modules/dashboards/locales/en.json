@@ -3467,8 +3467,10 @@
       "note": {
         "gone": "The object is not there anymore. Saving creates it again.",
         "notSaved": "{{name}}: there is no object of this name now. The save may still arrive, so look at the list once more.",
-        "reread": "Read again. Look at the values before saving."
+        "reread": "Read again. Look at the values before saving.",
+        "saved": "Read again: the object holds the values on screen, so they are saved."
       },
+      "checkFailed": "The check before the save failed: {{reason}}",
       "isThere": "An object of this name is there now. Open the Rules tab to see it.",
       "theirs": "Saved by someone else: {{value}}. Saving writes yours.",
       "theirRules": "The rules saved by someone else: {{names}}. Saving writes yours.",
