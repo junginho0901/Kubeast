@@ -111,6 +111,7 @@ import { panelNavSource } from './panels/valueNav'
 import { screenInterval } from './interval'
 import { useNavSources } from './panels/useNavSources'
 import TimeRangePicker from './TimeRangePicker'
+import { useRangeLabel } from './useRangeLabel'
 import RefreshControls from './RefreshControls'
 import NotesBar from './NotesBar'
 import AlertLaneStrip from './AlertLaneStrip'
@@ -332,6 +333,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const myZone = useTimeZone()
   const timezone = zoneOrder({ asked: params.get('tz'), dashboard: spec.timezone, mine: myZone, valid: validZone })
   useShownZone(timezone, embedded)
+  const rangeLabel = useRangeLabel(timezone)
   // the alarm-only view (?alarms=1): panels not past their first threshold step are drawn dim; nothing is read for it
   const alarmOnly = params.get('alarms') === '1'
   const toggleAlarms = () => setParams((before) => {
@@ -1282,6 +1284,10 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     return (
       <NoticeContext.Provider value={notices}>
         <div className="flex flex-col gap-3" data-testid="dashboard-embedded">
+          <p className="text-xs text-fg-neutral-muted" data-testid="dashboard-embedded-range">
+            {t('dashboards.ai.draft.range', { range: rangeLabel(range) })}
+            {hasSeries && sameCluster && (annotationConfig?.rollouts || (annotationConfig && annotationConfig.events !== 'none')) ? ` · ${t('dashboards.ai.draft.marksLater')}` : ''}
+          </p>
           {!resolved && <p className="text-sm text-fg-critical">{t('dashboards.view.rangeInvalid', { from: range.from, to: range.to })}</p>}
           <VariablesBar variables={resolvedVars} onChange={chooseVariable} suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} maxClusters={maxClusters} />
           {resolved && (vars.isFetching || !vars.data) && <p className="text-xs text-fg-neutral-muted">{t('dashboards.variables.loading')}</p>}

@@ -135,6 +135,12 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
         </div>
       )}
 
+      {shown && draft.card && (
+        <div>
+          <ActionButton size="small" onClick={() => void draft.use(onUse)} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
+        </div>
+      )}
+
       {draft.card && (
         <div data-testid="ai-draft-picture">
           <Suspense fallback={<LoadingSection size={24} label={t('dashboards.view.loading')} />}>
@@ -171,7 +177,6 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse }: DraftB
           )}
           {draft.card && (
             <div className="flex flex-wrap items-center gap-2">
-              <ActionButton size="small" onClick={() => void draft.use(onUse)} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
               <LinkActionButton size="xsmall" href={previewPath(draft.card.id)} target="_blank" rel="noopener noreferrer" title={t('dashboards.ai.draft.previewTitle')} data-testid="ai-draft-preview">{t('dashboards.ai.draft.preview')}</LinkActionButton>
               <ActionButton size="xsmall" onClick={() => void draft.discard()} data-testid="ai-draft-discard">{t('dashboards.ai.draft.discard')}</ActionButton>
             </div>

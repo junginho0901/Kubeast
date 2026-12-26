@@ -100,6 +100,22 @@ describe('the picture of an AI draft', () => {
     expect(picture).toEqual(times(mounted))
   })
 
+  it('says the range it draws, and that rollout and event annotations show after save only when the draft asks for them', async () => {
+    net.answer = () => ({ available: true, results: [] })
+    const chart = { a: stat('CPU', 'up', 0, { kind: 'timeseries' }) }
+    const line = async (more: Record<string, unknown>) => {
+      await mounted?.unmount()
+      mounted = await mount(tree(appQueryClient(), createElement(DraftPreviewPane, { envelope: draft(board(chart, more)) })))
+      await mounted.settle()
+      return mounted.text()
+    }
+    const plain = await line({})
+    expect(plain).toContain('This picture: Last 1h')
+    expect(plain).not.toContain('once the dashboard is saved')
+    expect(await line({ ext: { 'kubeast.annotations': { rollouts: true } } })).toContain('Rollout and event annotations show once the dashboard is saved.')
+    expect(await line({ ext: { 'kubeast.annotations': { events: 'warning' } } })).toContain('once the dashboard is saved')
+  })
+
   it('has no way to Explore in the menu of its panels: it would leave the screen and lose the draft', async () => {
     net.answer = () => ({ available: true, results: [{ metric: {}, value: 7 }] })
     mounted = await mount(tree(appQueryClient(), createElement(DraftPreviewPane, { envelope: draft(board({ a: stat('CPU', 'up') })) })))
