@@ -39,12 +39,27 @@ type ruleTargetFake struct {
 	dry             int
 	states          *k8s.PromRuleList
 	objects         []unstructured.Unstructured
+	existing        *unstructured.Unstructured
+	saveErr         error
+	saved, deleted  []*unstructured.Unstructured
+	calls           int // every call of the cluster
+	truncated       bool
+	slowList        bool // the list answers only when its time is over
 }
 
-func (f *ruleTargetFake) RuleObjects(context.Context) ([]unstructured.Unstructured, bool, error) {
-	return f.objects, false, f.listErr
+func (f *ruleTargetFake) RuleObjects(ctx context.Context) ([]unstructured.Unstructured, bool, error) {
+	f.calls++
+	if f.slowList {
+		<-ctx.Done()
+		return nil, false, ctx.Err()
+	}
+	return f.objects, f.truncated, f.listErr
 }
 func (f *ruleTargetFake) RuleObject(context.Context, string, string) (*unstructured.Unstructured, error) {
+	f.calls++
+	if f.existing != nil {
+		return f.existing.DeepCopy(), nil
+	}
 	return nil, apierrors.NewNotFound(schema.GroupResource{}, "r")
 }
 func (f *ruleTargetFake) Prometheuses(context.Context) ([]unstructured.Unstructured, error) {
@@ -56,6 +71,27 @@ func (f *ruleTargetFake) NamespaceLabels(context.Context, string) (map[string]st
 func (f *ruleTargetFake) DryRun(context.Context, *unstructured.Unstructured) error {
 	f.dry++
 	return f.dryErr
+}
+func (f *ruleTargetFake) Save(ctx context.Context, obj *unstructured.Unstructured) (*unstructured.Unstructured, error) {
+	f.calls++
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if f.saveErr != nil {
+		return nil, f.saveErr
+	}
+	f.saved = append(f.saved, obj)
+	out := obj.DeepCopy()
+	out.SetResourceVersion("8")
+	return out, nil
+}
+func (f *ruleTargetFake) Delete(_ context.Context, obj *unstructured.Unstructured) error {
+	f.calls++
+	if f.saveErr != nil {
+		return f.saveErr
+	}
+	f.deleted = append(f.deleted, obj)
+	return nil
 }
 func (f *ruleTargetFake) MayWrite(context.Context, string, string, string) (bool, error) {
 	return false, nil

@@ -108,8 +108,7 @@ func Normalize(in Input, trackingLabel string) (Input, []Problem) {
 			switch {
 			case len(validation.IsQualifiedName(k)) > 0 || len(validation.IsValidLabelValue(v)) > 0:
 				bad("labels", "invalid", "not a label key and value")
-			case strings.HasPrefix(k, "app.kubernetes.io/") || strings.Contains(k, "kubeast.io/") ||
-				strings.Contains(k, "argoproj.io") || (trackingLabel != "" && k == trackingLabel):
+			case reservedLabel(k, trackingLabel):
 				bad("labels", "reserved", "%q may not be set here", k)
 			}
 		}
@@ -180,6 +179,12 @@ func Normalize(in Input, trackingLabel string) (Input, []Problem) {
 	}
 	in.Rules = rules
 	return in, problems
+}
+
+// reservedLabel says a key an input may not set on the object: its marks would hand the object to someone else.
+func reservedLabel(k, trackingLabel string) bool {
+	return strings.HasPrefix(k, "app.kubernetes.io/") || strings.Contains(k, "kubeast.io/") || strings.Contains(k, "argoproj.io") ||
+		strings.Contains(k, "toolkit.fluxcd.io") || (trackingLabel != "" && k == trackingLabel)
 }
 
 func source(s string) string {

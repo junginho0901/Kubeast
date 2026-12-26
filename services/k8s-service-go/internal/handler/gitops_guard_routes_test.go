@@ -44,20 +44,21 @@ var argoKinds = map[string]map[string]argoKind{
 	"apps/v1": {
 		"deployments": {"Deployment", true, ""}, "statefulsets": {"StatefulSet", true, ""}, "daemonsets": {"DaemonSet", true, ""}, "replicasets": {"ReplicaSet", true, ""},
 	},
-	"batch/v1":                {"jobs": {"Job", true, ""}, "cronjobs": {"CronJob", true, ""}},
-	"autoscaling/v2":          {"horizontalpodautoscalers": {"HorizontalPodAutoscaler", true, "hpa"}},
-	"autoscaling.k8s.io/v1":   {"verticalpodautoscalers": {"VerticalPodAutoscaler", true, "vpa"}},
-	"policy/v1":               {"poddisruptionbudgets": {"PodDisruptionBudget", true, "pdb"}},
-	"discovery.k8s.io/v1":     {"endpointslices": {"EndpointSlice", true, ""}},
-	"coordination.k8s.io/v1":  {"leases": {"Lease", true, ""}},
-	"scheduling.k8s.io/v1":    {"priorityclasses": {"PriorityClass", false, ""}},
-	"node.k8s.io/v1":          {"runtimeclasses": {"RuntimeClass", false, ""}},
-	"apiextensions.k8s.io/v1": {"customresourcedefinitions": {"CustomResourceDefinition", false, "crd"}},
-	"networking.k8s.io/v1":    {"ingresses": {"Ingress", true, ""}, "networkpolicies": {"NetworkPolicy", true, ""}, "ingressclasses": {"IngressClass", false, ""}},
-	"storage.k8s.io/v1":       {"storageclasses": {"StorageClass", false, ""}, "volumeattachments": {"VolumeAttachment", false, ""}},
-	"resource.k8s.io/v1":      {"deviceclasses": {"DeviceClass", false, ""}, "resourceslices": {"ResourceSlice", false, ""}, "resourceclaims": {"ResourceClaim", true, ""}, "resourceclaimtemplates": {"ResourceClaimTemplate", true, ""}},
-	"example.com/v1":          {"widgets": {"Widget", true, ""}},
-	"metrics.k8s.io/v1beta1":  {"podmetricses": {"PodMetrics", true, ""}},
+	"batch/v1":                 {"jobs": {"Job", true, ""}, "cronjobs": {"CronJob", true, ""}},
+	"autoscaling/v2":           {"horizontalpodautoscalers": {"HorizontalPodAutoscaler", true, "hpa"}},
+	"autoscaling.k8s.io/v1":    {"verticalpodautoscalers": {"VerticalPodAutoscaler", true, "vpa"}},
+	"policy/v1":                {"poddisruptionbudgets": {"PodDisruptionBudget", true, "pdb"}},
+	"discovery.k8s.io/v1":      {"endpointslices": {"EndpointSlice", true, ""}},
+	"coordination.k8s.io/v1":   {"leases": {"Lease", true, ""}},
+	"scheduling.k8s.io/v1":     {"priorityclasses": {"PriorityClass", false, ""}},
+	"node.k8s.io/v1":           {"runtimeclasses": {"RuntimeClass", false, ""}},
+	"apiextensions.k8s.io/v1":  {"customresourcedefinitions": {"CustomResourceDefinition", false, "crd"}},
+	"networking.k8s.io/v1":     {"ingresses": {"Ingress", true, ""}, "networkpolicies": {"NetworkPolicy", true, ""}, "ingressclasses": {"IngressClass", false, ""}},
+	"storage.k8s.io/v1":        {"storageclasses": {"StorageClass", false, ""}, "volumeattachments": {"VolumeAttachment", false, ""}},
+	"resource.k8s.io/v1":       {"deviceclasses": {"DeviceClass", false, ""}, "resourceslices": {"ResourceSlice", false, ""}, "resourceclaims": {"ResourceClaim", true, ""}, "resourceclaimtemplates": {"ResourceClaimTemplate", true, ""}},
+	"example.com/v1":           {"widgets": {"Widget", true, ""}},
+	"monitoring.coreos.com/v1": {"prometheusrules": {"PrometheusRule", true, ""}},
+	"metrics.k8s.io/v1beta1":   {"podmetricses": {"PodMetrics", true, ""}},
 	"admissionregistration.k8s.io/v1": {
 		"mutatingwebhookconfigurations": {"MutatingWebhookConfiguration", false, ""}, "validatingwebhookconfigurations": {"ValidatingWebhookConfiguration", false, ""},
 		"validatingadmissionpolicies": {"ValidatingAdmissionPolicy", false, ""},
@@ -277,6 +278,7 @@ func newArgoRigAsSet(t *testing.T, a *argoCluster, cfg gitops.Config, payload au
 			g.Use(h.GitopsGuard)
 		}
 		routes.Register(g, h, ws.NewMultiplexer(nil))
+		routes.RegisterAlertingCR(g, h)
 	})
 	rig.router = r
 	return rig
@@ -606,6 +608,8 @@ var routesNamingNoObject = map[string]bool{
 	"DELETE /api/v1/helm/releases/{namespace}/{name}":        true,
 	"PUT /api/v1/sharedwatch/off":                            true,
 	"POST /api/v1/resources/yaml/preview":                    true,
+	"POST /api/v1/alerting/rules/check":                      true,
+	"POST /api/v1/alerting/rules/export":                     true,
 }
 
 // Every write route on the router, whichever a new one turns out to be. Asked by someone without the permission, the

@@ -176,6 +176,7 @@ func consoleActions() ActionDeclaration {
 		"alert.inbox.update",
 		"alert.incident.update",
 		"alert.rule.suspend",
+		"alert.rule.apply",
 		"alert.rule.create",
 		"alert.rule.update",
 		"alert.rule.delete",

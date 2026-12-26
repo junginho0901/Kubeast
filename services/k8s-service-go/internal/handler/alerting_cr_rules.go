@@ -12,8 +12,10 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/util/validation"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alerting"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -114,8 +116,41 @@ func (h *Handler) ListClusterAlertRules(w http.ResponseWriter, r *http.Request) 
 		"rules": rows, "shared": states.Shared, "truncated": truncated || cut, "warnings": warnings})
 }
 
-// ruleInput reads and checks the body of check and export, and renders it; it has answered when ok is false.
-func (h *Handler) ruleInput(w http.ResponseWriter, r *http.Request, id cluster.ID) (alerting.Input, []byte, bool) {
+// GetClusterAlertRule handles GET /api/v1/alerting/rules/{namespace}/{name}: one object as the input that would write it
+// again, for the window that edits it.
+func (h *Handler) GetClusterAlertRule(w http.ResponseWriter, r *http.Request) {
+	id, settings, ok := h.alertingGate(w, r, permAlertEngineRead)
+	if !ok {
+		return
+	}
+	namespace, name := chi.URLParam(r, "namespace"), chi.URLParam(r, "name")
+	if len(validation.IsDNS1123Label(namespace)) > 0 || len(validation.IsDNS1123Subdomain(name)) > 0 {
+		response.Error(w, http.StatusBadRequest, "not a namespace and an object name")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), alertingTimeout)
+	defer cancel()
+	obj, err := h.ruleTarget().RuleObject(ctx, namespace, name)
+	switch {
+	case apierrors.IsNotFound(err):
+		response.Error(w, http.StatusNotFound, "no such PrometheusRule")
+		return
+	case apierrors.IsForbidden(err):
+		response.Error(w, http.StatusForbidden, "forbidden: you may not read this PrometheusRule")
+		return
+	case err != nil:
+		response.Error(w, http.StatusBadGateway, "the cluster did not answer the PrometheusRule")
+		return
+	}
+	origin, tracked := alerting.Origin(obj, h.cfg.Gitops)
+	editable, _ := alerting.Editable(obj, tracked, settings.WriteTarget, string(id))
+	input, unsupported := alerting.Read(obj, h.cfg.Gitops.InstanceLabel)
+	response.JSON(w, http.StatusOK, map[string]any{"input": input, "origin": origin, "editable": editable, "unsupported": unsupported})
+}
+
+// ruleInput reads and checks the body of a rule, and renders it; it has answered when ok is false. A write hands refused,
+// which takes the names of the fields that were refused, and the namespace and name of its path, which the body repeats.
+func (h *Handler) ruleInput(w http.ResponseWriter, r *http.Request, id cluster.ID, refused func(fields ...string), path ...string) (alerting.Input, []byte, bool) {
 	var req alerting.Input
 	if err := jsonbody.Decode(http.MaxBytesReader(w, r.Body, alertingBodyMost), &req); err != nil {
 		var tooLarge *http.MaxBytesError
@@ -124,10 +159,28 @@ func (h *Handler) ruleInput(w http.ResponseWriter, r *http.Request, id cluster.I
 		} else {
 			response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		}
+		if refused != nil {
+			refused("body")
+		}
 		return req, nil, false
 	}
 	in, problems := alerting.Normalize(req, h.cfg.Gitops.InstanceLabel)
+	if len(path) == 2 {
+		for i, got := range []string{in.Namespace, in.Name} {
+			if got != path[i] {
+				field := []string{"namespace", "name"}[i]
+				problems = append(problems, alerting.Problem{Field: field, Code: "path_mismatch", Detail: "not the one of the address"})
+			}
+		}
+	}
 	if len(problems) > 0 {
+		if refused != nil {
+			var fields []string
+			for _, p := range problems {
+				fields = append(fields, p.Field)
+			}
+			refused(fields...)
+		}
 		response.JSON(w, http.StatusBadRequest, map[string]any{"ok": false, "problems": problems,
 			"detail": problems[0].Field + ": " + problems[0].Detail})
 		return in, nil, false
@@ -147,7 +200,7 @@ func (h *Handler) ExportClusterAlertRule(w http.ResponseWriter, r *http.Request)
 	if !ok {
 		return
 	}
-	_, raw, ok := h.ruleInput(w, r, id)
+	_, raw, ok := h.ruleInput(w, r, id, nil)
 	if !ok {
 		return
 	}
@@ -162,7 +215,7 @@ func (h *Handler) CheckClusterAlertRule(w http.ResponseWriter, r *http.Request) 
 	if !ok {
 		return
 	}
-	in, raw, ok := h.ruleInput(w, r, id)
+	in, raw, ok := h.ruleInput(w, r, id, nil)
 	if !ok {
 		return
 	}
@@ -207,6 +260,8 @@ func (h *Handler) CheckClusterAlertRule(w http.ResponseWriter, r *http.Request) 
 		}
 		if existing.GetLabels()[alerting.ManagedByLabel] != alerting.ManagedByKubeast {
 			warn("not_managed", "")
+		} else if _, unsupported := alerting.Read(existing, ""); unsupported != "" {
+			warn("unsupported_fields", unsupported)
 		}
 	case !apierrors.IsNotFound(err):
 		warn("object_unchecked", "")
@@ -239,7 +294,7 @@ func (h *Handler) CheckClusterAlertRule(w http.ResponseWriter, r *http.Request) 
 	case settings.WriteTarget == cluster.WriteTargetDirect:
 		obj.SetResourceVersion(in.ResourceVersion)
 		if err := target.DryRun(ctx, obj); err != nil {
-			status, detail := dryRunRefusal(err, listed)
+			status, detail := clusterRefusal(err, listed, "dry run")
 			response.Error(w, status, detail)
 			return
 		}
@@ -254,10 +309,10 @@ func (h *Handler) CheckClusterAlertRule(w http.ResponseWriter, r *http.Request) 
 	response.JSON(w, http.StatusOK, map[string]any{"ok": true, "yaml": string(raw), "problems": []alerting.Problem{}, "warnings": warnings})
 }
 
-// dryRunRefusal answers what the cluster refused. Its own words may name other objects, so they are passed on only to
+// clusterRefusal answers what the cluster refused. Its own words may name other objects, so they are passed on only to
 // someone who listed the rule objects of the whole cluster.
-func dryRunRefusal(err error, listed bool) (int, string) {
-	status, detail := http.StatusBadGateway, "the cluster did not take the dry run"
+func clusterRefusal(err error, listed bool, what string) (int, string) {
+	status, detail := http.StatusBadGateway, "the cluster did not take the "+what
 	switch {
 	case apierrors.IsForbidden(err):
 		status, detail = http.StatusForbidden, "forbidden: the cluster refuses this write"

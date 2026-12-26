@@ -35,6 +35,7 @@ type Row struct {
 	Source          string `json:"source"`
 	Managed         string `json:"managed,omitempty"`
 	Editable        bool   `json:"editable"`
+	Unsupported     string `json:"unsupported,omitempty"` // a field of the object that is not edited here
 	ResourceVersion string `json:"resourceVersion"`
 	Group           string `json:"group"`
 	Alert           string `json:"alert"`
@@ -47,11 +48,11 @@ type Row struct {
 	LastError       string `json:"lastError"`
 }
 
-// Origin says where obj comes from and whether Argo CD tracks it.
+// Origin says where obj comes from and whether Argo CD or Flux applies it.
 func Origin(obj *unstructured.Unstructured, track gitops.Config) (source string, tracked bool) {
 	labels, notes := obj.GetLabels(), obj.GetAnnotations()
 	tracked = track.Detect(gitops.Object{Group: "monitoring.coreos.com", Kind: ruleKind, Namespace: obj.GetNamespace(),
-		Name: obj.GetName(), Labels: labels, Annotations: notes}).Managed
+		Name: obj.GetName(), Labels: labels, Annotations: notes}).Managed || Flux(obj)
 	switch {
 	case notes["meta.helm.sh/release-name"] != "" || labels[ManagedByLabel] == "Helm":
 		return SourceChart, tracked
@@ -63,17 +64,22 @@ func Origin(obj *unstructured.Unstructured, track gitops.Config) (source string,
 	return SourceOther, tracked
 }
 
-func editable(obj *unstructured.Unstructured, tracked bool, target, clusterID string) bool {
+// Editable says whether obj may be written with the cluster's target, and names the field of a Kubeast object that keeps
+// it from being written.
+func Editable(obj *unstructured.Unstructured, tracked bool, target, clusterID string) (ok bool, unsupported string) {
 	if obj.GetLabels()[ManagedByLabel] != ManagedByKubeast {
-		return false
+		return false, ""
+	}
+	if _, unsupported = Read(obj, ""); unsupported != "" {
+		return false, unsupported
 	}
 	switch target {
 	case cluster.WriteTargetDirect:
-		return !tracked
+		return !tracked, ""
 	case cluster.WriteTargetPR:
-		return obj.GetAnnotations()[ClusterAnnotation] == clusterID
+		return obj.GetAnnotations()[ClusterAnnotation] == clusterID, ""
 	}
-	return false
+	return false, ""
 }
 
 // sameExpr is an expression as the parser prints it, which is how a store's rules list gives it back.
@@ -115,7 +121,7 @@ func List(objects []unstructured.Unstructured, states []k8s.PromRule, read, shar
 		if src == SourceGitops && obj.GetLabels()[ManagedByLabel] == ManagedByKubeast {
 			managed = ManagedByKubeast
 		}
-		canEdit := editable(obj, tracked, target, clusterID)
+		canEdit, unsupported := Editable(obj, tracked, target, clusterID)
 		groups, _, _ := unstructured.NestedSlice(obj.Object, "spec", "groups")
 		for _, g := range groups {
 			gm, ok := g.(map[string]any)
@@ -139,7 +145,7 @@ func List(objects []unstructured.Unstructured, states []k8s.PromRule, read, shar
 				expr, _ := rm["expr"].(string)
 				wait, _ := rm["for"].(string)
 				severity, _, _ := unstructured.NestedString(rm, "labels", "severity")
-				row := Row{Namespace: obj.GetNamespace(), Name: obj.GetName(), Source: src, Managed: managed, Editable: canEdit,
+				row := Row{Namespace: obj.GetNamespace(), Name: obj.GetName(), Source: src, Managed: managed, Editable: canEdit, Unsupported: unsupported,
 					ResourceVersion: obj.GetResourceVersion(), Group: cut(groupName), Alert: cut(alert), Expr: cut(expr),
 					For: cut(wait), Severity: cut(severity), Loaded: "unknown"}
 				if d, err := model.ParseDuration(wait); err == nil {

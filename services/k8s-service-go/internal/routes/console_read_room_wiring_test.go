@@ -26,7 +26,9 @@ func TestTheConsoleStoreRoutesAreBehindTheReadRoom(t *testing.T) {
 		store := method == http.MethodGet &&
 			(strings.Contains(route, "/logsearch") || strings.Contains(route, "/traces/") || strings.Contains(route, "/profiles/") || strings.Contains(route, "/prometheus/")) &&
 			// health and size answers of a few numbers
-			!strings.HasSuffix(route, "/status") && !strings.HasSuffix(route, "/estimate")
+			!strings.HasSuffix(route, "/status") && !strings.HasSuffix(route, "/estimate") ||
+			// a save reads the store's rules answer back
+			method == http.MethodPut && route == "/api/v1/alerting/rules/{namespace}/{name}"
 		behind := slices.ContainsFunc(mws, func(mw func(http.Handler) http.Handler) bool { return reflect.ValueOf(mw).Pointer() == room })
 		if store != behind {
 			t.Errorf("%s %s: behind the read room %v, want %v", method, route, behind, store)

@@ -324,6 +324,7 @@
   "/api/v1/recordings/{id}": {"tool": "session_recordings", "args": {"recording_id": "y"}},
   "/api/v1/recordings/{id}/cast": {"excluded": "The recorded terminal output itself, which a person opens on the Session recordings screen, each view its own audited admin.session.read. session_recordings reads that a recording exists and its details, never this."},
   "/api/v1/alerting/rules": {"excluded": "No tool yet: the PrometheusRule objects of the cluster with alerting.mode b, read on the screen; a tool comes with that screen."},
+  "/api/v1/alerting/rules/{namespace}/{name}": {"excluded": "No tool yet: one PrometheusRule object as the window that edits it reads it (alerting.mode b); a tool comes with that screen."},
   "/api/v1/alertengine/rules": {"excluded": "No tool yet: the rules of Kubeast's own alert engine (alerting.mode c), which a person reads on the screen; a tool comes with that screen."},
   "/api/v1/alertengine/rules/{id}": {"excluded": "No tool yet: one rule of Kubeast's own alert engine (alerting.mode c), read on the screen; a tool comes with that screen."},
   "/api/v1/alertengine/instances": {"excluded": "No tool yet: the pending and firing series of the engine's rules (alerting.mode c), read on the screen; a tool comes with it."},

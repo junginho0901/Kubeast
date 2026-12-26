@@ -21,6 +21,9 @@ func TestAlertingRulesAreRegisteredInModeBOnly(t *testing.T) {
 		{http.MethodGet, "/api/v1/alerting/rules"},
 		{http.MethodPost, "/api/v1/alerting/rules/check"},
 		{http.MethodPost, "/api/v1/alerting/rules/export"},
+		{http.MethodGet, "/api/v1/alerting/rules/shop/r"},
+		{http.MethodPut, "/api/v1/alerting/rules/shop/r"},
+		{http.MethodDelete, "/api/v1/alerting/rules/shop/r"},
 	} {
 		w := httptest.NewRecorder()
 		r.ServeHTTP(w, httptest.NewRequest(c.method, c.path, nil))

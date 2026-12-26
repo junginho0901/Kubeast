@@ -47,6 +47,10 @@ type alertingTarget interface {
 	NamespaceLabels(ctx context.Context, name string) (map[string]string, error)
 	// DryRun creates obj, or updates it when it names a resourceVersion, without saving.
 	DryRun(ctx context.Context, obj *unstructured.Unstructured) error
+	// Save is DryRun that keeps what it sends, and answers the stored object.
+	Save(ctx context.Context, obj *unstructured.Unstructured) (*unstructured.Unstructured, error)
+	// Delete removes obj only as it was read: same uid and resourceVersion.
+	Delete(ctx context.Context, obj *unstructured.Unstructured) error
 	MayWrite(ctx context.Context, namespace, name, verb string) (bool, error)
 	// States is the alerting rules of the cluster's metrics store.
 	States(ctx context.Context) (k8s.PromRuleList, error)
@@ -145,6 +149,28 @@ func (t serviceAlertingTarget) DryRun(ctx context.Context, obj *unstructured.Uns
 	return err
 }
 
+func (t serviceAlertingTarget) Save(ctx context.Context, obj *unstructured.Unstructured) (*unstructured.Unstructured, error) {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rules := client.Resource(prometheusRulesResource).Namespace(obj.GetNamespace())
+	if obj.GetResourceVersion() == "" {
+		return rules.Create(ctx, obj, metav1.CreateOptions{})
+	}
+	return rules.Update(ctx, obj, metav1.UpdateOptions{})
+}
+
+func (t serviceAlertingTarget) Delete(ctx context.Context, obj *unstructured.Unstructured) error {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return err
+	}
+	uid, version := obj.GetUID(), obj.GetResourceVersion()
+	return client.Resource(prometheusRulesResource).Namespace(obj.GetNamespace()).Delete(ctx, obj.GetName(),
+		metav1.DeleteOptions{Preconditions: &metav1.Preconditions{UID: &uid, ResourceVersion: &version}})
+}
+
 func (t serviceAlertingTarget) MayWrite(ctx context.Context, namespace, name, verb string) (bool, error) {
 	reviews, err := t.svc.ReviewsFor(ctx)
 	if err != nil {
@@ -167,11 +193,20 @@ func (t serviceAlertingTarget) States(ctx context.Context) (k8s.PromRuleList, er
 	return t.svc.PrometheusRules(ctx, "alert", "")
 }
 
+// requireWholeCluster refuses a grant limited to namespaces: a rule reads every namespace of its cluster.
+func (h *Handler) requireWholeCluster(r *http.Request, perm string) error {
+	payload, _ := auth.FromContext(r.Context())
+	id, _ := cluster.FromContext(r.Context())
+	if len(payload.Namespaces[string(id)]) > 0 {
+		return h.denied(r, perm, errors.New("forbidden: alert rules need a grant of the whole cluster"))
+	}
+	return nil
+}
+
 // alertingGate asks for perm and for a grant of the whole cluster: a rule reads every namespace of it. It answers the
 // cluster's id and settings, or has answered the refusal.
 func (h *Handler) alertingGate(w http.ResponseWriter, r *http.Request, perm string) (cluster.ID, cluster.Alerting, bool) {
-	payload, ok := auth.FromContext(r.Context())
-	if !ok {
+	if _, ok := auth.FromContext(r.Context()); !ok {
 		response.Error(w, http.StatusUnauthorized, "unauthorized")
 		return "", cluster.Alerting{}, false
 	}
@@ -180,8 +215,7 @@ func (h *Handler) alertingGate(w http.ResponseWriter, r *http.Request, perm stri
 		return "", cluster.Alerting{}, false
 	}
 	id, _ := cluster.FromContext(r.Context())
-	if len(payload.Namespaces[string(id)]) > 0 {
-		err := h.denied(r, perm, errors.New("forbidden: alert rules need a grant of the whole cluster"))
+	if err := h.requireWholeCluster(r, perm); err != nil {
 		h.handleError(w, err)
 		return "", cluster.Alerting{}, false
 	}
