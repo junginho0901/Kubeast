@@ -209,6 +209,12 @@ class _PodMatches(list):
     total = 0
 
 
+class _ServiceMatches(list):
+    """The services a search found; `unsearched` says how far it looked when it stopped before the last namespace."""
+
+    unsearched = ""
+
+
 async def _find_pods(service, query_raw: str, namespace: Optional[str] = None, limit: int = 20) -> List[Dict]:
     """Pods whose name, or one label's key and value, holds every word of the query — running and ready first,
     then fewer restarts. k8s-service searches its pod rows with the same rule (/pods/page match=tokens), so a
@@ -226,6 +232,7 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
     query = query_raw.strip()
     if not query:
         return []
+    unsearched = ""
 
     if namespace and namespace.strip():
         services = await service.k8s_service.get_services(namespace.strip())
@@ -233,7 +240,7 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
     else:
         namespaces = await service.k8s_service.get_namespaces()
         svc_dicts = []
-        for ns in namespaces:
+        for read, ns in enumerate(namespaces, 1):
             ns_name = ns.get("name") if isinstance(ns, dict) else getattr(ns, "name", None)
             if not ns_name:
                 continue
@@ -248,6 +255,9 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
                         svc_dicts.append(dict(s))  # type: ignore[arg-type]
             if len(svc_dicts) >= limit * 5:
                 # safety guard to avoid very large collections in huge clusters
+                if read < len(namespaces):
+                    unsearched = (f"Only {read} of {len(namespaces)} namespaces ({len(svc_dicts)} services) were searched; "
+                                  "give the namespace to search the rest.")
                 break
 
     def _matches(s: Dict) -> bool:
@@ -257,13 +267,19 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
 
     matches = [s for s in svc_dicts if isinstance(s, dict) and _matches(s)]
     matches.sort(key=lambda s: (str(s.get("namespace", "")), str(s.get("name", ""))))
-    return matches[:limit]
+    found = _ServiceMatches(matches[:limit])
+    found.unsearched = unsearched
+    return found
 
 async def _resolve_single(service, kind: str, query: str, matches: List[Dict]) -> Dict:
-    # a page of matches may hold fewer than matched (_PodMatches.total)
-    if len(matches) == 1 and getattr(matches, "total", 1) <= 1:
+    # a page of matches may hold fewer than matched (_PodMatches.total), and a search cut short (unsearched) may have
+    # left another one in a namespace it did not read
+    unsearched = getattr(matches, "unsearched", "")
+    if len(matches) == 1 and getattr(matches, "total", 1) <= 1 and not unsearched:
         return matches[0]
     if not matches:
+        if unsearched:
+            raise Exception(f"No {kind} matched query '{query}' so far. {unsearched}")
         raise Exception(f"No {kind} matched query '{query}'. Try a more specific name.")
 
     preview = []
@@ -279,7 +295,9 @@ async def _resolve_single(service, kind: str, query: str, matches: List[Dict]) -
 
     total = max(getattr(matches, "total", 0), len(matches))
     shown = f" ({total} in all, the first {len(preview)} here)" if total > len(preview) else ""
+    found = f"One match so far for query '{query}'" if unsearched and total == 1 else f"Multiple {kind} matched query '{query}'{shown}"
     raise Exception(
-        f"Multiple {kind} matched query '{query}'{shown}. Please specify namespace or choose one: "
+        f"{found}. Please specify namespace or choose one: "
         + "; ".join(preview)
+        + (f". {unsearched}" if unsearched else "")
     )

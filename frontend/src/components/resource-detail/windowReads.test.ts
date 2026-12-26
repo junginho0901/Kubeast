@@ -151,6 +151,8 @@ describe('other windows', () => {
     }
     expect(await draw1({ usage_error: 'persistentvolumes is forbidden' })).toContain('Could not count the volumes and claims of this StorageClass: persistentvolumes is forbidden')
     expect(ai.layers.filter((l) => l.source === 'StorageClassInfo').pop().data.usage_error).toBe('persistentvolumes is forbidden')
+    expect(await draw1({ usage_error: 'persistentvolumes is forbidden' })).toContain('Bound PVs / Total PVs —')
+    expect(await draw1({ usage: { pv_count: 0, pv_bound_count: 0, pvc_count: 0, pvc_bound_count: 0 } })).toContain('Bound PVs / Total PVs -')
     // an answer without the field (an older server) stays as it was
     expect(await draw1({})).not.toContain('Could not count')
   })

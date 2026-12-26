@@ -39,12 +39,12 @@ FLAG_TEXT = {
 
 SOURCE_TEXT = {
     "en": {
-        "prometheus": "Prometheus over the last {window}h (CPU = 95th percentile of the 5m rate, memory = peak working set)",
+        "prometheus": "Prometheus over the last {window}h (CPU = 95th percentile of the 5m rate, memory = peak working set) of the Pods running now only, so less than that after a recent rollout",
         "metrics-server": "metrics-server, one instant sample (no history: treat usage as a snapshot)",
         "none": "no usage data (neither Prometheus nor metrics-server answered)",
     },
     "ko": {
-        "prometheus": "Prometheus 최근 {window}시간 (CPU = 5분 rate의 95퍼센타일, 메모리 = 최대 working set)",
+        "prometheus": "Prometheus 최근 {window}시간 (CPU = 5분 rate의 95퍼센타일, 메모리 = 최대 working set), 지금 도는 Pod의 기록만 사용하므로 최근에 배포했으면 이보다 짧음",
         "metrics-server": "metrics-server 순간값 1회 (이력 없음: 사용량은 한 시점 값)",
         "none": "사용량 데이터 없음 (Prometheus·metrics-server 모두 응답 없음)",
     },

@@ -12,6 +12,7 @@ const seen = vi.hoisted(() => ({
   statusReads: 0,
   current: 'kind-a',
   withLogs: false,
+  featuresDown: false,
   sent: [] as unknown[],
   items: null as null | { nav?: Array<{ id: string }> },
 }))
@@ -55,9 +56,10 @@ vi.mock('./api', () => ({
   QUERY_BASE: '/obs',
 }))
 vi.mock('@/services/api', () => ({
+  isForbiddenError: () => false,
   api: {
     me: async () => ({ email: 'a@b.c' }),
-    getClusterFeatures: async (other?: string) => { seen.featureReads++; seen.featureFor.push(other ?? 'console'); return features },
+    getClusterFeatures: async (other?: string) => { seen.featureReads++; seen.featureFor.push(other ?? 'console'); if (seen.featuresDown) throw new Error('503'); return features },
     getPrometheusStatus: async () => { seen.statusReads++; return { available: true } },
   },
 }))
@@ -97,6 +99,7 @@ afterEach(async () => {
   seen.current = 'kind-a'
   seen.items = null
   seen.withLogs = false
+  seen.featuresDown = false
   seen.sent = []
   vi.restoreAllMocks()
 })
@@ -177,6 +180,21 @@ describe('a dashboard that is only looked at reads no data source of its own', (
     expect(new URL(logs?.href ?? '', 'https://console.invalid').searchParams.get('expr')).toContain('k8s_pod_name="pod-aaa"')
     expect(seen.featureReads).toBe(0)
   })
+
+  it('keeps the label names it was told when a later read of the features fails', async () => {
+    seen.withLogs = true
+    const named = { ...features, logSearch: { ...features.logSearch, labels: { namespace: 'k8s_namespace_name', pod: 'k8s_pod_name', container: 'k8s_container_name' } } }
+    await view({ status: true, features: true }, `/dashboards/d-1?filter=${encodeURIComponent('namespace|=|apps')}`, named)
+    seen.featuresDown = true
+    lastClient?.setDefaultOptions({ queries: { retry: false } })
+    seen.sent = []
+    await act(async () => { await lastClient?.refetchQueries({ queryKey: ['cluster-features', 'kind-a'] }) })
+    await mounted!.settle()
+    expect(lastClient?.getQueryState(['cluster-features', 'kind-a'])?.status).toBe('error')
+    const logReads = seen.sent.map((r) => JSON.stringify(r)).filter((r) => r.includes('app=\\"a\\"'))
+    expect(logReads.length).toBeGreaterThan(0)
+    expect(logReads.at(-1)).toContain(JSON.stringify('{app="a",k8s_namespace_name="apps"}'))
+  }, 30_000)
 
   // every reader of the features on the page holds a function to read them with, whichever rendered last
   it('the whole page can read the features again', async () => {

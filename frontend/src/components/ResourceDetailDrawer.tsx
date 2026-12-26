@@ -290,7 +290,9 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   // 플로팅 AI 위젯용 오버레이 스냅샷 (Info/YAML 2탭만)
   const aiSnapshot = useMemo(() => {
     if (!target) return null
-    const link = buildResourceLink(kind, ns, name)
+    // a custom resource's drawer is named by its own Kind and group
+    const cr = kind === 'CustomResourceInstance' ? (target.rawJson as { kind?: string; group?: string; version?: string } | undefined) : undefined
+    const link = cr?.kind && cr.group && cr.version ? buildResourceLink(cr.kind, ns, name, `${cr.group}/${cr.version}`) : buildResourceLink(kind, ns, name)
     const base = {
       kind,
       name,

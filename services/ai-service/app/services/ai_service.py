@@ -20,7 +20,7 @@ from app.services.ai import streaming as streaming_module
 
 
 class TTLCache(dict):
-    """dict 호환 캐시 — 5분 TTL 자동 만료"""
+    """dict 호환 캐시 — 5분 TTL 자동 만료. 대화에서는 질문 하나 동안만, 조사에서는 그 실행 동안만 쓴다"""
     TTL = 300
 
     def __contains__(self, key):
@@ -38,21 +38,6 @@ class TTLCache(dict):
             self.pop(key, None)
             raise KeyError(key)
         return val
-
-    def drop_expired(self):
-        """Drop what would not be given any more. An entry is otherwise dropped only when its own key is asked for, so a
-        conversation, whose session_contexts row holds all of them, would keep every answer it ever read."""
-        now = time.time()
-
-        def given(entry):
-            try:
-                ts, _ = entry
-                return now - ts <= self.TTL
-            except (TypeError, ValueError):  # a restored row that is not as __setitem__ writes it
-                return False
-
-        for key in [k for k, entry in self.items() if not given(entry)]:
-            del self[key]
 
     def __setitem__(self, key, value):
         super().__setitem__(key, (time.time(), value))

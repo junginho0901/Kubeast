@@ -9,6 +9,7 @@ import { Callout } from '@/components/ui/Callout'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import DiffView from './DiffView'
+import { diffForChat } from './textForChat'
 
 export default function UpgradePreviewModal({
   namespace,
@@ -62,7 +63,7 @@ export default function UpgradePreviewModal({
   } : {
     source: 'HelmUpgradePreview',
     summary: `Helm release ${namespace}/${name} upgrade preview — from revision ${preview.fromRevision}, ${whatChanges}`,
-    data: { release: name, namespace, from_revision: preview.fromRevision, chart_version: preview.chartVersion, diff: diff.slice(0, 4096), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
+    data: { release: name, namespace, from_revision: preview.fromRevision, chart_version: preview.chartVersion, ...diffForChat(diff), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
   }, [namespace, name, preview, diff, whatChanges, error])
 
   return (

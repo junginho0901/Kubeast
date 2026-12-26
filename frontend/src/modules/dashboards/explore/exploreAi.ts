@@ -4,7 +4,7 @@
 
 import { MAX_QUERY_TRIES, PLACEHOLDER, requestBody, type AssistAnswer } from '../ai/assist'
 import type { QueryStore } from './completion'
-import { pickMetricNames, searchWord } from './metricChips'
+import { pickAttributeNames, pickMetricNames, searchWord } from './metricChips'
 import { METRIC_NAMES_MAX, type CompletionSource } from './source'
 
 /** The metric names a press sends: the question's one word read once (the store lists the names that hold it, so kube_* is not left past its cut of 200), the read of every name only when that gave none or the question holds no such word, then those and the names the cache holds ranked by the question's words, 200 at most. */
@@ -14,6 +14,18 @@ export async function metricNamesFor(source: CompletionSource, question: string)
   let found = word ? await read(word) : []
   if (found.length === 0) found = await read('')
   return pickMetricNames(question, [...new Set([...found, ...(source.cachedMetrics?.()?.names ?? [])])], METRIC_NAMES_MAX)
+}
+
+/** The most label or attribute names a press sends (the request body's own cut). */
+export const ATTRIBUTE_NAMES_MAX = 100
+
+/** The label or attribute names of a log or trace store, ranked by the question's words; `failed` says why they could not be read. */
+export async function attributeNamesFor(source: CompletionSource, question: string): Promise<{ names: string[]; failed: string }> {
+  try {
+    return { names: pickAttributeNames(question, (await source.attributeNames?.()) ?? [], ATTRIBUTE_NAMES_MAX), failed: '' }
+  } catch (err) {
+    return { names: [], failed: readReason(err) }
+  }
 }
 
 export type ExploreAiTask = 'fix_query' | 'write_query'
@@ -30,6 +42,8 @@ export interface ExploreAiInput {
   range: { from: string; to: string }
   // metric names the cluster has (names only, never values)
   names: string[]
+  // a log or trace store's label or attribute names
+  labels?: string[]
   // the proposals applied so far
   tries: number
   lang: string
@@ -39,7 +53,7 @@ export interface ExploreAiInput {
 export function exploreAiBody(i: ExploreAiInput) {
   return {
     ...requestBody({
-      task: i.task, text: i.text, answers: {}, metrics: i.names, labels: [], window: null, dashboardId: '', tries: i.tries, lang: i.lang,
+      task: i.task, text: i.text, answers: {}, metrics: i.names, labels: i.labels ?? [], window: null, dashboardId: '', tries: i.tries, lang: i.lang,
       time: i.range,
       panel: { kind: i.kind, title: '', unit: '', queries: [{ refId: 'A', store: i.store, expr: i.expr }], thresholds: [], suggested: [], error: i.error, empty: false },
     }),

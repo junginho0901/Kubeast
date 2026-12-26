@@ -48,3 +48,14 @@ describe('the question of a row', () => {
     expect(ask([{ id: 'organize', options: { excludeByName: { Time: true, pod: true, namespace: true, session_id: true } } }])).toEqual([])
   })
 })
+
+describe('the question of a row kube-state-metrics measured', () => {
+  it('names the object, not the exporter\'s Pod, Service and container', () => {
+    const labels = { job: 'kube-state-metrics', instance: '10.0.1.5:8080', namespace: 'shop', deployment: 'web', pod: 'kps-kube-state-metrics-6d8f9c7b5-x2x4k', service: 'kps-kube-state-metrics', container: 'kube-state-metrics' }
+    const panel = { kind: 'table', title: 'Deployments', queries: [], options: {} } as unknown as Panel
+    const { result } = transformResult({ ...answer, frames: [{ ...frame, labels }] }, undefined, 'table', [{ refId: 'A', ext: { format: 'table' } } as never])
+    const [said] = [...rowQuestionsOf(panel, result, 'Deployments', draft).values()]
+    expect(said).toContain('deployment=web')
+    expect(said).not.toMatch(/pod=|service=|container=/)
+  })
+})

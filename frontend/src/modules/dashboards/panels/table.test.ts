@@ -143,3 +143,20 @@ describe('a table a transformation gave (the restarts-by-pod shape)', () => {
     expect(tableOptionsOf(panel({ options: { pagination: true } })).pageSize).toBe(0)
   })
 })
+
+describe('the chips of a series kube-state-metrics measured', () => {
+  // a Deployment's series keeps the pod, service and container of kube-state-metrics' scrape (honorLabels)
+  const KSM_ROW = { job: 'kube-state-metrics', instance: '10.0.1.5:8080', namespace: 'shop', deployment: 'web', pod: 'kps-kube-state-metrics-6d8f9c7b5-x2x4k', service: 'kps-kube-state-metrics', container: 'kube-state-metrics' }
+
+  it('name the namespace, not the exporter\'s Pod and Service', () => {
+    expect(labelChips(KSM_ROW, true).map((c) => `${c.kind}/${c.name}`)).toEqual(['Namespace/shop'])
+  })
+
+  it('keep the Pod a series is about', () => {
+    expect(labelChips({ ...KSM_ROW, uid: '6f1c' }, true).map((c) => c.kind)).toEqual(['Pod', 'Service', 'Namespace'])
+  })
+  it('keep a Pod whose series only has the collector\'s container, uid dropped', () => {
+    const chips = labelChips({ job: 'kube-state-metrics', instance: '10.0.1.5:8080', namespace: 'shop', pod: 'cart-7d9f8b6c5-xk2lp', node: 'n1', container: 'kube-state-metrics' }, true)
+    expect(chips.map((c) => c.kind)).toContain('Pod')
+  })
+})
