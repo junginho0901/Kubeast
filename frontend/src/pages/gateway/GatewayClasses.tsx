@@ -24,6 +24,7 @@ import { applyGatewayClassWatchEvent } from './gatewayclasses/gatewayClassWatchN
 import { GatewayClassFilters } from './gatewayclasses/GatewayClassFilters'
 import { GatewayClassTable } from './gatewayclasses/GatewayClassTable'
 import { countsOf } from '@/utils/listCounts'
+import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
@@ -152,18 +153,20 @@ export default function GatewayClasses() {
   const aiSnapshot = useMemo(() => {
     if (!Array.isArray(gatewayClasses)) return null
     const total = gatewayClasses.length
+    const broken = brokenRows(gatewayClasses)
     return {
       source: 'base' as const,
-      summary: `GatewayClass: ${total}`,
+      summary: `${broken.said ? '⚠️ ' : ''}GatewayClass: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { search: searchQuery || undefined },
-        stats: { total },
+        stats: { total, broken: broken.counts },
         ...summarizeList(pagedGatewayClasses as unknown as Record<string, unknown>[], {
           total: sortedGatewayClasses.length,
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'controller_name', 'accepted', 'status'],
+          filterProblematic: (c) => statusBroken((c as unknown as GatewayClassInfo).status),
           linkBuilder: (c) => {
             const gc = c as unknown as GatewayClassInfo
             return buildResourceLink('GatewayClass', undefined, gc.name)

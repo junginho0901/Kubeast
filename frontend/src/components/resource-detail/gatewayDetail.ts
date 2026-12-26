@@ -36,6 +36,18 @@ export function conditionSummary(conditions: Condition[] | undefined, ...first: 
   return no ? `${String(no.type)}(False)` : 'Unknown'
 }
 
+// Whether the Status column says a condition does not hold.
+export function statusBroken(status: unknown): boolean {
+  return MUST_HOLD.some((type) => status === `${type}(False)`)
+}
+
+// The broken rows counted by the word their column shows, and that said in words ('' none).
+export function brokenRows(rows: ReadonlyArray<{ status?: string | null }>): { counts: Record<string, number>; said: string } {
+  const counts: Record<string, number> = {}
+  for (const { status } of rows) if (status && statusBroken(status)) counts[status] = (counts[status] ?? 0) + 1
+  return { counts, said: Object.entries(counts).map(([status, n]) => `${status} ${n}`).join(', ') }
+}
+
 function text(value: unknown): string {
   if (value == null) return '-'
   const s = String(value)

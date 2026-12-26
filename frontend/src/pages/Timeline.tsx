@@ -138,7 +138,7 @@ export default function Timeline() {
     const prefix = warnings > 0 ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}timeline · ${allNamespaces ? 'all namespaces' : namespace} · last ${hours}h · events ${totalEvents}, rollouts ${totalRollouts ?? 'not read'}${warnings ? `, Warning ${warnings}` : ''}`,
+      summary: `${prefix}timeline · ${allNamespaces ? (timeline.summary.not_read_in ? 'namespaces (some not read, see not_read_in)' : 'all namespaces') : namespace} · last ${hours}h · events ${totalEvents}, rollouts ${totalRollouts ?? 'not read'}${warnings ? `, Warning ${warnings}` : ''}`,
       data: {
         filters: { namespace: allNamespaces ? '*' : namespace, hours, event_filter: eventFilter },
         stats: {
