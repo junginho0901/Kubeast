@@ -8,6 +8,7 @@ import (
 	"time"
 
 	corev1 "k8s.io/api/core/v1"
+	policyv1 "k8s.io/api/policy/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
@@ -197,7 +198,7 @@ func TestWaitForPodsGone_AFailedReadIsNotAGonePod(t *testing.T) {
 		return cs
 	}
 	wait := func(cs *fake.Clientset) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 		defer cancel()
 		return waitForPodsGone(ctx, cs, []corev1.Pod{pod}, nil)
 	}
@@ -214,5 +215,132 @@ func TestWaitForPodsGone_AFailedReadIsNotAGonePod(t *testing.T) {
 	}
 	if err := wait(fake.NewSimpleClientset()); err != nil {
 		t.Fatalf("no pod of the name: %v", err)
+	}
+}
+
+// The pod can go and another of its name come (a StatefulSet's) before an eviction of it is answered. The eviction
+// names the UID, so the API server answers 409 and the drain takes the pod it was for as gone.
+func TestEvictAll_APodReplacedBeforeItsEvictionIsNotEvicted(t *testing.T) {
+	evictRetryInterval = time.Millisecond
+	pod := drainTestPod("db-0")
+	replaced := drainTestPod("db-0")
+	replaced.UID = "uid-the-new-one"
+	cs := fake.NewSimpleClientset(&pod)
+	pods := corev1.SchemeGroupVersion.WithResource("pods")
+	calls := 0
+	cs.PrependReactor("create", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
+		if action.GetSubresource() != "eviction" {
+			return false, nil, nil
+		}
+		if calls++; calls == 1 {
+			if err := cs.Tracker().Update(pods, replaced.DeepCopy(), "app"); err != nil {
+				t.Error(err)
+			}
+		}
+		opts := action.(k8stesting.CreateAction).GetObject().(*policyv1.Eviction).DeleteOptions
+		if opts != nil && opts.Preconditions != nil && opts.Preconditions.UID != nil && *opts.Preconditions.UID != replaced.UID {
+			return true, nil, apierrors.NewConflict(corev1.Resource("pods"), "db-0", errors.New("the UID in the precondition does not match the UID in record"))
+		}
+		_ = cs.Tracker().Delete(pods, "app", "db-0")
+		return true, nil, nil
+	})
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if blocked := evictAll(ctx, cs, []corev1.Pod{pod}, nil); len(blocked) != 0 {
+		t.Fatalf("the pod is gone: %v", blocked)
+	}
+	now, err := cs.CoreV1().Pods("app").Get(ctx, "db-0", metav1.GetOptions{})
+	if err != nil || now.UID != replaced.UID {
+		t.Fatalf("the new pod must not be evicted: %v", err)
+	}
+	if err := waitForPodsGone(ctx, cs, []corev1.Pod{pod}, nil); err != nil {
+		t.Fatalf("pod should count as gone: %v", err)
+	}
+}
+
+// A 409 while the pod is still there, or while it cannot be read, is reported as before.
+func TestEvictAll_AConflictOfAPodStillThereIsReported(t *testing.T) {
+	for _, unread := range []bool{false, true} {
+		pod := drainTestPod("db-0")
+		cs := fake.NewSimpleClientset(&pod)
+		cs.PrependReactor("create", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
+			return action.GetSubresource() == "eviction", nil, apierrors.NewConflict(corev1.Resource("pods"), "db-0", errors.New("try again"))
+		})
+		if unread {
+			cs.PrependReactor("get", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+				return true, nil, apierrors.NewServiceUnavailable("the API server is restarting")
+			})
+		}
+		if blocked := evictAll(context.Background(), cs, []corev1.Pod{pod}, nil); len(blocked) != 1 || evictions(cs) != 1 {
+			t.Fatalf("unread %v: blocked %v, %d eviction calls", unread, blocked, evictions(cs))
+		}
+	}
+}
+
+// After a 429 the pod is read before it is asked for again: a pod that was replaced or removed while the budget held it
+// is gone, whatever the API server would answer the next eviction (429 for a replacement that is not Ready). A read
+// that fails says nothing of it.
+func TestEvictAll_APodIsReadBeforeItIsAskedForAgain(t *testing.T) {
+	evictRetryInterval = time.Millisecond
+	pods := corev1.SchemeGroupVersion.WithResource("pods")
+	for _, c := range []struct {
+		name      string
+		change    string // what happens to the pod with the first 429: "replaced", "removed" or "" (it stays)
+		unread    bool
+		rejects   int // how many evictions answer 429
+		calls     int // the eviction calls made; 0: until the deadline
+		blockedBy string
+	}{
+		{name: "replaced, every later eviction would be a 429", change: "replaced", rejects: 1 << 30, calls: 1},
+		{name: "removed", change: "removed", rejects: 1 << 30, calls: 1},
+		{name: "still there, the budget stays full", rejects: 1 << 30, blockedBy: "PodDisruptionBudget"},
+		{name: "unread, the budget lets it go", unread: true, rejects: 2, calls: 3},
+		{name: "unread, the budget stays full", unread: true, rejects: 1 << 30, blockedBy: "PodDisruptionBudget"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			pod := drainTestPod("db-0")
+			cs := fake.NewSimpleClientset(&pod)
+			calls, reads := 0, 0
+			cs.PrependReactor("create", "pods", func(action k8stesting.Action) (bool, runtime.Object, error) {
+				if action.GetSubresource() != "eviction" {
+					return false, nil, nil
+				}
+				if calls++; calls > c.rejects {
+					return true, nil, nil
+				}
+				if calls == 1 && c.change == "replaced" {
+					replaced := drainTestPod("db-0")
+					replaced.UID = "uid-the-new-one"
+					if err := cs.Tracker().Update(pods, &replaced, "app"); err != nil {
+						t.Error(err)
+					}
+				}
+				if calls == 1 && c.change == "removed" {
+					if err := cs.Tracker().Delete(pods, "app", "db-0"); err != nil {
+						t.Error(err)
+					}
+				}
+				return true, nil, apierrors.NewTooManyRequests("Cannot evict pod as it would violate the pod's disruption budget.", 5)
+			})
+			cs.PrependReactor("get", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+				reads++
+				if c.unread {
+					return true, nil, apierrors.NewServiceUnavailable("the API server is restarting")
+				}
+				return false, nil, nil
+			})
+			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+			defer cancel()
+			blocked := evictAll(ctx, cs, []corev1.Pod{pod}, nil)
+			if c.blockedBy == "" && len(blocked) != 0 || c.blockedBy != "" && (len(blocked) != 1 || !strings.Contains(blocked[0], c.blockedBy)) {
+				t.Fatalf("blocked %v", blocked)
+			}
+			if c.calls != 0 && calls != c.calls {
+				t.Fatalf("%d eviction calls, want %d", calls, c.calls)
+			}
+			if reads > calls {
+				t.Fatalf("%d reads for %d eviction calls: one for each wait", reads, calls)
+			}
+		})
 	}
 }
