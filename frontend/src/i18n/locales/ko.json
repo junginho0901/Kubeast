@@ -6605,6 +6605,7 @@
       "remove": "조건 지우기",
       "add": "조건 더하기",
       "clusterNote": "이 클러스터 조건은 만들 때 붙습니다.",
+      "exporterPod": "`pod`는 지표를 모은 Pod입니다. 그 Pod가 바뀌면 이 Silence는 맞지 않습니다.",
       "duration": "기간",
       "hours": "{{n}}시간",
       "days": "{{n}}일",
@@ -6649,6 +6650,7 @@
     "otherCluster": "{{cluster}} 클러스터의 알림인데 콘솔은 {{selected}}에 있습니다. 무음 처리나 객체 열기는 그 클러스터로 바꾼 뒤에 합니다.",
     "switchCluster": "클러스터 바꾸기: {{cluster}}",
     "goneCluster": "{{cluster}} 클러스터의 알림인데 내 클러스터 목록에 없습니다. 여기서는 무음 처리와 객체 열기를 할 수 없습니다.",
+    "noObject": "어느 객체의 알림인지 레이블로 알 수 없어 객체를 열지 않습니다. 레이블이 지표를 모은 Pod만 가리키거나 객체 이름이 없습니다.",
     "investigateNow": {
       "button": "지금 조사",
       "requestedBy": "{{who}} 요청 · {{when}}",

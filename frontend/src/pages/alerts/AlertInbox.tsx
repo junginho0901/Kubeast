@@ -46,6 +46,7 @@ import SilenceWindow from './engine/SilenceWindow'
 import { matcherText } from '@/components/alertEngine/notifyModel'
 import EngineTab from './engine/EngineTab'
 import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
+import { exporterPod } from '@/utils/scrapeLabels'
 import { engineTabs, type EngineTabId } from './engine/tabs'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
@@ -56,7 +57,7 @@ import { MODULES, alertPanels, alertScreenTabs, enabledModules } from '@/modules
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
-import { alertResource, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
+import { alertResource, alertTargetUnsure, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
 import { severityClass, skipReason } from '@/utils/investigationFormat'
 import { investigateErrorText, investigateNowView } from '@/utils/investigateNow'
 import { formatAge, formatTime, utcTitle } from '@/utils/time'
@@ -550,7 +551,7 @@ export default function AlertInbox() {
                         >
                           {target.kind}/{target.name}
                         </LinkButton>
-                      ) : '-'}
+                      ) : alertTargetUnsure(r.labels) ? <span title={tr('alertInbox.noObject', NO_OBJECT)}>-</span> : '-'}
                     </td>
                     <td className="py-3 px-4 text-xs whitespace-nowrap" title={utcTitle(r.starts_at)}>{formatAge(r.starts_at)}</td>
                     <td className="col-optional py-3 px-4 text-right text-xs">{r.received_count}</td>
@@ -597,6 +598,8 @@ function Marks({ item, tr }: { item: Pick<AlertInboxItem, 'acknowledged' | 'assi
 
 // by alert: the note of a window left by its own Switch button, read by the window drawn after it
 const keptNotes = new Map<string, string>()
+
+const NO_OBJECT = 'No object is offered: the labels name only the exporter that collected the metric, or do not say which object it is about.'
 
 function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
   id: string
@@ -802,6 +805,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
                   <ExternalLink className="w-3.5 h-3.5" /> {target.kind}/{target.name}
                 </LinkButton>
               )}
+              {alertTargetUnsure(data.labels) && <span className="text-fg-neutral-muted" data-testid="alert-detail-no-object">{tr('alertInbox.noObject', NO_OBJECT)}</span>}
               {data.generator_url && <ExternalHttpLink url={data.generator_url}>{tr('investigations.link.source', 'Source query')}</ExternalHttpLink>}
               {data.alertmanager_url && <ExternalHttpLink url={data.alertmanager_url}>{tr('investigations.link.sender', 'Alert sender')}</ExternalHttpLink>}
               {dashboardLinkShown && (
@@ -940,11 +944,12 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
         )}
       </Dialog>
       {silenceOpen && data && silenceWith && !elsewhere && (
-        <SilenceModal initial={silenceStart(data.labels, silenceWith.clusterLabel)} maxHours={silenceWith.maxHours} onClose={() => setSilenceOpen(false)} />
+        <SilenceModal initial={silenceStart(data.labels, silenceWith.clusterLabel)} maxHours={silenceWith.maxHours} exporterPod={exporterPod(data.labels)} onClose={() => setSilenceOpen(false)} />
       )}
       {engineSilenceOpen && data && engineSilence && !elsewhere && (
         <SilenceWindow
           cluster={data.cluster}
+          exporterPod={exporterPod(data.labels)}
           initial={Object.entries(silenceStart(data.labels, engineSilence.clusterLabel)).map(([name, value]) => matcherText({ name, value, isRegex: false, isEqual: true })).join('\n')}
           onClose={() => setEngineSilenceOpen(false)}
         />
