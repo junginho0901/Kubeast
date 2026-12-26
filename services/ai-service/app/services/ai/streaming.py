@@ -599,7 +599,7 @@ async def _card_cluster(service, function_name, function_args) -> tuple[str, Opt
 
 async def _call_tool(service, db, session, session_id, tools, tool_context, function_name, function_args, *,
                      iteration, audit_actor, audit_http, call_id=None, repeats=None,
-                     timeout: Optional[float] = None) -> tuple[list[str], dict, str]:
+                     timeout: Optional[float] = None, unreadable: bool = False) -> tuple[list[str], dict, str]:
     """Answer one tool call of the model: park a write for approval or run the tool, audit it, and return the
     SSE events for the chat, the tool_calls entry the saved message keeps, and the result text for the model.
     Both the API-key loop and Claude Code (provider claude-code) call tools through here. call_id is the call's
@@ -623,8 +623,10 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     plan = None  # the plan of a dashboards builder's write (dashboard_builder.py), which the person reads
     if repeats is not None:
         repeats.conversation_wrote(tool_context)
-    refusal = _perm.tool_refusal(service, function_name, function_args)
-    if refusal:
+    refusal = None if unreadable else _perm.tool_refusal(service, function_name, function_args)
+    if unreadable:
+        function_response = tool_calls.unreadable_result()
+    elif refusal:
         # Needs what a screen asks and this role does not hold: no approval card, and the model can say why.
         function_response = json.dumps({"status": "not_permitted", "message": refusal}, ensure_ascii=False)
     elif (function_name in ACTION_TOOL_NAMES or (is_write_tool(function_name) and write_approval_required())) and not _perm.may_request_approval(service, tools, function_name):
@@ -1589,7 +1591,8 @@ async def _session_chat_turn(
                         stream = await service.client.chat.completions.create(**_fc_kwargs)
 
                 # --- streaming delta 수집 ---
-                collected_tool_calls = {}  # index -> {id, name, arguments}
+                collected_tool_calls = {}  # (index, n) -> {id, name, arguments}
+                calls_at: dict = {}  # index -> how many later calls a server sent under it
                 collected_reasoning: dict = {}  # a thinking model's reasoning text by key (reasoning_text)
                 stream_usage = None
                 last_finish_reason = None
@@ -1628,7 +1631,12 @@ async def _session_chat_turn(
                     # tool_calls delta 누적
                     if delta.tool_calls:
                         for tc_delta in delta.tool_calls:
-                            idx = tc_delta.index
+                            idx = (tc_delta.index, calls_at.get(tc_delta.index, 0))
+                            held_id = (collected_tool_calls.get(idx) or {}).get("id")
+                            # some compatible servers give two calls one index: another id with a name is another call
+                            if held_id and tc_delta.id and tc_delta.id != held_id and getattr(tc_delta.function, "name", None):
+                                calls_at[tc_delta.index] = idx[1] + 1
+                                idx = (tc_delta.index, idx[1] + 1)
                             if idx not in collected_tool_calls:
                                 collected_tool_calls[idx] = {
                                     "id": tc_delta.id or "",
@@ -1786,11 +1794,9 @@ async def _session_chat_turn(
 
                 for tc_dict in tc_list:
                     function_name = tc_dict["function"]["name"]
-                    try:
-                        function_args = json.loads(tc_dict["function"]["arguments"])
-                    except json.JSONDecodeError:
-                        function_args = {}  # the tool answers what is missing instead of the whole turn failing
-                    if not isinstance(function_args, dict):
+                    function_args = tool_calls.read_args(tc_dict["function"]["arguments"])
+                    unreadable = function_args is None
+                    if unreadable:
                         function_args = {}
 
                     dump(f"[DUMP] Calling function {function_name} with args", function_args)
@@ -1802,7 +1808,7 @@ async def _session_chat_turn(
                     events, log_entry, tool_message_content = await _call_tool(
                         service, db, session, session_id, tools, tool_context, function_name, function_args,
                         iteration=iteration, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
-                        repeats=repeats,
+                        repeats=repeats, unreadable=unreadable,
                     )
                     for event in events:
                         yield event

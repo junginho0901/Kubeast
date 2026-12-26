@@ -17,6 +17,7 @@ from app.services.ai import limits
 from app.services.ai import openai_compatible
 from app.services.ai import reasoning_text
 from app.services.ai import thought_signatures
+from app.services.ai import tool_calls
 from app.services.ai import tool_results
 from app.services.ai import usage as usage_acct
 from app.services.ai.debug_dump import log as logger, safe_error
@@ -99,14 +100,6 @@ def _tool_choice_refused(service, err: Exception) -> bool:
     return refused_form(err) and openai_compatible.is_compatible(getattr(service, "client", None))
 
 
-def _args(raw: Optional[str]) -> dict:
-    try:
-        args = json.loads(raw or "{}")
-    except json.JSONDecodeError:
-        return {}
-    return args if isinstance(args, dict) else {}
-
-
 def no_more_calls(service, tools: Sequence[dict]) -> dict[str, Any]:
     """What a call after a tool loop that may call no tool adds to its request: nothing (no tools), but on Anthropic the
     loop's own tools with tool_choice "none", since its thinking blocks are bound to the tools they were made with."""
@@ -183,7 +176,8 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
             **reasoning_text.kept(service, msg),
         })
         for c in calls:
-            result = await run_tool(c.function.name, _args(c.function.arguments), step)
+            args = tool_calls.read_args(c.function.arguments)
+            result = tool_calls.unreadable_result() if args is None else await run_tool(c.function.name, args, step)
             if cause is not None:
                 cause.recut(c.function.name, result, limits.tool_result_chars(service))
             messages.append({"role": "tool", "tool_call_id": c.id, "content": tool_results.for_model(c.function.name, result, limits.tool_result_chars(service))})

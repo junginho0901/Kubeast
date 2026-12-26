@@ -11,7 +11,9 @@ label; no series is made before a call (no alert reads this counter).
 """
 from __future__ import annotations
 
+import json
 from functools import lru_cache
+from typing import Optional
 
 from prometheus_client import Counter
 
@@ -42,6 +44,29 @@ def known_tools() -> frozenset[str]:
 
 def tool_label(name: object) -> str:
     return name if isinstance(name, str) and name in known_tools() else OTHER_TOOL
+
+
+# What the model reads for a call whose arguments are not a JSON object (cut at the answer's length, or written wrong).
+UNREADABLE_ARGS = ("The arguments of this call could not be read as a JSON object, so it was not run and nothing was "
+                   "read or changed. Call it again with complete arguments.")
+
+
+def read_args(raw: object) -> Optional[dict]:
+    """A call's argument text as a dict, {} for a call with no input (no text, or null). None when it cannot be read: the
+    call is then not run, since with the arguments left out a read would cover more than was asked for."""
+    if raw is None or raw == "":
+        return {}
+    try:
+        args = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if args is None:
+        return {}
+    return args if isinstance(args, dict) else None
+
+
+def unreadable_result() -> str:
+    return json.dumps({"status": "invalid_arguments", "message": UNREADABLE_ARGS, "error": UNREADABLE_ARGS})
 
 
 def outcome_of(answer, read=None) -> str:
