@@ -244,7 +244,7 @@ func (h *Handler) handleHelmError(w http.ResponseWriter, err error) {
 		response.JSON(w, http.StatusConflict, map[string]string{"detail": err.Error(), "code": "release_moved"})
 	case errors.Is(err, helm.ErrBusy):
 		response.Error(w, http.StatusServiceUnavailable, err.Error())
-	case errors.Is(err, helm.ErrInvalidSection), errors.Is(err, helm.ErrInvalidRevision), errors.Is(err, helm.ErrInvalidValues), errors.Is(err, helm.ErrMaskedValues),
+	case errors.Is(err, helm.ErrInvalidSection), errors.Is(err, helm.ErrInvalidRevision), errors.Is(err, helm.ErrInvalidValues), errors.Is(err, helm.ErrMaskedValues), errors.Is(err, helm.ErrSubcharts),
 		strings.Contains(err.Error(), "values don't meet the specifications of the schema"):
 		response.Error(w, http.StatusBadRequest, err.Error())
 	default:
