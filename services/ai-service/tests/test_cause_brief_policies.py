@@ -114,3 +114,59 @@ def test_a_webhooks_service_that_the_graph_does_not_hold_is_not_called_absent_fr
     c = cause_brief.Candidate(entry)
     cause_brief.relate(c, lambda ns: graph(**more))
     assert c.context["admission_backend"]["selects_pods"] == said
+
+
+
+def test_the_paths_counts_stay_true_when_the_brief_is_cut_to_fit():
+    hops = [{"service": f"Service/shop/s-{i}"} for i in range(4)]
+    doc = {"path": {"in_front": list(hops), "in_front_more": 3, "calls": list(hops)}}
+    for _ in range(6):
+        assert cause_brief._pop_path(doc)
+    path = doc["path"]
+    assert len(path["in_front"]) + path["in_front_more"] == 7 and len(path["calls"]) + path["calls_more"] == 4
+
+
+
+@pytest.mark.parametrize("listed, said", [({"Pod": 1}, "no such Service"), ({"Service": 3}, "not read"), (None, "not read")])
+def test_a_cut_graph_that_counts_every_service_it_holds_can_say_there_is_none(listed, said):
+    entry = cause_brief.Entry({"id": "Deployment/shop/web", "kind": "Deployment", "namespace": "shop", "name": "web",
+                               "why": "admission",
+                               "message": 'failed calling webhook: Post "https://hook.guard.svc:443/x": no endpoints'}, 0, True)
+    c = cause_brief.Candidate(entry)
+    more = {"counts_by_kind": listed} if listed is not None else {}
+    cause_brief.relate(c, lambda ns: graph(truncated=True, **more))
+    assert c.context["admission_backend"]["selects_pods"] == said
+
+
+
+def test_a_change_with_more_fields_than_shown_says_how_many_more():
+    ch = cause_brief.Change(("ConfigMap", "shop", "web"), "written", None, "", [f"k-{i}: a → b" for i in range(8)])
+    assert ch.shown(None)["fields"][-1] == "and 3 more"
+    ch.fields = ch.fields[:cause_brief.FIELDS_PER_CHANGE]
+    assert len(ch.shown(None)["fields"]) == cause_brief.FIELDS_PER_CHANGE
+
+
+def test_the_time_overlap_list_counts_what_it_leaves_out_also_after_the_cut_to_fit():
+    doc = {"time_overlap_only": [{"object": f"o-{i}"} for i in range(3)], "time_overlap_more": 4}
+    while cause_brief._pop_overlap(doc):
+        pass
+    assert doc == {"time_overlap_more": 7}
+
+
+def test_a_hop_says_how_many_workloads_warnings_and_changes_it_leaves_out():
+    nodes = [{"id": "Service/shop/web", "kind": "Service", "namespace": "shop", "name": "web"}]
+    edges = []
+    for i in range(3):
+        nodes += [{"id": f"Pod/shop/p-{i}", "kind": "Pod", "namespace": "shop", "name": f"p-{i}"},
+                  {"id": f"Deployment/shop/d-{i}", "kind": "Deployment", "namespace": "shop", "name": f"d-{i}"}]
+        edges += [{"source": "Service/shop/web", "target": f"Pod/shop/p-{i}", "type": "selects"},
+                  {"source": f"Deployment/shop/d-{i}", "target": f"Pod/shop/p-{i}", "type": "owns"}]
+    when = cause_brief._time("2026-12-01T10:00:00Z")
+    changes = [cause_brief.Change(("Deployment", "shop", f"d-{i}"), "rollout", when) for i in range(3)]
+    warnings = [cause_brief.WarningEvent(("Pod", "shop", "p-0"), reason, 1, None, None, "m") for reason in "ABCD"]
+    plan = cause_brief.Plan("q", ("issues",), changes_view=True)
+    hop = plan._hop(cause_brief.Graph({"nodes": nodes, "edges": edges}), "Service/shop/web", None, changes, warnings)
+    assert (hop["workloads_more"], hop["changes_more"], hop["warnings_more"]) == (1, 1, 2)
+    doc = {"path": {"in_front": [hop]}}
+    assert cause_brief._strip_path(doc, "warnings") and "warnings_more" not in hop
+    assert cause_brief._strip_path(doc, "changes") and "changes_more" not in hop

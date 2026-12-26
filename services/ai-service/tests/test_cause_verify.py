@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.services.ai import cause_mode, cause_verify
+from app.services.ai import cause_counter, cause_mode, cause_verify, formatters
 from app.services.ai.tool_turn import run_tool_turn
 from tests.test_cause_mode import ALL_TOOLS, _call, _completion, _tool_chunk, chat, hypotheses
 from tests.test_chat_turn_edges import parsed, text_chunk
@@ -777,3 +777,50 @@ async def test_on_another_question_never_checks(monkeypatch):
 ])
 def test_a_service_or_config_map_is_not_the_causes_by_the_start_of_its_name(kind, name, cause, same):
     assert cause_verify._part(name, cause_verify.Ref(cause[0], "shop", cause[1]), kind) is same
+
+
+
+POD = "cart-7d9f8b6c5d-x2x4k"
+SPEC = ("kind: Deployment\nmetadata:\n  name: cart\n  namespace: shop\nspec:\n  template:\n    spec:\n      containers:\n"
+        "      - envFrom:\n        - configMapRef:\n            name: cart-config\n")
+READ = ("k8s_get_resource_yaml", {"namespace": "shop", "resource_type": "deployment", "resource_name": "cart"}, SPEC)
+CUT = (*READ[:2], SPEC.partition("      - envFrom")[0] + formatters._CUT_MARK)
+EDGES = ("resource_graph", {"namespace": "shop"}, {"edges": [
+    {"source": "Service/shop/web-front", "target": f"Pod/shop/{POD}", "type": "selects"}]})
+
+
+@pytest.mark.parametrize("obj, reads, worth", [
+    ("ConfigMap/shop/cart-config", (READ,), True),         # its spec names it
+    ("ConfigMap/shop/cart-api-config", (READ,), False),    # its spec was read and does not
+    ("ConfigMap/shop/cart-config", (), True),              # not known: the read settles it
+    ("ConfigMap/shop/cart-config", (CUT,), True),          # its spec was cut before it could name it: not known
+    ("ConfigMap/shop/settings", (), False),
+    ("Service/shop/web-front", (EDGES,), True),            # it selects its pod
+    ("ConfigMap/other/cart-config", (READ,), False),
+    ("Deployment/shop/cart-api", (), False),               # another workload
+])
+def test_c3_what_the_workload_uses_is_worth_a_read(obj, reads, worth):
+    main = {"id": "h1", "resource": "Deployment/shop/cart", "state": "cause", "closed": True}
+    got, turn = SimpleNamespace(hypotheses=[main]), SimpleNamespace(calls=calls(*reads))
+    said = cause_counter.turn_worth(turn, got, main, {"verdict": "needs_read", "tool": "k8s_jq_query", "object": obj})
+    assert said == ((True, "") if worth else (False, "not_in_ledger"))
+
+
+def test_c3_what_it_uses_and_the_answer_ruled_out_is_not():
+    main = {"id": "h1", "resource": "Deployment/shop/cart", "state": "cause", "closed": True}
+    out = {"id": "h2", "resource": "ConfigMap/shop/cart-config", "state": "ruled_out", "closed": True}
+    got, turn = SimpleNamespace(hypotheses=[main, out]), SimpleNamespace(calls=calls(READ))
+    verdict = {"verdict": "needs_read", "tool": "k8s_jq_query", "object": "ConfigMap/shop/cart-config"}
+    assert cause_counter.turn_worth(turn, got, main, verdict) == (False, "not_in_ledger")
+
+
+@pytest.mark.parametrize("service, going", [("web-front", True), ("cart-svc", True), ("billing", False)])
+def test_a_service_in_front_with_no_endpoint_now_keeps_the_start_up_note_back(service, going):
+    log = (f"# Pod log of shop/{POD} container app (the run now): read whole, 50 lines. Read at 2026-12-20T13:00:00Z; "
+           "times are UTC on 2026-12-20.\nE ×1 L15 12:00:03 +2s start-up ended: ERROR config: bad value\n")
+    cs = calls(("k8s_get_pod_logs", {"namespace": "shop", "pod_name": POD}, log),
+               ("issues", {"namespace": "shop"}, {"issues": [{"kind": "Service", "namespace": "shop", "name": service,
+                                                             "severity": "warning", "reason": "NoReadyEndpoints",
+                                                             "timing": {"still": "yes"}}]}), EDGES)
+    cause = cause_verify.Ref("deployment", "shop", "cart")
+    assert (cause_verify._start_up_only(cause, cs, [1, 2], [1, 2]) is None) is going

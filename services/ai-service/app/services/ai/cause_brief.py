@@ -392,8 +392,17 @@ class Graph:
             self.into.setdefault((kind, t), []).append(s)
         self.truncated = bool(data.get("truncated"))
         self.forbidden = [k for k in data.get("forbidden_kinds") or [] if isinstance(k, str)]
+        self._listed = data.get("counts_by_kind") if isinstance(data.get("counts_by_kind"), dict) else None  # before the cut
         # a cut answer drops mounts and policy lines after what a Service selects: one of them left, the selects are whole
         self.selects_whole = not self.truncated or any(kind in ("mounts", "network_policy") for kind, _ in self.out)
+
+    def holds_all(self, kind: str) -> bool:
+        """Whether every object of a kind is among the nodes: it was listed, and none of it was cut (a cut answer still
+        counts each kind)."""
+        if any(k.split(" (")[0] == kind for k in self.forbidden):
+            return False
+        here = sum(1 for n in self.nodes.values() if n.get("kind") == kind)
+        return not self.truncated or self._listed is not None and self._listed.get(kind, 0) <= here
 
     def id_of(self, key: tuple[str, str, str]) -> Optional[str]:
         kind, ns, name = key
@@ -470,7 +479,7 @@ class Change:
         if self.by:
             out["by"] = self.by
         if self.fields:
-            out["fields"] = self.fields[:FIELDS_PER_CHANGE]
+            out["fields"] = _capped(self.fields, FIELDS_PER_CHANGE)
         if self.note:
             out["note"] = _short(self.note, 160)
         if link:
@@ -773,8 +782,7 @@ def relate(c: Candidate, graph_of: Callable[[str], Optional[Graph]]) -> None:
                 if sid:
                     backend["selects_pods"] = _counted(g, len(g.targets("selects", [sid])))
                 else:  # a cut graph, or one whose Services were not listed, cannot say there is none
-                    partial = g.truncated or any(k.split(" (")[0] == "Service" for k in g.forbidden)
-                    backend["selects_pods"] = "not read" if partial else "no such Service"
+                    backend["selects_pods"] = "no such Service" if g.holds_all("Service") else "not read"
                 wid = next((i for wk in ("Deployment", "StatefulSet", "DaemonSet") if (i := g.id_of((wk, svc_ns, svc)))), None)
                 if wid:
                     backend["workload"] = _said(g.key_of(wid)) + f", {len(g.pods_of(wid))} pods"
@@ -1227,6 +1235,8 @@ class Plan:
         owners = list(dict.fromkeys(_said(graph.key_of(o)) for p in pods if (o := graph.owner_of(p))))
         if owners:
             out["workloads"] = owners[:2]
+            if len(owners) > 2:
+                out["workloads_more"] = len(owners) - 2
         if pods:
             out["network_policies"] = _policies(graph, pods)
         pod_keys = {graph.key_of(p) for p in pods}
@@ -1236,11 +1246,16 @@ class Plan:
         mine = [w for w in warnings if w.key in around]
         if mine:
             out["warnings"] = [{k: v for k, v in w.items() if k != "message"} for w in _warning_lines(mine)][:2]
+            reasons = len({w.reason or "Warning" for w in mine})
+            if reasons > 2:
+                out["warnings_more"] = reasons - 2
         near = [ch for ch in changes if ch.key in around and ch.what != _RESTART and ch.when is not None
                 and (start is None or start - NEAR_BEFORE <= ch.when <= start + SLACK)]
         near.sort(key=lambda ch: abs((start - ch.when).total_seconds()) if start else 0)
         if near:
             out["changes"] = [{k: v for k, v in ch.shown(start).items() if k != "note"} for ch in near[:PATH_CHANGES]]
+            if len(near) > PATH_CHANGES:
+                out["changes_more"] = len(near) - PATH_CHANGES
         return out
 
     def _path(self) -> Optional[dict]:
@@ -1300,6 +1315,8 @@ class Plan:
         dns = [c.entry.id for c in self.candidates + self.symptoms if c.entry.data.get("why") == "dns"]
         if dns:
             out["dns"] = dns[:2]
+            if len(dns) > 2:
+                out["dns_more"] = len(dns) - 2
         return out
 
     # -- scope and ranking
@@ -1528,7 +1545,9 @@ class Plan:
             doc["links"] = {k: v for k, v in LINKS.items() if k in used}
         overlap = self._overlap(shown)
         if overlap:
-            doc["time_overlap_only"] = overlap
+            doc["time_overlap_only"] = overlap[:OVERLAP_MAX]
+            if len(overlap) > OVERLAP_MAX:
+                doc["time_overlap_more"] = len(overlap) - OVERLAP_MAX
         symptoms = [c for c in self.symptoms if c not in shown]
         if symptoms:
             doc["symptoms"] = [_symptom(c) for c in symptoms[:SYMPTOMS_MAX]]
@@ -1556,8 +1575,6 @@ class Plan:
             if self.namespace and ch.key[1] not in ("", self.namespace):
                 continue
             out.append(ch.shown(ref, "time overlap only"))
-            if len(out) >= OVERLAP_MAX:
-                break
         return out
 
 
@@ -1642,7 +1659,7 @@ def fit(doc: dict, limit: int) -> tuple[str, str]:
         *([("candidates' current pods beyond three", lambda d: _shorten_pods(d))] if current_state_on() else []),
         ("symptoms", lambda d: _pop_tail(d, "symptoms")),
         ("the links' words", lambda d: d.pop("links", None) is not None),
-        ("time overlap entries", lambda d: _pop_tail(d, "time_overlap_only")),
+        ("time overlap entries", lambda d: _pop_overlap(d)),
         ("warning messages", lambda d: _strip(d, "warnings", "message")),
         ("candidates' pods and nodes", lambda d: _strip_context(d, ("pods", "nodes"))),
         ("change notes", lambda d: _strip_changes(d, "note")),
@@ -1705,6 +1722,18 @@ def _pop_tail(d: dict, key: str) -> bool:
             d.pop(key.rstrip("s") + "s_more", None)
         return True
     return False
+
+
+def _pop_overlap(d: dict) -> bool:
+    """The last time overlap entry, counted with those the list left out."""
+    items = d.get("time_overlap_only")
+    if not (isinstance(items, list) and items):
+        return False
+    items.pop()
+    d["time_overlap_more"] = d.get("time_overlap_more", 0) + 1
+    if not items:
+        d.pop("time_overlap_only")
+    return True
 
 
 def _candidates(d: dict) -> list[dict]:
@@ -1809,6 +1838,7 @@ def _strip_path(d: dict, key: str) -> bool:
     for h in reversed(_path_hops(d)):
         if key in h:
             h.pop(key)
+            h.pop(key + "_more", None)
             return True
     return False
 
@@ -1822,6 +1852,7 @@ def _pop_path(d: dict) -> bool:
         hops = path.get(side)
         if isinstance(hops, list) and hops:
             hops.pop()
+            path[side + "_more"] = path.get(side + "_more", 0) + 1
             return True
     return False
 

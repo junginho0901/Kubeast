@@ -240,6 +240,49 @@ def _same(ref: Ref, cause: Ref) -> bool:
     return _part(ref.name, cause, ref.kind)
 
 
+_TIES = frozenset(("mounts", "selects", "network_policy"))  # resource_graph's edges between a pod and what it uses or is selected by
+
+
+def uses(workload: Ref, obj: Ref, calls: Sequence["Call"]) -> Optional[bool]:
+    """Whether the results tie a ConfigMap, Secret, claim, Service or NetworkPolicy to the workload: a read of its spec
+    names it (cause_object.refs_of), an edge of the resource graph or an issue's changed_near joins them. False when its
+    spec was read whole and names no such ConfigMap, Secret or claim; None when no result says."""
+    if workload.namespace and obj.namespace and workload.namespace != obj.namespace:
+        return False
+    from app.services.ai import tool_result_compact
+
+    spec = False
+    for call in calls:
+        if not call.ok:
+            continue
+        if call.tool in ("k8s_get_resource_yaml", "k8s_describe_resource") and \
+                cause_object.read_is_of(call.tool, call.args, call.text, workload.said()):
+            if (KINDS.get(obj.kind, ""), obj.name) in cause_object.refs_of(call.tool, call.args, call.text):
+                return True
+            spec = spec or not (call.recut or tool_result_compact.was_cut(call.text))
+        for d in call.objects():
+            if d.get("type") in _TIES:
+                ends = [parse_ref(d.get("source")), parse_ref(d.get("target"))]
+                if any(e.kind == obj.kind and e.name == obj.name for e in ends) and any(_same(e, workload) for e in ends):
+                    return True
+            elif isinstance(d.get("changed_near"), list):
+                ref = _ref_of(d, call.ns())
+                if ref is not None and _same(ref, workload) and any(
+                        isinstance(n, dict) and n.get("relation") in ("config", "selects_it", "policy")
+                        and kind_of(n.get("kind")) == obj.kind and n.get("name") == obj.name for n in d["changed_near"]):
+                    return True
+    return False if spec and obj.kind in ("configmap", "secret", "persistentvolumeclaim") else None
+
+
+def may_use(workload: Ref, obj: Ref, calls: Sequence["Call"]) -> bool:
+    """uses(), and where no result says, a name that begins with the workload's: enough to read the object or to keep a
+    note back, never to count it as the workload's own."""
+    if obj.kind in _OWNERS or obj.kind in ("", "pod") or workload.kind not in WORKLOADS:
+        return False
+    tied = uses(workload, obj, calls)
+    return bool(tied) or tied is None and obj.name.startswith(workload.name + "-")
+
+
 def _word(name: str, text: str) -> bool:
     """Whether a text names `name` on its own (not inside a longer name)."""
     return bool(name) and re.search(r"(?<![A-Za-z0-9_-])" + re.escape(name) + r"(?![A-Za-z0-9_-])", text or "",
@@ -690,6 +733,12 @@ def _seen(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Seq
         elif call.tool in _ROW_TOOLS or call.tool in _LIST_TOOLS:
             for d in call.objects():
                 if not _about(d, call, cause):
+                    # a Service that selects its pods and fails now shows the failing goes on
+                    ref = _ref_of(d, call.ns())
+                    now = d.get("timing") if isinstance(d.get("timing"), dict) else {}
+                    if ref is not None and ref.kind == "service" and (now.get("still") == "yes" or _failing(d) and not now) \
+                            and may_use(cause, ref, calls):
+                        seen.going = True
                     continue
                 timing = d.get("timing") if isinstance(d.get("timing"), dict) else {}
                 if timing.get("at_start_only") is True:
