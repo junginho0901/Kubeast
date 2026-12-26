@@ -141,11 +141,14 @@ async def dashboard_draft(
             db = await conversation()
             if document is None:
                 document, visibility = await draft.waiting_card(db, session_id, payload.user_id, cluster)
+            elif body.base.origin == "card":  # who sees it, only when the sent document is the waiting card's own
+                held, seen = await draft.waiting_card(db, session_id, payload.user_id, cluster)
+                visibility = seen if held == document else None
             if draft.made_no_draft(await db.get_messages(session_id)):
                 note = draft.NO_DRAFT_BEFORE
         except Exception as e:  # the conversation could not be read: the turn goes on without what it holds
             logger.warning("dashboard draft: the conversation was not read: %s", type(e).__name__)
-        material = await read_material(service, authorization, cluster, body.message, fix=document is not None)
+        material = await read_material(service, authorization, cluster, body.message, fix=bool(((document or {}).get("spec") or {}).get("panels")))
         if material is not None:
             service.dashboard_material = material
             await write_audit(
@@ -154,10 +157,8 @@ async def dashboard_draft(
                 path=request.url.path, request_ip=(audit_http or {}).get("ip"), user_agent=(audit_http or {}).get("user_agent"),
                 request_id=(audit_http or {}).get("request_id"),
             )
-        system = draft.SYSTEM
         if document is not None:
             service.dashboard_base, service.dashboard_visibility = document, visibility
-            system = f"{draft.SYSTEM}\n- {draft.CHANGE_LINE}"
         block = "\n\n".join(part for part in (
             note, material.text if material is not None else "", draft.base_block(document) if document is not None else "") if part)
         def tool_filter(tools):
@@ -166,7 +167,7 @@ async def dashboard_draft(
         def context(numbers):
             return redact_text(block, None, numbers)[0]
 
-        async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter, system_prompt_override=system,
+        async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter, system_prompt_override=draft.SYSTEM,
                                                         **({"extra_context_block": context} if block else {}), **stream_args):
             yield event
 

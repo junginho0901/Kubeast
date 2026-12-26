@@ -219,7 +219,7 @@ def wants_detail(message: Any, tools: Optional[Sequence[Dict[str, Any]]], histor
     if note(tools) is None:
         return False
     from app.services.ai import dashboard_draft
-    if override is not None and override.startswith(dashboard_draft.SYSTEM):
+    if override is not None and override == dashboard_draft.SYSTEM:
         return True
     if builds(message, tools):
         return True

@@ -181,11 +181,6 @@ def test_a_victorialogs_zero_is_the_levels_only_when_nothing_else_could_leave_no
     assert (verdict[0] if verdict else "empty") == check, verdict
 
 
-def test_a_held_document_keeps_the_turn_a_drafts_turn(modules_on):
-    tools = [{"type": "function", "function": {"name": "dashboards_create"}}]
-    assert dashboard_builder.wants_detail("x", tools, (), f"{draft.SYSTEM}\n- {draft.CHANGE_LINE}")
-
-
 async def test_every_chat_turn_offers_one_create_and_the_instruction_stands_outside_the_data(modules_on, monkeypatch):
     held = []
 
@@ -204,9 +199,24 @@ async def test_every_chat_turn_offers_one_create_and_the_instruction_stands_outs
     held.append(1)
     change, messages = await turn("remove the memory panel from the dashboard")
     assert first == change and "operations" in first
-    said = [json.dumps(m, ensure_ascii=False) for m in messages]
-    assert any(draft.CHANGE_LINE in m and '"panels"' not in m for m in said)
-    assert any('\\"panels\\"' in m and draft.CHANGE_LINE not in m for m in said)
+    _asked_to_change(messages)
+
+    # the draft's own turn: the route keeps its system text and sets the document on the service
+    real = streaming.session_chat_stream
+    monkeypatch.setattr(streaming, "session_chat_stream", lambda *a, **kw: real(*a, system_prompt_override=draft.SYSTEM, **kw))
+    _e, _s, sent, _r = await chat(monkeypatch, [[text_chunk("ok"), tokens_chunk(50)]], question="remove it",
+                                  offered=("dashboards_create",), dashboard_base=_base())
+    _asked_to_change(sent[0]["messages"], data=False)
+
+
+def _asked_to_change(messages, data=True):
+    """The fixed sentence ends the question, after the data block, and no system text holds it."""
+    assert not any(draft.CHANGE_LINE in str(m.get("content")) for m in messages if m["role"] == "system")
+    asked = [m for m in messages if m["role"] == "user"][-1]["content"]
+    text = asked if isinstance(asked, str) else "".join(b.get("text", "") for b in asked)
+    assert text.endswith(draft.CHANGE_LINE)
+    if data:
+        assert text.index('"panels"') < text.rindex("</") < text.index(draft.CHANGE_LINE)
 
 
 @pytest.mark.parametrize("args", [{"dashboard": _doc({}), "about": "web", "left_out": ["logs: none"]},

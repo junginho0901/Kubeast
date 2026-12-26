@@ -1221,7 +1221,10 @@ async def _session_chat_turn(
 
         # A chat that can make a dashboard is given one definition of the create on every turn (the model's cache reads the
         # list from its head); a waiting draft card of this chat is the document a change asked for here applies to.
-        base_block = ""
+        base_block, change_line = "", ""
+        if system_prompt_override is not None and getattr(service, "dashboard_base", None) is not None:
+            from app.services.ai import dashboard_draft  # the draft's turn holds a document
+            change_line = dashboard_draft.CHANGE_LINE
         if system_prompt_override is None:
             from app.services.ai import dashboard_draft, permissions as _perms
             if any((t.get("function") or {}).get("name") == dashboard_draft.TOOL_NAME for t in tools):
@@ -1235,7 +1238,7 @@ async def _session_chat_turn(
                         held = None
                 if held is not None:
                     service.dashboard_base, service.dashboard_visibility = held, visibility
-                    messages.append({"role": "system", "content": dashboard_draft.CHANGE_LINE})
+                    change_line = dashboard_draft.CHANGE_LINE
                     masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
                     base_block = wrap_untrusted_context(masked)
 
@@ -1253,6 +1256,8 @@ async def _session_chat_turn(
             facts.attach(messages, screen_block)
         if base_block:
             facts.attach(messages, base_block)
+        # our own fixed sentence, outside the data blocks and after the system text, which the model's cache keeps
+        facts.attach(messages, change_line)
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"

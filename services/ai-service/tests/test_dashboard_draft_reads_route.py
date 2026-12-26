@@ -1,7 +1,9 @@
 """The draft route with a base: what reaches the turn."""
+from datetime import timedelta
 from types import SimpleNamespace
 
 from app import api_dashboard_draft as api
+from app.database import utcnow
 from app.services.ai import dashboard_draft as draft, dashboard_material
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_draft import _post, client  # noqa: F401
@@ -28,7 +30,7 @@ def test_a_base_reaches_the_turn_as_masked_material_and_operations_are_offered(c
     (call,) = client.stream
     block = call["extra_context_block"](None)
     assert '"title":"T"' in block and "hunter2" not in block and draft.NO_DRAFT_BEFORE in block
-    assert call["system_prompt_override"] == f"{draft.SYSTEM}\n- {draft.CHANGE_LINE}" and draft.CHANGE_LINE not in block
+    assert call["system_prompt_override"] == draft.SYSTEM and draft.CHANGE_LINE not in block
     tools = call["tool_filter"]([{"type": "function", "function": {"name": "dashboards_create", "parameters": {"type": "object", "required": ["dashboard"]}}}])
     assert "operations" in tools[0]["function"]["parameters"]["properties"]
 
@@ -60,3 +62,22 @@ def test_a_base_that_is_no_document_or_too_long_is_refused_before_anything_runs(
     for document in ({"metadata": {}}, {"spec": {"panels": {}}, "metadata": {"title": "x" * 60_001}}):
         assert _post(c, {"message": "m", "base": {"document": document, "from": "card"}}).status_code == 422
     assert client.build == 0 and client.stream == []
+
+
+def test_who_sees_a_sent_card_is_the_waiting_cards_only_for_its_own_document_and_an_empty_one_is_read_as_new(client, monkeypatch):  # noqa: F811
+    held = {"metadata": {"title": "T"}, "spec": {"panels": {}}}
+    card = SimpleNamespace(tool="dashboards_create", cluster="c1", expires_at=utcnow() + timedelta(minutes=5),
+                           args={"dashboard": held, "visibility": "shared"})
+    _db(monkeypatch, approvals=[card])
+    turns = []
+
+    async def read(service, authorization, cluster, message, fix=False):
+        turns.append((service, fix))
+
+    monkeypatch.setattr(api, "read_material", read)
+    app = client.make()
+    for document, source in ((held, "card"), (DOC, "card"), (held, "editor")):
+        assert _post(app, {"message": "m", "base": {"document": document, "from": source}}).status_code == 200
+    assert all(stream["system_prompt_override"] == draft.SYSTEM for stream in client.stream)
+    assert [fix for _s, fix in turns] == [False, True, False]  # a document with no panel is read for as a new one
+    assert [getattr(s, "dashboard_visibility", None) for s, _fix in turns] == ["shared", None, None]
