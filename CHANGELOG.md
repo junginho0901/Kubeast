@@ -6,6 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
+- Profiles: the k8s-service side of a flame chart of one pod from a Parca store, `GET /api/v1/profiles/flamechart` (one lane per thread, at most 15 minutes), and its button on the Profiles screen. The button shows once a Parca store can be registered, which this change does not add.
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
 - An alert engine for metric and event rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The Alerts screen has its pages: rules, contact points, policies, silences and state history. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.

@@ -25,7 +25,9 @@ import '../strings'
 import { profileApi, type ProfileFilter, type ProfileSeriesAnswer } from '../api'
 import { dashboardQueries } from '../queries'
 import { resolveRange } from '../timeRange'
+import FlameChartView from './FlameChartView'
 import FlameView from './FlameView'
+import { flameChartBlock, flameChartTooLarge } from './flamechart'
 import RangeStrip from './RangeStrip'
 import { readProfilesAddress, writeProfilesAddress } from './address'
 import { profileFailure } from './failure'
@@ -167,6 +169,8 @@ export default function ProfilesView() {
   const bToSkipped = compare && isSkippedTime(bTo, zone)
   const [applied, setApplied] = useState<Applied | null>(null)
   const [sandwich, setSandwich] = useState('')
+  // the flame chart read, made when its button is pressed
+  const [chartRun, setChartRun] = useState<{ filter: ProfileFilter; win: { fromMs: number; toMs: number } } | null>(null)
   // the split: the label, the read made when Split is pressed, and the two values picked to compare (read nothing until pressed)
   const [splitBy, setSplitBy] = useState(fromAddress.splitBy)
   const [labelsWanted, setLabelsWanted] = useState(false)
@@ -220,6 +224,21 @@ export default function ProfilesView() {
     staleTime: READ_STALE_MS,
     retry: false,
   })
+  // only a Parca store answers a flame chart
+  const hasChart = choices.find((c) => c.name === store)?.kind === 'parca'
+  const chartBlock = resolved ? flameChartBlock(chosenType, resolved.fromMs, resolved.toMs, pod) : 'range'
+  const chart = useQuery({
+    queryKey: ['dashboards', 'profiles', 'flamechart', cluster, chartRun?.filter, chartRun?.win],
+    queryFn: ({ signal }) => dashboardQueries.run(() => profileApi.flamechart(cluster as string, chartRun!.filter, rangeParams(chartRun!.win.fromMs, chartRun!.win.toMs), signal)),
+    enabled: !!cluster && !!chartRun && hasChart,
+    staleTime: READ_STALE_MS,
+    retry: false,
+  })
+  const chartReason = chart.isError ? (profileFailure([chart.error]) ?? '') : ''
+  const readChart = () => {
+    const win = runWindows({ range, tz: zone, compare: false, bFrom: '', bTo: '' }, Date.now()).a
+    if (win) setChartRun({ filter: filterNow(), win })
+  }
   // the completion list in use, when its read failed
   const completion = completionOn ? (completingValue ? values : names) : null
   const suggestions = useMemo(() => {
@@ -462,6 +481,18 @@ export default function ProfilesView() {
         <Toggle on={compare} onChange={toggleCompare} testId="profiles-compare">{t('dashboards.profiles.compare')}</Toggle>
         <SearchInput size="small" className="w-full" value={search} onValueChange={setSearch} aria-label={t('dashboards.profiles.search')} placeholder={t('dashboards.profiles.search')} data-testid="profiles-search" />
       </div>
+      {hasChart && (
+        <section className="flex flex-col gap-2 text-xs" aria-label={t('dashboards.profiles.chart')} data-testid="profiles-chart-section">
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton size="small" disabled={!resolved || !!chartBlock} onClick={readChart} data-testid="profiles-chart-run">{t('dashboards.profiles.chart')}</ActionButton>
+            {chartBlock && <span className="text-fg-neutral-muted" data-testid="profiles-chart-blocked">{t(`dashboards.profiles.chartNeeds${chartBlock === 'type' ? 'Type' : chartBlock === 'pod' ? 'Pod' : 'Range'}`)}</span>}
+          </div>
+          {chart.isFetching && <p className="text-fg-neutral-muted">{t('dashboards.profiles.reading')}</p>}
+          {chart.isError && <p role="alert" className="text-fg-critical" data-testid="profiles-chart-failed">{flameChartTooLarge(chartReason) ? t('dashboards.profiles.chartTooLarge') : t('dashboards.profiles.failed', { reason: chartReason })}</p>}
+          {chart.data && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-empty">{t('dashboards.profiles.chartEmpty')}</p>}
+          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView answer={chart.data} />}
+        </section>
+      )}
       {resolved && (
         <RangeStrip
           fromMs={resolved.fromMs}

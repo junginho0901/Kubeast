@@ -19,7 +19,7 @@ import (
 // The routes the dashboards module added to the console's service are served only while the module is on, so with it
 // off the service answers as it did before the module: these paths are not found.
 var dashboardsOnlyRoutes = []string{"/api/v1/prometheus/query_exemplars", "/api/v1/traces/trace",
-	"/api/v1/profiles/status", "/api/v1/profiles/types", "/api/v1/profiles/labels", "/api/v1/profiles/render", "/api/v1/profiles/series", "/api/v1/profiles/top",
+	"/api/v1/profiles/status", "/api/v1/profiles/types", "/api/v1/profiles/labels", "/api/v1/profiles/render", "/api/v1/profiles/series", "/api/v1/profiles/top", "/api/v1/profiles/flamechart",
 	"/api/v1/namespaces/{namespace}/route-check"}
 
 func routerWith(t *testing.T, modulesOn []string) chi.Router {
