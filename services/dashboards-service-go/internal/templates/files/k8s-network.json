@@ -1,10 +1,13 @@
 {
   "id": "k8s-network",
   "title": "Kubernetes pod network",
-  "description": "Traffic, errors and drops of the pods' network interfaces, by namespace.",
+  "description": "Traffic, errors and drops of the pods' network interfaces, by namespace. Pods on the host network are left out where kube-state-metrics says which they are.",
   "tags": [
     "template",
     "kubernetes"
+  ],
+  "optional": [
+    "kube_pod_info"
   ],
   "dashboard": {
     "apiVersion": "kubeast.io/dashboards/v1alpha1",
@@ -12,7 +15,7 @@
     "metadata": {
       "name": "k8s-network",
       "title": "Kubernetes pod network",
-      "description": "Traffic, errors and drops of the pods' network interfaces, by namespace.",
+      "description": "Traffic, errors and drops of the pods' network interfaces, by namespace. Pods on the host network are left out where kube-state-metrics says which they are.",
       "tags": [
         "template:k8s-network"
       ],
@@ -41,7 +44,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (namespace) (rate(container_network_receive_bytes_total[$__rate_interval]))",
+              "expr": "sum by (namespace) (rate(container_network_receive_bytes_total[$__rate_interval]) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
               "minStep": "1m",
               "legend": "{{namespace}}"
             }
@@ -57,7 +60,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (namespace) (rate(container_network_transmit_bytes_total[$__rate_interval]))",
+              "expr": "sum by (namespace) (rate(container_network_transmit_bytes_total[$__rate_interval]) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
               "minStep": "1m",
               "legend": "{{namespace}}"
             }
@@ -73,7 +76,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (namespace) (rate(container_network_receive_errors_total[$__rate_interval]) + rate(container_network_transmit_errors_total[$__rate_interval]))",
+              "expr": "sum by (namespace) ((rate(container_network_receive_errors_total[$__rate_interval]) unless on (namespace, pod) kube_pod_info{host_network=\"true\"}) + (rate(container_network_transmit_errors_total[$__rate_interval]) unless on (namespace, pod) kube_pod_info{host_network=\"true\"}))",
               "minStep": "1m",
               "legend": "{{namespace}}"
             }
@@ -89,7 +92,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (namespace) (rate(container_network_receive_packets_dropped_total[$__rate_interval]) + rate(container_network_transmit_packets_dropped_total[$__rate_interval]))",
+              "expr": "sum by (namespace) ((rate(container_network_receive_packets_dropped_total[$__rate_interval]) unless on (namespace, pod) kube_pod_info{host_network=\"true\"}) + (rate(container_network_transmit_packets_dropped_total[$__rate_interval]) unless on (namespace, pod) kube_pod_info{host_network=\"true\"}))",
               "minStep": "1m",
               "legend": "{{namespace}}"
             }

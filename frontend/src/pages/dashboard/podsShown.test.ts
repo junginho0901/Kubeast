@@ -29,7 +29,7 @@ describe("the dashboard's Pods slot", () => {
     const html = renderToStaticMarkup(createElement(I18nextProvider, { i18n },
       createElement(PrometheusClusterMetrics, { title: 'Cluster resource utilization', cpu: 12, memory: 40, disk: null, podCount: 35, podCapacity: 330 })))
     for (const id of ['cpu', 'memory', 'disk', 'pods']) expect(html).toContain(`data-testid="cluster-metric-${id}"`)
-    expect(html).toContain('No Disk data from Prometheus')
+    expect(html).toContain('No Root disk data from Prometheus')
     expect(html).toContain('35 / 330')
     expect(html).toContain('>12%<')
   })

@@ -36,7 +36,21 @@ describe('nodeInstanceSelector', () => {
   })
 })
 
+const VIRTUAL_NET = 'lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}'
+
 describe('nodeQueries', () => {
+  it('leaves the pods\' and overlays\' virtual devices out of the network figures', () => {
+    const { network_rx, network_tx } = nodeQueries('n1')
+    for (const promql of [network_rx, network_tx]) {
+      const values = [...promql.matchAll(/device!~"([^"]*)"/g)].map((x) => new RegExp(`^(?:${x[1]})$`))
+      expect(values).toHaveLength(2)
+      for (const re of values) {
+        for (const dev of ['lo', 'veth1a2b', 'cali0f1e', 'cilium_host', 'lxc123', 'docker0', 'br-9f8e', 'cni0', 'flannel.1', 'vxlan.calico', 'tunl0', 'kube-ipvs0', 'eni0123456789a', 'gke0123456789a', 'azv1234']) expect(re.test(dev), dev).toBe(true)
+        for (const dev of ['eth0', 'ens5', 'eno1', 'enp0s3', 'bond0', 'br0', 'em1', 'ib0']) expect(re.test(dev), dev).toBe(false)
+      }
+    }
+  })
+
   const q = nodeQueries('node-1', ['10.0.1.1'])
 
   it('asks node-exporter by instance or hostmetrics by k8s_node_name, each reduced to one series', () => {
@@ -49,8 +63,8 @@ describe('nodeQueries', () => {
       expect(promql).not.toMatch(/ by ?\(/)
     }
     expect(q.network_rx).toBe(
-      '(sum(rate(node_network_receive_bytes_total{device!="lo",instance=~"(?:node-1|10\\\\.0\\\\.1\\\\.1)(?::[0-9]+)?"}[5m]))) or ' +
-        '(sum(max without (otel_scope_name, otel_scope_version) (rate(system_network_io_bytes_total{direction="receive",device!="lo",k8s_node_name="node-1"}[5m]))))',
+      '(sum(rate(node_network_receive_bytes_total{device!~"' + VIRTUAL_NET + '",instance=~"(?:node-1|10\\\\.0\\\\.1\\\\.1)(?::[0-9]+)?"}[5m]))) or ' +
+        '(sum(max without (otel_scope_name, otel_scope_version) (rate(system_network_io_bytes_total{direction="receive",device!~"' + VIRTUAL_NET + '",k8s_node_name="node-1"}[5m]))))',
     )
   })
 

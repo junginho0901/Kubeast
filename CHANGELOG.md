@@ -39,6 +39,19 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Node network figures (the node window and the Kubernetes nodes template) no longer add the pods' veth, bridge and overlay devices to the node's own interfaces.
+- The Pods figure of the overview's cluster utilization counts pods by their exported labels on a kube-state-metrics scrape without `honor_labels`; it read 1 there.
+- With two kube-state-metrics, or one scraped twice, the Namespace window's Pods and restarts, a workload's restarts and the templates' kube-state-metrics sums are no longer doubled.
+- "Memory used against limits" (Kubernetes workloads template) compares only the containers that have a memory limit.
+- "Kubernetes pod network" template: pods on the host network are left out, where kube-state-metrics says which they are.
+- **Dashboards already made from a template keep their old queries**: make them again from the Templates tab, or edit the queries, to get the fixes above to the templates.
+- The HPA window's 24-hour history is one line across restarts of kube-state-metrics; it showed one piece of the day.
+- The Ingress window's response time is read with `honorLabels: true` scrapes of ingress-nginx too.
+- Coverage counts log panels that select by `k8s_deployment_name`, `k8s_pod_name` and the other `k8s_*` workload labels, and with `alerting.mode: c` Coverage and "Alert rules using this metric" read the alert engine's metric rules.
+- The disk percentage is labelled "Root disk": it is the root filesystem's alone.
+- The overview cards of a person limited to namespaces say that they count those namespaces only.
+- CPU and memory totals of the Namespace and workload windows, and the per-pod CPU bars, are no longer coloured by fixed thresholds that did not follow the cluster's size.
+- A workload window's Per-Pod CPU says when it lists only the busiest 200 pods.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.

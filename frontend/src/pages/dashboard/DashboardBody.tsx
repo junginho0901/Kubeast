@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { useClusterFeatures, usePrometheusQueries } from '@/hooks/usePrometheusQuery'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { clusterNodeQueries } from '@/utils/nodeMetrics'
+import { POD_COUNT_QUERY } from '@/utils/ksmQueries'
 import { NODE_READINESS, nodeReadiness } from '@/utils/nodeStatus'
 import { useDashboard } from './DashboardContext'
 import { DashboardSkeleton } from './DashboardSkeleton'
@@ -176,9 +177,8 @@ export function DashboardBody() {
       { name: 'cpu', promql: clusterNodes.cpu },
       { name: 'memory', promql: clusterNodes.memory },
       { name: 'disk', promql: clusterNodes.filesystem },
-      // the pods holding a node's pod slot — placed on a node and not finished, as kubectl describe node's
-      // Non-terminated Pods — each namespace/pod once (two kube-state-metrics, or one scraped twice, count twice)
-      { name: 'pod_count', promql: 'count(count by (namespace, pod) (kube_pod_status_phase{phase=~"Pending|Running"} == 1) and on (namespace, pod) kube_pod_info{node!=""})' },
+      // each namespace/pod once (two kube-state-metrics, or one scraped twice, count twice)
+      { name: 'pod_count', promql: POD_COUNT_QUERY },
       { name: 'pod_capacity', promql: 'sum(max by (node) (kube_node_status_allocatable{resource="pods"}))' },
     ],
     { refetchInterval: 30000 },
@@ -503,6 +503,7 @@ export function DashboardBody() {
       />
       <RefreshFailure failure={refreshFailure ?? overviewReadAgainFailed} />
 
+      {overview?.scoped && <p className="text-xs text-fg-neutral-muted" data-testid="overview-scoped">{tr('dashboard.stats.scoped', 'These counts cover only the namespaces you have access to.')}</p>}
       <StatsGrid stats={stats} onStatClick={handleStatClick} />
 
       <DashboardPodNodeStatus

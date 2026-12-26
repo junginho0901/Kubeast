@@ -17,6 +17,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { DescribeFailure, ListReadFailure } from './DescribeFailure'
 import { failureText } from '@/utils/failureText'
+import { oncePerObject } from '@/utils/ksmQueries'
 import { promString } from '@/utils/promString'
 import { Table, TableHead, TableBody } from '@/components/ui/Table'
 import { Badge } from '@/components/ui/Badge'
@@ -124,8 +125,8 @@ export default function NamespaceInfo({ name }: Props) {
     [
       { name: 'cpu', promql: `sum(rate(container_cpu_usage_seconds_total{namespace=${promString(name)},container!="",container!="POD"}[5m])) * 1000` },
       { name: 'memory', promql: `sum(container_memory_working_set_bytes{namespace=${promString(name)},container!="",container!="POD"})` },
-      { name: 'pod_count', promql: `count(kube_pod_info{namespace=${promString(name)}})` },
-      { name: 'restart_total', promql: `sum(kube_pod_container_status_restarts_total{namespace=${promString(name)}})` },
+      { name: 'pod_count', promql: `count(${oncePerObject(`kube_pod_info{namespace=${promString(name)}}`, 'namespace', 'pod')})` },
+      { name: 'restart_total', promql: `sum(${oncePerObject(`kube_pod_container_status_restarts_total{namespace=${promString(name)}}`, 'namespace', 'pod', 'container')})` },
     ],
     { enabled: !!name },
   )
@@ -289,14 +290,14 @@ export default function NamespaceInfo({ name }: Props) {
       <PrometheusSection available={promNsMetrics.available} failure={promNsMetrics.failure} title="Real-time resource usage">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {getNsMetricValue('cpu') !== null && (
-            <MetricCard label="CPU usage" value={getNsMetricValue('cpu')!} unit="m" thresholds={{ warn: 2000, danger: 4000 }} />
+            <MetricCard label="CPU usage" value={getNsMetricValue('cpu')!} unit="m" thresholds={null} />
           )}
           {getNsMetricValue('memory') !== null && (
             <MetricCard
               label="Memory usage"
               value={getNsMetricValue('memory')! / (1024 * 1024 * 1024)}
               unit=" GiB"
-              thresholds={{ warn: 8, danger: 16 }}
+              thresholds={null}
             />
           )}
           {getNsMetricValue('pod_count') !== null && (

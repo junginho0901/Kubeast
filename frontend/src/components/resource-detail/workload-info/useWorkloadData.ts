@@ -12,6 +12,7 @@ import { useDrawerFollowsEvents } from '../useDrawerFollowsEvents'
 import { useDrawerFollowsObject } from '../useDrawerFollowsObject'
 import { useWindowWrite } from '../useWindowWrite'
 import { useWorkloadDiagnosis } from '../diagnosis/useWorkloadDiagnosis'
+import { oncePerObject } from '@/utils/ksmQueries'
 import { perPodCpuQuery } from './perPodCpuQuery'
 import { podNamePattern } from './podNamePattern'
 import { useOwnedWatchedResources } from './useOwnedWatchedResources'
@@ -112,7 +113,7 @@ export function useWorkloadData({ name, namespace, kind, rawJson }: UseWorkloadD
       { name: 'cpu', promql: `sum(rate(container_cpu_usage_seconds_total{${nsFilter},${podMatch},container!="",container!="POD"}[5m])) * 1000` },
       { name: 'memory', promql: `sum(container_memory_working_set_bytes{${nsFilter},${podMatch},container!="",container!="POD"})` },
       { name: 'cpu_per_pod', promql: perPodCpuQuery(nsFilter, podMatch) },
-      { name: 'restarts', promql: `sum(kube_pod_container_status_restarts_total{${nsFilter},${podMatch}})` },
+      { name: 'restarts', promql: `sum(${oncePerObject(`kube_pod_container_status_restarts_total{${nsFilter},${podMatch}}`, 'namespace', 'pod', 'container')})` },
     ],
     { enabled: !!name && !!namespace && !isJob && !isCronJob },
   )
