@@ -27,6 +27,8 @@ export interface HelmReleaseDetail extends HelmReleaseSummary {
   values?: Record<string, unknown>
   notes?: string
   manifest?: string
+  // the revision's subcharts: the values of such a release cannot be changed here
+  subcharts?: string[]
 }
 
 export interface HelmHistoryEntry {

@@ -26,6 +26,8 @@ type ReleaseDetail struct {
 	Values      map[string]interface{} `json:"values,omitempty"`
 	Notes       string                 `json:"notes,omitempty"`
 	Manifest    string                 `json:"manifest,omitempty"`
+	// Subcharts are the revision's subcharts: the values of such a release cannot be changed here (ErrSubcharts).
+	Subcharts []string `json:"subcharts,omitempty"`
 }
 
 // HistoryEntry represents one revision in a release's history. Only the

@@ -291,7 +291,7 @@ function HelmReleaseDetail() {
       />
 
       {tab === 'overview' && <OverviewTab detail={rel} />}
-      {tab === 'values' && <ValuesTab namespace={namespace} name={name} />}
+      {tab === 'values' && <ValuesTab namespace={namespace} name={name} subcharts={rel.subcharts} />}
       {tab === 'manifest' && <ManifestTab namespace={namespace} name={name} />}
       {tab === 'notes' && <NotesTab namespace={namespace} name={name} />}
       {tab === 'history' && <HistoryTab namespace={namespace} name={name} currentRevision={rel.revision} releaseNotReadAgain={detailQuery.isError} />}
