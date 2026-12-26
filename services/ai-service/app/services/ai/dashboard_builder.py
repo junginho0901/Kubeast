@@ -42,7 +42,6 @@ from urllib.parse import parse_qs, urlsplit
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
-from app.services.ai import dashboard_zero
 from app.services.ai import module_ai_tools
 
 BUILDER_TOOLS = ("dashboards_create", "dashboards_patch")
