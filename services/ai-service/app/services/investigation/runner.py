@@ -50,6 +50,7 @@ from app.database import get_db_service, utcnow
 from app.services import cause_object, model_uses, rule_cards
 from app.services.ai import access as access_mod
 from app.services.ai import cause_mode
+from app.services.ai import charts
 from app.services.ai import console_links
 from app.services.ai import limits
 from app.services.ai import tool_calls
@@ -329,7 +330,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         progress["service_context"] = reading
     progress.update(provider=service.provider or "", model=service.model or "")
     from app.services.ai import features as feature_gate
-    tools = await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service)
+    # no graph is drawn under a report
+    tools = charts.without_graphs(await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service))
     # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
     # against them (app/services/ai/cause_mode.py)
     cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg),

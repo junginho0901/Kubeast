@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
+import { gpuApi } from '@/services/api/gpu'
 import '../../strings'
 import { mayAskRules, readAlertRulesUsing } from './alertRulesUsing'
 import type { RuleRow } from '../../alerts/rules/rulesModel'
@@ -33,7 +34,8 @@ export default function UsedInAlerts({ store, expr, cluster, limited }: Props) {
     const c = new AbortController()
     gone.current = c
     setState({ kind: 'reading' })
-    readAlertRulesUsing(cluster, expr, c.signal).then(
+    // alerting.mode c is asked with the press too: its engine's rules alert as the store's do
+    gpuApi.getClusterFeatures(cluster).then((f) => readAlertRulesUsing(cluster, expr, c.signal, f?.alerting?.mode === 'c')).then(
       (found) => !c.signal.aborted && setState({ kind: 'done', ...found }),
       () => !c.signal.aborted && setState({ kind: 'failed' }),
     )
