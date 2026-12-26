@@ -6,6 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
+- Three dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics (requests, errors, latency, routes).
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
 - An alert engine for metric and event rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The Alerts screen has its pages: rules, contact points, policies, silences and state history. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
@@ -112,6 +113,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
 - Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
 - Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- AI chat: a question running beside another of the same conversation no longer gets what was read for the other one.
+- AI chat: the Gateway API lists tell it as problems the rows whose status column says `(False)` and how many it calls `Unknown`, a dashboard window's search how many it keeps, a timeline with unread namespaces that some were not read, and a cluster you cannot view that another one is shown.
+- A stored panel link in a chat answer opens the cluster the answer was about.
+- Cluster Hygiene says so when the cluster list cannot be read.
+- An alert that fires again after it resolved no longer shows the earlier investigation as its own: it is named as of an earlier firing, and "Investigate now" starts one for this firing.
+- A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
+- An incident says how many of its alerts came after its investigation started.
+- AI writes take only the arguments of the tool's definition (and the older spellings tool-server reads), with values they can use as written. Anything else is refused before the approval card, and again in tool-server for MCP. A delete passes `wait=false` and `ignore_not_found=false` to kubectl. An undo card names the revision it goes to, and the result says when the workload was rolled out after the card was made. An undo card made before the upgrade that names no revision is not run: ask for the undo again.
 
 ### Security
 
