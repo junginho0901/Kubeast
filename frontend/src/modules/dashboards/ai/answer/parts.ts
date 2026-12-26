@@ -6,7 +6,7 @@ import type { LRParser } from '@lezer/lr'
 import type { QueryStore } from '../../explore/completion'
 
 import { readLogsQL } from './logsql'
-import { all, kid, parserFor, readTree, type Node } from './tree'
+import { all, kid, parserFor, readTree, unquote, type Node } from './tree'
 
 export interface Calc {
   name: string
@@ -35,6 +35,8 @@ class Reader {
   inner = false
   // under histogram_quantile, which takes `le` out of the result
   noLe = false
+  // under a one-to-one on() or ignoring(): the labels the result keeps
+  matched: ((label: string) => boolean) | null = null
 
   constructor(readonly query: string) {
     this.read = new Uint8Array(query.length)
@@ -94,12 +96,13 @@ const PICKS_SERIES = /^(topk|bottomk|limitk|limit_ratio|approx_topk|sort|sort_de
 function grouping(r: Reader, n: Node, inCalc: boolean): string[] {
   const without = !!kid(n, 'Without')
   const labels = without ? [] : all(n, /^(LabelName|Identifier|QuotedLabelName)$/)
-  const kept = labels.filter((l) => !(r.noLe && r.text(l) === 'le'))
+  const left = labels.filter((l) => !(r.noLe && r.text(l) === 'le'))
+  const kept = left.filter((l) => !r.matched || r.matched(unquote(r.text(l))))
   const clause = r.text(n)
   r.mark(n.from, n.to)
   if (inCalc || (labels.length > 0 && kept.length === 0)) return [clause]
   for (const word of without ? [clause] : kept.map((l) => r.text(l))) if (!r.parts.grouping.includes(word)) r.parts.grouping.push(word)
-  return []
+  return kept.length < left.length ? [clause] : []
 }
 
 /** A binary operator with the number beside it (`> 0.5`, `100 *`), or alone with how its sides are matched. */
@@ -113,6 +116,14 @@ function binary(r: Reader, n: Node, walk: (r: Reader, n: Node) => void) {
   let to = modifier ? modifier.to : op.to
   if (number(right)) to = right.to
   if (number(left)) from = left.from
+  // one-to-one matching keeps the labels of on() alone, or all but those of ignoring()
+  const matching = modifier ? r.text(modifier) : ''
+  const match = /group_(?:left|right)/i.test(matching) || /^(?:and|or|unless)$/.test(r.text(op)) ? null : /\b(on|ignoring)\s*\(([^)]*)\)/i.exec(matching)
+  const was = r.matched
+  if (match) {
+    const listed = match[2].split(',').map((s) => unquote(s.trim()))
+    r.matched = (label) => (was?.(label) ?? true) && listed.includes(label) === (match[1].toLowerCase() === 'on')
+  }
   if (!number(left)) walk(r, left)
   // the right of `unless` only takes series away: it is part of the calculation, not of what is read
   if (r.text(op) === 'unless') {
@@ -121,7 +132,9 @@ function binary(r: Reader, n: Node, walk: (r: Reader, n: Node) => void) {
   }
   r.calc(r.query.slice(from, to))
   r.mark(from, to)
-  if (!number(right)) walk(r, right)
+  // the right of `and` only picks series of the left
+  if (!number(right)) r.under('inner', r.text(op) === 'and', () => walk(r, right))
+  r.matched = was
 }
 
 const promql = (r: Reader, n: Node): void => {
@@ -176,12 +189,13 @@ const promql = (r: Reader, n: Node): void => {
         r.calc(r.text(fn), args.filter(literal).map((a) => r.text(a)))
         r.mark(fn.from, fn.to)
       }
-      r.under('noLe', !!fn && r.text(fn) === 'histogram_quantile', () => {
+      // scalar() and absent() give a value of no labels of what is in them
+      r.under('inner', !!fn && /^(scalar|absent|absent_over_time)$/.test(r.text(fn)), () => r.under('noLe', !!fn && r.text(fn) === 'histogram_quantile', () => {
         for (const a of args) {
           if (literal(a)) r.mark(a.from, a.to)
           else promql(r, a)
         }
-      })
+      }))
       return
     }
     case 'BinaryExpr':

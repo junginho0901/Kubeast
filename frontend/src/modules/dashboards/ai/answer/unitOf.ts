@@ -36,6 +36,8 @@ const SUFFIXES: [RegExp, string][] = [
   [/_bytes$/, 'bytes'], [/_seconds$/, 's'], [/_milliseconds$/, 'ms'], [/_ratio$/, 'percentunit'],
   [/_celsius$/, 'celsius'], [/_hertz$/, 'hertz'],
 ]
+// a unit in the name that no panel unit stands for here: such a total is not a count of operations
+const OTHER_UNIT = /_(joules|watts|volts|amperes|grams|meters|percent|minutes|hours|days|(?:micro|nano|pico)seconds|(?:kilo|mega|giga|tera)?bits|(?:kilo|mega|giga|tera|kibi|mebi|gibi)bytes|[kmg]i?b|usec|msec|nsec|ns|us|ms)$/
 const META_UNITS: Record<string, string> = { bytes: 'bytes', seconds: 's', milliseconds: 'ms', ratio: 'percentunit', celsius: 'celsius', hertz: 'hertz' }
 // a time of day in seconds since 1970 reads as decades when drawn as a duration
 const TIMESTAMP = /(?:^|_)(?:timestamp|created|mtime|node_time|(?:start|boot|expiry|expiration|last_[a-z_]*)_time)_seconds$/
@@ -46,7 +48,7 @@ function metric(name: string, meta: MetricMeta | undefined): Value {
   if (TIMESTAMP.test(core)) return { unit: '', of: 'time' }
   const own = SUFFIXES.find(([re]) => re.test(core))?.[1] ?? META_UNITS[meta?.[name]?.unit || meta?.[core]?.unit || ''] ?? ''
   const unit = part === 'count' || part === 'bucket' ? 'short' : own
-  return { unit, of: own, family: core, ...(part === 'sum' || part === 'count' ? { part } : {}), ...(!unit && /_total$/.test(name) ? { total: true } : {}) }
+  return { unit, of: own, family: core, ...(part === 'sum' || part === 'count' ? { part } : {}), ...(!unit && /_total$/.test(name) && !OTHER_UNIT.test(core) && !meta?.[name]?.unit && !meta?.[core]?.unit ? { total: true } : {}) }
 }
 
 const same = (v: Value, unit: string): Value => ({ ...v, unit })
