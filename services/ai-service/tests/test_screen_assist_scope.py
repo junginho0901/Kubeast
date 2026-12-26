@@ -283,6 +283,13 @@ def test_the_unknown_of_a_destination_is_no_name(monkeypatch):
     assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out
 
 
+def test_errors_of_another_name_over_an_unchanged_query_are_told(monkeypatch):
+    box = 'up{namespace="shop-api"}'
+    out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", box)]}, ("prometheus",), (box,), text="errors of shop-web")
+    assert [a["args"]["expr"] for a in out["actions"]] == [box]
+    assert out["namespace_kept"][0]["choices"] == [{"name": "shop-web", "expr": 'up{namespace="shop-web"}'}]
+
+
 def test_a_full_stop_ends_a_name(monkeypatch):
     out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", BOX + " > 0")]}, ("prometheus",), (BOX,), text="Show web.", namespaces=LIST + ["web"])
     assert out["namespace_kept"][0]["named"] == ["web"]
