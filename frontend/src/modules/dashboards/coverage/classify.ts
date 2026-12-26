@@ -15,8 +15,8 @@ const REGEX_MAX = 200
 
 export const NAMESPACE_LABELS = ['namespace', 'kubernetes_namespace', 'k8s_namespace_name', 'exported_namespace', 'destination_workload_namespace']
 // a label whose value is the workload's name, or a name its pods begin with
-const NAME_LABELS = ['deployment', 'statefulset', 'daemonset', 'workload', 'app', 'app_kubernetes_io_name', 'k8s_app', 'container', 'service', 'service_name', 'service.name', 'resource.service.name', 'destination_workload', 'destination_service_name', 'job']
-const POD_LABELS = ['pod', 'pod_name', 'kubernetes_pod_name']
+const NAME_LABELS = ['deployment', 'statefulset', 'daemonset', 'workload', 'app', 'app_kubernetes_io_name', 'k8s_app', 'container', 'service', 'service_name', 'service.name', 'resource.service.name', 'destination_workload', 'destination_service_name', 'job', 'k8s_deployment_name', 'k8s_statefulset_name', 'k8s_daemonset_name', 'k8s_container_name']
+const POD_LABELS = ['pod', 'pod_name', 'kubernetes_pod_name', 'k8s_pod_name']
 const WORKLOAD_LABELS = [...NAME_LABELS, ...POD_LABELS]
 
 export interface Matcher {

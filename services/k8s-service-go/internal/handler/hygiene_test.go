@@ -228,7 +228,7 @@ func TestHygieneReportAuditsTheScan(t *testing.T) {
 	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
 		t.Fatal(err)
 	}
-	if resp.Cluster != "self" || !resp.Due || resp.LastReview != nil || len(resp.Report.Findings) != 1 {
+	if resp.Cluster != "self" || resp.Due == nil || !*resp.Due || resp.LastReview != nil || len(resp.Report.Findings) != 1 {
 		t.Errorf("response = %+v", resp)
 	}
 	if len(store.rows) != 1 || store.rows[0].Action != "k8s.hygiene.scan" || store.rows[0].Cluster != "self" || !strings.Contains(string(store.rows[0].After), `"warning":1`) {
@@ -296,7 +296,7 @@ func TestHygieneSignoffHistoryAndSnapshot(t *testing.T) {
 	h.GetHygiene(w, hygieneRequest(http.MethodGet, "/api/v1/hygiene", nil, "admin.hygiene.read"))
 	var resp hygieneResponse
 	_ = json.Unmarshal(w.Body.Bytes(), &resp)
-	if resp.LastReview == nil || resp.LastReview.ID != rev.ID || resp.NextDue == nil || resp.Due {
+	if resp.LastReview == nil || resp.LastReview.ID != rev.ID || resp.NextDue == nil || resp.Due == nil || *resp.Due {
 		t.Fatalf("after signoff: %+v", resp)
 	}
 	if due, _ := time.Parse(time.RFC3339, *resp.NextDue); due.Sub(rev.ReviewedAt) < 29*24*time.Hour {

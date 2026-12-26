@@ -39,6 +39,7 @@ export function useDashboardAIContext({ overview, overviewError, nodes, topResou
         cpu_percent: p.cpu_percent,
         memory_percent: p.memory_percent,
       })),
+      ...(topResources?.top_pods?.length ? { top_pods_ranked_by: 'CPU: a pod using much memory and little CPU is not listed' } : {}),
       ...topPart('top_nodes', topResources?.top_nodes, topResources?.node_metrics_refused, topResources?.node_metrics_error, 3, (n: any) => ({
         name: n.name,
         cpu: n.cpu,

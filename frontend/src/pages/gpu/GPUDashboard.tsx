@@ -101,9 +101,12 @@ export default function GPUDashboard() {
           vendors: data.vendors ?? [],
           mig_enabled: data.mig_enabled,
           time_slicing_enabled: data.time_slicing_enabled,
+          // devices given through DRA are not in the GPU counts
+          ...((data.dra_pods?.length ?? 0) > 0 ? { pods_holding_devices_through_dra_not_counted: data.dra_pods?.length } : {}),
           device_plugins: plugins.map((p) => ({
             vendor: p.vendor, state: devicePluginState(p), ready: p.ready, desired: p.desired,
             ...(devicePluginState(p) === 'missing' ? { note: 'not under the names Kubeast looks for; it may run under another name' } : {}),
+            ...(devicePluginState(p) === 'unread' ? { note: 'its DaemonSet could not be read, so whether it is there is unknown' } : {}),
           })),
           avg_gpu_util: averages?.util,
           // the average leaves out the GPUs reporting no utilization, as the card's title says
@@ -148,7 +151,7 @@ export default function GPUDashboard() {
   }
   // empty only without GPUs, without pods asking for one (pods can wait for GPU nodes that are not there yet) and without
   // a device plugin that has nodes to run on (one that is not ready leaves them with 0 GPUs)
-  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0 && !data.device_plugins?.some((p) => p.found && (p.desired ?? 0) > 0))) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} />
+  if (!data || (data.total_gpu_capacity === 0 && data.gpu_pods.length === 0 && !data.device_plugins?.some((p) => p.found && (p.desired ?? 0) > 0))) return <GPUDashboardEmpty tr={tr} onRefetch={() => refetch()} failure={readAgainFailed} draPods={data?.dra_pods?.length ?? 0} />
 
   const { ready: nodeReadyCount, notReady: nodeNotReadyCount } = gpuNodeCounts(data.gpu_nodes)
   const gpuPodKeys = gpuHolderPods(data)

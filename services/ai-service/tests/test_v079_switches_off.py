@@ -70,6 +70,8 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-26: and of what holds the description of optimization (Prometheus reads only the Pods running now); no other line
 # changed, and in tests/fixtures/log_store_golden/ only all_sha256.
 # 12-26: the chat tools' hash is taken anew: the write tools no longer call the namespace optional (write_namespace.py).
+# 12-27: the MCP tools and the investigator's first call are taken anew: neither offers a graph under an answer, which only the
+# chat draws (charts.without_graphs); no other line changed.
 V078 = {
     "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
     "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
@@ -84,10 +86,10 @@ V078 = {
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "a4a326ada111aad60c815d8408219e64b8f846ccfd97b26dbe1d444a0a999f7e",
+    "investigation first call": "3c01267bb326b57d52af3a870b7bfe9f7052a136275e254bff8dcbefecdca08d",
     "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "c22ae5292cd3e029999afe2fec19f3ec7f90c852960664d8efc8ddbcc7c912a9",
+    "mcp tools": "1a5e3df7d4a1019bac96d23e5e7933767cf350740ec034a68ed5b85f94e39693",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

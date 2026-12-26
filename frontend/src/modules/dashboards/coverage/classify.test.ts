@@ -76,3 +76,22 @@ describe('whether a query looks at a workload', () => {
     expect(looksAt('x{app=~"(web"}', web)).toBeNull()
   })
 })
+
+describe('the OpenTelemetry k8s_* labels a log store writes', () => {
+  const w = { namespace: 'shop', name: 'cart' }
+
+  it('name a workload as pod and deployment do', () => {
+    for (const expr of [
+      '{k8s_namespace_name="shop",k8s_deployment_name="cart"}',
+      '{k8s_namespace_name="shop",k8s_pod_name=~"cart-.*"}',
+      '{k8s_namespace_name="shop",k8s_container_name="cart"}',
+    ]) {
+      expect(looksAt(expr, w), expr).toBe('named')
+    }
+    expect(looksAt('{k8s_namespace_name="shop",k8s_deployment_name="other"}', w)).toBeNull()
+  })
+
+  it('group by them as by pod', () => {
+    expect(looksAt('sum by (k8s_pod_name) (rate({k8s_namespace_name="shop"}[5m]))', w)).toBe('grouped')
+  })
+})

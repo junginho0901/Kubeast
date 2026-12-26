@@ -22,7 +22,7 @@ func Info(cm *corev1.ConfigMap) map[string]interface{} {
 	return map[string]interface{}{
 		"name":        cm.Name,
 		"namespace":   cm.Namespace,
-		"data_count":  len(cm.Data),
+		"data_count":  len(cm.Data) + len(cm.BinaryData), // kubectl's DATA column
 		"data_keys":   keys(cm.Data),
 		"binary_keys": keys(cm.BinaryData),
 		"labels":      cm.Labels,

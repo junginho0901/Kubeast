@@ -138,9 +138,13 @@ func buildWorkloadGraph(
 		if !inScope(cj.Namespace) {
 			continue
 		}
+		status := "Active"
+		if cj.Spec.Suspend != nil && *cj.Spec.Suspend {
+			status = "Suspended"
+		}
 		addNode(rgNode{
 			ID: rgNodeID("CronJob", cj.Namespace, cj.Name), Kind: "CronJob",
-			Name: cj.Name, Namespace: cj.Namespace, Status: "Active",
+			Name: cj.Name, Namespace: cj.Namespace, Status: status, Health: workloadHealth(status),
 			Labels: cj.Labels,
 		})
 	}

@@ -52,6 +52,8 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 	// Build per-GPU metrics map keyed by UUID. A value is nil while no series gave it: not read is not 0.
 	type gpuMetric struct {
 		UUID              string
+		Instance          string
+		Profile           string
 		GPU               string
 		Hostname          string
 		ModelName         string
@@ -74,10 +76,16 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 		if uuid == "" {
 			uuid = dcgmLabel(m, "hostname", "Hostname") + "/" + dcgmLabel(m, "device")
 		}
-		if g, ok := gpuMap[uuid]; ok {
+		// a MIG instance's series carry its GPU's UUID: the instance id tells them apart
+		instance := dcgmLabel(m, "GPU_I_ID")
+		key := uuid
+		if instance != "" {
+			key += "/" + instance
+		}
+		if g, ok := gpuMap[key]; ok {
 			return g
 		}
-		g := &gpuMetric{UUID: uuid}
+		g := &gpuMetric{UUID: uuid, Instance: instance, Profile: dcgmLabel(m, "GPU_I_PROFILE")}
 		g.GPU = dcgmLabel(m, "gpu")
 		g.Hostname = dcgmLabel(m, "hostname", "Hostname")
 		g.ModelName = dcgmLabel(m, "modelName")
@@ -85,7 +93,7 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 		// (honor_labels false), else pod (honor_labels true, or a target without one)
 		g.ExportedPod = dcgmLabel(m, "exported_pod", "pod")
 		g.ExportedNamespace = dcgmLabel(m, "exported_namespace", "namespace")
-		gpuMap[uuid] = g
+		gpuMap[key] = g
 		return g
 	}
 
@@ -123,9 +131,18 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 	gpus := make([]map[string]interface{}, 0, len(gpuMap))
 	var totalUtil, totalMemUsed, totalMemFree float64
 	utilCount, memCount := 0, 0
+	physical, split := map[string]bool{}, map[string]bool{}
+	for _, g := range gpuMap {
+		if g.Instance != "" {
+			split[g.UUID] = true
+		}
+	}
 
 	for _, key := range sortedKeys(gpuMap) {
 		g := gpuMap[key]
+		physical[g.UUID] = true
+		// dcgm-exporter -d g+i writes the whole GPU beside its instances: its memory is theirs again, so not added
+		whole := g.Instance == "" && split[g.UUID]
 		var memTotal, memPercent interface{}
 		if g.MemoryUsedMB != nil && g.MemoryFreeMB != nil {
 			total := *g.MemoryUsedMB + *g.MemoryFreeMB
@@ -133,16 +150,18 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 			if total > 0 {
 				memPercent = (*g.MemoryUsedMB / total) * 100
 			}
-			totalMemUsed += *g.MemoryUsedMB
-			totalMemFree += *g.MemoryFreeMB
-			memCount++
+			if !whole {
+				totalMemUsed += *g.MemoryUsedMB
+				totalMemFree += *g.MemoryFreeMB
+				memCount++
+			}
 		}
 		if g.GPUUtil != nil {
 			totalUtil += *g.GPUUtil
 			utilCount++
 		}
 
-		gpus = append(gpus, map[string]interface{}{
+		row := map[string]interface{}{
 			"uuid":                g.UUID,
 			"gpu":                 g.GPU,
 			"hostname":            g.Hostname,
@@ -155,7 +174,11 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 			"memory_temp":         numberOrNull(g.MemoryTemp),
 			"exported_pod":        g.ExportedPod,
 			"exported_namespace":  g.ExportedNamespace,
-		})
+		}
+		if g.Instance != "" {
+			row["mig_instance_id"], row["mig_profile"] = g.Instance, g.Profile
+		}
+		gpus = append(gpus, row)
 	}
 
 	var avgUtil, avgMemUtil, memUsed, memFree, memTotal interface{}
@@ -171,7 +194,7 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 
 	return map[string]interface{}{
 		"available":            true,
-		"gpu_count":            len(gpus),
+		"gpu_count":            len(physical), // physical GPUs; a MIG instance is its own row
 		"avg_gpu_util":         avgUtil,
 		"avg_memory_util":      avgMemUtil,
 		"total_memory_used_mb": memUsed,

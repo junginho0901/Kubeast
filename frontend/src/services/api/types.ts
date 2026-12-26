@@ -642,6 +642,8 @@ export interface GPUPodInfo {
 export interface GPUDevicePlugin {
   vendor: GPUVendor
   found: boolean
+  // a DaemonSet the server looks for could not be read, and none was found: not the same as not there
+  unread?: boolean
   name?: string | null
   namespace?: string | null
   desired?: number
@@ -664,12 +666,16 @@ export interface GPUDashboardData {
   // the pods an allocated DRA ResourceClaim is reserved for (they hold its devices)
   dra_pods?: { namespace: string; name: string }[]
   mig_enabled: boolean
-  time_slicing_enabled: boolean
+  // null: a ConfigMap that could turn it on could not be read, and no node label says
+  time_slicing_enabled: boolean | null
   time_slicing_config: Record<string, any> | null
 }
 
 export interface GPUDeviceMetric {
   uuid: string
+  // set for a MIG instance: its series carry the whole GPU's uuid
+  mig_instance_id?: string
+  mig_profile?: string
   gpu: string
   hostname: string
   model_name: string
@@ -1070,6 +1076,9 @@ export interface NetflowResult {
   lost_events?: number
   truncated: boolean
   redacted?: boolean
+  // a workload read: its Pods could not be listed, or this many were not asked for by name
+  pods_unread?: boolean
+  pods_left_out?: number
 }
 
 // GET /api/v1/cluster/namespaces/{ns}/networkdrops?kind=&name=&range= — drops counted by the Hubble agents
@@ -1279,7 +1288,7 @@ export interface ResizeRequest {
 
 export interface PodResizeResult {
   pod: string
-  result: 'resized' | 'pending' | 'skipped' | 'error'
+  result: 'resized' | 'pending' | 'unconfirmed' | 'skipped' | 'error'
   reason?: string
 }
 
@@ -1293,6 +1302,7 @@ export interface ResizeResult {
   pending: number
   skipped: number
   failed: number
+  unconfirmed?: number
   api_version?: string
 }
 
@@ -1457,6 +1467,8 @@ export interface CostStatus {
   check_failed?: boolean
   refused?: boolean
   reason?: string
+  // cost is turned off on this install: nothing was looked for
+  disabled?: boolean
 }
 
 export type CostWindow = '1h' | '6h' | '12h' | '24h' | '48h' | '7d' | '14d' | '30d'
@@ -1511,6 +1523,8 @@ export interface OptimizationResponse {
   window_hours: number
   source: 'prometheus' | 'metrics-server' | 'none'
   store_refused?: boolean // the metrics store is not read for this person
+  store_failed?: boolean // the metrics store could not be read: usage is metrics-server's, or none
+  store_failed_reason?: string
   generated_at: string
   rows: OptimizationRow[]
   totals: {

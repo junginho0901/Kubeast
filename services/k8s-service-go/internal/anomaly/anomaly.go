@@ -192,7 +192,7 @@ func (w *Workload) OwnsPod(owners []map[string]interface{}) bool {
 		switch {
 		case kind == w.Kind && name == w.Name:
 			return true
-		case w.Kind == "Deployment" && kind == "ReplicaSet" && suffixed(name, w.Name+"-", hashLetters):
+		case w.Kind == "Deployment" && kind == "ReplicaSet" && templateHash(name, w.Name+"-"):
 			return true
 		case w.Kind == "CronJob" && kind == "Job" && (suffixed(name, w.Name+"-", digitLetters) || suffixed(name, w.Name+"-manual-", digitLetters)):
 			return true
@@ -201,17 +201,26 @@ func (w *Workload) OwnsPod(owners []map[string]interface{}) bool {
 	return false
 }
 
-// hashLetters are the letters of a pod-template-hash and of the 5 the API server adds to a generated name
-// (k8s.io/apimachinery util/rand); digitLetters those of a Job's schedule minute and of an index.
+// hashLetters are the letters of the 5 the API server adds to a generated name (k8s.io/apimachinery util/rand);
+// digitLetters those of a Job's schedule minute and of an index. templateHashLetters are those of a pod-template-hash:
+// the controller encodes a 32-bit sum's decimal digits (rand.SafeEncodeString), which gives these ten letters and at
+// most 10 of them. A hash shorter than templateHashMin is that of a sum under 1000, so "cart-db" is not cart's.
 const (
-	hashLetters  = "bcdfghjklmnpqrstvwxz2456789"
-	digitLetters = "0123456789"
+	hashLetters         = "bcdfghjklmnpqrstvwxz2456789"
+	templateHashLetters = "456789bcdf"
+	digitLetters        = "0123456789"
+	templateHashMin     = 4
 )
 
 // suffixed: name is prefix and then 1 to 10 of letters.
 func suffixed(name, prefix, letters string) bool {
 	rest, ok := strings.CutPrefix(name, prefix)
 	return ok && rest != "" && len(rest) <= 10 && strings.Trim(rest, letters) == ""
+}
+
+// templateHash: name is prefix and then a pod-template-hash.
+func templateHash(name, prefix string) bool {
+	return suffixed(name, prefix, templateHashLetters) && len(name)-len(prefix) >= templateHashMin
 }
 
 // generatedBase is the longest generateName base the API server keeps before its 5 letters (apiserver names: 63 in all).
@@ -300,7 +309,7 @@ func (w *Workload) PodPattern() string {
 	case "StatefulSet":
 		return regexp.QuoteMeta(w.Name) + "-[0-9]+"
 	case "Deployment":
-		bases = [][]namePart{{{lit: w.Name + "-"}, {class: "[" + hashLetters + "]", min: 1, max: 10}, {lit: "-"}}}
+		bases = [][]namePart{{{lit: w.Name + "-"}, {class: "[" + templateHashLetters + "]", min: templateHashMin, max: 10}, {lit: "-"}}}
 	case "CronJob":
 		jobs = [][]namePart{{{lit: w.Name + "-"}, digits}, {{lit: w.Name + "-manual-"}, digits}}
 	case "Job":

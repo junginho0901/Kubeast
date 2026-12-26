@@ -392,8 +392,17 @@ class Graph:
             self.into.setdefault((kind, t), []).append(s)
         self.truncated = bool(data.get("truncated"))
         self.forbidden = [k for k in data.get("forbidden_kinds") or [] if isinstance(k, str)]
+        self._listed = data.get("counts_by_kind") if isinstance(data.get("counts_by_kind"), dict) else None  # before the cut
         # a cut answer drops mounts and policy lines after what a Service selects: one of them left, the selects are whole
         self.selects_whole = not self.truncated or any(kind in ("mounts", "network_policy") for kind, _ in self.out)
+
+    def holds_all(self, kind: str) -> bool:
+        """Whether every object of a kind is among the nodes: it was listed, and none of it was cut (a cut answer still
+        counts each kind)."""
+        if any(k.split(" (")[0] == kind for k in self.forbidden):
+            return False
+        here = sum(1 for n in self.nodes.values() if n.get("kind") == kind)
+        return not self.truncated or self._listed is not None and self._listed.get(kind, 0) <= here
 
     def id_of(self, key: tuple[str, str, str]) -> Optional[str]:
         kind, ns, name = key
@@ -470,7 +479,7 @@ class Change:
         if self.by:
             out["by"] = self.by
         if self.fields:
-            out["fields"] = self.fields[:FIELDS_PER_CHANGE]
+            out["fields"] = _capped(self.fields, FIELDS_PER_CHANGE)
         if self.note:
             out["note"] = _short(self.note, 160)
         if link:
@@ -770,7 +779,10 @@ def relate(c: Candidate, graph_of: Callable[[str], Optional[Graph]]) -> None:
             backend: dict[str, Any] = {"service": f"{svc_ns}/{svc}"}
             if (g := graph_of(svc_ns)) is not None:
                 sid = g.id_of(("Service", svc_ns, svc))
-                backend["selects_pods"] = _counted(g, len(g.targets("selects", [sid]))) if sid else "no such Service"
+                if sid:
+                    backend["selects_pods"] = _counted(g, len(g.targets("selects", [sid])))
+                else:  # a cut graph, or one whose Services were not listed, cannot say there is none
+                    backend["selects_pods"] = "no such Service" if g.holds_all("Service") else "not read"
                 wid = next((i for wk in ("Deployment", "StatefulSet", "DaemonSet") if (i := g.id_of((wk, svc_ns, svc)))), None)
                 if wid:
                     backend["workload"] = _said(g.key_of(wid)) + f", {len(g.pods_of(wid))} pods"
@@ -801,10 +813,15 @@ def _counted(graph: Graph, found: Any) -> Any:
     return "not read" if not found and not graph.selects_whole else found
 
 
+def _capped(items: list, most: int) -> list:
+    """The first `most` of a list, and how many more there are."""
+    return items if len(items) <= most else [*items[:most], f"and {len(items) - most} more"]
+
+
 def _policies(graph: Graph, pod_ids: list[str]) -> Any:
     """The NetworkPolicies that select the pods. An empty list says none does, so a graph without its NetworkPolicies
     (not listed, or cut) says "not read" instead."""
-    names = _names(graph, graph.sources("network_policy", pod_ids), "NetworkPolicy")[:NAMES_PER_LIST]
+    names = _capped(_names(graph, graph.sources("network_policy", pod_ids), "NetworkPolicy"), NAMES_PER_LIST)
     if not names and (graph.truncated or any(k.split(" (")[0] == "NetworkPolicy" for k in graph.forbidden)):
         return "not read"
     if names and graph.truncated:  # some of them: the rest may be among the edges cut
@@ -830,7 +847,7 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
                 else:
                     pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
             out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
-    services = _counted(graph, _names(graph, graph.sources("selects", pod_ids), "Service")[:NAMES_PER_LIST])
+    services = _counted(graph, _capped(_names(graph, graph.sources("selects", pod_ids), "Service"), NAMES_PER_LIST))
     if services and (pod_ids or c.key[0] in _WORKLOAD_KINDS):
         out["services"] = services
     if c.key[0] == "Service" and c.graph_read:
@@ -841,17 +858,17 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
     for kind, label in (("ConfigMap", "config_maps"), ("Secret", "secrets"), ("PersistentVolumeClaim", "claims")):
         names = _names(graph, mounts, kind)
         if names:
-            out[label] = names[:NAMES_PER_LIST]
+            out[label] = _capped(names, NAMES_PER_LIST)
         elif pod_ids and not mounts and graph.truncated:  # the pods' mounts may be among the edges cut
             out[label] = "not read"
     if c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim"):
         users = [_said(graph.key_of(u)) for p in pod_ids if (u := graph.owner_of(p))]
         if users:
-            out["used_by"] = list(dict.fromkeys(users))[:NAMES_PER_LIST]
+            out["used_by"] = _capped(list(dict.fromkeys(users)), NAMES_PER_LIST)
         elif graph.truncated:
             out["used_by"] = "not read"
     if nodes:
-        out["nodes"] = nodes[:3]
+        out["nodes"] = _capped(nodes, 3)
     return out
 
 
@@ -936,6 +953,7 @@ class Plan:
         self.explicit = bool(self.namespace)  # named in so many words: every read keeps to it
         self.scope_from = "the question names the namespace" if self.namespace else ""
         self.focus: Optional[Entry] = None
+        self.same_name: list[str] = []  # entries of the focus's name in other namespaces, the question naming none
         self.entries: list[Entry] = []
         self.summary: dict = {}
         self.issues: Optional[dict] = None
@@ -1047,7 +1065,7 @@ class Plan:
         elif purpose == "graph":
             g = Graph(data)
             if g.forbidden:
-                self.not_read.append({"what": f"objects of namespace {ns}", "why": "not permitted to list " + ", ".join(g.forbidden[:6])})
+                self.not_read.append({"what": f"objects of namespace {ns}", "why": "not permitted to list " + ", ".join(_capped(g.forbidden, 6))})
             if g.truncated:
                 self.not_read.append({"what": f"objects of namespace {ns}", "why": "the resource graph was cut at its node or edge cap"})
 
@@ -1217,6 +1235,8 @@ class Plan:
         owners = list(dict.fromkeys(_said(graph.key_of(o)) for p in pods if (o := graph.owner_of(p))))
         if owners:
             out["workloads"] = owners[:2]
+            if len(owners) > 2:
+                out["workloads_more"] = len(owners) - 2
         if pods:
             out["network_policies"] = _policies(graph, pods)
         pod_keys = {graph.key_of(p) for p in pods}
@@ -1226,11 +1246,16 @@ class Plan:
         mine = [w for w in warnings if w.key in around]
         if mine:
             out["warnings"] = [{k: v for k, v in w.items() if k != "message"} for w in _warning_lines(mine)][:2]
+            reasons = len({w.reason or "Warning" for w in mine})
+            if reasons > 2:
+                out["warnings_more"] = reasons - 2
         near = [ch for ch in changes if ch.key in around and ch.what != _RESTART and ch.when is not None
                 and (start is None or start - NEAR_BEFORE <= ch.when <= start + SLACK)]
         near.sort(key=lambda ch: abs((start - ch.when).total_seconds()) if start else 0)
         if near:
             out["changes"] = [{k: v for k, v in ch.shown(start).items() if k != "note"} for ch in near[:PATH_CHANGES]]
+            if len(near) > PATH_CHANGES:
+                out["changes_more"] = len(near) - PATH_CHANGES
         return out
 
     def _path(self) -> Optional[dict]:
@@ -1254,13 +1279,15 @@ class Plan:
             pods = [node] if kind == "Pod" and node else (graph.pods_of(node) if node else [])
             fronts = graph.sources("selects", pods)
             out["in_front"] = _counted(graph, [self._hop(graph, s, start, changes, warnings) for s in fronts[:PATH_HOPS]])
+            if len(fronts) > PATH_HOPS:
+                out["in_front_more"] = len(fronts) - PATH_HOPS
             if pods:
                 out["network_policies"] = _policies(graph, pods)
         spec = self._spec()
         if spec is None or not spec.ok:
             out["calls"] = "not read"
         else:
-            calls, unlisted = [], 0
+            calls, unlisted, more = [], 0, set()
             front = {h["service"] for h in out["in_front"]} if isinstance(out["in_front"], list) else set()
             for host, hint in self._callee_hosts():
                 where = hint if hint else ns
@@ -1269,7 +1296,10 @@ class Plan:
                 if sid is None:
                     unlisted += 1
                     continue
-                if _said(("Service", where, host)) in front or len(calls) >= PATH_HOPS:
+                if _said(("Service", where, host)) in front:
+                    continue
+                if len(calls) >= PATH_HOPS:
+                    more.add((where, host))
                     continue
                 hop = self._hop(g, sid, start, changes, warnings)
                 keys = {("Service", where, host)} | {g.key_of(o) for p in g.targets("selects", [sid]) if (o := g.owner_of(p))}
@@ -1278,11 +1308,15 @@ class Plan:
                     hop["candidate"] = rank  # the rank of a candidate given above that is this Service or its workload
                 calls.append(hop)
             out["calls"] = calls
+            if more:
+                out["calls_more"] = len(more)
             if unlisted:
                 out["hosts_not_listed"] = unlisted  # hosts its environment names that no read listed as a Service
         dns = [c.entry.id for c in self.candidates + self.symptoms if c.entry.data.get("why") == "dns"]
         if dns:
             out["dns"] = dns[:2]
+            if len(dns) > 2:
+                out["dns_more"] = len(dns) - 2
         return out
 
     # -- scope and ranking
@@ -1298,13 +1332,18 @@ class Plan:
             named = [w for w in self.words if w in namespaces]
             if len(named) == 1:
                 self.namespace, self.scope_from = named[0], "the question names the namespace"
+        asked: set[str] = set()  # the words of the question the focus is named by
         for e in self.entries:
             names = {e.key[2], *e.pods()}
             if (owner := e.owner()) is not None:
                 names.add(owner[2])
-            if any(w in names for w in self.words) and (not self.namespace or e.key[1] in ("", self.namespace)):
-                self.focus = e
-                break
+            hit = names.intersection(self.words)
+            if not hit or (self.namespace and e.key[1] not in ("", self.namespace)):
+                continue
+            if self.focus is None:
+                self.focus, asked = e, hit
+            elif hit & asked and e.key[1] and self.focus.key[1] and e.key[1] != self.focus.key[1]:
+                self.same_name.append(e.id)
         if self.focus is not None and not self.namespace and self.focus.key[1]:
             self.namespace, self.scope_from = self.focus.key[1], "the question names the workload"
 
@@ -1454,6 +1493,9 @@ class Plan:
             scope["asked_about"] = self.focus.id
         if self.scope_from:
             scope["from"] = self.scope_from
+        if self.same_name:
+            scope["same_name_in"] = _capped(list(dict.fromkeys(self.same_name)), NAMES_PER_LIST)
+            scope["taken"] = "asked_about is the first the issue check lists; the question names no namespace"
         doc["scope"] = scope
         summary = {k: v for k, v in (self.summary or {}).items() if k in ("rows", "by_severity", "follow", "namespaces", "counts", "window_minutes", "fresh")}
         if self.namespace:
@@ -1503,7 +1545,9 @@ class Plan:
             doc["links"] = {k: v for k, v in LINKS.items() if k in used}
         overlap = self._overlap(shown)
         if overlap:
-            doc["time_overlap_only"] = overlap
+            doc["time_overlap_only"] = overlap[:OVERLAP_MAX]
+            if len(overlap) > OVERLAP_MAX:
+                doc["time_overlap_more"] = len(overlap) - OVERLAP_MAX
         symptoms = [c for c in self.symptoms if c not in shown]
         if symptoms:
             doc["symptoms"] = [_symptom(c) for c in symptoms[:SYMPTOMS_MAX]]
@@ -1531,8 +1575,6 @@ class Plan:
             if self.namespace and ch.key[1] not in ("", self.namespace):
                 continue
             out.append(ch.shown(ref, "time overlap only"))
-            if len(out) >= OVERLAP_MAX:
-                break
         return out
 
 
@@ -1617,7 +1659,7 @@ def fit(doc: dict, limit: int) -> tuple[str, str]:
         *([("candidates' current pods beyond three", lambda d: _shorten_pods(d))] if current_state_on() else []),
         ("symptoms", lambda d: _pop_tail(d, "symptoms")),
         ("the links' words", lambda d: d.pop("links", None) is not None),
-        ("time overlap entries", lambda d: _pop_tail(d, "time_overlap_only")),
+        ("time overlap entries", lambda d: _pop_overlap(d)),
         ("warning messages", lambda d: _strip(d, "warnings", "message")),
         ("candidates' pods and nodes", lambda d: _strip_context(d, ("pods", "nodes"))),
         ("change notes", lambda d: _strip_changes(d, "note")),
@@ -1680,6 +1722,18 @@ def _pop_tail(d: dict, key: str) -> bool:
             d.pop(key.rstrip("s") + "s_more", None)
         return True
     return False
+
+
+def _pop_overlap(d: dict) -> bool:
+    """The last time overlap entry, counted with those the list left out."""
+    items = d.get("time_overlap_only")
+    if not (isinstance(items, list) and items):
+        return False
+    items.pop()
+    d["time_overlap_more"] = d.get("time_overlap_more", 0) + 1
+    if not items:
+        d.pop("time_overlap_only")
+    return True
 
 
 def _candidates(d: dict) -> list[dict]:
@@ -1784,6 +1838,7 @@ def _strip_path(d: dict, key: str) -> bool:
     for h in reversed(_path_hops(d)):
         if key in h:
             h.pop(key)
+            h.pop(key + "_more", None)
             return True
     return False
 
@@ -1797,6 +1852,7 @@ def _pop_path(d: dict) -> bool:
         hops = path.get(side)
         if isinstance(hops, list) and hops:
             hops.pop()
+            path[side + "_more"] = path.get(side + "_more", 0) + 1
             return True
     return False
 

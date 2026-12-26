@@ -37,7 +37,7 @@ export function DashboardTopResources({ topResources, isLoading, isError, error,
       <Card>
         <div className="flex flex-wrap items-baseline gap-2 mb-4">
           <h2 className="text-section-title text-fg-neutral">
-            {tr('dashboard.topPods.title', 'Top 5 pods by resource usage')}
+            {tr('dashboard.topPods.title', 'Top 5 pods by CPU usage')}
           </h2>
           {/* only while there is data to refresh — with no metrics it promised updates that never come */}
           {(topResources?.top_pods?.length ?? 0) > 0 && <p className="text-xs text-fg-neutral-muted">{tr('dashboard.autoRefresh', 'Auto refresh every 5 seconds')}</p>}
