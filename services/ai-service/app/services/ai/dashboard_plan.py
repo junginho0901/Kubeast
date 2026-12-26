@@ -270,7 +270,8 @@ class Value:
 
 
 _ANY = Value(".*", regex=True, known=False, shown="(any)", saved=False)
-_BUILTINS_FIXED = {"__rate_interval": "5m", "__interval": "1m", "__interval_ms": "60000", "__auto": "1m",
+# $__rate_interval is not here: it is the screen's own, from the query's minimum step (dashboard_fill.rate_window).
+_BUILTINS_FIXED = {"__interval": "1m", "__interval_ms": "60000", "__auto": "1m",
                    "__auto_interval": "1m", "__user": ""}
 
 
@@ -338,14 +339,19 @@ _MATCHER_REF = re.compile(
     rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"')
 
 
-def _builtin(name: str, range_s: int, title: str) -> Optional[str]:
+def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optional[str]:
+    if name == "__rate_interval":
+        from app.services.ai import dashboard_fill  # it imports this module
+
+        window = dashboard_fill.rate_window(min_step)
+        return dashboard_fill.go_duration(window) if window else None
     if name in _BUILTINS_FIXED:
         return _BUILTINS_FIXED[name]
     return {"__range": f"{range_s}s", "__range_s": str(range_s), "__range_ms": str(range_s * 1000),
             "__dashboard": title}.get(name)
 
 
-def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "") -> str:
+def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "") -> str:
     """expr as the check sends it: each variable given its value, a value of several or of all as a regular expression
     with its matcher made one (= to =~, != to !~), a query variable with no value as any value, and the built-in
     $__rate_interval, $__interval and $__range a value of the dashboard's time. Undeclared for a variable the dashboard
@@ -367,7 +373,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
     def other(m: "re.Match[str]") -> str:
         name = m.group("a") or m.group("b") or m.group("c")
         if name.startswith("__"):
-            text = _builtin(name, range_s, title)
+            text = _builtin(name, range_s, title, min_step)
             if text is None:
                 raise Unchecked(f"${name} is a built-in variable the check does not give a value")
             return text
@@ -591,6 +597,7 @@ class Query:
     instant: bool = False  # the screen reads it once at the end of the range, not as a range
     span: int = 0  # the seconds its panel reads, 0 for the dashboard's
     end: Optional[int] = None  # where its panel's range ends (seconds), None for now
+    now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
 
 
 @dataclass
@@ -736,7 +743,7 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 query.check, query.message = "error", wrong
             else:
                 try:
-                    query.sent = written(expr, values, span, title)
+                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ""))
                 except Undeclared as e:
                     query.check, query.message = "error", str(e)
                 except Unchecked as e:
@@ -794,6 +801,7 @@ def changed_ids(before: Any, after: Any) -> Dict[str, str]:
 # variables: the rest are shown as not checked. A variable's answer is a note on the plan, never a problem that keeps the card.
 MAX_VARIABLE_CHECKS = 8
 VARIABLE_FNS = ("label_values", "label_names")
+NOT_A_CHECKED_VARIABLE = "not checked: the check reads Prometheus label_values and label_names variables only"
 # Each thing a variable's row can say of its read. The screen keeps only these (dashboardPlan.ts VARIABLE_CHECKS).
 VARIABLE_CHECKS = ("ok", "empty", "error", "forbidden", "no_store", "unchecked", "time", "busy", "not_checked")
 
@@ -820,12 +828,13 @@ def variable_checks(doc: Any, values: Dict[str, Optional[Value]], range_s: int, 
     out: List[VarCheck] = []
     for variable in map(_obj, _list(spec_of(doc).get("variables"))):
         name, query = variable.get("name"), _obj(variable.get("query"))
-        if not isinstance(name, str) or variable.get("kind") != "query" or variable.get("store") not in (None, "", "prometheus"):
-            continue
-        fn = query.get("fn")
-        if fn not in VARIABLE_FNS:
+        if not isinstance(name, str) or variable.get("kind") != "query":
             continue
         if old is not None and name in old and _same_variable(old[name], variable):
+            continue
+        fn = query.get("fn")
+        if variable.get("store") not in (None, "", "prometheus") or fn not in VARIABLE_FNS:
+            out.append(VarCheck(name=name, fn=str(fn or ""), label="", selector="", check="not_checked", message=NOT_A_CHECKED_VARIABLE))
             continue
         label = query.get("label") if isinstance(query.get("label"), str) else ""
         found = VarCheck(name=name, fn=fn, label=label, selector="", source=str(variable.get("source") or ""))
@@ -908,6 +917,7 @@ def plan_of(doc: Any, *, tool: str, cluster: str, rows: Sequence[Panel], values:
         panel: Dict[str, Any] = {"id": _words(row.id, 60), "title": row.title, "kind": _words(row.kind, 30), "unit": row.unit,
                                  "queries": [{"refId": q.ref, "store": q.store, "expr": q.expr, "check": q.check,
                                               "series": q.series, "message": _words(q.message, MAX_MESSAGE_CHARS),
+                                              **({"now": q.now} if q.now else {}),
                                               **({"source": _words(q.source, 60)} if q.source else {})}
                                              for q in row.queries]}
         if row.problem:

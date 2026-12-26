@@ -111,7 +111,9 @@ async def test_variables_of_other_kinds_stores_and_functions_are_not_read(module
     ]
     made = await card(draft(*others), gateway)
     assert variable_reads(gateway) == []
-    assert all("check" not in row for row in made.plan["variables"])
+    # a textbox asks no store; what a store would fill and the check does not read is said as not checked
+    assert [(row["name"], row.get("check")) for row in made.plan["variables"]] == [
+        ("t", None), ("m", "not_checked"), ("r", "not_checked"), ("l", "not_checked")]
 
 
 async def test_a_change_reads_only_the_variables_it_adds_or_changes(modules_on, gateway):
