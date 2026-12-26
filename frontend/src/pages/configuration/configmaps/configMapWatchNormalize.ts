@@ -17,7 +17,7 @@ export function normalizeWatchConfigMapObject(obj: any): ConfigMapInfo {
   return {
     name: metadata?.name ?? obj?.name ?? '',
     namespace: metadata?.namespace ?? obj?.namespace ?? '',
-    data_count: typeof obj?.data_count === 'number' ? obj.data_count : Object.keys(data).length,
+    data_count: typeof obj?.data_count === 'number' ? obj.data_count : Object.keys(data).length + Object.keys(obj?.binaryData ?? {}).length,
     data_keys: obj?.data_keys ?? Object.keys(data),
     binary_keys: obj?.binary_keys ?? [],
     labels: metadata?.labels ?? obj?.labels ?? null,

@@ -374,10 +374,12 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
 
 const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
-function edgeText(t: TFunction, e: { requests: number; errors: number | null; ratio: number | null; p90Ms: number | null }, from: string, to: string): string {
+function edgeText(t: TFunction, e: { requests: number; errors: number | null; ratio: number | null; p90Ms: number | null; failing: boolean }, from: string, to: string): string {
   const parts = [t('dashboards.lists.graph.edgeCalls', { from, to })]
   if (e.requests > 0) parts.push(t('dashboards.lists.graph.edgeRequests', { count: e.requests }))
   if (e.ratio !== null) parts.push(t('dashboards.lists.graph.edgeFailed', { percent: Math.round(e.ratio * 1000) / 10 }))
+  // a line can be failing with no share to say: the colour is not the only place that says so
+  else if (e.failing) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
   if (e.p90Ms !== null) parts.push(t('dashboards.lists.graph.edgeP90', { ms: Math.round(e.p90Ms) }))
   return parts.join(', ')
 }

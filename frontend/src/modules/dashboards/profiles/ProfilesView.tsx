@@ -36,7 +36,7 @@ import { withLabelValue } from './split'
 import { FieldSelect, Toggle } from '../edit/controls'
 import { deleteFilterPreset, FILTER_PRESET_NAME_MAX, readFilterPresets, saveFilterPreset, type FilterPreset } from './filterPresets'
 import {
-  changedFunctions, diffTrees, functionRows, groupTree, invertTree, labelDraft, labelPairs, labelsWith, priorRange, rangeParams, sandwichOf, treeOfRender, typeParts, unitText, percent,
+  changedFunctions, diffTrees, functionRows, groupTree, invertTree, labelDraft, labelPairs, labelsWith, priorRange, rangeParams, sandwichOf, treeOfRender, TREE_NODES_MAX, typeParts, unitText, percent,
   type RenderAnswer,
 } from './model'
 import { personStorage } from '@/services/personStorage'
@@ -242,8 +242,14 @@ export default function ProfilesView() {
     retry: false,
   })
 
-  const treeA = useMemo(() => (aRead.data ? treeOfRender(aRead.data) : null), [aRead.data])
-  const treeB = useMemo(() => (bRead.data ? treeOfRender(bRead.data) : null), [bRead.data])
+  const [treeA, fullA] = useMemo(() => {
+    let full = false
+    return [aRead.data ? treeOfRender(aRead.data, () => { full = true }) : null, full] as const
+  }, [aRead.data])
+  const [treeB, fullB] = useMemo(() => {
+    let full = false
+    return [bRead.data ? treeOfRender(bRead.data, () => { full = true }) : null, full] as const
+  }, [bRead.data])
   const shaped = (tree: typeof treeA) => (tree ? (grouped ? groupTree(tree) : tree) : null)
   const shownA = useMemo(() => shaped(treeA), [treeA, grouped]) // eslint-disable-line react-hooks/exhaustive-deps
   const shownB = useMemo(() => shaped(treeB), [treeB, grouped]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -325,7 +331,7 @@ export default function ProfilesView() {
   const splitFail = series.isError ? { status: classifiedStatus(series.error), reason: profileFailure([series.error]) ?? '' } : undefined
   const layerState = profilesLayer({
     applied: !!applied, cluster, type: applied?.filter.type ?? '', typeName: typeParts(applied?.filter.type ?? '').name, compare: !!applied?.b,
-    reading, failed, failure: runFail, rangeBad: !resolved, compareBad: bCompareBad, hasData: !!aRead.data, hasTree: !!shownA, cut: !!aRead.data?.cut, functions: rows?.all ?? 0, top,
+    reading, failed, failure: runFail, rangeBad: !resolved, compareBad: bCompareBad, hasData: !!aRead.data, hasTree: !!shownA, cut: !!aRead.data?.cut || fullA, functions: rows?.all ?? 0, top,
     types: typesFail ? { failed: typesFail } : types.data && typeList.length === 0 ? { none: true } : undefined,
     compareBy: valueCompare ? 'value' : 'range', compareValues: valueCompare ? applied?.values : undefined, changed,
     split: splitState && splitRun ? { by: splitRun.by, state: splitState, failed: splitFail, count: splitItems.length, more: splitItems.length > 0 && (series.data?.more ?? 0) > 0, picked } : undefined,
@@ -486,6 +492,7 @@ export default function ProfilesView() {
       {reading && <LoadingSection size={24} label={t('dashboards.profiles.reading')} testId="profiles-reading" />}
       {applied && !reading && !failed && aRead.data && !shownA && <ResultSection size="small" title={t('dashboards.profiles.empty')} data-testid="profiles-empty" />}
       {answer?.cut && <p className="text-xs text-fg-neutral-muted" data-testid="profiles-cut">{t('dashboards.profiles.cut', { count: answer.levelsCut ?? 0 })}</p>}
+      {(fullA || (!!applied?.b && fullB)) && <p className="text-xs text-fg-neutral-muted" data-testid="profiles-nodes-cut">{t('dashboards.profiles.nodesCut', { count: TREE_NODES_MAX })}</p>}
       {shownA && flameTree && !failed && (
         <div className="flex flex-col gap-3">
           {(view === 'flame' || view === 'both') && (

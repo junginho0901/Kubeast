@@ -340,7 +340,10 @@ def turn_worth(turn: Any, got: Any, main: dict, verdict: dict) -> tuple[bool, st
         return False, "no_object"
     if any(c.tool == verdict["tool"] and cause_verify._targets(c, obj) for c in turn.calls):
         return False, "already_read"
-    if not any(cause_verify._same(obj, ref) for ref in _hypothesis_refs(got, main)):
+    out = [cause_verify.parse_ref(h.get("resource")) for h in got.hypotheses if h["state"] == "ruled_out" and h["closed"]]
+    if not any(cause_verify._same(obj, ref) for ref in _hypothesis_refs(got, main)) and (
+            any(obj.kind == r.kind and obj.name == r.name for r in out)
+            or not any(cause_verify.may_use(ref, obj, turn.calls) for ref in _hypothesis_refs(got, main))):
         return False, "not_in_ledger"
     return True, ""
 

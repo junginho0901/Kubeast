@@ -50,4 +50,17 @@ describe("the Summary tab of Cluster View's pod window", () => {
       return { name: `${i}: ${c.level} ${c.reason}`, summary: summary(filled!.pod), card: card(box) }
     }))).toEqual([])
   })
+
+  it('lists the init containers too, marked, a finished one not drawn as failed', () => {
+    const pod = podToDetail({
+      name: 'web-1', namespace: 'demo', phase: 'Pending', containers: [{ name: 'app', image: 'i', ready: false, state: { waiting: { reason: 'PodInitializing' } }, restart_count: 0 }],
+      init_containers: [
+        { name: 'fetch', image: 'i', ready: true, state: { terminated: { reason: 'Completed', exit_code: 0 } }, restart_count: 0 },
+        { name: 'migrate', image: 'i', ready: false, state: { waiting: { reason: 'CrashLoopBackOff' } }, restart_count: 4 },
+      ],
+    })
+    const html = renderToStaticMarkup(createElement(PodSummaryTab, { pod, containerSearchQuery: '', onContainerSearchChange: () => {}, emptyValue: '-', tr }))
+    expect(html).toMatch(/>fetch<[\s\S]*>Init container<[\s\S]*>migrate<[\s\S]*Waiting: \{\{reason\}\}[\s\S]*>app</)
+    expect(html).toMatch(/text-fg-neutral-muted">Terminated: /)
+  })
 })

@@ -25,6 +25,8 @@ export interface CallEnd {
   // what is outside the pods (a database, another namespace)
   outside?: string
   unnamed?: boolean
+  // how a trace service was placed; ends in _unscoped when the metric named no namespace for this end
+  matched_by?: string
 }
 
 export interface CallEdge {
@@ -39,6 +41,8 @@ export interface CallEdge {
   dropped?: number
   // calls by answer code, when the source counts them: the service map then works out the failed ones by slo.ts's rule
   codes?: Record<string, number>
+  // set by the graph on a grouped line where some calls' failures were not read: the failed calls that were
+  errors_at_least?: number
 }
 
 export interface CallSource {

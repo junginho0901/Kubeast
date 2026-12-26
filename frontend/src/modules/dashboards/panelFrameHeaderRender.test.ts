@@ -58,6 +58,12 @@ describe('the header of a panel frame', () => {
     expect(section?.attributes?.['aria-labelledby']).toBeUndefined()
   })
 
+  it('keeps the corner of a headless panel showing while it has its own time to say', async () => {
+    const own = await frame({ ext: { timeShift: '1d' } } as Partial<Panel>, '')
+    const header = (await own.find('panel-own-time'))?.parentNode as unknown as { attributes: Record<string, string> }
+    expect(header.attributes.class).not.toContain('opacity-0')
+  })
+
   it('stays for a panel with a title, or with only a description', async () => {
     const titled = await frame({}, 'CPU')
     expect(titled.find('dashboard-panel')?.attributes?.['aria-labelledby']).toBeTruthy()
