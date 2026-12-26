@@ -2,6 +2,14 @@
 
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
+## [0.9.1] - 2026-12-26
+
+Fixes for 0.9.0.
+
+### Fixed
+
+- Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
+
 ## [0.9.0] - 2026-12-26
 
 The dashboards module is new: Kubeast keeps dashboards in its own database, imports and exports Grafana dashboards, draws their panels from each cluster's Prometheus, log store and trace store, runs one query at a time in Explore, and gives the AI chat tools to find, read, make and change dashboards. It is off by default (`modules.dashboards.enabled`, alpha). With it off the chart renders no part of the module ([Dashboards](docs/dashboards.md)); what else changes in a default install is in [Upgrading from 0.8.5](#upgrading-from-085).
@@ -1082,6 +1090,7 @@ Read [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) first. Some installs
 - A redirect from a Service that Kubeast reads through a cluster's API server is followed only on that API server ([GHSA-2hh4-6h6c-6979](https://github.com/junginho0901/Kubeast/security/advisories/GHSA-2hh4-6h6c-6979)). Up to 0.7.7 such a redirect could carry the cluster's credential to another host: when a Prometheus, OpenCost, Hubble Relay or Calico Whisker Service answered a read with a redirect to another host, Kubeast followed it and sent that host the cluster's credential, when it is a token, and the headers that name the signed-in person. This needed someone who could change what answers behind such a Service, or create a Service and a pod where Kubeast looks for one: for Prometheus when Kubeast finds it itself, and for OpenCost in `opencost`, `kubecost`, `monitoring` or `cost`. Where that was possible, replace the token in that cluster's kubeconfig and revoke the old one; the advisory says which credentials need nothing.
 - `go.opentelemetry.io/otel/trace` 1.47.0 in tool-server's kubectl module (GHSA-q7gw-24fr-5p69).
 
+[0.9.1]: https://github.com/junginho0901/Kubeast/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/junginho0901/Kubeast/compare/v0.8.5...v0.9.0
 [0.8.5]: https://github.com/junginho0901/Kubeast/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/junginho0901/Kubeast/compare/v0.8.3...v0.8.4

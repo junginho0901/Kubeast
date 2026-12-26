@@ -20,6 +20,9 @@ export function nodeCordoned(status?: string | null): boolean {
   return nodeStatusParts(status).includes('SchedulingDisabled')
 }
 
+// Sort rank of a node in a short list: not Ready first, then cordoned.
+export const nodeAttention = (status?: string | null) => (nodeReadiness(status) !== 'Ready' ? 0 : nodeCordoned(status) ? 1 : 2)
+
 // The badge of one part, as the Nodes list draws it.
 export function nodeStatusBadge(part: string): Tone {
   const lower = (part || '').toLowerCase().trim()

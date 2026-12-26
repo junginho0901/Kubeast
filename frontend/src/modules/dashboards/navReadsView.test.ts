@@ -11,6 +11,8 @@ const seen = vi.hoisted(() => ({
   featureFor: [] as string[],
   statusReads: 0,
   current: 'kind-a',
+  withLogs: false,
+  sent: [] as unknown[],
   items: null as null | { nav?: Array<{ id: string }> },
 }))
 
@@ -26,7 +28,7 @@ vi.mock('./screenHooks', () => ({
   usePageVisible: () => true,
   useWidth: () => [{ current: null }, 800],
 }))
-vi.mock('./usePanelResult', () => ({ usePanelResult: () => ({ result: answer, loading: false, refreshing: false, unavailable: false }) }))
+vi.mock('./usePanelResult', () => ({ usePanelResult: (requests: unknown) => { seen.sent.push(requests); return { result: answer, loading: false, refreshing: false, unavailable: false } } }))
 vi.mock('./WhyEmpty', () => ({ default: () => null }))
 vi.mock('./useLogStore', () => ({ useLogStore: () => 'loki' }))
 vi.mock('./useTraceStore', () => ({ useTraceStore: () => 'tempo' }))
@@ -71,8 +73,8 @@ function dashboard() {
     metadata: { id: 'd-1', title: 'Ops', version: 1, scope: { cluster: 'kind-a' } },
     spec: {
       time: { from: 'now-1h', to: 'now' }, refresh: '', variables: [],
-      panels: { h: { kind: 'heatmap', title: 'H', queries: [{ refId: 'A', expr: 'up_x', store: 'prometheus' }] } },
-      layout: { items: [{ panel: 'h', x: 0, y: 0, w: 12, h: 6 }] },
+      panels: { h: { kind: 'heatmap', title: 'H', queries: [{ refId: 'A', expr: 'up_x', store: 'prometheus' }] }, ...(seen.withLogs ? { l: { kind: 'logs', title: 'L', queries: [{ refId: 'A', expr: '{app="a"}', store: 'loki' }] } } : {}) },
+      layout: { items: [{ panel: 'h', x: 0, y: 0, w: 12, h: 6 }, ...(seen.withLogs ? [{ panel: 'l', x: 12, y: 0, w: 12, h: 6 }] : [])] },
     },
   }
 }
@@ -94,16 +96,18 @@ afterEach(async () => {
   seen.statusReads = 0
   seen.current = 'kind-a'
   seen.items = null
+  seen.withLogs = false
+  seen.sent = []
   vi.restoreAllMocks()
 })
 
 // the console's own reads, as the menu left them: the status five minutes old (past its minute), the features fresh
-async function view(held: { status: boolean; features: boolean }) {
+async function view(held: { status: boolean; features: boolean }, address = '/dashboards/d-1', answered: object = features) {
   const client = new QueryClient()
   lastClient = client
-  if (held.features) client.setQueryData(['cluster-features', 'kind-a'], features)
+  if (held.features) client.setQueryData(['cluster-features', 'kind-a'], answered)
   if (held.status) client.setQueryData(['obs-prometheus-status', 'kind-a'], { available: true }, { updatedAt: Date.now() - 5 * 60_000 })
-  mounted = await mount(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, { initialEntries: ['/dashboards/d-1'] }, createElement(Routes, null, createElement(Route, { path: '/dashboards/:id', element: createElement(DashboardViewPage) })))))
+  mounted = await mount(createElement(QueryClientProvider, { client }, createElement(MemoryRouter, { initialEntries: [address] }, createElement(Routes, null, createElement(Route, { path: '/dashboards/:id', element: createElement(DashboardViewPage) })))))
   await mounted.settle()
   return mounted
 }
@@ -161,5 +165,24 @@ describe('a dashboard that is only looked at reads no data source of its own', (
     // the panel frames read their own cluster's features as before; nothing reads the console's cluster, nor its status
     expect(seen.featureFor).not.toContain('console')
     expect(seen.statusReads).toBe(0)
+  })
+
+  it('writes the log queries with the label names the features say: the filter a Loki panel sends, and the entry to the logs', async () => {
+    seen.withLogs = true
+    const named = { ...features, logSearch: { ...features.logSearch, labels: { namespace: 'k8s_namespace_name', pod: 'k8s_pod_name', container: 'k8s_container_name' } } }
+    const m = await view({ status: true, features: true }, `/dashboards/d-1?filter=${encodeURIComponent('namespace|=|apps')}`, named)
+    expect(JSON.stringify(seen.sent)).toContain(JSON.stringify('{app="a",k8s_namespace_name="apps"}'))
+    await clickCell(m)
+    const logs = (seen.items?.nav ?? []).find((n) => n.id === 'logs') as { href?: string } | undefined
+    expect(new URL(logs?.href ?? '', 'https://console.invalid').searchParams.get('expr')).toContain('k8s_pod_name="pod-aaa"')
+    expect(seen.featureReads).toBe(0)
+  })
+
+  // every reader of the features on the page holds a function to read them with, whichever rendered last
+  it('the whole page can read the features again', async () => {
+    await view({ status: true, features: true })
+    await act(async () => { await lastClient?.refetchQueries({ queryKey: ['cluster-features', 'kind-a'] }) })
+    expect(lastClient?.getQueryState(['cluster-features', 'kind-a'])?.status).toBe('success')
+    expect(seen.featureReads).toBeGreaterThan(0)
   })
 })

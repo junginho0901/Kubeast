@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { usePermission } from '@/hooks/usePermission'
 import { AlertTriangle } from '@/components/ui/icons'
 import { api, type PriorityClassInfo as PriorityClassRow } from '@/services/api'
 import { retryUnlessRefused } from '@/services/queryDefaults'
@@ -26,6 +27,7 @@ interface Props {
 }
 
 export default function PriorityClassInfo({ name }: Props) {
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
   const { open: openDetail } = useResourceDetail()
   const { data: desc, isLoading, error: describeError, dataUpdatedAt } = useQuery({
     queryKey: ['priorityclass-describe', name],
@@ -134,7 +136,7 @@ export default function PriorityClassInfo({ name }: Props) {
       <InfoSection title="Used by Pods ({{n}})" titleValues={{ n: podsCount({ unread: usingPods.unread, total: usingTotal }) }}>
         <PodsReadNote pods={usingPods} />
         {usingPods.unread ? null : usingTotal === 0 ? (
-          <SectionEmpty><Tx>No pod in the cluster uses this PriorityClass.</Tx></SectionEmpty>
+          <SectionEmpty>{limited ? <Tx>No pod in the namespaces you see uses this PriorityClass.</Tx> : <Tx>No pod in the cluster uses this PriorityClass.</Tx>}</SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
             <Table size="dense">

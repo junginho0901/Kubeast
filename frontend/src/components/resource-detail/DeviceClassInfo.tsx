@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { usePermission } from '@/hooks/usePermission'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
@@ -35,6 +36,7 @@ type DeviceClassDescribe = {
 }
 
 export default function DeviceClassInfo({ name, rawJson }: Props) {
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
   const { open: openDetail } = useResourceDetail()
   const { data: describe, isLoading, error: describeError, dataUpdatedAt } = useQuery({
     queryKey: ['deviceclass-describe', name],
@@ -129,7 +131,7 @@ export default function DeviceClassInfo({ name, rawJson }: Props) {
         ) : describeError && !describe ? (
           <p className="text-xs text-fg-neutral-subtle">—</p>
         ) : usingClaims.length === 0 ? (
-          <SectionEmpty><Tx>No ResourceClaim in the cluster references this DeviceClass.</Tx></SectionEmpty>
+          <SectionEmpty>{limited ? <Tx>No ResourceClaim in the namespaces you see references this DeviceClass.</Tx> : <Tx>No ResourceClaim in the cluster references this DeviceClass.</Tx>}</SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
             <Table size="dense">

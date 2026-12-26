@@ -420,6 +420,11 @@ export default function Layout() {
   const markText = markSummary(clusterMark)
   useAIContext(markText && clusterMark ? { source: 'ClusterMark', part: true, summary: markText, data: { cluster_label: clusterMark.label } } : null, [markText])
 
+  // Screens say "all namespaces" and count what they read. For a namespace-limited person that is their namespaces only: told once here, for every screen.
+  const limitedTo = clusterNamespaces?.length ? clusterNamespaces.join(', ') : ''
+  // The summary is cut at 300 letters: what it means goes first, the names go in the data only. It names the cluster, so it is not read onto another's numbers (Fleet).
+  useAIContext(limitedTo ? { source: 'NamespaceScope', part: true, summary: `not the whole cluster: on cluster "${currentCluster}" this person sees only the namespaces in visible_namespaces, so "all namespaces", lists and counts of namespaced resources cover those. This says nothing about other clusters.`, data: { cluster: currentCluster, visible_namespaces: clusterNamespaces } } : null, [currentCluster, limitedTo])
+
   // Browser tab: "<screen> · Kubeast" (WCAG 2.4.2 Page Titled) — the sidebar's name for the page, or the route's
   // screen name for pages the sidebar does not list (Settings, a Helm release).
   useEffect(() => {

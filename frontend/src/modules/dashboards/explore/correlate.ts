@@ -3,6 +3,7 @@
 // query is made only when the person picks it, and it is run in the split pane. A value that is not a plain name
 // (a quote, a space, a bracket) is not offered, so a log line cannot write a query of its own.
 
+import { PLAIN_LOG_NAMES, type LogNames } from '@/utils/logNames'
 import type { PanelResult } from '../panels/common'
 import { traceRows } from '../traces/traceSearch'
 import type { QueryStore } from './completion'
@@ -54,7 +55,7 @@ export function fieldsOf(result: PanelResult | null | undefined): Field[] {
  * The queries that read a field in the stores other than the one it came from, among those the page offers (a store the
  * cluster lacks or the person may not read is not offered, so it is not here). The log store is the cluster's own.
  */
-export function correlationsFor(field: Field, from: QueryStore, offered: QueryStore[]): Correlation[] {
+export function correlationsFor(field: Field, from: QueryStore, offered: QueryStore[], names: LogNames = PLAIN_LOG_NAMES): Correlation[] {
   if (!plainValue(field.value)) return []
   const v = field.value
   const out: Correlation[] = []
@@ -64,8 +65,9 @@ export function correlationsFor(field: Field, from: QueryStore, offered: QuerySt
     const extra = field.name === 'container' ? '' : ',container!=""'
     out.push({ store: 'prometheus', expr: `sum by (pod) (rate(container_cpu_usage_seconds_total{${field.name}="${v}"${extra}}[5m]))`, kind: 'timeseries' })
   }
+  const label = field.name === 'service' ? '' : names[field.name]
   for (const s of offered) {
-    if (field.name !== 'service' && logsOf(s) && !logsOf(from) && has(s)) out.push({ store: s, expr: `{${field.name}="${v}"}`, kind: 'logs' })
+    if (label && logsOf(s) && !logsOf(from) && has(s)) out.push({ store: s, expr: `{${label}="${v}"}`, kind: 'logs' })
   }
   if (has('tempo')) {
     const attr = field.name === 'service' ? 'resource.service.name' : field.name === 'pod' ? 'resource.k8s.pod.name' : field.name === 'namespace' ? 'resource.k8s.namespace.name' : ''

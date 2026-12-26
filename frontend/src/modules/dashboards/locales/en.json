@@ -2092,12 +2092,12 @@
       },
       "queryExample": {
         "prometheus": "rate(http_requests_total[5m])",
-        "loki": "{namespace=\"web\"} |= \"error\"",
+        "loki": "{{selector}} |= \"error\"",
         "victorialogs": "{k8s.namespace.name=\"web\"} error",
         "tempo": "{ resource.service.name = \"cart\" && status = error }"
       },
       "placeholderPrometheus": "A PromQL query, such as rate(http_requests_total[5m])",
-      "placeholderLoki": "A LogQL query, such as {namespace=\"web\"} |= \"error\"",
+      "placeholderLoki": "A LogQL query, such as {{selector}} |= \"error\"",
       "keys": "Enter runs the query and Shift+Enter adds a line. While suggestions show, the arrow keys move through them. Enter or Tab takes one and Escape closes them. Alt+Down or Ctrl+Space opens them.",
       "keysShow": "Keys of the query box",
       "logsOnly": "A LogQL log query is drawn as a logs panel. A metric query (count_over_time, rate, sum by …) is a panel of numbers.",

@@ -571,6 +571,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const offset = resolved ? utcOffsetSec(timezone, resolved.toMs) : 0
   const ready = !!resolved && !!vars.data
   const probeStoresOff = useProbeStoresOff(cluster)
+  // the label names the filters take in a log query of the dashboard's cluster
+  const logNames = probeStoresOff.logNames
   // data conditions: one instant read for each panel, row or tab that asks (at most PROBE_MAX), only for what is on an open
   // section, and none in the edit mode; until it is read the rule is unknown and the thing shows
   const probePlan = useMemo(() => {
@@ -595,8 +597,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         open(s)
       }
     }
-    return planProbes(targets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
-  }, [scopeNamespaces, adhocOff, sections, spec.panels, folded, tabAt, showInput, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, offset, d.metadata.id, probeStoresOff])
+    return planProbes(targets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
+  }, [scopeNamespaces, adhocOff, sections, spec.panels, folded, tabAt, showInput, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
   const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed)), [showInput, probePlan, probed])
   // the one row and tab judgement of the view: the bar, the section variables, the edit boxes and each section use it
@@ -931,7 +933,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         ...(editing ? {} : { navigate }),
         ...(aiOn ? { ask: (text: string) => openFloatingChatWith(text) } : {}),
         ...(aiOn ? { askAbout: askAboutOf(name) } : {}),
-        ...(!editing && sameCluster && resolved ? { nav: { ...panelNavSource(spec.panels[name].queries, write), offered: navSources.offered, metrics: navSources.metrics, range: { fromMs: resolved.fromMs, toMs: resolved.toMs }, stepMs: screenInterval(resolved.toMs - resolved.fromMs, 500).intervalMs, filters: adhocFor(spec.panels[name], adhoc, !!adhocOff[name]), openTrace } } : {}),
+        ...(!editing && sameCluster && resolved ? { nav: { ...panelNavSource(spec.panels[name].queries, write), offered: navSources.offered, metrics: navSources.metrics, logNames: navSources.logNames, range: { fromMs: resolved.fromMs, toMs: resolved.toMs }, stepMs: screenInterval(resolved.toMs - resolved.fromMs, 500).intervalMs, filters: adhocFor(spec.panels[name], adhoc, !!adhocOff[name]), openTrace } } : {}),
         current: (v: string) => resolvedVars.find((x) => x.name === v)?.value ?? [],
         variableNames: resolvedVars.map((x) => x.name),
         ...(!editing && !large && FILTER_KINDS.includes(spec.panels[name].kind) ? { variableTargets: variableTargetsOf(spec.variables ?? [], resolvedVars) } : {}),
@@ -989,7 +991,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       <QuestionChips
         questions={questions}
         ask={(question) => {
-          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id }
+          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames }
           // each panel with the variables of the tab and the row it sits in (a repeated row's copy: its value) and its filters
           const inTab = blocksOf(sections).flatMap((b) => (b.kind === 'tabs' ? b.tabs : []))
           const parts = sectionsHeld.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide').flatMap((s) => {
@@ -1468,7 +1470,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
               dashboardId: d.metadata.id ?? '',
               panel: withoutSources(withSharedQueries(spec.panels[explainOf], spec.panels), new Set(explainFromDefault.current)),
               title: write(spec.panels[explainOf].title ?? '') || explainOf,
-              ctx: { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, utcOffsetSec: offset, dashboard: d.metadata.id },
+              ctx: { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id },
               time: range,
             }}
             onClose={() => setExplainOf(null)}

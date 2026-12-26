@@ -68,3 +68,17 @@ describe('labels through i18next (the app registers the catalog as the detail na
     expect(translateDetailLabel(t('ko'), 'tls.crt')).toBe('tls.crt')
   })
 })
+
+describe('the empty lines a namespace-limited person reads, in Korean', () => {
+  it.each([
+    'No pod in the namespaces you see uses this PriorityClass.',
+    'No pod in the namespaces you see uses this RuntimeClass.',
+    'No pod in the namespaces you see uses any of the bound ServiceAccounts.',
+    'No ResourceClaim in the namespaces you see references this DeviceClass.',
+    'No ResourceClaim in the namespaces you see currently allocates a device from this slice.',
+    'No Ingress in the namespaces you see uses this IngressClass.',
+    'No other instance of {{kind}} in the namespaces you see.',
+  ])('%s', (label) => {
+    expect(catalog[label]).toContain('보이는 Namespace에는')
+  })
+})

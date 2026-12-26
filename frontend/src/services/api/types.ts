@@ -834,7 +834,8 @@ export interface ClusterFeatures {
   // Chart nodeShell; absent from a server older than this key.
   nodeShell?: { enabled: boolean }
   // Log store search (Loki): the clusters it is configured for, and its limits.
-  logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; backend?: 'loki' | 'victorialogs'; defaultBackend?: 'victorialogs'; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number; stores?: StoreFeature[] }
+  // labels: the namespace, pod and container label names of this cluster's log store (names only, dashboards module on; "" = none a selector may use).
+  logSearch?: { enabled: boolean; clusters: string[]; logql?: boolean; backend?: 'loki' | 'victorialogs'; defaultBackend?: 'victorialogs'; defaultRangeMinutes?: number; maxRangeMinutes?: number; maxLines?: number; stores?: StoreFeature[]; labels?: { namespace: string; pod: string; container: string } }
   // Trace store reads (Tempo, Jaeger, VictoriaTraces): the clusters it is configured for; backend only for a cluster whose store is not Tempo.
   traceStore?: { enabled: boolean; clusters: string[]; backend?: 'jaeger' | 'victoriatraces'; stores?: StoreFeature[] }
   // Chart features.profileStore (dashboards module): the clusters whose profiles are read; the key is absent with the module or the store off.

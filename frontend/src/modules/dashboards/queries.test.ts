@@ -37,6 +37,13 @@ beforeEach(() => {
 })
 
 describe('panelRequests', () => {
+  it("writes a filter on namespace into a Loki query with the cluster's log label name", () => {
+    const adhoc = [{ key: 'namespace', operator: '=', value: 'apps' }]
+    const read = (over: Partial<PanelContext>) => panelRequests(panel([{ refId: 'A', store: 'loki', expr: '{app="a"}' }], 'logs'), ctx({ adhoc, ...over }))[0]
+    expect(JSON.stringify(read({}))).toContain('namespace=\\"apps')
+    expect(JSON.stringify(read({ logNames: { namespace: 'k8s_namespace_name', pod: 'k8s_pod_name', container: 'k8s_container_name' } }))).toContain('k8s_namespace_name=\\"apps')
+  })
+
   it("writes the variables and the built-ins in and works the step and aligned range out as Grafana's data source does", () => {
     const [r] = panelRequests(panel([{ refId: 'A', expr: 'sum(rate(http_requests_total{namespace="$ns"}[$__rate_interval]))', legend: '{{code}}' }]), ctx())
     // 6 h over 720 px: 30 s, rounded; the rate interval is 30 s + 15 s, at least 4 × 15 s

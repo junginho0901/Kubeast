@@ -10,6 +10,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	scrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/storageclass"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // --- StorageClasses ---
@@ -103,7 +104,18 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 		result["allowed_topologies"] = topos
 	}
 
-	// Usage stats and related resources
+	// Usage stats and related resources. A read that failed is said, so that no count is not taken for an unused class.
+	unread := pvErr
+	if unread == nil {
+		unread = pvcErr
+	}
+	if unread != nil {
+		reason := response.Public(unread)
+		if reason == "" {
+			reason = "volumes and claims could not be listed"
+		}
+		result["usage_error"] = reason
+	}
 	if pvErr == nil && pvList != nil {
 		pvCount := 0
 		pvBoundCount := 0
