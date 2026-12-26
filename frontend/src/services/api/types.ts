@@ -1462,10 +1462,6 @@ export interface CostStatus {
   reason?: string
   // cost is turned off on this install: nothing was looked for
   disabled?: boolean
-  // cost is turned off on this install: nothing was looked for
-  disabled?: boolean
-  // cost is turned off on this install: nothing was looked for
-  disabled?: boolean
 }
 
 export type CostWindow = '1h' | '6h' | '12h' | '24h' | '48h' | '7d' | '14d' | '30d'
@@ -1516,12 +1512,11 @@ export interface CostResponse {
 }
 
 export interface OptimizationResponse {
-  store_failed?: boolean // the metrics store did not answer: usage is metrics-server's, or none
   namespace: string
   window_hours: number
-  store_failed?: boolean // the metrics store did not answer: usage is metrics-server's, or none
   source: 'prometheus' | 'metrics-server' | 'none'
   store_refused?: boolean // the metrics store is not read for this person
+  store_failed?: boolean // the metrics store did not answer: usage is metrics-server's, or none
   generated_at: string
   rows: OptimizationRow[]
   totals: {
