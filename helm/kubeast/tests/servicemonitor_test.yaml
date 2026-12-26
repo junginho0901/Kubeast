@@ -201,3 +201,44 @@ tests:
         documentSelector:
           path: metadata.name
           value: kubeast-config
+
+  - it: watches the alert engine from outside in alerting.mode c
+    template: prometheusrule.yaml
+    set:
+      metrics.prometheusRule.enabled: true
+      alerting.mode: c
+      auth.impersonation.enabled: true
+    asserts:
+      - contains:
+          path: spec.groups[0].rules
+          any: true
+          content:
+            alert: KubeastAlertEngineStalled
+            for: 5m
+            expr: |
+              time() - max by (cluster, namespace) (kubeast_alert_engine_last_eval_timestamp_seconds) > 120
+                or absent(kubeast_alert_engine_last_eval_timestamp_seconds)
+
+  - it: has no alert engine rule in alerting.mode a
+    template: prometheusrule.yaml
+    set:
+      metrics.prometheusRule.enabled: true
+      alerting.mode: a
+    asserts:
+      - notContains:
+          path: spec.groups[0].rules
+          any: true
+          content:
+            alert: KubeastAlertEngineStalled
+
+  - it: has no alert engine rule in alerting.mode b
+    template: prometheusrule.yaml
+    set:
+      metrics.prometheusRule.enabled: true
+      alerting.mode: b
+    asserts:
+      - notContains:
+          path: spec.groups[0].rules
+          any: true
+          content:
+            alert: KubeastAlertEngineStalled
