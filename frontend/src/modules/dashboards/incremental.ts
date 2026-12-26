@@ -46,8 +46,19 @@ const heldSaid = (a: Pick<RangeAnswer, 'warnings' | 'infos'>, from: number, to: 
   ...(a.infos ?? []).map((text) => ({ text, from, to, info: true as const })),
 ]
 
+/** An info without the buckets, samples and times Prometheus (3.10 on) writes into histogram_quantile's: each read words the same one anew. */
+const infoKey = (text: string) => text.replace(/, from buckets .*$/s, '')
+
 function saidOf(warned: Held['warned']): Pick<RangeAnswer, 'warnings' | 'infos'> {
-  const textsOf = (info: boolean) => [...new Set(warned.filter((w) => !!w.info === info).map((w) => w.text))].slice(0, WARNED_MAX)
+  // each text once, the newest wording first (the list starts with the tail's)
+  const textsOf = (info: boolean) => {
+    const seen = new Set<string>()
+    return warned.filter((w) => {
+      if (!!w.info !== info) return false
+      const key = info ? infoKey(w.text) : w.text
+      return !seen.has(key) && !!seen.add(key)
+    }).map((w) => w.text).slice(0, WARNED_MAX)
+  }
   const warnings = textsOf(false)
   const infos = textsOf(true)
   return { ...(warnings.length > 0 ? { warnings } : {}), ...(infos.length > 0 ? { infos } : {}) }

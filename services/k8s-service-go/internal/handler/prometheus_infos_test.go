@@ -21,6 +21,9 @@ func TestThePoolPassesTheStoresInfos(t *testing.T) {
 	}{
 		"instant": {"query", (*Handler).PoolPrometheusQuery, `{"resultType":"vector","result":[{"metric":{"a":"b"},"value":[1764140000,"1"]}]}`, "/api/v1/prometheus/query?query=up"},
 		"range":   {"query_range", (*Handler).PoolPrometheusQueryRange, `{"resultType":"matrix","result":[{"metric":{"a":"b"},"values":[[1764140000,"1"]]}]}`, "/api/v1/prometheus/query_range?query=up&start=1764140000&end=1764140060&step=60"},
+		// with the query pool off the gateway sends the dashboards' reads to k8s-service's own routes
+		"instant, no pool": {"query", (*Handler).PrometheusQuery, `{"resultType":"vector","result":[{"metric":{"a":"b"},"value":[1764140000,"1"]}]}`, "/api/v1/prometheus/query?query=up"},
+		"range, no pool":   {"query_range", (*Handler).PrometheusQueryRange, `{"resultType":"matrix","result":[{"metric":{"a":"b"},"values":[[1764140000,"1"]]}]}`, "/api/v1/prometheus/query_range?query=up&start=1764140000&end=1764140060&step=60"},
 	} {
 		read := func(tail string) string {
 			h, api := newPoolPromAPI(t)

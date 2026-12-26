@@ -112,9 +112,9 @@ describe('the panel frame', () => {
     expect((await frame()).find('panel-warnings-icon')).toBeNull()
   })
 
-  it("the store's infos are their own mark, not the warnings' yellow one, and none without them", async () => {
+  it("where a query is written the store's infos are their own mark, not the warnings' yellow one, and none without them", async () => {
     state.read = read({ result: { ...result, infos: ['one'] } })
-    const m = await frame()
+    const m = await frame({ marksInfos: true })
     const mark = m.find('panel-infos-icon')
     expect(mark?.attributes?.['data-count']).toBe('1')
     expect(mark?.attributes?.title).toBe('dashboards.panel.storeInfos')
@@ -122,7 +122,17 @@ describe('the panel frame', () => {
     expect(m.find('panel-warnings-icon')).toBeNull()
     await m.unmount()
     state.read = read()
-    expect((await frame()).find('panel-infos-icon')).toBeNull()
+    expect((await frame({ marksInfos: true })).find('panel-infos-icon')).toBeNull()
+  })
+
+  it("a dashboard's panel has no mark of the store's infos: they are read under Show the queries", async () => {
+    state.read = read({ result: { ...result, infos: ['one'] } })
+    const m = await frame()
+    expect([m.find('panel-infos-icon'), m.find('panel-infos')]).toEqual([null, null])
+    await m.click(m.find('panel-menu'))
+    await m.click(m.find('panel-menu-queries'))
+    expect(m.find('panel-infos')?.textContent).toBe('dashboards.panel.storeInfos')
+    expect(m.find('panel-infos-icon')).toBeNull()
   })
 
   it('GR-K10: transformed data with no time field says so under a time series and offers the table, not under a kind with no table', async () => {

@@ -241,6 +241,17 @@ describe('the store\'s warnings through the held range', () => {
     expect([third.infos, third.warnings]).toEqual([['more', 'note'], ['down']])
   })
 
+  it('says one remark once though Prometheus counts samples and times into its words anew on each read', async () => {
+    const s = store()
+    const fixed = (metric: string, samples: number) => `PromQL info: input to histogram_quantile needed to be fixed for monotonicity (see https://prometheus.io/docs) for metric name "${metric}", from buckets 0.1 to 1, with a max diff of 0.2, over ${samples} samples from 2026-01-01T00:00:00Z to 2026-01-01T00:${samples}:00Z (1:25)`
+    let n = 10
+    const next = (a: RangeAsk) => async (from: number): Promise<RangeAnswer> => { n++; return { ...(await s.range(a, from)), infos: [fixed('a_bucket', n), fixed('b_bucket', n)], warnings: [`down ${n}`] } }
+    for (const more of [0, 60, 120]) await readRangeIncrementally(ask(E + more), next(ask(E + more)))
+    const last = await readRangeIncrementally(ask(E + 180), next(ask(E + 180)))
+    expect([last.incremental, last.answer.infos]).toEqual([true, [fixed('a_bucket', 14), fixed('b_bucket', 14)]])
+    expect(last.answer.warnings).toEqual(['down 14', 'down 13', 'down 12', 'down 11'])
+  })
+
   // a store that warns on the reads whose `from` is in `warnOn` (by order of the reads), else says nothing
   const warning = (byRead: (string[] | undefined)[]) => {
     const s = store()

@@ -105,6 +105,8 @@ export interface PanelFrameProps {
   onRequests?: (requests: PanelRequest[]) => void
   // the enlarged window's fan-out: told the answer as drawn (after transformations and the top-series cut) when its series or labels change, and the drawing's frames cut to its cell
   onResult?: (result: PanelResult) => void
+  // where a query is being written (Explore, the editor's preview): the store's infos are a mark on the header; elsewhere they are read under "Show the queries"
+  marksInfos?: boolean
   narrow?: (result: PanelResult) => PanelResult
 }
 
@@ -117,7 +119,7 @@ function logExprOf(requests: PanelRequest[]): string | undefined {
 // One panel of the view: its header (title, a sign while a read is on its way, the menu), its body by kind, and what
 // it could not draw said in words. It reads only once it is near the screen, while the tab is shown and once its
 // width is known.
-export default function PanelFrame({ name, panel, title, description, ctx: liveCtx, timezone, syncKey, writeText, tell, openTrace, exploreBlocked, cutAll, actions, onRead, onRequests, onResult, narrow }: PanelFrameProps) {
+export default function PanelFrame({ name, panel, title, description, ctx: liveCtx, timezone, syncKey, writeText, tell, openTrace, exploreBlocked, cutAll, actions, onRead, onRequests, onResult, marksInfos, narrow }: PanelFrameProps) {
   const { t } = useTranslation()
   const [nearRef, near] = useNearScreen<HTMLElement>()
   // more than two screens away its drawing is let go (the answer and the size are kept) and drawn again on coming back
@@ -313,6 +315,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
   const storeWarnings = drawn && !noRead ? read.result?.warnings ?? [] : []
+  // what it remarked about the query (its infos, which "may or may not be false positives" and come with every read of the query)
   const storeInfos = drawn && !noRead ? read.result?.infos ?? [] : []
   // the menu's CSV is written from the answer on the press, not made on each drawing
   const hasData = drawn && drawsSomething(read.result)
@@ -421,7 +424,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
             <span className="sr-only">{t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })}</span>
           </span>
         )}
-        {storeInfos.length > 0 && (
+        {marksInfos && storeInfos.length > 0 && (
           <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })} data-testid="panel-infos-icon" data-count={storeInfos.length}>
             <Info aria-hidden className="h-3.5 w-3.5" />
             <span className="sr-only">{t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })}</span>
@@ -498,6 +501,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
             </Fragment>
             )
           })}
+          {showQueries && storeInfos.length > 0 && <p className="whitespace-pre-line [overflow-wrap:anywhere]" data-testid="panel-infos">{t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })}</p>}
           {showQueries && <QueryInspector inspect={inspectOf(askedRequests(requests, earlier, pinned), read.result, readAt, transformed?.run ?? null)} panelJson={panelJsonOf(panel)} cluster={ctx.cluster} />}
         </div>
       )}

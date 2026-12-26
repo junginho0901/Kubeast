@@ -557,6 +557,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
                   panel={panel}
                   title={panel.title ?? ''}
                   ctx={ctx}
+                  marksInfos
                 />
               </div>
             </div>
