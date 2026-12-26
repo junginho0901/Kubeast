@@ -12,15 +12,16 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 )
 
-// With no health check running, a stored "healthy" is the one written at registration or by an old Test.
+// With no health check running, a stored "healthy" is the one written at registration or by an old Test, and a stored
+// "disconnected" is what the checker left before it was turned off.
 func TestListClustersHealthWithChecksOff(t *testing.T) {
-	stored := []string{"healthy", "unreachable", "unknown"}
+	stored := []string{"healthy", "unreachable", "unknown", "disconnected"}
 	for _, c := range []struct {
 		interval string
 		want     []string
 	}{
-		{"0", []string{"unknown", "unreachable", "unknown"}},
-		{"-1", []string{"unknown", "unreachable", "unknown"}},
+		{"0", []string{"unknown", "unreachable", "unknown", "unknown"}},
+		{"-1", []string{"unknown", "unreachable", "unknown", "unknown"}},
 		{"60", stored},
 		{"", stored},
 	} {

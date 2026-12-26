@@ -125,9 +125,10 @@ func (h *ClustersHandler) ListClusters(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, map[string]interface{}{"items": clusters})
 }
 
-// shownHealth says "unknown" for a stored "healthy" when no health check runs: nothing would ever take it back.
+// shownHealth says "unknown" for a stored "healthy" or "disconnected" when no health check runs: nothing would ever
+// take it back. "unreachable", a person's failed Test, stays.
 func (h *ClustersHandler) shownHealth(m *cluster.Meta) {
-	if h.cfg.HealthChecksOff && m.HealthStatus == "healthy" {
+	if h.cfg.HealthChecksOff && (m.HealthStatus == "healthy" || m.HealthStatus == "disconnected") {
 		m.HealthStatus = "unknown"
 	}
 }

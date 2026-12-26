@@ -4955,7 +4955,7 @@
         "unhealthy": "Unreachable",
         "unreachable": "Unreachable",
         "disconnected": "Unreachable",
-        "unknown": "Not checked"
+        "unknown": "Unknown"
       },
       "prometheusExternal": "Prometheus: external",
       "prometheusService": "Prometheus: Service set",
