@@ -1911,7 +1911,7 @@
       "hint": "위에 보이는 인자 그대로, 본인 권한으로 실행됩니다.",
       "reasonLabel": "거절하는 이유(선택, AI가 다음 턴에 읽습니다)",
       "reasonPlaceholder": "거절하는 이유(선택)",
-      "noNamespace": "네임스페이스를 적지 않았습니다. 클러스터 범위 객체만 바뀔 수 있습니다.",
+      "noNamespace": "Namespace를 적지 않았습니다. 클러스터 범위 객체만 바뀔 수 있습니다.",
       "rejectConfirm": "거절",
       "rejectBack": "뒤로",
       "requestFailed": "요청을 처리하지 못했습니다. 새로고침해서 상태를 확인하세요.",
