@@ -129,10 +129,10 @@ describe('an example question', () => {
     post.mockImplementationOnce(() => new Promise((resolve) => { finish = (data) => resolve({ data }) }))
     const onDraft = vi.fn()
     const onStore = vi.fn()
-    const at = { store: 'prometheus' as 'prometheus' | 'loki', cluster: 'kind-a' }
+    const at = { store: 'prometheus' as 'prometheus' | 'loki', cluster: 'kind-a', draft: 'up' }
     const ref: { current: ExploreAssistHandle | null } = { current: null }
     const draw = () => fakeRender(() => ExploreAssist({
-      aiOn: true, mayWrite: true, cluster: at.cluster, store: at.store, kind: 'timeseries', draft: 'up', onDraft, onStore, error: '', range: { from: 'now-1h', to: 'now' }, source, obs, ref,
+      aiOn: true, mayWrite: true, cluster: at.cluster, store: at.store, kind: 'timeseries', draft: at.draft, onDraft, onStore, error: '', range: { from: 'now-1h', to: 'now' }, source, obs, ref,
     }))
     draw()
     ref.current?.write('error lines of shop-api')
@@ -193,6 +193,18 @@ describe('an example question', () => {
     expect(p.onDraft).toHaveBeenLastCalledWith('up{namespace="shop"}')
     ;(p.notPut()[0].props.onQuery as (ref: string, q: string) => void)('A', kept.choices[0].expr)
     expect(p.onDraft).toHaveBeenLastCalledWith('up{namespace="shop-api"}')
+    ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
+    expect(p.onDraft).toHaveBeenLastCalledWith('up')
+  })
+  it('takes the kept line and its swap away once the query it put in was edited, and Undo still works', async () => {
+    const p = press()
+    const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }
+    await p.answered({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'up{namespace="shop"}' } }], namespace_kept: [kept] })
+    const swaps = () => elementsOf(NotPut(p.notPut()[0].props as unknown as Parameters<typeof NotPut>[0]), (x) => x['data-testid'] === 'ai-namespace-swap')
+    p.at.draft = 'up{namespace="shop"}'
+    expect(swaps()).toHaveLength(1)
+    p.at.draft = 'topk(5, up{namespace="shop"})'
+    expect(swaps()).toHaveLength(0)
     ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
     expect(p.onDraft).toHaveBeenLastCalledWith('up')
   })

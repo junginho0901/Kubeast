@@ -241,13 +241,46 @@ def test_two_names_kept_from_the_box_still_say_which_name_the_words_hold(monkeyp
     ("prometheus", "the host web.example.com", 'up{namespace="shop-api"}', 'up{namespace="shop-api",host!=""}'),
     ("prometheus", "example.web 호스트", 'up{namespace="shop-api"}', 'up{namespace="shop-api",host!=""}'),
     ("prometheus", "my_web 지표", 'up{namespace="shop-api"}', 'my{namespace="shop-api"}'),
-    # the query was not changed
-    ("prometheus", "errors of shop-web", 'up{namespace="shop-api"}', 'up{namespace="shop-api"}'),
 ])
 def test_nothing_is_said_of_the_words_when_the_answer_follows_them(monkeypatch, store, text, box, expr):
     names = LIST + ["web", "monitoring"]
     out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", expr)]}, (store,), (box,), text=text, namespaces=names)
     assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out and "namespace_kept" not in out
+
+
+@pytest.mark.parametrize("task,text", [
+    ("write_query", "shop-api 네임스페이스의 파드"),
+    ("write_query", "pods of the shop-api namespace"),
+    ("adjust", "shop-api로 바꿔줘"),
+    ("write_query", "errors of shop-api"),
+])
+def test_the_query_of_the_box_given_back_alone_is_told_when_the_words_name_another(monkeypatch, task, text):
+    out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", BOX)]}, ("prometheus",), (BOX,), task=task, text=text)
+    assert [a["args"]["expr"] for a in out["actions"]] == [BOX] and "namespace_held" not in out
+    [kept] = out["namespace_kept"]
+    assert kept["names"] == ["kube-system"] and kept["named"] == ["shop-api"]
+    assert kept["choices"] == [{"name": "shop-api", "expr": 'kube_pod_info{namespace="shop-api"}'}]
+
+
+@pytest.mark.parametrize("expr", [
+    'sum(rate({app="a"} | json [5m])) / sum(rate({k8s_namespace_name="alpha"}[5m]))',
+    'sum(rate({app="a"} | logfmt)) / sum(rate({k8s_namespace_name="alpha"}[5m]))',
+])
+def test_a_parser_stage_ends_at_a_range_or_a_bracket(monkeypatch, expr):
+    out, _, _ = _press(monkeypatch, _answer(expr), "loki")
+    assert out["actions"] == [] and out["namespace_held"][0]["names"] == ["alpha"]
+
+
+def test_a_swap_reaches_the_query_after_a_parser_stage(monkeypatch):
+    box = 'sum(rate({k8s_namespace_name="payments"} | logfmt [5m])) / sum(rate({k8s_namespace_name="payments"} [5m]))'
+    out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", box)]}, ("loki",), (box,), text="shop-api 것", namespaces=LIST + ["payments"])
+    assert [c["expr"] for c in out["namespace_kept"][0]["choices"]] == [box.replace("payments", "shop-api")]
+
+
+def test_the_unknown_of_a_destination_is_no_name(monkeypatch):
+    expr = 'istio_requests_total{destination_workload_namespace="unknown"}'
+    out, _, _ = _press(monkeypatch, _answer(expr))
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out
 
 
 def test_a_full_stop_ends_a_name(monkeypatch):

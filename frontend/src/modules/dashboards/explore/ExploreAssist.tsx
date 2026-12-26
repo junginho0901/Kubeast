@@ -74,7 +74,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   // a press is one at a time, and this says so at once
   const working = useRef(false)
   // why the last answer put no query in, and the words to ask again once the store has changed
-  const [held, setHeld] = useState<Held | null>(null)
+  const [held, setHeld] = useState<(Held & { expr?: string }) | null>(null)
   const again = useRef<{ store: QueryStore; cluster: string; text: string } | null>(null)
   // where the page is now: an answer asked of another store or cluster is dropped
   const at = useRef({ store, cluster })
@@ -126,7 +126,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             else if (!scope.namespaces && /namespace/i.test(r.expr)) notes.push(t('dashboards.ai.namespaceUnread'))
           }
           const kept = r.expr ? r.kept : undefined
-          if (r.namespaces || kept || r.store) setHeld({ namespaces: r.namespaces, kept, store: r.store, put: !!r.expr })
+          if (r.namespaces || kept || r.store) setHeld({ namespaces: r.namespaces, kept, store: r.store, put: !!r.expr, expr: r.expr || undefined })
           // the sentence of an answer that was held back speaks of a query that is not there
           if (!r.namespaces && (r.expr || !r.store)) setSay(r.say)
         }
@@ -212,7 +212,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
           {held && (
             <NotPut
-              held={held}
+              // the kept line and its swap speak of the query as put in: none once the box was edited
+              held={held.kept && draft !== held.expr ? { ...held, kept: undefined } : held}
               disabled={busy}
               // a swap of a kept name is one more change of the answer: Undo still goes back to what was typed
               onQuery={(_, q) => { if (!held.kept) setBefore(draft); onDraft(q); setHeld(null) }}

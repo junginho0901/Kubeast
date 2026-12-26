@@ -32,7 +32,7 @@ _BARE = r'[^\s,(){}|"\'`]+'
 _ITEM = re.compile(rf"\s*(?:{_STRING.pattern}|{_BARE})\s*")
 
 # the LogQL stages whose name="value" is a JSON path, a template or a label to take off, up to the next stage
-_NO_MATCH_STAGE = re.compile(r"\|\s*(?:json|logfmt|label_format|drop|keep)\b[^|]*")
+_NO_MATCH_STAGE = re.compile(r"\|\s*(?:json|logfmt|label_format|drop|keep)\b[^|\[)]*")
 # a LogsQL negation written before a filter
 _NEGATED = re.compile(r"(?:!|(?<![\w.\-])not)\s*$", re.IGNORECASE)
 
@@ -158,6 +158,9 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
         if not found:
             continue
         start, end, _ = found
+        # Istio's word for a peer it does not know
+        if expr[start:end] == "unknown" and m.group().lstrip("\"'").startswith("destination_workload_namespace"):
+            continue
         if m.group(2) != "=~":
             take(start, end)
         elif _PLAIN_NAMES.fullmatch(expr[start:end]):
@@ -249,7 +252,7 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
         kept.append(action)
         # the query reads only names the box had, and the words name another: not one taken out, nor one used elsewhere
         others = []
-        if task != "fix_query" and expr.strip() != box.strip() and values and set(values) <= before and not set(values) & set(named):
+        if task != "fix_query" and (len(queries) == 1 or expr.strip() != box.strip()) and values and set(values) <= before and not set(values) & set(named):
             others = [n for n in named if n not in before and not word_in(expr, n)]
         if unseen or others:
             names = unseen or values
