@@ -123,6 +123,8 @@ type Config struct {
 	DockerKubeconfigPath string
 	K8sServiceHealthURL  string
 	K8sServiceURL        string
+	// HealthChecksOff: k8s-service probes no cluster (MC_HEALTHCHECK_INTERVAL_SEC 0 or less).
+	HealthChecksOff bool
 	// TargetRBACDir holds the files the chart rendered for registering a cluster (rbac.yaml, credential.yaml,
 	// chart_version); empty where no chart ran, as in Docker Compose.
 	TargetRBACDir string
@@ -492,6 +494,7 @@ func Load() Config {
 		DockerKubeconfigPath: pkgconfig.GetEnv("DOCKER_KUBECONFIG_PATH", "/kubeconfig/kubeconfig.yaml"),
 		K8sServiceHealthURL:  pkgconfig.GetEnv("K8S_SERVICE_HEALTH_URL", "http://k8s-service:8002/health"),
 		K8sServiceURL:        pkgconfig.GetEnv("K8S_SERVICE_URL", "http://k8s-service:8002"),
+		HealthChecksOff:      pkgconfig.GetEnvInt("MC_HEALTHCHECK_INTERVAL_SEC", 60) <= 0,
 		TargetRBACDir:        pkgconfig.GetEnv("TARGET_RBAC_DIR", ""),
 		InternalAPIToken:     pkgconfig.GetEnv(internalauth.Env, ""),
 		// Credential plugins a registered kubeconfig may name (checked before

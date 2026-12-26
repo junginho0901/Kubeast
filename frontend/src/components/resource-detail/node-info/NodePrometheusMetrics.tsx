@@ -35,7 +35,7 @@ export default function NodePrometheusMetrics({ name, addresses = [], tr }: Node
           <MetricCard label="Memory usage" value={findNodeValue('memory')!} unit="%" />
         )}
         {findNodeValue('filesystem') !== null && (
-          <MetricCard label="Disk usage" value={findNodeValue('filesystem')!} unit="%" />
+          <MetricCard label="Root disk usage" value={findNodeValue('filesystem')!} unit="%" />
         )}
         {findNodeValue('load1') !== null && (
           <MetricCard label="Load (1m)" value={findNodeValue('load1')!} unit="" thresholds={{ warn: 4, danger: 8 }} />

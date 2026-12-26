@@ -118,9 +118,10 @@ func buildNetworkConfigGraph(
 		}
 		hpaID := rgNodeID("HorizontalPodAutoscaler", hpa.Namespace, hpa.Name)
 		ready := fmt.Sprintf("%d/%d", hpa.Status.CurrentReplicas, hpa.Status.DesiredReplicas)
+		status, health := hpaStatus(hpa)
 		addNode(rgNode{
 			ID: hpaID, Kind: "HorizontalPodAutoscaler",
-			Name: hpa.Name, Namespace: hpa.Namespace, Status: "Active", Ready: ready,
+			Name: hpa.Name, Namespace: hpa.Namespace, Status: status, Health: health, Ready: ready,
 		})
 		targetKind := hpa.Spec.ScaleTargetRef.Kind
 		targetName := hpa.Spec.ScaleTargetRef.Name
