@@ -5,7 +5,7 @@
 import type { LRParser } from '@lezer/lr'
 
 import type { AdhocFilter } from '../../adhoc'
-import { keeps, whyFilters, WHY_VALUES_SHOWN, type LabelRead } from '../../whyFilters'
+import { judged as readable, keeps, whyFilters, WHY_VALUES_SHOWN, type LabelRead } from '../../whyFilters'
 
 import { readLogsQL } from './logsql'
 import { all, kid, readTree, unquote, type Node } from './tree'
@@ -142,10 +142,11 @@ function required(query: string, n: Node, above: Node[] = [], out: Selector[] = 
 const WRAPS = /^(OffsetExpr|StepInvariantExpr|MatrixSelector)$/
 const STEPS = /^(FunctionCall|AggregateExpr|BinaryExpr|UnaryExpr)$/
 
-/** The selector as it can be read on its own: with its range and offset, else it is not what the query reads. */
+/** The selector as it can be read on its own: with its range and offset, else it is not what the query reads. Under a subquery that is the subquery: its times are not the end of the range. */
 function read(s: Selector): { node: Node; above: Node[] } {
-  let i = s.above.length
-  let node = s.node
+  const subquery = s.above.findIndex((a) => a.name === 'SubqueryExpr')
+  let i = subquery < 0 ? s.above.length : subquery
+  let node = subquery < 0 ? s.node : s.above[subquery]
   while (i > 0 && WRAPS.test(s.above[i - 1].name)) node = s.above[--i]
   return { node, above: s.above.slice(0, i) }
 }
@@ -153,6 +154,8 @@ function read(s: Selector): { node: Node; above: Node[] } {
 export async function whyMetric(query: string, parser: LRParser | null, reads: MetricReads): Promise<ConditionWhy> {
   const root = readTree('prometheus', query, parser)
   if (!root) return { kind: 'unknown' }
+  // `@ start()` and `@ end()` are the ends of a range: an instant read gives them another meaning
+  if (all(root, 'StepInvariantExpr').some((n) => /@\s*(start|end)\s*\(/.test(query.slice(n.from, n.to)))) return { kind: 'unknown' }
   const selectors = required(query, root)
   if (selectors.length === 0) return { kind: 'unknown' }
   const count = budget(WHY_READS.prometheus)
@@ -174,7 +177,7 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     for (const s of selectors) {
       const node = read(s).node
       // counted, so the store answers one number and not every series; a range is counted by what is in it
-      const asked = all(node, 'MatrixSelector').length > 0 ? `count(present_over_time(${text(node)}))` : `count(${text(node)})`
+      const asked = all(node, /^(MatrixSelector|SubqueryExpr)$/).length > 0 ? `count(present_over_time(${text(node)}))` : `count(${text(node)})`
       const gone = await count(() => reads.empty(asked))
       if (gone === null) return { kind: 'unknown' }
       if (gone) return { kind: 'noSeries', selector: text(node) }
@@ -294,13 +297,13 @@ export async function whyLogs(store: 'loki' | 'victorialogs', query: string, met
     let judged = 0
     let names: LabelRead | undefined
     for (const { matcher: m, holds } of q.conditions) {
-      // a regex this browser reads another way than the store is not judged
-      if (m.operator.includes('~') && m.value.includes('[[:')) continue
+      const condition = { key: m.label, operator: m.operator, value: m.value }
+      // a regex this browser reads another way than the store, or not at all, is not judged
+      if (!readable(condition)) continue
       const answer = await count(() => reads.values(m.label))
       const values = answer.values ?? []
       // a cut list shows nothing
       if (!answer.available || answer.truncated === true) continue
-      const condition = { key: m.label, operator: m.operator, value: m.value }
       const takesNone = !holds && keeps(condition, '')
       if (values.length === 0) {
         // an empty list may be a field the store lists no values of; Loki's label names tell whether the label is there

@@ -7,6 +7,7 @@ import { useQuery } from '@tanstack/react-query'
 import { queryApi, traceApi } from '../../api'
 import { dashboardQueries, type PanelRequest } from '../../queries'
 import { failedNotice, useScreenNotice } from '../../screenNotices'
+import type { ReadLabel } from '../../whyFilters'
 
 import { parserFor, readTree, seconds } from './tree'
 import { whyLogs, whyMetric, whyTraces, type ConditionWhy } from './whyConditions'
@@ -22,18 +23,21 @@ export function queryToExplain(requests: PanelRequest[]): { request: Sent; of?: 
 
 const iso = (t: string | number) => (typeof t === 'number' ? new Date(t * 1000).toISOString() : t)
 
-/** An answer the store says is partial, or one over a shorter range than asked, proves no absence. */
-const partial = (warnings?: string[]) => (warnings?.length ?? 0) > 0
+/** An answer the store says is partial, or one over a shorter range than asked, proves no absence. PromQL's own remarks are on the query, not on the data. */
+const partial = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
 const shortened = (asked: string | undefined, answered: string | undefined) => !!asked && !!answered && (seconds(answered) ?? Infinity) < (seconds(asked) ?? 0)
+
+/** The label reads behind the button: through the dashboard's query door, and no answer where the store gave only part of one. */
+export const labelReader = (cluster: string, source: string | undefined, since: string | undefined, signal?: AbortSignal): ReadLabel => async (label, selector) => {
+  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, since, source }, signal))
+  return partial(answer.warnings) || shortened(since, answer.since) ? { available: false } : answer
+}
 
 export async function explainEmpty(r: Sent, since: string | undefined, signal?: AbortSignal): Promise<ConditionWhy> {
   const run = dashboardQueries.run.bind(dashboardQueries)
   if (r.kind === 'prometheus') {
     return whyMetric(r.expr, await parserFor('prometheus'), {
-      labels: async (label, selector) => {
-        const answer = await run(() => queryApi.labels(r.cluster, { label, selector, since, source: r.source }, signal))
-        return partial(answer.warnings) || shortened(since, answer.since) ? { available: false } : answer
-      },
+      labels: labelReader(r.cluster, r.source, since, signal),
       empty: async (query) => {
         const answer = await run(() => queryApi.instant(r.cluster, query, r.end, signal, r.origin, r.source, r.namespaces))
         if (!answer.available) return null
@@ -77,15 +81,12 @@ export interface ConditionState {
 export function useConditionWhy(requests: PanelRequest[], since: string | undefined, enabled: boolean): ConditionState {
   const target = queryToExplain(requests)
   const now = target?.request
-  const id = now ? [now.cluster, now.source ?? '', 'namespace' in now ? now.namespace ?? '' : '', 'namespaces' in now ? (now.namespaces ?? []).join(',') : '', now.kind, now.expr, Date.parse(iso(now.end)) - Date.parse(iso(now.start))] : []
-  const key = JSON.stringify(id)
-  // the ends are the ones at the press: a panel's refresh moves them on and must not read again. An end that went back
-  // is another window of the same width.
-  const [pinned, setPinned] = useState<{ key: string; request: Sent } | null>(null)
-  if (enabled && now && (pinned?.key !== key || Date.parse(iso(now.end)) < Date.parse(iso(pinned.request.end)))) setPinned({ key, request: now })
-  const r = pinned?.key === key ? pinned.request : undefined
+  // the request is the one at the press: a refresh moves its ends (and what is written from them) and must not read
+  // again. Another range, variable or query is another view, whose button has not been pressed (PanelFrame's key).
+  const [r, setPinned] = useState<Sent | null>(null)
+  if (enabled && now && !r) setPinned(now)
   const read = useQuery({
-    queryKey: ['dashboards', 'why-conditions', ...id, r ? iso(r.end) : ''],
+    queryKey: ['dashboards', 'why-conditions', ...(r ? [r.cluster, r.source ?? '', 'namespace' in r ? r.namespace ?? '' : '', 'namespaces' in r ? (r.namespaces ?? []).join(',') : '', r.kind, r.expr, iso(r.start), iso(r.end)] : [])],
     queryFn: ({ signal }) => explainEmpty(r as Sent, since, signal),
     enabled: enabled && !!r,
     staleTime: 60_000,

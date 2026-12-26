@@ -93,14 +93,16 @@ function reOf(source: string): RegExp | null {
   try { return new RegExp(`^(?:${source})$`) } catch { return null }
 }
 
-/** Whether a filter keeps a series whose label has this value (a label a series lacks reads as the empty text, as the store reads it). A regex this browser cannot read keeps it. */
+/** Whether this browser reads the filter as the store does: a POSIX class such as [[:alpha:]] is something else to it, and (?i) nothing. */
+export const judged = (f: AdhocFilter): boolean => !/^(=~|!~)$/.test(f.operator) || (!f.value.includes('[[:') && reOf(f.value) !== null)
+
+/** Whether a filter keeps a series whose label has this value (a label a series lacks reads as the empty text, as the store reads it). A regex this browser does not read as the store does (judged) keeps it. */
 export function keeps(f: AdhocFilter, value: string): boolean {
   switch (f.operator) {
     case '=': return value === f.value
     case '!=': return value !== f.value
-    // a POSIX class such as [[:alpha:]] reads as something else to this browser, so it is not judged here
-    case '=~': { if (f.value.includes('[[:')) return true; const re = reOf(f.value); return re ? re.test(value) : true }
-    case '!~': { if (f.value.includes('[[:')) return true; const re = reOf(f.value); return re ? !re.test(value) : true }
+    case '=~': return !judged(f) || (reOf(f.value) as RegExp).test(value)
+    case '!~': return !judged(f) || !(reOf(f.value) as RegExp).test(value)
     case '=|': return valuesOf(f).includes(value)
     case '!=|': return !valuesOf(f).includes(value)
     default: return true
@@ -127,10 +129,11 @@ export async function whyFilters(selector: string, filters: AdhocFilter[], read:
       if (!base.available || (base.values ?? []).length === 0) return { kind: 'none' }
     }
     for (const f of sent.filter((x) => x.key === key)) {
-      if ((values.length === 0 ? [''] : values).some((v) => keeps(f, v))) continue
+      const told = judged(f)
+      if (told && (values.length === 0 ? [''] : values).some((v) => keeps(f, v))) continue
       // a filter that keeps the empty text also keeps series without the label, which the values do not list
-      if ((answer.truncated === true || keeps(f, '')) && values.length > 0) {
-        // the read lists only some of the values: the selector with this filter alone tells whether any series is kept
+      if (!told || ((answer.truncated === true || keeps(f, '')) && values.length > 0)) {
+        // the read lists only some of the values, or this browser cannot tell: the selector with this filter alone does
         const alone = await read(keeps(f, '') ? '__name__' : key, injectPromQL(selector, [f]).expr)
         if (!alone.available || (alone.values ?? []).length > 0) continue
       }

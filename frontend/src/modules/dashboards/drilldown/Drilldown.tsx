@@ -68,10 +68,10 @@ function DrilldownBody({ screen, nowMs, onRefresh }: { screen: Screen; nowMs: nu
   const range = { from: params.get('from') ?? DEFAULT_RANGE.from, to: params.get('to') ?? DEFAULT_RANGE.to }
   const resolved = resolveRange(range, nowMs, params.get('tz') ?? '')
   const ctx = useMemo<PanelContext | null>(() => (cluster && resolved ? {
-    cluster, screen: 'explore', fromMs: resolved.fromMs, toMs: resolved.toMs,
+    cluster, screen: 'explore', range: `${range.from}|${range.to}`, fromMs: resolved.fromMs, toMs: resolved.toMs,
     scope: { variables: [], fromMs: resolved.fromMs, toMs: resolved.toMs }, utcOffsetSec: utcOffsetSec('', resolved.toMs), widthPx: 400,
     logStore: logStore ?? undefined, traceStore: traceStore ?? undefined, ...(namespace ? { namespace } : {}),
-  } : null), [cluster, resolved?.fromMs, resolved?.toMs, logStore, traceStore, namespace]) // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [cluster, range.from, range.to, resolved?.fromMs, resolved?.toMs, logStore, traceStore, namespace]) // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState(() => params.get('expr') ?? '')
   const [applied, setApplied] = useState(draft)
   const subjectText = screen === 'traces' ? '' : applied

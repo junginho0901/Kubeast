@@ -5,10 +5,9 @@ import { useQuery } from '@tanstack/react-query'
 
 import { client } from '@/services/api/client'
 import { filterText, type AdhocFilter } from './adhoc'
-import { queryApi } from './api'
 import { diagnose, jobsOf, type Target, type Verdict } from './diagnose'
-import { dashboardQueries, type PanelRequest } from './queries'
-import { useConditionWhy } from './ai/answer/useConditionWhy'
+import type { PanelRequest } from './queries'
+import { labelReader, useConditionWhy } from './ai/answer/useConditionWhy'
 import { ConditionSaid } from './ai/answer/WhyConditionsSaid'
 import { firstSelector, whyFilters, type FilterWhy } from './whyFilters'
 import { errorText } from './variableState'
@@ -48,6 +47,8 @@ export interface WhyProps {
   onQuery?: (query: string) => void
   // a grant limited to namespaces: what is said holds within those alone
   limited?: boolean
+  // what the panel reads apart from the time (panelView), which its frame keys this by: the answer to a press is of one view
+  view?: string
 }
 
 /**
@@ -91,7 +92,7 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
 function useFilterVerdict(cluster: string, selector: string | null, filters: AdhocFilter[], source: string | undefined, since: string | undefined, enabled: boolean) {
   return useQuery({
     queryKey: ['dashboards', 'why-filters', cluster, source ?? '', since ?? '', selector, JSON.stringify(filters.map((f) => [f.key, f.operator, f.value, f.values ?? null]))],
-    queryFn: ({ signal }) => whyFilters(selector as string, filters, (label, sel) => dashboardQueries.run(() => queryApi.labels(cluster, { label, selector: sel, since, source }, signal))),
+    queryFn: ({ signal }) => whyFilters(selector as string, filters, labelReader(cluster, source, since, signal)),
     enabled,
     staleTime: 60_000,
     gcTime: 120_000,

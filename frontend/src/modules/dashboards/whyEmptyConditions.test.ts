@@ -18,6 +18,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import en from '@/i18n/locales/en.json'
 import dashboardsEn from './locales/en.json'
 import { byTestId, propsOf, type FakeNode } from './panels/fakeDom'
+import type { AdhocFilter } from './adhoc'
 import type { PanelRequest } from './queries'
 import WhyEmpty from './WhyEmpty'
 
@@ -40,7 +41,7 @@ const logs: PanelRequest = { kind: 'logs', refId: 'A', cluster: 'c1', expr: '{ap
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: { client?: QueryClient; since?: string; limited?: boolean } = {}) {
+async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: { client?: QueryClient; since?: string; limited?: boolean; filters?: AdhocFilter[] } = {}) {
   if (!root) {
     container = (document as unknown as { container: () => FakeNode }).container()
     root = createRoot(container as unknown as Element)
@@ -48,7 +49,7 @@ async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: 
   }
   const exprs = request.kind === 'prometheus' ? [request.expr] : []
   await act(async () => {
-    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs, since: more.since ?? '3600s', queries: [request], onQuery, limited: more.limited }))))
+    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs, since: more.since ?? '3600s', queries: [request], onQuery, limited: more.limited, filters: more.filters }))))
   })
 }
 const unmount = async () => {
@@ -160,19 +161,38 @@ describe('what the button does not claim', () => {
     }
   })
 
-  it('reads again for another window of the same width, and not on a refresh', async () => {
-    const kept = newClient()
+  it('says a step where the store remarks on the query, which is no partial answer', async () => {
+    api.get.mockResolvedValue(up)
+    labels({})
+    api.instant.mockImplementation(async (_c: string, q: string) => (q.includes('histogram_quantile') ? { available: true, results: [], warnings: ['PromQL warning: bucket label "le" is missing or has a malformed value of "" for metric name "h_bucket" (1:20)'] } : { available: true, results: [{}] }))
+    await draw(prom('histogram_quantile(0.9, sum by (pod) (rate(h_bucket[5m])))'))
+    await press()
+    expect(said()).toContain('nothing is left after histogram_quantile')
+  })
+
+  it('blames no filter of the viewer from part of a store or labels of a shorter range', async () => {
+    const filters = [{ key: 'app', operator: '=', value: 'shop' }] as AdhocFilter[]
+    for (const answer of [{ values: ['cart'], since: '168h0m0s' }, { values: ['cart'], warnings: ['part'] }]) {
+      api.get.mockResolvedValue(up)
+      labels(answer)
+      api.instant.mockResolvedValue({ available: true, results: [{}] })
+      await draw(prom('x_total{app="shop"}'), undefined, { since: '2592000s', filters })
+      await press()
+      expect(container.textContent).not.toContain('No series matches')
+      await unmount()
+    }
+  })
+
+  it('reads once a press, whatever a refresh moves: the ends, or the end alone (today so far)', async () => {
     api.logLabels.mockResolvedValue({ values: ['cart'] })
-    await draw(logs, undefined, { client: kept })
+    await draw(logs)
     await press()
     const first = reads()
-    await draw({ ...logs, start: '2026-01-01T00:01:00Z', end: '2026-01-01T01:01:00Z' } as PanelRequest)
-    await settle()
+    for (const [start, end] of [['2026-01-01T00:01:00Z', '2026-01-01T01:01:00Z'], ['2026-01-01T00:00:00Z', '2026-01-01T01:02:00Z']]) {
+      await draw({ ...logs, start, end } as PanelRequest)
+      await settle()
+    }
     expect(reads()).toBe(first)
-    await unmount()
-    await draw({ ...logs, start: '2026-02-01T00:00:00Z', end: '2026-02-01T01:00:00Z' } as PanelRequest, undefined, { client: kept })
-    await press()
-    expect(reads()).toBe(first * 2)
   })
 
   it('says a limited person was answered within their namespaces', async () => {

@@ -234,7 +234,9 @@ describe('what is not claimed', () => {
 
   it('does not judge a regex of a POSIX class, and offers no value for a negative operator', async () => {
     // the store reads the class, so its instant answer has the series
-    expect(await metric('x_total{app=~"[[:alpha:]-]+"}', { ...metricStore(), empty: async () => false })).toEqual({ kind: 'match' })
+    const reads = metricStore()
+    const asked = async (label: string, selector: string) => (selector.includes('[[:') ? { available: true, values: ['x_total'] } : reads.labels(label, selector))
+    expect(await metric('x_total{app=~"[[:alpha:]-]+"}', { ...reads, labels: asked, empty: async () => false })).toEqual({ kind: 'match' })
     expect((await logs('loki', '{app=~"[[:digit:]]+"}', logStore([], APPS))).kind).toBe('unknown')
     expect(await metric('x_total{code!~".+"}', metricStore([{ __name__: 'x_total', code: '1' }]))).toMatchObject({ kind: 'noValue', fixes: [] })
   })
@@ -245,6 +247,20 @@ describe('what is not claimed', () => {
     const instants = store.reads.filter((r) => r.startsWith('instant ')).map((r) => r.slice(8))
     expect(instants[0]).toBe('count(present_over_time(x_total[30d] offset 1h))')
     for (const q of instants) expect(q.startsWith('count(')).toBe(true)
+  })
+
+  it('reads a subquery whole: its times are not the end of the range', async () => {
+    const store = metricStore()
+    await metric('max_over_time(x_total[1h:5m] offset 1d) > 1000', store)
+    await metric('max_over_time(rate(x_total[5m])[1h:1m]) > 1000', store)
+    const instants = store.reads.filter((r) => r.startsWith('instant ')).map((r) => r.slice(8))
+    expect(instants).toContain('count(present_over_time(x_total[1h:5m] offset 1d))')
+    expect(instants).toContain('count(present_over_time(rate(x_total[5m])[1h:1m]))')
+    expect(instants).not.toContain('count(x_total)')
+  })
+
+  it('does not say that a regex this browser cannot read matches', async () => {
+    expect((await logs('loki', '{app=~"(?i)nope", ns="shop"}', logStore([], APPS))).kind).toBe('unknown')
   })
 
   it('says no line matches for one judged condition, and together for two even with a filter', async () => {
@@ -270,5 +286,16 @@ describe('what is not claimed', () => {
     const s = logStore(['{app="cart"}'], APPS)
     expect(await logs('victorialogs', '{app="cart"} | unpack_json | filter status:500', s)).toEqual({ kind: 'unknown' })
     expect(s.reads).toEqual([])
+  })
+})
+
+describe('a query that names the ends of the range', () => {
+  it('is not judged by instant reads with @ start() or @ end(), and is with a fixed time', async () => {
+    for (const query of ['x_total @ start()', 'sum(rate(x_total[5m] @ end()))']) {
+      const store = metricStore()
+      expect(await metric(query, store), query).toEqual({ kind: 'unknown' })
+      expect(store.reads).toEqual([])
+    }
+    expect((await metric('x_total @ 100')).kind).toBe('match')
   })
 })

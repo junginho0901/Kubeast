@@ -113,6 +113,14 @@ describe('whyFilters: which filter leaves the panel empty', () => {
     expect((await whyFilters('up', [f('job', '!~', 'api|web')], read)).kind).toBe('noMatch')
   })
 
+  it('a regex this browser does not read is asked of the store, never said to match', async () => {
+    const f = [{ key: 'job', operator: '=~', value: '(?i)nope' }, { key: 'ns', operator: '=', value: 'a' }] as AdhocFilter[]
+    const read = async (label: string, selector: string) => ({ available: true, values: selector.includes('nope') ? [] : label === 'ns' ? ['a'] : ['shop'] })
+    expect(await whyFilters('x_total', f, read)).toEqual({ kind: 'noMatch', key: 'job', filter: f[0], values: ['shop'] })
+    const good = async (label: string, selector: string) => ({ available: true, values: selector.includes('ns="a"') ? [] : label === 'ns' ? ['a'] : ['Shop'] })
+    expect(await whyFilters('x_total', [{ ...f[0], value: '(?i)shop' }, f[1]] as AdhocFilter[], good)).toEqual({ kind: 'together' })
+  })
+
   it('reads one label key at a time, each key once, at most eight, in order, and last the selector with every filter', async () => {
     const { read, reads } = store(S)
     const filters = [f('job', '=', 'api'), f('job', '!=', 'web'), f('env', '=', 'prod'), f('pod', '!=', 'zz')]
