@@ -10,6 +10,12 @@
 - Sloth · Pyrra 리소스는 워크로드와 같은 네임스페이스에 있을 때만 이어집니다([§24](cluster-requirements.md#24-서비스-지식-slo-리소스-alpha)).
 - 배포 모듈은 Score 파일의 주석을 만든 객체에 옮기지 않습니다. patches에 `metadata.annotations...` 경로를 써서 다세요.
 
+## 조사 보고서에 서비스 정보를 남깁니다 (alpha)
+
+- `serviceKnowledge.enabled`와 `features.alertInvestigation`을 켜면 알림 조사가 시작될 때 알림이 가리키는 객체의 소유자 · 등급 · 수명 단계 · 런북을 읽어 보고서 창에 보이려고 남깁니다([AI 알림](ai-alerts.md)). 객체를 쓴 사람의 글이며, 어노테이션을 지우거나 스위치를 꺼도 `retention.investigationDays`가 그 행을 지울 때까지 조사에 남습니다. 보고서를 열 수 있는 사람이 봅니다.
+- 읽기는 `kubeast:investigator`가 이미 가진 권한으로 합니다. RBAC 변경은 없습니다.
+- **데이터베이스:** 마이그레이션 00065가 null을 허용하는 칸 `alert_investigations.service_context`를 더합니다. 이전 조사와 스위치를 끈 설치에서는 비어 있습니다. 0.9.0으로 되돌리면(`helm rollback`) Down 마이그레이션은 돌지 않아 칸이 남고, 0.9.0은 스키마 61 이상을 기다리며 이 칸을 읽지 않습니다.
+
 ## 파일로 만드는 대시보드
 
 `modules.dashboards.provisioning`([대시보드](dashboards.md#파일로-만드는-대시보드))은 업그레이드 뒤에도 꺼져 있고, 켜기 전에는 아무것도 달라지지 않습니다. 새 권한 `admin.dashboards.provisioning`은 어느 역할에도 따로 주지 않지만, 이미 `admin.*`(또는 `*`)을 가진 역할은 업그레이드하는 순간부터 갖습니다. 0.9.0으로 되돌리면 파일로 만든 대시보드는 고치고 지울 수 있는 보통 대시보드로 남습니다. 다시 올리면 훑기가 그 변경을 파일 내용으로 덮고, 지운 것은 되살립니다.
@@ -18,7 +24,7 @@
 
 0.9.0은 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).
 
-업그레이드는 데이터베이스를 스키마 61에서 64로 올립니다. 이주 00062~00064는 더하기만 합니다.
+업그레이드는 데이터베이스를 스키마 61에서 65로 올립니다. 이주 00062~00065는 더하기만 합니다.
 
 0.9.0은 0.9.1의 데이터베이스에서 돌고, `helm rollback`은 스키마를 그대로 둡니다. [라이브러리 변수](dashboards.md#library-variables)를 연결한 대시보드는 연결만 저장하는데 0.9.0은 그것을 모릅니다. 변수를 정의 없이 읽어 그 패널이 비고, query · custom 변수가 연결된 대시보드의 저장은 거절되며, 다른 종류의 연결이 있는 대시보드를 저장하면 연결과 정의가 사라집니다. 그래서 되돌린 직후, 누가 저장하기 전에 데이터베이스에서 연결을 풉니다.
 

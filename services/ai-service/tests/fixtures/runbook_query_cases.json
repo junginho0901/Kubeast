@@ -1,0 +1,27 @@
+{
+  "refused": [
+    "https://wiki.example.com/r?key=abc123",
+    "https://wiki.example.com/r?auth=abc123",
+    "https://wiki.example.com/r?page=2&token=abc123",
+    "https://wiki.example.com/r?Access-Token=abc123",
+    "https://wiki.example.com/r?api_key=abc123",
+    "https://wiki.example.com/r?x-amz-signature=abc123",
+    "https://wiki.example.com/r?sig=abc123",
+    "https://wiki.example.com/r?client.secret=abc123",
+    "https://wiki.example.com/r?%6Bey=abc123",
+    "https://wiki.example.com/r#access_token=abc123",
+    "https://wiki.example.com/#/page?password=abc123",
+    "https://wiki.example.com/r?a=1;jwt=abc123",
+    "https://wiki.example.com/r?next=/login?token=abc123"
+  ],
+  "kept": [
+    "https://wiki.example.com/r?tab=alerts",
+    "https://wiki.example.com/r?orgId=1",
+    "https://wiki.example.com/d/a?var-key=checkout",
+    "https://wiki.example.com/r?keyword=disk&author=kim",
+    "https://wiki.example.com/r?monkey=1&tokenizer=2&sort_key=name",
+    "https://wiki.example.com/r?key=&tab=1",
+    "https://wiki.example.com/key=value/auth",
+    "https://wiki.example.com/r?viewPanel=2#section-token"
+  ]
+}

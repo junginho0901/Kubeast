@@ -771,13 +771,14 @@ features:
 # 서비스 지식(alpha): GET /api/v1/cluster/service-context?resource_type=&resource_name=&namespace=는 워크로드의 작성자가 Deployment,
 # StatefulSet, DaemonSet, CronJob, Job, ReplicaSet의 주석(없으면 같은 이름의 라벨)에 적은 소유자, 등급(0~3), 수명 단계(experimental,
 # production, deprecated), 런북(https 주소), SLO("99.9/30d")를 답합니다. 파드는 그 워크로드까지 올라가며 파드 템플릿은 읽지 않습니다.
-# 로그인한 사용자의 권한으로 읽습니다. 형식이 틀렸거나 자격 증명처럼 보이는 값은 칸 이름만 invalid에 넣고 글은 뺍니다. 눈에 보이지 않는
+# 로그인한 사용자의 권한으로 읽습니다. 형식이 틀렸거나 자격 증명처럼 보이는 값은 칸 이름만 invalid에 넣고 글은 뺍니다. 질의나 프래그먼트에서 key, auth, token, secret, password, signature 같은 이름에 값을 준 런북도 같습니다. 눈에 보이지 않는
 # 글자가 든 값과 앞뒤에 공백이 있는 owner도 형식이 틀린 값이고, 런북의 ASCII가 아닌 도메인은 xn-- 꼴로 적습니다. 켜거나 끄면 ConfigMap이
 # 바뀌어 그것을 읽는 Deployment들이 다시 뜹니다. 값은 작성자가
 # 쓴 글이라 어떤 권한에도 쓰지 않습니다. 배포 모듈은 Score 파일의 주석을 만든 객체에 옮기지 않으므로, 객체에 달려면 patches에
 # metadata.annotations... 경로를 씁니다. 워크로드와 같은 네임스페이스에 있는 Sloth · Pyrra 리소스의 SLO도 함께 답합니다
-# (docs/ko/cluster-requirements.md). 켜면 워크로드와 파드의 창에 "Service context"로 이 값들이 보이고, 주석 이름을 복사하는 버튼이
-# 있습니다. 적은 것이 없는 워크로드에는 둘 다 보이지 않습니다. 끄면 라우트는 404를 답하고, 창은 아무것도 묻지 않으며, ConfigMap은 그대로입니다
+# (docs/ko/cluster-requirements.md). 요청에 slo=false를 주면 이 리소스는 읽지 않습니다. 켜면 워크로드와 파드의 창에 "Service context"로 이 값들이 보이고, 주석 이름을 복사하는 버튼이
+# 있습니다. 적은 것이 없는 워크로드에는 둘 다 보이지 않습니다. 끄면 라우트는 404를 답하고, 창은 아무것도 묻지 않으며, ConfigMap은 그대로입니다.
+# features.alertInvestigation을 켠 설치에서는 조사가 시작될 때 조사 신원으로 한 번 읽어 보고서 창에 남깁니다
 serviceKnowledge:
   enabled: false             # (alpha)
   keys:                      # (alpha) 칸마다 읽을 주석·라벨 이름. ""이면 읽지 않고, kubeast.io/owner는 늘 읽지 않습니다
