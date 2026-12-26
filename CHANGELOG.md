@@ -39,6 +39,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A dashboard on a range that ended before now reads its variables' label values and names over that range, not over the same length back from now. API: `GET /api/v1/obs/prometheus/labels` also takes `start` and `end` (Unix seconds).
+- A dashboard's trace search that left matched spans out as outside the reader's scope says how many, on an empty panel and in a heatmap area's summary too, and tells the floating chat; it read as "No data" or as the whole answer.
+- A dashboard's checks panel draws the lists the check could not read also past its row limit, where they were cut without a word.
+- Comparing two traces of a dashboard's search reads each from the cluster and trace store its row came from, not from the selected cluster's default store.
+- "Fix with AI" on a panel tells the model how often the jobs its query names are scraped.
+- An interval variable set to automatic says that an address value no automatic step can be (`var-iv=7m`) was not taken.
+- The floating chat is told what "Why is it empty?" answered about the scrape targets.
+- A profile of more than 200,000 frames says that the rest is left out of the graph and the table.
+- The floating chat is told which dashboard variables did not take the address's or the saved value, and a panel with no title shows its own time and warning marks without the pointer on it.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.
@@ -328,15 +337,6 @@ First take the `ai.tool.dashboards_*`, `resource.dashboard.*` and `resource.pod.
 
 ### Fixed
 
-- A dashboard on a range that ended before now reads its variables' label values and names over that range, not over the same length back from now. API: `GET /api/v1/obs/prometheus/labels` also takes `start` and `end` (Unix seconds).
-- A dashboard's trace search that left matched spans out as outside the reader's scope says how many, on an empty panel too, and tells the floating chat; it read as "No data" or as the whole answer.
-- A dashboard's checks panel draws the lists the check could not read also past its row limit, where they were cut without a word.
-- Comparing two traces of a dashboard's search reads each from the cluster and trace store its row came from, not from the selected cluster's default store.
-- "Fix with AI" on a panel tells the model how often the jobs its query names are scraped.
-- An interval variable set to automatic says that an address value no automatic step can be (`var-iv=7m`) was not taken.
-- The floating chat is told what "Why is it empty?" answered about the scrape targets.
-- A profile of more than 200,000 frames says that the rest is left out of the graph and the table.
-- The floating chat is told which dashboard variables did not take the address's or the saved value, and a panel with no title shows its own time and warning marks without the pointer on it.
 - Docker Compose: an upgrade with `install-docker.sh` restarts the gateway too. It kept the addresses of the containers the upgrade replaced, so the console could answer 502 until `docker compose restart gateway`.
 - The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
 - A cluster role given on a cluster that is not registered answers 404 `Unknown cluster`, as a request for one does, not 500.
