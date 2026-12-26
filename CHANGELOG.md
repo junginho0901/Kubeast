@@ -126,6 +126,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI: the cause mode's checks counted the pods of a workload whose name starts with another's as that one's too (`cart-api` as `cart`'s): its reads, error logs, failures and image changes.
 - **A Deployment's detail** no longer adds the pods of another workload whose name adds a short word to this one's (`cart` took `cart-db`'s) to its CPU, per-pod CPU, memory and restart counts: the screen now reads pod names as the AI tools do.
 - Dashboards: a `PATCH` that replaced a panel whose library panel was not read for its size with a panel of another kind that needs no query (an Alert list) was refused.
+- Dashboards: saving failed when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
 
 ## [0.9.0] - 2026-12-26
 

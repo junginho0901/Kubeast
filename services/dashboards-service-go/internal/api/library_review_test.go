@@ -451,8 +451,8 @@ func TestAReaderOfALibraryPanelStillUnlinksIt(t *testing.T) {
 	}
 }
 
-// The editor gives the name of a removed panel to the next one added: a panel of another kind that needs no query and no
-// option is saved there, not taken for the unread one unlinked.
+// The name of a removed panel may be given to the next one added (the API, a screen of an earlier build): a panel of
+// another kind that needs no query and no option is saved there, not taken for the unread one unlinked.
 func TestAPanelAddedUnderTheNameOfARemovedUnreadOneIsSaved(t *testing.T) {
 	for _, kind := range []string{"alertlist", "text"} {
 		hs := newHarness(t)
