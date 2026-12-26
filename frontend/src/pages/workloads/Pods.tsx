@@ -222,7 +222,8 @@ spec:
     if (podStats.terminating > 0) alertParts.push(`Terminating ${podStats.terminating}`)
     const prefix = podStats.error > 0 ? '⚠️ ' : ''
     const alert = alertParts.length ? `, ${alertParts.join(', ')}` : ''
-    const summary = `${prefix}${nsLabel} Pod: ${podStats.total} (Ready ${podStats.ready}${alert})`
+    // what the cards do not say ("-") is not told either
+    const summary = countsTheChoice ? `${prefix}${nsLabel} Pod: ${podStats.total} (Ready ${podStats.ready}${alert})` : `${nsLabel} Pods`
 
     return {
       source: 'base' as const,
@@ -235,7 +236,8 @@ spec:
           label_selector: labelSelector || undefined,
         },
         ...bulk.chat,
-        stats: {
+        stats_not_counted: countsTheChoice ? undefined : 'this server does not filter by several namespaces; the screen shows "-" for the counts',
+        stats: !countsTheChoice ? undefined : {
           total: podStats.total,
           ready: podStats.ready,
           not_ready: podStats.notReady,
