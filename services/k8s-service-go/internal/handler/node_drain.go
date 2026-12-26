@@ -293,6 +293,10 @@ func evictWithRetry(ctx context.Context, cs kubernetes.Interface, pod *corev1.Po
 				return fmt.Errorf("blocked by PodDisruptionBudget until the drain deadline: %v", err)
 			case <-time.After(evictRetryInterval):
 			}
+			// read before asking again: a replacement that is not Ready answers 429 too
+			if replacedOrGone(ctx, cs, pod) {
+				return nil
+			}
 		default:
 			return err
 		}
