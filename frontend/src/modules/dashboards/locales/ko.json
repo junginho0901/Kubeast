@@ -3768,7 +3768,7 @@
           "permission": "{{source}}: 권한(resource.networkflow.read)이 없어 읽지 않았습니다.",
           "failed": "{{source}}: 읽지 못했습니다."
         },
-        "mergedByName": "호출 지표에 Namespace 구분이 없습니다. 서비스를 이름으로 맞추므로 다른 Namespace의 같은 이름 서비스 호출도 여기에 합쳐집니다.",
+        "mergedByName": "호출 지표에 일부 또는 모든 서비스의 Namespace가 없습니다. 그 서비스는 이름으로 맞추므로 다른 Namespace의 같은 이름 서비스 호출이 여기에 합쳐질 수 있습니다.",
         "edgeCalls": "{{from}} → {{to}} 호출",
         "edgeRequests": "요청 {{count}}개",
         "edgeFailed": "{{percent}}% 실패",

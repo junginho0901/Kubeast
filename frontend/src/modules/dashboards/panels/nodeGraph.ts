@@ -111,9 +111,11 @@ export function edgeFailure(e: CallEdge, expected: readonly string[] = []): { er
  */
 export function edgeLook(e: CallEdge, o: Pick<GraphOpts, 'colourBy' | 'failCritPercent' | 'latencyCritMs' | 'expected'> = {}): Pick<GraphEdge, 'token' | 'failing' | 'width'> {
   const f = edgeFailure(e, expectedFor(o.expected ?? {}, endLabel(e.to)))
-  const ratio = f.ratio ?? 0
-  const failing = ratio > 0 || (f.errors ?? 0) > 0
   const requests = Math.max(0, e.requests ?? e.connections ?? 0)
+  // a line whose failures are partly unread is at least as bad as the ones read make it
+  const least = e.errors_at_least ?? 0
+  const ratio = f.ratio ?? (requests > 0 ? least / requests : 0)
+  const failing = ratio > 0 || (f.errors ?? 0) > 0 || least > 0
   const width = Math.round((1 + Math.min(3, Math.log10(requests + 1))) * 2) / 2
   if (o.colourBy === 'latency') {
     const crit = o.latencyCritMs ?? GRAPH_LATENCY_CRIT_DEFAULT
@@ -137,11 +139,12 @@ const unitEnd = (e: CallEnd, unit: 'service' | 'namespace'): CallEnd => {
  * The calls with their ends taken as one unit (a service whatever the kind of its workload, or a namespace): the calls
  * between the same two units are one line whose requests and failed calls are summed, so its failure rate is the failed
  * calls over all its calls (a rate weighted by requests, never the mean of rates) and its p90 is the highest of them (a
- * p90 is not averaged). A call inside one unit is left out. Workload keeps the calls as the route gave them.
+ * p90 is not averaged). Where the failed calls of any of them were not read (errors null), the line's count and rate are
+ * not known. A call inside one unit is left out. Workload keeps the calls as the route gave them.
  */
 export function regroup(edges: CallEdge[], unit: 'workload' | 'service' | 'namespace'): CallEdge[] {
   if (unit === 'workload') return edges
-  const merged = new Map<string, { edge: CallEdge; requests: number; errors: number; known: boolean; seen: boolean; codes?: Record<string, number> }>()
+  const merged = new Map<string, { edge: CallEdge; requests: number; errors: number; known: boolean; unread: boolean; coded: boolean; codes?: Record<string, number> }>()
   for (const e of edges) {
     const from = unitEnd(e.from, unit)
     const to = unitEnd(e.to, unit)
@@ -151,9 +154,12 @@ export function regroup(edges: CallEdge[], unit: 'workload' | 'service' | 'names
     const key = `${a}\u0000${b}`
     const requests = Math.max(0, e.requests ?? 0)
     const errors = typeof e.errors === 'number' ? e.errors : typeof e.error_ratio === 'number' ? e.error_ratio * requests : undefined
-    const m = merged.get(key) ?? { edge: { from, to, sources: [], p90_ms: undefined }, requests: 0, errors: 0, known: false, seen: false }
+    const m = merged.get(key) ?? { edge: { from, to, sources: [], p90_ms: undefined }, requests: 0, errors: 0, known: false, unread: false, coded: true }
     m.requests += requests
     if (errors !== undefined) { m.errors += errors; m.known = true }
+    // null is the route's "not read"; a call with no failures leaves the field out
+    else if (e.errors === null && !e.codes) m.unread = true
+    if (!e.codes) m.coded = false
     if (e.codes) {
       m.codes = m.codes ?? {}
       for (const [c, k] of Object.entries(e.codes)) m.codes[c] = (m.codes[c] ?? 0) + k
@@ -166,9 +172,11 @@ export function regroup(edges: CallEdge[], unit: 'workload' | 'service' | 'names
   return [...merged.values()].map((m) => ({
     ...m.edge,
     requests: m.requests,
-    errors: m.known ? Math.round(m.errors) : null,
-    error_ratio: m.known && m.requests > 0 ? m.errors / m.requests : null,
-    ...(m.codes ? { codes: m.codes } : {}),
+    errors: m.known && !m.unread ? Math.round(m.errors) : null,
+    error_ratio: m.known && !m.unread && m.requests > 0 ? m.errors / m.requests : null,
+    ...(m.unread && m.errors > 0 ? { errors_at_least: Math.round(m.errors) } : {}),
+    // codes counted for only some of the calls would give the rate of those alone
+    ...(m.codes && m.coded ? { codes: m.codes } : {}),
   }))
 }
 
@@ -372,8 +380,9 @@ export const unreadSources = (calls: CallsAnswer): CallsAnswer['sources'] => cal
 /** The same as words for the floating chat: "traces: no_prometheus". */
 export const unreadWords = (calls: CallsAnswer): string[] => unreadSources(calls).map((s) => `${s.source}: ${s.reason}`)
 
-/** Whether calls of same-named services of other namespaces are counted here: a source read a metric with no namespace dimension. */
-export const mergedByName = (calls: CallsAnswer): boolean => calls.available && calls.edges.length > 0 && calls.sources.some((s) => s.read && !!s.detail?.includes('_unscoped'))
+/** Whether calls of same-named services of other namespaces may be counted here: the metric has no namespace dimension, or named none for an end. */
+export const mergedByName = (calls: CallsAnswer): boolean => calls.available && calls.edges.length > 0 && (calls.sources.some((s) => s.read && !!s.detail?.includes('_unscoped'))
+  || calls.edges.some((e) => !!e.from.matched_by?.endsWith('_unscoped') || !!e.to.matched_by?.endsWith('_unscoped')))
 
 /** What the node graph tells the frame (and so the AI): why it is not drawn (no namespace, call graph off with the reason the route gave) or how many boxes and calls it shows. */
 export function graphShown(s: { askable: boolean; namespace: string; calls: CallsAnswer | undefined; layout: GraphLayout | undefined; active: boolean; loading: boolean; error: unknown }): SelfShown {
@@ -503,10 +512,10 @@ export function pathPoint(d: string, t: number): { x: number; y: number } {
 }
 
 /** The line of numbers on an edge: requests, the failure share when any call failed, p90. A failing edge starts with "! ". Only what the edge holds. */
-export function edgeNumbers(e: Pick<GraphEdge, 'requests' | 'ratio' | 'p90Ms' | 'errors'>): string {
+export function edgeNumbers(e: Pick<GraphEdge, 'requests' | 'ratio' | 'p90Ms' | 'errors'> & { failing?: boolean }): string {
   const parts: string[] = []
   if (e.requests > 0) parts.push(e.requests >= 1000 ? `${Math.round(e.requests / 100) / 10}k` : `${Math.round(e.requests * 10) / 10}`)
-  const failing = (e.ratio !== null && e.ratio > 0) || (e.errors !== null && e.errors > 0)
+  const failing = !!e.failing || (e.ratio !== null && e.ratio > 0) || (e.errors !== null && e.errors > 0)
   if (e.ratio !== null && e.ratio > 0) parts.push(`${Math.round(e.ratio * 1000) / 10}%`)
   if (e.p90Ms !== null) parts.push(`p90 ${Math.round(e.p90Ms)}ms`)
   const text = parts.join(' · ')

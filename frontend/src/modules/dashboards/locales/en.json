@@ -3841,7 +3841,7 @@
           "permission": "{{source}}: not read, a permission is missing (resource.networkflow.read).",
           "failed": "{{source}}: could not be read."
         },
-        "mergedByName": "The call metrics have no namespace dimension: services are matched by name, so calls of a same-named service in another namespace are counted here too.",
+        "mergedByName": "The call metrics name no namespace for some or all services: those are matched by name, so calls of a same-named service in another namespace may be counted here too.",
         "edgeCalls": "{{from}} calls {{to}}",
         "edgeRequests": "{{count}} requests",
         "edgeFailed": "{{percent}}% failed",
