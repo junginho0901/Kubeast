@@ -43,7 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The AI's node stats leave out a CPU, memory or ephemeral storage figure the kubelet did not give, instead of 0, and rank such a pod last.
 - A pod resize whose pod cannot be read back afterwards says the request was sent and not confirmed, not "resized".
 - With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "Unknown" instead of a stored "healthy" (from registration or a Test) or "disconnected".
-- An HTTPRoute or GRPCRoute with `PartiallyInvalid=True` reads "PartiallyInvalid" in its Status, not "Accepted".
+- An HTTPRoute or GRPCRoute with `PartiallyInvalid=True` reads "PartiallyInvalid" in its Status, not "Accepted"; a Gateway API object whose `Accepted` is Unknown reads "Unknown".
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.

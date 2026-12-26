@@ -29,6 +29,8 @@ export function conditionSummary(conditions: Condition[] | undefined, ...first: 
   const broken = MUST_HOLD.find((type) => list.some((c) => String(c.type) === type && holds(c, 'false')))
   if (broken) return `${broken}(False)`
   if (list.some((c) => String(c.type) === 'PartiallyInvalid' && holds(c, 'true'))) return 'PartiallyInvalid'
+  // an Accepted not yet True or False: the controller has not decided
+  if (list.some((c) => String(c.type) === 'Accepted') && !list.some((c) => String(c.type) === 'Accepted' && holds(c, 'true'))) return 'Unknown'
   const named = first.find((type) => list.some((c) => String(c.type) === type && holds(c, 'true')))
   if (named) return named
   const yes = list.find((c) => holds(c, 'true'))

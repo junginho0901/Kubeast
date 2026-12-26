@@ -31,6 +31,8 @@ func TestAConditionThatDoesNotHoldIsShown(t *testing.T) {
 		"partially invalid":  {route([]interface{}{condOf("Accepted", "True"), condOf("ResolvedRefs", "True"), condOf("PartiallyInvalid", "True")}), "PartiallyInvalid", true, true},
 		"one parent drops":   {route(ok, []interface{}{condOf("Accepted", "True"), condOf("PartiallyInvalid", "True")}), "PartiallyInvalid", true, true},
 		"not invalid":        {route([]interface{}{condOf("Accepted", "True"), condOf("PartiallyInvalid", "False")}), "Accepted", true, false},
+		// the controller has not decided yet
+		"accepted unknown": {route([]interface{}{condOf("Accepted", "Unknown"), condOf("ResolvedRefs", "True")}), "Unknown", false, true},
 		"one parent refuses": {route(ok, []interface{}{condOf("Accepted", "False"), condOf("ResolvedRefs", "True")}), "Accepted(False)", false, true},
 	} {
 		if c.row["status"] != c.status || c.row["accepted"] != c.accepted || c.row["resolved_refs"] != c.resolved {
