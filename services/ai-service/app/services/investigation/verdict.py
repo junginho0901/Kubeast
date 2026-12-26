@@ -51,7 +51,7 @@ MAX_DETAIL = 200
 # what the alert is about: a metric about a workload carries the pod, container and service that were scraped for it. An
 # attached object belongs to a workload, whose own reads need not name it.
 WORKLOAD_LABELS = ("deployment", "statefulset", "daemonset", "replicaset", "workload", "job_name", "cronjob")
-ATTACHED_LABELS = ("persistentvolumeclaim", "horizontalpodautoscaler", "hpa", "poddisruptionbudget", "resourcequota", "ingress")
+ATTACHED_LABELS = ("persistentvolumeclaim", "horizontalpodautoscaler", "hpa", "poddisruptionbudget", "resourcequota", "ingress", "configmap")
 OBJECT_LABELS = (WORKLOAD_LABELS, ATTACHED_LABELS, ("exported_pod",), ("pod",), ("node",),
                  ("exported_service", "service", "service_name", "app", "exported_container", "container"))
 # What collects metrics about other objects: its own name in a label a scrape adds is not what the alert is about, unless
@@ -159,8 +159,26 @@ def _names_by(key: str, name: str) -> list[str]:
     return list(dict.fromkeys((name, end.sub("", name)))) if end else [name]
 
 
+def _label(labels: dict, key: str) -> str:
+    value = labels.get(key)
+    return value.strip() if isinstance(value, str) else ""
+
+
 def alert_of(labels: Any, namespace: str = "") -> Alert:
-    given = labels if isinstance(labels, dict) else {}
+    given = dict(labels) if isinstance(labels, dict) else {}
+    # as the screen reads them (frontend utils/scrapeLabels.ts): a scrape without honorLabels keeps its target's labels and
+    # moves the object's to exported_*
+    exported = _label(given, "exported_namespace")
+    if exported:
+        namespace = exported
+        for key in ("pod", "service", "container"):
+            given.pop(key, None)
+    elif _label(given, "exported_pod"):  # moved with no namespace beside it: neither the Pod's nor a Node can be told
+        namespace = ""
+        given.pop("pod", None)
+        given.pop("node", None)
+    if _label(given, "exported_node"):
+        given["node"] = given["exported_node"]
     for collectors in (False, True):  # a collector's own name only where the labels name nothing else
         for keys in OBJECT_LABELS:
             found = [(key, given[key].strip()) for key in keys if isinstance(given.get(key), str)]

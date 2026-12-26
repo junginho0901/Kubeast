@@ -170,7 +170,7 @@ async def test_what_is_not_asked(monkeypatch, on):
     assert calls == []
     # a label's namespace is not taken: the row's alone
     await service_context.start(row(labels={**LABELS, "namespace": "other"}), "t", incident=False)
-    await service_context.start(row(labels={**LABELS, "exported_namespace": "apps"}), "t", incident=False)
+    await service_context.start(row(labels={**LABELS, "exported_namespace": "apps", "exported_pod": "web-1"}), "t", incident=False)
     assert [c[2]["namespace"] for c in calls] == ["apps", "apps"]
 
 
@@ -219,3 +219,10 @@ def test_the_report_has_the_key_only_with_something_read_and_the_model_never_rea
     # what the model reads of earlier investigations selects these three columns alone
     assert list(inv_past.statement(cluster="self", fingerprint="fp", namespace="apps", before=utcnow(), now=utcnow(),
                                    limit=1).selected_columns.keys()) == ["id", "received_at", "result"]
+
+
+def test_the_plain_pod_beside_an_exported_namespace_is_the_scraped_one():
+    of = service_context.target_of
+    assert of({"namespace": "apps", "exported_namespace": "apps", "pod": "controller-1"}) is None
+    assert of({"exported_namespace": "apps", "pod": "controller-1", "deployment": "web"}) == ("deployments", "web")
+    assert of({"pod": "web-1"}) == ("pods", "web-1")

@@ -44,6 +44,8 @@ def credential_query(address: str) -> bool:
 def target_of(labels: Any) -> Optional[tuple[str, str]]:
     """The resource type and name the alert's labels give, or None. A collector's own pod is not what the alert is about."""
     given = labels if isinstance(labels, dict) else {}
+    if given.get("exported_namespace"):  # the plain pod is then the scraped target's (verdict.alert_of)
+        given = {k: v for k, v in given.items() if k != "pod"}
     for label, resource_type in TARGET_LABELS:
         name = given.get(label)
         name = name.strip() if isinstance(name, str) else ""
