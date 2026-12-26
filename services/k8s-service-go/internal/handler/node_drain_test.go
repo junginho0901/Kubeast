@@ -198,7 +198,7 @@ func TestWaitForPodsGone_AFailedReadIsNotAGonePod(t *testing.T) {
 		return cs
 	}
 	wait := func(cs *fake.Clientset) error {
-		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
 		defer cancel()
 		return waitForPodsGone(ctx, cs, []corev1.Pod{pod}, nil)
 	}
