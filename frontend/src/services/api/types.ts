@@ -836,6 +836,13 @@ export interface ServiceContext {
   keys?: Record<string, string>
 }
 
+export interface ClusterAlertingFeature {
+  writeTarget: string
+  amTarget: string
+  prAvailable: boolean
+  ruleDefaults: { namespace: string; labelKey: string; labelValue: string }
+}
+
 export interface ClusterFeatures {
   // Where this caller's writes are refused whatever its permissions say (services/pkg/protectedns).
   writeGuardedNamespaces?: string[]
@@ -896,7 +903,8 @@ export interface ClusterFeatures {
   // Chart features.sharedWatch.firstRows (with listReads): a shared list's first rows come over its watch's socket (services/firstRows).
   sharedWatch?: { firstRows?: boolean }
   // Chart alerting.mode: present only in mode b or c.
-  alerting?: { mode: 'b' | 'c' }
+  // clusters: mode b, the requested cluster only; absent where the settings could not be read.
+  alerting?: { mode: 'b' | 'c'; clusters?: Record<string, ClusterAlertingFeature> }
 }
 
 // Policy reports (wgpolicyk8s.io/v1alpha2 PolicyReport / ClusterPolicyReport as Kyverno and others write them).

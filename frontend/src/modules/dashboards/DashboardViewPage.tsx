@@ -1552,7 +1552,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
           {/* alerting.mode c: the engine's rule window in place of the PrometheusRule draft */}
           {clusterFeatures?.alerting?.mode === 'c'
             ? <EngineRuleDraft seed={ruleDraft.seed} cluster={ruleDraft.cluster} onClose={() => setRuleDraft(null)} />
-            : <RuleDraftDialog seed={ruleDraft.seed} cluster={ruleDraft.cluster} onClose={() => setRuleDraft(null)} />}
+            : <RuleDraftDialog seed={ruleDraft.seed} cluster={ruleDraft.cluster} onClose={() => setRuleDraft(null)} save={clusterFeatures?.alerting?.mode === 'b'} />}
         </Suspense>
       )}
       {copyTo && spec.panels[copyTo] && !editing && (

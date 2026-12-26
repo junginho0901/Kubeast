@@ -3,6 +3,7 @@ package handler
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 
 	authorizationv1 "k8s.io/api/authorization/v1"
@@ -228,4 +229,24 @@ func (h *Handler) alertingGate(w http.ResponseWriter, r *http.Request, perm stri
 		return "", cluster.Alerting{}, false
 	}
 	return id, settings, true
+}
+
+// alertingFeature is features.alerting: the mode, and in mode b where the requested cluster's rules and receivers are
+// written, with the defaults saved for it. Only that cluster is named; settings that cannot be read leave "clusters" out.
+func (h *Handler) alertingFeature(ctx context.Context, mode string) map[string]any {
+	out := map[string]any{"mode": mode}
+	id, ok := cluster.FromContext(ctx)
+	if mode != "b" || !ok || h.alertingSettings == nil {
+		return out
+	}
+	a, err := h.alertingSettings.GetAlerting(ctx, id)
+	if err != nil {
+		slog.Warn("alerting settings not read for the features answer", "cluster", id, "error", err)
+		return out
+	}
+	out["clusters"] = map[string]any{string(id): map[string]any{
+		"writeTarget": a.WriteTarget, "amTarget": a.AMTarget, "prAvailable": false,
+		"ruleDefaults": map[string]string{"namespace": a.RuleNamespace, "labelKey": a.RuleLabelKey, "labelValue": a.RuleLabelValue},
+	}}
+	return out
 }

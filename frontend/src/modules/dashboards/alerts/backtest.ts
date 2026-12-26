@@ -133,3 +133,12 @@ export async function runBacktest(i: RuleInput, o: { cluster: string; rangeSecon
   }
   return { kind: 'ok', result: summarize(answer.results ?? [], { rangeSeconds: o.rangeSeconds, stepSeconds: step, forSeconds: i.forSeconds, more: answer.more ?? 0, ms, ...condition, ...(absent ? { absent } : {}) }) }
 }
+
+/** The one read for a rule as it is written: its expression holds points only where it fires. */
+export async function runExprBacktest(expr: string, forSeconds: number, o: { cluster: string; rangeSeconds: number; now: number; signal?: AbortSignal }): Promise<BacktestAnswer> {
+  const step = stepOf(o.rangeSeconds)
+  const end = Math.floor(o.now / 1000)
+  const { value: answer, ms } = await dashboardQueries.runMeasured(() => queryApi.range(o.cluster, expr, end - o.rangeSeconds, end, step, o.signal, ORIGIN))
+  if (!answer.available) return { kind: 'unavailable' }
+  return { kind: 'ok', result: summarize(answer.results ?? [], { rangeSeconds: o.rangeSeconds, stepSeconds: step, forSeconds, more: answer.more ?? 0, ms }) }
+}

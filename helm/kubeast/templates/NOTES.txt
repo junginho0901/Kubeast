@@ -91,6 +91,13 @@ in bash, zsh and PowerShell.
     may read no Prometheus through a cluster's API server. A metrics store at a URL needs no mark.
 {{- end }}
 {{- end }}
+{{- if and (eq (toString (dig "mode" "a" (.Values.alerting | default dict))) "b") (ne (toString (dig "dashboards" "enabled" false (.Values.modules | default dict))) "true") }}
+
+▸ Alert rules: no screen without the dashboards module
+
+    alerting.mode is b and modules.dashboards.enabled is false, so the console has no page that lists or edits
+    alert rules. The API under /api/v1/alerting/ is there either way.
+{{- end }}
 {{- if include "kubeast.albShutdownSetByChart" . }}
 
 ▸ Behind an AWS ALB that sends to pod IPs

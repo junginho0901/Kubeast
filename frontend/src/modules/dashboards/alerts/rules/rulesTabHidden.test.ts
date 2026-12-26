@@ -3,6 +3,8 @@ import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 
 const answer = vi.hoisted(() => ({ value: {} as Record<string, unknown> }))
 
+// the tab asks the features which screen it is: here the store's (mode a)
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }) }))
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('react-router-dom', () => ({ Link: 'Link', useNavigate: () => vi.fn() }))

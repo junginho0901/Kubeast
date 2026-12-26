@@ -61,6 +61,8 @@ export default function ClusterAlerting({ cluster, canEdit, onClose }: { cluster
     mutationFn: (body: ClusterAlertingSettings) => clusterAlertingApi.put(cluster.id, body),
     onSuccess: (stored) => {
       queryClient.setQueryData(alertingKey(cluster.id), stored)
+      // /cluster/features carries these settings (alerting.clusters)
+      void queryClient.invalidateQueries({ queryKey: ['cluster-features', cluster.id] })
       announceDone(window.location.pathname, 'dataSources.window.saved', 'Saved the alerting targets of {{name}}', { name: cluster.display_name })
       onClose()
     },
