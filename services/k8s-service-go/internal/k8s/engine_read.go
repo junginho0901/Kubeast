@@ -6,6 +6,7 @@ package k8s
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -18,6 +19,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/client-go/kubernetes/scheme"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alertrules"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/promscope"
@@ -301,26 +303,131 @@ func (s *Service) engineRead(ctx context.Context, b *clientBundle, src *promSour
 	return body, nil
 }
 
-// EngineWarningEvents lists the Warning events of the cluster in ctx, every namespace, at most max of them; complete
-// is false when the cluster holds more, and the read stops there.
-func (s *Service) EngineWarningEvents(ctx context.Context, max int) (events []corev1.Event, complete bool, err error) {
+// EngineEventPageMaxBytes is the most one page of the engine's event list may take: the objects have no size of their
+// own that the API server holds them to, short of what it stores at all.
+const EngineEventPageMaxBytes = 32 << 20
+
+var errEventsFull = errors.New("more events than asked for")
+
+// EngineWarningEvents reads the Warning events of the cluster in ctx, every namespace, and gives each to keep, at most
+// max of them; complete is false when the cluster holds more, and the read stops there. A page is decoded one event at
+// a time, so what is held is what keep holds.
+func (s *Service) EngineWarningEvents(ctx context.Context, max int, keep func(*corev1.Event)) (complete bool, err error) {
 	b, err := s.engineBundle(ctx)
 	if err != nil {
-		return nil, false, err
+		return false, err
 	}
-	read, stop := context.WithCancel(ctx)
-	defer stop()
-	complete = true
-	err = eachEventPage(read, b.clientset, "", metav1.ListOptions{FieldSelector: "type=" + corev1.EventTypeWarning}, func(e *corev1.Event) {
-		if len(events) < max {
-			events = append(events, *e)
-			return
+	kept := 0
+	each := func(e *corev1.Event) error {
+		if kept >= max {
+			return errEventsFull
 		}
-		complete = false
-		stop()
-	})
-	if err != nil && (complete || ctx.Err() != nil) {
-		return nil, false, err
+		kept++
+		keep(e)
+		return nil
 	}
-	return events, complete, nil
+	opts := metav1.ListOptions{FieldSelector: "type=" + corev1.EventTypeWarning, Limit: eventPageSize}
+	err = eachPage(ctx, opts, func(o metav1.ListOptions) (*corev1.EventList, error) {
+		body, err := b.clientset.CoreV1().RESTClient().Get().Resource("events").VersionedParams(&o, scheme.ParameterCodec).
+			SetHeader("Accept", "application/json").Stream(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer body.Close()
+		meta, err := readEventPage(body, EngineEventPageMaxBytes, each)
+		return &corev1.EventList{ListMeta: meta}, err
+	}, func(*corev1.EventList) {})
+	switch {
+	case errors.Is(err, errEventsFull):
+		return false, nil
+	case err != nil:
+		return false, err
+	}
+	return true, nil
+}
+
+// readEventPage decodes an EventList of at most most bytes, giving each event of it to each. A body that is not a whole
+// event list is an error: read as fewer events it would resolve alerts.
+func readEventPage(body io.Reader, most int64, each func(*corev1.Event) error) (metav1.ListMeta, error) {
+	limited := &io.LimitedReader{R: body, N: most + 1}
+	dec := json.NewDecoder(limited)
+	var meta metav1.ListMeta
+	items := false
+	took := map[string]int64{} // bytes of each namespace's events, to say whose fill a page past the cap
+	open := func(want json.Delim) error {
+		t, err := dec.Token()
+		if err == nil && t != want {
+			err = fmt.Errorf("the answer is not a list of events")
+		}
+		return err
+	}
+	read := func() error {
+		if err := open('{'); err != nil {
+			return err
+		}
+		for dec.More() {
+			key, err := dec.Token()
+			if err != nil {
+				return err
+			}
+			switch key {
+			case "metadata":
+				if err := dec.Decode(&meta); err != nil {
+					return err
+				}
+			case "items":
+				items = true
+				t, err := dec.Token()
+				if err != nil {
+					return err
+				}
+				if t == nil {
+					continue
+				}
+				if t != json.Delim('[') {
+					return fmt.Errorf("the answer is not a list of events")
+				}
+				for dec.More() {
+					var e corev1.Event
+					before := dec.InputOffset()
+					if err := dec.Decode(&e); err != nil {
+						return err
+					}
+					took[e.Namespace] += dec.InputOffset() - before
+					if err := each(&e); err != nil {
+						return err
+					}
+				}
+				if err := open(']'); err != nil {
+					return err
+				}
+			default:
+				var skipped json.RawMessage
+				if err := dec.Decode(&skipped); err != nil {
+					return err
+				}
+			}
+		}
+		if err := open('}'); err != nil {
+			return err
+		}
+		if !items {
+			return fmt.Errorf("the answer is not a list of events")
+		}
+		return nil
+	}
+	err := read()
+	if limited.N <= 0 {
+		of, much := "", int64(0)
+		for ns, n := range took {
+			if n > much || n == much && ns < of {
+				of, much = ns, n
+			}
+		}
+		if of != "" {
+			of = ", most of what was read of it in namespace " + of
+		}
+		err = fmt.Errorf("%w: a page of the Warning events is more than %d MiB%s", ErrEngineTooLarge, most>>20, of)
+	}
+	return meta, err
 }

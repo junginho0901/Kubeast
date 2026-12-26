@@ -120,6 +120,20 @@ func TestListStatesAndFilters(t *testing.T) {
 	}
 }
 
+// What the engine hands to Alertmanager carries its own name for the alert; the console matches on it.
+func TestListNamesAnEngineAlert(t *testing.T) {
+	s, _ := fakeAM(t, `[{"fingerprint":"e1","labels":{"alertname":"Down","cluster":"eks-alpha"},"annotations":{"kubeast_fingerprint":"alpha/abc"},
+  "startsAt":"2026-10-19T06:00:00Z","status":{"state":"active"}},
+ {"fingerprint":"o1","labels":{"alertname":"Up","cluster":"eks-alpha"},"annotations":{},"startsAt":"2026-10-19T05:00:00Z","status":{"state":"active"}}]`, `[]`)
+	res, err := s.List(context.Background(), "alpha", Query{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Alerts) != 2 || res.Alerts[0].EngineAlert != "alpha/abc" || res.Alerts[1].EngineAlert != "" {
+		t.Fatalf("alerts: %+v", res.Alerts)
+	}
+}
+
 func TestListCutsAndRefuses(t *testing.T) {
 	s, _ := fakeAM(t, sampleAlerts, sampleSilences)
 	s.cfg.MaxAlerts = 1

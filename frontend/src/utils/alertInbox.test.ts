@@ -17,7 +17,7 @@ describe('the object an alert is about', () => {
 })
 
 describe('what the alert store says now', () => {
-  const firing = { status: 'firing' as const, fingerprint: 'a' }
+  const firing = { status: 'firing' as const, fingerprint: 'a', cluster: 'c1' }
   const store = (alerts: { fingerprint: string; state: string }[], truncated = false) => ({ alerts, truncated })
 
   it('matches the inbox alert by fingerprint', () => {
@@ -34,8 +34,26 @@ describe('what the alert store says now', () => {
   })
 })
 
+describe('an alert of Kubeast\'s engine in the store', () => {
+  const engine = { status: 'firing' as const, fingerprint: 'a', source: 'engine', cluster: 'c1' }
+  const store = (alerts: { fingerprint: string; state: string; engineAlert?: string }[], truncated = false) => ({ alerts, truncated })
+
+  it('is told by the name the engine gave it there, never by the store\'s fingerprint', () => {
+    expect(liveStateOf(engine, store([{ fingerprint: 'x', state: 'silenced', engineAlert: 'c1/a' }]))).toBe('silenced')
+    expect(liveStateOf(engine, store([{ fingerprint: 'a', state: 'firing' }]))).toBeNull()
+    expect(liveStateOf(engine, store([{ fingerprint: 'x', state: 'firing', engineAlert: 'c2/a' }]))).toBeNull()
+  })
+
+  it('has no line unless the store holds it', () => {
+    expect(liveLineOf(engine, { on: false, failed: false })).toBeNull()
+    expect(liveLineOf(engine, { on: true, failed: true })).toBeNull()
+    expect(liveLineOf(engine, { on: true, failed: false, answer: { alerts: [], total: 0, truncated: false } })).toBeNull()
+    expect(liveLineOf(engine, { on: true, failed: false, answer: { alerts: [{ fingerprint: 'x', state: 'active', engineAlert: 'c1/a' }], total: 1, truncated: false } })).toEqual({ state: 'firing' })
+  })
+})
+
 describe('the alert window\'s "Alertmanager now" line', () => {
-  const firing = { status: 'firing' as const, fingerprint: 'a' }
+  const firing = { status: 'firing' as const, fingerprint: 'a', cluster: 'c1' }
   const listed = (n: number) => Array.from({ length: n }, (_, i) => ({ fingerprint: `x${i}`, state: 'firing' }))
   const read = (answer?: { alerts: { fingerprint: string; state: string }[]; total: number; truncated: boolean }, extra: { on?: boolean; failed?: boolean } = {}) =>
     ({ on: true, failed: false, answer, ...extra })

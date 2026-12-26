@@ -103,6 +103,7 @@ func TestValidate(t *testing.T) {
 		"labels.team":         {func(r *Rule) { r.Labels = map[string]string{"team": "{{ $value }}"} }},
 		"annotations":         {func(r *Rule) { r.Annotations = map[string]string{"kubeast_reason": "x"} }},
 		"annotations.summary": {func(r *Rule) { r.Annotations = map[string]string{"summary": `{{ with query "up" }}{{ end }}`} }},
+		"event_match.types":   {func(r *Rule) { *r = event(nil); r.EventMatch.Types = []string{"Warning", "Normal"} }},
 	} {
 		for _, edit := range edits {
 			refused(t, metric(edit), ClusterScope{}, field)

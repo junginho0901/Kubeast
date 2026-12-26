@@ -80,6 +80,17 @@ type eventCounts struct {
 	Total, Warning int
 }
 
+// CheckWarningEventsRead asks the cluster, as the caller of ctx, for one Warning event of every namespace: who saves a
+// rule that reads them all must be able to.
+func (s *Service) CheckWarningEventsRead(ctx context.Context) error {
+	cs := s.clientsetCtx(ctx)
+	if cs == nil {
+		return errNotLoaded
+	}
+	_, err := cs.CoreV1().Events("").List(ctx, metav1.ListOptions{FieldSelector: "type=" + corev1.EventTypeWarning, Limit: 1})
+	return err
+}
+
 // newestEventsSince reads the events of namespace that opts selects and keeps the newest limit with a time at or after
 // cutoff (no cutoff when zero), counting every one in the window. With eventType (Normal, Warning) only that type is
 // kept, so a list of warnings is the newest warnings, not the warnings among the newest events. Each namespace's events

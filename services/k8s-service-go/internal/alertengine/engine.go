@@ -9,6 +9,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 	"golang.org/x/time/rate"
@@ -26,6 +28,8 @@ type Reader interface {
 	// EngineStoreDelayed: known is false when the store did not say what it is.
 	EngineStoreDelayed(ctx context.Context, store string) (late, known bool)
 	EngineQuery(ctx context.Context, owner k8s.EngineOwner, store, expr string, ts time.Time, max int) ([]k8s.PrometheusInstantSeries, error)
+	// EngineWarningEvents gives each Warning event to keep; complete is false when the cluster holds more than max.
+	EngineWarningEvents(ctx context.Context, max int, keep func(*corev1.Event)) (complete bool, err error)
 }
 
 // Clusters is the registry's answer to which clusters there are and what they are called. List is one read of the
@@ -215,16 +219,20 @@ type session struct {
 	epoch int64
 
 	// ctx ends when the session stops scheduling, jobs when what runs must stop too.
-	ctx       context.Context
-	stop      context.CancelFunc
-	jobs      context.Context
-	abandon   context.CancelFunc
-	wg        sync.WaitGroup
-	limit     *storeLimit
-	breakers  *breakers
-	rate      *rate.Limiter
-	delayedMu sync.Mutex
-	delayed   map[string]delayedStore
+	ctx     context.Context
+	stop    context.CancelFunc
+	jobs    context.Context
+	abandon context.CancelFunc
+	wg      sync.WaitGroup
+	limit   *storeLimit
+	// eventLimit is apart from limit: an event read is one a cluster, and takes no place of a metrics query.
+	eventLimit *storeLimit
+	breakers   *breakers
+	rate       *rate.Limiter
+	delayedMu  sync.Mutex
+	delayed    map[string]delayedStore
+	// events is what the event rules read, one read a cluster.
+	events eventSource
 	// offset is what the database's clock is ahead of the pod's.
 	offset atomic.Int64
 
@@ -260,7 +268,7 @@ type ruleRun struct {
 
 func (e *Engine) newSession() *session {
 	s := &session{e: e, rules: map[string]*ruleRun{}, counts: map[string]int{}, of: map[string]string{}, delayed: map[string]delayedStore{},
-		limit: newStoreLimit(e.cfg.MaxPerStore), breakers: newBreakers(),
+		limit: newStoreLimit(e.cfg.MaxPerStore), eventLimit: newStoreLimit(1), breakers: newBreakers(),
 		rate: rate.NewLimiter(rate.Limit(e.cfg.QueriesPerSecond), max(1, int(math.Ceil(e.cfg.QueriesPerSecond))))}
 	s.ctx, s.stop = context.WithCancel(context.Background())
 	s.jobs, s.abandon = context.WithCancel(context.Background())
@@ -424,7 +432,7 @@ func (s *session) reload(ctx context.Context) {
 	}
 
 	now := s.now()
-	live, owners := map[string]bool{}, []string{}
+	live, owners, read := map[string]bool{}, []string{}, map[string]bool{}
 	var evaluated map[string]time.Time
 	for _, rule := range all {
 		if !rule.Enabled {
@@ -436,8 +444,8 @@ func (s *session) reload(ctx context.Context) {
 				continue
 			}
 		}
-		if rule.Kind != alertrules.KindMetric {
-			continue
+		if rule.Kind == alertrules.KindEvent {
+			read[rule.ClusterID] = true
 		}
 		name, ok := s.names[rule.ClusterID]
 		if !ok {
@@ -458,6 +466,7 @@ func (s *session) reload(ctx context.Context) {
 		s.follow(ctx, rule, name, now, missed)
 	}
 	s.e.owners.Want(owners)
+	s.events.keep(read)
 
 	s.mu.Lock()
 	for id := range s.rules {

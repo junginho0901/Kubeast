@@ -42,6 +42,11 @@ import IncidentList from './IncidentList'
 import SilenceList from './SilenceList'
 import RoutingTab from './RoutingTab'
 import SilenceModal from './SilenceModal'
+import SilenceWindow from './engine/SilenceWindow'
+import { matcherText } from '@/components/alertEngine/notifyModel'
+import EngineTab from './engine/EngineTab'
+import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
+import { engineTabs, type EngineTabId } from './engine/tabs'
 import { inboxPage } from './inboxPage'
 import { useFailedHold } from './useFailedHold'
 import { useDashboardLink } from '@/hooks/useDashboardLink'
@@ -108,7 +113,10 @@ export default function AlertInbox() {
   // as the Alerts menu line; the tab's code is fetched and its read made only once it is pressed
   const modulesOnHere = useModulesOn()
   const screenTabs = clusterNamespaces?.length ? [] : alertScreenTabs(enabledModules(MODULES, modulesOnHere.names))
-  const [screenTab, setScreenTab] = useState<string | null>(null)
+  const [screenTab, setModuleTab] = useState<string | null>(null)
+  // the engine's own tabs, only with alerting.mode c: choosing any other tab leaves them (each goes through setScreenTab)
+  const [engineTab, setEngineTab] = useState<EngineTabId | null>(null)
+  const setScreenTab = (id: string | null) => { setModuleTab(id); setEngineTab(null) }
   const activeScreenTab = screenTabs.find((x) => x.id === screenTab) ?? null
   const [status, setStatus] = useState('')
   const [showSilences, setShowSilences] = useState(false)
@@ -163,11 +171,15 @@ export default function AlertInbox() {
   const inboxOff = inbox === 'off' || inbox === 'aiOff'
   // every read of the alert store (alerts, silences, routing) asks the whole cluster's pods (resource.pod.read): a grant limited to namespaces has no Silences or Routing tab
   const storeReadable = storeOn && !clusterNamespaces?.length && has('resource.pod.read')
-  const routingShown = showRouting && storeReadable && !activeScreenTab
-  const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown
+  const engineOn = features.data?.alerting?.mode === 'c'
+  const engine = engineOn ? engineTabs({ reads: !clusterNamespaces?.length && has('resource.pod.read'), manages: has(NOTIFY_PERMISSION) }) : []
+  // with no inbox and no alert store the engine's first tab is what the page has to show
+  const activeEngine = activeScreenTab ? undefined : engine.find((x) => x.id === engineTab) ?? (inboxOff && !storeReadable ? engine[0] : undefined)
+  const routingShown = showRouting && storeReadable && !activeScreenTab && !activeEngine
+  const silencesShown = (showSilences || inboxOff) && !activeScreenTab && !routingShown && !activeEngine
   // the incidents view needs the inbox (and so AI and the webhook) on; with the inbox off it has no button and no view
-  const incidentsShown = showIncidents && !inboxOff && !showSilences && !activeScreenTab && !routingShown
-  const listHidden = silencesShown || incidentsShown || routingShown || !!activeScreenTab
+  const incidentsShown = showIncidents && !inboxOff && !showSilences && !activeScreenTab && !routingShown && !activeEngine
+  const listHidden = silencesShown || incidentsShown || routingShown || !!activeScreenTab || !!activeEngine
   // making and ending silences: the store takes writes (features.alertStore.silences) and the user holds resource.alert.silence
   const silenceWith = storeOn && features.data?.alertStore?.silences && has('resource.alert.silence')
     ? { maxHours: features.data.alertStore.silenceMaxHours ?? 168, clusterLabel: features.data.alertStore.clusterLabel ?? 'cluster' }
@@ -261,6 +273,7 @@ export default function AlertInbox() {
       items: rows.map((r) => ({
         alertname: r.alertname, severity: r.severity, namespace: r.namespace || undefined, status: r.status,
         cluster: all ? r.cluster : undefined,
+        source: r.source || undefined,
         live: (here(r.cluster) ? liveStateOf(r, store) : null) ?? undefined, summary: r.summary || undefined, starts_at: r.starts_at,
         resolved_at: r.resolved_at ?? undefined, received_count: r.received_count, acknowledged: r.acknowledged || undefined,
         assignee: r.assignee || undefined, done: r.done || undefined, investigation: r.investigation?.status,
@@ -300,9 +313,11 @@ export default function AlertInbox() {
       <PageHead
         className="items-start shrink-0"
         title={tr('alertInbox.title', 'Alerts')}
-        description={all && !listHidden
+        description={activeEngine
+          ? tr('alertInbox.subtitleEngineTab', "Kubeast's own alert engine: its rules, where it sends, its silences and history.")
+          : all && !listHidden
           ? tr('alertInbox.subtitleAll', 'Alerts of every cluster you can read as a whole, firing or resolved. What Alertmanager says now is shown for the selected cluster only.')
-          : tr('alertInbox.subtitle', 'Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.')}
+          : tr('alertInbox.subtitle', 'Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.', { context: engineOn ? 'engine' : undefined })}
         actions={
           <div className="flex flex-wrap items-center gap-2">
           {several && !listHidden && !inboxOff && (
@@ -317,14 +332,14 @@ export default function AlertInbox() {
               ]}
             />
           )}
-          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); void Promise.resolve(routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
+          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
             {tr('alertInbox.refresh', 'Refresh')}
           </ActionButton>
           </div>
         }
       />
 
-      {inboxOff && (
+      {inboxOff && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-inbox-disabled">
           {inbox === 'aiOff'
             ? tr('alertInbox.disabledNoAI', 'AI is off on this installation (ai.enabled), so no alerts come in. The alert webhook is part of alert investigation, which needs AI.')
@@ -347,19 +362,19 @@ export default function AlertInbox() {
           {forbiddenText}
         </Callout>
       )}
-      {cut && !silencesShown && !routingShown && (
+      {cut && !silencesShown && !routingShown && !activeEngine && (
         <Callout tone="warning" className="shrink-0">
           {tr('alertInbox.storeCut', 'The alert store sent the first {{listed}} of its {{total}} alerts for this cluster (its limit, alertStore.maxAlerts). For an alert not among them, what Alertmanager says now is not shown.', cut)}
         </Callout>
       )}
 
-      {limitedSeconds !== null && !silencesShown && !routingShown && (
+      {limitedSeconds !== null && !silencesShown && !routingShown && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-store-limited">
           {tr('alertInbox.storeLimited', 'Alertmanager\'s state could not be read for now (request limit). Reading again in {{seconds}} s.', { seconds: limitedSeconds })}
         </Callout>
       )}
 
-      {storeFailed && !silencesShown && !routingShown && (
+      {storeFailed && !silencesShown && !routingShown && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-store-failed">
           {storeFailed.shownFrom !== null
             ? tr('alertInbox.storeFailedShown', 'Alertmanager\'s state could not be read: {{reason}}. What it said at {{time}} is shown.', { reason: storeFailed.reason, time: formatTime(storeFailed.shownFrom) })
@@ -420,12 +435,23 @@ export default function AlertInbox() {
         {screenTabs.map((x) => (
           <Chip
             key={x.id}
-            onClick={() => setScreenTab(x.id)}
+            onClick={() => { setScreenTab(x.id) }}
             data-testid={x.testId}
             selected={activeScreenTab?.id === x.id}
             size="medium"
           >
             {tr(x.label, x.defaultLabel)}
+          </Chip>
+        ))}
+        {engine.map((x) => (
+          <Chip
+            key={x.id}
+            onClick={() => { setScreenTab(null); setEngineTab(x.id); setShowSilences(false); setShowIncidents(false); setShowRouting(false) }}
+            data-testid={`alert-tab-engine-${x.id}`}
+            selected={activeEngine?.id === x.id}
+            size="medium"
+          >
+            {t(x.label)}
           </Chip>
         ))}
         <div className={`w-40 ${listHidden ? 'hidden' : ''}`}>
@@ -448,6 +474,7 @@ export default function AlertInbox() {
 
       {silencesShown && storeReadable && <SilenceList canExpire={!!silenceWith} />}
       {routingShown && <RoutingTab key={currentCluster} />}
+      {activeEngine && <EngineTab tab={activeEngine.id} onTab={setEngineTab} />}
       {incidentsShown && <IncidentList cluster={currentCluster} onOpenAlert={open} />}
       {activeScreenTab && (
         <Suspense fallback={<LoadingSection size={24} label={tr('common.loading', 'Loading…')} />}>
@@ -474,7 +501,7 @@ export default function AlertInbox() {
               {rows.map((r, idx) => {
                 const live = here(r.cluster) ? liveStateOf(r, store) : null
                 // not among the alerts the store's cut list sent: what Alertmanager says now is not known
-                const unknown = here(r.cluster) && !live && cut && r.status !== 'resolved'
+                const unknown = here(r.cluster) && !live && cut && r.status !== 'resolved' && r.source !== 'engine'
                 const skip = r.investigation?.status === 'skipped' ? skipReason(r.investigation, tr) : null
                 const target = alertResource(r.labels)
                 return (
@@ -490,7 +517,10 @@ export default function AlertInbox() {
                         {statusLabel(r.status)}
                       </Badge>
                       {live && live !== 'firing' && (
-                        <span className={`block mt-1 text-xs ${liveClass[live]}`} data-testid="alert-live">{tr(`alertInbox.live.${live}`, live)}</span>
+                        <span className={`block mt-1 text-xs ${liveClass[live]}`} data-testid="alert-live">
+                          {/* an engine's alert: what is silenced or inhibited is what Alertmanager was handed, not the engine */}
+                          {r.source === 'engine' ? tr('alertInbox.liveInAlertmanager', 'Alertmanager: {{state}}', { state: tr(`alertInbox.live.${live}`, live) }) : tr(`alertInbox.live.${live}`, live)}
+                        </span>
                       )}
                       {unknown && (
                         <span className="block mt-1 text-xs text-fg-neutral-muted" title={tr('alertInbox.liveUnknown.cut', 'Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one', cut)} data-testid="alert-live-unknown">
@@ -500,6 +530,7 @@ export default function AlertInbox() {
                     </td>
                     <td className="py-3 px-4">
                       <span className="break-all line-clamp-2 font-medium text-fg-neutral" title={r.alertname}>{r.alertname || '-'}</span>
+                      {r.source === 'engine' && <Badge tone="brand" className="mr-1.5">{tr('alertInbox.engine', 'Engine')}</Badge>}
                       <span className={`text-xs ${severityClass[r.severity] ?? 'text-fg-neutral-muted'}`}>{r.severity || '-'}</span>
                       {r.summary && <span className="block truncate text-xs text-fg-neutral-muted" title={r.summary}>{r.summary}</span>}
                     </td>
@@ -548,7 +579,7 @@ export default function AlertInbox() {
 
       {newSilence && silenceWith && <SilenceModal initial={{}} maxHours={silenceWith.maxHours} onClose={() => setNewSilence(false)} />}
       {/* one window per alert: a note being typed, a sub-window and a save under way stay with the alert they were for */}
-      {openId && inbox === 'on' && <AlertDetailModal key={openId} id={openId} store={storeRead} silenceWith={silenceWith} onClose={() => open(null)} />}
+      {openId && inbox === 'on' && <AlertDetailModal key={openId} id={openId} store={storeRead} silenceWith={silenceWith} engineSilence={engineOn && has('resource.alert.silence') ? { clusterLabel: features.data?.alertStore?.clusterLabel ?? 'cluster' } : undefined} onClose={() => open(null)} />}
     </div>
   )
 }
@@ -567,12 +598,14 @@ function Marks({ item, tr }: { item: Pick<AlertInboxItem, 'acknowledged' | 'assi
 // by alert: the note of a window left by its own Switch button, read by the window drawn after it
 const keptNotes = new Map<string, string>()
 
-function AlertDetailModal({ id, store, silenceWith, onClose }: {
+function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
   id: string
   // the page's alert store read: whether the cluster has one, its answer, whether it failed
   store: Parameters<typeof liveLineOf>[1]
   // set when this user may silence the cluster's alerts
   silenceWith?: { maxHours: number; clusterLabel: string }
+  // set when the engine is on and this user may make its silences
+  engineSilence?: { clusterLabel: string }
   onClose: () => void
 }) {
   const { t } = useTranslation()
@@ -587,6 +620,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
   const [reportOpen, setReportOpen] = useState(false)
   const [pastOpen, setPastOpen] = useState<string | null>(null)
   const [silenceOpen, setSilenceOpen] = useState(false)
+  const [engineSilenceOpen, setEngineSilenceOpen] = useState(false)
   const dashboardLinkShown = useDashboardLink()
   // tabs a module on registers for this window; none is registered yet, so the window draws no tab row
   const extraTabs = useModuleSlots().alertTabs
@@ -646,6 +680,7 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
     summary: `alert — ${data.alertname} (${data.cluster}${data.namespace ? ` / ${data.namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
+      source: data.source || undefined,
       // why "live" is missing: the store's list was cut before this alert, not answered yet, failed, or no store
       live_unknown: liveUnknown ?? undefined,
       alert_store_cut: cut ?? undefined,
@@ -793,9 +828,15 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
                 <ActionButton loading={saving('done')} disabled={save.isPending} onClick={() => save.mutate({ alert: id, marks: { done: !data.done } })} data-testid="alert-done">
                   {data.done ? tr('alertInbox.action.reopen', 'Reopen') : tr('alertInbox.action.done', 'Mark done')}
                 </ActionButton>
-                {silenceWith && !elsewhere && data.status !== 'resolved' && (
-                  <ActionButton onClick={() => setSilenceOpen(true)} data-testid="alert-silence" prefixIcon={<BellOff className="w-4 h-4" />}>
+                {engineSilence && data.source === 'engine' && !elsewhere && !!currentCluster && data.status !== 'resolved' && (
+                  <ActionButton onClick={() => setEngineSilenceOpen(true)} data-testid="alert-engine-silence" prefixIcon={<BellOff className="w-4 h-4" />}>
                     {tr('alertInbox.action.silence', 'Silence')}
+                  </ActionButton>
+                )}
+                {/* an Alertmanager silence says nothing to the engine: for its alert, only when Alertmanager holds it */}
+                {silenceWith && !elsewhere && data.status !== 'resolved' && (data.source !== 'engine' || !!liveState) && (
+                  <ActionButton onClick={() => setSilenceOpen(true)} data-testid="alert-silence" prefixIcon={<BellOff className="w-4 h-4" />}>
+                    {data.source === 'engine' ? t('alertEngine.silences.inAlertmanager') : tr('alertInbox.action.silence', 'Silence')}
                   </ActionButton>
                 )}
               </div>
@@ -900,6 +941,13 @@ function AlertDetailModal({ id, store, silenceWith, onClose }: {
       </Dialog>
       {silenceOpen && data && silenceWith && !elsewhere && (
         <SilenceModal initial={silenceStart(data.labels, silenceWith.clusterLabel)} maxHours={silenceWith.maxHours} onClose={() => setSilenceOpen(false)} />
+      )}
+      {engineSilenceOpen && data && engineSilence && !elsewhere && (
+        <SilenceWindow
+          cluster={data.cluster}
+          initial={Object.entries(silenceStart(data.labels, engineSilence.clusterLabel)).map(([name, value]) => matcherText({ name, value, isRegex: false, isEqual: true })).join('\n')}
+          onClose={() => setEngineSilenceOpen(false)}
+        />
       )}
       {reportOpen && data?.investigation && (
         <InvestigationReportModal id={data.investigation.id} load={() => api.getAlertInboxInvestigation(id)} onClose={() => setReportOpen(false)} />

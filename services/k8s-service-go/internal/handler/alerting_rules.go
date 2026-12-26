@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"reflect"
 	"runtime/debug"
 	"slices"
 	"strconv"
@@ -22,7 +23,10 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alertengine"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alertrules"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alerts"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
@@ -72,6 +76,7 @@ type ruleStore interface {
 	Instances(ctx context.Context, scope alertrules.Scope, ruleID, state string, limit, offset int) ([]alertrules.Instance, int, error)
 	History(ctx context.Context, scope alertrules.Scope, ruleID, fingerprint string, before *alertrules.HistoryCursor, limit int) ([]alertrules.HistoryRow, error)
 	Status(ctx context.Context) (alertrules.EngineStatus, error)
+	SeriesCounts(ctx context.Context, ruleIDs []string) (map[string]alertrules.SeriesCount, error)
 	Silences(ctx context.Context, scope alertrules.Scope, limit, offset int) ([]alertrules.Silence, int, error)
 	GetSilence(ctx context.Context, id string) (alertrules.Silence, error)
 	CreateSilence(ctx context.Context, sl alertrules.Silence, duration time.Duration) (alertrules.Silence, error)
@@ -84,6 +89,10 @@ type ruleClusters interface {
 	Known(ctx context.Context, id cluster.ID) error
 	// Check runs the rule's query once and reports whether the store's own rules hold an alert of this name.
 	Check(ctx context.Context, id cluster.ID, store, expr, name string) (k8s.RuleCheck, bool, error)
+	// EventsReadable is nil when the caller may list the events of every namespace.
+	EventsReadable(ctx context.Context, id cluster.ID) error
+	// Events is the newest Warning events the caller reads, at most max, and how many there are.
+	Events(ctx context.Context, id cluster.ID, max int) ([]corev1.Event, int, error)
 }
 
 var (
@@ -115,19 +124,46 @@ func (c serviceRuleClusters) Known(ctx context.Context, id cluster.ID) error {
 	}
 }
 
-// Check takes the cluster's turn and books its outcome on the breaker, as the cluster middleware does for a request.
-func (c serviceRuleClusters) Check(ctx context.Context, id cluster.ID, store, expr, name string) (k8s.RuleCheck, bool, error) {
+// turn takes the cluster's turn and books its outcome on the breaker, as the cluster middleware does for a request;
+// done ends it.
+func (c serviceRuleClusters) turn(ctx context.Context, id cluster.ID) (context.Context, func(), error) {
 	admitted, trial := c.h.svc.AdmitToCluster(id)
 	start := time.Now()
 	if !admitted {
-		return k8s.RuleCheck{}, false, errRuleClusterDown
+		return nil, nil, errRuleClusterDown
 	}
 	if !c.h.svc.AllowRequest(id) {
 		c.h.svc.TrialAskedNothing(id, trial)
 		logTrialEnd(string(id), trial, start, "gave_back")
-		return k8s.RuleCheck{}, false, errRuleClusterBusy
+		return nil, nil, errRuleClusterBusy
 	}
 	ctx, done := c.h.clusterCalls(cluster.WithID(ctx, id), id, trial, start)
+	return ctx, done, nil
+}
+
+func (c serviceRuleClusters) EventsReadable(ctx context.Context, id cluster.ID) error {
+	ctx, done, err := c.turn(ctx, id)
+	if err != nil {
+		return err
+	}
+	defer done()
+	return c.h.svc.CheckWarningEventsRead(ctx)
+}
+
+func (c serviceRuleClusters) Events(ctx context.Context, id cluster.ID, max int) ([]corev1.Event, int, error) {
+	ctx, done, err := c.turn(ctx, id)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer done()
+	return c.h.svc.PreviewWarningEvents(ctx, max)
+}
+
+func (c serviceRuleClusters) Check(ctx context.Context, id cluster.ID, store, expr, name string) (k8s.RuleCheck, bool, error) {
+	ctx, done, err := c.turn(ctx, id)
+	if err != nil {
+		return k8s.RuleCheck{}, false, err
+	}
 	defer done()
 	check, err := c.h.svc.CheckRule(ctx, store, expr)
 	if err != nil {
@@ -137,6 +173,14 @@ func (c serviceRuleClusters) Check(ctx context.Context, id cluster.ID, store, ex
 	same, _ := c.h.svc.StoreHasAlertRule(ctx, check.StoreName, name)
 	return check, same, nil
 }
+
+// ownerLocks is which of some users are dormant locked accounts (*alertengine.OwnerLocks).
+type ownerLocks interface {
+	Locked(ctx context.Context, userIDs []string) map[string]bool
+}
+
+// SetAlertOwnerLocks gives the rule list the owners' dormant locks.
+func (h *Handler) SetAlertOwnerLocks(o ownerLocks) { h.ownerLocks = o }
 
 // SetAlertEngine gives the handler the rules' database (alerting.mode c).
 func (h *Handler) SetAlertEngine(store *alertrules.Store) {
@@ -263,30 +307,40 @@ func orEmpty[T any](s []T) []T {
 
 // ruleView is a rule as the API answers it.
 type ruleView struct {
-	ID             string            `json:"id"`
-	ClusterID      string            `json:"cluster_id"`
-	Kind           alertrules.Kind   `json:"kind"`
-	Name           string            `json:"name"`
-	StoreName      string            `json:"store_name"`
-	Expr           string            `json:"expr"`
-	ForS           int               `json:"for_s"`
-	KeepFiringForS int               `json:"keep_firing_for_s"`
-	IntervalS      int               `json:"interval_s"`
-	Labels         map[string]string `json:"labels"`
-	Annotations    map[string]string `json:"annotations"`
-	Severity       string            `json:"severity"`
-	NoDataState    string            `json:"no_data_state"`
-	ErrorState     string            `json:"error_state"`
-	Enabled        bool              `json:"enabled"`
-	DisabledReason string            `json:"disabled_reason,omitempty"`
-	OwnerUserID    string            `json:"owner_user_id"`
-	Version        int               `json:"version"`
-	CreatedAt      time.Time         `json:"created_at"`
-	UpdatedAt      time.Time         `json:"updated_at"`
-	Health         string            `json:"health,omitempty"`
-	LastEvalAt     *time.Time        `json:"last_eval_at,omitempty"`
-	LastError      string            `json:"last_error,omitempty"`
-	LastDurationMs int               `json:"last_duration_ms,omitempty"`
+	ID        string          `json:"id"`
+	ClusterID string          `json:"cluster_id"`
+	Kind      alertrules.Kind `json:"kind"`
+	Name      string          `json:"name"`
+	StoreName string          `json:"store_name"`
+	Expr      string          `json:"expr"`
+	// of an event rule
+	EventMatch     *alertrules.EventMatch `json:"event_match,omitempty"`
+	WindowS        int                    `json:"window_s,omitempty"`
+	Threshold      int                    `json:"threshold,omitempty"`
+	GroupBy        []string               `json:"group_by,omitempty"`
+	ForS           int                    `json:"for_s"`
+	KeepFiringForS int                    `json:"keep_firing_for_s"`
+	IntervalS      int                    `json:"interval_s"`
+	Labels         map[string]string      `json:"labels"`
+	Annotations    map[string]string      `json:"annotations"`
+	Severity       string                 `json:"severity"`
+	NoDataState    string                 `json:"no_data_state"`
+	ErrorState     string                 `json:"error_state"`
+	Enabled        bool                   `json:"enabled"`
+	DisabledReason string                 `json:"disabled_reason,omitempty"`
+	OwnerUserID    string                 `json:"owner_user_id"`
+	Version        int                    `json:"version"`
+	CreatedAt      time.Time              `json:"created_at"`
+	UpdatedAt      time.Time              `json:"updated_at"`
+	Health         string                 `json:"health,omitempty"`
+	LastEvalAt     *time.Time             `json:"last_eval_at,omitempty"`
+	LastError      string                 `json:"last_error,omitempty"`
+	LastDurationMs int                    `json:"last_duration_ms,omitempty"`
+	// of a row of the list
+	Firing  *int `json:"firing,omitempty"`
+	Pending *int `json:"pending,omitempty"`
+	// the owner is a dormant locked account; told to those who may write the cluster's rules only
+	OwnerLocked bool `json:"owner_locked,omitempty"`
 }
 
 func viewOfRule(r alertrules.Rule) ruleView {
@@ -294,6 +348,9 @@ func viewOfRule(r alertrules.Rule) ruleView {
 		KeepFiringForS: r.KeepFiringForS, IntervalS: r.IntervalS, Labels: r.Labels, Annotations: r.Annotations, Severity: r.Severity,
 		NoDataState: string(r.NoDataState), ErrorState: string(r.ErrorState), Enabled: r.Enabled, DisabledReason: r.DisabledReason,
 		OwnerUserID: r.OwnerUserID, Version: r.Version, CreatedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt}
+	if r.Kind == alertrules.KindEvent {
+		v.EventMatch, v.WindowS, v.Threshold, v.GroupBy = &r.EventMatch, r.WindowS, r.Threshold, r.GroupBy
+	}
 	if v.Labels == nil {
 		v.Labels = map[string]string{}
 	}
@@ -313,19 +370,24 @@ func viewOfListed(l alertrules.Listed) ruleView {
 
 // ruleFields is what a person sets of a rule.
 type ruleFields struct {
-	Kind           string            `json:"kind"`
-	Name           string            `json:"name"`
-	StoreName      string            `json:"store_name"`
-	Expr           string            `json:"expr"`
-	ForS           int               `json:"for_s"`
-	KeepFiringForS int               `json:"keep_firing_for_s"`
-	IntervalS      int               `json:"interval_s"`
-	Labels         map[string]string `json:"labels"`
-	Annotations    map[string]string `json:"annotations"`
-	Severity       string            `json:"severity"`
-	NoDataState    string            `json:"no_data_state"`
-	ErrorState     string            `json:"error_state"`
-	Enabled        *bool             `json:"enabled"`
+	Kind      string `json:"kind"`
+	Name      string `json:"name"`
+	StoreName string `json:"store_name"`
+	Expr      string `json:"expr"`
+	// what an event rule counts, over how long, from how many, and by what
+	EventMatch     *alertrules.EventMatch `json:"event_match"`
+	WindowS        int                    `json:"window_s"`
+	Threshold      int                    `json:"threshold"`
+	GroupBy        []string               `json:"group_by"`
+	ForS           int                    `json:"for_s"`
+	KeepFiringForS int                    `json:"keep_firing_for_s"`
+	IntervalS      int                    `json:"interval_s"`
+	Labels         map[string]string      `json:"labels"`
+	Annotations    map[string]string      `json:"annotations"`
+	Severity       string                 `json:"severity"`
+	NoDataState    string                 `json:"no_data_state"`
+	ErrorState     string                 `json:"error_state"`
+	Enabled        *bool                  `json:"enabled"`
 }
 
 // apply writes the fields over r and checks the whole; the cluster's checks come after.
@@ -333,6 +395,10 @@ func (f ruleFields) apply(r alertrules.Rule) (alertrules.Rule, error) {
 	r.Kind, r.Name, r.StoreName, r.Expr = alertrules.Kind(f.Kind), f.Name, f.StoreName, f.Expr
 	r.ForS, r.KeepFiringForS, r.IntervalS = f.ForS, f.KeepFiringForS, f.IntervalS
 	r.Labels, r.Annotations, r.Severity = f.Labels, f.Annotations, f.Severity
+	r.EventMatch, r.WindowS, r.Threshold, r.GroupBy = alertrules.EventMatch{}, f.WindowS, f.Threshold, f.GroupBy
+	if f.EventMatch != nil {
+		r.EventMatch = *f.EventMatch
+	}
 	r.NoDataState, r.ErrorState = alertrules.NoDataState(f.NoDataState), alertrules.ErrorState(f.ErrorState)
 	if f.Enabled != nil {
 		r.Enabled = *f.Enabled
@@ -342,9 +408,6 @@ func (f ruleFields) apply(r alertrules.Rule) (alertrules.Rule, error) {
 }
 
 func checkRuleToSave(r alertrules.Rule) error {
-	if r.Kind == alertrules.KindEvent {
-		return &alertrules.ValidationError{Field: "kind", Message: "event rules cannot be saved yet"}
-	}
 	if err := alertrules.Validate(r, alertrules.ClusterScope{}); err != nil {
 		return err
 	}
@@ -423,8 +486,28 @@ func (h *Handler) auditRule(r *http.Request, action string, rule alertrules.Rule
 		err = errors.New(failed.code)
 	}
 	at := r.WithContext(cluster.WithID(r.Context(), cluster.ID(rule.ClusterID)))
-	_ = h.recordAuditWithPayload(at, action, "alert_rule", rule.ID, "", err, nil,
-		audit.MustJSON(map[string]any{"name": shortName(rule.Name), "kind": shortName(string(rule.Kind)), "enabled": rule.Enabled}))
+	after := map[string]any{"name": shortName(rule.Name), "kind": shortName(string(rule.Kind)), "enabled": rule.Enabled}
+	if rule.Kind == alertrules.KindEvent {
+		after["event_match"] = matchSummary(rule)
+	}
+	_ = h.recordAuditWithPayload(at, action, "alert_rule", rule.ID, "", err, nil, audit.MustJSON(after))
+}
+
+// matchSummary is what an event rule counts, for its audit row; a refused save's is not checked, so each list and text
+// is cut.
+func matchSummary(r alertrules.Rule) map[string]any {
+	m := r.EventMatch
+	short := func(list []string) []string {
+		out := make([]string, 0, min(len(list), 10))
+		for _, s := range list[:min(len(list), 10)] {
+			out = append(out, shortName(s))
+		}
+		return out
+	}
+	return map[string]any{"reasons": short(m.Reasons), "types": short(m.Types), "kinds": short(m.Kinds),
+		"namespaces": short(m.Namespaces.Include), "exclude_namespaces": short(m.Namespaces.Exclude),
+		"involved_names": short(m.InvolvedNames), "message_regex": shortName(m.MessageRegex),
+		"window_s": r.WindowS, "threshold": r.Threshold, "group_by": short(r.GroupBy)}
 }
 
 // shortName keeps a row's name at a rule's length: a refused save's is not checked.
@@ -474,11 +557,45 @@ func (h *Handler) ListAlertRules(w http.ResponseWriter, r *http.Request) {
 		response.InternalError(w, r, err)
 		return
 	}
+	ids := make([]string, 0, len(rules))
+	for _, l := range rules {
+		ids = append(ids, l.ID)
+	}
+	counts, err := h.engineStore.SeriesCounts(r.Context(), ids)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return
+	}
+	locked := h.lockedOwners(r, rules)
 	items := make([]ruleView, 0, len(rules))
 	for _, l := range rules {
-		items = append(items, viewOfListed(l))
+		v := viewOfListed(l)
+		n := counts[l.ID]
+		v.Firing, v.Pending, v.OwnerLocked = &n.Firing, &n.Pending, locked[l.ID]
+		items = append(items, v)
 	}
 	response.JSON(w, http.StatusOK, map[string]any{"items": items, "total": total, "limit": limit, "offset": offset})
+}
+
+// lockedOwners is the listed rules, by id, whose owner is locked out, of the clusters the caller may write the rules of.
+func (h *Handler) lockedOwners(r *http.Request, rules []alertrules.Listed) map[string]bool {
+	out := map[string]bool{}
+	p, ok := auth.FromContext(r.Context())
+	if !ok || h.ownerLocks == nil {
+		return out
+	}
+	var seen []alertrules.Listed
+	var owners []string
+	for _, l := range rules {
+		if l.Enabled && alertRefusal(p, l.ClusterID, permAlertRuleWrite) == 0 {
+			seen, owners = append(seen, l), append(owners, l.OwnerUserID)
+		}
+	}
+	locked := h.ownerLocks.Locked(r.Context(), owners)
+	for _, l := range seen {
+		out[l.ID] = locked[l.OwnerUserID]
+	}
+	return out
 }
 
 // ruleOf is the live rule of the path the caller may read (and write, when writePerm is set); false means it was answered.
@@ -676,7 +793,17 @@ func (h *Handler) checkIn(ctx context.Context, rule alertrules.Rule, limit time.
 	var check k8s.RuleCheck
 	var same bool
 	err := h.engineClusters.Known(checkCtx, id)
-	if err == nil {
+	switch {
+	case err != nil:
+	case rule.Kind == alertrules.KindEvent:
+		// the permission GET /events asks, then the cluster's own answer
+		if who, ok := auth.FromContext(ctx); !ok || !who.HasPermissionForCluster(auth.PermObjectsRead, rule.ClusterID) {
+			return k8s.RuleCheck{}, false, &ruleFailure{http.StatusForbidden, "events_forbidden", "forbidden: an event rule needs permission to read the events of the cluster"}
+		}
+		if err = h.engineClusters.EventsReadable(checkCtx, id); apierrors.IsForbidden(err) {
+			return k8s.RuleCheck{}, false, &ruleFailure{http.StatusForbidden, "events_forbidden", "forbidden: an event rule needs permission to list the events of every namespace of the cluster"}
+		}
+	default:
 		check, same, err = h.engineClusters.Check(checkCtx, id, rule.StoreName, rule.Expr, rule.Name)
 	}
 	switch {
@@ -703,7 +830,7 @@ func (h *Handler) saveRule(w http.ResponseWriter, r *http.Request, p auth.TokenP
 	case old.Enabled:
 		rule.DisabledReason = alertrules.DisabledByUser
 	}
-	if turnedOn || rule.Expr != old.Expr || rule.StoreName != old.StoreName || !mapsEqual(rule.Labels, old.Labels) {
+	if turnedOn || rule.Expr != old.Expr || rule.StoreName != old.StoreName || !mapsEqual(rule.Labels, old.Labels) || eventReadChanged(old, rule) {
 		rule.OwnerUserID = p.UserID
 	}
 	var warnings []string
@@ -727,6 +854,22 @@ func (h *Handler) saveRule(w http.ResponseWriter, r *http.Request, p auth.TokenP
 	}
 	h.auditRule(r, "alert.rule.update", stored, nil)
 	response.JSON(w, http.StatusOK, map[string]any{"rule": viewOfRule(stored), "warnings": orEmpty(warnings)})
+}
+
+// eventReadChanged says whether an event rule now counts something else.
+func eventReadChanged(old, rule alertrules.Rule) bool {
+	return rule.Kind != old.Kind || rule.WindowS != old.WindowS || rule.Threshold != old.Threshold ||
+		!slices.Equal(rule.GroupBy, old.GroupBy) || !reflect.DeepEqual(normalMatch(rule.EventMatch), normalMatch(old.EventMatch))
+}
+
+// normalMatch reads an empty list as none, as the database gives it back.
+func normalMatch(m alertrules.EventMatch) alertrules.EventMatch {
+	for _, list := range []*[]string{&m.Reasons, &m.Types, &m.Kinds, &m.Namespaces.Include, &m.Namespaces.Exclude, &m.InvolvedNames} {
+		if len(*list) == 0 {
+			*list = nil
+		}
+	}
+	return m
 }
 
 func mapsEqual(a, b map[string]string) bool {
@@ -888,8 +1031,45 @@ func (h *Handler) PreviewAlertRule(w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, failed.status, map[string]any{"code": failed.code, "detail": failed.detail})
 		return
 	}
+	if rule.Kind == alertrules.KindEvent {
+		h.previewEventRule(w, r, rule)
+		return
+	}
 	response.JSON(w, http.StatusOK, map[string]any{"series": check.Series, "store_name": check.StoreName,
 		"warnings": h.ruleWarnings(r.Context(), rule.ClusterID, rule.Name, check, same)})
+}
+
+// An event of a series writer is updated every half hour or so, so a rule that counts them needs a window this long and
+// a threshold this low, or its Preview warns.
+const (
+	seriesWindowSeconds = 2400
+	seriesThreshold     = 2
+)
+
+// previewEventRule answers what rule finds among the Warning events the caller can read now: series is the groups it
+// makes, events the events it matches.
+func (h *Handler) previewEventRule(w http.ResponseWriter, r *http.Request, rule alertrules.Rule) {
+	ctx, cancel := context.WithTimeout(r.Context(), alertCheckLimit(1))
+	defer cancel()
+	events, total, err := h.engineClusters.Events(ctx, cluster.ID(rule.ClusterID), eventsLimitMax)
+	if err != nil {
+		f := checkFailure(err)
+		response.JSON(w, f.status, map[string]any{"code": f.code, "detail": f.detail})
+		return
+	}
+	matched, groups, series, err := alertengine.EventPreview(rule, events)
+	if err != nil {
+		response.Error(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	warnings := h.ruleWarnings(r.Context(), rule.ClusterID, rule.Name, k8s.RuleCheck{}, false)
+	if series && (rule.WindowS < seriesWindowSeconds || rule.Threshold > seriesThreshold) {
+		warnings = append(warnings, "series_events")
+	}
+	if total > len(events) {
+		warnings = append(warnings, "events_incomplete")
+	}
+	response.JSON(w, http.StatusOK, map[string]any{"series": groups, "events": matched, "store_name": "", "warnings": warnings})
 }
 
 // AlertRuleCount is GET /internal/clusters/{id}/alert-rule-count?store=&default=true, for auth-service's audit row of a

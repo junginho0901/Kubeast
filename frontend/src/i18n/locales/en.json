@@ -5702,6 +5702,8 @@
     "merge": "Merge"
   },
   "alertInbox": {
+    "clusterWrote": "cluster wrote:",
+    "engine": "Engine",
     "routing": {
       "tab": "Routing",
       "yes": "yes",
@@ -5802,6 +5804,9 @@
       "details": "Details"
     },
     "title": "Alerts",
+    "liveInAlertmanager": "Alertmanager: {{state}}",
+    "subtitle_engine": "Every alert Alertmanager or Kubeast's alert engine sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.",
+    "subtitleEngineTab": "Kubeast's own alert engine: its rules, where it sends, its silences and history.",
     "subtitle": "Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.",
     "subtitleAll": "Alerts of every cluster you can read as a whole, firing or resolved. What Alertmanager says now is shown for the selected cluster only.",
     "scope": {
@@ -6538,5 +6543,228 @@
     "copied": "Copied",
     "copyFailed": "Could not copy",
     "readFailed": "Could not read the service context: {{reason}}"
+  },
+  "alertEngine": {
+    "tab": {
+      "rules": "Engine rules",
+      "contacts": "Contact points",
+      "policy": "Policies",
+      "silences": "Engine silences",
+      "history": "State history"
+    },
+    "delete": "Delete",
+    "readFailed": "Could not read: {{reason}}",
+    "kind": {
+      "event": "Event rule",
+      "metric": "Metric rule"
+    },
+    "status": {
+      "failed": "Could not read the engine's status: {{reason}}",
+      "never": "never",
+      "stale": "The alert engine has not judged any rule for over 5 minutes (last: {{time}}). Alerts may not be sent. Check the alert engine pods.",
+      "line": "Engine: last run {{time}} · rules {{rules}} · skipped checks {{missed}}"
+    },
+    "rules": {
+      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager.",
+      "readOnly": "You can look but not change these rules (needs {{permission}} on this cluster).",
+      "off": "Off",
+      "firing": "Firing {{count}}",
+      "pending": "Pending {{count}}",
+      "quiet": "Quiet",
+      "turnOff": "Turn off",
+      "turnOn": "Turn on",
+      "deleteTitle": "Delete the rule",
+      "deleteConfirm": "Delete the rule \"{{name}}\" of {{cluster}}? Its firing alerts are sent as resolved.",
+      "empty": "No rules yet.",
+      "new": "New rule",
+      "history": "State history",
+      "nowhere": "No default contact point is set, so no alert is sent anywhere. An administrator sets it in Policies.",
+      "ownerLocked": "The owner's account is locked. The rule goes on. Turn it off and on again and whoever turns it on owns it; turning it off resolves its firing alerts.",
+      "onlyAlertmanager": "No default contact point is set, so alerts go only to Alertmanager. An administrator sets it in Policies."
+    },
+    "col": {
+      "state": "State",
+      "rule": "Rule",
+      "health": "Health",
+      "lastEval": "Last check",
+      "queryTime": "Query time",
+      "owner": "Owner (user ID)",
+      "name": "Name",
+      "kind": "Type",
+      "secret": "Secret",
+      "clusters": "Clusters",
+      "lastSend": "Last send",
+      "conditions": "Conditions",
+      "by": "By (user ID)",
+      "ends": "Ends",
+      "time": "Time",
+      "alert": "Alert",
+      "change": "Change",
+      "value": "Value"
+    },
+    "health": {
+      "ok": "OK",
+      "nodata": "No data",
+      "error": "Error",
+      "unknown": "Not checked"
+    },
+    "disabled": {
+      "user": "Turned off by a person",
+      "owner_gone": "Stopped: the owner's account is gone. Turn it on to take it over.",
+      "owner_grant": "Stopped: the owner no longer has the permission. Turn it on to take it over.",
+      "cluster_gone": "Stopped: the cluster was removed"
+    },
+    "close": "Close",
+    "save": "Save",
+    "edit": {
+      "open": "Edit",
+      "title": "Rule",
+      "where": "If the cluster has Prometheus Operator or Mimir, keep important alerts there (they run without Kubeast). Use this engine when you only have a central metrics store.",
+      "kind": "What it checks",
+      "clusters": "Clusters (one rule is made in each)",
+      "noCluster": "No cluster where you hold {{permission}}.",
+      "cluster": "Cluster: {{cluster}} (a rule does not move to another one)",
+      "name": "Name",
+      "expr": "PromQL expression",
+      "exprHint": "Each series it returns is one alert. To catch a metric that disappears, use absent() or the No data choice.",
+      "store": "Metrics store",
+      "storeHint": "Store name. Empty = the cluster's default.",
+      "for": "Fire after (seconds)",
+      "keepFiring": "Keep firing for (seconds)",
+      "interval": "Check every (seconds)",
+      "severity": "Severity",
+      "labels": "Labels",
+      "annotations": "Annotations",
+      "pairsHint": "One name=value on each line. \\n is a new line, \\\\ a backslash.",
+      "badLine": "Not name=value: {{line}}",
+      "noData": "When there is no data",
+      "onError": "When the check keeps failing",
+      "enabled": "On",
+      "preview": "Preview",
+      "previewResult": "{{cluster}}: {{series}} series match now (store {{store}}). Nothing was saved.",
+      "previewFailedTitle": "Preview failed",
+      "previewFailed": "The try did not work: {{reason}}. Saving checks each cluster again.",
+      "warningsTitle": "Check before saving",
+      "saveAnyway": "Save",
+      "savedWithWarnings": "Saved. Note:",
+      "made": "made",
+      "notMade": "not made: {{reason}}",
+      "changed": "Another person changed it first. Close this window and open it again.",
+      "atMost": "Choose at most {{count}} at a time.",
+      "eventsForbidden": "An event rule needs the resource.objects.read permission on the cluster, and permission to list the events of every Namespace of it.",
+      "previewEvents": "{{cluster}}: {{events}} events match now, in {{series}} alert groups. Nothing was saved."
+    },
+    "warning": {
+      "sameNameInbox": "An alert with this name already came in from outside (last {{time}}). You may get it twice.",
+      "sameNameCluster": "The cluster's Prometheus already has a rule with this name. You may get it twice.",
+      "engineAccess": "Could not ask whether the engine may read the metrics store. Check the rule for an error after its first run.",
+      "seriesEvents": "Some of these events are updated only about every half hour. Use a window of 40 minutes or more and a threshold of 1 or 2.",
+      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low."
+    },
+    "noData": {
+      "ok": "Treat as fine",
+      "nodata": "Send a No data alert",
+      "alerting": "Fire the rule",
+      "keep_last": "Keep the last state"
+    },
+    "onError": {
+      "ok": "Treat as fine",
+      "error": "Send an Error alert",
+      "alerting": "Fire the rule",
+      "keep_last": "Keep the last state"
+    },
+    "event": {
+      "reasons": "Event reasons",
+      "listHint": "Separate with commas. Empty = any.",
+      "kinds": "Object kinds",
+      "include": "Only these namespaces",
+      "exclude": "Not these namespaces",
+      "involvedNames": "Object names",
+      "messageRegex": "Message pattern (regular expression)",
+      "windowS": "Count over (seconds)",
+      "threshold": "Fire at this many",
+      "groupBy": "One alert per",
+      "warningOnly": "Only Warning events are counted."
+    },
+    "contacts": {
+      "about": "Where the engine sends alerts. Addresses and tokens live in Kubernetes Secrets set up with the chart; this screen only picks a Secret's name.",
+      "noSecrets": "No Secret is registered for the engine. Add one to the chart value alerting.engine.contactPointSecrets first.",
+      "noWatchdog": "No contact point receives the Watchdog, so nobody is told when the engine itself stops.",
+      "new": "New contact point",
+      "windowTitle": "Contact point",
+      "empty": "No contact points yet.",
+      "allClusters": "All clusters",
+      "test": "Send a test",
+      "testAsked": "Test requested. The engine sends it within about 10 seconds; press Refresh to see the result.",
+      "testWaiting": "Test waiting",
+      "noError": "No error",
+      "deleteTitle": "Delete the contact point",
+      "deleteConfirm": "Delete \"{{name}}\"?",
+      "secretHint": "What is in the Secret is never shown here.",
+      "from": "From address",
+      "to": "To addresses",
+      "fromAlert": "From the alert",
+      "watchdog": "This is the Watchdog receiver (gets only the \"engine is alive\" signal; only one can be)"
+    },
+    "policy": {
+      "about": "Decides which alert goes where. An alert follows the first child route whose conditions match; with none, it goes to the default below.",
+      "none": "No default contact point is set, so no alert is sent.",
+      "rootContact": "Default contact point",
+      "contact": "Contact point",
+      "pick": "Choose one",
+      "inherit": "Same as above",
+      "matchers": "Conditions",
+      "matchersHint": "One per line: name=value, !=, =~ or !~",
+      "keepOn": "Also check the next routes",
+      "groupBy": "Group by (labels)",
+      "groupWait": "Wait before first send (s)",
+      "groupInterval": "Between group updates (s)",
+      "repeat": "Repeat every (s)",
+      "addChild": "Add child route",
+      "remove": "Remove route",
+      "badMatcher": "Cannot read the condition: {{line}}",
+      "saved": "Saved",
+      "changed": "Another person changed it first. Refresh reads theirs; your edits here are lost",
+      "noneButAlertmanager": "No default contact point is set, so alerts go only to Alertmanager."
+    },
+    "silences": {
+      "inAlertmanager": "Silence in Alertmanager",
+      "alertmanagerStill": "Alertmanager contact points still get these alerts: an engine silence does not hold them back.",
+      "about": "A silence stops notifications for matching alerts for a while. Rules are still checked and history is still kept.",
+      "new": "New silence",
+      "windowAbout": "For {{cluster}} only, starting now",
+      "readOnly": "You can look but not silence (needs {{permission}} on this cluster).",
+      "pickCluster": "Choose a cluster to make a silence.",
+      "running": "Running",
+      "ended": "Ended",
+      "end": "End now",
+      "endTitle": "End the silence",
+      "endConfirm": "End this silence now? Matching alerts are sent again.",
+      "empty": "No silences.",
+      "duration": "How long",
+      "hours": "{{count}} h",
+      "comment": "Why"
+    },
+    "history": {
+      "oneRule": "One rule only — show all",
+      "older": "Older",
+      "empty": "No changes yet.",
+      "state": {
+        "normal": "Normal",
+        "pending": "Pending",
+        "firing": "Firing"
+      },
+      "reason": {
+        "settings": "The rule was changed",
+        "error": "The check failed",
+        "nodata": "No data",
+        "outage": "The engine was stopped for a while",
+        "deleted": "The rule was deleted",
+        "disabled": "The rule was turned off",
+        "cluster_gone": "The cluster was removed",
+        "owner_gone": "The owner's account is gone",
+        "owner_grant": "The owner lost the permission"
+      }
+    }
   }
 }

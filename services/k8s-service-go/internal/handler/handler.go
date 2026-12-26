@@ -61,6 +61,7 @@ type Handler struct {
 	// engineStore and engineClusters are the alert engine's API (nil unless alerting.mode is c: its routes answer 404).
 	engineStore    ruleStore
 	engineClusters ruleClusters
+	ownerLocks     ownerLocks
 	// engineNotify is the engine's notification settings; alertContactSecrets the Secrets a contact point may name.
 	engineNotify        notifyStore
 	alertContactSecrets []string

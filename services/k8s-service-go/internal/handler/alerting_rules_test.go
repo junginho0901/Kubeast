@@ -11,12 +11,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
+	"k8s.io/apimachinery/pkg/runtime/schema"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alertrules"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/handler"
@@ -33,6 +37,19 @@ type engineRules struct {
 	writes   []string
 	scopes   []alertrules.Scope
 	full     bool
+	counts   map[string]alertrules.SeriesCount
+	counted  int
+}
+
+func (f *engineRules) SeriesCounts(_ context.Context, ids []string) (map[string]alertrules.SeriesCount, error) {
+	f.counted++
+	out := map[string]alertrules.SeriesCount{}
+	for _, id := range ids {
+		if n, ok := f.counts[id]; ok {
+			out[id] = n
+		}
+	}
+	return out, nil
 }
 
 func (f *engineRules) Page(_ context.Context, scope alertrules.Scope, _, _ int) ([]alertrules.Listed, int, error) {
@@ -124,11 +141,28 @@ type engineClusters struct {
 	wait map[string]time.Duration
 	// hang answers only when the caller's time is over (or after 2 s, as a success); boom panics
 	hang, boom string
+	// what an event rule's save and preview are answered
+	events      []corev1.Event
+	eventsTotal int
+	eventsErr   error
 	// running and most count the checks under way at once
 	running, most int
 }
 
 func (c *engineClusters) Known(context.Context, cluster.ID) error { return nil }
+
+func (c *engineClusters) EventsReadable(_ context.Context, id cluster.ID) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.asked = append(c.asked, "events "+string(id))
+	return c.eventsErr
+}
+
+func (c *engineClusters) Events(context.Context, cluster.ID, int) ([]corev1.Event, int, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.events, c.eventsTotal, c.eventsErr
+}
 
 func (c *engineClusters) Check(ctx context.Context, id cluster.ID, _, _, _ string) (k8s.RuleCheck, bool, error) {
 	c.mu.Lock()
@@ -169,6 +203,7 @@ type engineRig struct {
 	clusters *engineClusters
 	rows     *engineRows
 	router   chi.Router
+	handler  *handler.Handler
 }
 
 func newEngineRig() *engineRig {
@@ -185,7 +220,8 @@ func newEngineRig() *engineRig {
 		rows:     &engineRows{},
 		router:   chi.NewRouter(),
 	}
-	routes.RegisterAlertEngine(rig.router, handler.NewAlertEngineHandler(rig.store, rig.clusters, rig.rows))
+	rig.handler = handler.NewAlertEngineHandler(rig.store, rig.clusters, rig.rows)
+	routes.RegisterAlertEngine(rig.router, rig.handler)
 	return rig
 }
 
@@ -460,7 +496,7 @@ func TestAlertEngineKeepsAddressesOut(t *testing.T) {
 	}
 }
 
-func TestAlertEngineLimitAndEventRules(t *testing.T) {
+func TestAlertEngineLimit(t *testing.T) {
 	rig := newEngineRig()
 	rig.store.full = true
 	writer := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineWriter}}
@@ -468,11 +504,77 @@ func TestAlertEngineLimitAndEventRules(t *testing.T) {
 	if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), `"code":"limit"`) {
 		t.Errorf("a full cluster: %d %s", w.Code, w.Body.String())
 	}
-	if w := rig.do(writer, "POST", "/api/v1/alertengine/rules", `{"cluster_ids":["a"],"name":"r","kind":"event"}`); w.Code != http.StatusBadRequest {
-		t.Errorf("an event rule: %d %s", w.Code, w.Body.String())
-	}
 	if w := rig.do(writer, "GET", "/api/v1/alertengine/rules?limit=100000", ""); w.Code != http.StatusBadRequest {
 		t.Errorf("a page past the cap: %d %s", w.Code, w.Body.String())
+	}
+}
+
+var engineEventWriter = []string{"resource.pod.read", "resource.objects.read", "resource.alertrule.write"}
+
+const engineEventRule = `"name":"r","kind":"event","event_match":{"reasons":["BackOff"],"message_regex":"restarting"},"threshold":3,"window_s":900,"group_by":["namespace"]`
+
+// An event rule is saved only by who may list every namespace's events; no store is asked.
+func TestAlertEngineSavesAnEventRuleForWhoReadsTheEvents(t *testing.T) {
+	rig := newEngineRig()
+	// without the permission GET /events asks, the cluster is not asked
+	without := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineWriter}}
+	for _, path := range []string{"", "/preview"} {
+		body := `{"cluster_ids":["a"],` + engineEventRule + `}`
+		if path != "" {
+			body = `{"cluster_id":"a",` + engineEventRule + `}`
+		}
+		if w := rig.do(without, "POST", "/api/v1/alertengine/rules"+path, body); w.Code != http.StatusForbidden || len(rig.clusters.asked) != 0 {
+			t.Fatalf("%s: %d %s, asked %v", path, w.Code, w.Body.String(), rig.clusters.asked)
+		}
+	}
+	rig = newEngineRig()
+	writer := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineEventWriter}}
+	rig.clusters.eventsErr = apierrors.NewForbidden(schema.GroupResource{Resource: "events"}, "", errors.New("no"))
+	w := rig.do(writer, "POST", "/api/v1/alertengine/rules", `{"cluster_ids":["a"],`+engineEventRule+`}`)
+	if w.Code != http.StatusForbidden || !strings.Contains(w.Body.String(), `"code":"events_forbidden"`) || len(rig.store.writes) != 0 {
+		t.Fatalf("%d %s, writes %v", w.Code, w.Body.String(), rig.store.writes)
+	}
+	if n := len(rig.rows.rows); n != 1 || rig.rows.rows[0].Result != audit.ResultFailure {
+		t.Fatalf("rows %+v", rig.rows.rows)
+	}
+	rig.clusters.eventsErr = nil
+	if w := rig.do(writer, "POST", "/api/v1/alertengine/rules", `{"cluster_ids":["a"],`+engineEventRule+`}`); w.Code != http.StatusOK {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	if got := rig.clusters.asked; !slices.Equal(got, []string{"events a", "events a"}) {
+		t.Errorf("asked %v", got)
+	}
+	after := string(rig.rows.rows[1].After)
+	for _, want := range []string{`"kind":"event"`, `"message_regex":"restarting"`, `"reasons":["BackOff"]`, `"threshold":3`} {
+		if !strings.Contains(after, want) {
+			t.Errorf("the row does not say %s: %s", want, after)
+		}
+	}
+}
+
+// Preview runs the rule over the events the caller reads now.
+func TestAlertEnginePreviewsAnEventRule(t *testing.T) {
+	rig := newEngineRig()
+	writer := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineEventWriter}}
+	event := func(ns, reason, message string) corev1.Event {
+		return corev1.Event{Type: corev1.EventTypeWarning, Reason: reason, Message: message,
+			InvolvedObject: corev1.ObjectReference{Kind: "Pod", Namespace: ns, Name: "p"}}
+	}
+	series := event("pay", "BackOff", "Back-off restarting")
+	series.Series = &corev1.EventSeries{Count: 4}
+	rig.clusters.events = []corev1.Event{event("shop", "BackOff", "Back-off restarting"), series, event("shop", "Failed", "restarting")}
+	rig.clusters.eventsTotal = 9000
+	w := rig.do(writer, "POST", "/api/v1/alertengine/rules/preview", `{"cluster_id":"a",`+engineEventRule+`}`)
+	var got struct {
+		Series   int      `json:"series"`
+		Events   int      `json:"events"`
+		Warnings []string `json:"warnings"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
+		t.Fatalf("%d %s %v", w.Code, w.Body.String(), err)
+	}
+	if got.Series != 2 || got.Events != 2 || !slices.Contains(got.Warnings, "series_events") || !slices.Contains(got.Warnings, "events_incomplete") {
+		t.Errorf("%+v", got)
 	}
 }
 
@@ -511,5 +613,44 @@ func TestAlertEngineSilence(t *testing.T) {
 		if !strings.Contains(string(row.After), `"engine":true`) || strings.Contains(string(row.After), "deploy") {
 			t.Errorf("%s: %s", row.Action, row.After)
 		}
+	}
+}
+
+type lockedOwners struct{ asked []string }
+
+func (l *lockedOwners) Locked(_ context.Context, ids []string) map[string]bool {
+	l.asked = append(l.asked, ids...)
+	return map[string]bool{"owner": true}
+}
+
+// A row carries its firing and pending series, counted once for the page; the owner's lock goes to who may write only.
+func TestAlertEngineRuleRowsCarryCountsAndTheLock(t *testing.T) {
+	rig := newEngineRig()
+	for id, r := range rig.store.rules {
+		r.Enabled = true
+		rig.store.rules[id] = r
+	}
+	rig.store.counts = map[string]alertrules.SeriesCount{"ra": {Firing: 2, Pending: 1}}
+	locks := &lockedOwners{}
+	rig.handler.SetAlertOwnerLocks(locks)
+	p := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineWriter, "b": {"resource.pod.read"}}}
+	w := rig.do(p, "GET", "/api/v1/alertengine/rules", "")
+	var body struct {
+		Items []map[string]any `json:"items"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil || len(body.Items) != 2 {
+		t.Fatalf("%d %s", w.Code, w.Body.String())
+	}
+	for _, item := range body.Items {
+		want := [3]any{0.0, 0.0, nil}
+		if item["id"] == "ra" {
+			want = [3]any{2.0, 1.0, true}
+		}
+		if got := [3]any{item["firing"], item["pending"], item["owner_locked"]}; got != want {
+			t.Errorf("%v: %v, want %v", item["id"], got, want)
+		}
+	}
+	if rig.store.counted != 1 || len(locks.asked) != 1 {
+		t.Errorf("counted %d times, owners asked %v", rig.store.counted, locks.asked)
 	}
 }

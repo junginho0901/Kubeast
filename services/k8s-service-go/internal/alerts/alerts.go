@@ -275,6 +275,8 @@ type Alert struct {
 	Receivers   []string          `json:"receivers,omitempty"`
 	SilencedBy  []string          `json:"silencedBy,omitempty"`
 	InhibitedBy []string          `json:"inhibitedBy,omitempty"`
+	// EngineAlert names the alert Kubeast's engine handed over, "<cluster id>/<fingerprint>".
+	EngineAlert string `json:"engineAlert,omitempty"`
 }
 
 // Silence is a silence on one of the cluster's alerts.
@@ -441,7 +443,8 @@ func (s *Store) List(ctx context.Context, id string, q Query) (Result, error) {
 		}
 		al := Alert{Fingerprint: a.Fingerprint, Name: name, Severity: severity, State: state, StartsAt: a.StartsAt,
 			Summary: cut(a.Annotations["summary"], 300), Description: cut(a.Annotations["description"], 300), Labels: labels,
-			SilencedBy: a.Status.SilencedBy, InhibitedBy: a.Status.InhibitedBy}
+			SilencedBy: a.Status.SilencedBy, InhibitedBy: a.Status.InhibitedBy,
+			EngineAlert: cut(a.Annotations["kubeast_fingerprint"], 200)}
 		for _, r := range a.Receivers {
 			al.Receivers = append(al.Receivers, r.Name)
 		}

@@ -57,16 +57,18 @@ const (
 
 // Names the engine writes itself.
 const (
-	LabelAlertName     = "alertname"
-	LabelCluster       = "cluster"
-	LabelSeverity      = "severity"
-	LabelState         = "kubeast_state"
-	LabelReason        = "reason"
-	AnnotationReason   = "kubeast_reason"
-	ReservedNames      = "KubeastRule"
-	AlertRuleError     = ReservedNames + "Error"
-	AlertRuleNoData    = ReservedNames + "NoData"
-	AlertRuleSuspended = ReservedNames + "Suspended"
+	LabelAlertName   = "alertname"
+	LabelCluster     = "cluster"
+	LabelSeverity    = "severity"
+	LabelState       = "kubeast_state"
+	LabelReason      = "reason"
+	AnnotationReason = "kubeast_reason"
+	// AnnotationEventMessage is the message of an event rule's newest event: text the cluster wrote.
+	AnnotationEventMessage = "kubeast_event_message"
+	ReservedNames          = "KubeastRule"
+	AlertRuleError         = ReservedNames + "Error"
+	AlertRuleNoData        = ReservedNames + "NoData"
+	AlertRuleSuspended     = ReservedNames + "Suspended"
 )
 
 type Namespaces struct {

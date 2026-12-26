@@ -11,6 +11,7 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   'pages/Login.tsx': { count: 1, why: 'the answer of the sign-in itself (/auth/me just read), no read that failed' },
   'pages/alerts/IncidentList.tsx': { count: 1, why: 'the answer of a mutation (accept, reject, close), which ran' },
   'pages/alerts/AlertInbox.tsx': { count: 2, why: 'the answers of the mutations save and investigate, which ran' },
+  'pages/alerts/engine/PoliciesTab.tsx': { count: 1, why: 'the answer of the mutation save, which ran' },
   'pages/custom-resources/CustomResourceInstances.tsx': { count: 1, why: 'rows copied from the query of the kind just read; nothing is written when it holds no data' },
   'pages/ai-chat/hooks/useSessionMutations.ts': { count: 1, why: 'puts back the list a failed mutation had optimistically changed' },
   'modules/dashboards/ProvisioningTab.tsx': { count: 1, why: 'the answer of the mutation that reads the files again, which ran; a refused one writes nothing' },

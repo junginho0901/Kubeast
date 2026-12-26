@@ -16,6 +16,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	corev1 "k8s.io/api/core/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/alertrules"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
@@ -53,6 +54,9 @@ type world struct {
 	pad      string // a label every series carries, to make it large
 
 	storePanics bool // of EngineStore
+
+	events    []corev1.Event
+	eventsCut bool // the cluster holds more events than the cap
 }
 
 func newWorld(t *testing.T) *world {
@@ -134,6 +138,15 @@ func (w *world) EngineStore(context.Context, string) (k8s.EngineStore, error) {
 		panic("no store")
 	}
 	return k8s.EngineStore{LimitKey: "vm:8428", BreakerKey: "vm:8428|", Label: "vm:8428", External: !w.proxied, ClusterValue: w.value}, w.storeErr
+}
+
+func (w *world) EngineWarningEvents(_ context.Context, _ int, keep func(*corev1.Event)) (bool, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for i := range w.events {
+		keep(&w.events[i])
+	}
+	return !w.eventsCut, nil
 }
 
 func (w *world) EngineStoreDelayed(ctx context.Context, _ string) (bool, bool) {
@@ -286,6 +299,50 @@ func TestPostgresEngineEvaluates(t *testing.T) {
 	w.round(s)
 	if h := history(t, pool); !slices.Equal(h, []string{"r:pending>firing:"}) && !slices.Equal(h, []string{"r:normal>firing:"}) {
 		t.Fatalf("history %v", h)
+	}
+}
+
+// An event rule fires from the events read, carries the newest message to a line, stays while the cap is passed and
+// resolves when the event is gone.
+func TestPostgresEngineEventRule(t *testing.T) {
+	pool, w := testDB(t), newWorld(t)
+	w.owners["u"] = owner("c", "resource.alertrule.write", "resource.pod.read", "resource.objects.read")
+	rule := addRule(t, pool, "r", func(r *alertrules.Rule) {
+		r.Kind, r.Expr, r.WindowS, r.Threshold = alertrules.KindEvent, "", 600, 1
+	})
+	s := started(t, w.engine(pool))
+	event := warning("a", "shop", "BackOff", w.clock(), w.clock().Add(time.Minute), 1)
+	w.set(func() { w.events = []corev1.Event{event} })
+	w.round(s)
+	got := load(t, pool, rule.ID)
+	if !slices.Equal(phases(got), []Phase{PhaseFiring}) || got.Instances[0].Annotations[alertrules.AnnotationEventMessage] != event.Message {
+		t.Fatalf("state %+v", got)
+	}
+	if len(s.limit.stores) != 0 || s.eventLimit.stores["c"] == nil {
+		t.Fatal("an event rule's read takes a place of its own, none of the metric queries'")
+	}
+	state, err := s.e.db.notifyState(context.Background(), w.clock())
+	if err != nil || len(state.Alerts) != 1 {
+		t.Fatal(state.Alerts, err)
+	}
+	if line := toldOf(statusFiring, state.Alerts[0]).line(); !strings.Contains(line, `(cluster wrote: "`+event.Message+`")`) {
+		t.Fatal(line)
+	}
+
+	w.set(func() { w.eventsCut = true })
+	w.round(s)
+	got = load(t, pool, rule.ID)
+	if got.Health.Health != HealthError || !slices.ContainsFunc(got.Instances, func(in Instance) bool {
+		return in.Phase == PhaseFiring && in.Labels["reason"] == "BackOff"
+	}) {
+		t.Fatalf("past the cap %+v", got)
+	}
+
+	w.set(func() { w.eventsCut, w.events = false, nil })
+	w.round(s)
+	got = load(t, pool, rule.ID)
+	if slices.ContainsFunc(got.Instances, func(in Instance) bool { return in.Phase == PhaseFiring }) {
+		t.Fatalf("gone %+v", got)
 	}
 }
 

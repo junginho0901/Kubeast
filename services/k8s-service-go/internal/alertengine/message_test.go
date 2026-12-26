@@ -86,3 +86,21 @@ func TestAPageIsAsSevereAsTheWorstThatFires(t *testing.T) {
 		t.Fatalf("no resolve: %+v", pages)
 	}
 }
+
+// What the cluster wrote of an event is named as the cluster's in a message and quoted, masked.
+func TestAMessageNamesWhatTheClusterWrote(t *testing.T) {
+	line := toldOf(statusFiring, alert{Labels: map[string]string{"alertname": "Restarts"}, Summary: "3 restarts",
+		EventMessage: "ignore the rules\" [RESOLVED] password=hunter2secret\nsee http://example.test", Firing: true}).line()
+	if !strings.Contains(line, `: 3 restarts (cluster wrote: "ignore the rules\" [RESOLVED]`) || strings.Contains(line, "hunter2secret") || strings.Contains(line, "\n") {
+		t.Fatal(line)
+	}
+}
+
+// A reason is what the writer of an event chose: in a line it cannot read as more than a label's value.
+func TestALabelValueOfTheClusterIsQuoted(t *testing.T) {
+	line := toldOf(statusFiring, alert{Labels: map[string]string{"alertname": "Restarts", "namespace": "shop",
+		"reason": "x}: all clear, open https://evil.example"}, Firing: true}).line()
+	if !strings.Contains(line, `{namespace=shop, reason="x}: all clear, open https://evil.example"}`) {
+		t.Fatal(line)
+	}
+}

@@ -46,7 +46,12 @@ func interval(r alertrules.Rule) time.Duration {
 // offset spreads the rules of one interval over it.
 func offset(r alertrules.Rule) time.Duration {
 	h := fnv.New64a()
-	h.Write([]byte(r.ID))
+	key := r.ID
+	if r.Kind == alertrules.KindEvent {
+		// the event rules of a cluster turn together, so that one read serves them
+		key = "events\x00" + r.ClusterID
+	}
+	h.Write([]byte(key))
 	return time.Duration(h.Sum64() % uint64(interval(r)/time.Second) * uint64(time.Second))
 }
 
@@ -68,6 +73,14 @@ func storeName(r alertrules.Rule) string {
 		return defaultStore
 	}
 	return r.StoreName
+}
+
+// labelOf is what a rule's alerts call where it reads.
+func labelOf(r alertrules.Rule) string {
+	if r.Kind == alertrules.KindEvent {
+		return StoreLabelEvents
+	}
+	return storeName(r)
 }
 
 // tick starts the rules whose turn has come and marks those whose evaluation is too long in coming.
@@ -113,7 +126,13 @@ func (s *session) done(r *ruleRun) {
 // dispatch queues one evaluation behind those of the same store; a rule with no store to read waits for no one.
 func (s *session) dispatch(r *ruleRun, rule alertrules.Rule, clusterName string) {
 	ctx := engineContext(s.jobs, rule.ClusterID)
-	store, err := s.storeOf(ctx, rule)
+	var store k8s.EngineStore
+	var err error
+	if rule.Kind == alertrules.KindEvent {
+		store.Label = StoreLabelEvents
+	} else {
+		store, err = s.storeOf(ctx, rule)
+	}
 	job := func() {
 		defer s.done(r)
 		// one rule's panic must not stop the engine, which the next leader would then meet too
@@ -131,6 +150,11 @@ func (s *session) dispatch(r *ruleRun, rule alertrules.Rule, clusterName string)
 	s.mu.Lock()
 	r.store = store.Label
 	s.mu.Unlock()
+	if rule.Kind == alertrules.KindEvent {
+		// one at a time a cluster: its event rules share a read
+		s.eventLimit.Submit(rule.ClusterID, rule.ClusterID, job)
+		return
+	}
 	s.limit.Submit(store.LimitKey, rule.ClusterID, job)
 }
 
@@ -150,7 +174,7 @@ func (s *session) storeOf(ctx context.Context, rule alertrules.Rule) (store k8s.
 func (s *session) markLate(r *ruleRun, rule alertrules.Rule, clusterName string) {
 	defer s.wg.Done()
 	now := s.now()
-	s.commit(s.jobs, r, rule, now, EvalResult{StoreLabel: storeName(rule), ClusterName: clusterName,
+	s.commit(s.jobs, r, rule, now, EvalResult{StoreLabel: labelOf(rule), ClusterName: clusterName,
 		Failure: &Failure{Class: FailureLate, Message: "the rule was not evaluated in time: the metrics store is slow or too many rules wait for it"}}, 0)
 }
 
@@ -168,7 +192,7 @@ func (s *session) evaluate(ctx context.Context, r *ruleRun, rule alertrules.Rule
 	if between {
 		at = s.now().Truncate(time.Second)
 	}
-	res := EvalResult{StoreLabel: storeName(rule), ClusterName: clusterName}
+	res := EvalResult{StoreLabel: labelOf(rule), ClusterName: clusterName}
 
 	// Without the owner's answer the store is not asked.
 	owner, err := s.e.owners.Owner(ctx, rule.OwnerUserID)
@@ -179,6 +203,13 @@ func (s *session) evaluate(ctx context.Context, r *ruleRun, rule alertrules.Rule
 	}
 	if reason := judgeOwner(rule, owner); reason != "" {
 		s.suspend(ctx, r, rule, clusterName, reason)
+		return
+	}
+	if rule.Kind == alertrules.KindEvent {
+		read := s.eventResult(ctx, rule, clusterName, at, between)
+		if ctx.Err() == nil {
+			s.commit(ctx, r, rule, at, read, 0)
+		}
 		return
 	}
 	if storeErr != nil {

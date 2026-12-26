@@ -260,12 +260,15 @@ func slackMessage(b Batch, start, end int) map[string]any {
 		lines = append(lines, "• "+slackEscape(OneLine(it.Line)))
 	}
 	title := slackEscape(b.Title(start, end))
+	// verbatim: Slack makes no link, channel name or mention such as @here out of the words, which others wrote
+	section := func(text string) map[string]any {
+		return map[string]any{"type": "section", "text": map[string]any{"type": "mrkdwn", "text": text, "verbatim": true}}
+	}
 	return map[string]any{
-		"text": title,
-		"blocks": []map[string]any{
-			{"type": "section", "text": map[string]string{"type": "mrkdwn", "text": "*" + title + "*"}},
-			{"type": "section", "text": map[string]string{"type": "mrkdwn", "text": Truncate(strings.Join(lines, "\n"), 2900)}},
-		},
+		"text":         title,
+		"unfurl_links": false,
+		"unfurl_media": false,
+		"blocks":       []map[string]any{section("*" + title + "*"), section(Truncate(strings.Join(lines, "\n"), 2900))},
 	}
 }
 

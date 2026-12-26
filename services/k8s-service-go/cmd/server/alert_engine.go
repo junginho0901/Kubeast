@@ -68,7 +68,7 @@ func engineConfig(token string) (alertengine.Config, error) {
 	}
 	host, _ := os.Hostname()
 	c := alertengine.Config{Holder: host, InternalToken: token,
-		AuthURL: strings.TrimRight(pkgconfig.GetEnv("AUTH_SERVICE_URL", "http://auth-service:8004"), "/")}
+		AuthURL: alertAuthURL()}
 	var err error
 	var qps int
 	if qps, err = number("ALERT_ENGINE_MAX_QUERIES_PER_SECOND"); err != nil {
@@ -105,6 +105,15 @@ func engineConfig(token string) (alertengine.Config, error) {
 		}
 	}
 	return c, nil
+}
+
+func alertAuthURL() string {
+	return strings.TrimRight(pkgconfig.GetEnv("AUTH_SERVICE_URL", "http://auth-service:8004"), "/")
+}
+
+// alertOwnerLocks is how the rule list learns which owners are locked out.
+func alertOwnerLocks(token string) *alertengine.OwnerLocks {
+	return alertengine.NewOwnerLocks(alertAuthURL(), token)
 }
 
 // engineRouter is all the engine's process serves: its probes and its metrics.
