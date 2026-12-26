@@ -15,8 +15,8 @@ Kubeast has one maintainer, so the policy is kept small enough to be kept.
 
 | Release | Published | Gets fixes until |
 | --- | --- | --- |
-| 0.9.0 | 2026-12-26 | the next release is published |
-| 0.8.5 | 2026-12-23 | 2026-12-26 |
+| 0.9.1 | 2026-12-27 | the next release is published |
+| 0.9.0 | 2026-12-26 | 2026-12-27 |
 
 The release pull request that updates `CHANGELOG.md` updates this table too. It keeps the latest two releases.
 
@@ -68,6 +68,7 @@ Each release lists the versions it was tested on, here and in its notes:
 
 | Release | Kubernetes tested | Helm tested |
 | --- | --- | --- |
+| 0.9.1 | 1.37.0 | 4.2.4, 4.3.0 |
 | 0.9.0 | 1.37.0 | 4.2.4, 4.3.0 |
 | 0.8.5 | 1.37.0 | 4.2.4, 4.3.0 |
 | 0.8.4 | 1.37.0 | 4.2.4, 4.3.0 |
