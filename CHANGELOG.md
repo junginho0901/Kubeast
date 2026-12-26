@@ -40,6 +40,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- AI writes take only the arguments of the tool's definition (and the older spellings tool-server reads), with values they can use as written. Anything else is refused before the approval card, and again in tool-server for MCP. A delete passes `wait=false` and `ignore_not_found=false` to kubectl. An undo card names the revision it goes to, and the result says when the workload was rolled out after the card was made. An undo card made before the upgrade that names no revision is not run: ask for the undo again.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
