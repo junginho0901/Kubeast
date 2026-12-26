@@ -6,8 +6,9 @@ import { alertEngineApi } from '@/services/api/alertEngine'
 import { failureText } from '@/utils/failureText'
 import { formatTime } from '@/utils/time'
 
-// What the engine last wrote of itself. Read when the tab opens and on Refresh, never on a timer.
-export default function EngineStatusLine() {
+// What the engine last wrote of itself. Read when the tab opens and on Refresh, never on a timer. brief leaves out all
+// but what is wrong, for the screen's first tabs.
+export default function EngineStatusLine({ brief = false }: { brief?: boolean }) {
   const { t } = useTranslation()
   const { data, error } = useQuery({ queryKey: ['alert-engine', 'status'], queryFn: alertEngineApi.status, retry: false })
   if (error) return <p role="alert" className="text-sm text-fg-critical" data-testid="engine-status-failed">{t('alertEngine.status.failed', { reason: failureText(error) })}</p>
@@ -16,8 +17,8 @@ export default function EngineStatusLine() {
   return (
     <>
       {data.stale && <Callout tone="warning" className="shrink-0" data-testid="engine-stale">{t('alertEngine.status.stale', { time: last })}</Callout>}
-      {data.watchdog === false && <p className="shrink-0 text-xs text-fg-warning-contrast" data-testid="engine-no-watchdog">{t('alertEngine.contacts.noWatchdog')}</p>}
-      <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="engine-status">{t('alertEngine.status.line', { time: last, rules: data.rules, missed: data.missed_total })}</p>
+      {!brief && data.watchdog === false && <p className="shrink-0 text-xs text-fg-warning-contrast" data-testid="engine-no-watchdog">{t('alertEngine.contacts.noWatchdog')}</p>}
+      {!brief && <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="engine-status">{t('alertEngine.status.line', { time: last, rules: data.rules, missed: data.missed_total })}</p>}
     </>
   )
 }

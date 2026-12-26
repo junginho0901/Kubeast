@@ -45,6 +45,7 @@ import SilenceModal from './SilenceModal'
 import SilenceWindow from './engine/SilenceWindow'
 import { matcherText } from '@/components/alertEngine/notifyModel'
 import EngineTab from './engine/EngineTab'
+import EngineStatusLine from './engine/EngineStatusLine'
 import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
 import { engineTabs, type EngineTabId } from './engine/tabs'
 import { inboxPage } from './inboxPage'
@@ -338,6 +339,9 @@ export default function AlertInbox() {
           </div>
         }
       />
+
+      {/* the Rules tab draws the whole line itself */}
+      {activeEngine?.id !== 'rules' && engine.some((x) => x.id === 'rules') && <EngineStatusLine brief />}
 
       {inboxOff && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-inbox-disabled">
