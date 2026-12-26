@@ -265,6 +265,9 @@ export default function AdminRoles() {
           {usersUnread && (
             <p role="alert" data-testid="role-counts-failed" className="mt-2 shrink-0 text-sm text-fg-critical break-words">
               {tr('adminOrg.membersError', 'Could not read the members: {{reason}}', { reason: failureText(usersError) })}
+              <ActionButton size="xsmall" onClick={() => void readUsersAgain()} data-testid="role-counts-retry" className="ml-3">
+                {tr('common.retry', 'Retry')}
+              </ActionButton>
             </p>
           )}
 
