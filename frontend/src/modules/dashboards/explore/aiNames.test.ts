@@ -4,9 +4,10 @@ const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(
 const traces = vi.hoisted(() => ({ tags: vi.fn() }))
 vi.mock('../api', () => ({ queryApi: api, traceApi: traces, QUERY_BASE: '/obs', dashboardsApi: {} }))
 
+import { builderSource } from '../edit/builder/source'
 import type { QueryStore } from './completion'
 import { findMetricNames, pickAttributeNames, type ReadNames } from './metricChips'
-import { completionSource } from './source'
+import { completionSource, metricNamesOfCache } from './source'
 
 // The names the AI help is told of: read from the store the query names, with what was not read said so.
 
@@ -200,6 +201,26 @@ describe('the reads of a question', () => {
     traces.tags.mockImplementation(async (_c: string, o: { fixed?: boolean }) => ({ scopes: { resource: ['service.name'] }, truncated: false, ...(o.fixed ? { fixed_list: true } : {}) }))
     expect(await source('tempo').attributeRead?.()).toMatchObject({ fixed: true, truncated: true })
     expect(await source('tempo').traceNames?.tagNames('resource')).toMatchObject({ fixed: true, truncated: false })
+  })
+})
+
+describe('a metric store that answered with a part of its data', () => {
+  it('has not given the whole list', async () => {
+    api.metrics.mockResolvedValue({ available: true, metrics: ['up'], truncated: false, warnings: ['partial'] })
+    expect((await findMetricNames(source('prometheus').metricNames!, 'filesystem free')).cut).toBe(true)
+    const entry = (v: object) => [[['dashboards', 'explore', 'metrics', 'c', '', '', 'kept'], { value: { available: true, metrics: ['up'], ...v } }]] as const
+    expect(metricNamesOfCache(entry({ warnings: ['partial'] }))?.complete).toBe(false)
+    expect(metricNamesOfCache(entry({}))?.complete).toBe(true)
+  })
+})
+
+describe('the builder\'s metric names', () => {
+  it('say that the cluster has no metric store, also from the kept answer', async () => {
+    const metrics = vi.fn(async () => ({ available: false, metrics: [] }))
+    const b = builderSource({ cluster: 'c1', read: (_k, r) => r(), api: { metrics, labels: api.labels } })
+    expect(await b.metrics('')).toMatchObject({ items: [], missing: true })
+    expect(await b.metrics('cpu')).toMatchObject({ items: [], missing: true })
+    expect(metrics).toHaveBeenCalledTimes(1)
   })
 })
 

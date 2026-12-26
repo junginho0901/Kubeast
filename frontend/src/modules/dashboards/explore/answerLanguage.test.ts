@@ -65,3 +65,20 @@ describe('a query of another language in a LogsQL box', () => {
     expect(await answerFit('victorialogs', expr)).not.toBe('ok')
   })
 })
+
+describe('correct LogsQL that looks like another language goes in without a notice', () => {
+  it.each([
+    // a quoted regexp filter
+    '{name=~"api.*"}', '{status=~"5.."}', '{kind=~"Deploy.*"}', '{duration=~"1.*"}', '{kind=~"Job|CronJob"} | rate()',
+    // words before a parenthesis or a number that are no function and no duration
+    'round (robin or balancer)', 'vector (error or warn)', 'changes (applied or rejected)', 'delta (sync)', 'absent (user)', 'clamp (x)', 'consumer offset 1024', 'commit offset 5',
+    // a comment's words
+    '# shop - errors\nlevel:error', '# errors / minute\nstatus:500', '# 결제 - 오류\nlevel:error', 'level:error # shop - errors', '# a == b\nerror',
+  ])('%s', async (expr) => {
+    expect(await answerFit('victorialogs', expr)).toBe('ok')
+  })
+
+  it.each(['floor(process_open_fds)', 'sort_desc(kube_pod_info)', 'group by (node) (kube_pod_info)', 'node_load1 > 4'])('and PromQL does not: %s', async (expr) => {
+    expect(await answerFit('victorialogs', expr)).not.toBe('ok')
+  })
+})

@@ -62,10 +62,10 @@ export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unk
   let any = false
   let complete = false
   for (const [key, data] of entries) {
-    const value = (data as { value?: { available?: boolean; metrics?: (MetricInfo | string)[]; truncated?: boolean } } | undefined)?.value
+    const value = (data as { value?: { available?: boolean; metrics?: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[] } } | undefined)?.value
     if (!value || value.available === false || !Array.isArray(value.metrics)) continue
     any = true
-    if (Array.isArray(key) && key[key.length - 2] === '' && !value.truncated) complete = true
+    if (Array.isArray(key) && key[key.length - 2] === '' && !value.truncated && !value.warnings?.length) complete = true
     for (const m of value.metrics) {
       seen.add(typeof m === 'string' ? m : m.name)
       if (typeof m !== 'string' && (m.type || m.unit)) info.set(m.name, m)
@@ -149,7 +149,8 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     }
     const answer = await keep(['dashboards', 'explore', 'metrics', cluster, source, pattern], () => dashboardQueries.run(() => (source ? queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, source) : queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX))))
     const names = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
-    const truncated = !!answer.truncated
+    // a store that answered with a part of its data left names out too
+    const truncated = !!answer.truncated || !!answer.warnings?.length
     const missing = answer.available === false
     metricNames.set(pattern, { names, truncated, missing })
     return { names, truncated, missing }
