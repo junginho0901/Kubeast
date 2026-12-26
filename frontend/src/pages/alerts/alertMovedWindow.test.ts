@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // names the object's.
 
 const state = vi.hoisted(() => ({
+  told: [] as Array<{ source?: string; data?: Record<string, unknown> } | null>,
   selected: 'b',
   draw: null as (() => void) | null,
   silences: [] as Array<string | undefined>,
@@ -22,7 +23,7 @@ vi.mock('@/contexts/ClusterContext', async () => {
     },
   }
 })
-vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (s: (typeof state.told)[number]) => { state.told.push(s) } }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({
   useClusterFeatures: () => ({ data: { ai: { enabled: true }, alertInvestigation: { enabled: true }, alertStore: { enabled: true, clusters: ['a', 'b'], silences: true } }, isPlaceholderData: false }),
@@ -84,5 +85,37 @@ describe('an alert whose namespace label the scrape moved', () => {
     expect(row).not.toBeNull()
     expect(row?.textContent).toContain('shop')
     expect(row?.textContent).not.toContain('monitoring')
+  })
+})
+
+// the window's layer for the chat, as last told
+const open = async (labels: Record<string, string>) => {
+  setCurrentClusterRef('a')
+  state.selected = 'a'
+  state.told = []
+  const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } } })
+  queries.setQueryData(['alert-inbox', 'one', 'x1'], { ...alert, labels })
+  mounted = await mount(createElement(MemoryRouter, { initialEntries: ['/alerts?alert=x1'] },
+    createElement(QueryClientProvider, { client: queries }, createElement(AlertInbox))))
+  await mounted.settle()
+  return { m: mounted, data: state.told.filter((l) => l?.source === 'AlertDetailModal').at(-1)!.data! }
+}
+
+describe('what the chat is told of the object an alert window offers', () => {
+  it('is the object the window opens', async () => {
+    const { m, data } = await open(alert.labels)
+    const object = data.object as { kind: string; namespace: string; name: string }
+    expect(object).toEqual({ kind: 'Pod', namespace: 'shop', name: 'cart-1' })
+    expect(m.find('alert-detail-object')?.textContent).toContain(`${object.kind}/${object.name}`)
+    expect(data.object_unknown).toBeUndefined()
+  })
+
+  it('is why the window offers none', async () => {
+    const { m, data } = await open({ alertname: 'A', job: 'node-exporter', instance: '10.0.0.7:9100', namespace: 'monitoring', pod: 'kps-prometheus-node-exporter-x7k2p' })
+    expect(data.object).toBeUndefined()
+    expect(m.find('alert-detail-object')).toBeNull()
+    expect(data.object_unknown).toEqual(expect.stringContaining('No object is offered'))
+    // the test's `t` gives the key back: the window draws the reason of this key
+    expect(m.find('alert-detail-no-object')?.textContent).toBe('alertInbox.noObject')
   })
 })

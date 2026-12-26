@@ -40,6 +40,9 @@ const CASES: Case[] = [
   ['a Node where the collector\'s Service goes by another name', { ...KSM, service: 'ksm-metrics', namespace: 'monitoring', node: 'n1', condition: 'Ready' }, { kind: 'Node', name: 'n1' },
     { namespace: 'monitoring', pod: KSM.pod, node: 'n1' }],
   ['a Namespace where the collector\'s Service goes by another name', { ...KSM, service: 'ksm-metrics', namespace: 'shop', phase: 'Terminating' }, null, ksmAt],
+  // kube-prometheus' CPU recording rule keeps `container` and `node`, and no label of the scrape
+  ['the collector Pod a recording rule names with its container and Node', { namespace: 'monitoring', pod: KSM.pod, node: 'n1', container: 'kube-state-metrics' },
+    { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod }],
   // kube-prometheus' CPUThrottlingHigh leaves `job` and `node` out
   ['the node-exporter container throttled', { container: 'node-exporter', pod: EXPORTER.pod, namespace: 'monitoring', instance: '10.0.0.7:10250', service: 'kps-kubelet' },
     { kind: 'Pod', namespace: 'monitoring', name: EXPORTER.pod }, { namespace: 'monitoring', pod: EXPORTER.pod }],
@@ -59,6 +62,8 @@ const CASES: Case[] = [
     { ...ksmAt, node: 'collectors-node' }],
   ['a Secret on a relabelled collector', { ...KSM, namespace: 'shop', secret: 'tls', node: 'collectors-node' }, null,
     { ...ksmAt, node: 'collectors-node' }],
+  ['the same labels as the scrape writes them', { ...KSM, namespace: 'monitoring', node: 'n1' }, { kind: 'Node', name: 'n1' },
+    { namespace: 'monitoring', pod: KSM.pod, node: 'n1' }],
   ['a node-exporter series without a node label', { ...EXPORTER, namespace: 'monitoring', device: '/dev/nvme0n1p1' }, null,
     { namespace: 'monitoring', pod: EXPORTER.pod }],
   ['the collector Pod an aggregated rule names beside its Node', { namespace: 'monitoring', pod: KSM.pod, node: 'n1' },

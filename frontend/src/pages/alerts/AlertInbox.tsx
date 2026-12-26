@@ -684,6 +684,9 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
     summary: `alert — ${data.alertname} (${data.cluster}${namespace ? ` / ${namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
+      // the object the window offers, or that it offers none: a label beside it may be the collector's
+      object: target ? { kind: target.kind, namespace: target.namespace, name: target.name } : undefined,
+      object_unknown: alertTargetUnsure(data.labels) ? NO_OBJECT : undefined,
       source: data.source || undefined,
       // why "live" is missing: the store's list was cut before this alert, not answered yet, failed, or no store
       live_unknown: liveUnknown ?? undefined,

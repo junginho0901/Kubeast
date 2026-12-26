@@ -31,7 +31,7 @@ export function scrapeLabels(labels: Record<string, string>): string[] {
   // a series about a Pod carries that Pod's uid; the kubelet's own target adds no pod, so its pod is the one measured
   if (!pod || labels.uid || labels.job === 'kubelet') return []
   // an aggregated rule's `by (pod, node)` or `by (pod, workload)` keeps no label of a scrape: its Pod is the measured one
-  const scrape = ['job', 'instance', 'container', 'service', 'endpoint'].some((k) => labels[k])
+  const scrape = ['job', 'instance', 'service', 'endpoint'].some((k) => labels[k])
   const objects = OBJECT_LABELS.filter((k) => labels[k])
   if (!scrape && objects.every((k) => k === 'node' || k === 'workload')) return []
   const named = collectorPod(pod) && objects.length > 0
