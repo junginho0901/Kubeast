@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
 import { ListItem } from '@/components/ui/ListItem'
+import { useObsSources } from '@/hooks/useObsSources'
 import '../../strings'
 import type { PanelResult } from '../../panels/common'
 import type { QueryStore } from '../completion'
@@ -31,7 +32,9 @@ const STORE_NAME: Record<QueryStore, string> = {
 // (no store offered for it) has no button.
 export default function CorrelateBar({ result, store, offered, names, onPick }: Props) {
   const { t } = useTranslation()
-  const fields = useMemo(() => fieldsOf(result).map((f) => ({ f, c: correlationsFor(f, store, offered, names) })).filter((x) => x.c.length > 0), [result, store, offered, names])
+  // the console cluster's features, which the page already holds; no Prometheus status is asked for
+  const traceNamespace = useObsSources(undefined, { metrics: false }).traces.namespaceAttribute
+  const fields = useMemo(() => fieldsOf(result).map((f) => ({ f, c: correlationsFor(f, store, offered, names, traceNamespace) })).filter((x) => x.c.length > 0), [result, store, offered, names, traceNamespace])
   const [open, setOpen] = useState<Field | null>(null)
   if (fields.length === 0) return null
   const choices = open ? fields.find((x) => x.f.name === open.name && x.f.value === open.value)?.c ?? [] : []

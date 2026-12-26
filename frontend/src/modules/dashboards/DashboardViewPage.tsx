@@ -994,7 +994,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         ...(editing ? {} : { navigate }),
         ...(aiOn ? { ask: (text: string) => openFloatingChatWith(text) } : {}),
         ...(aiOn ? { askAbout: askAboutOf(name) } : {}),
-        ...(!editing && sameCluster && resolved ? { nav: { ...panelNavSource(spec.panels[name].queries, write), offered: navSources.offered, metrics: navSources.metrics, logNames: navSources.logNames, range: { fromMs: resolved.fromMs, toMs: resolved.toMs }, stepMs: screenInterval(resolved.toMs - resolved.fromMs, 500).intervalMs, filters: adhocFor(spec.panels[name], adhoc, !!adhocOff[name]), openTrace } } : {}),
+        ...(!editing && sameCluster && resolved ? { nav: { ...panelNavSource(spec.panels[name].queries, write), offered: navSources.offered, metrics: navSources.metrics, logNames: navSources.logNames, traceNamespace: navSources.traceNamespace, range: { fromMs: resolved.fromMs, toMs: resolved.toMs }, stepMs: screenInterval(resolved.toMs - resolved.fromMs, 500).intervalMs, filters: adhocFor(spec.panels[name], adhoc, !!adhocOff[name]), openTrace } } : {}),
         current: (v: string) => resolvedVars.find((x) => x.name === v)?.value ?? [],
         variableNames: resolvedVars.map((x) => x.name),
         ...(!editing && !large && FILTER_KINDS.includes(spec.panels[name].kind) ? { variableTargets: variableTargetsOf(spec.variables ?? [], resolvedVars) } : {}),

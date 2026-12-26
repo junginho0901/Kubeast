@@ -9,6 +9,9 @@ import { addDashboardsStrings } from '../../strings'
 import type { PanelResult } from '../../panels/common'
 import CorrelateBar from './CorrelateBar'
 
+// the cluster's features (the trace namespace attribute) are read through a query client this render has none of
+vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => ({ traces: {} }) }))
+
 const i18n = i18next.createInstance()
 beforeAll(async () => {
   await i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } })
