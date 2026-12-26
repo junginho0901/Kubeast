@@ -6,6 +6,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
+- Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
+- The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
 - The server side of an alert engine for metric rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The console has no pages for it yet. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
 - Who owns a service, its tier, lifecycle, runbook and SLO in a workload's and a pod's window, read from the workload's annotations or labels and from Sloth and Pyrra SLOs (`serviceKnowledge.enabled`, alpha, off by default); `ai.serviceKnowledge` also gives them to the AI's describe.
 - CloudWatch metrics through an exporter in the cluster (YACE): dashboard templates for application and network load balancers, NAT gateways, RDS and the exporter, a "CloudWatch exporter" line in the cluster check, and a guide with example values ([docs/aws-metrics.md](docs/aws-metrics.md)). Kubeast calls no AWS API.

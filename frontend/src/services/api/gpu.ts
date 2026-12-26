@@ -3,7 +3,7 @@
 // GPU dashboard page. DeviceClasses / ResourceClaims / ResourceSlices
 // are upstream DRA objects (alpha/beta in recent k8s).
 
-import { client } from './client'
+import { client, OF_WINDOW } from './client'
 import { toCluster } from './toCluster'
 import type {
   PrometheusStatus,
@@ -39,8 +39,9 @@ export const gpuApi = {
     return data
   },
 
-  prometheusQuery: async (query: string): Promise<PrometheusQueryResponse> => {
-    const { data } = await client.get('/cluster/prometheus/query', { params: { query } })
+  // A cluster of its own (the Fleet screen's) is named, and its refusal or failure is then that cell's to say.
+  prometheusQuery: async (query: string, cluster?: string): Promise<PrometheusQueryResponse> => {
+    const { data } = await client.get('/cluster/prometheus/query', cluster ? { ...OF_WINDOW, params: { query, cluster } } : { params: { query } })
     return data
   },
 

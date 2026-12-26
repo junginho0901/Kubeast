@@ -6,7 +6,7 @@ import type { MenuSwitch, ModuleContract } from '@/modules/contract'
 import { MODULES, alertPanels, alertTabs, drawerTabs, enabledModules, menuGroups, moduleRedirects, moduleRoutes, redirectAddress } from '@/modules/registry'
 import { ADMIN_PAGE_PERMISSIONS } from '@/utils/adminAccess'
 
-const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'networkPath', 'obsAny', 'obsMetrics', 'obsLogs', 'obsTraces', 'obsProfiles', 'obsCalls', 'obsCoverage', 'obsStores']
+const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'fleet', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'networkPath', 'obsAny', 'obsMetrics', 'obsLogs', 'obsTraces', 'obsProfiles', 'obsCalls', 'obsCoverage', 'obsStores']
 // Switches that hold no entry: each signal line (Metrics, Logs, Traces, Profiles) has its entry now.
 const SIGNAL_SWITCHES: MenuSwitch[] = []
 const all = (value: boolean) => Object.fromEntries(SWITCHES.map((s) => [s, value])) as Record<MenuSwitch, boolean>

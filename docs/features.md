@@ -349,6 +349,7 @@
 - **Register from the command line** — off by default (`auth.clusterRegisterCodes.enabled`): Register cluster → CLI makes a one-time code, `kubeast-cluster-add.sh` applies the RBAC and a token credential on the cluster, and an administrator confirms the server host with Register this server ([Installation and first setup](getting-started.md#connect-your-cluster-three-ways))
 - **Per-cluster RBAC** — roles granted per user × cluster, **deny-by-default**. Clusters without permission do not even appear in the list.
 - **Load/failure isolation** — per-cluster client pool (LRU), circuit breaker, health checks, rate limit and Prometheus query cache
+- **Fleet** — Core → Fleet (with two or more clusters) shows one line per cluster you reach: health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview and switches to it, also on a line that could not be read. A cell you may not read says "Permission needed", a cluster that does not answer "Unreachable", a metrics store that does not answer "No answer"; none is shown as 0. Firing alerts counts the alerts Kubeast received, so it is 0 also for a cluster that sends none to Kubeast. Read when the screen opens or Refresh is pressed; `≈` marks a count the API server only estimates
 - **Cluster switcher** — switch at the top of the UI, independently per tab (based on the URL query)
 - **Custom roles** — resource-level permissions (`resource.*.read/create/edit/delete`, `resource.objects.read` for the lists and details alone), menu visibility (`menu.*`), AI tools (`ai.tool.*`)
 
