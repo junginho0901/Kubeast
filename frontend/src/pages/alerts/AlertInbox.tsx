@@ -45,6 +45,7 @@ import SilenceModal from './SilenceModal'
 import SilenceWindow from './engine/SilenceWindow'
 import { matcherText } from '@/components/alertEngine/notifyModel'
 import EngineTab from './engine/EngineTab'
+import EngineStatusLine from './engine/EngineStatusLine'
 import { NOTIFY_PERMISSION } from '@/components/alertEngine/model'
 import { exporterPod } from '@/utils/scrapeLabels'
 import { engineTabs, type EngineTabId } from './engine/tabs'
@@ -334,12 +335,15 @@ export default function AlertInbox() {
               ]}
             />
           )}
-          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
+          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); if (!activeEngine) void queryClient.invalidateQueries({ queryKey: ['alert-engine', 'status'] }); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
             {tr('alertInbox.refresh', 'Refresh')}
           </ActionButton>
           </div>
         }
       />
+
+      {/* the Rules tab draws the whole line itself */}
+      {activeEngine?.id !== 'rules' && engine.some((x) => x.id === 'rules') && <EngineStatusLine brief />}
 
       {inboxOff && !activeEngine && (
         <Callout tone="warning" className="shrink-0" data-testid="alert-inbox-disabled">
