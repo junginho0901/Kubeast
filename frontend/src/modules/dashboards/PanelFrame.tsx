@@ -564,6 +564,8 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
   // the reason a read was not made, or a trace is not there, is what the middle says; not "No data"
   if (traceStore && (state === 'failed' || state === 'no_data')) return block('quiet', t('dashboards.panel.traceNotFound', { store: traceStore }), 'panel-trace-not-found')
   if (skipped.length > 0 && state === 'no_data') return block('quiet', skipped.join(' '), 'panel-skipped')
+  // a search that matched spans outside the person's scope did not find nothing
+  if (read.result?.hiddenSpans && state === 'no_data') return block('quiet', t('dashboards.traces.hiddenSpans', { count: read.result.hiddenSpans }), 'panel-traces-hidden')
   switch (state) {
     case 'limited':
       // the server's words say the limit; Retry-After, when sent, says when the next read is taken

@@ -1360,6 +1360,8 @@
       "loadMore": "Load more (up to {{count}})",
       "readingMore": "Reading more traces…",
       "moreFailed": "Could not read more traces: {{reason}}",
+      "hiddenSpans": "{{count}} matched spans are left out: outside the searched scope, or not shown to be in it.",
+      "hiddenSpans_one": "1 matched span is left out: outside the searched scope, or not shown to be in it.",
       "searchCaption": "{{title}}: {{count}} traces, each by its first matched span",
       "searchCaption_one": "{{title}}: 1 trace, by its first matched span",
       "open": "Open trace {{id}}",

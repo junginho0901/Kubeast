@@ -1322,6 +1322,7 @@
       "loadMore": "더 읽기(최대 {{count}}개)",
       "readingMore": "트레이스를 더 읽는 중…",
       "moreFailed": "트레이스를 더 읽지 못했습니다: {{reason}}",
+      "hiddenSpans": "일치한 스팬 {{count}}개를 뺐습니다. 검색한 범위 밖이거나 범위 안인지 확인되지 않았습니다.",
       "searchCaption": "{{title}}: 트레이스 {{count}}개, 각각 처음 맞은 스팬으로",
       "open": "트레이스 {{id}} 열기",
       "summary": "트레이스 {{id}}: 서비스 {{services}}개의 스팬 {{count}}개, {{duration}} 동안.",

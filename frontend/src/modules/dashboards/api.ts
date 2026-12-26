@@ -547,6 +547,8 @@ export interface TraceSearchAnswer {
   effectiveQuery?: string
   // the traces the store was asked for: the request's limit, or the install's cap where that is lower
   limit?: number
+  // the matched spans left out: outside the searched scope, or not shown to be in it
+  hidden?: number
   // the namespaces a grant limited to namespaces was searched in (those whose pod logs may be read)
   namespaces?: string[]
 }

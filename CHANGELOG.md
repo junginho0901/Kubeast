@@ -329,6 +329,7 @@ First take the `ai.tool.dashboards_*`, `resource.dashboard.*` and `resource.pod.
 ### Fixed
 
 - A dashboard on a range that ended before now reads its variables' label values and names over that range, not over the same length back from now. API: `GET /api/v1/obs/prometheus/labels` also takes `start` and `end` (Unix seconds).
+- A dashboard's trace search that left matched spans out as outside the reader's scope says how many, on an empty panel too, and tells the floating chat; it read as "No data" or as the whole answer.
 - Docker Compose: an upgrade with `install-docker.sh` restarts the gateway too. It kept the addresses of the containers the upgrade replaced, so the console could answer 502 until `docker compose restart gateway`.
 - The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
 - A cluster role given on a cluster that is not registered answers 404 `Unknown cluster`, as a request for one does, not 500.

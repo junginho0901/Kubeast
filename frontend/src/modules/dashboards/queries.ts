@@ -586,6 +586,8 @@ export interface RequestResult {
   traces?: FoundTrace[]
   // the search those traces came from
   search?: TraceSearchRead
+  // the matched spans the search left out as outside the person's scope (only when any were)
+  hiddenSpans?: number
   // a traces panel's trace
   trace?: TraceAnswer
   // what the metrics store said about the read (Prometheus' warnings), shown on the panel header
@@ -680,7 +682,7 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   }
   if (r.kind === 'traceSearch') {
     const { value: answer, ms } = await dashboardQueries.runMeasured(() => traceApi.search(r.cluster, r.expr, { start: r.start, end: r.end, limit: r.limit, spss: r.spss }, signal, r.dashboard, r.namespace, r.origin, r.source))
-    return costOf(ms, { frames: [], moreSeries: 0, traces: answer.traces ?? [], search: { cluster: r.cluster, expr: r.expr, start: r.start, end: r.end, limit: r.limit, spss: r.spss, dashboard: r.dashboard, namespace: r.namespace, origin: r.origin, source: r.source } })
+    return costOf(ms, { frames: [], moreSeries: 0, traces: answer.traces ?? [], ...(answer.hidden ? { hiddenSpans: answer.hidden } : {}), search: { cluster: r.cluster, expr: r.expr, start: r.start, end: r.end, limit: r.limit, spss: r.spss, dashboard: r.dashboard, namespace: r.namespace, origin: r.origin, source: r.source } })
   }
   if (r.kind === 'trace') {
     const { value: trace, ms } = await dashboardQueries.runMeasured(() => queryApi.trace(r.cluster, r.traceId, signal, r.dashboard, r.namespace, r.origin, r.source))
