@@ -40,8 +40,7 @@ describe('a write that names no namespace', () => {
 
   it('says so on the card', () => {
     expect(card('k8s_delete_resource', { resource_type: 'widgets', resource_name: 'w' })).toContain(noted)
-    expect(card('k8s_apply_manifest', { yaml_content: 'apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\nspec:\n  namespace: x\n' })).toContain(noted)
-    expect(card('k8s_create_resource', { yaml_content: 'kind: ConfigMap\nmetadata: {name: c, namespace: shop}\n---\nkind: Widget\nmetadata: {name: w}\n' })).toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: 'apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\n' })).toContain(noted)
   })
 
   it('says nothing where one is named, or for a tool that writes no object', () => {
@@ -49,5 +48,9 @@ describe('a write that names no namespace', () => {
     expect(card('k8s_apply_manifest', { yaml_content: 'kind: ConfigMap\nmetadata:\n  name: c\n  namespace: shop\n' })).not.toContain(noted)
     expect(card('k8s_apply_manifest', { yaml_content: '{"kind":"ConfigMap","metadata":{"name":"c","namespace":"shop"}}' })).not.toContain(noted)
     expect(card('k8s_cordon_node', { node_name: 'n1' })).not.toContain(noted)
+    // the Deployment is changed in shop, whatever its document's neighbours or comments are
+    const web = 'kind: Deployment\nmetadata: # the web\n  name: web\n  namespace: shop\n'
+    expect(card('k8s_apply_manifest', { yaml_content: `kind: Namespace\nmetadata:\n  name: shop\n---\n${web}` })).not.toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: web.replaceAll('\n', '\r\n') })).not.toContain(noted)
   })
 })

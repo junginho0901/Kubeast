@@ -43,22 +43,26 @@ func kindsNamed(ctx context.Context, headers http.Header, resourceType string) (
 	return kinds, true, nil
 }
 
-// writeNamesOneKind refuses a write whose word could reach more than the kind meant: two groups hold it, or, with no
-// namespace to hold it to, it is not one kind the cluster lists.
-func writeNamesOneKind(ctx context.Context, headers http.Header, resourceType, namespace string) error {
+// writeNamesOneKind is the word a write runs with, <plural>.<group> of the one kind it names: kubectl looks a bare word
+// up among the categories first, and a category of the same word would take other kinds. It refuses a word that could
+// reach more than the kind meant: two groups hold it, or, with no namespace to hold it to, it is not one kind the
+// cluster lists.
+func writeNamesOneKind(ctx context.Context, headers http.Header, resourceType, namespace string) (string, error) {
 	kinds, custom, err := kindsNamed(ctx, headers, resourceType)
 	switch {
-	case !custom || len(kinds) == 1:
-		return nil
+	case !custom:
+		return resourceType, nil
+	case len(kinds) == 1:
+		return kinds[0], nil
 	case len(kinds) > 1:
-		return wrapBadRequest("nothing was changed: " + resourceType + " is a kind of several API groups. Call again with the one meant: " + strings.Join(kinds, ", "))
+		return "", wrapBadRequest("nothing was changed: " + resourceType + " is a kind of several API groups. Call again with the one meant: " + strings.Join(kinds, ", "))
 	case namespace != "":
-		return nil
+		return resourceType, nil
 	case err != nil:
-		return wrapBadRequest("no namespace was given, so nothing was changed: the cluster's list of kinds could not be read, so whether " +
+		return "", wrapBadRequest("no namespace was given, so nothing was changed: the cluster's list of kinds could not be read, so whether " +
 			resourceType + " is one kind is not known. Call again as <plural>.<group>, or give the namespace the user named")
 	}
-	return wrapBadRequest("no namespace was given, so nothing was changed: the cluster lists no kind " + resourceType +
+	return "", wrapBadRequest("no namespace was given, so nothing was changed: the cluster lists no kind " + resourceType +
 		", so it may be a category of several kinds. Name one kind, or give the namespace the user named")
 }
 
@@ -75,14 +79,23 @@ func severalGroupsNote(resourceType string, kinds []string) string {
 	return resourceType + " is a kind of several API groups (" + strings.Join(kinds, ", ") + "): this answer holds one of them. Name <plural>.<group> to read another"
 }
 
-// noted adds a note to an answer: a field of a JSON object, else a last line.
+// noted puts a note in front of an answer, where the model's cut of a long one keeps it: the first key of a JSON object,
+// else the first line (after what an author declared about a service, which ai-service reads at the start).
 func noted(out, key, note string) string {
-	var object map[string]interface{}
-	if strings.HasPrefix(strings.TrimSpace(out), "{") && json.Unmarshal([]byte(out), &object) == nil {
-		object[key] = note
-		if marshaled, err := marshalJSON(object); err == nil {
-			return marshaled
+	if text := strings.TrimSpace(out); strings.HasPrefix(text, "{") && json.Valid([]byte(text)) {
+		field, _ := json.Marshal(map[string]string{key: note})
+		rest := strings.TrimSpace(text[1:])
+		if rest != "}" {
+			rest = "," + rest
 		}
+		return strings.TrimSuffix(string(field), "}") + rest
 	}
-	return strings.TrimRight(out, "\n") + "\n# " + note
+	if strings.HasPrefix(out, noResourcesFound) { // short, and known by how it starts
+		return strings.TrimRight(out, "\n") + "\n# " + note
+	}
+	declared := ""
+	if at := strings.IndexByte(out, '\n') + 1; at > 0 && strings.HasPrefix(out, "<<<SERVICE_CONTEXT ") {
+		declared, out = out[:at], out[at:]
+	}
+	return declared + "# " + note + "\n" + out
 }

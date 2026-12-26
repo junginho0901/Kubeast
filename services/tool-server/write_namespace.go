@@ -127,8 +127,10 @@ func noNamespaceFailure(err error, what string, one bool) error {
 	return fmt.Errorf("%w. %s", err, strings.Join(more, ". "))
 }
 
-// inNamespace runs a write by name or of every object of a type. write gets the namespace to give kubectl.
-func inNamespace(ctx context.Context, headers http.Header, resourceType, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
+// inNamespace runs a write by name or of every object of a type. write gets the namespace to give kubectl, and reads the
+// type from word, which names the one kind by then (writeNamesOneKind).
+func inNamespace(ctx context.Context, headers http.Header, word *string, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
+	resourceType := *word
 	scope := typeScope(resourceType)
 	what := strings.TrimSpace(resourceType + " " + resourceName)
 	if resourceName == "" {
@@ -142,9 +144,11 @@ func inNamespace(ctx context.Context, headers http.Header, resourceType, resourc
 			" could change some of these types and leave the others without saying so. Call one type at a time, or give the namespace the user named")
 	}
 	if scope == scopeUnknown {
-		if err := writeNamesOneKind(ctx, headers, resourceType, namespace); err != nil {
+		one, err := writeNamesOneKind(ctx, headers, resourceType, namespace)
+		if err != nil {
 			return "", err
 		}
+		*word = one
 	}
 	if namespace == "" && scope == scopeUnknown {
 		out, err := write(noNamespace)

@@ -276,7 +276,11 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 	}
 	switch len(found) {
 	case 0:
-		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": inboxNotFoundHint})
+		hint := inboxNotFoundHint
+		if cut {
+			hint = "Only the first part of the inbox was read, so the alert may still be in it: do not say it is not. Ask the user for its alert_id or namespace, or look with alerts_inbox."
+		}
+		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": hint})
 		return "", out, err
 	case 1:
 		if !cut {
