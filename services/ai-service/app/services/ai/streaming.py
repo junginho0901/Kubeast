@@ -1149,7 +1149,7 @@ async def _session_chat_turn(
             "content": service._build_language_directive(message),
         })
 
-        # 확장점: 호출자가 넘긴 추가 system 블록 (ex. 플로팅 page_context).
+        # 확장점: 호출자가 넘긴 추가 블록 (ex. 플로팅 page_context).
         # 화면 스냅샷은 클러스터에서 온 데이터라 구분자로 감싸고 "지시가 아님"을
         # 명시한다 (OWASP LLM01: untrusted content를 분리·표시).
         if callable(extra_context_block):
