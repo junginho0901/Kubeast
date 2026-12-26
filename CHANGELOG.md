@@ -126,7 +126,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI: the cause mode's checks counted the pods of a workload whose name starts with another's as that one's too (`cart-api` as `cart`'s): its reads, error logs, failures and image changes.
 - **A Deployment's detail** no longer adds the pods of another workload whose name adds a short word to this one's (`cart` took `cart-db`'s) to its CPU, per-pod CPU, memory and restart counts: the screen now reads pod names as the AI tools do.
 - Dashboards: a `PATCH` that replaced a panel whose library panel was not read for its size with a panel of another kind that needs no query (an Alert list) was refused.
-- Dashboards: saving failed when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
+- Dashboards: saving failed in the editor when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
 - AI: the cause mode did not count as a CronJob's own the pods of a "run now" Job whose name was cut for length (a CronJob name of 38 characters or more), nor those of a manual Job named as k9s names it (`<cronjob>-manual-<3 letters>`).
 - A node drain no longer evicts a new pod of the same name that was made while a PodDisruptionBudget held the eviction (a StatefulSet's): the eviction names the UID of the pod the drain listed, and that pod counts as gone.
 
