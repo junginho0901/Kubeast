@@ -126,6 +126,9 @@ func inNamespace(resourceType, resourceName, namespace string, write func(namesp
 	switch {
 	case namespace == "" && scope == scopeNamespaced:
 		return "", namespaceNeeded(what)
+	case namespace == "" && scope == scopeUnknown && strings.Contains(resourceType, ","):
+		return "", wrapBadRequest("no namespace was given, so nothing was changed: one run over " + resourceType +
+			" could change some of these types and leave the others without saying so. Call one type at a time, or give the namespace the user named")
 	case namespace == "" && scope == scopeUnknown:
 		out, err := write(noNamespace)
 		if err != nil {
@@ -153,10 +156,10 @@ func withNamespaceLine(out, line string) string {
 	return strings.TrimRight(out, "\n") + "\n(" + line + ")"
 }
 
-// notClusterWide is the custom objects whose kind the cluster's discovery (kubectl api-resources, kept
-// apiResourcesTTL) does not call cluster-wide. A discovery that cannot be read calls none so.
+// notClusterWide is the custom objects whose kind the cluster's discovery (kubectl api-resources, read anew: a kind
+// may have been made again with another scope) does not call cluster-wide. A discovery that cannot be read calls none so.
 func notClusterWide(ctx context.Context, headers http.Header, objects []gitops.Object) []string {
-	resources, _ := apiResources(ctx, headers)
+	resources, _ := readAPIResources(ctx, headers)
 	var out []string
 	for _, o := range objects {
 		if !slices.ContainsFunc(resources, func(r map[string]interface{}) bool {

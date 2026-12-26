@@ -22,7 +22,7 @@ const writeNamespaceCasesFile = "../ai-service/tests/fixtures/write_namespace_ca
 
 type writeNamespaceCase struct {
 	Name    string                 `json:"name"`
-	Outcome string                 `json:"outcome"` // refused, run, probe (a kind of unknown scope), or discovered (the cluster says)
+	Outcome string                 `json:"outcome"` // refused, server-refused (the chat still shows its card), run, probe (a kind of unknown scope), discovered (the cluster says)
 	Tool    string                 `json:"tool"`
 	Args    map[string]interface{} `json:"args"`
 }
@@ -55,7 +55,7 @@ func TestAWriteWithoutANamespace(t *testing.T) {
 			calls := maskedWriteRig(t)
 			rec := callMaskedWrite(t, c.Tool, c.Args)
 			switch c.Outcome {
-			case "refused":
+			case "refused", "server-refused":
 				if len(*calls) != 0 || rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "no namespace was given") {
 					t.Fatalf("status %d, kubectl %+v: %s", rec.Code, *calls, rec.Body)
 				}
@@ -197,7 +197,7 @@ func TestAFailedRunOfACustomKindDoesNotSayNothingChanged(t *testing.T) {
 	manifest := "apiVersion: example.com/v1\nkind: Gadget\nmetadata: {name: new}\n---\napiVersion: example.com/v1\nkind: Widget\nmetadata: {name: w}\n"
 	for tool, args := range map[string]map[string]interface{}{
 		"k8s_create_resource": {"yaml_content": manifest},
-		"k8s_delete_resource": {"resource_type": "gadgets,widgets", "resource_name": "new"},
+		"k8s_delete_resource": {"resource_type": "gadgets", "all": true},
 	} {
 		_, err := buildToolRegistry()[tool].Handler(context.Background(), args, http.Header{})
 		if err == nil || !strings.Contains(err.Error(), "gadget.example.com/new created") ||
