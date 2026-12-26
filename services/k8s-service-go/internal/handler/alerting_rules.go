@@ -1069,11 +1069,8 @@ func (h *Handler) PreviewAlertRule(w http.ResponseWriter, r *http.Request) {
 		h.previewEventRule(w, r, rule)
 		return
 	}
-	warnings := h.ruleWarnings(r.Context(), rule.ClusterID, rule.Name, check, same)
-	if check.Series == 0 {
-		warnings = append(warnings, "no_series")
-	}
-	response.JSON(w, http.StatusOK, map[string]any{"series": check.Series, "store_name": check.StoreName, "warnings": warnings})
+	response.JSON(w, http.StatusOK, map[string]any{"series": check.Series, "store_name": check.StoreName,
+		"warnings": h.ruleWarnings(r.Context(), rule.ClusterID, rule.Name, check, same)})
 }
 
 // An event of a series writer is updated every half hour or so, so a rule that counts them needs a window this long and

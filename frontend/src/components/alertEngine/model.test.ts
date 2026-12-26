@@ -65,7 +65,8 @@ describe('the engine rule form', () => {
     expect(fieldsOf({ ...emptyForm(), annotations: text }).annotations).toEqual(annotations)
   })
 
-  it('has words for a preview that reads no series', () => {
+  it('has words for a selector that matches nothing, and for a store that did not say', () => {
+    expect(warningOf('no_match:up{job="a:b"}')).toEqual({ key: 'alertEngine.warning.noMatch', values: { selector: 'up{job="a:b"}' } })
     expect(warningOf('no_series')).toEqual({ key: 'alertEngine.warning.noSeries', values: {} })
   })
 

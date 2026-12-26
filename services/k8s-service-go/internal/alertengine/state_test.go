@@ -257,10 +257,10 @@ func TestStep_3_2_Health(t *testing.T) {
 		return prev, ch
 	}
 
-	t.Run("3-2.01 no results, ok -> as absent, health nodata", func(t *testing.T) {
+	t.Run("3-2.01 no results, ok -> as absent, health ok", func(t *testing.T) {
 		r := rule()
 		s, c := Step(r, state(inst(r, "a", PhaseFiring)), ok(), at(min))
-		if s.Health.Health != HealthNoData {
+		if s.Health.Health != HealthOK {
 			t.Fatal(s.Health)
 		}
 		wantNotes(t, c, "HighCPU:firing>normal:resolved")
@@ -668,15 +668,11 @@ func TestFingerprint(t *testing.T) {
 	}
 }
 
-// A rule that reads nothing says so, whatever it does about it: a wrong metric name must not read as a healthy rule.
-func TestAMetricRuleWithNoSeriesIsNotSaidToBeOK(t *testing.T) {
+// A rule's condition is in its expression: a rule whose condition is not met reads no series, and that is an evaluation
+// that went well.
+func TestAMetricRuleWhoseConditionIsNotMetIsOK(t *testing.T) {
 	s, c := Step(rule(), State{}, ok(), t0)
-	if s.Health.Health != HealthNoData || len(s.Instances) != 0 || len(c) != 0 {
+	if s.Health.Health != HealthOK || len(s.Instances) != 0 || len(c) != 0 {
 		t.Fatalf("no series: %+v %s %s", s.Health, show(s.Instances), notes(c))
-	}
-	events := rule(func(r *alertrules.Rule) { r.Kind = alertrules.KindEvent })
-	// counting no events is the answer of an event rule
-	if s, _ := Step(events, State{}, ok(), t0); s.Health.Health != HealthOK {
-		t.Fatalf("an event rule with no events: %+v", s.Health)
 	}
 }

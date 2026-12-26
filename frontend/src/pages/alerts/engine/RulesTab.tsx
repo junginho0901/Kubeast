@@ -25,7 +25,7 @@ import EngineStatusLine from './EngineStatusLine'
 const PAGE = 50
 const COLUMNS = 7
 
-const healthTone: Record<string, Tone> = { ok: 'positive', nodata: 'neutral', error: 'critical', unknown: 'neutral' }
+const healthTone: Record<string, Tone> = { ok: 'positive', nodata: 'warning', error: 'critical', unknown: 'neutral' }
 
 // The engine's rules of the selected cluster (alerting.mode c): what each gave last, and the switch and delete for
 // whoever writes that cluster's rules.

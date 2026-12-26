@@ -333,7 +333,7 @@ export default function AlertInbox() {
               ]}
             />
           )}
-          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
+          <ActionButton hcPrimary loading={pressed} prefixIcon={<RefreshCw className="w-4 h-4" />} onClick={() => { setPressed(true); if (!activeEngine) void queryClient.invalidateQueries({ queryKey: ['alert-engine', 'status'] }); void Promise.resolve(activeEngine ? queryClient.invalidateQueries({ queryKey: ['alert-engine'] }) : routingShown ? queryClient.invalidateQueries({ queryKey: ['alert-inbox', 'routing'] }) : inboxOff ? queryClient.invalidateQueries({ queryKey: ['alert-inbox'] }) : refetch()).finally(() => setPressed(false)) }}>
             {tr('alertInbox.refresh', 'Refresh')}
           </ActionButton>
           </div>

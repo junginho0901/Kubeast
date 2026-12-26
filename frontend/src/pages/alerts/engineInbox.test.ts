@@ -188,6 +188,14 @@ describe('the engine on the first screen', () => {
     expect((await open(ALERT, '/alerts')).find('engine-stale')).not.toBeNull()
   })
 
+  it('asks again on Refresh: a screen left open says that the engine stopped since', async () => {
+    const m = await open(ALERT, '/alerts')
+    state.stale = true
+    await m.click(m.findAll((n) => n.nodeName === 'BUTTON' && n.textContent.includes('alertInbox.refresh'))[0])
+    await m.settle()
+    expect(m.find('engine-stale')).not.toBeNull()
+  })
+
   it('says that its status could not be read, which is not that it runs', async () => {
     state.statusFails = true
     expect((await open(ALERT, '/alerts')).find('engine-status-failed')).not.toBeNull()

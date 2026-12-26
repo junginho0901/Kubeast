@@ -369,12 +369,6 @@ func (m *run) succeeded(series map[string]Series, res EvalResult) Health {
 			made = &Series{Labels: engineLabels(m.rule, m.rule.Name, res.ClusterName, map[string]string{alertrules.LabelState: "nodata"})}
 			forNoData = 0
 			health = HealthNoData
-		default:
-			// Nothing came back, and a metric name that does not exist reads the same: not said to be OK. An event rule
-			// that counts no events has its answer.
-			if m.rule.Kind == alertrules.KindMetric {
-				health = HealthNoData
-			}
 		}
 	}
 
