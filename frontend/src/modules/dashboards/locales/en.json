@@ -4172,6 +4172,38 @@
         "pickLabel": "Pick another label",
         "aiFix": "Fix with AI"
       }
+    },
+    "aiParts": {
+      "what": "Reads",
+      "conditions": "Where",
+      "grouping": "Grouped by",
+      "calc": "Calculation",
+      "window": "Window",
+      "other": "Other",
+      "unread": "This query could not be broken into its parts.",
+      "fn": {
+        "sum": "sum",
+        "avg": "average",
+        "min": "smallest",
+        "max": "largest",
+        "count": "count",
+        "rate": "per-second rate",
+        "increase": "increase",
+        "topk": "top",
+        "bottomk": "bottom",
+        "histogram_quantile": "quantile",
+        "count_over_time": "count over the window",
+        "quantile_over_time": "quantile over the window"
+      },
+      "diff": {
+        "title": "What changed",
+        "same": "The query is the same as before.",
+        "new": "This is a new query.",
+        "addStart": " added: ",
+        "addEnd": " end of added ",
+        "delStart": " removed: ",
+        "delEnd": " end of removed "
+      }
     }
   }
 }

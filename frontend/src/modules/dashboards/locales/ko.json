@@ -4089,6 +4089,38 @@
         "pickLabel": "다른 라벨 고르기",
         "aiFix": "AI로 고치기"
       }
+    },
+    "aiParts": {
+      "what": "무엇을",
+      "conditions": "조건",
+      "grouping": "묶음",
+      "calc": "계산",
+      "window": "창",
+      "other": "그 밖",
+      "unread": "이 질의는 나눠서 읽지 못했습니다.",
+      "fn": {
+        "sum": "더하기",
+        "avg": "평균",
+        "min": "가장 작은 값",
+        "max": "가장 큰 값",
+        "count": "개수",
+        "rate": "초당 비율",
+        "increase": "늘어난 양",
+        "topk": "상위",
+        "bottomk": "하위",
+        "histogram_quantile": "분위수",
+        "count_over_time": "창 안의 개수",
+        "quantile_over_time": "창 안의 분위수"
+      },
+      "diff": {
+        "title": "바뀐 자리",
+        "same": "앞 질의와 같습니다.",
+        "new": "새 질의입니다.",
+        "addStart": " 더함: ",
+        "addEnd": " 더한 끝 ",
+        "delStart": " 뺌: ",
+        "delEnd": " 뺀 끝 "
+      }
     }
   }
 }
