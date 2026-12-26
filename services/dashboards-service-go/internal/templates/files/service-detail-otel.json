@@ -1,0 +1,192 @@
+{
+  "id": "service-detail-otel",
+  "title": "Service detail (OTel span metrics)",
+  "description": "One service's requests, errors, latency and routes, from the OpenTelemetry spanmetrics connector.",
+  "tags": [
+    "template",
+    "services"
+  ],
+  "variant": "service-detail",
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "service-detail-otel",
+      "title": "Service detail (OTel span metrics)",
+      "description": "One service's requests, errors, latency and routes, from the OpenTelemetry spanmetrics connector.",
+      "tags": [
+        "template:service-detail-otel"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "service",
+          "label": "Service",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\"}",
+            "label": "service_name"
+          },
+          "refresh": "timeRange",
+          "ext": {
+            "required": true
+          }
+        }
+      ],
+      "panels": {
+        "rate": {
+          "title": "Requests per second",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__rate_interval]))",
+              "minStep": "1m",
+              "legend": "requests"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "reqps",
+            "min": 0
+          }
+        },
+        "errors": {
+          "title": "Error rate",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "(sum(rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\",status_code=\"STATUS_CODE_ERROR\"}[$__rate_interval])) or sum (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\",status_code!=\"\"}[$__rate_interval])) * 0) / sum (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__rate_interval]))",
+              "minStep": "1m",
+              "legend": "errors"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "latency": {
+          "title": "Latency",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "histogram_quantile(0.5, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__rate_interval])))",
+              "minStep": "1m",
+              "legend": "p50"
+            },
+            {
+              "refId": "B",
+              "store": "prometheus",
+              "expr": "histogram_quantile(0.95, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__rate_interval])))",
+              "minStep": "1m",
+              "legend": "p95"
+            },
+            {
+              "refId": "C",
+              "store": "prometheus",
+              "expr": "histogram_quantile(0.99, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__rate_interval])))",
+              "minStep": "1m",
+              "legend": "p99"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "ms"
+          }
+        },
+        "route-rate": {
+          "title": "Requests per second by route",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "topk(10, sum by (span_name) (rate(traces_span_metrics_calls_total{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__rate_interval])))",
+              "minStep": "1m",
+              "legend": "{{span_name}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "reqps",
+            "min": 0
+          }
+        },
+        "route-p95": {
+          "title": "Slowest routes, p95",
+          "kind": "table",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "topk(20, histogram_quantile(0.95, sum by (le, span_name) (rate(traces_span_metrics_duration_milliseconds_bucket{span_kind=\"SPAN_KIND_SERVER\",service_name=\"$service\"}[$__range]))))",
+              "legend": "{{span_name}}",
+              "instant": true
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "ms"
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "rate",
+            "x": 0,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "errors",
+            "x": 8,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "latency",
+            "x": 16,
+            "y": 0,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "route-rate",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "route-p95",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}

@@ -144,6 +144,23 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 			}
 		}
 	}
+	for _, id := range []string{"service-detail", "service-detail-otel"} {
+		tpl, ok := byID[id]
+		if !ok || tpl.Variant != "service-detail" {
+			t.Fatalf("%s: missing or not in the service-detail group", id)
+		}
+		for pid, p := range tpl.Dashboard.Spec.Panels {
+			for _, q := range p.Queries {
+				if strings.Count(q.Expr, `span_kind="SPAN_KIND_SERVER"`) != strings.Count(q.Expr, "traces_") || !strings.Contains(q.Expr, `="$service"`) {
+					t.Errorf("%s: %s reads other spans than the service's own server spans: %s", id, pid, q.Expr)
+				}
+				// series whose status arrives under another label, or under none, say nothing of failures: not 0
+				if strings.Contains(q.Expr, "* 0") && !strings.Contains(q.Expr, `status_code!=""}[$__rate_interval])) * 0`) {
+					t.Errorf("%s: %s draws 0 for a status that is not known: %s", id, pid, q.Expr)
+				}
+			}
+		}
+	}
 	for _, n := range byID["service-overview-otel"].Requires {
 		if strings.HasPrefix(n, "traces_spanmetrics_") {
 			t.Errorf("the OpenTelemetry variant reads Tempo's name %s", n)
@@ -153,6 +170,58 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 		if strings.HasPrefix(n, "traces_span_metrics_") {
 			t.Errorf("the Tempo variant reads the OpenTelemetry name %s", n)
 		}
+	}
+}
+
+// The deployment template picks its pods by ownership: a name pattern would take in an app whose name starts the same.
+// What it reads is of one namespace, no series of two collectors is added twice, and it sets no threshold.
+func TestTheDeploymentTemplateReadsItsOwnPodsOnce(t *testing.T) {
+	var app Template
+	for _, tpl := range All() {
+		if tpl.ID == "k8s-app" {
+			app = tpl
+		}
+	}
+	selector := regexp.MustCompile(`(?:container|kube)_[a-z_]+\{[^}]*\}`)
+	// scraped without honor_labels, every row of kube-state-metrics carries the namespace and pod of kube-state-metrics itself
+	own := regexp.MustCompile(`(kube_pod_owner|kube_deployment_[a-z_]+)\{[^}]*\}`)
+	for _, v := range app.Dashboard.Spec.Variables {
+		if v.Query != nil && !strings.Contains(v.Query.Expr, `exported_namespace=""`) {
+			t.Errorf("$%s lists the namespace of kube-state-metrics: %s", v.Name, v.Query.Expr)
+		}
+	}
+	for id, p := range app.Dashboard.Spec.Panels {
+		if p.FieldDefaults.Thresholds != nil {
+			t.Errorf("%s: a threshold nothing grounds", id)
+		}
+		for _, q := range p.Queries {
+			for _, sel := range own.FindAllString(q.Expr, -1) {
+				if !strings.Contains(sel, `exported_pod=""`) && !strings.Contains(sel, `exported_namespace=""`) {
+					t.Errorf("%s: takes the pod of kube-state-metrics for the deployment's: %s", id, sel)
+				}
+			}
+			// used and limit are of the same containers: one that exited keeps its rate for the window
+			if id == "cpu-limit" && strings.Count(q.Expr, "rate(container_cpu_usage_seconds_total{") != strings.Count(q.Expr, "container_cpu_usage_seconds_total{") {
+				t.Errorf("%s: counts a container's use and not its limit: %s", id, q.Expr)
+			}
+			if strings.Contains(q.Expr, `pod=~`) {
+				t.Errorf("%s: picks pods by their names: %s", id, q.Expr)
+			}
+			for _, sel := range selector.FindAllString(q.Expr, -1) {
+				if !strings.Contains(sel, `namespace="$namespace"`) && sel != `kube_pod_info{host_network="true"}` {
+					t.Errorf("%s: %s reads beyond the namespace", id, sel)
+				}
+			}
+			if id == "replicas" {
+				continue
+			}
+			if !strings.Contains(q.Expr, `owner_name="$deployment"`) || !strings.Contains(q.Expr, "max by (namespace, pod, ") {
+				t.Errorf("%s: not the deployment's pods, or a series can be added twice: %s", id, q.Expr)
+			}
+		}
+	}
+	if app.Panels != 9 {
+		t.Fatalf("k8s-app: %d panels", app.Panels)
 	}
 }
 

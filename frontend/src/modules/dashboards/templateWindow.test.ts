@@ -12,7 +12,7 @@ const rates = panels.filter((p) => p.queries?.some((q) => q.expr?.includes('$__r
 
 describe('the rate window of the templates', () => {
   it.each([1, 3, 24])('is four minutes or more over %i hours, at every width', (hours) => {
-    expect(rates).toHaveLength(18)
+    expect(rates).toHaveLength(32)
     for (const widthPx of [400, 900, 1600]) {
       const ctx = { fromMs: 0, toMs: hours * 3_600_000, widthPx, cluster: 'c', scope: { variables: [], fromMs: 0, toMs: hours * 3_600_000 } } as unknown as PanelContext
       for (const p of rates) {

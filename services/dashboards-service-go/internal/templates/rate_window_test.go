@@ -41,7 +41,7 @@ func TestEveryTemplateRateWindowHoldsAMinuteScrape(t *testing.T) {
 			}
 		}
 	}
-	if rates != 18 {
-		t.Errorf("%d template queries read $__rate_interval, the test was written for 18", rates)
+	if rates != 36 {
+		t.Errorf("%d template queries read $__rate_interval, the test was written for 36", rates)
 	}
 }
