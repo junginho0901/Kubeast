@@ -6,6 +6,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { failureText } from '@/utils/failureText'
 import { useObsSources } from '@/hooks/useObsSources'
+import { OBS_READ_PERMISSION } from '@/utils/obsSources'
 import '../strings'
 import Drilldown from '../drilldown/Drilldown'
 import ProfilesView from '../profiles/ProfilesView'
@@ -24,7 +25,9 @@ export default function SignalScreen({ screen }: { screen: Screen }) {
   // a source answer that has not come in draws nothing; one that failed says so, as the floating chat is told
   if (state === 'unknown') return sources.readError !== undefined ? <SourcesFailed screen={screen} error={sources.readError} /> : null
   if (!signalOn(sources, screen)) {
-    return <NoSource screen={screen} />
+    // the cluster has the store and the person may not read it: not the same as having none
+    const denied = screen !== 'metrics' && sources[screen].state === 'on' && !sources[screen].readable
+    return denied ? <NoPermission screen={screen} /> : <NoSource screen={screen} />
   }
   if (screen === 'profiles') return <ProfilesView />
   return (
@@ -45,6 +48,17 @@ function NoSource({ screen }: { screen: Screen }) {
   return (
     <div className="mx-auto max-w-[1800px]">
       <ResultSection size="small" title={t(`dashboards.signal.${screen}Off`)} data-testid="signal-off" />
+    </div>
+  )
+}
+
+// The same place for a person who may not read the signal (its store is there); the floating chat is told the same.
+function NoPermission({ screen }: { screen: Exclude<Screen, 'metrics'> }) {
+  const { t } = useTranslation()
+  useAIContext({ source: 'base', summary: `${screen} · no permission to read on this cluster`, data: { screen, state: 'no_permission', permission: OBS_READ_PERMISSION } }, [screen])
+  return (
+    <div className="mx-auto max-w-[1800px]">
+      <ResultSection size="small" title={t(`dashboards.signal.${screen}Denied`, { permission: OBS_READ_PERMISSION })} data-testid="signal-denied" />
     </div>
   )
 }

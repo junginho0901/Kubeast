@@ -1,6 +1,6 @@
 import { useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Pencil, Plus, Trash2 } from '@/components/ui/icons'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge } from '@/components/ui/Badge'
@@ -34,8 +34,8 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const queryClient = useQueryClient()
   const canEdit = canEditStores(usePermission().has)
   const obs = useObsSources(cluster.id, { metrics: false })
-  // the features answer useObsSources reads (same key, never fetched here), for the install-wide switch of a signal
-  const features = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', cluster.id], queryFn: skipToken, enabled: false })
+  // the features answer useObsSources reads (same key, not fetched by this line), for the install-wide switch of a signal
+  const features = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', cluster.id], queryFn: () => api.getClusterFeatures(cluster.id), enabled: false })
   const key = ['cluster-stores', cluster.id]
   const list = useQuery({ queryKey: key, queryFn: () => clusterStoresApi.list(cluster.id), staleTime: 0 })
   const items = list.data?.items ?? []
@@ -45,7 +45,11 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const questionId = useId()
   const [error, setError] = useState<string | null>(null)
   const [checks, setChecks] = useState<Record<string, LogSearchStatus | 'busy' | 'failed'>>({})
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: key })
+    // the features (which signals are on, store names, log label names) are read again: this window and the menu use them
+    void queryClient.invalidateQueries({ queryKey: ['cluster-features', cluster.id] })
+  }
 
   const remove = useMutation({
     mutationFn: (s: ClusterStore) => clusterStoresApi.remove(cluster.id, s.signal, s.name),

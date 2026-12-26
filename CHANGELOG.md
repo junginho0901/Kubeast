@@ -52,6 +52,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
 - An import of a Grafana dashboard counts News panels as not drawn.
+- The sign-in page says when it could not check whether single sign-on is available, with a Retry, instead of showing no button.
+- A Logs, Traces or Profiles screen opened by a person without the right to read it says the permission is missing, not that the cluster has no store.
+- Setup: pressing Continue again after the connection check timed out checks the registered cluster again; a changed input the server cannot take says it was not saved.
+- A failed "Load more" of the chat history and a failed member read on Roles say so with a Retry; the line that the features could not be read is told to the floating chat too.
+- Advanced Search's summary for the chat names failed and cut kinds before the expression, so a long expression no longer pushes them out.
+- A change in a cluster's Stores window is followed at once by the window's own lines and the sidebar menu; before, they could show the old stores for up to five minutes.
+- AI Usage says when the marks on answers could not be read.
+- The AI's dashboard card marks a query variable of another store or function as not checked.
 
 ## [0.9.1] - 2026-12-27
 

@@ -2073,7 +2073,9 @@
       "sourcesFailed": "The cluster's data sources could not be read: {{reason}}",
       "metricsOff": "This cluster has no metrics to read here.",
       "logsOff": "This cluster has no logs to read here.",
+      "logsDenied": "You do not have permission to read logs on this cluster (it needs {{permission}}).",
       "tracesOff": "This cluster has no traces to read here.",
+      "tracesDenied": "You do not have permission to read traces on this cluster (it needs {{permission}}).",
       "tabs": "Grouped trace views",
       "tabExceptions": "Exceptions",
       "tabExternalRate": "External calls",
@@ -2088,6 +2090,7 @@
       "tabMessagingRateHint": "Messaging spans per second, by destination",
       "tabMessagingP95Hint": "The time 95 in 100 of those spans stayed under, by destination",
       "profilesOff": "This cluster has no profiles to read here.",
+      "profilesDenied": "You do not have permission to read profiles on this cluster (it needs {{permission}}).",
       "namespaceStarter": "Started on the namespace {{namespace}}: the query below is a starting point, edit it and run.",
       "drilldown": {
         "title": "Drilldown",
