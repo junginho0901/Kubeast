@@ -51,6 +51,23 @@ export function panelTime(panel: Panel, fromMs: number, toMs: number, timezone =
 }
 
 /**
+ * What a panel reads other than the dashboard's time, as written: its relative time and its shift, the ones that were
+ * applied (panelTime drops what it cannot read). Null where the panel reads the dashboard's range.
+ */
+export function ownTimeWritten(panel: Panel, fromMs: number, toMs: number, timezone = ''): { from: string; shift: string } | null {
+  const own = panelTime(panel, fromMs, toMs, timezone)
+  if (own.fromMs === fromMs && own.toMs === toMs) return null
+  const from = own.fromMs + own.shiftMs === fromMs ? '' : text(ext(panel).timeFrom)
+  return { from, shift: own.shiftMs > 0 ? text(ext(panel).timeShift) : '' }
+}
+
+/** What Explain reads a panel with: the dashboard's context and range, or the panel's own where it has a time of its own. */
+export function ownExplainTime<C extends Pick<PanelContext, 'fromMs' | 'toMs' | 'range'>>(panel: Panel, dash: C, range: { from: string; to: string }, timezone = ''): { ctx: C; time: { from: string; to: string } } {
+  const ctx = ownContext(panel, dash, timezone)
+  return { ctx, time: ctx === dash ? range : { from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } }
+}
+
+/**
  * How long before the comparison reads: ext.compare is "previous" (the range's own length) or a span; 0 when it is off.
  * A dashboard imported from Grafana 13.4 keeps its choice as ext.timeCompare: `__previousPeriod`, 1d, 1w or 1M.
  */

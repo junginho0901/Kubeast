@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ALL, interpolatePrometheus } from './variables'
-import { clusterOf, pickValue, queryOptions, resolveVariables, savedCurrent, sortOptions, toScope, type VariableContext, type VariableQueryRequest } from './variableState'
+import { clusterOf, pickValue, queryOptions, resolveVariables, savedCurrent, sortOptions, toScope, type VariableContext, type VariableQueryRequest, movedBy } from './variableState'
 import type { Variable } from './model'
 
 // The variables of a dashboard at their values: the kinds query, custom, interval and cluster, and textbox and
@@ -57,10 +57,31 @@ describe('resolveVariables', () => {
   it('takes the values in the address when the options hold them, else the saved ones, else the first option', async () => {
     const custom: Variable = { name: 'env', kind: 'custom', multi: true, options: [{ text: 'Prod', value: 'prod' }, { text: 'Dev', value: 'dev' }, { text: 'QA', value: 'qa' }], current: { text: ['Dev'], value: ['dev'] } }
     const fetch = async () => []
-    expect((await resolveVariables([custom], ctx({ selections: { env: ['qa', 'prod', 'gone'] } }), fetch))[0].value).toEqual(['qa', 'prod'])
+    // a value of the address the list does not hold is said; a saved one that is gone is only the last choice seen
+    expect((await resolveVariables([custom], ctx({ selections: { env: ['qa', 'prod', 'gone'] } }), fetch))[0]).toMatchObject({ value: ['qa', 'prod'], dropped: { from: 'address', values: ['gone'] } })
+    expect((await resolveVariables([custom], ctx({ selections: { env: ['gone'] } }), fetch))[0]).toMatchObject({ value: ['dev'], dropped: { from: 'address', values: ['gone'] } })
     expect((await resolveVariables([custom], ctx(), fetch))[0]).toMatchObject({ value: ['dev'], text: ['Dev'] })
-    expect((await resolveVariables([{ ...custom, current: { value: ['gone'] } }], ctx(), fetch))[0].value).toEqual(['prod'])
+    const stale = (await resolveVariables([{ ...custom, current: { value: ['gone'] } }], ctx(), fetch))[0]
+    expect([stale.value, stale.dropped]).toEqual([['prod'], undefined])
+    // left in the address by a change of a variable above: that change moved the list
+    expect((await resolveVariables([custom], ctx({ selections: { env: ['gone'] }, left: { env: ['gone'] } }), fetch))[0].dropped).toBeUndefined()
     expect((await resolveVariables([{ ...custom, includeAll: true }], ctx({ selections: { env: [ALL] } }), fetch))[0].value).toEqual([ALL])
+  })
+
+  it('names the variables a change can move: those that read it through others, and every query of a cluster', () => {
+    const q = (name: string, expr: string): Variable => ({ name, kind: 'query', query: { fn: 'label_values', expr, label: name } })
+    const all: Variable[] = [{ name: 'cluster', kind: 'cluster' }, q('namespace', 'up'), q('pod', 'up{namespace="$namespace"}'), q('container', 'up{pod="$pod"}'), q('job', 'up'), { name: 'env', kind: 'custom' }]
+    expect(movedBy(all, 'namespace').sort()).toEqual(['container', 'pod'])
+    expect(movedBy(all, 'cluster').sort()).toEqual(['container', 'job', 'namespace', 'pod'])
+    expect(movedBy(all, 'env')).toEqual([])
+  })
+
+  it('says nothing of an auto step a link brought from another range', async () => {
+    const v: Variable = { name: 'iv', kind: 'interval', options: [{ text: '1m', value: '1m' }, { text: '1h', value: '1h' }], current: { value: 'auto' }, ext: { auto: true, auto_count: 30, auto_min: '10s' } }
+    const fetch = async () => []
+    const at = (hours: number) => ctx({ toMs: Date.UTC(2026, 11, 3, hours, 0, 0), selections: { iv: ['5m'] } })
+    // 5m is the step auto is at 3 hours, where the link was made; the range then moves to 6
+    for (const hours of [3, 6]) expect((await resolveVariables([v], at(hours), fetch))[0].dropped).toBeUndefined()
   })
 
   it('works an auto interval out of the range, and keeps a chosen one', async () => {
@@ -69,6 +90,8 @@ describe('resolveVariables', () => {
     const auto = (await resolveVariables([v], ctx(), fetch))[0]
     expect([auto.value, auto.text]).toEqual([['10m'], ['auto']])
     expect((await resolveVariables([v], ctx({ selections: { iv: ['5m'] } }), fetch))[0].value).toEqual(['5m'])
+    // the step a link carries, of its own range or another, and Grafana's name for auto are no missing values
+    for (const asked of ['10m', '1h', '$__auto_interval_iv', 'auto']) expect((await resolveVariables([v], ctx({ selections: { iv: [asked] } }), fetch))[0].dropped).toBeUndefined()
   })
 
   it('offers the clusters the person reaches, only the scope cluster on a dashboard of one cluster', async () => {
@@ -76,6 +99,8 @@ describe('resolveVariables', () => {
     const fetch = async () => []
     const any = (await resolveVariables([v], ctx({ selections: { datasource: ['kind-a'] } }), fetch))[0]
     expect([any.options.map((o) => o.value), any.value, any.text]).toEqual([['kind-a', 'kind-b'], ['kind-a'], ['Cluster A']])
+    // a cluster of the address that is not listed is said
+    expect((await resolveVariables([v], ctx({ selections: { datasource: ['prod'] } }), fetch))[0].dropped).toEqual({ from: 'address', values: ['prod'] })
     const one = (await resolveVariables([v], ctx({ scopeCluster: 'kind-a', selections: { datasource: ['kind-b'] } }), fetch))[0]
     expect([one.options.map((o) => o.value), one.value]).toEqual([['kind-a'], ['kind-a']])
   })

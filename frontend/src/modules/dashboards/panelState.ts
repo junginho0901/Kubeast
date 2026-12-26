@@ -115,6 +115,8 @@ export interface PanelViewer {
 export interface PanelShown {
   title: string
   kind: string
+  // a panel with a relative time or a shift of its own, as the header says it, and the times it reads (not the dashboard's)
+  own_time?: { relative?: string; shift?: string; from: string; to: string }
   state: PanelState | 'not_drawn' | 'text' | 'not_read'
   reason?: string
   retry_after_s?: number

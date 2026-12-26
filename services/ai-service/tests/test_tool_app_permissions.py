@@ -15,7 +15,7 @@ import pytest
 from app import mcp_server
 from app.database import utcnow
 from app.security import TokenPayload
-from app.services.ai import features as feature_gate
+from app.services.ai import features as feature_gate, write_namespace
 from app.services.ai import permissions, screen_permissions
 from app.services.ai import tools as tools_catalog
 from app.services.ai.tools import K8S_WRITE_TOOLS
@@ -150,7 +150,9 @@ async def test_the_chat_decides_each_case_as_tool_server_does(rows):
     for c in CASES:
         got = await _chat_call(_token(c["perms"]), c["tool"], c["args"])
         carded = any('"approval_required"' in e for e in got.events)
-        if carded != c["allowed"] or bool(got.db.approvals) != c["allowed"]:
+        # an allowed write that names no namespace is asked for one before the card (test_write_namespace.py)
+        want = c["allowed"] and write_namespace.refusal(c["tool"], c["args"]) is None
+        if carded != want or bool(got.db.approvals) != want:
             wrong.append(c["name"])
     assert wrong == []
 
@@ -237,7 +239,7 @@ async def test_a_refused_undo_also_stops_with_approval_off(rows, monkeypatch):
 
 @pytest.mark.asyncio
 async def test_a_restart_by_the_same_role_still_gets_its_card(rows):
-    got = await _chat_call(_token(WRITE_ROLE), "k8s_rollout", {"action": "restart", "resource_type": "deployment", "resource_name": "web"})
+    got = await _chat_call(_token(WRITE_ROLE), "k8s_rollout", _rollout_args("restart"))
     assert len(got.db.approvals) == 1
 
 
@@ -718,10 +720,9 @@ async def test_a_failed_mcp_exec_keeps_the_command_and_its_terminal_row_says_fai
 
 @pytest.mark.asyncio
 async def test_an_mcp_exec_also_gets_the_row_the_terminal_writes(mcp):
-    await mcp.call(_admin(), "k8s_execute_command", {"pod_name": "web", "container": "app", "command": ["ls"]})
+    await mcp.call(_admin(), "k8s_execute_command", {"pod_name": "web", "namespace": "shop", "container": "app", "command": ["ls"]})
     row = next(r for r in mcp.audit if r["action"] == "k8s.pod.exec")
-    # tool-server runs a call without a namespace in default, and the row says where it ran
-    assert (row["target_type"], row["target_id"], row["namespace"], row["cluster"], row.get("result", "success")) == ("pod", "web", "default", CLUSTER, "success")
+    assert (row["target_type"], row["target_id"], row["namespace"], row["cluster"], row.get("result", "success")) == ("pod", "web", "shop", CLUSTER, "success")
     assert row["after"]["command"] == ["ls"] and row["after"]["container"] == "app"
 
 
@@ -950,8 +951,8 @@ WRITE_CALLS = [
     ("k8s_label_resource", {"resource_type": "nodes", "resource_name": "x", "labels": {"a": "b"}}, ["resource.node.edit"]),
     ("k8s_scale", {"resource_type": "statefulsets", "resource_name": "x", "namespace": "shop", "replicas": 2}, ["resource.statefulset.edit"]),
     ("k8s_rollout", {"action": "restart", "resource_type": "deploy", "resource_name": "x", "namespace": "shop"}, ["resource.deployment.edit"]),
-    ("k8s_apply_manifest", {"yaml_content": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: b\n"}, ["resource.configmap.edit", "resource.secret.edit"]),
-    ("k8s_create_resource", {"yaml_content": "apiVersion: v1\nkind: List\nitems:\n- apiVersion: v1\n  kind: Secret\n  metadata:\n    name: b\n"}, ["resource.secret.create"]),
+    ("k8s_apply_manifest", {"yaml_content": "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n  namespace: shop\n---\napiVersion: v1\nkind: Secret\nmetadata:\n  name: b\n  namespace: shop\n"}, ["resource.configmap.edit", "resource.secret.edit"]),
+    ("k8s_create_resource", {"yaml_content": "apiVersion: v1\nkind: List\nitems:\n- apiVersion: v1\n  kind: Secret\n  metadata:\n    name: b\n    namespace: shop\n"}, ["resource.secret.create"]),
 ]
 
 

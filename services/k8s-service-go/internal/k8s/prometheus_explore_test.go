@@ -224,12 +224,12 @@ func TestPrometheusRules_SharedStoreKeepsThisClusterAlerts(t *testing.T) {
 
 func TestPrometheusTargets_APIOrUp(t *testing.T) {
 	f := &fakeStore{paths: map[string]string{
-		"/api/v1/targets": `{"activeTargets":[{"labels":{"job":"kubelet","instance":"n1:10250"},"scrapePool":"kubelet","health":"down","lastError":"connection refused","lastScrape":"2026-10-19T00:00:00Z"}],"droppedTargets":[]}`,
+		"/api/v1/targets": `{"activeTargets":[{"labels":{"job":"kubelet","instance":"n1:10250"},"scrapePool":"kubelet","health":"down","lastError":"connection refused","lastScrape":"2026-10-19T00:00:00Z","scrapeInterval":"1m"}],"droppedTargets":[]}`,
 		"/api/v1/query":   `{"resultType":"vector","result":[{"metric":{"job":"node","instance":"10.0.0.1:9100","cluster":"alpha"},"value":[1,"1"]},{"metric":{"job":"ksm","instance":"k"},"value":[1,"0"]}]}`,
 	}}
 	own := storeService(t, f, "")
 	targets, source, err := own.PrometheusTargets(context.Background())
-	if err != nil || source != "targets_api" || len(targets) != 1 || targets[0].Health != "down" || targets[0].LastError == "" {
+	if err != nil || source != "targets_api" || len(targets) != 1 || targets[0].Health != "down" || targets[0].LastError == "" || targets[0].ScrapeInterval != "1m" {
 		t.Fatalf("own store = %+v %s %v", targets, source, err)
 	}
 	shared := storeService(t, f, "alpha")

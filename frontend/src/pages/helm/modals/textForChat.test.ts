@@ -62,7 +62,7 @@ describe('a long Helm text told to the floating chat', () => {
     renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(UpgradePreviewModal, {
       namespace: 'ns', name: 'app', values: '', preview: { dryRun: true, fromRevision: 1, chartVersion: '1', diff }, onClose: () => {}, onApplied: () => {},
     })))
-    expect(aiContext.mock.calls.at(-1)![0].data).toMatchObject({ diff_truncated: expect.any(String), lines_added: many.length + 1 })
+    expect(aiContext.mock.calls.filter(([c]) => c).at(-1)![0].data).toMatchObject({ diff_truncated: expect.any(String), lines_added: many.length + 1 })
   })
 
   it('is what the revision window tells', async () => {
@@ -72,6 +72,6 @@ describe('a long Helm text told to the floating chat', () => {
     client.setQueryData(['helm-revision-section', 'ns', 'app', 1, 'manifest'], { content: [...doc('ConfigMap', 'big', [`data: ${'a'.repeat(5000)}`]), ...doc('Service', 'web')].join('\n') })
     renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client },
       createElement(RevisionDetailModal, { namespace: 'ns', name: 'app', revision: 1, currentRevision: 2, onClose: () => {} }))))
-    expect(aiContext.mock.calls.at(-1)![0].data).toMatchObject({ content_truncated: expect.any(String), lines_total: 9 })
+    expect(aiContext.mock.calls.filter(([c]) => c).at(-1)![0].data).toMatchObject({ content_truncated: expect.any(String), lines_total: 9 })
   })
 })

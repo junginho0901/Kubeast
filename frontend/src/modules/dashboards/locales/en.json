@@ -886,6 +886,8 @@
       "same": "Same reason as at the top of the page."
     },
     "variables": {
+      "notListed": "{{name}}: {{values}} in the address is not among its values. Showing {{shown}} instead.",
+      "notListedUnused": "{{name}}: {{values}} in the address is not among its values, so it is not used.",
       "searchStore": "Searching the store…",
       "foundInStore": "From the store",
       "storeCut": "More than {{count}} match. Type more letters.",
@@ -1077,6 +1079,10 @@
       "cancel": "Cancel this read",
       "cancelled": "The read was cancelled.",
       "noData": "No data",
+      "timeLast": "Last {{span}}",
+      "timeSince": "From {{span}}",
+      "timeShifted": "{{span}} earlier",
+      "ownTime": "This panel has its own time, not the dashboard's: {{time}}",
       "noDataLimited": "Your access is limited to namespaces, so only series labelled with one of them are read. A metric of other namespaces, or of none, draws no data here.",
       "noDataSent": "No data: the queries sent ({{count}}) were answered with nothing in this time range. Show queries lists what was asked.",
       "allEmpty": "The series came back with every value empty in this time range.",
@@ -1476,6 +1482,8 @@
       "failed": "The scrape targets could not be read: {{reason}}",
       "noTargets": "This Prometheus lists no scrape targets (it may be fed by remote write), so scraping cannot be checked.",
       "jobMissing": "No scrape target for the job {{jobs}}: nothing is scraped for it.",
+      "shortWindow": "The query takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more; if not, the metric name or the labels match nothing.",
+      "shortWindowToo": "The query also takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more.",
       "allUp": "Every target of {{jobs}} is up: the metric name or the labels of the query match nothing.",
       "down": "Targets that are down (up = 0):",
       "target": "{{job}} {{instance}}: {{error}}",
@@ -1761,7 +1769,7 @@
         "value": "Number"
       },
       "rangeVar": {
-        "rate_interval": "At least four scrapes wide: the safe range for rate.",
+        "rate_interval": "At least 1m, four times a 15s scrape. A store scraped less often needs a larger Smallest step.",
         "interval": "The panel's step"
       },
       "rangePlaceholder": "Search, or type 5m or 1h",

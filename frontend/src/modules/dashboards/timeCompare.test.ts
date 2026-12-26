@@ -5,7 +5,7 @@ vi.mock('./api', () => ({ queryApi: {}, QUERY_BASE: '/obs', dashboardsApi: {} })
 import type { Panel } from './model'
 import { panelRequests, type PanelContext } from './queries'
 import type { PanelResult } from './panels/common'
-import { COMPARE_MARK, compareContext, compareSpan, earlierRequests, mergeCompare, ownContext, panelTime, parseSpan } from './timeCompare'
+import { COMPARE_MARK, compareContext, compareSpan, earlierRequests, mergeCompare, ownContext, panelTime, parseSpan, ownTimeWritten } from './timeCompare'
 
 const H = 3_600_000
 const D = 24 * H
@@ -111,5 +111,19 @@ describe('the requests of a panel with a comparison', () => {
     expect(c.toMs).toBe(to - D)
     expect(c.range).toContain('1d')
     expect(ownContext(p({}), dash)).toBe(dash)
+  })
+})
+
+describe('what a panel says of its own time', () => {
+  const of = (ext: Record<string, unknown>) => ownTimeWritten({ title: 'x', kind: 'stat', ext }, 100_000_000, 103_600_000)
+
+  it('names the relative time and the shift that were applied, and nothing where the dashboard\'s range is read', () => {
+    expect(of({ timeShift: '1d' })).toEqual({ from: '', shift: '1d' })
+    expect(of({ timeFrom: '24h' })).toEqual({ from: '24h', shift: '' })
+    expect(of({ timeFrom: '6h', timeShift: '1d' })).toEqual({ from: '6h', shift: '1d' })
+    expect(of({})).toBeNull()
+    // the dashboard's own hour, and a shift that is not read
+    expect(of({ timeFrom: '1h' })).toBeNull()
+    expect(of({ timeShift: '1d/d' })).toBeNull()
   })
 })
