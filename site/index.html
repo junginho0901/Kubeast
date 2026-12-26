@@ -73,6 +73,20 @@
       }
       near.observe(frame)
       addEventListener('scroll', wait, { passive: true })
+      // Once the page has loaded, the files of the demo's first screen (site-demo/build.mjs writes the list) are fetched into
+      // the browser's cache and not run, so the first screen keeps its frames and the demo opens without the wait. Not for
+      // a reader who asked to save data or is on a slow line.
+      addEventListener('load', function () {
+        var line = navigator.connection || {}
+        if (line.saveData || /2g|3g/.test(line.effectiveType || '')) return
+        var get = function (path) { return fetch(new URL(path, new URL(frame.dataset.src || 'demo/', location.href)), { priority: 'low' }) }
+        var idle = window.requestIdleCallback || function (run) { setTimeout(run, 500) }
+        idle(function () {
+          get('first-screen.json').then(function (res) { return res.ok ? res.json() : [] })
+            .then(function (files) { files.forEach(function (file) { get(file).then(function (res) { return res.blob() }).catch(function () {}) }) })
+            .catch(function () {})
+        }, { timeout: 800 })
+      })
     }).observe(root, { childList: true, subtree: true })
   })()
 </script>
@@ -235,7 +249,7 @@
 
     <div class="grid" id="clips">
       <article class="card" data-clip="ai-chat">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/ai-chat.jpg" data-src="media/ai-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/ai-chat.webp" data-src="media/ai-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Ask the cluster</span><span lang="ko">클러스터에게 물어보세요</span></h3>
           <p lang="en">The assistant reads the cluster with tools and answers with causes and fixes. It sees only what you can see.</p>
@@ -249,7 +263,7 @@
       </article>
 
       <article class="card" data-clip="floating-chat">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/floating-chat.jpg" data-src="media/floating-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/floating-chat.webp" data-src="media/floating-chat.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Ask about what you see</span><span lang="ko">보고 있는 화면 그대로 물어보세요</span></h3>
           <p lang="en">Ask the assistant in the corner of any screen about the list, drawer or dialog you have open. It reads what you see.</p>
@@ -263,7 +277,7 @@
       </article>
 
       <article class="card" data-clip="alert-investigation">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/alert-investigation.jpg" data-src="media/alert-investigation.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/alert-investigation.webp" data-src="media/alert-investigation.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Investigate alerts first</span><span lang="ko">알림이 오면, AI가 먼저 조사합니다</span></h3>
           <p lang="en">Turn on alert investigation, and an alert from Alertmanager or Grafana<span class="tm">®</span> gets a read-only investigation under its own identity, with a report of what was checked.</p>
@@ -277,7 +291,7 @@
       </article>
 
       <article class="card" data-clip="overview">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/overview.jpg" data-src="media/overview.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/overview.webp" data-src="media/overview.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Many clusters, one screen</span><span lang="ko">여러 클러스터를, 한 화면에서</span></h3>
           <p lang="en">Check each cluster for issues and switch clusters in one click. You see only the clusters your account can access.</p>
@@ -291,7 +305,7 @@
       </article>
 
       <article class="card" data-clip="helm">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/helm.jpg" data-src="media/helm.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/helm.webp" data-src="media/helm.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Helm releases</span><span lang="ko">Helm 릴리스</span></h3>
           <p lang="en">View history, values and manifests. Preview a rollback, upgrade or uninstall as a dry run.</p>
@@ -305,7 +319,7 @@
       </article>
 
       <article class="card" data-clip="access-audit">
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/access-audit.jpg" data-src="media/access-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/access-audit.webp" data-src="media/access-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Temporary access, full audit</span><span lang="ko">필요할 때만 권한을. 기록은 빠짐없이</span></h3>
           <p lang="en">With access requests on, request a higher cluster role for up to 8 hours by default. Another admin approves it. Your original role returns when the grant expires. Every step is audited.</p>
@@ -320,7 +334,7 @@
 
       <!-- The six above show first; app.js hides the nine marked data-more behind the button under the list. -->
       <article class="card" data-clip="dashboard-ai-draft" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard-ai-draft.jpg" data-src="media/dashboard-ai-draft.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard-ai-draft.webp" data-src="media/dashboard-ai-draft.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Describe it, get a draft</span><span lang="ko">말로 대시보드 만들기</span></h3>
           <p lang="en">The AI proposes panels and queries from what you write. You check the plan and save it. Optional dashboards module, off by default, alpha.</p>
@@ -335,7 +349,7 @@
       </article>
 
       <article class="card" data-clip="dashboard-explain" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard-explain.jpg" data-src="media/dashboard-explain.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/dashboard-explain.webp" data-src="media/dashboard-explain.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Ask what a panel shows</span><span lang="ko">패널이 말하는 것 읽기</span></h3>
           <p lang="en">Filter a dashboard in your own words, ask the AI to explain a panel and open the query it read in Explore. Optional dashboards module, off by default, alpha.</p>
@@ -349,7 +363,7 @@
       </article>
 
       <article class="card" data-clip="chat-to-panel" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/chat-to-panel.jpg" data-src="media/chat-to-panel.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/chat-to-panel.webp" data-src="media/chat-to-panel.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Keep an answer as a panel</span><span lang="ko">채팅 답을 대시보드로</span></h3>
           <p lang="en">Save a graph from AI Chat to a dashboard you can change. Optional dashboards module, off by default, alpha.</p>
@@ -363,7 +377,7 @@
       </article>
 
       <article class="card" data-clip="changes" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/changes.jpg" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/changes.webp" data-src="media/changes.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">What changed, what connects</span><span lang="ko">무엇이 바뀌었고, 어떻게 이어져 있는지</span></h3>
           <p lang="en">Change History shows events alongside rollouts. Resource Graph shows object relationships and, with Cilium Hubble, who talks to whom.</p>
@@ -378,7 +392,7 @@
       </article>
 
       <article class="card" data-clip="terminal" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/terminal.jpg" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/terminal.webp" data-src="media/terminal.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">A terminal in the browser</span><span lang="ko">브라우저 속 터미널</span></h3>
           <p lang="en">Open a pod shell without a local kubeconfig if your role allows exec (Admin by default). Enable session recording to replay each session.</p>
@@ -392,7 +406,7 @@
       </article>
 
       <article class="card" data-clip="masking" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/masking.jpg" data-src="media/masking.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/masking.webp" data-src="media/masking.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Secrets stay out of the AI</span><span lang="ko">비밀번호는 AI에게도 비밀로</span></h3>
           <p lang="en">Passwords, keys, tokens and credentials in URLs are masked before anything reaches the model. Secret values never leave.</p>
@@ -406,7 +420,7 @@
       </article>
 
       <article class="card" data-clip="resource-drawer" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/resource-drawer.jpg" data-src="media/resource-drawer.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/resource-drawer.webp" data-src="media/resource-drawer.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Every resource in a drawer</span><span lang="ko">모든 리소스를, 패널 하나에</span></h3>
           <p lang="en">Check status, usage and events, and edit YAML in the same drawer.</p>
@@ -421,7 +435,7 @@
       </article>
 
       <article class="card" data-clip="logs" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/logs.jpg" data-src="media/logs.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/logs.webp" data-src="media/logs.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Live logs</span><span lang="ko">실시간 로그</span></h3>
           <p lang="en">Logs stream in from Cluster View. With Loki or VictoriaLogs, search the logs of pods already gone.</p>
@@ -434,7 +448,7 @@
       </article>
 
       <article class="card" data-clip="security-audit" data-more>
-        <div class="thumb"><video muted playsinline preload="none" data-poster="media/security-audit.jpg" data-src="media/security-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
+        <div class="thumb"><video muted playsinline preload="none" data-poster="media/security-audit.webp" data-src="media/security-audit.mp4"></video><span class="play" aria-hidden="true"></span></div>
         <div class="card-body">
           <h3><span lang="en">Security you can prove</span><span lang="ko">증명할 수 있는 보안</span></h3>
           <p lang="en">Check the audit log's hash chain for edits or deletions. Compare it with an S3 anchor if you keep one. Review access grants and check workloads for risky settings.</p>

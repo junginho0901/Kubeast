@@ -76,17 +76,45 @@ const thirdParty = (worker) => ({
   },
 })
 
+// The files of the first screen the site opens (AI Chat): the entry, the page's chunk and what they import. The site
+// fetches them while its reader is on the first screen (site/index.html), and index.html names them so a reader who gets
+// to the demo sooner does not wait for the entry to run before the page's chunk is asked for.
+const firstScreen = {
+  name: 'kubeast-demo-first-screen',
+  enforce: 'post',
+  generateBundle(_, bundle) {
+    const chunks = Object.values(bundle).filter((chunk) => chunk.type === 'chunk')
+    const page = chunks.find((chunk) => chunk.facadeModuleId === resolve(frontend, 'src/pages/AIChat.tsx'))
+    if (!page) this.error('the AI Chat page has no chunk of its own')
+    const scripts = new Set(), styles = new Set()
+    const add = (chunk) => {
+      if (!chunk || scripts.has(chunk.fileName)) return
+      scripts.add(chunk.fileName)
+      for (const css of chunk.viteMetadata?.importedCss ?? []) styles.add(css)
+      for (const name of chunk.imports) add(bundle[name])
+    }
+    chunks.filter((chunk) => chunk.isEntry).forEach(add)
+    add(page)
+    this.emitFile({ type: 'asset', fileName: 'first-screen.json', source: JSON.stringify([...scripts, ...styles]) + '\n' })
+  },
+}
+
 await build({
   root: here,
   base,
   configFile: false,
   publicDir,
   logLevel: 'info',
-  plugins: [iconUnderBase, react(), tailwind(), thirdParty(false)],
+  plugins: [iconUnderBase, react(), tailwind(), thirdParty(false), firstScreen],
   worker: { plugins: () => [thirdParty(true)] },
   resolve: { alias: [{ find: '@', replacement: resolve(frontend, 'src') }] },
   build: { outDir, emptyOutDir: true, sourcemap: false, chunkSizeWarningLimit: 4096 },
 })
+
+const page = resolve(outDir, 'index.html')
+const html = readFileSync(page, 'utf8')
+const hints = JSON.parse(readFileSync(resolve(outDir, 'first-screen.json'), 'utf8')).filter((file) => file.endsWith('.js') && !html.includes(base + file))
+writeFileSync(page, html.replace('</head>', hints.map((file) => '  <link rel="modulepreload" crossorigin href="' + base + file + '">\n').join('') + '</head>'))
 
 // What the output must not hold: a local path or address, or a request to another host than the page's.
 const forbidden = [/\/Users\//, /127\.0\.0\.1/, /localhost:\d/, /\.release\//]

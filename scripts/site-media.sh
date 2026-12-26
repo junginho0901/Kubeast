@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Record the clips of the project site (site/) on the dev kind clusters and write site/media/<name>.mp4 and a
-# poster <name>.jpg (its last frame); the floating-chat clip also becomes docs/images/floating-chat.gif, the README's
+# poster <name>.webp (its last frame); the floating-chat clip also becomes docs/images/floating-chat.gif, the README's
 # picture. Each clip is one e2e/demo/<name>.demo.ts; the shop in e2e/demo/shop.yaml
 # and a Helm release of e2e/demo/chart with three revisions are put on the second cluster for the run and removed
 # after (helm.spec.ts expects no release there). For "changes" the shop of e2e/demo/shop-traffic.yaml, whose
@@ -17,7 +17,7 @@
 #   scripts/site-media.sh record [name...]  # record on the shops already up; may be run again
 #   scripts/site-media.sh down              # remove the shops
 #
-# Needs ffmpeg (brew install ffmpeg), the dev clusters of scripts/kind-deploy.sh with the second cluster's add-ons,
+# Needs ffmpeg and cwebp (brew install ffmpeg webp), the dev clusters of scripts/kind-deploy.sh with the second cluster's add-ons,
 # the dashboards module on (modules.dashboards.enabled in deploy/kind/values.local.yaml), and E2E_USER_EMAIL /
 # E2E_USER_PASSWORD as for the e2e. The AI clips need a default model that answers well:
 # scripts/kind-model-subscription.sh up <token-file> before, down after.
@@ -126,7 +126,8 @@ record() {
     ffmpeg -y -loglevel error -i "$raw" -an \
       -vf "fps=25,select='$keep',setpts=N/FRAME_RATE/TB" \
       -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p -movflags +faststart "$MEDIA/$name.mp4"
-    ffmpeg -y -loglevel error -sseof -0.2 -i "$MEDIA/$name.mp4" -frames:v 1 -q:v 4 "$MEDIA/$name.jpg"
+    ffmpeg -y -loglevel error -sseof -0.2 -i "$MEDIA/$name.mp4" -frames:v 1 "$CLIPS/$name.png"
+    cwebp -quiet -q 72 -m 6 -sharp_yuv "$CLIPS/$name.png" -o "$MEDIA/$name.webp"
     if [ "$name" = floating-chat ]; then
       ffmpeg -y -loglevel error -i "$MEDIA/$name.mp4" -loop 0 \
         -vf "fps=10,scale=960:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=128:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" \

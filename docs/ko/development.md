@@ -135,7 +135,7 @@ k8s-service에서 `cluster request with no person refused`가 나오거나 tool-
 [https://junginho0901.github.io/Kubeast/](https://junginho0901.github.io/Kubeast/)에서 `site/`의 정적 페이지를 볼 수 있습니다. 페이지는 `index.html`, `style.css`, `app.js`, `particles.js`로 구성되며 영어와 한국어로 전환할 수 있습니다.
 페이지 안의 데모(`site/demo/`)는 `site-demo/build.sh`가 배포판 콘솔 소스와 `site-demo/sample/`의 예시 자료를 사용해 만듭니다. 데모는 저장소에 넣지 않고 배포할 때마다 `.github/workflows/pages.yaml`에서 새로 만듭니다(`site-demo/README.md`).
 main에 반영할 때마다 `.github/workflows/pages.yaml`이 GitHub Pages로 배포합니다.
-기능 영상(`site/media/<이름>.mp4`와 첫 장면 `.jpg`)은 `e2e/demo/<이름>.demo.ts` 대본을 dev 클러스터에서 녹화해 만듭니다.
+기능 영상(`site/media/<이름>.mp4`와 마지막 장면 `.webp`)은 `e2e/demo/<이름>.demo.ts` 대본을 dev 클러스터에서 녹화해 만듭니다.
 
 ```bash
 scripts/site-media.sh              # 전부

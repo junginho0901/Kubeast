@@ -39,3 +39,5 @@ site-demo/build.sh
 ```
 
 The script extracts `frontend/` and the starter dashboards at the commit of `release.json` into `site-demo/.release/`. It fetches the commit if your clone is missing it, then runs `npm ci` with the release's lock file. The build writes to `site/demo/` with `/Kubeast/demo/` as its base path. Set `KUBEAST_DEMO_NODE_MODULES=<dir>` to reuse an installed `node_modules` or `KUBEAST_DEMO_BASE=/some/path/` to change the base path. `.github/workflows/pages.yaml` builds `site/demo/` for each deployment, so the output stays out of Git.
+
+The build also writes `first-screen.json`, the files AI Chat needs to open. `site/index.html` fetches them at low priority after the page has loaded, without running them. The resource drawer is a file of its own, fetched with the first object opened.
