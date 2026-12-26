@@ -17,6 +17,7 @@ vi.mock('@xterm/xterm', () => ({
     dispose() {}
     attachCustomKeyEventHandler() {}
     onData() { return { dispose() {} } }
+    onResize() { return { dispose() {} } }
   },
 }))
 const term = vi.hoisted(() => ({ focused: 0 }))
@@ -82,6 +83,7 @@ import { setCurrentClusterRef } from '@/services/clusterRef'
 import { byTestId, FakeNode, propsOf, walk } from '@/testing/fakeDom'
 import { useDock, type DockApi } from './DockContext'
 import { DockHost } from './DockHost'
+import { forgetNarrowQueryForTests, NARROW_QUERY } from '@/utils/narrowSidebar'
 import { DockProvider } from './DockProvider'
 import type { TerminalSpec } from './dockModel'
 
@@ -118,6 +120,16 @@ const focus = { on: null as FakeNode | null }
 const page = new FakeNode(1, 'MAIN', null)
 Object.assign(FakeNode.prototype, {
   focus(this: FakeNode) { focus.on = this },
+  contains(this: FakeNode, other: FakeNode) { return walk(this).includes(other) },
+  closest(this: FakeNode, selector: string): FakeNode | null {
+    if (this.getAttribute?.(selector.slice(1, -1)) != null) return this
+    return (this.parentNode as (FakeNode & { closest?: (s: string) => FakeNode | null }) | null)?.closest?.(selector) ?? null
+  },
+  hasAttribute(this: FakeNode, name: string) { return this.getAttribute(name) !== null },
+  querySelector(this: FakeNode, selector: string) {
+    const window_ = /^\[data-dock-window="(\d+)"\]$/.exec(selector)
+    return window_ ? walk(this).find((n) => n.getAttribute('data-dock-window') === window_[1]) ?? null : null
+  },
   querySelectorAll(this: FakeNode, selector: string) {
     return selector === '[data-dock-tab]' ? walk(this).filter((n) => n.getAttribute('data-dock-tab') !== null) : []
   },
@@ -133,6 +145,7 @@ let selected = 'a'
 let person = 'u1'
 const asked: string[] = []
 let kiosk = false
+let path = '/pods'
 // the switch question's answer
 const yes: (o: { signal?: AbortSignal }) => Promise<boolean> = async () => true
 let answer = yes
@@ -155,7 +168,7 @@ function draw() {
     createElement(SnackbarContext.Provider, { value: snackbar },
       createElement(ConfirmContext.Provider, { value: async (o) => { asked.push(o.title); return answer(o) } },
         createElement(ClusterContext.Provider, { value: { currentCluster: selected, setCurrentCluster: (id: string) => { selected = id; draw() }, forgetCluster: () => {}, isSwitching: false } },
-          createElement(DockProvider, { personId: person, kiosk, children: [createElement(Opener, { key: 'o' }), createElement(DockHost, { key: 'h', kiosk, detail: Detail })] }))))))
+          createElement(DockProvider, { personId: person, kiosk, children: [createElement(Opener, { key: 'o' }), createElement(DockHost, { key: 'h', kiosk, detail: Detail, path })] }))))))
 }
 
 async function start() {
@@ -191,6 +204,7 @@ afterEach(() => {
   focus.on = null
   nodeShell.broken = false
   kiosk = false
+  path = '/pods'
   answer = yes
   said.length = 0
   failed.length = 0
@@ -612,5 +626,298 @@ describe('a detail window', () => {
     await pin()
     expect(tabs()).toHaveLength(0)
     expect(failed).toContain('The kiosk view shows no Dock, so nothing was opened.')
+  })
+})
+
+describe('the Split, Maximize and the sizes', () => {
+  const screen = (width: number) => Object.assign(window, { innerWidth: width, innerHeight: 900 })
+  const resize = (width: number) => {
+    screen(width)
+    act(() => resizes.forEach((r) => r()))
+  }
+  const resizes: (() => void)[] = []
+  const places = () => windows().map((w) => (w.getAttribute('hidden') === null ? w.getAttribute('data-dock-place') : null))
+  const separators = () => walk(container).filter((n) => n.getAttribute('role') === 'separator')
+  const wide = async () => {
+    resizes.length = 0
+    screen(1600)
+    vi.spyOn(window, 'addEventListener').mockImplementation(((name: string, listener: () => void) => {
+      if (name === 'resize') resizes.push(listener)
+      if (name === 'keydown') keys.push(listener as unknown as (e: object) => void)
+      if (name === 'pointerdown') presses.push(listener as unknown as (e: object) => void)
+    }) as typeof window.addEventListener)
+    await start()
+  }
+  const keys: ((e: object) => void)[] = []
+  const presses: ((e: object) => void)[] = []
+  // the page's box and the sidebar, which a maximized window covers; `under` is what was inert as the page took the focus
+  const covered = () => {
+    const room = new FakeNode(1, 'DIV', null)
+    const sidebar = new FakeNode(1, 'ASIDE', null)
+    const under: boolean[] = []
+    Object.assign(document, {
+      querySelector: (selector: string) => (selector === 'main' ? page : selector === '.dock-room' ? room : null),
+      getElementById: (id: string) => (id === 'app-sidebar' ? sidebar : null),
+    })
+    Object.assign(page, { focus: () => { under.push(room.getAttribute('inert') !== null); focus.on = page } })
+    return { room, sidebar, under, inert: () => [room, sidebar].map((box) => box.getAttribute('inert') !== null) }
+  }
+  const logSettings = { mode: 'follow' as const, previous: false, lines: 100, since: 0, level: 'all' as const, find: '', stamps: true, wrap: true, json: false, chosen: [], again: 0 }
+  const openLog = async (pod: string) => {
+    await act(async () => { api.openLogs('a', { namespace: 'ns', pod, container: 'c' }, logSettings) })
+    await act(async () => { await import('./DockBody') })
+    await act(async () => { await new Promise((done) => setTimeout(done, 0)) })
+  }
+  const press = (i: number, label: string) => click(walk(windows()[i]).find((n) => n.nodeName === 'BUTTON' && n.getAttribute('aria-label') === label)!)
+  afterEach(() => {
+    keys.length = 0
+    presses.length = 0
+    Object.assign(window, { innerWidth: undefined, innerHeight: undefined, localStorage: undefined })
+    Object.assign(document, { querySelector: (selector: string) => (selector === 'main' ? page : null), getElementById: undefined })
+    delete (page as unknown as { focus?: unknown }).focus
+    forgetNarrowQueryForTests()
+  })
+
+  it('keeps one socket to a shell through Split, Maximize, a narrow screen and back', async () => {
+    await wide()
+    await open('a', shell('p'))
+    await open('a', shell('q'))
+    await vi.waitFor(() => expect(Socket.all).toHaveLength(2))
+    await press(0, 'Maximize')
+    expect(places()).toEqual(['maximized', null])
+    await press(0, 'Restore size')
+    // the window last brought forward is the Dock's one
+    await click(tabs()[1])
+    if (windows()[1].getAttribute('hidden') !== null) await click(tabs()[1])
+    await press(1, 'Move to Split')
+    expect(places()).toEqual(['dock', 'split'])
+    expect(separators()).toHaveLength(2)
+    resize(900)
+    expect(places().filter(Boolean)).toEqual(['dock'])
+    expect(separators()).toHaveLength(1)
+    resize(1600)
+    expect(places()).toEqual(['dock', 'split'])
+    expect(Socket.all).toHaveLength(2)
+    expect(Socket.all.map((x) => x.closed)).toEqual([false, false])
+  })
+
+  it('reads two windows at most, one when maximized or on a narrow screen', async () => {
+    await wide()
+    for (const pod of ['p', 'q', 'r']) await openLog(pod)
+    expect(logs.live).toBe(1)
+    await press(2, 'Move to Split')
+    expect(places()).toEqual([null, 'dock', 'split'])
+    expect(logs.live).toBe(2)
+    await press(1, 'Maximize')
+    expect(logs.live).toBe(1)
+    await press(1, 'Restore size')
+    expect(logs.live).toBe(2)
+    resize(900)
+    expect(logs.live).toBe(1)
+  })
+
+  it('has no Split on a narrow screen: the button is off and does nothing', async () => {
+    await wide()
+    resize(900)
+    await open('a', shell('p'))
+    const move = walk(windows()[0]).find((n) => n.getAttribute('aria-label') === 'Move to Split')!
+    expect(move.getAttribute('aria-disabled')).toBe('true')
+    expect(move.getAttribute('title')).toBe('The screen is too narrow for the Split')
+    await click(move)
+    // nothing moved it either: a wider screen still draws it in the Dock
+    resize(1600)
+    expect(places()).toEqual(['dock'])
+  })
+
+  it('draws each arrow key step at once and keeps the size as the key is let go', async () => {
+    const set = vi.fn()
+    Object.assign(window, { localStorage: { getItem: () => null, setItem: set } })
+    await wide()
+    await open('a', shell('p'))
+    const box = byTestId(container, 'dock')!
+    Object.assign(box.style, { setProperty: (name: string, value: string) => { box.style[name] = value } })
+    const line = () => separators()[0]
+    expect(line().getAttribute('aria-valuenow')).toBe('320')
+    await act(async () => { for (let i = 0; i < 2; i++) propsOf(line()).onKeyDown({ key: 'ArrowUp', preventDefault() {}, currentTarget: line() }) })
+    expect(box.style['--dock-h']).toBe('352px')
+    expect(set).not.toHaveBeenCalled()
+    await act(async () => { propsOf(line()).onKeyUp({ currentTarget: line() }) })
+    expect(set).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(set.mock.calls[0][1]).dockHeight).toBe(352)
+    await act(async () => { propsOf(line()).onKeyDown({ key: 'End', preventDefault() {}, currentTarget: line() }); propsOf(line()).onBlur({ currentTarget: line() }) })
+    expect(line().getAttribute('aria-valuenow')).toBe('675')
+    Object.assign(window, { localStorage: undefined })
+  })
+
+  it('draws one size to a frame while the line is dragged, and keeps the last on release', async () => {
+    const frames: (() => void)[] = []
+    vi.stubGlobal('requestAnimationFrame', (draw: () => void) => frames.push(draw))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    const set = vi.fn()
+    Object.assign(window, { localStorage: { getItem: () => null, setItem: set } })
+    await wide()
+    await open('a', shell('p'))
+    await press(0, 'Move to Split')
+    const box = byTestId(container, 'dock')!
+    Object.assign(box.style, { setProperty: (name: string, value: string) => { box.style[name] = value } })
+    const line = separators()[0]
+    const event = (clientX: number) => ({ button: 0, clientX, clientY: 0, pointerId: 1, currentTarget: line, preventDefault() {} })
+    await act(async () => {
+      propsOf(line).onPointerDown(event(1000))
+      for (const x of [990, 960, 940]) propsOf(line).onPointerMove(event(x))
+    })
+    expect(frames).toHaveLength(1)
+    act(() => frames[0]())
+    expect(box.style['--dock-split']).toBe('540px')
+    expect(set).not.toHaveBeenCalled()
+    await act(async () => { propsOf(line).onPointerUp(event(940)) })
+    expect(JSON.parse(set.mock.calls[0][1]).splitWidth).toBe(540)
+    expect(line.getAttribute('aria-valuenow')).toBe('540')
+    Object.assign(window, { localStorage: undefined })
+  })
+
+  it('gives the focus to the Taskbar button of a window a narrower screen takes away', async () => {
+    await wide()
+    await open('a', shell('p'))
+    await open('a', shell('q'))
+    await press(1, 'Move to Split')
+    const inSplit = walk(windows()[1]).find((n) => n.getAttribute('aria-label') === 'Maximize')!
+    // the window on the left is brought forward last, and the focus is then in the other
+    await click(tabs()[0])
+    if (windows()[0].getAttribute('hidden') !== null) await click(tabs()[0])
+    act(() => propsOf(byTestId(container, 'dock')!).onFocus({ target: inSplit }))
+    Object.assign(document, { activeElement: null })
+    focus.on = null
+    resize(900)
+    expect(windows()[1].getAttribute('hidden')).not.toBeNull()
+    expect(focus.on).toBe(tabs()[1])
+  })
+
+  it('moves between the page, the Dock and the Split on Ctrl+backtick', async () => {
+    await wide()
+    await open('a', shell('p'))
+    await open('a', shell('q'))
+    await press(1, 'Move to Split')
+    const key = () => ({ code: 'Backquote', ctrlKey: true, metaKey: false, altKey: false, shiftKey: false, isComposing: false, defaultPrevented: false, repeat: false, preventDefault() {}, stopPropagation() {} })
+    const go = () => act(() => {
+      keys.forEach((k) => k(key()))
+      Object.assign(document, { activeElement: focus.on })
+    })
+    Object.assign(document, { activeElement: null })
+    go()
+    expect(focus.on).toBe(windows()[0])
+    go()
+    expect(focus.on).toBe(windows()[1])
+    go()
+    expect(focus.on).toBe(page)
+  })
+
+  it('keeps the sidebar, the menu there, to the hand on a narrow screen', async () => {
+    const { inert } = covered()
+    forgetNarrowQueryForTests()
+    const list = window.matchMedia
+    Object.assign(window, { matchMedia: (query: string) => ({ matches: query === NARROW_QUERY, addEventListener() {}, removeEventListener() {} }) })
+    await wide()
+    resize(390)
+    await open('a', shell('p'))
+    await press(0, 'Maximize')
+    expect(inert()).toEqual([true, false])
+    Object.assign(window, { matchMedia: list })
+  })
+
+  it('covers the page and the sidebar, and gives way to another page', async () => {
+    const { inert } = covered()
+    await wide()
+    await open('a', shell('p'))
+    await press(0, 'Maximize')
+    expect(inert()).toEqual([true, true])
+    draw()
+    expect(places()).toEqual(['maximized'])
+    path = '/nodes'
+    draw()
+    expect(places()).toEqual(['dock'])
+    expect(inert()).toEqual([false, false])
+  })
+
+  it('lifts what covered the page before the focus goes there from the last window closed', async () => {
+    const { under } = covered()
+    await wide()
+    await open('a', shell('p'))
+    await press(0, 'Maximize')
+    await click(labelled('Close Exec p / c (/bin/sh)'))
+    expect(under).toEqual([false])
+  })
+
+  const dragged = async () => {
+    const frames: (() => void)[] = []
+    vi.stubGlobal('requestAnimationFrame', (run: () => void) => frames.push(run))
+    vi.stubGlobal('cancelAnimationFrame', () => {})
+    await wide()
+    await open('a', shell('p'))
+    const box = byTestId(container, 'dock')!
+    Object.assign(box.style, { setProperty: (name: string, value: string) => { box.style[name] = value } })
+    const line = separators()[0]
+    const event = (clientY: number, type = 'pointerup') => ({ type, button: 0, clientX: 0, clientY, pointerId: 1, currentTarget: line, preventDefault() {} })
+    return { frames, box, line, event }
+  }
+
+  it('leaves no size behind when a window goes while its line is dragged', async () => {
+    const { frames, box, line, event } = await dragged()
+    await open('a', shell('q'))
+    await act(async () => {
+      propsOf(line).onPointerDown(event(600))
+      propsOf(line).onPointerMove(event(320))
+    })
+    act(() => frames[0]())
+    expect(box.style['--dock-h']).toBe('600px')
+    await click(labelled('Close Exec q / c (/bin/sh)'))
+    expect(box.style['--dock-h']).toBe('320px')
+  })
+
+  it('goes to the largest size on a press without a drag, and back on the next', async () => {
+    const set = vi.fn()
+    Object.assign(window, { localStorage: { getItem: () => null, setItem: set } })
+    const { line, event } = await dragged()
+    const press_ = async (end = 'pointerup') => {
+      await act(async () => { propsOf(line).onPointerDown(event(600)) })
+      await act(async () => {
+        propsOf(line).onPointerMove(event(598))
+        propsOf(line).onPointerUp(event(598, end))
+      })
+    }
+    await press_('pointercancel')
+    expect(set).not.toHaveBeenCalled()
+    await press_()
+    expect(line.getAttribute('aria-valuenow')).toBe('675')
+    await press_()
+    expect(line.getAttribute('aria-valuenow')).toBe('320')
+    expect(set.mock.calls.map((c) => JSON.parse(c[1]).dockHeight)).toEqual([675, 320])
+  })
+
+  it('takes a drag across the line for neither a press nor a new size', async () => {
+    const set = vi.fn()
+    Object.assign(window, { localStorage: { getItem: () => null, setItem: set } })
+    const { line, event } = await dragged()
+    await act(async () => { propsOf(line).onPointerDown(event(600)) })
+    await act(async () => {
+      propsOf(line).onPointerMove({ ...event(600), clientX: 100 })
+      propsOf(line).onPointerUp({ ...event(600), clientX: 100 })
+    })
+    expect(line.getAttribute('aria-valuenow')).toBe('320')
+    expect(set).not.toHaveBeenCalled()
+  })
+
+  it('takes no focus back after a press outside the Dock', async () => {
+    await wide()
+    await open('a', shell('p'))
+    await open('a', shell('q'))
+    await press(1, 'Move to Split')
+    const inSplit = walk(windows()[1]).find((n) => n.getAttribute('aria-label') === 'Maximize')!
+    act(() => propsOf(byTestId(container, 'dock')!).onFocus({ target: inSplit }))
+    act(() => presses.forEach((p) => p({ target: page })))
+    Object.assign(document, { activeElement: null })
+    focus.on = null
+    resize(900)
+    expect(focus.on).toBeNull()
   })
 })

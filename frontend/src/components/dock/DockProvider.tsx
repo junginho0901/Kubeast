@@ -156,6 +156,8 @@ export function DockProvider({ personId, kiosk = false, children }: { personId: 
       unsay()
       change((s) => model.closeWindows(s, (w) => w.instance === instance))
     },
+    move: (instance, place) => change((s) => model.move(s, instance, place)),
+    maximize: (instance) => change((s) => model.toggleMaximized(s, instance)),
     setStatus: (instance, status) => change((s) => model.setStatus(s, instance, status)),
     setTab: (instance, tab) => change((s) => model.setTab(s, instance, tab)),
     draftOf: (instance) => drafts.current.get(instance),

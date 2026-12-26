@@ -56,6 +56,8 @@ export interface LogView {
   stopped: string | null
   /** What the log says of its end when it ended on its own (the container finished): a fact, not a failure. */
   note: string | null
+  /** A followed log that has not opened for a while, where the browser's six connections to the address may be why. */
+  waiting: boolean
   paused: boolean
   pause: () => void
   resume: () => void
@@ -65,6 +67,10 @@ export interface LogView {
 const CUT = 'The connection was cut and picked up again. Lines of a pod that was more than 5 seconds behind may be missing here.'
 // under the 30 s a resumed read reaches back past the last line
 const LATE_OPEN_MS = 20_000
+const OPEN_WAIT_MS = 10_000
+
+// over HTTP/1.1 a browser holds six connections to one address, and each followed log keeps one
+const fewConnections = () => (globalThis.performance?.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.nextHopProtocol === 'http/1.1'
 
 /**
  * One log view's lines: a followed log (one EventSource of one pod's, or of a workload's pods merged) or a one-time read.
@@ -97,6 +103,7 @@ export function useLogView(input: LogViewInput): LogView {
   const [looking, setLooking] = useState<string[]>([])
   const [stopped, setStopped] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [waiting, setWaiting] = useState(false)
   const [paused, setPausedState] = useState(false)
   const pausedRef = useRef(false)
   const trRef = useRef(input.tr)
@@ -130,6 +137,7 @@ export function useLogView(input: LogViewInput): LogView {
     setLooking([])
     setStopped(null)
     setNote(null)
+    setWaiting(false)
     setReason(null)
     setPodNames(pod ? [pod] : [])
     setTotal(pod ? 1 : 0)
@@ -233,10 +241,16 @@ export function useLogView(input: LogViewInput): LogView {
     // A merged stream was cut and came back: the note goes in before the first new line, never for one that brings none.
     // One pod's stream goes on right after its last line, so nothing is missing and nothing is said.
     let cutPending = false
+    const unopened = fewConnections() ? setTimeout(() => setWaiting(true), OPEN_WAIT_MS) : null
+    const heard = () => {
+      if (unopened) clearTimeout(unopened)
+      setWaiting(false)
+    }
     // The server numbers its pods again on each connection: the first list after one starts the names over.
     let renumber = false
 
     es.onopen = () => {
+      heard()
       if (since !== null && !got && !reopened.current && Date.now() - madeAt > LATE_OPEN_MS) {
         reopened.current = true
         carried.current = { from: awaySince, note: resumeNote }
@@ -253,7 +267,7 @@ export function useLogView(input: LogViewInput): LogView {
       if (awaySince !== null) {
         const values = { from: formatTime(awaySince), to: formatTime(Date.now()), max: perPod.toLocaleString() }
         awaySince = null
-        resumeNote = `» ${trRef.current('dock.logResumed', 'Minimized {{from}} – {{to}}. Lines from that time are read again, up to {{max}} for each pod. Lines of a container that restarted are in Previous container.', values)}`
+        resumeNote = `» ${trRef.current('dock.logResumed', 'Not shown {{from}} – {{to}}. Lines from that time are read again, up to {{max}} for each pod. Lines of a container that restarted are in Previous container.', values)}`
       }
       if (dropped) {
         dropped = false
@@ -330,6 +344,7 @@ export function useLogView(input: LogViewInput): LogView {
     })
     // A dropped connection is the browser's to open again; a closed one is a permanent failure.
     es.addEventListener('error', (e) => {
+      heard()
       const data = (e as MessageEvent).data
       if (data) {
         // a named error event the server wrote when it could not start
@@ -361,6 +376,7 @@ export function useLogView(input: LogViewInput): LogView {
     return () => {
       es.close()
       if (timer) clearTimeout(timer)
+      if (unopened) clearTimeout(unopened)
       if (keep) {
         // the lines on their way and those held apart while paused stay with the window: the dedup has them as had
         keep.store = resumeRows(addRows(keep.store, buffered, pausedRef.current))
@@ -373,5 +389,5 @@ export function useLogView(input: LogViewInput): LogView {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `input.tr` is read through a ref, so a language change does not reopen the stream
   }, [enabled, namespace, pod, workloadKey, container, mode, previous, tailLines, sinceSeconds, podsKey, again, clusterId, keep, setPaused, update, reopen])
 
-  return { store, phase, reason, podNames, total, allPods, podEnds, looking, stopped, note, paused, pause, resume, clear }
+  return { store, phase, reason, podNames, total, allPods, podEnds, looking, stopped, note, waiting, paused, pause, resume, clear }
 }

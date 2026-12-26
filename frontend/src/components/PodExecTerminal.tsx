@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { terminalStatus, type TerminalStatus } from '@/components/dock/dockModel'
 import { fitIfDrawn, focusIfHere, watchSize } from '@/components/dock/terminalView'
+import { sizeSender } from '@/components/dock/terminalSize'
 import { useTranslation } from 'react-i18next'
 import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
@@ -188,7 +189,9 @@ export default function PodExecTerminal({ clusterId, podName, namespace, contain
       }))
       return true
     }
+    const sizes = sizeSender(ws, term)
     ws.onmessage = (event) => {
+      if (sizes.heard(event.data)) return
       markOpen()
       if (typeof event.data === 'string') {
         term.writeln(event.data)
@@ -298,6 +301,7 @@ export default function PodExecTerminal({ clusterId, podName, namespace, contain
       if (heldTimer.current) clearTimeout(heldTimer.current)
       window.removeEventListener('resize', handleResize)
       unwatchSize()
+      sizes.stop()
       if (root) {
         root.removeEventListener('keydown', noteRepeat, true)
         root.removeEventListener('keyup', noteUp, true)

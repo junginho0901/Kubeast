@@ -286,7 +286,7 @@ The constants `admin.clusters.*` (create/list/update/delete) in `services/pkg/au
 
 ### 4-1 Session recording (optional)
 
-- The **output shown** in Pod exec and node shell terminals (the screen the user saw) is recorded as asciicast v2.
+- The **output shown** in Pod exec and node shell terminals (the screen the user saw) is recorded as asciicast v2, with each change of the window's size.
   - Keystrokes are not recorded, so input that is not echoed, such as passwords, is not kept. This is the same as asciinema's recommendation.
   - At session start, the terminal prints one line: "This session is recorded".
 - k8s-service writes to a local volume and uploads parts during the session at intervals of `chunkSeconds` (default 30 s). If the pod disappears, at most one part interval is lost.

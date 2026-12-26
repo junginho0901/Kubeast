@@ -280,6 +280,10 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
     setAgain((n) => n + 1)
   }
 
+  // said under the loading mark, or under the lines kept from before
+  const unopened = view.phase === 'reading' && view.waiting
+    ? tr('logs.unopened', 'The log has not opened yet. Over HTTP/1.1 a browser keeps only six connections to one address: if other logs are open here or in other tabs, close or minimize one.')
+    : null
   let body: ReactNode = null
   if (!started) body = tr('logs.notLoaded', 'Press Load logs to read the log.')
   else if (view.phase === 'reading' && held.length === 0) body = <LoadingSection size={24} label={tr('clusterView.logs.loading', 'Loading logs…')} />
@@ -521,6 +525,11 @@ export default function PodLogView({ namespace, pod, workload, container, leadin
       {reasonText && (
         <p role="alert" data-testid="pod-logs-error" className="text-xs text-fg-critical break-words">
           {reasonText}
+        </p>
+      )}
+      {unopened && (
+        <p role="status" data-testid="log-unopened" className="text-xs text-fg-neutral-muted break-words">
+          {unopened}
         </p>
       )}
       {/* in the Tab order, so the keys scroll it: a window's or drawer's Tab cycle counts only controls and tabindex */}

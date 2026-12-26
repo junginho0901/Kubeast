@@ -24,14 +24,14 @@ function hint(platform: string, tabMovesFocus: boolean, lng = 'en') {
 
 describe('the line under a terminal says how to leave it by keyboard', () => {
   it('names Ctrl+M off a Mac and Ctrl+Shift+M on one, in English and Korean', () => {
-    expect(hint('Win32', false).text).toBe('Tab and Esc go to the shell. Press Ctrl+M to move the focus with Tab instead.')
-    expect(hint('MacIntel', false).text).toBe('Tab and Esc go to the shell. Press Ctrl+Shift+M to move the focus with Tab instead.')
-    expect(hint('Linux x86_64', false, 'ko').text).toBe('Tab과 Esc는 셸로 갑니다. Tab으로 초점을 옮기려면 Ctrl+M 키를 누르세요.')
+    expect(hint('Win32', false).text).toBe('Tab and Esc go to the shell. Press Ctrl+M to move the focus with Tab instead. Ctrl+` moves between the page, Dock and Split.')
+    expect(hint('MacIntel', false).text).toBe('Tab and Esc go to the shell. Press Ctrl+Shift+M to move the focus with Tab instead. Ctrl+` moves between the page, Dock and Split.')
+    expect(hint('Linux x86_64', false, 'ko').text).toBe('Tab과 Esc는 셸로 갑니다. Tab으로 초점을 옮기려면 Ctrl+M 키를 누르세요. Ctrl+` 키로 본문, Dock, Split을 옮겨 다닙니다.')
   })
 
   it('says what Tab does after the switch, as a status a screen reader reads out', () => {
-    expect(hint('Win32', true)).toEqual({ text: 'Tab moves the focus out of the terminal. Press Ctrl+M to send Tab to the shell again.', role: 'status' })
-    expect(hint('MacIntel', true, 'ko').text).toBe('Tab이 초점을 터미널 밖으로 옮깁니다. Tab을 다시 셸로 보내려면 Ctrl+Shift+M 키를 누르세요.')
+    expect(hint('Win32', true)).toEqual({ text: 'Tab moves the focus out of the terminal. Press Ctrl+M to send Tab to the shell again. Ctrl+` moves between the page, Dock and Split.', role: 'status' })
+    expect(hint('MacIntel', true, 'ko').text).toBe('Tab이 초점을 터미널 밖으로 옮깁니다. Tab을 다시 셸로 보내려면 Ctrl+Shift+M 키를 누르세요. Ctrl+` 키로 본문, Dock, Split을 옮겨 다닙니다.')
   })
 
   // The node shell and the pod exec are two components; Cluster View's Exec tab opens the pod exec one in the Dock.

@@ -99,14 +99,20 @@ func attachURLFor(cs kubernetes.Interface, namespace, pod, container string, std
 		}, scheme.ParameterCodec).URL()
 }
 
+// shellFrame is one frame from the browser: keys, or a size (shellSize).
+type shellFrame struct {
+	data   []byte
+	binary bool
+}
+
 // readFrames reads the browser's frames from conn (the socket's only reader)
 // until it fails — the browser went away — and then closes the channel.
 // It pings the browser meanwhile; no key and no pong for terminalPongWait
 // is a browser gone without closing.
-func readFrames(ctx context.Context, conn *websocket.Conn) <-chan []byte {
+func readFrames(ctx context.Context, conn *websocket.Conn) <-chan shellFrame {
 	// Read once: the reader and the pings can outlive the request that opened them.
 	period, pongWait := keepalivePeriod, terminalPongWait
-	in := make(chan []byte)
+	in := make(chan shellFrame)
 	reading := make(chan struct{})
 	conn.SetPongHandler(func(string) error {
 		return conn.SetReadDeadline(time.Now().Add(pongWait))
@@ -118,12 +124,12 @@ func readFrames(ctx context.Context, conn *websocket.Conn) <-chan []byte {
 		for {
 			// Set before each read: time spent handing a frame to a busy shell is not silence.
 			_ = conn.SetReadDeadline(time.Now().Add(pongWait))
-			_, data, err := conn.ReadMessage()
+			kind, data, err := conn.ReadMessage()
 			if err != nil {
 				return
 			}
 			select {
-			case in <- data:
+			case in <- shellFrame{data: data, binary: kind == websocket.BinaryMessage}:
 			case <-ctx.Done():
 				return
 			}
@@ -303,7 +309,8 @@ func hangUp(w io.Writer, pause time.Duration) {
 
 // streamShell bridges the browser terminal to the pod stream at u, run on
 // that cluster with cfg's identity. Browser frames arrive on in (readFrames)
-// as raw keystrokes; pod output goes back on conn as channel frames. It
+// as raw keystrokes, or as the terminal's size (shellSize) for a stream with a tty; pod output goes back on conn as
+// channel frames. It
 // returns when the process ends, the browser goes away, or ctx ends; a
 // non-zero exit status is reported on the error channel and is not an error
 // here. When the browser goes away first, the shell is hung up and given
@@ -319,7 +326,7 @@ func hangUp(w io.Writer, pause time.Duration) {
 // browser going away: the shell is hung up, not left running in the container.
 // A server that starts leaving with a drain first says, on the terminal, when it
 // will close (drain.Warning).
-func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cfg *rest.Config, u *url.URL, rec *recording.Session, lang string, opts shellOptions) error {
+func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan shellFrame, cfg *rest.Config, u *url.URL, rec *recording.Session, lang string, opts shellOptions) error {
 	exec, err := newShellExecutor(cfg, u)
 	if err != nil {
 		return err
@@ -373,6 +380,10 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 		stdinR, stdinW = io.Pipe()
 		stdin = stdinR
 	}
+	var sizes *sizeQueue
+	if opts.tty {
+		sizes = newSizeQueue(ctx, out.channel(shellSizes), rec)
+	}
 	streamDone := make(chan struct{})
 	go func() {
 		defer cancel()
@@ -385,11 +396,18 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 				return
 			}
 		}
-		for data := range in {
-			if len(data) == 0 || stdinW == nil {
+		for f := range in {
+			// a size is never typed to the program
+			if size, ok := shellSize(f); ok {
+				if sizes != nil {
+					sizes.put(size)
+				}
 				continue
 			}
-			if _, err := stdinW.Write(data); err != nil {
+			if len(f.data) == 0 || stdinW == nil {
+				continue
+			}
+			if _, err := stdinW.Write(f.data); err != nil {
 				return
 			}
 		}
@@ -404,12 +422,16 @@ func streamShell(ctx context.Context, conn *websocket.Conn, in <-chan []byte, cf
 		}
 	}()
 
-	err = exec.StreamWithContext(ctx, remotecommand.StreamOptions{
+	stream := remotecommand.StreamOptions{
 		Stdin:  stdin,
 		Stdout: out.channel(shellStdout),
 		Stderr: out.channel(shellStderr),
 		Tty:    opts.tty,
-	})
+	}
+	if sizes != nil { // a nil *sizeQueue in the interface would be asked
+		stream.TerminalSizeQueue = sizes
+	}
+	err = exec.StreamWithContext(ctx, stream)
 	close(streamDone)
 	if stdinR != nil {
 		_ = stdinR.Close()
