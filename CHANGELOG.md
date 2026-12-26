@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The Resource Graph draws a suspended CronJob as "Suspended", and an HPA that cannot scale (`AbleToScale` or `ScalingActive` False) as broken, not "Active".
 - The AI's node stats leave out a CPU, memory or ephemeral storage figure the kubelet did not give, instead of 0, and rank such a pod last.
 - A pod resize whose pod cannot be read back afterwards says the request was sent and not confirmed, not "resized".
 - With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "unknown" instead of the "healthy" stored at registration.

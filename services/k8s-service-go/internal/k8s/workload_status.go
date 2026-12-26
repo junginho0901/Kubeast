@@ -2,7 +2,9 @@ package k8s
 
 import (
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	batchv1 "k8s.io/api/batch/v1"
+	corev1 "k8s.io/api/core/v1"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/deploystatus"
 	jobrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/job"
@@ -29,6 +31,23 @@ func deploymentStatus(d *appsv1.Deployment) (status, reason string) {
 // jobStatus is a Job's STATUS as kubectl prints it (jobrow.Status, which the Job row reads too).
 func jobStatus(j *batchv1.Job) string {
 	return jobrow.Status(j)
+}
+
+// hpaStatus is an HPA's by its conditions, with how it is drawn: AbleToScale or ScalingActive False is broken;
+// ScalingDisabled (its target is scaled to 0) is stopped, as a suspended CronJob is.
+func hpaStatus(hpa *autoscalingv2.HorizontalPodAutoscaler) (status, health string) {
+	for _, kind := range []autoscalingv2.HorizontalPodAutoscalerConditionType{autoscalingv2.AbleToScale, autoscalingv2.ScalingActive} {
+		for _, c := range hpa.Status.Conditions {
+			if c.Type != kind || c.Status != corev1.ConditionFalse {
+				continue
+			}
+			if c.Reason == "ScalingDisabled" {
+				return "ScalingDisabled", "warn"
+			}
+			return string(kind) + "(False)", "error"
+		}
+	}
+	return "Active", ""
 }
 
 // workloadHealth is how a list status is drawn: ok, warn or error; "" for a
