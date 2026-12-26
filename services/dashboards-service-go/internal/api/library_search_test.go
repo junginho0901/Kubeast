@@ -10,6 +10,49 @@ import (
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 )
 
+// The same search lists the library variables the person may read, and names none where there is none to list: the
+// answer is then, byte for byte, the one of a server that keeps no library variables.
+func TestTheDashboardSearchFindsTheLibraryVariablesThePersonReads(t *testing.T) {
+	hs := newHarness(t)
+	kept := hs.api.LibraryVariables
+	hs.api.LibraryVariables = nil
+	_, before := hs.search(writer, "q=web&library=true")
+	hs.api.LibraryVariables = kept
+	if strings.Contains(before, "library_variables") {
+		t.Fatalf("a server without library variables names them: %s", before)
+	}
+	if _, none := hs.search(writer, "q=web&library=true"); none != before {
+		t.Fatalf("with no library variable the answer changed: %s, was %s", none, before)
+	}
+
+	mine := hs.createVariable(otherWriter, "web_private", "c1", "private")
+	// another's private one alone: nothing to list, and no key that says there is one
+	if _, none := hs.search(writer, "q=web&library=true"); none != before {
+		t.Fatalf("another's private variable changed the answer: %s, was %s", none, before)
+	}
+	shared := hs.createVariable(writer, "web_pod", "c1", "shared")
+	hs.createVariable(writer, "db", "c1", "shared")
+
+	_, body := hs.search(writer, "q=web&library=true")
+	if !strings.Contains(body, shared.ID) || strings.Contains(body, mine.ID) || strings.Contains(body, `"expr"`) ||
+		strings.Count(body, `"kind":"query"`) != 1 {
+		t.Fatalf("the writer's find = %s", body)
+	}
+	if _, plain := hs.search(writer, "q=web"); strings.Contains(plain, "library_variables") {
+		t.Fatalf("the search without library names library variables: %s", plain)
+	}
+	if _, tagged := hs.search(writer, "library=true&tag=a"); strings.Contains(tagged, "library_variables") {
+		t.Fatalf("a search by tag names library variables: %s", tagged)
+	}
+	otherCluster := auditPerson{UserID: "u-c2", Perms: auth.PermissionMatrix{"c2": {"resource.*.read"}}}
+	limited := auditPerson{UserID: "u-limited", Perms: auth.PermissionMatrix{"c1": {"resource.*.read"}}, Namespaces: map[string][]string{"c1": {}}}
+	for _, p := range []auditPerson{otherCluster, limited} {
+		if _, got := hs.search(p, "q=web&library=true"); strings.Contains(got, "library_variables") {
+			t.Fatalf("%s reads none of them: %s", p.UserID, got)
+		}
+	}
+}
+
 type searchAnswer struct {
 	Items         []json.RawMessage `json:"items"`
 	LibraryPanels []librarySummary  `json:"library_panels"`

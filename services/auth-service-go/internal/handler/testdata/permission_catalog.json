@@ -718,6 +718,10 @@
       {
         "key": "admin.nodes.read",
         "description": "Read node internals through the API server proxy: kubelet stats summary and node logs"
+      },
+      {
+        "key": "admin.dashboards.provisioning",
+        "description": "See and re-read the dashboard files, and delete a team dashboard whose file is gone, also outside its teams (the dashboards module)"
       }
     ]
   }

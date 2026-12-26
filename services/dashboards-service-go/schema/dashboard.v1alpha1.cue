@@ -93,6 +93,7 @@ import (
 	missing?: bool
 	name?: string
 	tooLarge?: bool
+	uid?: string
 	uses?: int
 	version?: int
 }
@@ -239,6 +240,7 @@ import (
 	includeAll?: bool
 	kind: "adhoc" | "cluster" | "constant" | "custom" | "date" | "groupby" | "interval" | "query" | "switch" | "textbox"
 	label?: string
+	libraryVariable?: #VariableRef
 	multi?: bool
 	name: string & =~"^[A-Za-z_][A-Za-z0-9_]{0,63}$"
 	options?: [...#VariableOption]
@@ -259,4 +261,13 @@ import (
 	expr?: string
 	fn: string
 	label?: string
+}
+
+#VariableRef: {
+	id: string & =~"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"
+	missing?: bool
+	name?: string
+	uid?: string
+	uses?: int
+	version?: int
 }

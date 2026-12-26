@@ -19,7 +19,7 @@ export function useValueLinks(rowEnv: RowEnv | undefined, cluster: string): Item
     const access: LinkAccess = { modules, has, grant: namespacesOn }
     return (row, labels, links) => {
       if (!rowEnv || !cluster) return NO_ITEMS
-      return valueItemsOf({ row, labels, links, write: rowEnv.write, writeAddress: rowEnv.writeAddress, cluster, sameCluster, access, filter: rowEnv.filter, variableTargets: rowEnv.variableTargets, choose: rowEnv.choose, nav: rowEnv.nav, askAbout: rowEnv.askAbout })
+      return valueItemsOf({ row, labels, links, write: rowEnv.write, writeAddress: rowEnv.writeAddress, cluster, sameCluster, access, severalClusters: rowEnv.severalClusters, filter: rowEnv.filter, variableTargets: rowEnv.variableTargets, choose: rowEnv.choose, nav: rowEnv.nav, askAbout: rowEnv.askAbout })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- has and namespacesOn are new each render and read only `permissions` and the `me` that moves it; modules is its two fields
   }, [rowEnv, cluster, sameCluster, modules.names, modules.known, permissions, currentCluster])

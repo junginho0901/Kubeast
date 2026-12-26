@@ -7,6 +7,8 @@ import type { TFunction } from 'i18next'
 
 export interface ReadCost {
   refId: string
+  // of a panel asked of several clusters: the cluster read
+  cluster?: string
   // milliseconds from sending the read to its answer
   ms: number
   // points (or log lines) in the answer, and its series

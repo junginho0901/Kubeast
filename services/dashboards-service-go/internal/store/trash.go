@@ -27,6 +27,9 @@ type TrashQuery struct {
 	Clusters Clusters
 	KeepDays int
 	Limit    int
+	// ByTeam adds the dashboards kept from files of visibility team that name one of Viewer's teams: their owner is no
+	// person, so nobody else would see them.
+	ByTeam bool
 }
 
 // TrashStore is what the trash routes read and write.
@@ -62,7 +65,7 @@ func (s PG) TrashList(ctx context.Context, q TrashQuery) ([]TrashEntry, bool, er
 	rows, err := s.Pool.Query(ctx, `SELECT `+summaryColumns+`, deleted_at FROM dash_dashboards
 		WHERE deleted_at IS NOT NULL AND deleted_at > now() - make_interval(days => $1)
 		AND (expires_at IS NULL OR expires_at > now())
-		AND (visibility = 'shared' OR owner_user_id = $2)
+		AND (visibility = 'shared' OR owner_user_id = $2`+provisionedTeamClause(q.ByTeam, s.TeamSync)+`)
 		AND (($3 AND scope_cluster <> ALL($4)) OR (NOT $3 AND scope_cluster = ANY($5)))
 		ORDER BY deleted_at DESC, id LIMIT $6`,
 		trashDays(q.KeepDays), q.Viewer, q.Clusters.Every, textArray(q.Clusters.Except), textArray(q.Clusters.Only), limit+1)
@@ -82,10 +85,35 @@ func (s PG) TrashList(ctx context.Context, q TrashQuery) ([]TrashEntry, bool, er
 	if err := rows.Err(); err != nil {
 		return nil, false, err
 	}
-	if len(out) > limit {
-		return out[:limit], true, nil
+	rows.Close()
+	more := len(out) > limit
+	if more {
+		out = out[:limit]
 	}
-	return out, false, nil
+	// teams are read for the rows kept from files alone: a person's line shows none, as before
+	var kept []Summary
+	var at []int
+	for i := range out {
+		if out[i].Provision != nil {
+			kept, at = append(kept, out[i].Summary), append(at, i)
+		}
+	}
+	if err := fillTeams(ctx, s.Pool, kept); err != nil {
+		return nil, false, err
+	}
+	for k, i := range at {
+		out[i].Summary = kept[k]
+	}
+	return out, more, nil
+}
+
+// provisionedTeamClause is teamClause for the trash, where the viewer is $2, and for the rows kept from files alone.
+func provisionedTeamClause(on, sync bool) string {
+	if !on {
+		return ""
+	}
+	return ` OR (provision_source IS NOT NULL AND visibility = 'team' AND EXISTS (SELECT 1 FROM dash_dashboard_teams t
+		WHERE t.dashboard_id = dash_dashboards.id AND t.team_id IN (` + viewerTeamIDs(sync, "$2") + `)))`
 }
 
 // holdTrashed is hold for a dashboard that is deleted and not yet past keepDays, and not a temporary one whose end has passed: its row locked for the rest of tx,
@@ -134,6 +162,9 @@ func (s PG) Undelete(ctx context.Context, id string, keepDays int, check Check) 
 		return Dashboard{}, err
 	}
 	if err := syncUses(ctx, tx, id, stored.Doc); err != nil {
+		return Dashboard{}, err
+	}
+	if err := syncVariableUses(ctx, tx, stored); err != nil {
 		return Dashboard{}, err
 	}
 	return stored, tx.Commit(ctx)

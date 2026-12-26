@@ -582,7 +582,74 @@
       "recent": "Recent",
       "templates": "Templates",
       "playlists": "Playlists",
-      "trash": "Recently deleted"
+      "trash": "Recently deleted",
+      "libraryVariables": "Library variables",
+      "provisioned": "Provisioned files"
+    },
+    "provisioning": {
+      "managedBy": "Managed by files of {{source}}",
+      "managedHint": "This dashboard is kept from the files of {{source}}: change the file, or save a copy.",
+      "gone": "Source file is gone",
+      "draftHeld": "Your unsaved changes are kept in this tab. Save as a copy saves them as a new dashboard of yours.",
+      "configMapNote": "Variable values and panel text go into the ConfigMap as written, in plain text.",
+      "saveAsCopy": "Save as a copy",
+      "copyFailed": "Could not save a copy: {{reason}}",
+      "filesOf": "Files of {{source}}",
+      "rowMark": "Files",
+      "deleteMessage": "{{title}} goes to Recently deleted, where it can be restored for {{days}} days. It comes back by itself when its file does.",
+      "deleteMessageNoDays": "{{title}} goes to Recently deleted, where it can be restored until it is removed for good. It comes back by itself when its file does.",
+      "configMap": "Export as ConfigMap",
+      "readAgain": "Read the files again",
+      "stillReading": "Still reading. Open this tab again for the result.",
+      "loading": "Reading the status of the files…",
+      "loadFailed": "Could not read the status of the files: {{reason}}",
+      "pod": "As pod {{pod}} holds it. Folder watch: {{watch}}. Read again every {{minutes}} minutes (0 = not on a timer).",
+      "source": "Source",
+      "lastRead": "Last read",
+      "incomplete": "Not every file was checked, so no dashboard was marked missing.",
+      "count": {
+        "files": "Files",
+        "created": "Created",
+        "updated": "Updated",
+        "unchanged": "Unchanged",
+        "restored": "Restored",
+        "missing": "Missing",
+        "ignored": "Ignored",
+        "failed": "Failed"
+      }
+    },
+    "libraryVariables": {
+      "deleteTitle": "Delete the library variable?",
+      "deleteMessage": "\"{{name}}\" is removed from the library. This cannot be undone.",
+      "inUse": "\"{{name}}\" was not deleted: {{count}} dashboards use it. Unlink it in each of them first.",
+      "inUse_one": "\"{{name}}\" was not deleted: {{count}} dashboard uses it. Unlink it there first.",
+      "add": "Add library variable",
+      "mark": "Library",
+      "badge": "Library variable {{name}}, used in {{count}} dashboards",
+      "badge_one": "Library variable {{name}}, used in {{count}} dashboard",
+      "saveChanges": "Save changes to the library variable",
+      "saveTitle": "Change the library variable?",
+      "saveMessage": "\"{{name}}\" is used in {{count}} dashboards. Saving changes the variable in all of them.",
+      "saveMessage_one": "\"{{name}}\" is used in {{count}} dashboard. Saving changes the variable there.",
+      "saveAs": "Save as library variable",
+      "unlink": "Unlink",
+      "unlinkNamed": "Unlink {{name}}",
+      "missing": "You may not read this library variable, or it is no longer there.",
+      "conflict": "Someone changed this library variable after you opened it, so nothing was saved. Read the dashboard again to see their change.",
+      "needsName": "It reads ${{name}}: add a variable of that name above it first.",
+      "nameTaken": "A variable named {{name}} is already here: give this one another name.",
+      "everyCluster": "Anyone who can open a dashboard that uses it sees its definition.",
+      "search": "Search library variable names",
+      "loading": "Reading the library variables…",
+      "usesLoading": "Reading where it is used…",
+      "usesFailed": "Could not read where it is used: {{reason}}",
+      "noUses": "No dashboard you can read uses this library variable.",
+      "hidden": "{{count}} more dashboards use it that you cannot read.",
+      "hidden_one": "{{count}} more dashboard uses it that you cannot read.",
+      "listMore": "The screen read the first {{rows}} library variables and the service has more. Search to narrow the list.",
+      "pickTitle": "Library variables",
+      "none": "No library variable found.",
+      "pickMore": "Only the first variables are listed: search by name to narrow them."
     },
     "stars": {
       "author": "Only my dashboards",
@@ -788,6 +855,9 @@
       "discardConfirm": "Drop note"
     },
     "view": {
+      "clustersCut": "Reading {{read}} of {{chosen}} clusters.",
+      "firstClusterOnly": "Filter and group by lists, annotations, alerts, Explore and AI use {{cluster}} only.",
+      "clusterRefreshFloor": "Auto refresh runs every {{seconds}} s with this many clusters.",
       "locked": "Locked",
       "lockedHint": "This dashboard is locked against changes. Anyone who may edit it can unlock it.",
       "unlock": "Unlock",
@@ -884,6 +954,8 @@
       "same": "Same reason as at the top of the page."
     },
     "variables": {
+      "pickMax": "Up to {{count}} can be picked.",
+      "clusterFailed": "{{name}}: without cluster {{cluster}} ({{reason}})",
       "searchStore": "Searching the store…",
       "foundInStore": "From the store",
       "storeCut": "More than {{count}} match. Type more letters.",
@@ -1033,6 +1105,20 @@
       "countColumn": "Count"
     },
     "panel": {
+      "selectOneCluster": "Select one cluster",
+      "skippedMultiCluster": "Query {{refId}} was not sent: select one cluster.",
+      "clusterBusy": "Cluster {{cluster}}: The server is busy",
+      "clusterCancelled": "Cluster {{cluster}}: Cancelled",
+      "clusterOld": "{{note}}. Showing values read {{age}} ago",
+      "clusterOldTold": "{{note}} (old values drawn, not counted)",
+      "clustersAdded": "Values of {{count}} clusters added together",
+      "clusterRefused": "Cluster {{cluster}}: Permission needed",
+      "clusterUnreachable": "Cluster {{cluster}}: Unreachable",
+      "clusterLimited": "Cluster {{cluster}}: read limit reached",
+      "clusterLimited_after": "Cluster {{cluster}}: read limit reached, try again in {{count}} s",
+      "clusterNoStore": "Cluster {{cluster}}: no such store",
+      "clusterNoPrometheus": "Cluster {{cluster}}: no Prometheus",
+      "clusterFailed": "Cluster {{cluster}}: {{reason}}",
       "tableFind": "Find in the table",
       "tableFound": "{{shown}} of {{total}} rows",
       "tableNoMatch": "No row matches.",
@@ -1213,6 +1299,8 @@
       "histogramNone": "No values to count.",
       "heatNote": {
         "scaleLinear": "This scale is not drawn: the bins are equal.",
+        "leCapped": "The series limit cut the le buckets unevenly between the clusters, so they are not added together. Select one cluster.",
+        "leDiffer": "The clusters count into different le buckets, so they are not added together. Select one cluster.",
         "logPositive": "A log scale has no row for a value of 0 or less: those values are left out."
       },
       "barNote": {
@@ -3095,7 +3183,8 @@
             "sectionVariable": { "expr": "Variable {{name}} of row {{row}}: the selector", "regex": "Variable {{name}} of row {{row}}: the pattern", "allValue": "Variable {{name}} of row {{row}}: the value of All" },
             "link": { "title": "Dashboard link {{link}}: the title", "url": "Dashboard link {{link}}: the address" },
             "panelLink": { "title": "Panel {{panel}}, data link {{link}}: the title", "url": "Panel {{panel}}, data link {{link}}: the address" },
-            "variable": { "expr": "Variable {{name}}: the selector", "regex": "Variable {{name}}: the pattern", "allValue": "Variable {{name}}: the value of All" }
+            "variable": {
+              "library": "Library variable {{name}} (changed in the library)", "expr": "Variable {{name}}: the selector", "regex": "Variable {{name}}: the pattern", "allValue": "Variable {{name}}: the value of All" }
           }
         },
         "add": "Add variable",

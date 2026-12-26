@@ -7,7 +7,7 @@ import { TextField } from '@/components/ui/TextField'
 import { useConfirm } from '@/services/confirm'
 import { libraryPanelsApi, contentOf, refOf, saveToLibrary, type LibraryVisibility } from '../libraryPanels'
 import type { LibraryRef, Panel } from '../model'
-import { errorText } from '../variableState'
+import { reasonOf } from '../writes'
 import { FieldSelect } from './controls'
 import { Field } from './fields'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
@@ -47,7 +47,7 @@ export default function LibrarySection({ link, written, changed, cluster, defaul
       const text = await fn()
       if (text) setMessage({ ok: true, text })
     } catch (err) {
-      setMessage({ ok: false, text: told?.(err) ?? t('dashboards.library.failed', { reason: errorText(err) }) })
+      setMessage({ ok: false, text: told?.(err) ?? t('dashboards.library.failed', { reason: reasonOf(err) }) })
     } finally {
       setBusy(false)
     }

@@ -20,6 +20,7 @@ const h = vi.hoisted(() => {
     getToolApproval: vi.fn(),
     rejectToolCall: vi.fn(async (..._a: unknown[]) => ({})),
     approveToolCall: vi.fn(),
+    libraryGet: vi.fn(),
   }
 })
 
@@ -27,6 +28,7 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('@/services/dashboardDraftStreamManager', () => ({ dashboardDraftStreamManager: h.manager }))
 vi.mock('@/services/api', () => ({ api: { createSession: h.createSession, deleteSession: h.deleteSession, getSession: h.getSession } }))
+vi.mock('@/services/api/client', () => ({ client: { get: h.libraryGet } }))
 vi.mock('@/services/api/ai', () => ({ aiApi: { getToolApproval: h.getToolApproval, rejectToolCall: h.rejectToolCall, approveToolCall: h.approveToolCall } }))
 
 import { setCurrentClusterRef } from '@/services/clusterRef'
@@ -54,6 +56,7 @@ beforeEach(() => {
   h.getToolApproval.mockReset().mockResolvedValue(approval)
   h.rejectToolCall.mockClear()
   h.approveToolCall.mockClear()
+  h.libraryGet.mockReset()
 })
 
 describe('the new-dashboard AI draft hook', () => {
@@ -91,6 +94,23 @@ describe('the new-dashboard AI draft hook', () => {
     expect(h.getToolApproval).toHaveBeenCalledTimes(1)
     expect(h.getToolApproval).toHaveBeenCalledWith(ID)
     expect(hook().card?.id).toBe(ID)
+  })
+
+  it.each([
+    ['the definition read as the person', () => h.libraryGet.mockResolvedValue({ data: { id: 'lib1', name: 'env', version: 2, uses: 1, variable: { name: 'env', kind: 'custom', options: [{ text: 'prod', value: 'prod' }] } } }),
+      { name: 'env', kind: 'custom', options: [{ text: 'prod', value: 'prod' }], libraryVariable: { id: 'lib1', name: 'env', version: 2, uses: 1 } }],
+    ['missing where it cannot be read', () => h.libraryGet.mockRejectedValue(Object.assign(new Error('x'), { response: { status: 404 } })),
+      { name: 'env', kind: 'custom', libraryVariable: { id: 'lib1', missing: true } }],
+  ])('a linked variable of the card comes with %s', async (_name, serve, want) => {
+    serve()
+    const dashboard = approval.args.dashboard
+    h.getToolApproval.mockResolvedValue({ ...approval, args: { dashboard: { ...dashboard, spec: { ...dashboard.spec, variables: [{ name: 'env', kind: 'custom', libraryVariable: { id: 'lib1' } }] } } } })
+    const d = hook()
+    await d.start('nodes')
+    h.manager.emit({ status: 'streaming', isStreaming: true, toolCalls: [callWithCard] })
+    hook(); await tick()
+    expect(h.libraryGet).toHaveBeenCalledWith('/dashboards/library-variables/lib1')
+    expect(hook().card?.envelope.dashboard.spec.variables).toEqual([want])
   })
 
   it('rejects the card, hands the document over and never approves', async () => {

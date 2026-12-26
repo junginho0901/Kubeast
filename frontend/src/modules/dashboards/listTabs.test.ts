@@ -7,7 +7,13 @@ describe('the tabs of the Dashboards screen', () => {
     expect(visibleTabs({ libraryCount: null, mayWrite: false }).map((t) => t.id)).toEqual(['dashboards'])
     expect(visibleTabs({ libraryCount: 0, mayWrite: false }).map((t) => t.id)).toEqual(['dashboards'])
     expect(visibleTabs({ libraryCount: 3, mayWrite: false }).map((t) => t.id)).toEqual(['dashboards', 'library'])
-    expect(visibleTabs({ libraryCount: 0, mayWrite: true }).map((t) => t.id)).toEqual(['dashboards', 'library', 'templates', 'trash'])
+    expect(visibleTabs({ libraryCount: 0, mayWrite: true }).map((t) => t.id)).toEqual(['dashboards', 'library', 'templates', 'trash', 'library-variables'])
+  })
+
+  it('shows the library variables tab only with a library variable to read or a right to make one, after the others', () => {
+    const ids = (c: Parameters<typeof visibleTabs>[0]) => visibleTabs(c).map((t) => t.id)
+    expect(ids({ libraryCount: 0, mayWrite: false, libraryVariableCount: 0 })).toEqual(['dashboards'])
+    expect(ids({ libraryCount: 0, mayWrite: false, libraryVariableCount: 2 })).toEqual(['dashboards', 'library-variables'])
   })
 
   it('shows the templates tab only to a person who may make a dashboard', () => {
@@ -47,11 +53,11 @@ describe('the tabs of the Dashboards screen', () => {
 
   it('shows the playlists tab only once the list was read, with one to read or a right to make one', () => {
     const ids = (c: Parameters<typeof visibleTabs>[0]) => visibleTabs(c).map((t) => t.id)
-    expect(ids({ libraryCount: 0, mayWrite: true })).toEqual(['dashboards', 'library', 'templates', 'trash'])
-    expect(ids({ libraryCount: 0, mayWrite: true, playlistCount: null })).toEqual(['dashboards', 'library', 'templates', 'trash'])
+    expect(ids({ libraryCount: 0, mayWrite: true })).toEqual(['dashboards', 'library', 'templates', 'trash', 'library-variables'])
+    expect(ids({ libraryCount: 0, mayWrite: true, playlistCount: null })).toEqual(['dashboards', 'library', 'templates', 'trash', 'library-variables'])
     expect(ids({ libraryCount: 0, mayWrite: false, playlistCount: 0 })).toEqual(['dashboards'])
     expect(ids({ libraryCount: 0, mayWrite: false, playlistCount: 2 })).toEqual(['dashboards', 'playlists'])
-    expect(ids({ libraryCount: 0, mayWrite: true, playlistCount: 0 })).toEqual(['dashboards', 'library', 'templates', 'playlists', 'trash'])
+    expect(ids({ libraryCount: 0, mayWrite: true, playlistCount: 0 })).toEqual(['dashboards', 'library', 'templates', 'playlists', 'trash', 'library-variables'])
     expect(tabOf('?tab=playlists', { libraryCount: 0, mayWrite: false, playlistCount: null })).toBe('dashboards')
     expect(tabOf('?tab=playlists', { libraryCount: 0, mayWrite: false, playlistCount: 1 })).toBe('playlists')
   })

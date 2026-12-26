@@ -575,7 +575,70 @@
       "recent": "Recent",
       "templates": "Templates",
       "playlists": "Playlists",
-      "trash": "Recently deleted"
+      "trash": "Recently deleted",
+      "libraryVariables": "Library variables",
+      "provisioned": "Provisioned files"
+    },
+    "provisioning": {
+      "managedBy": "{{source}} 파일이 관리",
+      "managedHint": "이 대시보드는 {{source}}의 파일에서 옵니다. 파일을 고치거나 사본으로 저장하세요.",
+      "gone": "원본 파일이 없습니다",
+      "draftHeld": "저장하지 않은 변경은 이 탭에 남아 있습니다. 사본으로 저장하면 새 대시보드에 담깁니다.",
+      "configMapNote": "변수 값과 패널 글은 적힌 그대로 평문으로 ConfigMap에 들어갑니다.",
+      "saveAsCopy": "사본으로 저장",
+      "copyFailed": "사본을 저장하지 못했습니다: {{reason}}",
+      "filesOf": "{{source}}의 파일",
+      "rowMark": "파일",
+      "deleteMessage": "{{title}} 대시보드가 Recently deleted로 갑니다. {{days}}일 안에 되살릴 수 있고, 파일이 돌아오면 저절로 되살아납니다.",
+      "deleteMessageNoDays": "{{title}} 대시보드가 Recently deleted로 갑니다. 완전히 지워지기 전까지 되살릴 수 있고, 파일이 돌아오면 저절로 되살아납니다.",
+      "configMap": "Export as ConfigMap",
+      "readAgain": "파일 다시 읽기",
+      "stillReading": "아직 읽는 중입니다. 이 탭을 다시 열어 결과를 확인하세요.",
+      "loading": "파일 상태를 읽는 중…",
+      "loadFailed": "파일 상태를 읽지 못했습니다: {{reason}}",
+      "pod": "pod {{pod}}의 상태입니다. 폴더 감시: {{watch}}. {{minutes}}분마다 다시 읽음(0은 타이머 없음).",
+      "source": "Source",
+      "lastRead": "마지막으로 읽음",
+      "incomplete": "모든 파일을 확인하지 못해 원본 없음 표시를 하지 않았습니다.",
+      "count": {
+        "files": "파일",
+        "created": "만듦",
+        "updated": "갱신",
+        "unchanged": "그대로",
+        "restored": "되살림",
+        "missing": "원본 없음",
+        "ignored": "무시",
+        "failed": "실패"
+      }
+    },
+    "libraryVariables": {
+      "deleteTitle": "Library variable을 삭제할까요?",
+      "deleteMessage": "'{{name}}'을 라이브러리에서 없앱니다. 되돌릴 수 없습니다.",
+      "inUse": "'{{name}}'은 대시보드 {{count}}개에서 써서 삭제하지 않았습니다. 먼저 각 대시보드에서 Unlink 하세요.",
+      "add": "Library variable 추가",
+      "mark": "Library",
+      "badge": "Library variable {{name}}, 대시보드 {{count}}개에서 씁니다",
+      "saveChanges": "Library variable에 변경 저장",
+      "saveTitle": "Library variable을 바꾸시겠습니까?",
+      "saveMessage": "\"{{name}}\"은 대시보드 {{count}}개에서 씁니다. 저장하면 모두 바뀝니다.",
+      "saveAs": "Library variable로 저장",
+      "unlink": "Unlink",
+      "unlinkNamed": "{{name}} Unlink",
+      "missing": "이 Library variable을 읽을 권한이 없거나 이미 없습니다.",
+      "conflict": "연 뒤에 다른 사람이 이 Library variable을 바꿔 저장하지 않았습니다. 대시보드를 다시 읽어 그 변경을 확인하세요.",
+      "needsName": "${{name}}을 읽습니다. 그 이름의 변수를 위에 먼저 추가해야 합니다.",
+      "nameTaken": "{{name}}이라는 변수가 이미 있습니다. 다른 이름을 주세요.",
+      "everyCluster": "이 변수를 쓰는 대시보드를 열 수 있는 사람은 모두 정의를 봅니다.",
+      "search": "Library variable 이름 검색",
+      "loading": "Library variable을 읽는 중…",
+      "usesLoading": "쓰는 곳을 읽는 중…",
+      "usesFailed": "쓰는 곳을 읽지 못했습니다: {{reason}}",
+      "noUses": "읽을 수 있는 대시보드 중에는 이 Library variable을 쓰는 곳이 없습니다.",
+      "hidden": "읽을 수 없는 대시보드 {{count}}개가 더 씁니다.",
+      "listMore": "화면이 Library variable 처음 {{rows}}개를 읽었고 서비스에 더 있습니다. 검색으로 목록을 좁히세요.",
+      "pickTitle": "Library variables",
+      "none": "Library variable이 없습니다.",
+      "pickMore": "앞의 변수만 보입니다. 이름으로 찾아 좁히세요."
     },
     "stars": {
       "author": "내 대시보드만",
@@ -772,6 +835,9 @@
       "discardConfirm": "메모 버리기"
     },
     "view": {
+      "clustersCut": "클러스터 {{chosen}}개 중 {{read}}개를 읽습니다.",
+      "firstClusterOnly": "필터와 Group by 목록, 주석, 알림, Explore, AI는 {{cluster}}만 씁니다.",
+      "clusterRefreshFloor": "클러스터가 여러 개라 자동 새로고침은 {{seconds}}초마다 합니다.",
       "locked": "잠김",
       "lockedHint": "고치지 못하게 잠근 대시보드입니다. 고칠 권한이 있으면 풀 수 있습니다.",
       "unlock": "잠금 풀기",
@@ -865,6 +931,8 @@
       "same": "화면 위쪽에 적은 것과 같은 이유입니다."
     },
     "variables": {
+      "pickMax": "{{count}}개까지 고를 수 있습니다.",
+      "clusterFailed": "{{name}}: 클러스터 {{cluster}} 값은 빠졌습니다({{reason}})",
       "searchStore": "저장소에서 찾는 중…",
       "foundInStore": "저장소에서 찾은 값",
       "storeCut": "{{count}}개가 넘게 맞습니다. 글자를 더 치세요.",
@@ -1008,6 +1076,20 @@
       "countColumn": "개수"
     },
     "panel": {
+      "selectOneCluster": "클러스터 하나를 고르세요",
+      "skippedMultiCluster": "쿼리 {{refId}}를 보내지 않았습니다. 클러스터 하나를 고르세요.",
+      "clusterBusy": "{{cluster}} 클러스터: 서버가 바쁩니다",
+      "clusterCancelled": "{{cluster}} 클러스터: 취소했습니다",
+      "clusterOld": "{{note}} · 보이는 값은 {{age}} 전에 읽은 것입니다",
+      "clusterOldTold": "{{note}} (옛 값을 그림, 개수에서 뺌)",
+      "clustersAdded": "클러스터 {{count}}개를 더한 값",
+      "clusterRefused": "클러스터 {{cluster}}: 권한이 필요합니다",
+      "clusterUnreachable": "클러스터 {{cluster}}: 연결할 수 없습니다",
+      "clusterLimited": "클러스터 {{cluster}}: 읽기 한도에 걸렸습니다",
+      "clusterLimited_after": "클러스터 {{cluster}}: 읽기 한도에 걸렸습니다. {{count}}초 뒤에 다시 읽을 수 있습니다",
+      "clusterNoStore": "클러스터 {{cluster}}: 그 저장소가 없습니다",
+      "clusterNoPrometheus": "클러스터 {{cluster}}: Prometheus가 없습니다",
+      "clusterFailed": "클러스터 {{cluster}}: {{reason}}",
       "tableFind": "표에서 찾기",
       "tableFound": "{{total}}줄 중 {{shown}}줄",
       "tableNoMatch": "맞는 줄이 없습니다.",
@@ -1183,6 +1265,8 @@
       "histogramNone": "구간에 담을 값이 없습니다.",
       "heatNote": {
         "scaleLinear": "이 척도는 그리지 않고 구간 폭을 같게 했습니다.",
+        "leCapped": "시리즈 상한에 걸려 클러스터마다 le 구간이 다르게 잘려 더하지 않습니다. 클러스터 하나를 고르세요.",
+        "leDiffer": "클러스터마다 le 구간이 달라 더하지 않습니다. 클러스터 하나를 고르세요.",
         "logPositive": "로그 척도에는 0 이하 값의 행이 없어 그 값은 뺐습니다."
       },
       "barNote": {
@@ -3034,7 +3118,8 @@
             "sectionVariable": { "expr": "행 {{row}}의 변수 {{name}}: 선택자", "regex": "행 {{row}}의 변수 {{name}}: 패턴", "allValue": "행 {{row}}의 변수 {{name}}: 전체의 값" },
             "link": { "title": "대시보드 링크 {{link}}: 제목", "url": "대시보드 링크 {{link}}: 주소" },
             "panelLink": { "title": "패널 {{panel}}, 데이터 링크 {{link}}: 제목", "url": "패널 {{panel}}, 데이터 링크 {{link}}: 주소" },
-            "variable": { "expr": "변수 {{name}}: 선택자", "regex": "변수 {{name}}: 패턴", "allValue": "변수 {{name}}: 전체의 값" }
+            "variable": {
+              "library": "Library variable {{name}} (Library에서 바꿉니다)", "expr": "변수 {{name}}: 선택자", "regex": "변수 {{name}}: 패턴", "allValue": "변수 {{name}}: 전체의 값" }
           }
         },
         "add": "변수 추가",

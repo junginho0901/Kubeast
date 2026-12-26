@@ -379,6 +379,16 @@ def changed_cluster(outcome: Any) -> Optional[str]:
     return cluster if isinstance(cluster, str) and cluster else None
 
 
+PROVISIONED_MESSAGE = ("The dashboard is kept from files, so the server refuses every change to it. Nothing was "
+                       "changed and the user got no card: tell the user to change the file it comes from, or offer to "
+                       "save a copy and change that.")
+
+
+def is_provisioned(answer: Any) -> bool:
+    """True when the read's answer (the envelope round the document) says it is kept from files."""
+    return isinstance(answer, dict) and isinstance(answer.get("provisioned"), dict)
+
+
 def read_of(tool: ModuleTool) -> Optional[ModuleTool]:
     """The module's read of what a write changes, for a write whose body does not carry the chat's cluster: its tool
     that GETs the same path (dashboards_get for dashboards_patch), or None."""
@@ -413,6 +423,8 @@ async def changed_document(tool: ModuleTool, args: Any, *, authorization: Option
         return cluster, answer_of(read, response.status_code, response.text, numbers)[0], None
     data = _data(response.text)
     document = document_of(data)
+    if tool.name in LOCKED_WRITES and is_provisioned(data):
+        return cluster, json.dumps({"status": "provisioned", "message": PROVISIONED_MESSAGE}, ensure_ascii=False), None
     if tool.name in LOCKED_WRITES and is_locked(document):
         return cluster, json.dumps({"status": "locked", "message": LOCKED_MESSAGE}, ensure_ascii=False), None
     scope = document["metadata"].get("scope") if document is not None else None
@@ -476,11 +488,15 @@ def _hidden(statuses: Optional[List[int]]) -> Tuple[str, None]:
 
 
 def _readable_hits(data: Dict[str, Any], readable: Callable[[str], bool]) -> Dict[str, Any]:
-    """A search's answer without the dashboards, saved searches and library panels of a cluster that is not readable."""
+    """A search's answer without the dashboards, saved searches, library panels and library variables of a cluster that is
+    not readable."""
     out = dict(data)
-    for key, scope_of in (("items", lambda r: r.get("scope")), ("saved_views", lambda r: r), ("library_panels", lambda r: r)):
+    for key, scope_of in (("items", lambda r: r.get("scope")), ("saved_views", lambda r: r), ("library_panels", lambda r: r),
+                          ("library_variables", lambda r: r)):
         if isinstance(out.get(key), list):
             out[key] = [r for r in out[key] if isinstance(r, dict) and not not_readable(scope_of(r), readable)]
+    if out.get("library_variables") == []:  # named only when there is one, as the module answers
+        del out["library_variables"]
     if "total" in out and isinstance(out.get("items"), list):
         out["total"] = len(out["items"])
     return out

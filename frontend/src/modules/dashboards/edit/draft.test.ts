@@ -110,7 +110,14 @@ describe('the variable form', () => {
     expect(box).toEqual({ name: 'q', kind: 'textbox', hide: 1, current: { text: 'api', value: 'api' }, ext: { query: 'api' } })
     expect(variableForm(box).value).toBe('api')
     const toCluster = applyVariableForm(query, { ...variableForm(query), kind: 'cluster' })
-    expect([toCluster.store, toCluster.query, toCluster.options, toCluster.multi, toCluster.label]).toEqual([undefined, undefined, undefined, undefined, 'Namespace'])
+    expect([toCluster.store, toCluster.query, toCluster.options, toCluster.multi, toCluster.label]).toEqual([undefined, undefined, undefined, true, 'Namespace'])
+  })
+
+  it('drops the saved value when a variable becomes a cluster one, and keeps the value of one that was', () => {
+    const env: Variable = { name: 'env', kind: 'custom', options: [{ text: 'prod', value: 'prod' }], current: { text: 'prod', value: 'prod' } }
+    expect(applyVariableForm(env, { ...variableForm(env), kind: 'cluster' })).not.toHaveProperty('current')
+    const cluster: Variable = { name: 'cluster', kind: 'cluster', current: { value: 'c1' } }
+    expect(applyVariableForm(cluster, { ...variableForm(cluster), label: 'Cluster' }).current).toEqual({ value: 'c1' })
   })
 
   it('keeps a switch or adhoc variable as imported but its name, label and display', () => {

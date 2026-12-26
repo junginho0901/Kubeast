@@ -3,6 +3,7 @@
 // library panel reaches every dashboard that uses it. The calls are the person's, and each write leaves an audit row.
 
 import { client } from '@/services/api/client'
+import { variableAsLink } from './libraryVariables'
 import type { Dashboard, LibraryRef, Panel } from './model'
 
 export type LibraryVisibility = 'private' | 'shared'
@@ -118,12 +119,15 @@ export function unlinked(panel: Panel): Panel {
 
 /**
  * The document as a save sends it: a linked panel is its link alone (kind, link with the version it was read at, and the
- * dashboard's own repeat and show rule). The library panel's content, which a read filled in, is never sent back, so the
- * body stays what the dashboard stores and not its library panels' size times its links.
+ * dashboard's own repeat and show rule), and so is a linked variable (name, kind, link, picked value, hide). The
+ * library's content, which a read filled in, is never sent back, so the body stays what the dashboard stores.
  */
 export function asLinks(doc: Dashboard): Dashboard {
   const panels = doc.spec.panels ?? {}
-  if (!Object.values(panels).some((p) => p.libraryPanel)) return doc
+  const variables = doc.spec.variables
+  const linkedPanel = Object.values(panels).some((p) => p.libraryPanel)
+  const linkedVariable = !!variables?.some((v) => v.libraryVariable)
+  if (!linkedPanel && !linkedVariable) return doc
   const out: Record<string, Panel> = {}
   for (const [key, p] of Object.entries(panels)) {
     out[key] = p.libraryPanel
@@ -135,7 +139,7 @@ export function asLinks(doc: Dashboard): Dashboard {
         }
       : p
   }
-  return { ...doc, spec: { ...doc.spec, panels: out } }
+  return { ...doc, spec: { ...doc.spec, ...(linkedPanel ? { panels: out } : {}), ...(linkedVariable ? { variables: variables!.map(variableAsLink) } : {}) } }
 }
 
 export interface LinkedPanel {

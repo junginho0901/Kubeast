@@ -3,7 +3,7 @@
 
 import { formatMoment } from './momentFormat'
 import { stringToJsRegex, testRe } from './pattern'
-import { fieldName, isNumber, rowCount, takeRows, madeFrom, pointCells, type Field, type FieldType, type Table } from './types'
+import { fieldName, isNumber, rowCount, takeRows, madeFrom, pointCells, type Field, type FieldType, type Table, bareName, namedBy } from './types'
 
 type Opts = Record<string, unknown>
 export type Op = (tables: Table[], o: Opts) => Table[]
@@ -20,17 +20,20 @@ function regex(p: string): RegExp | null {
   }
 }
 
-const rename = (f: Field, name: string): Field => ({ ...f, displayName: name })
+// a renamed series of one of several clusters still says which
+const rename = (f: Field, name: string): Field => ({ ...f, displayName: f.of && f.type === 'number' && !name.includes(f.of.name) ? `${name} · ${f.of.name}` : name })
 
 export const organize: Op = (tables, o) => {
   const exclude = rec(o.excludeByName)
   const index = rec(o.indexByName)
   const names = rec(o.renameByName)
   return tables.map((t) => {
-    const kept = t.fields.filter((f) => exclude[fieldName(f)] !== true)
-    const order = (f: Field, i: number): number => (typeof index[fieldName(f)] === 'number' ? (index[fieldName(f)] as number) : 1e6 + i)
+    // the column of clusters stays: without it the clusters' rows would be merged into one
+    const kept = t.fields.filter((f) => f.clusterColumn || (exclude[fieldName(f)] !== true && exclude[bareName(fieldName(f), f.of)] !== true))
+    const of = (map: Record<string, unknown>, f: Field): unknown => map[fieldName(f)] ?? map[bareName(fieldName(f), f.of)]
+    const order = (f: Field, i: number): number => (typeof of(index, f) === 'number' ? (of(index, f) as number) : 1e6 + i)
     const sorted = kept.map((f, i) => ({ f, k: order(f, i) })).sort((a, b) => a.k - b.k).map((x) => x.f)
-    return { ...t, fields: sorted.map((f) => (str(names[fieldName(f)]) ? rename(f, str(names[fieldName(f)])) : f)) }
+    return { ...t, fields: sorted.map((f) => (str(of(names, f)) ? rename(f, str(of(names, f))) : f)) }
   })
 }
 
@@ -43,8 +46,8 @@ export const filterFieldsByName: Op = (tables, o) => {
   }
   const inc = side(o.include)
   const exc = side(o.exclude)
-  const hit = (s: ReturnType<typeof side>, f: Field) => s.names.has(fieldName(f)) || (s.re ? testRe(s.re, fieldName(f)) : false)
-  return tables.map((t) => ({ ...t, fields: t.fields.filter((f) => (!inc.has || hit(inc, f)) && !(exc.has && hit(exc, f))) }))
+  const hit = (s: ReturnType<typeof side>, f: Field) => [fieldName(f), bareName(fieldName(f), f.of)].some((n) => s.names.has(n) || (s.re ? testRe(s.re, n) : false))
+  return tables.map((t) => ({ ...t, fields: t.fields.filter((f) => f.clusterColumn || ((!inc.has || hit(inc, f)) && !(exc.has && hit(exc, f)))) }))
 }
 
 export const filterByRefId: Op = (tables, o) => {
@@ -92,7 +95,7 @@ export const filterByValue: Op = (tables, o) => {
   const all = o.match === 'all'
   return tables.map((t) => {
     const tests = filters.flatMap((f) => {
-      const field = t.fields.find((x) => fieldName(x) === str(f.fieldName))
+      const field = t.fields.find((x) => fieldName(x) === str(f.fieldName)) ?? t.fields.find((x) => namedBy(x, str(f.fieldName)))
       const cfg = rec(f.config)
       return field ? [{ field, m: matcher(str(cfg.id), rec(cfg.options)) }] : []
     })
@@ -128,7 +131,7 @@ export const sortBy: Op = (tables, o) => {
   const keys = list(o.sort).map(rec)
   return tables.map((t) => {
     const cols = keys.flatMap((k) => {
-      const field = t.fields.find((f) => fieldName(f) === str(k.field))
+      const field = t.fields.find((f) => fieldName(f) === str(k.field)) ?? t.fields.find((f) => namedBy(f, str(k.field)))
       return field ? [{ field, desc: k.desc === true }] : []
     })
     if (cols.length === 0) return t
@@ -236,21 +239,27 @@ export const groupingToMatrix: Op = (tables, o) => tables.map((t) => {
   const val = find(str(o.valueField) || 'Value')
   if (!col || !row || !val) return t
   const cols = [...new Set(col.values.map(String))]
+  // the clusters' rows stay apart
+  const by = t.fields.find((f) => f.clusterColumn && f !== row && f !== col && f !== val)
+  const rowOf = (i: number): string => (by ? `${String(by.values[i])}\u0001${String(row.values[i])}` : String(row.values[i]))
+  const clusters = new Map<string, unknown>()
   const rowKeys: string[] = []
   const rowValues = new Map<string, unknown>()
-  row.values.forEach((v) => {
-    const k = String(v)
+  row.values.forEach((v, i) => {
+    const k = rowOf(i)
+    if (by) clusters.set(k, by.values[i])
     if (!rowValues.has(k)) { rowValues.set(k, v); rowKeys.push(k) }
   })
   const cell = new Map<string, unknown>()
   const cells = pointCells(val)
-  for (let i = 0; i < rowCount(t); i++) cell.set(`${String(row.values[i])}\u0000${String(col.values[i])}`, cells[i])
+  for (let i = 0; i < rowCount(t); i++) cell.set(`${rowOf(i)}\u0000${String(col.values[i])}`, cells[i])
   const fills: Record<string, unknown> = { zero: 0, null: null, true: true, false: false }
   const empty = str(o.emptyValue) in fills ? fills[str(o.emptyValue)] : ''
   return {
     ...t,
     fields: [
       { name: `${fieldName(row)}\\${fieldName(col)}`, type: row.type, values: rowKeys.map((k) => rowValues.get(k)) },
+      ...(by ? [{ ...by, values: rowKeys.map((k) => clusters.get(k)) }] : []),
       ...cols.map((c) => ({ name: c, type: val.type, values: rowKeys.map((r) => (cell.has(`${r}\u0000${c}`) ? cell.get(`${r}\u0000${c}`) : empty)) })),
     ],
   }
@@ -263,5 +272,6 @@ export const rowsToFields: Op = (tables, o) => tables.map((t) => {
   const valueField = t.fields.find((f) => maps.some((m) => str(m.fieldName) === fieldName(f) && str(m.handlerKey) === 'field.value')) ?? t.fields.find((f) => f.type === 'number')
   if (!nameField || !valueField) return t
   const cells = pointCells(valueField)
-  return { ...t, fields: nameField.values.map((n, i) => ({ name: String(n), type: valueField.type, values: [cells[i]] })) }
+  const by = t.fields.find((f) => f.clusterColumn && f !== nameField)
+  return { ...t, fields: nameField.values.map((n, i) => ({ name: by ? `${String(n)} · ${String(by.values[i])}` : String(n), type: valueField.type, values: [cells[i]] })) }
 })

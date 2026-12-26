@@ -6,7 +6,7 @@
 import { calc, isReducer } from './reducers'
 import { stringToJsRegex, testRe } from './pattern'
 import type { Op } from './shape'
-import { fieldName, isNumber, pointValues, type Field, type FieldSettings, type Table } from './types'
+import { fieldName, isNumber, namedBy, pointValues, type Field, type FieldSettings, type Table } from './types'
 
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
 
@@ -21,8 +21,8 @@ const isKey = (k: string): k is Key => (KEYS as readonly string[]).includes(k)
 interface Mapping { field: string; key: Key; reducer: string; color: string }
 
 // every table the config query gave (a series-format query gives one table a series): a field's values run through all of them
-const valuesOf = (configs: Table[], name: string): unknown[] => configs.flatMap((t) => t.fields.filter((f) => fieldName(f) === name).flatMap((f) => pointValues(f)))
-const hasField = (configs: Table[], name: string): boolean => configs.some((t) => t.fields.some((f) => fieldName(f) === name))
+const valuesOf = (configs: Table[], name: string): unknown[] => configs.flatMap((t) => t.fields.filter((f) => namedBy(f, name)).flatMap((f) => pointValues(f)))
+const hasField = (configs: Table[], name: string): boolean => configs.some((t) => t.fields.some((f) => namedBy(f, name)))
 
 function mappingsOf(configs: Table[], o: Record<string, unknown>): Mapping[] {
   const given = Array.isArray(o.mappings) ? o.mappings : []
@@ -92,6 +92,7 @@ export const configFromData: Op = (tables, o) => {
   if (configs.length === 0 || !takes) return tables
   const settings = settingsOf(configs, mappingsOf(configs, o))
   const rest = tables.filter((t) => t.refId !== refId)
+  if (new Set(configs.flatMap((t) => t.fields.filter((f) => f.clusterColumn).flatMap((f) => f.values))).size > 1) return rest
   if (Object.keys(settings).length === 0) return rest
   return rest.map((t) => ({ ...t, fields: t.fields.map((f) => (takes(t, f) ? { ...f, config: { ...f.config, ...settings } } : f)) }))
 }

@@ -8,6 +8,8 @@ import type { TransformRun } from './transforms'
 import { rowCount } from './transforms/types'
 
 export interface RequestRow {
+  // of a panel asked of several clusters: the cluster's name
+  cluster?: string
   refId: string
   kind: string
   expr: string
@@ -187,7 +189,9 @@ export function inspectOf(requests: PanelRequest[], result: PanelResult | null, 
     if ('instant' in r) base.instant = r.instant
     const took = result?.took?.[r.refId]
     if (took !== undefined) base.tookMs = took
-    const span = answerSpan((result?.frames ?? []).filter((f) => f.refId === r.refId))
+    const cluster = r.kind === 'prometheus' && r.clusterName !== undefined ? r : null
+    if (cluster) base.cluster = cluster.clusterName
+    const span = answerSpan((result?.frames ?? []).filter((f) => f.refId === r.refId && (!cluster || f.of?.id === cluster.cluster)))
     if (span) base.answer = span
     return base
   })

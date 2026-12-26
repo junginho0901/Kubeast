@@ -1,10 +1,13 @@
 package main
 
 import (
+	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/api"
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/provision"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/store"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 )
@@ -44,6 +47,29 @@ type config struct {
 	TemporaryEnabled      bool
 	TemporaryMaxHours     int
 	TemporarySweepSeconds int
+
+	// Dashboards from files (chart modules.dashboards.provisioning): off while ProvisioningSources is empty; it is the
+	// sources as JSON (provision.ParseSources). ProvisioningWatch "off" leaves the folders to the timer.
+	ProvisioningSources          string
+	ProvisioningReconcileMinutes string
+	ProvisioningWatch            string
+}
+
+// provisioning is the sources of dashboard files and the time between two scans, none while they are off. Settings
+// that cannot be read stop the start.
+func (c config) provisioning() ([]provision.Source, time.Duration, error) {
+	sources, err := provision.ParseSources(c.ProvisioningSources)
+	if err != nil || len(sources) == 0 {
+		return nil, 0, err
+	}
+	minutes := defaultReconcileMinutes
+	if c.ProvisioningReconcileMinutes != "" {
+		if minutes, err = strconv.Atoi(c.ProvisioningReconcileMinutes); err != nil {
+			return nil, 0, fmt.Errorf("DASHBOARD_PROVISIONING_RECONCILE_MINUTES: %w", err)
+		}
+	}
+	every, err := provision.Reconcile(minutes)
+	return sources, every, err
 }
 
 // The defaults of the versions a dashboard keeps, the chart's too.
@@ -59,6 +85,9 @@ const (
 	defaultTemporaryMaxHours     = 168
 	defaultTemporarySweepSeconds = 300
 )
+
+// defaultReconcileMinutes is the chart's modules.dashboards.provisioning.reconcileMinutes.
+const defaultReconcileMinutes = 60
 
 // temporary is the temporary dashboards' limits for the API, nil while they are off; a maximum below 1 is the default.
 func (c config) temporary() *api.Temporary {
@@ -117,6 +146,10 @@ func loadConfig() config {
 		TemporaryEnabled:      pkgconfig.GetEnvBool("DASHBOARD_TEMPORARY_ENABLED", false),
 		TemporaryMaxHours:     pkgconfig.GetEnvInt("DASHBOARD_TEMPORARY_MAX_HOURS", defaultTemporaryMaxHours),
 		TemporarySweepSeconds: pkgconfig.GetEnvInt("DASHBOARD_TEMPORARY_SWEEP_SECONDS", defaultTemporarySweepSeconds),
+
+		ProvisioningSources:          pkgconfig.GetEnv("DASHBOARD_PROVISIONING_SOURCES", ""),
+		ProvisioningReconcileMinutes: pkgconfig.GetEnv("DASHBOARD_PROVISIONING_RECONCILE_MINUTES", ""),
+		ProvisioningWatch:            pkgconfig.GetEnv("DASHBOARD_PROVISIONING_WATCH", ""),
 	}
 }
 

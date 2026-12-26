@@ -9,3 +9,48 @@
 - `ai.serviceKnowledge` is off by default and needs `serviceKnowledge.enabled` (the render stops without it). Turned on, the AI's describe of a workload or a pod starts with one marked line of those facts and the SLOs, read as the caller (MCP clients and the floating chat use the same tool), so text the authors of the object and of its SLO resources wrote reaches the model.
 - A Sloth or Pyrra resource is joined to a workload only from the workload's own namespace ([§24](cluster-requirements.md#24-service-knowledge-slo-resources-alpha)).
 - The annotations of a deploy module's Score file are not copied onto the objects it makes; set them with a patches entry (`metadata.annotations....`).
+
+## Dashboards from files
+
+`modules.dashboards.provisioning` ([Dashboards](dashboards.md#dashboards-from-files)) is off after an upgrade, and nothing changes until it is turned on. The new permission `admin.dashboards.provisioning` is given to no role, but a role that already holds `admin.*` (or `*`) holds it from the upgrade on. Rolled back to 0.9.0, the dashboards made from files stay as ordinary ones that can be changed or deleted; after upgrading again, a scan writes the files over those changes and brings a deleted one back.
+
+## Rolling back to 0.9.0
+
+0.9.0 does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
+
+The upgrade moves the database from schema 61 to 64; migrations 00062 to 00064 only add.
+
+0.9.0 runs on the database of 0.9.1, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.0 does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
+
+1. Roll back, and see that no pod of 0.9.1 is left.
+2. Run this on the database of Kubeast. Each linked variable takes the library's definition as it is now, under its own name, value and hide, where the dashboard could be filled from it.
+
+```sql
+BEGIN;
+UPDATE dash_dashboards d SET provision_hash = NULL, spec = jsonb_set(d.spec, '{variables}', (
+  SELECT jsonb_agg(CASE WHEN v.id IS NULL THEN e.x ELSE v.model || (e.x - 'libraryVariable' - 'kind') END ORDER BY e.n)
+  FROM jsonb_array_elements(d.spec->'variables') WITH ORDINALITY AS e(x, n)
+  LEFT JOIN dash_library_variables v ON v.id = (e.x #>> '{libraryVariable,id}')::uuid
+    AND v.scope_cluster IN ('*', d.scope_cluster)
+    AND (v.visibility = 'shared' OR (d.visibility = 'private' AND v.owner_user_id = d.owner_user_id))))
+WHERE jsonb_path_exists(d.spec, '$.variables[*].libraryVariable');
+UPDATE dash_versions w SET document = jsonb_set(w.document, '{spec,variables}', (
+  SELECT jsonb_agg(CASE WHEN v.id IS NULL THEN e.x ELSE v.model || (e.x - 'libraryVariable' - 'kind') END ORDER BY e.n)
+  FROM jsonb_array_elements(w.document->'spec'->'variables') WITH ORDINALITY AS e(x, n)
+  LEFT JOIN dash_library_variables v ON v.id = (e.x #>> '{libraryVariable,id}')::uuid
+    AND (v.scope_cluster = w.scope_cluster OR (v.scope_cluster = '*' AND EXISTS (
+      SELECT 1 FROM dash_library_variable_uses u WHERE u.dashboard_id = d.id AND u.library_variable_id = v.id)))
+    AND (v.visibility = 'shared' OR (d.visibility = 'private' AND v.owner_user_id = d.owner_user_id))))
+FROM dash_dashboards d
+WHERE d.id = w.dashboard_id AND jsonb_path_exists(w.document, '$.spec.variables[*].libraryVariable');
+DELETE FROM dash_library_variable_uses;
+COMMIT;
+```
+
+3. Check that this answers 0:
+
+```sql
+SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exists(spec, '$.variables[*].libraryVariable');
+```
+
+A variable the dashboard could not be filled from (another person's private one, or one of another cluster) stays as its link, also in the trash and in older versions; 0.9.0 reads it without a definition. A dashboard grows by the definitions it takes, at most 16 KiB each, so one near the size limit of a save may be refused at its next save.

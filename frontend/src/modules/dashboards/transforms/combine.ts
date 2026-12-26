@@ -6,7 +6,7 @@ import { joinRows } from '../gaps'
 import { calc, isReducer, keepsType, reducerName } from './reducers'
 import { stringToJsRegex, testRe } from './pattern'
 import { isNestedField } from './nested'
-import { fieldName, isNumber, rowCount, takeRows, timeField, madeFrom, onOwnRows, noPoints, pointCells, pointValues, ABSENT, ROW_LIMIT, type Field, type FieldSettings, type FieldType, type Table } from './types'
+import { fieldName, isNumber, rowCount, takeRows, namedBy, timeField, madeFrom, onOwnRows, noPoints, pointCells, pointValues, ABSENT, ROW_LIMIT, type Field, type FieldSettings, type FieldType, type Table } from './types'
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const rec = (v: unknown): Record<string, unknown> => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Record<string, unknown>) : {})
@@ -64,7 +64,7 @@ export const reduce: Op = (tables, o) => {
 function operand(spec: unknown, t: Table): { field?: Field; fixed?: number } {
   const s = rec(spec)
   const name = str(rec(s.matcher).options) || (typeof spec === 'string' ? spec : '')
-  const field = t.fields.find((f) => fieldName(f) === name)
+  const field = t.fields.find((f) => fieldName(f) === name) ?? t.fields.find((f) => name !== '' && namedBy(f, name))
   if (field) return { field }
   const fixed = Number(s.fixed ?? spec)
   return { fixed: Number.isFinite(fixed) && name === '' ? fixed : undefined }
@@ -84,7 +84,7 @@ function calcValues(t: Table, o: Record<string, unknown>): { name: string; value
       const r = rec(o.reduce)
       const reducer = str(r.reducer) || 'sum'
       const include = strings(r.include)
-      const src = include.length ? numeric.filter((f) => include.includes(fieldName(f))) : numeric
+      const src = include.length ? numeric.filter((f) => include.some((n) => namedBy(f, n))) : numeric
       return { name: reducerName(reducer), from: src, values: Array.from({ length: rows }, (_, i) => calc(reducer, src.map((f) => f.values[i]))) }
     }
     case 'binary': {
@@ -106,14 +106,14 @@ function calcValues(t: Table, o: Record<string, unknown>): { name: string; value
     }
     case 'unary': {
       const u = rec(o.unary)
-      const field = t.fields.find((f) => fieldName(f) === str(u.fieldName))
+      const field = t.fields.find((f) => namedBy(f, str(u.fieldName)))
       const op = UNARY[str(u.operator) || 'abs']
       return field && op ? { name: `${str(u.operator)}(${fieldName(field)})`, from: [field], values: field.values.map((v) => (isNumber(v) ? op(v) : null)) } : null
     }
     case 'index': return { name: 'Row', from: [], values: Array.from({ length: rows }, (_, i) => (rec(o.index).asPercentile === true ? (rows > 1 ? i / (rows - 1) : 0) : i)) }
     case 'cumulativeFunctions': {
       const c = rec(o.cumulative)
-      const field = t.fields.find((f) => fieldName(f) === str(c.field))
+      const field = t.fields.find((f) => namedBy(f, str(c.field)))
       if (!field) return null
       let sum = 0
       let n = 0
@@ -129,7 +129,7 @@ function calcValues(t: Table, o: Record<string, unknown>): { name: string; value
     }
     case 'windowFunctions': {
       const w = rec(o.window)
-      const field = t.fields.find((f) => fieldName(f) === str(w.field))
+      const field = t.fields.find((f) => namedBy(f, str(w.field)))
       if (!field) return null
       const centered = str(w.windowAlignment) === 'centered'
       const reducer = str(w.reducer) || 'mean'
@@ -228,10 +228,14 @@ export const joinByField: Op = (tables, o) => {
   const keyField = (t: Table) => (by ? t.fields.find((f) => fieldName(f) === by) : timeField(t) ?? t.fields[0])
   const keyed = tables.map((t) => ({ t, k: keyField(t) }))
   if (keyed.some((x) => !x.k)) return tables
-  const maps = keyed.map(({ t, k }) => {
+  // tables with a column of clusters join a cluster's rows with its own alone
+  const columns = keyed.map(({ t, k }) => t.fields.find((f) => f.clusterColumn && f !== k))
+  const apart = columns.some((c) => c !== undefined)
+  const keyAt = (ti: number, i: number): string => `${keyOf(keyed[ti].k!.values[i])}${apart ? `\u0001${String(columns[ti]?.values[i] ?? '')}` : ''}`
+  const maps = keyed.map(({ t }, ti) => {
     const m = new Map<string, number[]>()
     for (let i = 0; i < rowCount(t); i++) {
-      const key = keyOf(k!.values[i])
+      const key = keyAt(ti, i)
       const own = m.get(key)
       if (own) own.push(i)
       else m.set(key, [i])
@@ -240,7 +244,8 @@ export const joinByField: Op = (tables, o) => {
   })
   const first = keyed[0].k!
   const keyValue = new Map<string, unknown>()
-  keyed.forEach(({ k }) => k!.values.forEach((v) => keyValue.set(keyOf(v), v)))
+  const keyCluster = new Map<string, unknown>()
+  keyed.forEach(({ k }, ti) => k!.values.forEach((v, i) => { keyValue.set(keyAt(ti, i), v); keyCluster.set(keyAt(ti, i), columns[ti]?.values[i]) }))
   let keys = [...keyValue.keys()]
   if (mode === 'inner') keys = keys.filter((k) => maps.every((m) => m.has(k)))
   if (mode !== 'outerTabular') keys.sort((a, b) => compareKeys(keyValue.get(a), keyValue.get(b)))
@@ -270,7 +275,7 @@ export const joinByField: Op = (tables, o) => {
   const fields: Field[] = [{ ...first, values: rows.map((r) => keyValue.get(r.key)) }]
   keyed.forEach(({ t, k }, ti) => {
     for (const f of t.fields) {
-      if (f === k) continue
+      if (f === k || (apart && f.clusterColumn)) continue
       const values = rows.map((r) => (r.idx[ti] === undefined ? null : f.values[r.idx[ti]!]))
       // only on a time axis: a row of a join by a label is no moment a series could have a value between
       const before = ABSENT.get(f.values)
@@ -278,6 +283,8 @@ export const joinByField: Op = (tables, o) => {
       fields.push({ ...f, values })
     }
   })
+  const column = columns.find((c) => c !== undefined)
+  if (column) fields.splice(1, 0, { ...column, values: rows.map((r) => keyCluster.get(r.key) ?? null) })
   return [{ refId: 'joined', fields: numberRepeatedNames(fields) }]
 }
 
@@ -393,7 +400,7 @@ export const labelsToFields: Op = (tables, o) => {
   const keep = strings(o.keepLabels)
   if (o.mode === 'rows') {
     return tables.flatMap((t) => t.fields.filter((f) => f.labels && Object.keys(f.labels).length).map((f) => {
-      const entries = Object.entries(f.labels!).filter(([k]) => keep.length === 0 || keep.includes(k))
+      const entries = Object.entries(f.labels!).filter(([k]) => keep.length === 0 || keep.includes(k) || (k === 'cluster' && f.of !== undefined))
       return { refId: t.refId, name: t.name, fields: [fieldOf('label', entries.map(([k]) => k), 'string'), fieldOf('value', entries.map(([, v]) => v), 'string')] }
     }))
   }
@@ -403,7 +410,7 @@ export const labelsToFields: Op = (tables, o) => {
     for (const f of t.fields) {
       if (f.type !== 'number') { fields.push(f); continue }
       // the label whose value names the field is no column besides
-      const entries = Object.entries(f.labels ?? {}).filter(([k]) => k !== str(o.valueLabel) && (keep.length === 0 || keep.includes(k)))
+      const entries = Object.entries(f.labels ?? {}).filter(([k]) => k !== str(o.valueLabel) && (keep.length === 0 || keep.includes(k) || (k === 'cluster' && f.of !== undefined)))
       for (const [k, v] of entries) fields.push(fieldOf(k, Array(rows).fill(v), 'string'))
       fields.push({ ...f, labels: undefined, displayName: str(o.valueLabel) ? f.labels?.[str(o.valueLabel)] : undefined })
     }
@@ -414,8 +421,9 @@ export const labelsToFields: Op = (tables, o) => {
 export const groupBy: Op = (tables, o) => {
   const spec = rec(o.fields)
   return tables.map((t) => {
-    const groups = t.fields.filter((f) => rec(spec[fieldName(f)]).operation === 'groupby')
-    if (groups.length === 0) return t
+    const asked = t.fields.filter((f) => rec(spec[fieldName(f)]).operation === 'groupby')
+    if (asked.length === 0) return t
+    const groups = [...asked, ...t.fields.filter((f) => f.clusterColumn && !asked.includes(f) && rec(spec[fieldName(f)]).operation !== 'aggregate')]
     const members = new Map<string, number[]>()
     for (let i = 0; i < rowCount(t); i++) {
       const k = groups.map((g) => keyOf(g.values[i])).join('|')

@@ -75,7 +75,7 @@ type ListQuery struct {
 type Held struct {
 	Owner, Visibility, Cluster, Folder, Name string
 	Version                                  int
-	// UID is a library panel's uid; empty for a row without one.
+	// UID is a library panel's or variable's uid, empty for a row of another table.
 	UID string
 	// Teams are the teams the row is shared with: read for a row of visibility team alone, nil for any other.
 	Teams []TeamRef
@@ -83,6 +83,23 @@ type Held struct {
 	// that document then (nil for a row that is not locked), so a check can tell a save that only unlocks from others.
 	Locked  bool
 	Current *model.Dashboard
+	// Provision is set for a dashboard kept from files, nil for any other (read for a write of a live row alone).
+	Provision *Provision
+}
+
+// Provision is what a row kept from files says of itself: the source it is from, and whether its file was last found
+// missing.
+type Provision struct {
+	Source  string
+	Missing bool
+}
+
+// provisionOf is the row's provision columns read: nil for a row no source made.
+func provisionOf(source *string, missing bool) *Provision {
+	if source == nil {
+		return nil
+	}
+	return &Provision{Source: *source, Missing: missing}
 }
 
 // Check is a write's check of the row it holds: an error leaves the dashboard as it was and is the write's answer, so
@@ -105,6 +122,8 @@ type Summary struct {
 	ExpiresAt *time.Time
 	// Description is the first SummaryDescriptionMax characters of the dashboard's description (a list shows one line, never the whole text).
 	Description string
+	// Provision is set for a dashboard kept from files, nil for any other.
+	Provision *Provision
 }
 
 // SummaryDescriptionMax is how much of a dashboard's description a list row holds.
@@ -137,6 +156,8 @@ type Dashboard struct {
 	Teams []TeamRef
 	// ExpiresAt is when a temporary dashboard ends; nil for any other. A create sets it, a save leaves it as it is.
 	ExpiresAt *time.Time
+	// Provision is set for a dashboard kept from files, nil for any other; no create or save of a person writes it.
+	Provision *Provision
 }
 
 // Version is one kept save of a dashboard. Cluster is the scope cluster of the document it saved, by which the API

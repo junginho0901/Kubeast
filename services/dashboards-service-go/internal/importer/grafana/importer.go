@@ -573,6 +573,9 @@ func (im *importer) panel(p obj, path string) (string, model.Panel, model.Layout
 	switch {
 	case model.PanelKinds[typ] && typ != model.Unsupported:
 		out.Kind = typ
+		if model.NotDrawnKinds[typ] {
+			im.unsupported(path, fmt.Sprintf("%s panels are kept but not drawn yet", typ))
+		}
 	case legacyKinds[typ] != "":
 		out.Kind = legacyKinds[typ]
 		out.Ext["legacyType"] = mustJSON(typ)
