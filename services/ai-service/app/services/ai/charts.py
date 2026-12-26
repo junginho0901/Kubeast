@@ -5,6 +5,7 @@ about. The query text goes in `promql` either way."""
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from typing import Any, Optional
 
@@ -13,6 +14,22 @@ CHART_UNITS = frozenset({"bytes", "percent", "cores", "seconds", "count", "rate"
 MAX_SERIES = 10
 MAX_TITLE = 80
 PROFILE_POINTS = 12
+
+
+def without_graphs(tools: list[dict]) -> list[dict]:
+    """The tools for a caller that draws no graph (the MCP server's, an alert investigation's): without the arguments that
+    ask for one and the sentence that offers it. The given definitions are not changed."""
+    out = []
+    for tool in tools:
+        fn = (tool or {}).get("function") or {}
+        parameters = fn.get("parameters") or {}
+        if fn.get("name") not in CHART_TOOLS or "chart" not in (parameters.get("properties") or {}):
+            out.append(tool)
+            continue
+        words = " ".join(s for s in re.split(r"(?<=\.)\s+", str(fn.get("description", ""))) if "chart=true" not in s)
+        properties = {k: v for k, v in parameters["properties"].items() if k not in ("chart", "title", "unit")}
+        out.append({**tool, "function": {**fn, "description": words, "parameters": {**parameters, "properties": properties}}})
+    return out
 
 
 SHOWN_NOTE = ("The user sees every point of this result as a graph under your answer. Describe what it shows "
