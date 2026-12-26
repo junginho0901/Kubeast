@@ -1625,3 +1625,21 @@ def test_each_list_an_issue_check_missed_is_in_the_lists_whole():
         facts, log = facts_of(("issues", {"namespace": "apps"}, json.dumps({"total": 0, "issues": [], "not_read": odd})))
         got = [n["check"] for n in verdict.lists(log, facts, [])["not_looked_at"] if "check" in n]
         assert got and all(c.startswith("issues") for c in got) and not facts.normal, odd
+
+
+@pytest.mark.parametrize("labels, namespace, names, place", [
+    # a kube-state-metrics series about a ConfigMap: the object, not the collector's pod
+    ({"configmap": "web-conf", "pod": "kube-state-metrics-7d-abcde"}, "monitoring", ("web-conf",), "monitoring"),
+    # honor_labels off: the object's namespace and pod are the exported_ ones, the plain ones the target's
+    ({"namespace": "ingress", "exported_namespace": "shop", "pod": "controller-1"}, "ingress", (), "shop"),
+    ({"exported_namespace": "shop", "exported_service": "web", "service": "controller"}, "ingress", ("web",), "shop"),
+    ({"exported_namespace": "shop", "deployment": "web", "pod": "controller-1"}, "ingress", ("web",), "shop"),
+    # a scraped target's own app and service_name labels are not the object's either
+    ({"exported_namespace": "shop", "app": "ingress", "service_name": "ingress"}, "ingress", (), "shop"),
+    # moved with no namespace beside it: the Pod's namespace and the Node cannot be told
+    ({"exported_pod": "db-0", "pod": "exporter-1", "node": "n-1"}, "monitoring", ("db-0",), ""),
+    ({"node": "n-1", "exported_node": "n-2"}, "monitoring", ("n-2",), "monitoring"),
+])
+def test_the_alerts_object_is_read_from_its_labels_as_the_screen_reads_it(labels, namespace, names, place):
+    alert = verdict.alert_of(labels, namespace)
+    assert (alert.names, alert.namespace) == (names, place)
