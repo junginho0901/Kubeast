@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { usePermission } from '@/hooks/usePermission'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from '@/components/ui/icons'
 import { api, isForbiddenError } from '@/services/api'
@@ -125,6 +126,7 @@ function renderValue(value: unknown, depth = 0): React.ReactNode {
 }
 
 export default function CustomResourceInstanceInfo({ name, namespace, rawJson }: Props) {
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
   const { t } = useTranslation()
   const tr = (key: string, fallback: string) => t(key, { defaultValue: fallback })
   const { open: openDetail } = useResourceDetail()
@@ -158,7 +160,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
     namespace,
     name,
   })
-  useResourceDetailOverlay({ kind: crKind, name, namespace, describe })
+  useResourceDetailOverlay({ kind: crKind, name, namespace, describe, apiVersion: group && version ? `${group}/${version}` : undefined })
 
   // Peer instances — same CRD's other instances (exclude self).
   const { data: allInstances, error: peersError } = useQuery({
@@ -343,7 +345,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
             <p className="mb-2 text-xs text-fg-neutral-muted">{t('crdInfo.notLive', { defaultValue: 'A table of more than {{max}} objects does not update live. Close and open this window to read it again.', max: LIVE_ROWS_MAX })}</p>
           )}
           {!Array.isArray(allInstances) ? null : peerInstances.length === 0 ? (
-            <p className="text-xs text-fg-neutral-muted"><Tx text="No other instance of {{kind}} in the cluster." values={{ kind: crKind }} /></p>
+            <p className="text-xs text-fg-neutral-muted">{limited && namespace ? <Tx text="No other instance of {{kind}} in the namespaces you see." values={{ kind: crKind }} /> : <Tx text="No other instance of {{kind}} in the cluster." values={{ kind: crKind }} />}</p>
           ) : (
             <div className="overflow-x-auto">
               <Table size="dense">

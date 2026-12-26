@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NamespaceInfo } from './namespaceHelpers'
 import { useNamespacesAISnapshot } from './useNamespacesAISnapshot'
+import { getStatusTone } from './namespaceHelpers'
 
 // The Namespaces screen tells the floating chat its list as other list screens do: read empty is 0, not nothing.
 
@@ -36,5 +37,12 @@ describe('the Namespaces screen and the floating chat', () => {
   it('counts the namespaces it read', () => {
     open([ns('default', 'Active'), ns('old', 'Terminating')])
     expect(chat.current?.data?.stats).toEqual({ total: 2, inactive: 1 })
+  })
+
+  it('says a namespace the cluster gave nothing for is unreadable, not inactive or active', () => {
+    expect(getStatusTone('Unreadable')).toBe('warning')
+    open([ns('default', 'Active'), ns('gone', 'Unreadable')])
+    expect(chat.current?.data?.stats).toEqual({ total: 2, inactive: 0, unreadable: 1 })
+    expect(chat.current?.summary).toBe('⚠️ Namespace: 2 (Unreadable 1)')
   })
 })

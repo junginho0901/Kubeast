@@ -2,7 +2,7 @@ import type { ResourceGraphEdge, ResourceGraphNode } from '@/services/api/types'
 import type { TFunction } from 'i18next'
 import type { AIContextInput } from '@/hooks/useAIContext'
 import type { CallEdge, CallEnd, CallsAnswer } from '../panels/consoleReads'
-import { edgeFailure, edgeLook, endId, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
+import { edgeFailure, edgeLook, endId, mergedByName, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
 import { isAppKind } from './appMapShown'
 import { rangeOf, rangeWindow, SERVICE_MAP_RANGES, type ServiceMapRange } from '../serviceMap/serviceMap'
 
@@ -159,6 +159,7 @@ export { unreadSources }
 
 export interface AppMapTold {
   state: string
+  merged_by_name?: boolean
   callers?: number
   callees?: number
   failing?: number
@@ -224,8 +225,9 @@ export function toldOf(v: AppMapView): AppMapTold {
   const pods = v.graph.podsForbidden && v.graph.pods.length === 0 ? { pods: 'refused' as const } : { pods: v.graph.pods.length }
   const rest = { ...pods, ...(unread.length ? { unread } : {}) }
   if (!v.calls.available) return { state: `calls_off: ${v.calls.reason || 'off'}`, calls: 'not_read', ...rest }
+  const merged = mergedByName(v.calls) ? { merged_by_name: true } : {}
   const cut = v.calls.truncated ? { calls_cut: { shown: v.calls.edges.length, total: v.calls.edges_total } } : {}
-  return { state: 'shown', callers: v.callers.peers.length, callees: v.callees.peers.length, failing: v.callers.failing + v.callees.failing, ...cut, ...rest }
+  return { state: 'shown', callers: v.callers.peers.length, callees: v.callees.peers.length, failing: v.callers.failing + v.callees.failing, ...cut, ...merged, ...rest }
 }
 
 /** A box's numbers in words: the requests, the failed share (the failure itself in words, not only colour) and the p90. */

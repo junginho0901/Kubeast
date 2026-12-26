@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { queryExample } from './queryExample'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -340,7 +341,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   // the other screens (and Traces without the metrics query) offer example queries, whose pick fills the box
   const presets: Preset[] | undefined = presetTabs
     ? presetTabs.map((tab) => ({ id: tab.id, label: t(tab.label), hint: t(`${tab.label}Hint`), href: traceTabHref(tab, params), expr: tab.expr }))
-    : examplesFor(store).map((e) => ({ id: e.id, label: t(`dashboards.builder.pattern.${e.id}.name`), hint: t(`dashboards.builder.pattern.${e.id}.hint`), expr: e.expr }))
+    : examplesFor(store, obs.logs.names).map((e) => ({ id: e.id, label: t(`dashboards.builder.pattern.${e.id}.name`), hint: t(`dashboards.builder.pattern.${e.id}.hint`), expr: e.expr }))
 
   // the kinds that draw the query run (or, before a run, the one in the box), and the one it is drawn in
   const kinds = kindsFor(store, ran?.expr ?? draft)
@@ -475,7 +476,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
             source={source}
             label={t('dashboards.explore.query')}
             placeholderLead={t(`dashboards.explore.queryLead.${store}`)}
-            placeholderExample={t(`dashboards.explore.queryExample.${store}`)}
+            placeholderExample={queryExample(t, store, obs.logs.names)}
             hint={t('dashboards.explore.keys')}
             minLines={1}
             testId="explore-query"
@@ -572,7 +573,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
       </div>
       {ran && read.result && !read.loading && <SyntaxOfEmpty store={ran.store} expr={ran.expr} result={read.result} />}
       {ran && read.result && !read.loading && (
-        <CorrelateBar result={read.result} store={ran.store} offered={offered} onPick={pickCorrelation} />
+        <CorrelateBar result={read.result} store={ran.store} offered={offered} names={obs.logs.names} onPick={pickCorrelation} />
       )}
       {ran && <UsedIn store={ran.store} expr={ran.expr} cluster={ran.cluster} mayRead={has('resource.dashboard.read', ran.cluster)} />}
       {ran && <UsedInAlerts store={ran.store} expr={ran.expr} cluster={ran.cluster} limited={!!namespacesOn(ran.cluster)?.length} />}

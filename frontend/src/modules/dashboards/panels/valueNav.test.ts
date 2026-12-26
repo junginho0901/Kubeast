@@ -146,3 +146,15 @@ describe('the menu draws them', () => {
     })
   }
 })
+
+describe('the values of a series kube-state-metrics measured', () => {
+  // a Deployment's series keeps the pod, service and container of kube-state-metrics' scrape (honorLabels)
+  const KSM_ROW = { job: 'kube-state-metrics', instance: '10.0.1.5:8080', namespace: 'shop', deployment: 'web', pod: 'kps-kube-state-metrics-6d8f9c7b5-x2x4k', service: 'kps-kube-state-metrics', container: 'kube-state-metrics' }
+
+  it('lead from the namespace, never from the exporter\'s Pod, container or Service', () => {
+    const out = navEntriesOf(KSM_ROW, row, nav, 'kind-a')
+    expect(out.length).toBeGreaterThan(0)
+    expect(out.map((e) => e.field).filter((f) => f && f !== 'namespace')).toEqual([])
+    expect(JSON.stringify(out)).not.toContain('kube-state-metrics-6d8f9c7b5')
+  })
+})

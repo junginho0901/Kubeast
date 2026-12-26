@@ -17,7 +17,7 @@ export function useAdminUserData({ reauthModalOpen }: Args) {
     staleTime: 60000,
   })
 
-  const { data: roles = [] } = useQuery<RoleWithDetails[]>({
+  const { data: roles = [], error: rolesError, refetch: readRolesAgain } = useQuery<RoleWithDetails[]>({
     queryKey: ['roles'],
     queryFn: api.listRoles,
     staleTime: 60000,
@@ -43,5 +43,5 @@ export function useAdminUserData({ reauthModalOpen }: Args) {
   // a refusal after the list was read takes it down; another failure keeps it with a failure line (heldRead)
   const read = useHeldRead(usersQuery)
   const { isLoading, isError, error } = usersQuery
-  return { teamOptions, roles, me, users: read.data, isLoading, isError, error, readAgainFailed: read.failure }
+  return { teamOptions, roles, rolesError, readRolesAgain, me, users: read.data, isLoading, isError, error, readAgainFailed: read.failure }
 }

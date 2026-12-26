@@ -9,7 +9,8 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { TextField } from '@/components/ui/TextField'
 import { LABEL } from './controls'
 import type { QueryStore } from './completion'
-import { exploreAiBody, exploreAsk, mayAsk, metricNamesFor, questionGroup, type ExploreAiTask } from './exploreAi'
+import { attributeNamesFor, exploreAiBody, exploreAsk, mayAsk, metricNamesFor, questionGroup, type ExploreAiTask } from './exploreAi'
+import { answerFit } from './answerLanguage'
 import { AnswerMarks, TokenLine } from '../ai/AnswerParts'
 import { useAnswerId } from '../ai/useAnswerId'
 import { estimateInputTokens } from '../ai/tokens'
@@ -40,6 +41,9 @@ export interface ExploreAssistHandle {
   write: (text: string) => void
 }
 
+// the answer was a query of another language: nothing went into the box
+const OTHER_LANGUAGE = 'other_language'
+
 // The AI under Explore's query box. "Write the query" and "Fix with AI" make one request each, when pressed, and put the
 // query they get in the box: it is not run and nothing is saved; an example question of the empty result asks the same
 // way (`write`). Where the AI is off or not granted, nothing of it is drawn.
@@ -52,6 +56,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const [busy, setBusy] = useState(false)
   const [say, setSay] = useState('')
   const [failure, setFailure] = useState('')
+  // what to check of the last press: the store's names were not read, or the answer may not be the store's language
+  const [notices, setNotices] = useState<string[]>([])
   const [tries, setTries] = useState(0)
   const [before, setBefore] = useState<string | null>(null)
   const [answer, setAnswer] = useState<{ task: ExploreAiTask; model: string; usage: AssistAnswer['usage']; estimate: number | null } | null>(null)
@@ -66,10 +72,15 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setFailure('')
     setHint('')
     setSay('')
+    setNotices([])
     setAnswer(null)
     try {
       const names = store === 'prometheus' ? await metricNamesFor(source, asked) : []
-      const body = { task, text: asked, store, kind, expr: draft, error, range, names, tries, lang: uiLang() }
+      // a fix is often pressed with an empty line: the query and why it failed rank the names then
+      const read = store === 'prometheus' ? { names: [], failed: '' } : await attributeNamesFor(source, asked.trim() || `${draft} ${error}`)
+      const labels = read.names
+      const notes = read.failed ? [t('dashboards.ai.namesUnread', { reason: read.failed })] : []
+      const body = { task, text: asked, store, kind, expr: draft, error, range, names, labels, tries, lang: uiLang() }
       const estimate = estimateInputTokens(exploreAiBody(body))
       const r = await exploreAsk(
         async (b) => (await client.post<AssistAnswer>('/ai/screen-assist', b, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })).data,
@@ -79,10 +90,16 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       setTries(r.tries)
       if (r.unreadable) setFailure(UNREADABLE_ANSWER)
       else if (r.expr) {
-        setBefore(draft)
-        onDraft(r.expr)
-        setSay(r.say)
+        const fit = await answerFit(store, r.expr)
+        if (fit === 'other') setFailure(OTHER_LANGUAGE)
+        else {
+          setBefore(draft)
+          onDraft(r.expr)
+          setSay(r.say)
+          if (fit === 'unsure') notes.push(t('dashboards.ai.languageUnsure'))
+        }
       } else setSay(r.say)
+      setNotices(notes)
     } catch (err) {
       const e = err as { response?: { data?: { detail?: unknown } }; message?: string }
       const detail = e.response?.data?.detail
@@ -114,7 +131,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   }
   const limited = !mayAsk(tries)
   const fixShown = !!error && !!draft.trim()
-  const status = hint || failure || say || answer || fixShown || before !== null
+  const status = hint || failure || say || notices.length > 0 || answer || fixShown || before !== null
   return (
     <section className="col-span-2 mt-1 grid grid-cols-subgrid gap-x-2 gap-y-1" aria-label={t('dashboards.explore.ai.title')} hidden={hidden} data-testid="explore-ai">
       <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -140,7 +157,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             </div>
           )}
           {hint && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-hint">{hint}</p>}
-          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: failure })}</p>}
+          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
+          {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
           {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
           {answer && <TokenLine estimate={answer.estimate} usage={answer.usage} model={answer.model} />}
           {answer && say && !busy && (

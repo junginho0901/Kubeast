@@ -108,11 +108,11 @@ function Picker() {
   return null
 }
 
-const mount = async (body: ReactNode) => {
+const mount = async (body: ReactNode, address = '/?cluster=a') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   root = createRoot(container)
   await act(async () => {
-    root.render(createElement(MemoryRouter, { initialEntries: ['/?cluster=a'] },
+    root.render(createElement(MemoryRouter, { initialEntries: [address] },
       createElement(QueryClientProvider, { client: qc },
         createElement(ClusterProvider, null, createElement(Picker), body))))
   })
@@ -123,7 +123,9 @@ beforeEach(async () => {
   drawerMounts.count = 0
 })
 
-afterAll(() => {
+afterAll(async () => {
+  // a mounted root's late query notice would render after the window is gone
+  if (root) await act(async () => root.unmount())
   vi.unstubAllGlobals()
 })
 
@@ -711,5 +713,106 @@ describe("a tab's own choice and the other tabs of the browser", () => {
     } finally {
       await end()
     }
+  })
+})
+
+// A link to a cluster the person may not view (or one deleted since) must not open the object of the same name elsewhere.
+describe('a link that names a cluster the person cannot view', () => {
+  const seen: { path: string; search: string; target: ResourceDetailTarget | null; refused: boolean; cluster: string }[] = []
+  let open: (t: ResourceDetailTarget) => void = () => {}
+  function Probe() {
+    const { currentCluster, refusedAddress } = useCluster()
+    const detail = useResourceDetail()
+    open = detail.open
+    const { pathname: path, search } = useLocation()
+    useLayoutEffect(() => { seen.push({ path, search, target: detail.target, refused: !!refusedAddress, cluster: currentCluster }) })
+    return null
+  }
+  const body = () => createElement(ResourceDetailProvider, null,
+    createElement(Probe),
+    createElement(ClusterGate, { fallback: null, children: createElement(LazyResourceDetailDrawer) }))
+
+  it('says so, drops the object and never draws its drawer', async () => {
+    registry = ['self']
+    seen.length = 0
+    await mount(body(), '/?cluster=prod&detail=Deployment/shop/web')
+    await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.search === '?cluster=self')
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ target: null, refused: true })
+    expect(seen.filter((c) => c.cluster === 'self' && c.target !== null)).toEqual([])
+    expect(drawerMounts.count).toBe(0)
+
+    await act(async () => pick('self'))
+    await settle()
+    expect(seen.at(-1)?.refused).toBe(false)
+  })
+
+  // a release page names its object in the path and has Uninstall on it
+  it.each([
+    ['an address that names the cluster', '/helm/releases/shop/web?cluster=prod', ''],
+    ['a stored choice that is no longer viewable', '/helm/releases/shop/web', 'prod'],
+  ])('leaves a release page for the list: %s', async (_, address, stored) => {
+    registry = ['self']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', stored)
+    await mount(body(), address)
+    await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.path === '/helm/releases')
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ search: '?cluster=self', refused: true })
+    expect(seen.filter((c) => c.cluster === 'self' && c.path !== '/helm/releases')).toEqual([])
+  })
+
+  it.each(['/helm/releases/shop/web?cluster=self', '/helm/releases/shop/web'])('leaves a release page of a viewable cluster where it is: %s', async (address) => {
+    registry = ['self']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', 'self')
+    await mount(body(), address)
+    await until(() => seen.at(-1)?.cluster === 'self')
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ path: '/helm/releases/shop/web', refused: false })
+  })
+
+  it('takes the notice down once a link moves to another cluster', async () => {
+    registry = ['self', 'b']
+    seen.length = 0
+    let go: (to: To) => void = () => {}
+    function Link() {
+      go = useNavigate()
+      return null
+    }
+    await mount(createElement(Fragment, null, createElement(Link), body()), '/?cluster=prod')
+    await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.refused === true)
+    await act(async () => go('/?cluster=b'))
+    await until(() => seen.at(-1)?.cluster === 'b')
+    await settle()
+    expect(seen.at(-1)?.refused).toBe(false)
+    await act(async () => go('/?cluster=self'))
+    await until(() => seen.at(-1)?.cluster === 'self')
+    expect(seen.at(-1)?.refused).toBe(false)
+  })
+
+  // the choice waits for the new address: the object of the old one is never open on the new cluster
+  it('opens no object of a stale stored choice on the way', async () => {
+    registry = ['self']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', 'prod')
+    await mount(body(), '/?detail=Deployment/shop/web')
+    await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.search === '?cluster=self')
+    await settle()
+    expect(seen.filter((c) => c.cluster === 'self' && c.target !== null)).toEqual([])
+    expect(drawerMounts.count).toBe(0)
+  })
+
+  it('leaves a switch between clusters the person can view as it was', async () => {
+    registry = ['a', 'b']
+    seen.length = 0
+    await mount(body(), '/?cluster=a')
+    await until(() => seen.at(-1)?.cluster === 'a')
+    await act(async () => open({ kind: 'Deployment', namespace: 'shop', name: 'web' }))
+    await act(async () => pick('b'))
+    await until(() => seen.at(-1)?.cluster === 'b')
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ refused: false, target: { kind: 'Deployment', name: 'web' } })
+    expect(seen.at(-1)?.search).toContain('detail=')
   })
 })

@@ -301,9 +301,9 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 // valuesYAML is parsed here rather than in the handler so tests that
 // drive the service directly do not have to hand-shape a
 // map[string]interface{}.
-func (s *Service) UpgradeValues(ctx context.Context, namespace, name, valuesYAML string, dryRun bool) (*UpgradeResult, error) {
+func (s *Service) UpgradeValues(ctx context.Context, namespace, name, valuesYAML string, dryRun bool, previewed ...int) (*UpgradeResult, error) {
 	differs := false
-	result, err := s.upgradeValues(ctx, namespace, name, valuesYAML, dryRun, func(current *release.Release, vals map[string]interface{}) (map[string]interface{}, error) {
+	result, err := s.upgradeValues(ctx, namespace, name, valuesYAML, dryRun, previewed, func(current *release.Release, vals map[string]interface{}) (map[string]interface{}, error) {
 		differs = valuesDiffer(vals, plainValues(current.Config))
 		return vals, nil
 	})
@@ -316,9 +316,9 @@ func (s *Service) UpgradeValues(ctx context.Context, namespace, name, valuesYAML
 
 // UpgradeValuesWithoutReveal is UpgradeValues for an editor who read the values masked (masked_values.go). Its result names
 // where a hidden value stayed and where one was written over or removed, and no value comes back in its error.
-func (s *Service) UpgradeValuesWithoutReveal(ctx context.Context, namespace, name, valuesYAML string, dryRun bool) (*UpgradeResult, error) {
+func (s *Service) UpgradeValuesWithoutReveal(ctx context.Context, namespace, name, valuesYAML string, dryRun bool, previewed ...int) (*UpgradeResult, error) {
 	kept := &keptValues{}
-	result, err := s.upgradeValues(ctx, namespace, name, valuesYAML, dryRun, func(current *release.Release, vals map[string]interface{}) (map[string]interface{}, error) {
+	result, err := s.upgradeValues(ctx, namespace, name, valuesYAML, dryRun, previewed, func(current *release.Release, vals map[string]interface{}) (map[string]interface{}, error) {
 		var restored map[string]interface{}
 		restored, kept = keepMaskedValues(vals, current.Config)
 		return restored, kept.refusal()
@@ -332,13 +332,17 @@ func (s *Service) UpgradeValuesWithoutReveal(ctx context.Context, namespace, nam
 	return result, nil
 }
 
-func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML string, dryRun bool, prepare func(*release.Release, map[string]interface{}) (map[string]interface{}, error)) (*UpgradeResult, error) {
+// previewed, when given and above 0, is the revision the caller's preview was made of: a save onto any other is refused.
+func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML string, dryRun bool, previewed []int, prepare func(*release.Release, map[string]interface{}) (map[string]interface{}, error)) (*UpgradeResult, error) {
 	current, err := s.fetchRelease(ctx, namespace, name, 0)
 	if err != nil {
 		return nil, err
 	}
 	if current.Chart == nil {
 		return nil, fmt.Errorf("release %q has no stored chart; cannot upgrade", name)
+	}
+	if !dryRun && len(previewed) > 0 && previewed[0] > 0 && previewed[0] != current.Version {
+		return nil, fmt.Errorf("%w: it is at revision %d, the preview was made of revision %d; preview again", ErrReleaseMoved, current.Version, previewed[0])
 	}
 
 	vals := map[string]interface{}{}

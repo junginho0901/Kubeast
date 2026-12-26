@@ -1,0 +1,386 @@
+{
+ "answered": {
+  "tool": "dashboards_create",
+  "title": "Web RED",
+  "name": "web-red",
+  "cluster": "c1",
+  "time": {
+   "from": "now-6h",
+   "to": "now"
+  },
+  "variables": [
+   {
+    "name": "namespace",
+    "kind": "query",
+    "value": "(any)",
+    "check": "ok",
+    "values": 2
+   },
+   {
+    "name": "nolabel",
+    "kind": "query",
+    "value": "(any)",
+    "check": "unchecked",
+    "message": "no label to read the values of"
+   }
+  ],
+  "panels": [
+   {
+    "id": "rate",
+    "title": "Requests",
+    "kind": "timeseries",
+    "unit": "reqps",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum by (pod) (rate(http_requests_total{namespace=\"$namespace\", job=\"web\"}[$__rate_interval]))",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "errors",
+    "title": "Error ratio",
+    "kind": "stat",
+    "unit": "percentunit",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(http_requests_total{job=\"web\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=\"web\"}[5m]))",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "logs",
+    "title": "Error logs",
+    "kind": "logs",
+    "unit": "",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "loki",
+      "expr": "{namespace=\"$namespace\", app=\"web\"} |= \"error\"",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "notes",
+    "title": "Notes",
+    "kind": "text",
+    "unit": "",
+    "queries": []
+   }
+  ],
+  "schema": [],
+  "problems": 0,
+  "checked": {
+   "panels": 4,
+   "queries": 3,
+   "ok": 3
+  },
+  "fields": [
+   {
+    "field": "visibility",
+    "after": {
+     "text": "private"
+    }
+   },
+   {
+    "field": "title",
+    "after": {
+     "text": "Web RED"
+    }
+   },
+   {
+    "field": "name",
+    "after": {
+     "text": "web-red"
+    }
+   },
+   {
+    "field": "tags",
+    "after": {
+     "text": "web"
+    }
+   },
+   {
+    "field": "time",
+    "after": {
+     "text": "{\"from\":\"now-6h\",\"to\":\"now\"}"
+    }
+   },
+   {
+    "field": "layout",
+    "after": {
+     "text": "{\"items\":[{\"panel\":\"rate\",\"x\":0,\"y\":0,\"w\":24,\"h\":8},{\"panel\":\"errors\",\"x\":0,\"y\":8,\"w\":24,\"h\":8},{\"panel\":\"logs\",\"x\":0,\"y\":16,\"w\":24,\"h\":8},{\"panel\":\"notes\",\"x\":0,\"y\":24,\"w\":24,\"h\":8}]}"
+    }
+   }
+  ]
+ },
+ "no_value": {
+  "tool": "dashboards_create",
+  "title": "Web RED",
+  "name": "web-red",
+  "cluster": "c1",
+  "time": {
+   "from": "now-6h",
+   "to": "now"
+  },
+  "variables": [
+   {
+    "name": "namespace",
+    "kind": "query",
+    "value": "(any)",
+    "check": "empty",
+    "message": "the store knows no value for it in the last 6h"
+   },
+   {
+    "name": "nolabel",
+    "kind": "query",
+    "value": "(any)",
+    "check": "unchecked",
+    "message": "no label to read the values of"
+   }
+  ],
+  "panels": [
+   {
+    "id": "rate",
+    "title": "Requests",
+    "kind": "timeseries",
+    "unit": "reqps",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum by (pod) (rate(http_requests_total{namespace=\"$namespace\", job=\"web\"}[$__rate_interval]))",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "errors",
+    "title": "Error ratio",
+    "kind": "stat",
+    "unit": "percentunit",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(http_requests_total{job=\"web\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=\"web\"}[5m]))",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "logs",
+    "title": "Error logs",
+    "kind": "logs",
+    "unit": "",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "loki",
+      "expr": "{namespace=\"$namespace\", app=\"web\"} |= \"error\"",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "notes",
+    "title": "Notes",
+    "kind": "text",
+    "unit": "",
+    "queries": []
+   }
+  ],
+  "schema": [],
+  "problems": 0,
+  "checked": {
+   "panels": 4,
+   "queries": 3,
+   "ok": 3
+  },
+  "fields": [
+   {
+    "field": "visibility",
+    "after": {
+     "text": "private"
+    }
+   },
+   {
+    "field": "title",
+    "after": {
+     "text": "Web RED"
+    }
+   },
+   {
+    "field": "name",
+    "after": {
+     "text": "web-red"
+    }
+   },
+   {
+    "field": "tags",
+    "after": {
+     "text": "web"
+    }
+   },
+   {
+    "field": "time",
+    "after": {
+     "text": "{\"from\":\"now-6h\",\"to\":\"now\"}"
+    }
+   },
+   {
+    "field": "layout",
+    "after": {
+     "text": "{\"items\":[{\"panel\":\"rate\",\"x\":0,\"y\":0,\"w\":24,\"h\":8},{\"panel\":\"errors\",\"x\":0,\"y\":8,\"w\":24,\"h\":8},{\"panel\":\"logs\",\"x\":0,\"y\":16,\"w\":24,\"h\":8},{\"panel\":\"notes\",\"x\":0,\"y\":24,\"w\":24,\"h\":8}]}"
+    }
+   }
+  ]
+ },
+ "read_failed": {
+  "tool": "dashboards_create",
+  "title": "Web RED",
+  "name": "web-red",
+  "cluster": "c1",
+  "time": {
+   "from": "now-6h",
+   "to": "now"
+  },
+  "variables": [
+   {
+    "name": "namespace",
+    "kind": "query",
+    "value": "(any)",
+    "check": "error",
+    "message": "the read was answered 500"
+   },
+   {
+    "name": "nolabel",
+    "kind": "query",
+    "value": "(any)",
+    "check": "unchecked",
+    "message": "no label to read the values of"
+   }
+  ],
+  "panels": [
+   {
+    "id": "rate",
+    "title": "Requests",
+    "kind": "timeseries",
+    "unit": "reqps",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum by (pod) (rate(http_requests_total{namespace=\"$namespace\", job=\"web\"}[$__rate_interval]))",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "errors",
+    "title": "Error ratio",
+    "kind": "stat",
+    "unit": "percentunit",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "prometheus",
+      "expr": "sum(rate(http_requests_total{job=\"web\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=\"web\"}[5m]))",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "logs",
+    "title": "Error logs",
+    "kind": "logs",
+    "unit": "",
+    "queries": [
+     {
+      "refId": "A",
+      "store": "loki",
+      "expr": "{namespace=\"$namespace\", app=\"web\"} |= \"error\"",
+      "check": "ok",
+      "series": 1,
+      "message": ""
+     }
+    ]
+   },
+   {
+    "id": "notes",
+    "title": "Notes",
+    "kind": "text",
+    "unit": "",
+    "queries": []
+   }
+  ],
+  "schema": [],
+  "problems": 0,
+  "checked": {
+   "panels": 4,
+   "queries": 3,
+   "ok": 3
+  },
+  "fields": [
+   {
+    "field": "visibility",
+    "after": {
+     "text": "private"
+    }
+   },
+   {
+    "field": "title",
+    "after": {
+     "text": "Web RED"
+    }
+   },
+   {
+    "field": "name",
+    "after": {
+     "text": "web-red"
+    }
+   },
+   {
+    "field": "tags",
+    "after": {
+     "text": "web"
+    }
+   },
+   {
+    "field": "time",
+    "after": {
+     "text": "{\"from\":\"now-6h\",\"to\":\"now\"}"
+    }
+   },
+   {
+    "field": "layout",
+    "after": {
+     "text": "{\"items\":[{\"panel\":\"rate\",\"x\":0,\"y\":0,\"w\":24,\"h\":8},{\"panel\":\"errors\",\"x\":0,\"y\":8,\"w\":24,\"h\":8},{\"panel\":\"logs\",\"x\":0,\"y\":16,\"w\":24,\"h\":8},{\"panel\":\"notes\",\"x\":0,\"y\":24,\"w\":24,\"h\":8}]}"
+    }
+   }
+  ]
+ }
+}

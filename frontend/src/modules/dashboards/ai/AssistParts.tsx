@@ -20,6 +20,8 @@ import { AiMark } from './changedMarks'
 import type { AiChangedByPanel } from './useAiChanged'
 import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
 
+const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage' } as const
+
 // The panel editor's AI parts. Buttons: the header's (fix with AI where the preview shows an error or nothing,
 // explain, undo). Panel: the sentence, the model's question as choices, the explanation and the difference list. A
 // press makes one request; nothing here asks on its own.
@@ -186,6 +188,7 @@ export function AssistPanel({ a, source, seeBefore = false, onSeeBefore }: { a: 
       )}
       <PanelQuestions onAsk={(q) => askPanelQuestion(a.run, q)} disabled={a.busy} />
       {a.dropped > 0 && <p className="text-xs text-fg-neutral-muted">{t('dashboards.ai.dropped', { count: a.dropped })}</p>}
+      {a.notices?.map((n) => <p key={n.key} role="status" className="text-xs text-fg-neutral-muted" data-testid="ai-notice">{t(NOTICE_KEYS[n.key], n.params)}</p>)}
       {a.syntaxRefused && (
         <p className="text-xs text-fg-critical" role="status" data-testid="ai-syntax-refused">
           {t('dashboards.ai.syntaxRefused', { problem: t(`dashboards.explore.check.${a.syntaxRefused.key}`, a.syntaxRefused.params) })}

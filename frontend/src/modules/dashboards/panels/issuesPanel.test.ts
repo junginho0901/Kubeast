@@ -12,7 +12,7 @@ import { DRAWN_KINDS, type Panel } from '../model'
 import { PANEL_BODIES } from './bodies'
 import IssuesPanel from './IssuesPanel'
 import { ISSUES_EVERY_MS, isSelfRead, issuesOptions, readsNoQueries, SELF_READ_KINDS } from './listKinds'
-import { issueOpens, issuesRows } from './issuesList'
+import { issueOpens, issuesRows, issuesTold } from './issuesList'
 
 // 10-5: the console's issue check as a panel. Its rows are the console's own (/cluster/issues, the rows the `issues` AI
 // tool reads), in the console's order, and it reads only while it is on the screen.
@@ -67,6 +67,33 @@ describe('its rows are the console\'s', () => {
     expect(issueOpens(issue('a', 'info', 'Pod'))).toBe(true)
     expect(issueOpens(issue('a', 'warning', 'Collector'))).toBe(false)
     expect(issueOpens(issue('', 'warning', 'Pod', { name: '' }))).toBe(false)
+  })
+})
+
+describe('a list the check could not read', () => {
+  const unread = issue('Collector/nodes', 'info', 'Collector', { name: 'nodes', reason: 'ListFailed', message: 'nodes is forbidden' })
+
+  it('stays when a severity is kept, so the list never says it found nothing', () => {
+    for (const severity of ['critical', 'warning']) {
+      expect(issuesRows([unread, issue('i1', 'info', 'Pod')], issuesOptions(panel({ severity }))).rows.map((r) => r.id)).toEqual(['Collector/nodes'])
+    }
+  })
+})
+
+describe('what the chat is told of the checks list', () => {
+  const unread = issue('Collector/nodes', 'info', 'Collector', { name: 'nodes', reason: 'ListFailed', message: 'nodes is forbidden' })
+  const told = (issues: ClusterIssue[], options: Record<string, unknown>) => {
+    const rows = issuesRows(issues, issuesOptions(panel(options))).rows
+    return issuesTold({ state: 'shown', items: rows.length }, issues, rows)
+  }
+
+  it('does not count an unread list as an issue, and says which list', () => {
+    expect(told([unread], { severity: 'critical' })).toEqual({ state: 'shown', items: 0, issues_unread: ['nodes: nodes is forbidden'] })
+    expect(told([issue('c1', 'critical', 'Node')], { severity: 'critical' })).toEqual({ state: 'shown', items: 1 })
+  })
+
+  it('says the unread list that the cut left out', () => {
+    expect(told([issue('c1', 'critical', 'Node'), unread], { maxItems: 1 })).toEqual({ state: 'shown', items: 1, issues_unread: ['nodes: nodes is forbidden'] })
   })
 })
 

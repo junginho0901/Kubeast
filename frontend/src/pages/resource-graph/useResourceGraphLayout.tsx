@@ -16,7 +16,7 @@ import i18next from 'i18next'
 import type { ResourceGraphNode, ResourceGraphEdge, TrafficEnd, TrafficLine } from '@/services/api'
 import type { ColorMode } from '@/utils/colorMode'
 import { edgeLabel, edgeStroke, edgeStyles, isIssueNode, kindIcon, nodeColor, pointsUp, type GroupBy } from './constants'
-import { buildLaidOut, placeElk } from './elkLayout'
+import { buildLaidOut, placeElk, wideLines } from './elkLayout'
 import { layoutCache, layoutOnce } from './layoutCache'
 import { boxesKey } from './groupKey'
 import { now, recordTiming } from './graphTimings'
@@ -270,6 +270,7 @@ export function useResourceGraphLayout({
 
     // Build RF edges
     const kindOf = new Map(gNodes.map(n => [n.id, n.kind]))
+    const unplaced = wideLines()
     const rfEdges: Edge[] = (view === 'traffic' ? [] : graphData.edges)
       .filter(e => edgeTypeFilters.has(e.type) && nodeIds.has(e.source) && nodeIds.has(e.target))
       .map((e, i) => {
@@ -283,6 +284,7 @@ export function useResourceGraphLayout({
           source: up ? e.target : e.source,
           target: up ? e.source : e.target,
           animated: e.type === 'selects',
+          ...(unplaced(e) ? { data: { unplaced: true } } : {}),
           style: { stroke, strokeDasharray: style.strokeDasharray, strokeWidth: 1.5 },
           ...(up ? { markerStart: arrow } : { markerEnd: arrow }),
           label: e.count && e.count > 1 ? `${word} · ${e.count}` : word,

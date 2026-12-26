@@ -3,6 +3,7 @@
 // Nothing here reads the placeholder `prometheus.enabled: true` that useClusterFeatures shows before its answer.
 
 import type { ClusterFeatures, PrometheusStatus, StoreFeature } from '@/services/api/types'
+import { logNamesOf, NO_LOG_NAMES, type LogNames } from './logNames'
 
 export type Presence = 'on' | 'off' | 'unknown'
 
@@ -43,7 +44,8 @@ export interface ObsSources {
   // choices: the stores the cluster registered, by name (features, dashboards module on only; empty otherwise)
   // shared: the metrics store holds other clusters' series too; true only when the status said so
   metrics: { state: Presence; namespaceLimited: boolean; shared: boolean; choices: StoreFeature[] }
-  logs: { state: Presence; stores: LogStoreKind[]; readable: boolean; choices: StoreFeature[] }
+  // names: the label names a log query is written with (logNames.ts)
+  logs: { state: Presence; stores: LogStoreKind[]; readable: boolean; choices: StoreFeature[]; names: LogNames }
   // nodeGraph: a node graph can be drawn from the cluster's traces (features.callGraph)
   traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[] }
   profiles: { state: Presence; stores: ProfileStoreKind[]; readable: boolean; choices: StoreFeature[] }
@@ -75,10 +77,11 @@ function metricsOf(i: ObsInput): ObsSources['metrics'] {
 function logsOf(i: ObsInput): ObsSources['logs'] {
   const f = i.features
   const readable = i.permissionsReady === false ? false : i.can(OBS_READ_PERMISSION)
-  if (!f || i.featuresFailed) return { state: 'unknown', stores: [], readable, choices: [] }
+  const names = f ? logNamesOf(f) : NO_LOG_NAMES
+  if (!f || i.featuresFailed) return { state: 'unknown', stores: [], readable, choices: [], names }
   const here = f.logSearch?.enabled === true && !!i.cluster && (f.logSearch.clusters ?? []).includes(i.cluster)
-  if (!here) return { state: 'off', stores: [], readable, choices: [] }
-  return { state: 'on', stores: [f.logSearch?.backend === 'victorialogs' ? 'victorialogs' : 'loki'], readable, choices: f.logSearch?.stores ?? [] }
+  if (!here) return { state: 'off', stores: [], readable, choices: [], names }
+  return { state: 'on', stores: [f.logSearch?.backend === 'victorialogs' ? 'victorialogs' : 'loki'], readable, choices: f.logSearch?.stores ?? [], names }
 }
 
 function tracesOf(i: ObsInput): ObsSources['traces'] {

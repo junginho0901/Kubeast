@@ -70,6 +70,7 @@ export function MarkdownLink({ node: _node, href, children, ...rest }: MarkdownL
         kind: parsed.kind,
         name: parsed.name,
         namespace: parsed.namespace,
+        ...(parsed.apiVersion ? { apiVersion: parsed.apiVersion } : {}),
       })
     }
     return (

@@ -8,6 +8,7 @@
 // cluster-scoped 라 namespace 부재.
 
 import type { GatewayClassInfo } from '@/services/api'
+import { conditionHolds, conditionSummary } from '@/components/resource-detail/gatewayDetail'
 
 export function normalizeWatchGatewayClassObject(obj: any): GatewayClassInfo {
   if (
@@ -29,19 +30,8 @@ export function normalizeWatchGatewayClassObject(obj: any): GatewayClassInfo {
   const status = obj?.status ?? {}
   const conditions = Array.isArray(status?.conditions) ? status.conditions : []
 
-  const accepted = conditions.some(
-    (c: any) => String(c?.type) === 'Accepted' && String(c?.status).toLowerCase() === 'true',
-  )
-
-  const trueCondition = conditions.find((c: any) => String(c?.status).toLowerCase() === 'true')
-  const falseCondition = conditions.find((c: any) => String(c?.status).toLowerCase() === 'false')
-  const statusText = accepted
-    ? 'Accepted'
-    : trueCondition?.type
-      ? String(trueCondition.type)
-      : falseCondition?.type
-        ? `${String(falseCondition.type)}(False)`
-        : 'Unknown'
+  const accepted = conditionHolds(conditions, 'Accepted')
+  const statusText = conditionSummary(conditions, 'Accepted')
 
   return {
     name: metadata?.name ?? obj?.name ?? '',

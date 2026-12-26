@@ -105,6 +105,18 @@ describe('Cluster Hygiene, told to the floating chat', () => {
     expect(layer?.summary).toBe('cluster hygiene check — c1: critical 2, warning 1, info 0, exempt 0')
     expect(layer?.data?.scanning).toBeUndefined()
     expect(layer?.data?.findings_total).toBe(3)
+    expect(layer?.data?.lists_not_read).toBeUndefined()
+  })
+
+  it('says the lists that could not be read and the checks that did not run, not only their 0', () => {
+    const report = {
+      ...answer.report, collectors: [{ what: 'pods', error: 'forbidden' }],
+      checks: [{ id: 'upgrade.removed-api.helm', severity: 'critical', findings: 0, exempt: 0, applies: false }],
+    } as unknown as HygieneResponse['report']
+    const { layer } = open((qc) => qc.setQueryData(REPORT_KEY, { ...answer, report }))
+    expect(layer?.summary).toContain('1 lists could not be read, so their checks were skipped')
+    expect(layer?.data?.lists_not_read).toEqual([{ what: 'pods', error: 'forbidden' }])
+    expect(layer?.data?.checks?.[0]?.applies).toBe(false)
   })
 })
 

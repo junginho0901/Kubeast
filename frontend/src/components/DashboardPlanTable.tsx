@@ -6,7 +6,7 @@ import { Table, TableHead } from '@/components/ui/Table'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useModulesOn } from '@/modules/useModulesOn'
 
-import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue } from './dashboardPlan'
+import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable } from './dashboardPlan'
 
 // The stores' names as the screens write them.
 const STORE_NAMES: Record<string, string> = { prometheus: 'Prometheus', loki: 'Loki', victorialogs: 'VictoriaLogs' }
@@ -28,6 +28,23 @@ function CheckCell({ query }: { query: PlanQuery }) {
       <span className="font-medium">{PROBLEM_CHECKS.has(query.check) ? '✗ ' : query.check === 'ok' ? '✓ ' : ''}{word}</span>
       {query.message && <span className="block text-fg-neutral [overflow-wrap:anywhere]">{query.message}</span>}
     </td>
+  )
+}
+
+// What the check's read of a query variable found, on its line under Variables.
+function VariableCheck({ variable }: { variable: PlanVariable }) {
+  const { t } = useTranslation()
+  const check = variable.check ?? ''
+  const word = check === 'ok'
+    ? variable.truncated
+      ? t('aiChat.plan.valuesOver', { count: variable.values ?? 0, defaultValue: 'Data: more than {{count}} values' })
+      : t('aiChat.plan.values', { count: variable.values ?? 0, defaultValue: 'Data: {{count}} values' })
+    : t(`aiChat.plan.checks.${check}`, check)
+  return (
+    <span className={checkClass(check)} data-variable-check={check}>
+      {' · '}<span className="font-medium">{PROBLEM_CHECKS.has(check) ? '✗ ' : check === 'ok' ? '✓ ' : ''}{word}</span>
+      {variable.message && <span className="text-fg-neutral"> ({variable.message})</span>}
+    </span>
   )
 }
 
@@ -162,6 +179,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
                 <code className="text-fg-neutral">${v.name}</code> = {v.value || '-'} <span className="text-fg-neutral-muted">({v.kind})</span>
                 {v.library && <span className="text-fg-neutral-muted" data-testid="dashboard-plan-variable-library"> · {t('aiChat.plan.libraryVariable', 'library variable')}</span>}
                 {v.change && <span className="text-fg-neutral-muted"> · {t(`aiChat.plan.changes.${v.change}`, v.change)}</span>}
+                {v.check && <VariableCheck variable={v} />}
               </li>
             ))}
           </ul>

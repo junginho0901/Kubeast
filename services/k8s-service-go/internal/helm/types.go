@@ -1,5 +1,7 @@
 package helm
 
+import "errors"
+
 import "time"
 
 // ReleaseSummary is the minimal view of a Helm release used in list pages.
@@ -131,7 +133,12 @@ type UninstallResult struct {
 type UpgradeValuesRequest struct {
 	Values string `json:"values"`
 	DryRun bool   `json:"dryRun"`
+	// FromRevision is the preview's fromRevision; 0 (not sent) saves onto whatever is latest.
+	FromRevision int `json:"fromRevision,omitempty"`
 }
+
+// ErrReleaseMoved is a save whose preview was made of another revision than the latest one. Mapped to HTTP 409.
+var ErrReleaseMoved = errors.New("the release has a newer revision")
 
 // UpgradeResult follows the same dual-mode convention as RollbackResult.
 // The chart version is reported (unchanged in v1.1, Q5) so the UI can

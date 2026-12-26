@@ -31,6 +31,8 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from typing import Any, Optional, Sequence
 
+from app.services.owned_names import owned
+
 # The cause a block names where the symptom shows: a workload or a part of one.
 WORKLOADS = {"deployment": "Deployment", "statefulset": "StatefulSet", "daemonset": "DaemonSet", "replicaset": "ReplicaSet",
              "pod": "Pod", "job": "Job", "cronjob": "CronJob"}
@@ -391,9 +393,9 @@ def _of(read: _Read, kind: str, namespace: str, name: str) -> bool:
         return False
     if read.name == name and (not read.kind or read.kind == kind or read.kind not in _KINDS):
         return True
-    if kind in _OWNERS and read.kind in ("pod", "replicaset") and read.name.startswith(name + "-"):
+    if kind in _OWNERS and read.kind in ("pod", "replicaset") and owned(read.name, name, kind):
         return True
-    return kind in ("pod", "replicaset") and read.kind in _OWNERS and name.startswith(read.name + "-")
+    return kind in ("pod", "replicaset") and read.kind in _OWNERS and owned(name, read.name, read.kind)
 
 
 def _main(block: Any) -> Optional[dict]:
@@ -477,7 +479,7 @@ def check(block: Any, results: Sequence[tuple[str, Any, str]], start: Optional[d
             continue  # made with the workload, or the workload's age is not known
         if c.what == "image":
             # a Pod or a ReplicaSet named while its workload's template changed the image
-            if kind in ("pod", "replicaset") and name.startswith(c.name + "-"):
+            if kind in ("pod", "replicaset") and owned(name, c.name, "deployment" if c.kind == "Deployment" else c.kind.lower()):
                 found.append(c)
         elif (c.kind, c.name) in read_by and (c.what != "now_read" or c.call in related):
             found.append(c)

@@ -377,6 +377,9 @@
       "writeQuery": "AI로 질의 쓰기",
       "adjust": "패널 바꾸기",
       "failed": "AI 도움이 답하지 못했습니다: {{reason}}",
+      "otherLanguage": "AI가 다른 질의 언어로 질의를 써서 넣지 않았습니다. 다시 요청하세요.",
+      "languageUnsure": "실행하기 전에 질의를 확인하세요. 이 저장소의 질의 언어가 아닐 수 있습니다.",
+      "namesUnread": "저장소의 레이블·속성 이름을 읽지 못해 AI에 보내지 않았습니다: {{reason}}",
       "unreadable": "AI의 답을 읽지 못해 아무것도 바꾸지 않았습니다. 다시 요청하세요.",
       "dropped": "제안 {{count}}개는 적용하지 않았습니다(검사에서 거절됐거나, 기다리는 동안 직접 고친 칸입니다).",
       "syntaxRefused": "AI가 제안한 질의가 문법에 맞지 않아 넣지 않았습니다: {{problem}}",
@@ -932,6 +935,9 @@
     },
     "variables": {
       "pickMax": "{{count}}개까지 고를 수 있습니다.",
+      "notListed": "{{name}}: 주소에 적힌 값({{values}})이 목록에 없습니다. 대신 보여 주는 값: {{shown}}",
+      "notListedUnused": "{{name}}: 주소에 적힌 값({{values}})이 목록에 없어 쓰지 않습니다.",
+      "savedGone": "{{name}}: 저장된 cluster 값 중 목록에 없는 것: {{values}}. 패널은 {{shown}}의 값입니다.",
       "clusterFailed": "{{name}}: 클러스터 {{cluster}} 값은 빠졌습니다({{reason}})",
       "searchStore": "저장소에서 찾는 중…",
       "foundInStore": "저장소에서 찾은 값",
@@ -1024,7 +1030,7 @@
       "badge": "라이브러리 패널 {{name}}, 대시보드 {{count}}개에서 사용",
       "linked": "이 패널은 라이브러리 패널 '{{name}}'(버전 {{version}})이고 대시보드 {{count}}개에서 씁니다. 라이브러리 패널에 저장한 변경은 모두에 반영됩니다.",
       "linkedNew": "이 패널은 라이브러리 패널 '{{name}}'이고, 저장된 대시보드에서는 아직 쓰지 않습니다.",
-      "missing": "이 패널의 라이브러리 패널이 더 없습니다. 연결을 끊으면 패널이 지금 모습으로 남습니다.",
+      "missing": "이 패널의 라이브러리 패널을 볼 권한이 없거나, 라이브러리 패널이 없습니다. 내용을 여기로 불러오지 않았으므로 패널은 연결된 채로 남고 연결을 끊을 수 없습니다.",
       "changed": "패널이 라이브러리 패널과 다릅니다. 라이브러리 패널에 저장하면 대시보드 {{count}}개가 바뀝니다. 이 대시보드만 바꾸려면 연결을 끊으세요.",
       "saveChanges": "라이브러리 패널에 변경 저장",
       "saveTitle": "라이브러리 패널 변경을 모두에 반영할까요?",
@@ -1033,6 +1039,7 @@
       "saved": "라이브러리 패널을 저장했습니다(버전 {{version}}).",
       "conflict": "패널을 연 뒤에 다른 사람이 이 라이브러리 패널을 바꿔서 저장하지 않았습니다. 편집기를 닫고 패널을 다시 열어 그 변경을 확인하세요.",
       "unreadEdited": "이 라이브러리 패널의 내용을 불러오지 않아서 입력한 내용은 저장되지 않습니다. 연결을 끊어 내용을 여기 두고 고치거나, 편집기를 닫으세요.",
+      "unreadEditedMissing": "이 라이브러리 패널의 내용을 불러오지 않아서 입력한 내용은 저장되지 않습니다. 편집기를 닫으세요.",
       "unlinkUnread": "연결을 끊지 못했습니다. 라이브러리 패널의 내용을 읽지 못했습니다({{reason}}).",
       "panelTooLarge": "라이브러리 패널이 너무 커서 불러오지 않았습니다. 이 대시보드의 라이브러리 패널을 합치면 한 번에 채울 수 있는 크기를 넘습니다.",
       "panelMissing": "볼 권한이 없거나 없는 패널입니다.",
@@ -1131,6 +1138,10 @@
       "cancel": "이 읽기 취소",
       "cancelled": "읽기를 취소했습니다.",
       "noData": "데이터 없음",
+      "timeLast": "최근 {{span}}",
+      "timeSince": "{{span}}부터",
+      "timeShifted": "{{span}} 전",
+      "ownTime": "이 패널은 대시보드 시간이 아니라 자기 시간을 씁니다: {{time}}",
       "noDataLimited": "Namespace로 한정된 권한은 그 Namespace 레이블이 붙은 시리즈만 읽습니다. 다른 Namespace의 값이 붙었거나 레이블이 없는 지표는 데이터 없음으로 그립니다.",
       "noDataSent": "데이터 없음: 질의 {{count}}개를 보냈고 이 시간 범위에서 빈 답이 왔습니다. 질의 보기에서 보낸 질의를 확인할 수 있습니다.",
       "allEmpty": "이 시간 범위에서 계열은 왔지만 모든 값이 비어 있습니다.",
@@ -1506,6 +1517,8 @@
       "failed": "스크랩 타깃을 읽지 못했습니다: {{reason}}",
       "noTargets": "이 Prometheus는 스크랩 타깃을 알려 주지 않아 스크랩을 확인할 수 없습니다. remote write로 채워질 수 있습니다.",
       "jobMissing": "job {{jobs}}의 스크랩 타깃이 없습니다. 그 job은 아무것도 수집하지 않습니다.",
+      "shortWindow": "질의는 {{window}} 창에서 rate를 구하는데 {{jobs}}는 {{interval}}마다 수집합니다. 수집 두 번보다 짧은 창에는 표본이 하나만 들 수 있고, 그러면 값이 나오지 않습니다. 지표가 거기서 오는 것이면 질의의 최소 간격을 {{interval}} 이상으로 바꾸세요. 아니면 지표 이름이나 레이블이 맞는 것이 없는 것입니다.",
+      "shortWindowToo": "질의가 {{window}} 창에서 rate를 구하는 것도 봐야 합니다. {{jobs}}는 {{interval}}마다 수집하고, 수집 두 번보다 짧은 창에는 표본이 하나만 들 수 있어 값이 나오지 않습니다. 지표가 거기서 오는 것이면 질의의 최소 간격을 {{interval}} 이상으로 바꾸세요.",
       "allUp": "{{jobs}}의 타깃은 모두 up입니다. 질의의 지표 이름이나 레이블이 맞는 것이 없습니다.",
       "down": "down인 타깃(up = 0):",
       "target": "{{job}} {{instance}}: {{error}}",
@@ -1787,7 +1800,7 @@
         "value": "숫자"
       },
       "rangeVar": {
-        "rate_interval": "수집 간격 4번 이상으로 맞춰 줍니다. rate에 안전한 범위입니다.",
+        "rate_interval": "1분 이상(15초 수집의 4배)입니다. 수집이 더 뜸한 저장소는 최소 간격을 늘려야 합니다.",
         "interval": "패널의 간격(step)"
       },
       "rangePlaceholder": "검색하거나 5m, 1h처럼 입력",
@@ -2122,12 +2135,12 @@
       },
       "queryExample": {
         "prometheus": "rate(http_requests_total[5m])",
-        "loki": "{namespace=\"web\"} |= \"error\"",
+        "loki": "{{selector}} |= \"error\"",
         "victorialogs": "{k8s.namespace.name=\"web\"} error",
         "tempo": "{ resource.service.name = \"cart\" && status = error }"
       },
       "placeholderPrometheus": "PromQL 질의(예: rate(http_requests_total[5m]))",
-      "placeholderLoki": "LogQL 질의(예: {namespace=\"web\"} |= \"error\")",
+      "placeholderLoki": "LogQL 질의(예: {{selector}} |= \"error\")",
       "keys": "Enter는 질의를 실행하고 Shift+Enter는 줄을 더합니다. 제안이 보이는 동안 화살표로 옮기고 Enter나 Tab으로 넣고 Escape로 닫습니다. Alt+아래 화살표나 Ctrl+Space로 엽니다.",
       "keysShow": "질의 칸 단축키",
       "logsOnly": "LogQL 로그 질의는 logs 패널로, 지표 질의(count_over_time · rate · sum by …)는 숫자 패널로 그립니다.",
@@ -2157,7 +2170,8 @@
       "usedIn": {
         "ask": "이 지표를 쓰는 대시보드",
         "list": "이 지표를 읽는 패널",
-        "none": "이 지표를 읽는 저장된 패널이 없습니다.",
+        "none": "이 쿼리의 지표를 모두 읽는 패널을 찾지 못했습니다. 볼 수 있는 대시보드 가운데 그 지표를 쓰는 것을 최근에 바뀐 순으로 20개까지 확인했고, 라이브러리 패널의 쿼리는 확인하지 않았습니다.",
+        "unread": "이 쿼리에서 지표 이름을 읽지 못해 대시보드를 확인하지 않았습니다.",
         "failed": "대시보드를 확인하지 못했습니다. 다시 시도하세요."
       },
       "usedInAlerts": {
@@ -3499,6 +3513,7 @@
       "gapsOnly": "빈 칸이 있는 워크로드만",
       "noWorkloads": "이 클러스터에는 Deployment가 없습니다.",
       "noGaps": "빈 칸이 있는 워크로드가 없습니다.",
+      "gapsUntold": "빈 칸이 있는지 알 수 없습니다. 워크로드를 보는 것을 다 읽지 못했습니다.",
       "workload": "워크로드",
       "signal": {
         "requests": "요청",
@@ -3753,6 +3768,7 @@
           "permission": "{{source}}: 권한(resource.networkflow.read)이 없어 읽지 않았습니다.",
           "failed": "{{source}}: 읽지 못했습니다."
         },
+        "mergedByName": "호출 지표에 Namespace 구분이 없습니다. 서비스를 이름으로 맞추므로 다른 Namespace의 같은 이름 서비스 호출도 여기에 합쳐집니다.",
         "edgeCalls": "{{from}} → {{to}} 호출",
         "edgeRequests": "요청 {{count}}개",
         "edgeFailed": "{{percent}}% 실패",

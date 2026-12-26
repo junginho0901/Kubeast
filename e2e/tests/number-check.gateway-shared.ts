@@ -26,9 +26,11 @@ export function gatewayVersions(kubectl: Kubectl): Record<string, string> | null
     return null
   }
 }
-// a condition list summed up as the list pages show it: the named conditions that hold first, then the first that
-// holds, then the first that does not as "<type>(False)", else Unknown
+// a condition list summed up as the list pages show it: an Accepted, Programmed or ResolvedRefs that does not hold,
+// then the named conditions that hold, then the first that holds, then the first that does not as "<type>(False)", else Unknown
 export const summary = (conds: Obj[] = [], ...first: string[]) => {
+  const broken = ['Accepted', 'Programmed', 'ResolvedRefs'].find((t) => conds.some((c) => c.type === t && c.status === 'False'))
+  if (broken) return `${broken}(False)`
   const named = first.find((t) => conds.some((c) => c.type === t && c.status === 'True'))
   const yes = conds.find((c) => c.status === 'True')
   const no = conds.find((c) => c.status === 'False')

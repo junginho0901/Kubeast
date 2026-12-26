@@ -586,6 +586,7 @@ export function DashboardBody() {
         setSearchQuery={setIssuesSearchQuery}
         isLoading={isIssuesLoading}
         error={issuesError ? ((issuesError as any)?.response?.data?.detail || (issuesError as Error).message) : undefined}
+        readError={issuesError}
         generatedAt={issuesGeneratedAt}
         sortedIssues={sortedIssues}
         issuesByKind={issuesByKind}

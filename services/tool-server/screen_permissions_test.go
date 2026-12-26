@@ -554,7 +554,7 @@ func TestHandleCall_ARefusedCallDoesNotRunAndSaysWhy(t *testing.T) {
 // changes what exists.
 func TestApply_CreatingWhatIsNotThereNeedsTheCreatePermission(t *testing.T) {
 	cm := "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n  namespace: shop\n"
-	secret := "apiVersion: v1\nkind: Secret\nmetadata:\n  name: b\n"
+	secret := "apiVersion: v1\nkind: Secret\nmetadata:\n  name: b\n  namespace: default\n"
 	widget := "apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\n  namespace: shop\n"
 	missing := func() (string, error) { return kubectlErr(`Error from server (NotFound): configmaps "a" not found`) }
 	refused := func() (string, error) {
@@ -575,14 +575,14 @@ func TestApply_CreatingWhatIsNotThereNeedsTheCreatePermission(t *testing.T) {
 		{"edit: the object is not there", edit, cm, missing, []string{"get ConfigMap a -o name -n shop"}, false},
 		{"edit: the cluster does not say", edit, cm, refused, []string{"get ConfigMap a -o name -n shop"}, false},
 		{"edit: a custom resource is read by its group", edit, widget, found, []string{"get Widget.example.com w -o name -n shop"}, true},
-		{"edit: no namespace is kubectl's default, as for the apply", edit, secret, found, []string{"get Secret b -o name"}, true},
-		{"edit: a name the server makes up is always new", edit, "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  generateName: a-\n", found, nil, false},
-		{"edit: no name to look for", edit, "apiVersion: v1\nkind: ConfigMap\nmetadata: {}\n", found, nil, false},
-		{"edit: every document is looked for", edit, cm + "---\n" + secret, found, []string{"get ConfigMap a -o name -n shop", "get Secret b -o name"}, true},
-		{"edit: a list's items are looked for", edit, "apiVersion: v1\nkind: List\nitems:\n- apiVersion: v1\n  kind: Secret\n  metadata:\n    name: b\n", found, []string{"get Secret b -o name"}, true},
+		{"edit: default, said", edit, secret, found, []string{"get Secret b -o name -n default"}, true},
+		{"edit: a name the server makes up is always new", edit, "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  generateName: a-\n  namespace: shop\n", found, nil, false},
+		{"edit: no name to look for", edit, "apiVersion: v1\nkind: ConfigMap\nmetadata: {namespace: shop}\n", found, nil, false},
+		{"edit: every document is looked for", edit, cm + "---\n" + secret, found, []string{"get ConfigMap a -o name -n shop", "get Secret b -o name -n default"}, true},
+		{"edit: a list's items are looked for", edit, "apiVersion: v1\nkind: List\nitems:\n- apiVersion: v1\n  kind: Secret\n  metadata:\n    name: b\n    namespace: default\n", found, []string{"get Secret b -o name -n default"}, true},
 		{"edit and create: nothing to look for", both, cm + "---\n" + secret, missing, nil, true},
 		{"the Write role: nothing to look for", writeRolePerms, cm, missing, nil, true},
-		{"create of this kind only: the other is looked for", []string{"ai.tool.*", "resource.*.edit", "resource.configmap.create"}, cm + "---\n" + secret, found, []string{"get Secret b -o name"}, true},
+		{"create of this kind only: the other is looked for", []string{"ai.tool.*", "resource.*.edit", "resource.configmap.create"}, cm + "---\n" + secret, found, []string{"get Secret b -o name -n default"}, true},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -631,7 +631,7 @@ func TestHandleCall_ARefusalFromTheHandlerIsA403(t *testing.T) {
 		return []byte(out), err
 	}
 	defer func() { kubectlExec = prevExec }()
-	body := `{"name":"k8s_apply_manifest","arguments":{"cluster":"prod","yaml_content":"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n"}}`
+	body := `{"name":"k8s_apply_manifest","arguments":{"cluster":"prod","yaml_content":"apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n  namespace: shop\n"}}`
 	req := httptest.NewRequest(http.MethodPost, "/call", strings.NewReader(body))
 	req.Header.Set("Authorization", "Bearer t")
 	rec := httptest.NewRecorder()

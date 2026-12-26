@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient, useIsFetching, type QueryClient } from '@tanstack/react-query'
 
 import { clustersApi } from '@/services/api/clusters'
@@ -34,10 +34,16 @@ function moveTo(queryClient: QueryClient, cluster: string) {
   clearCreated()
 }
 
+// A screen whose path names an object of the cluster and can change it: the same path on another cluster is another
+// object. Every other object is named in the query (?detail=).
+const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/
+
 // Provider half of ClusterContext, in its own file so Fast Refresh treats it as
 // a component module. Design notes live in ClusterContext.tsx.
 export function ClusterProvider({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
 
   const fromUrl = searchParams.get('cluster') || ''
@@ -65,6 +71,8 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     if (readStoredCluster() !== fromUrl) storeCluster(fromUrl)
   }, [fromUrl])
 
+  // The cluster shown in place of the refused one, while its notice stands ('' none).
+  const [refusedFor, setRefusedFor] = useState('')
   const [isSwitching, setIsSwitching] = useState(false)
   const switchStartRef = useRef(0)
   const moved = useRef(false)
@@ -74,6 +82,8 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     if (chosen === currentCluster) return
     moveTo(queryClient, chosen)
     moved.current = true
+    // moved on from the cluster the notice names, by whatever way
+    setRefusedFor((shown) => (shown === chosen ? shown : ''))
     setShown(chosen)
     // The first selection ('' → the picker's auto-select, after every sign-in) is
     // not a switch: no indicator. Its cache still goes: requests made while the
@@ -111,22 +121,35 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
 
   // The URL changes here; the screen follows in the layout effect above. The address is read through a ref, so the
   // context value changes with the cluster or the indicator, not with every navigation.
-  const latest = useRef({ searchParams, setSearchParams, currentCluster })
+  const latest = useRef({ searchParams, setSearchParams, currentCluster, pathname, navigate })
   useLayoutEffect(() => {
-    latest.current = { searchParams, setSearchParams, currentCluster }
+    latest.current = { searchParams, setSearchParams, currentCluster, pathname, navigate }
   })
-  const setCurrentCluster = useCallback((id: string) => {
-    const { searchParams, setSearchParams, currentCluster } = latest.current
+  const refusedAddress = !!refusedFor && refusedFor === currentCluster
+  const dismissRefusedAddress = useCallback(() => setRefusedFor(''), [])
+  const setCurrentCluster = useCallback((id: string, opts?: { unviewable?: boolean }) => {
+    const { searchParams, setSearchParams, currentCluster, pathname, navigate } = latest.current
     // A user-driven change from one cluster to another leaves an audit row.
     // The picker's first auto-select ('' → cluster) is not a switch.
     if (id && currentCluster && id !== currentCluster) {
       clustersApi.auditClusterSwitch(currentCluster, id).catch(() => {})
     }
     storeCluster(id)
-    // a choice made is read by a render of its own, not only once the address change (a transition) lands
-    setTabChoice(id)
+    // The address named the cluster left, or an object in it: the object of the same name elsewhere is another one.
+    const onObjectPage = OBJECT_PAGE.test(pathname)
+    const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage)
+    setRefusedFor(misdirected ? id : '')
+    // a choice made is read by a render of its own, not only once the address change (a transition) lands; a
+    // misdirected one waits for it, so the drawer is never read on the new cluster with the old address
+    if (!misdirected || !id) setTabChoice(id)
     // a node of the cluster before (Cluster View's ?node=) is not one of the new cluster's
-    setSearchParams(paramsForCluster(searchParams, id, currentCluster), { replace: true })
+    const next = paramsForCluster(searchParams, id, currentCluster)
+    if (misdirected) {
+      next.delete('detail')
+      next.delete('detailApi')
+    }
+    if (misdirected && onObjectPage) navigate(id ? `/helm/releases?cluster=${encodeURIComponent(id)}` : '/helm/releases', { replace: true })
+    else setSearchParams(next, { replace: true })
   }, [])
   // A sign-in in this tab: its choice and the stored one go, so a new user never starts on the previous user's cluster
   // (which they may not be able to reach); the screens' gate chooses again among theirs.
@@ -135,8 +158,8 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     setTabChoice('')
   }, [])
   const value = useMemo(
-    () => ({ currentCluster, setCurrentCluster, forgetCluster, isSwitching }),
-    [currentCluster, setCurrentCluster, forgetCluster, isSwitching],
+    () => ({ currentCluster, setCurrentCluster, forgetCluster, isSwitching, refusedAddress, dismissRefusedAddress }),
+    [currentCluster, setCurrentCluster, forgetCluster, isSwitching, refusedAddress, dismissRefusedAddress],
   )
 
   return (

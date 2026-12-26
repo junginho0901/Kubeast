@@ -76,6 +76,49 @@ describe('the AI help hook', () => {
     expect((post.mock.calls[0][1] as { panel: unknown }).panel).toMatchObject({ title: '(units: A percent, B bytes) CPU', unit: '' })
   })
 
+  it('tells a log store\'s query its own label names and no metric name, from one read', async () => {
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue({ data: { values: ['k8s_namespace_name', 'app'] } })
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '' }] } }
+    await hook().run('write_query', 'pods of the alpha namespace')
+    expect(post.mock.calls[0][1]).toMatchObject({ metrics: [], labels: ['k8s_namespace_name', 'app'] })
+    expect(source.metrics).not.toHaveBeenCalled()
+    expect(source.labelNames).not.toHaveBeenCalled()
+    expect(other).toHaveBeenCalledTimes(1)
+    expect(other.mock.calls[0][0]).toContain('/logsearch/labels')
+  })
+
+  it('keeps a query of another language out of a log panel, and says the label names could not be read', async () => {
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }] }))
+    other.mockRejectedValue(new Error('refused'))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '{app="a"}' }] } }
+    await hook().run('fix_query')
+    expect(post.mock.calls[0][1]).toMatchObject({ metrics: [], labels: [] })
+    expect(current.form.queries[0].expr).toBe('{app="a"}')
+    expect(hook().notices.map((n) => n.key)).toEqual(['namesUnread', 'otherLanguage'])
+  })
+
+  it('reads the metric names of the store a Prometheus query names', async () => {
+    post.mockResolvedValue(answer())
+    const named = { ...source, metrics: vi.fn(async () => ({ items: [{ name: 'other_up' }], truncated: false })) }
+    const sourceFor = vi.fn(() => ({ source: named as never }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', source: 'second', expr: '' }] } }
+    await hook({ sourceFor }).run('write_query', 'is it up')
+    expect(sourceFor).toHaveBeenCalledWith('second')
+    expect(post.mock.calls[0][1]).toMatchObject({ metrics: ['other_up'] })
+    expect(source.metrics).not.toHaveBeenCalled()
+  })
+
+  it('does not ask the person to check a query it refused for its syntax', async () => {
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: '{app="a"} | unknownstage(x)' } }] }))
+    other.mockResolvedValue({ data: { values: ['app'] } })
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '' }] } }
+    await hook().run('write_query', 'errors')
+    expect(current.form.queries[0].expr).toBe('')
+    expect(hook().syntaxRefused).not.toBeNull()
+    expect(hook().notices).toEqual([])
+  })
+
   it('asks nothing by itself: renders and re-renders make no request', async () => {
     hook()
     hook()

@@ -130,6 +130,12 @@ func TestARestoreBringsBackLinksPastTheBoundAndAPatchKeepsTheirContent(t *testin
 	if code := patch(v, `{"op":"remove","path":"/spec/panels/l5/libraryPanel"}`); code != http.StatusBadRequest {
 		t.Errorf("unlinking a tooLarge panel alone = %d", code)
 	}
+	if code := patch(v, `{"op":"remove","path":"/spec/panels/l5/libraryPanel"},{"op":"add","path":"/spec/panels/l5/title","value":"mine"}`); code != http.StatusBadRequest {
+		t.Errorf("unlinking a tooLarge panel into a title alone = %d", code)
+	}
+	if code := patch(v, `{"op":"remove","path":"/spec/panels/l5/libraryPanel"},{"op":"replace","path":"/spec/panels/l5/kind","value":"stat"}`); code != http.StatusBadRequest {
+		t.Errorf("unlinking a tooLarge panel into an empty one of another kind = %d", code)
+	}
 	if code := patch(v, `{"op":"remove","path":"/spec/panels/l5"},{"op":"remove","path":"/spec/layout/items/`+fmt.Sprint(len(c.Dashboard.Spec.Layout.Items)-1)+`"}`); code != http.StatusOK {
 		t.Fatalf("removing a tooLarge panel = %d", code)
 	}

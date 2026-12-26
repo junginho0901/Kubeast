@@ -197,6 +197,7 @@ export function OptimizationModal({
     summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}`,
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
+      ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout' } : {}),
       totals: table.totals,
       resize_kinds: table.resize_kinds,
       rows: table.rows.slice(0, 30).map((r) => ({
@@ -220,7 +221,7 @@ export function OptimizationModal({
   const flagLabel = (flag: string) => tr(`dashboard.optimization.flags.${flag}`, flag)
   const sourceLabel = (tbl: OptimizationResponse) =>
     tbl.source === 'prometheus'
-      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak)', { hours: tbl.window_hours })
+      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less', { hours: tbl.window_hours })
       : tbl.source === 'metrics-server'
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')
         : tr('dashboard.optimization.source.none', 'No usage data (no Prometheus or metrics-server in this cluster)')
@@ -398,7 +399,7 @@ export function OptimizationModal({
               })}
             </Badge>
             {table && (
-              <Badge tone={table.source === 'none' ? 'warning' : 'informative'} data-testid="optimization-source">
+              <Badge tone={table.source === 'none' ? 'warning' : 'informative'} data-testid="optimization-source" wrap>
                 {sourceLabel(table)}
               </Badge>
             )}

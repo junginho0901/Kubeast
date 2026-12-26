@@ -11,12 +11,10 @@ import { CheckCircle, Info, XCircle } from '@/components/ui/icons'
 import { LinkButton } from '@/components/ui/LinkButton'
 import { ListItem } from '@/components/ui/ListItem'
 
-import { nodeCordoned, nodeReadiness, nodeStatusBadge, nodeStatusParts } from '@/utils/nodeStatus'
+import { nodeAttention, nodeReadiness, nodeStatusBadge, nodeStatusParts } from '@/utils/nodeStatus'
 import ScrollFog from '@/components/ui/ScrollFog'
 
 const SHOWN = 8
-
-const attention = (status?: string) => (nodeReadiness(status) !== 'Ready' ? 0 : nodeCordoned(status) ? 1 : 2)
 
 interface Props {
   nodes: any[]
@@ -30,7 +28,7 @@ export function DashboardNodeList({ nodes, onNodeClick }: Props) {
   const empty = tr('common.empty', '-')
 
   if (!Array.isArray(nodes) || nodes.length === 0) return null
-  const shown = [...nodes].sort((a, b) => attention(a.status) - attention(b.status)).slice(0, SHOWN)
+  const shown = [...nodes].sort((a, b) => nodeAttention(a.status) - nodeAttention(b.status)).slice(0, SHOWN)
 
   return (
     <Card>

@@ -10,6 +10,7 @@ from app.services.ai.optimization import (
     draft_from_flags,
     render_optimization_table,
 )
+from app.services.ai.tools import K8S_READONLY_TOOLS
 
 SAMPLE = {
     "namespace": "web",
@@ -96,3 +97,14 @@ async def test_build_observations_calls_k8s_service_for_the_namespace():
     assert out["observations_md"].startswith("## Observed data (`web`)")
     assert "`Deployment/api (app)`" in out["action_plan_md"]
     assert '"source": "prometheus"' in out["observations_text"]
+
+
+def test_prometheus_source_says_only_running_pods_are_counted():
+    data = {**SAMPLE, "source": "prometheus", "window_hours": 24}
+    assert "of the Pods running now only" in render_optimization_table(data)
+    assert "지금 도는 Pod의 기록만" in render_optimization_table(data, lang="ko")
+
+
+def test_the_chat_tool_says_prometheus_usage_is_of_the_running_pods():
+    described = next(t["function"]["description"] for t in K8S_READONLY_TOOLS if t["function"]["name"] == "optimization")
+    assert "Prometheus reads only Pods running now: less after a rollout." in described

@@ -14,6 +14,7 @@ import { ValueMenu, type Anchor } from '../panels/ValueMenu'
 import type { MenuEntry } from '../panels/valueItems'
 import { peersOfBox, relatedOf, unplacedCount, type Conn, type Pick } from './connections'
 import type { Connections } from './useConnections'
+import { mergedByName } from '../panels/nodeGraph'
 import { APP_SIDE_MAX, appId, appMapAddress, appMapView, drawerAddress, peerText, serviceMapAddress, type AppMapAnswer, type AppMapView as View, type AppPeer, type AppPod, type AppSide } from './appMap'
 
 const NO_ITEMS = { chips: [], links: [] }
@@ -63,6 +64,7 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
       {set && set.conns.length > 0 && unplacedCount(set.conns, boxIds) > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-unplaced">{t('dashboards.appMap.conn.unplaced', { count: unplacedCount(set.conns, boxIds) })}</p>}
       {view.self > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-self">{t('dashboards.appMap.self', { count: view.self })}</p>}
       {view.unread.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="app-map-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
+      {mergedByName(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-merged-note">{t('dashboards.lists.graph.mergedByName')}</p>}
       {calls.available && calls.truncated && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-cut">{t('dashboards.lists.graph.more', { shown: calls.edges.length, total: calls.edges_total })}</p>}
     </div>
   )

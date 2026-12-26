@@ -17,6 +17,7 @@ import ChoicePicker from './ChoicePicker'
 import { ADHOC_MAX, ADHOC_OPERATORS, ADHOC_VALUES_MAX, filterText, formatUrlFilter, isMulti, replaceFilter, sameFilter, sendable, suggestRequest, suggestedKeys, valuesOf, withValues, type AdhocFilter } from './adhoc'
 import type { SearchRead } from './variableSearch'
 import { cutAllVariables, type ResolvedVariable } from './variableState'
+import { ALL } from './variables'
 import { unusedVariables } from './viewScope'
 
 // from this many shown variables the bar offers to fold to one button and to stand in a column (the same control row, no row added)
@@ -84,6 +85,13 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
   notes.push(...variables.flatMap((v) => (v.partial ?? []).map((p) => t('dashboards.variables.clusterFailed', { name: v.name, cluster: clusterName(p.cluster), reason: p.error }))))
   // the viewer's own filters of the address are held to the same checks and limit as a variable's
   const viewerSent = sendable(viewerFilters)
+  // a value asked for that is not there: another one is drawn under the same panels, so it is said, a hidden variable's too
+  notes.push(...variables.flatMap((v) => {
+    if (!v.dropped) return []
+    const named = (values: string[]) => values.map((x) => (x === ALL ? 'All' : v.kind === 'cluster' ? clusterName(x) : x)).join(', ')
+    const key = v.dropped.from === 'saved' ? 'savedGone' : v.value.length > 0 ? 'notListed' : 'notListedUnused'
+    return [t(`dashboards.variables.${key}`, { name: v.name, values: named(v.dropped.values), shown: v.text.join(', ') })]
+  }))
   notes.push(
     ...viewerSent.refused.map((r) => t('dashboards.variables.adhocRefused', { name: t('dashboards.variables.viewerFilters'), filter: filterText(r.filter), why: whyText(t, r.why) })),
     ...(viewerSent.cut > 0 || viewerOver > 0 ? [t('dashboards.variables.adhocCut', { name: t('dashboards.variables.viewerFilters'), max: ADHOC_MAX })] : []),

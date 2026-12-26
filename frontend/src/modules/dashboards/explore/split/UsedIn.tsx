@@ -14,7 +14,7 @@ interface Props {
   mayRead: boolean
 }
 
-type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: UsedPanel[] } | { kind: 'failed' }
+type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: UsedPanel[]; unread: boolean } | { kind: 'failed' }
 
 // "Dashboards using this metric": a button under a Prometheus result that asks the service for the stored panels that
 // read the same metric, once, when it is pressed. A new query forgets the answer; nothing is asked until the next press.
@@ -34,7 +34,7 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
     gone.current = c
     setState({ kind: 'reading' })
     readPanelsUsing(cluster, expr, c.signal).then(
-      (items) => !c.signal.aborted && setState({ kind: 'done', items }),
+      (found) => !c.signal.aborted && setState({ kind: 'done', ...found }),
       () => !c.signal.aborted && setState({ kind: 'failed' }),
     )
   }
@@ -44,7 +44,7 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
         {t('dashboards.explore.usedIn.ask')}
       </ActionButton>
       {state.kind === 'failed' && <p className="text-xs text-fg-critical" role="alert" data-testid="explore-used-in-failed">{t('dashboards.explore.usedIn.failed')}</p>}
-      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-none">{t('dashboards.explore.usedIn.none')}</p>}
+      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-none">{t(state.unread ? 'dashboards.explore.usedIn.unread' : 'dashboards.explore.usedIn.none')}</p>}
       {state.kind === 'done' && state.items.length > 0 && (
         <ul className="flex flex-col gap-0.5" aria-label={t('dashboards.explore.usedIn.list')} data-testid="explore-used-in-list">
           {state.items.map((p) => (

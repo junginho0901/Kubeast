@@ -102,7 +102,7 @@ func TestServiceKnowledge_ASlowReadLeavesTheDescribe(t *testing.T) {
 	})
 	fakeKubectl(t, func([]string) (string, error) { return describedPod, nil })
 	start := time.Now()
-	out, err := handleDescribeResource(ctxFor("c1"), args{"resource_type": "pod", "resource_name": "web", "namespace": "shop"}, bearer())
+	out, err := handleDescribeResource(ctxFor("c1"), args{"resource_type": "pod", "resource_name": "web-7d9f-abcde", "namespace": "shop"}, bearer())
 	if err != nil || out != describedPod || time.Since(start) > time.Second {
 		t.Errorf("after %s: %v %q", time.Since(start), err, out)
 	}

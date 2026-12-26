@@ -952,3 +952,15 @@ async def test_a_person_may_start_ten_pool_reading_calls_a_minute_over_mcp_and_t
     assert sent.count("dashboards_panel_state") == 10 and sent.count("dashboards_analysis") == 1
     row = [r for r in fakes["audit"] if r.get("error") == "rate_limited"]
     assert len(row) == 1 and row[0]["result"] == "failure" and row[0]["after"]["tool"] == "dashboards_analysis"
+
+
+def test_the_words_chat_adds_to_a_reads_description_are_on_mcp_too(monkeypatch):
+    from app.services.ai import tools as catalog, window_values
+
+    for env in ("AI_ISSUES_ENDED_BY_OBJECT", "AI_CAUSE_DISCOVERY", "AI_SILENCE_SCOPE_ALL", "AI_WINDOW_VALUES"):
+        monkeypatch.setenv(env, "true")
+    listed = mcp_server._read_tools()
+    said = {name: tool.description for name, tool in listed.items()}
+    for words, name in [(catalog.ISSUES_ENDED_WORDS, "issues"), (catalog.ALERTS_SILENCE_SCOPE_WORDS, "alerts_list"),
+                        (window_values.PROMETHEUS_METRICS_WORDS, "prometheus_metrics"), (window_values.TRACES_METRICS_WORDS, "traces_metrics")]:
+        assert " ".join(words.split()) in said[name], name
