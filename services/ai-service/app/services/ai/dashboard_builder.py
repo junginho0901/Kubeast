@@ -40,7 +40,9 @@ from typing import Any, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
 from app.services.ai import dashboard_plan as plans
+from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
+from app.services.ai import dashboard_zero
 from app.services.ai import module_ai_tools
 
 BUILDER_TOOLS = ("dashboards_create", "dashboards_patch")
@@ -57,6 +59,7 @@ RANGE_PATH = "/api/v1/obs/prometheus/query_range"
 LOGS_PATH = "/api/v1/obs/logsearch/query"
 # A LogQL metric query: at one time (instant) and over the range (step), as a panel of numbers reads it.
 LOG_METRIC_PATH = "/api/v1/obs/logsearch/logql"
+LOG_LABELS_PATH = "/api/v1/obs/logsearch/labels"
 # A TraceQL search (a table of traces) and a TraceQL metrics query (a panel of numbers).
 TRACE_SEARCH_PATH = "/api/v1/obs/traces/search"
 TRACE_METRICS_PATH = "/api/v1/obs/traces/metrics"
@@ -410,6 +413,48 @@ async def _read_log_metric(client, query: plans.Query, cluster: str, span: int, 
                 query.message = f"no value {_when(query)}: its series are in {_window(span, range_s)}"
             return None
     query.check, query.message = "empty", f"no series {_when(query)} or in {_window(span, range_s)}"
+    return await _log_zero(client, query, cluster, span, now, range_s)
+
+
+async def _log_zero(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:
+    """A log query that answered nothing, told apart by one read of what it selects (the labels read's levels=only, which
+    drops the query's filters): a true zero is "ok" with no series. A store or a server without that answer leaves it
+    empty. Returns the wait the query pool advised when it refused the read for the person's minute, else None."""
+    try:
+        response = await client.request("GET", LOG_LABELS_PATH, params={
+            "levels": "only", "q": query.sent, "start": _rfc3339(int(now) - span), "end": _rfc3339(int(now)), "cluster": cluster,
+            **plans.source_params(query.source)})
+        if response.status_code == 429:
+            return _failed(query, response)
+        data = _data(response) if 200 <= response.status_code < 300 else None
+        verdict = dashboard_zero.log_verdict(query.sent, data.get("levels") if isinstance(data, dict) else None, _window(span, range_s))
+    except Exception:  # the read did not answer: the query stays as it was read
+        return None
+    if verdict is not None:
+        (query.check, query.message), query.series = verdict, 0
+    return None
+
+
+async def _trace_zero(client, query: plans.Query, window: Dict[str, Any], message: str) -> Optional[float]:
+    """A TraceQL query that answered nothing, searched once more with its resource conditions alone: a trace of those
+    makes it a true zero ("ok" with no series); none keeps it empty."""
+    query.check, query.message = "empty", message
+    selected = dashboard_zero.trace_selection(query.sent)
+    if selected is None:
+        return None
+    try:
+        response = await client.request("GET", TRACE_SEARCH_PATH, params={**window, "q": selected, "limit": 1, "spss": 1})
+        if response.status_code == 429:
+            return _failed(query, response)
+        data = _data(response) if 200 <= response.status_code < 300 else None
+    except Exception:
+        return None
+    if not isinstance(data, dict) or not isinstance(data.get("traces"), list):
+        return None
+    if data["traces"]:
+        query.check, query.message = "ok", f"0 in {message.split(' in ', 1)[1]}: traces of {selected} are there, the other conditions leave none"
+    else:
+        query.message = f"{message}; none of its resource conditions alone ({selected}) either"
     return None
 
 
@@ -442,17 +487,18 @@ async def _read_trace(client, query: plans.Query, cluster: str, span: int, now: 
         if any(isinstance(s, dict) and s.get("points") for s in series):
             total = data.get("seriesTotal") if isinstance(data.get("seriesTotal"), int) else len(series)
             query.check, query.series = "ok", max(total, len(series))
-        else:
-            query.check, query.message = "empty", f"no series in {_window(span, range_s)}"
-        return None
+            return None
+        return await _trace_zero(client, query, window, f"no series in {_window(span, range_s)}")
     response = await client.request("GET", TRACE_SEARCH_PATH, params={**window, "limit": 1, "spss": 1})
     if not 200 <= response.status_code < 300:
         return _failed(query, response)
     data = _data(response)
     found = data.get("traces") if isinstance(data, dict) and isinstance(data.get("traces"), list) else []
     query.series = len(found)
-    query.check, query.message = ("ok", "") if found else ("empty", f"no trace in {_window(span, range_s)}")
-    return None
+    if found:
+        query.check, query.message = "ok", ""
+        return None
+    return await _trace_zero(client, query, window, f"no trace in {_window(span, range_s)}")
 
 
 _COMPARISONS = ("==", "!=", ">=", "<=", ">", "<")
@@ -753,7 +799,7 @@ async def _read_one(client, query: plans.Query, cluster: str, range_s: int, now:
             lines = data.get("lines") if isinstance(data, dict) else None
             query.series = len(lines) if isinstance(lines, list) else 0
             query.check, query.message = ("ok", "") if query.series else ("empty", f"no log line in {_window(span, range_s)}")
-            return None
+            return None if query.series else await _log_zero(client, query, cluster, span, now, range_s)
         response = await client.request("GET", INSTANT_PATH, params={"query": query.sent, "cluster": cluster,
                                                                      **({"time": query.end} if query.end else {}), **plans.source_params(query.source)})
         if not 200 <= response.status_code < 300:

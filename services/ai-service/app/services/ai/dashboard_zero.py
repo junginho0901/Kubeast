@@ -1,0 +1,134 @@
+"""What no rows of a log or trace query means: the query's level filters held against the levels the log store's labels
+read gives for what it selects (`levels=only`), and a TraceQL query's resource conditions taken apart from the rest, so
+that "no error line" keeps no dashboard from its card while a name or a level nothing writes still does."""
+import json
+import re
+from typing import Any, List, Optional, Tuple
+
+# The words of the two classes of a level (frontend utils/logLines/logLines.ts).
+ERROR_LEVELS = ("error", "err", "fatal", "panic", "critical", "crit", "emerg", "alert")
+WARN_LEVELS = ("warn", "warning")
+
+_STRING = r'"(?:\\.|[^"\\])*"|`[^`]*`'
+_STRINGS = re.compile(_STRING)
+# a stream selector (or a LogsQL stream filter), strings skipped
+_SELECTOR = re.compile(r'\{(?:' + _STRING + r'|[^{}"`])*\}')
+_LEVEL_NAME = re.compile(r"(?:^|[._])(?:level|severity|lvl|loglevel)(?:[._](?:name|text))?$", re.I)
+_MATCHER = re.compile(
+    r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?P<op>:=|:~|=~|!~|!=|=|:)\s*'
+    r'(?P<value>' + _STRING + r'|in\([^)]*\)|[A-Za-z_][\w\-]*)')
+# a stage that takes names out of the line: a level filtered after one is not a stored name
+_PARSER = re.compile(r"\|\s*(?:json|logfmt|regexp|pattern|unpack\w*|extract\w*|label_format)\b")
+
+
+def _unquoted(text: str) -> str:
+    if text.startswith('"'):
+        try:
+            return str(json.loads(text))
+        except ValueError:
+            return text[1:-1]
+    return text[1:-1] if text.startswith("`") else text
+
+
+def _level_filters(expr: str) -> List[Tuple[str, str, List[str], bool]]:
+    """(name, op, values, inside a stream selector) of each filter of expr that keeps lines of some level."""
+    strings = [m.span() for m in _STRINGS.finditer(expr)]
+    selectors = [m.span() for m in _SELECTOR.finditer(expr)]
+    out = []
+    for m in _MATCHER.finditer(expr):
+        start = m.start("name")
+        if m.group("neg") or m.group("op") in ("!=", "!~") or any(a < start < b for a, b in strings):
+            continue
+        name, value = _unquoted(m.group("name")), m.group("value")
+        if not _LEVEL_NAME.search(name):
+            continue
+        values = [_unquoted(v.strip()) for v in value[3:-1].split(",") if v.strip()] if value.startswith("in(") else [_unquoted(value)]
+        out.append((name, m.group("op"), values, any(a < start < b for a, b in selectors)))
+    return out
+
+
+def selectors_of(expr: str) -> str:
+    return " ".join(_SELECTOR.findall(expr))
+
+
+def _matches(op: str, value: str, word: str, fold: bool) -> bool:
+    if op in ("=~", ":~"):
+        try:
+            found = re.compile(value, re.I if fold else 0)
+        except re.error:  # a regular expression Python cannot read: the store answered it, so it is not held against it
+            return True
+        return bool(found.search(word) if op == ":~" else found.fullmatch(word))
+    return value.casefold() == word.casefold() if fold else value == word
+
+
+def log_verdict(expr: str, levels: Any, where: str) -> Optional[Tuple[str, str]]:
+    """The check and message of a log query that answered nothing in `where`, from the levels of the lines it selects;
+    None where the answer does not say (the query stays as it was read)."""
+    if not isinstance(levels, dict) or levels.get("failed") or not isinstance(levels.get("lines"), int):
+        return None
+    if levels["lines"] == 0:
+        return "empty", (f"no log line in {where}; its selectors alone match none either, so check the names and values "
+                         f"in {selectors_of(expr) or 'them'}")
+    zero = ("ok", f"0 in {where}: the lines it selects are there, its filters or comparison leave none")
+    asked = _level_filters(expr)
+    if not asked:
+        return zero
+    if _PARSER.search(_STRINGS.sub('""', expr)):
+        return "empty", (f"no log line in {where}; its level is parsed from the line, which this check cannot see: "
+                         "filter as loki_labels says")
+    values = [v for _, _, found, _ in asked for v in found]
+    ops = {op for _, op, _, _ in asked}
+    if not levels.get("with_level"):
+        texts = levels.get("text_filters") if isinstance(levels.get("text_filters"), dict) else {}
+        kinds = [kind for kind, words in (("error", ERROR_LEVELS), ("warning", WARN_LEVELS))
+                 if any(_matches(op, v, w, True) for op in ops for v in values for w in words)]
+        text = texts.get("warning_or_worse" if len(kinds) == 2 else kinds[0]) if kinds else None
+        message = f"no level on the newest {levels['lines']} lines it selects"
+        return "empty", f"{message}; search their text: {text}" if text else f"{message}; search their text instead"
+    name = str(levels.get("name") or "")
+    known = {name, *[str(n) for n in levels.get("metadata_names") or []]}
+    seen = [str(v.get("value")) for v in levels.get("values") or [] if isinstance(v, dict)]
+    seen += [str(v) for v in levels.get("unclassified") or [] if str(v) not in seen]
+    for asked_name, op, found, in_selector in asked:
+        if name and not in_selector and asked_name not in known:  # a selector's own name has just matched lines
+            return "empty", f"no log line in {where}; these lines carry their level as {name}, not {asked_name}"
+        for value in found:
+            if any(_matches(op, value, v, False) for v in seen):
+                continue
+            # a spelling that differs only in case never matches; a class word no line has had yet is a true zero
+            if any(_matches(op, value, v, True) for v in seen) or not any(
+                    _matches(op, value, w, True) for w in ERROR_LEVELS + WARN_LEVELS):
+                return "empty", f"no log line in {where}; nothing writes the level {value!r}, seen: {', '.join(seen[:8])}"
+    return zero
+
+
+_RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*=\s*(?:' + _STRING + r'|-?[\w.]+)')
+
+
+def trace_selection(expr: str) -> Optional[str]:
+    """A TraceQL query of one spanset cut to its `resource.` equality conditions; None where it cannot be parted
+    (spansets combined, `||`, a name whose scope is not written) or the cut is the query itself."""
+    text = expr.strip()
+    spanset = _SELECTOR.match(text)
+    if spanset is None:
+        return None
+    rest = _STRINGS.sub('""', text[spanset.end():]).strip()
+    body = spanset.group(0)[1:-1]
+    bare = _STRINGS.sub('""', body)
+    if (rest and (not rest.startswith("|") or rest.startswith("||"))) or "{" in rest or "||" in bare:
+        return None
+    parts, start = [], 0
+    masked = _STRINGS.sub(lambda m: "_" * len(m.group(0)), body)
+    for cut in re.finditer("&&", masked):
+        parts.append(body[start:cut.start()])
+        start = cut.end()
+    parts.append(body[start:])
+    kept = []
+    for part in (p.strip() for p in parts):
+        if _RESOURCE_EQUALS.fullmatch(part):
+            kept.append(part)
+        elif re.match(r"\(*\s*(?:\.|resource\.)[^=<>!~]*=(?!~)", part):  # may select by a resource name: not to be dropped
+            return None
+    selected = "{ " + " && ".join(kept) + " }" if kept else "{ }"
+    whole = not rest and len(kept) == len([p for p in parts if p.strip()])
+    return None if whole else selected
