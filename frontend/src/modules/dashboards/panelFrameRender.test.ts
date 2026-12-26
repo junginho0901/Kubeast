@@ -112,6 +112,19 @@ describe('the panel frame', () => {
     expect((await frame()).find('panel-warnings-icon')).toBeNull()
   })
 
+  it("the store's infos are their own mark, not the warnings' yellow one, and none without them", async () => {
+    state.read = read({ result: { ...result, infos: ['one'] } })
+    const m = await frame()
+    const mark = m.find('panel-infos-icon')
+    expect(mark?.attributes?.['data-count']).toBe('1')
+    expect(mark?.attributes?.title).toBe('dashboards.panel.storeInfos')
+    expect(mark?.attributes?.class).not.toContain('warning')
+    expect(m.find('panel-warnings-icon')).toBeNull()
+    await m.unmount()
+    state.read = read()
+    expect((await frame()).find('panel-infos-icon')).toBeNull()
+  })
+
   it('GR-K10: transformed data with no time field says so under a time series and offers the table, not under a kind with no table', async () => {
     const reduce = { id: 'reduce', options: { reducers: ['last'] } }
     state.read = read()

@@ -313,6 +313,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
   const storeWarnings = drawn && !noRead ? read.result?.warnings ?? [] : []
+  const storeInfos = drawn && !noRead ? read.result?.infos ?? [] : []
   // the menu's CSV is written from the answer on the press, not made on each drawing
   const hasData = drawn && drawsSomething(read.result)
 
@@ -418,6 +419,12 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
           <span className="shrink-0 text-fg-warning-contrast" title={t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })} data-testid="panel-warnings-icon" data-count={storeWarnings.length}>
             <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
             <span className="sr-only">{t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })}</span>
+          </span>
+        )}
+        {storeInfos.length > 0 && (
+          <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })} data-testid="panel-infos-icon" data-count={storeInfos.length}>
+            <Info aria-hidden className="h-3.5 w-3.5" />
+            <span className="sr-only">{t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })}</span>
           </span>
         )}
         {cutAll !== undefined && cutAll.length > 0 && (

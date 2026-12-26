@@ -131,6 +131,15 @@ const read = (cluster: string, over: Partial<ReadSnapshot> & { frames?: Frame[];
 }
 const names = (frames: Frame[] | undefined) => frames?.map((f) => f.name)
 
+describe('the store\'s infos of several clusters', () => {
+  it('are put together once each, apart from the warnings, and are absent when no read gave any', () => {
+    const data = (infos?: string[]) => ({ frames: [frame({})], moreSeries: 0, ...(infos ? { infos } : {}) })
+    const both = panelReadOf(null, [read('a', { data: data(['one', 'two']) }), read('b', { data: data(['two']) })]).read.result
+    expect([both?.infos, both?.warnings]).toEqual([['one', 'two'], undefined])
+    expect(panelReadOf(null, [read('a', { data: data() }), read('b', { data: data() })]).read.result).not.toHaveProperty('infos')
+  })
+})
+
 describe("a panel's answer over several clusters", () => {
   it('labels each series with the cluster asked and tells the clusters apart by name', () => {
     const { read: out } = panelReadOf(null, [read('c1', { frames: [frame({ job: 'a', cluster: 'stored' })] }), read('c2', { frames: [frame({ job: 'a' })] })])

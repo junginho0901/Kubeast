@@ -1235,6 +1235,7 @@
       "errorStatus": "The server answered with status {{status}}.",
       "openSuggestions": "Open suggested chart kinds",
       "storeWarnings": "The store warned about this read:\n{{warnings}}",
+      "storeInfos": "A note from the store about this query (not a failure):\n{{infos}}",
       "valuesCut": "All of {{names}} stands for a cut list of values, so this panel does not read every value.",
       "noTimeField": "After the transformations the data holds no time field, so the chart's time axis is the row number. Show the values as a table or keep a time field.",
       "noTimeFieldKeep": "After the transformations the data holds no time field, so the chart's time axis is the row number. Keep a time field in the transformed data.",

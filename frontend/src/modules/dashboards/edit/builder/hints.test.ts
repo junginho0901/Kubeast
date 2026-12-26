@@ -16,6 +16,8 @@ describe('the kind of a metric', () => {
     ['http_requests_total', 'gauge', 'gauge'],
     ['x', 'counter', 'counter'],
     ['x_bucket', 'histogram', 'histogramBucket'],
+    ['x_count', 'histogram', 'counter'],
+    ['x_sum', 'histogram', 'counter'],
     ['x_duration_seconds_bucket', undefined, 'histogramBucket'],
     ['x_duration_seconds', 'histogram', 'histogram'],
     ['x', 'summary', 'summary'],

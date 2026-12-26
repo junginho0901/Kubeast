@@ -184,6 +184,21 @@ describe('running them', () => {
     expect(warningsOf(['x', 3, null, 'x'])).toEqual(['x'])
   })
 
+  it("keeps the store's infos apart from its warnings, once each and at most five, of a range and an instant read", async () => {
+    const series = [{ metric: { pod: 'p' }, points: [{ t: 10, v: 1 }] }]
+    for (const instant of [false, true]) {
+      clearHeldReads()
+      const r = panelRequests(panel([{ refId: 'A', expr: 'up', instant }]), ctx())[0]
+      const read = instant ? api.instant : api.range
+      read.mockResolvedValue({ available: true, results: series, infos: ['a', 'a', 'b', '', 'c', 'd', 'e', 'f'] })
+      const said = await runRequest(r)
+      expect([said.infos, said.warnings]).toEqual([['a', 'b', 'c', 'd', 'e'], undefined])
+      clearHeldReads()
+      read.mockResolvedValue({ available: true, results: series })
+      expect(await runRequest(r)).not.toHaveProperty('infos')
+    }
+  })
+
   it('keeps what a log store says of its answer, for lines and for numbers', async () => {
     const read = { refId: 'A', cluster: 'kind-a', expr: '{a="b"}', start: 0, end: 60 }
     api.logql.mockResolvedValue({ lines: [], truncated: false, bytes: 0, warnings: ['part'] })

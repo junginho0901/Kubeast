@@ -11,6 +11,8 @@ export type MetricKind = 'counter' | 'gauge' | 'histogramBucket' | 'histogram' |
 export function metricKind(name: string, type?: string): MetricKind {
   const t = (type ?? '').toLowerCase()
   if (name.endsWith('_bucket')) return 'histogramBucket'
+  // the server gives a histogram's _count and _sum series the histogram's type; they count up
+  if (t === 'histogram' && /_(count|sum)$/.test(name)) return 'counter'
   if (t === 'counter') return 'counter'
   if (t === 'histogram' || t === 'gaugehistogram') return 'histogram'
   if (t === 'summary') return 'summary'

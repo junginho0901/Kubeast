@@ -42,6 +42,8 @@ export interface PanelResult {
   trace?: TraceAnswer
   // what the metrics store said about the panel's reads (Prometheus' warnings, at most 5), for the header's mark
   warnings?: string[]
+  // what it remarked about the queries (Prometheus' infos, at most 5), a mark of its own
+  infos?: string[]
   // what each of the panel's reads cost, kept only when a read measured one (the heavy query mark)
   costs?: ReadCost[]
   // the tables the panel's transformations gave (a table panel draws them in place of a row a series)

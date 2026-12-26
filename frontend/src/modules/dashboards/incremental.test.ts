@@ -228,6 +228,19 @@ describe('the S5 load measure', () => {
 
 describe('the store\'s warnings through the held range', () => {
   const E = align(NOW)
+  it('keeps its infos of the held part the same way, apart from the warnings', async () => {
+    const s = store()
+    const said: (Partial<RangeAnswer> | undefined)[] = [{ infos: ['note'], warnings: ['down'] }, undefined, { infos: ['more'] }]
+    let n = 0
+    const next = (a: RangeAsk) => async (from: number): Promise<RangeAnswer> => ({ ...(await s.range(a, from)), ...said[n++] })
+    const read = async (end: number) => (await readRangeIncrementally(ask(end), next(ask(end)))).answer
+    await read(E)
+    const second = await read(E + 60)
+    expect([second.infos, second.warnings]).toEqual([['note'], ['down']])
+    const third = await read(E + 120)
+    expect([third.infos, third.warnings]).toEqual([['more', 'note'], ['down']])
+  })
+
   // a store that warns on the reads whose `from` is in `warnOn` (by order of the reads), else says nothing
   const warning = (byRead: (string[] | undefined)[]) => {
     const s = store()
