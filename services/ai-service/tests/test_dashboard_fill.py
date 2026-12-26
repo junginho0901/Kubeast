@@ -1,0 +1,156 @@
+"""dashboard_fill: the minimum step, a unit the screen knows, the places and a shared read, written by the code."""
+import copy
+import json
+import re
+from pathlib import Path
+
+import pytest
+
+from app.services.ai import dashboard_fill as filling
+from app.services.ai import dashboard_plan as plans
+
+SCREENS = Path(__file__).resolve().parents[3] / "frontend/src/modules/dashboards"
+# interval.test.ts holds the screens' $__rate_interval to the same file
+WINDOWS = json.loads((SCREENS / "rateWindow.cases.json").read_text())
+
+
+@pytest.mark.parametrize("case", WINDOWS, ids=[f"{c['intervalMs']}-{c['minStep']}" for c in WINDOWS])
+def test_the_rate_window_is_the_screens(case):
+    assert filling.go_duration(filling.rate_window(case["minStep"], case["intervalMs"])) == case["window"]
+
+
+def panel(expr="rate(x_total[$__rate_interval])", kind="timeseries", **more):
+    return {"kind": kind, "queries": [{"refId": "A", "expr": expr}], **more}
+
+
+def doc(panels, items=None):
+    spec = {"panels": panels}
+    if items is not None:
+        spec["layout"] = {"items": items}
+    return {"spec": spec}
+
+
+def filled(document, **kw):
+    held = copy.deepcopy(document)
+    ops, notes = filling.fill(document, **kw)
+    assert document == held
+    return plans.apply_patch(document, ops), notes
+
+
+def step(document, pid):
+    return document["spec"]["panels"][pid]["queries"][0].get("minStep")
+
+
+def test_a_step_is_written_where_the_query_needs_one_and_has_none():
+    panels = {
+        "a": panel(), "b": panel("sum(rate(x[${__interval}]))"), "plain": panel("up"),
+        "set": {"kind": "stat", "queries": [{"refId": "A", "expr": "rate(x[$__rate_interval])", "minStep": "30s"}]},
+        "logs": {"kind": "timeseries", "queries": [{"refId": "A", "store": "loki", "expr": "rate({a=\"b\"}[$__interval])"}]},
+    }
+    out, notes = filled(doc(panels), slow=[("b", "A")])
+    assert [step(out, p) for p in panels] == ["1m", "5m", None, "30s", None]
+    assert [(n["panel"], n["why"], n["after"]) for n in notes if n["code"] == "min_step"] == [("a", "rate_window", "1m"), ("b", "slow_series", "5m")]
+
+
+def test_only_the_changed_panels_are_touched():
+    panels = {"old": panel(fieldDefaults={"unit": "count"}), "new": panel(fieldDefaults={"unit": "count"})}
+    document = doc(panels, [{"panel": "old", "x": 0, "y": 0, "w": 12, "h": 8}])
+    out, notes = filled(document, changed={"new"})
+    assert json.dumps(out["spec"]["panels"]["old"]) == json.dumps(panels["old"])
+    assert out["spec"]["layout"]["items"] == [{"panel": "old", "x": 0, "y": 0, "w": 12, "h": 8},
+                                              {"panel": "new", "x": 0, "y": 8, "w": 24, "h": 8}]
+    assert {n.get("panel") for n in notes if n["code"] != "placed"} == {"new"}
+
+
+def test_a_unit_the_screen_cannot_write_becomes_short_and_is_said():
+    panels = {"a": panel("up", fieldDefaults={"unit": "count"}, overrides=[{"set": {"unit": "gadgets"}}, {"set": {"unit": "bytes"}}]),
+              "b": panel("up", fieldDefaults={"unit": "suffix: req"}), "c": panel("up", fieldDefaults={"unit": "gbytes"})}
+    out, notes = filled(doc(panels))
+    assert out["spec"]["panels"]["a"]["fieldDefaults"]["unit"] == "short"
+    assert [o["set"]["unit"] for o in out["spec"]["panels"]["a"]["overrides"]] == ["short", "bytes"]
+    assert [out["spec"]["panels"][p]["fieldDefaults"]["unit"] for p in "bc"] == ["suffix: req", "gbytes"]
+    assert [n["before"] for n in notes if n["code"] == "unit"] == ["count", "gadgets"]
+
+
+def test_the_known_units_are_the_screens():
+    source = (SCREENS / "format.ts").read_text()
+    table = source.split("const UNITS: Record<string, Formatter> = {", 1)[1].split("\n}\n", 1)[0]
+    screen = {a or b for a, b in re.findall(r"^  (?:'([^']+)'|(\w+))(?=[:,])", table, re.M)}
+    assert filling.KNOWN_UNITS - {""} == screen
+    picked = set(re.findall(r"\{ id: '([^']+)'", (SCREENS / "edit/unit/units.ts").read_text()))
+    assert picked and picked <= filling.KNOWN_UNITS
+    for prefix in filling.UNIT_PREFIXES:
+        assert f"u.startsWith('{prefix}')" in source
+
+
+def test_the_sizes_are_the_editors():
+    table = (SCREENS / "edit/layoutEdit.ts").read_text().split("const START_SIZES", 1)[1].split("\n}\n", 1)[0]
+    screen = {a or b: (int(w), int(h)) for a, b, w, h in re.findall(r"^  (?:'([^']+)'|(\w+)): \{ w: (\d+), h: (\d+) \}", table, re.M)}
+    assert filling.START_SIZES == screen
+
+
+KINDS = ["timeseries", "stat", "table", "gauge", "piechart", "logs", "bargauge", "text", "stat", "slo", "timeseries", "heatmap"]
+
+
+def cells_of(document):
+    return document["spec"]["layout"]["items"]
+
+
+def assert_tiled(cells):
+    covered = [(x, y) for c in cells for x in range(c["x"], c["x"] + c["w"]) for y in range(c["y"], c["y"] + c["h"])]
+    assert len(covered) == len(set(covered)), "overlap"
+    bottom = max(c["y"] + c["h"] for c in cells)
+    assert set(covered) == {(x, y) for x in range(24) for y in range(min(c["y"] for c in cells), bottom)}, "gap"
+
+
+@pytest.mark.parametrize("count", range(1, 13))
+def test_panels_tile_the_grid_without_a_gap_or_an_overlap(count):
+    panels = {f"p{n}": panel("up", KINDS[n]) for n in range(count)}
+    out, _notes = filled(doc(panels))
+    assert_tiled(cells_of(out))
+    assert sorted(c["panel"] for c in cells_of(out)) == sorted(panels)
+    order = [c["panel"] for c in cells_of(out)]
+    numbers = [p for p in panels if panels[p]["kind"] in ("stat", "gauge")]
+    assert order[:len(numbers)] == numbers
+
+
+def test_many_signals_and_panels_take_lines_by_signal():
+    exprs = ["rate(http_requests_total[5m])", "node_cpu_seconds_total", "http_request_duration_seconds_bucket", "x_errors_total"]
+    panels = {f"p{n}": panel(exprs[n % 4]) for n in range(8)}
+    out, _notes = filled(doc(panels))
+    assert [c["panel"] for c in cells_of(out)] == ["p0", "p4", "p3", "p7", "p2", "p6", "p1", "p5"]
+    assert_tiled(cells_of(out))
+
+
+def test_a_repeated_panel_takes_its_own_line():
+    panels = {"a": panel("up"), "r": panel("up", repeat={"variable": "pod"}), "b": panel("up")}
+    out, _notes = filled(doc(panels))
+    assert [c["w"] for c in cells_of(out)] == [24, 24, 24]
+
+
+def test_cells_already_written_are_kept_unless_a_new_document_cannot_be_drawn():
+    panels = {"a": panel("up"), "b": panel("down")}
+    ok = [{"panel": "a", "x": 0, "y": 0, "w": 24, "h": 8}, {"panel": "b", "x": 0, "y": 8, "w": 6, "h": 4}]
+    out, notes = filled(doc(panels, ok))
+    assert cells_of(out) == ok and not notes
+    overlapping = [{"panel": "a", "x": 0, "y": 0, "w": 24, "h": 8}, {"panel": "b", "x": 0, "y": 4, "w": 6, "h": 4}]
+    out, notes = filled(doc(panels, overlapping))
+    assert_tiled(cells_of(out))
+    assert notes == [{"code": "laid_out_again", "panels": ["a", "b"]}]
+    for kw in ({"keep_layout": True}, {"changed": {"b"}}):
+        out, notes = filled(doc(panels, overlapping), **kw)
+        assert cells_of(out) == overlapping and not notes
+
+
+def test_the_same_read_is_shared_where_the_widths_agree():
+    panels = {"a": panel(), "b": panel(), "s": panel(kind="stat"), "t": panel(ext={"timeFrom": "1h"})}
+    out, notes = filled(doc(panels))
+    shared = {pid: p["queries"][0].get("ext", {}).get("sharedFrom") for pid, p in out["spec"]["panels"].items()}
+    assert shared == {"a": None, "b": {"panel": "a", "refId": "A"}, "s": None, "t": None}
+    assert [n["panel"] for n in notes if n["code"] == "shared"] == ["b"]
+
+
+def test_a_second_fill_changes_nothing():
+    panels = {f"p{n}": panel(kind=KINDS[n], fieldDefaults={"unit": "count"}) for n in range(9)}
+    once, _notes = filled(doc(panels))
+    assert filling.fill(once) == ([], [])
