@@ -34,6 +34,7 @@ export default function EventFields({ form, set }: { form: RuleForm; set: (patch
               <Chip key={k} size="tiny" selected={form.groupBy.includes(k)} onClick={() => set({ groupBy: form.groupBy.includes(k) ? form.groupBy.filter((g) => g !== k) : [...form.groupBy, k] })}>{k}</Chip>
             ))}
           </ChipGroup>
+          {form.groupBy.length === 0 && <p className="text-xs text-fg-warning-contrast">{t('alertEngine.event.groupByNone')}</p>}
         </Fieldset>
       </div>
     </>

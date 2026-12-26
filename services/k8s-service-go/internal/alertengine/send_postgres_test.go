@@ -73,6 +73,57 @@ func TestPostgresRefusedGroupsDoNotStopTheOnesBehind(t *testing.T) {
 	}
 }
 
+// A group that goes on failing is what its contact point says, however many others are sent.
+func TestPostgresAnotherGroupsSuccessKeepsTheFailure(t *testing.T) {
+	pool, w := testDB(t), newWorld(t)
+	ctx := context.Background()
+	e := w.engine(pool)
+	s := started(t, e)
+	rules := alertrules.NewStore(pool)
+	if _, err := rules.CreateContactPoint(ctx, alertrules.ContactPoint{ID: "cp", Name: "ops", Kind: "json", SecretName: "ops",
+		AllClusters: true, CreatedBy: "u"}); err != nil {
+		t.Fatal(err)
+	}
+	read := func() alertrules.ContactPoint {
+		c, err := rules.ContactPoint(ctx, "cp")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+	group := func(name string) groupSend {
+		a := firingAlert(name, "c")
+		a.Labels = map[string]string{"alertname": name}
+		return groupSend{Contact: read(), Key: name, Send: true, Active: []alert{a}, Firing: []string{name}, SentAt: planStart}
+	}
+	to, n := &picky{}, newNotifier(s)
+	turn := func(n *notifier, names ...string) {
+		w.advance(time.Second)
+		e.heldAt.Store(time.Now().UnixNano())
+		var due []groupSend
+		for _, name := range names {
+			due = append(due, group(name))
+		}
+		n.deliver(ctx, read(), to, nil, s.now(), n.owed(due, s.now())["cp"])
+	}
+
+	turn(n, "bad", "good")
+	turn(n, "bad", "good") // bad waits, good is sent again
+	if got := read().LastError; got == "" {
+		t.Fatal("a success of another group cleared the failure")
+	}
+	// another evaluator knows of no failure until it meets it: what it meets stays
+	turn(newNotifier(s), "good", "bad")
+	if got := read().LastError; got == "" {
+		t.Fatal("the failure that came after a success is not said")
+	}
+	// the failing group has nothing left to send
+	turn(n, "good")
+	if got := read().LastError; got != "" {
+		t.Fatalf("still said with nothing failing: %q", got)
+	}
+}
+
 func TestPostgresAResolutionIsToldOnce(t *testing.T) {
 	pool, w := testDB(t), newWorld(t)
 	ctx := context.Background()

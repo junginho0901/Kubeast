@@ -500,7 +500,12 @@
         },
         "progress": "{{step}} · step {{count}}",
         "queued": "Waiting for its turn",
-        "plan": "Plan",
+        "plan": "Queries and check results",
+        "picture": "Picture of the draft",
+        "exploreLeaves": "Explore leaves this screen, and the draft with it. Put the draft into the editor first, or open it from the preview tab.",
+        "range": "This picture: {{range}}",
+        "marksLater": "Its annotations show once the dashboard is saved.",
+        "retry": "Make a dashboard from this request",
         "use": "Put into the editor",
         "preview": "Preview ↗",
         "previewTitle": "Opens the draft read-only in a new tab while it waits (10 minutes).",
@@ -1031,6 +1036,9 @@
         "cpu": "CPU in Explore ({{field}})",
         "trace": "Open trace",
         "breakdown": "Break this series down in Metrics"
+      },
+      "navWhy": {
+        "jaeger": "Jaeger searches only by service name"
       },
       "filterWhy": {
         "key": "The label name is not a plain name",
@@ -1577,6 +1585,7 @@
       "shortWindow": "The query takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more; if not, the metric name or the labels match nothing.",
       "shortWindowToo": "The query also takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more.",
       "allUp": "Every target of {{jobs}} is up: the metric name or the labels of the query match nothing.",
+      "allUpOnly": "Every target of {{jobs}} is up.",
       "down": "Targets that are down (up = 0):",
       "target": "{{job}} {{instance}}: {{error}}",
       "noError": "no scrape error given",
@@ -4157,6 +4166,83 @@
       "prev": "Previous",
       "next": "Next",
       "pageOf": "Page {{page}} of {{pages}}"
+    },
+    "aiChecks": {
+      "groupLabelMissing": "The grouping label \"{{label}}\" is not in the result.",
+      "counterRaw": "{{metric}} is a counter, so these are totals so far. Take a rate or an increase to see how much it grows.",
+      "rateOnGauge": "{{metric}} is a gauge, and a rate suits counters.",
+      "rateMaybeNotCounter": "The store says {{metric}} might not be a counter.",
+      "quantileNeedsLe": "histogram_quantile needs the le label, and the grouping drops it.",
+      "quantileNeedsBucket": "histogram_quantile reads histogram buckets, and {{metric}} is not one.",
+      "quantileAveraged": "This averages quantiles, which does not give a quantile of the whole.",
+      "allNotNumbers": "Series came back, but none of their values is a number.",
+      "windowShorterThanStep": "The window {{window}} is shorter than the {{step}} between points, so samples in between are skipped.",
+      "logsTruncated": "Only the most recent {{count}} lines were read.",
+      "counterInFunction": "{{metric}} is a counter, and {{fn}} treats its totals as ordinary values. Take a rate or an increase instead.",
+      "rateOfSum": "{{metric}} is added up before {{fn}}: when one series starts from zero again, the whole answer jumps. Take {{fn}} of each series first.",
+      "unchecked": "This query was not checked.",
+      "fix": {
+        "rate": "As a per-second rate",
+        "increase": "As the amount of increase",
+        "raw": "The value as it is",
+        "byLe": "Group by le too",
+        "windowToStep": "Widen the window to the interval",
+        "pickLabel": "Pick another label",
+        "aiFix": "Fix with AI"
+      }
+    },
+    "aiParts": {
+      "what": "Reads",
+      "conditions": "Where",
+      "grouping": "Grouped by",
+      "calc": "Calculation",
+      "window": "Window",
+      "other": "Other",
+      "unread": "This query could not be broken into its parts.",
+      "fn": {
+        "sum": "sum",
+        "avg": "average",
+        "min": "smallest",
+        "max": "largest",
+        "count": "count",
+        "rate": "per-second rate",
+        "increase": "increase",
+        "topk": "top",
+        "bottomk": "bottom",
+        "histogram_quantile": "quantile",
+        "count_over_time": "count over the window",
+        "quantile_over_time": "quantile over the window"
+      },
+      "diff": {
+        "title": "What changed",
+        "same": "The query is the same as before.",
+        "new": "This is a new query.",
+        "addStart": " added: ",
+        "addEnd": " end of added ",
+        "delStart": " removed: ",
+        "delEnd": " end of removed "
+      }
+    },
+    "aiWhy": {
+      "reading": "Looking at the query’s conditions…",
+      "failed": "The conditions could not be checked: {{reason}}",
+      "query": "Query {{refId}}:",
+      "noValue": "Nothing matches {{condition}}.",
+      "values": "{{label}} has:",
+      "use": "Run with {{value}}",
+      "labelMissing": "The metric has no label {{label}}, so {{condition}} leaves nothing.",
+      "together": "Each condition matches something on its own, but nothing matches them together.",
+      "noSeries": "At the end of the time range {{selector}} reads no series.",
+      "step": "The conditions match, but at the end of the time range nothing is left after {{step}}.",
+      "filters": "There are lines, but none is left after {{filters}}.",
+      "condition": "Without {{condition}} a trace is found.",
+      "calculation": "Spans match the conditions, but what follows them leaves nothing.",
+      "match": "The conditions match; nothing else stands out in this time range.",
+      "limit": "Checked as far as one press reads; no reason found up to here.",
+      "noLines": "No line matches in this time range.",
+      "noLabel": "No line in this time range has the label {{label}}, so {{condition}} leaves nothing.",
+      "limited": "This looked only within the namespaces you can read.",
+      "unknown": "The query’s conditions could not be judged."
     }
   }
 }

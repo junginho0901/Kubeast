@@ -9,6 +9,7 @@ import type { Panel } from '../model'
 import type { ObsSources } from '@/utils/obsSources'
 import { exploreHref } from '@/utils/signalLinks'
 import type { HeatGrid } from './distribution'
+import { traceNamespaceKey } from '@/utils/traceNames'
 
 /** The traces one summary read asks for, and the spans of each trace the store returns with it. */
 export const SEARCH_LIMIT = 20
@@ -263,10 +264,10 @@ export function summaryScopeOf(frames: readonly Frame[]): SummaryScope {
 }
 
 /** The TraceQL filter of a scope, to add to the duration filter of a trace search. */
-export function scopeFilter(sc: SummaryScope): string[] {
+export function scopeFilter(sc: SummaryScope, traceNamespace?: string): string[] {
   const out: string[] = []
   if (sc.service) out.push(`resource.service.name = "${sc.service}"`)
-  if (sc.namespace) out.push(`resource.k8s.namespace.name = "${sc.namespace}"`)
+  if (sc.namespace) out.push(`${traceNamespaceKey(traceNamespace)} = "${sc.namespace}"`)
   return out
 }
 
@@ -279,7 +280,7 @@ export function summaryPlan(i: PresetInput): { q: string; fromMs: number; toMs: 
   const plan = tracePlan(i)
   if (!plan) return null
   const scope = summaryScopeOf(i.frames)
-  const extra = scopeFilter(scope)
+  const extra = scopeFilter(scope, i.sources.traces.namespaceAttribute)
   if (extra.length === 0) return { ...plan, scope }
   const inner = plan.q === '{ }' ? '' : plan.q.slice(2, -2).trim()
   return { ...plan, q: `{ ${[...extra, ...(inner ? [inner] : [])].join(' && ')} }`, scope }

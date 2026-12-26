@@ -65,6 +65,15 @@ describe('the engine rule form', () => {
     expect(fieldsOf({ ...emptyForm(), annotations: text }).annotations).toEqual(annotations)
   })
 
+  it('has words for a selector that matches nothing, and for a store that did not say', () => {
+    expect(warningOf('no_match:up{job="a:b"}')).toEqual({ key: 'alertEngine.warning.noMatch', values: { selector: 'up{job="a:b"}' } })
+    expect(warningOf('no_series')).toEqual({ key: 'alertEngine.warning.noSeries', values: {} })
+  })
+
+  it('has words for a cluster no contact point takes', () => {
+    expect(warningOf('no_receiver')).toEqual({ key: 'alertEngine.warning.noReceiver', values: {} })
+  })
+
   it('has words for the warnings of an event rule and of an unasked store', () => {
     expect(warningOf('series_events')).toEqual({ key: 'alertEngine.warning.seriesEvents', values: {} })
     expect(warningOf('events_incomplete')).toEqual({ key: 'alertEngine.warning.eventsIncomplete', values: {} })

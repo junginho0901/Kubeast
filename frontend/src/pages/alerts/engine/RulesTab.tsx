@@ -67,6 +67,7 @@ export default function RulesTab({ cluster, onHistory }: { cluster: string; onHi
     if (r.pending) return <Badge tone="warning">{t('alertEngine.rules.pending', { count: r.pending })}</Badge>
     // without the counts nothing is said to be quiet
     if (r.firing === undefined) return <span className="text-xs text-fg-neutral-muted">-</span>
+    if (r.health === 'nodata') return <Badge tone="neutral">{t('alertEngine.health.nodata')}</Badge>
     return <Badge tone="positive">{t('alertEngine.rules.quiet')}</Badge>
   }
 
@@ -106,6 +107,8 @@ export default function RulesTab({ cluster, onHistory }: { cluster: string; onHi
                     <span className="block break-all font-mono text-xs text-fg-neutral-muted">{r.kind === 'event' ? t('alertEngine.kind.event') : r.expr}</span>
                     {!r.enabled && r.disabled_reason && <span className="block text-xs text-fg-warning-contrast">{t(`alertEngine.disabled.${r.disabled_reason}`, { defaultValue: r.disabled_reason })}</span>}
                     {r.owner_locked && <span className="block text-xs text-fg-warning-contrast">{t('alertEngine.rules.ownerLocked')}</span>}
+                    {r.enabled && r.health === 'nodata' && <span className="block text-xs text-fg-neutral-muted">{t('alertEngine.rules.noSeries')}</span>}
+                    {r.no_receiver && <span className="block text-xs text-fg-warning-contrast">{t('alertEngine.rules.noReceiver')}</span>}
                     {r.last_error && <span className="block break-words text-xs text-fg-critical">{r.last_error}</span>}
                   </td>
                   <td className="py-3 px-4"><Badge tone={healthTone[r.health ?? 'unknown'] ?? 'neutral'}>{t(`alertEngine.health.${r.health ?? 'unknown'}`, { defaultValue: r.health })}</Badge></td>

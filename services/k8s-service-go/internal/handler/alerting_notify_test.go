@@ -20,12 +20,14 @@ import (
 )
 
 type notifySettings struct {
-	writes []string
-	err    error
+	contacts []alertrules.ContactPoint
+	policy   alertrules.Policy
+	writes   []string
+	err      error
 }
 
 func (f *notifySettings) ContactPoints(context.Context) ([]alertrules.ContactPoint, error) {
-	return nil, nil
+	return f.contacts, nil
 }
 
 func (f *notifySettings) ContactPoint(_ context.Context, id string) (alertrules.ContactPoint, error) {
@@ -53,7 +55,7 @@ func (f *notifySettings) RequestContactTest(_ context.Context, id string) error 
 }
 
 func (f *notifySettings) Policy(context.Context) (alertrules.Policy, error) {
-	return alertrules.Policy{}, nil
+	return f.policy, nil
 }
 
 func (f *notifySettings) PutPolicy(_ context.Context, _ alertrules.Route, _ int, _ string) (alertrules.Policy, error) {
@@ -143,5 +145,59 @@ func TestNotificationSettingsAreTheAdminsAndHoldNoSecret(t *testing.T) {
 	}
 	if last := rows.rows[len(rows.rows)-1]; last.Result != audit.ResultFailure {
 		t.Errorf("the refused delete is recorded as %s", last.Result)
+	}
+}
+
+// A cluster none of the policy's contact points takes has its alerts sent nowhere: the list and a save say so.
+func TestARuleWhoseAlertsNoContactPointTakesIsSaid(t *testing.T) {
+	rig := newEngineRig()
+	settings := &notifySettings{contacts: []alertrules.ContactPoint{{ID: "c1", Kind: "slack", Clusters: []string{"b"}}},
+		policy: alertrules.Policy{Tree: &alertrules.Route{ContactPoint: "c1"}}}
+	handler.SetAlertNotify(rig.handler, settings, nil)
+	writer := auth.TokenPayload{UserID: "u", Perms: auth.PermissionMatrix{"a": engineWriter, "b": engineWriter}}
+
+	said := func() map[string]bool {
+		w := rig.do(writer, "GET", "/api/v1/alertengine/rules", "")
+		var got struct {
+			Items []struct {
+				ID         string `json:"id"`
+				NoReceiver bool   `json:"no_receiver"`
+			} `json:"items"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || w.Code != http.StatusOK {
+			t.Fatalf("%d %s %v", w.Code, w.Body.String(), err)
+		}
+		out := map[string]bool{}
+		for _, item := range got.Items {
+			out[item.ID] = item.NoReceiver
+		}
+		return out
+	}
+	if got := said(); !got["ra"] || got["rb"] {
+		t.Fatalf("the list: %v", got)
+	}
+	for _, c := range []struct{ path, body string }{
+		{"/api/v1/alertengine/rules/preview", `{"cluster_id":"a","name":"r","expr":"up == 0"}`},
+		{"/api/v1/alertengine/rules", `{"cluster_ids":["a"],"name":"r","expr":"up == 0"}`},
+	} {
+		if w := rig.do(writer, "POST", c.path, c.body); !strings.Contains(w.Body.String(), `"no_receiver"`) {
+			t.Errorf("%s: %s", c.path, w.Body.String())
+		}
+	}
+	on := rig.store.rules["ra"]
+	on.Enabled = true
+	rig.store.rules["ra"] = on
+	if w := rig.do(writer, "PUT", "/api/v1/alertengine/rules/ra", `{"version":1,"name":"ra","expr":"up == 1"}`); !strings.Contains(w.Body.String(), `"no_receiver"`) {
+		t.Errorf("a change: %s", w.Body.String())
+	}
+	// an Alertmanager is handed the alerts whatever the policy says
+	settings.contacts = append(settings.contacts, alertrules.ContactPoint{ID: "am", Kind: alertrules.KindAlertmanager, AllClusters: true})
+	if got := said(); got["ra"] {
+		t.Fatalf("with an Alertmanager: %v", got)
+	}
+	// with no policy the screen already says that nothing is sent
+	settings.contacts, settings.policy = settings.contacts[:1], alertrules.Policy{}
+	if got := said(); got["ra"] || got["rb"] {
+		t.Fatalf("with no policy: %v", got)
 	}
 }

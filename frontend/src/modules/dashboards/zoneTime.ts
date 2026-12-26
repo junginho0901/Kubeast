@@ -10,9 +10,12 @@ import { utcOffsetSec } from './layout'
 import { offsetText } from './timeRange'
 
 let shown = ''
+// the zone of a view drawn inside that page (an AI draft's picture): the data's times are its own while it is on the screen
+let inside: string | null = null
 const readers = new Set<() => void>()
-const show = (zone: string): void => {
-  shown = zone
+const show = (zone: string | null, within: boolean): void => {
+  if (within) inside = zone
+  else shown = zone ?? ''
   readers.forEach((read) => read())
 }
 const subscribe = (read: () => void): (() => void) => {
@@ -20,16 +23,17 @@ const subscribe = (read: () => void): (() => void) => {
   return () => { readers.delete(read) }
 }
 
-/** The zone the page on screen draws its data in: '' or 'browser' is the viewer's own. */
-export function useShownZone(zone: string): void {
-  shown = zone
+/** The zone the page on screen draws its data in: '' or 'browser' is the viewer's own. `within`: a view drawn inside another screen, whose own zone is back once it is gone. */
+export function useShownZone(zone: string, within = false): void {
+  if (within) inside = zone
+  else shown = zone
   useEffect(() => {
-    show(zone)
-    return () => show('')
-  }, [zone])
+    show(zone, within)
+    return () => show(null, within)
+  }, [zone, within])
 }
 
-export const shownZone = (): string => shown
+export const shownZone = (): string => inside ?? shown
 
 /**
  * The published zone, drawn again when it changes. A screen that publishes none is first drawn before the page it
@@ -40,7 +44,7 @@ export const usePublishedZone = (): string => useSyncExternalStore(subscribe, sh
 export const isViewerZone = (zone: string): boolean => zone === '' || zone === 'browser'
 
 /** `YYYY-MM-DD HH:mm:ss` as the zone's clock shows the moment, `-` without a time (utils/time formatTime's rules). */
-export function formatTime(value: string | number | Date | null | undefined, zone: string = shown): string {
+export function formatTime(value: string | number | Date | null | undefined, zone: string = shownZone()): string {
   const text = viewerTime(value)
   if (text === '-' || isViewerZone(zone)) return text
   const ms = new Date(value as string | number | Date).getTime()

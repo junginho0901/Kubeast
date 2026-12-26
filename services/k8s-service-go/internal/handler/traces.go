@@ -47,6 +47,11 @@ func (h *Handler) traceStoreFeature(ctx context.Context) map[string]interface{} 
 		}
 		out["stores"] = list
 	}
+	// namespaceAttribute: the resource attribute a screen filters this cluster's spans by namespace with. Left out where
+	// the cluster's settings cannot be read, and with the dashboards module off (only its screens write such a query).
+	if h.ModuleOn("dashboards") && (h.traceStore.NamesUnreadable == nil || !h.traceStore.NamesUnreadable(ctx, string(id))) {
+		_, out["namespaceAttribute"], _ = h.traceStore.AttributesOf(ctx, string(id))
+	}
 	return out
 }
 
