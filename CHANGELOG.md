@@ -2,7 +2,7 @@
 
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
-## [0.9.1] - 2026-12-26
+## [0.9.1] - 2026-12-27
 
 Fixes for 0.9.0.
 
@@ -81,6 +81,14 @@ Fixes for 0.9.0.
 - A namespace of a limited grant that was refused or deleted shows as `Unreadable`, not `Active`, and is not counted as active.
 - Overview → Storage and the AI's storage summary say when the volume usage was refused or could not be read, not that the CSI driver reports none.
 - The "Cluster overview" dashboard template's "Nodes not ready" counts nodes whose Ready condition is `unknown` too; a node whose kubelet stopped showed as 0. A dashboard already created from it keeps its query: change `status="false"` to `status=~"false|unknown"`.
+- The AI's write tools ran in `default` when a call named no namespace, and the approval card did not say so. Now a write of an object that lives in a namespace is not run until one is named: the model is told to ask (chat, `ai.writeApproval` off and MCP alike), and a write's answer says which namespace it changed.
+- `k8s_describe_resource` given a name no object has answered with the description of another object whose name starts with it. It now says not found and lists those as candidates.
+- A read given no namespace looked in `default` alone and answered not found without saying so. It now says only `default` was looked in.
+- The AI's YAML read of a resource whose type or namespace was left out read another object whose name held the one asked for (`checkout` read `checkout-mock`). It now reads only an object of that name.
+- Dashboards: a variable value of a link that the list does not hold is said above the panels instead of being replaced without a word.
+- Pod health template: "Containers waiting, by reason" reads the whole cluster like the other panels, not the first namespace.
+- Dashboards: a panel with its own relative time or time shift says so in its header, and the chat and "Explain this panel" read it over that time.
+- Dashboard templates: the queries that use `$__rate_interval` set the smallest step to 1 minute, so the CPU, network, restart and request panels draw on a metrics store scraped every minute, and so do the Drilldown rate panels. "Why is it empty?" says when a rate window is shorter than two scrapes.
 
 ## [0.9.0] - 2026-12-26
 

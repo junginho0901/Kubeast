@@ -608,7 +608,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
     and its row is written as a failure; None, as long as the tool takes."""
     from app.services.audit_target import EXEC_TOOL, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import audit_ready, fail_closed_enabled, write_audit
-    from app.services.ai import permissions as _perm
+    from app.services.ai import permissions as _perm, write_namespace
     from app.services.tool_whitelists import ACTION_TOOL_NAMES, is_write_tool, write_approval_required
 
     events: list[str] = []
@@ -634,6 +634,9 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             "status": "not_permitted",
             "message": f"{function_name} is not available in this conversation.",
         }, ensure_ascii=False)
+    elif (ask := write_namespace.refusal(function_name, function_args)):
+        # No namespace for a write of one that lives in it: no card, and nothing run.
+        function_response = json.dumps({"status": "namespace_required", "message": ask}, ensure_ascii=False)
     elif is_write_tool(function_name) and write_approval_required() and (card := await _card_cluster(service, function_name, function_args))[1] is not None:
         # A module's write whose arguments make no call, or whose dashboard the person cannot read, or a dashboard the
         # builder's check found problems in: no card.

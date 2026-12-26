@@ -444,6 +444,27 @@ func TestRollout_RevisionFlag(t *testing.T) {
 	}
 }
 
+// An undo to a numbered revision runs only in a named namespace, and names both to kubectl.
+func TestRollout_UndoNeedsItsNamespace(t *testing.T) {
+	calls := fakeKubectl(t, func([]string) (string, error) { return "{}", nil })
+	args := map[string]interface{}{"action": "undo", "resource_type": "deployment", "resource_name": "web", "revision": 3}
+	if _, err := handleRollout(ctxFor("c1"), args, bearer()); err == nil || !strings.Contains(err.Error(), "no namespace was given") {
+		t.Fatalf("without a namespace: %v", err)
+	}
+	for _, c := range *calls {
+		if strings.Contains(strings.Join(c, " "), "rollout undo") {
+			t.Fatalf("ran without a namespace: %v", c)
+		}
+	}
+	args["namespace"] = "shop"
+	if _, err := handleRollout(ctxFor("c1"), args, bearer()); err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join((*calls)[len(*calls)-1], " "); got != "rollout undo deployment/web -n shop --to-revision 3" {
+		t.Fatalf("ran %q", got)
+	}
+}
+
 // A list cut at the output limit is not "nothing matched".
 func TestFindResource_ACutListSaysSo(t *testing.T) {
 	saved := outputMaxBytes

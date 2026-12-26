@@ -25,7 +25,7 @@ describe('the revision window\'s diff against the current revision', () => {
       createElement(RevisionDetailModal, { namespace: 'ns', name: 'app', revision: 1, currentRevision: 2, onClose: () => {} }))))
     const [tab] = screen.findAll((n) => n.nodeName === 'BUTTON' && n.textContent === en.helmReleaseDetail.revision.diffVsCurrent)
     await screen.click(tab)
-    expect(aiContext.mock.calls.at(-1)![0].data).toMatchObject({ diff_truncated: expect.any(String), lines_added: 304, lines_total: 307 })
+    expect(aiContext.mock.calls.filter(([c]) => c).at(-1)![0].data).toMatchObject({ diff_truncated: expect.any(String), lines_added: 304, lines_total: 307 })
     await screen.unmount()
   })
 })

@@ -51,6 +51,7 @@ import { useDataProbes } from './useDataProbes'
 import { useProbeStoresOff } from './useProbeStoresOff'
 import { MAX_MESSAGE, saveDashboard, type SaveOutcome } from './writes'
 import { movedRange, shifted, zoomedOut } from './zoom'
+import { ownExplainTime } from './timeCompare'
 import { parseRangeClip, rangeClip, withPanelTime, zoomedIn, type PanelTimeOver } from './timeKeys'
 import PanelTimeDialog from './PanelTimeDialog'
 import { SERVICE_TEMPLATE_TAG } from './serviceDetail/serviceDetail'
@@ -70,7 +71,7 @@ import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFor
 import { ServiceProblems } from './edit/fields'
 import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone } from './timeRange'
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
-import { clusterOf, cutAllVariables, errorText, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
+import { clusterOf, cutAllVariables, errorText, movedBy, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
 import { isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore } from './queries'
 import { useTimeZone, zoneOrder } from '@/utils/timeZonePref'
 import { withTrace } from './traces/traceParam'
@@ -353,7 +354,10 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const clusterRows = useMemo(() => (clusters.data ?? []).map((c) => ({ id: c.id, name: c.display_name || c.id })), [clusters.data])
   const builtIns = useMemo(() => ({ __dashboard: d.metadata.title, __user: me.data?.email || me.data?.name || '' }), [d.metadata.title, me.data])
   const fetcher = useMemo(() => makeVariableFetcher((key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: 60_000 })), [queryClient])
+  // what the address still held under a variable when one above it was changed: its going is that change's, not said
+  const left = useRef<Record<string, string[]>>({})
   const varContext = () => ({
+    left: left.current,
     fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs, clusters: clusterRows,
     scopeCluster: d.metadata.scope.cluster, selectedCluster: currentCluster, selections, builtIns,
   })
@@ -376,11 +380,15 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }, [setParams])
 
   // a value the person picks is one step of the browser's history, so Back undoes it; what the page writes itself replaces
-  const chooseVariable = (name: string, values: string[]) => setParams((before) => {
-    const next = new URLSearchParams(before)
-    writeView(next, { variables: { [name]: values } })
-    return next
-  })
+  const chooseVariable = (name: string, values: string[]) => {
+    delete left.current[name]
+    for (const below of movedBy([...variables, ...(spec.layout.rows ?? []).flatMap((r) => r.variables ?? [])], name)) left.current[below] = selections[below] ?? []
+    setParams((before) => {
+      const next = new URLSearchParams(before)
+      writeView(next, { variables: { [name]: values } })
+      return next
+    })
+  }
 
   // Refresh asks again whatever the range: the panels on screen and the variables (a range that names now moves too)
   const refreshNow = () => {
@@ -1468,10 +1476,10 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             input={{
               cluster,
               dashboardId: d.metadata.id ?? '',
-              panel: withoutSources(withSharedQueries(spec.panels[explainOf], spec.panels), new Set(explainFromDefault.current)),
+              panel: withoutSources(withSharedQueries(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), spec.panels), new Set(explainFromDefault.current)),
               title: write(spec.panels[explainOf].title ?? '') || explainOf,
-              ctx: { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id },
-              time: range,
+              // a panel with a time of its own is explained over that time, the one its header says
+              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
             }}
             onClose={() => setExplainOf(null)}
           />

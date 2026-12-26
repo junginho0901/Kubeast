@@ -99,6 +99,7 @@ function Said({ verdict }: { verdict: Verdict }) {
   switch (verdict.kind) {
     case 'noTargets': return <p data-testid="why-empty-none">{t('dashboards.why.noTargets')}</p>
     case 'jobMissing': return <p data-testid="why-empty-missing">{t('dashboards.why.jobMissing', { jobs: verdict.jobs.join(', ') })}</p>
+    case 'shortWindow': return <p data-testid="why-empty-window">{t('dashboards.why.shortWindow', { window: verdict.window, interval: verdict.interval, jobs: verdict.jobs.join(', ') })}</p>
     case 'allUp': return <p data-testid="why-empty-up">{t('dashboards.why.allUp', { jobs: verdict.jobs.join(', ') })}</p>
     case 'down':
       return (
@@ -108,6 +109,7 @@ function Said({ verdict }: { verdict: Verdict }) {
             {verdict.targets.map((x) => <li key={`${x.job}-${x.instance}`}>{t('dashboards.why.target', { job: x.job, instance: x.instance, error: x.last_error || t('dashboards.why.noError') })}</li>)}
           </ul>
           {verdict.more > 0 && <p>{t('dashboards.why.more', { count: verdict.more })}</p>}
+          {verdict.short && <p data-testid="why-empty-window">{t('dashboards.why.shortWindowToo', { window: verdict.short.window, interval: verdict.short.interval, jobs: verdict.short.jobs.join(', ') })}</p>}
         </div>
       )
   }

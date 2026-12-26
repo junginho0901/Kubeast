@@ -13,6 +13,7 @@
 # - _pick_log_container — pod 의 container 중 logs 대상 결정
 
 import re
+import sys
 from typing import Dict, List, Optional
 
 
@@ -162,38 +163,32 @@ async def _locate_resource_for_yaml(
         "jobs",
         "cronjobs",
     ]
-    if preferred_type:
-        preferred = str(preferred_type).strip()
-        if preferred:
-            search_types = [preferred] + [t for t in search_types if t != preferred]
+    preferred = str(preferred_type or "").strip()
+    if preferred:
+        search_types = [preferred]
 
-    # 1) If namespace is provided, try that namespace first (for preferred type)
-    if namespace and preferred_type:
-        matches = await _find_resource_matches(service, preferred_type, resource_name, namespace=namespace, limit=20)
-        if matches:
-            chosen = await _resolve_single(service, preferred_type, resource_name, matches)
-            return {
-                "resource_type": preferred_type,
-                "resource_name": chosen.get("name", resource_name),
-                "namespace": chosen.get("namespace") or namespace,
-            }
-
-    # 2) Search across namespaces by type
+    # Only an object of exactly this name is read: one whose name merely holds it is another object.
+    similar: List[str] = []
     for rtype in search_types:
         try:
-            matches = await _find_resource_matches(service, rtype, resource_name, namespace=None, limit=20)
+            matches = await _find_resource_matches(service, rtype, resource_name, namespace=namespace, limit=sys.maxsize)
         except Exception:
             continue
-        if not matches:
+        exact = [m for m in matches if m["name"] == resource_name]
+        if not exact:
+            similar += [f"{rtype} {m.get('namespace', '')}/{m['name']}" for m in matches]
             continue
-        chosen = await _resolve_single(service, rtype, resource_name, matches)
+        chosen = await _resolve_single(service, rtype, resource_name, exact)
         return {
             "resource_type": rtype,
-            "resource_name": chosen.get("name", resource_name),
-            "namespace": chosen.get("namespace"),
+            "resource_name": resource_name,
+            "namespace": chosen.get("namespace") or namespace,
         }
 
-    raise Exception(f"No resource matched '{resource_name}'. Provide namespace and resource type.")
+    if preferred:  # tool-server answers that there is none
+        return {"resource_type": preferred, "resource_name": resource_name, "namespace": namespace}
+    hint = f" Similar names, not this object: {'; '.join(similar[:10])}." if similar else ""
+    raise Exception(f"No resource is named '{resource_name}'.{hint} Provide the exact name, namespace and resource type.")
 
 def _query_in_mapping(service, query: str, mapping: object) -> bool:
     if not isinstance(mapping, dict):

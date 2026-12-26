@@ -80,7 +80,7 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 	for _, tpl := range All() {
 		byID[tpl.ID] = tpl
 	}
-	for _, id := range []string{"k8s-workloads", "k8s-pod-health"} {
+	for _, id := range []string{"k8s-workloads"} {
 		var ns bool
 		for _, v := range byID[id].Dashboard.Spec.Variables {
 			ns = ns || v.Name == "namespace" && v.Kind == model.VarQuery && !v.Multi && !v.IncludeAll
@@ -93,6 +93,14 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 				if strings.Contains(q.Expr, "by (namespace, pod") && !strings.Contains(q.Expr, `namespace="$namespace"`) {
 					t.Errorf("%s: %s reads every pod of the cluster: %s", id, pid, q.Expr)
 				}
+			}
+		}
+	}
+	// pod health counts the whole cluster in every panel: a table of one namespace among them reads as the cluster's
+	for pid, p := range byID["k8s-pod-health"].Dashboard.Spec.Panels {
+		for _, q := range p.Queries {
+			if strings.Contains(q.Expr, "namespace=") {
+				t.Errorf("k8s-pod-health: %s reads one namespace beside panels of the cluster: %s", pid, q.Expr)
 			}
 		}
 	}

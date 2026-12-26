@@ -67,11 +67,12 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # masked text (a new <EMAIL_n> is past the numbers the text already holds).
 # 12-26: and of what holds the description of optimization (Prometheus reads only the Pods running now); no other line
 # changed, and in tests/fixtures/log_store_golden/ only all_sha256.
+# 12-26: the chat tools' hash is taken anew: the write tools no longer call the namespace optional (write_namespace.py).
 V078 = {
     "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
     "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
     "chat messages fr": "3ac4b8a19e9d2c5e5b3ec24d519395f12fead8e0871487c9de94eaa599687608",
-    "chat tools": "898e657513ecd37ac536ea84dac2459e48735cfb670127908440b7008f9af7a5",
+    "chat tools": "4fef0a26df4f962cd50d5b5c29c33463c72f43e5c36ae97b04fd12b3d48f5f26",
     "floating messages ko": "53fa0b9de7d1f0ac2413dcce49e016028dd23efaf35971ab0809b981e4374e78",
     "floating messages en": "5a33fe77c40289a08ed4c0a1097d7ab72202b10465e9576afdb332fb66e3a85d",
     "floating messages fr": "c2f48b9cd581a2a215cfed7c637c0fa70bb918eb74f86580256c855784ac3988",
