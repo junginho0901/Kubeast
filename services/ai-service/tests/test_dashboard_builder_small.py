@@ -51,3 +51,10 @@ async def test_an_unread_log_store_blocks_neither_language(monkeypatch):
     rows = _rows(backend, {"vl": {"store": "victorialogs"}, "loki": {"store": "loki"}, "other": {"store": "nope"}})
     assert [rows[p].check for p in ("vl", "loki", "other")] == ["pending", "pending", "error"]
     assert backend != "victorialogs"  # the note keeps its Loki words
+
+
+def test_the_model_reads_one_count_for_the_variables_past_the_checks_reads():
+    rows = [{"name": f"v{i}", "check": "ok" if i < 8 else "not_checked", "message": "" if i < 8 else "not read: …"} for i in range(200)]
+    rows[0] = {"name": "v0", "check": "empty", "message": "nothing"}
+    fields = dashboard_builder.pending_fields({"checked": {"panels": 1}, "variables": rows})
+    assert fields == {"checked": {"panels": 1}, "variables": [{"name": "v0", "check": "empty", "message": "nothing"}], "variables_not_read": 192}

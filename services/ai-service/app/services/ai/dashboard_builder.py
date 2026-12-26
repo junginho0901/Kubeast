@@ -1551,9 +1551,11 @@ async def supersede(db, *, session_id: str, user_id: str, keep_id: str, tool: st
 
 def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """What the model reads of a passed check beside its write's pending_approval: how much was checked, and each
-    variable whose read did not answer in full (the card says so, so the model does not say all is well); no document."""
+    variable whose read did not answer in full (the card says so, so the model does not say all is well), those past the
+    check's reads as one count; no document."""
     if not isinstance(plan, dict) or not isinstance(plan.get("checked"), dict):
         return {}
     short = [{k: row[k] for k in ("name", "check", "message", "values", "truncated") if k in row}
-             for row in plan.get("variables") or [] if row.get("check", "ok") != "ok" or row.get("truncated")]
-    return {"checked": plan["checked"], **({"variables": short} if short else {})}
+             for row in plan.get("variables") or [] if row.get("check", "ok") not in ("ok", "not_checked") or row.get("truncated")]
+    unread = sum(1 for row in plan.get("variables") or [] if row.get("check") == "not_checked")
+    return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {})}
