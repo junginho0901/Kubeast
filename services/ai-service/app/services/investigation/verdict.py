@@ -171,7 +171,7 @@ def alert_of(labels: Any, namespace: str = "") -> Alert:
     exported = _label(given, "exported_namespace")
     if exported:
         namespace = exported
-        for key in ("pod", "service", "container"):
+        for key in SCRAPE_LABELS:
             given.pop(key, None)
     elif _label(given, "exported_pod"):  # moved with no namespace beside it: neither the Pod's nor a Node can be told
         namespace = ""

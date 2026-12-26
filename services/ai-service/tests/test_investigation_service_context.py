@@ -226,3 +226,19 @@ def test_the_plain_pod_beside_an_exported_namespace_is_the_scraped_one():
     assert of({"namespace": "apps", "exported_namespace": "apps", "pod": "controller-1"}) is None
     assert of({"exported_namespace": "apps", "pod": "controller-1", "deployment": "web"}) == ("deployments", "web")
     assert of({"pod": "web-1"}) == ("pods", "web-1")
+
+
+
+@pytest.mark.asyncio
+async def test_an_exported_pod_with_no_exported_namespace_is_not_read(monkeypatch):
+    monkeypatch.setenv("SERVICE_KNOWLEDGE_ENABLED", "true")
+
+    async def never(*a):
+        raise AssertionError("asked")
+
+    monkeypatch.setattr(service_context, "_read", never)
+    row = SimpleNamespace(namespace="monitoring", cluster="self", labels={"namespace": "monitoring", "exported_pod": "db-0"})
+    task = service_context.start(row, "t", incident=False)
+    if task is not None:
+        task.cancel()
+    assert task is None

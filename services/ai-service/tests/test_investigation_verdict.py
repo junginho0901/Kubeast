@@ -1634,6 +1634,8 @@ def test_each_list_an_issue_check_missed_is_in_the_lists_whole():
     ({"namespace": "ingress", "exported_namespace": "shop", "pod": "controller-1"}, "ingress", (), "shop"),
     ({"exported_namespace": "shop", "exported_service": "web", "service": "controller"}, "ingress", ("web",), "shop"),
     ({"exported_namespace": "shop", "deployment": "web", "pod": "controller-1"}, "ingress", ("web",), "shop"),
+    # a scraped target's own app and service_name labels are not the object's either
+    ({"exported_namespace": "shop", "app": "ingress", "service_name": "ingress"}, "ingress", (), "shop"),
     # moved with no namespace beside it: the Pod's namespace and the Node cannot be told
     ({"exported_pod": "db-0", "pod": "exporter-1", "node": "n-1"}, "monitoring", ("db-0",), ""),
     ({"node": "n-1", "exported_node": "n-2"}, "monitoring", ("n-2",), "monitoring"),

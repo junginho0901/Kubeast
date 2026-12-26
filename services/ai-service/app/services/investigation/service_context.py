@@ -113,6 +113,8 @@ def start(row, token: str, *, incident: bool) -> Optional[asyncio.Task]:
     if exported and exported != row.namespace:
         return None
     target = target_of(row.labels)
+    if not exported and isinstance(row.labels, dict) and row.labels.get("exported_pod"):
+        return None  # moved with no namespace beside it: the object's cannot be told (verdict.alert_of)
     if target is None:
         return None
     return asyncio.create_task(_read(row.cluster, row.namespace, target, token))
