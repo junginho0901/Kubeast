@@ -165,7 +165,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
   - When the CSI driver does not report volume stats (hostPath, local-path, etc.), it shows N/A.
   - The 85%/97% color thresholds and "full within 4 days" match kube-prometheus's `KubePersistentVolumeFillingUp` rule.
 - **Prometheus source (per cluster)** — by default, Kubeast finds a Prometheus Service inside the target cluster and queries it through the API server proxy.
-  - It looks by label across all Namespaces (`kubeast.io/prometheus=true` → the prometheus chart's server → the Operator's `prometheus-operated`). Failing that, it takes a port-9090 Service with `prometheus` in its name in a fixed set of Namespaces.
+  - It looks by label across all Namespaces (`kubeast.io/prometheus=true` → the prometheus chart's server → the Operator's `prometheus-operated`). A Service labelled `kubeast.io/prometheus=true` is read even while it does not answer. Failing that, it takes a port-9090 Service with `prometheus` in its name in a fixed set of Namespaces.
   - When it cannot be found automatically, name it directly in **Service in the cluster** under Admin → Clusters → Edit (`prometheus_service` in `PATCH`), or in the chart's `features.prometheus.service`.
   - The value is `namespace/service:port`, with `…/path` when the API sits under a path. For a VictoriaMetrics cluster, it is `monitoring/vmselect-<name>:8481/select/0/prometheus`.
   - Order: cluster URL → cluster Service → chart URL → chart Service → auto-discovery.

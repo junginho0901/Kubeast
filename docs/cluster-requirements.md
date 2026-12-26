@@ -24,7 +24,7 @@ A target cluster is any cluster Kubeast manages, including its own. For the requ
 | All | Kubeast permissions (RBAC) — §1 | `auth.impersonation.enabled` (on) | User requests get 403 from the cluster |
 | Alerts → AI investigation | Investigator identity RBAC — §1, Alertmanager or Grafana alerting that sends webhooks to Kubeast — §13 | `features.alertInvestigation.enabled` (off) | Alerts do not arrive, or the investigation's read tools get 403 from the cluster |
 | Node and pod usage, Monitoring, optimization (fallback) | metrics-server — §2 | — | The Overview's top resources, Monitoring and the Nodes page's top card tell every user "Metrics server not available for this cluster" (from the cluster's API discovery, §2); the node drawer's usage is empty and optimization shows "none" |
-| Drawer and dashboard graphs, optimization, storage analysis | Prometheus + metric collectors — §3 | `features.prometheus.enabled` (**off**) | Graph areas are hidden and optimization uses metrics-server point-in-time values |
+| Drawer and dashboard graphs, optimization, storage analysis | Prometheus + metric collectors — §3 | `features.prometheus.enabled` (**off**) | Graph areas are hidden and optimization uses metrics-server point-in-time values. Optimization uses them too, and says why, while the metrics store cannot be read |
 | Cost, optimization cost column | OpenCost — §4 | `features.cost.enabled` (on) | "OpenCost was not found on this cluster" notice, no cost column |
 | Policy reports | The PolicyReport CRD and a tool that creates reports — §5 | `features.policyReports.enabled` (on) | "Not installed" notice |
 | GPU and DRA (screens, AI `gpu`) | NVIDIA, AMD or Intel device plugin and their node labels, DCGM exporter, DRA API — §6 | — | GPU counts and utilization are empty, or the DRA lists say "not installed" |
@@ -227,7 +227,7 @@ These read Prometheus:
   - The status API reports whether `/-/healthy` is reachable. It reads the response text to identify the store and returns prometheus or victoriametrics in `flavor`.
 - **Auto-discovery in the cluster** has two steps:
   - ① By label, in all namespaces, in this order:
-    - `kubeast.io/prometheus=true`
+    - `kubeast.io/prometheus=true`. A Service with this label is the one read even while it does not answer: no other Prometheus takes its place, and the reads say why they fail
     - the prometheus chart server (`app.kubernetes.io/name=prometheus,app.kubernetes.io/component=server`, port 80)
     - Prometheus Operator's `prometheus-operated` (`operated-prometheus=true`), trying every port of the Service
   - ② If none is found, Services with `prometheus` in the name on **port 9090**, in the namespaces `monitoring` → `prometheus` → `jupyterhub` → `kube-system` → `gpu-operator` → `observability` → `default`.

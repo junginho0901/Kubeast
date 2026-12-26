@@ -39,6 +39,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Narrowing to a Deployment no longer takes the pods of a DaemonSet or a Job named after it (`cart`, `cart-db`): the part after its name has to be a pod-template-hash.
+- Finding Prometheus and OpenCost takes a Service that answers before one the API server only refuses to reach. A Service marked `kubeast.io/prometheus=true` is taken as before.
+- Optimization shows metrics-server's numbers, and says why, when the metrics store cannot be read, instead of an error. The store is given 15 seconds, and the screen waits 30.
+- A Service marked `kubeast.io/prometheus=true` that does not answer is no longer replaced by another Prometheus without a word: it is read, and the reads say why it fails.
+- The Cost screen of an install with cost turned off says that, not that OpenCost was not found.
+- The optimization table no longer says a StatefulSet's usage covers less after a rollout: its Pods keep their names.
+- A workload's network flows say when its Pods could not be listed or not all were asked for.
+- Saving an alert rule warns when it could not check for one of the same name, and an alert rule check says the Prometheus selection is unknown when the namespace's labels could not be read.
+- Following a log file starts with as many lines as asked for when the lines are long.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.

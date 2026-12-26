@@ -84,7 +84,9 @@ export default function Cost() {
     if (status.data?.check_failed && cost.data) return { reason: status.data.reason ?? '', at: new Date(status.dataUpdatedAt || Date.now()).toISOString() }
     return null
   }, [statusRead.failure, status.data, status.dataUpdatedAt, cost.data])
-  const notInstalled = !!status.data && !available && !status.data.check_failed
+  // turned off on this install: nothing was looked for, so nothing is "not found"
+  const disabled = status.data?.disabled === true
+  const notInstalled = !!status.data && !available && !status.data.check_failed && !disabled
   const rows = cost.data?.rows
   const totals = cost.data?.totals
   const currency = cost.data?.currency || 'USD'
@@ -157,6 +159,9 @@ export default function Cost() {
     if (statusFailure) {
       return { source: 'base' as const, summary: statusFailure.byConsole ? `Cost — the console's read account was refused the Services list of this cluster, so it could not check for OpenCost: ${statusFailure.reason}` : `Cost — could not check for OpenCost: ${statusFailure.reason}`, data: failureFieldsOf('status', statusFailure) }
     }
+    if (disabled) {
+      return { source: 'base' as const, summary: 'Cost — turned off on this install (features.cost.enabled=false): OpenCost was not looked for', data: { cost_disabled: true } }
+    }
     if (notInstalled) {
       // not found where Kubeast looks, which is not "not installed": the chat gets what the screen says
       return { source: 'base' as const, summary: 'Cost — OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost', data: { not_found: 'opencost', looked_for: { service_name_contains: 'opencost', port: 9003, namespaces: ['opencost', 'kubecost', 'monitoring', 'cost'] }, message: status.data?.message || undefined } }
@@ -177,7 +182,7 @@ export default function Cost() {
         }),
       },
     }
-  }, [cost.data, cost.isError, cost.error, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency, statusFailure, notInstalled, status.data?.message])
+  }, [cost.data, cost.isError, cost.error, paged, sorted.length, currentPage, rowsPerPage, searchQuery, aggregate, win, currency, statusFailure, disabled, notInstalled, status.data?.message])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
@@ -236,6 +241,10 @@ export default function Cost() {
           <p className="text-fg-neutral">{statusFailure.byConsole
             ? tr('cost.statusConsoleRefused', "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}", { reason: statusFailure.reason })
             : tr(statusFailure.refused ? 'cost.statusRefused' : 'cost.statusFailed', statusFailure.refused ? 'You may not check for OpenCost in this cluster: {{reason}}' : 'Could not check for OpenCost in this cluster: {{reason}}', { reason: statusFailure.reason })}</p>
+        </Card>
+      ) : disabled ? (
+        <Card data-testid="cost-disabled">
+          <p className="text-fg-neutral">{tr('cost.disabled', 'Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.')}</p>
         </Card>
       ) : notInstalled ? (
         <Card data-testid="cost-not-installed">
