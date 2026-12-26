@@ -372,6 +372,12 @@
       "undo": "AI 변경 되돌리기",
       "working": "AI가 작업 중입니다…",
       "namespaceMissing": "이 클러스터에서 볼 수 있는 Namespace 중에 \"{{name}}\" 이름이 없어 질의를 넣지 않았습니다.",
+      "namespaceNotNamed": "말씀하신 이름은 \"{{named}}\"인데 질의는 칸에 있던 질의의 \"{{name}}\" 이름을 그대로 읽어 넣지 않았습니다.",
+      "otherStoreAlso": {
+        "logs": "로그 줄을 찾으시는 것이라면 로그 저장소에 있습니다.",
+        "metrics": "지표를 찾으시는 것이라면 지표 저장소에 있습니다.",
+        "traces": "트레이스를 찾으시는 것이라면 트레이스 저장소에 있습니다."
+      },
       "namespacePick": "아래 이름 중 하나를 말씀하신 건가요?",
       "namespaceKeep": "\"{{name}}\" 그대로 쓰기",
       "namespaceUnread": "Namespace 목록을 읽지 못해 이 질의의 Namespace는 확인하지 못했습니다.",

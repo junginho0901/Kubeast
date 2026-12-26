@@ -396,6 +396,9 @@ export const changedQueryRefs = (changes: Change[]): string[] => changes.filter(
 
 export type Ask = { field: 'namespace' | 'metric' | 'range' | 'kind'; question: string }
 
+// A query held back: as written, and with each name offered in place of its own
+export interface HeldQuery { ref_id: string; why: 'not_listed' | 'not_named'; names: string[]; expr: string; choices: { name: string; expr: string }[] }
+
 export interface AssistAnswer {
   say: string
   actions: ScreenAction[]
@@ -403,8 +406,8 @@ export interface AssistAnswer {
   dropped: { id: string; reason: string }[]
   invalid?: boolean
   tries: number
-  // a query held back for a namespace the person cannot see (screen_assist_scope.py): the query as written, and with each similar name
-  namespace?: { ref_id: string; names: string[]; expr: string; choices: { name: string; expr: string }[] }
+  // the queries held back for their namespace (screen_assist_scope.py)
+  namespace_held?: HeldQuery[]
   // the names the query holds that a cut list could not check
   namespace_unchecked?: string[]
   // what the person looks for is in this other kind of store

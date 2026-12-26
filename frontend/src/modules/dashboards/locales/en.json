@@ -375,6 +375,12 @@
       "undo": "Undo AI changes",
       "working": "The AI is working…",
       "namespaceMissing": "You can see no namespace named \"{{name}}\" in this cluster, so the query was not put in.",
+      "namespaceNotNamed": "Your words name \"{{named}}\", but the query reads \"{{name}}\", as the query in the box did, so it was not put in.",
+      "otherStoreAlso": {
+        "logs": "If you are after log lines, they are in the log store.",
+        "metrics": "If you are after metrics, they are in the metrics store.",
+        "traces": "If you are after traces, they are in the trace store."
+      },
       "namespacePick": "Did you mean one of these?",
       "namespaceKeep": "Use \"{{name}}\" anyway",
       "namespaceUnread": "The namespace list could not be read, so the namespace in this query was not checked.",

@@ -10,7 +10,7 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: { permissions_matrix: matrix.value } }),
   // a fix press reads the scrape targets through the query client's cache: here no cache, the read as it is
-  useQueryClient: () => ({ fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
+  useQueryClient: () => ({ getQueryData: () => undefined, fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
 }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => aiState.value }))
 vi.mock('@/services/api', () => ({ api: { me: () => undefined } }))
@@ -445,5 +445,52 @@ describe('a fix press and the scrape targets', () => {
     post.mockResolvedValue(answer())
     await hook().run('adjust', 'bytes')
     expect(other).not.toHaveBeenCalled()
+  })
+})
+
+describe('what the server held back, in the editor', () => {
+  const obs = { write: 'on', metrics: { state: 'on' }, logs: { state: 'on', readable: true, stores: ['loki'], names: { namespace: 'k8s_namespace_name' } }, traces: { state: 'off', readable: true } } as never
+  const held = (ref: string) => ({ ref_id: ref, why: 'not_listed' as const, names: ['shop'], expr: `up{namespace="shop",q="${ref}"}`, choices: [] })
+
+  it('sends the namespaces with a press of "Change the panel" too', async () => {
+    other.mockResolvedValue({ data: [{ name: 'shop-api' }] })
+    post.mockResolvedValue(answer())
+    await hook({ obs }).run('adjust', 'only shop')
+    expect(post.mock.calls[0][1]).toMatchObject({ namespaces: ['shop-api'] })
+  })
+
+  it('puts each held query in its own query when picked, and keeps the others', async () => {
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: '' }, { refId: 'B', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    post.mockResolvedValue(answer({ actions: [], namespace_held: [held('A'), held('B')] }))
+    await hook({ obs }).run('write_query', 'shop')
+    expect(hook({ obs }).notPut?.namespaces?.map((q) => q.ref_id)).toEqual(['A', 'B'])
+    await hook({ obs }).putQuery('B', held('B').expr)
+    expect(current.form.queries.map((q) => q.expr)).toEqual(['', held('B').expr])
+    expect(hook({ obs }).notPut?.namespaces?.map((q) => q.ref_id)).toEqual(['A'])
+  })
+
+  it('moves the one query to the other store and asks the same words there', async () => {
+    other.mockResolvedValue({ data: [] })
+    post.mockResolvedValue(answer({ actions: [], store: 'logs' }))
+    await hook({ obs }).run('write_query', 'error lines')
+    post.mockResolvedValue(answer({ actions: [] }))
+    hook({ obs }).searchIn?.('logs')
+    hook({ obs })
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect(post.mock.calls[1][1]).toMatchObject({ task: 'write_query', text: 'error lines' })
+    expect(current.form.queries[0].store).toBe('loki')
+  })
+
+  it('drops an answer that comes after the cluster was changed', async () => {
+    other.mockResolvedValue({ data: [] })
+    let finish: (v: unknown) => void = () => {}
+    post.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const running = hook({ obs }).run('write_query', 'x')
+    await vi.waitFor(() => expect(post).toHaveBeenCalled())
+    hook({ obs, cluster: 'c2', scopeCluster: 'c2' })
+    finish(answer())
+    await running
+    expect(setDraft).not.toHaveBeenCalled()
   })
 })

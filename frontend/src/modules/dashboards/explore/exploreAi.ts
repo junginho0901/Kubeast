@@ -100,7 +100,7 @@ export interface ExploreAiResult {
   model: string
   usage: AssistAnswer['usage']
   // why no query was given, for the person to choose (NotPut.tsx)
-  namespace?: AssistAnswer['namespace']
+  namespaces?: AssistAnswer['namespace_held']
   store?: AssistAnswer['store']
   unchecked?: string[]
 }
@@ -109,7 +109,7 @@ export interface ExploreAiResult {
 export async function exploreAsk(post: Post, i: ExploreAiInput): Promise<ExploreAiResult> {
   const a = await post(exploreAiBody(i))
   const expr = queryOf(a)
-  return { expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespace: a.namespace, store: a.store, unchecked: a.namespace_unchecked }
+  return { expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked }
 }
 
 /** The locale group of a store's fixed questions, which open the floating chat with the text in its box and send nothing (a LogsQL store asks what a LogQL one does). */

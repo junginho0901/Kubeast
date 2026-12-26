@@ -19,7 +19,8 @@ export interface QueryScope {
   namespaces?: string[]
   namespaces_truncated?: boolean
   namespace_label: string
-  other_stores: StoreSignal[]
+  // left out while it is not known what else can be asked (an answer not in yet)
+  other_stores?: StoreSignal[]
 }
 
 /** The namespaces of a cluster the person can see: the list a screen already holds, else one read kept a minute. null:
@@ -39,8 +40,9 @@ export async function readNamespaces(queryClient: Pick<QueryClient, 'fetchQuery'
   }
 }
 
-/** The kinds of data, other than the store's own, that the cluster has connected and the person may read. */
-export function otherSignals(obs: ObsSources, store: QueryStore): StoreSignal[] {
+/** The kinds of data, other than the store's own, that the person can ask for here; undefined while that is not known. */
+export function otherSignals(obs: ObsSources, store: QueryStore): StoreSignal[] | undefined {
+  if (obs.write === 'unknown' || [obs.metrics, obs.logs, obs.traces].some((s) => s.state === 'unknown')) return undefined
   const own = signalOfStore(store)
   return [...new Set(storesOffered(obs).map((s) => signalOfStore(s) as StoreSignal))].filter((s) => s !== own)
 }
@@ -50,9 +52,10 @@ export const storeOfSignal = (obs: ObsSources, signal: StoreSignal): QueryStore 
 
 export async function queryScope(queryClient: Pick<QueryClient, 'fetchQuery' | 'getQueryData'>, cluster: string, obs: ObsSources, store: QueryStore): Promise<QueryScope> {
   const names = await readNamespaces(queryClient, cluster)
+  const others = otherSignals(obs, store)
   return {
     ...(names ? { namespaces: names.slice(0, NAMESPACES_MAX), namespaces_truncated: names.length > NAMESPACES_MAX } : {}),
     namespace_label: obs.logs.names.namespace,
-    other_stores: otherSignals(obs, store),
+    ...(others ? { other_stores: others } : {}),
   }
 }

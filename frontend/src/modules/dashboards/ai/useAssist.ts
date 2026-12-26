@@ -119,7 +119,7 @@ export interface AssistState {
   asks: AssistAnswer['ask']
   // why the last answer put no query in, and the person's two ways on
   notPut: Held | null
-  putQuery: (expr: string) => Promise<void>
+  putQuery: (ref: string, expr: string) => Promise<void>
   // none where the panel's store cannot be changed for the person (more than one query, or no words to ask again)
   searchIn?: (signal: StoreSignal) => void
   answers: Record<string, string>
@@ -142,6 +142,8 @@ const detailOf = (err: unknown): string => {
   const detail = e?.response?.data?.detail
   return typeof detail === 'string' && detail ? detail : e?.message || 'failed'
 }
+
+const storesOf = (d: EditorDraft): string => d.form.queries.map((q) => `${q.refId}:${q.store || 'prometheus'}:${q.source ?? ''}`).join()
 
 const reads = (keys: Iterable<string>): boolean => [...keys].some((k) => k.startsWith('query:') || k === 'time')
 
@@ -304,10 +306,16 @@ export function useAssist(i: AssistInput): AssistState {
         },
       }
       let scope: QueryScope | undefined
-      if ((task === 'fix_query' || task === 'write_query') && cur.obs) scope = await queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore)
+      if ((task === 'fix_query' || task === 'write_query' || task === 'adjust') && cur.obs) scope = await queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore)
       const body = { ...requestBody(input), ...scope }
       setEstimate(estimateInputTokens(body))
       const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
+      // an answer asked of another cluster or store is dropped: it speaks of what is no longer shown
+      if (latest.current.cluster !== cur.cluster || storesOf(latest.current.draft) !== storesOf(cur.draft)) {
+        triesNow.current = data.tries
+        setTries(data.tries)
+        return
+      }
       setEvidence(data.evidence)
       setUsage(data.usage)
       setModel(data.model ?? '')
@@ -315,7 +323,7 @@ export function useAssist(i: AssistInput): AssistState {
       triesNow.current = data.tries
       setTries(data.tries)
       // a query held back says so on its own, not as a dropped change
-      const dropped = data.dropped.filter((d) => d.reason !== 'other_store' && d.reason !== 'namespace_not_listed')
+      const dropped = data.dropped.filter((d) => d.reason !== 'namespace_not_listed' && d.reason !== 'namespace_not_named')
       setDropped(dropped.length)
       setSyntaxRefused(null)
       // the queries the answer writes, judged in their stores' languages before any reaches the draft
@@ -343,10 +351,10 @@ export function useAssist(i: AssistInput): AssistState {
       }
       setSay(data.say)
       setAsks(data.ask)
-      if (data.store) setNotPut({ store: data.store })
-      else if (data.namespace) setNotPut({ namespace: data.namespace })
+      const put = data.actions.some((x) => x.id === 'set_query')
+      if (data.store || data.namespace_held) setNotPut({ namespaces: data.namespace_held, store: data.store, put })
       // the sentence of an answer that was held back speaks of a query that is not there
-      if (data.store || data.namespace) setSay('')
+      if (data.namespace_held || (data.store && !put)) setSay('')
       if (data.namespace_unchecked) notes.push({ key: 'namespaceUnchecked', params: { name: data.namespace_unchecked.join(', ') } })
       else if (scope && !scope.namespaces && data.actions.some((x) => x.id === 'set_query' && /namespace/i.test(String(x.args.expr)))) notes.push({ key: 'namespaceUnread', params: {} })
       setNotices([...notes])
@@ -362,20 +370,18 @@ export function useAssist(i: AssistInput): AssistState {
   const choose = useCallback((field: string, value: string) => setAnswers((a) => ({ ...a, [field]: value })), [])
   const answer = useCallback(() => run(last.current.task, last.current.text, answers), [run, answers])
   // the query the person picked after all, put in as the answer's would have been (its syntax checked, one undo)
-  const putQuery = useCallback(async (expr: string) => {
-    const ref = notPut?.namespace?.ref_id
-    if (!ref) return
-    const cur = latest.current.draft
-    setNotPut(null)
-    apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }], dropped: [] }, cur, new Set())
+  const putQuery = useCallback(async (ref: string, expr: string) => {
+    const rest = notPut?.namespaces?.filter((q) => q.ref_id !== ref) ?? []
+    setNotPut(rest.length > 0 || notPut?.store ? { ...notPut, namespaces: rest } : null)
+    apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }], dropped: [] }, latest.current.draft, new Set())
   }, [notPut, apply])
 
   const only = i.draft.form.queries.length === 1 ? i.draft.form.queries[0] : undefined
   const searchIn = only && !isExpressionTarget(only) && i.obs && last.current.text.trim()
     ? (signal: StoreSignal) => {
       const next = storeOfSignal(latest.current.obs as ObsSources, signal)
-      if (!next) return
       const now = latest.current
+      if (!next || next === (now.draft.form.queries[0]?.store || 'prometheus')) return
       again.current = { store: next, text: last.current.text }
       setNotPut(null)
       now.setDraft({ ...now.draft, form: { ...now.draft.form, queries: now.draft.form.queries.map((q) => moveToStore(q, next).query) } }, true)
@@ -389,6 +395,9 @@ export function useAssist(i: AssistInput): AssistState {
     again.current = null
     void run('write_query', next.text)
   }, [reads0, run])
+
+  const askedOf = `${i.cluster} ${storesOf(i.draft)}`
+  useEffect(() => { setNotPut(null) }, [askedOf])
 
   const forget = useCallback(() => { before.current = null; after.current = null; heldNow.current = []; setHeld([]) }, [])
   const undo = useCallback(() => {

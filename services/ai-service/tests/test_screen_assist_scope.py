@@ -34,8 +34,8 @@ def _press(monkeypatch, answer, store="prometheus", **body):
 def test_a_namespace_that_is_not_listed_is_not_put_in_the_box_and_the_similar_names_are_offered(monkeypatch, store, expr, swapped):
     out, _, audits = _press(monkeypatch, _answer(expr), store)
     assert out["actions"] == []
-    found = out["namespace"]
-    assert found["names"] == ["shop"] and found["ref_id"] == "A" and found["expr"] == expr
+    [found] = out["namespace_held"]
+    assert found["why"] == "not_listed" and found["names"] == ["shop"] and found["ref_id"] == "A" and found["expr"] == expr
     assert [c["name"] for c in found["choices"]] == ["shop-api", "shop-web"]
     assert found["choices"][0]["expr"] == swapped
     assert any(a["action"] == sa.AUDIT_ACTION and a.get("error") == "namespace_not_listed" for a in audits)
@@ -54,17 +54,17 @@ def test_a_namespace_that_is_not_listed_is_not_put_in_the_box_and_the_similar_na
 def test_what_names_no_unlisted_namespace_passes(monkeypatch, store, expr):
     out, _, _ = _press(monkeypatch, _answer(expr), store)
     assert [a["args"]["expr"] for a in out["actions"]] == [expr]
-    assert "namespace" not in out and "namespace_unchecked" not in out
+    assert "namespace_held" not in out and "namespace_unchecked" not in out
 
 
 def test_without_a_list_nothing_is_said_to_be_missing(monkeypatch):
     out, _, _ = _press(monkeypatch, _answer('up{namespace="shop"}'), namespaces=None)
-    assert len(out["actions"]) == 1 and "namespace" not in out
+    assert len(out["actions"]) == 1 and "namespace_held" not in out
 
 
 def test_with_a_cut_list_the_query_goes_in_and_the_name_is_said_to_be_unchecked(monkeypatch):
     out, _, _ = _press(monkeypatch, _answer('up{namespace="shop"}'), namespaces_truncated=True)
-    assert len(out["actions"]) == 1 and "namespace" not in out and out["namespace_unchecked"] == ["shop"]
+    assert len(out["actions"]) == 1 and "namespace_held" not in out and out["namespace_unchecked"] == ["shop"]
 
 
 def test_the_names_are_not_sent_to_the_model(monkeypatch):
@@ -73,10 +73,16 @@ def test_the_names_are_not_sent_to_the_model(monkeypatch):
 
 
 @pytest.mark.parametrize("store", ["prometheus", "loki"])
-def test_data_of_another_connected_kind_is_pointed_to_and_no_query_is_put_in(monkeypatch, store):
+def test_data_of_another_connected_kind_is_pointed_to(monkeypatch, store):
     wanted = "logs" if store == "prometheus" else "metrics"
-    out, _, _ = _press(monkeypatch, _answer("up", store=wanted), store, other_stores=[wanted])
-    assert out["store"] == wanted and out["actions"] == [] and out["ask"] == [] and "namespace" not in out
+    out, _, _ = _press(monkeypatch, {"say": "", "actions": [], "ask": [{"field": "range"}], "store": wanted}, store, other_stores=[wanted])
+    assert out["store"] == wanted and out["actions"] == [] and out["ask"] == []
+
+
+def test_a_query_given_with_another_kind_goes_in_and_the_kind_is_pointed_to(monkeypatch):
+    expr = 'sum(count_over_time({app="a"}[5m]))'
+    out, _, _ = _press(monkeypatch, _answer(expr, store="metrics"), "loki", other_stores=["metrics"])
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and out["store"] == "metrics"
 
 
 @pytest.mark.parametrize("kind", ["traces", "metrics", "nonsense"])
@@ -91,8 +97,8 @@ def _told(task, store="prometheus", **body):
 
 def test_the_model_is_told_the_other_stores_and_never_to_suggest_one():
     told = _told("write_query", other_stores=["logs"]).split("ACTIONS:")[0]
-    assert "Also connected: logs." in told and '"store"' in told and "never suggest connecting" in told
-    assert "No other kind of data is connected" in _told("write_query", other_stores=[])
+    assert "Can also be asked here: logs." in told and '"store"' in told and "never suggest connecting" in told
+    assert "No other kind of data can be asked from here" in _told("write_query", other_stores=[])
 
 
 def test_the_persons_words_come_before_the_query_shown():
@@ -105,5 +111,120 @@ def test_the_model_is_told_not_to_judge_whether_a_namespace_exists(task):
     assert "never say whether it exists" in _told(task)
 
 
+def test_when_what_else_there_is_was_not_said_the_model_is_told_nothing_of_it():
+    told = _told("write_query").split("ACTIONS:")[0]
+    assert "other kind" not in told and "Can also be asked" not in told and "not connected" in told
+
+
+def test_a_count_of_log_lines_is_said_to_be_log_data():
+    assert "worked out of log lines is log data" in _told("write_query", other_stores=["logs"])
+    assert "worked out of log lines is log data" in _told("write_query", "loki", other_stores=["metrics"])
+
+
 def test_other_tasks_are_told_none_of_it():
     assert "RULES" not in _told("adjust")
+
+
+def _mixed(monkeypatch, answer, stores=("prometheus", "loki"), exprs=("", ""), task="write_query", **body):
+    client, model, audits, _ = _client(monkeypatch, answer=answer)
+    panel = {"kind": "timeseries", "queries": [{"ref_id": r, "store": s, "expr": e} for r, s, e in zip("AB", stores, exprs)]}
+    r = _post(client, {"task": task, "panel": panel, "actions": ["set_query", "set_unit"], "namespaces": LIST, "namespace_label": "k8s_namespace_name", **body})
+    assert r.status_code == 200, r.text
+    return r.json(), model, audits
+
+
+def _set(ref, expr):
+    return {"id": "set_query", "args": {"ref_id": ref, "expr": expr}}
+
+
+def test_a_kind_the_panel_already_reads_is_not_another_one(monkeypatch):
+    answer = {"say": "Done.", "actions": [_set("B", '{k8s_namespace_name="shop-api"} |= "error"')], "store": "logs"}
+    out, model, _ = _mixed(monkeypatch, answer, other_stores=["logs"])
+    assert [a["args"]["ref_id"] for a in out["actions"]] == ["B"] and "store" not in out
+    told = model.last["messages"][1]["content"].split("ACTIONS:")[0]
+    assert "Can also be asked here: logs" not in told
+
+
+@pytest.mark.parametrize("store,expr", [
+    ("victorialogs", 'k8s_namespace_name:in("shop-api","shop-web")'),
+    ("victorialogs", 'k8s_namespace_name:in(shop-api, shop-web) error'),
+    ("victorialogs", 'k8s_namespace_name:"shop"*'),
+    ("victorialogs", 'k8s_namespace_name:=shop*'),
+    ("victorialogs", 'k8s_namespace_name:in(_time:5m | fields k8s_namespace_name)'),
+    ("victorialogs", 'k8s_namespace_name:seq("shop", "x")'),
+    ("victorialogs", 'k8s_namespace_name:!shop'),
+    ("prometheus", 'up{namespace="[[namespace]]"}'),
+    ("prometheus", 'up{namespace=~"[[namespace]]"}'),
+    ("loki", '{app="a"} | label_format namespace="{{.k8s_namespace_name}}"'),
+    ("prometheus", 'up{namespace=~"shop.*|x"}'),
+    ("prometheus", 'up{namespace=~"shop-api|shop-web"}'),
+])
+def test_what_is_no_one_name_is_left_alone(monkeypatch, store, expr):
+    out, _, _ = _press(monkeypatch, _answer(expr), store)
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out
+
+
+def test_each_name_of_an_in_list_is_checked(monkeypatch):
+    out, _, _ = _press(monkeypatch, _answer('k8s_namespace_name:in("shop-api","shop")'), "victorialogs")
+    assert out["actions"] == [] and out["namespace_held"][0]["names"] == ["shop"]
+    assert out["namespace_held"][0]["choices"][0]["expr"] == 'k8s_namespace_name:in("shop-api","shop-api")'
+
+
+@pytest.mark.parametrize("store,expr,names,first", [
+    ("prometheus", 'up{namespace=~"shop"}', ["shop"], 'up{namespace=~"shop-api"}'),
+    ("loki", '{k8s_namespace_name=~"shop"}', ["shop"], '{k8s_namespace_name=~"shop-api"}'),
+    ("prometheus", 'up{namespace=~"shop-web|shop"}', ["shop"], 'up{namespace=~"shop-web|shop-api"}'),
+    ("prometheus", 'up{namespace=~"shop|web"}', ["shop", "web"], None),
+])
+def test_a_pattern_of_plain_names_is_checked_like_the_names(monkeypatch, store, expr, names, first):
+    out, _, _ = _press(monkeypatch, _answer(expr), store)
+    assert out["actions"] == []
+    [held] = out["namespace_held"]
+    assert held["names"] == names
+    assert (held["choices"][0]["expr"] if held["choices"] else None) == first
+
+
+def test_every_query_of_an_answer_is_checked(monkeypatch):
+    answer = {"say": "Done.", "actions": [_set("A", 'up{namespace="shop"}'), _set("B", 'up{namespace="web"}')]}
+    out, _, audits = _mixed(monkeypatch, answer, ("prometheus", "prometheus"))
+    assert out["actions"] == [] and [h["ref_id"] for h in out["namespace_held"]] == ["A", "B"]
+    assert sum(1 for a in audits if a.get("error") == "namespace_not_listed") == 2 and out["tries"] == 1
+
+
+def test_every_query_of_a_cut_list_is_said_to_be_unchecked(monkeypatch):
+    answer = {"say": "Done.", "actions": [_set("A", 'up{namespace="one"}'), _set("B", 'up{namespace="two"}')]}
+    out, _, _ = _mixed(monkeypatch, answer, ("prometheus", "prometheus"), namespaces_truncated=True)
+    assert len(out["actions"]) == 2 and out["namespace_unchecked"] == ["one", "two"]
+
+
+def test_a_query_of_the_change_task_is_checked_too(monkeypatch):
+    answer = {"say": "Done.", "actions": [_set("A", '{k8s_namespace_name="shop"}')]}
+    out, _, _ = _mixed(monkeypatch, answer, ("loki",), ("",), task="adjust")
+    assert out["actions"] == [] and out["namespace_held"][0]["names"] == ["shop"]
+
+
+BOX = 'kube_pod_info{namespace="kube-system"}'
+
+
+@pytest.mark.parametrize("text", ["pods of the shop-api namespace", "shop-api에서 도는 파드", "Shop-API pods."])
+def test_a_namespace_kept_from_the_box_when_the_words_name_another_is_held(monkeypatch, text):
+    out, _, audits = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", BOX)]}, ("prometheus",), (BOX,), text=text)
+    assert out["actions"] == []
+    [held] = out["namespace_held"]
+    assert held["why"] == "not_named" and held["names"] == ["kube-system"] and held["expr"] == BOX
+    assert held["choices"] == [{"name": "shop-api", "expr": 'kube_pod_info{namespace="shop-api"}'}]
+    assert any(a.get("error") == "namespace_not_named" for a in audits)
+
+
+@pytest.mark.parametrize("text,box,expr", [
+    ("only the ones that restarted", BOX, BOX),
+    ("pods of kube-system", BOX, BOX),
+    ("pods of my-shop-api-v2", BOX, BOX),
+    ("shop-api and kube-system", BOX, BOX),
+    ("pods of shop-api", BOX, 'kube_pod_info{namespace="shop-web"}'),
+    ("pods of shop-api", "", BOX),
+    ("all but shop-api", BOX, 'kube_pod_info{namespace!="shop-api"}'),
+])
+def test_what_does_not_show_a_name_kept_against_the_words_passes(monkeypatch, text, box, expr):
+    out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", expr)]}, ("prometheus",), (box,), text=text)
+    assert len(out["actions"]) == 1 and "namespace_held" not in out

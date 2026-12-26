@@ -1,48 +1,55 @@
-// Why a query the AI wrote is not in the box: a namespace the person named is not among those they can see, or what they
-// look for is in another store. The person chooses; nothing is asked or changed until they press.
+// What the server held back or points to: a query whose namespace the person cannot see, or that keeps a name their words
+// replace, and what is in another store. The person chooses; nothing is asked or changed until they press.
 import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
-import type { AssistAnswer } from './assist'
+import type { HeldQuery } from './assist'
 import type { StoreSignal } from './queryScope'
 
 export interface Held {
-  namespace?: AssistAnswer['namespace']
+  namespaces?: HeldQuery[]
   store?: StoreSignal
+  // the answer gave a query for this store all the same, and it is in the box
+  put?: boolean
 }
 
 export function NotPut({ held, disabled, onQuery, onStore }: {
   held: Held
   disabled?: boolean
   // puts this query where the answer's would have gone
-  onQuery: (expr: string) => void
+  onQuery: (ref: string, expr: string) => void
   // asks the same words again in the other store; none where the store cannot be changed
   onStore?: (signal: StoreSignal) => void
 }) {
   const { t } = useTranslation()
-  const { namespace, store } = held
-  if (store) {
-    return (
-      <div className="flex flex-col items-start gap-2" data-testid="ai-other-store">
-        <p role="status" className="text-sm text-fg-neutral">{t(`dashboards.ai.otherStore.${store}`)}</p>
-        {onStore && <ActionButton size="xsmall" disabled={disabled} onClick={() => onStore(store)} data-testid="ai-other-store-go">{t(`dashboards.ai.searchIn.${store}`)}</ActionButton>}
-      </div>
-    )
-  }
-  if (!namespace) return null
-  const names = namespace.names.join(', ')
+  const { namespaces = [], store, put } = held
   return (
-    <div className="flex flex-col items-start gap-2" data-testid="ai-namespace-missing">
-      <p role="status" className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
-        {t('dashboards.ai.namespaceMissing', { name: names })}
-        {namespace.choices.length > 0 && ` ${t('dashboards.ai.namespacePick')}`}
-      </p>
-      <div className="flex flex-wrap gap-2">
-        {namespace.choices.map((c) => (
-          <ActionButton key={c.name} size="xsmall" disabled={disabled} onClick={() => onQuery(c.expr)} data-testid="ai-namespace-choice">{c.name}</ActionButton>
-        ))}
-        <ActionButton size="xsmall" variant="ghost" disabled={disabled} onClick={() => onQuery(namespace.expr)} data-testid="ai-namespace-keep">{t('dashboards.ai.namespaceKeep', { name: names })}</ActionButton>
-      </div>
-    </div>
+    <>
+      {store && (
+        <div className="flex flex-col items-start gap-2" data-testid="ai-other-store">
+          <p role="status" className="text-sm text-fg-neutral">{t(put ? `dashboards.ai.otherStoreAlso.${store}` : `dashboards.ai.otherStore.${store}`)}</p>
+          {onStore && <ActionButton size="xsmall" disabled={disabled} onClick={() => onStore(store)} data-testid="ai-other-store-go">{t(`dashboards.ai.searchIn.${store}`)}</ActionButton>}
+        </div>
+      )}
+      {namespaces.map((q) => {
+        const name = q.names.join(', ')
+        return (
+          <div key={q.ref_id} className="flex flex-col items-start gap-2" data-testid="ai-namespace-missing">
+            <p role="status" className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
+              {q.why === 'not_named'
+                ? t('dashboards.ai.namespaceNotNamed', { name, named: q.choices.map((c) => c.name).join(', ') })
+                : t('dashboards.ai.namespaceMissing', { name })}
+              {q.why !== 'not_named' && q.choices.length > 0 && ` ${t('dashboards.ai.namespacePick')}`}
+            </p>
+            <div className="flex flex-wrap gap-2">
+              {q.choices.map((c) => (
+                <ActionButton key={c.name} size="xsmall" disabled={disabled} onClick={() => onQuery(q.ref_id, c.expr)} data-testid="ai-namespace-choice">{c.name}</ActionButton>
+              ))}
+              <ActionButton size="xsmall" variant="ghost" disabled={disabled} onClick={() => onQuery(q.ref_id, q.expr)} data-testid="ai-namespace-keep">{t('dashboards.ai.namespaceKeep', { name })}</ActionButton>
+            </div>
+          </div>
+        )
+      })}
+    </>
   )
 }

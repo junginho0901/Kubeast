@@ -171,12 +171,12 @@ class AssistBody(BaseModel):
     labels: List[str] = Field(default_factory=list, max_length=100)
     answers: Dict[str, str] = Field(default_factory=dict)
     # the query tasks: the namespaces the person can see (None: the list could not be read), whether it was cut, the label
-    # a log store names a namespace by, and the other kinds of store the cluster has connected. The names are checked
+    # a log store names a namespace by, and the other kinds of store that can be asked (None: not known). The names are checked
     # against the answer by code and never sent to the model.
     namespaces: Optional[List[str]] = Field(None, max_length=sa.MAX_NAMESPACES)
     namespaces_truncated: bool = False
     namespace_label: str = Field("", max_length=128)
-    other_stores: List[Literal["metrics", "logs", "traces"]] = Field(default_factory=list, max_length=3)
+    other_stores: Optional[List[Literal["metrics", "logs", "traces"]]] = Field(None, max_length=3)
     dashboard_id: str = Field("", max_length=64)
     # how many proposals for this panel's queries were applied already (the screen counts; a third is the last)
     tries: int = Field(0, ge=0, le=100)
@@ -357,9 +357,8 @@ async def screen_assist(
     parsed = sa.parse_answer(text)
     answer = sa.answer_of(body.task, parsed, registered=registered, panel=panel, view=view, lists={"labels": body.labels, "metrics": body.metrics})
     answer, held = scope.check(answer, parsed, task=body.task, panel=panel, other_stores=body.other_stores, namespaces=body.namespaces,
-                               truncated=body.namespaces_truncated, log_label=body.namespace_label)
-    if held:
-        answer["dropped"].append({"id": "set_query", "reason": held})
+                               truncated=body.namespaces_truncated, log_label=body.namespace_label, words=" ".join([body.text, *body.answers.values()]))
+    answer["dropped"] += [{"id": "set_query", "reason": why} for why in held]
     if answer["invalid"]:
         # the model was called and its answer was no JSON object: one failure row, so the call leaves a trace
         await write_audit(action=sa.AUDIT_ACTION, actor_user_id=payload.user_id, actor_email=payload.email, target_type="dashboard",
@@ -376,4 +375,4 @@ async def screen_assist(
     return {**answer, **({"summary": summary} if summary is not None else {}), **({"evidence": evidence} if evidence else {}),
             "model": getattr(service, "model", None) or "",
             "usage": usage_acct.usage_event(usage, prompt_chars=usage_acct.prompt_chars(messages)),
-            "tries": body.tries + (1 if changes and (held == "namespace_not_listed" or any(a["id"] == "set_query" for a in answer["actions"])) else 0)}
+            "tries": body.tries + (1 if changes and (bool(held) or any(a["id"] == "set_query" for a in answer["actions"])) else 0)}

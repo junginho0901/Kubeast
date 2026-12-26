@@ -916,7 +916,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     stores = _stores(panel)
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
-    asks += scope.rules(task, panel, body.get("other_stores") or [])
+    asks += scope.rules(task, panel, body.get("other_stores"))
     user = (
         f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES)}\n{asks}ACTIONS:\n{listing}\n"
         f"Reply in the language of this interface: {body.get('lang') or 'en'}.\n"

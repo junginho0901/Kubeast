@@ -39,7 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- "Write the query" and "Fix with AI" no longer put in a query for a namespace the cluster does not list: the screen says so and offers similar names, or the name as written. What you look for in another connected store is pointed to it, with a button to ask there, and your words come before the query already in the box.
+- "Write the query", "Fix with AI" and "Change the panel" no longer put in a query that names a namespace the cluster does not list (with `=`, a `=~` of plain names or LogsQL `in()`): the screen says so and offers similar names, or the query as written. When the model finds that what you look for is in another connected store, the screen names it, with a button to ask there.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.

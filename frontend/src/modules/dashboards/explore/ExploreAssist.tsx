@@ -75,7 +75,11 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const working = useRef(false)
   // why the last answer put no query in, and the words to ask again once the store has changed
   const [held, setHeld] = useState<Held | null>(null)
-  const again = useRef<{ store: QueryStore; text: string } | null>(null)
+  const again = useRef<{ store: QueryStore; cluster: string; text: string } | null>(null)
+  // where the page is now: an answer asked of another store or cluster is dropped
+  const at = useRef({ store, cluster })
+  at.current = { store, cluster }
+  const left = () => at.current.store !== store || at.current.cluster !== cluster
 
   // `fresh`: asked in a store the box's query is not of, which is left out
   const ask = async (task: ExploreAiTask, asked = text, fresh = false) => {
@@ -98,31 +102,36 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       const expr = fresh ? '' : draft
       const body = { task, text: asked, store, kind, expr, error: fresh ? '' : error, range, names, labels, tries, lang: uiLang(), scope }
       const estimate = estimateInputTokens(exploreAiBody(body))
+      if (left()) return
       const r = await exploreAsk(
         async (b) => (await client.post<AssistAnswer>('/ai/screen-assist', b, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })).data,
         body,
       )
-      setAnswer({ task, model: r.model, usage: r.usage, estimate })
       setTries(r.tries)
+      if (left()) return
+      setAnswer({ task, model: r.model, usage: r.usage, estimate })
       if (r.unreadable) setFailure(UNREADABLE_ANSWER)
-      else if (r.store) setHeld({ store: r.store })
-      else if (r.namespace) {
-        if ((await answerFit(store, r.namespace.expr)) === 'other') setFailure(OTHER_LANGUAGE)
-        else setHeld({ namespace: r.namespace })
-      } else if (r.expr) {
-        const fit = await answerFit(store, r.expr)
-        if (fit === 'other') setFailure(OTHER_LANGUAGE)
+      else {
+        // the language of every query the answer carries, held back or not
+        const fits = await Promise.all([...(r.namespaces ?? []).map((q) => q.expr), ...(r.expr ? [r.expr] : [])].map((q) => answerFit(store, q)))
+        if (left()) return
+        if (fits.includes('other')) setFailure(OTHER_LANGUAGE)
         else {
-          setBefore(expr)
-          onDraft(r.expr)
-          if (r.unchecked) notes.push(t('dashboards.ai.namespaceUnchecked', { name: r.unchecked.join(', ') }))
-          else if (!scope.namespaces && /namespace/i.test(r.expr)) notes.push(t('dashboards.ai.namespaceUnread'))
-          setSay(r.say)
-          if (fit === 'unsure') notes.push(t('dashboards.ai.languageUnsure'))
+          if (r.expr) {
+            setBefore(draft)
+            onDraft(r.expr)
+            if (fits.includes('unsure')) notes.push(t('dashboards.ai.languageUnsure'))
+            if (r.unchecked) notes.push(t('dashboards.ai.namespaceUnchecked', { name: r.unchecked.join(', ') }))
+            else if (!scope.namespaces && /namespace/i.test(r.expr)) notes.push(t('dashboards.ai.namespaceUnread'))
+          }
+          if (r.namespaces || r.store) setHeld({ namespaces: r.namespaces, store: r.store, put: !!r.expr })
+          // the sentence of an answer that was held back speaks of a query that is not there
+          if (!r.namespaces && (r.expr || !r.store)) setSay(r.say)
         }
-      } else setSay(r.say)
+      }
       setNotices(notes)
     } catch (err) {
+      if (left()) return
       const e = err as { response?: { data?: { detail?: unknown } }; message?: string }
       const detail = e.response?.data?.detail
       setFailure(typeof detail === 'string' && detail ? detail : e.message || 'failed')
@@ -137,15 +146,15 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setHeld(null)
     const next = again.current
     again.current = null
-    if (next && next.store === store) void ask('write_query', next.text, true)
+    if (next && next.store === store && next.cluster === cluster) void ask('write_query', next.text, true)
     // only the change of store or cluster asks again, with the render's own values
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [store, cluster])
 
   const searchIn = (signal: StoreSignal) => {
     const next = storeOfSignal(obs, signal)
-    if (!next || !onStore) return
-    again.current = { store: next, text }
+    if (!next || next === store || !onStore) return
+    again.current = { store: next, cluster, text }
     onStore(next)
   }
 
@@ -203,7 +212,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             <NotPut
               held={held}
               disabled={busy}
-              onQuery={(q) => { setBefore(draft); onDraft(q); setHeld(null) }}
+              onQuery={(_, q) => { setBefore(draft); onDraft(q); setHeld(null) }}
               onStore={onStore && text.trim() && !limited ? searchIn : undefined}
             />
           )}
