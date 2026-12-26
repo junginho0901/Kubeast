@@ -190,15 +190,17 @@ func TestPrometheusLabels_SelectorScopedAndChecked(t *testing.T) {
 
 func TestPrometheusRules_SharedStoreKeepsThisClusterAlerts(t *testing.T) {
 	f := &fakeStore{paths: map[string]string{"/api/v1/rules": `{"groups":[{"name":"k8s","rules":[
-		{"type":"alerting","name":"KubePodCrashLooping","query":"rate(x[5m]) > 0","duration":600,"labels":{"severity":"warning"},
+		{"type":"alerting","name":"KubePodCrashLooping","query":"rate(x[5m]) > 0","duration":600,"labels":{"severity":"warning","cluster":"alpha"},
 		 "annotations":{"summary":"crash"},"state":"firing","health":"ok",
 		 "alerts":[{"labels":{"cluster":"beta","pod":"b"},"state":"firing","activeAt":"2026-10-19T00:00:00Z","value":"1"},
 		           {"labels":{"cluster":"alpha","pod":"a"},"state":"pending","activeAt":"2026-10-19T00:01:00Z","value":"1"}]},
-		{"type":"alerting","name":"NodeDown","query":"up == 0","state":"firing","health":"ok",
+		{"type":"alerting","name":"NodeDown","query":"up == 0","labels":{"cluster":"alpha"},"state":"firing","health":"ok",
 		 "alerts":[{"labels":{"cluster":"beta"},"state":"firing"}]},
-		{"type":"recording","name":"job:up:sum","query":"sum(up) by (job)","health":"ok"}]}]}`}}
+		{"type":"recording","name":"job:up:sum","query":"sum(up) by (job)","labels":{"cluster":"alpha"},"health":"ok"},
+		{"type":"recording","name":"job:up:beta","query":"sum(up)","labels":{"cluster":"beta"},"health":"ok"}]}]}`}}
 	s := storeService(t, f, "alpha")
-	rules, shared, err := s.PrometheusRules(context.Background(), "", "")
+	list, err := s.PrometheusRules(context.Background(), "", "")
+	rules, shared := list.Rules, list.Shared
 	if err != nil || !shared || len(rules) != 3 {
 		t.Fatalf("rules = %+v shared %v %v", rules, shared, err)
 	}
@@ -212,12 +214,13 @@ func TestPrometheusRules_SharedStoreKeepsThisClusterAlerts(t *testing.T) {
 	if rules[2].Type != "recording" || rules[2].Query == "" {
 		t.Fatalf("recording rule = %+v", rules[2])
 	}
-	rules, _, _ = s.PrometheusRules(context.Background(), "alert", "crash")
+	list, _ = s.PrometheusRules(context.Background(), "alert", "crash")
+	rules = list.Rules
 	if len(rules) != 1 || rules[0].Name != "KubePodCrashLooping" || f.last("/api/v1/rules").Get("type") != "alert" {
 		t.Fatalf("name filter and type = %+v %v", rules, f.last("/api/v1/rules"))
 	}
 	f.paths["/api/v1/rules"] = ""
-	if _, _, err := s.PrometheusRules(context.Background(), "", ""); !errors.Is(err, ErrPrometheusNotServed) {
+	if _, err := s.PrometheusRules(context.Background(), "", ""); !errors.Is(err, ErrPrometheusNotServed) {
 		t.Fatalf("a store without rules (404) = not served: %v", err)
 	}
 }

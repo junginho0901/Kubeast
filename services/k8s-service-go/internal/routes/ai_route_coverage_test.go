@@ -32,6 +32,7 @@ func k8sServiceGETRoutes(t *testing.T) map[string]bool {
 	r := chi.NewRouter()
 	Register(r, moduleOnHandler(), ws.NewMultiplexer(nil))
 	RegisterAlertEngine(r, moduleOnHandler())
+	RegisterAlertingCR(r, moduleOnHandler())
 	got := map[string]bool{}
 	err := chi.Walk(r, func(method, route string, _ http.Handler, _ ...func(http.Handler) http.Handler) error {
 		if method == http.MethodGet {

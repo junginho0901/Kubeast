@@ -54,6 +54,7 @@ Each table created by the shared migrations (`expectedTables` in `services/pkg/d
 | `auth_users` | core | auth-service. dashboards-service reads (`team`). | — |
 | `cluster_register_codes` | core | auth-service | auth-service, expired codes |
 | `cluster_setup` | core | auth-service | — |
+| `cluster_alerting` | core | auth-service (`services/pkg/cluster`). k8s-service reads. | — |
 | `cluster_stores` | core | auth-service writes the registry (`services/pkg/cluster`), together with the old store columns of `clusters`. k8s-service reads. | — |
 | `clusters` | core | auth-service writes the registry (`services/pkg/cluster`). k8s-service writes `health_status` and the self cluster's UID. dashboards-service reads the ids with its dashboard files. | — |
 | `ended_sign_ins` | core | auth-service | auth-service, past the token lifetime and 10 minutes |

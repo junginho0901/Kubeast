@@ -42,11 +42,15 @@ import (
 
 // Handler holds the dependencies for HTTP handlers.
 type Handler struct {
-	svc        *k8s.Service
-	cfg        config.Config
-	auditStore audit.Writer
-	helmSvc    *helm.Service
-	recorder   *recording.Manager // nil or disabled: terminals are not recorded
+	// alertingSettings and alertingTarget serve the rule routes of alerting.mode b (alerting_gate.go); the target is
+	// nil outside tests.
+	alertingSettings alertingSettings
+	alertingTarget   alertingTarget
+	svc              *k8s.Service
+	cfg              config.Config
+	auditStore       audit.Writer
+	helmSvc          *helm.Service
+	recorder         *recording.Manager // nil or disabled: terminals are not recorded
 	// drains keeps node drain progress in the shared database (nil: drains answer 503).
 	drains *nodedrains.Tracker
 	// nodeShells keeps a row per open node shell, so another server deletes the pod of one whose server was killed

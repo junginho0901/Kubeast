@@ -1,0 +1,26 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  annotations:
+    kubeast.io/cluster: c1
+    kubeast.io/source: template:pods@2
+    kubeast.io/template-rule-keys: restarts
+  labels:
+    app.kubernetes.io/managed-by: kubeast
+    release: kube-prometheus-stack
+  name: kubeast-alert-pod-restarts
+  namespace: monitoring
+spec:
+  groups:
+  - name: kubeast-alert-pod-restarts
+    rules:
+    - alert: KubeastPodRestarts
+      annotations:
+        runbook_url: https://runbooks.example/pods
+        summary: '{{ $labels.pod }} restarts'
+      expr: |-
+        sum(rate(x[5m])) > 3
+          or up == 0
+      for: 10m
+      labels:
+        severity: warning

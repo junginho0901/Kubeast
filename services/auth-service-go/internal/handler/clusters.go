@@ -36,7 +36,9 @@ type ClustersHandler struct {
 	// usesSource is where the shared-store rule reads who reads which store; nil = registry (tests set it).
 	usesSource storeUsesSource
 	// getMeta is where an update reads the cluster as it is; nil = registry (tests set it).
-	getMeta    func(context.Context, cluster.ID) (*cluster.Meta, error)
+	getMeta func(context.Context, cluster.ID) (*cluster.Meta, error)
+	// alerting is where the write targets are kept; nil = registry (tests set it).
+	alerting   alertingRegistry
 	secrets    cluster.SecretWriter // nil when no store is configured for this mode
 	auditStore audit.Store
 	cfg        config.Config

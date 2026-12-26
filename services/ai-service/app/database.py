@@ -299,7 +299,7 @@ class ClaudeCodeSlot(Base):
 
 # Schema version this build needs — the newest file in
 # services/pkg/dbmigrate/migrations (goose records it in goose_db_version).
-REQUIRED_SCHEMA_VERSION = 65
+REQUIRED_SCHEMA_VERSION = 66
 
 
 async def read_schema_version(engine) -> int:

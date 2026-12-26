@@ -516,16 +516,33 @@ type PromRule struct {
 	Health      string            `json:"health,omitempty"`
 	LastError   string            `json:"last_error,omitempty"`
 	Alerts      []PromRuleAlert   `json:"alerts,omitempty"`
+	// Hidden: the rule carries no cluster label, so only its name and this cluster's alert states are here.
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// PromRuleList is what one read of the store's rules found.
+type PromRuleList struct {
+	Rules []PromRule
+	// Read is false when there was no store to read.
+	Read bool
+	// Shared: only the rules labelled for this cluster are listed in full.
+	Shared bool
+	// Unlabelled counts the rules of a shared store that carry no cluster label at all.
+	Unlabelled      int
+	unlabelledNames map[string]bool
 }
 
 // PrometheusRules lists the store's rules (ruleType "alert"/"record"/""),
-// those whose name contains name. On a shared store the active alerts are only
-// this cluster's and a rule's state is worked out from them; shared tells the
-// caller the definitions may cover every cluster.
-func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) ([]PromRule, bool, error) {
+// those whose name contains name. On a shared store only the rules whose own
+// cluster label is this cluster's value are listed, with this cluster's active
+// alerts alone and the state worked out from them; a rule of another cluster or
+// of none would show its expression and annotations. A rule of none is counted,
+// and while it alerts for this cluster it is listed by name and state (Hidden).
+func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) (PromRuleList, error) {
+	var list PromRuleList
 	src := s.getPromSource(ctx)
 	if src == nil {
-		return nil, false, nil
+		return list, nil
 	}
 	q := url.Values{}
 	if ruleType == "alert" || ruleType == "record" {
@@ -533,7 +550,7 @@ func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) ([
 	}
 	data, err := s.promGetData(ctx, src, "/api/v1/rules?"+q.Encode())
 	if err != nil {
-		return nil, false, err
+		return list, err
 	}
 	var reply struct {
 		Groups []struct {
@@ -558,12 +575,12 @@ func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) ([
 		} `json:"groups"`
 	}
 	if err := json.Unmarshal(data, &reply); err != nil {
-		return nil, false, fmt.Errorf("%w: rules: %v", ErrPrometheusUpstream, err)
+		return list, fmt.Errorf("%w: rules: %v", ErrPrometheusUpstream, err)
 	}
 	// VictoriaMetrics keeps its rules in vmalert and, unless -vmalert.proxyURL
 	// points there, answers with an empty placeholder: no rules is not a fact here.
 	if len(reply.Groups) == 0 && s.prometheusFlavor(ctx, src) == "victoriametrics" {
-		return nil, false, fmt.Errorf("%w: /api/v1/rules (VictoriaMetrics without -vmalert.proxyURL)", ErrPrometheusNotServed)
+		return list, fmt.Errorf("%w: /api/v1/rules (VictoriaMetrics without -vmalert.proxyURL)", ErrPrometheusNotServed)
 	}
 	shared := src.ext != nil && src.ext.labelValue != ""
 	labelName := ""
@@ -571,10 +588,34 @@ func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) ([
 		labelName = src.ext.clusterLabelName()
 	}
 	n := strings.ToLower(strings.TrimSpace(name))
-	var out []PromRule
+	list.Read, list.Shared, list.unlabelledNames = true, shared, map[string]bool{}
 	for _, g := range reply.Groups {
 		for _, r := range g.Rules {
 			if n != "" && !strings.Contains(strings.ToLower(r.Name), n) {
+				continue
+			}
+			if shared && r.Labels[labelName] != src.ext.labelValue {
+				if _, labelled := r.Labels[labelName]; labelled {
+					continue
+				}
+				list.Unlabelled++
+				if r.Type != "alerting" {
+					continue
+				}
+				list.unlabelledNames[r.Name] = true
+				hidden := PromRule{Group: g.Name, Name: r.Name, Type: r.Type, Hidden: true}
+				for _, a := range r.Alerts {
+					if a.Labels[labelName] != src.ext.labelValue || (a.State != "firing" && a.State != "pending") {
+						continue
+					}
+					hidden.Alerts = append(hidden.Alerts, PromRuleAlert{Labels: map[string]string{}, State: a.State})
+					if hidden.State != "firing" {
+						hidden.State = a.State
+					}
+				}
+				if len(hidden.Alerts) > 0 {
+					list.Rules = append(list.Rules, hidden)
+				}
 				continue
 			}
 			rule := PromRule{Group: g.Name, Name: r.Name, Type: r.Type, Query: r.Query, ForSeconds: r.Duration,
@@ -600,10 +641,10 @@ func (s *Service) PrometheusRules(ctx context.Context, ruleType, name string) ([
 					}
 				}
 			}
-			out = append(out, rule)
+			list.Rules = append(list.Rules, rule)
 		}
 	}
-	return out, shared, nil
+	return list, nil
 }
 
 // PromTarget is one scrape target, from the targets API or from `up`.

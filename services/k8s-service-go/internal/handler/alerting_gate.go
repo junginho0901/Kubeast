@@ -1,0 +1,197 @@
+package handler
+
+import (
+	"context"
+	"errors"
+	"net/http"
+
+	authorizationv1 "k8s.io/api/authorization/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
+	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
+	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/response"
+)
+
+var (
+	prometheusRulesResource = schema.GroupVersionResource{Group: "monitoring.coreos.com", Version: "v1", Resource: "prometheusrules"}
+	prometheusesResource    = schema.GroupVersionResource{Group: "monitoring.coreos.com", Version: "v1", Resource: "prometheuses"}
+)
+
+const (
+	// a list stops at this many pages or bytes of objects, and says it was cut
+	ruleObjectPage  = 50
+	ruleObjectPages = 10
+	ruleObjectBytes = 16 << 20
+	prometheusMost  = 20
+)
+
+// the Prometheus objects are judged all together or not at all
+var errMorePrometheuses = errors.New("more Prometheus objects than are read")
+
+type alertingSettings interface {
+	GetAlerting(ctx context.Context, id cluster.ID) (cluster.Alerting, error)
+}
+
+// SetAlertingSettings gives the handler where a cluster's write targets are kept (alerting.mode b).
+func (h *Handler) SetAlertingSettings(s alertingSettings) { h.alertingSettings = s }
+
+// alertingTarget is what the rule routes ask of the cluster, each as the person of ctx.
+type alertingTarget interface {
+	RuleObjects(ctx context.Context) (objects []unstructured.Unstructured, truncated bool, err error)
+	RuleObject(ctx context.Context, namespace, name string) (*unstructured.Unstructured, error)
+	Prometheuses(ctx context.Context) ([]unstructured.Unstructured, error)
+	NamespaceLabels(ctx context.Context, name string) (map[string]string, error)
+	// DryRun creates obj, or updates it when it names a resourceVersion, without saving.
+	DryRun(ctx context.Context, obj *unstructured.Unstructured) error
+	MayWrite(ctx context.Context, namespace, name, verb string) (bool, error)
+	// States is the alerting rules of the cluster's metrics store.
+	States(ctx context.Context) (k8s.PromRuleList, error)
+}
+
+type serviceAlertingTarget struct{ svc *k8s.Service }
+
+func (h *Handler) ruleTarget() alertingTarget {
+	if h.alertingTarget != nil {
+		return h.alertingTarget
+	}
+	return serviceAlertingTarget{h.svc}
+}
+
+func (t serviceAlertingTarget) RuleObjects(ctx context.Context) ([]unstructured.Unstructured, bool, error) {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	var out []unstructured.Unstructured
+	opts, size := metav1.ListOptions{Limit: ruleObjectPage}, 0
+	for page := 1; ; page++ {
+		list, err := client.Resource(prometheusRulesResource).List(ctx, opts)
+		if err != nil {
+			return nil, false, err
+		}
+		for i := range list.Items {
+			raw, err := list.Items[i].MarshalJSON()
+			if err != nil {
+				return nil, false, err
+			}
+			if size += len(raw); size > ruleObjectBytes {
+				return out, true, nil
+			}
+			out = append(out, list.Items[i])
+		}
+		if opts.Continue = list.GetContinue(); opts.Continue == "" {
+			return out, false, nil
+		}
+		if page == ruleObjectPages {
+			return out, true, nil
+		}
+	}
+}
+
+func (t serviceAlertingTarget) RuleObject(ctx context.Context, namespace, name string) (*unstructured.Unstructured, error) {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return client.Resource(prometheusRulesResource).Namespace(namespace).Get(ctx, name, metav1.GetOptions{})
+}
+
+func (t serviceAlertingTarget) Prometheuses(ctx context.Context) ([]unstructured.Unstructured, error) {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	list, err := client.Resource(prometheusesResource).List(ctx, metav1.ListOptions{Limit: prometheusMost})
+	if err != nil {
+		return nil, err
+	}
+	if list.GetContinue() != "" {
+		return nil, errMorePrometheuses
+	}
+	return list.Items, nil
+}
+
+func (t serviceAlertingTarget) NamespaceLabels(ctx context.Context, name string) (map[string]string, error) {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ns, err := client.Resource(schema.GroupVersionResource{Version: "v1", Resource: "namespaces"}).Get(ctx, name, metav1.GetOptions{})
+	if err != nil {
+		return nil, err
+	}
+	if labels := ns.GetLabels(); labels != nil {
+		return labels, nil
+	}
+	return map[string]string{}, nil
+}
+
+func (t serviceAlertingTarget) DryRun(ctx context.Context, obj *unstructured.Unstructured) error {
+	client, err := t.svc.DynamicFor(ctx)
+	if err != nil {
+		return err
+	}
+	rules := client.Resource(prometheusRulesResource).Namespace(obj.GetNamespace())
+	dry := []string{metav1.DryRunAll}
+	if obj.GetResourceVersion() == "" {
+		_, err = rules.Create(ctx, obj, metav1.CreateOptions{DryRun: dry})
+	} else {
+		_, err = rules.Update(ctx, obj, metav1.UpdateOptions{DryRun: dry})
+	}
+	return err
+}
+
+func (t serviceAlertingTarget) MayWrite(ctx context.Context, namespace, name, verb string) (bool, error) {
+	reviews, err := t.svc.ReviewsFor(ctx)
+	if err != nil {
+		return false, err
+	}
+	attrs := &authorizationv1.ResourceAttributes{Group: prometheusRulesResource.Group, Resource: prometheusRulesResource.Resource,
+		Namespace: namespace, Verb: verb}
+	if verb != "create" {
+		attrs.Name = name
+	}
+	review, err := reviews.Create(ctx, &authorizationv1.SelfSubjectAccessReview{
+		Spec: authorizationv1.SelfSubjectAccessReviewSpec{ResourceAttributes: attrs}}, metav1.CreateOptions{})
+	if err != nil {
+		return false, err
+	}
+	return review.Status.Allowed, nil
+}
+
+func (t serviceAlertingTarget) States(ctx context.Context) (k8s.PromRuleList, error) {
+	return t.svc.PrometheusRules(ctx, "alert", "")
+}
+
+// alertingGate asks for perm and for a grant of the whole cluster: a rule reads every namespace of it. It answers the
+// cluster's id and settings, or has answered the refusal.
+func (h *Handler) alertingGate(w http.ResponseWriter, r *http.Request, perm string) (cluster.ID, cluster.Alerting, bool) {
+	payload, ok := auth.FromContext(r.Context())
+	if !ok {
+		response.Error(w, http.StatusUnauthorized, "unauthorized")
+		return "", cluster.Alerting{}, false
+	}
+	if err := h.requirePermissionForCluster(r, perm); err != nil {
+		h.handleError(w, err)
+		return "", cluster.Alerting{}, false
+	}
+	id, _ := cluster.FromContext(r.Context())
+	if len(payload.Namespaces[string(id)]) > 0 {
+		err := h.denied(r, perm, errors.New("forbidden: alert rules need a grant of the whole cluster"))
+		h.handleError(w, err)
+		return "", cluster.Alerting{}, false
+	}
+	if h.alertingSettings == nil {
+		return id, cluster.DefaultAlerting(id), true
+	}
+	settings, err := h.alertingSettings.GetAlerting(r.Context(), id)
+	if err != nil {
+		response.InternalError(w, r, err)
+		return "", cluster.Alerting{}, false
+	}
+	return id, settings, true
+}

@@ -32,6 +32,7 @@ var knownAuthBodies = map[string]string{
 	"PATCH /api/v1/clusters/{id}":                                       `{"display_name":"renamed","prometheus_auth":{"type":"none"},"log_search_auth":{"type":"bearer","token":"t"}}`,
 	"POST /api/v1/clusters/{id}/stores":                                 `{"signal":"logs","name":"app","display_name":"App","kind":"loki","url":"https://loki.example","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":true}`,
 	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                `{"display_name":"App","kind":"loki","url":"https://loki.example","service":"","tenant":"t","cluster_value":"c","auth":{"type":"none"},"is_default":false}`,
+	"PUT /api/v1/clusters/{id}/alerting":                                `{"write_target":"export","rule_namespace":"m","rule_label_key":"k","rule_label_value":"v","am_target":"none","am_namespace":"m","ruler_store":"s","version":0}`,
 	"POST /api/v1/audit/cluster-switch":                                 `{"previous_cluster":"a","new_cluster":"c"}`,
 	"POST /api/v1/auth/setup":                                           `{"mode":"in_cluster"}`,
 	"POST /api/v1/auth/change-password":                                 `{"current_password":"wrong","new_password":"Another-long-phrase-77"}`,
@@ -67,6 +68,7 @@ func fieldsAuthAPI(t *testing.T) (http.Handler, *authAPI, chi.Routes) {
 		pgRule{match: "FROM roles WHERE id", oids: roleOIDs(), rows: [][]any{{2, "ops", "", "f", "2026-01-01 00:00:00+00", "2026-01-01 00:00:00+00"}}})
 	cfg := config.Config{
 		AllowRegistration:         true,
+		AlertingMode:              "b",
 		AlertInvestigationEnabled: true,
 		InternalAPIToken:          "an-internal-token-of-32-characters!",
 		APIKeys:                   config.APIKeysConfig{Enabled: true, MaxDays: 90},

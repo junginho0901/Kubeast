@@ -15,6 +15,8 @@ var WriteBodies = map[string]bool{
 	"POST /api/v1/resources/yaml/create":                               true,
 	"POST /api/v1/resources/yaml/preview":                              true,
 	"POST /api/v1/alertstore/silences":                                 true,
+	"POST /api/v1/alerting/rules/check":                                true,
+	"POST /api/v1/alerting/rules/export":                               true,
 	"POST /api/v1/alertengine/rules":                                   true,
 	"POST /api/v1/alertengine/rules/preview":                           true,
 	"PUT /api/v1/alertengine/rules/{id}":                               true,
