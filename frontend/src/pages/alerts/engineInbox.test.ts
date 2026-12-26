@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
   modules: [] as string[],
   held: [] as Array<Record<string, unknown>>,
   cut: false,
-  handsOver: false,
+  handsOver: false, stale: false, failing: 0, statusFails: false,
   alert: {} as Record<string, unknown>,
   posts: [] as Array<{ url?: string; body: Record<string, unknown> }>,
   layers: [] as Array<{ source?: string; data?: Record<string, any> }>,
@@ -69,7 +69,10 @@ client.defaults.adapter = async (config) => {
   if (config.url === '/alerts/inbox/x1') return answer(state.alert)
   if (config.url === '/alerts/inbox') return answer({ items: [state.alert], total: 1, counts: { firing: 1, stale: 0, resolved: 0 }, severities: [] })
   if (config.url === '/alertstore/alerts') return answer({ alerts: state.held, total: state.held.length + (state.cut ? 1 : 0), truncated: state.cut })
-  if (config.url === '/alertengine/status') return answer({ alertmanager_contact: state.handsOver })
+  if (config.url === '/alertengine/status') {
+    if (state.statusFails) throw new Error('down')
+    return answer({ alertmanager_contact: state.handsOver, stale: state.stale, failing_contacts: state.failing, last_pass_at: null })
+  }
   throw new Error(`not stood in for: ${config.url}`)
 }
 
@@ -78,7 +81,7 @@ afterEach(async () => {
   await mounted?.unmount()
   mounted = null
   announceCreated('', [])
-  Object.assign(state, { mode: 'c', inbox: true, storeOn: true, modules: [], held: [], cut: false, handsOver: false, posts: [], layers: [] })
+  Object.assign(state, { mode: 'c', inbox: true, storeOn: true, modules: [], held: [], cut: false, handsOver: false, posts: [], layers: [], stale: false, failing: 0, statusFails: false })
 })
 
 const open = async (alert: Record<string, unknown>, path = '/alerts?alert=x1') => {
@@ -176,6 +179,39 @@ describe('the list of the inbox', () => {
   it('still marks one Alertmanager sent', async () => {
     const m = await open(ALERT, '/alerts')
     expect(m.find('alert-live')?.textContent).toContain('alertInbox.live.absent')
+  })
+})
+
+describe('the engine on the first screen', () => {
+  it('says that it has not judged any rule for a while', async () => {
+    state.stale = true
+    expect((await open(ALERT, '/alerts')).find('engine-stale')).not.toBeNull()
+  })
+
+  it('asks again on Refresh: a screen left open says that the engine stopped since', async () => {
+    const m = await open(ALERT, '/alerts')
+    state.stale = true
+    await m.click(m.findAll((n) => n.nodeName === 'BUTTON' && n.textContent.includes('alertInbox.refresh'))[0])
+    await m.settle()
+    expect(m.find('engine-stale')).not.toBeNull()
+  })
+
+  it('says that its status could not be read, which is not that it runs', async () => {
+    state.statusFails = true
+    expect((await open(ALERT, '/alerts')).find('engine-status-failed')).not.toBeNull()
+  })
+
+  it('says nothing while it runs, and asks nothing without the engine', async () => {
+    const m = await open(ALERT, '/alerts')
+    expect(m.find('engine-stale')).toBeNull()
+    expect(m.find('engine-status')).toBeNull()
+  })
+})
+
+describe('messages that are not going out', () => {
+  it('are said on the first screen', async () => {
+    state.failing = 2
+    expect((await open(ALERT, '/alerts')).find('engine-sends-failing')).not.toBeNull()
   })
 })
 
