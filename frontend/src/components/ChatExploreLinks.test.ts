@@ -105,6 +105,12 @@ describe('the stored panel links of a metrics call', () => {
     expect(exploreLinksOf({ explore_links: [panelLink] })).toEqual([{ ...panelLink, namespace: '' }])
   })
 
+  it('open the cluster they name, not another one', () => {
+    const named = { ...panelLink, path: `${PANEL_PATH}&cluster=kind-a` }
+    expect(exploreLinksOf({ explore_links: [named] })).toEqual([{ ...named, namespace: '' }])
+    expect(exploreLinksOf({ explore_links: [{ ...panelLink, path: `${PANEL_PATH}&cluster=kind-b` }] })).toEqual([])
+  })
+
   it('are shown with the module on and the dashboard grant, and not to a grant limited to namespaces', () => {
     const links = exploreLinksOf({ explore_links: [panelLink] })
     const on = { names: ['dashboards'], known: true }
