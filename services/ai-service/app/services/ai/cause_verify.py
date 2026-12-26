@@ -223,9 +223,9 @@ def _part(name: str, cause: Ref, kind: str = "") -> bool:
         return False
     if name == cause.name:
         return True
-    if kind and kind not in _OWNERS and kind != "pod":  # a ConfigMap, a Service: named after it, as before
-        return (cause.kind in _OWNERS or not cause.kind) and name.startswith(cause.name + "-") or \
-            cause.kind in ("pod", "replicaset") and cause.name.startswith(name + "-")
+    if kind and kind not in _OWNERS and kind != "pod":
+        # a ConfigMap, a Service: how its name begins says nothing of whose it is; only the workload's own name is taken
+        return cause.kind in ("pod", "replicaset") and owned(cause.name, name, "any")
     if kind in _OWNERS and kind != "replicaset" and not (kind == "job" and cause.kind in ("cronjob", "")):
         # another workload is no part of this one, though it may own the pod or ReplicaSet that is the cause
         return cause.kind in ("pod", "replicaset") and owned(cause.name, name, "any")
@@ -1283,6 +1283,10 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     label = f"the alert's start at {_stamp(start)}" if start else (f"{cause.said()} began failing at {_stamp(began)}"
                                                                      if began else "")
     victim = _victim(cause, calls, reads, said, block, st, at, naming_after and block is not None)
+    left = []  # what it reads that changed, left to ai.causeNaming: no object for the unaddressed check either
+    if naming_after and block is not None and cause.kind in WORKLOADS:
+        finding = cause_object.check(block, [(c.tool, c.args, c.text if c.ok else "") for c in calls], start=at)
+        left = [(kind_of(c.kind), "", c.name) for c in (finding.changes if finding is not None else [])]
     from app.services.ai import cause_mode
 
     start_up = _start_up_only(cause, calls, reads, evidence)
@@ -1290,7 +1294,7 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     ended = _cause_ended(cause, calls, reads, evidence) if start_up is None and cause_mode.time_match_on() else None
     found = [_not_read(cause, calls, reads, offered), start_up, ended, victim,
              _differ(cause, st, report) if main is not None else None,
-             _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())] + logs
+             _unaddressed(cause, calls, said, at, label, (*(victim.objects if victim is not None else ()), *left))] + logs
     objects = [h["resource"] for h in hypotheses if isinstance(h, dict) and h.get("state") in ("cause", "symptom")
                and isinstance(h.get("resource"), str)]
     found += _logs(_log_subjects(cause, calls, said, objects), calls, offered)

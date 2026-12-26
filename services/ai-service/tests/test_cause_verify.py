@@ -762,3 +762,18 @@ async def test_on_another_question_never_checks(monkeypatch):
     ], {"k8s_get_pod_logs": "ok"})
     (kept,) = [m for m in saved if m["role"] == "assistant"]
     assert kept.get("usage") is None and asked == []
+
+
+# --- a name that only begins like the cause's ----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("kind, name, cause, same", [
+    ("service", "cart-api", ("deployment", "cart"), False),
+    ("configmap", "cart-config", ("deployment", "cart"), False),   # nothing says whose it is
+    ("service", "cart", ("deployment", "cart"), True),
+    ("service", "cart", ("pod", "cart-5d8f7c9b4-x2k9z"), True),
+    ("service", "cart", ("pod", "cart-api-5d8f7c9b4-x2k9z"), False),
+    ("configmap", "cart", ("pod", "cart-0"), True),
+])
+def test_a_service_or_config_map_is_not_the_causes_by_the_start_of_its_name(kind, name, cause, same):
+    assert cause_verify._part(name, cause_verify.Ref(cause[0], "shop", cause[1]), kind) is same
