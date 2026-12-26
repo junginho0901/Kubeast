@@ -18,7 +18,7 @@
         ],
         [
           "query",
-          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\"} | k8s_pod_name=~\"web-[bcdfghjklmnpqrstvwxz2456789]{1,10}-[bcdfghjklmnpqrstvwxz2456789]{5}\""
+          "{k8s_cluster_name=\"kubeast\", k8s_namespace_name=\"apps\"} | k8s_pod_name=~\"web-[456789bcdf]{4,10}-[bcdfghjklmnpqrstvwxz2456789]{5}\""
         ],
         [
           "start",
