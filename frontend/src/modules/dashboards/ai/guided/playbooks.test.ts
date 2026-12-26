@@ -103,3 +103,13 @@ describe('the workload and the range', () => {
     expect(stepWindow('garbage', null, now).end - stepWindow('garbage', null, now).start).toBe(3600)
   })
 })
+
+describe('the workload of an alert whose labels the scrape moved', () => {
+  it('is the object\'s, never the collector\'s', () => {
+    const scraped = { job: 'kube-state-metrics', namespace: 'monitoring', pod: 'kps-kube-state-metrics-6d8f9c7b5-bcdfg', exported_namespace: 'shop' }
+    expect(workloadOf({ ...scraped, exported_pod: 'cart-7d9f8b6c5-xk2lp' })).toBe('cart')
+    expect(workloadOf(scraped)).toBeNull()
+    // a node-exporter disk alert names no workload
+    expect(workloadOf({ job: 'node-exporter', instance: '10.0.0.7:9100', namespace: 'monitoring', pod: 'kps-prometheus-node-exporter-x7k2p', device: '/dev/sda1' })).toBeNull()
+  })
+})

@@ -52,6 +52,7 @@ describe('the store search of a cut variable', () => {
   it('reads the labels route with the selector and the signal, and gives the variable\'s regex and sort', async () => {
     const spy = vi.spyOn(queryApi, 'labels').mockResolvedValue({ available: true, values: ['web-b', 'web-a', 'db'], truncated: false })
     const ctl = new AbortController()
+    vi.spyOn(Date, 'now').mockReturnValue(3_600_000)
     const out = await searchVariableStore({ ...base, regex: '/web-(.*)/', sort: 1 }, 'web', { fromMs: 0, toMs: 3_600_000 }, ctl.signal)
     expect(out.values).toEqual(['a', 'b'])
     expect(spy).toHaveBeenCalledWith('c1', { label: 'pod', selector: 'kube_pod_info{pod=~"(?i).*web.*"}', since: '3600s' }, ctl.signal)

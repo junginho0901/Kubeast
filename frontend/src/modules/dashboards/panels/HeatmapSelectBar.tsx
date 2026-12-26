@@ -26,7 +26,7 @@ interface Props {
   onClose: () => void
 }
 
-type Summary = { state: 'idle' } | { state: 'working' } | { state: 'failed' } | { state: 'none' } | { state: 'done'; value: TraceSummary }
+type Summary = { state: 'idle' } | { state: 'working' } | { state: 'failed' } | { state: 'none'; hidden?: number } | { state: 'done'; value: TraceSummary; hidden?: number }
 
 // Where a dragged area of a heatmap can go. It is drawn only after an area is chosen, so a heatmap nobody drags asks
 // nothing; the one read here, a trace search of SEARCH_LIMIT traces, is made when the person presses its button.
@@ -56,13 +56,14 @@ export default function HeatmapSelectBar({ panel, cluster, grid, frames, unit, s
       const a = await traceApi.search(cluster, plan.q, { start: new Date(plan.fromMs).toISOString(), end: new Date(plan.toMs).toISOString(), limit: SEARCH_LIMIT, spss: SEARCH_SPANS }, ctl.signal)
       if (ctl.signal.aborted) return
       const value = summarizeTraces(a.traces ?? [])
-      setSummary(value ? { state: 'done', value } : { state: 'none' })
+      setSummary(value ? { state: 'done', value, hidden: a.hidden } : { state: 'none', hidden: a.hidden })
     } catch {
       if (!ctl.signal.aborted) setSummary({ state: 'failed' })
     }
   }
   const ms = (n: number) => `${Math.round(n * 100) / 100} ms`
   const s = summary.state === 'done' ? summary.value : null
+  const hidden = summary.state === 'done' || summary.state === 'none' ? summary.hidden : undefined
   return (
     <Box padding="none" className="flex flex-col gap-1 p-2 text-xs" data-testid="heatmap-select">
       <div className="flex flex-wrap items-center gap-2">
@@ -81,7 +82,8 @@ export default function HeatmapSelectBar({ panel, cluster, grid, frames, unit, s
       {summary.state !== 'idle' && plan && <p className="text-fg-neutral-muted" data-testid="heatmap-summary-scope">{narrowed ? t('dashboards.heatSelect.scopeNarrowed', { scope: narrowed }) : t('dashboards.heatSelect.scopeCluster')}</p>}
       {summary.state === 'working' && <p>{t('dashboards.heatSelect.working')}</p>}
       {summary.state === 'failed' && <p>{t('dashboards.heatSelect.failed')}</p>}
-      {summary.state === 'none' && <p>{t('dashboards.heatSelect.none')}</p>}
+      {summary.state === 'none' && !hidden && <p>{t('dashboards.heatSelect.none')}</p>}
+      {!!hidden && <p data-testid="heatmap-summary-hidden">{t('dashboards.traces.hiddenSpans', { count: hidden })}</p>}
       {s && (
         <div data-testid="heatmap-summary-traces">
           <p>{t(s.atLimit ? 'dashboards.heatSelect.countMore' : 'dashboards.heatSelect.count', { traces: s.traces, spans: s.spans })} {t('dashboards.heatSelect.durations', { min: ms(s.minMs), p50: ms(s.p50Ms), max: ms(s.maxMs) })}</p>

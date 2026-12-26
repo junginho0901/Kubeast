@@ -232,6 +232,11 @@ export default function AdminAIUsage() {
             })}
           </span>
         ))}
+        {data?.feedback_failed && (
+          <span className="mr-1 block text-fg-warning" data-testid="ai-usage-feedback-failed">
+            {tr('adminAIUsage.feedbackFailed', 'The marks on answers could not be read.')}
+          </span>
+        )}
         {(data?.feedback?.length ?? 0) > 0 && (
           <span className="mr-1 block text-fg-neutral" data-testid="ai-usage-feedback">
             <span className="text-fg-neutral-muted">{tr('adminAIUsage.feedback', 'Marks on answers by model (good +, bad −)')}:</span>{' '}

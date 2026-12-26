@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 
 import ModuleOn from '@/modules/ModuleOn'
 import { ClusterProvider } from '@/contexts/ClusterProvider'
+import { PageContextProvider } from '@/components/PageContextProvider'
 import { appQueryClient } from '@/services/refusedDown'
 import { mount } from '@/testing/renderTest'
 
@@ -29,8 +30,8 @@ it('asks twice and then stands saying it could not read, and a Retry asks twice 
   const client = appQueryClient()
   client.setQueryData(['clusters-accessible'], [{ id: 'self', display_name: 'self' }])
   const page = await mount(createElement(MemoryRouter, { initialEntries: ['/dashboards?cluster=self'] },
-    createElement(QueryClientProvider, { client }, createElement(ClusterProvider, null,
-      createElement('main', null, createElement(ModuleOn, { name: 'dashboards', off: createElement('p', null, 'off'), children: createElement('p', null, 'the page') }))))))
+    createElement(PageContextProvider, null, createElement(QueryClientProvider, { client }, createElement(ClusterProvider, null,
+      createElement('main', null, createElement(ModuleOn, { name: 'dashboards', off: createElement('p', null, 'off'), children: createElement('p', null, 'the page') })))))))
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false)
   const wait = (ms: number) => new Promise((done) => setTimeout(done, ms))
   await wait(4000)

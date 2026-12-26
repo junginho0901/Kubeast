@@ -3203,6 +3203,7 @@
       "gone": "Pod {{pod}} is no longer on this Node; a search finds it if it runs on another.",
       "filtered": "Pod {{pod}} is outside the namespace filter ({{namespace}}).",
       "missing": "Node {{node}} is not in this cluster.",
+      "existenceUnknown": "The node list has not been read, so whether Node {{node}} exists is not known.",
       "matches": "Pods matching \"{{query}}\" are outlined: {{count}} on this Node."
     },
     "tabs": {
@@ -3233,6 +3234,7 @@
         "unknownReason": "Unknown",
         "terminated": "Terminated: {{reason}} (exit code: {{code}})"
       },
+      "initLabel": "Init container",
       "imageLabel": "Image",
       "restartsLabel": "Restarts",
       "none": "No containers."
@@ -3249,6 +3251,7 @@
       "createdAt": "Created at",
       "podIp": "Pod IP",
       "labels": "Labels",
+      "initContainers": "Init containers",
       "containers": "Containers",
       "containerReady": "Ready",
       "containerNotReady": "Not ready",
@@ -3701,6 +3704,7 @@
       "lockoutHint": "Repeated failures lock the account for a while. Check the password, then wait a few minutes before trying again.",
       "registerFailed": "Could not create the account. Try again in a moment.",
       "ssoFailed": "Single sign-on failed. Try again.",
+      "ssoUnread": "Could not check whether single sign-on is available.",
       "ssoAccountConflict": "An account with this name already exists and signs in with its password. Ask an administrator.",
       "ssoDenied": "The identity provider cancelled or refused the sign-in. Try again.",
       "ssoDomain": "This email domain is not allowed to sign in.",
@@ -3777,8 +3781,9 @@
     },
     "errors": {
       "failed": "Could not apply the setup. Try again.",
-      "timeout": "The cluster connection timed out. Check the kubeconfig and try again.",
-      "timeoutInCluster": "Connecting to this cluster timed out. Check that the Kubeast pods are running, then try again."
+      "timeout": "The cluster was registered, but connecting to it timed out. Press Continue to check again. To change the kubeconfig, reload this page and use Admin > Clusters.",
+      "timeoutInCluster": "The cluster was registered, but connecting to it timed out. Check that the Kubeast pods are running, then press Continue to check again.",
+      "alreadyRegistered": "A cluster is already registered, perhaps by an earlier try. This try saved nothing. Reload this page to go on, then check the cluster under Admin > Clusters."
     },
     "wizard": {
       "cluster": "Cluster",
@@ -5613,6 +5618,7 @@
   },
   "adminAIUsage": {
     "feedback": "Marks on answers by model (good +, bad −)",
+    "feedbackFailed": "The marks on answers could not be read.",
     "title": "AI Usage",
     "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up. It shows requests, tokens and tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
     "since": "From",
@@ -5935,6 +5941,7 @@
       "remove": "Remove condition",
       "add": "Add a condition",
       "clusterNote": "The condition for this cluster is added when it is made.",
+      "exporterPod": "`pod` is the exporter's own: when that Pod is replaced, this silence no longer matches.",
       "duration": "Duration",
       "hours": "{{n}} h",
       "days": "{{n}} d",
@@ -5980,6 +5987,7 @@
     "otherCluster": "This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.",
     "switchCluster": "Switch to {{cluster}}",
     "goneCluster": "This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.",
+    "noObject": "No object is offered: the labels name only the exporter that collected the metric, or do not say which object it is about.",
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",

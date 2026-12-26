@@ -102,18 +102,6 @@ async def test_a_variable_the_store_has_no_value_for_or_that_fails_is_a_note_and
     assert made.answer is None and made.plan["variables"][0]["check"] == "no_store"
 
 
-async def test_variables_of_other_kinds_stores_and_functions_are_not_read(modules_on, gateway):
-    others = [
-        {"name": "t", "kind": "textbox"},
-        {"name": "m", "kind": "query", "query": {"fn": "metrics", "expr": "up"}},
-        {"name": "r", "kind": "query", "query": {"fn": "query_result", "expr": "up"}},
-        labelled("l", store="loki"),
-    ]
-    made = await card(draft(*others), gateway)
-    assert variable_reads(gateway) == []
-    assert all("check" not in row for row in made.plan["variables"])
-
-
 async def test_a_change_reads_only_the_variables_it_adds_or_changes(modules_on, gateway):
     saved = _doc({"rate": _panel("timeseries", "Requests", ERRORS)}, [labelled("kept"), labelled("changed", label="pod")], id=SAVED_ID, version=3)
     gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (200, {"dashboard": saved, "visibility": "shared"})
@@ -172,3 +160,18 @@ def test_the_screen_knows_every_word_the_check_can_say_of_a_variable():
     source = inspect.getsource(dashboard_plan.variable_checks) + inspect.getsource(dashboard_builder._read_variables)
     said = set(re.findall(r'(?:found|read)\.check, (?:found|read)\.message = \(?"(\w+)"', source))
     assert said | {"ok", "empty"} == set(dashboard_plan.VARIABLE_CHECKS)
+
+
+async def test_a_query_variable_the_check_cannot_read_is_said_as_not_checked(modules_on, gateway):
+    others = [
+        {"name": "t", "kind": "textbox"},
+        {"name": "m", "kind": "query", "query": {"fn": "metrics", "expr": "up"}},
+        {"name": "r", "kind": "query", "query": {"fn": "query_result", "expr": "up"}},
+        labelled("l", store="loki"),
+    ]
+    made = await card(draft(*others), gateway)
+    assert variable_reads(gateway) == []
+    rows = {row["name"]: row for row in made.plan["variables"]}
+    assert "check" not in rows["t"]
+    assert [rows[n]["check"] for n in "mrl"] == ["unchecked"] * 3
+    assert all("only label_values and label_names variables of Prometheus" in rows[n]["message"] for n in "mrl")

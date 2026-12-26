@@ -22,13 +22,13 @@ import { Toggle } from '../edit/controls'
 // drawer on this screen (?trace=, traceParam.ts). The table holds the rows the search read and reads nothing per row.
 // "Load more" asks the same search once more with the limit raised by a step (one read a press, the store's own limits
 // and the per-person trace read minute still apply) and shows what that read gave; a new answer of the panel replaces it.
-export default function TraceSearchTable({ traces: given, title, tookMs, search, readKey }: { traces: FoundTrace[]; title: string; tookMs?: number; search?: TraceSearchRead; readKey?: string }) {
+export default function TraceSearchTable({ traces: given, title, tookMs, search, readKey, hiddenSpans }: { traces: FoundTrace[]; title: string; tookMs?: number; search?: TraceSearchRead; readKey?: string; hiddenSpans?: number }) {
   const { t } = useTranslation()
   const location = useLocation()
   const [chosenSort, setSort] = useState<TraceSort>(null)
   // the two traces picked to compare, by the points or the checkboxes; they are read only when the comparison opens
   const [picks, setPicks] = useState<string[]>([])
-  const [more, setMore] = useState<{ key: string; traces: FoundTrace[]; limit: number; ms: number } | null>(null)
+  const [more, setMore] = useState<{ key: string; traces: FoundTrace[]; limit: number; ms: number; hidden?: number } | null>(null)
   const [hidden, setHidden] = useState<ReadonlySet<TraceColumn>>(() => new Set())
   const [picking, setPicking] = useState(false)
   const [reading, setReading] = useState(false)
@@ -39,6 +39,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
   const traces = tracesShown(more, key, given)
   const limit = extended?.limit ?? search?.limit ?? 0
   const ms = extended?.ms ?? tookMs
+  const leftOut = extended ? extended.hidden : hiddenSpans
   // a search that came back full may hold more; one that came back short has given all it has
   const canMore = !!search && traces.length >= limit && limit < TRACE_SEARCH_MAX
   const loadMore = async () => {
@@ -48,7 +49,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
     setFailure('')
     try {
       const { value, ms: took } = await dashboardQueries.runMeasured(() => traceApi.search(search.cluster, search.expr, { start: search.start, end: search.end, limit: next, spss: search.spss }, undefined, search.dashboard, search.namespace, search.origin, search.source))
-      setMore({ key, traces: value.traces ?? [], limit: next, ms: took })
+      setMore({ key, traces: value.traces ?? [], limit: next, ms: took, hidden: value.hidden })
     } catch (e) {
       setFailure(errorText(e))
     } finally {
@@ -58,6 +59,8 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
   const base = useMemo(() => traceRows(traces), [traces])
   const sort = sortShown(chosenSort, hidden)
   const rows = sortTraceRows(base, sort)
+  // where a picked trace was found, so the comparison reads it there and not from the default store
+  const foundIn = (id: string) => rows.find((r) => r.traceId === id)?.from ?? search
   const allColumns: { key: 'pick' | 'traceId' | 'start' | 'service' | 'name' | 'duration' | 'matched' | 'errors'; label: string; sortable: boolean; numeric?: boolean }[] = [
     { key: 'pick', label: t('dashboards.traces.compare.pickHead'), sortable: false },
     { key: 'traceId', label: t('dashboards.traces.traceId'), sortable: false },
@@ -77,12 +80,13 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
         <span className="font-medium text-fg-neutral" data-testid="trace-search-summary">
           {ms === undefined ? t('dashboards.traces.found', { count: rows.length }) : t('dashboards.traces.foundIn', { count: rows.length, ms: Math.round(ms) })}
         </span>
+        {!!leftOut && <span className="text-fg-neutral-muted" data-testid="trace-hidden-spans">{t('dashboards.traces.hiddenSpans', { count: leftOut })}</span>}
         {canMore && (reading
           ? <span className="text-fg-neutral-muted" data-testid="trace-more-reading">{t('dashboards.traces.readingMore')}</span>
           : <ActionButton size="xsmall" onClick={() => void loadMore()} data-testid="trace-more">{t('dashboards.traces.loadMore', { count: Math.min(TRACE_SEARCH_MAX, limit + TRACE_SEARCH_LIMIT) })}</ActionButton>)}
         {failure && <span className="text-fg-critical" role="alert" data-testid="trace-more-failed">{t('dashboards.traces.moreFailed', { reason: failure })}</span>}
         {picks.length === 2 ? (
-          <LinkButton to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1]) }} className="inline-flex items-center" data-testid="trace-compare-link">
+          <LinkButton to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1], picks.map(foundIn)) }} className="inline-flex items-center" data-testid="trace-compare-link">
             {t('dashboards.traces.compare.open')}
           </LinkButton>
         ) : <span className="text-fg-neutral-muted" data-testid="trace-compare-hint">{t('dashboards.traces.compare.pickTwoPaths', { count: picks.length })}</span>}

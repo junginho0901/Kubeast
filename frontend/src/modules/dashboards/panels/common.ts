@@ -36,6 +36,8 @@ export interface PanelResult {
   traces?: FoundTrace[]
   // the search those traces came from (the table's "Load more" asks it again with a higher limit)
   search?: TraceSearchRead
+  // the matched spans its searches left out as outside the person's scope (only when any were)
+  hiddenSpans?: number
   // which read of the panel this answer is (the reads' times); a table of traces tells a new read from a new draw by it
   readKey?: string
   // the one trace a traces panel names, its spans in the reader's scope

@@ -37,7 +37,7 @@ import { CUSTOM_KEY } from '../edit/panel/optionTable'
 // a table of this many rows or more has a find box above it
 
 export default function TablePanel(props: PanelProps) {
-  if ((props.result.traces?.length ?? 0) > 0) return <TraceSearchTable traces={props.result.traces ?? []} title={props.title} tookMs={Object.values(props.result.took ?? {})[0]} search={props.result.search} readKey={props.result.readKey} />
+  if ((props.result.traces?.length ?? 0) > 0) return <TraceSearchTable traces={props.result.traces ?? []} title={props.title} tookMs={Object.values(props.result.took ?? {})[0]} search={props.result.search} readKey={props.result.readKey} hiddenSpans={props.result.hiddenSpans} />
   // the grants the links need are read only where the dashboard gave the panel its environment
   if (!props.rowEnv || !props.cluster) return <SeriesTablePanel {...props} itemsFor={NO_VALUE_LINKS} />
   return <WithValueLinks rowEnv={props.rowEnv} cluster={props.cluster}>{(itemsFor) => <SeriesTablePanel {...props} itemsFor={itemsFor} />}</WithValueLinks>

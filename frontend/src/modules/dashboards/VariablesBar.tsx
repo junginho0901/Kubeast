@@ -17,6 +17,7 @@ import ChoicePicker from './ChoicePicker'
 import { ADHOC_MAX, ADHOC_OPERATORS, ADHOC_VALUES_MAX, filterText, formatUrlFilter, isMulti, replaceFilter, sameFilter, sendable, suggestRequest, suggestedKeys, valuesOf, withValues, type AdhocFilter } from './adhoc'
 import type { SearchRead } from './variableSearch'
 import { cutAllVariables, type ResolvedVariable } from './variableState'
+import { useScreenNotice } from './screenNotices'
 import { ALL } from './variables'
 import { unusedVariables } from './viewScope'
 
@@ -109,6 +110,9 @@ export default function VariablesBar({ variables, onChange, viewerFilters = [], 
     const more = panels.length > CUT_PANELS_SHOWN ? ` ${t('dashboards.variables.andMore', { count: panels.length - CUT_PANELS_SHOWN })}` : ''
     return `${head} ${t('dashboards.variables.cutPanels', { panels: named })}${more}`
   }))
+  // the chat is told which variables show another value than the address asked (or a saved one that is gone): names only
+  const notTaken = variables.filter((v) => v.dropped).map((v) => v.name)
+  useScreenNotice('variables-dropped', notTaken.length > 0 ? { not_in_list: notTaken } : null)
   const [folded, setFolded] = useState(false)
   const [vertical, setVertical] = useState(false)
   const [showUnused, setShowUnused] = useState(false)
