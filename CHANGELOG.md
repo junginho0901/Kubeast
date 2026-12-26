@@ -44,6 +44,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
 - An import of a Grafana dashboard counts News panels as not drawn.
 
+### Security
+
+- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
+
 ## [0.9.1] - 2026-12-27
 
 Fixes for 0.9.0.
@@ -132,10 +136,6 @@ Fixes for 0.9.0.
 - Pod health template: "Containers waiting, by reason" reads the whole cluster like the other panels, not the first namespace.
 - Dashboards: a panel with its own relative time or time shift says so in its header, and the chat and "Explain this panel" read it over that time.
 - Dashboard templates: the queries that use `$__rate_interval` set the smallest step to 1 minute, so the CPU, network, restart and request panels draw on a metrics store scraped every minute, and so do the Drilldown rate panels. "Why is it empty?" says when a rate window is shorter than two scrapes.
-
-### Security
-
-- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.0] - 2026-12-26
 
