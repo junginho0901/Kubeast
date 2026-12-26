@@ -1,4 +1,4 @@
-import type { InvestigateNowState } from '@/services/api/alertInbox'
+import type { AlertInboxItem, InvestigateNowState } from '@/services/api/alertInbox'
 import { formatTime } from './time'
 
 type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => string
@@ -47,4 +47,13 @@ export function investigateErrorText(err: unknown, tr: Tr): string {
     return whyText(detail.code, detail.until, Number(detail.budget ?? 0), tr)
   }
   return tr('alertInbox.investigateNow.failed', 'Not started.')
+}
+
+// The line under an investigation that is of an earlier firing of the alert, or null when it is this firing's.
+export function earlierFiringText(investigation: AlertInboxItem['investigation'] | undefined, tr: Tr): string | null {
+  if (!investigation?.earlier_firing) return null
+  const when = investigation.received_at ? formatTime(investigation.received_at) : '-'
+  return investigation.starts_at
+    ? tr('alertInbox.earlierFiring.since', 'Investigation of an earlier firing (began {{began}}, queued {{when}}), not of this one.', { began: formatTime(investigation.starts_at), when })
+    : tr('alertInbox.earlierFiring.queued', 'Investigation of an earlier firing (queued {{when}}), not of this one.', { when })
 }

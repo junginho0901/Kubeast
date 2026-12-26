@@ -624,6 +624,8 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         raise InvestigationError("the model returned no report")
     if cause is not None:
         cause.keep(answer)  # ai.causeMode: the checks the report the loop ended with still fails
+    # the report itself stopped at the answer length; with a check on, the one kept after the second ask
+    cut = finish_reason == "length" and (not rca.on(cfg) or not rca.cut_inside(answer))
     if rca.on(cfg):
         before = dict(usage)
         answer, extra["result"], asked = await settle(writer, written_from, answer, tool_log=tool_log, reads=reads,
@@ -633,6 +635,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
                                                       tool_results=turn.results if writer is service else (), tools=tools,
                                                       facts=facts)
         steps += asked
+        cut = cut and extra["result"]["status"] == "cut"
         if conclusion is not None and conclusion.wrote:
             conclusion.took(before, usage)  # the second ask went to the model that wrote the report
         if cause is not None and isinstance(extra["result"], dict):
@@ -648,6 +651,9 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         if cause is not None and read_scope.on() else ""
     if cause is not None and read_scope.on():  # the section is the server's alone: the report's own head lines go, an empty section's too
         answer = read_scope.without_heads(answer)
+    if cut:
+        answer += inv_prompt.cut_note(cfg.language)
+        extra["cut"] = True
     return {
         "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else "")
@@ -661,6 +667,9 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         "total_tokens": usage["total_tokens"] if usage["seen"] else None,
         **extra,
     }
+
+
+CUT_ERROR = "the report was cut at the model's answer length: it is incomplete"
 
 
 async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
@@ -686,6 +695,8 @@ async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
             error = f"{store.REFUSAL_PREFIX}{refusal.kind}{lifts}): {error}"
     if status == "failed":  # the tokens used before it failed count in the daily budget and AI usage too
         fields = used_fields(progress)
+    elif fields.pop("cut", False):  # the report is kept, but the run is not done
+        status, error = "failed", CUT_ERROR
     if "service_context" in progress:  # a failed run keeps it too
         declared = await progress["service_context"]
         if declared:

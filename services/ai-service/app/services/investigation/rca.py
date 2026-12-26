@@ -246,6 +246,14 @@ def unclosed(answer: str) -> bool:
     return bool(opens) and _close(body) is None and _jsonish(body)
 
 
+def cut_inside(answer: str) -> bool:
+    """Of an answer that stopped at its answer length: whether it stopped inside its block, so the report before the block is
+    whole."""
+    opens = list(_OPEN.finditer(answer or ""))
+    body = answer[opens[-1].end():] if opens else ""
+    return bool(opens) and _close(body) is None and (not body.strip() or _jsonish(body)) and bool(body_before(answer))
+
+
 @dataclass
 class Checked:
     """One answer as the checks read it."""

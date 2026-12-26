@@ -983,7 +983,7 @@ async def _session_chat_turn(
     from app.services.audit_writer import write_audit
     from app.services.ai import permissions as _perm
     # ai_service.py 에 정의된 클래스들 — 함수 안 lazy import 로 순환 회피
-    from app.services.ai_service import TTLCache, ToolContext
+    from app.services.ai_service import ToolContext
 
     # Turn accounting lives outside the try so a cancellation (stop button,
     # client gone) at any point can still be recorded as ai.chat.complete.
@@ -1078,15 +1078,18 @@ async def _session_chat_turn(
 
         # Tool Context 가져오기 또는 생성 — before the history: the summary below lives in its state,
         # which this turn writes back to session_contexts when it ends.
-        if session_id not in service.tool_contexts:
-            service.tool_contexts[session_id] = ToolContext(session_id)
+        # Each turn has a context of its own: a kept answer serves the question it was read for only, so neither a later
+        # question nor one running beside it is given it. The state is the conversation's.
+        previous = service.tool_contexts.get(session_id)
+        tool_context = ToolContext(session_id)
+        if previous is not None:
+            tool_context.state = previous.state
+        else:
             # DB에서 컨텍스트 복원
             context_data = await db.get_context(session_id)
             if context_data:
-                service.tool_contexts[session_id].state = context_data.state or {}
-        tool_context = service.tool_contexts[session_id]
-        # A kept answer serves the question it was read for only: what changed since, outside the conversation, is not in it.
-        tool_context.cache = TTLCache()
+                tool_context.state = context_data.state or {}
+        service.tool_contexts[session_id] = tool_context
         tool_dispatch.heard_of_writes(tool_context, messages_history)
 
         # The recent window goes verbatim; everything before it as one running summary
