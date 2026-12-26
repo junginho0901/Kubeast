@@ -6,7 +6,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
-- What Prometheus says of a query under `infos` shows as a grey mark in Explore and in the panel editor's preview, and under Show the queries on a dashboard's panel, apart from the store's warnings (those a store writes among its warnings, beginning `PromQL info: `, are moved there); a histogram's `_bucket`, `_count` and `_sum` series are listed with the histogram's type and help.
 - Three dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics (requests, errors, latency, routes).
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
@@ -27,6 +26,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `alerting.mode: b`, **Admin > Data sources**: each cluster's own stores, and a window that sets where its alert rules and receivers are written (editing needs `admin.clusters.update`). `/admin/clusters?stores=<id>` opens a cluster's Stores window.
 - Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
 - The new-dashboard screen's AI draft is drawn in the box with its panels' data, under a line that gives its time range; the queries and checks fold under it, and a turn that made no draft can be asked again with one press. A dashboard plan, on AI Chat's approval card too, shows the values its check read.
+- What Prometheus says of a query under `infos` shows as a grey mark in Explore and in the panel editor's preview, and under Show the queries on a dashboard's panel, apart from the store's warnings (those a store writes among its warnings, beginning `PromQL info: `, are moved there); a histogram's `_bucket`, `_count` and `_sum` series are listed with the histogram's type and help.
 
 ### Changed
 
