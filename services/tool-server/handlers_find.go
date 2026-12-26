@@ -114,6 +114,7 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		}
 		var refused []string // the namespaces of a grant the cluster refused the kind in
 		var refusal, failure string
+		var cut []string // the namespaces whose list was cut
 		for i, ns := range nsTargets(namespaces) {
 			cmd := []string{"get", kind}
 			cmd = append(cmd, ns...)
@@ -146,7 +147,11 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 			if at := strings.Index(text, truncatedMarkerLead); at >= 0 {
 				text = text[:strings.LastIndexByte(text[:at], '\n')+1]
 				listCut = true
-				notes = append(notes, fmt.Sprintf("%s: the list was cut at the output limit; the rest was not searched", kind))
+				if i < len(namespaces) {
+					cut = append(cut, namespaces[i])
+				} else {
+					cut = append(cut, "")
+				}
 			}
 			for _, line := range strings.Split(text, "\n") {
 				fields := strings.Fields(line)
@@ -184,6 +189,13 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 				}
 				matches = append(matches, entry)
 			}
+		}
+		if len(cut) > 0 {
+			of := ""
+			if len(namespaces) > 1 {
+				of = " of " + notedNames(cut)
+			}
+			notes = append(notes, fmt.Sprintf("%s: the list%s was cut at the output limit; the rest was not searched", kind, of))
 		}
 		if len(refused) > 0 {
 			notes = append(notes, fmt.Sprintf("%s: %s: %s", kind, notedNames(refused), refusal))

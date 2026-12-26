@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- For a grant of several namespaces, the AI's name search names the namespaces whose list was cut, in one note for each kind.
 - An AI read that does not find an object, with no namespace named, no longer says only `default` was looked in when every namespace's names were listed and none matched, and says so when the list of similar names could not be read or was cut. It reported no similar names.
 - An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.
 - A failed AI write of a custom object with no namespace named no longer asks for the namespace when kubectl failed for another reason, and a refused manifest says whether the cluster's kinds could not be read, the kind is not listed, or it lives in a namespace.
