@@ -46,6 +46,9 @@ const (
 	arrowMaxColumns = 64
 	arrowMaxRows    = 1_000_000
 
+	// flameChartSlack is how far outside the range asked for a sample's time may be.
+	flameChartSlack = 5 * time.Second
+
 	// flameChartMaxBars is more bars than an answer of flameChartMaxBytes can hold: a bar is at least five digits,
 	// four commas, two brackets and the comma after.
 	flameChartMaxBars = flameChartMaxBytes / 12
@@ -54,7 +57,12 @@ const (
 var (
 	errArrow     = fmt.Errorf("%w: the flame chart record cannot be read", errParcaShape)
 	errFlameWide = tooLarge("the outermost calls of this range do not fit in one flame chart: take a shorter time range")
-	errNeedsLane = fmt.Errorf("%w: a flame chart needs a cpu or thread_id label", ErrInvalidRequest)
+	// The three below name an answer that would otherwise be drawn as no samples, or off the time axis. The screen
+	// tells them apart by their words.
+	errFlameNoRows = fmt.Errorf("%w: the store counted samples but sent no flame chart rows", errParcaShape)
+	errFlameTime   = fmt.Errorf("%w: a flame chart row's time is outside the range asked for, read as nanoseconds since the Unix epoch (the unit pprof writes time in)", errParcaShape)
+	errFlameUnit   = fmt.Errorf("%w: the flame chart's amounts are not in nanoseconds", errParcaShape)
+	errNeedsLane   = fmt.Errorf("%w: a flame chart needs a cpu or thread_id label", ErrInvalidRequest)
 )
 
 // FlameLane is one row of the chart: the labels its samples share.
@@ -75,6 +83,8 @@ type FlameChart struct {
 	Truncated bool        `json:"truncated"`
 	BarsCut   int         `json:"barsCut"`
 	LanesCut  int         `json:"lanesCut"`
+	// Trimmed says the store itself cut samples away before answering.
+	Trimmed bool `json:"trimmed,omitempty"`
 	// NamespaceUnknown says the profiles carry no namespace label, so a lane may hold pods of one name from more than
 	// one namespace.
 	NamespaceUnknown bool   `json:"namespaceUnknown"`
@@ -140,13 +150,20 @@ func (p parca) flameChart(ctx context.Context, matchers []string, namespace, typ
 		return res, err
 	}
 	var in struct {
-		Record []byte `json:"record"`
+		Record  []byte  `json:"record"`
+		Unit    string  `json:"unit"`
+		Trimmed jsonInt `json:"trimmed"`
 	}
 	if err := field(body, "flamegraphArrow", &in); err != nil {
 		return res, err
 	}
+	res.Trimmed = in.Trimmed > 0
+	res.Truncated = res.Trimmed
+	if in.Unit != "" && in.Unit != res.Units {
+		return res, errFlameUnit
+	}
 	if len(in.Record) == 0 {
-		return res, nil
+		return res, noFlameRows(body)
 	}
 	alloc := &cappedAllocator{mem: memory.NewGoAllocator(), limit: arrowMaxAlloc,
 		room: func(n int) error { return readroom.Take(ctx, n) }}
@@ -154,7 +171,30 @@ func (p parca) flameChart(ctx context.Context, matchers []string, namespace, typ
 	if err != nil {
 		return res, err
 	}
+	if len(chart.lanes) == 0 {
+		return res, noFlameRows(body)
+	}
+	span := end.Sub(start)
+	for _, b := range chart.bars {
+		if at := time.Duration(b[2]); at < -flameChartSlack || at > span+flameChartSlack {
+			return res, errFlameTime
+		}
+	}
 	return res, chart.cut(&res)
+}
+
+// noFlameRows is nil where the answer, with no row to draw, counted no samples either.
+func noFlameRows(body []byte) error {
+	var top struct {
+		Total jsonInt `json:"total"`
+	}
+	if err := json.Unmarshal(body, &top); err != nil {
+		return fmt.Errorf("%w: its total cannot be read", errParcaShape)
+	}
+	if top.Total > 0 {
+		return errFlameNoRows
+	}
+	return nil
 }
 
 // cappedAllocator panics, before anything is made, on the allocation that would take the total past limit: running out
@@ -500,7 +540,7 @@ func cutName(v string) string {
 func (c flameBars) cut(res *FlameChart) error {
 	res.Lanes = append(res.Lanes, c.lanes...)
 	res.LanesCut, res.NamespaceUnknown = c.lanesCut, c.namespaceUnknown && len(c.lanes) > 0
-	res.Truncated = c.lanesCut > 0
+	res.Truncated = c.lanesCut > 0 || res.Trimmed
 	bars := c.bars
 	slices.SortFunc(bars, func(a, b [5]int64) int {
 		return cmp.Or(cmp.Compare(a[1], b[1]), cmp.Compare(a[0], b[0]), cmp.Compare(a[2], b[2]))

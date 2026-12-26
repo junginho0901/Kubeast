@@ -6,7 +6,7 @@ import type { FlameChartAnswer } from './flamechart'
 import FlameChartView from './FlameChartView'
 
 vi.mock('react-i18next', () => ({
-  useTranslation: () => ({ t: (key: string, o?: { count?: number }) => (o?.count === undefined ? key : `${key}:${o.count}`) }),
+  useTranslation: () => ({ t: (key: string, o?: Record<string, unknown>) => (o ? `${key}:${o.count ?? Object.values(o).join('|')}` : key) }),
 }))
 vi.mock('../strings', () => ({}))
 
@@ -18,8 +18,8 @@ const answer: FlameChartAnswer = {
   names: ['main', 'work'], bars: [[0, 0, 0, 500_000_000, 0], [0, 1, 0, 250_000_000, 1]], truncated: false, barsCut: 0, lanesCut: 0,
 }
 
-async function draw(a: FlameChartAnswer) {
-  mounted = await mount(createElement(FlameChartView, { answer: a }))
+async function draw(a: FlameChartAnswer, of = { type: 't', pod: 'web-0' }) {
+  mounted = await mount(createElement(FlameChartView, { answer: a, of }))
   await mounted.settle()
   return mounted
 }
@@ -29,8 +29,8 @@ describe('the drawing of a flame chart', () => {
     const m = await draw(answer)
     const lane = m.find('profiles-chart-lane')!
     expect(lane.textContent).toContain('node=n1 · thread_id=7')
-    expect(lane.textContent).toContain('main · ')
-    expect(lane.textContent).toContain('work · ')
+    expect(lane.textContent).toContain('chartBar:main|')
+    expect(lane.textContent).toContain('chartBar:work|')
     const bars: string[] = []
     const walk = (n: { nodeName: string; childNodes: unknown[] }) => {
       if (n.nodeName.toLowerCase() === 'rect') bars.push(n.nodeName)
@@ -46,5 +46,44 @@ describe('the drawing of a flame chart', () => {
     expect(m.find('profiles-chart-namespace-unknown')).not.toBeNull()
     expect(m.find('profiles-chart-lanes-cut')!.textContent).toBe('dashboards.profiles.chartLanesCut:3')
     expect(m.find('profiles-chart-bars-cut')!.textContent).toBe('dashboards.profiles.chartBarsCut:9')
+  })
+})
+
+type Node = { nodeName: string; childNodes: Node[]; getAttribute?: (name: string) => string | null }
+const all = (n: Node, name: string): Node[] => [...(n.nodeName.toLowerCase() === name ? [n] : []), ...Array.from(n.childNodes ?? []).flatMap((c) => all(c, name))]
+
+describe('the names, the times and the widths of a flame chart', () => {
+  it('writes a wide bar its name, names every bar for a screen reader and keeps one Tab stop', async () => {
+    const m = await draw({ ...answer, lanes: [...answer.lanes, { labels: { thread_id: '8' } }], bars: [...answer.bars, [1, 0, 0, 1, 1]] })
+    const chart = m.find('profiles-chart') as unknown as Node
+    expect(all(chart, 'text').map((n) => (n as unknown as { textContent: string }).textContent)).toEqual(['main', 'work'])
+    const bars = all(chart, 'g')
+    expect(bars.map((g) => g.getAttribute!('aria-label'))).toEqual([
+      'dashboards.profiles.chartBar:main|0 ns|500.0 ms', 'dashboards.profiles.chartBar:work|0 ns|250.0 ms', 'dashboards.profiles.chartBar:work|0 ns|1 ns',
+    ])
+    expect(bars.map((g) => g.getAttribute!('tabindex'))).toEqual(['0', '-1', '-1'])
+  })
+
+  it('says which Pod, type and times it is of, with the times under the lanes', async () => {
+    const m = await draw({ ...answer, from: 0, until: 60_000 }, { type: 'parca:cpu', pod: 'web-0' })
+    const of = m.find('profiles-chart-of')!.textContent!
+    expect(of).toContain('web-0')
+    expect(of).toContain('parca:cpu')
+    expect(m.find('profiles-chart-axis')!.childNodes).toHaveLength(3)
+  })
+
+  it('draws a thread busy a tenth of the range as a tenth, however short its samples', async () => {
+    const span = 900e9
+    const bars = Array.from({ length: 1710 }, (_, i): [number, number, number, number, number] => [0, 0, Math.floor((i * span) / 1710), 52_600_000, 0])
+    const m = await draw({ ...answer, from: 0, until: 900_000, bars })
+    const chart = m.find('profiles-chart') as unknown as Node
+    const width = Number(all(chart, 'svg')[0].getAttribute!('viewBox')!.split(' ')[2])
+    const drawn = all(chart, 'rect').reduce((sum, r) => sum + Number(r.getAttribute!('width')), 0)
+    expect(drawn / width).toBeCloseTo((1710 * 52_600_000) / span, 3)
+  })
+
+  it('says the store cut samples away', async () => {
+    const m = await draw({ ...answer, truncated: true, trimmed: true })
+    expect(m.find('profiles-chart-trimmed')).not.toBeNull()
   })
 })

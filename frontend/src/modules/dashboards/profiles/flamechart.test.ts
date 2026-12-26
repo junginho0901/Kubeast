@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { flameChartBlock, flameChartLanes, flameChartTooLarge } from './flamechart'
+import { flameChartBlock, flameChartFault, flameChartLanes, flameChartTooLarge } from './flamechart'
 
 const CPU = 'parca_agent:cpu:nanoseconds:cpu:nanoseconds:delta'
 
@@ -36,5 +36,15 @@ describe('flameChartLanes', () => {
       ['node=n1 · thread_id=12', 2, ['main', 'work']],
       ['cpu=0', 1, ['main']],
     ])
+  })
+})
+
+describe('flameChartFault', () => {
+  it('tells the three ways a store answer cannot be drawn apart', () => {
+    const shape = 'profile store: the answer is not in the expected shape: '
+    expect(flameChartFault(`${shape}the store counted samples but sent no flame chart rows`)).toBe('NoRows')
+    expect(flameChartFault(`${shape}a flame chart row's time is outside the range asked for, read as nanoseconds since the Unix epoch`)).toBe('Time')
+    expect(flameChartFault(`${shape}the flame chart's amounts are not in nanoseconds`)).toBe('Unit')
+    expect(flameChartFault('profile store: server unreachable')).toBeNull()
   })
 })

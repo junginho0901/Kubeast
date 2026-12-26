@@ -415,3 +415,41 @@ func TestFlameChartOfTooManyLanesIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A store that counted samples, or cut some, is never read as a range with no samples, nor drawn off the time axis.
+func TestFlameChartDoesNotReadAsNoSamples(t *testing.T) {
+	answerOf := func(record []byte, total, unit, trimmed string) *parcaFake {
+		body, _ := json.Marshal(map[string]any{"total": total, "flamegraphArrow": map[string]any{"record": record, "unit": unit, "trimmed": trimmed}})
+		return newParca(t, says(string(body)))
+	}
+	stack := func(at int64) []byte {
+		return flameRecord(t, false, flameRow{parent: 0, thread: "1", cumulative: 1}, flameRow{parent: 1, name: "main", at: at, cumulative: 1})
+	}
+	// a timestamp in milliseconds where nanoseconds are read
+	millis := flameStart.UnixMilli() - flameStart.UnixNano()
+	for name, c := range map[string]struct {
+		f    *parcaFake
+		says string
+	}{
+		"samples and no record":      {answerOf(nil, "123456789", "nanoseconds", "0"), "sent no flame chart rows"},
+		"samples and only the root":  {answerOf(flameRecord(t, false), "123456789", "nanoseconds", "0"), "sent no flame chart rows"},
+		"times in milliseconds":      {answerOf(stack(millis), "1", "nanoseconds", "0"), "outside the range"},
+		"a time hours after":         {answerOf(stack((2 * time.Hour).Nanoseconds()), "1", "nanoseconds", "0"), "outside the range"},
+		"amounts that are not nanos": {answerOf(stack(0), "1", "count", "0"), "not in nanoseconds"},
+	} {
+		if _, err := readFlame(c.f); !errors.Is(err, errParcaShape) || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	for name, f := range map[string]*parcaFake{"with rows": answerOf(stack(0), "1", "nanoseconds", "940"), "without": answerOf(nil, "0", "nanoseconds", "940")} {
+		if got, err := readFlame(f); err != nil || !got.Truncated || !got.Trimmed {
+			t.Errorf("trimmed %s: truncated %v, %v", name, got.Truncated, err)
+		}
+	}
+	// a sample at either end of the range, or a moment past it, is of the range
+	for _, at := range []int64{-int64(time.Second), (10*time.Minute + time.Second).Nanoseconds()} {
+		if _, err := readFlame(answerOf(stack(at), "1", "nanoseconds", "0")); err != nil {
+			t.Errorf("at %d: %v", at, err)
+		}
+	}
+}

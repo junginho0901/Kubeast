@@ -154,13 +154,15 @@ export type InstallStore = { state: 'reads'; store: string } | { state: 'none' }
 
 const SWITCH_KEY: Record<string, string> = { logs: 'features.logSearch.enabled', traces: 'features.traceStore.enabled', profiles: 'features.profileStore.enabled' }
 
-export function installStoreOf(signal: string, obs: Pick<ObsSources, 'logs' | 'traces' | 'profiles'>, features?: Pick<ClusterFeatures, 'logSearch' | 'traceStore' | 'profileStore'> | null): InstallStore {
+export function installStoreOf(signal: string, obs: Pick<ObsSources, 'logs' | 'traces' | 'profiles'>, features?: Pick<ClusterFeatures, 'logSearch' | 'traceStore' | 'profileStore' | 'modules'> | null): InstallStore {
   const src: { state: string; stores: string[]; choices: StoreFeature[] } | null = signal === 'logs' ? obs.logs : signal === 'traces' ? obs.traces : signal === 'profiles' ? obs.profiles : null
   if (!src || src.state === 'unknown') return { state: 'unknown' }
   if (src.state === 'off') {
     // the profile store's key is absent altogether while its switch is off
     const off = signal === 'profiles' ? !!features && features.profileStore?.enabled !== true : (signal === 'logs' ? features?.logSearch : features?.traceStore)?.enabled === false
-    return off ? { state: 'installOff', key: SWITCH_KEY[signal] } : { state: 'none' }
+    // the server leaves the key out with the dashboards module off too, whatever the store's switch is set to
+    const moduleOff = signal === 'profiles' && !!features?.modules && !features.modules.enabled?.includes('dashboards')
+    return off ? { state: 'installOff', key: moduleOff ? `modules.dashboards.enabled, ${SWITCH_KEY[signal]}` : SWITCH_KEY[signal] } : { state: 'none' }
   }
   const named = src.choices.find((c) => c.install)
   const store = named ? `${named.kind}/${named.name}` : (src.stores[0] ?? '')

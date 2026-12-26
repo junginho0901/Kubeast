@@ -33,11 +33,13 @@ func parcaFlameAnswer(t *testing.T, n int, lanes bool) string {
 	function := array.NewDictionaryBuilder(mem, words).(*array.BinaryDictionaryBuilder)
 	thread := array.NewDictionaryBuilder(mem, words).(*array.BinaryDictionaryBuilder)
 	cpu := array.NewDictionaryBuilder(mem, words).(*array.BinaryDictionaryBuilder)
+	// inside the range a read since a few minutes asks for
+	now := time.Now().UnixNano()
 	row := func(p int, label bool, name, tid string) {
 		labels.Append(label)
 		parent.Append(int32(p))
 		cumulative.Append(1)
-		stamp.Append(int64(len(name) + p))
+		stamp.Append(now + int64(len(name)+p))
 		addr.Append(255)
 		cpu.AppendNull()
 		for b, v := range map[*array.BinaryDictionaryBuilder]string{function: name, thread: tid} {

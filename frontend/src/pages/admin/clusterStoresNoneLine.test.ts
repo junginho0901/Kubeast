@@ -86,6 +86,9 @@ describe('what the install-wide store is called', () => {
     const off = { state: 'off', stores: [], choices: [] }
     expect(installStoreOf('profiles', obs(off, off, off), {})).toEqual({ state: 'installOff', key: 'features.profileStore.enabled' })
     expect(installStoreOf('profiles', obs(off, off, off), { profileStore: { enabled: true, clusters: ['c2'] } })).toEqual({ state: 'none' })
+    // the dashboards module off hides the key too, whatever the profile switch is set to: both are named
+    expect(installStoreOf('profiles', obs(off, off, off), { modules: { enabled: [] } })).toEqual({ state: 'installOff', key: 'modules.dashboards.enabled, features.profileStore.enabled' })
+    expect(installStoreOf('profiles', obs(off, off, off), { modules: { enabled: ['dashboards'] } })).toEqual({ state: 'installOff', key: 'features.profileStore.enabled' })
     expect(installStoreOf('profiles', obs(off, off, { state: 'on', stores: ['pyroscope'], choices: [] }))).toEqual({ state: 'reads', store: 'pyroscope' })
   })
 

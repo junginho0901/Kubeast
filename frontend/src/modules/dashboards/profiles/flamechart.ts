@@ -12,6 +12,8 @@ export interface FlameChartAnswer {
   barsCut: number
   lanesCut: number
   namespaceUnknown?: boolean
+  /** the store itself cut samples away */
+  trimmed?: boolean
 }
 
 /** The longest range the server reads a flame chart over. */
@@ -30,6 +32,13 @@ export function flameChartBlock(type: string, fromMs: number, toMs: number, pod:
 /** Whether a failed read says the range holds more than a flame chart can draw. */
 export function flameChartTooLarge(reason: string): boolean {
   return reason.includes('answer too large')
+}
+
+/** Which of the server's words for an answer it could not draw a failed read says; null for another failure. */
+export function flameChartFault(reason: string): 'NoRows' | 'Time' | 'Unit' | null {
+  if (reason.includes('sent no flame chart rows')) return 'NoRows'
+  if (reason.includes("row's time is outside the range")) return 'Time'
+  return reason.includes('amounts are not in nanoseconds') ? 'Unit' : null
 }
 
 export interface FlameChartLane {

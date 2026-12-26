@@ -170,6 +170,13 @@ func TestParcaLive(t *testing.T) {
 	case len(chart.Bars) == 0:
 		t.Errorf("flame chart: no bars for pod %q", pod)
 	default:
+		// a bar off the time axis would be a timestamp in another unit, which the read above refuses
+		for _, b := range chart.Bars {
+			if b[2] < -int64(flameChartSlack) || b[3] <= 0 || b[3] > int64(end.Sub(start)) {
+				t.Errorf("flame chart: bar %v does not fit the range", b)
+				break
+			}
+		}
 		lanes, _ := json.Marshal(chart.Lanes)
 		if !bytes.Contains(lanes, []byte(namespace)) {
 			t.Errorf("no lane carries the namespace %q: %s", namespace, lanes)
