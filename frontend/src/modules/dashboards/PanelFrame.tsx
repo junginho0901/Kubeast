@@ -313,7 +313,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // a panel with no title and no description draws no header line: its menu and marks show over its corner while the pointer or focus is on the panel (the editor's preview and a panel that failed keep the header)
   const headless = !title.trim() && !description && !statusIcon && !onRead
   // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
-  const marked = !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0
+  const marked = !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover

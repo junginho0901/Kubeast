@@ -125,6 +125,14 @@ describe('the panel frame', () => {
     expect((await frame({ marksInfos: true })).find('panel-infos-icon')).toBeNull()
   })
 
+  it('keeps the corner of a panel with no title showing while it has the infos mark', async () => {
+    state.read = read({ result: { ...result, infos: ['one'] } })
+    const m = await frame({ marksInfos: true, title: '', panel: { ...panel, title: '' } })
+    const header = m.find('panel-infos-icon')?.parentNode as unknown as { attributes: Record<string, string> }
+    expect(header.attributes['data-headless']).toBe('true')
+    expect(header.attributes.class).not.toContain('opacity-0')
+  })
+
   it("a dashboard's panel has no mark of the store's infos: they are read under Show the queries", async () => {
     state.read = read({ result: { ...result, infos: ['one'] } })
     const m = await frame()
