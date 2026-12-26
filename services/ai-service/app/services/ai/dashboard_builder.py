@@ -258,8 +258,9 @@ async def note_of(service, tools: Optional[Sequence[Dict[str, Any]]], *, detail:
 
 
 # Read over the message's words joined by one space, so a long message takes time linear in its length.
-_EN_BUILD = re.compile(r"\b(?:create|make|build|add|import)\b (?:me )?(?:a|an|the|new|one)? ?(?:\w+ ){0,3}?(?:dashboards?|panels?)\b")
-_KO_NOUN = re.compile(r"대시보드|패널")
+_EN_BUILD = re.compile(r"\b(?:create|make|build|add|import)\b (?:me )?(?:a|an|the|new|one)? ?(?:\w+ ){0,3}?(?:(?:dashboards?|panels?)\b|대시보드|패널)")
+# either language's noun: a request often mixes them ("dashboard 만들어줘"). A name that holds the word is no noun.
+_KO_NOUN = re.compile(r"대시보드|패널|(?<![a-z0-9_-])(?:dashboards?|panels?)(?![a-z0-9_-])")
 _KO_DO = re.compile(r"(?:만들어|추가해|생성해|그려|가져와) ?(?:줘|주세요|줄래|봐)")
 
 
