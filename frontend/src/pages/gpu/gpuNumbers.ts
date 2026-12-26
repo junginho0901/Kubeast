@@ -229,10 +229,11 @@ export function gpuSeriesPod(gpu: GPUDeviceMetric, holders: Set<string>): string
   return gpu.exported_pod && holders.has(key) ? key : ''
 }
 
-export type DevicePluginState = 'healthy' | 'unhealthy' | 'missing'
+export type DevicePluginState = 'healthy' | 'unhealthy' | 'missing' | 'unread'
 
 // Not found under any name Kubeast looks for is not the same as found and not ready.
 export function devicePluginState(plugin: GPUDevicePlugin | null | undefined): DevicePluginState {
+  if (plugin?.unread) return 'unread'
   if (!plugin?.found) return 'missing'
   return (plugin.ready ?? 0) >= (plugin.desired ?? 0) ? 'healthy' : 'unhealthy'
 }

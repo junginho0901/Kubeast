@@ -152,6 +152,8 @@ func gpuDashboardNumbers(result, d map[string]interface{}) {
 	plugins := gpuRows(d["device_plugins"])
 	for _, p := range plugins {
 		switch found, _ := p["found"].(bool); {
+		case p["unread"] == true:
+			p["state"] = "not_read"
 		case !found:
 			p["state"] = "missing"
 		case gpuInt(p, "ready") >= gpuInt(p, "desired"):
@@ -296,6 +298,11 @@ func gpuSeriesRows(metrics, dashboard map[string]interface{}) []map[string]inter
 		row := map[string]interface{}{}
 		for _, key := range []string{"uuid", "gpu", "hostname", "model_name", "gpu_util", "memory_used_mb", "memory_free_mb", "memory_total_mb", "memory_util_percent", "memory_temp"} {
 			row[key] = g[key]
+		}
+		for _, key := range []string{"mig_instance_id", "mig_profile"} {
+			if g[key] != nil {
+				row[key] = g[key]
+			}
 		}
 		total, _ := g["memory_total_mb"].(float64)
 		if total == 0 {

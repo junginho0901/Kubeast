@@ -642,6 +642,8 @@ export interface GPUPodInfo {
 export interface GPUDevicePlugin {
   vendor: GPUVendor
   found: boolean
+  // a DaemonSet the server looks for could not be read, and none was found: not the same as not there
+  unread?: boolean
   name?: string | null
   namespace?: string | null
   desired?: number
@@ -664,12 +666,16 @@ export interface GPUDashboardData {
   // the pods an allocated DRA ResourceClaim is reserved for (they hold its devices)
   dra_pods?: { namespace: string; name: string }[]
   mig_enabled: boolean
-  time_slicing_enabled: boolean
+  // null: a ConfigMap that could turn it on could not be read, and no node label says
+  time_slicing_enabled: boolean | null
   time_slicing_config: Record<string, any> | null
 }
 
 export interface GPUDeviceMetric {
   uuid: string
+  // set for a MIG instance: its series carry the whole GPU's uuid
+  mig_instance_id?: string
+  mig_profile?: string
   gpu: string
   hostname: string
   model_name: string

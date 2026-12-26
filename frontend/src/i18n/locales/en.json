@@ -5408,6 +5408,7 @@
       "empty": "No GPU models detected.",
       "title": "GPU models"
     },
+    "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "nodeAllocation": {
       "empty": "No GPU nodes available.",
       "notReady": "Not ready",
@@ -5425,6 +5426,7 @@
       "gpuCount": "Physical GPUs",
       "memUsed": "Memory used",
       "notAnswering": "Prometheus did not answer: {{reason}}",
+      "noSeries": "Prometheus has no DCGM series (no dcgm-exporter is scraped), so GPU use is not read.",
       "title": "Real-time GPU metrics"
     },
     "recentPods": {
@@ -5444,6 +5446,8 @@
       "pluginHealthy": "Device plugin healthy",
       "pluginNotFound": "Device plugin not found",
       "pluginNotFoundNote": "{{vendors}} device plugin: not under the names Kubeast looks for. It may run under another name; the GPU counts come from the nodes.",
+      "timeSlicingUnread": "Time-slicing not read",
+      "pluginNotRead": "Device plugin not read",
       "pluginNotFoundNoteAny": "Device plugin: not under the names Kubeast looks for. It may run under another name; the GPU counts come from the nodes.",
       "pluginUnhealthy": "Device plugin unhealthy",
       "ready": "Ready",
