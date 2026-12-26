@@ -46,10 +46,10 @@ describe('a refused read is kept as an answer is', () => {
 
   it('asks the trace store for a day at most, whatever range the screen shows', async () => {
     api.t.tags.mockResolvedValue({ scopes: { span: ['a'] } })
-    await completionSource({ store: 'tempo', cluster: 'kind-a', fromMs: FROM, toMs: FROM + week, read: cache() }).traceNames!.tagNames('span')
+    await completionSource({ store: 'tempo', cluster: 'kind-a', fromMs: Date.now() - week, toMs: Date.now(), read: cache() }).traceNames!.tagNames('span')
     expect(api.t.tags.mock.calls[0][1]).toMatchObject({ scope: 'span', since: '86400s' })
     api.t.tags.mockClear()
-    await completionSource({ store: 'tempo', cluster: 'kind-b', fromMs: FROM, toMs: FROM + 3_600_000, read: cache() }).traceNames!.tagNames('span')
+    await completionSource({ store: 'tempo', cluster: 'kind-b', fromMs: Date.now() - 3_600_000, toMs: Date.now(), read: cache() }).traceNames!.tagNames('span')
     expect(api.t.tags.mock.calls[0][1]).toMatchObject({ since: '3600s' })
   })
 

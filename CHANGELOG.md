@@ -112,6 +112,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
 - Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
 - Dashboards: a metric whose type the store gives as `unknown` or `untyped` is no longer treated as a gauge in the query builder, which warned about a correct `rate`.
+- Explore's AI help and the trace builder read the attribute names of a trace store registered by name.
+- An AI query for a VictoriaLogs store is refused only for marks LogsQL does not use; what cannot be told goes into the box with a notice.
+- Explore's query box and the Drilldown line read Prometheus label names and values over the range on screen when it ended before now.
 
 ### Security
 
