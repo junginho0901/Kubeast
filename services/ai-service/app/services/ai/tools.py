@@ -741,11 +741,11 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "name": "loki_query",
             "description": (
                 "LogQL on the cluster's log store. A log query ({…} with line filters |= \"x\", |~ \"re\", parsers | json, | logfmt and label "
-                "filters | level=\"error\") returns the newest lines (limit, default 100, max 200); a metric query returns one series per label "
+                "filters | <label>=\"<value>\") returns the newest lines (limit, default 100, max 200); a metric query returns one series per label "
                 "set, e.g. sum by (<label>) (count_over_time({<label>=\"<value>\"} <level filter> [5m])) for errors per label value over time, "
                 "rate(...) for lines per second, topk(5, ...) to keep the largest. Kubeast adds the cluster and namespace matchers to every selector "
                 "(effective_query shows what ran). Find label names and values with loki_labels first instead of guessing; for errors or warnings "
-                "append the level filter loki_labels gives, not a search for the word in the line. A pod name you do not have "
+                "append the level filter loki_labels gives, not a search for the word in the line (when that finds 0 and not every level form of the store is known, search the words too). A pod name you do not have "
                 "in full is a regex (<pod label>=~\"<start>.*\"), and a full name works for pods that no longer exist. Start with a short window. "
                 "To show the user a metric query's trend, set chart=true with a short title and unit (same rules as prometheus_query's graph). "
                 "For simple text search in known pods, logsearch is enough. {\"status\":\"unavailable\"} = no log store for this cluster; "

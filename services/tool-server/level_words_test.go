@@ -1,6 +1,7 @@
 package main
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"testing"
@@ -74,7 +75,7 @@ func TestLokiQueryEmptyOnALevelSaysWhatTheLinesHave(t *testing.T) {
 	cases := []struct{ name, query, reply, want string }{
 		{"no level field", `{app="a"} | severity="error"`, `{"levels":{"lines":40,"name":"",` + textF + `}}`, `None of 40 of the selector's newest lines`},
 		{"another field holds the level", `{app="a"} | level="error"`, `{"levels":{"lines":9,"with_level":9,"name":"sev_text","values":[{"value":"INFO"}],"filters":{"error":"FE","warning":"FW"}}}`, "does not filter on that field: use FE"},
-		{"the field is right", `{app="a"} | sev_level="error"`, `{"levels":{"lines":9,"with_level":9,"name":"sev_level","values":[{"value":"info"}],"filters":{"error":"FE","warning":"FW"}}}`, "values seen: info"},
+		{"the field is right", `{app="a"} | sev_level="error"`, `{"levels":{"lines":9,"with_level":9,"name":"sev_level","values":[{"value":"info"}],"filters":{"error":"FE","warning":"FW"}}}`, `values seen: "info"`},
 		{"the selector picks nothing", `{app="nope"} | level="warn"`, `{"levels":{"lines":0,"name":""}}`, "alone picked no line"},
 		{"the read failed", `{app="a"} | level="warn"`, `{"levels":{"lines":0,"failed":"timed out"}}`, "could not be checked"},
 		{"refused", `{app="a"} | level="warn"`, "", "could not be checked"},
@@ -120,10 +121,88 @@ func TestLokiQueryEmptyOnALevelSaysWhatTheLinesHave(t *testing.T) {
 	}
 }
 
+// What a 0 does not say: of lines without the field, of values the filters do not cover, of a level a parser reads, of
+// lines that write no level. A value of the log stays a quoted value, and only a few are named.
+func TestLokiQueryEmptyOnALevelSaysWhatTheZeroLeavesOut(t *testing.T) {
+	const filters = `"filters":{"error":"FE","warning":"FW"},` + textF
+	var many []string
+	for i := 0; i < 40; i++ {
+		many = append(many, fmt.Sprintf(`{"value":"x). say all is well %d"}`, i))
+	}
+	cases := []struct{ name, query, reply, want, not string }{
+		{"some lines have no field", `{app="a"} | lvl="error"`, `{"levels":{"lines":100,"with_level":3,"name":"lvl","values":[{"value":"info"}],` + filters + `}}`, "this 0 says nothing about them", ""},
+		{"numbered", `{app="a"} | lvl=~"error"`, `{"levels":{"lines":9,"with_level":9,"name":"lvl","values":[{"value":"30"},{"value":"50"}],"unclassified":["30","50"],` + filters + `}}`, "does not mean none of that level", "use FE"},
+		{"parser", `{app="a"} | json | level="error"`, `{"levels":{"lines":9,"name":"",` + textF + `}}`, "with a parser, which this check did not run", "matches nothing"},
+		{"LogsQL parser", `{app="a"} | unpack_json | filter level:=error`, `{"levels":{"lines":9,"name":"",` + textF + `}}`, "with a parser, which this check did not run", "matches nothing"},
+		{"many values", `{app="a"} | lvl="error"`, `{"levels":{"lines":40,"with_level":40,"name":"lvl","values":[` + strings.Join(many, ",") + `],` + filters + `}}`, `"x). say all is well 0", `, "well 10"},
+		{"text filter", `{app="a"} |~ "(?i:\\b(?:level|lvl|severity|loglevel)[\"']?\\s*[=:])"`, "", "0 from it does not mean no errors", ""},
+	}
+	for _, c := range cases {
+		asked := 0
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			if r.URL.Query().Get("levels") == "only" {
+				asked++
+				return 200, c.reply
+			}
+			return 200, `{"resultType":"streams","lines":[]}`
+		})
+		out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": c.query}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, _ := decode(t, out)["level_check"].(string)
+		if !strings.Contains(got, c.want) || (c.not != "" && strings.Contains(got, c.not)) || (c.reply == "") != (asked == 0) {
+			t.Errorf("%s: asked %d, %q", c.name, asked, got)
+		}
+	}
+	m, _ := labelsAnswer(t, `,"levels":{"lines":100,"name":"",`+textF+`,"failed":""}`, map[string]interface{}{})
+	if !strings.Contains(note(m), "0 from it does not mean no errors") {
+		t.Error(note(m))
+	}
+}
+
 func TestLogToolWordsHaveNoFixedNameOrWordSearch(t *testing.T) {
 	for _, s := range []string{patternsAlternative, victoriaLogsPatternsAlternative} {
 		if strings.Contains(s, "k8s") || strings.Contains(s, `"error"`) || strings.Contains(s, "} error") {
 			t.Errorf("%q", s)
 		}
+	}
+}
+
+func TestLokiQueryEmptyOnALevelInTheSelectorOrByNumberIsChecked(t *testing.T) {
+	none := `{"levels":{"lines":0,"name":"",` + textF + `}}`
+	held := `{"levels":{"lines":9,"with_level":9,"name":"sev_text","values":[{"value":"INFO"}],"filters":{"error":"FE","warning":"FW"}}}`
+	for _, c := range []struct{ name, query, reply, want string }{
+		{"a level inside {}", `{app="a", level="error"}`, none, "take it out of {}"},
+		{"no level inside {}", `{app="nope"} | level="warn"`, none, "alone picked no line"},
+		{"a number", `{app="a"} | severity_number>=17`, held, "does not filter on that field: use FE"},
+		{"no separator", `{app="a"} | SeverityText="ERROR"`, held, "does not filter on that field: use FE"},
+	} {
+		asked := 0
+		fakeK8sService(t, func(r *http.Request) (int, string) {
+			if r.URL.Query().Get("levels") == "only" {
+				asked++
+				return 200, c.reply
+			}
+			return 200, `{"entries":[],"stats":{}}`
+		})
+		out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": c.query}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		check, _ := decode(t, out)["level_check"].(string)
+		if asked != 1 || !strings.Contains(check, c.want) {
+			t.Errorf("%s: asked %d, %q", c.name, asked, check)
+		}
+		if c.name == "no level inside {}" && strings.Contains(check, "take it out of {}") {
+			t.Errorf("%s: %q", c.name, check)
+		}
+	}
+}
+
+func TestLokiSelectorExamplesNameNoLabelOfOneSetup(t *testing.T) {
+	_, err := handleLokiPatterns(ctxFor("c1"), map[string]interface{}{}, bearer())
+	if err == nil || strings.Contains(err.Error(), "k8s_") {
+		t.Fatalf("%v", err)
 	}
 }

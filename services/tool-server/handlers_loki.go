@@ -301,7 +301,7 @@ func addStreamCandidates(ctx context.Context, headers http.Header, window url.Va
 func handleLokiPatterns(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	selector := strings.TrimSpace(argString(args, "selector", ""))
 	if selector == "" {
-		return "", wrapBadRequest("selector parameter is required (a stream selector such as {k8s_container_name=\"web\"})")
+		return "", wrapBadRequest("selector parameter is required (a stream selector such as {<label>=\"<value>\"})")
 	}
 	namespace := argString(args, "namespace", "")
 	q := url.Values{"q": {selector}}

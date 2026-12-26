@@ -20,7 +20,7 @@ VL_LOKI_QUERY = (
     "Filters: a bare word matches a whole word (timeout), \"two words\" a phrase, ~\"re\" a regex anywhere in the line (~\"time ?out\"), i(word) any case, "
     "-word or NOT word leaves lines out, field:=value an exact value, field:~\"re\" a regex on a field, and a stream filter {<field>=~\"<start>.*\"} "
     "(=~ there matches the whole value). Parse with | unpack_json or | unpack_logfmt, then | filter <field>:=<value>. "
-    "For errors or warnings add the level filter loki_labels gives, not a bare word. "
+    "For errors or warnings add the level filter loki_labels gives, not a bare word (when that finds 0 and not every level form of the store is known, search the words too). "
     "A stats pipe returns one series per group at step, e.g. {<namespace field>=\"<ns>\"} <level filter> | stats by (<field>) count() errors for errors per group over time; "
     "add | first 5 by (errors desc) to keep the largest. "
     "Field names keep their dots: find names and values with loki_labels first instead of guessing, "

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -143,5 +144,18 @@ func TestLogLabelsLevelsOnlySendsNoFilter(t *testing.T) {
 	w := f.serve(f.h.LogLabelsNamespace, logSearchRequestAs(levelsPath+"only", "self", "apps", podReader))
 	if w.Code != http.StatusBadRequest || len(sent) != 1 {
 		t.Fatalf("no q: %d %s", w.Code, w.Body)
+	}
+}
+
+func TestLogLabelsLevelsKeepTheNamesWhenTheStoreIsNotReadAgain(t *testing.T) {
+	read := false
+	f := newLogSearchFixture(t, func(w http.ResponseWriter, _ *http.Request) {
+		read = true
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"status": "success", "data": []string{"app"}})
+	})
+	f.h.logSearch.NamesUnreadable = func(context.Context, string) bool { return read }
+	out, lv, _ := labelsWithLevels(t, f, levelsPath+"true")
+	if fmt.Sprint(out["values"]) != "[app]" || lv["failed"] == "" || lv["lines"] != float64(0) {
+		t.Fatalf("%v %v", out, lv)
 	}
 }

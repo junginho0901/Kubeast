@@ -67,7 +67,7 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
         "and logsearch for the logs of pods that are gone — when those tools are offered; when they are not, the cluster has no such feature.\n"
         "- When loki_query is offered, count errors over time with a metric query (sum by (<label>) (count_over_time({…} <level filter> [5m]))) "
         "instead of reading many lines, check label names with loki_labels first and take the level filter from its `level` (filters, "
-        "or text_filters where lines have no level field), not a search for the word; group error kinds with loki_patterns; read the logs "
+        "or text_filters where lines have no level field), not a search for the word (when that finds 0 and you cannot say you know every way this store writes levels, search the failure's words too); group error kinds with loki_patterns; read the logs "
         "around the time a metric jumped.\n"
         "- When traces_search is offered, find slow or failing requests of the affected service with traces_compare or traces_search "
         "(attribute names from traces_tags), open one with traces_get to see which span took the time or failed, and use a trace ID "

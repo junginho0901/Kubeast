@@ -33,3 +33,18 @@ def test_the_prompts_take_the_level_filter_the_store_gives():
         assert not FIXED.search(text), text
         assert '|= "error"' not in text.replace('\\"', '"'), text
         assert "filters" in text and "text_filters" in text, text
+
+
+def test_the_log_tools_show_no_fixed_level_filter():
+    for text in _log_tools():
+        assert 'level="error"' not in text.replace('\\"', '"'), text
+
+
+def test_a_level_filter_that_finds_nothing_leaves_room_for_a_word_search():
+    line = SYSTEM_MESSAGE.split("**로그는 세고 묶어서 보세요**")[1].split("\n")[0]
+    source = open(investigation.__file__, encoding="utf-8").read()
+    rule = source.split("When loki_query is offered")[1].split("When traces_search is offered")[0]
+    assert "낱말로도" in line
+    assert "words too" in rule
+    query = [t for t in _log_tools() if '"name": "loki_query"' in t]
+    assert len(query) == 2 and all("words too" in t or "낱말로도" in t for t in query)
