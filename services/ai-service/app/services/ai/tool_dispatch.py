@@ -75,12 +75,13 @@ FEATURE_TOOL_ARGS = {
     "loki_query": ({"logql", "namespace", "since", "since_time", "until_time"}, set(), {"step", "limit"}),
     "loki_labels": ({"label", "namespace", "since"}, set(), set()),
     "loki_patterns": ({"selector", "namespace", "since", "since_time", "until_time"}, set(), set()),
+    # source is offered to a cluster with two or more trace stores only (features.offer_trace_sources)
     # group, slow_trace_id and base_trace_id are offered with AI_TRACE_INSIGHTS only (trace_insights.offer_insights) and dropped without it
-    "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time", "group"}, set(), {"limit"}),
-    "traces_get": ({"trace_id", "namespace"}, set(), set()),
-    "traces_tags": ({"scope", "tag", "namespace", "since"}, set(), set()),
-    "traces_metrics": ({"traceql", "namespace", "since", "since_time", "until_time"}, set(), {"step"}),
-    "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time", "slow_trace_id", "base_trace_id"}, set(), {"limit"}),
+    "traces_search": ({"traceql", "namespace", "since", "since_time", "until_time", "group", "source"}, set(), {"limit"}),
+    "traces_get": ({"trace_id", "namespace", "source"}, set(), set()),
+    "traces_tags": ({"scope", "tag", "namespace", "since", "source"}, set(), set()),
+    "traces_metrics": ({"traceql", "namespace", "since", "since_time", "until_time", "source"}, set(), {"step"}),
+    "traces_compare": ({"traceql", "namespace", "since", "since_time", "until_time", "slow_trace_id", "base_trace_id", "source"}, set(), {"limit"}),
     "alerts_list": ({"state", "alertname"}, {"silences", "routing"}, set()),
     "clusters_list": (set(), set(), set()),
     "alert_investigate": ({"alert_id", "alertname", "namespace"}, {"status_only"}, set()),

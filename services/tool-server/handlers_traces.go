@@ -26,12 +26,25 @@ const (
 	traceQLRefusedHint           = "TraceQL may not read the parent span (parent.), the root span (rootName, rootServiceName, trace:rootService) or the whole trace's duration (traceDuration, trace:duration): they can sit outside your scope. Filter on the spans themselves."
 )
 
+// traceSourceKey holds which of the cluster's trace stores a call reads (its `source` argument), for every read of it.
+type traceSourceKey struct{}
+
+func withTraceSource(ctx context.Context, args map[string]interface{}) context.Context {
+	return context.WithValue(ctx, traceSourceKey{}, argString(args, "source", ""))
+}
+
 // tracesGet calls a k8s-service trace path (namespaced when namespace is set)
 // and decodes the reply, or returns the result the model gets when the trace
 // store is missing or refuses.
 func tracesGet(ctx context.Context, headers http.Header, namespace, path string, q url.Values, into interface{}) (string, bool, error) {
 	if namespace != "" {
 		path = "/namespaces/" + url.PathEscape(namespace) + path
+	}
+	if source, _ := ctx.Value(traceSourceKey{}).(string); source != "" {
+		if q == nil {
+			q = url.Values{}
+		}
+		q.Set("source", source)
 	}
 	status, body, err := k8sServiceGet(ctx, headers, path, q)
 	if err != nil {
@@ -75,6 +88,7 @@ func trimMatched(traces []map[string]interface{}) {
 // handleTracesSearch runs a TraceQL search: matching traces, up to the limit and not
 // always the newest (the stores promise no order), with the spans that matched.
 func handleTracesSearch(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	ctx = withTraceSource(ctx, args)
 	if traceInsights() && argString(args, "group", "") == "exceptions" {
 		return handleTraceExceptions(ctx, args, headers)
 	}
@@ -129,6 +143,7 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 // namespace, errors first, or with AI_TRACE_SPAN_TABLE their table
 // (trace_table.go).
 func handleTracesGet(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	ctx = withTraceSource(ctx, args)
 	traceID := strings.TrimSpace(argString(args, "trace_id", ""))
 	if traceID == "" {
 		return "", wrapBadRequest("trace_id parameter is required (up to 32 hex digits)")
@@ -198,6 +213,7 @@ func handleTracesGet(ctx context.Context, args map[string]interface{}, headers h
 
 // handleTracesTags lists attribute names by scope, or one attribute's values.
 func handleTracesTags(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	ctx = withTraceSource(ctx, args)
 	namespace := argString(args, "namespace", "")
 	q := url.Values{}
 	scope := strings.TrimSpace(argString(args, "scope", ""))
@@ -230,6 +246,7 @@ func handleTracesTags(ctx context.Context, args map[string]interface{}, headers 
 // quantile_over_time(duration, .95) … by (…)) as series, in prometheus_query's
 // range shape.
 func handleTracesMetrics(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	ctx = withTraceSource(ctx, args)
 	traceql := strings.TrimSpace(argString(args, "traceql", ""))
 	if traceql == "" {
 		return "", wrapBadRequest("traceql parameter is required, e.g. { status = error } | rate() by (resource.service.name)")
@@ -342,6 +359,7 @@ func lastPointTime(series []map[string]interface{}) float64 {
 // handleTracesCompare sums up how long matching spans took over a sample of the
 // matching traces, with the fastest, typical and slowest samples.
 func handleTracesCompare(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	ctx = withTraceSource(ctx, args)
 	if traceInsights() && (argString(args, "slow_trace_id", "") != "" || argString(args, "base_trace_id", "") != "") {
 		return handleTracesDiff(ctx, args, headers)
 	}
