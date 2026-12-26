@@ -143,7 +143,11 @@ func TestPostgresRepeatedAlertsAreNotRefused(t *testing.T) {
 	for i := range 40 {
 		w.set(func() { w.series = 1000 * ((i + 1) % 2) })
 		w.round(s)
-		if got := load(t, pool, rule.ID); got.Health.Health != HealthOK {
+		health := HealthOK
+		if i%2 == 1 {
+			health = HealthNoData // the turns that read nothing
+		}
+		if got := load(t, pool, rule.ID); got.Health.Health != health {
 			t.Fatalf("turn %d: %+v", i, got.Health)
 		}
 	}
@@ -332,7 +336,7 @@ func TestPostgresShrinkingBytesAreLetBe(t *testing.T) {
 			left++
 		}
 	}
-	if got.Health.Health != HealthOK || left != 90 {
+	if got.Health.Health != HealthNoData || left != 90 {
 		t.Fatalf("%+v, %d firing", got.Health, left)
 	}
 }

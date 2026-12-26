@@ -257,10 +257,10 @@ func TestStep_3_2_Health(t *testing.T) {
 		return prev, ch
 	}
 
-	t.Run("3-2.01 no results, ok -> as absent, health ok", func(t *testing.T) {
+	t.Run("3-2.01 no results, ok -> as absent, health nodata", func(t *testing.T) {
 		r := rule()
 		s, c := Step(r, state(inst(r, "a", PhaseFiring)), ok(), at(min))
-		if s.Health.Health != HealthOK {
+		if s.Health.Health != HealthNoData {
 			t.Fatal(s.Health)
 		}
 		wantNotes(t, c, "HighCPU:firing>normal:resolved")
