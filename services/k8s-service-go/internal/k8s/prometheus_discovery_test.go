@@ -253,8 +253,8 @@ func TestPrometheusDiscovery_ForbiddenHealthyStillFound(t *testing.T) {
 	if st["available"] != true || st["source"] != "proxy" {
 		t.Fatalf("status with a refused /-/healthy = %v", st)
 	}
-	if lists, _ := srv.counts(); lists != oneRound {
-		t.Fatalf("service lists = %d, want %d (bundle clientset stands in for the cache identity)", lists, oneRound)
+	if lists, _ := srv.counts(); lists != missRound {
+		t.Fatalf("service lists = %d, want %d (bundle clientset stands in for the cache identity)", lists, missRound)
 	}
 }
 

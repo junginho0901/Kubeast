@@ -1457,6 +1457,8 @@ export interface CostStatus {
   check_failed?: boolean
   refused?: boolean
   reason?: string
+  // cost is turned off on this install: nothing was looked for
+  disabled?: boolean
 }
 
 export type CostWindow = '1h' | '6h' | '12h' | '24h' | '48h' | '7d' | '14d' | '30d'

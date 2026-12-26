@@ -2220,6 +2220,7 @@
     "noController": "No controller",
     "checking": "Looking for OpenCost in this cluster…",
     "notInstalled": "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.",
+    "disabled": "Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.",
     "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
     "statusConsoleRefused": "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}",
     "statusFailed": "Could not check for OpenCost in this cluster: {{reason}}",

@@ -571,7 +571,7 @@ func (s *Service) getPromService(ctx context.Context) *promServiceInfo {
 		// a Service found before that no longer answers is down, not gone: the queries go on saying it did not answer.
 		// Another one the API server only refused to reach is no reason to leave one that did answer.
 		if prev != nil && (found == nil || found.refused && !prev.refused && !found.same(prev)) && !s.serviceGone(ctx, prev) {
-			// the search stops at the first it counts found, so one before prev says nothing about prev
+			// a refused one is found only when the search met none that answers, and it may not have met prev
 			if found != nil {
 				if ok, refused := s.askPrometheus(ctx, prev); ok && !refused {
 					c.keep(prev, time.Now())
@@ -629,34 +629,52 @@ func (s *Service) discoverPrometheus(ctx context.Context) *promServiceInfo {
 		return nil
 	}
 
+	// A Service that answers is taken over one the API server only refused to reach: the first of those is kept for when
+	// none answers. The one marked for Kubeast was chosen by the operator, so it is taken either way.
+	var refused *promServiceInfo
+	answered := func(info *promServiceInfo, how string) bool {
+		if info == nil {
+			return false
+		}
+		if info.refused {
+			if refused == nil {
+				refused = info
+			}
+			return false
+		}
+		slog.Info(how, "namespace", info.Namespace, "service", info.Name, "port", info.Port)
+		return true
+	}
 	// Labels first, in every namespace (Headlamp's order): a Service marked for
 	// Kubeast, the prometheus chart's server, the Operator's prometheus-operated.
-	if info := probeServiceLabels(ctx, cs, PrometheusServiceLabels); info != nil {
+	if info := probeServiceLabels(ctx, cs, PrometheusServiceLabels[:1]); info != nil {
 		slog.Info("Prometheus discovered by label via K8s API proxy",
 			"namespace", info.Namespace, "service", info.Name, "port", info.Port)
 		return info
 	}
+	if info := probeServiceLabels(ctx, cs, PrometheusServiceLabels[1:]); answered(info, "Prometheus discovered by label via K8s API proxy") {
+		return info
+	}
 	// One listing of the common namespaces gives the candidates by name for both.
 	byName := namespaceCandidates(ctx, cs, isPrometheusPort, isVictoriaMetricsPort)
-	if info := firstVerified(ctx, cs, byName[0]); info != nil {
-		slog.Info("Prometheus discovered via K8s API proxy",
-			"namespace", info.Namespace, "service", info.Name, "port", info.Port)
+	if info := firstVerified(ctx, cs, byName[0]); answered(info, "Prometheus discovered via K8s API proxy") {
 		return info
 	}
-	// No Prometheus: a single-node VictoriaMetrics (the operator's vmsingle, the
+	// No Prometheus that answers: a single-node VictoriaMetrics (the operator's vmsingle, the
 	// victoria-metrics-single chart). A VictoriaMetrics cluster's vmselect needs
 	// its tenant path, so it is named in the settings instead.
-	if info := probeServiceLabels(ctx, cs, VictoriaMetricsServiceLabels); info != nil {
-		slog.Info("VictoriaMetrics discovered by label via K8s API proxy",
-			"namespace", info.Namespace, "service", info.Name, "port", info.Port)
+	if info := probeServiceLabels(ctx, cs, VictoriaMetricsServiceLabels); answered(info, "VictoriaMetrics discovered by label via K8s API proxy") {
 		return info
 	}
-	if info := firstVerified(ctx, cs, byName[1]); info != nil {
-		slog.Info("VictoriaMetrics discovered via K8s API proxy",
-			"namespace", info.Namespace, "service", info.Name, "port", info.Port)
+	if info := firstVerified(ctx, cs, byName[1]); answered(info, "VictoriaMetrics discovered via K8s API proxy") {
 		return info
 	}
 
+	if refused != nil {
+		slog.Info("Prometheus discovered via K8s API proxy, which refuses the health read",
+			"namespace", refused.Namespace, "service", refused.Name, "port", refused.Port)
+		return refused
+	}
 	slog.Warn("Prometheus not found in target cluster")
 	return nil
 }
@@ -696,15 +714,22 @@ func namespaceCandidates(ctx context.Context, cs kubernetes.Interface, matchers 
 	return out
 }
 
-// firstVerified returns the first candidate that answers through the API server proxy.
+// firstVerified returns the first candidate that answers through the API server proxy, or else the first the API
+// server refused to reach (its refused is set).
 func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*promServiceInfo) *promServiceInfo {
+	var held *promServiceInfo
 	for _, info := range candidates {
 		if ok, refused := probePrometheus(ctx, cs, info); ok {
 			info.refused = refused
-			return info
+			if !refused {
+				return info
+			}
+			if held == nil {
+				held = info
+			}
 		}
 	}
-	return nil
+	return held
 }
 
 func isPrometheusPort(name string, port int32) bool {
@@ -731,26 +756,32 @@ var VictoriaMetricsServiceLabels = []string{
 }
 
 // probeServiceLabels returns the first Service matching one of selectors (in
-// order) that answers on one of its ports, or nil (listing every namespace
-// refused counts as nothing found: the namespace probe follows).
+// order) that answers on one of its ports, else the first the API server refused
+// to reach, or nil (listing every namespace refused counts as nothing found: the
+// namespace probe follows).
 func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors []string) *promServiceInfo {
+	var held *promServiceInfo
 	for _, selector := range selectors {
 		list, err := cs.CoreV1().Services("").List(ctx, metav1.ListOptions{LabelSelector: selector})
 		if err != nil {
 			slog.Debug("Prometheus label discovery: list failed", "selector", selector, "err", err)
 			continue
 		}
+		var candidates []*promServiceInfo
 		for _, svc := range list.Items {
 			for _, port := range svc.Spec.Ports {
-				info := &promServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port}
-				if ok, refused := probePrometheus(ctx, cs, info); ok {
-					info.refused = refused
-					return info
-				}
+				candidates = append(candidates, &promServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port})
 			}
 		}
+		info := firstVerified(ctx, cs, candidates)
+		if info != nil && !info.refused {
+			return info
+		}
+		if held == nil {
+			held = info
+		}
 	}
-	return nil
+	return held
 }
 
 // verifyPrometheusProxy checks if a service is Prometheus by hitting /-/healthy

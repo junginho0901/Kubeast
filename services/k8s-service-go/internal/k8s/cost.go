@@ -132,6 +132,8 @@ type costServiceInfo struct {
 	Namespace string
 	Name      string
 	Port      int32
+	// refused: found on the API server\'s 403 alone, with no /healthz answer of its own
+	refused bool
 }
 
 func (i costServiceInfo) proxyBase() string {
@@ -314,6 +316,7 @@ func (s *Service) CostStatus(ctx context.Context) map[string]interface{} {
 			"available": false,
 			"source":    "none",
 			"message":   "Cost integration disabled (features.cost.enabled=false)",
+			"disabled":  true,
 		}
 	}
 	info, unchecked := s.getCostServiceChecked(ctx)
@@ -755,11 +758,16 @@ func (s *Service) discoverOpenCost(ctx context.Context) (*costServiceInfo, error
 	}
 	wg.Wait()
 
+	// one that answers before one the API server only refused to reach
+	var found *costServiceInfo
 	for _, info := range hits {
-		if info != nil {
-			slog.Info("OpenCost discovered via K8s API proxy", "namespace", info.Namespace, "service", info.Name, "port", info.Port)
-			return info, nil
+		if info != nil && (found == nil || found.refused && !info.refused) {
+			found = info
 		}
+	}
+	if found != nil {
+		slog.Info("OpenCost discovered via K8s API proxy", "namespace", found.Namespace, "service", found.Name, "port", found.Port)
+		return found, nil
 	}
 	for i, err := range fails {
 		if err != nil {
@@ -779,6 +787,7 @@ func probeOpenCostNamespace(ctx context.Context, cs kubernetes.Interface, ns str
 		return nil, fmt.Errorf("list Services: %w", err)
 	}
 	var unanswered error
+	var refused *costServiceInfo
 	for _, svc := range svcList.Items {
 		if !strings.Contains(strings.ToLower(svc.Name), "opencost") {
 			continue
@@ -787,14 +796,20 @@ func probeOpenCostNamespace(ctx context.Context, cs kubernetes.Interface, ns str
 			if port.Port == openCostPort {
 				info := &costServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port}
 				ok, err := verifyOpenCostProxy(ctx, cs, info)
-				if ok {
+				if ok && !info.refused {
 					return info, nil
+				}
+				if ok && refused == nil {
+					refused = info
 				}
 				if err != nil && unanswered == nil {
 					unanswered = fmt.Errorf("Service %s/%s:%d did not answer /healthz: %w", info.Namespace, info.Name, info.Port, err)
 				}
 			}
 		}
+	}
+	if refused != nil {
+		return refused, nil
 	}
 	return nil, unanswered
 }
@@ -811,6 +826,7 @@ func verifyOpenCostProxy(ctx context.Context, cs kubernetes.Interface, info *cos
 	a := proxyGet(ctx, rc.Get().AbsPath(info.proxyBase()).Suffix("healthz"))
 	if a.err != nil {
 		if a.cluster && a.code == http.StatusForbidden {
+			info.refused = true
 			return true, nil
 		}
 		slog.Debug("OpenCost verify failed", "status", a.code, "err", a.err)
