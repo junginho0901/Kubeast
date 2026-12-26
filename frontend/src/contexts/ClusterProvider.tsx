@@ -119,6 +119,16 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t)
   }, [isSwitching, clusterFetching])
 
+  // An object page's address keeps its cluster: Back to it opens that cluster's object or, refused, none.
+  useEffect(() => {
+    if (fromUrl || !currentCluster || !OBJECT_PAGE.test(pathname)) return
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('cluster', currentCluster)
+      return next
+    }, { replace: true })
+  }, [fromUrl, currentCluster, pathname, setSearchParams])
+
   // The URL changes here; the screen follows in the layout effect above. The address is read through a ref, so the
   // context value changes with the cluster or the indicator, not with every navigation.
   const latest = useRef({ searchParams, setSearchParams, currentCluster, pathname, navigate })
