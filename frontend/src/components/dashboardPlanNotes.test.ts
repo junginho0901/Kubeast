@@ -56,6 +56,12 @@ describe('the notes of a dashboards builder plan', () => {
     expect(korean).toContain('읽을 권한이 없음')
   })
 
+  it('say of a threshold they keep and cannot lay to the person that the AI set it', () => {
+    const plan = { ...BASE, filled: [{ code: 'threshold_unsure', why: 'not_sure_said', panel: 'rate', before: [0.05] }] }
+    expect(table(plan)).toContain('AI-set value: not certain you gave this number for the threshold (0.05)')
+    expect(table(plan, 'ko')).toContain('AI가 정한 값: 말씀하신 기준선인지 확실하지 않음 (0.05)')
+  })
+
   it('draw nothing for a plan without them', () => {
     expect(table(BASE)).not.toContain('dashboard-plan-filled')
     expect(table(BASE)).not.toContain('dashboard-plan-signals')

@@ -917,9 +917,12 @@ async def _read_all(client, rows: Sequence[plans.Panel], cluster: str, range_s: 
         wait = await read(query)
         if wait is None or wait >= deadline - time.monotonic():
             return
+        first = (query.check, query.series, query.message)
         await asyncio.sleep(wait)
         query.check, query.message = "pending", ""
         await read(query)
+        if first[0] == "empty" and query.check in ("busy", "time"):  # it had been read empty: a read not made since says nothing against it
+            query.check, query.series, query.message = first
 
     await asyncio.gather(*(one(q) for q in pending[:MAX_CHECKED_QUERIES]))
     return shortened
@@ -1567,7 +1570,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     doc_before, checked_before = doc, checked
     completion = _Completion(checked, before, words)
     ops, notes = completion()
-    if any(n["code"] == "threshold_removed" for n in notes):
+    if any(n["code"] in ("threshold_removed", "threshold_unsure") for n in notes):
         completion.rules = await _alert_rules(client, reads_on, deadline)
         if completion.rules:
             ops, notes = completion()

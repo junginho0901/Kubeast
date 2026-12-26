@@ -42,8 +42,9 @@ def test_a_number_the_person_said_stays_in_any_unit(unit, value, words):
     ("short", 99, "p99 latency of http_5xx"), ("short", 6, "the last 6 hours"), ("s", 80, "80% 넘으면"),
     ("bytes", 500, "500ms"),
 ])
-def test_a_number_that_is_something_else_grounds_nothing(unit, value, words):
-    assert left(doc(unit, value, expr="y"), said=[words]) == ([], [value])
+def test_a_number_that_is_something_else_is_never_kept_without_a_word(unit, value, words):
+    _ops, notes = grounds.ground(doc(unit, value, expr="y"), said=[words])
+    assert [(n["code"], n["before"]) for n in notes] == [("threshold_unsure", [value])]
 
 
 def test_the_same_panel_of_the_base_or_the_template():

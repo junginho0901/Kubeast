@@ -36,6 +36,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
+- AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as set by the AI.
 
 ### Fixed
 
@@ -47,6 +48,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: saving failed in the editor when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
 - AI: the cause mode did not count as a CronJob's own the pods of a "run now" Job whose name was cut for length (a CronJob name of 38 characters or more), nor those of a manual Job named as k9s names it (`<cronjob>-manual-<3 letters>`).
 - A node drain no longer evicts a new pod of the same name that was made while a PodDisruptionBudget held the eviction (a StatefulSet's): the eviction names the UID of the pod the drain listed, and that pod counts as gone.
+- Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
 
 ### Security
 

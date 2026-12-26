@@ -74,7 +74,8 @@ def signals_of(store: str, expr: str, kind: str = "") -> List[str]:
         for name in metric_names_of(expr):
             if error_matcher or _ERROR_NAME.search(name):
                 out["errors"] = None
-            if _LATENCY_NAME.search(name) or re.search(r"histogram_quantile\s*\(", expr):
+            # the _count of a duration histogram counts requests: it times nothing
+            if (_LATENCY_NAME.search(name) and not name.endswith("_count")) or re.search(r"histogram_quantile\s*\(", expr):
                 out["latency"] = None
             if _REQUEST_NAME.search(name) and not _NOT_REQUEST.search(name) and not error_matcher:
                 out["requests"] = None
@@ -119,15 +120,11 @@ def _of_query(store: str, expr: str, kind: str) -> set:
         found.add("traces")
     if store in ("", "prometheus"):
         names = metric_names_of(expr)
-        # a name picked by a matcher ({__name__=~"container_memory.+"}) is read too, as far as it is written out
-        picked = [m.group(0) for label, op, value in _matchers(expr) if label == "__name__" and op in ("=", "=~")
-                  for part in value.split("|") if (m := _IDENT.match(part))]
+        # a name picked by a matcher ({__name__=~"(container|node)_memory.+"}) is read too, as far as its words are written
+        picked = [word for label, op, value in _matchers(expr) if label == "__name__" and op in ("=", "=~")
+                  for word in _IDENT.findall(value)]
         for name in picked:
             found |= set(signals_of(store, name))
-        # the _count of a duration histogram counts requests: with no _sum or _bucket beside it, nothing times anything
-        timed = [n for n in names if _LATENCY_NAME.search(n)]
-        if timed and all(n.endswith("_count") for n in timed) and not re.search(r"histogram_quantile\s*\(", expr):
-            found.discard("latency")
         found |= {signal for signal, pattern in _RESOURCE_NAME.items() if any(pattern.search(n) for n in names + picked)}
     return found
 
@@ -197,7 +194,7 @@ def checklist(doc: Any, about: Any, *, stores: Mapping[str, str], names: Optiona
         if not signal:
             continue
         known = stores.get(_family(signal))
-        if by_signal.get(signal, {}).get("state") == "present":  # the board has the signal: no reason against it holds
+        if signal in present:  # the board has the signal: no reason against it holds
             item.pop("why", None)
         elif known in STORE_REASONS:
             item["why_code"] = known

@@ -107,7 +107,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki") -> Opti
     None where the answer does not say (the query stays as it was read)."""
     if not isinstance(levels, dict) or levels.get("failed") or not isinstance(levels.get("lines"), int):
         return None
-    if not selectors_of(expr):  # nothing is selected: the lines the read saw are the whole store's
+    if not selectors_of(expr).strip("{} "):  # nothing is selected: the lines the read saw are the whole store's
         return None
     if levels["lines"] == 0:
         return "empty", (f"no log line in {where}; its selectors alone match none either, so check the names and values "
@@ -175,7 +175,7 @@ def trace_selection(expr: str) -> Optional[str]:
     for part in (p.strip() for p in parts):
         if _RESOURCE_EQUALS.fullmatch(part):
             kept.append(part)
-        elif re.match(r"\(*\s*(?:\.|resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*[=!]", part):  # may select by a resource name: not to be dropped
+        elif re.search(r"[=!]~?\s*(?:parent\.)?resource\.", _STRINGS.sub('""', part)) or re.match(r"\(*\s*(?:\.|(?:parent\.)?resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*[=!]", part):  # may select by a resource name: not to be dropped
             return None
     selected = "{ " + " && ".join(kept) + " }" if kept else "{ }"
     compared = re.search(r"[<>=]", re.sub(r"\bwith\s*\([^)]*\)", "", rest))

@@ -50,8 +50,9 @@ def test_a_number_said_in_any_notation_grounds_the_threshold(unit, value, words)
     ("short", 80, "80 minutes"), ("bytes", 500, "500m"), ("s", 100, "100Mbps"), ("short", 5, "5xx"), ("short", 99, "p99"),
     ("short", 2, "kubectl v2"), ("short", 1.5, "1.5 Mb"), ("bytes", 3, "3만 건"),
 ])
-def test_a_number_of_another_kind_grounds_nothing(unit, value, words):
-    assert _kept(_threshold_doc(unit, value), said=[words]) == []
+def test_a_number_of_another_kind_is_never_kept_without_a_word(unit, value, words):
+    _ops, notes = dashboard_grounds.ground(_threshold_doc(unit, value), said=[words])
+    assert [(n["code"], n["before"]) for n in notes] == [("threshold_unsure", [value])]
 
 
 @pytest.mark.parametrize("expr", [

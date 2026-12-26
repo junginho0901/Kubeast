@@ -15,5 +15,8 @@
   { "store": "victorialogs", "expr": "error | stats count() n", "signals": ["logs"] },
   { "store": "tempo", "expr": "{ resource.service.name = \"web\" }", "signals": ["dependencies"] },
   { "store": "tempo", "expr": "{ status = error && duration > 1s }", "signals": ["dependencies", "errors", "latency"] },
+  { "store": "prometheus", "expr": "sum(rate(http_server_request_duration_seconds_count{service=\"checkout\"}[5m]))", "signals": ["requests"] },
+  { "store": "prometheus", "expr": "sum(rate(x_duration_seconds_sum[5m])) / sum(rate(x_duration_seconds_count[5m]))", "signals": ["latency"] },
+  { "store": "prometheus", "expr": "sum(increase(grpc_server_handling_duration_count[1h]))", "signals": [] },
   { "store": "other", "expr": "http_requests_total", "signals": [] }
 ]
