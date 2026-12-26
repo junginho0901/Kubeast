@@ -44,7 +44,7 @@ describe('the names the AI is told of', () => {
 
   it('reads the question’s one word once, so the restart question gets the restart name from a list that was cut', async () => {
     const { source, reads } = storeSource()
-    const names = await metricNamesFor(source, ASKED)
+    const { names } = await metricNamesFor(source, ASKED)
     expect(reads).toEqual(['restart'])
     expect(names).toContain(RESTARTS)
     expect(names.length).toBeLessThanOrEqual(200)
@@ -52,7 +52,7 @@ describe('the names the AI is told of', () => {
 
   it('reads every name only when the word read gave none or the question has no such word: two reads at most', async () => {
     const none = storeSource()
-    expect(await metricNamesFor(none.source, 'zzzz')).toHaveLength(200)
+    expect((await metricNamesFor(none.source, 'zzzz')).names).toHaveLength(200)
     expect(none.reads).toEqual(['zzzz', ''])
     const noWord = storeSource()
     await metricNamesFor(noWord.source, '파드')

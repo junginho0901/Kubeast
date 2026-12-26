@@ -13,6 +13,7 @@ import pytest
 
 from app.security import TokenPayload
 from app.services.ai.tool_dispatch import execute_function_with_context
+from app.services.investigation import answers
 
 
 def _make_service(*, allowed: bool = True, role: str = "admin"):
@@ -51,8 +52,9 @@ async def test_permission_denied_returns_error_json():
 
     parsed = json.loads(result)
     assert "error" in parsed
-    assert "권한 없음" in parsed["error"]
-    assert "read" in parsed["error"]
+    assert parsed["error"] == "forbidden: 'k8s_delete_resource' is not available to the read role."
+    # the alert investigator reads it as this tool's refusal, not as the tool's own text
+    assert answers.raw_outcome("k8s_delete_resource", result) == (parsed["error"], None)
     # 권한 거부 시 실제 도구 호출은 일어나면 안 됨
     service._call_tool_server.assert_not_called()
     assert service.k8s_service.mock_calls == []

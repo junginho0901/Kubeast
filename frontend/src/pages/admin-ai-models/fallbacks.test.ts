@@ -71,4 +71,10 @@ describe('the screen of the lists', () => {
     expect(html).toContain('data-testid="model-fallbacks-2-select"')
     expect(html).not.toContain('data-testid="model-fallbacks-1-select"') // nothing left to add to model 1
   })
+
+  it('says of a listed Claude subscription that calls with tools skip it', () => {
+    const said = 'calls with tools'
+    expect(draw([cfg(1, { fallbacks: [2] }), cfg(2), cfg(3)])).not.toContain(said)
+    expect(draw([cfg(1, { fallbacks: [2] }), cfg(2, { provider: 'claude-code' }), cfg(3)])).toContain(said)
+  })
 })

@@ -289,6 +289,13 @@ export function useModelForm() {
     // the chat sends the saved options with every call, so the test sends them too
     const built = readOptions()
     if (!built) return
+    // and what a saved model holds that this form does not show: its TLS choice and extra headers (their values come masked;
+    // ai-service reads them by the model's id)
+    const saved = configs?.find((c) => c.id === editingId)
+    const hidden = saved && {
+      tls_verify: saved.tls_verify,
+      ...(Object.keys(saved.extra_headers ?? {}).length > 0 && { extra_headers: saved.extra_headers, config_id: saved.id }),
+    }
     setTesting(true)
     setTestResult(null)
     try {
@@ -299,6 +306,7 @@ export function useModelForm() {
         api_key_env: keyVariableRefused(formApiKeyEnv) ? undefined : formApiKeyEnv.trim() || undefined,
         ca_cert: formCaCert.trim() || undefined,
         options: built.options ?? undefined,
+        ...hidden,
       })
       setTestResult(result)
     } catch (e: any) {

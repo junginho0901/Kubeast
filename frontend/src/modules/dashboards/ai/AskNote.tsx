@@ -47,6 +47,7 @@ export default function AskNote({ request, label, testId, card = false, disabled
   const [busy, setBusy] = useState(false)
   const [text, setText] = useState('')
   const [failure, setFailure] = useState('')
+  const [cut, setCut] = useState(false)
   const [answer, setAnswer] = useState<Pick<AssistAnswer, 'model' | 'usage'> | null>(null)
   const [estimate, setEstimate] = useState<number | null>(null)
   const [copied, setCopied] = useState(false)
@@ -56,12 +57,14 @@ export default function AskNote({ request, label, testId, card = false, disabled
     setBusy(true)
     setFailure('')
     setText('')
+    setCut(false)
     setCopied(false)
     const done = await pressNote(working, { input: { ...request(), lang: uiLang(), dashboardId: scope.dashboardId }, cluster, validate })
     if (!done) return
     setEstimate(done.estimate)
     setAnswer({ model: done.model, usage: done.usage })
     setText(done.text)
+    setCut(!!done.cut)
     const f = done.failure
     setFailure(!f ? '' : f.code === 'unreadable' ? t('dashboards.ai.unreadable') : f.code === 'too_large' ? t('dashboards.ai.cells.tooLarge') : f.code === 'invalid' ? t(`dashboards.ai.cells.invalid.${f.reason}`) : t('dashboards.ai.failed', { reason: f.reason }))
     setBusy(false)
@@ -75,6 +78,7 @@ export default function AskNote({ request, label, testId, card = false, disabled
       {busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
       {failure && <p role="alert" className="text-xs text-fg-critical" data-testid={`${testId}-failure`}>{failure}</p>}
       {text && !card && <p className="whitespace-pre-wrap text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid={`${testId}-text`}>{text}</p>}
+      {cut && <p role="status" className="text-xs text-fg-warning-contrast" data-testid={`${testId}-cut`}>{t('dashboards.aiDraftView.cut')}</p>}
       {text && !card && onUse && <div><ActionButton size="xsmall" onClick={() => onUse(text)} data-testid={`${testId}-use`}>{t('dashboards.ai.cells.use')}</ActionButton></div>}
       {text && card && (
         <Box padding="sm" data-testid={`${testId}-card`}>
@@ -90,7 +94,7 @@ export default function AskNote({ request, label, testId, card = false, disabled
           <p className="mt-1 text-xs text-fg-neutral-muted">{t('dashboards.ai.cells.draftNote')}</p>
         </Box>
       )}
-      {(text || failure) && <TokenLine estimate={estimate} usage={answer?.usage} model={answer?.model} />}
+      {(text || failure || cut) && <TokenLine estimate={estimate} usage={answer?.usage} model={answer?.model} />}
     </div>
   )
 }

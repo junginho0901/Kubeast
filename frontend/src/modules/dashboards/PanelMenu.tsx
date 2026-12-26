@@ -6,6 +6,7 @@ import { EllipsisVertical } from '@/components/ui/icons'
 
 import RuleDraftMenuItem from './alerts/RuleDraftMenuItem'
 import { QUICK_KEYS, type QuickKey } from './quickView'
+import type { PanelContext } from './queries'
 
 // What the view lets a panel's menu do, each a function of the view's state (the address, the edit mode, the floating
 // chat); a missing one leaves its item out.
@@ -23,7 +24,8 @@ export interface PanelActions {
   // the floating chat opened with this panel as what it is asked about
   ask?: () => void
   // the AI's explanation of the panel (one request, made when it is opened)
-  explain?: (fromDefault?: readonly string[]) => void
+  // read: what the panel's frame knows of the stores, which its queries are written with
+  explain?: (fromDefault?: readonly string[], read?: Pick<PanelContext, 'filterLabels' | 'logStore' | 'traceStore'>) => void
   // the panel's editor opened with the AI help's fix run on what the preview shows (an error or an empty block)
   fix?: () => void
   // a span dragged on a drawing's time axis

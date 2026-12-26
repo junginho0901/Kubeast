@@ -313,17 +313,21 @@ class KubeastTokenVerifier:
             return cached[0]
         try:
             res = await self._exchange.post("/api/v1/auth/token", headers={"Authorization": f"Bearer {key}"})
-        except Exception as e:  # network: the key cannot be checked, so it is refused
+        except Exception as e:  # network: the key cannot be checked, which is no verdict on it
             logger.warning("mcp: api key exchange failed: %s", e)
-            return None
-        if res.status_code != 200:
+            raise TokenUnverifiable("5") from e
+        if 400 <= res.status_code < 500 and res.status_code not in (408, 429):
             self._cache.pop(cache_key, None)
             return None
-        data = res.json() if res.content else {}
-        jwt_token = str(data.get("access_token") or "")
-        if not jwt_token:
-            return None
-        ttl = min(EXCHANGE_CACHE_SECONDS, int(data.get("expires_in") or EXCHANGE_CACHE_SECONDS))
+        try:
+            data = res.json() if res.status_code == 200 else {}
+            jwt_token, expires_in = str(data.get("access_token") or ""), int(data.get("expires_in") or EXCHANGE_CACHE_SECONDS)
+        except (ValueError, TypeError, AttributeError, OverflowError):  # a 200 that is no exchange answer (a proxy's page)
+            jwt_token = ""
+        if not jwt_token:  # 5xx, a limit or an unreadable answer: no verdict on the key either
+            logger.warning("mcp: api key exchange failed: auth-service answered %s without a token", res.status_code)
+            raise TokenUnverifiable(res.headers.get("Retry-After", "5"))
+        ttl = min(EXCHANGE_CACHE_SECONDS, expires_in)
         self._cache[cache_key] = (jwt_token, now + max(ttl - 5, 1))
         return jwt_token
 

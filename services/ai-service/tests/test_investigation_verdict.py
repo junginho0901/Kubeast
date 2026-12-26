@@ -1163,8 +1163,8 @@ def no_log(reason="unable to retrieve container logs for containerd://" + "0" * 
 
 @pytest.mark.parametrize("raw, problem, status", [
     (json.dumps({"error": "Error in k8s_get_pod_logs: pods \"web-1\" is forbidden"}, ensure_ascii=False), 'Error in k8s_get_pod_logs: pods "web-1" is forbidden', None),
-    (json.dumps({"error": "권한 없음: 'k8s_get_pod_logs'는 read 역할에서 사용할 수 없습니다."}, ensure_ascii=False),
-     "권한 없음: 'k8s_get_pod_logs'는 read 역할에서 사용할 수 없습니다.", None),
+    (json.dumps({"error": "forbidden: 'k8s_get_pod_logs' is not available to the read role."}, ensure_ascii=False),
+     "forbidden: 'k8s_get_pod_logs' is not available to the read role.", None),
     (json.dumps({"status": "forbidden", "reason": "pods/log", "hint": "x"}), "forbidden", "forbidden"),
     # a grant limited to namespaces, refused before tool-server (permissions.namespace_scope_error)
     (json.dumps({"status": "forbidden", "message": "forbidden: namespace 'db' is outside your grant on self (apps)"}, ensure_ascii=False), "forbidden", "forbidden"),
