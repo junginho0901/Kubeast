@@ -335,7 +335,8 @@ type EngineStatus struct {
 	DefaultContact      bool `json:"default_contact"`
 	Watchdog            bool `json:"watchdog"`
 	AlertmanagerContact bool `json:"alertmanager_contact"`
-	// how many contact points' last send failed, the Watchdog's too: the evaluations going on says nothing of the sends
+	// how many contact points alerts go to (the policy's, an Alertmanager, the Watchdog's) failed their last send: the
+	// evaluations going on says nothing of the sends
 	FailingContacts int `json:"failing_contacts"`
 }
 
@@ -346,7 +347,9 @@ func (s *Store) Status(ctx context.Context) (EngineStatus, error) {
 		EXISTS(SELECT 1 FROM alert_policies p JOIN alert_contact_points c ON c.id = p.tree->>'contact_point' WHERE p.id = 1),
 		EXISTS(SELECT 1 FROM alert_contact_points WHERE watchdog),
 		EXISTS(SELECT 1 FROM alert_contact_points WHERE kind = 'alertmanager' AND NOT watchdog),
-		(SELECT count(*) FROM alert_contact_points WHERE last_error <> '')`).
+		(SELECT count(*) FROM alert_contact_points WHERE last_error <> '' AND (watchdog OR kind = 'alertmanager' OR
+			EXISTS(SELECT 1 FROM alert_policies p WHERE p.id = 1
+				AND jsonb_path_exists(p.tree, '$.**.contact_point ? (@ == $id)', jsonb_build_object('id', alert_contact_points.id)))))`).
 		Scan(&out.DefaultContact, &out.Watchdog, &out.AlertmanagerContact, &out.FailingContacts); err != nil {
 		return EngineStatus{}, fmt.Errorf("read the engine status: %w", err)
 	}

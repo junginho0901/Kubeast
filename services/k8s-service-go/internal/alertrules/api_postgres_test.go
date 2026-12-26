@@ -199,4 +199,19 @@ func TestPostgresSeriesCountsAndStatusFlags(t *testing.T) {
 	if st, err := s.Status(ctx); err != nil || !st.AlertmanagerContact {
 		t.Fatalf("with an Alertmanager: %+v, %v", st, err)
 	}
+	// a failure counts where alerts go: a route's contact point and an Alertmanager, not one the policy does not use
+	for _, id := range []string{"deep", "spare"} {
+		if _, err := s.CreateContactPoint(ctx, ContactPoint{ID: id, Name: id, Kind: "slack", SecretName: "x", AllClusters: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `UPDATE alert_policies SET tree = '{"contact_point":"c","routes":[{"routes":[{"contact_point":"deep"}]}]}'`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `UPDATE alert_contact_points SET last_error = 'webhook slack: HTTP 500'`); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.Status(ctx); err != nil || st.FailingContacts != 3 {
+		t.Fatalf("of four failing, one unused: %+v, %v", st, err)
+	}
 }
