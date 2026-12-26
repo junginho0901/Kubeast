@@ -61,6 +61,12 @@ func (h *Handler) openTraceDoor(w http.ResponseWriter, r *http.Request, namespac
 func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namespace, action string, prepare func() error, after func() json.RawMessage, pool *logDoorPool) bool {
 	var limit int
 	if h.traceStore != nil {
+		// a source this cluster does not have: neither "no trace store" nor the install's store answering in its name
+		id, _ := cluster.FromContext(r.Context())
+		if err := h.traceStore.SourceProblem(r.Context(), string(id)); err != nil {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return false
+		}
 		limit = h.traceStore.Config().PerUserPerMinute
 	}
 	return h.openReadDoorIn(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after, pool)

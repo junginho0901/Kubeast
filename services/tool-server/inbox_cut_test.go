@@ -25,4 +25,9 @@ func TestAnAlertFoundInAPartOfTheInboxStartsNothing(t *testing.T) {
 	if err != nil || id != "" || !strings.Contains(out, `"ambiguous"`) || !strings.Contains(out, "a1") || len(*seen) != inboxPagesMax {
 		t.Fatalf("id %q, %s %v", id, out, err)
 	}
+	// none in the part read is not none in the inbox
+	_, out, err = inboxAlertNamed(ctxWithPayload("c1", auth.TokenPayload{}), map[string]interface{}{"alertname": "Up"}, bearer())
+	if err != nil || strings.Contains(out, "Say the alert is not in the inbox") || !strings.Contains(out, "first part") {
+		t.Fatalf("%s %v", out, err)
+	}
 }

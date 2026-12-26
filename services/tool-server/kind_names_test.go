@@ -39,6 +39,32 @@ func TestAWordThatIsNoOneKindWritesNothingWithoutANamespace(t *testing.T) {
 	}
 }
 
+// kubectl takes a bare word for a category before it takes it for a kind, so the write names the kind's group.
+func TestAWriteNamesTheOneKindByItsGroup(t *testing.T) {
+	for _, namespace := range []string{"", "shop"} {
+		calls := kindRig(t)
+		if _, err := buildToolRegistry()["k8s_delete_resource"].Handler(context.Background(),
+			map[string]interface{}{"resource_type": "widget", "all": true, "namespace": namespace}, http.Header{}); err != nil {
+			t.Fatal(err)
+		}
+		if last := (*calls)[len(*calls)-1]; !slices.Contains(last, "widgets.example.com") || slices.Contains(last, "widget") {
+			t.Fatalf("kubectl %v", last)
+		}
+	}
+}
+
+// The model reads the start of a long answer: the note is there, and the answer after it is as it came.
+func TestTheNoteOfTwoGroupsComesFirst(t *testing.T) {
+	for in, want := range map[string]string{
+		"NAME\ng": "# n\nNAME\ng", "No resources found\n": "No resources found\n# n", "{}": `{"k":"n"}`, `{"b":9007199254740993,"a":1.0}`: `{"k":"n","b":9007199254740993,"a":1.0}`,
+		"<<<SERVICE_CONTEXT x\nName: g": "<<<SERVICE_CONTEXT x\n# n\nName: g",
+	} {
+		if got := noted(in, "k", "n"); got != want {
+			t.Errorf("%q: %q", in, got)
+		}
+	}
+}
+
 // A kind name of two API groups: a write names neither, so it does not run; a read says it holds one of them.
 func TestAKindOfTwoGroups(t *testing.T) {
 	calls := kindRig(t)
