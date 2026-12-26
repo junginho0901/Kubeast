@@ -13,6 +13,7 @@
   "/api/v1/api-resources": {"tool": "k8s_get_available_api_resources", "args": {}, "note": "kubectl api-resources, the same list of what the cluster serves.", "reads": "kubectl api-resources"},
   "/api/v1/backendtlspolicies/all": {"tool": "k8s_get_resources", "args": {"resource_type": "backendtlspolicies"}},
   "/api/v1/can-i": {"tool": "can_i", "args": {"verb": "delete", "resource": "pods"}},
+  "/api/v1/cluster-counts": {"excluded": "The node and pod counts of one cluster's line on the Fleet screen. The AI reads a cluster's counts with get_cluster_overview, one cluster at a time."},
   "/api/v1/connection-check": {"excluded": "Admin → Clusters → Check (admin.clusters.create or update): an admin's setup screen that asks the cluster's authorizer as that admin. The AI reads each part where it is used: prometheus_query, cost, logsearch and the traces tools answer unavailable with the reason, clusters_list the health."},
   "/api/v1/cluster-config": {"tool": "k8s_get_cluster_configuration", "args": {}, "note": "The same cluster details, from kubectl.", "reads": "kubectl config view"},
   "/api/v1/clusterrolebindings": {"tool": "k8s_get_resources", "args": {"resource_type": "clusterrolebindings"}},

@@ -19,6 +19,7 @@ const MANUAL = [
   'pages/Timeline.tsx eventFilter',
   'pages/admin/RegisterClusterDialog.tsx activeTab',
   'pages/alerts/AlertInbox.tsx activeTab',
+  'pages/alerts/AlertInbox.tsx scope',
   'pages/cluster-view/PodDetailTabs.tsx activeTab',
   'pages/helm/ReleaseDetail.tsx tab',
   'pages/helm/modals/RevisionDetailModal.tsx tab',

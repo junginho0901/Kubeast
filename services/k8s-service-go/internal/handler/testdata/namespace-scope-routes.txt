@@ -67,6 +67,7 @@ GET /api/v1/api-resources no-objects
 GET /api/v1/backendtlspolicies/all narrowed
 GET /api/v1/can-i self-checked
 GET /api/v1/cluster-config no-objects
+GET /api/v1/cluster-counts narrowed
 GET /api/v1/clusterrolebindings cluster-object
 GET /api/v1/clusterrolebindings/{name}/describe cluster-object
 GET /api/v1/clusterrolebindings/{name}/yaml cluster-object

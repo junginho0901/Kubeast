@@ -22,7 +22,23 @@ import type {
   ResizeResult,
 } from './types'
 
+// One cluster's line of the Fleet screen. A null count is not known, which is not 0: the kind may not be listed (named
+// in refused) or the API server did not say how many there are. estimated names the counts that may be a little off.
+export interface ClusterCounts {
+  cluster_version: string
+  node_count: number | null
+  pod_count: number | null
+  refused?: string[]
+  estimated?: string[]
+}
+
 export const clusterApi = {
+  // a named cluster, not the selected one: its refusal or failure is the Fleet cell's to say
+  getClusterCounts: async (cluster: string): Promise<ClusterCounts> => {
+    const { data } = await client.get('/cluster/cluster-counts', { ...OF_WINDOW, params: { cluster } })
+    return data
+  },
+
   getClusterOverview: async (forceRefresh = false): Promise<ClusterOverview> => {
     const { data } = await client.get('/cluster/overview', {
       params: { force_refresh: forceRefresh },

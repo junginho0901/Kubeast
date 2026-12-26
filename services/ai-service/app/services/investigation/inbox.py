@@ -91,13 +91,13 @@ def search_condition(text: str):
     ))
 
 
-async def list_rows(
-    db, *, cluster: str, status: str = "", severity: str = "", assignee: str = "", open_only: bool = False,
-    search: str = "", stale_before: datetime, limit: int = 50, offset: int = 0,
-) -> tuple[list[AlertInboxItem], int, dict[str, int]]:
-    """A cluster's alerts, firing first then newest (the alerts of one message share the time: then by id, so pages
-    neither repeat nor skip a row), and how many there are per status (before the status filter, after the search)."""
-    base = [AlertInboxItem.cluster == cluster]
+def _of_clusters(cluster: str | list[str]):
+    return AlertInboxItem.cluster == cluster if isinstance(cluster, str) else AlertInboxItem.cluster.in_(cluster)
+
+
+def _filters(cluster: str | list[str], *, severity: str, assignee: str, open_only: bool, search: str) -> list:
+    """Everything the list is narrowed by but the status."""
+    base = [_of_clusters(cluster)]
     if search:
         base.append(search_condition(search))
     if severity:
@@ -106,6 +106,16 @@ async def list_rows(
         base.append(AlertInboxItem.assignee == assignee)
     if open_only:
         base.append(AlertInboxItem.done_at.is_(None))
+    return base
+
+
+async def list_rows(
+    db, *, cluster: str | list[str], status: str = "", severity: str = "", assignee: str = "", open_only: bool = False,
+    search: str = "", stale_before: datetime, limit: int = 50, offset: int = 0,
+) -> tuple[list[AlertInboxItem], int, dict[str, int]]:
+    """The alerts of a cluster, or of several, firing first then newest (the alerts of one message share the time: then by id, so pages
+    neither repeat nor skip a row), and how many there are per status (before the status filter, after the search)."""
+    base = _filters(cluster, severity=severity, assignee=assignee, open_only=open_only, search=search)
     by_status = {
         FIRING: [AlertInboxItem.state == FIRING, AlertInboxItem.last_received_at >= stale_before],
         STALE: [AlertInboxItem.state == FIRING, AlertInboxItem.last_received_at < stale_before],
@@ -126,10 +136,26 @@ async def list_rows(
         return list((await s.execute(q)).scalars().all()), total, counts
 
 
-async def severities(db, cluster: str) -> list[str]:
+async def firing_by_cluster(
+    db, clusters: list[str], *, severity: str = "", assignee: str = "", open_only: bool = False, search: str = "",
+    stale_before: datetime,
+) -> dict[str, int]:
+    """The firing (not stale) alerts of each of clusters, one query; a cluster with none is 0."""
+    base = _filters(clusters, severity=severity, assignee=assignee, open_only=open_only, search=search)
+    async with db.async_session() as s:
+        q = (
+            select(AlertInboxItem.cluster, func.count())
+            .where(*base, AlertInboxItem.state == FIRING, AlertInboxItem.last_received_at >= stale_before)
+            .group_by(AlertInboxItem.cluster)
+        )
+        found = {cluster: int(n) for cluster, n in (await s.execute(q)).all()}
+    return {cluster: found.get(cluster, 0) for cluster in clusters}
+
+
+async def severities(db, cluster: str | list[str]) -> list[str]:
     """The severity values a cluster's alerts carry, for the screen's filter (kube-prometheus also writes none)."""
     async with db.async_session() as s:
-        q = select(AlertInboxItem.severity).where(AlertInboxItem.cluster == cluster, AlertInboxItem.severity != "").distinct()
+        q = select(AlertInboxItem.severity).where(_of_clusters(cluster), AlertInboxItem.severity != "").distinct()
         return sorted(v for (v,) in (await s.execute(q)).all())
 
 
@@ -149,13 +175,13 @@ async def investigations_for(db, rows: list[AlertInboxItem]) -> dict[str, AlertI
     async with db.async_session() as s:
         q = (
             select(AlertInvestigation)
-            .where(AlertInvestigation.cluster == rows[0].cluster, AlertInvestigation.fingerprint.in_({r.fingerprint for r in rows}))
+            .where(AlertInvestigation.cluster.in_({r.cluster for r in rows}), AlertInvestigation.fingerprint.in_({r.fingerprint for r in rows}))
             .order_by(AlertInvestigation.received_at.desc())
         )
         found = list((await s.execute(q)).scalars().all())
     out = {}
     for r in rows:
-        alerts = [inv for inv in found if inv.fingerprint == r.fingerprint]
+        alerts = [inv for inv in found if (inv.cluster, inv.fingerprint) == (r.cluster, r.fingerprint)]
         inv = next((inv for inv in alerts if inv.starts_at == r.starts_at), None) or next((
             inv for inv in alerts
             if (inv.starts_at is None or inv.starts_at <= r.starts_at)

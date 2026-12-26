@@ -455,7 +455,35 @@
     "durationHMin": "{{h}}시간 {{m}}분",
     "searchPlaceholder": "요청자, 클러스터, 역할, 사유, 처리자 검색…"
   },
+  "fleet": {
+    "subtitle": "접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 화면을 열거나 Refresh를 누를 때 읽습니다.",
+    "col": {
+      "cluster": "클러스터",
+      "health": "상태",
+      "version": "버전",
+      "nodes": "Node",
+      "pods": "Pod",
+      "cpu": "CPU",
+      "memory": "메모리",
+      "alerts": "울리는 알림",
+      "alertsNote": "Kubeast가 받은 알림 중 울리는 것의 수입니다. 알림을 Kubeast로 보내지 않는 클러스터, 오래 죽어 있어 알림이 상태 확인 안 됨으로 넘어간 클러스터도 0입니다."
+    },
+    "refresh": "Refresh",
+    "forbidden": "권한 필요",
+    "unreachable": "연결 안 됨",
+    "rateLimited": "요청 제한",
+    "noAnswer": "응답 없음",
+    "failed": "읽지 못함",
+    "notCounted": "세지 않음",
+    "estimated": "대략의 수",
+    "notRead": "읽지 않음",
+    "notReadNote": "알림 수는 한 번에 클러스터 {{shown}}개까지 읽습니다.",
+    "alertsLast": "답이 끊기기 전에 받은 알림의 수입니다",
+    "loading": "불러오는 중…",
+    "unreadable": "클러스터 목록을 읽지 못했습니다: {{reason}}"
+  },
   "nav": {
+    "fleet": "Fleet",
     "relatedPanels": "관련 패널",
     "appMap": "App map",
     "gitops": "GitOps",
@@ -6464,6 +6492,14 @@
     },
     "title": "Alerts",
     "subtitle": "Alertmanager가 이 클러스터에 대해 보낸 알림을 울리는 중·해결됨 모두 보여 줍니다. 해결은 알림 규칙이 정하고, 여기의 처리 표시는 Kubeast 안에만 남습니다.",
+    "subtitleAll": "전체를 읽을 수 있는 모든 클러스터의 알림을 울리는 중·해결됨 모두 보여 줍니다. Alertmanager의 지금 상태는 고른 클러스터의 것만 보입니다.",
+    "scope": {
+      "label": "볼 클러스터",
+      "this": "이 클러스터",
+      "all": "모든 클러스터",
+      "cut": "클러스터 {{total}}개 중 고른 클러스터를 포함해 {{shown}}개를 읽습니다.",
+      "notRead": "표시 안 함: {{names}} (권한 필요)"
+    },
     "refresh": "새로고침",
     "disabled": "이 설치에서는 알림 웹훅이 꺼져 있어 알림이 들어오지 않습니다(features.alertInvestigation.enabled).",
     "disabledNoAI": "이 설치에서는 AI가 꺼져 있어 알림이 들어오지 않습니다(ai.enabled). 알림 웹훅은 AI가 필요한 알림 조사의 일부입니다.",
@@ -6503,6 +6539,7 @@
       "status": "상태",
       "alert": "알림",
       "namespace": "Namespace",
+      "cluster": "클러스터",
       "object": "대상",
       "started": "시작",
       "received": "받은 횟수",

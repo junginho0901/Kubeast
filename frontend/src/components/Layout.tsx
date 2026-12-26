@@ -278,6 +278,7 @@ export default function Layout() {
   const investigationsOn = aiOn && alertInvestigationEnabled(clusterFeatures)
   // Alerts cover the whole cluster: the inbox, and the alert store's silences without it, are for whoever reads the selected cluster without a namespace limit.
   const alertsOn = (investigationsOn || alertStoreEnabledFor(clusterFeatures, currentCluster)) && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
+  const fleetOn = (accessibleClusters?.length ?? 0) > 1
   // Admin pages each need their own permission (utils/adminAccess), held in the matrix "*" entry; only "*" itself
   // reaches every cluster.
   const globalAdmin = isGlobalAdmin(matrix)
@@ -348,6 +349,7 @@ export default function Layout() {
     obsStores,
     ai: aiOn,
     alerts: alertsOn,
+    fleet: fleetOn,
     cost: costOn,
     policyReports: policyReportsOn,
     investigations: investigationsOn,
@@ -374,7 +376,7 @@ export default function Layout() {
       below: item.below,
       permissions: group.adminOnly ? ADMIN_PAGE_PERMISSIONS[item.href] : undefined,
     })),
-  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, modulesOn, obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles, obsCalls, obsCoverage, obsStores])
+  })), [t, accessRequestsOn, pendingAccessCount, accessReviewOn, hygieneOn, networkPathOn, aiOn, costOn, policyReportsOn, investigationsOn, alertsOn, fleetOn, modulesOn, obsAny, obsMetrics, obsLogs, obsTraces, obsProfiles, obsCalls, obsCoverage, obsStores])
   // The actions under a chat answer's graph: those of the modules on, for the floating chat and AI Chat alike.
   const chartActions = useMemo(() => chatChartActions(enabledModules(MODULES, modulesOn)), [modulesOn])
   // The windows over every screen: those of the modules on.

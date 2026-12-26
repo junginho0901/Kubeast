@@ -6,6 +6,7 @@ package handler
 var namespaceRoutes = map[string]scopeRule{
 	// Overview and cluster facts
 	"GET /api/v1/overview":          scopeNarrowed,
+	"GET /api/v1/cluster-counts":    scopeNarrowed,
 	"GET /api/v1/api-resources":     scopeNoObjects,
 	"GET /api/v1/cluster-config":    scopeNoObjects,
 	"GET /api/v1/current":           scopeNoObjects,

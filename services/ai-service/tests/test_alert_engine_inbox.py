@@ -162,3 +162,22 @@ async def test_the_engines_half_of_the_tokens_is_asked_again_before_a_run(sqlite
     refused = await runner.claim_refusal(cfg, sqlite_db, queued["f2"], NOW)
     assert skip_reasons.key_of(refused) == ("engine_daily_token_budget", {"limit": 100_000})
     assert await runner.claim_refusal(cfg, sqlite_db, queued["f3"], NOW) == ""
+
+
+@pytest.mark.asyncio
+async def test_an_engine_alert_stored_by_another_delivery_at_once_is_counted_not_refused(monkeypatch, sqlite_db):
+    from app.services.investigation import inbox
+
+    c, _ = client(monkeypatch, sqlite_db, max_per_hour=0, automatic=False)
+    url = "/internal/alerts/engine?cluster=self"
+    assert c.post(url, json=message("a"), headers=TOKEN).status_code == 200
+    real, asked = inbox._row, []
+
+    async def not_there_yet(*args):
+        # the first look is before the other delivery's row is committed
+        asked.append(1)
+        return None if len(asked) == 1 else await real(*args)
+
+    monkeypatch.setattr(inbox, "_row", not_there_yet)
+    assert c.post(url, json=message("a"), headers=TOKEN).status_code == 200
+    assert [(r.fingerprint, r.received_count) for r in await inbox_rows(sqlite_db)] == [("a", 2)]

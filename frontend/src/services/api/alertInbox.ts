@@ -80,6 +80,8 @@ export interface AlertInboxList {
   stale_hours: number
   // the severity values the cluster's alerts carry (for the filter)
   severities: string[]
+  // only with `clusters`: the firing alerts of each of them the user may read (0 included); the others have no key
+  counts_by_cluster?: Record<string, number>
 }
 
 export interface AlertInboxFilter {
@@ -93,6 +95,8 @@ export interface AlertInboxFilter {
   offset?: number
   /** the cluster to read, when it is not the selected one (a dashboard's alert list reads its own cluster) */
   cluster?: string
+  /** several clusters at once, instead of one (at most 50); those the user may not read are left out */
+  clusters?: string[]
 }
 
 export interface AlertInboxMarks {
@@ -285,8 +289,10 @@ const withPast = { params: { past: 'true' } }
 
 export const alertInboxApi = {
   listAlertInbox: async (filter: AlertInboxFilter = {}): Promise<AlertInboxList> => {
-    const params: Record<string, string> = {}
+    const params: Record<string, string | null> = {}
     for (const [k, v] of Object.entries(filter)) if (v !== undefined && v !== '' && v !== false) params[k] = String(v)
+    // null: the client adds no `cluster` of its own to a read of several, and nothing is sent for it
+    if (filter.clusters) params.cluster = null
     const { data } = await client.get(base, { params })
     return {
       items: Array.isArray(data?.items) ? data.items : [],
@@ -294,6 +300,7 @@ export const alertInboxApi = {
       counts: { firing: 0, stale: 0, resolved: 0, ...(data?.counts ?? {}) },
       stale_hours: Number(data?.stale_hours ?? 8),
       severities: Array.isArray(data?.severities) ? data.severities : [],
+      ...(data?.counts_by_cluster ? { counts_by_cluster: data.counts_by_cluster } : {}),
     }
   },
 

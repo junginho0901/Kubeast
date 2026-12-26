@@ -18,6 +18,16 @@ func (h *Handler) GetOverview(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, data)
 }
 
+// GetClusterCounts handles GET /api/v1/cluster-counts: the Fleet screen's line of this cluster.
+func (h *Handler) GetClusterCounts(w http.ResponseWriter, r *http.Request) {
+	data, err := h.svc.GetClusterCounts(r.Context())
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	response.JSON(w, http.StatusOK, data)
+}
+
 // GetAPIResources handles GET /api/v1/api-resources.
 func (h *Handler) GetAPIResources(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()

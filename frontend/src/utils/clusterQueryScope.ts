@@ -23,6 +23,8 @@ const CLUSTER_INDEPENDENT_KEYS = new Set<string>([
   // A switch reads it again behind its answer (REGISTRY_KEYS).
   'clusters-accessible',
   'clusters-all',
+  // the Fleet screen's reads, each naming its cluster in its key
+  'fleet',
   'cluster-roles',
   'setup',
   'setup-status',

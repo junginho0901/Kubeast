@@ -31,6 +31,9 @@ READ_PERMISSION = "resource.pod.read"
 # "Investigate now", per cluster; the Admin role's "*" holds it, Read and Write do not (a role may add it)
 INVESTIGATE_PERMISSION = "resource.alert.investigate"
 NOTE_MAX = 2000
+# the list of several clusters at once: how many ids, and how long each may be
+CLUSTERS_MAX = 50
+CLUSTER_ID_MAX = 128
 
 
 def may_read(payload: TokenPayload, cluster: str) -> bool:
@@ -159,9 +162,18 @@ async def _window(db, cfg: inv_settings.InvestigationSettings, payload: TokenPay
     return out
 
 
+def _ids(clusters: str) -> list[str]:
+    ids = list(dict.fromkeys(c for c in clusters.split(",") if c))
+    if len(ids) > CLUSTERS_MAX or any(len(c) > CLUSTER_ID_MAX for c in ids):
+        raise HTTPException(status_code=400, detail=f"clusters takes at most {CLUSTERS_MAX} ids of {CLUSTER_ID_MAX} characters")
+    return ids
+
+
 @router.get("/inbox")
 async def list_inbox(
-    cluster: str = Query(..., min_length=1, max_length=128),
+    cluster: Optional[str] = Query(None, min_length=1, max_length=CLUSTER_ID_MAX),
+    # comma-separated, instead of cluster: the ones the caller may not read are left out without a word
+    clusters: Optional[str] = Query(None, max_length=CLUSTERS_MAX * (CLUSTER_ID_MAX + 1)),
     status: str = Query("", max_length=16),
     severity: str = Query("", max_length=50),
     mine: bool = Query(False),
@@ -175,19 +187,27 @@ async def list_inbox(
     cfg = _settings()
     if status and status not in inbox.STATUSES:
         raise HTTPException(status_code=400, detail=f"status must be one of {list(inbox.STATUSES)}")
-    if not may_read(payload, cluster):
+    if cluster is not None and clusters is not None:
+        raise HTTPException(status_code=400, detail="give cluster or clusters, not both")
+    scope: str | list[str]
+    if clusters is not None:
+        scope = [c for c in _ids(clusters) if may_read(payload, c)]
+    elif cluster is None:
+        raise HTTPException(status_code=422, detail="cluster or clusters is required")
+    elif not may_read(payload, cluster):
         raise HTTPException(status_code=403, detail=f"the alert inbox needs {READ_PERMISSION} on the whole cluster")
+    else:
+        scope = cluster
     db = await get_db_service()
     stale_before = inbox.stale_cutoff(utcnow(), cfg.inbox_stale_hours)
-    rows, total, counts = await inbox.list_rows(
-        db, cluster=cluster, status=status, severity=severity.strip().lower(), assignee=payload.email if mine else "",
-        open_only=open_only, search=q.strip(), stale_before=stale_before, limit=limit, offset=offset,
-    )
+    narrow = {"severity": severity.strip().lower(), "assignee": payload.email if mine else "", "open_only": open_only, "search": q.strip()}
+    rows, total, counts = await inbox.list_rows(db, cluster=scope, status=status, stale_before=stale_before, limit=limit, offset=offset, **narrow)
     investigations = await inbox.investigations_for(db, rows)
     return {
         "items": [item_of(r, inbox.status_of(r, stale_before), investigations.get(r.id)) for r in rows],
         "total": total, "counts": counts, "limit": limit, "offset": offset, "stale_hours": cfg.inbox_stale_hours,
-        "severities": await inbox.severities(db, cluster),
+        "severities": await inbox.severities(db, scope),
+        **({"counts_by_cluster": await inbox.firing_by_cluster(db, scope, stale_before=stale_before, **narrow)} if clusters is not None else {}),
     }
 
 

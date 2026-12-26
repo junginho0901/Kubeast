@@ -131,3 +131,11 @@ export function inboxState(features: ClusterFeatures | undefined, featuresPlaceh
 export function previewAnswers(asked: readonly object[], conditions: readonly object[]): boolean {
   return JSON.stringify(asked) === JSON.stringify(conditions)
 }
+
+// The clusters asked in one inbox read: the server takes INBOX_CLUSTERS_MAX. Over it the selected one is kept.
+export const INBOX_CLUSTERS_MAX = 50
+
+export function inboxClusterIds(ids: string[], selected: string): string[] {
+  const first = ids.includes(selected) ? [selected] : []
+  return [...first, ...ids.filter((id) => id !== selected).sort()].slice(0, INBOX_CLUSTERS_MAX).sort()
+}
