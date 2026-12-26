@@ -1,0 +1,187 @@
+// The level of log lines, as k8s-service reads it from the newest lines (logsearch/labels?levels=): what loki_labels
+// says of it, and what a loki_query that found nothing with a level in it says.
+
+package main
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/url"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type lokiLevels struct {
+	Lines         int                      `json:"lines"`
+	WithLevel     int                      `json:"with_level"`
+	Name          string                   `json:"name"`
+	Kind          string                   `json:"kind"`
+	Values        []map[string]interface{} `json:"values"`
+	MetadataNames []string                 `json:"metadata_names"`
+	Filters       map[string]string        `json:"filters"`
+	TextFilters   map[string]string        `json:"text_filters"`
+	Unclassified  []string                 `json:"unclassified"`
+	Failed        string                   `json:"failed"`
+}
+
+// addLevels puts what the newest lines say about their level into a list of label names. An answer without it (an older
+// k8s-service) adds nothing.
+func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool) {
+	if lv == nil {
+		return
+	}
+	level := map[string]interface{}{}
+	if len(lv.TextFilters) > 0 && (lv.Name == "" || lv.WithLevel < lv.Lines) {
+		level["text_filters"] = lv.TextFilters
+	}
+	var note string
+	switch {
+	case lv.Failed != "":
+		note = "The level of the lines was not read: " + lv.Failed + ". Do not say the lines have no level."
+	case lv.Lines == 0:
+		note = "No line was read for this scope in the window, so nothing is known about levels."
+	case lv.Name == "":
+		note = fmt.Sprintf("None of the %d newest lines read has a level field (one named level, severity, lvl or loglevel). For lines of one level add text_filters to the query: it finds lines that write their level in their text. "+textOnly+" Only those newest lines were read: do not say the store has no level field.", lv.Lines)
+	default:
+		level["name"], level["kind"], level["values"], level["filters"] = lv.Name, lv.Kind, lv.Values, lv.Filters
+		level["lines_read"], level["lines_with_level"] = lv.Lines, lv.WithLevel
+		where := " after the stream selector"
+		if victoriaLogs {
+			where = ""
+		}
+		note = fmt.Sprintf("%d of the %d newest lines read keep their level in %s. For lines of a level add the matching filters entry%s, as written. values are those seen in these lines only.", lv.WithLevel, lv.Lines, lv.Name, where)
+		if lv.WithLevel < lv.Lines {
+			note += " The other lines have no such field and a filter on it leaves them out: text_filters finds a level written in their text. " + textOnly
+		}
+		if len(lv.Unclassified) > 0 {
+			level["unclassified"] = lv.Unclassified
+			note += " The unclassified values are not level words and filters do not cover them: judge what they mean before counting."
+		}
+	}
+	level["note"] = note
+	result["level"] = level
+	if len(lv.MetadataNames) > 0 {
+		result["metadata_names"] = lv.MetadataNames
+		result["metadata_note"] = "metadata_names are not stream labels: never write them inside {}, filter them after the selector (| name=\"value\")."
+	}
+}
+
+// levelInQuery is a filter on a level field: only an empty answer to such a query is checked, so other empty answers
+// cost no read.
+var levelInQuery = regexp.MustCompile("(?i)" + levelFilter)
+
+// levelInSelector is such a filter inside {}, where a selector that picks nothing may be the level's doing.
+var levelInSelector = regexp.MustCompile("(?i)\\{[^}]*" + levelFilter)
+
+const levelFilter = "(?:level|lvl|severity)(?:[._]?(?:name|text|number|no))?" + levelOperator
+
+const levelOperator = "[\"'`]?\\s*(?:=~|!=|!~|:=|:~|>=|<=|==|=|:|>|<)"
+
+// filtersOn is whether the query has a filter on the field name itself.
+func filtersOn(logql, name string) bool {
+	return regexp.MustCompile(`(?:^|[^\w.])` + regexp.QuoteMeta(name) + levelOperator).MatchString(logql)
+}
+
+// levelRead is k8s-service's rule for the name of a level field (logsearch levelName).
+var levelRead = regexp.MustCompile(`(?i)(?:^|[._])(?:level|severity|lvl|loglevel)(?:[._](?:name|text))?$`)
+
+var levelNames = regexp.MustCompile("(?i)([\\w.@-]*(?:level|lvl|severity)(?:[._]?(?:name|text|number|no))?)" + levelOperator)
+
+// levelNotRead is the name the query filters on when k8s-service reads none of the query's names as a level, "" otherwise.
+func levelNotRead(logql string) string {
+	name := ""
+	for _, m := range levelNames.FindAllStringSubmatch(logql, -1) {
+		if name = strings.TrimLeft(m[1], "-"); levelRead.MatchString(name) {
+			return ""
+		}
+	}
+	return name
+}
+
+// levelInText is in every text_filters entry of k8s-service (logsearch textPattern).
+const levelInText = "level|lvl|severity|loglevel"
+
+// textOnly is what a filter on the level written in the text leaves out.
+const textOnly = "A line can report an error without writing a level that way, so 0 from it does not mean no errors: look for the words of the failure too, in any case, and say it was a word search. " + foundByWord
+
+// foundByWord is what a line found by its text does not say.
+const foundByWord = "A line found by its text or by a word can be of another level (an INFO line saying \"no ERROR\"): read some before calling a count of them errors."
+
+// parsesLines is a stage that gives lines fields the store does not keep.
+var parsesLines = regexp.MustCompile(`\|\s*(?:json|logfmt|pattern|regexp|unpack\w*|extract\w*|label_format)\b`)
+
+// levelValuesSaid is how many of the values are named in a sentence.
+const levelValuesSaid = 10
+
+const emptyLevelTimeout = 7 * time.Second
+
+// emptyLevelCheck says whether an empty answer to a query on levels is the level's: one read of the lines its selector
+// picks. "" = the query is not about levels, or k8s-service answers no levels (an older one).
+func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time) string {
+	if !levelInQuery.MatchString(logql) {
+		if strings.Contains(logql, levelInText) {
+			return "The query finds lines that write their level in their text. " + textOnly
+		}
+		return ""
+	}
+	q := url.Values{"levels": {"only"}, "q": {logql}, "start": {start.UTC().Format(time.RFC3339)}, "end": {end.UTC().Format(time.RFC3339)}}
+	var reply struct {
+		Levels  *lokiLevels `json:"levels"`
+		Backend string      `json:"backend"`
+	}
+	readCtx, cancel := context.WithTimeout(ctx, emptyLevelTimeout)
+	defer cancel()
+	_, done, err := lokiGet(readCtx, headers, namespace, "/logsearch/labels", q, "", &reply)
+	lv := reply.Levels
+	switch {
+	case done || err != nil || (lv != nil && lv.Failed != ""):
+		return "Whether the selected lines have a level could not be checked: do not say there are none of that level."
+	case lv == nil:
+		return ""
+	case lv.Lines == 0 && levelInSelector.MatchString(logql):
+		return "The stream selector picked no line in the window, and it filters on a level inside {}, where a level is often not a stream label: take it out of {}, filter the level after the selector (or by the text filters: " + textFilterList(lv.TextFilters) + ") and ask again before saying there is none. " + foundByWord
+	case lv.Lines == 0:
+		return "The stream selector alone picked no line in the window: a name, a value or the time differs, so this 0 says nothing about levels."
+	}
+	selected := "the selector's newest lines (other filters not applied)"
+	if name := levelNotRead(logql); lv.Name == "" && name != "" {
+		return fmt.Sprintf("The query filters on %s, which is not a name this check reads (level, severity, lvl, loglevel), so whether the lines have it is not known: see whether loki_labels lists it (values or metadata_names) and look at its values before saying there is none of that level, or filter by the level written in the text: %s. %s", name, textFilterList(lv.TextFilters), foundByWord)
+	}
+	if lv.Name == "" && parsesLines.MatchString(logql) {
+		return fmt.Sprintf("None of %d of %s has a level field in the store. The query takes it out of the lines with a parser, which this check did not run, so whether the lines write it is not known. To check, filter by the level written in the text: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
+	}
+	if lv.Name == "" {
+		return fmt.Sprintf("None of %d of %s has a level field, so a filter on a level field matches nothing and this 0 does not mean none of that level. Filter by the level written in the text instead: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
+	}
+	seen := make([]string, 0, len(lv.Values))
+	for _, v := range lv.Values {
+		if s, ok := v["value"].(string); ok {
+			seen = append(seen, strconv.Quote(s)) // a value is the log's, not this sentence's
+		}
+	}
+	if more := len(seen) - levelValuesSaid; more > 0 {
+		seen = append(seen[:levelValuesSaid], fmt.Sprintf("and %d more", more))
+	}
+	out := fmt.Sprintf("%d of %d of %s keep their level in %s (values seen: %s).", lv.WithLevel, lv.Lines, selected, lv.Name, strings.Join(seen, ", "))
+	if lv.WithLevel < lv.Lines {
+		out += " The other lines have no such field, so this 0 says nothing about them. For those: " + textFilterList(lv.TextFilters) + "."
+	}
+	if n := len(lv.Unclassified); n > 0 {
+		out += " Values that are not level words (a number, for one) are not covered by the filters loki_labels gives: judge what they mean and filter on the values themselves."
+		if n == len(lv.Values) && filtersOn(logql, lv.Name) {
+			return out + " This 0 does not mean none of that level."
+		}
+	}
+	if !filtersOn(logql, lv.Name) {
+		return out + " The query does not filter on that field: use " + lv.Filters["error"] + " for errors, " + lv.Filters["warning"] + " for warnings."
+	}
+	out += " So the 0 is of the filter as written; if its value is not how these lines write that level, use " + lv.Filters["error"] + " (errors) or " + lv.Filters["warning"] + " (warnings). If you search words too: " + foundByWord
+	return out
+}
+
+func textFilterList(f map[string]string) string {
+	return "errors " + f["error"] + " ; warnings " + f["warning"]
+}

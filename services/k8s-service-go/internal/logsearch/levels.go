@@ -112,6 +112,19 @@ func (l levelLine) levelOf(name string) (value, kind string) {
 
 var kindRank = map[string]int{"label": 0, "metadata": 1, "field": 2}
 
+func levelWord(v string) bool {
+	return slices.ContainsFunc(slices.Concat(errorWords, warnWords, otherWords), func(w string) bool { return strings.EqualFold(w, v) })
+}
+
+// notWhole is the error of a read that gave no line while the store said its answer may not be whole: no line read is
+// then not no line there.
+func notWhole(lines []levelLine, warnings []string) error {
+	if len(lines) > 0 || len(warnings) == 0 {
+		return nil
+	}
+	return fmt.Errorf("log store: the answer may not be whole: %s", strings.Join(keptWarnings(warnings), "; "))
+}
+
 // levelsOf reads the lines' level. validName says whether the store's query language takes a name as it is.
 func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bool) {
 	out := emptyLevels(vl)
@@ -142,18 +155,24 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 		ordered = append(ordered, n)
 	}
 	sort.Strings(ordered)
+	// The name whose values are level words in most lines, then the one most lines have: a numbered level or the level of
+	// something else (compression_level) on every line does not hide the lines' own.
+	best := 0
 	for _, n := range ordered {
-		count, kind := 0, ""
+		count, worded, kind := 0, 0, ""
 		for _, l := range lines {
-			if _, k := l.levelOf(n); k != "" {
+			if v, k := l.levelOf(n); k != "" {
 				count++
+				if levelWord(v) {
+					worded++
+				}
 				if kind == "" || kindRank[k] < kindRank[kind] {
 					kind = k
 				}
 			}
 		}
-		if count > out.WithLevel || (count == out.WithLevel && count > 0 && kindRank[kind] < kindRank[out.Kind]) {
-			out.Name, out.Kind, out.WithLevel = n, kind, count
+		if worded > best || (worded == best && (count > out.WithLevel || (count == out.WithLevel && count > 0 && kindRank[kind] < kindRank[out.Kind]))) {
+			out.Name, out.Kind, out.WithLevel, best = n, kind, count, worded
 		}
 	}
 	if out.Name == "" {
@@ -168,7 +187,7 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 	}
 	for v, n := range counts {
 		out.Values = append(out.Values, LevelValue{Value: v, Lines: n})
-		if !slices.ContainsFunc(slices.Concat(errorWords, warnWords, otherWords), func(w string) bool { return strings.EqualFold(w, v) }) {
+		if !levelWord(v) {
 			out.Unclassified = append(out.Unclassified, v)
 		}
 	}
@@ -187,6 +206,13 @@ func levelsOf(lines []levelLine, vl bool, validName *regexp.Regexp) (*Levels, bo
 
 func levelClasses() map[string][]string {
 	return map[string][]string{"error": errorWords, "warning": warnWords, "warning_or_worse": slices.Concat(warnWords, errorWords)}
+}
+
+// UnreadLevels is the answer when the lines' level could not be read at all.
+func UnreadLevels(victoriaLogs bool, why string) *Levels {
+	out := emptyLevels(victoriaLogs)
+	out.Failed = why
+	return out
 }
 
 // emptyLevels is an answer with no level read: the text filters are the code's own and need no line.
@@ -214,14 +240,15 @@ func nameFilter(vl bool, name string, words []string) string {
 }
 
 // textPattern matches a line that writes one of words as its level (the forms of logLines.ts OWN): level=, "level":, a
-// bracketed word, a capitalised word at the line's head, klog's letter. A word elsewhere ("no error") is not one.
+// bracketed word, a capitalised word anywhere (also right after a colour code), klog's letter. A word in small letters
+// elsewhere ("no error") is not one.
 func textPattern(words []string) string {
 	alt := strings.Join(words, "|")
-	var head []string
+	var upper []string
 	for _, w := range words {
 		// the capitalised words OWN reads
 		if slices.Contains([]string{"error", "fatal", "panic", "critical", "warn", "warning"}, w) {
-			head = append(head, strings.ToUpper(w))
+			upper = append(upper, strings.ToUpper(w))
 		}
 	}
 	klog := ""
@@ -232,7 +259,7 @@ func textPattern(words []string) string {
 		klog += "W"
 	}
 	return `(?i:\b(?:level|lvl|severity|loglevel)["']?\s*[=:]\s*["']?(?:` + alt + `)\b|\[(?:` + alt + `)\b)` +
-		`|^[\d\s.:,/+\-TZ]*\b(?:` + strings.Join(head, "|") + `)\b` +
+		`|(?:\b|\x1b\[[0-9;]*m)(?:` + strings.Join(upper, "|") + `)\b` +
 		`|^[` + klog + `]\d{4} `
 }
 
@@ -395,6 +422,10 @@ func (s *Searcher) Levels(ctx context.Context, req LevelsRequest) (levels *Level
 			part = selector
 		}
 		lines, err = v.levelLines(ctx, store, part, scope, req.Start, req.End)
+		// the selector answered is all that was read: the scope and, of a query, the filters sent
+		if part != selector && part != "*" {
+			selector += " " + part
+		}
 	} else {
 		if part == "" {
 			selector = cfg.LogQL(Request{Namespace: req.Namespace, Namespaces: req.Namespaces, HiddenNamespace: req.HiddenNamespace}, value)
@@ -434,7 +465,10 @@ func (l *loki) levelLines(ctx context.Context, store Store, selector string, sta
 	if resp.StatusCode != http.StatusOK {
 		return nil, &StoreError{Status: resp.StatusCode, Body: storeAnswer(body, 300)}
 	}
-	var lr lokiAnswer[lokiValue]
+	var lr struct {
+		lokiAnswer[lokiValue]
+		Warnings []string `json:"warnings"`
+	}
 	if err := json.Unmarshal(body, &lr); err != nil {
 		return nil, fmt.Errorf("log store: unreadable answer: %w", err)
 	}
@@ -452,7 +486,7 @@ func (l *loki) levelLines(ctx context.Context, store Store, selector string, sta
 			lines = append(lines, line)
 		}
 	}
-	return lines, nil
+	return lines, notWhole(lines, lr.Warnings)
 }
 
 // levelLines reads the newest lines of query with their fields.
@@ -482,5 +516,5 @@ func (v *vlogs) levelLines(ctx context.Context, store Store, query string, scope
 		}
 		lines = append(lines, levelLine{field: f})
 	}
-	return lines, nil
+	return lines, notWhole(lines, vlPartial(resp))
 }

@@ -224,7 +224,7 @@
     - `limit_range_violations` — LimitRange 범위를 벗어난 컨테이너를 확인합니다. 해당 창의 Violating Pods와 같습니다.
     - `logsearch` — 로그 저장소를 검색합니다. 사라진 파드도 포함합니다.
     - `loki_query` — LogQL을 사용합니다. 로그 줄이나 `count_over_time`·`rate` 같은 메트릭 쿼리로 시간대별 에러 수 시리즈를 받고 그래프로 표시합니다. `features.logSearch.queryMaxBytes`를 지정하면 먼저 로그 저장소 색인에 해당 질의가 읽을 양을 묻고, 한도를 넘으면 범위를 좁히는 방법과 함께 거절합니다.
-    - `loki_labels` — 로그 레이블의 이름·값을 확인합니다.
+    - `loki_labels` — 로그 레이블의 이름·값을 확인합니다. label 없이 부르면 가장 새 줄 100개에서 등급이 담긴 필드와 거르는 식, 또는 그런 필드가 없다는 것도 답합니다.
     - `loki_patterns` — 로그 패턴과 에러 유형별 줄 수를 확인합니다.
     - `traces_search`·`traces_get`·`traces_tags`·`traces_metrics`·`traces_compare` — 트레이스 저장소에 TraceQL을 질의합니다.
       - 느리거나 실패한 요청, 한 트레이스의 스팬, 속성을 찾고 요청 수·오류율·p95 추이 그래프와 빠른·느린 표본을 확인합니다.

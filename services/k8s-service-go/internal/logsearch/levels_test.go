@@ -62,10 +62,24 @@ func TestTextFiltersOnTheLogLevelCases(t *testing.T) {
 	}
 	for line, want := range map[string]bool{
 		"2026-12-27T01:02:03.000Z ERROR boom": true, "2026-12-27 01:02:03,123 ERROR boom": true, "no error": false,
-		"the request ended with no ERROR": false, "TERROR": false, "log_level=info msg=ok": false, "level=ERR x": true,
+		"the request ended with no ERROR": true, "E_ERRORS=0": false, "TERROR": false, "log_level=info msg=ok": false, "level=ERR x": true,
 	} {
 		if errRe.MatchString(line) != want {
 			t.Errorf("%q: error filter = %v", line, !want)
+		}
+	}
+}
+
+func TestTextFiltersReadTheCommonShapes(t *testing.T) {
+	errRe := regexp.MustCompile(textPattern(errorWords))
+	for _, line := range []string{
+		"12:00:00.000 [main] ERROR c.e.Foo - boom",
+		"2026-12-27 01:02:03,123 - root - ERROR - boom",
+		"\x1b[31mERROR\x1b[0m boom",
+		"[2026-12-27 01:02:03] production.ERROR: boom",
+	} {
+		if !errRe.MatchString(line) {
+			t.Errorf("not found: %q", line)
 		}
 	}
 }
@@ -94,6 +108,56 @@ func TestLevelNameIsTheOneMostLinesHave(t *testing.T) {
 	got, _ := levelsOf(lines(4, levelLine{label: map[string]string{"level": "info"}, meta: map[string]string{"detected_level": "info"}}), false, labelName)
 	if got.Name != "level" || got.Kind != "label" {
 		t.Errorf("tie: %+v", got)
+	}
+}
+
+// A numbered level, or the level of something else, on every line does not hide the name that holds level words.
+func TestLevelNameIsTheOneWithLevelWords(t *testing.T) {
+	for _, c := range []struct {
+		other levelLine
+		lines int
+	}{
+		{levelLine{label: map[string]string{"level": "50"}}, 100},
+		{levelLine{label: map[string]string{"compression_level": "6"}}, 88},
+	} {
+		var sample []levelLine
+		for i := 0; i < 100; i++ {
+			l := levelLine{label: c.other.label}
+			if i < c.lines {
+				l.meta = map[string]string{"zz_severity": "error"}
+			}
+			sample = append(sample, l)
+		}
+		got, _ := levelsOf(sample, false, labelName)
+		if got.Name != "zz_severity" || got.WithLevel != c.lines || len(got.Unclassified) != 0 {
+			t.Errorf("%v: %+v", c.other.label, got)
+		}
+	}
+	// no name holds a level word: the one most lines have, its values unclassified
+	got, _ := levelsOf(append(lines(2, levelLine{label: map[string]string{"level": "30"}}), levelLine{label: map[string]string{"a_level": "3"}}), false, labelName)
+	if got.Name != "level" || !reflect.DeepEqual(got.Unclassified, []string{"30"}) {
+		t.Errorf("%+v", got)
+	}
+}
+
+// No line in an answer the store says may not be whole is not "no line": the level was not read.
+func TestLevelsOfAnAnswerThatIsNotWhole(t *testing.T) {
+	now := time.Now()
+	req := LevelsRequest{LabelsRequest: LabelsRequest{Cluster: "self", Start: now.Add(-time.Hour), End: now}}
+	v := newVLStandIn(t, func(w http.ResponseWriter, _ *http.Request) { w.Header().Set("VL-Partial-Response", "true") })
+	if got, _, _, err := v.searcher(t, nil).Levels(context.Background(), req); err == nil || got == nil {
+		t.Errorf("VictoriaLogs: %+v %v", got, err)
+	}
+	l := newVLStandIn(t, func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"status":"success","warnings":["an ingester did not answer"],"data":{"resultType":"streams","result":[]}}`))
+	})
+	s, err := New(Config{Enabled: true, Backend: "loki", URL: l.srv.URL, Labels: Labels{Namespace: "ns", Pod: "p", Container: "c"},
+		Clusters: map[string]string{"self": ""}, DefaultRange: time.Hour, MaxRange: time.Hour, MaxLines: 100, Timeout: time.Second, PerUserPerMinute: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _, _, err := s.Levels(context.Background(), req); err == nil || got == nil {
+		t.Errorf("Loki: %+v %v", got, err)
 	}
 }
 
@@ -197,6 +261,34 @@ func TestLevelsOfAVictoriaLogsStore(t *testing.T) {
 	q := sent[len(sent)-1].URL.Query()
 	if q.Get("query") != `{app="web"}` || q.Get("limit") != "100" || !strings.Contains(q.Get("extra_stream_filters"), "apps|web") || !strings.Contains(selector, "apps|web") {
 		t.Fatalf("sent %v, selector %s", q, selector)
+	}
+}
+
+// The selector answered is what was read: the grant and the query's selecting part, no filter that was not sent.
+func TestVictoriaLogsLevelsAnswerTheSelectorTheyRead(t *testing.T) {
+	now := time.Now()
+	v := newVLStandIn(t, func(w http.ResponseWriter, _ *http.Request) {})
+	s := v.searcher(t, nil)
+	req := LevelsRequest{LabelsRequest: LabelsRequest{Cluster: "self", Start: now.Add(-time.Hour), End: now, Namespaces: []string{"apps", "web"}}}
+	_, grant, _, err := s.Levels(context.Background(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for q, read := range map[string]string{
+		`{app="web"} k8s.pod.name:="web-0" severity:="error" secret not k8s.pod.name:x`: `{app="web"} k8s.pod.name:="web-0"`,
+		`k8s.pod.name:web-0 severity:error`:                                             `k8s.pod.name:web-0`,
+		`severity:error secret`:                                                         ``,
+	} {
+		req.Query = q
+		_, selector, _, err := s.Levels(context.Background(), req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		sent := v.requests()
+		asked := sent[len(sent)-1].URL.Query().Get("query")
+		if want := strings.TrimSpace(grant + " " + read); selector != want || read != "" && asked != read {
+			t.Errorf("%s: selector %q, want %q; sent %q", q, selector, want, asked)
+		}
 	}
 }
 

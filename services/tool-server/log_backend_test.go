@@ -17,7 +17,7 @@ func TestLogWords_VictoriaLogs(t *testing.T) {
 		"query_no_line":        "No line matched. Check the field names and values with loki_labels, loosen the line filter, or widen the window.",
 		"labels_cut":           "More values than listed: match the ones you need with a regex filter (field:~\"web-.*\") instead of listing them.",
 		"patterns_none":        "No patterns in the window: no line matched. Widen since, or count lines with loki_query.",
-		"patterns_alternative": "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {k8s.namespace.name=\"<ns>\"} error | collapse_nums | stats by (_msg) count() lines.",
+		"patterns_alternative": "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {<namespace field>=\"<ns>\"} <level filter> | collapse_nums | stats by (_msg) count() lines, with the names and the level filter loki_labels gives.",
 		"mcp_logsearch":        "Search the cluster's log store (VictoriaLogs) through Kubeast — also pods that no longer exist",
 		"mcp_loki_query":       "LogsQL on the cluster's log store (VictoriaLogs): newest lines, or series for a stats query",
 		"mcp_loki_labels":      "Field names, or one field's values, on the cluster's logs",

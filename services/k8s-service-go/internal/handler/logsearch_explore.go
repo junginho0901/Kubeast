@@ -263,11 +263,13 @@ func (h *Handler) serveLogLabels(w http.ResponseWriter, r *http.Request, namespa
 	// the newest lines' level beside the names: names and counts, no line, so not audited either
 	if levels == "only" || (levels == "true" && label == "") {
 		out, selector, cut, lerr := h.logSearch.Levels(r.Context(), logsearch.LevelsRequest{LabelsRequest: req, Query: q})
-		if out == nil {
+		switch {
+		case out == nil && levels == "only":
 			logStoreError(w, logReadStatus(lerr), lerr)
 			return
-		}
-		if lerr != nil {
+		case out == nil: // the names are read: they stay, and the answer says the level is not
+			out = logsearch.UnreadLevels(!isLokiAnswer(res.Backend), response.Public(lerr))
+		case lerr != nil:
 			out.Failed = response.Public(lerr)
 		}
 		if levels == "only" {
