@@ -55,6 +55,8 @@ AI Tool-calling 흐름
 | `postgres` | — | 5432 | 메인 DB (durable state) — PostgreSQL 18 |
 | `redis` | — | 6379 | k8s-service 캐시 — Valkey 9.1(Redis 프로토콜). k8s-service와 tool-server(클러스터 바뀜 알림만)가 각자 자기 Redis 사용자로 로그인하고, 이 둘만 연결할 수 있습니다([Redis 사용자](configuration.md#redis-사용자)). `redis.enabled: false`면 k8s-service가 메모리에 캐시합니다 |
 
+게이트웨이는 콘솔 파일과 대시보드 모듈의 `/api/v1/obs/` 읽기 응답이 1 KiB 이상이면 gzip으로 압축합니다. auth, session, AI의 응답은 압축하지 않습니다.
+
 k8s-service가 Redis에 저장하는 캐시 키는 모두 `kubeast:cache:`로 시작하며 1시간 안에 만료됩니다. 클러스터 등록 정보가 바뀌면 `SCAN`과 `UNLINK`로 해당 접두사의 키만 삭제합니다. 같은 Redis 데이터베이스의 다른 키에는 영향이 없습니다. 시작 시 Redis에 연결할 수 없으면 메모리 캐시를 사용합니다. 5초마다 다시 연결을 시도해 Redis가 응답하면 캐시를 옮깁니다.
 
 어느 클러스터의 설정이 바뀌었는지는 PostgreSQL의 버전 값으로 추적합니다. 이 값은 Redis에 저장하지 않습니다. auth-service가 kubeconfig, Prometheus 설정 또는 로그 저장소 설정을 변경하면 같은 트랜잭션에서 클러스터의 `config_version`을 갱신합니다. Secret 쓰기가 끝나야 트랜잭션을 반영합니다.

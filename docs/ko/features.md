@@ -54,6 +54,7 @@
     길이 제한 때문에 답변이 중간에 끊기면 모델을 최대 3번 더 호출합니다. 모델은 도구 없이 앞서 쓰던 답변을 이어 쓰며, 이 추가 횟수는 `ai.chat.maxSteps` 한도에 포함되지 않습니다.
   - Claude 구독에서는 Claude Code가 `ai.providers.claudeCode.maxTurns`(기본 20, `ai.chat.maxSteps`와 같음)에 도달하면 도구 사용을 마칩니다. 턴 한도에 도달한 뒤 모델을 한 번 더 호출하며, 모델은 새 도구를 쓸 수 없는 상태에서 앞서 받은 도구 결과로 최종 답변을 작성합니다. 아래에서 설명하는 원인 질문의 알림 후속 실행과 `ai.askOnceMore`가 다시 물은 뒤의 실행도 같은 한도에 포함됩니다.
   - Claude 구독에서는 길이 제한으로 끊긴 답을 Claude Code가 스스로 이어 씁니다. 이미지의 Agent SDK가 실행하는 Claude Code는 위와 같이 최대 3번까지 모델에 이어 쓰라고 다시 요청합니다. Kubeast는 이어 쓴 부분을 한 답으로 보여 주고, 저장하고, 검사합니다. 그 뒤에도 끊겨 있으면 API 키와 같이 쓴 만큼을 답으로 둡니다. 채팅은 멈춘 까닭을 `length`로 기록하고, 원인 질문에서는 그 답에 알림을 주지 않으며, 알림 조사의 보고서는 끊겼다고 표시합니다. Claude Code가 나머지 자리에 쓰는 글(`API Error: Claude's response exceeded the … output token maximum`)은 표시하지도 저장하지도 않습니다.
+  - Claude 구독에서는 실행마다 `--no-session-persistence`로 시작합니다. Claude Code는 ai-service 디스크에 세션 기록(파일과 이미지가 든 프롬프트, 도구 결과)을 쓰지 않습니다.
   - `ai.askOnceMore`(기본 꺼짐)를 켜면 AI Chat이 도구를 하나도 호출하지 않고 무엇을 읽겠다고만 한 답변에 한 번 더 묻습니다. 대상은 마지막 문장이 확인하겠다·찾아보겠다고 끝나는 짧은 한 문단이며, 답변만 보고 판단합니다. 먼저 아무것도 읽지 않았다고 알린 뒤, 같은 모델 호출 수 안에서 도구 호출을 이어 갑니다. `ai.causeNaming`도 켜면 이렇게 한 번 더 묻는 답변은 `rca` 블록으로 다시 묻지 않습니다. 답변 하나에서 다시 묻는 횟수는 한 번까지입니다. Claude 구독에서는 실행이 끝났을 때의 Claude Code 답변을 보고 판단하며, Claude Code를 한 번 더 실행해 그 답변과 같은 안내를 `ai.providers.claudeCode.maxTurns`의 남은 턴 안에서 넘깁니다. 이 실행이 실패하면 API 키 방식에서 호출이 실패할 때처럼 턴이 오류로 끝나고, 앞 답변은 그 오류와 함께 저장됩니다. 플로팅 채팅·알림 조사·MCP 서버에는 기존 동작을 적용합니다.
   - `ai.refuseRepeatedReads`(기본 켬)이면 한 답변 안에서 같은 도구·같은 인자로 읽기를 반복하면, 직전 호출 결과를 받은 뒤 60초 동안은 도구를 다시 실행하지 않습니다. 대신 해당 결과가 몇 번째 단계에 있는지와, 새로 읽으려면 인자를 바꾸라는 내용을 모델에 알립니다. 해당 호출의 `ai.tool.call` 행에는 `status: repeated`와 `repeat_of`(단계)가 남습니다. 실패했거나 거부된 호출은 다시 실행할 수 있습니다. 60초가 지나면 일반 호출처럼 실행하며, 같은 답을 만드는 동안 채팅은 앞서 읽은 결과를 다시 줄 수 있습니다(다음 질문은 새로 읽습니다). 해당 답변에서 쓰기를 실행한 뒤(`ai.writeApproval` 끔) 또는 답변 생성 중 승인 카드로 쓴 뒤에는 이 제한이 적용되지 않으므로, 같은 읽기를 다시 실행하면 클러스터를 새로 읽습니다. 승인한 쓰기 뒤에 시작한 답변도 클러스터를 새로 읽습니다([ai-service 파드가 여럿일 때](high-availability.md#2대-이상이면-달라지는-것)).
   - `ai.causeQuestions`(기본 꺼짐)를 켜면 왜 고장 났는지 묻는 질문에 맨 처음 그럴듯한 근거에서 답하지 않게 합니다. 채팅 지시가 먼저 확인할 것(증상이 실제로 있었나, 바뀐 것은 후보일 뿐, 부르는 쪽과 불리는 쪽의 로그, 크래시한 파드의 설정, 서로 관계없는 워크로드가 같이 느려지고 어느 것도 CPU 제한에 걸리지 않았을 때의 노드와 다른 네임스페이스, 못 읽은 것과 정상은 다름)을 정하고, 답은 원인 확인(증상을 보여 준 호출과 함께)·이상 없음(확인한 것과 함께)·알 수 없음(없는 것과 함께) 중 하나입니다. 이름을 못 찾으면 그 이름 찾기만 끝나고 읽기는 이어집니다. `ai.toolResultDetails`와 함께 켜기를 권합니다. 그것이 꺼져 있으면 `k8s_find_resource`가 못 찾은 이름에 돌려주는 글은 여전히 검색을 멈추고 물으라고 합니다. 그만큼 더 읽습니다. AI Chat에만 적용되고, 플로팅 채팅·알림 조사·MCP 서버는 전과 같습니다.
@@ -389,6 +390,7 @@
 ## 🌐 멀티클러스터 & RBAC
 
 - 클러스터 레지스트리 — in-cluster(self)와 외부 클러스터(kubeconfig)를 등록하고 연결을 검증한 뒤 헬스체크합니다.
+  - 클러스터를 등록, 수정, 목록 조회할 권한이 없는 사람의 클러스터 목록(`GET /api/v1/clusters`)에는 각 클러스터의 API 서버와 저장소 주소, 그 Service 이름이 빠집니다.
 - 연결 점검 — Admin → Clusters → Check가 Read·Write·Admin·캐시가 할 수 있는 일을 클러스터의 인가기에 묻고, metrics-server·Prometheus·OpenCost·로그·트레이스 저장소가 답하는지 확인한 뒤, 고칠 YAML이나 values를 보여 줍니다([클러스터 준비물](cluster-requirements.md). 저장소를 채우는 도구는 [Target stack](target-stack.md)).
 - 클러스터별 Label names — Admin → Clusters → Edit → Label names가 클러스터 하나에 대해, 그 수집기가 로그·트레이스·프로파일에 쓰는 레이블·속성 이름과 지표의 클러스터 레이블을 설치와 다를 때 따로 정합니다. Check는 찾은 이름을 **Use for this cluster**로 제안합니다. 비우면 설치의 이름입니다([클러스터 준비물](cluster-requirements.md)).
 - 명령줄 등록 — 기본값은 꺼짐(`auth.clusterRegisterCodes.enabled`)입니다. Register cluster → CLI가 일회용 코드를 만들고, `kubeast-cluster-add.sh`가 클러스터에 RBAC와 토큰 credential을 적용하며, 관리자가 Register this server로 server host를 확인해 등록합니다([설치와 첫 설정](getting-started.md#connect-your-cluster-세-가지-방법)).
@@ -809,6 +811,13 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 - 그래프에 없는 상대(다른 네임스페이스, 클러스터의 파드 밖, 필터로 숨긴 종류)는 점선 상자로 그립니다. 드로어가 있는 상대는 누르면 열립니다.
 - 선을 누르면 오른쪽에 포트, 차단 사유, 막은 정책, (최근 흐름이면) 최근 연결이 나옵니다. 차단된 선의 "왜?"는 Check a connection 창을 열고, 각 끝의 드로어에서 최근 흐름을 볼 수 있습니다. 키보드 포커스가 있는 선에서 Enter를 눌러도 열리며, 포커스는 그 제목으로 옮겨 갑니다. Escape나 X로 닫으면 포커스가 선으로 돌아갑니다.
 - 통신 보기는 워크로드를 선을 따라 왼쪽에서 오른쪽으로 놓습니다. 둘 다 보기는 구조 배치를 그대로 두고 선을 위에 그립니다.
+- 그래프 위의 **선 거르기**는 통신 보기와 둘 다 보기에서 이미 읽은 선을 좁힙니다. 다시 읽지 않습니다. 필터를 입력하고 Enter를 누릅니다. 빈 칸에서 Backspace를 누르면 마지막 필터가 지워집니다. 필터는 주소에 남습니다.
+  - `ns/name`은 그 네임스페이스와 이름을 가진 끝에 맞습니다. `ns/`는 그 네임스페이스의 모든 끝에 맞습니다.
+  - `label:key=value`는 상자에 그 라벨이 있는 끝에 맞습니다. `label:key`는 값을 가리지 않습니다.
+  - 그 밖의 글자(IP, DNS 이름 등)는 파드 밖의 끝에서 대소문자 구분 없이 찾습니다.
+  - `from:`이나 `to:`를 붙이면 선의 한쪽 끝만 봅니다. 붙이지 않으면 어느 쪽이든 맞으면 됩니다.
+  - 맨 앞의 `!`는 맞는 선을 뺍니다. 예: `!to:kube-system/`
+  - 모든 필터를 통과한 선만 남습니다.
 - 위쪽 상자에서 무엇을 읽었고 무엇이 빠졌는지 알려 줍니다: Relay가 돌려준 최근 흐름만이라는 것, 없는 지표, 네임스페이스가 정해진 사용자의 범위 밖 상대(네임스페이스만).
 - 볼 수 있는 사람: `resource.networkflow.read`와 출처에 필요한 권한(§16의 Relay 권한 또는 Prometheus).
 - 대상 클러스터의 준비 사항은 [클러스터 요구사항 §18](cluster-requirements.md#18-resource-graph-통신-선)에 있습니다.
@@ -828,6 +837,7 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 - 릴리스 목록 / 상세 / 히스토리 / values / 매니페스트 / 리소스 보기
 - **Rollback · Upgrade · Uninstall · Test** (모두 dry-run 미리보기 후 확인하면 실행). 하위 차트가 있는 release의 값은 여기서 바꿀 수 없습니다(release는 하위 차트를 저장하지 않습니다). 원래 차트로 `helm upgrade`를 실행하세요
 - **리비전 diff**(`features.timelineDiff.enabled`, alpha, 기본 꺼짐). 켜면 Deployment·StatefulSet·DaemonSet의 Rollback 창이 롤백으로 바뀌는 것(현재 리비전에서 고른 리비전까지)을 보여 주고, Timeline의 롤아웃 줄마다 "이전 리비전과 달라진 점 보기"가 생깁니다. 둘 다 두 파드 템플릿을 YAML로 나란히 비교합니다. 저장하는 것은 없습니다 — 리비전은 쿠버네티스가 남기는 ReplicaSet과 ControllerRevision(`revisionHistoryLimit`)이라, 쿠버네티스가 버린 리비전은 비교할 수 없습니다. 환경 변수 값은 보여 주지 않고(바뀐 값은 `<REDACTED:changed>`, 가려진 값에서만 다른 두 템플릿은 "다르다"고만 말하고 diff는 비어 있음), 자격 증명처럼 보이는 명령 낱말과 kubectl의 last-applied 주석도 가립니다(exec 프로브·lifecycle 훅의 명령은 `command`처럼 가림, 라벨·주석·HTTP 프로브 헤더 값은 그대로 보임). `secretKeyRef`는 Secret 이름과 키만 보입니다. 호출한 사람의 권한으로 읽습니다(ReplicaSet 또는 ControllerRevision의 list). diff는 256 KiB에서 잘리고, 가린 뒤 두 템플릿에서 앞뒤로 같은 줄을 뺀 달라진 줄을 비교하는 데 48 MiB를 넘게 들면 비교하지 않고 `too_large`로 답하며 diff는 비어 있습니다. 긴 템플릿에서 바뀐 곳이 모여 있으면 비교됩니다. 한 프로세스에서 diff는 한 번에 2개까지만 계산합니다.
+- **Alertmanager 설정 가림** — `resource.secret.reveal`이 없는 Helm 릴리스 화면과 AI가 읽는 내용(`ai.redaction`, 기본 켬)에서 Alertmanager 설정의 receiver URL과 자격 증명 칸은 `<REDACTED:alertmanager_secret>`로 보입니다. `receivers`와 `global` 절이 대상입니다. 키와 receiver 이름은 그대로입니다. ConfigMap 화면은 ConfigMap을 저장된 그대로 보여 줍니다.
 - Kubeast에서 업그레이드하거나 롤백하면 기본으로 릴리스 리비전을 10개 보관합니다. `features.helmReleases.maxHistory`를 `0`으로 지정하면 모든 리비전을 보관합니다. Helm은 새 리비전을 저장하기 전에 현재 배포된 리비전을 제외하고 오래된 것부터 삭제합니다(`helm upgrade --history-max 10`과 같은 동작). 오래된 리비전을 삭제하려면 해당 릴리스 Secret의 `delete` 권한이 필요합니다. `helm`이나 GitOps 도구로 업그레이드한 릴리스는 해당 도구의 한도를 따릅니다. 미리보기에서는 리비전을 삭제하지 않습니다.
 - `resource.secret.reveal`이 없으면 values는 가려져 보입니다. `<REDACTED:…>`로 보이는 값은 그 줄을 그대로 두면 유지되고, 미리보기에서 어느 값인지 알려 줍니다. 그 자리에 새 값을 쓰면 바뀌고 줄을 지우면 사라집니다. 미리보기는 이 자리들도 알려 줍니다. 보낸 글만 보고 숨겨진 값과 비교하지 않으므로 쓴 값이 맞았는지는 알려 주지 않습니다. 가림 글자를 다른 자리에 넣으면 그 자리에 대응하는 값이 없으므로 위치를 알려 주고 변경을 거절합니다. 목록 항목은 같은 글로 보인 항목과 짝이 되므로 항목을 지우거나 옮겨도 값은 자기 항목을 따라갑니다. 한 항목의 다른 필드은 그 자리에서 고칠 수 있습니다. 같은 글의 항목은 모두 남아 있어야 합니다. 그렇지 않으면 어느 값인지 말할 수 없어 해당 자리를 말하며 거절합니다. 차트가 숨긴 값의 체크섬을 렌더하면 그 체크섬까지 가릴 수는 없습니다(값이 바뀌면 Deployment를 다시 띄우는 annotation). 체크섬은 매니페스트와 Deployment를 읽는 사람에게 보이고, 미리보기에서도 맞는 값과 틀린 값이 다르게 나옵니다([보안과 감사](security-audit.md#가린-helm-values가-숨기지-못하는-것) 참고)
 - 보내는 values가 보이는 values와 다르면 미리보기에서 적용할 수 있습니다. 매니페스트에 차이가 보이지 않을 때도 적용할 수 있습니다(`resource.secret.reveal` 없이 Secret에만 들어가는 값, 훅에서만 쓰는 값, 차트가 쓰지 않는 값). 미리보기가 그 사실을 알려 줍니다. 주석이나 띄어쓰기만 다른 것은 변경이 아닙니다
@@ -839,6 +849,7 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 
 ## 📊 관측성 (Observability)
 
+- [대시보드](dashboards.md)는 선택 모듈입니다(`modules.dashboards.enabled`, alpha, 기본 꺼짐). Grafana 가져오기와 내보내기가 되는 저장형 대시보드, 질의를 하나씩 돌리는 Explore, 대시보드를 읽고 쓰는 AI 도구가 생깁니다.
 - Topology View — 클러스터 리소스 관계 시각화 (React Flow / dagre / elkjs)
 - Dependency Graph — 워크로드 간 의존성 그래프
 - Monitoring — Prometheus 시계열 차트, 이상 감지, 상관 분석, GPU 심층 메트릭 (대상 클러스터에 Prometheus·지표가 있어야 함: [docs/ko/cluster-requirements.md §3](cluster-requirements.md#3-prometheus))
@@ -856,6 +867,7 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 - Advanced Search CSV와 주소 — **Download CSV**는 찾은 결과 전부를 표의 정렬 순서로 저장하며 열은 kind, apiVersion, namespace, name, status, created, labels(`k=v;k=v`) 일곱 개뿐입니다. 객체 본문(Secret data 등)은 읽지 않고, 수식처럼 시작하는 칸은 앞에 `'`를 붙여 씁니다. 어떤 종류의 읽기가 잘렸으면 그 종류를 알리고 파일 이름이 `-partial`로 끝납니다. 검색은 주소로도 열립니다: `?q=`(식), `?types=`, `?namespace=`.
 - Advanced Search — 표현식으로 전역 리소스 탐색. 저장한 검색은 이 브라우저에 로그인한 사람별로 남기고 그 사람에게만 보여 줍니다. 이전 버전에서 사람 표시 없이 저장한 검색은 업그레이드 뒤 그 브라우저에서 처음 로그인한 사람에게 옮깁니다. 고른 리소스마다 나눠 받아 화면 설정 "Max items per resource"(최대 10,000)에 도달하면 멈추고 알려 줍니다. 네임스페이스를 고르면 검색 범위를 좁힙니다. 두 API 그룹이 같은 이름으로 제공하는 리소스(core와 events.k8s.io의 Event)는 따로 고르고 따로 읽습니다. 실패한 종류는 새로고침할 때마다 다시 읽고 매번 알립니다. 중간에 실패한 목록은 몇 개를 읽었는지 알려 줍니다
 - 대시보드에 App map(워크로드 하나와 그것을 부르는 쪽, 그것이 부르는 쪽, 파드, 누르면 Hubble이나 Network Flow Monitor에서 읽는 파드별 연결, 가용 영역을 넘는 연결을 보이는 Zones and nodes 탭), node graph의 찾기 칸과 선택형 숫자, 표 찾기와 CSV, 잘린 변수 목록의 저장소 검색, 한 ad hoc 필터의 여러 값, 개인 시간대, 고정한 로그 값, 대시보드 잠금, 데이터 없음 알림 초안이 더해졌습니다([자세히](dashboards.md)).
+- 지표, 로그, 트레이스 같은 저장소가 실패로 답하면 오류 글의 서버 주소는 `<address>`로 보입니다. 화면, AI 답변, MCP 클라이언트에 모두 적용됩니다. 문서 링크는 그대로입니다. 서버 로그에는 주소가 남습니다. AI 모델 설정의 Test와 모델 목록은 주소를 그대로 보여 줍니다.
 
 ## 🔐 인증 · 감사
 
@@ -868,6 +880,7 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
 - AI 사용량 — 채팅 턴과 Optimization의 AI 설명마다 남는 `ai.chat.complete` 감사 기록(제공자가 보낸 토큰 수를 턴 단위로 합산)을 사용자·모델·클러스터별로 집계합니다(Admin → AI Usage). 알림 조사(`ai.investigation.run`)는 채팅 행에 더하지 않고 "알림 조사" 표시가 붙은 별도 행으로 셉니다(사용자 기준이면 조사기 `kubeast:investigator` 한 행). 합계에는 포함하되 채팅과 조사를 나눠 보여 줍니다. 출처마다 토큰이 많은 500개 그룹까지 목록에 표시하고, 합계에는 모든 그룹을 포함합니다. 목록이 잘리면 표 아래에 표시합니다.
   - 한도는 없으며 누가 얼마나 썼는지 보여 줍니다. 제공자가 usage를 보내지 않은 호출은 합계에서 제외하고 건수로 따로 표시합니다.
   - Claude 구독에서 실패한 Claude Code 실행(오류 결과, 멈추거나 시간이 다 된 실행)도 그때까지 모델 응답이 쓴 토큰을 셉니다. API 키 턴이 한 호출이 실패하기 전에 답한 호출마다 세는 것과 같습니다. 오류 결과에 usage가 있으면 그것을, 없으면 응답마다의 입력 · 캐시 토큰과, 채팅 턴에서는 스트림의 출력 토큰을 셉니다. Claude Code가 바빴을 때, 클라이언트가 떠났을 때, 알림 조사의 시간이 실행 중에 다 됐을 때는 그 실행의 토큰을 알 수 없습니다.
+  - Claude 구독에서는 채팅 스트림이 모델 응답마다 사용량 줄 `usage_phase: claude_code_call_N`을 보냅니다. 토큰 칸은 API 키의 `session_chat_iteration_N`과 같습니다. 실행 합계는 `claude_code_turn` 줄의 `run_usage`에 따로 담기므로 `usage`를 더하면 토큰이 한 번씩만 세어집니다.
   - 입력 토큰 옆의 **캐시 적중**은 제공자가 캐시에서 내준 입력 토큰(Anthropic `cache_read_input_tokens`, OpenAI `prompt_tokens_details.cached_tokens`)과 그 비율입니다.
   - 입력 토큰 칸의 툴팁은 ai-service가 실제로 보낸 프롬프트의 평균 크기(시스템·도구 정의·이력·메시지의 JSON 문자 수, `prompt_chars`)입니다.
     제공자 집계와 관계없이 이력 창·요약·도구 설명을 바꾼 효과를 보여 주는 지표입니다.
@@ -883,4 +896,5 @@ EKS 클러스터에서 `features.networkFlowMonitor`를 켜면 Pod 또는 워크
     - 키·토큰 거부(401·403)
     - 공급자 과부하·장애(5xx·529·시간 초과)
     - 구독 사용량 한도(풀리는 시각과 함께)
+- 색 모드 — Account → Color mode에서 Default, Dark, Light, High contrast 중에서 고릅니다. High contrast는 저시력을 위한 검은 바탕에 글자 대비 7:1 이상의 모드입니다. 아무것도 고르지 않은 브라우저는 시스템이 더 높은 대비를 요청하면(`prefers-contrast: more`) 이 모드로 시작합니다. 선택은 브라우저에 남습니다.
 - i18n — 한국어 · 영어. Kubernetes 리소스 종류(`StatefulSet`, `ConfigMap`, `Namespace` …)와 화면 이름(사이드바 항목·페이지 제목)은 두 언어 모두 영어로 표시하고, 동사·설명·안내문만 번역합니다(예: "StatefulSet 생성", "전체 Namespace")
