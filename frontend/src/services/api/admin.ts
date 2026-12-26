@@ -249,6 +249,7 @@ export const adminApi = {
       truncated: data?.truncated === true,
       totals: data?.totals ?? null,
       feedback: Array.isArray(data?.feedback) ? data.feedback : [],
+      feedback_failed: data?.feedback_failed === true,
     }
   },
 }

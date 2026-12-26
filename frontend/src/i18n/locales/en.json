@@ -5590,6 +5590,7 @@
   },
   "adminAIUsage": {
     "feedback": "Marks on answers by model (good +, bad −)",
+    "feedbackFailed": "The marks on answers could not be read.",
     "title": "AI Usage",
     "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up. It shows requests, tokens and tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
     "since": "From",

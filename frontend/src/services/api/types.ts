@@ -2611,6 +2611,8 @@ export interface AIUsageResponse {
   totals: { chat: AIUsageTotals; investigation: AIUsageTotals; all: AIUsageTotals } | null
   // people's good and bad marks on answers by model, sent only when grouped by model and only when there are marks
   feedback?: Array<{ model: string; up: number; down: number }>
+  /** the marks could not be read; the usage stands */
+  feedback_failed?: boolean
 }
 
 export interface AuthResponse {
