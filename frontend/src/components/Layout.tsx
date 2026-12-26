@@ -277,7 +277,7 @@ export default function Layout() {
   const networkPathOn = clusterFeatures?.networkPath?.enabled === true
   const investigationsOn = aiOn && alertInvestigationEnabled(clusterFeatures)
   // Alerts cover the whole cluster: the inbox, and the alert store's silences without it, are for whoever reads the selected cluster without a namespace limit.
-  const alertsOn = (investigationsOn || alertStoreEnabledFor(clusterFeatures, currentCluster)) && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
+  const alertsOn = (investigationsOn || alertStoreEnabledFor(clusterFeatures, currentCluster) || clusterFeatures?.alerting?.mode === 'c') && hasPermission('resource.pod.read') && !(clusterNamespaces?.length)
   const fleetOn = (accessibleClusters?.length ?? 0) > 1
   // Admin pages each need their own permission (utils/adminAccess), held in the matrix "*" entry; only "*" itself
   // reaches every cluster.

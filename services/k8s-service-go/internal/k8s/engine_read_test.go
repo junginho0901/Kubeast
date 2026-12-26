@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -11,12 +12,15 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -42,6 +46,7 @@ type engineFake struct {
 	redirect     string        // where the proxied store sends a query
 	services     string        // the answer of an unfiltered list of Services
 	stall        chan struct{} // the answer stops after what is in answer, until this is closed
+	eventPages   func(w http.ResponseWriter, r *http.Request)
 }
 
 func (f *engineFake) send(w http.ResponseWriter) {
@@ -65,6 +70,8 @@ func (f *engineFake) cluster(w http.ResponseWriter, r *http.Request) {
 	f.note(&f.api, r)
 	w.Header().Set("Content-Type", "application/json")
 	switch {
+	case r.URL.Path == "/api/v1/events" && f.eventPages != nil:
+		f.eventPages(w, r)
 	case r.URL.Path == "/api/v1/events":
 		page := r.URL.Query().Get("continue")
 		next := map[string]string{"": "2", "2": "3"}[page]
@@ -240,9 +247,15 @@ func TestEngineStoreKeys(t *testing.T) {
 	}
 }
 
+// warningEvents reads the events as the engine does, keeping their names.
+func warningEvents(s *Service, ctx context.Context, max int) (names []string, complete bool, err error) {
+	complete, err = s.EngineWarningEvents(ctx, max, func(e *corev1.Event) { names = append(names, e.Name) })
+	return names, complete, err
+}
+
 func TestEngineWarningEventsStopAtTheMost(t *testing.T) {
 	s, f, ctx := engineService(t, false, nil)
-	events, complete, err := s.EngineWarningEvents(ctx, 10)
+	events, complete, err := warningEvents(s, ctx, 10)
 	if err != nil || !complete || len(events) != 6 {
 		t.Fatalf("all: %d, %v, %v", len(events), complete, err)
 	}
@@ -250,13 +263,13 @@ func TestEngineWarningEventsStopAtTheMost(t *testing.T) {
 		t.Fatalf("asked %v", q)
 	}
 	f.api = nil
-	events, complete, err = s.EngineWarningEvents(ctx, 1)
+	events, complete, err = warningEvents(s, ctx, 1)
 	if err != nil || complete || len(events) != 1 || len(f.api) != 1 {
 		t.Fatalf("cut: %d events, complete %v, %d requests, %v", len(events), complete, len(f.api), err)
 	}
 	gone, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, _, err := s.EngineWarningEvents(gone, 10); err == nil {
+	if _, _, err := warningEvents(s, gone, 10); err == nil {
 		t.Error("a read that ended early with its caller answered")
 	}
 }
@@ -267,7 +280,7 @@ func TestEngineSendsOnlyItsTwoReadsAsItself(t *testing.T) {
 	if _, err := s.EngineQuery(ctx, engineOwner, "", "up", time.Now(), 0); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.EngineWarningEvents(ctx, 10); err != nil {
+	if _, _, err := warningEvents(s, ctx, 10); err != nil {
 		t.Fatal(err)
 	}
 	// anything else a bundle's client could be made to send
@@ -301,7 +314,7 @@ func TestEngineReadsAreTheEnginesAlone(t *testing.T) {
 		if _, err := s.EngineQuery(ctx, engineOwner, "", "up", time.Now(), 0); !errors.Is(err, ErrEngineCaller) {
 			t.Errorf("%s query: %v", what, err)
 		}
-		if _, _, err := s.EngineWarningEvents(ctx, 1); !errors.Is(err, ErrEngineCaller) {
+		if _, _, err := warningEvents(s, ctx, 1); !errors.Is(err, ErrEngineCaller) {
 			t.Errorf("%s events: %v", what, err)
 		}
 		if _, err := s.EngineStore(ctx, ""); !errors.Is(err, ErrEngineCaller) {
@@ -637,5 +650,106 @@ func TestOnlyTheEngineActsAsTheEngine(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+}
+
+// eventsOf answers the pages of pages*perPage events, each with a message of size bytes.
+func eventsOf(pages, perPage, size int) func(http.ResponseWriter, *http.Request) {
+	message := strings.Repeat("x", size)
+	return func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("continue"))
+		next := ""
+		if page+1 < pages {
+			next = strconv.Itoa(page + 1)
+		}
+		fmt.Fprintf(w, `{"kind":"EventList","apiVersion":"v1","metadata":{"continue":%q},"items":[`, next)
+		for i := range perPage {
+			if i > 0 {
+				io.WriteString(w, ",")
+			}
+			fmt.Fprintf(w, `{"metadata":{"name":"e%d-%d"},"type":"Warning","message":"`, page, i)
+			io.WriteString(w, message)
+			io.WriteString(w, `"}`)
+		}
+		io.WriteString(w, "]}")
+	}
+}
+
+// Events have no size of their own: a page past the cap fails the read, and a read of many large ones holds one event
+// at a time and what keep holds of them.
+func TestEngineWarningEventsAreBoundedInBytes(t *testing.T) {
+	s, f, ctx := engineService(t, false, nil)
+
+	// 500 events of 100 KiB are a page of 49 MiB
+	f.eventPages = eventsOf(10, 500, 100<<10)
+	if _, _, err := warningEvents(s, ctx, 5000); !errors.Is(err, ErrEngineTooLarge) {
+		t.Fatalf("a page past the cap: %v", err)
+	}
+
+	// 5000 of 60 KiB are 293 MiB in pages under the cap
+	f.eventPages = eventsOf(10, 500, 60<<10)
+	heap := func() uint64 {
+		runtime.GC()
+		var m runtime.MemStats
+		runtime.ReadMemStats(&m)
+		return m.HeapAlloc
+	}
+	before, most, n := heap(), int64(0), 0
+	complete, err := s.EngineWarningEvents(ctx, 5000, func(*corev1.Event) {
+		if n++; n%250 == 0 {
+			most = max(most, int64(heap())-int64(before))
+		}
+	})
+	if err != nil || !complete || n != 5000 {
+		t.Fatal(n, complete, err)
+	}
+	t.Logf("the heap held %d KiB at most", most>>10)
+	if most > 16<<20 {
+		t.Fatalf("%d MiB held", most>>20)
+	}
+}
+
+func TestAPagePastTheCapNamesTheNamespace(t *testing.T) {
+	event := func(ns string, bytes int) string {
+		return `{"metadata":{"name":"a","namespace":"` + ns + `"},"message":"` + strings.Repeat("x", bytes) + `"}`
+	}
+	body := `{"items":[` + event("quiet", 10) + `,` + event("loud", 2000) + `,` + event("quiet", 3000) + `]}`
+	_, err := readEventPage(strings.NewReader(body), 4000, func(*corev1.Event) error { return nil })
+	if !errors.Is(err, ErrEngineTooLarge) || !strings.Contains(err.Error(), "namespace loud") {
+		t.Fatal(err)
+	}
+}
+
+// An answer that is not a whole list is no list.
+func TestAPartOfAnEventListIsAnError(t *testing.T) {
+	for _, body := range []string{`{"kind":"Status"}`, `{"items":[{"metadata":{"name":"a"}}`, `{"items":[{"metadata":{"name":"a"}}]`, `[]`, ``} {
+		if _, err := readEventPage(strings.NewReader(body), 1<<20, func(*corev1.Event) error { return nil }); err == nil {
+			t.Errorf("%q was read", body)
+		}
+	}
+	for _, body := range []string{`{"items":[]}`, `{"items":null,"metadata":{}}`} {
+		if _, err := readEventPage(strings.NewReader(body), 1<<20, func(*corev1.Event) error { return nil }); err != nil {
+			t.Errorf("%q: %v", body, err)
+		}
+	}
+}
+
+// A save of an event rule asks for one event of every namespace, as the person.
+func TestCheckWarningEventsRead(t *testing.T) {
+	s, f, _ := engineService(t, false, nil)
+	person := auth.WithPayload(cluster.WithID(context.Background(), engineCluster), auth.TokenPayload{UserID: "u1", Email: "u@example.com"})
+	auth.SetAlertEngineProcess(false) // a save is served by the pod that answers people, not by the engine
+	if err := s.CheckWarningEventsRead(person); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.api) != 1 || f.api[0].path != "/api/v1/events" || f.api[0].query.Get("limit") != "1" || f.api[0].query.Get("fieldSelector") != "type=Warning" || f.api[0].user == "kubeast:alert-engine" {
+		t.Fatalf("sent %+v", f.api)
+	}
+	f.eventPages = func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		fmt.Fprint(w, `{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403,"message":"events is forbidden"}`)
+	}
+	if err := s.CheckWarningEventsRead(person); !apierrors.IsForbidden(err) {
+		t.Fatalf("refused: %v", err)
 	}
 }

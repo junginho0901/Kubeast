@@ -68,7 +68,7 @@ func Validate(r Rule, scope ClusterScope) error {
 	if err := checkPairs("labels", r.Labels, MaxLabelBytes, []string{LabelAlertName, LabelCluster, LabelState}, CheckLabelTemplate); err != nil {
 		return err
 	}
-	if err := checkPairs("annotations", r.Annotations, MaxAnnotationBytes, []string{AnnotationReason}, CheckAnnotation); err != nil {
+	if err := checkPairs("annotations", r.Annotations, MaxAnnotationBytes, []string{AnnotationReason, AnnotationEventMessage}, CheckAnnotation); err != nil {
 		return err
 	}
 	switch r.Kind {
@@ -206,6 +206,12 @@ func checkEvent(r Rule) error {
 	for _, g := range r.GroupBy {
 		if !slices.Contains(groupKeys, g) {
 			return invalid("group_by", "%q is not one of %s", g, strings.Join(groupKeys, ", "))
+		}
+	}
+	// the engine reads Warning events alone: a rule of another type would never fire
+	for _, t := range r.EventMatch.Types {
+		if t != "Warning" {
+			return invalid("event_match.types", "only Warning events are read")
 		}
 	}
 	return checkRegex(r.EventMatch.MessageRegex)

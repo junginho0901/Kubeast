@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next'
 
+import { WRITE_PERMISSION } from '@/components/alertEngine/model'
 import { MenuItem } from '@/components/ui/Menu'
 import { useObsSources } from '@/hooks/useObsSources'
+import { usePermission } from '@/hooks/usePermission'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { ruleDraftOn } from './ruleDraft'
 import { useRuleCrd } from './useRuleCrd'
 
@@ -14,7 +17,10 @@ import { useRuleCrd } from './useRuleCrd'
 export default function RuleDraftMenuItem({ cluster, className, onOpen }: { cluster: string; className: string; onOpen: () => void }) {
   const { t } = useTranslation()
   const sources = useObsSources(cluster)
-  const crd = useRuleCrd(cluster, sources.sources.prometheus === 'on' && sources.sources.ai === 'on')
-  if (!ruleDraftOn(sources, crd)) return null
+  // alerting.mode c makes the rule in Kubeast's engine: no PrometheusRule kind and no AI chat are needed, only the grant
+  const engine = useClusterFeatures().data?.alerting?.mode === 'c'
+  const { has } = usePermission()
+  const crd = useRuleCrd(cluster, !engine && sources.sources.prometheus === 'on' && sources.sources.ai === 'on')
+  if (engine ? !(sources.sources.prometheus === 'on' && has(WRITE_PERMISSION, cluster)) : !ruleDraftOn(sources, crd)) return null
   return <MenuItem className={className} onSelect={onOpen} testId="panel-menu-rule-draft">{t('dashboards.panel.ruleDraft')}</MenuItem>
 }

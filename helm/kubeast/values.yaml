@@ -2621,12 +2621,12 @@ gitops:
 # --- Alerting mode ---
 # a: alerting stays as it is. b and c are being built (Kubeast editing each cluster's alert rules, and Kubeast's own
 # alert engine): for now they make /cluster/features name the mode, and c runs the engine and renders its RBAC, and
-# needs auth.impersonation.enabled. The engine evaluates metric rules, keeps their state and sends notifications.
+# needs auth.impersonation.enabled. The engine evaluates metric and event rules, keeps their state and sends notifications.
 # Any other value stops the render. Changing it restarts the pods that read the ConfigMap.
 # engine is read with c only: its pods (one of them evaluates, the others wait to take over), at most so many queries a
 # second and so many at once on one metrics store, how far behind now a query is evaluated (empty: 30 s for a store at
 # an address or VictoriaMetrics, else 0) and the alerts it holds at once.
-# Stage: alpha, not run yet (docs/configuration.md "Stages of new values"). No console screen yet: the engine is used through its API.
+# Stage: alpha, not run yet (docs/configuration.md "Stages of new values"). Its screens are on the Alerts screen.
 alerting:
   mode: a
   engine:

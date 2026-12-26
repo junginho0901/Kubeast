@@ -83,6 +83,7 @@ describe('the layers of every screen', () => {
     'hooks/useResourceDetailOverlay.ts: `${kind}Info`', // the kind's window, each in WINDOWS
     'components/resource-detail/DescribeFailure.tsx: source', // useNoticeLayer's argument, always a name of NOTICE_SOURCES
     'components/resource-detail/NetworkPolicyCheckModal.tsx: res.source.ref', // a field of the layer's data
+    'pages/alerts/AlertInbox.tsx: r.source || undefined', // a field of a row in the layer's data
   ])
   const layers = () =>
     files().flatMap((f) =>

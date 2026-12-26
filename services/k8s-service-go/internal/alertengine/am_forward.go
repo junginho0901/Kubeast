@@ -60,7 +60,8 @@ type postableAlert struct {
 // postable is an alert as Alertmanager takes it: a firing one ends amEnds from now, a resolved one when it did.
 func postable(a alert, now time.Time) postableAlert {
 	annotations := map[string]string{}
-	for name, value := range map[string]string{"summary": a.Summary, "description": a.Description, alertrules.AnnotationReason: a.Reason} {
+	for name, value := range map[string]string{"summary": a.Summary, "description": a.Description, alertrules.AnnotationReason: a.Reason,
+		alertrules.AnnotationEventMessage: a.EventMessage} {
 		if value != "" {
 			annotations[name] = value
 		}

@@ -653,6 +653,7 @@ func main() {
 	if engineAPI {
 		h.SetAlertEngine(alertrules.NewStore(pgPool))
 		h.SetAlertContactSecrets(alertContactSecrets())
+		h.SetAlertOwnerLocks(alertOwnerLocks(cfg.InternalAPIToken))
 		r.Group(func(r chi.Router) {
 			r.Use(func(next http.Handler) http.Handler {
 				return jwtValidator.MiddlewareWithCookie(cfg.AuthCookieName, next)

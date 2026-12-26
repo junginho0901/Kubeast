@@ -34,9 +34,11 @@ type alert struct {
 	Summary     string
 	Description string
 	Reason      string
-	StartsAt    time.Time
-	EndsAt      time.Time
-	Firing      bool
+	// EventMessage is what the cluster wrote of an event rule's newest event.
+	EventMessage string
+	StartsAt     time.Time
+	EndsAt       time.Time
+	Firing       bool
 	// Held counts as firing and is never told of: whether it fires could not be asked.
 	Held bool
 }
