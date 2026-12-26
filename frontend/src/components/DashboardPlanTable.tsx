@@ -6,6 +6,7 @@ import { Table, TableHead } from '@/components/ui/Table'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useModulesOn } from '@/modules/useModulesOn'
 
+import { DashboardPlanNotes } from './DashboardPlanNotes'
 import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable } from './dashboardPlan'
 
 // The stores' names as the screens write them.
@@ -236,6 +237,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
           </tbody>
         </Table>
       </div>
+      <DashboardPlanNotes plan={plan} />
       {plan.removed && plan.removed.length > 0 && (
         <p data-testid="dashboard-plan-removed">
           <span className="font-medium text-fg-neutral">{t('aiChat.plan.removed', 'Removed panels')}:</span>{' '}

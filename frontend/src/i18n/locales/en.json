@@ -1965,6 +1965,50 @@
         "superseded": "Replaced by a newer plan: this card can no longer be approved."
       }
     },
+    "planNotes": {
+      "filled": "Completed by Kubeast",
+      "asked": "Asked for and not put",
+      "codes": {
+        "min_step": "minimum step set to 1m, so the query draws where data comes once a minute",
+        "slow_series": "minimum step set to 5m: this metric comes in every 5 minutes",
+        "unit": "unit {{before}} is not one the panels know; set to short",
+        "placed": "panels without a place were placed",
+        "laid_out_again": "panels that overlapped or left the grid were placed again",
+        "layout_item_removed": "the place of a removed panel was removed",
+        "shared": "the same query as an earlier panel is read once",
+        "threshold_removed": "removed a threshold nothing grounds ({{before}})"
+      },
+      "signals": {
+        "requests": "Requests",
+        "errors": "Errors",
+        "latency": "Latency",
+        "saturation": "Resources",
+        "logs": "Logs",
+        "traces": "Traces",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "network": "Network",
+        "restarts": "Restarts",
+        "not_ready": "Not ready"
+      },
+      "states": {
+        "present": "on the board",
+        "unavailable": "not available",
+        "left_out": "not on this board",
+        "unknown": "not checked"
+      },
+      "reasons": {
+        "no_store": "this cluster has no store for it",
+        "forbidden": "you do not have permission to read it",
+        "unread": "the store could not be read",
+        "names_unread": "the metric names could not be read",
+        "no_metric_name": "no metric name here reads as this",
+        "not_checked": "not checked",
+        "names_truncated": "the metric name list was cut",
+        "label_only": "it may be a label of another metric"
+      }
+    },
     "plan": {
       "title": "Dashboard plan",
       "libraryVariable": "library variable",
@@ -2045,7 +2089,7 @@
         "pending": "Not checked",
         "time": "Not checked: out of time",
         "busy": "Not checked: busy, your reads a minute are used up",
-        "not_checked": "Not checked: over the variables one check reads"
+        "not_checked": "Not checked"
       },
       "changes": {
         "added": "added",
