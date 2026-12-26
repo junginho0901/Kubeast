@@ -1,6 +1,8 @@
 // The alert names the alert window draws its context panel for, and what the panel reads for each (docs/dashboards.md,
 // "Alert window panels"). The table is this code's: no setting changes it.
 
+import { alertSubject } from '@/utils/scrapeLabels'
+
 export type EnrichKind = 'crashLoop' | 'oom' | 'notReady' | 'jobFailed' | 'imagePull'
 
 export const ENRICH_KINDS: readonly EnrichKind[] = ['crashLoop', 'oom', 'notReady', 'jobFailed', 'imagePull']
@@ -29,7 +31,9 @@ export type EnrichTarget =
   | { kind: 'job'; namespace: string; job: string }
 
 // What the alert is about, from its labels; null when they name none of the objects the kind reads.
-export function enrichTarget(kind: EnrichKind, labels: Record<string, string>): EnrichTarget | null {
+export function enrichTarget(kind: EnrichKind, all: Record<string, string>): EnrichTarget | null {
+  // the alert's name says its kind of object, so only labels a scrape moved are read elsewhere
+  const labels = all.exported_namespace || all.exported_pod || all.exported_node ? alertSubject(all).labels : all
   const ns = labels.namespace
   if (kind === 'notReady') return labels.node ? { kind: 'node', node: labels.node } : null
   if (kind === 'jobFailed') return ns && labels.job_name ? { kind: 'job', namespace: ns, job: labels.job_name } : null

@@ -35,6 +35,12 @@ export function alertResource(all: Record<string, string>): ResourceDetailTarget
   return null
 }
 
+// The namespace of what the alert is about: the server keeps the `namespace` label, which is the collector's where the
+// scrape moved the object's.
+export function alertNamespace(a: Pick<AlertInboxItem, 'labels' | 'namespace'>): string {
+  return alertSubject(a.labels).labels.namespace || a.namespace
+}
+
 // No object is offered although the labels name a Pod or a Node: it is the collector's, or may be.
 export function alertTargetUnsure(labels: Record<string, string>): boolean {
   return !!(labels.pod || labels.exported_pod || labels.node) && !alertResource(labels)

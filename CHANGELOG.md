@@ -40,9 +40,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - Alerts: the object and the starting silence read `exported_namespace` and `exported_pod` (a scrape without `honorLabels`), and ConfigMap and Service alerts of kube-state-metrics name their object. Where the labels may name only the collector's Pod or Node, no object is offered and the alert says why; a silence that asks such a Pod says it ends when the Pod is replaced.
-- Pods: with a server that does not filter by several namespaces, the chat is no longer told the counts the cards show as "-".
+- Alerts: where a scrape moved the object's namespace to `exported_namespace`, the table, the alert window, its context panel, its guided checks and "Open in dashboards" use that namespace and object, not the collector's.
+- Pods: with a server that does not filter by several namespaces, the cards' counts are no longer told to the chat, the status reason badges are not shown, and the chat is told that the rows and their total are of every namespace.
 - Helm: a long manifest, values, notes or diff is cut for the chat by bytes as well as characters, so Korean text is no longer dropped while the chat is told how many lines were sent.
 - Helm: a release page opened without `?cluster=` adds the cluster it reads to the address, so Back no longer opens another cluster's release of the same name.
+- Helm: the links to a release in the list and in a resource's Helm badge name the cluster, so a new tab or a copied link opens that cluster's release.
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.
