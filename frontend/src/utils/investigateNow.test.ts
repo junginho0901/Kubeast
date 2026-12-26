@@ -3,7 +3,7 @@ import i18next from 'i18next'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 import type { InvestigateNowState } from '@/services/api/alertInbox'
-import { investigateErrorText, investigateNowView } from './investigateNow'
+import { earlierFiringText, investigateErrorText, investigateNowView } from './investigateNow'
 import { formatTime } from './time'
 
 async function trFor(lng: 'en' | 'ko') {
@@ -57,5 +57,18 @@ describe('the alert window\'s Investigate now', () => {
     expect(investigateErrorText({ response: { status: 503, data: { detail: 'audit unavailable' } } }, tr)).toBe('Not started: the audit log cannot take the record right now.')
     expect(investigateErrorText({ response: { status: 403, data: { detail: { code: 'forbidden' } } } }, tr)).toBe('Not started.')
     expect(investigateErrorText(new Error('network'), await trFor('ko'))).toBe('시작하지 못했습니다.')
+  })
+})
+
+describe('the line under an investigation of an earlier firing', () => {
+  const investigation = { id: 'inv-1', status: 'done', skip_reason: '', received_at: UNTIL, starts_at: UNTIL, earlier_firing: true }
+
+  it('gives the earlier firing\'s times, and nothing for this firing\'s', async () => {
+    const at = formatTime(UNTIL)
+    expect(earlierFiringText(investigation, await trFor('en'))).toBe(`Investigation of an earlier firing (began ${at}, queued ${at}), not of this one.`)
+    expect(earlierFiringText(investigation, await trFor('ko'))).toBe(`앞 발화의 조사입니다(${at}에 시작한 발화, ${at} 등록). 이번 발화의 조사가 아닙니다.`)
+    expect(earlierFiringText({ ...investigation, starts_at: null }, await trFor('en'))).toBe(`Investigation of an earlier firing (queued ${at}), not of this one.`)
+    expect(earlierFiringText({ ...investigation, earlier_firing: false }, await trFor('en'))).toBeNull()
+    expect(earlierFiringText(null, await trFor('en'))).toBeNull()
   })
 })

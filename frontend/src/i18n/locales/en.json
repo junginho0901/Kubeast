@@ -5955,6 +5955,11 @@
     "otherCluster": "This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.",
     "switchCluster": "Switch to {{cluster}}",
     "goneCluster": "This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.",
+    "earlierFiring": {
+      "since": "Investigation of an earlier firing (began {{began}}, queued {{when}}), not of this one.",
+      "queued": "Investigation of an earlier firing (queued {{when}}), not of this one.",
+      "short": "Earlier firing"
+    },
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",

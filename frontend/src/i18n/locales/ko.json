@@ -6649,6 +6649,11 @@
     "otherCluster": "{{cluster}} 클러스터의 알림인데 콘솔은 {{selected}}에 있습니다. 무음 처리나 객체 열기는 그 클러스터로 바꾼 뒤에 합니다.",
     "switchCluster": "클러스터 바꾸기: {{cluster}}",
     "goneCluster": "{{cluster}} 클러스터의 알림인데 내 클러스터 목록에 없습니다. 여기서는 무음 처리와 객체 열기를 할 수 없습니다.",
+    "earlierFiring": {
+      "since": "앞 발화의 조사입니다({{began}}에 시작한 발화, {{when}} 등록). 이번 발화의 조사가 아닙니다.",
+      "queued": "앞 발화의 조사입니다({{when}} 등록). 이번 발화의 조사가 아닙니다.",
+      "short": "앞 발화"
+    },
     "investigateNow": {
       "button": "지금 조사",
       "requestedBy": "{{who}} 요청 · {{when}}",

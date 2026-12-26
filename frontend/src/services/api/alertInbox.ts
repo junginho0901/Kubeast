@@ -33,8 +33,10 @@ export interface AlertInboxItem {
   done_by: string
   done_at: string | null
   // the alert's investigation; skip_reason (with its catalog key) when it was skipped; requested_by is who asked for it
-  // here ("" when the webhook queued it), received_at when it was queued
-  investigation: ({ id: string; status: string; requested_by?: string; received_at?: string | null } & SkipReason) | null
+  // here ("" when the webhook queued it), received_at when it was queued; starts_at the start of the firing it was queued
+  // for, earlier_firing when that is an earlier one than this alert's
+  investigation: ({ id: string; status: string; requested_by?: string; received_at?: string | null
+    starts_at?: string | null; earlier_firing?: boolean } & SkipReason) | null
 }
 
 // The alert window's "Investigate now" for the signed-in user, as the server decides it: allowed, or why not and when

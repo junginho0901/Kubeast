@@ -269,7 +269,7 @@ async def test_the_report_opens_from_the_inbox_with_its_audit_row(monkeypatch, s
     await store.finish(sqlite_db, inv, status="done", report="## Summary\nOOM")
     assert c.get("/api/v1/alerts/inbox?cluster=self").json()["items"][0]["investigation"] == {
         "id": inv, "status": "done", "skip_reason": "", "skip_reason_key": "", "skip_reason_args": {},
-        "requested_by": "", "received_at": NOW.isoformat() + "Z"}
+        "requested_by": "", "received_at": NOW.isoformat() + "Z", "starts_at": None, "earlier_firing": False}
     r = c.get(f"/api/v1/alerts/inbox/{row.id}/investigation")
     assert r.status_code == 200 and r.json()["report"] == "## Summary\nOOM"
     assert audits[-1]["action"] == "ai.investigation.view" and audits[-1]["target_id"] == inv and audits[-1]["after"]["from"] == "inbox"
@@ -366,7 +366,7 @@ async def test_a_skipped_investigation_says_why_with_its_catalog_key(monkeypatch
     inv = await store.insert(db, cluster="self", fingerprint="fp1", status="skipped", skip_reason=reason, received_at=NOW)
     c, _ = client(monkeypatch, db)
     want = {"id": inv, "status": "skipped", "skip_reason": reason, "skip_reason_key": "investigation_cap", "skip_reason_args": {"limit": 100},
-            "requested_by": "", "received_at": NOW.isoformat() + "Z"}
+            "requested_by": "", "received_at": NOW.isoformat() + "Z", "starts_at": None, "earlier_firing": False}
     item = c.get("/api/v1/alerts/inbox?cluster=self").json()["items"][0]
     assert item["investigation"] == want
     assert c.get(f"/api/v1/alerts/inbox/{item['id']}").json()["investigation"] == want
@@ -725,3 +725,56 @@ async def test_the_same_alert_in_two_clusters_keeps_its_own_investigation(sqlite
     of_b = await store.insert(db, cluster="b", fingerprint="fp1", status="done", received_at=NOW + timedelta(minutes=1))
     found = await inbox.investigations_for(db, rows)
     assert {k: v.id for k, v in found.items()} == {by_cluster["a"]: of_a, by_cluster["b"]: of_b}
+
+
+def resolved_then_fired_again(monkeypatch, db, clock):
+    return a_firing_while_behind(monkeypatch, db, starts="2026-10-21T01:50:00.000000000Z", clock=clock)
+
+
+@pytest.mark.asyncio
+async def test_a_done_report_of_an_earlier_firing_is_named_as_such_and_may_be_asked_for_again(monkeypatch, sqlite_db):
+    """An alert that resolved and fires again within the dedupe window folds into yesterday's investigation: the webhook
+    queues no model run for it, the window says whose report it shows, and "Investigate now" starts this firing's own."""
+    await a_firing_while_behind(monkeypatch, sqlite_db)
+    old = (await store.list_rows(sqlite_db))[0][0]
+    await store.finish(sqlite_db, old.id, status="done", report="The node ran out of memory.")
+    later = BEHIND + timedelta(hours=23)
+    again = await resolved_then_fired_again(monkeypatch, sqlite_db, later)
+    assert (await store.list_rows(sqlite_db))[1] == 1  # a flapping alert adds no model run
+    c, _ = client(monkeypatch, sqlite_db, matrix=INVESTIGATOR, at=later + timedelta(minutes=1))
+    body = c.get(f"/api/v1/alerts/inbox/{again.id}").json()
+    shown = body["investigation"]
+    assert (shown["id"], shown.get("earlier_firing"), shown.get("starts_at")) == (old.id, True, AM_STARTS.isoformat() + "Z")
+    assert (body["investigate_now"]["allowed"], body["investigate_now"]["reason"]) == (True, "")
+    items = c.get("/api/v1/alerts/inbox?cluster=self").json()["items"]
+    assert {i["starts_at"]: i["investigation"]["earlier_firing"] for i in items} == {
+        AM_STARTS.isoformat() + "Z": False, again.starts_at.isoformat() + "Z": True}
+    r = c.post(f"/api/v1/alerts/inbox/{again.id}/investigate").json()
+    new = r["investigation"]
+    assert (r["started"], new["status"], new["earlier_firing"]) == (True, "queued", False) and new["id"] != old.id
+    r = c.post(f"/api/v1/alerts/inbox/{again.id}/investigate").json()  # a second press, or another replica's after the lock
+    assert (r["started"], r["investigation"]["id"]) == (False, new["id"])
+    await resolved_then_fired_again(monkeypatch, sqlite_db, later + timedelta(hours=4))  # Alertmanager's resend
+    assert (await store.list_rows(sqlite_db))[1] == 2
+
+
+@pytest.mark.asyncio
+async def test_an_earlier_firings_investigation_still_under_way_is_not_doubled(monkeypatch, sqlite_db):
+    await a_firing_while_behind(monkeypatch, sqlite_db)
+    old = (await store.list_rows(sqlite_db))[0][0]
+    later = BEHIND + timedelta(hours=1)
+    again = await resolved_then_fired_again(monkeypatch, sqlite_db, later)
+    c, _ = client(monkeypatch, sqlite_db, matrix=INVESTIGATOR, at=later + timedelta(minutes=1))
+    body = c.post(f"/api/v1/alerts/inbox/{again.id}/investigate").json()
+    assert (body["started"], body["investigation"]["id"], body["investigation"]["earlier_firing"]) == (False, old.id, True)
+    assert body["investigate_now"]["reason"] == "investigating"
+
+
+@pytest.mark.asyncio
+async def test_an_investigation_without_a_start_belongs_to_the_firing_it_was_received_for(sqlite_db):
+    db = sqlite_db
+    await put(db)
+    row = (await rows_of(db))[0][0]
+    same = SimpleNamespace(starts_at=None, received_at=row.first_received_at)
+    before = SimpleNamespace(starts_at=None, received_at=row.first_received_at - timedelta(hours=1))
+    assert (store.of_earlier_firing(same, row), store.of_earlier_firing(before, row)) == (False, True)

@@ -58,7 +58,7 @@ import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
 import { alertResource, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
 import { severityClass, skipReason } from '@/utils/investigationFormat'
-import { investigateErrorText, investigateNowView } from '@/utils/investigateNow'
+import { investigateErrorText, earlierFiringText, investigateNowView } from '@/utils/investigateNow'
 import { formatAge, formatTime, utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
 import { failureFields } from '@/utils/aiContext/readFailure'
@@ -277,6 +277,7 @@ export default function AlertInbox() {
         live: (here(r.cluster) ? liveStateOf(r, store) : null) ?? undefined, summary: r.summary || undefined, starts_at: r.starts_at,
         resolved_at: r.resolved_at ?? undefined, received_count: r.received_count, acknowledged: r.acknowledged || undefined,
         assignee: r.assignee || undefined, done: r.done || undefined, investigation: r.investigation?.status,
+        investigation_of_earlier_firing: r.investigation?.earlier_firing || undefined,
         investigation_skip: r.investigation?.status === 'skipped' ? r.investigation.skip_reason || undefined : undefined,
       })),
     },
@@ -560,6 +561,7 @@ export default function AlertInbox() {
                           {tr(`investigations.status.${r.investigation.status}`, r.investigation.status)}
                         </Badge>
                       ) : '-'}
+                      {r.investigation?.earlier_firing && <span className="block mt-1 truncate text-fg-neutral-muted" title={earlierFiringText(r.investigation, tr) ?? undefined} data-testid="alert-investigation-earlier">{tr('alertInbox.earlierFiring.short', 'Earlier firing')}</span>}
                       {skip && <span className="block mt-1 truncate text-fg-neutral-muted" title={skip.text} data-testid="alert-investigation-skip">{skip.label}</span>}
                     </td>
                     <td className="py-3 px-4 text-xs" data-testid="alert-handling">
@@ -667,6 +669,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
   const liveUnknown = liveLine && 'unknown' in liveLine ? liveLine.unknown : null
   const cut = storeCut(store.answer)
   const skip = data?.investigation?.status === 'skipped' ? skipReason(data.investigation, tr) : null
+  const earlier = earlierFiringText(data?.investigation, tr)
   const target = data ? alertResource(data.labels) : null
   // The window opens by ?alert= on whatever cluster the console is on. A silence and the object are asked of the selected
   // one, so for an alert of another cluster neither is offered until that cluster is selected.
@@ -691,6 +694,8 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
       assignee: data.assignee || undefined, done: data.done, note: data.note || undefined, investigation: data.investigation?.status,
       investigation_skip: skip ? data.investigation?.skip_reason || undefined : undefined,
       investigation_requested_by: data.investigation?.requested_by || undefined,
+      // set when the investigation above is not of this firing
+      investigation_of_earlier_firing: earlierFiringText(data.investigation, tr) ?? undefined,
       // the "Investigate now" button as the server decided it for this user (until = when it works again, UTC)
       investigate_now: data.investigate_now ? {
         allowed: data.investigate_now.allowed, reason: data.investigate_now.reason || undefined, until: data.investigate_now.until ?? undefined,
@@ -917,6 +922,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
               </div>}
               {/* two lines kept while it may be asked for and after it was: the note does not shrink as it changes */}
               <div className={`space-y-1 text-xs ${data.investigation || now.show ? 'mt-2' : ''} ${now.show || data.investigation?.requested_by ? 'min-h-8' : ''}`}>
+                {earlier && <p className="text-fg-warning-contrast" data-testid="alert-investigation-earlier-firing">{earlier}</p>}
                 {!data.investigation && (
                   <p className="text-fg-neutral-subtle">
                     {data.investigate_now?.automatic === false

@@ -335,17 +335,24 @@ type investigationAnswer struct {
 }
 
 const (
-	noteStarted  = "Queued: it runs in the background as kubeast:investigator and stores its report at report_link. Say so and give the link. The summary comes from a later call with status_only=true."
-	noteBusy     = "This firing's investigation is already %s, so nothing new was started. Give report_link. The summary comes from a later call with status_only=true."
-	noteDone     = "The report of this firing's investigation; nothing new was started. Summarize report and give report_link."
-	noteEnded    = "The last investigation ended %s (see error or investigation.skip_reason) and nothing new was started. A call without status_only starts a new one, which costs tokens: only if the user asks."
-	noteNotAsked = "This alert has no investigation yet and none was started. A call without status_only starts one, which costs tokens: only if the user asks."
+	noteStarted = "Queued: it runs in the background as kubeast:investigator and stores its report at report_link. Say so and give the link. The summary comes from a later call with status_only=true."
+	noteBusy    = "This firing's investigation is already %s, so nothing new was started. Give report_link. The summary comes from a later call with status_only=true."
+	noteDone    = "The report of this firing's investigation; nothing new was started. Summarize report and give report_link."
+	noteEnded   = "The last investigation ended %s (see error or investigation.skip_reason) and nothing new was started. A call without status_only starts a new one, which costs tokens: only if the user asks."
+	// the investigation shown is of an earlier firing of the alert (investigation.earlier_firing)
+	noteEarlierDone = "The report is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one, which has not been investigated. Nothing new was started. Say so with the time when giving report or report_link. A call without status_only starts this firing's, which costs tokens: only if the user asks."
+	noteEarlier     = "The investigation shown, %s, is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one. Nothing new was started. Say so with the time."
+	noteNotAsked    = "This alert has no investigation yet and none was started. A call without status_only starts one, which costs tokens: only if the user asks."
 )
 
-func noteFor(started bool, status string) string {
+func noteFor(started bool, status string, earlier bool) string {
 	switch {
 	case started:
 		return noteStarted
+	case earlier && status == "done":
+		return noteEarlierDone
+	case earlier:
+		return fmt.Sprintf(noteEarlier, status)
 	case status == "done":
 		return noteDone
 	case status == "queued" || status == "running":
@@ -421,8 +428,9 @@ func handleAlertInvestigate(ctx context.Context, args map[string]interface{}, he
 		investigationStatus, investigationID = fmt.Sprint(investigation["status"]), fmt.Sprint(investigation["id"])
 	}
 	alertLink := consoleURL + "/alerts?" + url.Values{"alert": {id}, "cluster": {clusterIDFromCtx(ctx)}}.Encode()
+	earlier, _ := investigation["earlier_firing"].(bool)
 	answer := investigationAnswer{
-		Started: started, Note: noteFor(started, investigationStatus), Investigation: window["investigation"],
+		Started: started, Note: noteFor(started, investigationStatus, earlier), Investigation: window["investigation"],
 		AlertLink: alertLink, InvestigateNow: window["investigate_now"], Alert: pick(window, inboxAlertFields),
 	}
 	if investigation != nil {
