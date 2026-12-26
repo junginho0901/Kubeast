@@ -646,6 +646,10 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         if cause is not None and read_scope.on() else ""
     if cause is not None and read_scope.on():  # the section is the server's alone: the report's own head lines go, an empty section's too
         answer = read_scope.without_heads(answer)
+    # With a check on, settle reads the finish reason and the report's own result says it was cut.
+    if not rca.on(cfg) and finish_reason == "length":
+        answer += inv_prompt.cut_note(cfg.language)
+        extra["cut"] = True
     return {
         "report": answer + (inv_prompt.step_zero_note(unused, cfg.language) if unused else "")
         + (inv_prompt.narrowing_note(unnarrowed, cfg.language) if unnarrowed else "")
@@ -659,6 +663,9 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         "total_tokens": usage["total_tokens"] if usage["seen"] else None,
         **extra,
     }
+
+
+CUT_ERROR = "the report was cut at the model's answer length: it is incomplete"
 
 
 async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
@@ -684,6 +691,8 @@ async def run_one(cfg: inv_settings.InvestigationSettings, db, row) -> str:
             error = f"{store.REFUSAL_PREFIX}{refusal.kind}{lifts}): {error}"
     if status == "failed":  # the tokens used before it failed count in the daily budget and AI usage too
         fields = used_fields(progress)
+    elif fields.pop("cut", False):  # the report is kept, but the run is not done
+        status, error = "failed", CUT_ERROR
     if "service_context" in progress:  # a failed run keeps it too
         declared = await progress["service_context"]
         if declared:
