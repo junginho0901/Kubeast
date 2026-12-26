@@ -48,7 +48,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Setup: pressing Continue again after the connection check timed out checks the registered cluster again; a changed input the server cannot take says it was not saved.
 - A failed "Load more" of the chat history and a failed member read on Roles say so with a Retry; the line that the features could not be read is told to the floating chat too.
 - Advanced Search's summary for the chat names failed and cut kinds before the expression, so a long expression no longer pushes them out.
-- A change in a cluster's Stores window makes the next screen read the cluster's features again.
+- A change in a cluster's Stores window is followed at once by the window's own lines and the sidebar menu; before, they could show the old stores for up to five minutes.
 - AI Usage says when the marks on answers could not be read.
 - The AI's dashboard card marks a query variable of another store or function as not checked.
 
