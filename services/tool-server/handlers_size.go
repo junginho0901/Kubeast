@@ -166,6 +166,14 @@ func apiResources(ctx context.Context, headers http.Header) ([]map[string]interf
 	return readAPIResources(ctx, headers)
 }
 
+// keptAPIResources: apiResources answers from the kept list.
+func keptAPIResources(ctx context.Context) bool {
+	apiResourcesMu.Lock()
+	defer apiResourcesMu.Unlock()
+	e, ok := apiResourcesCache[clusterIDFromCtx(ctx)]
+	return ok && time.Since(e.at) < apiResourcesTTL
+}
+
 // readAPIResources asks the cluster now, and keeps the answer for apiResources.
 func readAPIResources(ctx context.Context, headers http.Header) ([]map[string]interface{}, error) {
 	out, err := runKubectl(ctx, headers, "api-resources")

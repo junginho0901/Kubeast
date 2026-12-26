@@ -319,6 +319,7 @@ func listNames(ctx context.Context, headers http.Header, kind string, namespaces
 	why := ""
 	collect := func(namespace string, args ...string) {
 		if len(out) >= candidateListCap {
+			truncated = true // this namespace is not read
 			return
 		}
 		cmd := append([]string{"get", kind}, args...)

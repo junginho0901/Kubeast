@@ -33,6 +33,21 @@ func withTraceSource(ctx context.Context, args map[string]interface{}) context.C
 	return context.WithValue(ctx, traceSourceKey{}, argString(args, "source", ""))
 }
 
+// traceReadKey holds where tracesGet puts the name of the store it read, which k8s-service says with two or more.
+type traceReadKey struct{}
+
+// namingTraceStore is a trace tool whose answer names the store it was read from, where there is a choice.
+func namingTraceStore(h ToolHandler) ToolHandler {
+	return func(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+		read := new(string)
+		out, err := h(context.WithValue(ctx, traceReadKey{}, read), args, headers)
+		if err == nil && *read != "" {
+			out = noted(out, "trace_store", *read)
+		}
+		return out, err
+	}
+}
+
 // tracesGet calls a k8s-service trace path (namespaced when namespace is set)
 // and decodes the reply, or returns the result the model gets when the trace
 // store is missing or refuses.
@@ -46,9 +61,12 @@ func tracesGet(ctx context.Context, headers http.Header, namespace, path string,
 		}
 		q.Set("source", source)
 	}
-	status, body, err := k8sServiceGet(ctx, headers, path, q)
+	status, header, body, err := k8sServiceGetWithHeader(ctx, headers, path, q)
 	if err != nil {
 		return "", true, err
+	}
+	if read, ok := ctx.Value(traceReadKey{}).(*string); ok {
+		*read = header.Get("X-Kubeast-Trace-Source")
 	}
 	if status != http.StatusOK {
 		if d := detailOf(body); status == http.StatusBadRequest && (strings.Contains(d, "outside your scope") || strings.Contains(d, "parent.")) {

@@ -310,6 +310,7 @@ type wholeLogRead struct {
 	stacked int                   // the lines read as stack lines
 
 	matches       int
+	hidden        int // lines with a value Kubeast hides, counted while a search has no match
 	matchFirst    logLineOut
 	matchLast     logLineOut
 	firstMatches  []logLineOut
@@ -510,6 +511,7 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 		r.exitMasks = append(r.exitMasks, redact.Stats{Count: 1, Kinds: map[string]int{"private_key": 1}})
 	}
 	text := string(raw)
+	r.countHidden(text)
 	out := r.lineOut(n, at, container, text, false)
 	r.lineValues = r.lineValues[:0]
 	shape := podLineShapeValues(text[:min(len(text), wholeLogShapeBytes)], true, r.keepValue) // its values for counted
@@ -550,6 +552,15 @@ func (r *wholeLogRead) take(line []byte, size int, start time.Time, fromEnd bool
 	r.headed(container, raw, shape, s)
 	r.after(n, key, text, out, s, fromEnd)
 	return true
+}
+
+// countHidden counts a line of a search that has found nothing yet, where hiddenLinesNote may be said.
+func (r *wholeLogRead) countHidden(text string) {
+	if len(r.ask.needles) > 0 && r.matches == 0 {
+		if masked, _ := redact.Text(text, r.creds); strings.Contains(masked, "<REDACTED:") {
+			r.hidden++
+		}
+	}
 }
 
 // after holds a line read, of the shape s or of none, where the answer may show it.

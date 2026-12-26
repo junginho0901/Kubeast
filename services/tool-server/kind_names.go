@@ -12,13 +12,17 @@ import (
 
 // kindsNamed lists <plural>.<group> of the kinds the cluster's discovery has under word; custom false for a built-in
 // word, a list and a word that names its group, which are not asked about. A word it does not hold is read anew once:
-// the kind may have been made since.
-func kindsNamed(ctx context.Context, headers http.Header, resourceType string) (kinds []string, custom bool, err error) {
+// the kind may have been made since. anew false (a read's note) reads the kept list only.
+func kindsNamed(ctx context.Context, headers http.Header, resourceType string, anew bool) (kinds []string, custom bool, err error) {
 	word := strings.ToLower(strings.TrimSpace(resourceType))
 	if _, builtin := builtinKinds[word]; builtin || word == "" || strings.ContainsAny(word, ".,") {
 		return nil, false, nil
 	}
-	for _, read := range []func(context.Context, http.Header) ([]map[string]interface{}, error){apiResources, readAPIResources} {
+	reads := []func(context.Context, http.Header) ([]map[string]interface{}, error){apiResources}
+	if anew && keptAPIResources(ctx) { // without a kept list the first read is a new one
+		reads = append(reads, readAPIResources)
+	}
+	for _, read := range reads {
 		resources, err := read(ctx, headers)
 		if err != nil {
 			return nil, true, err
@@ -48,7 +52,7 @@ func kindsNamed(ctx context.Context, headers http.Header, resourceType string) (
 // reach more than the kind meant: two groups hold it, or, with no namespace to hold it to, it is not one kind the
 // cluster lists.
 func writeNamesOneKind(ctx context.Context, headers http.Header, resourceType, namespace string) (string, error) {
-	kinds, custom, err := kindsNamed(ctx, headers, resourceType)
+	kinds, custom, err := kindsNamed(ctx, headers, resourceType, true)
 	switch {
 	case !custom:
 		return resourceType, nil
@@ -68,7 +72,7 @@ func writeNamesOneKind(ctx context.Context, headers http.Header, resourceType, n
 
 // withKindNote adds to a read's answer that the word it was given is a kind of several groups and it holds one.
 func withKindNote(ctx context.Context, headers http.Header, resourceType, out string) string {
-	kinds, _, _ := kindsNamed(ctx, headers, resourceType)
+	kinds, _, _ := kindsNamed(ctx, headers, resourceType, false)
 	if len(kinds) < 2 {
 		return out
 	}

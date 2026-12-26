@@ -125,11 +125,7 @@ func handleGetResourcesOne(ctx context.Context, args map[string]interface{}, hea
 	}
 	// an expression prints nothing for an unset field as well
 	if (resultDetails() || (pastHints() && isEventsKind(resourceType))) && resourceName == "" && !outputExpression(output) {
-		of := namespace
-		if allNamespaces {
-			of = ""
-		}
-		out = forClusterStore(ctx, headers, withListReason(out, listEmpty(resourceType, namespace, allNamespaces)), of)
+		out = withListReason(out, listEmpty(resourceType, namespace, allNamespaces))
 	}
 	// chat asks for every namespace when none is given; a caller that does not (MCP) got the default one's list only
 	if resourceName == "" && namespace == "" && !allNamespaces {
@@ -227,7 +223,7 @@ func handleDescribeResourceOne(ctx context.Context, args map[string]interface{},
 	}
 	out := strings.Join(described, "\n\n")
 	if resultDetails() || pastHints() {
-		out = forClusterStore(ctx, headers, withEventsReason(out, namespace), namespace)
+		out = withEventsReason(out, namespace)
 	}
 	if serviceKnowledge() {
 		// a marker the describe itself holds, in an annotation say, does not close as the line's does
@@ -353,10 +349,11 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 	}
 	if grep != "" {
 		// masked before lines are picked: a key's block is masked whole, and the pattern cannot ask what a value is
-		out = grepLines(maskReadText(ctx, out), grep, tailLines)
+		read := maskReadText(ctx, out)
+		out = grepLines(read, grep, tailLines)
 		// the header alone
 		if !strings.Contains(out, "\n") {
-			out += hiddenSearchNote(grep, redactOpts)
+			out += hiddenSearchNote(grep, redactOpts) + hiddenLinesNote(hiddenLines(read))
 			if resultDetails() {
 				out += logNoMatch(since, previous, allContainers)
 			}
@@ -383,6 +380,28 @@ func hiddenSearchNote(needle string, opts redact.Options) string {
 		return ""
 	}
 	return "\n# The text searched for is a value Kubeast hides in logs, so this search cannot find it: no match says nothing about whether the log holds it."
+}
+
+// hiddenLines counts the lines of a masked text that hold a value Kubeast hides.
+func hiddenLines(masked string) (n int) {
+	for _, line := range strings.Split(masked, "\n") {
+		if strings.Contains(line, "<REDACTED:") {
+			n++
+		}
+	}
+	return n
+}
+
+// hiddenLinesNote follows a search without a match. It is the same whatever was searched for, so it tells nothing of a
+// hidden value.
+func hiddenLinesNote(n int) string {
+	switch n {
+	case 0:
+		return ""
+	case 1:
+		return "\n# 1 of the lines read holds a value Kubeast hides (<REDACTED:…>): a search cannot find what is hidden there."
+	}
+	return fmt.Sprintf("\n# %d of the lines read hold a value Kubeast hides (<REDACTED:…>): a search cannot find what is hidden there.", n)
 }
 
 // grepLines keeps the last limit lines containing pattern (case-insensitive
@@ -490,14 +509,12 @@ func handleGetEvents(ctx context.Context, args map[string]interface{}, headers h
 		})
 	}
 	if len(events) == 0 && (resultDetails() || pastHints()) {
-		answer, err := marshalJSON(map[string]interface{}{"events": events, "empty_reason": eventsEmpty(q.Get("namespace"), len(selectors) > 0)})
-		return forClusterStore(ctx, headers, answer, q.Get("namespace")), err
+		return marshalJSON(map[string]interface{}{"events": events, "empty_reason": eventsEmpty(q.Get("namespace"), len(selectors) > 0)})
 	}
 	if pastHints() && onlyPolicyViolations(events) {
 		// in front of the events, which the model may read cut
-		answer, err := marshalOrdered(map[string]interface{}{"events": events, "past_hint": policyEventsHint(q.Get("namespace"), len(selectors) > 0)},
+		return marshalOrdered(map[string]interface{}{"events": events, "past_hint": policyEventsHint(q.Get("namespace"), len(selectors) > 0)},
 			[]string{"past_hint"}, []string{"events"})
-		return forClusterStore(ctx, headers, answer, q.Get("namespace")), err
 	}
 	return marshalJSON(events)
 }

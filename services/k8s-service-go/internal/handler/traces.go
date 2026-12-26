@@ -68,8 +68,27 @@ func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namesp
 			return false
 		}
 		limit = h.traceStore.Config().PerUserPerMinute
+		if stores := h.traceStore.Stores(r.Context(), string(id)); len(stores) > 1 {
+			w.Header().Set(traceSourceHeader, readTraceStore(r.Context(), stores))
+		}
 	}
 	return h.openReadDoorIn(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after, pool)
+}
+
+// traceSourceHeader names the store a trace read was read from, on a cluster with two or more.
+const traceSourceHeader = "X-Kubeast-Trace-Source"
+
+// readTraceStore is the store the read names, else the cluster's default.
+func readTraceStore(ctx context.Context, stores []traces.StoreInfo) string {
+	if named := traces.SourceFrom(ctx); named != "" {
+		return named
+	}
+	for _, s := range stores {
+		if s.Default {
+			return s.Name
+		}
+	}
+	return ""
 }
 
 // traceWindow reads start/end (RFC 3339) or since and checks them; optional

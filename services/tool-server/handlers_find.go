@@ -252,7 +252,11 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		if !slices.ContainsFunc(matches, func(m map[string]string) bool { return m["kind"] == kind }) {
 			continue
 		}
-		if several, _, _ := kindsNamed(ctx, headers, kind); len(several) > 1 {
+		several, _, err := kindsNamed(ctx, headers, kind, false)
+		if err != nil {
+			break // a failed read is not kept: the next kind would read again
+		}
+		if len(several) > 1 {
 			notes = append(notes, severalGroupsNote(kind, several))
 			result["notes"] = notes
 		}

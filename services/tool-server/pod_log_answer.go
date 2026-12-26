@@ -632,6 +632,9 @@ func (r *wholeLogRead) grepAnswer(ctx context.Context, t *wholeLogText) {
 	if note := hiddenSearchNote(r.ask.grep, r.creds); note != "" && r.matches == 0 {
 		t.must(strings.TrimPrefix(note, "\n"))
 	}
+	if note := hiddenLinesNote(r.hidden); note != "" && r.matches == 0 {
+		t.must(strings.TrimPrefix(note, "\n"))
+	}
 	r.header(t)
 	if r.lines == 0 {
 		return

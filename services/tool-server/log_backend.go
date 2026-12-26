@@ -38,7 +38,6 @@ const (
 	victoriaLogsNoSeriesHint        = "No series: no line matched. Check the field names and values with loki_labels, or widen the window."
 	victoriaLogsNoLineHint          = "No line matched. Check the field names and values with loki_labels, loosen the line filter, or widen the window."
 	victoriaLogsValuesCutHint       = "More values than listed: match the ones you need with a regex filter (field:~\"web-.*\") instead of listing them."
-	victoriaLogsPastReadsFilter     = ` ~"(?i)error|refused|timeout" (loki_labels has the field names)`
 )
 
 // The tools' MCP descriptions where the log store is VictoriaLogs.

@@ -206,6 +206,15 @@ func notClusterWide(ctx context.Context, headers http.Header, objects []gitops.O
 // ownCall is the way out of a refused manifest that names a namespace beside a custom object without one.
 const ownCall = ". A cluster-wide custom object, or one of a kind this manifest defines, can be applied in a call of its own"
 
+// lastSaid is why a kubectl call failed: what follows its last "error: ", as a table may come before it.
+func lastSaid(err error) string {
+	said := strings.TrimPrefix(err.Error(), "kubectl failed: ")
+	if at := strings.LastIndex(said, "error: "); at >= 0 {
+		said = said[at+len("error: "):]
+	}
+	return strings.TrimSpace(said)
+}
+
 // besideNamespace says why custom objects without a namespace do not run beside a document that names one, or nil.
 func besideNamespace(ctx context.Context, headers http.Header, objects []gitops.Object) error {
 	namespaced, unlisted, err := notClusterWide(ctx, headers, objects)
@@ -216,7 +225,7 @@ func besideNamespace(ctx context.Context, headers http.Header, objects []gitops.
 			names[i] = objectName(o)
 		}
 		return wrapBadRequest("no namespace was given, so nothing was changed: the cluster's list of kinds could not be read (" +
-			strings.TrimPrefix(err.Error(), "kubectl failed: ") + "), so it is not known whether " + strings.Join(names, ", ") + " is cluster-wide" + ownCall)
+			lastSaid(err) + "), so it is not known whether " + strings.Join(names, ", ") + " is cluster-wide" + ownCall)
 	case len(namespaced) > 0:
 		also := ""
 		if len(unlisted) > 0 {
