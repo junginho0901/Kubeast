@@ -17,20 +17,23 @@ const OTHER_OBJECT_LABELS = ['secret', 'storageclass', 'endpointslice', 'network
 const collectorPod = (pod: string) => COLLECTORS.some((c) => pod.includes(c))
 
 /** Whether the series' `service` is a Service it is about, not the one the scrape found kube-state-metrics by. */
-function serviceIsObject({ service, pod, job }: Record<string, string>): boolean {
-  return job === 'kube-state-metrics' && !!service && !!pod && collectorPod(pod) && !collectorPod(service) && !pod.startsWith(`${service}-`)
+function serviceIsObject({ service, pod, job, ...rest }: Record<string, string>): boolean {
+  // a Service's series carries its uid; a label of another object, or a Namespace's `phase`, says the series is that one's
+  const another = [...(rest.uid ? NEVER_A_PODS : OBJECT_LABELS), ...OTHER_OBJECT_LABELS, 'phase'].some((k) => rest[k])
+  return job === 'kube-state-metrics' && !!service && !!pod && collectorPod(pod) && !collectorPod(service) && !pod.startsWith(`${service}-`) && !another
 }
 
 /** The labels that are the collector's own: none where the Pod may be what the series is about. */
 export function scrapeLabels(labels: Record<string, string>): string[] {
   const pod = labels.pod
+  // a Service's series carries a uid as a Pod's does
+  if (serviceIsObject(labels)) return ['pod', 'container']
   // a series about a Pod carries that Pod's uid; the kubelet's own target adds no pod, so its pod is the one measured
   if (!pod || labels.uid || labels.job === 'kubelet') return []
   // an aggregated rule's `by (pod, node)` or `by (pod, workload)` keeps no label of a scrape: its Pod is the measured one
   const scrape = ['job', 'instance', 'container', 'service', 'endpoint'].some((k) => labels[k])
   const objects = OBJECT_LABELS.filter((k) => labels[k])
   if (!scrape && objects.every((k) => k === 'node' || k === 'workload')) return []
-  if (serviceIsObject(labels)) return ['pod', 'container']
   const named = collectorPod(pod) && objects.length > 0
   // the collector's `container` alone stays on a Pod's own series that has none (kube_pod_info, with uid dropped)
   const byContainer = COLLECTORS.includes(labels.container ?? '') && NEVER_A_PODS.some((k) => labels[k])
@@ -47,9 +50,10 @@ export function certainlyCollectorPod(labels: Record<string, string>): boolean {
 
 /** The `pod` label when it is a collector's own: a silence that asks it ends when that Pod is replaced. */
 export function exporterPod(labels: Record<string, string>): string | undefined {
-  const { pod, job, container, uid } = labels
-  if (!pod || uid || job === 'kubelet' || !collectorPod(pod)) return undefined
-  return COLLECTORS.includes(job ?? '') || COLLECTORS.includes(container ?? '') ? pod : undefined
+  const { pod, job, service, uid } = labels
+  if (!pod || (uid && !serviceIsObject(labels)) || job === 'kubelet' || !collectorPod(pod)) return undefined
+  // by the scrape's job or Service: a container of that name alone is what cAdvisor measures of the collector's own Pod
+  return COLLECTORS.includes(job ?? '') || collectorPod(service ?? '') ? pod : undefined
 }
 
 // the labels a scrape without honorLabels (Prometheus' default) keeps for its target, the series' own moved to exported_*
@@ -79,7 +83,11 @@ export function alertSubject(all: Record<string, string>): AlertSubject {
   let service = false
   if (moved) {
     take('namespace')
-    MOVED.forEach(take)
+    // the kubelet's target adds no pod or container, so its series' ones were not moved
+    for (const key of MOVED) if (key === 'service' || all.job !== 'kubelet' || all[`exported_${key}`]) take(key)
+    // what has a namespace is no Node: `node` is the target's
+    delete out.node
+    service = all.job === 'kube-state-metrics' && !!all.exported_service
   } else if (all.exported_pod) {
     // moved with no namespace beside it: neither the Pod's namespace nor a Node can be told
     for (const key of ['pod', 'namespace', 'node']) delete out[key]
