@@ -78,7 +78,9 @@ export interface HygieneResponse {
   interval_days: number
   last_review: HygieneReview | null
   next_due: string | null
-  due: boolean
+  // null with last_review_unread: the past sign-offs could not be read
+  due: boolean | null
+  last_review_unread?: boolean
   report: HygieneReport
 }
 

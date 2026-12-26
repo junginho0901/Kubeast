@@ -85,7 +85,7 @@ export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, p
       <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
         <Slot testId="cluster-metric-cpu" label="CPU" value={cpu} missing={missing('CPU')} />
         <Slot testId="cluster-metric-memory" label={t('dashboard.memory', 'Memory')} value={memory} missing={missing(t('dashboard.memory', 'Memory'))} />
-        <Slot testId="cluster-metric-disk" label={t('dashboard.disk', 'Disk')} value={disk} missing={missing(t('dashboard.disk', 'Disk'))} />
+        <Slot testId="cluster-metric-disk" label={t('dashboard.disk', 'Root disk')} value={disk} missing={missing(t('dashboard.disk', 'Root disk'))} />
         <Slot
           testId="cluster-metric-pods"
           label={t('dashboard.pods', 'Pods')}

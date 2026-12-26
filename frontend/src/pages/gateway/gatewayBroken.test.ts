@@ -16,6 +16,10 @@ describe('a condition that does not hold is shown', () => {
     const refused = normalize(route(ok, [cond('Accepted', 'False'), cond('ResolvedRefs', 'True')]))
     expect(refused).toMatchObject({ status: 'Accepted(False)', accepted: false, resolved_refs: true })
     expect(conditionStatus(refused.conditions, 'Accepted')).toBe('False')
+    // Accepted=True beside PartiallyInvalid=True: some rules were dropped
+    expect(normalize(route(ok, [cond('Accepted', 'True'), cond('PartiallyInvalid', 'True')]))).toMatchObject({ status: 'PartiallyInvalid', accepted: true })
+    // the controller has not decided yet
+    expect(normalize(route([cond('Accepted', 'Unknown'), cond('ResolvedRefs', 'True')]))).toMatchObject({ status: 'Unknown', accepted: false })
   })
 
   it('of a gateway', () => {

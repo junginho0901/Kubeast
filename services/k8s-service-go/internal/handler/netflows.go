@@ -74,7 +74,9 @@ func (h *Handler) NetworkFlows(w http.ResponseWriter, r *http.Request) {
 		req.Scope = scope
 	}
 	if req.Lookup = h.flowsLookup(); req.Lookup != nil && req.Kind != "" && req.Kind != "Pod" {
-		req.Pods = workloadPods(ctx, req.Lookup, namespace, req.Kind, req.Name)
+		var perr error
+		req.Pods, perr = workloadPods(ctx, req.Lookup, namespace, req.Kind, req.Name)
+		req.PodsUnread = perr != nil
 	}
 	if t, _ := h.netflows.Target(string(id)); t.Calico() && req.Kind == "Pod" && req.Lookup != nil {
 		req.PodSet, _ = req.Lookup.PodSet(ctx, namespace, req.Name) // Calico names the pods of one GenerateName together
@@ -121,10 +123,10 @@ func (l svcLookup) PodSet(ctx context.Context, namespace, pod string) (string, e
 	return l.s.NetflowsPodSet(ctx, namespace, pod)
 }
 
-// workloadPods are the current pods of a workload, by name, for flows that name no workload; none when the
+// workloadPods are the current pods of a workload, by name, for flows that name no workload; an error when the
 // namespace cannot be listed.
-func workloadPods(ctx context.Context, l netflows.Lookup, namespace, kind, name string) []string {
-	pods, _ := l.Workloads(ctx, namespace)
+func workloadPods(ctx context.Context, l netflows.Lookup, namespace, kind, name string) ([]string, error) {
+	pods, err := l.Workloads(ctx, namespace)
 	var out []string
 	for pod, w := range pods {
 		if w.Kind == kind && w.Name == name {
@@ -132,7 +134,7 @@ func workloadPods(ctx context.Context, l netflows.Lookup, namespace, kind, name 
 		}
 	}
 	sort.Strings(out)
-	return out
+	return out, err
 }
 
 // parseSince reads the since parameter of a flow read; empty is the configured default.

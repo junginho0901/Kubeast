@@ -74,6 +74,7 @@
     }
   },
   "clusterHygiene": {
+    "reviewUnread": "Past sign-offs could not be read",
     "title": "Cluster Hygiene",
     "subtitle": "Configuration risks read from the cluster as you. It covers Pod Security Standards, image tags, resources and Namespace policy. It also covers ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.",
     "cluster": "Cluster",
@@ -176,7 +177,7 @@
           "crd": "CRD storedVersions no longer served"
         },
         "deprecated-api": {
-          "requests": "Clients still calling deprecated APIs"
+          "requests": "Clients still calling deprecated APIs (as one API server counted them)"
         },
         "webhook": {
           "fail-closed": "Fail-closed webhooks without a backend or matching everything"
@@ -214,6 +215,11 @@
       "saved": "Signed off at {{when}}."
     },
     "message": {
+      "networkPolicyCRDsPodsUnread": "no Kubernetes NetworkPolicy (pods and CRDs not read)",
+      "networkPolicyCRDsUnread": "no Kubernetes NetworkPolicy ({{pods}} pods); CRDs were not read, so other plugins' policy kinds are unknown",
+      "networkPolicyOtherPodsUnread": "no Kubernetes NetworkPolicy (pods not read); policies of {{kinds}} are not read",
+      "networkPolicyOther": "no Kubernetes NetworkPolicy ({{pods}} pods); policies of {{kinds}} are not read",
+      "networkPolicyPodsUnread": "no NetworkPolicy (pods not read)",
       "privileged": "privileged: {{containers}}",
       "hostNamespaces": "{{fields}}",
       "hostPath": "hostPath: {{paths}}",
@@ -693,6 +699,7 @@
       "outcome": {
         "resized": "Applied.",
         "pending": "Pending at the kubelet.",
+        "unconfirmed": "The request was sent, but the pod could not be read back, so the result is not confirmed.",
         "skipped": "Skipped.",
         "error": "Could not change the resources. Check the pod's events."
       }
@@ -2220,6 +2227,7 @@
     "noController": "No controller",
     "checking": "Looking for OpenCost in this cluster…",
     "notInstalled": "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.",
+    "disabled": "Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.",
     "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
     "statusConsoleRefused": "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}",
     "statusFailed": "Could not check for OpenCost in this cluster: {{reason}}",
@@ -2259,6 +2267,9 @@
     "truncated": "The Relay had more flows than were read ({{n}}); a shorter window shows the most recent ones.",
     "redacted": "Peers outside your namespaces show their namespace and address only.",
     "lost": "Hubble reported {{n}} lost events: some flows may be missing.",
+    "podsUnread": "The Pods of this {{kind}} could not be listed: flows that name no workload may be missing.",
+    "podsLeftOut": "{{n}} Pods of this {{kind}} were not asked for by name: flows that name no workload may be missing.",
+    "podsLeftOut_one": "{{n}} Pod of this {{kind}} was not asked for by name: flows that name no workload may be missing.",
     "lost_one": "Hubble reported {{n}} lost event: some flows may be missing."
   },
   "netdrops": {
@@ -2309,6 +2320,7 @@
     "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once. The value is from the end that opened it."
   },
   "networkPath": {
+    "unevaluatedUnread": "Policies of these kinds could not be read: {{kinds}}.",
     "featuresError": "Could not read which features are on: {{reason}}",
     "intro": "Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.",
     "kind": "Start from",
@@ -2365,6 +2377,11 @@
       "parent_kind_unsupported": "A parent that is not a Gateway is not followed.",
       "reference_not_permitted": "No ReferenceGrant in this namespace lets routes of {{route_namespace}} reach it.",
       "netpol_not_isolated": "No policy isolates these pods: every sender is allowed.",
+      "netpol_isolated_some": "Isolated by {{policies}}: {{isolated}} of the {{checked}} pods looked at ({{total}} ready). Name the sender (From) to decide.",
+      "netpol_other_policies": "{{kinds}} objects are there and are not evaluated, so this cannot be decided.",
+      "netpol_other_policies_unread": "Policies of {{kinds}} could not be read, so this cannot be decided.",
+      "netpol_denied_other_policies": "NetworkPolicy denies {{from}}, but {{kinds}} policies are not evaluated and may allow it.",
+      "netpol_pods_unchecked": "Only some of the backend pods were looked at, so this cannot say every one is reached.",
       "netpol_isolated_name_sender": "Isolated by {{policies}}. Name the sender (From) to decide.",
       "netpol_denied": "NetworkPolicy denies {{from}} to reach this Service.",
       "netpol_denied_some": "NetworkPolicy denies {{from}} on some ports or pods.",
@@ -2447,7 +2464,7 @@
       "samePod": "A pod can always reach itself.",
       "hostNetwork": "A host-network pod: the network plugin decides.",
       "targetPortMissing": "These pods do not declare the target port of the Service.",
-      "dnsEgressDenied": "The source may not reach cluster DNS (kube-dns in kube-system, UDP 53), so the Service name will not resolve; its IP still works."
+      "dnsEgressDenied": "The source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system, UDP 53), so the Service name may not resolve; its IP still works. This does not apply where the DNS pods carry other labels."
     },
     "sideNotIsolated": "not isolated: allowed",
     "sideAllowedBy": "allowed by {{rules}}",
@@ -2715,13 +2732,15 @@
       "running": "Explaining…",
       "run": "Explain with AI",
       "source": {
-        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less",
+        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names",
         "metricsServer": "metrics-server · one instant sample",
-        "none": "No usage data (no Prometheus or metrics-server in this cluster)"
+        "none": "No usage data (no Prometheus or metrics-server in this cluster)",
+        "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"
       },
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "({{count}} rows without usage kept at their requests)",
       "totalsUnmeasured_one": "({{count}} row without usage kept at its requests)",
+      "storeFailed": "The metrics store could not be read, so its history is not used here: {{reason}}",
       "totalsCost": "→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo",
       "pricing": "OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h",
       "table": {
@@ -2778,6 +2797,7 @@
         "confirm": "Apply",
         "result": "{{resized}}/{{total}} resized",
         "pending": "pending {{count}}",
+        "unconfirmed": "sent but not confirmed {{count}}",
         "skipped": "skipped {{count}}",
         "failed": "failed {{count}}",
         "error": "Not applied: {{error}}",
@@ -2793,7 +2813,8 @@
       "deployments": "Deployments",
       "pvcs": "PVCs",
       "nodes": "Nodes",
-      "refused": "Your identity in this cluster may not list {{kind}}, so they are not counted."
+      "refused": "Your identity in this cluster may not list {{kind}}, so they are not counted.",
+      "scoped": "These counts cover only the namespaces you have access to."
     },
     "issues": {
       "kind": {
@@ -2864,7 +2885,7 @@
       "subtitle": "Click to view nodes in each status"
     },
     "topPods": {
-      "title": "Top 5 pods by resource usage",
+      "title": "Top 5 pods by CPU usage",
       "metricsError": "Could not fetch pod metrics. Try again in a moment."
     },
     "autoRefresh": "Auto refresh every 5 seconds",
@@ -4953,7 +4974,7 @@
         "unhealthy": "Unreachable",
         "unreachable": "Unreachable",
         "disconnected": "Unreachable",
-        "unknown": "Not checked"
+        "unknown": "Unknown"
       },
       "prometheusExternal": "Prometheus: external",
       "prometheusService": "Prometheus: Service set",
@@ -5402,6 +5423,7 @@
     "title": "DeviceClasses"
   },
   "gpuDashboardPage": {
+    "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "empty": "No GPU resources detected in this cluster.",
     "error": "Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.",
     "modelDist": {
@@ -5419,6 +5441,7 @@
       "title": "Pod status"
     },
     "realtime": {
+      "noSeries": "Prometheus has no DCGM series, so GPU use is not read. Check that dcgm-exporter is scraped.",
       "avgMemUtil": "Avg memory utilization",
       "avgUtil": "Avg GPU utilization",
       "avgUtilOf": "The {{n}} of {{total}} GPUs that report utilization",
@@ -5438,6 +5461,8 @@
     },
     "retry": "Retry",
     "status": {
+      "timeSlicingUnread": "Time-slicing not read",
+      "pluginNotRead": "Device plugin not read",
       "migDisabled": "MIG disabled",
       "migEnabled": "MIG enabled",
       "pluginDetail": "Plugin",
@@ -6726,6 +6751,7 @@
     "warning": {
       "sameNameInbox": "An alert with this name already came in from outside (last {{time}}). You may get it twice.",
       "sameNameCluster": "The cluster's Prometheus already has a rule with this name. You may get it twice.",
+      "sameNameUnchecked": "Could not check for an alert of the same name, so there may already be one.",
       "engineAccess": "Could not ask whether the engine may read the metrics store. Check the rule for an error after its first run.",
       "seriesEvents": "Some of these events are updated only about every half hour. Use a window of 40 minutes or more and a threshold of 1 or 2.",
       "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low."

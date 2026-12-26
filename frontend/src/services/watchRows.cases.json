@@ -9746,7 +9746,7 @@
     "c"
    ],
    "created_at": "2026-11-01T00:00:00Z",
-   "data_count": 2,
+   "data_count": 3,
    "data_keys": [
     "a",
     "b"
@@ -9790,7 +9790,7 @@
     "c"
    ],
    "created_at": "2026-11-01T00:00:00Z",
-   "data_count": 2,
+   "data_count": 3,
    "data_keys": [
     "a",
     "b"
@@ -9849,7 +9849,7 @@
     "c"
    ],
    "created_at": "2026-11-01T00:00:00Z",
-   "data_count": 2,
+   "data_count": 3,
    "data_keys": [
     "a",
     "b"
@@ -9865,7 +9865,7 @@
     "c"
    ],
    "created_at": "2026-11-01T00:00:00Z",
-   "data_count": 2,
+   "data_count": 3,
    "data_keys": [
     "a",
     "b"
@@ -9880,7 +9880,7 @@
    "binary_keys": [
     "c"
    ],
-   "data_count": 2,
+   "data_count": 3,
    "data_keys": [
     "a",
     "b"

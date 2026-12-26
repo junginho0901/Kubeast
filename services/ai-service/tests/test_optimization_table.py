@@ -105,6 +105,16 @@ def test_prometheus_source_says_only_running_pods_are_counted():
     assert "지금 도는 Pod의 기록만" in render_optimization_table(data, lang="ko")
 
 
+def test_a_store_that_could_not_be_read_is_said_to_the_explanation():
+    data = {**SAMPLE, "source": "metrics-server", "store_failed": True, "store_failed_reason": "too many {samples}"}
+    assert "The metrics store could not be read, so its history is not used: too many {samples}" in render_optimization_table(data)
+    assert "메트릭 저장소를 읽지 못해 그 이력은 쓰지 않았습니다: too many {samples}" in render_optimization_table(data, lang="ko")
+    refused = {**SAMPLE, "source": "metrics-server", "store_refused": True}
+    assert "The metrics store is not read here" in render_optimization_table(refused)
+    assert "메트릭 저장소는 여기서 읽지 않습니다" in render_optimization_table(refused, lang="ko")
+    assert "metrics store" not in render_optimization_table(SAMPLE)
+
+
 def test_the_chat_tool_says_prometheus_usage_is_of_the_running_pods():
     described = next(t["function"]["description"] for t in K8S_READONLY_TOOLS if t["function"]["name"] == "optimization")
     assert "Prometheus reads only Pods running now: less after a rollout." in described
