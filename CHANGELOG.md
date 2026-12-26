@@ -332,6 +332,7 @@ First take the `ai.tool.dashboards_*`, `resource.dashboard.*` and `resource.pod.
 - A dashboard's trace search that left matched spans out as outside the reader's scope says how many, on an empty panel too, and tells the floating chat; it read as "No data" or as the whole answer.
 - A dashboard's checks panel draws the lists the check could not read also past its row limit, where they were cut without a word.
 - Comparing two traces of a dashboard's search reads each from the cluster and trace store its row came from, not from the selected cluster's default store.
+- "Fix with AI" on a panel tells the model how often the jobs its query names are scraped.
 - Docker Compose: an upgrade with `install-docker.sh` restarts the gateway too. It kept the addresses of the containers the upgrade replaced, so the console could answer 502 until `docker compose restart gateway`.
 - The question before applying YAML to an object Argo CD manages closes, as Cancel does, when the object's detail is closed or shows another object (browser Back); it stayed open over the list.
 - A cluster role given on a cluster that is not registered answers 404 `Unknown cluster`, as a request for one does, not 500.
