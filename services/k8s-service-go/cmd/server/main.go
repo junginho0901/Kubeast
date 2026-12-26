@@ -620,7 +620,8 @@ func main() {
 		r.Use(h.NamespaceScopeMiddleware)
 		// Fail-closed: a mutation is refused (503) while the audit store cannot
 		// record it. POST /search is a read. Audited GET paths check inside.
-		r.Use(audit.RequireWritable(auditStore, "/api/v1/search"))
+		// The check and the export of an alert rule write nothing.
+		r.Use(audit.RequireWritable(auditStore, "/api/v1/search", "/api/v1/alerting/rules/check", "/api/v1/alerting/rules/export"))
 		// A write to an object an Argo CD Application manages is refused while
 		// gitops.argocd.mode is "block" (the chart's default, "warn", only badges).
 		if cfg.Gitops.Enabled {
@@ -628,6 +629,11 @@ func main() {
 		}
 
 		queryPool = routes.RegisterRole(r, h, wsMux, role)
+		// The rule objects of the target cluster (alerting.mode b): behind the cluster middleware, as any object route.
+		if role.ServesAPI() && cfg.AlertingMode == "b" {
+			h.SetAlertingSettings(registry)
+			routes.RegisterAlertingCR(r, h)
+		}
 	})
 
 	// Session recordings span clusters: JWT only, no cluster middleware; the

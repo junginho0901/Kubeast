@@ -34,6 +34,7 @@ var routesThatReadNoObject = []string{
 
 // The reads whose handlers ask a permission of their own. Written out by hand: resource.objects.read opens none of them.
 var routesThatAskTheirOwn = map[string]string{
+	"GET /api/v1/alerting/rules":                                                  "resource.pod.read",
 	"GET /api/v1/alertstore/alerts":                                               "resource.pod.read",
 	"GET /api/v1/alertstore/routing":                                              "resource.pod.read",
 	"GET /api/v1/alertstore/silences":                                             "resource.pod.read",
@@ -92,7 +93,7 @@ var routesThatAskTheirOwn = map[string]string{
 // Their answer without the feature comes before the permission: the handler's own check is out of reach here. A debug
 // container is off in the chart by default and then there is no route at all, for anyone (handler pod_debug_test.go holds
 // the permission with it on).
-var ownRoutesBehindAFeature = []string{"/alertstore/", "/hygiene", "/logsearch", "/networkflows", "/networkpath", "/networktopflows", "/debug/ws"}
+var ownRoutesBehindAFeature = []string{"/alerting/", "/alertstore/", "/hygiene", "/logsearch", "/networkflows", "/networkpath", "/networktopflows", "/debug/ws"}
 
 func askHolding(r http.Handler, perms []string, method, path string) *httptest.ResponseRecorder {
 	payload := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"alpha": perms}}
@@ -137,6 +138,7 @@ func refusedForTheKey(rec *httptest.ResponseRecorder) bool {
 func TestEveryReadRouteSaysWhatItAsks(t *testing.T) {
 	r := chi.NewRouter()
 	r.Group(func(g chi.Router) { Register(g, moduleOnHandler(), ws.NewMultiplexer(nil)) })
+	r.Group(func(g chi.Router) { RegisterAlertingCR(g, moduleOnHandler()) })
 	var noObject []string
 	own := map[string]string{}
 	objects := 0

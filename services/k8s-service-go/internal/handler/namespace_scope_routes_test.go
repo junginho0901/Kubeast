@@ -900,6 +900,7 @@ func TestNamespaceRouteTable(t *testing.T) {
 	r.Group(func(g chi.Router) {
 		routes.Register(g, withModule, ws.NewMultiplexer(nil))
 		routes.RegisterAlertEngine(g, withModule)
+		routes.RegisterAlertingCR(g, withModule)
 	})
 	var got []string
 	registered := map[string]bool{}

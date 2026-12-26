@@ -81,6 +81,7 @@ func coreActions() ActionDeclaration {
 		"admin.cluster.store.delete",
 		"admin.cluster.code.create",
 		"admin.cluster.code.use",
+		"alert.target.update",
 		"user.cluster.switch",
 		"admin.audit.read",
 		"admin.audit.export",

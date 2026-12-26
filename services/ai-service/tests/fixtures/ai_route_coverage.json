@@ -323,6 +323,7 @@
   "/api/v1/recordings": {"tool": "session_recordings", "args": {}},
   "/api/v1/recordings/{id}": {"tool": "session_recordings", "args": {"recording_id": "y"}},
   "/api/v1/recordings/{id}/cast": {"excluded": "The recorded terminal output itself, which a person opens on the Session recordings screen, each view its own audited admin.session.read. session_recordings reads that a recording exists and its details, never this."},
+  "/api/v1/alerting/rules": {"excluded": "No tool yet: the PrometheusRule objects of the cluster with alerting.mode b, read on the screen; a tool comes with that screen."},
   "/api/v1/alertengine/rules": {"excluded": "No tool yet: the rules of Kubeast's own alert engine (alerting.mode c), which a person reads on the screen; a tool comes with that screen."},
   "/api/v1/alertengine/rules/{id}": {"excluded": "No tool yet: one rule of Kubeast's own alert engine (alerting.mode c), read on the screen; a tool comes with that screen."},
   "/api/v1/alertengine/instances": {"excluded": "No tool yet: the pending and firing series of the engine's rules (alerting.mode c), read on the screen; a tool comes with it."},
@@ -387,6 +388,7 @@
   "/api/v1/clusters/register-code/target-rbac": {"excluded": "The chart's RBAC YAML read with a CLI registration code, the same text as /api/v1/clusters/target-rbac."},
   "/api/v1/clusters/register-code/status": {"excluded": "A CLI registration code's progress as the CLI polls it: state, the registered id and the Read proxy YAML to apply."},
   "/api/v1/clusters/{id}/stores": {"excluded": "The Clusters screen's list of a cluster's own log and trace stores for its edit window (admin.clusters.list): addresses and tenants an admin sets. The AI reads which stores a screen can read through the cluster's features, not the registry's rows."},
+  "/api/v1/clusters/{id}/alerting": {"excluded": "A setting of where alert rules and receivers are written (alerting.mode b), for cluster administrators; nothing of a cluster that a question could be about."},
   "/api/v1/system/deployment-mode": {"excluded": "Whether this install runs on a cluster or on one host, so the Register cluster window can turn off in-cluster mode: a form's setting, nothing about a cluster."}
  },
  "ai-service": {

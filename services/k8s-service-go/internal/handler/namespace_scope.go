@@ -210,6 +210,16 @@ var (
 		out := h.resourceNamespaces(r, body.ResourceType, body.Namespace, name)
 		return scopeAsk{namespaces: append(out, k8s.YAMLNamespaces(body.YAML)...)}
 	}}
+	// The namespace a rule object is written for, in the body; the handler then asks for a grant of the whole cluster.
+	scopeAlertRule = scopeRule{"alert-rule", func(_ *Handler, r *http.Request) scopeAsk {
+		var body struct {
+			Namespace string `json:"namespace"`
+		}
+		if !peekJSON(r, &body) || body.Namespace == "" {
+			return scopeAsk{} // the handler's 400
+		}
+		return scopeAsk{namespaces: []string{body.Namespace}}
+	}}
 	// Every document of a create lands in the grant, or none is created.
 	scopeResourceCreate = scopeRule{"resource-create", func(h *Handler, r *http.Request) scopeAsk {
 		var body createYAMLBody

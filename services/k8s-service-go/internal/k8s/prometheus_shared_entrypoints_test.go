@@ -38,7 +38,7 @@ func TestEveryMetricsReadRefusesASharedStoreWithoutAValue(t *testing.T) {
 		},
 		"labels":         func() error { _, err := s.PrometheusLabels(ctx, "job", "", time.Hour, 10); return err },
 		"labels between": func() error { _, err := s.PrometheusLabelsBetween(ctx, "job", "", hour, now, 10); return err },
-		"rules":          func() error { _, _, err := s.PrometheusRules(ctx, "", ""); return err },
+		"rules":          func() error { _, err := s.PrometheusRules(ctx, "", ""); return err },
 		"targets":        func() error { _, _, err := s.PrometheusTargets(ctx); return err },
 	}
 	for name, read := range reads {

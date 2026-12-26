@@ -201,3 +201,23 @@ func TestPrometheusDiscoveryArgsAndScope(t *testing.T) {
 		}
 	}
 }
+
+// A shared store's rules without a cluster label are counted, and an answer with none listed does not say there is none.
+func TestPrometheusRules_UnlabelledAreSaid(t *testing.T) {
+	answer := `{"available":true,"shared":true,"rules":[],"unlabelled":3}`
+	fakeK8sService(t, func(*http.Request) (int, string) { return 200, answer })
+	out, err := handlePrometheusRules(ctxFor("c1"), map[string]interface{}{}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	if m["unlabelled"] != float64(3) || !strings.HasPrefix(fmt.Sprint(m["unlabelled_note"]), "3 rules") ||
+		!strings.Contains(fmt.Sprint(m["hint"]), "do not say there is no rule") || !strings.Contains(fmt.Sprint(m["scope"]), "labelled for this cluster") {
+		t.Fatalf("unlabelled rules: %s", out)
+	}
+	answer = `{"available":true,"shared":true,"rules":[]}`
+	out, err = handlePrometheusRules(ctxFor("c1"), map[string]interface{}{}, bearer())
+	if m := decode(t, out); err != nil || m["unlabelled"] != nil || !strings.Contains(fmt.Sprint(m["hint"]), "labelled for this cluster") {
+		t.Fatalf("a shared store with no rule of this cluster: %v %s", err, out)
+	}
+}

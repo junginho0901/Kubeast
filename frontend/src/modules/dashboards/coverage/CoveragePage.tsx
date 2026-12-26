@@ -104,7 +104,7 @@ export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule 
   const [pager, setPager] = useState({ scope, page: 1 })
   const page = pager.scope === scope ? pager.page : 1
   const setPage = (n: number) => setPager({ scope, page: n })
-  const rows = useMemo(() => sortRows(buildCoverage({ workloads: data.workloads, panels: data.panels, rules: data.rules, rulesRead: data.rulesRead || !data.rulesAsked, panelsRead: data.listRead, columns })), [data, columns])
+  const rows = useMemo(() => sortRows(buildCoverage({ workloads: data.workloads, panels: data.panels, rules: data.rules, rulesRead: (data.rulesRead && !data.rulesUnlabelled) || !data.rulesAsked, panelsRead: data.listRead, columns })), [data, columns])
   const namespaces = useMemo(() => [...new Set(data.workloads.map((w) => w.namespace))].sort(), [data.workloads])
   // a rule's rows are covered ones, so the gaps-only choice does not apply while a rule is named
   const visible = rowsOfRule(rows, rule).filter((r) => (!namespace || r.workload.namespace === namespace) && (rule !== '' || !gapsOnly || r.gaps > 0))
@@ -122,6 +122,7 @@ export function CoverageView({ cluster, data, refreshError, columns, aiOn, rule 
       {data.rulesAsked && !data.rulesRead && <p className="text-xs text-fg-neutral-muted" data-testid="coverage-no-rules" data-why={data.rulesWhy?.kind ?? 'failed'}>{t(NO_RULES[data.rulesWhy?.kind ?? 'failed'], { reason: data.rulesWhy?.reason || t('dashboards.coverage.noReason') })}</p>}
       {!data.rulesAsked && <p className="text-xs text-fg-neutral-muted" data-testid="coverage-rules-none">{t('dashboards.coverage.rulesNone')}</p>}
       {data.rulesRead && data.rulesShared && <p className="text-xs text-fg-neutral-muted" data-testid="coverage-rules-shared">{t('dashboards.coverage.rulesShared')}</p>}
+      {!!data.rulesUnlabelled && <p className="text-xs text-fg-neutral-muted" data-testid="coverage-rules-unlabelled">{t('dashboards.coverage.rulesUnlabelled', { count: data.rulesUnlabelled })}</p>}
       {rule !== '' && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-fg-neutral-muted" data-testid="coverage-rule-chip">
           <Badge className="whitespace-normal [overflow-wrap:anywhere]">{t('dashboards.coverage.ruleChip', { name: rule })}</Badge>

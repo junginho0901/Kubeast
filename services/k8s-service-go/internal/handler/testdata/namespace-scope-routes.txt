@@ -59,6 +59,7 @@ GET /api/v1/alertengine/rules self-checked
 GET /api/v1/alertengine/rules/{id} self-checked
 GET /api/v1/alertengine/silences self-checked
 GET /api/v1/alertengine/status self-checked
+GET /api/v1/alerting/rules whole-cluster
 GET /api/v1/alertstore/alerts self-checked
 GET /api/v1/alertstore/routing self-checked
 GET /api/v1/alertstore/silences self-checked
@@ -278,9 +279,9 @@ GET /api/v1/namespaces/{namespace}/vpas/{name}/describe path
 GET /api/v1/namespaces/{namespace}/vpas/{name}/yaml path
 GET /api/v1/namespaces/{namespace}/workloads/{kind}/{name}/logs/stream path
 GET /api/v1/namespaces/{namespace}/yaml path
+GET /api/v1/networkpath self-checked
 GET /api/v1/networkpolicies/all narrowed
 GET /api/v1/networkpolicies/check self-checked
-GET /api/v1/networkpath self-checked
 GET /api/v1/networktraffic self-checked
 GET /api/v1/nodes cluster-object
 GET /api/v1/nodes/{name}/debug-shell/ws whole-cluster
@@ -383,6 +384,8 @@ POST /api/v1/alertengine/contact-points/{id}/test self-checked
 POST /api/v1/alertengine/rules self-checked
 POST /api/v1/alertengine/rules/preview self-checked
 POST /api/v1/alertengine/silences self-checked
+POST /api/v1/alerting/rules/check alert-rule
+POST /api/v1/alerting/rules/export alert-rule
 POST /api/v1/alertstore/silences self-checked
 POST /api/v1/helm/releases/{namespace}/{name}/diff path
 POST /api/v1/helm/releases/{namespace}/{name}/rollback path

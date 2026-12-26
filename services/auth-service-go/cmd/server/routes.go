@@ -26,6 +26,7 @@ var writeBodies = map[string]bool{
 	"PUT /api/v1/clusters/register-code/credential":                     true,
 	"PATCH /api/v1/clusters/{id}":                                       true,
 	"POST /api/v1/clusters/{id}/stores":                                 true,
+	"PUT /api/v1/clusters/{id}/alerting":                                true,
 	"PATCH /api/v1/clusters/{id}/stores/{signal}/{name}":                true,
 	"POST /api/v1/audit/cluster-switch":                                 true,
 	"POST /api/v1/auth/setup":                                           true,
@@ -118,6 +119,9 @@ func topLevelRoutes(r chi.Router, authMiddleware, clusterListAuth func(http.Hand
 		r.Post("/api/v1/clusters/{id}/stores", clustersHandler.CreateClusterStore)
 		r.Patch("/api/v1/clusters/{id}/stores/{signal}/{name}", clustersHandler.UpdateClusterStore)
 		r.Delete("/api/v1/clusters/{id}/stores/{signal}/{name}", clustersHandler.DeleteClusterStore)
+		// Where alert rules and receivers are written (alerting.mode b; 404 otherwise).
+		r.Get("/api/v1/clusters/{id}/alerting", clustersHandler.GetClusterAlerting)
+		r.Put("/api/v1/clusters/{id}/alerting", clustersHandler.PutClusterAlerting)
 
 		r.Get("/api/v1/system/deployment-mode", setupHandler.DeploymentMode)
 		// The picker's own beacon: no key has a picker, and its row reads as the person's.

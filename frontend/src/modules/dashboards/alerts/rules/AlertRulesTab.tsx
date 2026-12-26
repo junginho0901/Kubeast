@@ -81,6 +81,7 @@ export default function AlertRulesTab() {
       {view?.kind === 'rules' && (
         <>
           {view.shared && <p className="text-xs text-fg-neutral-muted" data-testid="alert-rules-shared">{t('dashboards.alertRules.shared')}</p>}
+          {view.unlabelled > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="alert-rules-unlabelled">{t('dashboards.alertRules.unlabelled', { count: view.unlabelled })}</p>}
           <TextField
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -91,7 +92,7 @@ export default function AlertRulesTab() {
             className="w-full max-w-md"
           />
           {view.rows.length === 0 ? (
-            <ResultSection size="small" title={t('dashboards.alertRules.empty')} data-testid="alert-rules-empty" />
+            view.unlabelled === 0 && <ResultSection size="small" title={t('dashboards.alertRules.empty')} data-testid="alert-rules-empty" />
           ) : (
             <Card scrollX>
               <Table className="text-left" data-testid="alert-rules-table">
@@ -122,7 +123,7 @@ export default function AlertRulesTab() {
                         )}
                       </td>
                       <td className="px-3 py-2 text-fg-neutral">{r.forSeconds > 0 ? `${r.forSeconds}s` : '-'}</td>
-                      <td className="px-3 py-2"><code className="break-all text-xs text-fg-neutral">{r.query}</code></td>
+                      <td className="px-3 py-2">{r.hidden ? <span className="text-xs text-fg-neutral-muted">{t('dashboards.alertRules.hidden')}</span> : <code className="break-all text-xs text-fg-neutral">{r.query}</code>}</td>
                       <td className="px-3 py-2"><LinkButton className="underline" to={`/coverage?rule=${encodeURIComponent(r.name)}`} data-testid="alert-rules-coverage">{t('dashboards.alertRules.col.coverage')}</LinkButton></td>
                     </tr>
                   ))}

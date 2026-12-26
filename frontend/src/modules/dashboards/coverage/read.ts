@@ -17,7 +17,8 @@ const PARALLEL = 4
 export interface RulesAnswer {
   available?: boolean
   shared?: boolean
-  rules?: { name: string; type: string; query: string; labels?: Record<string, string> }[]
+  unlabelled?: number
+  rules?: { name: string; type: string; query: string; labels?: Record<string, string>; hidden?: boolean }[]
 }
 
 /**
@@ -69,6 +70,8 @@ export interface CoverageData {
   listRead: boolean
   // the rules may cover other clusters than this one (a store shared by several)
   rulesShared: boolean
+  // rules of a shared store whose definitions were not answered: a cell no panel draws cannot be called a gap
+  rulesUnlabelled?: number
   // the dashboards read, and whether newer-than-the-cap ones were left out
   dashboardsRead: number
   dashboardsLeftOut: boolean
@@ -116,12 +119,13 @@ export async function readCoverage(cluster: string, reads: CoverageReads, signal
   return {
     workloads,
     panels,
-    rules: (answer?.rules ?? []).filter((r) => r.type === 'alerting').map((r) => ({ name: r.name, query: r.query, labels: r.labels ?? {} })),
+    rules: (answer?.rules ?? []).filter((r) => r.type === 'alerting' && !r.hidden).map((r) => ({ name: r.name, query: r.query, labels: r.labels ?? {} })),
     rulesRead: answer !== null,
     rulesWhy: !withRules || answer !== null ? null : rules.status === 'rejected' ? rulesWhyOf(rules.reason) : { kind: 'noStore', reason: '' },
     rulesAsked: withRules,
     listRead: list.status === 'fulfilled',
     rulesShared: answer?.shared === true,
+    rulesUnlabelled: answer?.unlabelled ?? 0,
     dashboardsRead: chosen.length - docs.filter((r) => r.status === 'rejected').length,
     dashboardsLeftOut: mine.length > DASHBOARDS_MAX || (list.status === 'fulfilled' && list.value.more),
     dashboardsFailed: failed,

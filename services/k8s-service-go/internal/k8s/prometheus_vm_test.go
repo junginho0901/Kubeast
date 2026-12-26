@@ -133,7 +133,7 @@ func TestAVictoriaMetricsClusterNamedWithItsPath(t *testing.T) {
 		t.Fatalf("targets %v %q %v", targets, source, err)
 	}
 	// rules: an empty placeholder without -vmalert.proxyURL is not "no rules"
-	if _, _, err := s.PrometheusRules(ctx, "", ""); !errors.Is(err, ErrPrometheusNotServed) || !strings.Contains(err.Error(), "vmalert") {
+	if _, err := s.PrometheusRules(ctx, "", ""); !errors.Is(err, ErrPrometheusNotServed) || !strings.Contains(err.Error(), "vmalert") {
 		t.Fatalf("rules %v", err)
 	}
 }
@@ -153,8 +153,8 @@ func TestTargetsAndRulesOfASingleNode(t *testing.T) {
 	// a Prometheus with no rules says so: empty is a fact there
 	promDiscoveryEnv(t)
 	s = newPromService(newVMServer(t, vmServer{prometheus: true}), nil)
-	if rules, _, err := s.PrometheusRules(ctx, "", ""); err != nil || len(rules) != 0 {
-		t.Fatalf("prometheus rules %v %v", rules, err)
+	if list, err := s.PrometheusRules(ctx, "", ""); err != nil || len(list.Rules) != 0 || !list.Read {
+		t.Fatalf("prometheus rules %v %v", list, err)
 	}
 }
 
@@ -185,7 +185,7 @@ func TestAnExternalVictoriaMetricsUnderItsPath(t *testing.T) {
 	if st := s.PrometheusStatus(ctx); st["available"] != true || st["flavor"] != "victoriametrics" {
 		t.Fatalf("status %v", st)
 	}
-	if _, _, err := s.PrometheusRules(ctx, "", ""); !errors.Is(err, ErrPrometheusNotServed) {
+	if _, err := s.PrometheusRules(ctx, "", ""); !errors.Is(err, ErrPrometheusNotServed) {
 		t.Fatalf("rules %v", err)
 	}
 	if targets, source, err := s.PrometheusTargets(ctx); err != nil || source != "up_metric" || targets[0].Health != "down" {

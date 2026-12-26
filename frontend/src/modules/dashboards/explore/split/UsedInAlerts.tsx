@@ -14,7 +14,7 @@ interface Props {
   limited: boolean
 }
 
-type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: RuleRow[] } | { kind: 'failed' }
+type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: RuleRow[]; unlabelled: number } | { kind: 'failed' }
 
 // "Alert rules using this metric": a button under a Prometheus result that reads the cluster's alert rules once, when it is
 // pressed, and lists those whose query reads the same metric. A new query forgets the answer; nothing is asked until the next press.
@@ -34,7 +34,7 @@ export default function UsedInAlerts({ store, expr, cluster, limited }: Props) {
     gone.current = c
     setState({ kind: 'reading' })
     readAlertRulesUsing(cluster, expr, c.signal).then(
-      (items) => !c.signal.aborted && setState({ kind: 'done', items }),
+      (found) => !c.signal.aborted && setState({ kind: 'done', ...found }),
       () => !c.signal.aborted && setState({ kind: 'failed' }),
     )
   }
@@ -44,7 +44,8 @@ export default function UsedInAlerts({ store, expr, cluster, limited }: Props) {
         {t('dashboards.explore.usedInAlerts.ask')}
       </ActionButton>
       {state.kind === 'failed' && <p className="text-xs text-fg-critical" role="alert" data-testid="explore-used-alerts-failed">{t('dashboards.explore.usedInAlerts.failed')}</p>}
-      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-alerts-none">{t('dashboards.explore.usedInAlerts.none')}</p>}
+      {state.kind === 'done' && state.unlabelled > 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-alerts-unlabelled">{t('dashboards.alertRules.unlabelled', { count: state.unlabelled })}</p>}
+      {state.kind === 'done' && state.items.length === 0 && state.unlabelled === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-alerts-none">{t('dashboards.explore.usedInAlerts.none')}</p>}
       {state.kind === 'done' && state.items.length > 0 && (
         <ul className="flex flex-col gap-0.5" aria-label={t('dashboards.explore.usedInAlerts.list')} data-testid="explore-used-alerts-list">
           {state.items.map((r) => (

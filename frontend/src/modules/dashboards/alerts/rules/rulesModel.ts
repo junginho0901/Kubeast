@@ -13,11 +13,15 @@ export interface RuleRow {
   lastError: string
   firing: number
   pending: number
+  // only the name and state are known
+  hidden?: boolean
 }
 
 export interface RulesAnswerFull {
   available?: boolean
   shared?: boolean
+  // rules of a shared store without a cluster label: their definitions are not answered
+  unlabelled?: number
   rules?: {
     group?: string
     name?: string
@@ -27,13 +31,14 @@ export interface RulesAnswerFull {
     state?: string
     health?: string
     last_error?: string
+    hidden?: boolean
     alerts?: { state?: string }[]
   }[]
 }
 
 export type RulesView =
   | { kind: 'none' }
-  | { kind: 'rules'; rows: RuleRow[]; shared: boolean }
+  | { kind: 'rules'; rows: RuleRow[]; shared: boolean; unlabelled: number }
 
 /** The rows of an answer: alerting rules only, and none when the cluster has no Prometheus. */
 export function rulesView(a: RulesAnswerFull): RulesView {
@@ -52,8 +57,9 @@ export function rulesView(a: RulesAnswerFull): RulesView {
       lastError: r.last_error ?? '',
       firing: (r.alerts ?? []).filter((x) => x.state === 'firing').length,
       pending: (r.alerts ?? []).filter((x) => x.state === 'pending').length,
+      ...(r.hidden ? { hidden: true } : {}),
     }))
-  return { kind: 'rules', rows, shared: a.shared === true }
+  return { kind: 'rules', rows, shared: a.shared === true, unlabelled: a.unlabelled ?? 0 }
 }
 
 const STATE_RANK: Record<string, number> = { firing: 0, pending: 1, inactive: 2 }

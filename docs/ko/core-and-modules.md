@@ -56,6 +56,7 @@ Kubeast는 코어 하나와 모듈 네 개로 구성됩니다. 서비스별 역�
 | `auth_users` | 코어 | auth-service. dashboards-service가 읽음(`team`). | — |
 | `cluster_register_codes` | 코어 | auth-service | auth-service, 만료된 코드 |
 | `cluster_setup` | 코어 | auth-service | — |
+| `cluster_alerting` | 코어 | auth-service(`services/pkg/cluster`)가 기록합니다. k8s-service는 읽기만 합니다 | — |
 | `cluster_stores` | 코어 | auth-service(레지스트리, `services/pkg/cluster`)가 `clusters`의 옛 저장소 칸과 함께 기록합니다. k8s-service는 읽기만 합니다 | — |
 | `clusters` | 코어 | auth-service(레지스트리, `services/pkg/cluster`). k8s-service가 `health_status`와 해당 클러스터의 UID를 기록합니다. dashboards-service는 대시보드 파일을 켠 때 id를 읽습니다 | — |
 | `ended_sign_ins` | 코어 | auth-service | auth-service(토큰 수명과 10분이 지나면) |

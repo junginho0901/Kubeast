@@ -36,6 +36,8 @@ func gitopsTargets(r *http.Request) []gitopsTarget {
 	switch {
 	case len(seg) == 0 || gitopsNoObject[seg[0]]:
 		return nil
+	case seg[0] == "alerting": // the check and the export of a rule write no object
+		return nil
 	case seg[0] == "resources":
 		if len(seg) == 3 && seg[1] == "yaml" && seg[2] == "apply" {
 			return gitopsTargetsFromApply(r)
