@@ -110,6 +110,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
 - Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
 - Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- AI chat: a question running beside another of the same conversation no longer gets what was read for the other one.
+- AI chat: the Gateway API lists tell it as problems the rows whose status column says `(False)` and how many it calls `Unknown`, a dashboard window's search how many it keeps, a timeline with unread namespaces that some were not read, and a cluster you cannot view that another one is shown.
+- A stored panel link in a chat answer opens the cluster the answer was about.
+- Cluster Hygiene says so when the cluster list cannot be read.
+- An alert that fires again after it resolved no longer shows the earlier investigation as its own: it is named as of an earlier firing, and "Investigate now" starts one for this firing.
+- A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
+- An incident says how many of its alerts came after its investigation started.
 
 ### Security
 

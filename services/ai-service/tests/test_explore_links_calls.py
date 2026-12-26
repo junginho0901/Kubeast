@@ -131,7 +131,7 @@ async def test_a_metrics_link_also_names_the_stored_panel_reading_the_same_metri
     _, entry, llm_text = await call(PanelService(Token("resource.dashboard.read")))
     assert [l["store"] for l in entry["explore_links"]] == ["prometheus", "dashboard"]
     link = only_panels(entry)[0]
-    assert link == {"store": "dashboard", "query": "up", "cluster": CLUSTER, "title": "Web 0 / Panel 0", "path": f"/dashboards/{DASH}?viewPanel=p0"}
+    assert link == {"store": "dashboard", "query": "up", "cluster": CLUSTER, "title": "Web 0 / Panel 0", "path": f"/dashboards/{DASH}?viewPanel=p0&cluster={CLUSTER}"}
     assert panels["reads"] == [("Bearer t", CLUSTER, "up")]
     assert DASH not in llm_text  # the model reads no address
 

@@ -227,6 +227,31 @@ async def test_investigate_again_queues_one_new_after_done_and_never_beside_a_qu
     assert plain.post(url + "?again=true").status_code == 403
 
 
+@pytest.mark.asyncio
+async def test_an_incident_says_how_many_alerts_came_after_its_investigation_started(monkeypatch, sqlite_db):
+    """An open incident takes an alert that fires again: yesterday's done investigation did not read it."""
+    db = sqlite_db
+    for fp in ("a", "b"):
+        await put(db, fp)
+    incident_id = (await incidents.list_incidents(db, "self", "", 50, 0))[0][0][0].id
+    read_at = NOW + timedelta(minutes=5)
+    api, _ = client(monkeypatch, db, matrix={"self": ("resource.pod.read", "resource.alert.investigate")}, manual=True, at=read_at)
+    url = f"/api/v1/alerts/incidents/{incident_id}"
+    assert api.post(url + "/investigate").json()["investigation"]["alerts_since"] == 0  # queued: it has read nothing yet
+    inv = await incidents.investigation_of(db, incident_id)
+    await store.finish(db, inv.id, status="done", report="r", started_at=read_at)
+    assert api.get(url).json()["investigation"]["alerts_since"] == 0
+    day = NOW + timedelta(hours=23)
+    await inbox.record(db, cluster="self", fingerprint="a", firing=False, starts_at=STARTS, ends_at=None, labels=labels(), annotations={},
+                       generator_url="", alertmanager_url="", receiver="kubeast", group_key="g1", now=NOW + timedelta(hours=1))
+    await inbox.record(db, cluster="self", fingerprint="a", firing=True, starts_at=day, ends_at=None, labels=labels(), annotations={},
+                       generator_url="", alertmanager_url="", receiver="kubeast", group_key="g1", now=day)
+    assert await incidents.group_new(db, "self", "a", day, day) == "auto"
+    body = api.get(url).json()
+    assert (body["alert_count"], body["investigation"]["status"]) == (3, "done")
+    assert (body["investigation"]["alerts_since"], body["investigation"]["started_at"]) == (1, read_at.isoformat() + "Z")
+
+
 def test_the_first_message_of_an_incident_holds_its_alerts_and_a_single_alerts_message_is_as_before():
     alert = {"alertname": "A", "severity": "critical", "namespace": "apps", "labels": {}, "annotations": {}}
     text = prompt.incident_message(cluster="self", alerts=[alert] * 3, total=3)
