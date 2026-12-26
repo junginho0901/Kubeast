@@ -1941,6 +1941,8 @@
     },
     "plan": {
       "title": "대시보드 계획",
+      "now": "점검에서 읽은 값: {{values}}",
+      "nowLargest": "점검에서 읽은 값(큰 것부터 {{shown}}개): {{values}}",
       "libraryVariable": "Library variable",
       "label": "대시보드 계획: {{title}}",
       "cluster": "클러스터",
