@@ -59,6 +59,8 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
   const base = useMemo(() => traceRows(traces), [traces])
   const sort = sortShown(chosenSort, hidden)
   const rows = sortTraceRows(base, sort)
+  // where a picked trace was found, so the comparison reads it there and not from the default store
+  const foundIn = (id: string) => rows.find((r) => r.traceId === id)?.from ?? search
   const allColumns: { key: 'pick' | 'traceId' | 'start' | 'service' | 'name' | 'duration' | 'matched' | 'errors'; label: string; sortable: boolean; numeric?: boolean }[] = [
     { key: 'pick', label: t('dashboards.traces.compare.pickHead'), sortable: false },
     { key: 'traceId', label: t('dashboards.traces.traceId'), sortable: false },
@@ -84,7 +86,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
           : <ActionButton size="xsmall" onClick={() => void loadMore()} data-testid="trace-more">{t('dashboards.traces.loadMore', { count: Math.min(TRACE_SEARCH_MAX, limit + TRACE_SEARCH_LIMIT) })}</ActionButton>)}
         {failure && <span className="text-fg-critical" role="alert" data-testid="trace-more-failed">{t('dashboards.traces.moreFailed', { reason: failure })}</span>}
         {picks.length === 2 ? (
-          <LinkButton to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1]) }} className="inline-flex items-center" data-testid="trace-compare-link">
+          <LinkButton to={{ pathname: location.pathname, search: withCompare(location.search, picks[0], picks[1], picks.map(foundIn)) }} className="inline-flex items-center" data-testid="trace-compare-link">
             {t('dashboards.traces.compare.open')}
           </LinkButton>
         ) : <span className="text-fg-neutral-muted" data-testid="trace-compare-hint">{t('dashboards.traces.compare.pickTwoPaths', { count: picks.length })}</span>}
