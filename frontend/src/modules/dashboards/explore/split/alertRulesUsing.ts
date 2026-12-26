@@ -4,6 +4,7 @@
 
 import { client } from '@/services/api/client'
 import { metricNamesOf } from '../../coverage/classify'
+import { enginePages, readEngineRules } from '../../coverage/engineRules'
 import { rulesView, type RuleRow, type RulesAnswerFull } from '../../alerts/rules/rulesModel'
 import { EXPR_MAX } from './panelsUsing'
 
@@ -21,8 +22,11 @@ export function rulesUsing(rows: RuleRow[], expr: string): RuleRow[] {
 }
 
 /** The rules found, and how many of a shared store's could not be matched for want of a cluster label. */
-export async function readAlertRulesUsing(cluster: string, expr: string, signal?: AbortSignal): Promise<{ items: RuleRow[]; unlabelled: number }> {
+export async function readAlertRulesUsing(cluster: string, expr: string, signal?: AbortSignal, engine = false): Promise<{ items: RuleRow[]; unlabelled: number }> {
   const { data } = await client.get<RulesAnswerFull>('/cluster/prometheus/rules', { params: { cluster, type: 'alert' }, signal, listStatus: false })
   const view = rulesView(data ?? {})
-  return view.kind === 'rules' ? { items: rulesUsing(view.rows, expr), unlabelled: view.unlabelled } : { items: [], unlabelled: 0 }
+  // a failed read of the engine's rules is the whole answer's failure: a part of the rules is not "no rule"
+  const own = engine ? (await readEngineRules(enginePages(cluster), signal)).map((r) => ({ key: `engine:${r.id}`, name: r.name, group: '', query: r.expr }) as RuleRow) : []
+  const rows = [...(view.kind === 'rules' ? view.rows : []), ...own]
+  return { items: rulesUsing(rows, expr), unlabelled: view.kind === 'rules' ? view.unlabelled : 0 }
 }

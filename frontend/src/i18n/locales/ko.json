@@ -2747,7 +2747,8 @@
       "deployments": "Deployment",
       "pvcs": "PVC",
       "nodes": "Node",
-      "refused": "이 클러스터에서 내 신원은 {{kind}} 목록을 볼 수 없어 세지 않습니다."
+      "refused": "이 클러스터에서 내 신원은 {{kind}} 목록을 볼 수 없어 세지 않습니다.",
+      "scoped": "접근 권한이 있는 namespace만 센 수입니다."
     },
     "issues": {
       "kind": {
@@ -2950,7 +2951,7 @@
       "annotations": "어노테이션"
     },
     "live": "실시간",
-    "disk": "디스크",
+    "disk": "루트 디스크",
     "pods": "Pod",
     "clusterMetrics": "클러스터 리소스 사용률"
   },
@@ -6154,6 +6155,7 @@
     "24h memory%": "24시간 메모리%",
     "Load (1m)": "부하(1분)",
     "Disk usage": "디스크 사용량",
+    "Root disk usage": "루트 디스크 사용량",
     "Disk I/O": "디스크 I/O",
     "Network I/O": "네트워크 I/O",
     "Read": "읽기",
@@ -6161,6 +6163,7 @@
     "Receive": "수신",
     "Transmit": "송신",
     "Per-Pod CPU (millicores)": "Pod당 CPU (밀리코어)",
+    "At most the busiest {{n}} pods are listed.": "가장 바쁜 Pod는 최대 {{n}}개까지만 표시합니다.",
     "Period (s)": "기간(초)",
     "Metric name": "메트릭 이름",
     "Bound PVCs / Total PVCs": "바인딩된 PVC / 전체 PVC",
