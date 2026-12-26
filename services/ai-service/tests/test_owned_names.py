@@ -152,3 +152,62 @@ def test_a_cronjobs_run_now_and_indexed_pods_are_its_own():
     # a sibling CronJob's scheduled Job (cart-manual), and a sibling's run now (cart-api)
     for name in ("cart-manual-28391040", "cart-manual-28391040-x2x4z", "cart-api-manual-1791581587-x2x4z"):
         assert not owned(name, "cart", "cronjob"), name
+
+
+def test_no_cronjobs_pod_is_missed_at_any_length():
+    """A CronJob's name is 52 or under, and its "run now" Job's 63 or under (name + 18). The Job's pod is "<job>-"
+    cut at 58 and 5 letters; an indexed one keeps "-<index>-" and cuts the Job's name before it."""
+    def pod(job, index=None):
+        if index is None:
+            return (job + "-")[:58] + "x2x4z"
+        app = f"-{index}-"
+        return job[:58 - len(app)] + app + "x2x4z"
+
+    for length in range(1, 53):
+        w = "n" * length
+        jobs = [f"{w}-29859360"]
+        if length <= 45:
+            jobs.append(f"{w}-manual-1791581587")
+        if length <= 42:  # k9s cuts a longer name at 42 in its Job's
+            jobs.append(f"{w}-manual-x7k")
+        for job in jobs:
+            for index in (None, 0, 12, 999):
+                name = pod(job, index)
+                for kind in ("cronjob", "any"):
+                    assert owned(name, w, kind), (length, index, kind, name)
+                assert names_owned(w, "cronjob", f"pod {name} failed"), (length, index, name)
+
+
+def test_another_workloads_pod_is_not_a_cronjobs_at_any_length():
+    for length in range(1, 53):
+        w = "n" * length
+        others = [f"{w}-api-29859360", f"{w}-api-manual-1791581587", f"{w}-web-manual-x7k"]
+        # a CronJob "<name>-manual": its scheduled Job, as long as the 8 digits are not all or cut off
+        if length <= 41:
+            others.append(f"{w}-manual-29859360")
+        for job in others:
+            name = (job + "-")[:58] + "x2x4z"
+            assert not owned(name, w, "cronjob"), (length, name)
+    # a Deployment's and a DaemonSet's pod of "<name>-manual"
+    for name in ("cart-manual-7d9f8b6c5d-x2x4z", "cart-manual-x2x4z"):
+        assert not owned(name, "cart", "cronjob"), name
+
+
+def test_another_workloads_pod_is_not_a_cronjobs_by_what_a_cut_leaves():
+    def pod(job):
+        return (job + "-")[:58] + "mv7kg"
+
+    # a CronJob "<name>-manual-<3 letters>": the letters read as k9s's, its schedule's minute as an index
+    for length in range(1, 38):
+        w = "n" * length
+        assert not owned(f"{w}-manual-gcp-29859360-mv7kg", w, "cronjob"), length
+    # at 46 letters and more no "run now" Job can be made (63 letters at most), so "manual" is another workload's
+    for length in range(46, 52):
+        w = "n" * length
+        for base in (f"{w}-manual", f"{w}-manual-7d9f8b6c5d", f"{w}-manual-4d9f8b6c5d"):
+            assert not owned(pod(base), w, "cronjob"), (length, base)
+    # a CronJob "<name>-manual" whose minute is cut: a "run now" second starts with 1, the minute does not
+    for length in range(1, 46):
+        w = "n" * length
+        for minute in ("29859360", "30239999"):
+            assert not owned(pod(f"{w}-manual-{minute}"), w, "cronjob"), (length, minute)
