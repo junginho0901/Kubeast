@@ -224,3 +224,19 @@ async def test_a_level_filtered_through_a_function_is_not_judged(expr):
 async def test_a_level_not_seen_says_how_many_lines_were_looked_at():
     q = await _read('{app="web"} | detected_level="debug"', _Pool(_levels(values=("info",))))
     assert q.check == "empty" and "none of the newest 100 lines" in q.message and "nothing writes" not in q.message
+
+
+# the selector a VictoriaLogs level read answers: the person's scope, then the query's stream and own-name filters
+# (k8s-service logsearch vlSelecting)
+@pytest.mark.parametrize("expr,selector,check", [
+    ('{app="web"} level:=error', '{app="web"}', "ok"),
+    ('{app="web"} level:=error | stats count() n', '{app="web"}', "ok"),
+    ('{app="web"} level:=error', '{"namespace"="shop"} {app="web"}', "ok"),
+    ('namespace:=shop level:=error', 'namespace:=shop', "ok"),
+    ('{app="web"} level:=error namspace:=nosuch', '{app="web"}', "empty"),
+    ('{app="web"} level:=error "no such words"', '{app="web"}', "empty"),
+    ('{app="web"} level:=error | namspace:=nosuch | stats count() n', '{app="web"}', "empty"),
+])
+async def test_a_victorialogs_error_zero_is_true_only_where_the_level_read_held_the_other_filters(expr, selector, check):
+    q = await _read(expr, _Pool(_levels("level", values=("info",)), selector=selector), store="victorialogs")
+    assert q.check == check
