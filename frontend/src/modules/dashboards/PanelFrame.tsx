@@ -376,7 +376,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // (a cluster with no trace store holds no trace: that is said as the missing store, not as a missing trace)
     const traceMissing = panel.kind === 'traces' && requests.some((r) => r.kind === 'trace') && !storeAbsent
       && (statusOf(read.error) === 404 || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
-    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind === 'prometheus') ? whyOf(ctx, requests) : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited} allNull={allNull} />
+    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? whyOf(ctx, requests) : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} allNull={allNull} />
   }
 
   // the alarm-only view: a panel with a series past its first threshold step stays sharp, the others are dim until hovered
@@ -503,15 +503,16 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
 
 const EMPTY = { frames: [], moreSeries: 0, logs: [], logsTruncated: false }
 
-/** What the "why is it empty" button reads: the panel's Prometheus queries as sent, and the filters in effect with the range and source its label reads follow. */
-function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: AdhocFilter[] }, requests: Array<{ kind: string; expr?: string; source?: string }>): WhyProps {
+/** What the "why is it empty" button reads: the panel's queries as sent, and the filters in effect with the range and source its label reads follow. */
+function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: AdhocFilter[] }, requests: PanelRequest[]): WhyProps {
   const prom = requests.filter((r) => r.kind === 'prometheus')
   return {
     cluster: ctx.cluster,
-    exprs: prom.map((r) => r.expr ?? ''),
+    exprs: prom.map((r) => ('expr' in r ? r.expr : '')),
     filters: ctx.adhoc ?? [],
-    source: prom[0]?.source,
+    source: prom[0] && 'source' in prom[0] ? prom[0].source : undefined,
     since: whySince(ctx.fromMs, ctx.toMs, Date.now()),
+    queries: requests,
   }
 }
 

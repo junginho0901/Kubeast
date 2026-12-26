@@ -94,7 +94,7 @@ function reOf(source: string): RegExp | null {
 }
 
 /** Whether a filter keeps a series whose label has this value (a label a series lacks reads as the empty text, as the store reads it). A regex this browser cannot read keeps it. */
-function keeps(f: AdhocFilter, value: string): boolean {
+export function keeps(f: AdhocFilter, value: string): boolean {
   switch (f.operator) {
     case '=': return value === f.value
     case '!=': return value !== f.value

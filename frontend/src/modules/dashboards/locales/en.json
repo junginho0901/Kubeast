@@ -4204,6 +4204,24 @@
         "delStart": " removed: ",
         "delEnd": " end of removed "
       }
+    },
+    "aiWhy": {
+      "reading": "Looking at the query’s conditions…",
+      "failed": "The conditions could not be checked: {{reason}}",
+      "query": "Query {{refId}}:",
+      "noValue": "Nothing matches {{condition}}.",
+      "values": "{{label}} has:",
+      "use": "Run with {{value}}",
+      "labelMissing": "The metric has no label {{label}}, so {{condition}} leaves nothing.",
+      "together": "Each condition matches something on its own, but nothing matches them together.",
+      "noSeries": "At the end of the time range {{selector}} reads no series.",
+      "step": "The conditions match, but at the end of the time range nothing is left after {{step}}.",
+      "filters": "There are lines, but none is left after {{filters}}.",
+      "condition": "Without {{condition}} a trace is found.",
+      "calculation": "Spans match the conditions, but what follows them leaves nothing.",
+      "match": "The conditions match; nothing else stands out in this time range.",
+      "limit": "Checked as far as one press reads; no reason found up to here.",
+      "unknown": "The query’s conditions could not be judged."
     }
   }
 }

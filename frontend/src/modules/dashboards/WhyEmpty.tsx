@@ -7,7 +7,9 @@ import { client } from '@/services/api/client'
 import { filterText, type AdhocFilter } from './adhoc'
 import { queryApi } from './api'
 import { diagnose, type Target, type Verdict } from './diagnose'
-import { dashboardQueries } from './queries'
+import { dashboardQueries, type PanelRequest } from './queries'
+import { useConditionWhy } from './ai/answer/useConditionWhy'
+import { ConditionSaid } from './ai/answer/WhyConditionsSaid'
 import { firstSelector, whyFilters, type FilterWhy } from './whyFilters'
 import { errorText } from './variableState'
 import { failedNotice, useScreenNotice } from './screenNotices'
@@ -40,34 +42,44 @@ export interface WhyProps {
   filters?: AdhocFilter[]
   source?: string
   since?: string
+  // the panel's requests as sent: their conditions are looked at after the filters and the scrape targets
+  queries?: PanelRequest[]
+  // where the query can be written back: each value found becomes a button
+  onQuery?: (query: string) => void
 }
 
 /**
  * The button under "No data": why the panel may be empty, from the scrape targets of the jobs its queries name (up = 0 and
  * the last scrape's error). Nothing is read until it is pressed; the answer is fixed sentences, no model.
  */
-export default function WhyEmpty({ cluster, exprs, filters = [], source, since }: WhyProps) {
+export default function WhyEmpty({ cluster, exprs, filters = [], source, since, queries = [], onQuery }: WhyProps) {
   const { t } = useTranslation()
   const [asked, setAsked] = useState(false)
   // with filters in effect the button looks at them first; the scrape targets are read only when they are not the reason
   const selector = filters.length > 0 ? firstSelector(exprs[0] ?? '', filters) : null
   const filtered = useFilterVerdict(cluster, selector, filters, source, since, asked && selector !== null)
   const filterDone = selector === null || filtered.data?.kind === 'none'
-  const read = useTargets(cluster, asked && filterDone)
+  // a panel of logs or traces has no metric query, and scraping says nothing of it
+  const metrics = exprs.length > 0
+  const read = useTargets(cluster, asked && filterDone && metrics)
   const verdict: Verdict | null = read.data?.available === false ? { kind: 'noTargets' } : read.data ? diagnose(read.data.targets ?? [], exprs) : null
   useScreenNotice(`why-empty:${cluster}`, asked && read.isError ? failedNotice(read.error) : null)
   // the chat is told the verdict's name and the filter's key, never a value
   useScreenNotice(`why-filters:${cluster}`, !asked ? null : filtered.isError ? failedNotice(filtered.error) : filtered.data && filtered.data.kind !== 'none' ? { why: filtered.data.kind, ...('key' in filtered.data ? { filter_key: filtered.data.key } : {}) } : null)
   const found = filtered.data && filtered.data.kind !== 'none' ? filtered.data : null
+  // the query's own conditions, once nothing before them explains it: a target down or a short window is the answer
+  const explained = verdict !== null && verdict.kind !== 'allUp' && verdict.kind !== 'noTargets'
+  const conditions = useConditionWhy(queries, since, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
   return (
     <div className="flex flex-col items-center gap-1 text-xs text-fg-neutral-muted" data-testid="why-empty">
       {!asked && <ActionButton size="xsmall" onClick={() => setAsked(true)} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
       {asked && selector !== null && filtered.isPending && <p data-testid="why-empty-filters-reading">{t('dashboards.why.askFilters')}</p>}
       {asked && filtered.isError && <p data-testid="why-empty-filters-failed">{t('dashboards.why.filtersReadFailed', { reason: errorText(filtered.error) })}</p>}
       {found && <FilterSaid why={found} />}
-      {asked && !found && filterDone && read.isPending && <p>{t('dashboards.why.reading')}</p>}
+      {asked && metrics && !found && filterDone && read.isPending && <p>{t('dashboards.why.reading')}</p>}
       {asked && !found && read.isError && <p data-testid="why-empty-failed">{t('dashboards.why.failed', { reason: errorText(read.error) })}</p>}
       {!found && verdict && <Said verdict={verdict} />}
+      <ConditionSaid state={conditions} onQuery={onQuery} />
     </div>
   )
 }

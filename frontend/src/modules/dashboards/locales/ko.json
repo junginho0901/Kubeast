@@ -4121,6 +4121,24 @@
         "delStart": " 뺌: ",
         "delEnd": " 뺀 끝 "
       }
+    },
+    "aiWhy": {
+      "reading": "질의의 조건을 보는 중…",
+      "failed": "조건은 확인하지 못했습니다: {{reason}}",
+      "query": "질의 {{refId}}:",
+      "noValue": "{{condition}}에 맞는 것이 없습니다.",
+      "values": "{{label}}에 있는 값:",
+      "use": "{{value}}(으)로 실행",
+      "labelMissing": "지표에 {{label}} 라벨이 없어 {{condition}}에 남는 것이 없습니다.",
+      "together": "조건 하나씩은 맞는 것이 있지만 함께 맞는 것은 없습니다.",
+      "noSeries": "시간 범위의 끝에서 {{selector}}이 읽는 시리즈가 없습니다.",
+      "step": "조건에 맞는 것은 있지만, 시간 범위의 끝에서 {{step}} 다음에 남는 것이 없습니다.",
+      "filters": "줄은 있지만 {{filters}}에서 모두 빠졌습니다.",
+      "condition": "{{condition}} 조건을 빼면 트레이스가 있습니다.",
+      "calculation": "조건에 맞는 span은 있지만 그다음 계산에서 남는 것이 없습니다.",
+      "match": "조건에 맞는 것은 있습니다. 이 시간 범위에서 더 찾은 까닭은 없습니다.",
+      "limit": "한 번에 읽는 상한까지 봤고, 여기까지는 까닭을 찾지 못했습니다.",
+      "unknown": "질의의 조건은 판단하지 못했습니다."
     }
   }
 }
