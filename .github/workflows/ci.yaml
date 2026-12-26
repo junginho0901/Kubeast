@@ -83,14 +83,31 @@ jobs:
   # heartbeat and sweep goroutines of the node shell rows and the drains (internal/nodeshells, internal/drains), the
   # shared live lists' switch reader (internal/sharedwatch), the client logic's informers, place queues and reads
   # shared through internal/flight (internal/k8s), services/pkg/audit, whose readiness check runs in the
-  # background, and services/pkg/githubapp, whose token caches every request shares. A job of its own, beside the
-  # longer helm job,
-  # since its build with -race is not in the module cache.
-  go-race:
-    name: go race (k8s-service ws + handler)
+  # background, and services/pkg/githubapp, whose token caches every request shares. Jobs of their own, since a build
+  # with -race is not in the module cache. internal/handler runs as long as all the others together, so it runs beside them.
+  go-race-handler:
+    name: go race, internal/handler
     runs-on: ubuntu-latest
-    # 22 minutes of steps on a laptop (internal/handler 7, internal/k8s 8); a hang stops here, not at 6 hours
-    timeout-minutes: 60
+    # 17 minutes on the runner; a hang stops here, not at 6 hours
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          # the go job's Go
+          go-version: "1.27"
+          check-latest: true
+          cache-dependency-path: services/k8s-service-go/go.sum
+      # -short leaves out the tests that hold what a big read allocates (under -race it allocates more), which the go job runs
+      - name: internal/handler
+        working-directory: services/k8s-service-go
+        run: go test -race -short -timeout 30m ./internal/handler/
+
+  go-race-others:
+    name: go race, the other packages
+    runs-on: ubuntu-latest
+    # 12 minutes on the runner (internal/k8s 7)
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -105,10 +122,6 @@ jobs:
       - name: internal/streamcap and internal/sharedwatch
         working-directory: services/k8s-service-go
         run: go test -race ./internal/streamcap/ ./internal/sharedwatch/
-      # -short leaves out the tests that hold what a big read allocates (under -race it allocates more), which the go job runs
-      - name: internal/handler
-        working-directory: services/k8s-service-go
-        run: go test -race -short -timeout 30m ./internal/handler/
       # the crowds of the shared list reads (handler.SharedList), whose waiters a read of another request answers, and
       # the live lists' first rows read in the same one read
       - name: internal/routes shared list reads
@@ -133,6 +146,20 @@ jobs:
       - name: services/pkg/audit and services/pkg/githubapp
         working-directory: services/pkg
         run: go test -race ./audit/ ./githubapp/
+
+  # The check main requires: both jobs above passed.
+  go-race:
+    name: go race (k8s-service ws + handler)
+    needs: [go-race-handler, go-race-others]
+    # without always() a failed job leaves this one skipped, which a required check counts as passed
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success"
 
   # Every Go test that needs PostgreSQL, found rather than listed (scripts/postgres-tests.sh):
   # each package whose tests read DBMIGRATE_TEST_DATABASE_URL runs whole against this server —
@@ -331,14 +358,12 @@ jobs:
           NODE_OPTIONS=--max-old-space-size=4096 npx vite build
           npm run check:bundle -- --strict
 
-  helm:
-    name: helm lint + unittest + kubeconform
+  # The chart's unit tests take twice as long as its other checks, so they run beside them.
+  helm-unittest:
+    name: helm unittest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # the release tags for the upgrade checks, the pull request's merge base for the docs check
-          fetch-depth: 0
       - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
         with:
           version: v4.3.0
@@ -363,6 +388,18 @@ jobs:
             sleep 10
           done
           scripts/chart-unittest.sh
+
+  helm-checks:
+    name: helm upgrade, values, RBAC + kubeconform
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # the release tags for the upgrade checks, the pull request's merge base for the docs check
+          fetch-depth: 0
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.0
       # `helm upgrade --reuse-values` from every release: stops with the upgrade hint or loses nothing.
       - name: upgrade from earlier releases
         run: scripts/chart-upgrade-values.sh
@@ -431,6 +468,19 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: scripts/check-docs-pair.sh "$BASE_SHA" "$HEAD_SHA"
+
+  # The check main requires: both jobs above passed.
+  helm:
+    name: helm lint + unittest + kubeconform
+    needs: [helm-unittest, helm-checks]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          test "$RESULTS" = "success success"
 
   gofmt:
     name: gofmt
