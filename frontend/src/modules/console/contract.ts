@@ -7,6 +7,7 @@ import {
   ClipboardCheck,
   Cloud,
   Coins,
+  Database,
   FileCode,
   FileSearch,
   Film,
@@ -121,6 +122,7 @@ const GitopsPage = lazy(() => import('@/pages/gitops/GitopsPage'))
 const CustomResourceInstances = lazy(() => import('@/pages/custom-resources/CustomResourceInstances'))
 const CustomResourceDefinitions = lazy(() => import('@/pages/custom-resources/CustomResourceDefinitions'))
 const AdminClusters = lazy(() => import('@/pages/admin/Clusters'))
+const AdminDataSources = lazy(() => import('@/pages/admin/DataSources'))
 const AdminUsers = lazy(() => import('@/pages/AdminUsers'))
 const AdminRoles = lazy(() => import('@/pages/AdminRoles'))
 const AdminAccessRequests = lazy(() => import('@/pages/admin/AccessRequests'))
@@ -316,6 +318,7 @@ export const consoleModule: ModuleContract = {
       adminOnly: true,
       items: inOrder([
         { label: 'nav.clusters', defaultLabel: 'Clusters', href: '/admin/clusters', icon: Cloud },
+        { label: 'nav.dataSources', defaultLabel: 'Data sources', href: '/admin/data-sources', icon: Database, testId: 'nav-data-sources', when: 'alertTargets' },
         { label: 'nav.userManagement', href: '/admin/users', icon: Users },
         { label: 'nav.roleManagement', href: '/admin/roles', icon: IdCard },
         { label: 'nav.accessRequests', defaultLabel: 'Access Requests', href: '/admin/access-requests', icon: Hourglass, badge: 'pendingAccessRequests', testId: 'nav-access-requests', when: 'accessRequests' },
@@ -402,6 +405,7 @@ export const consoleModule: ModuleContract = {
     { path: 'custom-resources/instances', page: CustomResourceInstances },
     { path: 'custom-resources/groups', page: CustomResourceDefinitions },
     { path: 'admin/clusters', page: AdminClusters, admin: true },
+    { path: 'admin/data-sources', page: AdminDataSources, admin: true },
     { path: 'admin/users', page: AdminUsers, admin: true },
     { path: 'admin/roles', page: AdminRoles, admin: true },
     { path: 'admin/access-requests', page: AdminAccessRequests, admin: true },

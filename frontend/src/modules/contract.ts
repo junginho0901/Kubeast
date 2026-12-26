@@ -31,6 +31,8 @@ export type MenuSwitch =
   | 'obsCoverage'
   // the person may list clusters (admin.clusters.list), where each cluster's stores are kept (the Data sources line)
   | 'obsStores'
+  // the same with chart alerting.mode b: the line is in the Admin group and leads to Admin → Data sources, in place of obsStores
+  | 'alertTargets'
 
 // What a menu entry's `below` slot is given: whether the entry's group is the one open in the sidebar.
 export type MenuBelowProps = { open: boolean }

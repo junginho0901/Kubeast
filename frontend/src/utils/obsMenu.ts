@@ -14,11 +14,12 @@ export function obsMenuSwitches(s: ObsSources): Pick<Record<MenuSwitch, boolean>
 // The lines that follow more than one source. Service map: the install's call graph is on and a metrics store reads it.
 // Coverage: some store is there and the person's grant holds no namespace limit (the screen's own `limited` rule, so no
 // line leads to a screen that says it is off). Data sources: the person may list clusters, whose stores the Admin
-// clusters page keeps.
-export function obsLineSwitches(s: ObsSources, o: { namespaceLimited: boolean; canListClusters: boolean }): Pick<Record<MenuSwitch, boolean>, 'obsCalls' | 'obsCoverage' | 'obsStores'> {
+// clusters page keeps; with chart alerting.mode b the Admin group's line to Admin → Data sources stands in its place.
+export function obsLineSwitches(s: ObsSources, o: { namespaceLimited: boolean; canListClusters: boolean; alertingB?: boolean }): Pick<Record<MenuSwitch, boolean>, 'obsCalls' | 'obsCoverage' | 'obsStores' | 'alertTargets'> {
   return {
     obsCalls: s.callGraph === 'on' && s.metrics.state === 'on',
     obsCoverage: obsMenuSwitches(s).obsAny && !o.namespaceLimited,
-    obsStores: o.canListClusters,
+    obsStores: o.canListClusters && !o.alertingB,
+    alertTargets: o.canListClusters && !!o.alertingB,
   }
 }
