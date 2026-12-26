@@ -22,6 +22,8 @@ export interface LogsQL {
   // false when a later pipe may rename or drop the fields `stats` gave
   keepsStats: boolean
   other: string[]
+  // a `filter` after another pipe may read what that pipe made
+  lateFilter: boolean
 }
 
 export interface Span {
@@ -95,12 +97,15 @@ export function readLogsQL(query: string): LogsQL | null {
   if (!query.trim() || query.length > READ_MAX_CHARS || pairProblems(query, 'logsql').length > 0) return null
   const cut = split(query, /\|/)
   const [first, ...pipes] = query.trim().startsWith('|') ? [undefined, ...cut] : cut
-  const q: LogsQL = { filters: [], stream: [], time: [], by: [], byAt: [], stats: [], keepsStats: true, other: [] }
+  const q: LogsQL = { filters: [], stream: [], time: [], by: [], byAt: [], stats: [], keepsStats: true, other: [], lateFilter: false }
   if (first) filtersInto(q, first.text)
+  let changed = false
   for (const piece of pipes as Piece[]) {
     const pipe = piece.text
     const filter = /^(?:filter|where)\s+([\s\S]+)$/i.exec(pipe)
     const stats = /^stats\s+([\s\S]+)$/i.exec(pipe)
+    if (filter && changed) q.lateFilter = true
+    if (!filter) changed = true
     if (filter && q.stats.length === 0) filtersInto(q, filter[1])
     else if (stats && q.stats.length === 0) {
       let rest = stats[1]

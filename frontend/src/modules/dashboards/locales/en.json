@@ -1575,6 +1575,7 @@
       "shortWindow": "The query takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more; if not, the metric name or the labels match nothing.",
       "shortWindowToo": "The query also takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more.",
       "allUp": "Every target of {{jobs}} is up: the metric name or the labels of the query match nothing.",
+      "allUpOnly": "Every target of {{jobs}} is up.",
       "down": "Targets that are down (up = 0):",
       "target": "{{job}} {{instance}}: {{error}}",
       "noError": "no scrape error given",
@@ -4222,6 +4223,9 @@
       "calculation": "Spans match the conditions, but what follows them leaves nothing.",
       "match": "The conditions match; nothing else stands out in this time range.",
       "limit": "Checked as far as one press reads; no reason found up to here.",
+      "noLines": "No line matches in this time range.",
+      "noLabel": "No line in this time range has the label {{label}}, so {{condition}} leaves nothing.",
+      "limited": "This looked only within the namespaces you can read.",
       "unknown": "The query’s conditions could not be judged."
     }
   }

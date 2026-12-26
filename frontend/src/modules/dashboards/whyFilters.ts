@@ -98,8 +98,9 @@ export function keeps(f: AdhocFilter, value: string): boolean {
   switch (f.operator) {
     case '=': return value === f.value
     case '!=': return value !== f.value
-    case '=~': { const re = reOf(f.value); return re ? re.test(value) : true }
-    case '!~': { const re = reOf(f.value); return re ? !re.test(value) : true }
+    // a POSIX class such as [[:alpha:]] reads as something else to this browser, so it is not judged here
+    case '=~': { if (f.value.includes('[[:')) return true; const re = reOf(f.value); return re ? re.test(value) : true }
+    case '!~': { if (f.value.includes('[[:')) return true; const re = reOf(f.value); return re ? !re.test(value) : true }
     case '=|': return valuesOf(f).includes(value)
     case '!=|': return !valuesOf(f).includes(value)
     default: return true
@@ -127,9 +128,10 @@ export async function whyFilters(selector: string, filters: AdhocFilter[], read:
     }
     for (const f of sent.filter((x) => x.key === key)) {
       if ((values.length === 0 ? [''] : values).some((v) => keeps(f, v))) continue
-      if (answer.truncated === true && values.length > 0) {
+      // a filter that keeps the empty text also keeps series without the label, which the values do not list
+      if ((answer.truncated === true || keeps(f, '')) && values.length > 0) {
         // the read lists only some of the values: the selector with this filter alone tells whether any series is kept
-        const alone = await read(key, injectPromQL(selector, [f]).expr)
+        const alone = await read(keeps(f, '') ? '__name__' : key, injectPromQL(selector, [f]).expr)
         if (!alone.available || (alone.values ?? []).length > 0) continue
       }
       return values.length === 0 ? { kind: 'labelMissing', key } : { kind: 'noMatch', key, filter: f, values: values.slice(0, WHY_VALUES_SHOWN) }

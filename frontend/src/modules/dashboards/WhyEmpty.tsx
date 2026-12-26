@@ -6,7 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { client } from '@/services/api/client'
 import { filterText, type AdhocFilter } from './adhoc'
 import { queryApi } from './api'
-import { diagnose, type Target, type Verdict } from './diagnose'
+import { diagnose, jobsOf, type Target, type Verdict } from './diagnose'
 import { dashboardQueries, type PanelRequest } from './queries'
 import { useConditionWhy } from './ai/answer/useConditionWhy'
 import { ConditionSaid } from './ai/answer/WhyConditionsSaid'
@@ -46,13 +46,15 @@ export interface WhyProps {
   queries?: PanelRequest[]
   // where the query can be written back: each value found becomes a button
   onQuery?: (query: string) => void
+  // a grant limited to namespaces: what is said holds within those alone
+  limited?: boolean
 }
 
 /**
  * The button under "No data": why the panel may be empty, from the scrape targets of the jobs its queries name (up = 0 and
  * the last scrape's error). Nothing is read until it is pressed; the answer is fixed sentences, no model.
  */
-export default function WhyEmpty({ cluster, exprs, filters = [], source, since, queries = [], onQuery }: WhyProps) {
+export default function WhyEmpty({ cluster, exprs, filters = [], source, since, queries = [], onQuery, limited }: WhyProps) {
   const { t } = useTranslation()
   const [asked, setAsked] = useState(false)
   // with filters in effect the button looks at them first; the scrape targets are read only when they are not the reason
@@ -67,8 +69,9 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
   // the chat is told the verdict's name and the filter's key, never a value
   useScreenNotice(`why-filters:${cluster}`, !asked ? null : filtered.isError ? failedNotice(filtered.error) : filtered.data && filtered.data.kind !== 'none' ? { why: filtered.data.kind, ...('key' in filtered.data ? { filter_key: filtered.data.key } : {}) } : null)
   const found = filtered.data && filtered.data.kind !== 'none' ? filtered.data : null
-  // the query's own conditions, once nothing before them explains it: a target down or a short window is the answer
-  const explained = verdict !== null && verdict.kind !== 'allUp' && verdict.kind !== 'noTargets'
+  // the query's own conditions, once nothing before them explains it: a target down or a short window is the answer,
+  // where the query names the job. Where it names none, the targets may not be its own
+  const explained = verdict !== null && verdict.kind !== 'allUp' && verdict.kind !== 'noTargets' && jobsOf(exprs).length > 0
   const conditions = useConditionWhy(queries, since, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
   return (
     <div className="flex flex-col items-center gap-1 text-xs text-fg-neutral-muted" data-testid="why-empty">
@@ -78,8 +81,8 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
       {found && <FilterSaid why={found} />}
       {asked && metrics && !found && filterDone && read.isPending && <p>{t('dashboards.why.reading')}</p>}
       {asked && !found && read.isError && <p data-testid="why-empty-failed">{t('dashboards.why.failed', { reason: errorText(read.error) })}</p>}
-      {!found && verdict && <Said verdict={verdict} />}
-      <ConditionSaid state={conditions} onQuery={onQuery} />
+      {!found && verdict && <Said verdict={verdict} looking={conditions.reading || !!conditions.why || !!conditions.error} />}
+      <ConditionSaid state={conditions} onQuery={onQuery} limited={limited} />
     </div>
   )
 }
@@ -106,13 +109,14 @@ function FilterSaid({ why }: { why: Exclude<FilterWhy, { kind: 'none' }> }) {
   }
 }
 
-function Said({ verdict }: { verdict: Verdict }) {
+// `looking`: the query's conditions are looked at too, so "the name or labels match nothing" is not claimed ahead of them
+function Said({ verdict, looking }: { verdict: Verdict; looking: boolean }) {
   const { t } = useTranslation()
   switch (verdict.kind) {
     case 'noTargets': return <p data-testid="why-empty-none">{t('dashboards.why.noTargets')}</p>
     case 'jobMissing': return <p data-testid="why-empty-missing">{t('dashboards.why.jobMissing', { jobs: verdict.jobs.join(', ') })}</p>
     case 'shortWindow': return <p data-testid="why-empty-window">{t('dashboards.why.shortWindow', { window: verdict.window, interval: verdict.interval, jobs: verdict.jobs.join(', ') })}</p>
-    case 'allUp': return <p data-testid="why-empty-up">{t('dashboards.why.allUp', { jobs: verdict.jobs.join(', ') })}</p>
+    case 'allUp': return <p data-testid="why-empty-up">{t(looking ? 'dashboards.why.allUpOnly' : 'dashboards.why.allUp', { jobs: verdict.jobs.join(', ') })}</p>
     case 'down':
       return (
         <div data-testid="why-empty-down">

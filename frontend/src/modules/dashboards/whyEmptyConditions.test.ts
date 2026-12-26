@@ -27,6 +27,7 @@ beforeAll(async () => {
 })
 
 let root: Root | null = null
+let client: QueryClient
 let container: FakeNode
 afterEach(async () => {
   await act(async () => { root?.unmount() })
@@ -37,17 +38,28 @@ afterEach(async () => {
 const prom = (expr: string): PanelRequest => ({ kind: 'prometheus', refId: 'A', cluster: 'c1', expr, instant: false, start: 0, end: 3600, step: 15, interval: '' })
 const logs: PanelRequest = { kind: 'logs', refId: 'A', cluster: 'c1', expr: '{app="shop"}', start: '2026-01-01T00:00:00Z', end: '2026-01-01T01:00:00Z', limit: 500 }
 
-async function draw(request: PanelRequest, onQuery?: (q: string) => void) {
-  container = (document as unknown as { container: () => FakeNode }).container()
-  root = createRoot(container as unknown as Element)
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
+
+async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: { client?: QueryClient; since?: string; limited?: boolean } = {}) {
+  if (!root) {
+    container = (document as unknown as { container: () => FakeNode }).container()
+    root = createRoot(container as unknown as Element)
+    client = more.client ?? newClient()
+  }
   const exprs = request.kind === 'prometheus' ? [request.expr] : []
   await act(async () => {
-    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs, since: '3600s', queries: [request], onQuery }))))
+    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs, since: more.since ?? '3600s', queries: [request], onQuery, limited: more.limited }))))
   })
+}
+const unmount = async () => {
+  await act(async () => { root?.unmount() })
+  root = null
 }
 const press = async () => {
   await act(async () => { propsOf(byTestId(container, 'why-empty-ask')!).onClick?.({}) })
+  await settle()
+}
+const settle = async () => {
   for (let i = 0; i < 10; i++) await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
 }
 const reads = () => Object.values(api).reduce((n, f) => n + f.mock.calls.length, 0)
@@ -77,7 +89,7 @@ describe('why-empty and the conditions of the query', () => {
 
   it('stops at a target that is down', async () => {
     api.get.mockResolvedValue({ data: { available: true, targets: [{ job: 'api', instance: 'a:1', health: 'down' }] } })
-    await draw(prom('x_total{app="shop"}'))
+    await draw(prom('x_total{job="api", app="shop"}'))
     await press()
     expect(byTestId(container, 'why-empty-down')).toBeDefined()
     expect(byTestId(container, 'why-condition')).toBeUndefined()
@@ -98,5 +110,75 @@ describe('why-empty and the conditions of the query', () => {
     await press()
     expect(byTestId(container, 'why-condition-failed')!.textContent).toBe('The conditions could not be checked: not allowed')
     expect(byTestId(container, 'why-condition')).toBeUndefined()
+  })
+})
+
+describe('what the button does not claim', () => {
+  const said = () => byTestId(container, 'why-condition')!.textContent
+  const labels = (answer: object) => api.labels.mockResolvedValue({ available: true, values: ['shop'], ...answer })
+
+  it('says only that the targets are up while the conditions say otherwise', async () => {
+    api.get.mockResolvedValue(up)
+    labels({})
+    api.instant.mockImplementation(async (_c: string, q: string) => ({ available: true, results: q.includes('> 5') ? [] : [{}] }))
+    await draw(prom('sum(rate(x_total{app="shop"}[5m])) > 5'))
+    await press()
+    expect(container.textContent).toContain('Every target of api is up.')
+    expect(container.textContent).not.toContain('match nothing')
+    expect(said()).toContain('nothing is left after > 5')
+  })
+
+  it('goes on to the conditions when a target is down and the query names no job', async () => {
+    api.get.mockResolvedValue({ data: { available: true, targets: [{ job: 'kube-proxy', instance: 'b:1', health: 'down' }] } })
+    labels({ values: ['shop-api'] })
+    await draw(prom('x_total{app="shop"}'))
+    await press()
+    expect(byTestId(container, 'why-empty-down')).toBeDefined()
+    expect(said()).toContain('Nothing matches app="shop".')
+  })
+
+  it('judges nothing from labels of a shorter range or from part of a store', async () => {
+    api.get.mockResolvedValue(up)
+    for (const answer of [{ values: ['cart'], since: '168h0m0s' }, { values: ['cart'], warnings: ['part'] }]) {
+      labels(answer)
+      api.instant.mockResolvedValue({ available: true, results: [], warnings: ['part'] })
+      await draw(prom('x_total{app="shop"}'), undefined, { since: '2592000s' })
+      await press()
+      expect(byTestId(container, 'why-condition')!.textContent).toBe('The query’s conditions could not be judged.')
+      await unmount()
+    }
+  })
+
+  it('judges nothing from a partial log answer, LogQL or LogsQL', async () => {
+    api.logLabels.mockResolvedValue({ values: ['cart'], warnings: ['part'] })
+    api.logql.mockResolvedValue({ lines: [], truncated: false, warnings: ['part'] })
+    for (const expr of ['{app="shop"}', '{app="shop"} |= "x"', 'app:=shop', 'app:=shop boom']) {
+      await draw({ ...logs, expr } as PanelRequest)
+      await press()
+      expect(said(), expr).toBe('The query’s conditions could not be judged.')
+      await unmount()
+    }
+  })
+
+  it('reads again for another window of the same width, and not on a refresh', async () => {
+    const kept = newClient()
+    api.logLabels.mockResolvedValue({ values: ['cart'] })
+    await draw(logs, undefined, { client: kept })
+    await press()
+    const first = reads()
+    await draw({ ...logs, start: '2026-01-01T00:01:00Z', end: '2026-01-01T01:01:00Z' } as PanelRequest)
+    await settle()
+    expect(reads()).toBe(first)
+    await unmount()
+    await draw({ ...logs, start: '2026-02-01T00:00:00Z', end: '2026-02-01T01:00:00Z' } as PanelRequest, undefined, { client: kept })
+    await press()
+    expect(reads()).toBe(first * 2)
+  })
+
+  it('says a limited person was answered within their namespaces', async () => {
+    api.logLabels.mockResolvedValue({ values: ['cart'] })
+    await draw(logs, undefined, { limited: true })
+    await press()
+    expect(said()).toContain('This looked only within the namespaces you can read.')
   })
 })

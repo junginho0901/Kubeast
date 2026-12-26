@@ -37,6 +37,10 @@ export type ConditionWhy =
   | { kind: 'calculation' }
   // the conditions match, and nothing more is claimed
   | { kind: 'match' }
+  // no line of the range is picked, and no one condition can be said to be why
+  | { kind: 'noLines' }
+  // no line of the range has the label at all
+  | { kind: 'noLabel'; condition: string; label: string }
   // the reads of one press are spent
   | { kind: 'limit' }
   // the query could not be judged
@@ -87,6 +91,8 @@ function matchersOf(query: string, nodes: Node[]): Matcher[] {
 }
 
 function fixesOf(query: string, m: Matcher, values: string[]): ValueFix[] {
+  // another value in `!=` or `!~` would ask for the opposite of what was written
+  if (m.operator.startsWith('!')) return []
   const regex = m.operator === '=~'
   return values.map((value) => ({ value, query: query.slice(0, m.from) + `${m.label}${regex ? '=~' : '='}${quoted(regex ? asRegex(value) : value)}` + query.slice(m.to) }))
 }
@@ -167,7 +173,9 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     }
     for (const s of selectors) {
       const node = read(s).node
-      const gone = await count(() => reads.empty(text(node)))
+      // counted, so the store answers one number and not every series; a range is counted by what is in it
+      const asked = all(node, 'MatrixSelector').length > 0 ? `count(present_over_time(${text(node)}))` : `count(${text(node)})`
+      const gone = await count(() => reads.empty(asked))
       if (gone === null) return { kind: 'unknown' }
       if (gone) return { kind: 'noSeries', selector: text(node) }
     }
@@ -177,7 +185,7 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     for (let i = first.above.length - 1; i >= 0; i--) {
       const node = first.above[i]
       if (STEPS.test(node.name)) {
-        const gone = await count(() => reads.empty(text(node)))
+        const gone = await count(() => reads.empty(`count(${text(node)})`))
         if (gone === null) return { kind: 'unknown' }
         if (gone) {
           const sides = node.kids.filter((k) => !/Modifier/.test(k.name))
@@ -198,6 +206,8 @@ export interface LogReads {
   // whether the range holds a line of the query; null where the store did not say
   line: (query: string) => Promise<boolean | null>
   values: (label: string) => Promise<LabelRead>
+  // the label names of the range (Loki only)
+  names?: () => Promise<LabelRead>
 }
 
 interface Condition {
@@ -234,10 +244,8 @@ const FIELD = /^([A-Za-z_][\w.-]*):/
 
 function logsql(query: string): LogQuery | null {
   const q = readLogsQL(query)
-  if (!q || q.filters.some((f) => /\sor\s/i.test(f))) return null
+  if (!q || q.lateFilter || q.filters.some((f) => /\sor\s/i.test(f))) return null
   const fields = q.filters.filter((f) => FIELD.test(f))
-  const words = q.filters.filter((f) => !FIELD.test(f) && !/^(?:not\s|!|-)/i.test(f))
-  const negated = q.filters.filter((f) => /^(?:not\s|!|-)/i.test(f))
   const at = (piece: string) => query.indexOf(piece)
   const conditions: Condition[] = []
   for (const s of q.stream) {
@@ -247,16 +255,19 @@ function logsql(query: string): LogQuery | null {
       conditions.push(...matchersOf(query, [{ name: '', from, to: from + m[0].length, kids: [] }]).map((matcher) => ({ matcher })))
     }
   }
+  const judged = new Set<string>()
   for (const f of fields) {
     const m = /^([A-Za-z_][\w.-]*):(=?)("(?:[^"\\]|\\.)*"|[\w./-]+)$/.exec(f)
     if (!m || m[1] === '_msg') continue
+    judged.add(f)
     conditions.push({ matcher: { label: m[1], operator: '=', value: unquote(m[3]), from: at(f), to: at(f) + f.length }, holds: m[2] === '' })
   }
   const join = (parts: string[]) => parts.join(' ') || '*'
   return {
     full: join([...q.time, ...q.stream, ...q.filters]),
-    stream: join([...q.time, ...q.stream, ...fields]),
-    filters: [...words, ...negated],
+    // the stream and the fields that can be judged: what else is written counts as a filter after them
+    stream: join([...q.time, ...q.stream, ...q.filters.filter((f) => judged.has(f))]),
+    filters: q.filters.filter((f) => !judged.has(f)),
     conditions,
   }
 }
@@ -281,19 +292,36 @@ export async function whyLogs(store: 'loki' | 'victorialogs', query: string, met
       if (there) return { kind: 'filters', filters: q.filters }
     }
     let judged = 0
+    let names: LabelRead | undefined
     for (const { matcher: m, holds } of q.conditions) {
+      // a regex this browser reads another way than the store is not judged
+      if (m.operator.includes('~') && m.value.includes('[[:')) continue
       const answer = await count(() => reads.values(m.label))
       const values = answer.values ?? []
-      // an empty or cut list shows nothing: the name may be a field the store lists no values of
-      if (values.length === 0 || answer.truncated === true) continue
+      // a cut list shows nothing
+      if (!answer.available || answer.truncated === true) continue
+      const condition = { key: m.label, operator: m.operator, value: m.value }
+      const takesNone = !holds && keeps(condition, '')
+      if (values.length === 0) {
+        // an empty list may be a field the store lists no values of; Loki's label names tell whether the label is there
+        if (!reads.names || takesNone) continue
+        names ??= await count(reads.names)
+        const listed = names.values ?? []
+        if (names.available && names.truncated !== true && listed.length > 0 && !listed.includes(m.label)) return { kind: 'noLabel', condition: query.slice(m.from, m.to), label: m.label }
+        continue
+      }
+      const some = holds ? values.some((v) => v.includes(m.value)) : values.some((v) => keeps(condition, v))
+      // lines without the label are kept too, and the values say nothing of them
+      if (!some && takesNone) continue
       judged++
-      const some = holds ? values.some((v) => v.includes(m.value)) : values.some((v) => keeps({ key: m.label, operator: m.operator, value: m.value }, v))
       if (some) continue
       const why = noValue(query, m, values)
       // a LogsQL field filter is not written as a matcher, so no value is offered to put in its place
       return store === 'victorialogs' && why.kind === 'noValue' ? { ...why, fixes: [] } : why
     }
-    return judged > 1 && judged === q.conditions.length && q.filters.length === 0 ? { kind: 'together' } : { kind: 'match' }
+    // here the range is known to hold no line of the query (read above, or by the panel itself)
+    if (judged < q.conditions.length) return { kind: 'unknown' }
+    return judged > 1 ? { kind: 'together' } : { kind: 'noLines' }
   })
 }
 

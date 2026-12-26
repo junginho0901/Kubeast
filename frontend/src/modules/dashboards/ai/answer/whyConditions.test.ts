@@ -59,7 +59,7 @@ describe('why a PromQL query is empty', () => {
   it('reads the range vector under a range function, not the selector alone', async () => {
     const store = metricStore()
     await metric('rate(x_total[1h])', store)
-    expect(store.reads[0]).toBe('instant x_total[1h]')
+    expect(store.reads[0]).toBe('instant count(present_over_time(x_total[1h]))')
   })
 
   it('claims nothing when every step gives series', async () => {
@@ -145,8 +145,8 @@ describe('why a LogQL query is empty', () => {
   })
 
   it('judges nothing from an empty or cut list of values', async () => {
-    expect(await logs('loki', '{pod="a"}', logStore([], APPS))).toEqual({ kind: 'match' })
-    expect(await logs('loki', '{app="nope"}', logStore([], APPS, true))).toEqual({ kind: 'match' })
+    expect(await logs('loki', '{pod="a"}', logStore([], APPS))).toEqual({ kind: 'unknown' })
+    expect(await logs('loki', '{app="nope"}', logStore([], APPS, true))).toEqual({ kind: 'unknown' })
   })
 
   it('reads at most five times', async () => {
@@ -168,7 +168,7 @@ describe('why a LogsQL query is empty', () => {
   })
 
   it('takes `field:word` as a word in the value, not the whole of it', async () => {
-    expect(await logs('victorialogs', 'app:shop', logStore([], APPS))).toEqual({ kind: 'match' })
+    expect(await logs('victorialogs', 'app:shop', logStore([], APPS))).toEqual({ kind: 'noLines' })
     expect(await logs('victorialogs', 'app:zzz', logStore([], APPS))).toMatchObject({ kind: 'noValue', condition: 'app:zzz' })
   })
 
@@ -217,5 +217,58 @@ describe('why a TraceQL query is empty', () => {
     const two = finder([])
     expect(await traces(`{ ${A} } && { ${B} }`, two)).toEqual({ kind: 'unknown' })
     expect(two.reads).toEqual([])
+  })
+})
+
+describe('what is not claimed', () => {
+  const CADVISOR: Series[] = [{ __name__: 'x_total', pod: 'a', container: 'app' }, { __name__: 'x_total', pod: 'a' }, { __name__: 'x_total', env: 'prod' }]
+
+  it('blames no condition that series without the label pass', async () => {
+    for (const query of ['x_total{container=""}', 'x_total{env!="prod"}', 'x_total{container=~"|sidecar"}']) {
+      expect(await metric(query, metricStore(CADVISOR)), query).toEqual({ kind: 'match' })
+    }
+    for (const query of ['{app="shop-api", env!="prod"}', '{env=""}']) {
+      expect((await logs('loki', query, logStore([], { ...APPS, env: ['prod'] }))).kind, query).toBe('unknown')
+    }
+  })
+
+  it('does not judge a regex of a POSIX class, and offers no value for a negative operator', async () => {
+    // the store reads the class, so its instant answer has the series
+    expect(await metric('x_total{app=~"[[:alpha:]-]+"}', { ...metricStore(), empty: async () => false })).toEqual({ kind: 'match' })
+    expect((await logs('loki', '{app=~"[[:digit:]]+"}', logStore([], APPS))).kind).toBe('unknown')
+    expect(await metric('x_total{code!~".+"}', metricStore([{ __name__: 'x_total', code: '1' }]))).toMatchObject({ kind: 'noValue', fixes: [] })
+  })
+
+  it('sends every instant read counted, and no bare range', async () => {
+    const store = metricStore()
+    await metric('sum(increase(x_total[30d] offset 1h)) > 1000', store)
+    const instants = store.reads.filter((r) => r.startsWith('instant ')).map((r) => r.slice(8))
+    expect(instants[0]).toBe('count(present_over_time(x_total[30d] offset 1h))')
+    for (const q of instants) expect(q.startsWith('count(')).toBe(true)
+  })
+
+  it('says no line matches for one judged condition, and together for two even with a filter', async () => {
+    expect(await logs('loki', '{app="cart"} |= "x"', logStore([], APPS))).toEqual({ kind: 'noLines' })
+    expect(await logs('loki', '{app="cart", ns="ops"} |= "x"', logStore([], APPS))).toEqual({ kind: 'together' })
+  })
+
+  it('tells a label no line has from the label names, inside the cap', async () => {
+    const s = { ...logStore([], APPS), names: async () => ({ available: true, values: ['app', 'ns'] }) }
+    expect(await logs('loki', '{service="a"}', s)).toEqual({ kind: 'noLabel', condition: 'service="a"', label: 'service' })
+    const none = { ...logStore([], {}), names: async () => ({ available: true, values: [] }) }
+    expect(await logs('loki', '{service="a"}', none)).toEqual({ kind: 'unknown' })
+  })
+
+  it('compares the LogsQL message and unjudged fields against the stream', async () => {
+    for (const filter of ['_msg:"boom"', 'status:>=500']) {
+      expect(await logs('victorialogs', `{app="cart"} ${filter}`, logStore(['{app="cart"}'], APPS))).toEqual({ kind: 'filters', filters: [filter] })
+    }
+    expect(await logs('victorialogs', '_time:5m offset 1h {app="cart"} boom', logStore(['_time:5m offset 1h {app="cart"}'], APPS))).toEqual({ kind: 'filters', filters: ['boom'] })
+  })
+
+  it('judges nothing of a LogsQL filter that follows another pipe', async () => {
+    const s = logStore(['{app="cart"}'], APPS)
+    expect(await logs('victorialogs', '{app="cart"} | unpack_json | filter status:500', s)).toEqual({ kind: 'unknown' })
+    expect(s.reads).toEqual([])
   })
 })
