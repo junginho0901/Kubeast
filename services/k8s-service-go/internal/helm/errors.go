@@ -45,7 +45,7 @@ func translateSDKError(err error) error {
 	return err
 }
 
-// ErrActionFailed is an upgrade or rollback that found its release and then failed. Whatever its words say was not
+// ErrActionFailed is an upgrade, rollback or uninstall that found its release and then failed. Whatever its words say was not
 // found, the release was, so the handler does not answer 404.
 var ErrActionFailed = errors.New("the helm action failed")
 

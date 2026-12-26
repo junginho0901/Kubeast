@@ -18,7 +18,7 @@ export function helmWriteFailure(err: any, write: HelmWrite, t: TFunction): { te
   if (err?.code === 'ECONNABORTED' && !err?.response) return { text: t(WHERE[write]), open: true }
   const { code, detail } = err?.response?.data ?? {}
   // a proxy in front that stopped waiting sooner answers with a page of its own, without a code
-  if (!code && (err?.response?.status === 502 || err?.response?.status === 504)) return { text: t(WHERE[write]), open: true }
+  if (!code && !detail && (err?.response?.status === 502 || err?.response?.status === 504)) return { text: t(WHERE[write]), open: true }
   if (code === 'hook_timeout') return { text: `${t('helmReleaseDetail.hookTimeout')} ${detail ?? ''}`.trim(), open: false }
   if (code === 'deleted_with_errors') return { text: `${t('helmReleaseDetail.uninstall.deletedWithErrors')} ${detail ?? ''}`.trim(), open: true }
   return undefined

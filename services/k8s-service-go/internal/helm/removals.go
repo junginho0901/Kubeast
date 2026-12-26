@@ -131,30 +131,46 @@ type storedResource struct {
 	keep bool
 }
 
-// resourcesOf is a manifest's resources as Helm's update tells them apart: group, kind, namespace and name.
+type renderedObject struct {
+	APIVersion string `json:"apiVersion"`
+	Kind       string `json:"kind"`
+	Metadata   struct {
+		Name        string            `json:"name"`
+		Namespace   string            `json:"namespace"`
+		Annotations map[string]string `json:"annotations"`
+	} `json:"metadata"`
+	Items []renderedObject `json:"items"`
+}
+
+// resourcesOf is a manifest's resources as Helm's update tells them apart: group, kind, namespace and name. A List is
+// its items, as the SDK builds it.
 func resourcesOf(manifest, namespace string) map[string]storedResource {
 	out := map[string]storedResource{}
-	for _, doc := range releaseutil.SplitManifests(manifest) {
-		var head struct {
-			APIVersion string `json:"apiVersion"`
-			Kind       string `json:"kind"`
-			Metadata   struct {
-				Name        string            `json:"name"`
-				Namespace   string            `json:"namespace"`
-				Annotations map[string]string `json:"annotations"`
-			} `json:"metadata"`
+	var add func(o renderedObject)
+	add = func(o renderedObject) {
+		if strings.HasSuffix(o.Kind, "List") && len(o.Items) > 0 {
+			for _, item := range o.Items {
+				add(item)
+			}
+			return
 		}
-		if yaml.Unmarshal([]byte(doc), &head) != nil || head.Kind == "" || head.Metadata.Name == "" {
-			continue
+		if o.Kind == "" || o.Metadata.Name == "" {
+			return
 		}
-		ns := head.Metadata.Namespace
+		ns := o.Metadata.Namespace
 		if ns == "" {
 			ns = namespace
 		}
-		group := schema.FromAPIVersionAndKind(head.APIVersion, head.Kind).Group
-		out[strings.Join([]string{group, head.Kind, ns, head.Metadata.Name}, "/")] = storedResource{
-			RemovedResource: RemovedResource{Kind: head.Kind, Namespace: ns, Name: head.Metadata.Name},
-			keep:            head.Metadata.Annotations["helm.sh/resource-policy"] == "keep",
+		group := schema.FromAPIVersionAndKind(o.APIVersion, o.Kind).Group
+		out[strings.Join([]string{group, o.Kind, ns, o.Metadata.Name}, "/")] = storedResource{
+			RemovedResource: RemovedResource{Kind: o.Kind, Namespace: ns, Name: o.Metadata.Name},
+			keep:            o.Metadata.Annotations["helm.sh/resource-policy"] == "keep",
+		}
+	}
+	for _, doc := range releaseutil.SplitManifests(manifest) {
+		var o renderedObject
+		if yaml.Unmarshal([]byte(doc), &o) == nil {
+			add(o)
 		}
 	}
 	return out
