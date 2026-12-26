@@ -17,10 +17,11 @@ import { askPanelQuestion } from './panelQuestionAsk'
 import { isFeedbackTask } from './feedback'
 import { useAnswerId } from './useAnswerId'
 import { AiMark } from './changedMarks'
+import { NotPut } from './NotPut'
 import type { AiChangedByPanel } from './useAiChanged'
 import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
 
-const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage' } as const
+const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage' } as const
 
 // The panel editor's AI parts. Buttons: the header's (fix with AI where the preview shows an error or nothing,
 // explain, undo). Panel: the sentence, the model's question as choices, the explanation and the difference list. A
@@ -173,6 +174,7 @@ export function AssistPanel({ a, source, seeBefore = false, onSeeBefore }: { a: 
       {a.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
       {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: a.failure })}</p>}
       {a.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-say">{a.say}</p>}
+      {a.notPut && <NotPut held={a.notPut} disabled={a.busy || !a.changes} onQuery={(q) => void a.putQuery(q)} onStore={a.searchIn} />}
       {a.asks.length > 0 && (
         <div className="flex flex-wrap items-end gap-2" data-testid="ai-asks">
           {a.asks.map((x) => <Choices key={x.field} ask={x} a={a} source={source} />)}

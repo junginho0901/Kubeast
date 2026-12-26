@@ -504,6 +504,8 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           error={ran && !read.loading && !read.refreshing && read.error ? readReason(read.error) : ''}
           range={range}
           source={source}
+          obs={obs}
+          onStore={signal ? undefined : chooseStore}
           hidden={shownMode === 'builder'}
         />
         {shownMode === 'builder' && builder === 'log' && (

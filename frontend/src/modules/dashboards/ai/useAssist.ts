@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { useAIState } from '@/hooks/usePrometheusQuery'
@@ -8,6 +8,7 @@ import { hasPermission, parsePermissions } from '@/utils/permissions'
 import { uiLang } from '@/utils/uiLang'
 import { changesOn } from '../access'
 import type { BuilderSource } from '../edit/builder/source'
+import { moveToStore } from '../edit/draft'
 import { CHECK_LANG, checkLoaded, type QueryProblem } from '../explore/queryCheck'
 import { pickMetricNames, searchWord } from '../explore/metricChips'
 import { jobsOf, type Target } from '../diagnose'
@@ -18,6 +19,9 @@ import type { QueryStore } from '../explore/completion'
 import { DEFAULT_SUGGESTION_RANGE, SUGGESTION_CACHE_MS, completionSourceFor } from '../explore/useCompletionSource'
 import { isExpressionTarget } from '../expressions'
 import type { Panel, Query } from '../model'
+import type { ObsSources } from '@/utils/obsSources'
+import type { Held } from './NotPut'
+import { queryScope, storeOfSignal, type QueryScope, type StoreSignal } from './queryScope'
 import { targetExprs, targetsNote, type TargetsNote } from './targetsNote'
 import { estimateInputTokens } from './tokens'
 import {
@@ -68,6 +72,8 @@ export interface AssistInput {
   empty: boolean
   shape?: Record<string, unknown>
   source: BuilderSource
+  // what the cluster has connected; none: the query tasks are held to nothing
+  obs?: ObsSources
   // the source of a metrics store a query names
   sourceFor?: (name: string) => { source: BuilderSource }
   window: { start: number; end: number; step: number } | null
@@ -82,7 +88,7 @@ export interface AssistInput {
   transformInfo?: (step?: number) => TransformInfo
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'languageUnsure' | 'otherLanguage'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage'; params: Record<string, string> }
 
 export interface AssistState {
   // the buttons are shown: ai on, the grants held
@@ -111,6 +117,11 @@ export interface AssistState {
   // while the AI has changed nothing that is still its own
   original: EditorDraft | null
   asks: AssistAnswer['ask']
+  // why the last answer put no query in, and the person's two ways on
+  notPut: Held | null
+  putQuery: (expr: string) => Promise<void>
+  // none where the panel's store cannot be changed for the person (more than one query, or no words to ask again)
+  searchIn?: (signal: StoreSignal) => void
   answers: Record<string, string>
   tries: number
   dropped: number
@@ -170,6 +181,9 @@ export function useAssist(i: AssistInput): AssistState {
   const [dropped, setDropped] = useState(0)
   const [syntaxRefused, setSyntaxRefused] = useState<QueryProblem | null>(null)
   const [notices, setNotices] = useState<AssistNotice[]>([])
+  const [notPut, setNotPut] = useState<Held | null>(null)
+  // the words to ask again once the panel's query reads another store
+  const again = useRef<{ store: string; text: string } | null>(null)
   // a press is one at a time, and this says so at once (the state above reaches a click only after the next render)
   const working = useRef(false)
   const triesNow = useRef(0)
@@ -184,6 +198,29 @@ export function useAssist(i: AssistInput): AssistState {
 
   const live = stillAI(held, after.current, i.draft)
 
+  // an answer's actions on the draft as it is now; `sent` is the draft they were asked of
+  const apply = useCallback((data: Pick<AssistAnswer, 'actions' | 'dropped'>, sent: EditorDraft, otherLanguage: ReadonlySet<string>) => {
+    if (data.actions.length === 0) return
+    // the draft as it is now: the person went on while the answer was awaited
+    const now = latest.current
+    const meanwhile = changedKeys(sent, now.draft)
+    const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile, otherLanguage })
+    if (done.changes.length > 0) {
+      const kept = stillAI(heldNow.current, after.current, now.draft)
+      const fresh = done.changes.map((c) => c.key).filter((k) => !kept.some((c) => c.key === k))
+      before.current = withKeys(before.current ?? now.draft, now.draft, fresh)
+      after.current = withKeys(after.current ?? done.draft, done.draft, done.changes.map((c) => c.key))
+      const merged = new Map(kept.map((c) => [c.key, c]))
+      for (const c of done.changes) merged.set(c.key, { ...c, before: merged.get(c.key)?.before ?? c.before })
+      heldNow.current = [...merged.values()]
+      setHeld(heldNow.current)
+      now.setDraft(done.draft, reads(done.changes.map((c) => c.key)))
+    }
+    const skipped = done.refused.filter((r) => r.reason === 'edited_meanwhile').length
+    if (skipped > 0) setDropped(data.dropped.length + skipped)
+    setSyntaxRefused(done.refused.find((r) => r.reason === 'query_syntax')?.detail ?? null)
+  }, [])
+
   const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number }) => {
     if (working.current) return
     if ((task === 'fix_query' || task === 'write_query') && !mayProposeQueries(triesNow.current)) return
@@ -195,6 +232,7 @@ export function useAssist(i: AssistInput): AssistState {
     setSay('')
     setNotices([])
     setAsks([])
+    setNotPut(null)
     setExplanation('')
     setReadSummary(undefined)
     setEvidence(undefined)
@@ -265,7 +303,9 @@ export function useAssist(i: AssistInput): AssistState {
           } : {}),
         },
       }
-      const body = requestBody(input)
+      let scope: QueryScope | undefined
+      if ((task === 'fix_query' || task === 'write_query') && cur.obs) scope = await queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore)
+      const body = { ...requestBody(input), ...scope }
       setEstimate(estimateInputTokens(body))
       const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
       setEvidence(data.evidence)
@@ -274,7 +314,9 @@ export function useAssist(i: AssistInput): AssistState {
       setAnswered(task)
       triesNow.current = data.tries
       setTries(data.tries)
-      setDropped(data.dropped.length)
+      // a query held back says so on its own, not as a dropped change
+      const dropped = data.dropped.filter((d) => d.reason !== 'other_store' && d.reason !== 'namespace_not_listed')
+      setDropped(dropped.length)
       setSyntaxRefused(null)
       // the queries the answer writes, judged in their stores' languages before any reaches the draft
       const otherLanguage = new Set<string>()
@@ -301,36 +343,53 @@ export function useAssist(i: AssistInput): AssistState {
       }
       setSay(data.say)
       setAsks(data.ask)
-      if (data.actions.length > 0) {
-        // the draft as it is now: the person went on while the answer was awaited
-        const now = latest.current
-        const meanwhile = changedKeys(cur.draft, now.draft)
-        const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile, otherLanguage })
-        if (done.changes.length > 0) {
-          const kept = stillAI(heldNow.current, after.current, now.draft)
-          const fresh = done.changes.map((c) => c.key).filter((k) => !kept.some((c) => c.key === k))
-          before.current = withKeys(before.current ?? now.draft, now.draft, fresh)
-          after.current = withKeys(after.current ?? done.draft, done.draft, done.changes.map((c) => c.key))
-          const merged = new Map(kept.map((c) => [c.key, c]))
-          for (const c of done.changes) merged.set(c.key, { ...c, before: merged.get(c.key)?.before ?? c.before })
-          heldNow.current = [...merged.values()]
-          setHeld(heldNow.current)
-          now.setDraft(done.draft, reads(done.changes.map((c) => c.key)))
-        }
-        const skipped = done.refused.filter((r) => r.reason === 'edited_meanwhile').length
-        if (skipped > 0) setDropped(data.dropped.length + skipped)
-        setSyntaxRefused(done.refused.find((r) => r.reason === 'query_syntax')?.detail ?? null)
-      }
+      if (data.store) setNotPut({ store: data.store })
+      else if (data.namespace) setNotPut({ namespace: data.namespace })
+      // the sentence of an answer that was held back speaks of a query that is not there
+      if (data.store || data.namespace) setSay('')
+      if (data.namespace_unchecked) notes.push({ key: 'namespaceUnchecked', params: { name: data.namespace_unchecked.join(', ') } })
+      else if (scope && !scope.namespaces && data.actions.some((x) => x.id === 'set_query' && /namespace/i.test(String(x.args.expr)))) notes.push({ key: 'namespaceUnread', params: {} })
+      setNotices([...notes])
+      apply({ actions: data.actions, dropped }, cur.draft, otherLanguage)
     } catch (err) {
       setFailure(detailOf(err))
     } finally {
       working.current = false
       setBusy(false)
     }
-  }, [queryClient])
+  }, [queryClient, apply])
 
   const choose = useCallback((field: string, value: string) => setAnswers((a) => ({ ...a, [field]: value })), [])
   const answer = useCallback(() => run(last.current.task, last.current.text, answers), [run, answers])
+  // the query the person picked after all, put in as the answer's would have been (its syntax checked, one undo)
+  const putQuery = useCallback(async (expr: string) => {
+    const ref = notPut?.namespace?.ref_id
+    if (!ref) return
+    const cur = latest.current.draft
+    setNotPut(null)
+    apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }], dropped: [] }, cur, new Set())
+  }, [notPut, apply])
+
+  const only = i.draft.form.queries.length === 1 ? i.draft.form.queries[0] : undefined
+  const searchIn = only && !isExpressionTarget(only) && i.obs && last.current.text.trim()
+    ? (signal: StoreSignal) => {
+      const next = storeOfSignal(latest.current.obs as ObsSources, signal)
+      if (!next) return
+      const now = latest.current
+      again.current = { store: next, text: last.current.text }
+      setNotPut(null)
+      now.setDraft({ ...now.draft, form: { ...now.draft.form, queries: now.draft.form.queries.map((q) => moveToStore(q, next).query) } }, true)
+    }
+    : undefined
+  // asked once the draft reads the new store
+  const reads0 = i.draft.form.queries[0]?.store || 'prometheus'
+  useEffect(() => {
+    const next = again.current
+    if (!next || next.store !== reads0) return
+    again.current = null
+    void run('write_query', next.text)
+  }, [reads0, run])
+
   const forget = useCallback(() => { before.current = null; after.current = null; heldNow.current = []; setHeld([]) }, [])
   const undo = useCallback(() => {
     const was = before.current
@@ -342,10 +401,11 @@ export function useAssist(i: AssistInput): AssistState {
     heldNow.current = []
     setHeld([])
     setSay('')
+    setNotPut(null)
     if (mine.length > 0) now.setDraft(withKeys(now.draft, was, mine), reads(mine))
   }, [])
 
   const original = live.length > 0 && before.current ? withKeys(i.draft, before.current, live.map((c) => c.key)) : null
 
-  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
+  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }

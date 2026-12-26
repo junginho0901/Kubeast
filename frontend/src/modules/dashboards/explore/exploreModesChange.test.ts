@@ -8,19 +8,24 @@ vi.mock('react', async (importOriginal) => ({
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 const post = vi.hoisted(() => vi.fn())
-vi.mock('@/services/api/client', () => ({ client: { post } }))
+const get = vi.hoisted(() => vi.fn(async () => ({ data: [{ name: 'shop-api' }, { name: 'default' }] })))
+vi.mock('@/services/api/client', () => ({ client: { post, get } }))
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ getQueryData: () => undefined, fetchQuery: (o: { queryFn: () => unknown }) => o.queryFn() }) }))
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 vi.mock('../ai/useAnswerId', () => ({ useAnswerId: () => 'a1' }))
 
 import SuggestInput from '@/components/SuggestInput'
 import LogBuilderPanel from './builders/LogBuilderPanel'
 import ExploreAssist, { ExploreQuestions, type ExploreAssistHandle } from './ExploreAssist'
+import { NotPut } from '../ai/NotPut'
+import type { ObsSources } from '@/utils/obsSources'
 import type { CompletionSource } from './source'
 
 // What a change in the builder and a press on an example question do: the builder writes its query through onChange at
 // each change, and a question asks the AI to write that query on the same screen (the request of "Write the query").
 
 const source = { scope: undefined, suggest: async () => ({ items: [] }) } as unknown as CompletionSource
+const obs = { metrics: { state: 'on' }, logs: { state: 'on', readable: true, stores: ['loki'], names: { namespace: 'k8s_namespace_name' } }, traces: { state: 'off', readable: true } } as unknown as ObsSources
 const label = (t: string) => `dashboards.explore.tools.${t}`
 const input = (tree: unknown, name: string) => elementsOf(tree, (p, type) => type === SuggestInput && p['aria-label'] === label(name))[0]
 
@@ -71,7 +76,7 @@ describe('an example question', () => {
     const ref: { current: ExploreAssistHandle | null } = { current: null }
     const logs = { ...source, attributeNames: async () => ['app', 'k8s_namespace_name'] } as CompletionSource
     const draw = () => fakeRender(() => ExploreAssist({
-      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source: logs, ref,
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source: logs, obs, ref,
     }))
     draw()
     ref.current?.write('pods of the alpha namespace')
@@ -85,6 +90,36 @@ describe('an example question', () => {
     expect(post).toHaveBeenCalledTimes(1)
     expect(post.mock.calls[0][1]).toMatchObject({ task: 'write_query', text: 'pods of the alpha namespace', metrics: [], labels: ['k8s_namespace_name', 'app'] })
     expect(onDraft).toHaveBeenCalledWith('{k8s_namespace_name="alpha"}')
+  })
+
+  it('sends the namespaces the person can see, the configured label and the other stores', async () => {
+    await ask('{k8s_namespace_name="shop-api"}', vi.fn())
+    expect(post.mock.calls[0][1]).toMatchObject({ namespaces: ['shop-api', 'default'], namespaces_truncated: false, namespace_label: 'k8s_namespace_name', other_stores: ['metrics'] })
+  })
+
+  it('leaves the list out when it cannot be read', async () => {
+    get.mockRejectedValueOnce(new Error('403'))
+    await ask('{k8s_namespace_name="shop"}', vi.fn())
+    expect(post.mock.calls[0][1]).not.toHaveProperty('namespaces')
+  })
+
+  it('puts a query held back for its namespace in the box only when the person picks one', async () => {
+    post.mockReset()
+    const namespace = { ref_id: 'A', names: ['shop'], expr: '{k8s_namespace_name="shop"}', choices: [{ name: 'shop-api', expr: '{k8s_namespace_name="shop-api"}' }] }
+    post.mockResolvedValue({ data: { say: 'Done.', actions: [], ask: [], dropped: [], tries: 1, namespace } })
+    const onDraft = vi.fn()
+    const ref: { current: ExploreAssistHandle | null } = { current: null }
+    const draw = () => fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source, obs, ref,
+    }))
+    draw()
+    ref.current?.write('pods of the shop namespace')
+    await vi.waitFor(() => expect(elementsOf(draw(), (_, type) => type === NotPut)).toHaveLength(1))
+    expect(onDraft).not.toHaveBeenCalled()
+    expect(elementsOf(draw(), (p) => p['data-testid'] === 'explore-ai-say')).toHaveLength(0)
+    const shown = elementsOf(draw(), (_, type) => type === NotPut)[0]
+    ;(shown.props.onQuery as (q: string) => void)(namespace.choices[0].expr)
+    expect(onDraft).toHaveBeenCalledWith('{k8s_namespace_name="shop-api"}')
   })
 
   it('leaves the box of a log store alone when the answer is a query of another language', async () => {

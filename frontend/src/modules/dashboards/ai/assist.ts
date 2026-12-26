@@ -403,6 +403,12 @@ export interface AssistAnswer {
   dropped: { id: string; reason: string }[]
   invalid?: boolean
   tries: number
+  // a query held back for a namespace the person cannot see (screen_assist_scope.py): the query as written, and with each similar name
+  namespace?: { ref_id: string; names: string[]; expr: string; choices: { name: string; expr: string }[] }
+  // the names the query holds that a cut list could not check
+  namespace_unchecked?: string[]
+  // what the person looks for is in this other kind of store
+  store?: 'metrics' | 'logs' | 'traces'
   summary?: ReadSummary
   // where each number of an explanation was read, as Explore addresses the server made (not the model); the model that answered; the provider's tokens
   evidence?: { ref_id?: string; store: string; query: string; path: string }[]

@@ -1,10 +1,14 @@
-import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { client } from '@/services/api/client'
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
 import { UNREADABLE_ANSWER } from '../ai/useAssist'
+import { NotPut, type Held } from '../ai/NotPut'
+import { queryScope, storeOfSignal, type StoreSignal } from '../ai/queryScope'
+import type { ObsSources } from '@/utils/obsSources'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { TextField } from '@/components/ui/TextField'
 import { LABEL } from './controls'
@@ -31,6 +35,10 @@ interface Props {
   error: string
   range: { from: string; to: string }
   source: CompletionSource
+  // what the cluster has connected
+  obs: ObsSources
+  // changes Explore's store; none on a screen held to one
+  onStore?: (store: QueryStore) => void
   // the Builder mode of the card hides the AI line and keeps its state
   hidden?: boolean
   ref?: Ref<ExploreAssistHandle>
@@ -47,8 +55,9 @@ const OTHER_LANGUAGE = 'other_language'
 // The AI under Explore's query box. "Write the query" and "Fix with AI" make one request each, when pressed, and put the
 // query they get in the box: it is not run and nothing is saved; an example question of the empty result asks the same
 // way (`write`). Where the AI is off or not granted, nothing of it is drawn.
-export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, draft, onDraft, error, range, source, hidden = false, ref }: Props) {
+export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, draft, onDraft, error, range, source, obs, onStore, hidden = false, ref }: Props) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const inputId = useId()
   const input = useRef<HTMLInputElement>(null)
   const [hint, setHint] = useState('')
@@ -64,8 +73,12 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const answerId = useAnswerId(JSON.stringify([say, tries, answer?.usage?.prompt_tokens ?? 0, answer?.usage?.completion_tokens ?? 0]))
   // a press is one at a time, and this says so at once
   const working = useRef(false)
+  // why the last answer put no query in, and the words to ask again once the store has changed
+  const [held, setHeld] = useState<Held | null>(null)
+  const again = useRef<{ store: QueryStore; text: string } | null>(null)
 
-  const ask = async (task: ExploreAiTask, asked = text) => {
+  // `fresh`: asked in a store the box's query is not of, which is left out
+  const ask = async (task: ExploreAiTask, asked = text, fresh = false) => {
     if (working.current || !mayAsk(tries)) return
     working.current = true
     setBusy(true)
@@ -74,13 +87,16 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setSay('')
     setNotices([])
     setAnswer(null)
+    setHeld(null)
     try {
       const names = store === 'prometheus' ? await metricNamesFor(source, asked) : []
       // a fix is often pressed with an empty line: the query and why it failed rank the names then
       const read = store === 'prometheus' ? { names: [], failed: '' } : await attributeNamesFor(source, asked.trim() || `${draft} ${error}`)
       const labels = read.names
       const notes = read.failed ? [t('dashboards.ai.namesUnread', { reason: read.failed })] : []
-      const body = { task, text: asked, store, kind, expr: draft, error, range, names, labels, tries, lang: uiLang() }
+      const scope = await queryScope(queryClient, cluster, obs, store)
+      const expr = fresh ? '' : draft
+      const body = { task, text: asked, store, kind, expr, error: fresh ? '' : error, range, names, labels, tries, lang: uiLang(), scope }
       const estimate = estimateInputTokens(exploreAiBody(body))
       const r = await exploreAsk(
         async (b) => (await client.post<AssistAnswer>('/ai/screen-assist', b, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })).data,
@@ -89,12 +105,18 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       setAnswer({ task, model: r.model, usage: r.usage, estimate })
       setTries(r.tries)
       if (r.unreadable) setFailure(UNREADABLE_ANSWER)
-      else if (r.expr) {
+      else if (r.store) setHeld({ store: r.store })
+      else if (r.namespace) {
+        if ((await answerFit(store, r.namespace.expr)) === 'other') setFailure(OTHER_LANGUAGE)
+        else setHeld({ namespace: r.namespace })
+      } else if (r.expr) {
         const fit = await answerFit(store, r.expr)
         if (fit === 'other') setFailure(OTHER_LANGUAGE)
         else {
-          setBefore(draft)
+          setBefore(expr)
           onDraft(r.expr)
+          if (r.unchecked) notes.push(t('dashboards.ai.namespaceUnchecked', { name: r.unchecked.join(', ') }))
+          else if (!scope.namespaces && /namespace/i.test(r.expr)) notes.push(t('dashboards.ai.namespaceUnread'))
           setSay(r.say)
           if (fit === 'unsure') notes.push(t('dashboards.ai.languageUnsure'))
         }
@@ -108,6 +130,23 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       working.current = false
       setBusy(false)
     }
+  }
+
+  // what was held back was of the store and cluster it was asked in
+  useEffect(() => {
+    setHeld(null)
+    const next = again.current
+    again.current = null
+    if (next && next.store === store) void ask('write_query', next.text, true)
+    // only the change of store or cluster asks again, with the render's own values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, cluster])
+
+  const searchIn = (signal: StoreSignal) => {
+    const next = storeOfSignal(obs, signal)
+    if (!next || !onStore) return
+    again.current = { store: next, text }
+    onStore(next)
   }
 
   const write = (asked: string) => {
@@ -131,7 +170,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   }
   const limited = !mayAsk(tries)
   const fixShown = !!error && !!draft.trim()
-  const status = hint || failure || say || notices.length > 0 || answer || fixShown || before !== null
+  const status = hint || failure || say || held || notices.length > 0 || answer || fixShown || before !== null
   return (
     <section className="col-span-2 mt-1 grid grid-cols-subgrid gap-x-2 gap-y-1" aria-label={t('dashboards.explore.ai.title')} hidden={hidden} data-testid="explore-ai">
       <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -160,6 +199,14 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
           {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
           {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
+          {held && (
+            <NotPut
+              held={held}
+              disabled={busy}
+              onQuery={(q) => { setBefore(draft); onDraft(q); setHeld(null) }}
+              onStore={onStore && text.trim() && !limited ? searchIn : undefined}
+            />
+          )}
           {answer && <TokenLine estimate={answer.estimate} usage={answer.usage} model={answer.model} />}
           {answer && say && !busy && (
             <AnswerMarks key={answerId} surface="explore" task={answer.task} cluster={cluster} dashboardId="" answerId={answerId} model={answer.model} />

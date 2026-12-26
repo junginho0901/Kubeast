@@ -371,6 +371,21 @@
       "explainTitle": "패널 설명: {{title}}",
       "undo": "AI 변경 되돌리기",
       "working": "AI가 작업 중입니다…",
+      "namespaceMissing": "이 클러스터에서 볼 수 있는 Namespace 중에 \"{{name}}\" 이름이 없어 질의를 넣지 않았습니다.",
+      "namespacePick": "아래 이름 중 하나를 말씀하신 건가요?",
+      "namespaceKeep": "\"{{name}}\" 그대로 쓰기",
+      "namespaceUnread": "Namespace 목록을 읽지 못해 이 질의의 Namespace는 확인하지 못했습니다.",
+      "namespaceUnchecked": "보낸 Namespace 목록이 잘려 \"{{name}}\" 이름은 확인하지 못했습니다.",
+      "otherStore": {
+        "logs": "찾으시는 것은 로그 줄이라 로그 저장소에서 찾아야 합니다.",
+        "metrics": "찾으시는 것은 지표라 지표 저장소에서 찾아야 합니다.",
+        "traces": "찾으시는 것은 트레이스라 트레이스 저장소에서 찾아야 합니다."
+      },
+      "searchIn": {
+        "logs": "로그에서 찾기",
+        "metrics": "지표에서 찾기",
+        "traces": "트레이스에서 찾기"
+      },
       "tryLimit": "AI가 이 패널의 질의를 3번 제안했습니다. 직접 쓰세요.",
       "askLabel": "AI에게 이 패널을 바꾸게 하기",
       "askPlaceholder": "예: 메모리를 MiB로, 90퍼센트 넘으면 빨강",
