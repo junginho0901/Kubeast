@@ -3680,6 +3680,7 @@
       "lockoutHint": "Repeated failures lock the account for a while. Check the password, then wait a few minutes before trying again.",
       "registerFailed": "Could not create the account. Try again in a moment.",
       "ssoFailed": "Single sign-on failed. Try again.",
+      "ssoUnread": "Could not check whether single sign-on is available.",
       "ssoAccountConflict": "An account with this name already exists and signs in with its password. Ask an administrator.",
       "ssoDenied": "The identity provider cancelled or refused the sign-in. Try again.",
       "ssoDomain": "This email domain is not allowed to sign in.",
