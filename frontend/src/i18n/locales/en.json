@@ -1967,7 +1967,8 @@
     },
     "plan": {
       "title": "Dashboard plan",
-      "now": "Now: {{values}}",
+      "now": "The check read: {{values}}",
+      "nowLargest": "The check read (the largest {{shown}}): {{values}}",
       "libraryVariable": "library variable",
       "label": "Dashboard plan: {{title}}",
       "cluster": "cluster",

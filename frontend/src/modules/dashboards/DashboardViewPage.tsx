@@ -331,7 +331,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const zoneKnown = validZone(askedZone)
   const myZone = useTimeZone()
   const timezone = zoneOrder({ asked: params.get('tz'), dashboard: spec.timezone, mine: myZone, valid: validZone })
-  useShownZone(embedded ? null : timezone)
+  useShownZone(timezone, embedded)
   // the alarm-only view (?alarms=1): panels not past their first threshold step are drawn dim; nothing is read for it
   const alarmOnly = params.get('alarms') === '1'
   const toggleAlarms = () => setParams((before) => {
@@ -399,8 +399,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   }, [params])
   const variables = spec.variables ?? []
   const byTime = variables.some((v) => v.refresh === 'timeRange')
-  // a library variable is changed without the dashboard's version moving: the variables are read again at its new one
-  const versions = libraryVersions(variables)
+  // a library variable is changed without the dashboard's version moving: the variables are read again at its new one.
+  // An unsaved draft has no id or version to be told by, so its own variables stand in the key
+  const versions = d.metadata.id ? libraryVersions(variables) : [variables, (spec.layout.rows ?? []).map((r) => r.variables)]
   const varRange = resolved && byTime ? [Math.floor(resolved.fromMs / 60_000), Math.floor(resolved.toMs / 60_000)] : [range.from, range.to]
   const clusterRows = useMemo(() => (clusters.data ?? []).map((c) => ({ id: c.id, name: c.display_name || c.id })), [clusters.data])
   const builtIns = useMemo(() => ({ __dashboard: d.metadata.title, __user: me.data?.email || me.data?.name || '' }), [d.metadata.title, me.data])
@@ -507,9 +508,13 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   // an exemplar opens its trace in the trace view (?trace=, one history entry) on the cluster the panel reads: the address
   // names that cluster (?traceCluster=) when it is not the one chosen in the console
   const sameCluster = onSelectedCluster(cluster, currentCluster)
-  const openTrace = useCallback((traceId: string) => setParams((before) => new URLSearchParams(withTrace(before.toString(), traceId, sameCluster ? undefined : cluster))), [setParams, sameCluster, cluster])
+  // (the trace view is over the whole console: from inside another screen it opens on that screen's own address)
+  const [, setAddress] = useSearchParams()
+  const setTraceIn = embedded ? setAddress : setParams
+  const openTrace = useCallback((traceId: string) => setTraceIn((before) => new URLSearchParams(withTrace(before.toString(), traceId, sameCluster ? undefined : cluster))), [setTraceIn, sameCluster, cluster])
   // the panel menu's Explore reads the console's cluster too: a panel of another cluster says so instead of running its query there
-  const exploreBlocked = sameCluster ? undefined : t('dashboards.panel.exploreOtherCluster', { selected: currentCluster || '-', cluster: cluster || '-' })
+  // (inside another screen it would leave that screen, and an unsaved draft with it)
+  const exploreBlocked = embedded ? t('dashboards.ai.draft.exploreLeaves') : sameCluster ? undefined : t('dashboards.panel.exploreOtherCluster', { selected: currentCluster || '-', cluster: cluster || '-' })
   // where a value's menu may lead: the stores of the console's cluster the person may read and its Metrics screen (a panel of another cluster gets none)
   const navSources = useNavSources(sameCluster, cluster)
   // the annotations: one timeline read for the dashboard when it asks for them, has a time series panel and reads the selected cluster

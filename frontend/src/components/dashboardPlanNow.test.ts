@@ -25,23 +25,23 @@ const drawn = (p: DashboardPlan, given: typeof write | undefined = write) => ren
 describe('the values of a checked query', () => {
   it('are written in the panel unit with the labels that tell the series apart', () => {
     const html = drawn(plan({ now: [{ labels: { pod: 'web-1' }, value: 536870912 }, { labels: { pod: 'web-2' }, value: 1024 }] }))
-    expect(html).toContain('Now: web-1 536870912[bytes], web-2 1024[bytes]')
+    expect(html).toContain('The check read (the largest 2): web-1 536870912[bytes], web-2 1024[bytes]')
   })
 
   it('a single series with no labels is its number alone', () => {
-    expect(drawn(plan({ series: 1, now: [{ labels: {}, value: 0.25 }] }, 'percentunit'))).toContain('Now: 0.25[percentunit]')
+    expect(drawn(plan({ series: 1, now: [{ labels: {}, value: 0.25 }] }, 'percentunit'))).toContain('The check read: 0.25[percentunit]')
   })
 
   it('a plan without them, or with ones that are no numbers, reads as before', () => {
     for (const query of [{}, { now: 'x' }, { now: [{ labels: {}, value: 'NaN' }] }]) {
       const html = drawn(plan(query))
       expect(html).toContain('Data: 5 series')
-      expect(html).not.toContain('Now:')
+      expect(html).not.toContain('The check read')
     }
   })
 
   it('are left out on a screen that cannot write the unit', () => {
-    expect(drawn(plan({ now: [{ labels: {}, value: 1 }] }), null as never)).not.toContain('Now:')
+    expect(drawn(plan({ now: [{ labels: {}, value: 1 }] }), null as never)).not.toContain('The check read')
   })
 
   it('are not told to the floating chat', () => {

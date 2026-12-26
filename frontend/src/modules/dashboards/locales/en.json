@@ -502,6 +502,7 @@
         "queued": "Waiting for its turn",
         "plan": "Queries and check results",
         "picture": "Picture of the draft",
+        "exploreLeaves": "Explore leaves this screen, and the draft with it. Put the draft into the editor first, or open it from the preview tab.",
         "retry": "Make a dashboard from this request",
         "use": "Put into the editor",
         "preview": "Preview ↗",

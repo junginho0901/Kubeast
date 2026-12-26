@@ -86,7 +86,7 @@ async function draw(at = '/dashboards/new?tab=panels') {
 }
 
 type Ctx = { fromMs: number; toMs: number; refreshMs: number; live: boolean; scope: unknown }
-const last = () => seen.frames.at(-1) as { ctx: Ctx; actions: Record<string, unknown> }
+const last = () => seen.frames.at(-1) as { ctx: Ctx; actions: Record<string, unknown>; openTrace: (id: string) => void; exploreBlocked?: string }
 
 describe('the picture of an AI draft in the editor', () => {
   it('draws the panels and nothing of the dashboard page', async () => {
@@ -97,12 +97,11 @@ describe('the picture of an AI draft in the editor', () => {
     expect(last().actions).toEqual({})
   })
 
-  it('takes no shortcut, floating-chat layer, shown zone or refresh from the editor', async () => {
+  it('takes no shortcut, floating-chat layer or refresh from the editor', async () => {
     await draw()
     expect(seen.shortcuts.length).toBeGreaterThan(0)
     expect(seen.shortcuts.every((on) => on === false)).toBe(true)
     expect(seen.layers).toEqual([])
-    expect(shownZone()).toBe('')
     expect(last().ctx.refreshMs).toBe(0)
   })
 
@@ -114,6 +113,21 @@ describe('the picture of an AI draft in the editor', () => {
     await mounted?.settle()
     expect(JSON.stringify(last().ctx.scope)).toContain('dev')
     expect(seen.search).toBe('?tab=panels&from=now-30d&var-env=stale')
+  })
+
+  it('writes its times in the zone the draft names, and gives the screen its own back', async () => {
+    const m = await draw()
+    expect(shownZone()).toBe('Asia/Seoul')
+    await m.unmount()
+    mounted = null
+    expect(shownZone()).toBe('')
+  })
+
+  it('opens an exemplar trace over the editor, and offers no way to Explore, which would lose the draft', async () => {
+    await draw()
+    expect(last().exploreBlocked).toBe('dashboards.ai.draft.exploreLeaves')
+    await act(async () => { last().openTrace('ab12') })
+    expect(seen.search).toBe('?tab=panels&trace=ab12')
   })
 
   it('folded and opened again keeps the same panels, so nothing is read anew', async () => {

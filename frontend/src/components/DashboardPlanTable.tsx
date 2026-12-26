@@ -30,7 +30,9 @@ function CheckCell({ query, unit, write }: { query: PlanQuery; unit: string; wri
   return (
     <td className={`px-2 py-1 align-top ${checkClass(query.check)}`} data-check={query.check}>
       <span className="font-medium">{PROBLEM_CHECKS.has(query.check) ? '✗ ' : query.check === 'ok' ? '✓ ' : ''}{word}</span>
-      {now && <span className="block text-fg-neutral [overflow-wrap:anywhere]" data-testid="dashboard-plan-now">{t('aiChat.plan.now', { values: now, defaultValue: 'Now: {{values}}' })}</span>}
+      {now && <span className="block text-fg-neutral [overflow-wrap:anywhere]" data-testid="dashboard-plan-now">{query.series > (query.now?.length ?? 0)
+        ? t('aiChat.plan.nowLargest', { shown: query.now?.length, values: now, defaultValue: 'The check read (the largest {{shown}}): {{values}}' })
+        : t('aiChat.plan.now', { values: now, defaultValue: 'The check read: {{values}}' })}</span>}
       {query.message && <span className="block text-fg-neutral [overflow-wrap:anywhere]">{query.message}</span>}
     </td>
   )
