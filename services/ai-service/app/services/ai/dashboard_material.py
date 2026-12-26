@@ -27,6 +27,7 @@ MAX_TRACE_NAMES = 40
 MAX_TEMPLATE_PANELS = 30
 MAX_NAMESPACE_CHARS = 2000  # of MAX_CHARS, so a long list does not push out the logs and the traces behind it
 MAX_LOOKED_UP = 200  # the names one read of the store answers (k8s-service promValuesMax)
+MAX_FILTER_CHARS = 500  # a level filter is given whole or not at all: the longest the log door writes is about 300
 TAGS_TOOL = "traces_tags"
 # the tool whose reading each part is, when the turn offers it
 METRICS_TOOL, LABELS_TOOL, LOGS_TOOL = "prometheus_metrics", "prometheus_labels", "loki_labels"
@@ -94,10 +95,11 @@ def _template_panels(templates: Any, names: set, words: set) -> List[str]:
 
 
 def _filters(found: Any) -> str:
-    """The level read's own filters for a class of lines, to be copied into a query as they are."""
+    """The level read's own filters for a class of lines, to be copied into a query as they are: never a cut one."""
     if not isinstance(found, dict):
         return ""
-    rows = [f"{_line(kind, 30)}: {_line(text, 200)}" for kind, text in list(found.items())[:4] if isinstance(text, str) and text]
+    rows = [f"{_line(kind, 30)}: {text}" for kind, text in list(found.items())[:4]
+            if isinstance(text, str) and text and len(text) <= MAX_FILTER_CHARS and "\n" not in text]
     return f"; filters to copy ({'; '.join(rows)})" if rows else ""
 
 
@@ -145,6 +147,17 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
     async def metric_names() -> tuple:
         return await names_read() if metrics else ("not_offered", None, False)
 
+    async def names_and_templates() -> tuple:
+        """The names, the templates, the names these read and, past a cut list, which of those are there (None: not
+        answered). Beside the other reads, so a slow log store does not take the last one's time."""
+        (state, names, cut), templates = await asyncio.gather(
+            metric_names(), _get(client, builder.TEMPLATES_PATH, {"cluster": cluster}, deadline))
+        items = templates[1].get("items") if templates[0] == "ok" else None
+        used = {r for t in items or [] if isinstance(t, dict) for r in t.get("requires") or [] if isinstance(r, str)}
+        # the store answers the first names of the alphabet: the ones the templates read are asked for by name
+        more = await _names_among(client, cluster, sorted(used), deadline) if cut and names is not None else []
+        return state, names, cut, templates, items, used, more
+
     async def trace_names() -> tuple:
         if traces is None:
             return "not_offered", None
@@ -158,9 +171,8 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         return "ok", [f"{scope}.{n}" for scope, row in scopes.items() if scope in ("resource", "span") and isinstance(row, list) for n in row]
 
     now = int(time.time())
-    (names_state, names, cut), templates, spaces, logs, tags = await asyncio.gather(
-        metric_names(),
-        _get(client, builder.TEMPLATES_PATH, {"cluster": cluster}, deadline),
+    (names_state, names, cut, templates, items, used, more_names), spaces, logs, tags = await asyncio.gather(
+        names_and_templates(),
         _get(client, builder.METRIC_NAMES_PATH, {"label": "namespace", "cluster": cluster}, deadline) if may(LABELS_TOOL) and not fix else _not_offered(),
         _get(client, builder.LOG_LABELS_PATH, {"levels": "true", "cluster": cluster, "start": builder._rfc3339(now - 3600),
                                                "end": builder._rfc3339(now)}, deadline) if may(LOGS_TOOL) and not fix else _not_offered(),
@@ -168,16 +180,11 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
 
     words = {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]{2,}", message.lower())}
     parts: List[str] = []
-    used: set = set()
-    items = templates[1].get("items") if templates[0] == "ok" else None
     if items is not None:
         out.templates = templates[1]
-        used = {r for t in items if isinstance(t, dict) for r in t.get("requires") or [] if isinstance(r, str)}
-    known = True  # whether every template's metrics were looked for
+    known = more_names is not None  # whether every template's metrics were looked for
     if names is not None:
-        if cut:  # the store answers the first names of the alphabet: the ones the templates read are asked for by name
-            more_names = await _names_among(client, cluster, sorted(used), deadline)
-            known = more_names is not None
+        if cut:
             names = sorted({*names, *(more_names or [])})
         out.names = (names_state, names, cut)
         out.read["metric_names"] = len(names)

@@ -224,3 +224,50 @@ def test_the_argument_gate_is_no_wider_than_that(modules_on):
     assert write_args.refusal("dashboards_create", {"about": "x"}, "c1", stored=True)
     assert write_args.refusal("dashboards_patch", {"about": "x"}, "c1")
     assert write_args.refusal("dashboards_create", {"replace": "x"}, "c1")
+
+
+# ---- the second review
+class _SlowLogs(_Prometheus):
+    async def request(self, method, path, params=None):
+        if path == dashboard_builder.LOG_LABELS_PATH:
+            await asyncio.sleep(30)
+        return await super().request(method, path, params)
+
+
+async def test_a_slow_log_store_does_not_take_the_time_of_the_names_past_a_cut_list():
+    out = await dashboard_material.gather(SimpleNamespace(), _SlowLogs(_answers()), "c1", "requests", None, seconds=0.5)
+    assert "web/rps: Requests (reqps)" in out.text and "log labels: could not be read" in out.text
+
+
+def _text_filter(*words):
+    """What the log door writes for lines without a level name (logsearch/levels.go textPattern)."""
+    alt, head = "|".join(words), "|".join(w.upper() for w in words)
+    return "|~ " + json.dumps(r"""(?i:\b(?:level|lvl|severity|loglevel)["']?\s*[=:]\s*["']?(?:""" + alt + r""")\b|\[(?:""" + alt
+                              + r""")\b)|^[\d\s.:,/+\-TZ]*\b(?:""" + head + r""")\b|^[EF]\d{4} """)
+
+
+async def test_a_level_filter_to_copy_is_whole_or_not_there():
+    texts = {"error": _text_filter("error", "err", "fatal", "panic", "critical", "crit", "emerg", "alert"), "odd": "x" * 600}
+    assert len(texts["error"]) > 200
+    answers = _answers()
+    answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=["app"], levels={
+        "lines": 100, "with_level": 0, "name": "", "values": [], "filters": {}, "text_filters": texts})
+    out = await _gather(_Stores(answers))
+    assert f"filters to copy (error: {texts['error']})" in out.text and "xxx" not in out.text
+
+
+async def test_who_sees_a_draft_goes_with_its_document_not_with_an_earlier_one(modules_on, gateway):
+    gateway.prom["bad("] = (400, {"error": "parse error"})
+    service = _person(ADMIN)
+    service.dashboard_base, service.dashboard_visibility = _base(), "shared"  # a waiting card everyone would see
+    other = _doc({"b": _panel("stat", "B", "bad(", unit="short")})
+    assert (await _card(service, {"dashboard": other})).answer is not None  # another one, which says nothing: private
+    fixed = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/b/queries/0/expr", "value": "up"}]})
+    assert fixed.answer is None and fixed.args.get("visibility") in (None, "private")
+    # and a call with no document leaves the held one and who sees it
+    service = _person(ADMIN)
+    service.dashboard_base, service.dashboard_visibility = _base(), "shared"
+    gateway.schema = [{"path": "spec", "message": "is required"}]
+    assert (await _card(service, {"dashboard": {"metadata": {"title": "x"}}})).answer is not None
+    gateway.schema = []
+    assert (await _card(service, {"operations": [{"op": "remove", "path": "/spec/panels/mem"}]})).args["visibility"] == "shared"

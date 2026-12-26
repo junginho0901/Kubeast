@@ -1561,12 +1561,10 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if stopped is not None:
         return Card(cluster, _answer(stopped, numbers), None)
     if tool.name == "dashboards_create" and isinstance(args, dict):
-        # who sees it stays as the card or the earlier call had it when the change does not say
+        # who sees it stays as the document the operations are on had it, when the change does not say
         held = getattr(service, "dashboard_visibility", None)
         if args is not written_args and held and not args.get("visibility"):
             args = {**args, "visibility": held}
-        if args.get("visibility"):
-            service.dashboard_visibility = args["visibility"]
     named, answer, read = await module_ai_tools.changed_document(tool, args, authorization=authorization,
                                                                  cluster=cluster, numbers=numbers)
     if answer is not None:
@@ -1588,7 +1586,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if not isinstance(doc, dict):
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
-        service.dashboard_sent = doc  # operations of a later call of this answer apply to it
+        # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
+        service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")
     if before is not None and _cluster_of(doc) != _cluster_of(before):
         # No plan: a card or a plan would name the cluster the dashboard is on, not the one the change writes.
         return Card(named, _answer({"status": "invalid", "message": MOVED, "error": "the change moves the dashboard to another cluster",
