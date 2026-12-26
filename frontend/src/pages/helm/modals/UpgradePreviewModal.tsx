@@ -11,6 +11,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import DiffView from './DiffView'
 import { diffForChat } from './textForChat'
+import { helmWriteFailure } from './writeFailure'
 
 export default function UpgradePreviewModal({
   namespace,
@@ -35,6 +36,8 @@ export default function UpgradePreviewModal({
   // resources the stored chart does not render that the save deletes: from the preview, or from a save refused for them
   const [removes, setRemoves] = useState(preview.removes ?? [])
   const [confirmed, setConfirmed] = useState(false)
+  // the write may still be going on: it is not sent again from here
+  const [open, setOpen] = useState(false)
 
   const applyMutation = useMutation({
     onMutate: () => clearDone(),
@@ -50,6 +53,14 @@ export default function UpgradePreviewModal({
       onApplied()
     },
     onError: (err: any) => {
+      const failure = helmWriteFailure(err, 'upgrade', t)
+      if (failure) {
+        setOpen(failure.open)
+        setError(failure.text)
+        queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
+        queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
+        return
+      }
       if (err?.response?.data?.code === 'release_moved') {
         setMoved(true)
         setError(t('helmReleaseDetail.upgrade.releaseMoved', 'The release changed after this preview, so nothing was saved. Close this, preview again and check the difference.'))
@@ -101,7 +112,7 @@ export default function UpgradePreviewModal({
           variant="brandSolid"
           data-testid="helm-upgrade-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={applying || noChange || moved || !!preview.failed || (removes.length > 0 && !confirmed)}
+          disabled={applying || noChange || moved || open || !!preview.failed || (removes.length > 0 && !confirmed)}
           progressWords loading={applying}
         >
           {applying

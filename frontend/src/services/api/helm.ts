@@ -124,6 +124,10 @@ export interface HelmTestResponse {
 
 // ===== Helm API =====
 
+// A write waits for the chart's hooks, far past the client's 10 s, and under the gateway's 60 s: past this the screen
+// says the action may still be running (pages/helm/modals/writeFailure).
+const HELM_WRITE_TIMEOUT_MS = 55_000
+
 export const helmApi = {
   // force_refresh: read the cluster again instead of the server's 30-second list cache (the page's Refresh).
   listReleases: async (params?: { namespace?: string; status?: string; force_refresh?: boolean }): Promise<HelmReleaseSummary[]> => {
@@ -200,6 +204,7 @@ export const helmApi = {
     const { data } = await client.post(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/rollback`,
       payload,
+      { timeout: HELM_WRITE_TIMEOUT_MS },
     )
     return data as HelmRollbackResponse
   },
@@ -212,6 +217,7 @@ export const helmApi = {
     const { data } = await client.put(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/values`,
       payload,
+      { timeout: HELM_WRITE_TIMEOUT_MS },
     )
     return data as HelmUpgradeResponse
   },
@@ -219,6 +225,8 @@ export const helmApi = {
   test: async (namespace: string, name: string): Promise<HelmTestResponse> => {
     const { data } = await client.post(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/test`,
+      undefined,
+      { timeout: HELM_WRITE_TIMEOUT_MS },
     )
     return data as HelmTestResponse
   },
@@ -231,6 +239,7 @@ export const helmApi = {
     const { data } = await client.delete(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`,
       {
+        timeout: HELM_WRITE_TIMEOUT_MS,
         params: {
           ...(opts.keepHistory !== undefined ? { keepHistory: opts.keepHistory } : {}),
           ...(opts.dryRun !== undefined ? { dryRun: opts.dryRun } : {}),

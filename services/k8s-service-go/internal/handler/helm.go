@@ -237,7 +237,7 @@ func (h *Handler) GetHelmReleaseImages(w http.ResponseWriter, r *http.Request) {
 // before falling back to the generic handleError.
 func (h *Handler) handleHelmError(w http.ResponseWriter, err error) {
 	err = helm.Refusal(err)
-	if writeHelmRemovals(w, err) {
+	if writeHelmWriteError(w, err) {
 		return
 	}
 	switch {
@@ -255,13 +255,20 @@ func (h *Handler) handleHelmError(w http.ResponseWriter, err error) {
 	}
 }
 
-// writeHelmRemovals answers a save refused for what it would delete: 409 with the resources, for the screen to ask.
-func writeHelmRemovals(w http.ResponseWriter, err error) bool {
+// writeHelmWriteError answers what only a write fails with, with a code the screen reads. false is any other error.
+func writeHelmWriteError(w http.ResponseWriter, err error) bool {
 	var removals *helm.RemovalsError
-	if !errors.As(err, &removals) {
+	switch {
+	case errors.As(err, &removals):
+		// refused for what it would delete: the screen shows the resources and asks
+		response.JSON(w, http.StatusConflict, map[string]any{"detail": removals.Error(), "code": "removes_resources", "removes": removals.Removes})
+	case errors.Is(err, helm.ErrDeletedWithErrors):
+		response.JSON(w, http.StatusInternalServerError, map[string]string{"detail": response.Public(err), "code": "deleted_with_errors"})
+	case errors.Is(err, helm.ErrHookTimeout):
+		response.JSON(w, http.StatusGatewayTimeout, map[string]string{"detail": response.Public(err), "code": "hook_timeout"})
+	default:
 		return false
 	}
-	response.JSON(w, http.StatusConflict, map[string]any{"detail": removals.Error(), "code": "removes_resources", "removes": removals.Removes})
 	return true
 }
 

@@ -22,6 +22,13 @@
 
 On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.x does not read.
 
+## Helm hooks have a time limit
+
+- **A hook that ran for more than 5 minutes now fails.** A value change, rollback, uninstall or test in Kubeast waits `features.helmReleases.hookTimeout` (default `5m`) for each hook run, and for each delete of a hook before or after it, as `helm --timeout` does. Before, there was no limit, so a long database migration hook could succeed. Raise the value if you have one.
+- The limit is for each wait, not for the whole action. The screen stops waiting after 55 seconds and says that the action may still be running; the server goes on with it.
+- A rollback that fails leaves its revision `failed` instead of `pending-rollback`. If the server stops in the middle of a rollback, the release stays `pending-rollback`; roll back once more.
+- `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` to delete them.
+
 ## Rolling back to 0.9.x
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).

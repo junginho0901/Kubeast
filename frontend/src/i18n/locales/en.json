@@ -4739,6 +4739,13 @@
     }
   },
   "helmReleaseDetail": {
+    "hookTimeout": "A hook did not finish in time.",
+    "pendingRollback": "This release is in pending-rollback. If no rollback is running now, roll back once more to free it.",
+    "stillRunning": {
+      "history": "The screen stopped waiting; the action may still be running. See the History tab for the result.",
+      "list": "The screen stopped waiting; the uninstall may still be running. See the release list for the result.",
+      "pods": "The screen stopped waiting; the test may still be running. See the Pods of the release for the result."
+    },
     "section": {
       "failed": "Could not read the {{section}}: {{reason}}",
       "refused": "You may not read the {{section}}: {{reason}}"
@@ -4822,6 +4829,7 @@
       "runFailed": "Could not run the test. Try again."
     },
     "uninstall": {
+      "deletedWithErrors": "The app was deleted, but what runs after the delete failed.",
       "button": "Uninstall",
       "title": "Uninstall release \"{{name}}\"",
       "warning": "This will delete {{count}} Kubernetes resources owned by this release. This cannot be undone.",

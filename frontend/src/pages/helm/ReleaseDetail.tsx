@@ -280,6 +280,10 @@ function HelmReleaseDetail() {
         </>}
       />
 
+      {rel.status === 'pending-rollback' && (
+        <Callout tone="warning" data-testid="helm-pending-rollback">{t('helmReleaseDetail.pendingRollback')}</Callout>
+      )}
+
       <Tabs
         activation="manual"
         aria-label={rel.name}
