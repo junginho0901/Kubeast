@@ -6759,6 +6759,7 @@
       "windowS": "Count over (seconds)",
       "threshold": "Fire at this many",
       "groupBy": "One alert per",
+      "groupByNone": "Nothing chosen: one alert per namespace and reason, as if both were chosen.",
       "warningOnly": "Only Warning events are counted."
     },
     "contacts": {

@@ -7488,6 +7488,7 @@
       "windowS": "세는 기간(초)",
       "threshold": "이 수 이상이면 울림",
       "groupBy": "알림 하나의 단위",
+      "groupByNone": "고른 것이 없으면 namespace와 reason을 고른 것처럼 그 둘마다 알림 하나가 됩니다.",
       "warningOnly": "Warning 이벤트만 셉니다."
     },
     "contacts": {
