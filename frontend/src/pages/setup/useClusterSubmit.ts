@@ -53,7 +53,7 @@ export function useClusterSubmit({
         if (answer?.status !== 409 || answer.data?.detail !== 'Already configured') throw err
         const said = tr(
           'setup.errors.alreadyRegistered',
-          'A cluster is already registered, perhaps by an earlier try. What is entered here was not saved. Reload this page to go on, then check the cluster under Admin > Clusters.'
+          'A cluster is already registered, perhaps by an earlier try. This try saved nothing. Reload this page to go on, then check the cluster under Admin > Clusters.'
         )
         throw new Error(said, { cause: err })
       }

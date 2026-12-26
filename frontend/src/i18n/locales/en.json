@@ -3759,7 +3759,7 @@
       "failed": "Could not apply the setup. Try again.",
       "timeout": "The cluster was registered, but connecting to it timed out. Press Continue to check again. To change the kubeconfig, reload this page and use Admin > Clusters.",
       "timeoutInCluster": "The cluster was registered, but connecting to it timed out. Check that the Kubeast pods are running, then press Continue to check again.",
-      "alreadyRegistered": "A cluster is already registered, perhaps by an earlier try. What is entered here was not saved. Reload this page to go on, then check the cluster under Admin > Clusters."
+      "alreadyRegistered": "A cluster is already registered, perhaps by an earlier try. This try saved nothing. Reload this page to go on, then check the cluster under Admin > Clusters."
     },
     "wizard": {
       "cluster": "Cluster",

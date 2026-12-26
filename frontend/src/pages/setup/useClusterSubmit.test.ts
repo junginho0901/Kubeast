@@ -41,8 +41,16 @@ describe('useClusterSubmit', () => {
     const press = hook(text)
     await press()
     text.value = 'b'
-    await expect(press()).rejects.toMatchObject({ message: expect.stringContaining('was not saved') })
+    await expect(press()).rejects.toMatchObject({ message: expect.stringContaining('This try saved nothing') })
     expect(seen.submit).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not say the input was not saved when the first answer was only lost', async () => {
+    seen.submit.mockRejectedValueOnce(new Error('timeout of 20000ms exceeded')).mockRejectedValue(conflict('Already configured'))
+    const press = hook({ value: 'a' })
+    await expect(press()).rejects.toThrow('timeout')
+    await expect(press()).rejects.toMatchObject({ message: expect.stringContaining('This try saved nothing') })
+    await expect(press()).rejects.not.toMatchObject({ message: expect.stringContaining('entered here was not saved') })
   })
 
   it('leaves another conflict in the words of the server', async () => {

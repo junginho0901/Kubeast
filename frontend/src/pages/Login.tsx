@@ -267,15 +267,17 @@ export default function Login() {
                 </Callout>
               )}
 
+              {/* why the sign-in that came back failed, also when the setting could not be read; only the words listed above */}
+              {ssoError && (ssoEnabled || (oidcUnread && !oidc)) && mode === 'login' && (
+                <Callout tone="critical" className="mt-5" aria-live="polite" data-testid="sso-error">
+                  {SSO_ERROR_KEYS[ssoError]
+                    ? tr(SSO_ERROR_KEYS[ssoError][0], SSO_ERROR_KEYS[ssoError][1])
+                    : tr('login.errors.ssoFailed', 'Single sign-on failed. Try again.')}
+                </Callout>
+              )}
+
               {ssoEnabled && mode === 'login' && (
-                <div className="mt-5 space-y-3">
-                  {ssoError && (
-                    <Callout tone="critical" aria-live="polite" data-testid="sso-error">
-                      {SSO_ERROR_KEYS[ssoError]
-                        ? tr(SSO_ERROR_KEYS[ssoError][0], SSO_ERROR_KEYS[ssoError][1])
-                        : tr('login.errors.ssoFailed', 'Single sign-on failed. Try again.')}
-                    </Callout>
-                  )}
+                <div className={`${ssoError ? 'mt-3' : 'mt-5'} space-y-3`}>
                   {/* A plain link: the server starts the redirect flow and sets the session cookie on return. */}
                   <LinkActionButton
                     variant="brandSolid"

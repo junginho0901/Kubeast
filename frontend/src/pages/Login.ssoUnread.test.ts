@@ -5,9 +5,9 @@ import { renderToStaticMarkup } from '@/testing/renderMarkup'
 // The sign-in page reads whether single sign-on is set up. A read that failed says so, with no reason from the server
 // (nobody is signed in yet), and offers to read again; it is not read again by itself.
 
-const seen = vi.hoisted(() => ({ failed: true, retry: undefined as unknown }))
+const seen = vi.hoisted(() => ({ query: '', failed: true, retry: undefined as unknown }))
 
-vi.mock('react-router-dom', () => ({ useLocation: () => ({ state: null }), useNavigate: () => () => {}, useSearchParams: () => [new URLSearchParams()] }))
+vi.mock('react-router-dom', () => ({ useLocation: () => ({ state: null }), useNavigate: () => () => {}, useSearchParams: () => [new URLSearchParams(seen.query)] }))
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: (o: { queryKey: unknown[]; retry?: unknown }) => {
@@ -41,6 +41,19 @@ describe('single sign-on that could not be read', () => {
     expect(out).not.toContain('10.0.0.1')
     expect(out).not.toContain('auth-service')
     expect(seen.retry).toBe(false)
+  })
+
+  it('still says why the sign-in that came back failed, and nothing of the address', () => {
+    seen.failed = true
+    seen.query = 'error=oidc_denied'
+    const out = renderToStaticMarkup(createElement(Login))
+    expect(out).toContain('data-testid="sso-error"')
+    expect(out).toContain('Sign-in was cancelled or refused by the identity provider.')
+    seen.query = 'error=upstream-10.0.0.1'
+    const other = renderToStaticMarkup(createElement(Login))
+    expect(other).toContain('Single sign-on failed. Try again.')
+    expect(other).not.toContain('10.0.0.1')
+    seen.query = ''
   })
 
   it('says nothing when the read answered', () => {
