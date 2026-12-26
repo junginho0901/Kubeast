@@ -7,6 +7,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Added
 
 - What Prometheus says of a query under `infos` shows as a grey mark in Explore and in the panel editor's preview, and under Show the queries on a dashboard's panel, apart from the store's warnings (those a store writes among its warnings, beginning `PromQL info: `, are moved there); a histogram's `_bucket`, `_count` and `_sum` series are listed with the histogram's type and help.
+- Three dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics (requests, errors, latency, routes).
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
 - An alert engine for metric and event rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The Alerts screen has its pages: rules, contact points, policies, silences and state history. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
@@ -24,6 +25,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `serviceKnowledge.enabled` and `features.alertInvestigation`, an alert investigation keeps the owner, tier, lifecycle and runbook that the alerted object's workload declared when the run started, and the report window shows them above the report; the copy kept for the report is not given to the model (with `ai.serviceKnowledge` the AI's describe still gives these facts). Migration 00065 adds the nullable column `alert_investigations.service_context`. A runbook address whose query or fragment gives a value to a name such as `key`, `token` or `password` is named as not valid and not shown.
 - With `alerting.mode: b`, the server side of alert rules kept as PrometheusRule objects of each cluster: where they are written is stored per cluster, and `/api/v1/alerting/` lists them with their state, checks a new one and exports it as YAML. Where the write target is direct, it also saves and deletes the objects Kubeast made, as the signed-in user, with audit rows `alert.rule.apply` and `alert.rule.delete`; an object Flux applies, or Argo CD manages in `block` mode, is refused, and so is one holding fields Kubeast does not edit. `GET /api/v1/alerting/rules/{namespace}/{name}` reads one object for editing. `auth.impersonation.alertEditor` (off) renders the ClusterRole `kubeast:alert-editor` for the Write group, also for registered clusters. With the dashboards module on, the Alerts screen's Rules tab then lists these objects and, for who holds `resource.alertrule.write` on the whole cluster, creates, checks, edits and deletes them or downloads the YAML; a panel's rule draft gets the same Check and Save.
 - With `alerting.mode: b`, **Admin > Data sources**: each cluster's own stores, and a window that sets where its alert rules and receivers are written (editing needs `admin.clusters.update`). `/admin/clusters?stores=<id>` opens a cluster's Stores window.
+- Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
+- The new-dashboard screen's AI draft is drawn in the box with its panels' data, under a line that gives its time range; the queries and checks fold under it, and a turn that made no draft can be asked again with one press. A dashboard plan, on AI Chat's approval card too, shows the values its check read.
 
 ### Changed
 
@@ -83,6 +86,46 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Network Path: without a sender it judges the policies of every ready backend pod of a Service with a selector (20 of one without), not the first one's; with one it does not say reachable after looking at only some pods; and beside Cilium or Calico policies, present or unreadable, it says neither that every sender is allowed nor that a NetworkPolicy's refusal is final.
 - Cluster Hygiene: unread pods are not "0 pods", clusters with Cilium or Calico policy kinds are told those are not read, unread past sign-offs are not "Not signed off yet", the CSV lists what was not read and that it was cut, kube-proxy started with `--proxy-mode=ipvs` is found, and Rocky, AlmaLinux and Oracle Linux 8 nodes are in the cgroup v1 check.
 - A ConfigMap's data count includes `binaryData`, a VPA of several containers shows each one's target, and the Dashboard's top pods card says it is ranked by CPU.
+- A dashboard on a range that ended before now reads its variables' label values and names over that range, not over the same length back from now. API: `GET /api/v1/obs/prometheus/labels` also takes `start` and `end` (Unix seconds).
+- A dashboard's trace search that left matched spans out as outside the reader's scope says how many, on an empty panel and in a heatmap area's summary too, and tells the floating chat; it read as "No data" or as the whole answer.
+- A dashboard's checks panel draws the lists the check could not read also past its row limit, where they were cut without a word.
+- Comparing two traces of a dashboard's search reads each from the cluster and trace store its row came from, not from the selected cluster's default store.
+- "Fix with AI" on a panel tells the model how often the jobs its query names are scraped.
+- An interval variable set to automatic says that an address value no automatic step can be (`var-iv=7m`) was not taken.
+- The floating chat is told what "Why is it empty?" answered about the scrape targets.
+- A profile of more than 200,000 frames says that the rest is left out of the graph and the table.
+- The floating chat is told which dashboard variables did not take the address's or the saved value, and a panel with no title shows its own time and warning marks without the pointer on it.
+- Alerts: the object and the starting silence read `exported_namespace` and `exported_pod` (a scrape without `honorLabels`), and ConfigMap and Service alerts of kube-state-metrics name their object. Where the labels may name only the collector's Pod or Node, no object is offered and the alert says why; a silence that asks such a Pod says it ends when the Pod is replaced.
+- Alerts: where a scrape moved the object's namespace to `exported_namespace`, the table, the alert window, its context panel, its guided checks and "Open in dashboards" use that namespace and object, not the collector's.
+- Pods: with a server that does not filter by several namespaces, the cards' counts are no longer told to the chat, the status reason badges are not shown, and the chat is told that the rows and their total are of every namespace.
+- Helm: a long manifest, values, notes or diff is cut for the chat by bytes as well as characters, so Korean text is no longer dropped while the chat is told how many lines were sent.
+- Helm: a release page opened without `?cluster=` adds the cluster it reads to the address, so Back no longer opens another cluster's release of the same name.
+- Helm: the links to a release in the list and in a resource's Helm badge name the cluster, so a new tab or a copied link opens that cluster's release.
+- The sign-in page says when it could not check whether single sign-on is available, with a Retry, instead of showing no button.
+- A Logs, Traces or Profiles screen opened by a person without the right to read it says the permission is missing, not that the cluster has no store.
+- Setup: pressing Continue again after the connection check timed out checks the registered cluster again; a changed input the server cannot take says it was not saved.
+- A failed "Load more" of the chat history and a failed member read on Roles say so with a Retry; the line that the features could not be read is told to the floating chat too.
+- Advanced Search's summary for the chat names failed and cut kinds before the expression, so a long expression no longer pushes them out.
+- A change in a cluster's Stores window is followed at once by the window's own lines and the sidebar menu; before, they could show the old stores for up to five minutes.
+- AI Usage says when the marks on answers could not be read.
+- The AI's dashboard card marks a query variable of another store or function as not checked.
+- Service map: a box grouped by service or namespace no longer shows a failure rate that counts calls whose failures were not read as succeeded; the line keeps its failing colour, says no rate and says in words that some calls failed. The App map keeps the failures of a line it joins with one that has none, and services of one name in two namespaces that fit no workload are two boxes. The service map and App map also say that same-named services may be merged when the metric names no namespace for only some of the ends.
+- App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
+- Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
+- Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- AI chat: a question running beside another of the same conversation no longer gets what was read for the other one.
+- AI chat: the Gateway API lists tell it as problems the rows whose status column says `(False)` and how many it calls `Unknown`, a dashboard window's search how many it keeps, a timeline with unread namespaces that some were not read, and a cluster you cannot view that another one is shown.
+- A stored panel link in a chat answer opens the cluster the answer was about.
+- Cluster Hygiene says so when the cluster list cannot be read.
+- An alert that fires again after it resolved no longer shows the earlier investigation as its own: it is named as of an earlier firing, and "Investigate now" starts one for this firing.
+- A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
+- An incident says how many of its alerts came after its investigation started.
+- AI writes take only the arguments of the tool's definition (and the older spellings tool-server reads), with values they can use as written. Anything else is refused before the approval card, and again in tool-server for MCP. A delete passes `wait=false` and `ignore_not_found=false` to kubectl. An undo card names the revision it goes to, and the result says when the workload was rolled out after the card was made. An undo card made before the upgrade that names no revision is not run: ask for the undo again.
+- Dashboards: a metric whose type the store gives as `unknown` or `untyped` is no longer treated as a gauge in the query builder, which warned about a correct `rate`.
+- Explore's AI help and the trace builder read the attribute names of a trace store registered by name.
+- An AI query for a VictoriaLogs store is refused only for marks LogsQL does not use; what cannot be told goes into the box with a notice.
+- Explore's query box and the Drilldown line read Prometheus label names and values over the range on screen when it ended before now.
+- "Traces" from a value's menu, Explore's correlation buttons and a heatmap area's trace summary filter by the cluster's own namespace attribute, not always `k8s.namespace.name`. On a Jaeger cluster those entries search by service name, or say why they cannot.
 
 ### Security
 

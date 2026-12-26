@@ -17,6 +17,7 @@ const seen = vi.hoisted(() => ({
   has: true,
   grant: null as string[] | null,
   current: 'kind-a',
+  traces: undefined as string | undefined,
 }))
 
 const at = Math.floor(Date.now() / 1000)
@@ -37,8 +38,8 @@ vi.mock('./useLogStore', () => ({ useLogStore: () => 'loki' }))
 vi.mock('./useTraceStore', () => ({ useTraceStore: () => 'tempo' }))
 vi.mock('@/hooks/useObsSources', async () => {
   const { obsSourcesOf } = await import('@/utils/obsSources')
-  const features = { prometheus: { enabled: true }, logSearch: { enabled: true, clusters: ['kind-a'], backend: 'loki' }, traceStore: { enabled: true, clusters: ['kind-a'] } }
-  return { useObsSources: () => obsSourcesOf({ cluster: 'kind-a', features: features as never, prometheus: { available: true } as never, permissionsReady: true, can: () => true }) }
+  const features = () => ({ prometheus: { enabled: true }, logSearch: { enabled: true, clusters: ['kind-a'], backend: 'loki' }, traceStore: { enabled: true, clusters: ['kind-a'], namespaceAttribute: 'team.space', ...(seen.traces ? { backend: seen.traces } : {}) } })
+  return { useObsSources: () => obsSourcesOf({ cluster: 'kind-a', features: features() as never, prometheus: { available: true } as never, permissionsReady: true, can: () => true }) }
 })
 vi.mock('./exemplars', async (importActual) => ({ ...(await importActual<Record<string, unknown>>()), useExemplars: () => null }))
 vi.mock('./panels/ValueMenu', async (importActual) => {
@@ -103,6 +104,7 @@ afterEach(async () => {
   seen.has = true
   seen.grant = null
   seen.current = 'kind-a'
+  seen.traces = undefined
   vi.restoreAllMocks()
 })
 
@@ -144,6 +146,20 @@ describe('where a value leads, from the menu a click on a value opens on the vie
     expect(typeof seen.items?.ask).toBe('function')
     expect(seen.reads).toBe(0)
     expect(seen.drafts).toEqual([])
+  })
+
+  it('the traces entry names the namespace by the attribute the cluster says its traces hold', async () => {
+    const m = await view()
+    await clickCell(m)
+    const traces = new URL(seen.items?.nav?.[1].href ?? '', 'https://console.invalid')
+    expect(traces.searchParams.get('expr')).toBe('{ resource.k8s.pod.name = "pod-aaa" && resource.team.space = "ns-a" }')
+  })
+
+  it('a Jaeger cluster gives no address for a pod with no service, and says why on the entry', async () => {
+    seen.traces = 'jaeger'
+    const m = await view()
+    await clickCell(m)
+    expect(seen.items?.nav?.[1]).toEqual({ id: 'traces', field: 'pod', why: 'jaeger' })
   })
 
   it('the question puts a draft in the chat input with the title, the labels and the time, and no value', async () => {

@@ -23,9 +23,10 @@ export interface ExploreLink {
   title?: string
 }
 
-/** The store of a stored-panel link (ai-service console_links.PANEL_STORE) and its address: /dashboards/<id>?viewPanel=<name>. */
+/** The store of a stored-panel link (ai-service console_links.PANEL_STORE) and its address: /dashboards/<id>?viewPanel=<name>&cluster=<id>
+ * (in an answer saved before, the address names no cluster: the link's own is put there). */
 export const PANEL_STORE = 'dashboard'
-const PANEL_PATH = /^\/dashboards\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?viewPanel=[A-Za-z0-9_.-]{1,100}$/
+const PANEL_PATH = /^\/dashboards\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?viewPanel=[A-Za-z0-9_.-]{1,100}(?:&cluster=([^&#]{1,300}))?$/
 
 const NAMESPACE =/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
 
@@ -42,9 +43,12 @@ export function exploreLinksOf(call: unknown): ExploreLink[] {
     if (typeof store !== 'string' || typeof query !== 'string' || typeof path !== 'string' || query.length > QUERY_MAX) continue
     // a stored panel that reads the same metric: this console's dashboard page with that panel opened
     if (store === PANEL_STORE) {
-      if (named || typeof panelCluster !== 'string' || !panelCluster || !PANEL_PATH.test(path)) continue
+      const opened = PANEL_PATH.exec(path)
+      // the address opens the cluster the link names
+      if (named || typeof panelCluster !== 'string' || !panelCluster || !opened) continue
+      if (opened[1] !== undefined && new URLSearchParams(`c=${opened[1]}`).get('c') !== panelCluster) continue
       const title = typeof rawTitle === 'string' ? rawTitle.slice(0, 200) : ''
-      out.push({ store, query, path, cluster: panelCluster, namespace: '', title })
+      out.push({ store, query, path: opened[1] === undefined ? `${path}&cluster=${encodeURIComponent(panelCluster)}` : path, cluster: panelCluster, namespace: '', title })
       continue
     }
     // a relative path of this console, on the Explore page only

@@ -20,8 +20,8 @@ export function metricKind(name: string, type?: string): MetricKind {
   if (t === 'summary') return 'summary'
   if (t === 'gauge') return 'gauge'
   if (/_(total|count|sum)$/.test(name)) return 'counter'
-  if (!name) return 'unknown'
-  return t ? 'gauge' : 'unknown'
+  // the store may answer `unknown` or `untyped`: that is no gauge
+  return 'unknown'
 }
 
 export interface OperationHint {

@@ -159,7 +159,7 @@ export function cutText(cut: InvestigationCut | undefined, tr: Tr): string {
 export function resultNotes(result: InvestigationResult, tr: Tr): string[] {
   const notes: string[] = []
   if (result.status === 'cut') {
-    notes.push(tr('investigations.result.cut', 'The answer reached its length limit inside its result block, so the report has no causes or hypotheses to show.'))
+    notes.push(tr('investigations.result.cut', 'The answer reached its length limit before its result block ended, so the report has no causes or hypotheses to show.'))
   } else if (result.status !== 'ok') {
     notes.push(tr('investigations.result.missing', 'The report did not end with a result block the server could read, so it has no causes or hypotheses to show.'))
   }

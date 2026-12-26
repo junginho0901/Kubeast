@@ -107,4 +107,4 @@ def test_the_templates_the_service_ships_are_the_ones_the_hints_know():
     here = os.path.dirname(__file__)
     files = glob.glob(os.path.join(here, "..", "..", "dashboards-service-go", "internal", "templates", "files", "*.json"))
     ids = sorted(json.load(open(f))["id"] for f in files)
-    assert ids == ["aws-alb", "aws-exporter", "aws-nat", "aws-nlb", "aws-rds", "k8s-cluster-overview", "k8s-network", "k8s-nodes", "k8s-pod-health", "k8s-workloads", "service-overview", "service-overview-otel"]
+    assert ids == ["aws-alb", "aws-exporter", "aws-nat", "aws-nlb", "aws-rds", "k8s-app", "k8s-cluster-overview", "k8s-network", "k8s-nodes", "k8s-pod-health", "k8s-workloads", "service-detail", "service-detail-otel", "service-overview", "service-overview-otel"]

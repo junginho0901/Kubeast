@@ -114,6 +114,8 @@ export function panelReadOf(kept: Kept | null, reads: ReadSnapshot[], view?: str
     if (Object.keys(took).length > 0) merged.took = took
     const traces = done.flatMap((d) => d?.traces ?? [])
     if (done.some((d) => d?.traces !== undefined)) merged.traces = traces
+    const hiddenSpans = done.reduce((n, d) => n + (d?.hiddenSpans ?? 0), 0)
+    if (hiddenSpans > 0) merged.hiddenSpans = hiddenSpans
     // "Load more" asks one search again, so it is kept only when the table is that one search's answer
     const searches = done.filter((d) => d?.search)
     if (searches.length === 1 && done.filter((d) => d?.traces !== undefined).length === 1) merged.search = searches[0]?.search

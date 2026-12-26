@@ -2,6 +2,7 @@ package logsearch
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"reflect"
@@ -47,5 +48,24 @@ func TestLabelValuesGiveNoCountsWhenAHitIsZeroOrTheListIsCut(t *testing.T) {
 	}
 	if res := labelsFrom(t, `{"values":[{"value":"a","hits":3}]}`, ""); res.Counts != nil {
 		t.Errorf("names: %+v", res)
+	}
+}
+
+// A value list a cluster gave without all of its storage nodes says so: a value it lacks may be on the node that did not answer.
+func TestLabelValuesSayAPartialAnswer(t *testing.T) {
+	for _, label := range []string{"", "k8s.pod.name"} {
+		v := newVLStandIn(t, func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("VL-Partial-Response", "true")
+			_, _ = w.Write([]byte(`{"values":[{"value":"web","hits":7}]}`))
+		})
+		now := time.Now()
+		res, err := v.searcher(t, nil).Labels(context.Background(), LabelsRequest{Cluster: "self", Label: label, Start: now.Add(-time.Hour), End: now})
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := json.Marshal(res)
+		if !strings.Contains(string(b), `"warnings":["the log store answered with part of the data`) {
+			t.Errorf("label %q: %s", label, b)
+		}
 	}
 }

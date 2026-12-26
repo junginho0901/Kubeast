@@ -31,6 +31,8 @@ export interface MetricsAnswer {
   truncated: boolean
   failed?: string
   warnings?: string[]
+  // the cluster has no metric store
+  missing?: boolean
 }
 
 /** The line under a list of names: the store's warnings first, else that the list was cut or the budget is spent. */
@@ -84,7 +86,7 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
   let count = 0
   const named = store ? [store] : []
   // one metric list per word, so a longer word is cut from a shorter word's whole answer
-  const known = new Map<string, { items: MetricInfo[]; truncated: boolean; warnings?: string[] }>()
+  const known = new Map<string, { items: MetricInfo[]; truncated: boolean; warnings?: string[]; missing?: true }>()
 
   const counted = <T>(key: unknown[], run: () => Promise<T>): Promise<T> =>
     read(key, () => {
@@ -99,15 +101,16 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
     for (let k = pattern.length; k >= 0; k--) {
       const prior = known.get(pattern.slice(0, k))
       if (prior && ((!prior.truncated && !prior.warnings) || k === pattern.length)) {
-        return { items: prior.items.filter((m) => m.name.toLowerCase().includes(pattern)), truncated: prior.truncated && k === pattern.length, warnings: prior.warnings }
+        return { items: prior.items.filter((m) => m.name.toLowerCase().includes(pattern)), truncated: prior.truncated && k === pattern.length, warnings: prior.warnings, missing: prior.missing }
       }
     }
     try {
       const answer = await counted(['dashboards', 'explore', 'metrics', cluster, pattern, ...named], () => api.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, store))
       const items = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
       const truncated = !!answer.truncated
-      known.set(pattern, { items, truncated, warnings: answer.warnings })
-      return { items, truncated, warnings: answer.warnings }
+      const missing = answer.available === false ? (true as const) : undefined
+      known.set(pattern, { items, truncated, warnings: answer.warnings, missing })
+      return { items, truncated, warnings: answer.warnings, missing }
     } catch (err) {
       return { items: [], truncated: false, failed: reason(err) }
     }
