@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Render every object a registered cluster needs from Kubeast — the
 # impersonation roles, custom roles, the Read group's proxy Roles, the log
-# files grant, the alert investigator and the FlowSchemas — from the install
+# files grant, the alert investigator, the alert rule editor and the FlowSchemas — from the install
 # values plus that cluster's own overlay, so a single apply covers the cluster:
 #
 #   scripts/render-target-rbac.sh -f values.yaml -f cluster-b.yaml | kubectl --context cluster-b apply -f -
@@ -16,7 +16,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 CHART="${KUBEAST_CHART:-$ROOT/helm/kubeast}"
-TEMPLATES=(impersonation-rbac impersonation-custom-roles impersonation-viewer-proxy logfiles-rbac impersonation-investigator impersonation-alert-engine flowschemas)
+TEMPLATES=(impersonation-rbac impersonation-custom-roles impersonation-viewer-proxy logfiles-rbac impersonation-investigator impersonation-alert-engine impersonation-alert-editor flowschemas)
 
 if [ $# -eq 0 ]; then
   echo "usage: $0 -f <values.yaml> [-f <cluster values.yaml>] [helm template flags]" >&2
