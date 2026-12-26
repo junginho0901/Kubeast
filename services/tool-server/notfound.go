@@ -185,7 +185,7 @@ func failureResult(ctx context.Context, headers http.Header, err error, kind, na
 			"namespace": namespace,
 		}
 		if namespace != "" {
-			result["namespace_exists"] = namespaceExists(ctx, headers, namespace)
+			setNamespaceExists(ctx, headers, result, namespace)
 		}
 		candidates, scope, truncated, unread := listNames(ctx, headers, kind, scopedNamespaces(ctx), name)
 		result["similar"] = similarNames(name, candidates)
@@ -269,9 +269,18 @@ func setSearched(result map[string]interface{}, scope interface{}, truncated boo
 	}
 }
 
-func namespaceExists(ctx context.Context, headers http.Header, namespace string) bool {
+// setNamespaceExists says whether the namespace is there, and nothing of that where it could not be read.
+func setNamespaceExists(ctx context.Context, headers http.Header, result map[string]interface{}, namespace string) {
 	_, err := runKubectl(ctx, headers, "get", "namespace", namespace, "-o", "name")
-	return err == nil
+	if err == nil {
+		result["namespace_exists"] = true
+		return
+	}
+	if f, ok := classifyKubectlFailure(err); ok && f.Status == "not_found" {
+		result["namespace_exists"] = false
+		return
+	}
+	result["namespace_unread"] = "whether the namespace exists could not be read: " + strings.TrimPrefix(err.Error(), "kubectl failed: ")
 }
 
 // scopedNamespaces returns the namespaces the caller's grant on this cluster

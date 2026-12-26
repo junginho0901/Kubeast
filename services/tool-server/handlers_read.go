@@ -578,6 +578,13 @@ func handleGetPodMetrics(ctx context.Context, args map[string]interface{}, heade
 		}
 		return marshalJSON(map[string]interface{}{"pods": []map[string]interface{}{}, "empty_reason": reason})
 	}
+	// a table over the output limit: the Pods after the cut are not in it, and its last line may be a part
+	if at := strings.Index(output, truncatedMarkerLead); at >= 0 {
+		return marshalJSON(map[string]interface{}{
+			"pods": parseTopPods(output[:strings.LastIndexByte(output[:at], '\n')+1], allNamespaces), "truncated": true,
+			"hint": "The usage table was cut at the output limit: do not total, rank or say a Pod is missing from it. Ask for one namespace.",
+		})
+	}
 	metrics := parseTopPods(output, allNamespaces)
 	return marshalJSON(metrics)
 }
@@ -627,7 +634,7 @@ func handleCheckServiceConnectivity(ctx context.Context, args map[string]interfa
 			result["status"] = "NotFound"
 			result["ports"] = []map[string]interface{}{}
 			result["endpoints"] = map[string]interface{}{"ready": 0, "not_ready": 0, "total": 0}
-			result["namespace_exists"] = namespaceExists(ctx, headers, namespace)
+			setNamespaceExists(ctx, headers, result, namespace)
 			candidates, scope, truncated, unread := listNames(ctx, headers, "services", scopedNamespaces(ctx), "")
 			result["similar"] = similarNames(serviceName, candidates)
 			setSearched(result, scope, truncated, unread)
