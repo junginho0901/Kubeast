@@ -223,9 +223,9 @@ def _part(name: str, cause: Ref, kind: str = "") -> bool:
         return False
     if name == cause.name:
         return True
-    if kind and kind not in _OWNERS and kind != "pod":  # a ConfigMap, a Service: named after it, as before
-        return (cause.kind in _OWNERS or not cause.kind) and name.startswith(cause.name + "-") or \
-            cause.kind in ("pod", "replicaset") and cause.name.startswith(name + "-")
+    if kind and kind not in _OWNERS and kind != "pod":
+        # a ConfigMap, a Service: how its name begins says nothing of whose it is; only the workload's own name is taken
+        return cause.kind in ("pod", "replicaset") and owned(cause.name, name, "any")
     if kind in _OWNERS and kind != "replicaset" and not (kind == "job" and cause.kind in ("cronjob", "")):
         # another workload is no part of this one, though it may own the pod or ReplicaSet that is the cause
         return cause.kind in ("pod", "replicaset") and owned(cause.name, name, "any")
@@ -238,6 +238,49 @@ def _same(ref: Ref, cause: Ref) -> bool:
     if cause.namespace and ref.namespace and cause.namespace != ref.namespace:
         return False
     return _part(ref.name, cause, ref.kind)
+
+
+_TIES = frozenset(("mounts", "selects", "network_policy"))  # resource_graph's edges between a pod and what it uses or is selected by
+
+
+def uses(workload: Ref, obj: Ref, calls: Sequence["Call"]) -> Optional[bool]:
+    """Whether the results tie a ConfigMap, Secret, claim, Service or NetworkPolicy to the workload: a read of its spec
+    names it (cause_object.refs_of), an edge of the resource graph or an issue's changed_near joins them. False when its
+    spec was read whole and names no such ConfigMap, Secret or claim; None when no result says."""
+    if workload.namespace and obj.namespace and workload.namespace != obj.namespace:
+        return False
+    from app.services.ai import tool_result_compact
+
+    spec = False
+    for call in calls:
+        if not call.ok:
+            continue
+        if call.tool in ("k8s_get_resource_yaml", "k8s_describe_resource") and \
+                cause_object.read_is_of(call.tool, call.args, call.text, workload.said()):
+            if (KINDS.get(obj.kind, ""), obj.name) in cause_object.refs_of(call.tool, call.args, call.text):
+                return True
+            spec = spec or not (call.recut or tool_result_compact.was_cut(call.text))
+        for d in call.objects():
+            if d.get("type") in _TIES:
+                ends = [parse_ref(d.get("source")), parse_ref(d.get("target"))]
+                if any(e.kind == obj.kind and e.name == obj.name for e in ends) and any(_same(e, workload) for e in ends):
+                    return True
+            elif isinstance(d.get("changed_near"), list):
+                ref = _ref_of(d, call.ns())
+                if ref is not None and _same(ref, workload) and any(
+                        isinstance(n, dict) and n.get("relation") in ("config", "selects_it", "policy")
+                        and kind_of(n.get("kind")) == obj.kind and n.get("name") == obj.name for n in d["changed_near"]):
+                    return True
+    return False if spec and obj.kind in ("configmap", "secret", "persistentvolumeclaim") else None
+
+
+def may_use(workload: Ref, obj: Ref, calls: Sequence["Call"]) -> bool:
+    """uses(), and where no result says, a name that begins with the workload's: enough to read the object or to keep a
+    note back, never to count it as the workload's own."""
+    if obj.kind in _OWNERS or obj.kind in ("", "pod") or workload.kind not in WORKLOADS:
+        return False
+    tied = uses(workload, obj, calls)
+    return bool(tied) or tied is None and obj.name.startswith(workload.name + "-")
 
 
 def _word(name: str, text: str) -> bool:
@@ -690,6 +733,12 @@ def _seen(cause: Ref, calls: Sequence[Call], reads: Sequence[int], evidence: Seq
         elif call.tool in _ROW_TOOLS or call.tool in _LIST_TOOLS:
             for d in call.objects():
                 if not _about(d, call, cause):
+                    # a Service that selects its pods and fails now shows the failing goes on
+                    ref = _ref_of(d, call.ns())
+                    now = d.get("timing") if isinstance(d.get("timing"), dict) else {}
+                    if ref is not None and ref.kind == "service" and (now.get("still") == "yes" or _failing(d) and not now) \
+                            and may_use(cause, ref, calls):
+                        seen.going = True
                     continue
                 timing = d.get("timing") if isinstance(d.get("timing"), dict) else {}
                 if timing.get("at_start_only") is True:
@@ -1283,6 +1332,10 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     label = f"the alert's start at {_stamp(start)}" if start else (f"{cause.said()} began failing at {_stamp(began)}"
                                                                      if began else "")
     victim = _victim(cause, calls, reads, said, block, st, at, naming_after and block is not None)
+    left = []  # what it reads that changed, left to ai.causeNaming: no object for the unaddressed check either
+    if naming_after and block is not None and cause.kind in WORKLOADS:
+        finding = cause_object.check(block, [(c.tool, c.args, c.text if c.ok else "") for c in calls], start=at)
+        left = [(kind_of(c.kind), "", c.name) for c in (finding.changes if finding is not None else [])]
     from app.services.ai import cause_mode
 
     start_up = _start_up_only(cause, calls, reads, evidence)
@@ -1290,7 +1343,7 @@ def check(answer: str, calls: Sequence[Call], *, start: Optional[datetime] = Non
     ended = _cause_ended(cause, calls, reads, evidence) if start_up is None and cause_mode.time_match_on() else None
     found = [_not_read(cause, calls, reads, offered), start_up, ended, victim,
              _differ(cause, st, report) if main is not None else None,
-             _unaddressed(cause, calls, said, at, label, victim.objects if victim is not None else ())] + logs
+             _unaddressed(cause, calls, said, at, label, (*(victim.objects if victim is not None else ()), *left))] + logs
     objects = [h["resource"] for h in hypotheses if isinstance(h, dict) and h.get("state") in ("cause", "symptom")
                and isinstance(h.get("resource"), str)]
     found += _logs(_log_subjects(cause, calls, said, objects), calls, offered)

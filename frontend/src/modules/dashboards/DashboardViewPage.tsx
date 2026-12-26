@@ -830,7 +830,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const addPanel = () => setPanelEdit({ key: null, panel: blankPanel('timeseries'), place: newPlaceForm(draft ?? leftOver()?.doc ?? d) })
   const applyPanel = (panel: Panel, place: PlaceForm) => {
     const key = panelEdit?.key ?? null
-    setDraft((cur) => applyPanelTo(cur ?? startFrom(), key, panel, place))
+    setDraft((cur) => applyPanelTo(cur ?? startFrom(), key, panel, place, d))
     setPanelEdit(null)
   }
   const deletePanel = async (key: string) => {
@@ -941,7 +941,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     if (!clip) return setClipNote(t('dashboards.edit.clip.noPanel'))
     const base = draft ?? startFrom()
     const pasted = panelForPaste(clip.panel, variableNames(base.spec))
-    setDraft(applyPanelTo(base, null, pasted.panel, newPlaceForm(base)))
+    setDraft(applyPanelTo(base, null, pasted.panel, newPlaceForm(base), d))
     const notes = [t('dashboards.edit.clip.panelPasted', { title: clip.panel.title || clip.panel.kind, from: clip.from })]
     if (pasted.dropped.length > 0) notes.push(t('dashboards.edit.clip.dropped', { what: pasted.dropped.join(', ') }))
     if (pasted.missing.length > 0) notes.push(t('dashboards.edit.clip.missing', { names: pasted.missing.join(', ') }))
@@ -1266,7 +1266,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     ...(mayWrite && !editing ? { edit: startEdit, editPanel: () => { const n = hoveredPanel(); if (n) openPanelEditor(n) }, dashSettings: () => navigate(`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`) } : {}),
     // in the edit mode the pointer's panel is duplicated or removed, and "p v" pastes the carried panel (as Grafana's panel keys: "v" opens the panel large, "p v" pastes)
     ...(editing ? {
-      duplicatePanel: () => { const n = hoveredPanel(); if (n) setDraft((cur) => (cur ? duplicatePanelIn(cur, n) : cur)) },
+      duplicatePanel: () => { const n = hoveredPanel(); if (n) setDraft((cur) => (cur ? duplicatePanelIn(cur, n, d) : cur)) },
       removePanel: () => { const n = hoveredPanel(); if (n) void deletePanel(n) },
       pastePanel: () => pastePanel(),
     } : {}),
@@ -1496,7 +1496,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
             panels={panelSummaries}
             onLayout={(layout) => setDraft((cur) => (cur ? { ...cur, spec: { ...cur.spec, layout } } : cur))}
             onEdit={openPanelEditor}
-            onDuplicate={(k) => setDraft((cur) => (cur ? duplicatePanelIn(cur, k) : cur))}
+            onDuplicate={(k) => setDraft((cur) => (cur ? duplicatePanelIn(cur, k, d) : cur))}
             onDelete={(k) => void deletePanel(k)}
             renderBody={(k) => liveBodies[k] ?? null}
           />

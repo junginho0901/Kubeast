@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"sort"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // OptimizationRow is one container of one workload: what its pods ask for,
@@ -57,6 +59,10 @@ type OptimizationResult struct {
 	ResizeKinds []string `json:"resize_kinds"`
 	// StoreRefused: the metrics store is not read for this person (cluster.ErrSharedStoreNoValue), which the screen says.
 	StoreRefused bool `json:"store_refused,omitempty"`
+	// StoreFailed: the metrics store did not answer, so the usage is metrics-server's or none.
+	StoreFailed bool `json:"store_failed,omitempty"`
+	// StoreFailedReason: why, without the store's addresses.
+	StoreFailedReason string `json:"store_failed_reason,omitempty"`
 }
 
 // OptimizationTotals sums requests and recommendations over all pods of the rows.
@@ -103,11 +109,21 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 		return nil, err
 	}
 
-	usage, source, storeRefused := map[usageKey]usageSample{}, sourceNone, false
+	usage, source, storeRefused, storeFailed, storeFailedReason := map[usageKey]usageSample{}, sourceNone, false, false, ""
 	if s.PrometheusAvailable(ctx) {
-		usage, err = s.prometheusUsage(ctx, namespace, windowHours)
+		// bounded: a store behind the API server's proxy has no limit of its own, and one at a URL takes the whole read's
+		storeCtx, cancel := context.WithTimeout(ctx, optimizationStoreLimit)
+		usage, err = s.prometheusUsage(storeCtx, namespace, windowHours)
+		late := storeCtx.Err() != nil
+		cancel()
 		// a store this person is not read leaves the table with metrics-server's numbers, as a cluster without one
-		if storeRefused = errors.Is(err, cluster.ErrSharedStoreNoValue); err != nil && !storeRefused {
+		storeRefused = errors.Is(err, cluster.ErrSharedStoreNoValue)
+		// so does a store that cannot be read, saying why; a refusal of the person stays one
+		storeFailed = err != nil && (late || errors.Is(err, ErrPrometheusUpstream)) && ctx.Err() == nil
+		if storeFailed {
+			storeFailedReason = response.Public(err)
+			slog.Warn("optimization: the metrics store could not be read, reading metrics-server", "namespace", namespace, "err", err)
+		} else if err != nil && !storeRefused {
 			return nil, err
 		}
 		if len(usage) > 0 {
@@ -130,7 +146,7 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
 	rows := acc.rows()
-	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
+	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
 	res.ResizeKinds = ResizeKinds()
 	applyCostPricing(res, s.costUnitPricesForCtx(ctx, windowHours))
 	return res, nil
@@ -161,6 +177,10 @@ func optimizationTotals(rows []OptimizationRow) OptimizationTotals {
 	}
 	return t
 }
+
+// optimizationStoreLimit bounds the metrics store's two reads, so that one that never answers leaves time for
+// metrics-server's. Swapped in tests.
+var optimizationStoreLimit = PromReadLimit
 
 // workloadOwner maps a pod to the workload it belongs to: ReplicaSets fold
 // into their Deployment, Jobs into their CronJob, anything else keeps its

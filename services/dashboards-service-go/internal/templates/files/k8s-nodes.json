@@ -125,7 +125,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!=\"lo\"}[$__rate_interval]))",
+              "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!~\"lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}|ovs-system|ovn-k8s.+|genev.+|cbr.+|antrea.+|kube-bridge|wireguard.cali|(\\\\d|a|b|c|d|e|f){15}\"}[$__rate_interval]))",
               "minStep": "1m",
               "legend": "{{instance}}"
             }
@@ -141,7 +141,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!=\"lo\"}[$__rate_interval]))",
+              "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!~\"lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}|ovs-system|ovn-k8s.+|genev.+|cbr.+|antrea.+|kube-bridge|wireguard.cali|(\\\\d|a|b|c|d|e|f){15}\"}[$__rate_interval]))",
               "minStep": "1m",
               "legend": "{{instance}}"
             }

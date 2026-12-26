@@ -43,6 +43,13 @@ describe('Cost status layer', () => {
     expect(layer?.data).toMatchObject({ not_found: 'opencost' })
   })
 
+  it('cost turned off says that, not that OpenCost was not found', () => {
+    const { html, layer } = open((qc) => qc.setQueryData(STATUS_KEY, { available: false, source: 'none', disabled: true, message: 'x' }))
+    expect(html).toContain('cost-disabled')
+    expect(html).not.toContain('cost-not-installed')
+    expect(layer?.data).toMatchObject({ cost_disabled: true })
+  })
+
   it('a refused read says refused with its reason, not "not installed"', () => {
     const { html, layer } = open(fail(403, 'no way'))
     expect(html).toContain('cost-status-refused')

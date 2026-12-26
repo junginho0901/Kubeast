@@ -24,3 +24,14 @@ describe('alert rules using a metric, on a shared store with rules it cannot rea
     expect(byId(draw(), 'explore-used-alerts-none')).toBe(0)
   })
 })
+
+describe("alert rules using a metric, with Kubeast's own engine (alerting.mode c)", () => {
+  it("lists the engine's rules too", async () => {
+    get.mockImplementation((async (url: string) => (url === '/alertengine/rules'
+      ? { data: { items: [{ id: '7', cluster_id: 'c1', kind: 'metric', name: 'EngineDown', expr: 'up == 0', labels: {}, enabled: true }], total: 1 } }
+      : { data: { rules: [] } })) as never)
+    const found = await readAlertRulesUsing('c1', 'up', undefined, true)
+    expect(found.items.map((r) => r.name)).toEqual(['EngineDown'])
+    expect((await readAlertRulesUsing('c1', 'up')).items).toEqual([])
+  })
+})
