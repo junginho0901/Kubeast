@@ -24,6 +24,8 @@ export function useClusterSubmit({
   const [currentStep, setCurrentStep] = useState<StepPhase | null>(null)
   const [completedSteps, setCompletedSteps] = useState<Set<StepPhase>>(new Set())
   const pollingRef = useRef(false)
+  // what the server took: the same input pressed again (after the wait ran out) is only checked, not registered again
+  const registeredRef = useRef<string | null>(null)
 
   const markComplete = (phase: StepPhase) =>
     setCompletedSteps((prev) => new Set(prev).add(phase))
@@ -36,11 +38,25 @@ export function useClusterSubmit({
       markComplete('validate')
       setCurrentStep('save')
 
-      const result = await api.submitSetup({
+      const request = {
         mode,
         kubeconfig: mode === 'external' ? kubeconfigText.trim() : undefined,
-      })
-      return result
+      }
+      const input = JSON.stringify(request)
+      if (registeredRef.current === input) return { configured: true }
+      try {
+        const result = await api.submitSetup(request)
+        registeredRef.current = input
+        return result
+      } catch (err) {
+        const answer = (err as { response?: { status?: number; data?: { detail?: unknown } } }).response
+        if (answer?.status !== 409 || answer.data?.detail !== 'Already configured') throw err
+        const said = tr(
+          'setup.errors.alreadyRegistered',
+          'A cluster is already registered, perhaps by an earlier try. What is entered here was not saved. Reload this page to go on, then check the cluster under Admin > Clusters.'
+        )
+        throw new Error(said, { cause: err })
+      }
     },
     onSuccess: () => {
       markComplete('save')
@@ -133,11 +149,11 @@ export function useClusterSubmit({
             mode === 'in_cluster'
               ? tr(
                   'setup.errors.timeoutInCluster',
-                  'Connecting to this cluster timed out. Check that the Kubeast pods are running, then try again.'
+                  'The cluster was registered, but connecting to it timed out. Check that the Kubeast pods are running, then press Continue to check again.'
                 )
               : tr(
                   'setup.errors.timeout',
-                  'The cluster connection timed out. Check the kubeconfig and try again.'
+                  'The cluster was registered, but connecting to it timed out. Press Continue to check again. To change the kubeconfig, reload this page and use Admin > Clusters.'
                 )
           )
         }
