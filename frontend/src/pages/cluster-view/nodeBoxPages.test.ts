@@ -79,12 +79,12 @@ const podsFor = (node: string, n: number) => Array.from({ length: n }, (_, i) =>
 type View = { node: string; page: number | null; pod: string | null } | null
 type Options = {
   searchQuery?: string; lng?: string; nodeView?: View; pods?: Record<string, PodInfo[]>; openNodeView?: (node: string, at?: { page?: number; pod?: string }) => void
-  namespace?: string; namespacePods?: Record<string, PodInfo[]>
+  namespace?: string; namespacePods?: Record<string, PodInfo[]>; client?: QueryClient
 }
 let client = new QueryClient()
 function renderWith(Context: typeof ClusterViewContext, element: ReturnType<typeof createElement>, o: Options) {
   const lang = i18n.cloneInstance({ lng: o.lng ?? 'en' })
-  client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  client = o.client ?? new QueryClient({ defaultOptions: { queries: { retry: false } } })
   for (const [node, list] of Object.entries(o.pods ?? {})) client.setQueryData(['cluster-view', 'node-pods', node, 'all'], list)
   for (const [node, list] of Object.entries(o.namespacePods ?? {})) client.setQueryData(['cluster-view', 'node-pods', node, o.namespace], list)
   const ctx = {
@@ -658,5 +658,45 @@ describe("a box's rows and the live frames that replace them", () => {
     expect(box(mixed)).toBe(box(after(full)))
     expect(nodeView(mixed)).toBe(nodeView(after(full)))
     expect(cards(box(mixed)).slice(0, 2)).toEqual(['node-001-p001', 'node-001-p030'])
+  })
+})
+
+describe('a node box whose read of its pods failed', () => {
+  const failed = async (node: string, status: number, o: { nodeView?: View; nodes?: typeof NODES } = {}) => {
+    const error = Object.assign(new Error('Request failed'), { isAxiosError: true, response: { status, data: { detail: status === 403 ? 'pods is forbidden' : 'the server is unavailable' } } })
+    const c = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    await c.prefetchQuery({ queryKey: ['cluster-view', 'node-pods', node, 'all'], queryFn: () => Promise.reject(error) })
+    return renderWith(ClusterViewContext, createElement(Screen, { summary: summaryOf(['node-001']) }), { nodeView: o.nodeView, client: c })
+  }
+
+  it.each([
+    ['the overview', null],
+    ['the node\'s own view', { node: 'node-001', page: null, pod: null }],
+  ])('ends the placeholders, says why and reads again on a press: %s', async (_, nodeView) => {
+    const html = await failed('node-001', 500, { nodeView })
+    expect(html).not.toContain('cluster-view-card-placeholder')
+    expect(html).toContain('the server is unavailable')
+    expect(html).toContain('data-testid="cluster-view-node-pods-retry"')
+    expect(html).not.toContain('cluster-view-node-empty')
+    expect(html).not.toContain('cluster-view-node-pods-pager')
+    expect(chat.layers.get('ListReadFailure')?.data).toMatchObject({ notice: 'beside_list_failed' })
+  })
+
+  it('offers no retry of a refusal', async () => {
+    const html = await failed('node-001', 403)
+    expect(html).toContain('pods is forbidden')
+    expect(html).not.toContain('cluster-view-node-pods-retry')
+  })
+})
+
+describe('the view of a node the box map does not hold, the node list not read', () => {
+  it('says whether the node exists is not known, never 0 Pods or no items', () => {
+    const nodeView = { node: 'ghost', page: null, pod: null }
+    const entries = () => createElement(PodNodeGrid, { entries: [], matched: 0, all: 0, isLoading: false, canDeletePod: false })
+    const html = renderWith(ClusterViewContext, createElement(entries), { nodeView, pods: { ghost: [] } })
+    expect(text(html, 'cluster-view-node-unknown')).toBe('The node list has not been read, so whether Node ghost exists is not known.')
+    expect(html).not.toContain('cluster-view-node-empty')
+    expect(html).not.toContain('cluster-view-node-count')
+    expect(chat.layers.get('ClusterViewNodePods')?.data).toEqual({ node_view: { node: 'ghost', node_existence: 'not_known' } })
   })
 })

@@ -3182,6 +3182,7 @@
       "gone": "Pod {{pod}} is no longer on this Node; a search finds it if it runs on another.",
       "filtered": "Pod {{pod}} is outside the namespace filter ({{namespace}}).",
       "missing": "Node {{node}} is not in this cluster.",
+      "existenceUnknown": "The node list has not been read, so whether Node {{node}} exists is not known.",
       "matches": "Pods matching \"{{query}}\" are outlined: {{count}} on this Node."
     },
     "tabs": {

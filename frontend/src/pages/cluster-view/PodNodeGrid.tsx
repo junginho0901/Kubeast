@@ -2,7 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
 import { Box, Server } from '@/components/ui/icons'
-import { api, type NodeBoxRow } from '@/services/api'
+import { api, isForbiddenError, type NodeBoxRow } from '@/services/api'
+import { ListReadFailure } from '@/components/resource-detail/DescribeFailure'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -89,6 +90,8 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
   }
   // a node the cluster does not list (a link of another cluster): said so, nothing read for it
   const missing = !!nodeView && viewAt < 0 && nodeView.node !== UNSCHEDULED && nodeList !== undefined && !listedNode
+  // neither the map nor a node list says there is such a node: an empty read then says nothing about it
+  const unlisted = !!nodeView && viewAt < 0 && nodeView.node !== UNSCHEDULED && nodeList === undefined
   // the outlined cells: the node's own view's, else the boxes of the page shown while there is more than one
   const pageCells = cellsOfPage(page, listed.length)
   const outlined = nodeView
@@ -184,7 +187,7 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
               <ResultSection size="small" title={tr('clusterView.nodeView.missing', 'Node {{node}} is not in this cluster.', { node: viewEntry.label })} />
             </Card>
           ) : (
-            <NodeBox key={keyOf(viewEntry)} entry={viewEntry} canDeletePod={canDeletePod} mode="all" onNavigate={() => setNavScroll(true)} />
+            <NodeBox key={keyOf(viewEntry)} entry={viewEntry} canDeletePod={canDeletePod} mode="all" onNavigate={() => setNavScroll(true)} unlisted={unlisted} />
           )}
         </>
       ) : (
@@ -241,7 +244,7 @@ export function PodNodeGrid({ entries, matched, all, isLoading, canDeletePod, no
 // A node's box. In the overview (`preview`) it draws at most BOX_PREVIEW_CARDS of its pods — those the search matches,
 // problems first — and opens the node's own view for the rest; in the node's own view (`all`) it draws a page of its
 // pods by name, the search's matches outlined, with "Problem pods only" and the footer under it.
-export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: NodeEntry; canDeletePod: boolean; mode: 'preview' | 'all'; onNavigate?: () => void }) {
+export function NodeBox({ entry, canDeletePod, mode, onNavigate, unlisted = false }: { entry: NodeEntry; canDeletePod: boolean; mode: 'preview' | 'all'; onNavigate?: () => void; unlisted?: boolean }) {
   const writesRefused = useWritesRefusedIn()
   const {
     tr,
@@ -270,12 +273,15 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
   const namespace = selectedNamespace === 'all' ? undefined : selectedNamespace
   const queryKey = useMemo(() => ['cluster-view', 'node-pods', entry.node, namespace ?? 'all'], [entry.node, namespace])
   // the box's rows, which its live frames replace with the pods' full rows as they change
-  const { data: pods } = useQuery<NodeBoxRow[]>({
+  const { data: pods, error, refetch } = useQuery<NodeBoxRow[]>({
     queryKey,
     queryFn: () => api.getPodsOnNode(entry.node, namespace),
     enabled: active,
     staleTime: 10_000,
   })
+  // a failed read with no rows held ends the placeholders: the reason and a read again stand where the cards would be
+  const failed = !pods && !!error
+  const unknownNode = unlisted && !!pods && pods.length === 0
   useKubeWatchList({
     enabled: active,
     queryKey,
@@ -326,7 +332,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
     ? nodeViewLayer({
       node: entry.node || 'unscheduled', page: shownPage.page, totalPages: shownPage.totalPages, start: shownPage.start, end: shownPage.end,
       total: ordered.length, problemsOnly, search: searchQuery.trim(), matches: matchCount,
-      pods: orderedKeys.slice(shownPage.start, shownPage.end), focus, gone: focusHidden, status: entry.status,
+      pods: orderedKeys.slice(shownPage.start, shownPage.end), focus, gone: focusHidden, status: entry.status, unknownNode,
     })
     : null
   useAIContext(viewLayer, [JSON.stringify(viewLayer)])
@@ -415,6 +421,16 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
     <div key={i} className="h-[132px] rounded-xl bg-bg-neutral-weak/50" aria-hidden="true" data-testid="cluster-view-card-placeholder" />
   ))
   const grid = 'grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3'
+  const failure = failed && (
+    <div>
+      <ListReadFailure error={error} testId="cluster-view-node-pods-failed" list="pods" about={{ kind: 'Node', name: entry.label }} />
+      {!isForbiddenError(error) && (
+        <ActionButton size="xsmall" onClick={() => { void refetch() }} data-testid="cluster-view-node-pods-retry">
+          {tr('common.retry', 'Retry')}
+        </ActionButton>
+      )}
+    </div>
+  )
   // the node's STATUS parts but Ready, as the Nodes list draws them (NotReady, Unknown, SchedulingDisabled)
   const statusBadges = nodeStatusParts(entry.status).filter((part) => part !== 'Ready').map((part) => (
     <Badge key={part} tone={nodeTone(part)} data-testid="cluster-view-node-status">{part}</Badge>
@@ -455,9 +471,11 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
             </ActionButton>
           )}
         </div>
-        <div className={grid} data-list-bounded={`at most ${BOX_PREVIEW_CARDS} pod cards; the node's own view pages the rest`}>
-          {pods ? preview.map(card) : placeholders(Math.min(count, BOX_PREVIEW_CARDS))}
-        </div>
+        {failure || (
+          <div className={grid} data-list-bounded={`at most ${BOX_PREVIEW_CARDS} pod cards; the node's own view pages the rest`}>
+            {pods ? preview.map(card) : placeholders(Math.min(count, BOX_PREVIEW_CARDS))}
+          </div>
+        )}
       </div>
     )
   }
@@ -470,9 +488,11 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
         <div className="flex flex-wrap items-center gap-2 mb-3">
           <Server className="w-4 h-4 text-fg-neutral-muted shrink-0" />
           <h2 className="text-card-title text-fg-neutral break-all">{entry.label}</h2>
-          <Badge className="tabular-nums" data-testid="cluster-view-node-count">
-            {tr('clusterView.nodePodsCount', '{{count}} Pods', { count: pods ? list.length : entry.counts.total })}
-          </Badge>
+          {!unknownNode && !(unlisted && !pods) && (
+            <Badge className="tabular-nums" data-testid="cluster-view-node-count">
+              {tr('clusterView.nodePodsCount', '{{count}} Pods', { count: pods ? list.length : entry.counts.total })}
+            </Badge>
+          )}
           {statusBadges}
           {focusHidden && focus !== null && (
             <span className="text-xs text-fg-warning-contrast" data-testid="cluster-view-node-pod-gone" data-reason={focusHidden}>
@@ -498,7 +518,11 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
             label={tr('clusterView.nodeView.problemsOnly', 'Problem Pods only')}
           />
         </div>
-        {pods && ordered.length === 0 ? (
+        {failure ? failure : unknownNode ? (
+          <p className="text-sm text-fg-neutral-muted" data-testid="cluster-view-node-unknown">
+            {tr('clusterView.nodeView.existenceUnknown', 'The node list has not been read, so whether Node {{node}} exists is not known.', { node: entry.label })}
+          </p>
+        ) : pods && ordered.length === 0 ? (
           <p className="text-sm text-fg-neutral-muted" data-testid="cluster-view-node-empty">
             {problemsOnly ? tr('common.noSearchResults', 'No results found.') : tr('common.listEmpty', 'No items.')}
           </p>
@@ -508,7 +532,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
           </div>
         )}
       </div>
-      <ListPager
+      {!failed && !unknownNode && <ListPager
         currentPage={shownPage.page}
         totalPages={shownPage.totalPages}
         total={ordered.length}
@@ -520,7 +544,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate }: { entry: Node
         showPageSize={false}
         endsPage
         testId="cluster-view-node-pods-pager"
-      />
+      />}
     </>
   )
 }
