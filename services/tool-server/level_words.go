@@ -44,7 +44,7 @@ func addLevels(result map[string]interface{}, lv *lokiLevels, victoriaLogs bool)
 	case lv.Lines == 0:
 		note = "No line was read for this scope in the window, so nothing is known about levels."
 	case lv.Name == "":
-		note = fmt.Sprintf("None of the %d newest lines read has a level field (one named level, severity, lvl or loglevel). For lines of one level add text_filters to the query: it finds lines that write their level in their text. "+textOnly+" Only those lines were read: do not say the store has no level field.", lv.Lines)
+		note = fmt.Sprintf("None of the %d newest lines read has a level field (one named level, severity, lvl or loglevel). For lines of one level add text_filters to the query: it finds lines that write their level in their text. "+textOnly+" Only those newest lines were read: do not say the store has no level field.", lv.Lines)
 	default:
 		level["name"], level["kind"], level["values"], level["filters"] = lv.Name, lv.Kind, lv.Values, lv.Filters
 		level["lines_read"], level["lines_with_level"] = lv.Lines, lv.WithLevel
@@ -85,11 +85,30 @@ func filtersOn(logql, name string) bool {
 	return regexp.MustCompile(`(?:^|[^\w.])` + regexp.QuoteMeta(name) + levelOperator).MatchString(logql)
 }
 
+// levelRead is k8s-service's rule for the name of a level field (logsearch levelName).
+var levelRead = regexp.MustCompile(`(?i)(?:^|[._])(?:level|severity|lvl|loglevel)(?:[._](?:name|text))?$`)
+
+var levelNames = regexp.MustCompile("(?i)([\\w.@-]*(?:level|lvl|severity)(?:[._]?(?:name|text|number|no))?)" + levelOperator)
+
+// levelNotRead is the name the query filters on when k8s-service reads none of the query's names as a level, "" otherwise.
+func levelNotRead(logql string) string {
+	name := ""
+	for _, m := range levelNames.FindAllStringSubmatch(logql, -1) {
+		if name = strings.TrimLeft(m[1], "-"); levelRead.MatchString(name) {
+			return ""
+		}
+	}
+	return name
+}
+
 // levelInText is in every text_filters entry of k8s-service (logsearch textPattern).
 const levelInText = "level|lvl|severity|loglevel"
 
 // textOnly is what a filter on the level written in the text leaves out.
-const textOnly = "A line can report an error without writing a level that way, so 0 from it does not mean no errors: look for the words of the failure too, in any case, and say it was a word search."
+const textOnly = "A line can report an error without writing a level that way, so 0 from it does not mean no errors: look for the words of the failure too, in any case, and say it was a word search. " + foundByWord
+
+// foundByWord is what a line found by its text does not say.
+const foundByWord = "A line found by its text or by a word can be of another level (an INFO line saying \"no ERROR\"): read some before calling a count of them errors."
 
 // parsesLines is a stage that gives lines fields the store does not keep.
 var parsesLines = regexp.MustCompile(`\|\s*(?:json|logfmt|pattern|regexp|unpack\w*|extract\w*|label_format)\b`)
@@ -123,16 +142,19 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	case lv == nil:
 		return ""
 	case lv.Lines == 0 && levelInSelector.MatchString(logql):
-		return "The stream selector picked no line in the window, and it filters on a level inside {}, where a level is often not a stream label: take it out of {}, filter the level after the selector (or by the text filters: " + textFilterList(lv.TextFilters) + ") and ask again before saying there is none."
+		return "The stream selector picked no line in the window, and it filters on a level inside {}, where a level is often not a stream label: take it out of {}, filter the level after the selector (or by the text filters: " + textFilterList(lv.TextFilters) + ") and ask again before saying there is none. " + foundByWord
 	case lv.Lines == 0:
 		return "The stream selector alone picked no line in the window: a name, a value or the time differs, so this 0 says nothing about levels."
 	}
 	selected := "the selector's newest lines (other filters not applied)"
+	if name := levelNotRead(logql); lv.Name == "" && name != "" {
+		return fmt.Sprintf("The query filters on %s, which is not a name this check reads (level, severity, lvl, loglevel), so whether the lines have it is not known: see whether loki_labels lists it (values or metadata_names) and look at its values before saying there is none of that level, or filter by the level written in the text: %s. %s", name, textFilterList(lv.TextFilters), foundByWord)
+	}
 	if lv.Name == "" && parsesLines.MatchString(logql) {
-		return fmt.Sprintf("None of %d of %s has a level field in the store. The query takes it out of the lines with a parser, which this check did not run, so whether the lines write it is not known. To check, filter by the level written in the text: %s", lv.Lines, selected, textFilterList(lv.TextFilters))
+		return fmt.Sprintf("None of %d of %s has a level field in the store. The query takes it out of the lines with a parser, which this check did not run, so whether the lines write it is not known. To check, filter by the level written in the text: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
 	}
 	if lv.Name == "" {
-		return fmt.Sprintf("None of %d of %s has a level field, so a filter on a level field matches nothing and this 0 does not mean none of that level. Filter by the level written in the text instead: %s", lv.Lines, selected, textFilterList(lv.TextFilters))
+		return fmt.Sprintf("None of %d of %s has a level field, so a filter on a level field matches nothing and this 0 does not mean none of that level. Filter by the level written in the text instead: %s. %s", lv.Lines, selected, textFilterList(lv.TextFilters), foundByWord)
 	}
 	seen := make([]string, 0, len(lv.Values))
 	for _, v := range lv.Values {
@@ -156,7 +178,7 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 	if !filtersOn(logql, lv.Name) {
 		return out + " The query does not filter on that field: use " + lv.Filters["error"] + " for errors, " + lv.Filters["warning"] + " for warnings."
 	}
-	out += " So the 0 is of the filter as written; if its value is not how these lines write that level, use " + lv.Filters["error"] + " (errors) or " + lv.Filters["warning"] + " (warnings)."
+	out += " So the 0 is of the filter as written; if its value is not how these lines write that level, use " + lv.Filters["error"] + " (errors) or " + lv.Filters["warning"] + " (warnings). If you search words too: " + foundByWord
 	return out
 }
 

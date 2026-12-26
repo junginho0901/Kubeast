@@ -200,6 +200,71 @@ func TestLokiQueryEmptyOnALevelInTheSelectorOrByNumberIsChecked(t *testing.T) {
 	}
 }
 
+// The text filters read ERROR anywhere in a line and a word search reads any line, so what either finds is not yet of
+// that level.
+func TestLinesFoundByTheirTextAreNotCalledErrors(t *testing.T) {
+	const want = "can be of another level"
+	for _, levels := range []string{
+		`{"lines":100,"name":"",` + textF + `,"failed":""}`,
+		`{"lines":100,"with_level":3,"name":"lvl","filters":{"error":"e"},` + textF + `,"failed":""}`,
+	} {
+		if m, _ := labelsAnswer(t, `,"levels":`+levels, map[string]interface{}{}); !strings.Contains(note(m), want) {
+			t.Errorf("loki_labels %s: %s", levels, note(m))
+		}
+	}
+	const filters = `"filters":{"error":"FE","warning":"FW"},` + textF
+	for query, reply := range map[string]string{
+		`{app="a", level="error"}`:                                     `{"levels":{"lines":0,"name":"",` + textF + `}}`,
+		`{app="a"} | level="error"`:                                    `{"levels":{"lines":9,"name":"",` + textF + `}}`,
+		`{app="a"} | json | level="error"`:                             `{"levels":{"lines":9,"name":"",` + textF + `}}`,
+		`{app="a"} | lvl=~"error"`:                                     `{"levels":{"lines":9,"with_level":9,"name":"lvl","values":[{"value":"info"}],` + filters + `}}`,
+		`{app="a"} |~ "(?i:\\b(?:` + levelInText + `)[\"']?\\s*[=:])"`: "",
+	} {
+		if got := emptyCheckOf(t, query, reply); !strings.Contains(got, want) {
+			t.Errorf("%s: %q", query, got)
+		}
+	}
+}
+
+// A name the check does not read as a level is not one the lines lack.
+func TestLokiQueryEmptyOnALevelNameNotReadDoesNotSayTheLinesHaveNone(t *testing.T) {
+	reply := `{"levels":{"lines":40,"name":"","metadata_names":["severity_number"],` + textF + `}}`
+	for query, name := range map[string]string{
+		`{app="a"} | severity_number>=17`:              "severity_number",
+		`{app="a"} | SeverityText="ERROR"`:             "SeverityText",
+		`_stream:{app="a"} "log-level":~"(?i)^error$"`: "log-level",
+		`{app="a"} | severity_text="ERROR"`:            "",
+		`_stream:{app="a"} -"log.level":info`:          "",
+	} {
+		got := emptyCheckOf(t, query, reply)
+		if name == "" {
+			if !strings.Contains(got, "None of 40") {
+				t.Errorf("%s: %q", query, got)
+			}
+			continue
+		}
+		if strings.Contains(got, "None of 40") || strings.Contains(got, "matches nothing") || !strings.Contains(got, "filters on "+name+",") {
+			t.Errorf("%s: %q", query, got)
+		}
+	}
+}
+
+func emptyCheckOf(t *testing.T, query, reply string) string {
+	t.Helper()
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if r.URL.Query().Get("levels") == "only" {
+			return 200, reply
+		}
+		return 200, `{"resultType":"streams","lines":[]}`
+	})
+	out, err := handleLokiQuery(ctxFor("c1"), map[string]interface{}{"logql": query}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := decode(t, out)["level_check"].(string)
+	return got
+}
+
 func TestLokiSelectorExamplesNameNoLabelOfOneSetup(t *testing.T) {
 	_, err := handleLokiPatterns(ctxFor("c1"), map[string]interface{}{}, bearer())
 	if err == nil || strings.Contains(err.Error(), "k8s_") {
