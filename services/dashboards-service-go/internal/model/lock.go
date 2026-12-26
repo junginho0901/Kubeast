@@ -3,6 +3,7 @@ package model
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 )
 
 // ExtEditable is the key of Spec.Ext that holds a dashboard's lock: Grafana's "editable". A dashboard whose value is
@@ -39,6 +40,15 @@ func withoutLock(d Dashboard) ([]byte, error) {
 			panels[k] = p
 		}
 		d.Spec.Panels = panels
+	}
+	if len(d.Spec.Variables) > 0 {
+		variables := slices.Clone(d.Spec.Variables)
+		for i := range variables {
+			if variables[i].Library != nil {
+				variables[i].Kind = ""
+			}
+		}
+		d.Spec.Variables = variables
 	}
 	if _, ok := d.Spec.Ext[ExtEditable]; ok {
 		ext := make(map[string]json.RawMessage, len(d.Spec.Ext))

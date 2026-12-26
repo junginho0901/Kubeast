@@ -307,6 +307,7 @@ type harness struct {
 	t     *testing.T
 	store *memStore
 	lib   *memLibrary
+	vars  *memVariables
 	ann   *memAnnotations
 	bin   *memTrash
 	pl    *memPlaylists
@@ -327,10 +328,11 @@ func newHarnessWith(t *testing.T, set func(hs *harness, a *API)) *harness {
 	t.Helper()
 	hs := &harness{t: t, store: newMemStore(), rows: &rows{}}
 	hs.lib = newMemLibrary(hs.store)
+	hs.vars = newMemVariables(hs.store)
 	hs.ann = newMemAnnotations(hs.store)
 	hs.bin = newMemTrash(hs.store, hs.lib)
 	hs.pl = newMemPlaylists(hs.store)
-	a := &API{Store: hs.store, Library: hs.lib, Annotations: hs.ann, SavedViews: newMemSavedViews(), Trash: hs.bin, TrashKeepDays: 30, Playlists: hs.pl, Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: func() string {
+	a := &API{Store: hs.store, Library: hs.lib, LibraryVariables: hs.vars, Annotations: hs.ann, SavedViews: newMemSavedViews(), Trash: hs.bin, TrashKeepDays: 30, Playlists: hs.pl, Audit: hs.rows, Keep: store.Retention{Keep: 50}, NewID: func() string {
 		hs.ids++
 		return fmt.Sprintf("00000000-0000-4000-8000-%012d", hs.ids)
 	}}

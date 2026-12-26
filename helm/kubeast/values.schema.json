@@ -311,6 +311,14 @@
                 "maxHours": {"$ref": "#/definitions/wholeNumber"}
               }
             },
+            "provisioning": {
+              "type": ["object", "null"],
+              "properties": {
+                "enabled": {"$ref": "#/definitions/switch"},
+                "reconcileMinutes": {"$ref": "#/definitions/wholeNumber"},
+                "sources": {"$ref": "#/definitions/list"}
+              }
+            },
             "queryPool": {
               "type": ["object", "null"],
               "properties": {
@@ -1504,6 +1512,7 @@
       "type": ["object", "null"],
       "properties": {
         "maxClusters": {"$ref": "#/definitions/wholeNumber"},
+        "maxClustersPerPanel": {"$ref": "#/definitions/wholeNumber"},
         "healthcheckIntervalSec": {"$ref": "#/definitions/wholeNumber"},
         "queryCacheTTLSec": {"$ref": "#/definitions/wholeNumber"},
         "rateLimitQPS": {"$ref": "#/definitions/wholeNumber"},

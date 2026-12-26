@@ -1904,6 +1904,7 @@
     },
     "plan": {
       "title": "대시보드 계획",
+      "libraryVariable": "Library variable",
       "label": "대시보드 계획: {{title}}",
       "cluster": "클러스터",
       "time": "{{from}}부터 {{to}}까지",
@@ -4754,7 +4755,8 @@
         "admin_hygiene_export": "클러스터 위생 점검 내보내기(CSV·JSON)",
         "admin_hygiene_signoff": "클러스터 위생 점검 서명",
         "admin_nodes_read": "API 서버 프록시로 Node 내부 읽기: kubelet 통계 요약·Node 로그",
-        "admin_investigations_read": "알림 조사 보고서 보기"
+        "admin_investigations_read": "알림 조사 보고서 보기",
+        "admin_dashboards_provisioning": "대시보드 파일의 상태 보기와 다시 읽기, 파일이 사라진 팀 대시보드를 팀 밖에서도 삭제(dashboards 모듈)"
       }
     },
     "viewUsers": "이 역할의 사용자 보기",

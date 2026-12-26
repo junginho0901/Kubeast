@@ -1,3 +1,4 @@
+import { Badge } from '@/components/ui/Badge'
 import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -73,7 +74,10 @@ export default function TrashTab() {
             <TableBody divided={false}>
               {items.map((d) => (
                 <tr key={d.id} className="border-t border-stroke-neutral-subtle text-fg-neutral" data-testid="trash-row">
-                  <td className="px-4 py-3 font-medium">{d.title}</td>
+                  <td className="px-4 py-3 font-medium">
+                    {d.title}
+                    {d.provisioned && <Badge className="ml-2" title={t('dashboards.provisioning.managedBy', { source: d.provisioned.source })} data-testid="trash-row-provisioned">{t('dashboards.provisioning.rowMark')}</Badge>}
+                  </td>
                   <td className="px-4 py-3 text-fg-neutral-muted">{d.folder || '-'}</td>
                   <td className="px-4 py-3 text-fg-neutral-muted">{d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster}</td>
                   <td className="px-4 py-3 text-fg-neutral-muted" title={utcTitle(d.deleted_at)}>{formatTime(d.deleted_at)}</td>

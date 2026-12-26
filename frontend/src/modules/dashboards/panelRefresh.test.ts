@@ -56,6 +56,16 @@ async function failOnce(): Promise<unknown> {
   return runRequest(panelRequests(cpu, ctx)[0]).then(() => { throw new Error('the read did not fail') }, (e: unknown) => e)
 }
 
+// a metrics read a 429 named a wait for is waited out and asked once more (queries.ts limiter): the clock is run through
+// the wait, from a minute back so the line holds nothing back afterwards
+async function waitedOut<T>(read: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ now: Date.now() - 60_000 })
+  const done = read()
+  await vi.advanceTimersByTimeAsync(7_000)
+  vi.useRealTimers()
+  return done
+}
+
 // the query as useQueries gives it
 const answered = (data: RequestResult, at: number): ReadSnapshot => ({ skipped: false, pending: false, failed: false, data, dataUpdatedAt: at, errorUpdatedAt: 0 })
 const onItsWay = (): ReadSnapshot => ({ skipped: false, pending: true, failed: false, dataUpdatedAt: 0, errorUpdatedAt: 0 })
@@ -131,7 +141,7 @@ describe('a dashboard panel whose refresh fails after an answer was drawn', () =
     panel([answered(await readOnce(), T0)])
     const detail = 'too many dashboard queries: 240 a minute for each person on this server; the next in 7 s'
     refusing(429, detail, { 'retry-after': '7' })
-    const read = panel([failedAt(await failOnce(), T0 + 10_000)])
+    const read = panel([failedAt(await waitedOut(failOnce), T0 + 10_000)])
     expect(panelState(read)).toBe('limited')
     const html = note(read, T0 + 12_000)
     expect(html).toContain('data-state="limited"')

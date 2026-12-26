@@ -9,6 +9,7 @@ import { dashboardDraftStreamManager as manager } from '@/services/dashboardDraf
 import { stripToolDetails } from '@/services/chatTextUtils'
 import type { TurnUsage } from '@/utils/turnUsage'
 import { planOf, type DashboardPlan } from '@/components/dashboardPlan'
+import { fillLinkedVariables } from '../../libraryVariables'
 import { draftEnvelope } from '../../preview'
 import type { DashboardEnvelope } from '../../model'
 import { DRAFT_TOOL, SESSION_GONE, pickCard, refusalKey, stepOf, type DraftCall } from './draft'
@@ -82,14 +83,16 @@ export function useDashboardDraft() {
     if (!waitingId || read.current.has(waitingId)) return
     read.current.add(waitingId)
     setReadFailed(false)
-    void aiApi.getToolApproval(waitingId).then((approval) => {
+    void aiApi.getToolApproval(waitingId).then(async (approval) => {
+      // the card's linked variables hold no definition: read as the person, so the preview asks what they read
+      const made = draftEnvelope(approval)
+      const envelope = made && { ...made, dashboard: await fillLinkedVariables(made.dashboard) }
       const now = waitingNow.current
       if (now?.id !== waitingId) {
         // the turn moved on while it was read: the card would wait for an approval in AI Chat that nobody here will give
         if (heldRef.current?.id !== waitingId) void rejectNow.current(waitingId, replacedWords.current)
         return
       }
-      const envelope = draftEnvelope(approval)
       if (envelope) setCard({ id: waitingId, envelope, plan: now.call.plan ? planOf(now.call.plan) : null })
     }).catch(() => {
       read.current.delete(waitingId)

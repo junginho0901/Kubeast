@@ -29,7 +29,7 @@ type partial struct {
 // Grafana source; ?panels=<id> (repeated) keeps those panels alone, whole unless the view is summary. Neither changes
 // what the read asks of the caller: the document is the one get resolved and made readable for them. ok is false when
 // the request was answered (a refusal).
-func part(w http.ResponseWriter, r *http.Request, d store.Dashboard) (partial, bool, bool) {
+func (a *API) part(w http.ResponseWriter, r *http.Request, d store.Dashboard) (partial, bool, bool) {
 	q := r.URL.Query()
 	view, ids := q.Get("view"), q["panels"]
 	switch view {
@@ -73,7 +73,7 @@ func part(w http.ResponseWriter, r *http.Request, d store.Dashboard) (partial, b
 	}
 	doc.Spec, doc.Source = spec, nil
 	d.Doc = doc
-	return partial{envelope: envelopeOf(d), Part: name, PanelCount: len(all)}, true, true
+	return partial{envelope: a.envelopeOf(d), Part: name, PanelCount: len(all)}, true, true
 }
 
 func summaryPanel(p model.Panel) model.Panel {
@@ -89,7 +89,7 @@ func summaryVariables(vars []model.Variable) []model.Variable {
 	out := make([]model.Variable, 0, len(vars))
 	for _, v := range vars {
 		out = append(out, model.Variable{Name: v.Name, Label: v.Label, Kind: v.Kind, Store: v.Store, Query: v.Query,
-			Multi: v.Multi, IncludeAll: v.IncludeAll, AllValue: v.AllValue, Current: v.Current})
+			Multi: v.Multi, IncludeAll: v.IncludeAll, AllValue: v.AllValue, Current: v.Current, Library: v.Library})
 	}
 	return slices.Clip(out)
 }

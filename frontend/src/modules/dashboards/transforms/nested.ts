@@ -58,8 +58,9 @@ export function nestedOfKey(tables: Table[] | undefined, key: string): Table | u
 export const groupToNestedTable: Op = (tables, o) => {
   const spec = rec(o.fields)
   return tables.map((t) => {
-    const groups = t.fields.filter((f) => rec(spec[fieldName(f)]).operation === 'groupby')
-    if (groups.length === 0) return t
+    const asked = t.fields.filter((f) => rec(spec[fieldName(f)]).operation === 'groupby')
+    if (asked.length === 0) return t
+    const groups = [...asked, ...t.fields.filter((f) => f.clusterColumn && !asked.includes(f) && rec(spec[fieldName(f)]).operation !== 'aggregate')]
     const members = new Map<string, number[]>()
     for (let i = 0; i < rowCount(t); i++) {
       const k = JSON.stringify(groups.map((g) => g.values[i] ?? null))

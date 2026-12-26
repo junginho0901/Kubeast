@@ -777,6 +777,7 @@ func coreAdminPermissions() []permissionCategory {
 			{"admin.hygiene.signoff", "Sign off a cluster hygiene report"},
 			{"admin.investigations.read", "View alert investigation reports"},
 			{"admin.nodes.read", "Read node internals through the API server proxy: kubelet stats summary and node logs"},
+			{"admin.dashboards.provisioning", "See and re-read the dashboard files, and delete a team dashboard whose file is gone, also outside its teams (the dashboards module)"},
 		}},
 	}
 }

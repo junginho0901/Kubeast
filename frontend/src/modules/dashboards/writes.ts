@@ -25,10 +25,18 @@ export function failureOf(err: unknown): Failure {
   return { status: e?.response?.status, ...(typeof code === 'string' ? { code } : {}), reason: errorText(err), ...(Array.isArray(problems) ? { problems: problems as Problem[] } : {}) }
 }
 
+/** Why a write was refused: the problems at their paths when the service names them, else its reason. */
+export function reasonOf(err: unknown): string {
+  const f = failureOf(err)
+  return f.problems?.length ? f.problems.map((p) => (p.path ? `${p.path}: ${p.message}` : p.message)).join('; ') : f.reason
+}
+
 // ---- save ----
 
 /** The code of the 409 a locked dashboard answers a write with. */
 export const DASHBOARD_LOCKED = 'dashboard_locked'
+/** The code of the 409 a dashboard kept from files answers a change with. */
+export const DASHBOARD_PROVISIONED = 'dashboard_provisioned'
 
 export type SaveOutcome =
   | { kind: 'saved'; envelope: DashboardEnvelope }
@@ -74,6 +82,7 @@ export async function saveDashboard(api: Pick<Api, 'validate' | 'create' | 'upda
     const f = failureOf(err)
     if (f.status === 400 && f.problems) return { kind: 'invalid', problems: f.problems }
     if (f.code === DASHBOARD_LOCKED) return { kind: 'refused', reason: f.reason, locked: true }
+    if (f.code === DASHBOARD_PROVISIONED) return { kind: 'refused', reason: f.reason }
     if (f.status === 409) {
       const at = /is at version (\d+)/.exec(f.reason)
       return at ? { kind: 'conflict', reason: f.reason, current: Number(at[1]) } : { kind: 'nameTaken', reason: f.reason }
@@ -101,10 +110,10 @@ export async function restoreVersion(api: Pick<Api, 'restore'>, id: string, vers
   } catch (err) {
     const f = failureOf(err)
     if (f.status === 404) return { kind: 'missing', reason: f.reason }
-    if (f.status === 403) return { kind: 'refused', reason: f.reason }
+    if (f.status === 403 || f.code === DASHBOARD_PROVISIONED) return { kind: 'refused', reason: f.reason }
     if (f.code === DASHBOARD_LOCKED) return { kind: 'refused', reason: f.reason, locked: true }
     if (f.status === 409) return { kind: 'conflict', reason: f.reason }
-    return { kind: 'failed', reason: f.reason }
+    return { kind: 'failed', reason: reasonOf(err) }
   }
 }
 

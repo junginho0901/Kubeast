@@ -16,6 +16,7 @@ import type { Panel } from './model'
 import { panelPoints } from './queryOptions'
 import { feedsOf, isExpression } from './expressions'
 import { queryOptions, type ResolvedVariable, type VariableFetcher } from './variableState'
+import type { PanelCluster } from './multiCluster'
 import { FOUND_MAX, searchSelector, wordsOf, type SearchRead } from './variableSearch'
 import type { HistogramSample, LogFieldSources, LogSearchLine } from '@/services/api/types'
 import type { TraceAnswer } from './traces/traceModel'
@@ -33,13 +34,15 @@ export const SERIES_MAX = 200
 export const LOG_LINES = 1000
 // The most queries a dashboard has on their way at once.
 export const CONCURRENT_QUERIES = 6
+// ... and, on a panel of several clusters, the most of them one cluster holds: a store that hangs leaves the rest
+export const CLUSTER_QUERIES = 3
 
 // The panel kinds that draw numbers: a PromQL query, a LogQL metric query and a TraceQL metrics query draw in these.
 export const NUMERIC_KINDS: readonly string[] = ['timeseries', 'stat', 'gauge', 'bargauge', 'table', 'heatmap', 'histogram', 'barchart', 'piechart', 'state-timeline', 'status-history', 'trend', 'xychart', 'candlestick', 'datagrid', 'boxplot', 'hostmap', 'flamegraph', 'geomap', 'slo']
 
 export type PanelRequest =
   // exemplar: the query's exemplar toggle is on and it is a range query (exemplars.ts reads them with its range and step)
-  | { kind: 'prometheus'; refId: string; cluster: string; source?: string; origin?: string; expr: string; legend?: string; instant: boolean; start: number; end: number; step: number; interval: string; exemplar?: true; namespaces?: string[] }
+  | { kind: 'prometheus'; refId: string; cluster: string; source?: string; origin?: string; expr: string; legend?: string; instant: boolean; start: number; end: number; step: number; interval: string; exemplar?: true; namespaces?: string[]; clusterName?: string }
   | { kind: 'logs'; refId: string; cluster: string; source?: string; origin?: string; expr: string; start: string; end: string; limit: number; dashboard?: string; namespace?: string }
   // a LogQL metric query in a panel that draws numbers: start and end in whole seconds (step-aligned, as a Prometheus
   // range's), step in seconds; an instant one is read at end
@@ -59,7 +62,7 @@ export type PanelRequest =
   // logsqlStats / logsqlLines: the same two for a LogsQL query (a stats pipe draws numbers, any other query lines);
   // logStore: the query's store is not the log store of the panel's cluster (installed), so it is not sent;
   // storeUnreadable: the cluster's features could not be read, so the kind of its log or trace store is not known
-  | { kind: 'skipped'; refId: string; reason: 'store' | 'logqlMetric' | 'logQuery' | 'logsqlStats' | 'logsqlLines' | 'logStore' | 'storeUnreadable' | 'traceStore' | 'traceSearch' | 'traceMetric' | 'traceId' | 'storeOff' | 'empty' | 'textboxValue' | 'variableUnread' | 'variableUnchosen' | 'variableNoOptions' | 'sourceMissing'; store?: string; variable?: string; installed?: string }
+  | { kind: 'skipped'; refId: string; reason: 'store' | 'logqlMetric' | 'logQuery' | 'logsqlStats' | 'logsqlLines' | 'logStore' | 'storeUnreadable' | 'traceStore' | 'traceSearch' | 'traceMetric' | 'traceId' | 'storeOff' | 'empty' | 'textboxValue' | 'variableUnread' | 'variableUnchosen' | 'variableNoOptions' | 'sourceMissing' | 'multiCluster'; store?: string; variable?: string; installed?: string }
 
 /**
  * The trace a traces panel's query names, as Grafana's traces panel reads it: a trace ID (often a variable, $traceId),
@@ -126,6 +129,8 @@ const readScope = (ctx: { dashboard?: string; namespace?: string }): { dashboard
 
 export interface PanelContext {
   cluster: string
+  // two or more: each Prometheus query is asked of every one (a `*` dashboard's cluster variable), the other stores' not
+  clusters?: PanelCluster[]
   // the screen the panel is drawn on, which its reads say (the pool's origin counts); none sends no origin
   screen?: 'dashboard' | 'explore' | 'editor'
   // the range as the screen names it (from|to as written, now-1h|now), which a refresh reads again (panelView)
@@ -199,11 +204,17 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
   const scope: Scope = { ...ctx.scope, interval: screen.interval, intervalMs: screen.intervalMs }
   const out: PanelRequest[] = []
   const feeds = feedsOf(panel.queries)
+  const several = ctx.clusters && ctx.clusters.length > 1 ? ctx.clusters : undefined
   for (const q of panel.queries ?? []) {
     if (isExpression(q) || (q.hide && !feeds.has(q.refId))) continue // an expression sends nothing, a hidden query only when one reads it
     const store = q.store || 'prometheus'
     if (!q.expr?.trim()) {
       out.push({ kind: 'skipped', refId: q.refId, reason: 'empty', store })
+      continue
+    }
+    // a log, trace or other store is read one cluster at a time: none is picked for the person
+    if (several && store !== 'prometheus') {
+      out.push({ kind: 'skipped', refId: q.refId, reason: 'multiCluster', store })
       continue
     }
     const missingSource = ctx.missingSources?.get(q.refId)
@@ -379,13 +390,14 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
       kind: 'prometheus', refId: q.refId, cluster: ctx.cluster, ...sourceOf(q), expr: written, legend: q.legend, instant,
       start: instant ? endSec : Number(start / SEC), end: endSec, step: stepSec, interval: screen.interval,
       ...(q.exemplar && !instant ? { exemplar: true as const } : {}),
-      ...(ctx.namespaces?.length ? { namespaces: ctx.namespaces } : {}),
+      ...(!several && ctx.namespaces?.length ? { namespaces: ctx.namespaces } : {}),
     })
   }
+  const asked: PanelRequest[] = several ? out.flatMap((r): PanelRequest[] => (r.kind !== 'prometheus' ? [r] : several.map((c) => ({ ...r, cluster: c.id, clusterName: c.name, ...(c.namespaces?.length ? { namespaces: c.namespaces } : {}) })))) : out
   // where the reads are made for (the query pool counts them by screen and panel kind, never by person or cluster)
-  if (!ctx.screen) return out
+  if (!ctx.screen) return asked
   const origin = `${ctx.screen}/${panel.kind}`
-  return out.map((r) => (r.kind === 'skipped' ? r : { ...r, origin }))
+  return asked.map((r) => (r.kind === 'skipped' ? r : { ...r, origin }))
 }
 
 /**
@@ -394,7 +406,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
  * before on screen while it reads; another variable value, cluster or range is another view, which draws nothing of
  * the one before.
  */
-export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'range' | 'scope' | 'adhoc'>): string {
+export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'clusters' | 'range' | 'scope' | 'adhoc'>): string {
   // the time's own variables ($__from, $__interval, …) written the same for every refresh
   const scope: Scope = { ...ctx.scope, fromMs: 0, toMs: 0, interval: '', intervalMs: 0 }
   const feeds = feedsOf(panel.queries)
@@ -403,7 +415,7 @@ export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'ran
     const expr = isExpression(q) ? JSON.stringify(q.ext) : q.expr ?? ''
     return [q.refId, store, store === 'prometheus' ? injectFilters(store, interpolatePromQL(expr, scope).text, ctx.adhoc) : store === 'loki' ? injectFilters(store, interpolateLogQL(expr, scope).text, ctx.adhoc) : store === 'tempo' ? interpolateLogQL(expr, scope).text : store === 'victorialogs' ? interpolateLogsQL(expr, scope).text : expr]
   })
-  return JSON.stringify([ctx.cluster, ctx.range ?? '', queries])
+  return JSON.stringify([ctx.clusters && ctx.clusters.length > 1 ? ctx.clusters.map((c) => c.id) : ctx.cluster, ctx.range ?? '', queries])
 }
 
 /** The query key of a trace read by ID (a traces panel's, the trace drawer's). */
@@ -433,37 +445,85 @@ export const isRefreshKey = (key: readonly unknown[]): boolean => isPanelReadKey
 
 // ---- running them ----
 
-/** At most `max` at once, the rest waiting in the order they came. */
+// How long the metrics reads go out one by one after a read limit's 429, and the longest wait its Retry-After is given.
+const PACE_AFTER_LIMIT_MS = 60_000
+const LIMIT_WAIT_MAX_MS = 60_000
+
+// the wait a read limit asked: a 429 with Retry-After (one without it, as a cluster's own rate limit, is not waited out)
+const limitWaitMs = (err: unknown): number | null =>
+  (err as { response?: { status?: number } } | null)?.response?.status === 429 ? retryAfterMs(err) : null
+
+/**
+ * At most `max` at once, the rest waiting in the order they came. A metered task (a metrics read, which a person's
+ * reads a minute count) that a 429 with Retry-After refused waits that long and is asked once more; metered tasks
+ * hold back with it, and for a minute after go out at the person's rate where it is known (setPerMinute).
+ */
 export function limiter(max: number) {
   let running = 0
-  const waiting: (() => void)[] = []
+  let perMinute = 0
+  let pausedUntil = 0
+  let pacedUntil = 0
+  let lastStart = 0
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const waiting: { metered: boolean; group?: string; go: () => void }[] = []
+  const held = new Map<string, number>()
+  const open = (group: string | undefined): boolean => group === undefined || (held.get(group) ?? 0) < CLUSTER_QUERIES
+  const gate = () => Math.max(pausedUntil, perMinute > 0 && Date.now() < pacedUntil ? lastStart + 60_000 / (perMinute * 0.75) : 0)
   const next = () => {
-    if (running >= max) return
-    const go = waiting.shift()
-    if (go) {
+    while (running < max) {
+      const now = Date.now()
+      const wait = gate() - now
+      const at = waiting.findIndex((w) => (!w.metered || wait <= 0) && open(w.group))
+      if (at < 0) {
+        if (wait > 0 && waiting.length > 0 && timer === undefined) timer = setTimeout(() => { timer = undefined; next() }, wait)
+        return
+      }
+      const [item] = waiting.splice(at, 1)
       running++
-      go()
+      if (item.group !== undefined) held.set(item.group, (held.get(item.group) ?? 0) + 1)
+      if (item.metered) lastStart = now
+      item.go()
     }
   }
   return {
-    run<T>(task: () => Promise<T>): Promise<T> {
+    /** the person's metrics reads a minute on a pod, as the server says; 0 is not known */
+    setPerMinute(limit: number) {
+      perMinute = limit > 0 ? limit : 0
+    },
+    run<T>(task: () => Promise<T>, metered = false, group?: string): Promise<T> {
       return new Promise<T>((resolve, reject) => {
-        waiting.push(() => {
-          task().then(resolve, reject).finally(() => {
-            running--
-            next()
-          })
-        })
+        const queue = (again: boolean) => {
+          const item = {
+            metered,
+            group,
+            go: () => {
+              task().then(resolve, (err) => {
+                const wait = metered && !again ? limitWaitMs(err) : null
+                if (wait === null) return reject(err)
+                pausedUntil = Math.max(pausedUntil, Date.now() + Math.min(wait, LIMIT_WAIT_MAX_MS))
+                pacedUntil = pausedUntil + PACE_AFTER_LIMIT_MS
+                queue(true)
+              }).finally(() => {
+                running--
+                if (group !== undefined) held.set(group, (held.get(group) ?? 1) - 1)
+                next()
+              })
+            },
+          }
+          if (again) waiting.unshift(item)
+          else waiting.push(item)
+        }
+        queue(false)
         next()
       })
     },
     /** run, with the milliseconds the task itself took (the wait for a place is not in it). */
-    async runMeasured<T>(task: () => Promise<T>): Promise<{ value: T; ms: number }> {
+    async runMeasured<T>(task: () => Promise<T>, metered = false, group?: string): Promise<{ value: T; ms: number }> {
       return this.run(async () => {
         const began = performance.now()
         const value = await task()
         return { value, ms: Math.round(performance.now() - began) }
-      })
+      }, metered, group)
     },
     get running() {
       return running
@@ -475,6 +535,12 @@ export function limiter(max: number) {
 }
 
 export const dashboardQueries = limiter(CONCURRENT_QUERIES)
+
+export interface FrameCluster {
+  id: string
+  name: string
+  byLegend?: true
+}
 
 export interface Frame {
   refId: string
@@ -493,6 +559,8 @@ export interface Frame {
   // the comparison's or a pinned value's series: an expression is worked out apart for each group, and the name ends with tail
   group?: string
   tail?: string
+  // of a panel asked of several clusters: the cluster the series is of (byLegend: its name already writes the cluster)
+  of?: FrameCluster
   // the native histogram samples of the series, in time order (one for an instant read); absent for a float series.
   // The same answer as the values: no query more.
   histograms?: HistogramSample[]
@@ -631,13 +699,13 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   // what the store said about the read
   const said: string[] = []
   if (r.instant) {
-    const read = await dashboardQueries.runMeasured(() => queryApi.instant(r.cluster, r.expr, r.end, signal, r.origin, r.source, r.namespaces))
+    const read = await dashboardQueries.runMeasured(() => queryApi.instant(r.cluster, r.expr, r.end, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
     answer = read.value
     ms = read.ms
     said.push(...(answer.warnings ?? []))
   } else {
     const read = await readRangeIncrementally({ cluster: r.cluster, source: r.source, expr: r.expr, step: r.step, start: r.start, end: r.end, namespaces: r.namespaces }, async (from) => {
-      const one = await dashboardQueries.runMeasured(() => queryApi.range(r.cluster, r.expr, from, r.end, r.step, signal, r.origin, r.source, r.namespaces))
+      const one = await dashboardQueries.runMeasured(() => queryApi.range(r.cluster, r.expr, from, r.end, r.step, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
       ms += one.ms
       // a store that says nothing for one of the reads leaves the sum unknown
       if (typeof one.value.samples === 'number') samples += one.value.samples
@@ -716,22 +784,22 @@ export function makeVariableFetcher(cached: <T>(key: unknown[], read: () => Prom
     const key = ['dashboards', 'variable', req.cluster, req.source ?? '', req.fn, req.expr, req.label ?? '', since]
     switch (req.fn) {
       case 'label_values': {
-        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { label: req.label, selector: req.expr || undefined, since, ...sourceOf(req) })))
+        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { label: req.label, selector: req.expr || undefined, since, ...sourceOf(req) }), true))
         return { values: answer.values ?? [], truncated: answer.truncated === true }
       }
       case 'label_names': {
-        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { selector: req.expr || undefined, since, ...sourceOf(req) })))
+        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { selector: req.expr || undefined, since, ...sourceOf(req) }), true))
         return { values: answer.names ?? [], truncated: answer.truncated === true }
       }
       case 'metrics': {
         // the service answers each name with its metadata ({name, type, help, unit})
-        const answer = await cached(key, () => dashboardQueries.run(() => req.source ? queryApi.metrics(req.cluster, req.expr, undefined, undefined, req.source) : queryApi.metrics(req.cluster, req.expr)))
+        const answer = await cached(key, () => dashboardQueries.run(() => req.source ? queryApi.metrics(req.cluster, req.expr, undefined, undefined, req.source) : queryApi.metrics(req.cluster, req.expr), true))
         return { values: (answer.metrics ?? []).map((m) => (typeof m === 'string' ? m : m.name)), truncated: answer.truncated === true }
       }
       default: {
         if (!req.expr.trim()) return []
         const end = Math.floor(req.toMs / 1000)
-        const answer = await cached([...key, end], () => dashboardQueries.run(() => req.source ? queryApi.range(req.cluster, req.expr, end, end, 1, undefined, undefined, req.source) : queryApi.range(req.cluster, req.expr, end, end, 1)))
+        const answer = await cached([...key, end], () => dashboardQueries.run(() => req.source ? queryApi.range(req.cluster, req.expr, end, end, 1, undefined, undefined, req.source) : queryApi.range(req.cluster, req.expr, end, end, 1), true))
         return (answer.results ?? []).flatMap((s) => {
           const point = s.points[s.points.length - 1]
           if (!point) return []

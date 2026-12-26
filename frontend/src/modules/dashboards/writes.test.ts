@@ -5,7 +5,7 @@ import { client } from '@/services/api/client'
 import { dashboardsApi } from './api'
 import type { Dashboard, DashboardEnvelope, ImportAnswer, ImportPreview, ValidateAnswer } from './model'
 import {
-  bodyBytes, exportFileName, exportText, importBody, importCluster, MAX_IMPORT_BYTES, previewImport, readGrafana, restoreVersion, runImport, saveDashboard,
+  bodyBytes, exportFileName, exportText, importBody, importCluster, MAX_IMPORT_BYTES, previewImport, readGrafana, restoreVersion, reasonOf, runImport, saveDashboard,
 } from './writes'
 
 // The module's writes as the screens run them: a save (the check first, then the write at the version read), a
@@ -108,6 +108,17 @@ describe('a restore', () => {
       api.restore.mockRejectedValueOnce(failure(status, `answer ${status}`))
       expect(await restoreVersion(api, 'd1', 2)).toEqual({ kind, reason: `answer ${status}` })
     }
+  })
+
+  it('says which field a refused version was refused for, and why', async () => {
+    const api = fakeApi()
+    const refused = failure(400, 'The dashboard is not valid', [{ path: 'spec.variables[0].current', message: 'you cannot read this cluster' }, { path: '', message: 'too large' }])
+    api.restore.mockRejectedValueOnce(refused)
+    const reason = 'spec.variables[0].current: you cannot read this cluster; too large'
+    expect(await restoreVersion(api, 'd1', 2)).toEqual({ kind: 'failed', reason })
+    // the library section words a refused save with the same function
+    expect(reasonOf(refused)).toBe(reason)
+    expect(reasonOf(failure(409, 'another save'))).toBe('another save')
   })
 })
 

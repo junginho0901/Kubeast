@@ -1,7 +1,7 @@
 // The tables the panel transformations work on: the data of a panel as Grafana's data frames are (fields of equal
 // length, a field a column), computed in the browser from the answer already read — a transformation asks nothing.
 
-import type { Frame } from '../queries'
+import type { Frame, FrameCluster } from '../queries'
 
 export type FieldType = 'time' | 'number' | 'string' | 'boolean' | 'other'
 
@@ -22,6 +22,9 @@ const FRAME_SETTINGS = new WeakMap<Frame, FieldSettings>()
 export const settingsOfFrame = (f: Frame): FieldSettings | undefined => FRAME_SETTINGS.get(f)
 
 export interface Field {
+  // of a panel asked of several clusters: the cluster of the series the field is, or that a column holds clusters
+  of?: FrameCluster
+  clusterColumn?: true
   // settings put on the field by a step
   config?: FieldSettings
   name: string
@@ -59,6 +62,13 @@ export function timeField(t: Table): Field | undefined {
 }
 
 /** A table of the rows at these indexes, every field cut the same way. */
+/** A name without the cluster's name a panel of several clusters puts after it: what a setting saved for one cluster names. */
+export const bareName = (name: string, of: { name: string } | undefined): string =>
+  of && name.endsWith(` · ${of.name}`) ? name.slice(0, -(of.name.length + 3)) : name
+
+/** Whether a setting that names `name` means the field. */
+export const namedBy = (f: Field, name: string): boolean => fieldName(f) === name || bareName(fieldName(f), f.of) === name
+
 export function takeRows(t: Table, rows: number[]): Table {
   return {
     ...t,
@@ -136,7 +146,7 @@ export function framesToTables(frames: Frame[]): Table[] {
     name: f.name,
     fields: [
       { name: 'Time', type: 'time' as const, values: f.times.map((s) => s * 1000) },
-      { name: 'Value', type: 'number' as const, values: f.values, labels: f.labels, displayName: f.name, ...(f.step ? { step: f.step } : {}) },
+      { name: 'Value', type: 'number' as const, values: f.values, labels: f.labels, displayName: f.name, ...(f.of ? { of: f.of } : {}), ...(f.step ? { step: f.step } : {}) },
     ],
   }))
 }
@@ -159,7 +169,7 @@ export function framesToTableFormat(frames: Frame[]): Table[] {
       name: own[0]?.name,
       fields: [
         { name: 'Time', type: 'time' as const, values: own.map((f) => (f.times.length ? f.times[f.times.length - 1] * 1000 : null)) },
-        ...keys.map((k) => ({ name: k, type: 'string' as const, values: own.map((f) => f.labels[k] ?? '') })),
+        ...keys.map((k) => ({ name: k, type: 'string' as const, values: own.map((f) => f.labels[k] ?? ''), ...(k === 'cluster' && own.some((f) => f.of) ? { clusterColumn: true as const } : {}) })),
         { name: refIds.length > 1 ? `Value #${refId}` : 'Value', type: 'number' as const, values: own.map((f) => lastValue(f.values)), refId },
       ],
     }
@@ -183,7 +193,7 @@ export function tablesToFrames(tables: Table[]): Frame[] {
       const values = (time ? f.values : pointCells(f)).flatMap((v, i) => (absent.has(i) ? [] : [isNumber(v) ? v : null]))
       const times = time ? time.values.flatMap((v, i) => (absent.has(i) ? [] : [Number(v) / 1000])) : values.map((_, i) => i)
       const labels = f.labels ?? {}
-      const frame: Frame = { refId: t.refId ?? '', name: fieldName(f), labels, times: times.slice(0, n), values, ...(time ? {} : { timeless: true as const }), ...(time && f.step ? { step: f.step } : {}) }
+      const frame: Frame = { refId: t.refId ?? '', name: fieldName(f), labels, ...(f.of ? { of: f.of } : {}), times: times.slice(0, n), values, ...(time ? {} : { timeless: true as const }), ...(time && f.step ? { step: f.step } : {}) }
       if (f.config) FRAME_SETTINGS.set(frame, f.config)
       out.push(frame)
     }

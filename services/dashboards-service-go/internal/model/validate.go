@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,6 +42,15 @@ var PanelKinds = map[string]bool{
 	"nativehistogram": true, "slo": true,
 	Unsupported: true,
 }
+
+// LibraryVariableKinds are the variable kinds a library keeps. An adhoc variable's value is its filters (ext), which a
+// link could not lay over.
+var LibraryVariableKinds = []string{VarQuery, VarCustom, VarInterval, VarTextbox, VarConstant, VarSwitch, VarCluster,
+	VarDate, VarGroupBy}
+
+// NotDrawnKinds are the kinds of PanelKinds kept under their own name that the
+// screens do not draw yet: an import counts them as not drawn.
+var NotDrawnKinds = map[string]bool{"news": true}
 
 // Unsupported marks a panel the console does not draw; its source stays in Ext.
 const Unsupported = "unsupported"
@@ -120,7 +130,7 @@ func ValidateSaved(d *Dashboard, prev *Dashboard) []Problem {
 		v.check(sourceKinds[d.Source.Kind], "source.kind", fmt.Sprintf("must be %q or %q", SourceGrafanaV1, SourceGrafanaV2))
 		v.check(utf8.RuneCountInString(d.Source.UID) <= MaxSourceUID, "source.uid", fmt.Sprintf("must be at most %d characters", MaxSourceUID))
 	}
-	for _, p := range append(nulProblems(d), depthProblems(d)...) {
+	for _, p := range append(NulProblems(d), depthProblems(d)...) {
 		v.add(p.Path, p.Message)
 	}
 	sort.SliceStable(v.problems, func(i, j int) bool { return v.problems[i].Path < v.problems[j].Path })
@@ -157,9 +167,12 @@ const NulMessage = "must not hold U+0000 (the NUL character)"
 // maxNulProblems is how many such texts a check names at most.
 const maxNulProblems = 20
 
-// nulProblems names each text of d that holds U+0000, the metadata, every text of the spec and the source's raw
+// ValidName says whether name is what a dashboard may be called in its folder.
+func ValidName(name string) bool { return slugRe.MatchString(name) }
+
+// NulProblems names each text of d that holds U+0000, the metadata, every text of the spec and the source's raw
 // document alike, by its JSON path (a key holding it is named by its object's path).
-func nulProblems(d *Dashboard) []Problem {
+func NulProblems(d *Dashboard) []Problem {
 	b, err := json.Marshal(d)
 	if err != nil || !bytes.Contains(b, []byte(`\u0000`)) {
 		return nil // JSON writes U+0000 in a string as \u0000 and nowhere else
@@ -383,6 +396,7 @@ func (v *validator) spec(s *Spec) {
 		for j := range row.Variables {
 			path := fmt.Sprintf("spec.layout.rows[%d].variables[%d]", i, j)
 			v.variable(path, &row.Variables[j], varNames)
+			v.check(row.Variables[j].Library == nil, path+".libraryVariable", "a section's variable is not linked to a library variable")
 			v.check(row.Variables[j].Kind != VarCluster && row.Variables[j].Kind != VarAdhoc, path+".kind", "a section holds no cluster or ad hoc variable")
 		}
 	}
@@ -428,6 +442,16 @@ func (v *validator) variable(path string, va *Variable, seen map[string]bool) {
 	}
 	seen[va.Name] = true
 	v.check(variableKinds[va.Kind], path+".kind", "is not a known variable kind")
+	// a linked variable's definition is the library's, checked when it was kept: what is sent of it is compared with
+	// that, never stored
+	if va.Library != nil {
+		v.check(slices.Contains(LibraryVariableKinds, va.Kind), path+".libraryVariable", "a variable of this kind is not linked to a library variable")
+		v.check(uuidRe.MatchString(va.Library.ID), path+".libraryVariable.id", "is not a library variable's id: a UUID")
+		if va.Kind == VarDate {
+			v.dateCurrent(path, va)
+		}
+		return
+	}
 	v.check(refreshPoints[va.Refresh], path+".refresh", "must be load or timeRange")
 	v.check(va.Source == "" || (sourceRe.MatchString(va.Source) && !strings.Contains(va.Source, "--")), path+".source", "must be the name of a registered store: lowercase letters, digits and dashes (at most 32), no double dash")
 	if va.Kind == VarQuery {
@@ -463,6 +487,11 @@ func (v *validator) dateVariable(path string, va *Variable) {
 			v.add(path+".ext.timezone", "is not a time zone name")
 		}
 	}
+	v.dateCurrent(path, va)
+}
+
+// dateCurrent checks a date variable's picked day.
+func (v *validator) dateCurrent(path string, va *Variable) {
 	if len(va.Current) > 0 {
 		var cur struct {
 			Value json.RawMessage `json:"value"`

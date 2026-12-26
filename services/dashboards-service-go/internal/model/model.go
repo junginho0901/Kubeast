@@ -104,7 +104,9 @@ type Panel struct {
 // LibraryRef is a panel's link to a library panel. Only ID is stored; a read adds the rest (the name, the version, how
 // many dashboards use it, or that it is no longer there), which a save ignores.
 type LibraryRef struct {
-	ID      string `json:"id"`
+	ID string `json:"id"`
+	// UID names the library panel in a file (modules.dashboards.provisioning), before ID; a save does not keep it.
+	UID     string `json:"uid,omitempty"`
 	Name    string `json:"name,omitempty"`
 	Version int    `json:"version,omitempty"`
 	Uses    int    `json:"uses,omitempty"`
@@ -228,6 +230,21 @@ type Variable struct {
 	Current    json.RawMessage            `json:"current,omitempty"`
 	Hide       int                        `json:"hide,omitempty"`
 	Ext        map[string]json.RawMessage `json:"ext,omitempty"`
+	// Library links the variable to a library variable: a stored dashboard keeps the link, the name, the kind, the
+	// value picked and hide, and a read fills in the library variable's definition.
+	Library *VariableRef `json:"libraryVariable,omitempty"`
+}
+
+// VariableRef is a variable's link to a library variable. Only ID is stored; a read adds the rest (the library
+// variable's name, its version, how many dashboards use it, or that it is not to be had), which a save ignores.
+type VariableRef struct {
+	ID string `json:"id"`
+	// UID is LibraryRef.UID for a library variable.
+	UID     string `json:"uid,omitempty"`
+	Name    string `json:"name,omitempty"`
+	Version int    `json:"version,omitempty"`
+	Uses    int    `json:"uses,omitempty"`
+	Missing bool   `json:"missing,omitempty"`
 }
 
 // Variable kinds. Cluster is Kubeast's own: the registered clusters that have

@@ -50,7 +50,7 @@ export async function addToDashboard(target: AddTarget, panel: Panel, message: s
  */
 export function targetsFor(items: DashboardSummary[], cluster: string, mayWrite: (cluster: string) => boolean): DashboardSummary[] {
   return items
-    .filter((d) => (d.scope.cluster === cluster || d.scope.cluster === '*') && mayWrite(d.scope.cluster))
+    .filter((d) => !d.provisioned && (d.scope.cluster === cluster || d.scope.cluster === '*') && mayWrite(d.scope.cluster))
     .sort((a, b) => a.title.localeCompare(b.title))
 }
 

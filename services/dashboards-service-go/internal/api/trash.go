@@ -105,7 +105,7 @@ func (a *API) trashList(w http.ResponseWriter, r *http.Request) {
 	}
 	days := a.trashDays()
 	found, more, err := a.Trash.TrashList(r.Context(), store.TrashQuery{Viewer: p.UserID, Clusters: writableClusters(p), KeepDays: days,
-		Limit: store.MaxTrashRead})
+		Limit: store.MaxTrashRead, ByTeam: a.Teams != nil})
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
@@ -113,7 +113,8 @@ func (a *API) trashList(w http.ResponseWriter, r *http.Request) {
 	items := []trashEntry{}
 	for _, d := range found {
 		c := d.Scope.Cluster
-		if !(d.Visibility == store.Shared || d.Owner == p.UserID) || refusalOf(p, PermWrite, c) != nil {
+		seen := d.Visibility == store.Shared || d.Owner == p.UserID || d.Provision != nil && a.seen(r.Context(), p, d.Owner, d.Visibility, d.Teams)
+		if !seen || refusalOf(p, PermWrite, c) != nil {
 			continue // the store's filter is the rule's; this is the rule itself
 		}
 		tags := d.Tags
@@ -121,7 +122,8 @@ func (a *API) trashList(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		items = append(items, trashEntry{summary: summary{ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags, Scope: d.Scope,
-			Visibility: d.Visibility, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt},
+			Visibility: d.Visibility, Teams: d.Teams, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt,
+			Provisioned: a.provisionedOf(d.Provision)},
 			DeletedAt: d.DeletedAt, PurgeAt: d.DeletedAt.AddDate(0, 0, days)})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "more": more, "keep_days": days})
@@ -176,6 +178,8 @@ func (a *API) undelete(w http.ResponseWriter, r *http.Request) {
 		row.fail(w, http.StatusConflict, errNameTaken, "Another dashboard of its owner in the same folder has this dashboard's name now: rename or delete it first", nil)
 	case errors.Is(err, store.ErrLibraryMissing):
 		row.fail(w, http.StatusConflict, errLibraryMissing, libraryGoneDetail, nil)
+	case errors.Is(err, store.ErrLibraryVariableMissing):
+		row.fail(w, http.StatusConflict, errLibraryMissing, variableGoneDetail, nil)
 	case err != nil:
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
@@ -183,6 +187,7 @@ func (a *API) undelete(w http.ResponseWriter, r *http.Request) {
 		row.target(id, restored.Doc.Metadata.Scope.Cluster)
 		row.store(nil, facts(restored.Doc, restored.Visibility), "")
 		a.libraryLinkRows(r, p, id, restored.Doc.Metadata.Scope.Cluster, nil, linkMap(&restored.Doc))
+		a.variableLinkRows(r, p, id, restored.Doc.Metadata.Scope.Cluster, nil, variableLinkMap(&restored.Doc))
 		a.purgeTrash(r, p, days)
 		// the linked panels filled in as a read fills them, unless that read fails: the undelete has happened
 		if doc, err := a.resolveLibrary(r.Context(), p, restored.Doc); err != nil {
@@ -190,7 +195,7 @@ func (a *API) undelete(w http.ResponseWriter, r *http.Request) {
 		} else {
 			restored.Doc = doc
 		}
-		writeJSON(w, http.StatusOK, envelopeOf(restored))
+		writeJSON(w, http.StatusOK, a.envelopeOf(restored))
 	}
 }
 

@@ -10,6 +10,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { saveBlob } from '@/hooks/useDownload'
 import { dashboardsApi } from './api'
+import { configMapOf } from './provisioned'
 import { EXPORT_FORMATS, type ExportFormat } from './model'
 import { errorText } from './variableState'
 import { exportFileName, exportText } from './writes'
@@ -40,6 +41,18 @@ export default function ExportDialog({ id, name, onClose }: { id: string; name: 
   const lines = text.split('\n')
   const status = (answer.error as { response?: { status?: number } } | null)?.response?.status
 
+  const [mapFailed, setMapFailed] = useState('')
+  // the dashboard's own file, to be kept from files: one read of the document, and a download
+  const asConfigMap = async () => {
+    setMapFailed('')
+    try {
+      const map = configMapOf((await dashboardsApi.get(id)).dashboard)
+      saveBlob(new Blob([map.yaml], { type: 'application/yaml' }), map.file)
+    } catch (err) {
+      setMapFailed(t('dashboards.export.failed', { reason: errorText(err) }))
+    }
+  }
+
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(text)
@@ -57,7 +70,13 @@ export default function ExportDialog({ id, name, onClose }: { id: string; name: 
       title={t('dashboards.export.title')}
       onClose={onClose}
       testId="export-dialog"
-      footerStart={copied === 'failed' ? <span role="alert" className="text-fg-critical">{t('dashboards.export.copyFailed')}</span> : undefined}
+      footerStart={(
+        <span className="flex flex-wrap items-center gap-2">
+          <ActionButton size="small" onClick={() => void asConfigMap()} data-testid="export-configmap">{t('dashboards.provisioning.configMap')}</ActionButton>
+          <span className="text-xs text-fg-neutral-muted" data-testid="export-configmap-note">{t('dashboards.provisioning.configMapNote')}</span>
+          {(mapFailed || copied === 'failed') && <span role="alert" className="text-fg-critical">{mapFailed || t('dashboards.export.copyFailed')}</span>}
+        </span>
+      )}
       footer={(
         <>
           <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.close', { defaultValue: 'Close' })}</ActionButton>

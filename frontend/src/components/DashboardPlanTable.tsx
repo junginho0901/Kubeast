@@ -160,6 +160,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
             {plan.variables.map((v) => (
               <li key={v.name} className="[overflow-wrap:anywhere]">
                 <code className="text-fg-neutral">${v.name}</code> = {v.value || '-'} <span className="text-fg-neutral-muted">({v.kind})</span>
+                {v.library && <span className="text-fg-neutral-muted" data-testid="dashboard-plan-variable-library"> · {t('aiChat.plan.libraryVariable', 'library variable')}</span>}
                 {v.change && <span className="text-fg-neutral-muted"> · {t(`aiChat.plan.changes.${v.change}`, v.change)}</span>}
               </li>
             ))}

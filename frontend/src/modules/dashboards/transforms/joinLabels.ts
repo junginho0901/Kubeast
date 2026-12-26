@@ -26,6 +26,8 @@ export const joinByLabels: Op = (tables, o) => {
 
   const wanted = Array.isArray(o.join) ? o.join.filter((k): k is string => typeof k === 'string') : []
   const keyLabels = (wanted.length > 0 ? wanted : allLabels).filter((k) => k !== valueLabel)
+  // series of several clusters never share a row
+  if (valueLabel !== 'cluster' && !keyLabels.includes('cluster') && series.some((f) => f.of)) keyLabels.push('cluster')
 
   const groups = new Map<string, Group>()
   const columnOrder: string[] = []

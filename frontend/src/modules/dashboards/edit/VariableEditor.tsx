@@ -11,6 +11,9 @@ import { Chip, ChipGroup } from '@/components/ui/Chip'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 import { TextField, Textarea } from '@/components/ui/TextField'
 import { useCluster } from '@/contexts/ClusterContext'
+import { definitionOf, LIBRARY_VARIABLE_KINDS, libraryVariablesApi, variableFromLibrary, variableRefOf, type LibraryVariableEnvelope } from '../libraryVariables'
+import type { LibraryVisibility } from '../libraryPanels'
+import { errorText } from '../variableState'
 import type { Variable } from '../model'
 import { applyVariableForm, EDITED_VARIABLE_KINDS, groupNamesOf, KUBERNETES_GROUPS, kubernetesGroupPick, labelPick, VARIABLE_FUNCTIONS, variableForm, variableProblems, type VariableForm } from './draft'
 import { FieldSelect, Toggle } from './controls'
@@ -34,11 +37,23 @@ const METRIC_ONLY = /^[A-Za-z_:][A-Za-z0-9_:]*$/
 // the values listed under the pick, so the person sees what the dashboard's picker will offer
 const PREVIEW_VALUES = 12
 
+/** What the editor of a linked variable is given (LinkedVariableEditor): the library variable as it is now and the save to it. */
+export interface LinkedLibrary {
+  // the library variable was read: a change of the definition can be saved to it
+  ready: boolean
+  // it is not there to read (404): the form is read only and can only be unlinked
+  gone: boolean
+  // why the library variable could not be read, where it is not gone
+  failure?: string
+  // asks first, then saves the definition; null where the person said no
+  save: (definition: Variable) => Promise<LibraryVariableEnvelope | null>
+}
+
 // The variable form. A variable that offers a label's values is made by picking the label: its name follows the label,
 // its values are listed below the pick as they will read, and the store is asked once for the label names and once for
 // the values (kept a minute, so opening the form again within it asks nothing). The rest — how the list is sorted,
 // when it is read again, a pattern — is behind "More", with its usual value already chosen.
-export default function VariableEditor({ variable, otherNames, laterNames = [], cluster, onApply, onClose }: { variable?: Variable; otherNames: string[]; laterNames?: string[]; cluster: string; onApply: (v: Variable) => void; onClose: () => void }) {
+export default function VariableEditor({ variable, otherNames, laterNames = [], cluster, library = false, linked, onUnlink, onApply, onClose }: { variable?: Variable; otherNames: string[]; laterNames?: string[]; cluster: string; library?: boolean; linked?: LinkedLibrary; onUnlink?: () => void; onApply: (v: Variable) => void; onClose: () => void }) {
   const { t } = useTranslation()
   const { currentCluster } = useCluster()
   const readCluster = cluster === '*' ? currentCluster : cluster
@@ -87,9 +102,59 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
   // the label names read, as a Group by variable may offer them (at most GROUP_NAMES_MAX)
   const groupNames = useMemo(() => groupNamesOf(names.answer.items), [names.answer.items])
   const pickLabel = (label: string) => update(labelPick(form, label, { isNew: !variable, nameTyped }))
+  // A linked variable's definition is the library variable's: it is saved there, never with the dashboard. Its name and
+  // hide are the dashboard's own.
+  const link = variable?.libraryVariable
+  const gone = !!linked?.gone
+  // a date variable's picked day is the dashboard's own value, as its name and hide are
+  const definitionPart = ({ name: _name, hide: _hide, ...rest }: VariableForm) => JSON.stringify(rest.kind === 'date' ? { ...rest, value: '' } : rest)
+  const redefined = !!link && definitionPart(form) !== definitionPart(variableForm(variable))
+  const [busy, setBusy] = useState(false)
+  const [saveError, setSaveError] = useState('')
+  const [visibility, setVisibility] = useState<LibraryVisibility>('shared')
+
+  // the variable as the dashboard holds it after Apply: a linked one keeps its definition, only its name and hide change
+  const applied = (): Variable => {
+    if (!link || !variable) return applyVariableForm(variable, form)
+    const out: Variable = { ...variable, name: form.name }
+    if (Number(form.hide)) out.hide = Number(form.hide)
+    else delete out.hide
+    if (form.kind === 'date') out.current = applyVariableForm(variable, form).current
+    return out
+  }
   const apply = () => {
     setTried(true)
-    if (problems.length === 0) onApply(applyVariableForm(variable, form))
+    if (problems.length === 0) onApply(applied())
+  }
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setSaveError('')
+    try {
+      await fn()
+    } catch (err) {
+      setSaveError((err as { response?: { status?: number; data?: { uses?: unknown } } })?.response?.status === 409 && link && typeof (err as { response: { data?: { uses?: unknown } } }).response.data?.uses !== 'number'
+        ? t('dashboards.libraryVariables.conflict') : t('dashboards.library.failed', { reason: errorText(err) }))
+    } finally {
+      setBusy(false)
+    }
+  }
+  const saveToLibrary = async () => {
+    setTried(true)
+    if (problems.length > 0 || !linked) return
+    await run(async () => {
+      const saved = await linked.save(definitionOf(applyVariableForm(variable, form)))
+      // made again from the answer: a field saved empty is absent from it and must not stay from the draft
+      if (saved) onApply(variableFromLibrary(saved, form.name, applied()))
+    })
+  }
+  const saveAs = async () => {
+    setTried(true)
+    if (problems.length > 0) return
+    await run(async () => {
+      const out = applyVariableForm(variable, form)
+      const made = await libraryVariablesApi.create({ name: out.name, cluster: cluster || '*', visibility, variable: definitionOf(out) })
+      onApply({ ...out, libraryVariable: { ...variableRefOf(made), uses: 0 } })
+    })
   }
   const failed = names.answer.failed
   return (
@@ -98,29 +163,37 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
       body="scroll"
       title={variable ? t('dashboards.edit.variables.editTitle', { name: variable.name }) : t('dashboards.edit.variables.newTitle')}
       onClose={onClose}
+      busy={busy}
       testId="variable-editor"
       footer={(
         <>
           <ActionButton size="small" className="hit-area-40" onClick={onClose}>{t('common.cancel', { defaultValue: 'Cancel' })}</ActionButton>
-          <ActionButton size="small" variant="brandSolid" onClick={apply} data-testid="variable-editor-apply">{t('dashboards.edit.apply')}</ActionButton>
+          {gone
+            ? onUnlink && <ActionButton size="small" onClick={onUnlink} data-testid="variable-editor-unlink">{t('dashboards.libraryVariables.unlink')}</ActionButton>
+            : redefined
+              ? <ActionButton size="small" variant="brandSolid" onClick={() => void saveToLibrary()} loading={busy} disabled={busy || !linked?.ready} data-testid="variable-editor-save-library">{t('dashboards.libraryVariables.saveChanges')}</ActionButton>
+              : <ActionButton size="small" variant="brandSolid" onClick={apply} disabled={busy} data-testid="variable-editor-apply">{t('dashboards.edit.apply')}</ActionButton>}
         </>
       )}
     >
-      <div className="flex flex-col gap-4 pb-2">
+      <fieldset className="flex min-w-0 flex-col gap-4 pb-2" disabled={gone}>
+        {saveError && <p role="alert" className="text-xs text-fg-critical" data-testid="variable-editor-error">{saveError}</p>}
+        {linked?.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="variable-editor-read-failed">{t('dashboards.library.failed', { reason: linked.failure })}</p>}
+        {link && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="variable-editor-linked">{gone ? t('dashboards.libraryVariables.missing') : t('dashboards.libraryVariables.badge', { name: link.name ?? '', count: link.uses ?? 0 })}</p>}
         {tried && problems.length > 0 && <p role="alert" className="text-xs text-fg-critical">{t('dashboards.edit.fixFields', { count: problems.length })}</p>}
 
-        <VariableAiDraft
+        {!link && <VariableAiDraft
           cluster={readCluster} scopeCluster={cluster} form={form} setForm={setForm}
           ensure={() => { names.request(); metrics.request() }}
           context={{ labels: names.answer.items, metrics: metrics.answer.items.map((m) => m.name), otherNames, isNew: !variable, nameTyped }}
-        />
+        />}
 
         <Field label={t('dashboards.edit.variables.kind')} hint={edited ? t(`dashboards.edit.variables.kindHint.${form.kind}`, { defaultValue: '' }) : t('dashboards.edit.variables.kindKept', { kind: form.kind })}>
           {(ids) => (
             <FieldSelect
               ids={ids}
               value={form.kind}
-              disabled={!edited}
+              disabled={!edited || !!link}
               onChange={(k) => update({ kind: k })}
               options={[...(edited ? [] : [{ value: form.kind, label: form.kind }]), ...EDITED_VARIABLE_KINDS.map((k) => ({ value: k, label: t(`dashboards.edit.variables.kindName.${k}`), hint: t(`dashboards.edit.variables.kindHint.${k}`) }))]}
               testId="variable-kind"
@@ -266,6 +339,7 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
           </>
         )}
         {form.kind === 'cluster' && <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.variables.clusterHint')}</p>}
+        {form.kind === 'cluster' && cluster === '*' && <Toggle on={form.multi} onChange={(on) => update({ multi: on })} testId="variable-multi">{t('dashboards.edit.variables.multi')}</Toggle>}
 
         {choices && (
           <div className="flex flex-col gap-2">
@@ -335,7 +409,26 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
             )}
           </div>
         </Accordion>
-      </div>
+
+        {library && !link && LIBRARY_VARIABLE_KINDS.includes(form.kind) && (
+          <div className="flex flex-col gap-2" data-testid="variable-save-as">
+            <Field label={t('dashboards.library.visibility')} hint={cluster === '*' && visibility === 'shared' ? t('dashboards.libraryVariables.everyCluster') : undefined}>
+              {(ids) => (
+                <FieldSelect
+                  ids={ids}
+                  value={visibility}
+                  onChange={(v) => setVisibility(v as LibraryVisibility)}
+                  options={[{ value: 'shared', label: t('dashboards.library.shared') }, { value: 'private', label: t('dashboards.library.private') }]}
+                  testId="variable-library-visibility"
+                />
+              )}
+            </Field>
+            <div>
+              <ActionButton size="xsmall" onClick={() => void saveAs()} loading={busy} disabled={busy} data-testid="variable-save-as-library">{t('dashboards.libraryVariables.saveAs')}</ActionButton>
+            </div>
+          </div>
+        )}
+      </fieldset>
     </Dialog>
   )
 }

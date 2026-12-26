@@ -88,6 +88,7 @@ var rules = map[string]rule{
 	"Annotation.store":     {enum: model.EnumStore},
 	"Annotation.color":     {enum: model.EnumColorToken},
 	"Source.kind":          {enum: model.EnumSourceKind},
+	"VariableRef.id":       {pattern: model.UUIDPattern},
 	"LibraryRef.id":        {pattern: model.UUIDPattern},
 }
 

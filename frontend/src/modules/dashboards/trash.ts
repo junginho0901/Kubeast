@@ -13,8 +13,9 @@ export interface TrashRow {
   folder: string
   tags: string[]
   scope: Scope
-  visibility: 'private' | 'shared'
+  visibility: 'private' | 'shared' | 'team'
   owner_user_id: string
+  provisioned?: { source: string; missing: boolean }
   version: number
   updated_at: string
   deleted_at: string

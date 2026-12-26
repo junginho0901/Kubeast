@@ -743,6 +743,8 @@ export function applyVariableForm(v: Variable | undefined, f: VariableForm): Var
   // a kind the editor does not make (switch, adhoc) keeps everything but its name, label and hide
   if (!(EDITED_VARIABLE_KINDS as readonly string[]).includes(f.kind)) return out
   out.kind = f.kind
+  // the value another kind saved is no cluster, and the server would refuse a shared save that keeps it
+  if (f.kind === 'cluster' && v?.kind !== 'cluster') delete out.current
   const ext = { ...((out.ext ?? {}) as Record<string, unknown>) }
   const choices = f.kind === 'query' || f.kind === 'custom'
   for (const key of ['store', 'source', 'query', 'regex', 'sort', 'refresh', 'options', 'multi', 'includeAll', 'allValue'] as const) delete out[key]
@@ -767,6 +769,7 @@ export function applyVariableForm(v: Variable | undefined, f: VariableForm): Var
     if (f.auto) Object.assign(ext, { auto: true, auto_count: Number(f.autoCount), auto_min: f.autoMin.trim() || '10s' })
     else for (const key of ['auto', 'auto_count', 'auto_min']) delete ext[key]
   }
+  if (f.kind === 'cluster' && f.multi) out.multi = true
   for (const key of ['allowCustom', 'required']) delete ext[key]
   if (choices) {
     if (f.allowCustom) ext.allowCustom = true

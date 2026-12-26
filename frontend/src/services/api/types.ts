@@ -861,6 +861,9 @@ export interface ClusterFeatures {
   profileStore?: { enabled: boolean; clusters: string[]; stores?: StoreFeature[] }
   // Chart features.callGraph: a node graph can be drawn from the cluster's traces.
   callGraph?: { enabled: boolean }
+  // Dashboards module: the most clusters one panel is asked of, and a person's metrics reads a minute on a query pod
+  // (absent with the pool off, which limits nothing); the key is absent with the module off.
+  multiCluster?: { maxClustersPerPanel: number; perPersonPerMinute?: number }
   // Trace links: URL templates with {{traceId}} {{cluster}} {{namespace}} {{pod}} {{container}} {{service}}.
   tracing?: { enabled: boolean; traceUrl?: string; searchUrl?: string }
   // Optimization → apply without restart (pod resize subresource, server 1.35+).

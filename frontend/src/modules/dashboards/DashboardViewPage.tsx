@@ -10,7 +10,7 @@ import { TextField } from '@/components/ui/TextField'
 import { Callout } from '@/components/ui/Callout'
 import { Tabs } from '@/components/ui/Tabs'
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { keepPreviousData, useIsFetching, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, notifyManager, useIsFetching, useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { BellRing, ChevronDown, ChevronLeft, ChevronRight, LayoutGrid, Lock, Plus, ZoomOut } from '@/components/ui/icons'
 
@@ -37,6 +37,8 @@ import { panelShownStore, type PanelShownStore } from './panelState'
 import { NoticeContext, createNoticeStore, type NoticeStore } from './screenNotices'
 import { dashboardLayer, type DashboardAbout } from './dashboardLayer'
 import { linkedPanels } from './libraryPanels'
+import { libraryVersions } from './libraryVariables'
+import { saveAsCopy } from './provisioned'
 import { unreadableLayer, unreadableState } from './screenLayers'
 import ExportDialog from './ExportDialog'
 import ViewMenu from './ViewMenu'
@@ -70,8 +72,9 @@ import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFor
 import { ServiceProblems } from './edit/fields'
 import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone } from './timeRange'
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
-import { clusterOf, cutAllVariables, errorText, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
-import { isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore } from './queries'
+import { clusterOf, clustersOf, cutAllVariables, errorText, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
+import { MAX_CLUSTERS_PER_PANEL, refreshFloorSeconds, type PanelCluster } from './multiCluster'
+import { dashboardQueries, isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore } from './queries'
 import { useTimeZone, zoneOrder } from '@/utils/timeZonePref'
 import { withTrace } from './traces/traceParam'
 import { ALL, interpolate, interpolateAddress, interpolateText, variableUsage, variablesNamedBy } from './variables'
@@ -120,6 +123,7 @@ import { rangeLink } from './rangeLink'
 import { CommonReasonProvider, ReadIssuesBar } from './readIssues'
 import { personStorage } from '@/services/personStorage'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
+import { retryUnlessTimedOut } from '@/services/queryDefaults'
 
 // the edit mode's parts load when the person presses Edit, not with the view
 const LayoutEditor = lazy(() => import('./edit/LayoutEditor'))
@@ -233,7 +237,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   // a dashboard locked or no longer the person's to change since: the draft waits in the tab, not on screen
   const [heldBack] = useState(() => {
     const cached = queryClient.getQueryData<Parameters<typeof changesOn>[0]>(['me'])
-    return kept !== null && (lockedOf(d) || (!!cached && !changesOn(cached, d.metadata.scope.cluster)))
+    return kept !== null && (lockedOf(d) || (!preview && !!envelope.provisioned) || (!!cached && !changesOn(cached, d.metadata.scope.cluster)))
   })
   const [draft, setDraft] = useState<Dashboard | null>(heldBack ? null : kept?.doc ?? null)
   // what an edit starts from: the changes left in the tab (a kiosk or a playlist did not show them), else the saved document
@@ -263,8 +267,12 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   // a grant limited to namespaces changes and exports no dashboard (dashboards-service refuses both)
   // a locked dashboard (spec.ext.editable false) offers no change: only the unlock, to whoever may change it
   const locked = lockedOf(d)
-  const mayWrite = !preview && changesOn(me.data, d.metadata.scope.cluster) && !locked
-  const mayUnlock = !preview && locked && changesOn(me.data, d.metadata.scope.cluster)
+  // a dashboard kept from files is changed in its file: here it is read, annotated and copied. Notes are no change of it.
+  const provisioned = preview ? undefined : envelope.provisioned
+  const mayNote = !preview && changesOn(me.data, d.metadata.scope.cluster) && !locked
+  const mayWrite = mayNote && !provisioned
+  const mayUnlock = !preview && locked && !provisioned && changesOn(me.data, d.metadata.scope.cluster)
+  const mayCopy = !!provisioned && changesOn(me.data, d.metadata.scope.cluster)
   const [lockNote, setLockNote] = useState('')
   const unlock = async () => {
     if (!(await confirm({ title: t('dashboards.view.unlock', 'Unlock'), message: t('dashboards.view.unlockConfirm', 'Unlock this dashboard for editing?'), confirmLabel: t('dashboards.view.unlock', 'Unlock') }))) return
@@ -277,6 +285,18 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     } else setLockNote(result.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : result.reason)
   }
   const navigate = useNavigate()
+  const copy = async () => {
+    setBusy(true)
+    setLockNote('')
+    // changes left in the tab before the files took the dashboard over go into the copy
+    const out = await saveAsCopy(dashboardsApi, kept?.doc ?? d)
+    setBusy(false)
+    if (out.kind === 'saved') {
+      dropDraft()
+      await queryClient.invalidateQueries({ queryKey: ['dashboards'] })
+      navigate(`/dashboards/${encodeURIComponent(out.envelope.dashboard.metadata.id ?? '')}`)
+    } else setLockNote(t('dashboards.provisioning.copyFailed', { reason: out.kind === 'invalid' ? out.problems.map((p) => `${p.path}: ${p.message}`).join('; ') : out.reason }))
+  }
   const mayExport = !preview && exportsOn(me.data, d.metadata.scope.cluster)
   // the panel menu's "ask the AI" only where the floating chat is drawn
   const clusterFeatures = useClusterFeatures().data
@@ -329,7 +349,23 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const spanMs = resolved ? resolved.toMs - resolved.fromMs : 0
   // a kiosk in the address leaves out the head and the way back, and refreshes no faster than the kiosk's floor
   const kiosk = kioskHides(params.toString(), editing)
-  const refreshSecs = kiosk ? kioskRefreshSeconds(refresh, spanMs) : refreshSeconds(refresh, spanMs)
+  const askedRefreshSecs = kiosk ? kioskRefreshSeconds(refresh, spanMs) : refreshSeconds(refresh, spanMs)
+  // over several clusters each refresh is that many times the reads: it runs no faster than a person's reads a minute
+  // allow, counted from the panels' reads on the screen
+  const perMinute = clusterFeatures?.multiCluster?.perPersonPerMinute
+  useEffect(() => dashboardQueries.setPerMinute(perMinute ?? 0), [perMinute])
+  const [severalClustersRead, setSeveralClustersRead] = useState(false)
+  const [panelReads, setPanelReads] = useState(0)
+  const floorSecs = severalClustersRead ? refreshFloorSeconds(panelReads, perMinute) : 0
+  const refreshSecs = askedRefreshSecs > 0 ? Math.max(askedRefreshSecs, floorSecs) : 0
+  useEffect(() => {
+    if (!severalClustersRead) return
+    const cache = queryClient.getQueryCache()
+    // a count of none (a hidden tab, between two reads) keeps the last one
+    const count = () => setPanelReads((before) => cache.findAll({ type: 'active', predicate: (q) => isPanelReadKey(q.queryKey) }).length || before)
+    count()
+    return cache.subscribe(notifyManager.batchCalls(count))
+  }, [severalClustersRead, queryClient])
   const kioskSays = kioskRefreshSays(kiosk && kioskRaisedRefresh(refresh, spanMs), refresh, refreshSecs, !!resolved?.relative)
 
   // the refresh: a tick every refreshSecs while the tab is shown, the view is not paused and the range names now; a
@@ -349,16 +385,20 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }, [params])
   const variables = spec.variables ?? []
   const byTime = variables.some((v) => v.refresh === 'timeRange')
+  // a library variable is changed without the dashboard's version moving: the variables are read again at its new one
+  const versions = libraryVersions(variables)
   const varRange = resolved && byTime ? [Math.floor(resolved.fromMs / 60_000), Math.floor(resolved.toMs / 60_000)] : [range.from, range.to]
   const clusterRows = useMemo(() => (clusters.data ?? []).map((c) => ({ id: c.id, name: c.display_name || c.id })), [clusters.data])
   const builtIns = useMemo(() => ({ __dashboard: d.metadata.title, __user: me.data?.email || me.data?.name || '' }), [d.metadata.title, me.data])
-  const fetcher = useMemo(() => makeVariableFetcher((key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: 60_000 })), [queryClient])
+  const fetcher = useMemo(() => makeVariableFetcher((key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: 60_000, retry: retryUnlessTimedOut(1) })), [queryClient])
+  const maxClusters = clusterFeatures?.multiCluster?.maxClustersPerPanel ?? MAX_CLUSTERS_PER_PANEL
   const varContext = () => ({
+    maxClusters,
     fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs, clusters: clusterRows,
     scopeCluster: d.metadata.scope.cluster, selectedCluster: currentCluster, selections, builtIns,
   })
   const vars = useQuery({
-    queryKey: ['dashboards', 'variables', d.metadata.id, d.metadata.version, selections, varRange, clusterRows, currentCluster, builtIns],
+    queryKey: ['dashboards', 'variables', d.metadata.id, d.metadata.version, versions, selections, varRange, clusterRows, currentCluster, builtIns, maxClusters],
     queryFn: () => resolveVariables(variables, varContext(), fetcher),
     enabled: !!resolved && (clusters.isFetched || d.metadata.scope.cluster !== '*'),
     placeholderData: keepPreviousData,
@@ -409,6 +449,13 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }, [readsOnTheirWay, queryClient])
 
   const cluster = clusterOf(resolvedVars, { scopeCluster: d.metadata.scope.cluster, selectedCluster: currentCluster })
+  // a `*` dashboard's cluster variable with several values: every panel query is asked of each
+  const asked = useMemo(() => clustersOf(resolvedVars, { scopeCluster: d.metadata.scope.cluster, selectedCluster: currentCluster, maxClusters }), [resolvedVars, d.metadata.scope.cluster, currentCluster, maxClusters])
+  const clusterVariable = resolvedVars.find((v) => v.kind === 'cluster')?.name
+  const severalClusters: PanelCluster[] | undefined = asked.ids.length > 1
+    ? asked.ids.map((id) => ({ id, name: clusterRows.find((c) => c.id === id)?.name ?? id, ...(namespacesOn(id)?.length && d.metadata.scope.namespaces?.length ? { namespaces: d.metadata.scope.namespaces } : {}) }))
+    : undefined
+  useEffect(() => setSeveralClustersRead(asked.ids.length > 1), [asked.ids.length])
   // an ad hoc variable's boxes suggest label names and values of the cluster's metrics store (read when a box is focused; the fetcher keeps a read a minute)
   const suggest = (r: { fn: 'label_names' | 'label_values'; label?: string }, source?: string): Promise<string[]> => fetcher({ fn: r.fn, expr: '', label: r.label, store: 'prometheus', source, cluster, fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs }).then((x) => (Array.isArray(x) ? x : x.values))
   // a cut variable's list is looked through in the store only when a person types (variableSearch.ts), and a group-by pick reads the label names when it opens
@@ -564,8 +611,10 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const valuesOf = useCallback((name: string): string[] => {
     const v = resolvedVars.find((x) => x.name === name)
     if (!v) return []
-    return v.value.includes(ALL) ? v.options.filter((o) => o.value !== ALL).map((o) => o.value) : v.value
-  }, [resolvedVars])
+    const values = v.value.includes(ALL) ? v.options.filter((o) => o.value !== ALL).map((o) => o.value) : v.value
+    // a repeat over the clusters draws those that are read, not the ones past the panel's limit
+    return name === clusterVariable ? values.filter((x) => asked.ids.includes(x)) : values
+  }, [resolvedVars, asked.ids, clusterVariable])
   // the tab chosen in each bar, by the bar's key; the first one until a person picks
   const [tabAt, setTabAt] = useState<Record<string, number>>({})
   const offset = resolved ? utcOffsetSec(timezone, resolved.toMs) : 0
@@ -573,6 +622,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const probeStoresOff = useProbeStoresOff(cluster)
   // data conditions: one instant read for each panel, row or tab that asks (at most PROBE_MAX), only for what is on an open
   // section, and none in the edit mode; until it is read the rule is unknown and the thing shows
+  const several = !!severalClusters
   const probePlan = useMemo(() => {
     const targets: ProbeTarget[] = []
     const panelsOf = (s: Section) => s.items.map((i) => spec.panels[i.panel]).filter((p): p is Panel => !!p)
@@ -595,8 +645,9 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         open(s)
       }
     }
-    return planProbes(targets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
-  }, [scopeNamespaces, adhocOff, sections, spec.panels, folded, tabAt, showInput, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, offset, d.metadata.id, probeStoresOff])
+    // over several clusters a data condition would be judged on the first alone: nothing is asked, and the thing shows
+    return planProbes(several ? [] : targets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
+  }, [scopeNamespaces, adhocOff, sections, spec.panels, folded, tabAt, showInput, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, offset, d.metadata.id, probeStoresOff, several])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
   const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed)), [showInput, probePlan, probed])
   // the one row and tab judgement of the view: the bar, the section variables, the edit boxes and each section use it
@@ -628,7 +679,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }, [sections, folded, tabAt, rowVerdict, enlargedHome])
   const ownReads = useQueries({
     queries: sectionsWithVariables.map((s) => ({
-      queryKey: ['dashboards', 'sectionVariables', d.metadata.id, d.metadata.version, s.index, selections, varRange, clusterRows, currentCluster, builtIns, vars.data],
+      queryKey: ['dashboards', 'sectionVariables', d.metadata.id, d.metadata.version, versions, s.index, selections, varRange, clusterRows, currentCluster, builtIns, maxClusters, vars.data],
       queryFn: async () => {
         const own = new Set((s.row?.variables ?? []).map((v) => v.name))
         const all = await resolveVariables([...variables, ...(s.row?.variables ?? [])], varContext(), fetcher)
@@ -692,9 +743,11 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     return { tabs, hidden, repeats, filters: layerFilters(ok), filters_refused: refused.length, data_checks_left_out: probePlan.left, section_variables: sectionsWithVariables.map((s) => ({ section: title(s.row?.title, 'section'), names: (s.row?.variables ?? []).map((v) => v.name) })) }
   }, [sectionsWithVariables, probePlan.left, sections, verdict, tabVerdict, tabAt, spec.panels, valuesOf, resolvedVars, viewerFilters, write])
   const libraryPanels = useMemo(() => linkedPanels({ spec }), [spec])
+  const libraryVariables = useMemo(() => (spec.variables ?? []).flatMap((v) => (v.libraryVariable ? [{ name: v.name, library: v.libraryVariable.name ?? '', uses: v.libraryVariable.uses ?? 0, missing: !!v.libraryVariable.missing }] : [])), [spec])
   const about = useMemo<DashboardAbout>(() => ({
     structure,
     ...(libraryPanels.length > 0 ? { libraryPanels } : {}),
+    ...(libraryVariables.length > 0 ? { libraryVariables } : {}),
     id: d.metadata.id ?? '', title: d.metadata.title, cluster, from: range.from, to: range.to,
     fromMs: resolved?.fromMs, toMs: resolved?.toMs, panels: panelCount, state: viewState,
     // a range with both ends fixed reads nothing again, so none is told for it
@@ -705,7 +758,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     ...(annotationLayers.off.size > 0 ? { layersOff: [...annotationLayers.off] as string[] } : {}),
     ...(changedByOther ? { changedElsewhere: true } : {}),
     ...(locked ? { locked: true } : {}),
-  }), [annotationLayers.off, changedByOther, locked, structure, libraryPanels, d.metadata.id, d.metadata.title, cluster, range.from, range.to, resolved?.fromMs, resolved?.toMs, resolved?.relative, panelCount, viewState, kioskSays.told, refreshSecs, paused, timezone, editing, dirty, enlargedPanel, write, zoomed])
+  }), [annotationLayers.off, changedByOther, locked, structure, libraryPanels, libraryVariables, d.metadata.id, d.metadata.title, cluster, range.from, range.to, resolved?.fromMs, resolved?.toMs, resolved?.relative, panelCount, viewState, kioskSays.told, refreshSecs, paused, timezone, editing, dirty, enlargedPanel, write, zoomed])
 
   // ---- by hand: the range, the link, the panel opened large, the edit mode ----
   // each is one change of the address or the draft; the panels read again only for the range, once
@@ -919,7 +972,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     ...(viewAi.explain && !large && spec.panels[name] ? { explain: (fromDefault?: readonly string[]) => { explainFromDefault.current = fromDefault ?? []; setExplainOf(name) } } : {}),
     ...(!editing && spec.panels[name] && isDrawn(spec.panels[name].kind) && spec.panels[name].kind !== 'text' ? { timeSettings: () => setTimeOf(name) } : {}),
     ...(editing && mayWrite && !large && spec.panels[name] && !spec.panels[name].libraryPanel ? { newLibraryPanel: () => { openPanelEditor(name); window.setTimeout(() => document.querySelector('[data-testid="library-section"]')?.scrollIntoView?.({ block: 'center' }), 50) } } : {}),
-    ...(viewAi.fix && !large && spec.panels[name] ? { fix: () => openPanelEditor(name, true) } : {}),
+    ...(viewAi.fix && mayWrite && !large && spec.panels[name] ? { fix: () => openPanelEditor(name, true) } : {}),
     ...(editing ? {} : { zoom: zoomTo }),
     area: { value: params.get(selectionKeyOf(box)), set: (text: string | null) => setParam((p) => setSelectionParam(p, selectionKeyOf(box), text)) },
     ...(spec.panels[name]?.kind === 'timeseries' && annotationMarks.length > 0 ? { annotations: panelMarks[name] } : {}),
@@ -961,6 +1014,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const frame = (name: string, panel: Panel, large = false, overs: Over[] = [], own?: ResolvedVariable[], fan?: { narrow?: (r: PanelResult) => PanelResult; onResult?: (r: PanelResult) => void }): ReactNode => {
     const tScope = withValue(withOwn(titleScope, own, false), overs)
     const scoped = overs.length > 0 || !!own?.length
+    // a copy repeated over the cluster variable reads its own cluster alone
+    const copyCluster = severalClusters ? overs.find((o) => o.variable === clusterVariable)?.value : undefined
     return (
       <PanelFrame
         key={copyName(name, overs)}
@@ -968,7 +1023,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         panel={withSharedQueries(editing ? panel : withPanelTime(withQuick(qePreview?.name === name ? qePreview.panel : panel, quick[name]), timeOver[name]), spec.panels)}
         title={scoped ? interpolate(panel.title ?? '', tScope, true).text : write(panel.title ?? '')}
         description={panel.description ? (scoped ? interpolate(panel.description, tScope, true).text : write(panel.description)) : undefined}
-        ctx={{ cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: withValue(withOwn(queryScope, own, true), overs), adhoc: adhocFor(panel, adhoc, !!adhocOff[name]), utcOffsetSec: offset, dashboard: d.metadata.id, live: panelsLive(refreshSecs, paused), refreshMs: refreshSecs * 1000, press: pressed, nowMs, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }}
+        ctx={{ cluster: copyCluster ?? cluster, ...(severalClusters && !copyCluster ? { clusters: severalClusters } : {}), range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: withValue(withOwn(queryScope, own, true), overs), adhoc: adhocFor(panel, adhoc, !!adhocOff[name]), utcOffsetSec: offset, dashboard: d.metadata.id, live: panelsLive(refreshSecs, paused), refreshMs: refreshSecs * 1000, press: pressed, nowMs, ...(copyCluster ? (severalClusters?.find((c) => c.id === copyCluster)?.namespaces ? { namespaces: d.metadata.scope.namespaces } : {}) : scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }}
         timezone={timezone}
         syncKey={large && syncKey ? `${syncKey}:enlarged` : syncKey}
         writeText={scoped ? (text: string) => interpolateText(text, tScope) : writeText}
@@ -1222,7 +1277,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         ? <Callout tone="warning" role="status" data-testid="dashboard-preview-banner">{t('dashboards.temporary.previewBanner')}</Callout>
         : !kiosk && <BackLink onLeave={dirty ? () => void leaveTo('/dashboards') : undefined} />}
       {kept && dirty && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-restored">{t('dashboards.view.draftRestored')}</p>}
-      {heldBack && !editing && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-held">{t('dashboards.view.draftHeld')}</p>}
+      {heldBack && !editing && <p role="status" className="text-xs text-fg-warning-contrast" data-testid="dashboard-draft-held">{t(provisioned ? 'dashboards.provisioning.draftHeld' : 'dashboards.view.draftHeld')}</p>}
       {notKept && dirty && <p role="alert" className="text-xs text-fg-critical" data-testid="dashboard-draft-not-kept">{t('dashboards.view.draftNotKept')}</p>}
       {draft !== null && !keptMine && (draft.metadata.version ?? 0) < (d.metadata.version ?? 0) && <StaleDraftNotice where="view" draft={draft} saved={d} onKeep={() => setKeptMine(true)} onTake={() => void reload()} />}
       <PageHead
@@ -1233,7 +1288,12 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             <span className="min-w-0 [overflow-wrap:anywhere]">{d.metadata.title}</span>
           </span>
         )}
-        badge={locked ? (
+        badge={provisioned ? (
+          <span className="flex shrink-0 flex-wrap gap-1.5">
+            <Badge title={t('dashboards.provisioning.managedHint', { source: provisioned.source })} data-testid="dashboard-provisioned">{t('dashboards.provisioning.managedBy', { source: provisioned.source })}</Badge>
+            {provisioned.missing && <Badge data-testid="dashboard-source-gone">{t('dashboards.provisioning.gone')}</Badge>}
+          </span>
+        ) : locked ? (
           <Badge icon={<Lock aria-hidden />} className="shrink-0" title={t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')} data-testid="dashboard-locked">
             {t('dashboards.view.locked', 'Locked')}
           </Badge>
@@ -1281,6 +1341,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             paused={paused}
             onRefresh={(v) => setParam((p) => p.set('refresh', v))}
             onPause={setPaused}
+            floorSecs={refreshSecs > askedRefreshSecs ? refreshSecs : 0}
             onNow={refreshNow}
             busy={readsOnTheirWay}
             onCancel={cancelReads}
@@ -1299,10 +1360,12 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             <BellRing aria-hidden className="h-4 w-4" />
           </ActionButton>
           {mayUnlock && !editing && <ActionButton size="small" className={headClass} loading={busy} disabled={busy} onClick={() => void unlock()} data-testid="dashboard-unlock">{t('dashboards.view.unlock', 'Unlock')}</ActionButton>}
+          {mayCopy && <ActionButton variant="brandSolid" size="small" className={headClass} loading={busy} disabled={busy} onClick={() => void copy()} data-testid="dashboard-save-copy">{t('dashboards.provisioning.saveAsCopy')}</ActionButton>}
           {mayWrite && !editing && <ActionButton variant="brandSolid" size="small" className={`${headClass} max-[640px]:hidden`} onClick={startEdit} data-testid="dashboard-edit">{t('dashboards.view.startEdit')}</ActionButton>}
           <ViewMenu
             items={[
-              ...(mayWrite && !editing ? [{ key: 'full', label: t('dashboards.edit.live.fullEditor'), to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`, testId: 'dashboard-edit-full' }] : []),
+              // the settings of one whose file is gone hold its Delete
+              ...((mayWrite || (mayCopy && provisioned?.missing)) && !editing ? [{ key: 'full', label: t('dashboards.edit.live.fullEditor'), to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/edit`, testId: 'dashboard-edit-full' }] : []),
               ...(!preview ? [{ key: 'history', label: t('dashboards.view.history'), ...(dirty ? { onSelect: () => void leaveTo(`/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/history`) } : { to: `/dashboards/${encodeURIComponent(d.metadata.id ?? '')}/history` }), testId: 'dashboard-history-link' }] : []),
               ...(mayExport ? [{ key: 'export', label: t('dashboards.view.export'), onSelect: () => setExporting(true), testId: 'dashboard-export' }] : []),
               ...(!editing && !preview ? [{ key: 'link', label: t('dashboards.view.copyLink'), onSelect: () => copyLink(), testId: 'dashboard-copy-link' }] : []),
@@ -1348,7 +1411,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       {!zoneKnown && <p className="text-xs text-fg-warning-contrast" data-testid="dashboard-zone-invalid">{t('dashboards.view.zoneInvalid', { zone: askedZone })}</p>}
 
       <div className={`hidden flex-wrap items-center ${editing ? 'gap-x-2' : 'gap-x-4'} gap-y-2 has-[>:not([aria-hidden=true])]:flex`} data-testid="dashboard-controls">
-        <VariablesBar variables={resolvedVars} onChange={chooseVariable} viewerFilters={viewerFilters} viewerOver={viewerOver} onViewerFilters={writeViewerFilters} usage={variableScope} onFocusVariable={setFocusVar} chained={chained} foldUnused={!editing} className="min-w-0 shrink" suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} onReset={picked ? resetPicked : undefined} />
+        <VariablesBar variables={resolvedVars} onChange={chooseVariable} viewerFilters={viewerFilters} viewerOver={viewerOver} onViewerFilters={writeViewerFilters} usage={variableScope} onFocusVariable={setFocusVar} chained={chained} foldUnused={!editing} className="min-w-0 shrink" suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} onReset={picked ? resetPicked : undefined} maxClusters={maxClusters} />
         {!editing && <span aria-hidden className="min-w-0 flex-1" />}
         {viewAi.explain && resolved && !editing && !preview && d.metadata.id && (
           <Suspense fallback={null}>
@@ -1359,7 +1422,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
           </Suspense>
         )}
         {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
-        {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayWrite} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
+        {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
         {resolved && !editing && !preview && <AlertLaneStrip on={alertLaneOn(spec)} cluster={cluster} fromMs={resolved.fromMs} toMs={resolved.toMs} live={liveMarks} endedAt={endedAt} />}
         <DashboardLinks className={editing ? 'ml-auto' : ''} links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />
       </div>
@@ -1398,6 +1461,13 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
             <LinkButton key={o.index} className="min-h-[24px]" aria-label={t('dashboards.view.outlineGo', { title: o.title })} onClick={() => goTo(o)}>{o.title}</LinkButton>
           ))}
         </nav>
+      )}
+      {severalClusters && !editing && (
+        <div className="flex flex-col gap-1 text-xs text-fg-neutral-muted" data-testid="dashboard-several-clusters">
+          {asked.chosen > asked.ids.length && <p className="text-fg-warning-contrast">{t('dashboards.view.clustersCut', { read: asked.ids.length, chosen: asked.chosen })}</p>}
+          <p>{t('dashboards.view.firstClusterOnly', { cluster: severalClusters[0].name })}</p>
+          {refreshSecs > askedRefreshSecs && <p>{t('dashboards.view.clusterRefreshFloor', { seconds: refreshSecs })}</p>}
+        </div>
       )}
       {kioskSays.line && <p className="text-xs text-fg-neutral-muted" data-testid="kiosk-refresh-floor">{t('dashboards.view.kioskRefreshFloor', { seconds: KIOSK_MIN_REFRESH_SECONDS })}</p>}
       {ready && !editing && blocks.length > 0 && <div ref={blocksBox} className="flex flex-col gap-3" data-testid="dashboard-blocks">{blocks.map((b) => blockView(b))}</div>}

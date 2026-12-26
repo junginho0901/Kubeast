@@ -1937,6 +1937,7 @@
     },
     "plan": {
       "title": "Dashboard plan",
+      "libraryVariable": "library variable",
       "label": "Dashboard plan: {{title}}",
       "cluster": "cluster",
       "time": "{{from}} to {{to}}",
@@ -4644,7 +4645,8 @@
         "admin_hygiene_export": "Export the cluster hygiene report (CSV/JSON)",
         "admin_hygiene_signoff": "Sign off a cluster hygiene report",
         "admin_nodes_read": "Read node internals through the API server proxy: kubelet stats summary and node logs",
-        "admin_investigations_read": "View alert investigation reports"
+        "admin_investigations_read": "View alert investigation reports",
+        "admin_dashboards_provisioning": "See and re-read the dashboard files, and delete a team dashboard whose file is gone, also outside its teams (the dashboards module)"
       }
     },
     "viewUsers": "View users with this role",

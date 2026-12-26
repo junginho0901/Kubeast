@@ -115,7 +115,7 @@ describe('where the zone is published and where the viewer clock stays', () => {
   })
 
   it('keeps utils/time for the console\'s own times alone', () => {
-    const console = ['DashboardHistoryPage.tsx', 'DashboardListPage.tsx', 'GrafanaLinkPage.tsx', 'LibraryPanelsTab.tsx', 'PanelFrame.tsx', 'PlaylistsTab.tsx', 'QueryInspector.tsx', 'RecentTab.tsx', 'TrashTab.tsx', 'traces/TraceDrawer.tsx', 'zoneTime.ts']
+    const console = ['DashboardHistoryPage.tsx', 'DashboardListPage.tsx', 'GrafanaLinkPage.tsx', 'LibraryPanelsTab.tsx', 'LibraryVariablesTab.tsx', 'PanelFrame.tsx', 'ProvisioningTab.tsx', 'PlaylistsTab.tsx', 'QueryInspector.tsx', 'RecentTab.tsx', 'TrashTab.tsx', 'traces/TraceDrawer.tsx', 'zoneTime.ts']
     const found = (readdirSync(HERE, { recursive: true }) as string[])
       .filter((name) => /\.tsx?$/.test(name) && !name.includes('.test.'))
       .filter((name) => /import \{[^}]*\bformatTime\b[^}]*\} from '@\/utils\/time'/.test(source(name)))

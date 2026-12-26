@@ -1,0 +1,13 @@
+[
+  {"name": "one saved cluster", "variable": {"kind": "cluster", "current": {"text": "a", "value": "a"}}, "clusters": ["a"]},
+  {"name": "a list, each once", "variable": {"kind": "cluster", "current": {"value": ["a", "b", "a"]}}, "clusters": ["a", "b"]},
+  {"name": "All, empty and null are no cluster", "variable": {"kind": "cluster", "current": {"value": ["$__all", "", null, "b"]}}, "clusters": ["b"]},
+  {"name": "no current", "variable": {"kind": "cluster"}, "clusters": []},
+  {"name": "current that is no object", "variable": {"kind": "cluster", "current": "a"}, "clusters": []},
+  {"name": "current that is a list", "variable": {"kind": "cluster", "current": ["a"]}, "clusters": []},
+  {"name": "values that are no text", "variable": {"kind": "cluster", "current": {"value": [7, true, {"id": "a"}]}}, "clusters": ["7", "true", "{\"id\":\"a\"}"]},
+  {"name": "options and allValue name nothing", "variable": {"kind": "cluster", "options": [{"text": "c", "value": "c"}], "allValue": "d", "current": {"value": "a"}}, "clusters": ["a"]},
+  {"name": "a Grafana data source variable", "variable": {"kind": "cluster", "ext": {"datasource.query": "prometheus"}, "current": {"value": "default"}}, "clusters": []},
+  {"name": "a Grafana cluster query", "variable": {"kind": "cluster", "ext": {"clusterQuery": "label_values(up, cluster)"}, "current": {"value": ["a"]}}, "clusters": []},
+  {"name": "an ext key that holds no text", "variable": {"kind": "cluster", "ext": {"datasource.query": null, "clusterQuery": 3}, "current": {"value": "a"}}, "clusters": ["a"]}
+]

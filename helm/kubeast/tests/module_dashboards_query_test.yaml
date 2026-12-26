@@ -663,3 +663,47 @@ tests:
       - hasDocuments:
           count: 1
         template: deployment-k8s-service.yaml
+
+  - it: tells the api server a panel's cluster limit and the pool's reads a minute, with the module on alone
+    set:
+      modules.dashboards.enabled: true
+      multicluster.maxClustersPerPanel: 4
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_MAX_CLUSTERS_PER_PANEL, value: "4"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_PER_PERSON_PER_MINUTE, value: "240"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 0
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_MAX_CLUSTERS_PER_PANEL, value: "4"}
+        template: deployment-k8s-service.yaml
+        documentIndex: 1
+
+  - it: gives the api server no pool limit with the pool off, and neither value with the module off
+    set:
+      modules.dashboards.enabled: true
+      modules.dashboards.queryPool.enabled: false
+    asserts:
+      - contains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_MAX_CLUSTERS_PER_PANEL, value: "10"}
+        template: deployment-k8s-service.yaml
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: QUERY_POOL_PER_PERSON_PER_MINUTE}
+          any: true
+        template: deployment-k8s-service.yaml
+
+  - it: renders no cluster limit with the module off
+    asserts:
+      - notContains:
+          path: spec.template.spec.containers[0].env
+          content: {name: MC_MAX_CLUSTERS_PER_PANEL}
+          any: true
+        template: deployment-k8s-service.yaml

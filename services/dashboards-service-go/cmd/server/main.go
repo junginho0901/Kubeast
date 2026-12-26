@@ -19,10 +19,12 @@ import (
 
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/api"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/importer/grafanacom"
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/provision"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/store"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/temporary"
 	"github.com/junginho0901/kubeast/services/pkg/audit"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
+	"github.com/junginho0901/kubeast/services/pkg/clusterids"
 	"github.com/junginho0901/kubeast/services/pkg/dbmigrate"
 	"github.com/junginho0901/kubeast/services/pkg/dbsession"
 	pkglogger "github.com/junginho0901/kubeast/services/pkg/logger"
@@ -97,7 +99,7 @@ func main() {
 	keep := cfg.retention()
 	slog.Info("dashboard versions kept", "newest", keep.Keep, "max_age", keep.MaxAge)
 	pg := store.PG{Pool: pool, TeamSync: cfg.TeamSync}
-	dashboards := &api.API{Store: pg, Library: pg, Annotations: pg, Teams: pg, SavedViews: pg, Marks: pg, Trash: pg, Temporary: cfg.temporary(), Playlists: pg, AIFeedback: pg, AIFeedbackKeepDays: cfg.AIFeedbackKeepDays, TrashKeepDays: cfg.TrashKeepDays, Audit: auditStore, Keep: keep, NewID: uuid.NewString, ListLimit: api.DefaultListLimit}
+	dashboards := &api.API{Store: pg, Library: pg, LibraryVariables: pg, Annotations: pg, Teams: pg, SavedViews: pg, Marks: pg, Trash: pg, Temporary: cfg.temporary(), Playlists: pg, AIFeedback: pg, AIFeedbackKeepDays: cfg.AIFeedbackKeepDays, TrashKeepDays: cfg.TrashKeepDays, Audit: auditStore, Keep: keep, NewID: uuid.NewString, ListLimit: api.DefaultListLimit}
 	if cfg.GrafanaComImport {
 		dashboards.GrafanaCom = grafanacom.New()
 		slog.Info("import by grafana.com number is on", "host", grafanacom.Host)
@@ -112,6 +114,25 @@ func main() {
 			Audit: auditStore, Ready: auditStore.Ready}
 		go sweeper.Run(sweepCtx, cfg.sweepEvery())
 		slog.Info("temporary dashboards swept", "on", cfg.TemporaryEnabled, "sweep_every", cfg.sweepEvery())
+	}
+	// The dashboards kept from files: every pod reads its own mounted folders, apart from the readiness of the server.
+	filesCtx, stopFiles := context.WithCancel(ctx)
+	defer stopFiles()
+	sources, every, err := cfg.provisioning()
+	if err != nil {
+		slog.Error("the settings of the dashboard files are wrong", "error", err)
+		os.Exit(1)
+	}
+	if len(sources) > 0 {
+		dashboards.Sources = provision.Names(sources)
+		runner := &provision.Runner{Dir: provision.Root, Sources: sources, Every: every, Ready: auditStore.Ready,
+			NoWatch: cfg.ProvisioningWatch == "off", Ping: pool.Ping,
+			Applier: &api.Provisioner{API: dashboards, Store: pg, Clusters: func(ctx context.Context) (map[string]bool, error) {
+				return clusterids.Registered(ctx, pool)
+			}}}
+		dashboards.Provisioning = runner
+		go runner.Run(filesCtx)
+		slog.Info("dashboards from files", "sources", dashboards.Sources, "reconcile_every", every)
 	}
 	ready := probe.New()
 	s := server{ready: ready, metrics: m, signIn: jwt.Middleware, ping: pool.Ping, dashboards: dashboards,
@@ -140,6 +161,7 @@ func main() {
 	slog.Info("shutting down server...")
 	ready.Leave()
 	stopSweep()
+	stopFiles()
 	shutdownCtx, cancel := context.WithTimeout(ctx, serverShutdownWait)
 	defer cancel()
 	if err := srv.Shutdown(shutdownCtx); err != nil {

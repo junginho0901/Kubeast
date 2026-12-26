@@ -140,6 +140,8 @@ ghcr.io/junginho0901/kubeast-dashboards-service
   - S3 싱크를 지정했다면 24시간마다 감사 앵커
 - session-service
   - `retention.chatDays`를 정하면 24시간마다 그 기간이 지난 AI 채팅을 정리하고 시작할 때도 1회 실행합니다. 실행 중에는 풀 밖의 전용 연결 하나에서 PostgreSQL advisory lock을 유지합니다. 한 번에 한 서버만 정리하며, 다른 서버가 이미 정리 중이면 이번 차례를 건너뜁니다.
+- dashboards-service(`dashboards` 모듈)
+  - `modules.dashboards.provisioning`을 켜면 파드마다 마운트한 대시보드 파일을 시작할 때, 5분 뒤, 폴더가 바뀔 때, `reconcileMinutes`(60, 0이면 주기 없음)마다 읽고, 비교하려고 소스의 대시보드를 데이터베이스에서 읽습니다. 다른 것만 씁니다. 꺼져 있으면(기본) 폴더를 감시하지 않고 아무것도 읽지 않습니다. 자원 사용량은 다시 재지 않았습니다
 - k8s-service
   - 등록한 클러스터는 60초마다 상태를 확인합니다(`multicluster.healthcheckIntervalSec`). 모든 서버가 확인 결과를 자체 차단기 판단에 사용하지만 `clusters.health_status`는 전용 연결에서 PostgreSQL advisory lock을 획득한 서버 하나만 갱신합니다. `/health`와 마찬가지로 Kubeast 신원으로 버전 전용 클라이언트를 사용해 `/version`을 읽으므로 사용자 요청과 같은 속도 제한 대기열에 들어가지 않습니다. 클라이언트가 준비된 뒤에는 5초까지 기다립니다. client-go가 자격 플러그인을 중단하지 않으므로 플러그인 실행 시간은 이보다 길 수 있습니다.
     - 버전을 받으면 `healthy`로 기록합니다. API 서버가 다른 응답을 반환하면(401 또는 서버 자체의 5xx 등) 차단기를 닫고 `disconnected`로 기록합니다.

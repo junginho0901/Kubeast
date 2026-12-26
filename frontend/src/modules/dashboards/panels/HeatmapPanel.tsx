@@ -54,7 +54,7 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
     if (!menuUp && areaRef.current && document.activeElement !== areaRef.current) setKeys(null)
   }, [menuUp])
   // worked out again only when the panel or its answer changes, not at each pointer move
-  const grid = useMemo(() => heatmapGrid(panel, result.frames), [panel, result.frames])
+  const grid = useMemo(() => heatmapGrid(panel, result.frames, result.moreSeries > 0), [panel, result.frames, result.moreSeries])
   // the cursor the dashboard's graphs share (cursorSync): theirs shows as a line over the column of that time, ours moves theirs
   const shared = useSharedCursor(syncKey, fromMs, toMs, snapToColumn(grid.times, fromMs, toMs))
   if (result.frames.length === 0) return null
@@ -174,6 +174,8 @@ function HeatmapBody({ panel, result, fromMs, toMs, syncKey, cluster, openTrace,
     ...(grid.folded ? [t('dashboards.chart.heatmapFolded')] : []),
     ...grid.notes.map((n) => t(`dashboards.chart.heatNote.${n}`)),
   ]
+  const apart = grid.notes.find((n) => n === 'leDiffer' || n === 'leCapped')
+  if (apart) return <p className="text-xs text-fg-neutral-muted" data-testid="heatmap-le-differ">{t(`dashboards.chart.heatNote.${apart}`)}</p>
   return (
     <div className="flex h-full min-h-0 flex-col gap-1" data-testid="heatmap-panel" data-rows={rows} data-cols={cols} data-from-le={grid.fromLe ? 'true' : 'false'}>
       <div className="grid min-h-0 flex-1 gap-1" style={{ gridTemplateColumns: `min(${axisChars(ticks.map(rowLabel))}ch, 40%) 1fr${showLegend && legendRight ? ' auto' : ''}` }} data-testid="heatmap-body">

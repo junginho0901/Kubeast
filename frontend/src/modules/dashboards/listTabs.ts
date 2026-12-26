@@ -3,11 +3,15 @@
 // address keeps the chosen tab as ?tab=<id>. A tab shows only when its condition holds, so a person never opens an empty
 // place they cannot use.
 
-export type ListTabId = 'dashboards' | 'library' | 'recent' | 'templates' | 'playlists' | 'trash'
+export type ListTabId = 'dashboards' | 'library' | 'recent' | 'templates' | 'playlists' | 'trash' | 'library-variables' | 'provisioned'
 
 export interface ListTabContext {
   // library panels the person may read; null while the list is not read
   libraryCount: number | null
+  // library variables the person may read; null (or left out) while the list is not read
+  libraryVariableCount?: number | null
+  // the files are on and the person holds admin.dashboards.provisioning
+  provisioningOn?: boolean
   // the person may change dashboards on some cluster
   mayWrite: boolean
   // dashboards the person opened last that the service answers; null while it is not read, left out where stars are not served
@@ -34,6 +38,8 @@ export const LIST_TABS: readonly ListTab[] = [
   { id: 'playlists', label: 'dashboards.tabs.playlists', testId: 'dashboards-tab-playlists', visible: (c) => c.playlistCount != null && (c.playlistCount > 0 || c.mayWrite) },
   // the trash lists what a person who may write dashboards could bring back: no tab for anyone else
   { id: 'trash', label: 'dashboards.tabs.trash', testId: 'dashboards-tab-trash', visible: (c) => c.mayWrite },
+  { id: 'library-variables', label: 'dashboards.tabs.libraryVariables', testId: 'dashboards-tab-library-variables', visible: (c) => (c.libraryVariableCount ?? 0) > 0 || c.mayWrite },
+  { id: 'provisioned', label: 'dashboards.tabs.provisioned', testId: 'dashboards-tab-provisioned', visible: (c) => !!c.provisioningOn },
 ]
 
 export const visibleTabs = (c: ListTabContext): ListTab[] => LIST_TABS.filter((t) => t.visible(c))

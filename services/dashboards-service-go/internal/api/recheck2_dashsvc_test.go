@@ -229,7 +229,7 @@ func TestManyLinksToOneLibraryPanelMeasureItOnce(t *testing.T) {
 	runtime.ReadMemStats(&before)
 	// a kept link the caller may not read adds nothing to the sum, so the save is not refused for its size
 	current := d
-	_, _, err := hs.api.linkLibrary(context.Background(), otherWriter, d, &current, false)
+	_, _, _, err := hs.api.linkLibrary(context.Background(), otherWriter, d, &current, false)
 	runtime.ReadMemStats(&after)
 	if err != nil {
 		t.Fatal(err)

@@ -62,6 +62,72 @@ resources.dashboardsService it lacks renders no resources block.
 {{- if not (and (or (kindIs "int" $trashKeepDays) (kindIs "int64" $trashKeepDays) (kindIs "float64" $trashKeepDays)) (eq (float64 $trashKeepDays) (float64 (int $trashKeepDays))) (ge (int $trashKeepDays) 1)) }}
 {{- fail (printf "modules.dashboards.trash.keepDays must be a whole number, 1 or more (got %v)" $trashKeepDays) }}
 {{- end }}
+{{- $provisioning := dig "dashboards" "provisioning" (dict) (.Values.modules | default dict) | default dict }}
+{{- $provOn := eq (toString (dig "enabled" false $provisioning)) "true" }}
+{{- $reconcile := dig "reconcileMinutes" 60 $provisioning }}
+{{- $sources := list }}
+{{- if $provOn }}
+{{- if not (and (include "kubeast.wholeNumber" $reconcile) (or (eq (int $reconcile) 0) (ge (int $reconcile) 10))) }}
+{{- fail (printf "modules.dashboards.provisioning.reconcileMinutes must be 0 or a whole number of at least 10 (got %v)" $reconcile) }}
+{{- end }}
+{{- $given := dig "sources" (list) $provisioning | default list }}
+{{- if not (and (kindIs "slice" $given) (ge (len $given) 1) (le (len $given) 10)) }}
+{{- fail "modules.dashboards.provisioning.sources must be a list of 1 to 10 sources" }}
+{{- end }}
+{{- $names := dict }}
+{{- $total := 0 }}
+{{- range $given }}
+{{- $source := . | default dict }}
+{{- $name := dig "name" "" $source | toString }}
+{{- if or (not (regexMatch "^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$" $name)) (hasKey $names $name) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q must be a name of its own, of at most 32 lower case letters, digits and -" $name) }}
+{{- end }}
+{{- $_ := set $names $name true }}
+{{- range $key, $_ := $source }}
+{{- if not (has $key (list "name" "configMaps" "visibility" "teams")) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q has no setting %q (name, configMaps, visibility, teams)" $name $key) }}
+{{- end }}
+{{- end }}
+{{- $maps := dig "configMaps" (list) $source | default list }}
+{{- if not (and (kindIs "slice" $maps) $maps) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q names no ConfigMap (configMaps)" $name) }}
+{{- end }}
+{{- $seen := dict }}
+{{- range $maps }}
+{{- if or (not (regexMatch "^[a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*$" (toString .))) (gt (len (toString .)) 253) (hasKey $seen (toString .)) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q: %q is not a ConfigMap name, or is named twice" $name (toString .)) }}
+{{- end }}
+{{- $_ := set $seen (toString .) true }}
+{{- end }}
+{{- $total = add $total (len $maps) }}
+{{- $visibility := dig "visibility" "" $source | default "shared" }}
+{{- $teams := dig "teams" (list) $source | default list }}
+{{- if not (has $visibility (list "shared" "team")) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q: visibility is shared or team (got %v)" $name $visibility) }}
+{{- end }}
+{{- if and (eq $visibility "shared") $teams }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q: teams go with visibility team" $name) }}
+{{- end }}
+{{- if eq $visibility "team" }}
+{{- if not (and (kindIs "slice" $teams) (ge (len $teams) 1) (le (len $teams) 20)) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q: visibility team needs 1 to 20 team ids" $name) }}
+{{- end }}
+{{- range $teams }}
+{{- if not (and (include "kubeast.wholeNumber" .) (ge (int .) 1)) }}
+{{- fail (printf "modules.dashboards.provisioning.sources: %q: a team id is a whole number (got %v)" $name .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+{{- $one := dict "name" $name "configMaps" $maps "visibility" $visibility }}
+{{- if eq $visibility "team" }}
+{{- $_ := set $one "teams" $teams }}
+{{- end }}
+{{- $sources = append $sources $one }}
+{{- end }}
+{{- if gt (int $total) 20 }}
+{{- fail (printf "modules.dashboards.provisioning.sources: at most 20 ConfigMaps in all (got %v)" $total) }}
+{{- end }}
+{{- end }}
 ---
 # --- Dashboards Service (modules.dashboards.enabled) ---
 apiVersion: apps/v1
@@ -143,10 +209,30 @@ spec:
             - name: DASHBOARD_TEMPORARY_MAX_HOURS
               value: {{ $maxHours | int64 | quote }}
             {{- end }}
+            {{- if $provOn }}
+            # modules.dashboards.provisioning (left out while it is off: the service is then as before)
+            - name: DASHBOARD_PROVISIONING_SOURCES
+              value: {{ $sources | toJson | quote }}
+            - name: DASHBOARD_PROVISIONING_RECONCILE_MINUTES
+              value: {{ $reconcile | int64 | quote }}
+            {{- end }}
             {{- with include "kubeast.customCAGoEnv" . }}
             {{- . | trim | nindent 12 }}
             {{- end }}
+          {{- if $provOn }}
+          volumeMounts:
+            {{- with include "kubeast.dbCAVolumeMount" . }}{{ . | trim | nindent 12 }}{{ end }}
+            {{- with include "kubeast.customCAVolumeMount" . }}{{ . | trim | nindent 12 }}{{ end }}
+            {{- range $i, $source := $sources }}
+            {{- range $j, $map := $source.configMaps }}
+            - name: prov-{{ $i }}-{{ $j }}
+              mountPath: /provisioning/{{ $source.name }}/{{ $map }}
+              readOnly: true
+            {{- end }}
+            {{- end }}
+          {{- else }}
           {{- include "kubeast.serviceVolumeMountsBlock" . | nindent 10 }}
+          {{- end }}
           {{- include "kubeast.startupProbe" (dict "root" $ "path" "/health" "port" 8010) | nindent 10 }}
           {{- include "kubeast.preStop" . | nindent 10 }}
           {{- include "kubeast.readinessProbe" (dict "root" $ "path" "/readyz" "port" 8010 "delay" 3) | nindent 10 }}
@@ -156,7 +242,21 @@ spec:
               port: 8010
             initialDelaySeconds: 10
             periodSeconds: 30
+      {{- if $provOn }}
+      volumes:
+        {{- with include "kubeast.dbCAVolume" . }}{{ . | trim | nindent 8 }}{{ end }}
+        {{- with include "kubeast.customCAVolume" . }}{{ . | trim | nindent 8 }}{{ end }}
+        {{- range $i, $source := $sources }}
+        {{- range $j, $map := $source.configMaps }}
+        - name: prov-{{ $i }}-{{ $j }}
+          configMap:
+            name: {{ $map | quote }}
+            optional: true
+        {{- end }}
+        {{- end }}
+      {{- else }}
       {{- include "kubeast.serviceVolumesBlock" . | nindent 6 }}
+      {{- end }}
 ---
 apiVersion: v1
 kind: Service

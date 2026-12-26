@@ -141,6 +141,7 @@ type Config struct {
 	// Multi-cluster load / failure isolation (step 15). All have safe defaults
 	// and can be tuned/disabled via env (helm values). 0 disables where noted.
 	MaxClusters             int // LRU client-bundle pool size (memory bound)
+	MaxClustersPerPanel     int // the most clusters the screens ask one dashboard panel of
 	HealthcheckIntervalSec  int // periodic cluster health probe; 0 = off
 	QueryCacheTTLSec        int // Prometheus query cache TTL; 0 = off (singleflight stays)
 	RateLimitQPS            int // per-cluster request rate; 0 = off
@@ -322,6 +323,7 @@ func Load() Config {
 		LogFilesMaxLines:   pkgconfig.GetEnvInt("LOG_FILES_MAX_LINES", 2000),
 
 		MaxClusters:             pkgconfig.GetEnvInt("MC_MAX_CLUSTERS", 20),
+		MaxClustersPerPanel:     pkgconfig.GetEnvInt("MC_MAX_CLUSTERS_PER_PANEL", 10),
 		HealthcheckIntervalSec:  pkgconfig.GetEnvInt("MC_HEALTHCHECK_INTERVAL_SEC", 60),
 		QueryCacheTTLSec:        pkgconfig.GetEnvInt("MC_QUERY_CACHE_TTL_SEC", 30),
 		RateLimitQPS:            pkgconfig.GetEnvInt("MC_RATE_LIMIT_QPS", 0),

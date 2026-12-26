@@ -22,6 +22,8 @@ interface Props {
   // how many refreshes in a row have failed, and when the last one succeeded; the dot beside the interval shows them
   failures?: number
   updatedAtMs?: number
+  // the interval a dashboard over several clusters was slowed to, in seconds; 0 is not slowed
+  floorSecs?: number
 }
 
 const DOT: Record<Exclude<RefreshState, 'off' | 'paused'>, string> = { ok: 'bg-state-ok', fetching: 'bg-state-info', delayed: 'bg-state-warn', error: 'bg-state-crit' }
@@ -29,7 +31,7 @@ const DOT: Record<Exclude<RefreshState, 'off' | 'paused'>, string> = { ok: 'bg-s
 // Refresh now, the interval and the pause: a paused view stops its ticks and keeps its interval, a press on Refresh
 // still reads at once. The pause is the viewer's, not the document's (nothing is saved). While reads have been on their
 // way for more than a second the button cancels them all instead.
-export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh, onPause, onNow, busy = false, onCancel, failures, updatedAtMs }: Props) {
+export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh, onPause, onNow, busy = false, onCancel, failures, updatedAtMs, floorSecs = 0 }: Props) {
   const { t } = useTranslation()
   // a page that does not pass the read outcome (failures, updatedAtMs) gets no dot: green would claim reads that were not watched
   const watched = failures !== undefined || updatedAtMs !== undefined
@@ -42,7 +44,7 @@ export default function RefreshControls({ refresh, spanMs = 0, paused, onRefresh
         size="small"
         onClick={cancelling ? onCancel : onNow}
         aria-label={cancelling ? t('dashboards.view.cancelReads') : t('dashboards.view.refresh')}
-        title={cancelling ? t('dashboards.view.cancelReads') : t('dashboards.view.refresh')}
+        title={cancelling ? t('dashboards.view.cancelReads') : [t('dashboards.view.refresh'), floorSecs > 0 ? t('dashboards.view.clusterRefreshFloor', { seconds: floorSecs }) : ''].filter(Boolean).join(' — ')}
         className="h-8! w-8 px-0"
         data-testid={cancelling ? 'dashboard-cancel' : 'dashboard-refresh'}
       >

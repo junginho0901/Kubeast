@@ -267,6 +267,14 @@ export function translucent(colour: string): string {
   return `color-mix(in srgb, ${colour} 20%, transparent)`
 }
 
+/** The series `of` is filled down to (-1: none). Of several clusters, the one of its own cluster: the name is saved without it. */
+export function belowIndex(fields: readonly SeriesField[], of: SeriesField): number {
+  const at = of.cluster === undefined ? -1 : of.name.lastIndexOf(` · ${of.cluster}`)
+  const tail = at < 0 ? '' : of.name.slice(at)
+  const same = of.cluster === undefined ? -1 : fields.findIndex((g) => g.cluster === of.cluster && g.name === `${of.fillBelowTo}${tail}`)
+  return same >= 0 ? same : fields.findIndex((g) => g.name === of.fillBelowTo)
+}
+
 /**
  * The bands an override's fillBelowTo asks for: the area of a series filled down to another one, named by its
  * display name. A name no series has, or the series itself, asks for nothing.
@@ -275,7 +283,7 @@ export function fillBelowBands(fields: SeriesField[], fills: (string | undefined
   const out: uPlot.Band[] = []
   fields.forEach((f, i) => {
     if (!f.fillBelowTo) return
-    const j = fields.findIndex((g) => g.name === f.fillBelowTo)
+    const j = belowIndex(fields, f)
     if (j < 0 || j === i) return
     out.push({ series: [i + 1, j + 1], fill: fills[i] ?? translucent(colors[i]) })
   })

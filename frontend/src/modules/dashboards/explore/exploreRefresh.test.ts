@@ -1,5 +1,5 @@
 import { AxiosError, type InternalAxiosRequestConfig } from 'axios'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { client } from '@/services/api/client'
 import { panelRequests, runRequest, type RequestResult } from '../queries'
@@ -36,6 +36,15 @@ async function run(expr = ran.expr): Promise<RequestResult> {
   return runRequest(panelRequests(panel, { cluster: 'kind-a', fromMs: ran.fromMs, toMs: ran.toMs, widthPx: 1000, scope: { variables: [], fromMs: ran.fromMs, toMs: ran.toMs }, utcOffsetSec: 0 })[0])
 }
 const fail = (expr = ran.expr): Promise<unknown> => run(expr).then(() => { throw new Error('the read did not fail') }, (e: unknown) => e)
+// a metrics read a 429 named a wait for is waited out and asked once more (queries.ts limiter): the clock is run through
+// the wait, from a minute back so the line holds nothing back afterwards
+async function waitedOut<T>(read: () => Promise<T>): Promise<T> {
+  vi.useFakeTimers({ now: Date.now() - 60_000 })
+  const done = read()
+  await vi.advanceTimersByTimeAsync(7_000)
+  vi.useRealTimers()
+  return done
+}
 const series = (...pods: string[]) => ({ available: true, results: pods.map((pod, i) => ({ metric: { pod }, points: [{ t: TO / 1000 - 60, v: i }, { t: TO / 1000, v: i + 0.5 }] })) })
 
 const answered = (data: RequestResult, at: number): ReadSnapshot => ({ skipped: false, pending: false, failed: false, data, dataUpdatedAt: at, errorUpdatedAt: 0 })
@@ -91,7 +100,7 @@ describe("Explore's run again of the same query", () => {
     page([answered(await run(), T0)], view)
     const detail = 'too many dashboard queries: 240 a minute for each person on this server; the next in 7 s'
     refusing(429, detail, { 'retry-after': '7' })
-    const read = page([failedAt(await fail(), T0 + 10_000)], view)
+    const read = page([failedAt(await waitedOut(fail), T0 + 10_000)], view)
     expect(stateOf(shown(read))).toBe('limited')
     const layer = exploreLayer(shown(read))
     expect(layer.summary).toBe('Explore · PromQL on kind-a · timeseries · read limit reached, the next read in 7 s; the screen still draws what was read 10 s before it, its values not sent')

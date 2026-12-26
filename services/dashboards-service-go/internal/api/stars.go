@@ -128,7 +128,7 @@ func (a *API) recent(w http.ResponseWriter, r *http.Request) {
 			tags = []string{}
 		}
 		items = append(items, recentEnvelope{summary: summary{ID: d.ID, Name: d.Name, Title: d.Title, Folder: d.Folder, Tags: tags,
-			Scope: d.Scope, Visibility: d.Visibility, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt}, ViewedAt: v.ViewedAt})
+			Scope: d.Scope, Visibility: d.Visibility, Owner: d.Owner, Version: d.Version, UpdatedAt: d.UpdatedAt, Provisioned: a.provisionedOf(d.Provision)}, ViewedAt: v.ViewedAt})
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items)})
 }

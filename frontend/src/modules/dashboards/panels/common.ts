@@ -1,6 +1,7 @@
 // What every panel kind reads the same way: its answer, each series' field settings after the overrides, the
 // reducer of its options and the colour each series is drawn in.
 
+import { bareName } from '../transforms/types'
 import type { FieldConfig, Link, Panel, Thresholds } from '../model'
 import type { Custom } from './timeseries'
 import type { AnnotationMark } from '../annotations'
@@ -51,6 +52,8 @@ export interface PanelResult {
 
 /** What the dashboard view gives a table for its rows' links and clicks (none in the editor's preview and Explore). */
 export interface RowEnv {
+  // the panel is asked of several clusters: a row of another than the panel's cluster opens nothing in the console
+  severalClusters?: true
   // the dashboard's variables written into a link's text
   write: (text: string) => string
   // the same for a link's address: a free-text value is percent-encoded
@@ -154,6 +157,8 @@ export interface SeriesField extends FieldConfig {
   name: string
   // an override's custom.fillBelowTo: the name of the series this one's area is filled down to
   fillBelowTo?: string
+  // of a panel asked of several clusters: the name of the series' cluster
+  cluster?: string
   // the draw settings the overrides matching this series set (custom.lineWidth, custom.stacking, custom.hideFrom, …); none when no override sets one
   over?: Partial<Custom>
   // an override set a fixed colour on this series: it stays over a colour scheme that runs along the value (seriesBy)
@@ -177,12 +182,14 @@ const COMPARES: Record<string, (a: number, b: number) => boolean> = {
 /** Whether an override's matcher picks the series `name` of `frame` (the one rule every panel and table reads overrides by). */
 export function matches(matcher: { kind: string; value?: unknown }, frame: Frame, name: string): boolean {
   const v = matcher.value
+  // a setting names a series as one cluster shows it too
+  const names = frame.of ? [name, frame.name, bareName(name, frame.of), bareName(frame.name, frame.of)] : [name, frame.name]
   switch (matcher.kind) {
-    case 'byName': return typeof v === 'string' && (v === name || v === frame.name)
+    case 'byName': return typeof v === 'string' && names.includes(v)
     case 'byNames': {
       // what Grafana saves when a legend click isolates series: include the listed names, or exclude them
       const o = v as { mode?: string; names?: unknown } | undefined
-      const listed = Array.isArray(o?.names) && o.names.some((n) => n === name || n === frame.name)
+      const listed = Array.isArray(o?.names) && o.names.some((n) => names.includes(n as string))
       return o?.mode === 'exclude' ? !listed : listed
     }
     case 'byValue': {
@@ -195,7 +202,7 @@ export function matches(matcher: { kind: string; value?: unknown }, frame: Frame
     case 'byRegexp': {
       // as Grafana reads it: a text with no leading slash matches the whole name, /…/flags is an expression
       const re = typeof v === 'string' && v ? stringToJsRegex(v) : null
-      return re ? testRe(re, name) : false
+      return re ? testRe(re, name) || (!!frame.of && testRe(re, bareName(name, frame.of))) : false
     }
     case 'byRefId': return v === frame.refId
     case 'byType': return v === 'number'
@@ -221,10 +228,21 @@ function linksOf(raw: unknown[]): Link[] {
 
 /** A display name with Grafana's ${__field.labels.x} and ${__series.name} written in. */
 export function displayNameOf(template: string | undefined, frame: Frame): string {
-  if (!template) return frame.name
-  return template
+  const name = !template ? frame.name : template
     .replace(/\$\{__field\.labels(?:\.(\w+)|\["([^"]+)"\])\}/g, (_, a?: string, b?: string) => frame.labels[(a ?? b) as string] ?? '')
     .replace(/\$\{__series\.name\}|\$\{__field\.name\}/g, frame.name)
+  return withCluster(name, template, frame)
+}
+
+const WRITES_CLUSTER = /__field\.labels(?:\.cluster\b|\["cluster"\])/
+const WRITES_NAME = /\$\{__(?:series|field)\.name\}/
+
+// a series of one of several clusters says which after whatever name the panel gives it, unless the name already writes it
+function withCluster(name: string, template: string | undefined, frame: Frame): string {
+  const of = frame.of
+  if (!of || (template && WRITES_CLUSTER.test(template)) || (of.byLegend && (!template || WRITES_NAME.test(template)))) return name
+  // a comparison's name has the cluster before how long ago it is
+  return name.endsWith(` · ${of.name}`) || (frame.tail && name.endsWith(` · ${of.name}${frame.tail}`)) ? name : `${name} · ${of.name}`
 }
 
 /**
@@ -291,7 +309,7 @@ export function fieldFor(panel: Panel, frame: Frame, index: number, settings?: F
     }
   }
   const byName = panel.fieldDefaults?.color?.mode === BY_NAME_MODE
-  return { ...field, ...(pinned ? { pinned: true as const } : {}), ...(below ? { fillBelowTo: below } : {}), ...(Object.keys(over).length > 0 ? { over: over as Partial<Custom> } : {}), name: displayNameOf(field.displayName, frame), token: fixed ?? (byName ? consistentToken(frame.name) : seriesToken(index)) }
+  return { ...field, ...(pinned ? { pinned: true as const } : {}), ...(below ? { fillBelowTo: below } : {}), ...(Object.keys(over).length > 0 ? { over: over as Partial<Custom> } : {}), name: displayNameOf(field.displayName, frame), ...(frame.of ? { cluster: frame.of.name } : {}), token: fixed ?? (byName ? consistentToken(frame.name) : seriesToken(index)) }
 }
 
 /** The colour of a value: its threshold step's when the panel colours by thresholds or has steps, else the series'. */

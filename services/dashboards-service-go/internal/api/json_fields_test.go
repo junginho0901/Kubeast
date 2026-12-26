@@ -9,6 +9,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/provision"
 	"github.com/junginho0901/kubeast/services/dashboards-service-go/internal/store"
 )
 
@@ -31,6 +32,9 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 		"POST /library-panels":                  map[string]any{"name": "fields", "cluster": "c1", "panel": d.Spec.Panels["req-rate"]},
 		"PUT /library-panels/{id}":              map[string]any{"name": "fields", "cluster": "c1", "panel": d.Spec.Panels["req-rate"], "version": 1},
 		"DELETE /library-panels/{id}":           nil,
+		"POST /library-variables":               map[string]any{"name": "fields", "cluster": "c1", "variable": queryVariable("up")},
+		"PUT /library-variables/{id}":           map[string]any{"name": "fields", "cluster": "c1", "variable": queryVariable("up"), "version": 1},
+		"DELETE /library-variables/{id}":        nil,
 		"POST /playlists":                       map[string]any{"name": "fields", "cluster": "c1", "dashboards": []string{}},
 		"PUT /playlists/{id}":                   map[string]any{"name": "fields", "cluster": "c1", "dashboards": []string{}, "version": 1},
 		"DELETE /playlists/{id}":                nil,
@@ -41,6 +45,7 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 		"DELETE /saved-views/{view}":            nil,
 		"PUT /{id}/star":                        nil,
 		"DELETE /{id}/star":                     nil,
+		"POST /provisioning/reload":             nil,
 		"POST /ai-feedback":                     map[string]any{"cluster": "c1", "surface": "editor", "task": "explain_panel", "answer_id": "00000000-0000-4000-8000-0000000000a1", "value": "up"},
 	}
 	hs, _ := marksHarness(t)
@@ -49,6 +54,10 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 	// the library panel routes' {id} is a library panel's: one of the dashboard's id is stored for them
 	if _, err := hs.lib.LibraryCreate(context.Background(), store.LibraryPanel{ID: id, Name: "seed", Cluster: "c1", Owner: writer.UserID,
 		Visibility: store.Private, Panel: d.Spec.Panels["req-rate"]}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := hs.vars.LibraryVariableCreate(context.Background(), store.LibraryVariable{ID: id, Name: "seed", Cluster: "c1", Owner: writer.UserID,
+		Visibility: store.Private, Variable: queryVariable("up")}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := hs.pl.PlaylistCreate(context.Background(), store.Playlist{ID: id, Name: "seed", Cluster: "c1", Owner: writer.UserID, Visibility: store.Private, IntervalSeconds: 60}); err != nil {
@@ -83,7 +92,11 @@ func TestEveryWriteRouteRefusesAFieldItDoesNotRead(t *testing.T) {
 		}
 		path := fill.Replace(route)
 		if fields == nil {
-			if rec := hs.do(writer, method, path, `{"`+strayField+`":1}`); rec.Code != http.StatusBadRequest || !refusedForField(rec.Body.String()) {
+			who := writer
+			if route == "/provisioning/reload" { // asked of admin.dashboards.provisioning, while the files are on
+				who, hs.api.Provisioning = admin, &provision.Runner{}
+			}
+			if rec := hs.do(who, method, path, `{"`+strayField+`":1}`); rec.Code != http.StatusBadRequest || !refusedForField(rec.Body.String()) {
 				t.Errorf("%s with a field = %d %s", key, rec.Code, rec.Body.String())
 			}
 			return nil

@@ -30,7 +30,8 @@ type PG struct {
 var _ Store = PG{}
 
 const columns = `id::text, slug, title, description, tags, folder, scope_cluster, scope_namespaces, owner_user_id,
-	visibility, api_version, spec, source, version, created_at, updated_at, expires_at`
+	visibility, api_version, spec, source, version, created_at, updated_at, expires_at,
+	provision_source, provision_missing_since IS NOT NULL`
 
 // live is what a row must be to be read: not deleted, and not a temporary dashboard whose time has passed (a read
 // leaves such a dashboard out before the sweep marks it deleted).
@@ -42,11 +43,14 @@ func scanDashboard(row scanner) (Dashboard, error) {
 	var d Dashboard
 	var spec, source []byte
 	m := &d.Doc.Metadata
+	var from *string
+	var missing bool
 	if err := row.Scan(&m.ID, &m.Name, &m.Title, &m.Description, &m.Tags, &m.Folder, &m.Scope.Cluster,
 		&m.Scope.Namespaces, &d.Owner, &d.Visibility, &d.Doc.APIVersion, &spec, &source, &m.Version, &d.CreatedAt,
-		&d.UpdatedAt, &d.ExpiresAt); err != nil {
+		&d.UpdatedAt, &d.ExpiresAt, &from, &missing); err != nil {
 		return Dashboard{}, err
 	}
+	d.Provision = provisionOf(from, missing)
 	d.Doc.Kind = model.Kind
 	if len(m.Tags) == 0 {
 		m.Tags = nil
@@ -254,14 +258,18 @@ func starsCursorOf(s string) (starsCursor, error) {
 
 // summaryColumns are what a list's row and a Head read: the metadata, never the spec or the source.
 var summaryColumns = `id::text, slug, title, tags, folder, scope_cluster, scope_namespaces, owner_user_id, visibility, version,
-	updated_at, expires_at, left(description, ` + strconv.Itoa(SummaryDescriptionMax) + `)`
+	updated_at, expires_at, left(description, ` + strconv.Itoa(SummaryDescriptionMax) + `),
+	provision_source, provision_missing_since IS NOT NULL`
 
 func scanSummary(row scanner, extra ...any) (Summary, error) {
 	var d Summary
+	var from *string
+	var missing bool
 	if err := row.Scan(append([]any{&d.ID, &d.Name, &d.Title, &d.Tags, &d.Folder, &d.Scope.Cluster, &d.Scope.Namespaces, &d.Owner,
-		&d.Visibility, &d.Version, &d.UpdatedAt, &d.ExpiresAt, &d.Description}, extra...)...); err != nil {
+		&d.Visibility, &d.Version, &d.UpdatedAt, &d.ExpiresAt, &d.Description, &from, &missing}, extra...)...); err != nil {
 		return Summary{}, err
 	}
+	d.Provision = provisionOf(from, missing)
 	if len(d.Tags) == 0 {
 		d.Tags = nil
 	}
@@ -328,33 +336,23 @@ func (s PG) Get(ctx context.Context, id string) (Dashboard, error) {
 }
 
 func (s PG) Create(ctx context.Context, d Dashboard, message string, keep Retention) (Dashboard, error) {
-	spec, source, err := documentJSON(d.Doc)
-	if err != nil {
-		return Dashboard{}, err
-	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return Dashboard{}, err
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	m := d.Doc.Metadata
-	title, metrics := searchColumns(d.Doc)
-	stored, err := scanDashboard(tx.QueryRow(ctx, `INSERT INTO dash_dashboards (id, slug, title, description, tags, folder,
-		scope_cluster, scope_namespaces, owner_user_id, visibility, api_version, spec, source, version, search_title, metrics,
-		expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 1, $14, $15, $16) RETURNING `+columns,
-		m.ID, m.Name, m.Title, m.Description, textArray(m.Tags), m.Folder, m.Scope.Cluster, textArray(m.Scope.Namespaces),
-		d.Owner, d.Visibility, d.Doc.APIVersion, spec, source, title, metrics, d.ExpiresAt))
-	if nameTaken(err) {
-		return Dashboard{}, ErrNameTaken
-	}
+	stored, err := insertDashboard(ctx, tx, d)
 	if err != nil {
 		return Dashboard{}, err
 	}
+	m := d.Doc.Metadata
 	if err := addVersion(ctx, tx, stored, d.Owner, message, keep); err != nil {
 		return Dashboard{}, err
 	}
 	if err := syncUses(ctx, tx, m.ID, stored.Doc); err != nil {
+		return Dashboard{}, err
+	}
+	if err := syncVariableUses(ctx, tx, stored); err != nil {
 		return Dashboard{}, err
 	}
 	if d.Visibility == Team {
@@ -368,18 +366,61 @@ func (s PG) Create(ctx context.Context, d Dashboard, message string, keep Retent
 	return stored, tx.Commit(ctx)
 }
 
+// insertDashboard writes d's row, at version 1.
+func insertDashboard(ctx context.Context, tx pgx.Tx, d Dashboard) (Dashboard, error) {
+	spec, source, err := documentJSON(d.Doc)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	m := d.Doc.Metadata
+	title, metrics := searchColumns(d.Doc)
+	stored, err := scanDashboard(tx.QueryRow(ctx, `INSERT INTO dash_dashboards (id, slug, title, description, tags, folder,
+		scope_cluster, scope_namespaces, owner_user_id, visibility, api_version, spec, source, version, search_title, metrics,
+		expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 1, $14, $15, $16) RETURNING `+columns,
+		m.ID, m.Name, m.Title, m.Description, textArray(m.Tags), m.Folder, m.Scope.Cluster, textArray(m.Scope.Namespaces),
+		d.Owner, d.Visibility, d.Doc.APIVersion, spec, source, title, metrics, d.ExpiresAt))
+	if nameTaken(err) {
+		return Dashboard{}, ErrNameTaken
+	}
+	return stored, err
+}
+
+// updateDashboard writes doc over the row id as its next version.
+func updateDashboard(ctx context.Context, tx pgx.Tx, id string, doc model.Dashboard, visibility string) (Dashboard, error) {
+	spec, source, err := documentJSON(doc)
+	if err != nil {
+		return Dashboard{}, err
+	}
+	m := doc.Metadata
+	title, metrics := searchColumns(doc)
+	stored, err := scanDashboard(tx.QueryRow(ctx, `UPDATE dash_dashboards SET slug = $2, title = $3, description = $4,
+		tags = $5, folder = $6, scope_cluster = $7, scope_namespaces = $8, visibility = $9, api_version = $10, spec = $11,
+		source = $12, version = version + 1, updated_at = now(), search_title = $13, metrics = $14
+		WHERE id = $1 RETURNING `+columns,
+		id, m.Name, m.Title, m.Description, textArray(m.Tags), m.Folder, m.Scope.Cluster, textArray(m.Scope.Namespaces),
+		visibility, doc.APIVersion, spec, source, title, metrics))
+	if nameTaken(err) {
+		return Dashboard{}, ErrNameTaken
+	}
+	return stored, err
+}
+
 // hold locks dashboard id's row for the rest of tx and runs check on it: ErrNotFound for none, check's error.
 func hold(ctx context.Context, tx pgx.Tx, id string, check Check) (Held, error) {
 	var h Held
-	var editable *string
-	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, slug, version, spec #>> '{ext,editable}'
-		FROM dash_dashboards WHERE id = $1 AND `+live+` FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &editable)
+	var editable, from *string
+	var missing bool
+	err := tx.QueryRow(ctx, `SELECT owner_user_id, visibility, scope_cluster, folder, slug, version, spec #>> '{ext,editable}',
+		provision_source, provision_missing_since IS NOT NULL
+		FROM dash_dashboards WHERE id = $1 AND `+live+` FOR UPDATE`, id).Scan(&h.Owner, &h.Visibility, &h.Cluster, &h.Folder, &h.Name, &h.Version, &editable, &from, &missing)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return Held{}, ErrNotFound
 	}
 	if err != nil {
 		return Held{}, err
 	}
+	h.Provision = provisionOf(from, missing)
 	if editable != nil && *editable == "false" {
 		// the document as the held row has it, read after the lock was taken
 		cur, err := scanDashboard(tx.QueryRow(ctx, `SELECT `+columns+` FROM dash_dashboards WHERE id = $1`, id))
@@ -415,10 +456,6 @@ func (s PG) update(ctx context.Context, id string, asked int, doc model.Dashboar
 	if !validID(id) {
 		return Dashboard{}, ErrNotFound
 	}
-	spec, source, err := documentJSON(doc)
-	if err != nil {
-		return Dashboard{}, err
-	}
 	tx, err := s.Pool.Begin(ctx)
 	if err != nil {
 		return Dashboard{}, err
@@ -431,17 +468,7 @@ func (s PG) update(ctx context.Context, id string, asked int, doc model.Dashboar
 	if held.Version != asked {
 		return Dashboard{}, &VersionConflict{Asked: asked, Current: held.Version}
 	}
-	m := doc.Metadata
-	title, metrics := searchColumns(doc)
-	stored, err := scanDashboard(tx.QueryRow(ctx, `UPDATE dash_dashboards SET slug = $2, title = $3, description = $4,
-		tags = $5, folder = $6, scope_cluster = $7, scope_namespaces = $8, visibility = $9, api_version = $10, spec = $11,
-		source = $12, version = version + 1, updated_at = now(), search_title = $13, metrics = $14
-		WHERE id = $1 RETURNING `+columns,
-		id, m.Name, m.Title, m.Description, textArray(m.Tags), m.Folder, m.Scope.Cluster, textArray(m.Scope.Namespaces),
-		visibility, doc.APIVersion, spec, source, title, metrics))
-	if nameTaken(err) {
-		return Dashboard{}, ErrNameTaken
-	}
+	stored, err := updateDashboard(ctx, tx, id, doc, visibility)
 	if err != nil {
 		return Dashboard{}, err
 	}
@@ -449,6 +476,9 @@ func (s PG) update(ctx context.Context, id string, asked int, doc model.Dashboar
 		return Dashboard{}, err
 	}
 	if err := syncUses(ctx, tx, id, stored.Doc); err != nil {
+		return Dashboard{}, err
+	}
+	if err := syncVariableUses(ctx, tx, stored); err != nil {
 		return Dashboard{}, err
 	}
 	if withTeams {
@@ -501,6 +531,9 @@ func (s PG) Delete(ctx context.Context, id string, check Check) error {
 		return err
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM dash_library_panel_uses WHERE dashboard_id = $1`, id); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM dash_library_variable_uses WHERE dashboard_id = $1`, id); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)

@@ -4,6 +4,7 @@ import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-quer
 import { api } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
+import { retryUnlessTimedOut } from '@/services/queryDefaults'
 import type { Variable } from '../../model'
 import { makeVariableFetcher, type PanelContext } from '../../queries'
 import { resolveSpecRange, type SpecTime } from '../../timeRange'
@@ -49,7 +50,7 @@ export function usePreview(c: PreviewContext): Preview {
   const resolved = useMemo(() => resolveSpecRange(c.time, nowMs, timezone, c.timeSpec), [c.time.from, c.time.to, nowMs, timezone, c.timeSpec?.weekStart, c.timeSpec?.fiscalYearStartMonth, c.timeSpec?.nowDelay]) // eslint-disable-line react-hooks/exhaustive-deps
   const rows = useMemo(() => (clusters.data ?? []).map((x) => ({ id: x.id, name: x.display_name || x.id })), [clusters.data])
   const builtIns = useMemo(() => ({ __dashboard: c.title, __user: me.data?.email || me.data?.name || '' }), [c.title, me.data])
-  const fetcher = useMemo(() => makeVariableFetcher((key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: 60_000 })), [queryClient])
+  const fetcher = useMemo(() => makeVariableFetcher((key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: 60_000, retry: retryUnlessTimedOut(1) })), [queryClient])
   const variablesKey = JSON.stringify(c.variables)
   const byTime = c.variables.some((v) => v.refresh === 'timeRange')
   const varRange = resolved && byTime ? [Math.floor(resolved.fromMs / 60_000), Math.floor(resolved.toMs / 60_000)] : [c.time.from, c.time.to]

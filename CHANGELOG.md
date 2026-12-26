@@ -14,6 +14,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Dock's Split and Maximize: one window can stand in a column on the right, or cover the page, and the Dock's height and the Split's width are set by dragging, pressing or the keyboard. Lists, menus, date panels and a graph's value box on the page end before the Split. Ctrl+backtick moves between the page, the Dock and the Split.
 - Exec, attach, debug and node shell terminals give the shell the size of their window, so `vi`, `top` and long command lines draw to it; a recording replays the new size.
 - A followed log that has not opened after 10 seconds over HTTP/1.1, where a browser keeps six connections to one address, says so.
+- Dashboards: library variables. A variable kept on its own is linked by many dashboards, and a change to it reaches each of them; the AI checks a dashboard that links one before its card.
+- Dashboards from files, alpha and off by default (`modules.dashboards.provisioning`): dashboards-service keeps one dashboard for each `*.dashboard.json` key of the ConfigMaps named, which no person can change. The new permission `admin.dashboards.provisioning` is given to no role; a role that holds `admin.*` or `*` holds it from the upgrade on ([Upgrading from 0.9.0](docs/upgrade-0.9.1.md)).
+- Dashboards: one panel of a `*` dashboard reads several clusters through a cluster variable with `multi: true` (`multicluster.maxClustersPerPanel`, 10).
 
 ### Changed
 
@@ -23,11 +26,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: the Templates tab asks the metrics store for the templates' own metric names only, so a store with more than 200 names no longer hides templates that would work.
 - Large answers of the log, trace, profile and metrics stores take turns in k8s-service, in a quarter of its Go memory limit: one that finds no room for 10 s is a 503 that says to narrow the read, counted by `kubeast_store_read_refusals_total`. An in-cluster rules or TSDB answer past 32 MiB (16 MiB for exemplars) is now an error, and an in-cluster list read is no longer retried on `Retry-After` or a dropped connection.
 - A dashboard log tail whose log ended stops there and shows Follow again, instead of asking for the log again every few seconds.
+- A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
+- A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
+- Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
 
 ### Fixed
 
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
+- An import of a Grafana dashboard counts News panels as not drawn.
 
 ## [0.9.0] - 2026-12-26
 

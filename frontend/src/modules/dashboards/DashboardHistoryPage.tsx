@@ -24,6 +24,7 @@ import { changesOn, lockedOf } from './access'
 import type { Dashboard, DashboardEnvelope, VersionDocument, VersionRow } from './model'
 import { errorText } from './variableState'
 import { versionDiff } from './versionDiff'
+import { filesOwner } from './provisioned'
 import { MAX_MESSAGE, restoreVersion, saveDashboard, type RestoreOutcome, type SaveOutcome } from './writes'
 import { backToTemplate, templateIdsOf, templatesApi, type Template } from './templates'
 import { historyLayer, unreadableLayer, unreadableState, versionUnreadableLayer } from './screenLayers'
@@ -68,7 +69,9 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
   // a locked dashboard takes no restore or save back to its template (the service answers 409 dashboard_locked): said here, unlocked from its page
   const locked = !!d && lockedOf(d)
   const mayChange = !!d && changesOn(me.data, d.metadata.scope.cluster)
-  const mayWrite = mayChange && !locked
+  // one kept from files takes neither: the file is what is changed
+  const provisioned = !!envelope?.provisioned
+  const mayWrite = mayChange && !locked && !provisioned
   const error = oneError ?? versionsError
   const status = (error as { response?: { status?: number } } | null | undefined)?.response?.status
   const view = `/dashboards/${encodeURIComponent(id)}`
@@ -133,6 +136,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
 
       {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
       {mayChange && locked && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="history-locked">{t('dashboards.view.lockedHint', 'This dashboard is locked against changes. Anyone who may edit it can unlock it.')}</p>}
+      {mayChange && envelope?.provisioned && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="history-provisioned">{t('dashboards.provisioning.managedHint', { source: envelope.provisioned.source })}</p>}
       {done && done.kind !== 'restored' && <p role="alert" className="text-sm text-fg-critical" data-testid="history-restore-failed">{done.kind === 'refused' && done.locked ? t('dashboards.view.lockedRefused', 'The dashboard is locked. Unlock it first.') : done.kind === 'missing' ? t('dashboards.history.missing', { reason: done.reason }) : t('dashboards.history.restoreFailed', { reason: done.reason })}</p>}
 
       {loading ? (
@@ -165,7 +169,7 @@ export function HistoryView({ id, envelope, oneError, versions, versionsError, l
                   <td className="px-4 py-3 text-fg-neutral-muted">
                     <span className="flex items-center gap-2">
                       {v.author_user_id && <Avatar size={20} />}
-                      {v.author_user_id && v.author_user_id === me.data?.id ? t('dashboards.history.you') : <span className="font-mono text-xs [overflow-wrap:anywhere]">{v.author_user_id || '-'}</span>}
+                      {v.author_user_id && v.author_user_id === me.data?.id ? t('dashboards.history.you') : filesOwner(t, v.author_user_id) ?? <span className="font-mono text-xs [overflow-wrap:anywhere]">{v.author_user_id || '-'}</span>}
                     </span>
                   </td>
                   <td className="px-4 py-3 text-fg-neutral-muted [overflow-wrap:anywhere]">{v.message || '-'}</td>

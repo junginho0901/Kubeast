@@ -65,6 +65,7 @@ export function valueItemsOf(args: {
   cluster: string
   sameCluster: boolean
   access: LinkAccess
+  severalClusters?: boolean
   filter?: RowFilterEnv
   variableTargets?: VariableTarget[]
   choose?: (name: string, values: string[]) => void
@@ -72,12 +73,18 @@ export function valueItemsOf(args: {
   askAbout?: (labels: string, atMs?: number) => void
 }): ValueItems {
   const { row, labels, links, write, writeAddress, cluster, sameCluster, access, filter, variableTargets, choose, nav, askAbout } = args
-  const shown = links?.length ? rowLinks(links, row, write, cluster, access, writeAddress) : []
-  const chips = orderChips(chipsShown(labelChips(labels, sameCluster), cluster, access.has, access.grant))
-  const filters = filter ? filterEntriesOf(labels, filter) : []
+  // of several clusters, the console's drawers and addresses are those of `cluster` alone: a row of another (or of none it
+  // can tell) gets no chip and no console address; `cluster` is the screen's own label, no filter for the store
+  const several = args.severalClusters === true
+  const here = sameCluster && (!several || labels.cluster === cluster)
+  const linked = links?.length ? rowLinks(links, row, write, cluster, access, writeAddress) : []
+  const shown = here || !several ? linked : linked.filter((l) => l.target.kind !== 'console')
+  const chips = orderChips(chipsShown(labelChips(labels, here), cluster, access.has, access.grant))
+  const own = several ? Object.fromEntries(Object.entries(labels).filter(([k]) => k !== 'cluster' && k !== 'exported_cluster')) : labels
+  const filters = filter ? filterEntriesOf(own, filter) : []
   const variables = variableTargets?.length && choose ? variableEntriesOf(labels, variableTargets, choose) : []
   // the console's addresses follow the links' rule: the same cluster as the console, the module on, the Explore grant and no namespace limit
-  const entries = nav && sameCluster && consoleAllowed(cluster, access) ? navEntriesOf(labels, row, nav, cluster) : []
+  const entries = nav && here && consoleAllowed(cluster, access) ? navEntriesOf(labels, row, nav, cluster) : []
   const at = row.valueTime === undefined ? NaN : Number(row.valueTime)
   const ask = askAbout ? () => askAbout(askLabelsOf(labels), Number.isFinite(at) ? at : undefined) : undefined
   return { chips, links: shown, ...(filters.length > 0 ? { filters } : {}), ...(variables.length > 0 ? { variables } : {}), ...(entries.length > 0 ? { nav: entries } : {}), ...(ask ? { ask } : {}) }

@@ -397,6 +397,9 @@ data:
   {{- if and (has "dashboards" $modulesOn) (eq (toString (dig "enabled" false (dig "dashboards" "temporary" (dict) ($.Values.modules | default dict)))) "true") }}
   {{- $modulesOn = append $modulesOn "dashboards-temporary" }}
   {{- end }}
+  {{- if and (has "dashboards" $modulesOn) (eq (toString (dig "enabled" false (dig "dashboards" "provisioning" (dict) ($.Values.modules | default dict) | default dict))) "true") }}
+  {{- $modulesOn = append $modulesOn "dashboards-provisioning" }}
+  {{- end }}
   {{- with $modulesOn }}
   MODULES_ON: {{ join "," . | quote }}
   {{- end }}

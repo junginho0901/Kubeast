@@ -35,6 +35,9 @@ import { errorText } from './variableState'
 import { libraryPanelsApi } from './libraryPanels'
 import { tabOf, visibleTabs, type ListTabId } from './listTabs'
 import LibraryPanelsTab from './LibraryPanelsTab'
+import LibraryVariablesTab from './LibraryVariablesTab'
+import ProvisioningTab from './ProvisioningTab'
+import { libraryVariablesApi } from './libraryVariables'
 import RecentTab from './RecentTab'
 import { folderParts, folderPrefix, inFolder, readStarredIds, starsApi, starsFirst } from './stars'
 import TemplatesTab from './TemplatesTab'
@@ -45,7 +48,7 @@ import { startsStarredOnly } from './nav/starredLines'
 import { useShortcuts } from './useShortcuts'
 import { useAIState } from '@/hooks/usePrometheusQuery'
 import { getCurrentClusterID } from '@/services/clusterRef'
-import { parsePermissions } from '@/utils/permissions'
+import { hasPermission, parsePermissions } from '@/utils/permissions'
 import { useModulesOn } from '@/modules/useModulesOn'
 import { startLinks, type StartLink } from './listEmptyStart'
 import { Toggle } from './edit/controls'
@@ -66,7 +69,7 @@ const COLUMNS = 7
 
 // The body of each tab but the first, which is the list below. A later tab (recently deleted, playlists)
 // adds its entry here and in listTabs.
-const BODIES: Partial<Record<ListTabId, () => ReactElement>> = { library: LibraryPanelsTab, recent: RecentTab, templates: TemplatesTab, playlists: PlaylistsTab, trash: TrashTab }
+const BODIES: Partial<Record<ListTabId, () => ReactElement>> = { library: LibraryPanelsTab, recent: RecentTab, templates: TemplatesTab, playlists: PlaylistsTab, trash: TrashTab, 'library-variables': LibraryVariablesTab, provisioned: ProvisioningTab }
 
 // The dashboards the person may read (dashboards-service filters them: shared ones and their own, on clusters where
 // they hold resource.dashboard.read), searched by title with Grafana's rules and narrowed by tags, as the service
@@ -132,13 +135,22 @@ export default function DashboardListPage() {
     retry: false,
     staleTime: 15_000,
   })
+  const libraryVariables = useQuery({
+    queryKey: ['dashboards', 'library-variables', 'list', ''],
+    queryFn: ({ signal }) => libraryVariablesApi.list({}, signal),
+    retry: false,
+    staleTime: 15_000,
+  })
   const playlists = useQuery({
     queryKey: ['dashboards', 'playlists', 'list', ''],
     queryFn: ({ signal }) => playlistsApi.list({}, signal),
     retry: false,
     staleTime: 15_000,
   })
-  const tabCtx = { libraryCount: library.data ? library.data.items.length : null, playlistCount: playlists.data ? playlists.data.items.length : null, mayWrite, recentCount: recent.data ? recent.data.items.length : null }
+  const matrix = useMemo(() => parsePermissions(me.data?.permissions_matrix), [me.data])
+  const modulesOn = useModulesOn()
+  const provisioningOn = modulesOn.names.includes('dashboards-provisioning') && hasPermission(matrix, 'admin.dashboards.provisioning')
+  const tabCtx = { provisioningOn, libraryCount: library.data ? library.data.items.length : null, libraryVariableCount: libraryVariables.data ? libraryVariables.data.items.length : null, playlistCount: playlists.data ? playlists.data.items.length : null, mayWrite, recentCount: recent.data ? recent.data.items.length : null }
   const tabs = visibleTabs(tabCtx)
   const tab = tabOf(`?${params.toString()}`, tabCtx)
   const chooseTab = (id: ListTabId) => {
@@ -149,8 +161,6 @@ export default function DashboardListPage() {
   }
   const Body = BODIES[tab]
   const aiState = useAIState()
-  const matrix = useMemo(() => parsePermissions(me.data?.permissions_matrix), [me.data])
-  const modulesOn = useModulesOn()
   const startLinksShown = startLinks({
     mayWrite,
     filtered: !!q || tags.length > 0 || !!who || !!folder || onlyStarred,
@@ -295,6 +305,7 @@ export default function DashboardListPage() {
                     </td>
                     <td className="px-4 py-3 font-medium">
                       <LinkButton to={`/dashboards/${encodeURIComponent(d.id)}`}>{d.title}</LinkButton>
+                      {d.provisioned && <Badge className="ml-2" title={d.provisioned.missing ? t('dashboards.provisioning.gone') : t('dashboards.provisioning.managedBy', { source: d.provisioned.source })} data-testid="dashboards-row-provisioned">{d.provisioned.missing ? t('dashboards.provisioning.gone') : t('dashboards.provisioning.rowMark')}</Badge>}
                       {d.expires_at && <Badge className="ml-2" title={utcTitle(d.expires_at)} data-testid="dashboards-row-temporary">{t('dashboards.temporary.tag')} · {t('dashboards.temporary.ends', { time: formatTime(d.expires_at) })}</Badge>}
                     </td>
                     <td className="px-4 py-3 text-fg-neutral-muted">

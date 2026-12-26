@@ -90,6 +90,17 @@ export function isLeBuckets(panel: Panel, frames: readonly Pick<Frame, 'labels'>
   return layout !== 'unknown' && frames.every((f) => leOf(f) !== null)
 }
 
+/** Whether the clusters of the answer count into different `le` bounds: their running totals cannot be added. */
+export function leDiffers(frames: readonly Pick<Frame, 'labels' | 'of'>[]): boolean {
+  const bounds = new Map<string, Set<number>>()
+  for (const f of frames) {
+    const upper = leOf(f)
+    if (!f.of || upper === null) continue
+    bounds.set(f.of.id, (bounds.get(f.of.id) ?? new Set<number>()).add(upper))
+  }
+  return new Set([...bounds.values()].map((s) => [...s].sort((a, b) => a - b).join())).size > 1
+}
+
 // The `le` series as one bucket a bound, ascending. Series that differ in other labels (a query with no sum by (le)) are
 // added together at each time first: a bucket is read against the one below it, which must be of the same total.
 function bucketsOf(frames: readonly Frame[], placed: (f: Frame) => (number | null)[]): { label: string; upper: number; labels?: Record<string, string>; row: (number | null)[] }[] {
@@ -215,7 +226,7 @@ function calculated(panel: Panel, frames: readonly Frame[], times: number[]): { 
 }
 
 /** The heatmap's grid: `le` series as buckets, other series as rows of their own, or (calculate) the values counted into bins. */
-export function heatmapGrid(panel: Panel, given: readonly Frame[]): HeatGrid {
+export function heatmapGrid(panel: Panel, given: readonly Frame[], capped = false): HeatGrid {
   const o = optionsOf(panel)
   // a time with no data in any series keeps its (empty) columns, so what is before it and after it are not side by side
   const frames = withGaps(given as Frame[])
@@ -235,6 +246,7 @@ export function heatmapGrid(panel: Panel, given: readonly Frame[]): HeatGrid {
   let joined = false
   let turned = false
   const fromLe = isLeBuckets(panel, frames)
+  if (fromLe && leDiffers(frames)) return { times: [], rows: [], cells: [], max: 0, fromLe, turned: false, folded: false, notes: [capped ? 'leCapped' : 'leDiffer'] }
   if (o.calculate === true) {
     const made = calculated(panel, frames, times)
     rows = made.rows

@@ -3,6 +3,7 @@
 // time of its samples, so the other axis of a trend or an XY chart is a second series of the same panel.
 
 import type { Frame } from '../queries'
+import { bareName } from '../transforms/types'
 import { withGaps } from '../gaps'
 import type { Panel } from '../model'
 import { tokenOfGrafanaColor } from '../format'
@@ -49,7 +50,7 @@ export function xFieldOf(panel: Panel): string | undefined {
   return nameOf(first?.x) ?? nameOf((o.dims as { x?: unknown } | undefined)?.x)
 }
 
-const matches = (f: Frame, name: string) => f.name === name || f.refId === name
+const matches = (f: Frame, name: string) => f.name === name || f.refId === name || bareName(f.name, f.of) === name
 
 /** The points thinned to at most `max` by an even stride: a hole (`gapBefore`) on a point that is left out moves to the next point kept, so a thinned line still breaks where the data did. */
 export function strideKeepingHoles(points: XYSeries['points'], max: number): XYSeries['points'] {
@@ -72,6 +73,16 @@ export function strideKeepingHoles(points: XYSeries['points'], max: number): XYS
  * ordered by x.
  */
 export function xySeries(panel: Panel, frames: Frame[]): { xName: string; series: XYSeries[]; byTime: boolean } {
+  const clusters = [...new Set(frames.map((f) => f.of?.id))]
+  if (clusters.length < 2) return pairedSeries(panel, frames)
+  // of several clusters each pairs its own x and y; one with no x to pair is left out beside those that have
+  const parts = clusters.map((id) => pairedSeries(panel, frames.filter((f) => f.of?.id === id)))
+  const byTime = parts.every((p) => p.byTime)
+  const kept = parts.filter((p) => p.byTime === byTime)
+  return { xName: kept[0]?.xName ?? '', series: kept.flatMap((p) => p.series), byTime }
+}
+
+function pairedSeries(panel: Panel, frames: Frame[]): { xName: string; series: XYSeries[]; byTime: boolean } {
   if (frames.length === 0) return { xName: '', series: [], byTime: false }
   const named = xFieldOf(panel)
   const xi = frames.length > 1 ? Math.max(0, frames.findIndex((f) => (named ? matches(f, named) : true))) : -1

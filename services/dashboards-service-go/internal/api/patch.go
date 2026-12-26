@@ -39,7 +39,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 	row := a.begin(r, p, ActionUpdate)
 	current, ok := a.writeOne(w, r, p, row)
-	if !ok || !readsToWrite(w, p, row, current) {
+	if !ok || !readsToWrite(w, p, row, current) || refuseProvisioned(w, p, row, current) {
 		return
 	}
 	var body patchBody
@@ -70,7 +70,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	defer release()
 	// The operations are written against the document as it was read (library panels filled in), as the AI and the
 	// editor see it; the save turns a linked panel that still matches its library panel back into the link.
-	shown, err := a.resolveLibrary(r.Context(), p, current.Doc)
+	shown, err := a.resolveLinked(r.Context(), p, current.Doc, nil)
 	if err != nil {
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
@@ -89,7 +89,7 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 	// read filled in from the library, which a save sends back as links; as a save sends it they are held below.
 	links := valuesOf(current.Doc)
 	patched, err := jsonpatch.ApplyBounded(raw, body.Operations,
-		max(model.MaxSpecBytes+MaxFilledBytes+filledSlack, len(raw)+model.MaxSpecBytes), max(maxBodyValues+jsonValues(raw)-links, jsonValues(raw)))
+		max(model.MaxSpecBytes+MaxFilledBytes+filledSlack+maxVariableLinks*maxVariableBytes, len(raw)+model.MaxSpecBytes), max(maxBodyValues+jsonValues(raw)-links, jsonValues(raw)))
 	var tooMany *jsonpatch.ValuesError
 	if errors.As(err, &tooMany) {
 		row.fail(w, http.StatusRequestEntityTooLarge, errInvalid, tooMany.Error(), map[string]any{"limit_values": tooMany.Max})

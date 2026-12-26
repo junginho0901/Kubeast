@@ -60,6 +60,9 @@ func (s PG) ExpireDue(ctx context.Context, limit int) ([]Expired, error) {
 	if _, err := tx.Exec(ctx, `DELETE FROM dash_library_panel_uses WHERE dashboard_id = ANY($1::uuid[])`, ids); err != nil {
 		return nil, err
 	}
+	if _, err := tx.Exec(ctx, `DELETE FROM dash_library_variable_uses WHERE dashboard_id = ANY($1::uuid[])`, ids); err != nil {
+		return nil, err
+	}
 	if _, err := tx.Exec(ctx, `DELETE FROM dash_annotations WHERE dashboard_id = ANY($1::uuid[])`, ids); err != nil {
 		return nil, err
 	}

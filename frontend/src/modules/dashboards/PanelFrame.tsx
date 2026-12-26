@@ -16,6 +16,10 @@ import { panelRequests, panelView, requestKey, storeWaits, type PanelContext, ty
 import type { HeldText } from './variables'
 import { useAfter, useNearScreen, usePageVisible, useWidth } from './screenHooks'
 import { usePanelResult, type PanelRead } from './usePanelResult'
+import type { ClusterNote } from './clusterMerge'
+import type { Frame } from './queries'
+import { optionsOf } from './panels/common'
+import { isLeBuckets, leDiffers } from './panels/distribution'
 import { useSettled } from './useSettled'
 import { staggerDelay, useOnScreen, useStaggered } from './refreshStagger'
 import { useFarScreen } from './farScreen'
@@ -56,7 +60,7 @@ import { useTraceStore } from './useTraceStore'
 import { useObsSources } from '@/hooks/useObsSources'
 import { missingSourcesOf, missingStoreOf, storesAbsent, storesThere, withoutSources } from './panelSources'
 import { isExpression } from './expressions'
-import { heavyOf, queryCostText, secondsText, type ReadCost } from './readCost'
+import { heavyOf, queryCostText, secondsText } from './readCost'
 import AskNote from './ai/AskNote'
 import { costNote } from './ai/notes'
 import { isSelfRead, type SelfShown } from './panels/listKinds'
@@ -163,7 +167,9 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const traceStore = useTraceStore(ctx.cluster)
   // the cluster has no store for what every query of this panel reads: its 404 is that, said quietly
   const sources = useObsSources(ctx.cluster, { metrics: false })
-  const storeAbsent = storesAbsent(panel, sources)
+  // asked of several clusters (a `*` dashboard's cluster variable): one cluster's sources say nothing of the others'
+  const several = (ctx.clusters?.length ?? 0) > 1
+  const storeAbsent = !several && storesAbsent(panel, sources)
   // a read held to the person's namespaces: a metric of no namespace label draws nothing, which the empty panel says in general words
   const namespaceLimited = sources.metrics.namespaceLimited
   const waits = storeWaits(panel, logStore, traceStore)
@@ -174,15 +180,15 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // a query that names a store the cluster does not list is not sent; "Read from the default store" reads it from the default one, on this screen only (nothing is saved)
   // the consent is for the cluster and the names it was given for: another cluster, or other missing names, ask again
   const [defaultReadOn, setDefaultReadOn] = useState<string | null>(null)
-  const missingNames = missingSourcesOf(panel, sources)
+  const missingNames: ReadonlyMap<string, string> = several ? new Map<string, string>() : missingSourcesOf(panel, sources)
   const missingKey = `${ctx.cluster}|${[...missingNames.values()].sort().join(',')}`
   const defaultRead = missingNames.size > 0 && defaultReadOn === missingKey
   // the stores the cluster does list for those queries, for the line that says which are there (a cluster that lists none says only what was not sent)
   const storesListed = storesThere(panel, sources, missingNames.keys()).join(', ')
   const readPanel = defaultRead ? withoutSources(panel, new Set(missingNames.keys())) : panel
-  const readCtx = { ...ctx, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
+  const readCtx = { ...ctx, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
   // a cluster that answered it has no store for any query of the panel is asked nothing: the panel says so (panelState)
-  const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited
+  const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited && !(several && ONE_CLUSTER_KINDS.includes(panel.kind))
     ? panelRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }) : []
   // a refresh keeps the drawing before while it reads; another variable value, cluster or range keeps nothing of it
   // an opted-in comparison reads the same range one span earlier: the panel's own requests again, only the range-queries
@@ -200,7 +206,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // a read that takes more than a second can be cancelled from the header; a quick one never shows the button
   const slowRead = useAfter(read.loading || read.refreshing, 1000)
   // the exemplars of its range queries whose toggle is on, under the same gate, with their range and step
-  const exemplars = useExemplars(exemplarRequests(panel.kind, requests), near && shown && width > 0)
+  const exemplars = useExemplars(exemplarRequests(panel.kind, several ? [] : requests), near && shown && width > 0)
   const Body = KINDS[panel.kind]
   // the panel editor's preview hands its answer up (to suggest a chart kind and show the automatic range), once per read
   const readAt = read.readAt
@@ -226,7 +232,9 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   }, [onRequests, requestsKey])
   // a read that was slow or big says so on the panel header (readCost.ts); the queries list says each read's cost
   const heavy = drawn && panel.kind !== 'text' ? heavyOf(read.result?.costs) : []
-  const costOf = (refId: string) => read.result?.costs?.find((c) => c.refId === refId)
+  const costOf = (refId: string, cluster?: string) => read.result?.costs?.find((c) => c.refId === refId && (c.cluster === undefined || c.cluster === cluster))
+  // a row of another cluster than the panel's opens nothing in the console, and its cluster is no filter
+  const rowEnv = several && actions?.rowEnv ? { ...actions.rowEnv, severalClusters: true as const } : actions?.rowEnv
   // its transformations run on the answer read, in the browser: no read of theirs, once per read
   // (and once more when a place table they waited for has arrived)
   const places = useSyncExternalStore(subscribePlaces, placesVersion, placesVersion)
@@ -248,7 +256,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [analysisAsk, panel.kind, readAt, read.readKey],
   )
-  const canAnalyse = !!analysisAsk && analysable(panel, requests, held)
+  // an analysis reads one cluster's series
+  const canAnalyse = !several && !!analysisAsk && analysable(panel, requests, held)
   // one series against the rest compares the series drawn: the expressions' own, not the hidden queries they read
   const drawn4versus = useMemo(() => (analysisCard === 'versus' ? drawnSeries(panel, transformed?.result.frames ?? []) : []), [analysisCard, transformed, panel])
   // how the two other cards write the series read by the queries
@@ -271,7 +280,18 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // a transformation left tables with no time field for a kind that draws over time: the drawing's x is row numbers
   const timeless = timelessQueries(transformed?.result, panel.kind, (panel.queries ?? []).map((q) => q.refId))
   const noTime = timeless.all
-  const notes = panelNotes(t, panel, requests, read.result, exemplars, showQueries, transformed?.run ?? null, transformed?.exprFailed ?? [], timeless)
+  // the clusters that gave nothing, said under what the others gave
+  const clusterNotes = read.clusterNotes ?? []
+  const clusterLine = (n: ClusterNote) => t(CLUSTER_NOTES[n.kind], { cluster: n.name, reason: n.text, count: n.seconds, context: n.seconds === undefined ? undefined : 'after' })
+  const failedClusters = clusterNotes.map((n) => (n.oldSince === undefined ? clusterLine(n) : t('dashboards.panel.clusterOldTold', { note: clusterLine(n) })))
+  // one number (or grid) of several clusters' series says so
+  const addedUp = several && read.result ? clustersAdded(panel, read.result.frames) : 0
+  const added = addedUp > 1 ? [t('dashboards.panel.clustersAdded', { count: addedUp })] : []
+  // a heatmap whose clusters are not added up draws that sentence instead of cells: the AI is told it too
+  const apart = several && panel.kind === 'heatmap' && read.result && isLeBuckets(panel, read.result.frames) && leDiffers(read.result.frames)
+    ? [t(`dashboards.chart.heatNote.${read.result.moreSeries > 0 ? 'leCapped' : 'leDiffer'}`)]
+    : []
+  const notes = [...added, ...panelNotes(t, panel, requests, read.result, exemplars, showQueries, transformed?.run ?? null, transformed?.exprFailed ?? [], timeless)]
   // a later read failed and the answer before stays drawn: the panel says so, with why and how old it is
   const stale = drawn && !noRead && drawable && width > 0 ? staleDrawing(read) : null
 
@@ -297,10 +317,11 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const told = !tell ? '' : JSON.stringify(
     !drawn ? { title, kind: panel.kind, state: 'not_drawn' }
       : panel.kind === 'text' || fixedCanvas ? { title, kind: panel.kind, state: 'text' }
+        : several && ONE_CLUSTER_KINDS.includes(panel.kind) ? { title, kind: panel.kind, state: 'not_read' }
         : selfRead ? { title, kind: panel.kind, ...(near && shown && self ? self : { state: 'not_read' }) }
         // away from the screen with the range moved on (a read is due, none is made): what it drew is not the answer of now
         : !drawable || width === 0 || waitingStores || (!near && read.refreshing) ? { title, kind: panel.kind, state: 'not_read', ...documentQueriesShown(panel.queries) }
-          : { ...panelShown(read, title, panel.kind, requests, panel, storeAbsent, { missing: [...missingNames.keys()], defaultRead }), ...(visible ? { visible_series: visible } : {}), ...(viewer && Object.keys(viewer).length > 0 ? { viewer } : {}) },
+          : { ...panelShown(read, title, panel.kind, requests, panel, storeAbsent, { missing: [...missingNames.keys()], defaultRead }), ...(failedClusters.length + added.length + apart.length > 0 ? { cluster_notes: [...failedClusters, ...added, ...apart] } : {}), ...(visible && !read.staleClusters ? { visible_series: visible } : {}), ...(viewer && Object.keys(viewer).length > 0 ? { viewer } : {}) },
   )
   useEffect(() => {
     if (tell && told) tell(name, JSON.parse(told) as PanelShown)
@@ -316,11 +337,14 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-not-drawn">{panel.kind === 'unsupported' ? t('dashboards.panel.plugin', { id: typeof plugin === 'string' ? plugin : '-' }) : t('dashboards.panel.notDrawn', { kind: panel.kind })}</p>
   } else if (panel.kind === 'text') {
     body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} writeText={writeText} />
+  } else if (several && ONE_CLUSTER_KINDS.includes(panel.kind) && !fixedCanvas) {
+    // none of the clusters is picked for the person
+    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-one-cluster">{t('dashboards.panel.selectOneCluster')}</p>
   } else if (selfRead) {
-    body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} writeText={writeText} cluster={ctx.cluster} active={near && shown} live={ctx.live} nowMs={ctx.nowMs} onSelf={setSelf} rowEnv={actions?.rowEnv} onZoom={actions?.zoom} />
+    body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} writeText={writeText} cluster={ctx.cluster} active={near && shown} live={ctx.live} nowMs={ctx.nowMs} onSelf={setSelf} rowEnv={rowEnv} onZoom={actions?.zoom} />
   } else if (fixedCanvas) {
     // a canvas of fixed shapes and texts has no query to wait for (none, or only the empty one Grafana leaves): it draws its elements, not "No data"
-    body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} cluster={ctx.cluster} rowEnv={actions?.rowEnv} />
+    body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} cluster={ctx.cluster} rowEnv={rowEnv} />
   } else if (!drawable || width === 0 || waitingStores) {
     body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting" />
   } else if (far && !near && !dirty && visible === undefined) {
@@ -336,7 +360,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     body = (
       <PanelBoundary resetKey={result}>
         {onResult && <FanReport result={drawnResult} onResult={onResult} />}
-        {tableView && framesTableOf(panel.kind) ? <FramesTable panel={panel} title={title} result={result} /> : <Body panel={panel} title={title} result={result} key={zone ?? ''} fromMs={ctx.fromMs} toMs={ctx.toMs} timezone={zone} syncKey={syncKey} tableView={tableView} writeText={writeText} cluster={ctx.cluster} variablesKey={variablesKey(ctx.scope?.variables)} exemplars={exemplars} openTrace={openTrace} onZoom={actions?.zoom} lineLink={actions?.lineLink} focusLine={actions?.focusLine} logExpr={logExprOf(requests)} readOlder={olderReader(requests)} area={actions?.area} logStore={logStore === 'victorialogs' ? 'victorialogs' : undefined} rowEnv={actions?.rowEnv} annotations={actions?.annotations} analysisBands={bands} onVisible={setVisible} onDirty={setDirty} csvRef={csvRef} onViewer={setViewer} />}
+        {tableView && framesTableOf(panel.kind) ? <FramesTable panel={panel} title={title} result={result} /> : <Body panel={panel} title={title} result={result} key={zone ?? ''} fromMs={ctx.fromMs} toMs={ctx.toMs} timezone={zone} syncKey={syncKey} tableView={tableView} writeText={writeText} cluster={ctx.cluster} variablesKey={variablesKey(ctx.scope?.variables)} exemplars={exemplars} openTrace={openTrace} onZoom={actions?.zoom} lineLink={actions?.lineLink} focusLine={actions?.focusLine} logExpr={logExprOf(requests)} readOlder={olderReader(requests)} area={actions?.area} logStore={logStore === 'victorialogs' ? 'victorialogs' : undefined} rowEnv={rowEnv} annotations={actions?.annotations} analysisBands={bands} onVisible={setVisible} onDirty={setDirty} csvRef={csvRef} onViewer={setViewer} />}
       </PanelBoundary>
     )
 
@@ -433,27 +457,32 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
           <HealthStrip segments={healthSegs} title={title || name} ask={analysisAsk} onPick={actions?.zoom ? (r) => actions.zoom?.(r.from * 1000, r.to * 1000) : undefined} />
         </div>
       )}
-      {(notes.length > 0 || showQueries) && (
+      {(clusterNotes.length > 0 || notes.length > 0 || showQueries) && (
         <div className="max-h-[40%] overflow-auto border-t border-stroke-neutral-muted px-3 py-1 text-xs text-fg-neutral-muted [[data-fit-height]_&]:max-h-48" data-testid="panel-notes">
+          {clusterNotes.map((n) => <ClusterLine key={n.cluster} text={clusterLine(n)} since={n.oldSince} />)}
           {notes.map((n) => <p key={n}>{n}</p>)}
           {(allValuesEmpty(read.result) || noNumbers || noTime) && DRAWINGS.has(panel.kind) && !tableView && <ActionButton size="xsmall" onClick={() => setTableView(true)} data-testid="panel-empty-table">{t('dashboards.panel.showTable')}</ActionButton>}
           {noNumbers && actions?.suggest && <ActionButton size="xsmall" onClick={actions.suggest} data-testid="panel-empty-suggest">{t('dashboards.panel.openSuggestions')}</ActionButton>}
-          {showQueries && requests.map((r) => (
-            <Fragment key={r.refId}>
+          {showQueries && requests.map((r) => {
+            const of = r.kind === 'prometheus' && r.clusterName !== undefined ? { id: r.cluster, name: r.clusterName } : undefined
+            const cost = costOf(r.refId, of?.id)
+            return (
+            <Fragment key={`${r.refId} ${of?.id ?? ''}`}>
               <p className="font-mono [overflow-wrap:anywhere]" data-testid="panel-query">
-                {r.refId}: {'expr' in r ? r.expr : '-'}{r.kind === 'prometheus' || r.kind === 'traceMetric' || (r.kind === 'logMetric' && !r.instant) ? ` (step ${r.step}s)` : ''}
-                {costOf(r.refId) && <span className="block text-fg-neutral-muted" data-testid="panel-query-cost">{queryCostText(t, costOf(r.refId) as ReadCost)}</span>}
+                {r.refId}{of ? ` · ${of.name}` : ''}: {'expr' in r ? r.expr : '-'}{r.kind === 'prometheus' || r.kind === 'traceMetric' || (r.kind === 'logMetric' && !r.instant) ? ` (step ${r.step}s)` : ''}
+                {cost && <span className="block text-fg-neutral-muted" data-testid="panel-query-cost">{queryCostText(t, cost)}</span>}
               </p>
-              {r.kind === 'prometheus' && heavy.some((c) => c.refId === r.refId) && (
+              {r.kind === 'prometheus' && heavy.some((c) => c.refId === r.refId && c.cluster === of?.id) && (
                 <div className="mb-1">
                   <AskNote
-                    request={() => ({ task: 'suggest_cost', note: costNote({ cost: costOf(r.refId), expr: r.expr, stepSeconds: r.step, rangeSeconds: Math.round((ctx.toMs - ctx.fromMs) / 1000), minStep: panel.queries?.find((q) => q.refId === r.refId)?.minStep }) })}
+                    request={() => ({ task: 'suggest_cost', note: costNote({ cost, expr: r.expr, stepSeconds: r.step, rangeSeconds: Math.round((ctx.toMs - ctx.fromMs) / 1000), minStep: panel.queries?.find((q) => q.refId === r.refId)?.minStep }) })}
                     label={t('dashboards.ai.cells.suggestCost')} testId={`panel-query-ai-${r.refId}`}
                   />
                 </div>
               )}
             </Fragment>
-          ))}
+            )
+          })}
           {showQueries && <QueryInspector inspect={inspectOf(askedRequests(requests, earlier, pinned), read.result, readAt, transformed?.run ?? null)} panelJson={panelJsonOf(panel)} cluster={ctx.cluster} />}
         </div>
       )}
@@ -589,6 +618,38 @@ export function StaleNote({ read, readAt }: { read: PanelRead; readAt: number })
   )
 }
 
+// these draw one cluster: the three that read it themselves, and the two that pick a series by its name alone
+const ONE_CLUSTER_KINDS: readonly string[] = ['alertlist', 'issues', 'nodeGraph', 'candlestick', 'canvas']
+
+const CLUSTER_NOTES = {
+  refused: 'dashboards.panel.clusterRefused',
+  unreachable: 'dashboards.panel.clusterUnreachable',
+  limited: 'dashboards.panel.clusterLimited',
+  noStore: 'dashboards.panel.clusterNoStore',
+  noPrometheus: 'dashboards.panel.clusterNoPrometheus',
+  busy: 'dashboards.panel.clusterBusy',
+  cancelled: 'dashboards.panel.clusterCancelled',
+  failed: 'dashboards.panel.clusterFailed',
+} as const
+
+/** The clusters whose series a panel of this kind adds into one; 0 where each is drawn by itself. */
+function clustersAdded(panel: Panel, frames: Frame[]): number {
+  const adds = panel.kind === 'slo' || (panel.kind === 'histogram' && optionsOf(panel).combine === true) || (panel.kind === 'heatmap' && (optionsOf(panel).calculate === true || (isLeBuckets(panel, frames) && !leDiffers(frames))))
+  return adds ? new Set(frames.flatMap((f) => (f.of ? [f.of.id] : []))).size : 0
+}
+
+/** A cluster that gave nothing; where its values from before stay drawn, their age, on a clock of its own. */
+function ClusterLine({ text, since }: { text: string; since?: number }) {
+  const { t } = useTranslation()
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (since === undefined) return
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [since])
+  return <p data-testid="panel-cluster-note">{since === undefined ? text : t('dashboards.panel.clusterOld', { note: text, age: humanDuration(Math.max(0, now - since) / 1000) })}</p>
+}
+
 /** The lines for the requests not sent: each reason, the store or the variable named where it says them. */
 function skippedNotes(t: TFunction, requests: PanelRequest[]): string[] {
   const notes: string[] = []
@@ -611,6 +672,7 @@ function skippedNotes(t: TFunction, requests: PanelRequest[]): string[] {
     variableNoOptions: 'dashboards.panel.skippedVariableNoOptions',
     empty: 'dashboards.panel.skippedEmpty',
     sourceMissing: 'dashboards.panel.skippedSourceMissing',
+    multiCluster: 'dashboards.panel.skippedMultiCluster',
   }
   for (const r of requests) {
     if (r.kind !== 'skipped') continue

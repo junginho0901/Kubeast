@@ -11,6 +11,9 @@ const seen = vi.hoisted(() => ({
   failWith: null as null | number,
   approvalReads: [] as string[],
   dashboardReads: 0,
+  // the library variables the service holds, and the label values asked of the store
+  library: {} as Record<string, unknown>,
+  labelReads: [] as string[],
 }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -24,7 +27,20 @@ vi.mock('./ViewMenu', () => ({ default: (props: { items: Array<{ key: string }> 
 vi.mock('./NotesBar', () => ({ default: () => { seen.dashboardReads++; return null } }))
 vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./ExportDialog', () => ({ default: () => null }))
-vi.mock('./api', () => ({ dashboardsApi: { get: async () => { seen.dashboardReads++; throw new Error('a stored dashboard was read') } } }))
+vi.mock('./api', () => ({
+  dashboardsApi: { get: async () => { seen.dashboardReads++; throw new Error('a stored dashboard was read') } },
+  queryApi: { labels: async (_cluster: string, req: { label: string }) => { seen.labelReads.push(req.label); return { values: ['prod'] } } },
+  traceApi: {},
+}))
+vi.mock('@/services/api/client', () => ({
+  client: {
+    get: async (url: string) => {
+      const found = seen.library[url.split('/').pop() as string]
+      if (!found) throw Object.assign(new Error('x'), { response: { status: 404 } })
+      return { data: found }
+    },
+  },
+}))
 vi.mock('@/services/api/ai', () => ({
   aiApi: {
     getToolApproval: async (id: string) => {
@@ -71,6 +87,8 @@ afterEach(async () => {
   seen.failWith = null
   seen.approvalReads = []
   seen.dashboardReads = 0
+  seen.library = {}
+  seen.labelReads = []
 })
 
 async function preview() {
@@ -115,5 +133,35 @@ describe('the preview of an AI draft', () => {
     const m = await preview()
     expect(m.find('dashboard-preview-failed')).not.toBeNull()
     expect(seen.frames).toEqual([])
+  })
+})
+
+describe('a draft with a linked variable', () => {
+  const linkedDoc = () => {
+    const d = doc()
+    return {
+      ...d,
+      spec: {
+        ...d.spec,
+        variables: [{ name: 'env', kind: 'query', libraryVariable: { id: 'lib1' } }],
+        panels: { p1: { kind: 'timeseries', title: 'CPU', queries: [{ refId: 'A', expr: 'up{env="$env"}' }] } },
+      },
+    }
+  }
+  const scopeOfPanel = () => JSON.stringify(seen.frames.at(-1))
+
+  it('reads the definition as the person, so that its values are asked', async () => {
+    seen.library.lib1 = { id: 'lib1', name: 'env', version: 2, uses: 1, variable: { name: 'env', kind: 'query', store: 'prometheus', query: { fn: 'label_values', label: 'env' } } }
+    seen.approval = waiting({ args: { dashboard: linkedDoc() } })
+    await preview()
+    expect(seen.labelReads).toEqual(['env'])
+    expect(scopeOfPanel()).toContain('"prod"')
+  })
+
+  it('one that cannot be read says so to the panels, which ask nothing with it', async () => {
+    seen.approval = waiting({ args: { dashboard: linkedDoc() } })
+    await preview()
+    expect(seen.labelReads).toEqual([])
+    expect(scopeOfPanel()).toContain('"unread":true')
   })
 })

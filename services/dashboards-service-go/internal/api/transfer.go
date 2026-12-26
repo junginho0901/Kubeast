@@ -195,6 +195,16 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		response.InternalError(w, r, err)
 		return
 	}
+	reach, err := a.reachProblems(r.Context(), p, plan.doc, plan.visibility, nil)
+	if err != nil {
+		row.store(nil, nil, err.Error())
+		response.InternalError(w, r, err)
+		return
+	}
+	if len(reach) > 0 {
+		row.invalid(w, reach)
+		return
+	}
 	doc, report, cluster, visibility, message, asked := plan.doc, plan.report, plan.cluster, plan.visibility, plan.message, plan.asked
 	doc.Metadata.ID = a.NewID()
 	doc.Metadata.Version = 1
@@ -224,7 +234,7 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		row.store(nil, nil, err.Error())
 		response.InternalError(w, r, err)
 	default:
-		answer := importAnswer{envelope: envelopeOf(stored), Report: report}
+		answer := importAnswer{envelope: a.envelopeOf(stored), Report: report}
 		after := facts(stored.Doc, stored.Visibility)
 		if doc.Source != nil {
 			after["source_kind"] = doc.Source.Kind
@@ -243,7 +253,7 @@ func (a *API) importFrom(w http.ResponseWriter, r *http.Request, byID bool) {
 		row.store(nil, after, "")
 		a.libraryLinkRows(r, p, stored.Doc.Metadata.ID, cluster, nil, linkMap(&stored.Doc))
 		if shown, ok := a.resolved(w, r, stored.Doc); ok {
-			answer.envelope = envelopeOf(store.Dashboard{Doc: shown, Owner: stored.Owner, Visibility: stored.Visibility,
+			answer.envelope = a.envelopeOf(store.Dashboard{Doc: shown, Owner: stored.Owner, Visibility: stored.Visibility,
 				CreatedAt: stored.CreatedAt, UpdatedAt: stored.UpdatedAt})
 			writeJSON(w, http.StatusCreated, answer)
 		}
@@ -521,6 +531,16 @@ func (a *API) export(w http.ResponseWriter, r *http.Request) {
 			reason = fmt.Sprintf("library panel %q is written as a plain panel with its content as of now: the copy is not linked to a library panel", ref.Name)
 		}
 		answer.Adjusted = append(answer.Adjusted, grafana.Finding{Path: "panels." + k, Reason: reason})
+	}
+	for _, v := range d.Doc.Spec.Variables {
+		if v.Library == nil {
+			continue
+		}
+		reason := fmt.Sprintf("library variable %q is written as a plain variable with its definition as of now: the copy is not linked to a library variable", v.Library.Name)
+		if v.Library.Missing {
+			reason = "you may not read this variable's library variable, or it is gone: it is written without a definition"
+		}
+		answer.Adjusted = append(answer.Adjusted, grafana.Finding{Path: "variables." + v.Name, Reason: reason})
 	}
 	answer.Adjusted = append(answer.Adjusted, leftOutSources(&d.Doc)...)
 	writeJSON(w, http.StatusOK, exportAnswer{Format: format, Grafana: json.RawMessage(unescapedHTML(out)), Report: answer})
