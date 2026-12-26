@@ -55,6 +55,7 @@ type receiverFake struct {
 	reads                       int      // reads of the one object
 	changesOnSave               bool     // the Secret is written by someone else before the save is answered
 	secretSent                  error    // the answer of a Secret patch that was stored all the same
+	secretGone                  bool     // someone else deletes the Secret between the read and the delete
 }
 
 func (f *receiverFake) ReceiverObjects(context.Context) ([]unstructured.Unstructured, bool, error) {
@@ -162,6 +163,9 @@ func (f *receiverFake) PatchSecret(_ context.Context, read *metav1.ObjectMeta, s
 }
 func (f *receiverFake) DeleteSecret(_ context.Context, read *metav1.ObjectMeta) error {
 	f.calls++
+	if f.secretGone {
+		return apierrors.NewNotFound(schema.GroupResource{}, read.Name)
+	}
 	if f.secret != nil && read.ResourceVersion != f.secret.ResourceVersion {
 		return apierrors.NewConflict(schema.GroupResource{}, read.Name, errors.New("changed"))
 	}
@@ -346,6 +350,10 @@ func TestClusterReceiverWrites(t *testing.T) {
 			log:    "dry; secret patch +a -", row: `"secret_written":true`},
 		"delete, the Secret written meanwhile": {fake: &receiverFake{existing: plain, secret: mine(), changesOnDelete: true}, method: "DELETE",
 			path: path + "?resourceVersion=7", status: 200, answer: "secret_left", log: "delete", row: `"secret_written":false`},
+		"delete, the Secret deleted by someone else": {fake: &receiverFake{existing: plain, secret: mine(), secretGone: true}, method: "DELETE",
+			path: path + "?resourceVersion=7", status: 200, answer: `"warnings":[]`, log: "delete", row: `"secret_written":false`},
+		"delete again, the Secret deleted by someone else": {fake: &receiverFake{secret: mine(), secretGone: true}, method: "DELETE",
+			path: path + "?resourceVersion=7", status: 404, answer: "not_found", row: `"secret_written":false`},
 		"delete not answered, the object gone": {fake: &receiverFake{existing: plain, secret: mine(), stored: true, deleteErr: context.DeadlineExceeded},
 			method: "DELETE", path: path + "?resourceVersion=7", status: 200, log: "delete; secret delete", row: `"secret_written":true`},
 		"delete sent twice": {fake: &receiverFake{existing: plain, secret: mine(), stored: true, deleteErr: apierrors.NewNotFound(gone, "r")},

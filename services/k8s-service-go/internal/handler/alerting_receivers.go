@@ -702,13 +702,15 @@ func (h *Handler) DeleteClusterReceiver(w http.ResponseWriter, r *http.Request) 
 	case err != nil:
 		warnings = append(warnings, "secret_left")
 	case secret.Labels[alerting.ManagedByLabel] == alerting.ManagedByKubeast:
-		if err := target.DeleteSecret(ctx, secret); err != nil {
+		// not found: deleted by someone else since it was read, so nothing is left
+		switch err := target.DeleteSecret(ctx, secret); {
+		case err == nil:
+			s.after["secret_written"] = true
+		case !apierrors.IsNotFound(err):
 			if unanswered(err) {
 				s.after["secret_written"] = "unknown"
 			}
 			warnings = append(warnings, "secret_left")
-		} else {
-			s.after["secret_written"] = true
 		}
 	}
 	s.row(nil)
@@ -732,6 +734,10 @@ func (s *ruleWrite) deleteLeft(ctx context.Context, target receiverTarget) {
 		return
 	}
 	if err := target.DeleteSecret(ctx, secret); err != nil {
+		if apierrors.IsNotFound(err) {
+			s.refuse(http.StatusNotFound, "not_found", "no such AlertmanagerConfig")
+			return
+		}
 		s.secretFailed(err, true, ". "+mayBeLeft(s.name))
 		return
 	}
