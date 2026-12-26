@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw } from '@/components/ui/icons'
@@ -19,6 +19,7 @@ import { refusal } from '@/utils/alertingAnswer'
 import { failureText } from '@/utils/failureText'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import ReceiverEditDialog from './ReceiverEditDialog'
+import { readLeft, sameLeft, withLeft, writeLeft, type LeftSecret } from './receiverLeft'
 import { refusedText, warningText, whyText } from './receiverWords'
 import { whyRow } from './receiverForm'
 
@@ -38,9 +39,10 @@ export default function ReceiversTab() {
   const [told, tell] = useState<{ message: string; testId: string } | null>(null)
   const [status, setStatus] = useState('')
   // a delete that left the Secret, or got no answer: the object may be gone from the list, so it is sent again from here
-  // made: a new object's save got no answer, and the button shows only while the list lacks the object
-  const [left, setLeft] = useState<{ namespace: string; name: string; resourceVersion: string; made?: boolean } | null>(null)
-  const [sending, setSending] = useState(false)
+  // made: a new object's save got no answer, and the button shows only where a list read since lacks the object
+  const [left, setLeft] = useState(readLeft)
+  // the one whose delete is on its way
+  const [sending, setSending] = useState<LeftSecret | null>(null)
   const read = useQuery({
     queryKey: ['alert-receivers', cluster],
     queryFn: ({ signal }) => alertingReceiverApi.list(cluster, signal),
@@ -53,8 +55,20 @@ export default function ReceiversTab() {
   })
   const list = read.data
   const warnings = list?.warnings ?? []
-  const listed = !!left?.made && (!list || read.isFetching || list.receivers.some((r) => r.namespace === left.namespace && r.name === left.name))
-  const again = left && !listed ? left : null
+  const holds = (object: LeftSecret) => !!list?.receivers.some((r) => r.namespace === object.namespace && r.name === object.name)
+  const since = (object: LeftSecret) => !!object.made && !read.isFetching && read.dataUpdatedAt >= object.made
+  const here = left.filter((x) => x.cluster === cluster)
+  const again = here.filter((x) => !x.made || (since(x) && !holds(x)))
+  // written to the store first: an answer that comes after the tab was left is kept too
+  const change = (next: (was: LeftSecret[]) => LeftSecret[]) => {
+    writeLeft(next(readLeft()))
+    setLeft(next)
+  }
+  const keep = (object: Omit<LeftSecret, 'cluster'>) => change((was) => withLeft(was, { ...object, cluster }))
+  const drop = (namespace: string, name: string) => change((was) => was.filter((x) => !sameLeft(x, { cluster, namespace, name })))
+  // a new object a later list holds has arrived
+  const arrived = here.find((x) => since(x) && holds(x))
+  useEffect(() => { if (arrived) drop(arrived.namespace, arrived.name) })
   const written = list?.amTarget === 'alertmanagerconfig'
   // names, kinds and whether it may be edited: no address, mail server, user name or typed value goes to the chat
   useAIContext(list ? {
@@ -99,26 +113,26 @@ export default function ReceiversTab() {
     await send({ namespace: row.namespace, name: row.name, resourceVersion: row.resourceVersion! }, gone)
   }
   // again: the object is gone and the delete is for its Secret, so only "there is none" ends it
-  const send = async (object: { namespace: string; name: string; resourceVersion: string }, again: boolean) => {
-    // another object's delete leaves this button where it is
-    const settled = () => setLeft((was) => (was?.namespace === object.namespace && was.name === object.name ? null : was))
+  const send = async (object: Omit<LeftSecret, 'cluster'>, again: boolean) => {
+    // another object's delete leaves its button where it is
+    const settled = () => drop(object.namespace, object.name)
     setStatus('')
-    setSending(true)
+    setSending({ ...object, cluster })
     try {
       const answer = await alertingReceiverApi.remove(object.namespace, object.name, object.resourceVersion, cluster)
       tell({ message: t('alertReceivers.deleted'), testId: 'receivers-deleted' })
       setStatus((answer.warnings ?? []).map((w) => warningText(t, w)).join(' '))
-      if (answer.warnings?.includes('secret_left')) setLeft(object)
+      if (answer.warnings?.includes('secret_left')) keep(object)
       else settled()
     } catch (e) {
       const said = refusal(e)
       setStatus(said.kind === 'unknown' ? t('alertReceivers.deleteUnknown')
         : said.reason === 'conflict' ? t('alertReceivers.deleteConflict')
           : said.reason === 'not_found' ? t('alertReceivers.deleteGone') : refusedText(t, said))
-      if (said.kind === 'unknown' || (again && said.reason !== 'not_found' && said.reason !== 'conflict')) setLeft(object)
+      if (said.kind === 'unknown' || (again && said.reason !== 'not_found' && said.reason !== 'conflict')) keep(object)
       else settled()
     } finally {
-      setSending(false)
+      setSending(null)
     }
     await read.refetch()
   }
@@ -143,8 +157,15 @@ export default function ReceiversTab() {
         {told && <SnackbarNotice message={told.message} tone="positive" testId={told.testId} onShown={() => tell(null)} />}
         {!canWrite && <p className="text-xs text-fg-neutral-muted" data-testid="alert-receivers-nowrite">{t('alertReceivers.noWrite')}</p>}
         {status && <p role="status" className="text-sm text-fg-warning-contrast" data-testid="alert-receivers-status">{status}</p>}
-        {again?.made && canWrite && <p className="text-xs text-fg-warning-contrast" data-testid="alert-receivers-made">{t('alertReceivers.madeLeft', { name: `${again.namespace}/${again.name}` })}</p>}
-        {again && canWrite && <ActionButton size="small" className="self-start" loading={sending} disabled={sending} onClick={() => void send(again, true)} data-testid="alert-receivers-again">{t('alertReceivers.deleteAgain', { name: `${again.namespace}/${again.name}` })}</ActionButton>}
+        {canWrite && again.map((x) => {
+          const name = `${x.namespace}/${x.name}`
+          return (
+            <div key={name} className="flex flex-col gap-1">
+              {!!x.made && <p className="text-xs text-fg-warning-contrast" data-testid="alert-receivers-made">{t('alertReceivers.madeLeft', { name })}</p>}
+              <ActionButton size="small" className="self-start" loading={!!sending && sameLeft(x, sending)} disabled={!!sending} onClick={() => void send({ namespace: x.namespace, name: x.name, resourceVersion: x.resourceVersion, made: x.made }, true)} data-testid="alert-receivers-again">{t('alertReceivers.deleteAgain', { name })}</ActionButton>
+            </div>
+          )
+        })}
         {read.isPending && <LoadingSection size={24} label={t('alertReceivers.reading')} testId="alert-receivers-reading" />}
         {read.isError && <ResultSection size="small" tone="critical" title={t('alertReceivers.failed', { reason: failureText(read.error) })} data-testid="alert-receivers-failed" />}
         {read.isError && refusal(read.error).detail.includes('may not list AlertmanagerConfigs') && <p className="text-xs text-fg-neutral-muted" data-testid="alert-receivers-role">{t('alertReceivers.role')}</p>}
@@ -206,15 +227,15 @@ export default function ReceiversTab() {
           row={open.row}
           defaults={list.defaults}
           strategy={list.strategy}
-          onClose={(unanswered, made) => {
+          // no object to read a version of: a delete of an object that is gone takes any, one that arrived late refuses it
+          onUnansweredCreate={(made) => keep({ ...made, resourceVersion: '0', made: Date.now() })}
+          onClose={(unanswered) => {
             setOpen(null)
-            // no object to read a version of: a delete of an object that is gone takes any, one that arrived late refuses it
-            if (made) setLeft({ ...made, resourceVersion: '0', made: true })
             if (unanswered) void read.refetch()
           }}
           onSaved={(saved, removed) => {
             setOpen(null)
-            setLeft((was) => (was && was.namespace === saved.namespace && was.name === saved.name ? null : was))
+            drop(saved.namespace, saved.name)
             tell({ message: t('alertReceivers.saved'), testId: 'receivers-saved' })
             const kept = removed.length ? t('alertReceivers.removedKept', { keys: removed.join(', ') }) : ''
             setStatus([kept, ...(saved.warnings ?? []).map((w) => warningText(t, w))].filter(Boolean).join(' '))

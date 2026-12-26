@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { mount, type Mounted } from '@/testing/renderTest'
 import ConfirmProvider from '@/components/ui/AlertDialog'
 import { ClusterProvider } from '@/contexts/ClusterProvider'
+import { holdPerson } from '@/services/personStorage'
 import ReceiversTab from './ReceiversTab'
 import { emptyReceiver, formOfRow, inputOfForm, keepTyped, storedOf, storedValue } from './receiverForm'
 
@@ -36,18 +37,23 @@ const list = (over: object = {}) => ({ amTarget: 'alertmanagerconfig', strategy:
 const refused = (status: number, reason: string) => ({ response: { status, data: { detail: reason, reason } } })
 
 let mounted: Mounted | null = null
+// the tab's sessionStorage, new for each test
+const kept = new Map<string, string>()
 beforeEach(() => {
+  kept.clear()
+  Object.assign(window, { sessionStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) } })
+  holdPerson('a')
   for (const f of Object.values(api)) f.mockReset()
   api.list.mockResolvedValue(list())
   told.layers.length = 0
 })
 afterEach(async () => { await mounted?.unmount(); mounted = null })
 
-async function tab(permissions = ['resource.alertengine.read', 'resource.alertreceiver.write']) {
+async function tab(permissions = ['resource.alertengine.read', 'resource.alertreceiver.write'], cluster = 'c1') {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['clusters-accessible'], [{ id: 'c1', display_name: 'one', health_status: 'healthy' }])
+  qc.setQueryData(['clusters-accessible'], [{ id: 'c1', display_name: 'one', health_status: 'healthy' }, { id: 'c2', display_name: 'two', health_status: 'healthy' }])
   qc.setQueryData(['me'], { permissions_matrix: { '*': permissions } })
-  mounted = await mount(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, { initialEntries: ['/alerts?cluster=c1'] },
+  mounted = await mount(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, { initialEntries: [`/alerts?cluster=${cluster}`] },
     createElement(ClusterProvider, null, createElement(ConfirmProvider, null, createElement(ReceiversTab))))))
   for (let i = 0; i < 3; i++) await mounted.settle()
   await act(async () => { await vi.dynamicImportSettled() })
@@ -304,6 +310,88 @@ describe('the Receivers & routes tab', () => {
     await press(m, 'confirm-dialog-ok')
     expect(api.remove).toHaveBeenCalledWith('mon', 'team', '5', 'c1')
     expect(m.find('alert-receivers-status')?.textContent).toContain('may still hold a value')
+  })
+})
+
+describe('the Secrets that may be left', () => {
+  const agains = (m: Mounted) => m.findAll((n) => n.attributes?.['data-testid'] === 'alert-receivers-again')
+  const reopen = async (cluster = 'c1') => { await mounted?.unmount(); mounted = null; return tab(undefined, cluster) }
+  const create = async (m: Mounted, name: string) => {
+    await press(m, 'alert-receivers-new')
+    await type(m, 'receiver-edit-object', name)
+    await type(m, 'receiver-edit-name-0', 'chat')
+    await type(m, 'receiver-edit-secret-0', 'https://hooks.x.io/very-hidden')
+    await press(m, 'receiver-edit-save')
+  }
+  const close = async (m: Mounted) => { await press(m, 'receiver-edit-close'); await press(m, 'confirm-dialog-ok') }
+  // two objects whose delete left the Secret, and one create without an answer
+  const three = async () => {
+    api.list.mockResolvedValue(list({ receivers: [row, { ...row, name: 'other' }] }))
+    api.remove.mockResolvedValue({ warnings: ['secret_left'] })
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const m = await tab()
+    for (const i of [0, 1]) {
+      await m.click(m.findAll((n) => n.attributes?.['data-testid'] === 'alert-receivers-delete')[i]); await m.settle()
+      await press(m, 'confirm-dialog-ok')
+    }
+    await create(m, 'fresh')
+    await close(m)
+    return m
+  }
+
+  it('remembers each of them over opening the tab again, and holds no typed value', async () => {
+    await three()
+    const m = await reopen()
+    expect(agains(m).map((n) => n.textContent).sort()).toEqual(['Delete mon/fresh again', 'Delete mon/other again', 'Delete mon/team again'])
+    expect([...kept.values()].join()).not.toContain('hooks.x.io')
+    api.remove.mockResolvedValue({ warnings: [] })
+    await m.click(agains(m).find((n) => n.textContent?.includes('mon/other'))!); await m.settle()
+    expect(api.remove).toHaveBeenLastCalledWith('mon', 'other', '5', 'c1')
+    expect(agains(await reopen())).toHaveLength(2)
+  })
+
+  it('shows none in another cluster, and none to another person', async () => {
+    await three()
+    expect(agains(await reopen('c2'))).toHaveLength(0)
+    expect(agains(await reopen())).toHaveLength(3)
+    holdPerson('b')
+    expect(agains(await reopen())).toHaveLength(0)
+  })
+
+  it('remembers a create without an answer though the window was never closed, and says it may be saved late', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const first = await tab()
+    await create(first, 'fresh')
+    const m = await reopen()
+    await press(m, 'alert-receivers-refresh')
+    expect(m.find('alert-receivers-made')?.textContent).toContain('may still be saved late')
+  })
+
+  it('does not say a new object is not in a list that was read before its save', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const m = await tab()
+    await new Promise((done) => setTimeout(done, 5))
+    await create(m, 'fresh')
+    api.list.mockRejectedValue(new Error('down'))
+    await close(m)
+    expect(m.find('alert-receivers-failed')).not.toBeNull()
+    expect(m.find('alert-receivers-made')).toBeNull()
+    api.list.mockResolvedValue(list())
+    await press(m, 'alert-receivers-refresh')
+    expect(m.find('alert-receivers-made')).not.toBeNull()
+  })
+
+  it('forgets a new object once a later list holds it', async () => {
+    api.put.mockRejectedValue(refused(504, 'unanswered'))
+    const m = await tab()
+    await new Promise((done) => setTimeout(done, 5))
+    await create(m, 'fresh')
+    api.list.mockResolvedValue(list({ receivers: [row, { ...row, name: 'fresh' }] }))
+    await close(m)
+    expect(kept.get('kubeast.alerts.receivers.left') ?? '[]').toBe('[]')
+    api.list.mockResolvedValue(list())
+    await press(m, 'alert-receivers-refresh')
+    expect(m.find('alert-receivers-again')).toBeNull()
   })
 })
 

@@ -28,8 +28,9 @@ export interface ReceiverEditProps {
   defaults: AlertingReceiverList['defaults']
   strategy: string
   // unanswered: a write got no answer, so the list may be old
-  // made: the address of a new object whose write got no answer
-  onClose: (unanswered: boolean, made?: { namespace: string; name: string }) => void
+  onClose: (unanswered: boolean) => void
+  // the address of a new object whose write got no answer, told at once: the page may be reloaded from here
+  onUnansweredCreate: (made: { namespace: string; name: string }) => void
   // removed: label keys the person took out, which stay on the object
   onSaved: (saved: AlertingReceiverSaved, removed: string[]) => void
 }
@@ -45,7 +46,7 @@ const findRow = (list: AlertingReceiverList, namespace: string, name: string) =>
 
 // One AlertmanagerConfig object, written whole. The list holds no single-object read, so the list is read again before a
 // save and for "read again". A value typed here lives in this window alone.
-export default function ReceiverEditDialog({ cluster, row, defaults, strategy, onClose, onSaved }: ReceiverEditProps) {
+export default function ReceiverEditDialog({ cluster, row, defaults, strategy, onClose, onUnansweredCreate, onSaved }: ReceiverEditProps) {
   const { t } = useTranslation()
   const confirm = useConfirm()
   const [draft, setDraft] = useState<Draft>(() => {
@@ -111,7 +112,10 @@ export default function ReceiverEditDialog({ cluster, row, defaults, strategy, o
     } catch (e) {
       const r = refusal(e)
       if (r.kind === 'unknown') setUnanswered(true)
-      if (r.kind === 'unknown' && !form.resourceVersion) setPinned(address)
+      if (r.kind === 'unknown' && !form.resourceVersion) {
+        setPinned(address)
+        onUnansweredCreate(address)
+      }
       // the name is pinned to the write that got no answer: "it exists" is that write arriving, to be read like a conflict
       setRefused((pinned || row) && r.kind === 'exists' ? { ...r, kind: 'stale' } : r)
       setBusy('')
@@ -159,7 +163,7 @@ export default function ReceiverEditDialog({ cluster, row, defaults, strategy, o
   const close = async () => {
     if (busy === 'save') return
     if (dirty && !(await confirm({ title: t('alertReceivers.discardTitle'), message: t(unanswered ? 'alertReceivers.discardUnknown' : 'alertReceivers.discardMessage'), confirmLabel: t('alertReceivers.discard'), danger: true }))) return
-    onClose(unanswered, pinned ?? undefined)
+    onClose(unanswered)
   }
 
   const problem = (...fields: string[]): string | undefined => {
