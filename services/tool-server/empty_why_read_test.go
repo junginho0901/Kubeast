@@ -575,7 +575,7 @@ func TestEmptyWhyRead_TraceAttributeNotInTheList(t *testing.T) {
 	withWhyRead(t)
 	for name, c := range map[string]struct{ traceql, tags, want string }{
 		"missing":     {`{ resource.service.nam = "cart" && span.http.route = "/x" }`, `{"scopes":{"resource":["service.name"],"span":["http.route"]}}`, "resource.service.nam are not in the window's attribute list"},
-		"all present": {`{ resource.service.name = "cart" }`, `{"scopes":{"resource":["service.name"]}}`, "Every attribute the query uses is in the window's attribute list"},
+		"all present": {`{ resource.service.name = "cart" }`, `{"scopes":{"resource":["service.name"]}}`, "Every resource. and span. attribute the query uses is in the window's attribute list"},
 		"cut list":    {`{ resource.service.nam = "cart" }`, `{"scopes":{"resource":["service.name"]},"truncated":true}`, ""},
 	} {
 		seen := fakeK8sService(t, func(r *http.Request) (int, string) {

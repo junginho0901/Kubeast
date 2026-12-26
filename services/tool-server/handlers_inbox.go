@@ -279,7 +279,13 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": inboxNotFoundHint})
 		return "", out, err
 	case 1:
-		return fmt.Sprint(found[0]["id"]), "", nil
+		if !cut {
+			return fmt.Sprint(found[0]["id"]), "", nil
+		}
+	}
+	several := "Several alerts match, so nothing was started. Ask the user which one, or call again with its alert_id."
+	if len(found) == 1 {
+		several = "Only the first part of the inbox was read and others may match, so nothing was started. Ask the user whether this one is meant, then call again with its alert_id."
 	}
 	candidates := make([]map[string]interface{}, 0, inboxCandidatesCap)
 	for _, row := range found {
@@ -289,7 +295,7 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 		candidates = append(candidates, pick(row, inboxCandidateFields))
 	}
 	out, err := marshalJSON(map[string]interface{}{"status": "ambiguous", "total": len(found), "alerts": candidates, "truncated": cut || len(found) > len(candidates),
-		"hint": "Several alerts match, so nothing was started. Ask the user which one, or call again with its alert_id."})
+		"hint": several})
 	return "", out, err
 }
 

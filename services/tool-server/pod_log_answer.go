@@ -629,6 +629,9 @@ func (r *wholeLogRead) grepAnswer(ctx context.Context, t *wholeLogText) {
 			r.place(r.matchLast.n), r.matchLast.at.Format(time.RFC3339))
 	}
 	t.must(line + " (case-insensitive text; a|b matches either).")
+	if note := hiddenSearchNote(r.ask.grep, r.creds); note != "" && r.matches == 0 {
+		t.must(strings.TrimPrefix(note, "\n"))
+	}
 	r.header(t)
 	if r.lines == 0 {
 		return

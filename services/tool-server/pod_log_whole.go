@@ -796,12 +796,16 @@ func (r *wholeLogRead) readEnd(ctx context.Context) {
 
 // readRuns reads when the pod's containers started, as the caller.
 func (r *wholeLogRead) readRuns(ctx context.Context, headers http.Header) {
-	r.runs, r.runsFailed = containerRuns(ctx, headers, map[string][]string{r.ask.namespace: {r.ask.pod}})
+	defaults := map[string]string{}
+	r.runs, r.runsFailed = containerRuns(ctx, headers, map[string][]string{r.ask.namespace: {r.ask.pod}}, defaults)
 	switch {
 	case r.ask.container != "":
 		r.readContainer = r.ask.container
 	case r.defaulted != "":
 		r.readContainer = r.defaulted
+	// with the annotation kubectl reads that container and says nothing of it
+	case !r.ask.allContainers && r.runs[r.ask.namespace+"/"+r.ask.pod+"/"+defaults[r.ask.namespace+"/"+r.ask.pod]] != nil:
+		r.readContainer = defaults[r.ask.namespace+"/"+r.ask.pod]
 	case !r.ask.allContainers:
 		prefix := r.ask.namespace + "/" + r.ask.pod + "/"
 		var only []string

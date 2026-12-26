@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- AI reads: an empty trace search says only `resource.` and `span.` attributes were checked; a log search for a value that is hidden in logs says it cannot be found; a Pod's default-container and init containers have their restarts again; and with the Alert Inbox read only in part, one match no longer starts an investigation.
 - AI answers no longer say a namespace does not exist when it could not be read, give a cut Pod usage table as whole, or give the sums of a namespace-limited grant without saying they are of its namespaces alone.
 - The AI no longer writes by a resource type that two API groups both have, nor, with no namespace named, by a word the cluster lists as no kind (it may be a category); a read of such a two-group kind says it holds one of them. `k8s_find_resource` that stopped at its limit lists the kinds it did not search.
 - For a grant of several namespaces, the AI's name search names the namespaces whose list was cut, in one note for each kind.

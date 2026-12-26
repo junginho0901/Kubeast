@@ -352,6 +352,7 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 		out = grepLines(maskReadText(ctx, out), grep, tailLines)
 		// the header alone
 		if !strings.Contains(out, "\n") {
+			out += hiddenSearchNote(grep, redactOpts)
 			if resultDetails() {
 				out += logNoMatch(since, previous, allContainers)
 			}
@@ -369,6 +370,15 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 		return fmt.Sprintf(logsCutNotice, outputMaxBytes) + out, nil
 	}
 	return out, nil
+}
+
+// hiddenSearchNote follows a search without a match when the text searched for is itself something the lines are masked
+// of before they are searched. It is read from the search text alone, never from the log.
+func hiddenSearchNote(needle string, opts redact.Options) string {
+	if masked, _ := redact.Text(needle, opts); masked == needle {
+		return ""
+	}
+	return "\n# The text searched for is a value Kubeast hides in logs, so this search cannot find it: no match says nothing about whether the log holds it."
 }
 
 // grepLines keeps the last limit lines containing pattern (case-insensitive
