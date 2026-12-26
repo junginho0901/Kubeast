@@ -62,27 +62,6 @@ def test_only_the_changed_panels_are_touched():
     assert {n.get("panel") for n in notes if n["code"] != "placed"} == {"new"}
 
 
-def test_a_unit_the_screen_cannot_write_becomes_short_and_is_said():
-    panels = {"a": panel("up", fieldDefaults={"unit": "count"}, overrides=[{"set": {"unit": "gadgets"}}, {"set": {"unit": "bytes"}}]),
-              "b": panel("up", fieldDefaults={"unit": "suffix: req"}), "c": panel("up", fieldDefaults={"unit": "gbytes"})}
-    out, notes = filled(doc(panels))
-    assert out["spec"]["panels"]["a"]["fieldDefaults"]["unit"] == "short"
-    assert [o["set"]["unit"] for o in out["spec"]["panels"]["a"]["overrides"]] == ["short", "bytes"]
-    assert [out["spec"]["panels"][p]["fieldDefaults"]["unit"] for p in "bc"] == ["suffix: req", "gbytes"]
-    assert [n["before"] for n in notes if n["code"] == "unit"] == ["count", "gadgets"]
-
-
-def test_the_known_units_are_the_screens():
-    source = (SCREENS / "format.ts").read_text()
-    table = source.split("const UNITS: Record<string, Formatter> = {", 1)[1].split("\n}\n", 1)[0]
-    screen = {a or b for a, b in re.findall(r"^  (?:'([^']+)'|(\w+))(?=[:,])", table, re.M)}
-    assert filling.KNOWN_UNITS - {""} == screen
-    picked = set(re.findall(r"\{ id: '([^']+)'", (SCREENS / "edit/unit/units.ts").read_text()))
-    assert picked and picked <= filling.KNOWN_UNITS
-    for prefix in filling.UNIT_PREFIXES:
-        assert f"u.startsWith('{prefix}')" in source
-
-
 def test_the_sizes_are_the_editors():
     table = (SCREENS / "edit/layoutEdit.ts").read_text().split("const START_SIZES", 1)[1].split("\n}\n", 1)[0]
     screen = {a or b: (int(w), int(h)) for a, b, w, h in re.findall(r"^  (?:'([^']+)'|(\w+)): \{ w: (\d+), h: (\d+) \}", table, re.M)}

@@ -743,7 +743,7 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 query.check, query.message = "error", wrong
             else:
                 try:
-                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ""))
+                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")))
                 except Undeclared as e:
                     query.check, query.message = "error", str(e)
                 except Unchecked as e:

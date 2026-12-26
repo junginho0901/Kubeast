@@ -118,9 +118,9 @@ async def test_without_the_levels_answer_the_query_stays_empty_as_before(pool):
     assert (q.check, q.message) == ("empty", "no log line in the dashboard's time")
 
 
-async def test_a_refused_read_of_what_selects_is_busy():
+async def test_a_refused_read_of_what_selects_leaves_the_query_empty():
     q = await _read(_errors("detected_level"), _Pool(_levels(), status=429))
-    assert q.check == "busy"
+    assert q.check == "empty" and "429" in q.message
 
 
 @pytest.mark.parametrize("expr, selected", [

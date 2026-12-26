@@ -24,12 +24,92 @@ _DIMENSIONS = {
     "deckbytes": ("bytes", 1e3), "decmbytes": ("bytes", 1e6), "decgbytes": ("bytes", 1e9),
     "bits": ("bits", 1.0), "decbits": ("bits", 1.0), "bps": ("bits", 1.0), "binbps": ("bits", 1.0),
 }
+# A number with the Korean powers behind it (3만, 5천만), then a unit: Latin letters, with /s for a rate, or a Korean word.
 _NUMBER = re.compile(
-    r"(?<![A-Za-z0-9_.])(?P<n>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)\s*"
-    r"(?P<u>%|퍼센트|percent\b|ms\b|µs\b|us\b|ns\b|초|sec(?:onds?|s)?\b|s\b|분|min(?:utes?|s)?\b|m\b|시간|hours?\b|h\b|일(?!\s?때)|days?\b"
-    r"|(?i:[kmgt]i?b)\b|k\b|천|만)?(?![A-Za-z0-9_])")
-_TIME_WORDS = {"ms": 1e-3, "µs": 1e-6, "us": 1e-6, "ns": 1e-9, "초": 1.0, "s": 1.0, "분": 60.0, "m": 60.0, "시간": 3600.0,
-               "h": 3600.0, "일": 86400.0}
+    r"(?<![A-Za-z0-9_.])(?P<n>\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?P<mag>(?:\s?[십백천만억조])*)(?P<gap>\s*)"
+    r"(?:(?P<a>%|[A-Za-zµμ]+(?:\s?/\s?(?:sec|second|s)\b)?)(?![A-Za-z0-9_])"
+    r"|(?P<k>(?:(?:나노|마이크로|밀리|킬로|메가|기가|테라)(?:\s?(?:초|바이트|비트|코어))?|퍼센트|프로|바이트|비트|코어|시간|초|분|일(?!\s?때))))?")
+_MAGNITUDES = {"십": 10.0, "백": 100.0, "천": 1e3, "만": 1e4, "억": 1e8, "조": 1e12}
+_SI = {"n": 1e-9, "µ": 1e-6, "μ": 1e-6, "u": 1e-6, "m": 1e-3, "k": 1e3, "K": 1e3, "M": 1e6, "G": 1e9, "T": 1e12, "P": 1e15}
+_PREFIX_WORDS = {"nano": "n", "micro": "µ", "milli": "m", "kilo": "k", "mega": "M", "giga": "G", "tera": "T", "peta": "P",
+                 "나노": "n", "마이크로": "µ", "밀리": "m", "킬로": "k", "메가": "M", "기가": "G", "테라": "T"}
+_IEC = {"ki": 1, "mi": 2, "gi": 3, "ti": 4, "pi": 5}
+_IEC_WORDS = {"kibi": "ki", "mebi": "mi", "gibi": "gi", "tebi": "ti", "pebi": "pi"}
+_SECONDS = {"s": 1.0, "sec": 1.0, "secs": 1.0, "second": 1.0, "seconds": 1.0, "초": 1.0, "min": 60.0, "mins": 60.0, "minute": 60.0,
+            "minutes": 60.0, "분": 60.0, "h": 3600.0, "hr": 3600.0, "hrs": 3600.0, "hour": 3600.0, "hours": 3600.0, "시간": 3600.0,
+            "d": 86400.0, "day": 86400.0, "days": 86400.0, "일": 86400.0}
+_CORES = ("core", "cores", "cpu", "cpus", "코어")
+# attached to a number with no space, what is still a plain number
+_COUNTED = ("x", "req", "reqs", "requests", "rps", "qps", "rpm", "iops", "ops", "reqps")
+_DATA = re.compile(r"(?P<p>[kmgtp]i?)?(?P<base>bytes?|bits?|b)(?P<ps>ps)?", re.I)
+
+Quantity = Tuple[str, Tuple[float, ...]]  # the kind, its values in the kind's base unit
+
+
+def _data(word: str) -> List[Quantity]:
+    """Bytes or bits, with an SI or an IEC prefix: MB, MiB, Mbps, gigabytes. A decimal prefix may mean either power."""
+    m = _DATA.fullmatch(word)
+    if m is None:
+        return []
+    prefix, base = (m.group("p") or "").lower(), m.group("base")
+    bits = base.lower().startswith("bit") or (base == "b" and (bool(m.group("ps")) or not prefix or m.group("p")[0].isupper()))
+    if not prefix:
+        sizes: Tuple[float, ...] = (1.0,)
+    else:
+        power = "kmgtp".index(prefix[0]) + 1
+        sizes = (1024.0 ** power,) if prefix.endswith("i") else (1024.0 ** power, 1000.0 ** power)
+    return [("bits" if bits else "bytes", sizes)]
+
+
+def _quantities(word: str) -> List[Quantity]:
+    """What a unit word can mean; none when it is not one known here. One rule for Kubernetes quantities (512Mi, 500m),
+    SI and IEC prefixes, times, shares, rates and the Korean words."""
+    word = re.sub(r"\s", "", word)
+    word = re.sub(r"/(?:sec|second|s)$", "", word)
+    low = word.lower()
+    if low in ("%", "percent", "pct", "퍼센트", "프로"):
+        return [("percent", (0.01,))]
+    for spelled, short in _IEC_WORDS.items():
+        if low.startswith(spelled):
+            word, low = short + word[len(spelled):], short + low[len(spelled):]
+    if low in _IEC:
+        return [("bytes", (1024.0 ** _IEC[low],))]
+    prefix = next((p for p in _PREFIX_WORDS if low.startswith(p)), "")
+    if prefix:
+        letter, rest = _PREFIX_WORDS[prefix], low[len(prefix):]
+        rest = {"": "", "s": "", "바이트": "bytes", "비트": "bits", "초": "초"}.get(rest, rest)
+        if not rest:  # "millis", "300 megas", "2기가"
+            found: List[Quantity] = [("plain", (_SI[letter],))]
+            if _SI[letter] < 1:
+                return found + [("time", (_SI[letter],))]
+            return found + _data(letter + "B")
+    elif low in ("msec", "msecs", "usec", "usecs"):
+        return [("time", (_SI["m" if low[0] == "m" else "u"],))]
+    else:
+        letter, rest = "", word
+    if not letter:
+        if low in _SECONDS:
+            return [("time", (_SECONDS[low],))]
+        if word == "m":  # minutes, or the milli of a CPU
+            return [("time", (60.0,)), ("plain", (1e-3,))]
+        if low in _CORES:
+            return [("plain", (1.0,))]
+        if found := _data(word):
+            return found
+        if word in _SI:  # 1.5M, 2G: a count, or a memory quantity
+            return [("plain", (_SI[word],))] + (_data(word + "B") if _SI[word] > 1 else [])
+        if len(word) > 1 and word[0] in _SI:
+            letter, rest = word[0], word[1:]
+        else:
+            return []
+    low = rest.lower()
+    if low in ("s", "sec", "second", "seconds", "초") and letter in ("n", "µ", "μ", "u", "m"):
+        return [("time", (_SI[letter],))]
+    if (low in _CORES or low == "코어") and letter == "m":
+        return [("plain", (1e-3,))]
+    if low in ("bytes", "byte", "bits", "bit"):
+        return _data(letter + low)
+    return []
 
 
 def said_numbers(texts: Iterable[str]) -> List[Tuple[str, float, Tuple[float, ...]]]:
@@ -37,24 +117,28 @@ def said_numbers(texts: Iterable[str]) -> List[Tuple[str, float, Tuple[float, ..
     out = []
     for text in texts:
         for m in _NUMBER.finditer(text or ""):
-            n, unit = float(m.group("n").replace(",", "")), m.group("u") or ""
-            low = unit.lower()
-            if unit in ("%", "퍼센트", "percent"):
-                out.append(("percent", n, (n / 100,)))
-            elif re.fullmatch(r"[kmgt]i?b", low):
-                power = "kmgt".index(low[0]) + 1
-                out.append(("bytes", n, (n * 1024.0 ** power,) if "i" in low else (n * 1024.0 ** power, n * 1000.0 ** power)))
-            elif unit:
-                if unit in ("k", "천", "만"):
-                    n *= 10000 if unit == "만" else 1000
-                    out.append(("plain", n, ()))
-                    continue
-                size = _TIME_WORDS.get(unit) or (1.0 if unit.startswith("sec") else 60.0 if unit.startswith("min")
-                                                 else 3600.0 if unit.startswith("hour") else 86400.0)
-                out.append(("time", n, (n * size,)))
-            else:
+            n = float(m.group("n").replace(",", ""))
+            for power in m.group("mag").replace(" ", ""):
+                n *= _MAGNITUDES[power]
+            unit = m.group("a") or m.group("k") or ""
+            found = _quantities(unit) if unit else []
+            if found:
+                out.extend((kind, n, tuple(n * size for size in sizes)) for kind, sizes in found)
+            elif not unit or m.group("gap") or unit.lower() in _COUNTED:  # "5xx" and "3am" are no number
                 out.append(("plain", n, ()))
     return out
+
+
+def _unit(unit: str) -> Tuple[Optional[str], Tuple[float, ...]]:
+    """(dimension, sizes in its base unit) of a panel unit, one the screen only writes behind the number (MiB, cores) too."""
+    if unit in _DIMENSIONS:
+        dimension, size = _DIMENSIONS[unit]
+        return dimension, (size,)
+    found = _quantities(unit) if unit and unit not in ("short", "none") else []
+    if not found:
+        return None, (1.0,)
+    kind, sizes = found[0]
+    return (None if kind == "plain" else kind), sizes
 
 
 def _same(a: float, b: float) -> bool:
@@ -62,18 +146,19 @@ def _same(a: float, b: float) -> bool:
 
 
 def _was_said(t: float, unit: str, mode: str, said) -> bool:
-    dimension, size = _DIMENSIONS.get(unit, (None, 1.0))
+    dimension, sizes = _unit(unit)
     for kind, n, bases in said:
         if mode == "percentage":  # a share of min to max, whatever the unit
             if kind in ("plain", "percent") and _same(t, n):
                 return True
         elif kind == "plain":
-            if _same(t, n) or (unit == "percentunit" and _same(t, n / 100)):
+            value = bases[0] if bases else n  # "500m" of a CPU is 0.5
+            if any(_same(t * (size if dimension is None else 1.0), value) for size in sizes) or (unit == "percentunit" and _same(t, n / 100)):
                 return True
         elif kind == "percent":
             if (unit == "percentunit" and _same(t, n / 100)) or (unit != "percentunit" and dimension in (None, "ratio") and _same(t, n)):
                 return True
-        elif dimension == kind and any(_same(t * size, b) for b in bases):  # "6 hours" grounds no bare 6
+        elif dimension == kind and any(_same(t * size, b) for size in sizes for b in bases):  # "6 hours" grounds no bare 6
             return True
     return False
 
@@ -110,7 +195,18 @@ def _expressions(panel: Dict[str, Any]) -> List[str]:
             if not q.get("hide") and (q.get("store") or "prometheus") == "prometheus" and str(q.get("expr") or "").strip()]
 
 
-_COUNTS = re.compile(r"\s*(?:sum\s*(?:(?:by|without)\s*\([^)]*\)\s*)?\(\s*)?(?:count|count_values|count_over_time|changes|resets|increase)\b")
+_COUNTS = re.compile(r"\s*(?:(?:sum|max|min|topk|bottomk|sort|sort_desc)\s*(?:(?:by|without)\s*\([^)]*\)\s*)?\(\s*(?:\d+\s*,\s*)?)*"
+                     r"(?:count|count_values|count_over_time|changes|resets|increase)\b")
+
+
+# a series a state has, 1 while it holds (up, kube_*{phase|condition|reason=…}, ALERTS{alertstate=…}): its sum is a count
+_STATE = re.compile(r"\bup\b|\bbool\b|\b(?:phase|condition|reason|alertstate)\s*(?:=~|!~|!=|=)")
+_MEASURED = re.compile(r"/|\b(?:i?rate|deriv|avg|avg_over_time|quantile|histogram_quantile)\b")
+
+
+def _counts(expr: str) -> bool:
+    bare = _STRING.sub('""', expr)
+    return bool(_COUNTS.match(expr)) or bool(_STATE.search(bare) and not _MEASURED.search(bare))
 
 
 def _of_a_limit(expr: str) -> bool:
@@ -124,7 +220,7 @@ def _by_kind(t: float, unit: str, mode: str, panel: Dict[str, Any]) -> bool:
     exprs = _expressions(panel)
     if not exprs or mode != "absolute":
         return False
-    if unit in ("", "none", "short") and _same(t, 1) and all(_COUNTS.match(e) for e in exprs):
+    if unit in ("", "none", "short") and _same(t, 1) and all(_counts(e) for e in exprs):
         return True
     whole = 100 if unit == "percent" else 1 if unit in ("percentunit", "", "none", "short") else None
     return whole is not None and _same(t, whole) and all(_of_a_limit(e) for e in exprs)
@@ -164,8 +260,11 @@ def ground(doc: Any, *, changed: Optional[Iterable[str]] = None, said: Iterable[
             mode = str(thresholds.get("mode") or "absolute")
             steps = _list(thresholds.get("steps"))
             kept, dropped = [], []
-            for step in steps:
+            for n, step in enumerate(steps):
                 t = _obj(step).get("value")
+                if n == 0 and len(steps) > 1 and _number(t) and t == 0:
+                    kept.append({k: v for k, v in step.items() if k != "value"})  # the colour under the first number, no threshold
+                    continue
                 if (not _number(t) or _was_said(t, unit, mode, numbers) or _had(t, unit, mode, (before or {}).get(pid))
                         or _by_kind(t, unit, mode, panel) or _ruled(t, unit, mode, panel, rules)):
                     kept.append(step)

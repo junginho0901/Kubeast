@@ -54,7 +54,25 @@ def _level_filters(expr: str) -> List[Tuple[str, str, List[str], bool]]:
 
 
 def selectors_of(expr: str) -> str:
-    return " ".join(_SELECTOR.findall(expr))
+    """The brace groups of a query that stand outside its strings (a stream selector), read one character after another:
+    the {2} of a regular expression is in a string, whichever of the three quotes holds it."""
+    found, quote, start, i = [], "", -1, 0
+    while i < len(expr):
+        c = expr[i]
+        if quote:
+            if c == "\\" and quote != "`":
+                i += 1
+            elif c == quote:
+                quote = ""
+        elif c in "\"'`":
+            quote = c
+        elif c == "{":
+            start = i
+        elif c == "}" and start >= 0:
+            found.append(expr[start:i + 1])
+            start = -1
+        i += 1
+    return " ".join(found)
 
 
 def _unread_level_filter(expr: str) -> bool:
@@ -127,15 +145,15 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki") -> Opti
             if any(_matches(op, value, v, True) for v in seen) or not any(
                     _matches(op, value, w, True) for w in ERROR_LEVELS + WARN_LEVELS):
                 return "empty", (f"no log line in {where}; none of the newest {levels['lines']} lines it selects has the level "
-                                 f"{value!r}, seen: {', '.join(seen[:8])}")
+                                 f"{value!r}, seen: {', '.join(' '.join(v.split())[:32] for v in seen[:8])}")
     return zero
 
 
-_RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*=~?\s*(?:' + _STRING + r'|-?[\w.]+)')
+_RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*(?:=~|!~|!=|=)\s*(?:' + _STRING + r'|-?[\w.]+)')
 
 
 def trace_selection(expr: str) -> Optional[str]:
-    """A TraceQL query of one spanset cut to its `resource.` equality and regex conditions; None where it cannot be
+    """A TraceQL query of one spanset cut to its `resource.` =, !=, =~ and !~ conditions; None where it cannot be
     parted (spansets combined, `||`, a name whose scope is not written, the root's service) or nothing is left out and
     the pipe compares nothing."""
     text = expr.strip()
@@ -157,7 +175,7 @@ def trace_selection(expr: str) -> Optional[str]:
     for part in (p.strip() for p in parts):
         if _RESOURCE_EQUALS.fullmatch(part):
             kept.append(part)
-        elif re.match(r"\(*\s*(?:\.|resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*=", part):  # may select by a resource name: not to be dropped
+        elif re.match(r"\(*\s*(?:\.|resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*[=!]", part):  # may select by a resource name: not to be dropped
             return None
     selected = "{ " + " && ".join(kept) + " }" if kept else "{ }"
     compared = re.search(r"[<>=]", re.sub(r"\bwith\s*\([^)]*\)", "", rest))

@@ -137,12 +137,12 @@ async def test_a_number_the_person_said_in_the_chat_grounds_a_threshold(db, modu
     assert not reads(gateway, dashboard_builder.RULES_PATH)
 
 
-async def test_a_five_minute_read_the_pool_refuses_leaves_the_query_not_read(modules_on, gateway):
+async def test_a_five_minute_read_the_pool_refuses_leaves_the_query_empty(modules_on, gateway):
     gateway.prom[CPU.replace("$__rate_interval", "4m0s")] = (200, NONE)
     gateway.prom[CPU.replace("$__rate_interval", "20m0s")] = (429, {"detail": "too many queries"})
     made = await _made(_stepped())
-    assert _queries(made)[0]["check"] == "busy"
-    assert made.answer is None and made.args["dashboard"]["spec"]["panels"]["cpu"]["queries"][0]["minStep"] == "1m"
+    assert made.answer is not None and _queries(made)[0]["check"] == "empty"
+    assert "not read at the 5m step" in _queries(made)[0]["message"]
 
 
 async def test_the_five_minute_reads_stay_within_the_reads_of_a_check(modules_on, gateway, monkeypatch):
@@ -153,4 +153,4 @@ async def test_the_five_minute_reads_stay_within_the_reads_of_a_check(modules_on
         gateway.prom[expr.replace("$__rate_interval", "20m0s")] = (200, SOME)
     made = await _made(_doc({f"p{i}": _panel("stat", f"P{i}", e, unit="reqps") for i, e in enumerate(exprs)}))
     assert len(reads(gateway, dashboard_builder.INSTANT_PATH)) == 3
-    assert sorted(_queries(made, p)[0]["check"] for p in ("p0", "p1")) == ["ok", "unchecked"]
+    assert sorted(_queries(made, p)[0]["check"] for p in ("p0", "p1")) == ["empty", "ok"]

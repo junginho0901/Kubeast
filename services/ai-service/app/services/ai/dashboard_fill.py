@@ -1,4 +1,4 @@
-"""What the code writes into a draft so the model need not: the minimum step, a unit the screen knows, the places of the
+"""What the code writes into a draft so the model need not: the minimum step, the places of the
 panels and a shared read. Pure functions of the document.
 
 fill answers JSON Patch operations and one note for each thing it changed. A new document takes the operations; a change
@@ -63,21 +63,6 @@ def go_duration(ns: int) -> str:
     hours, rest = divmod(seconds, 3600)
     minutes, seconds = divmod(rest, 60)
     return (f"{hours}h{minutes}m" if hours else f"{minutes}m" if minutes else "") + f"{seconds}s"
-
-
-# --- units --------------------------------------------------------------------------------------------------------------
-
-# The units the panels know how to write (frontend format.ts UNITS and its prefixes), "" for none.
-KNOWN_UNITS = frozenset((
-    "none short percent percentunit bytes decbytes bits decbits kbytes mbytes bps Bps binBps binbps reqps rps wps iops ops "
-    "cps pps eps locale s ms µs ns m h d hertz celsius string gbytes tbytes deckbytes decmbytes decgbytes bool bool_yes_no "
-    "bool_on_off").split()) | {""}
-UNIT_PREFIXES = ("suffix:", "prefix:", "si:", "count:")
-UNKNOWN_UNIT_AS = "short"
-
-
-def known_unit(unit: str) -> bool:
-    return unit in KNOWN_UNITS or unit.startswith(UNIT_PREFIXES)
 
 
 # --- places -------------------------------------------------------------------------------------------------------------
@@ -184,7 +169,9 @@ def _layout_ops(doc: Dict[str, Any], targets: List[str], new: bool, keep_layout:
                 [{"code": "laid_out_again", "panels": ids}])
     if not unplaced:
         return [], []
-    bottom = max((c[1] + c[3] for c in map(_cell, items) if c), default=0)
+    rows = [_obj(r) for r in _list(_obj(layout).get("rows"))]  # a row may hold its panels itself: below those too
+    held = [c for c in map(_cell, [*items, *(i for r in rows for i in _list(r.get("items")))]) if c]
+    bottom = max([c[1] + c[3] for c in held] + [r["y"] + 1 for r in rows if isinstance(r.get("y"), int)], default=0)
     cells = _places(panels, unplaced, bottom)
     if not isinstance(layout, dict):
         ops = [{"op": "add", "path": "/spec/layout", "value": {"items": cells}}]
@@ -206,9 +193,15 @@ def _uses_step(expr: str) -> bool:
     return any((m.group("a") or m.group("b") or m.group("c")) in _STEP_BUILTINS for m in plans._REF.finditer(expr))
 
 
-def _step_ops(panels, targets, slow) -> Tuple[list, list]:
+def _saved(before: Any, pid: str) -> List[Tuple[str, str]]:
+    """(refId, expr) of the queries the saved panel already had: a change of something else leaves them as they are."""
+    return [(str(q.get("refId") or ""), str(q.get("expr") or "")) for q in map(_obj, _list(_obj(_obj(before).get(pid)).get("queries")))]
+
+
+def _step_ops(panels, targets, slow, before=None) -> Tuple[list, list]:
     ops, notes = [], []
     for pid in targets:
+        saved = _saved(before, pid)
         for n, q in enumerate(_list(panels[pid].get("queries"))):
             q = _obj(q)
             if (q.get("store") or "prometheus") != "prometheus" or q.get("minStep") or _obj(q.get("ext")).get("sharedFrom"):
@@ -216,6 +209,8 @@ def _step_ops(panels, targets, slow) -> Tuple[list, list]:
             if not _uses_step(str(q.get("expr") or "")):
                 continue
             ref = str(q.get("refId") or "")
+            if (ref, str(q.get("expr") or "")) in saved:
+                continue
             is_slow = (pid, ref) in slow
             step = SLOW_MIN_STEP if is_slow else MIN_STEP
             ops.append({"op": "add", "path": _pointer("spec", "panels", pid, "queries", n, "minStep"), "value": step})
@@ -223,21 +218,7 @@ def _step_ops(panels, targets, slow) -> Tuple[list, list]:
     return ops, notes
 
 
-def _unit_ops(panels, targets) -> Tuple[list, list]:
-    ops, notes = [], []
-    for pid in targets:
-        panel = panels[pid]
-        found = [(("fieldDefaults", "unit"), _obj(panel.get("fieldDefaults")).get("unit"))]
-        found += [(("overrides", n, "set", "unit"), _obj(_obj(o).get("set")).get("unit"))
-                  for n, o in enumerate(_list(panel.get("overrides")))]
-        for tokens, unit in found:
-            if isinstance(unit, str) and not known_unit(unit):
-                ops.append({"op": "replace", "path": _pointer("spec", "panels", pid, *tokens), "value": UNKNOWN_UNIT_AS})
-                notes.append({"code": "unit", "why": "unknown_unit", "panel": pid, "before": unit[:40], "after": UNKNOWN_UNIT_AS})
-    return ops, notes
-
-
-def _share_ops(doc, targets) -> Tuple[list, list]:
+def _share_ops(doc, targets, before=None) -> Tuple[list, list]:
     """A query written twice reads once (ext.sharedFrom) where the two panels are drawn at one width the same way."""
     panels = plans.panels_of(doc)
     widths = {_obj(i).get("panel"): _obj(i).get("w") for i in _list(_obj(plans.spec_of(doc).get("layout")).get("items"))}
@@ -255,6 +236,8 @@ def _share_ops(doc, targets) -> Tuple[list, list]:
         for n, q in enumerate(_list(panels[pid].get("queries"))):
             if str(_obj(q).get("refId")) != found["refId"] or _obj(_obj(q).get("ext")).get("sharedFrom"):
                 continue
+            if (found["refId"], str(q.get("expr") or "")) in _saved(before, pid):
+                continue
             at = ("spec", "panels", pid, "queries", n, "ext")
             if isinstance(q.get("ext"), dict):
                 ops.append({"op": "add", "path": _pointer(*at, "sharedFrom"), "value": found["sharedFrom"]})
@@ -265,18 +248,17 @@ def _share_ops(doc, targets) -> Tuple[list, list]:
 
 
 def fill(doc: Any, *, changed: Optional[Iterable[str]] = None, slow: Iterable[Tuple[str, str]] = (),
-         keep_layout: bool = False) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+         keep_layout: bool = False, before: Any = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """(operations, notes) for a document. changed: the panels this write adds or changes, None for a new document.
     slow: (panel, refId) of queries the check found only in the slow step's window. keep_layout: the person said where
-    the panels go, so their cells are not laid again. doc is not modified."""
+    the panels go, so their cells are not laid again. before: the saved panels by id, what they already had is left as it
+    is. doc is not modified."""
     panels = plans.panels_of(doc)
     wanted = None if changed is None else set(changed)
     targets = [pid for pid in panels if wanted is None or pid in wanted]
-    ops, notes = _step_ops(panels, targets, set(slow))
-    more, said = _unit_ops(panels, targets)
-    ops, notes = ops + more, notes + said
+    ops, notes = _step_ops(panels, targets, set(slow), before)
     more, said = _layout_ops(doc, targets, wanted is None, keep_layout)
     ops, notes = ops + more, notes + said
     # the shared reads are found on the document as filled: the step is part of what makes two reads one
-    more, said = _share_ops(plans.apply_patch(doc, ops), set(targets))
+    more, said = _share_ops(plans.apply_patch(doc, ops), set(targets), before)
     return ops + more, notes + said

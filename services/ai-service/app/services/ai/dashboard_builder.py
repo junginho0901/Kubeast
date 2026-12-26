@@ -428,6 +428,14 @@ async def _read_log_metric(client, query: plans.Query, cluster: str, span: int, 
     return await _log_zero(client, query, cluster, span, now, range_s)
 
 
+def _second_refused(query: plans.Query, response, first: str) -> Optional[float]:
+    """The query pool's minute refused the read behind an empty answer: the answer stays, and says so."""
+    wait = _failed(query, response)
+    query.check = "empty"
+    query.message = f"{first}; whether its names are right was not read: your query reads for this minute are used up (429)"
+    return wait
+
+
 async def _log_zero(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:
     """A log query that answered nothing, told apart by one read of what it selects (the labels read's levels=only, which
     drops the query's filters): a true zero is "ok" with no series. A store or a server without that answer leaves it
@@ -437,7 +445,7 @@ async def _log_zero(client, query: plans.Query, cluster: str, span: int, now: fl
             "levels": "only", "q": query.sent, "start": _rfc3339(int(now) - span), "end": _rfc3339(int(now)), "cluster": cluster,
             **plans.source_params(query.source)})
         if response.status_code == 429:
-            return _failed(query, response)
+            return _second_refused(query, response, query.message)
         data = _data(response) if 200 <= response.status_code < 300 else None
         verdict = dashboard_zero.log_verdict(query.sent, data.get("levels") if isinstance(data, dict) else None,
                                              _window(span, range_s), query.store)
@@ -458,7 +466,7 @@ async def _trace_zero(client, query: plans.Query, window: Dict[str, Any], messag
     try:
         response = await client.request("GET", TRACE_SEARCH_PATH, params={**window, "q": selected, "limit": 1, "spss": 1})
         if response.status_code == 429:
-            return _failed(query, response)
+            return _second_refused(query, response, message)
         data = _data(response) if 200 <= response.status_code < 300 else None
     except Exception:
         return None
@@ -1104,7 +1112,7 @@ def _names_reader(client, cluster: str, deadline: float) -> Callable[[], Awaitab
         values = got.get("values")
         if not isinstance(values, list):
             return "unread", None, False
-        return "ok", [v for v in values if isinstance(v, str)], got.get("truncated") is True
+        return "ok", [v for v in values if isinstance(v, str)], got.get("truncated") is True or bool(got.get("warnings"))
 
     task: List[asyncio.Future] = []
 
@@ -1414,7 +1422,7 @@ class _Completion:
         self.rules: Sequence[str] = ()
 
     def __call__(self) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow)
+        ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before)
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
                                               before=self.before, rules=self.rules)
         return ops + more, notes + said
@@ -1436,7 +1444,8 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
                      cluster: str, at: float, deadline: float, made: int) -> set:
     """Each query the code gave the 1m step that then answered nothing, read once more in the 5m step's window, as the
     check's other reads are and counted with the `made` ones: those that answer there, as (panel, refId). Their row keeps
-    that answer and an empty one keeps the first; a re-read that was not made leaves the query not read, never empty."""
+    that answer and an empty one keeps the first; one that was not made leaves the query empty, as the 1m step the draft
+    is saved with answers, and says that the 5m step was not read."""
     title = plans._words(plans._obj(doc.get("metadata")).get("title"))
     panels = plans.panels_of(doc)
     again: List[tuple] = []
@@ -1445,8 +1454,7 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
             if (query.panel, query.ref) not in filled or query.check != "empty":
                 continue
             if made + len(again) >= MAX_CHECKED_QUERIES:
-                query.check = "unchecked"
-                query.message = f"not read at the 5m step: past the {MAX_CHECKED_QUERIES} queries one check reads"
+                query.message += f"; not read at the 5m step: past the {MAX_CHECKED_QUERIES} queries one check reads"
                 continue
             expr = next((str(q.get("expr") or "") for q in map(plans._obj, plans._list(panels[query.panel].get("queries")))
                          if str(q.get("refId") or "") == query.ref), "")
@@ -1464,10 +1472,10 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
             slow.add((query.panel, query.ref))
             continue
         query.sent = sent
-        if query.check == "empty":
-            query.message = message
-        elif query.check not in ("busy", "time"):
-            query.check, query.message = "unchecked", "not read at the 5m step: that read failed"
+        if query.check != "empty":
+            why = {"busy": "your query reads for this minute are used up (429)", "time": "the check's time ran out"}.get(query.check, "that read failed")
+            message = f"{message}; not read at the 5m step: {why}"
+        query.check, query.series, query.message = "empty", 0, message
     return slow
 
 
