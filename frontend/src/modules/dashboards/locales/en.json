@@ -1032,6 +1032,9 @@
         "trace": "Open trace",
         "breakdown": "Break this series down in Metrics"
       },
+      "navWhy": {
+        "jaeger": "Jaeger searches only by service name"
+      },
       "filterWhy": {
         "key": "The label name is not a plain name",
         "long": "The value is too long",

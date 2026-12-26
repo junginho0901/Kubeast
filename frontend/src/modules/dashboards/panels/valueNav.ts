@@ -4,6 +4,7 @@ import { metricSubject } from '../drilldown/model'
 import { correlationsFor, plainValue, type FieldName } from '../explore/correlate'
 import type { QueryStore } from '../explore/completion'
 import { exploreHref, normalizeTraceId } from '@/utils/signalLinks'
+import { traceNamespaceKey } from '@/utils/traceNames'
 import { METRICS_PATH } from '@/utils/dashboardLink'
 import type { LinkRow } from './dataLinks'
 import { measuredLabels } from '@/utils/scrapeLabels'
@@ -16,6 +17,10 @@ import { measuredLabels } from '@/utils/scrapeLabels'
 export interface NavEnv {
   // the label names of the cluster's log store (logNames.ts); absent = the plain ones
   logNames?: LogNames
+  // the attribute the cluster's traces name a namespace by (traceNames.ts); absent = the usual one
+  traceNamespace?: string
+  // the cluster's trace store is Jaeger, which searches only by service name
+  traceJaeger?: boolean
   // the stores of this cluster the person may read (Explore's own list)
   offered: QueryStore[]
   // the store the panel itself reads (what the value is already from is not offered again)
@@ -42,6 +47,8 @@ export interface NavEntry {
   field?: string
   href?: string
   run?: () => void
+  // why the entry cannot be used
+  why?: 'jaeger'
 }
 
 // the narrowest field first: a pod says more than its namespace
@@ -80,11 +87,11 @@ export function navRange(row: LinkRow, nav: NavEnv): { fromMs: number; toMs: num
 }
 
 /** A correlation's query narrowed to the row's namespace when its field is not the namespace itself, so a pod name two namespaces share reads one pod. The queries are the ones `correlationsFor` writes; a namespace that is not a plain name narrows nothing. */
-function inNamespace(store: QueryStore, expr: string, field: FieldName, namespace: string | undefined, names: LogNames): string {
+function inNamespace(store: QueryStore, expr: string, field: FieldName, namespace: string | undefined, names: LogNames, traceNamespace?: string): string {
   if (field === 'namespace' || !namespace || !plainValue(namespace)) return expr
   // a service name stands for itself in the traces, and a span of a setup with no Kubernetes attributes has no namespace to match
   if (store === 'tempo' && field === 'service') return expr
-  if (store === 'tempo') return expr.replace(/ \}$/, ` && resource.k8s.namespace.name = "${namespace}" }`)
+  if (store === 'tempo') return expr.replace(/ \}$/, ` && ${traceNamespaceKey(traceNamespace)} = "${namespace}" }`)
   if (store === 'prometheus') return expr.replace('{', `{namespace="${namespace}",`)
   return names.namespace ? expr.replace(/\}$/, `,${names.namespace}="${namespace}"}`) : expr
 }
@@ -111,18 +118,22 @@ export function navEntriesOf(all: Record<string, string>, row: LinkRow, nav: Nav
   const range = navRange(row, nav)
   const out: NavEntry[] = []
   const seen = new Set<string>()
+  let blocked: NavEntry | null = null
   for (const name of FIELD_ORDER) {
     const value = labels[name]
     if (!value) continue
-    for (const c of correlationsFor({ name, value }, nav.from, nav.offered, nav.logNames)) {
+    for (const c of correlationsFor({ name, value }, nav.from, nav.offered, nav.logNames, nav.traceNamespace, nav.traceJaeger)) {
       if (seen.has(c.store)) continue
+      // a later field (the service) may still be one the store can be asked by
+      if (c.why) { blocked ??= { id: 'traces', field: name, why: c.why }; continue }
       seen.add(c.store)
       const id = STORE_ID[c.store]
       if (!id) continue
-      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace, nav.logNames ?? PLAIN_LOG_NAMES), nav.filters, nav.logNames)
+      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace, nav.logNames ?? PLAIN_LOG_NAMES, nav.traceNamespace), nav.filters, nav.logNames)
       out.push({ id, field: name, href: exploreHref({ store: c.store, expr, kind: c.kind, from: range.fromMs, to: range.toMs, cluster }) })
     }
   }
+  if (blocked && !seen.has('tempo')) out.push(blocked)
   const order: NavId[] = ['logs', 'traces', 'cpu']
   out.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
   const open = nav.openTrace
