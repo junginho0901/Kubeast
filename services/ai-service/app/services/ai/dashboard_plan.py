@@ -598,6 +598,7 @@ class Query:
     span: int = 0  # the seconds its panel reads, 0 for the dashboard's
     end: Optional[int] = None  # where its panel's range ends (seconds), None for now
     now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
+    drawn: bool = True  # its values are drawn in the panel's unit: no formula's hidden input, transform or override unit
 
 
 @dataclass
@@ -733,7 +734,9 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 continue
             query = Query(panel=pid, ref=_words(q.get("refId"), 20), store=str(q.get("store") or "prometheus"),
                           expr=_words(expr, MAX_EXPR_CHARS), source=str(q.get("source") or ""),
-                          instant=q.get("instant") is True, span=span, end=end)
+                          instant=q.get("instant") is True, span=span, end=end,
+                          drawn=not (q.get("hide") or _list(panel.get("transforms"))
+                                     or any(_obj(_obj(o).get("set")).get("unit") for o in _list(panel.get("overrides")))))
             row.queries.append(query)
             if not looked:
                 query.check = "kept"
@@ -917,7 +920,7 @@ def plan_of(doc: Any, *, tool: str, cluster: str, rows: Sequence[Panel], values:
         panel: Dict[str, Any] = {"id": _words(row.id, 60), "title": row.title, "kind": _words(row.kind, 30), "unit": row.unit,
                                  "queries": [{"refId": q.ref, "store": q.store, "expr": q.expr, "check": q.check,
                                               "series": q.series, "message": _words(q.message, MAX_MESSAGE_CHARS),
-                                              **({"now": q.now} if q.now else {}),
+                                              **({"now": q.now} if q.now and q.drawn else {}),
                                               **({"source": _words(q.source, 60)} if q.source else {})}
                                              for q in row.queries]}
         if row.problem:
