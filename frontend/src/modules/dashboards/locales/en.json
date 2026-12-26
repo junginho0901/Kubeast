@@ -4164,6 +4164,7 @@
       "windowShorterThanStep": "The window {{window}} is shorter than the {{step}} between points, so samples in between are skipped.",
       "logsTruncated": "Only the most recent {{count}} lines were read.",
       "counterInFunction": "{{metric}} is a counter, and {{fn}} treats its totals as ordinary values. Take a rate or an increase instead.",
+      "rateOfSum": "{{metric}} is added up before {{fn}}: when one series starts from zero again, the whole answer jumps. Take {{fn}} of each series first.",
       "unchecked": "This query was not checked.",
       "fix": {
         "rate": "As a per-second rate",

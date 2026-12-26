@@ -4081,6 +4081,7 @@
       "windowShorterThanStep": "창 {{window}}가 점 사이 간격 {{step}}보다 짧아 사이의 값을 건너뜁니다.",
       "logsTruncated": "가장 최근 {{count}}줄만 읽었습니다.",
       "counterInFunction": "{{metric}}은(는) 카운터인데 {{fn}}은(는) 누적값을 보통 값처럼 계산합니다. 비율이나 증가량으로 바꾸세요.",
+      "rateOfSum": "{{metric}}을(를) 먼저 합친 뒤 {{fn}}을(를) 구해, 시리즈 하나만 0부터 다시 세도 값이 튑니다. 시리즈마다 {{fn}}을(를) 먼저 구하세요.",
       "unchecked": "이 질의는 확인하지 못했습니다.",
       "fix": {
         "rate": "초당 비율로",

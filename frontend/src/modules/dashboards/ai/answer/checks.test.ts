@@ -42,6 +42,8 @@ describe('what is wrong with an answer that came back', () => {
       ['prometheus', 'sum by (svc) (a) / on (svc) sum by (svc) (b)', 'service', 'sum by (service) (a) / on (service) sum by (service) (b)'],
       ['loki', 'sum by (svc) (count_over_time({a="b"} |= "x" [5m])) / sum by (svc) (count_over_time({a="b"}[5m]))', 'app', 'sum by (app) (count_over_time({a="b"} |= "x" [5m])) / sum by (app) (count_over_time({a="b"}[5m]))'],
       ['prometheus', 'sum by (svc) (sum by (svc, pod) (up))', 'service', 'sum by (service) (sum by (service, pod) (up))'],
+      ['prometheus', 'sum by (svc) (a * ignoring (svc, x) group_left (svc) b)', 'service', 'sum by (service) (a * ignoring (svc, x) group_left (service) b)'],
+      ['prometheus', 'sum by ("my.svc") (up)', 'service', 'sum by ("service") (up)'],
     ] as const) {
       const out = await runChecks({ store, query, frames: [{ labels: {}, values: [1] }] })
       const fix = out.findings.flatMap((f) => f.fixes).find((f) => f.id === 'pickLabel')

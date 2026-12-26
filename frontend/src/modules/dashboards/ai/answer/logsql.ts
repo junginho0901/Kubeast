@@ -93,6 +93,9 @@ function filtersInto(q: LogsQL, text: string) {
   }
 }
 
+// `| count() by (x)` is `| stats count() by (x)` with the word left out
+const BARE_STATS = /^(?:avg|count|count_empty|count_uniq|count_uniq_hash|histogram|max|median|min|quantile|rate|rate_sum|row_any|row_max|row_min|stddev|sum|sum_len|uniq_values|values)\s*\(/i
+
 export function readLogsQL(query: string): LogsQL | null {
   if (!query.trim() || query.length > READ_MAX_CHARS || pairProblems(query, 'logsql').length > 0) return null
   const cut = split(query, /\|/)
@@ -103,7 +106,7 @@ export function readLogsQL(query: string): LogsQL | null {
   for (const piece of pipes as Piece[]) {
     const pipe = piece.text
     const filter = /^(?:filter|where)\s+([\s\S]+)$/i.exec(pipe)
-    const stats = /^stats\s+([\s\S]+)$/i.exec(pipe)
+    const stats = BARE_STATS.test(pipe) ? [pipe, pipe] : /^stats\s+([\s\S]+)$/i.exec(pipe)
     if (filter && changed) q.lateFilter = true
     if (!filter) changed = true
     if (filter && q.stats.length === 0) filtersInto(q, filter[1])
@@ -130,7 +133,7 @@ export function readLogsQL(query: string): LogsQL | null {
         if (after && !/^(?:as\s+)?[\w.]+$/i.test(after)) q.other.push(after)
       }
     } else {
-      if (q.stats.length > 0 && !/^(?:sort|order|limit|head|offset|skip|first|last)\b/i.test(pipe)) q.keepsStats = false
+      if (q.stats.length > 0 && !/^(?:sort|order|limit|head|offset|skip|first|last|filter|where)\b/i.test(pipe)) q.keepsStats = false
       q.other.push(pipe)
     }
   }

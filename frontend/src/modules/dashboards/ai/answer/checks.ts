@@ -16,7 +16,7 @@ import { all, kid, parserFor, readTree, seconds, unquote, type MetricMeta, type 
 
 export type CheckCode =
   | 'groupLabelMissing' | 'counterRaw' | 'rateOnGauge' | 'rateMaybeNotCounter' | 'quantileNeedsLe'
-  | 'quantileNeedsBucket' | 'quantileAveraged' | 'allNotNumbers' | 'windowShorterThanStep' | 'logsTruncated' | 'counterInFunction'
+  | 'quantileNeedsBucket' | 'quantileAveraged' | 'allNotNumbers' | 'windowShorterThanStep' | 'logsTruncated' | 'counterInFunction' | 'rateOfSum'
 
 export type Fix =
   // the query as the code corrects it: write it in the box
@@ -160,6 +160,7 @@ class Tree {
       case 'PromQL':
       case 'ParenExpr':
       case 'OffsetExpr':
+      case 'SubqueryExpr':
       case 'StepInvariantExpr':
         return n.kids[0] ? this.grouping(n.kids[0]) : []
       case 'LogQL':
@@ -176,14 +177,13 @@ class Tree {
   /** Every place a `by`, `on` or `group_left` list names the label: those change together or the query breaks. */
   namedIn(root: Node, name: string): Span[] {
     return all(root, /^(AggregateModifier|Grouping|MatchingModifierClause|BinOpModifier)$/)
-      .filter((clause) => !/^\s*(without|ignoring)\b/i.test(this.text(clause)))
-      .flatMap((clause) => this.labels(clause))
+      .flatMap((clause) => this.labels(clause).filter((l) => !/\b(without|ignoring)\s*\([^)]*$/i.test(this.query.slice(clause.from, l.from))))
       .filter((l) => l.name === name)
       .map(({ from, to }) => ({ from, to }))
   }
 
   private labels(by: Node): Label[] {
-    return all(by, /^(LabelName|Identifier)$/).map((l) => ({ name: this.text(l), from: l.from, to: l.to }))
+    return all(by, /^(LabelName|Identifier|QuotedLabelName)$/).map((l) => ({ name: unquote(this.text(l)), from: l.from, to: l.to }))
   }
 }
 
@@ -237,6 +237,8 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
   const gaugeRates: { name: string; call: Node; text: string }[] = []
   const rateCalls: { name: string; call: Node; text: string }[] = []
   const inFunctions: { name: string; fn: string; head: Node }[] = []
+  const sums: (Edit & { metric: string; fn: string })[] = []
+  const open = (n: Node): Node => (n.name === 'ParenExpr' && n.kids[0] ? open(n.kids[0]) : n)
   visit(root, [], (n, above) => {
     if (n.name === 'VectorSelector') {
       const name = t.name(n)
@@ -247,6 +249,13 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
     }
     if (n.name !== 'FunctionCall') return
     const fn = t.opName(n)
+    if (/^(rate|irate|increase)$/.test(fn) && t.args(n)[0]?.name === 'SubqueryExpr') {
+      // the series added up first: one of them starting from zero again reads as the whole sum doing so
+      const [value, range] = [open(t.args(n)[0].kids[0]), /\[\s*([^:\]]+?)\s*:/.exec(query.slice(t.args(n)[0].kids[0].to))?.[1]]
+      const counter = value.name === 'AggregateExpr' && t.opName(value) === 'sum' ? open(t.args(value).at(-1) as Node) : null
+      const name = counter?.name === 'VectorSelector' ? t.name(counter) : ''
+      if (counter && name && isCounter(name, meta)) sums.push({ metric: name, fn, from: n.from, to: n.to, text: range ? query.slice(value.from, counter.from) + `${fn}(${t.text(counter)}[${range}])` + query.slice(counter.to, value.to) : '' })
+    }
     if (/^(rate|irate|increase)$/.test(fn)) {
       let arg = t.args(n)[0]
       const offset = arg?.name === 'OffsetExpr' ? arg : undefined
@@ -259,10 +268,10 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
       // a `_total` the store types as a gauge: one of the two is wrong, and which cannot be told here
       if (name && !/_total$/.test(name) && metricKind(name, typeOf(name)) === 'gauge') gaugeRates.push(call)
     }
-    if (/^(delta|sum_over_time|avg_over_time)$/.test(fn)) {
+    if (/^(delta|idelta|sum_over_time|avg_over_time)$/.test(fn)) {
       // only where the series themselves are the argument: a subquery's values may be rates already
       let arg = t.args(n)[0]
-      if (arg?.name === 'OffsetExpr' || arg?.name === 'StepInvariantExpr') arg = arg.kids[0]
+      while (/^(OffsetExpr|StepInvariantExpr|ParenExpr)$/.test(arg?.name ?? '')) arg = arg!.kids[0]
       const selector = arg?.name === 'MatrixSelector' ? kid(arg, 'VectorSelector') : undefined
       const name = selector ? t.name(selector) : ''
       if (name && isCounter(name, meta)) inFunctions.push({ name, fn, head: kid(n, 'FunctionIdentifier')! })
@@ -285,6 +294,10 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
     out.push({ code: 'counterInFunction', params: { metric: inFunctions[0].name, fn: inFunctions[0].fn }, fixes: [{ id: 'rate', query: call('rate') }, { id: 'increase', query: call('increase') }] })
   }
 
+  if (sums.length > 0) {
+    out.push({ code: 'rateOfSum', params: { metric: sums[0].metric, fn: sums[0].fn }, fixes: sums.every((s) => s.text) ? [{ id: sums[0].fn === 'increase' ? 'increase' : 'rate', query: edited(query, sums) }] : [{ id: 'aiFix' }] })
+  }
+
   const asRaw = (calls: typeof gaugeRates): Fix => ({ id: 'raw', query: edited(query, calls.map((c) => ({ from: c.call.from, to: c.call.to, text: c.text }))) })
   if (gaugeRates.length > 0) out.push({ code: 'rateOnGauge', params: { metric: gaugeRates[0].name }, fixes: [asRaw(gaugeRates)] })
   else {
@@ -300,7 +313,13 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
   }
 
   const averaged = [...all(root, 'AggregateExpr').filter((n) => t.opName(n) === 'avg'), ...all(root, 'FunctionCall').filter((n) => t.opName(n) === 'avg_over_time')]
-  if (averaged.some((n) => all(n, 'FunctionCall').some((c) => c !== n && t.opName(c) === 'histogram_quantile'))) {
+  // a summary's quantile selected and averaged: only the series themselves, not what was counted or rated of them
+  const summaryQuantile = (n: Node) => {
+    let value = n.name === 'AggregateExpr' ? t.args(n).at(-1) : t.args(n)[0]
+    while (value && /^(ParenExpr|OffsetExpr|StepInvariantExpr|MatrixSelector|SubqueryExpr)$/.test(value.name)) value = value.kids[0]
+    return value?.name === 'VectorSelector' && all(value, /LabelMatcher$/).some((m) => /^quantile\s*(=~|=(?!~))/.test(t.text(m)))
+  }
+  if (averaged.some((n) => summaryQuantile(n) || all(n, 'FunctionCall').some((c) => c !== n && t.opName(c) === 'histogram_quantile'))) {
     out.push({ code: 'quantileAveraged', params: {}, fixes: [] })
   }
 }
@@ -339,7 +358,9 @@ function quantile(t: Tree, input: CheckInput, call: Node, finite: boolean, out: 
     out.push({ code: 'quantileNeedsLe', params: {}, fixes: [{ id: 'byLe', query }] })
   }
   // a histogram without `_bucket` may be a native one and a name with a colon a recording rule of buckets
-  const plain = (name: string) => !!name && !name.endsWith('_bucket') && !name.includes(':') && /^(gauge|counter|summary)$/i.test(input.meta?.[name]?.type ?? '')
+  const typeOf = (name: string) => input.meta?.[name]?.type ?? ''
+  const plain = (name: string) => !!name && !name.endsWith('_bucket') && !name.includes(':')
+    && (/^(gauge|counter|summary)$/i.test(typeOf(name)) || (/_(sum|count)$/.test(name) && /^(histogram|summary)$/i.test(typeOf(name.replace(/_(sum|count)$/, '')))))
   if (names.length > 0 && names.every(plain)) out.push({ code: 'quantileNeedsBucket', params: { metric: names[0] }, fixes: [] })
 }
 
