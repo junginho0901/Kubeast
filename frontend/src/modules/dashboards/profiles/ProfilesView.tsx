@@ -496,7 +496,7 @@ export default function ProfilesView() {
           {chart.data && chartStale && <p role="status" className="text-fg-neutral-muted" data-testid="profiles-chart-stale">{t('dashboards.profiles.chartStale')}</p>}
           {chart.data?.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-trimmed">{t('dashboards.profiles.chartTrimmed')}</p>}
           {chart.data && !chart.data.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-empty">{t('dashboards.profiles.chartEmpty')}</p>}
-          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView answer={chart.data} of={chartRun!.filter} />}
+          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView key={JSON.stringify([chartRun!.filter, chartRun!.win])} answer={chart.data} of={chartRun!.filter} />}
         </section>
       )}
       {resolved && (

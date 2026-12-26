@@ -8,8 +8,12 @@ describe('flameChartBlock', () => {
   it('allows a delta type in nanoseconds with a pod over 15 minutes at most', () => {
     expect(flameChartBlock(CPU, 0, 15 * 60_000, 'web-0')).toBeNull()
   })
+  it("allows Parca Agent's CPU type, a count of samples with a period in nanoseconds", () => {
+    expect(flameChartBlock('parca_agent:samples:count:cpu:nanoseconds:delta', 0, 60_000, 'p')).toBeNull()
+  })
   it('names what the server would refuse', () => {
-    expect(flameChartBlock('parca_agent:samples:count:cpu:nanoseconds:delta', 0, 60_000, 'p')).toBe('type')
+    expect(flameChartBlock('parca_agent:samples:count:cpu:count:delta', 0, 60_000, 'p')).toBe('type')
+    expect(flameChartBlock('memory:alloc_objects:count:space:bytes:delta', 0, 60_000, 'p')).toBe('type')
     expect(flameChartBlock('parca_agent:cpu:nanoseconds:cpu:nanoseconds', 0, 60_000, 'p')).toBe('type')
     expect(flameChartBlock('memory:alloc_space:bytes:space:bytes:delta', 0, 60_000, 'p')).toBe('type')
     expect(flameChartBlock(CPU, 0, 15 * 60_000 + 1, 'p')).toBe('range')
@@ -45,6 +49,7 @@ describe('flameChartFault', () => {
     expect(flameChartFault(`${shape}the store counted samples but sent no flame chart rows`)).toBe('NoRows')
     expect(flameChartFault(`${shape}a flame chart row's time is outside the range asked for, read as nanoseconds since the Unix epoch`)).toBe('Time')
     expect(flameChartFault(`${shape}the flame chart's amounts are not in nanoseconds`)).toBe('Unit')
+    expect(flameChartFault(`${shape}this data cannot make a flame chart: stacks of one thread share a moment`)).toBe('SameTime')
     expect(flameChartFault('profile store: server unreachable')).toBeNull()
   })
 })

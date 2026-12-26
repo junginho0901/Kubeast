@@ -1,7 +1,8 @@
 import { mount, type Mounted } from '@/testing/renderTest'
-import { createElement } from 'react'
+import { createElement, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { useShownZone } from '../zoneTime'
 import type { FlameChartAnswer } from './flamechart'
 import FlameChartView from './FlameChartView'
 
@@ -85,5 +86,32 @@ describe('the names, the times and the widths of a flame chart', () => {
   it('says the store cut samples away', async () => {
     const m = await draw({ ...answer, truncated: true, trimmed: true })
     expect(m.find('profiles-chart-trimmed')).not.toBeNull()
+  })
+})
+
+describe('what a drawn flame chart keeps up with', () => {
+  it('draws its times again when the time zone changes', async () => {
+    let choose: (zone: string) => void = () => undefined
+    const of = { type: 't', pod: 'web-0' }
+    const at = Date.UTC(2026, 0, 1)
+    const dated = { ...answer, from: at, until: at + 1000 }
+    const Page = () => {
+      const [zone, setZone] = useState('utc')
+      choose = setZone
+      useShownZone(zone)
+      return createElement(FlameChartView, { answer: dated, of })
+    }
+    mounted = await mount(createElement(Page))
+    await mounted.settle()
+    expect(mounted.find('profiles-chart-axis')!.textContent).toContain('2026-01-01 00:00:00')
+    choose('Asia/Seoul')
+    await mounted.settle()
+    expect(mounted.find('profiles-chart-axis')!.textContent).toContain('2026-01-01 09:00:00')
+  })
+
+  it('writes how many bars each lane has, and how many were off the range', async () => {
+    const m = await draw({ ...answer, truncated: true, barsOutside: 4 })
+    expect(m.find('profiles-chart-lane')!.textContent).toContain('chartBarCount:2')
+    expect(m.find('profiles-chart-bars-outside')!.textContent).toBe('dashboards.profiles.chartBarsOutside:4')
   })
 })

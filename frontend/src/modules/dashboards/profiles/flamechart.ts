@@ -14,6 +14,8 @@ export interface FlameChartAnswer {
   namespaceUnknown?: boolean
   /** the store itself cut samples away */
   trimmed?: boolean
+  /** the bars left out because their times are outside the range */
+  barsOutside?: number
 }
 
 /** The longest range the server reads a flame chart over. */
@@ -24,7 +26,9 @@ export type FlameChartBlock = 'type' | 'range' | 'pod'
 /** Why a flame chart cannot be read with these choices, as the server would refuse them; null when it can. */
 export function flameChartBlock(type: string, fromMs: number, toMs: number, pod: string): FlameChartBlock | null {
   const parts = type.split(':')
-  if (parts[2] !== 'nanoseconds' || parts[5] !== 'delta') return 'type'
+  // a count of samples with a period in time is answered multiplied by it (Parca Agent's CPU type)
+  const time = parts[2] === 'nanoseconds' || (parts[1] === 'samples' && parts[2] === 'count' && parts[4] === 'nanoseconds')
+  if (!time || parts[5] !== 'delta') return 'type'
   if (toMs - fromMs > FLAME_CHART_MAX_MS) return 'range'
   return pod.trim() ? null : 'pod'
 }
@@ -35,7 +39,8 @@ export function flameChartTooLarge(reason: string): boolean {
 }
 
 /** Which of the server's words for an answer it could not draw a failed read says; null for another failure. */
-export function flameChartFault(reason: string): 'NoRows' | 'Time' | 'Unit' | null {
+export function flameChartFault(reason: string): 'NoRows' | 'Time' | 'Unit' | 'SameTime' | null {
+  if (reason.includes('cannot make a flame chart')) return 'SameTime'
   if (reason.includes('sent no flame chart rows')) return 'NoRows'
   if (reason.includes("row's time is outside the range")) return 'Time'
   return reason.includes('amounts are not in nanoseconds') ? 'Unit' : null

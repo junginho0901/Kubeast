@@ -7,7 +7,7 @@ import { FRAME_WORDS } from '../panels/flame/frameWords'
 import { nameToken } from '../panels/flame/model'
 import { useDrawWidth } from '../panels/flame/useDrawWidth'
 import { useRoving } from '../panels/roving'
-import { formatTime } from '../zoneTime'
+import { formatTime, usePublishedZone } from '../zoneTime'
 import { flameChartLanes, type FlameChartAnswer } from './flamechart'
 import { unitText } from './model'
 
@@ -23,6 +23,8 @@ function FlameChartView({ answer, of }: { answer: FlameChartAnswer; of: { type: 
   const { t } = useTranslation()
   const lanes = useMemo(() => flameChartLanes(answer), [answer])
   const span = Math.max(1, (answer.until - answer.from) * 1e6)
+  // the times are written in the page's zone, which a memoized drawing would otherwise not hear of
+  const zone = usePublishedZone()
   const [box, width] = useDrawWidth(W)
   // one Tab stop for all the lanes, the arrows move among their bars
   const listed = useMemo(() => lanes.flatMap((l) => l.bars.map(() => true)), [lanes])
@@ -32,14 +34,16 @@ function FlameChartView({ answer, of }: { answer: FlameChartAnswer; of: { type: 
   let next = 0
   return (
     <div ref={box} className="flex flex-col gap-2 text-xs" data-testid="profiles-chart" data-list-bounded="at most 200 lanes of one read">
-      <p className="text-fg-neutral [overflow-wrap:anywhere]" data-testid="profiles-chart-of">{t('dashboards.profiles.chartOf', { read, from: formatTime(answer.from), until: formatTime(answer.until) })}</p>
+      <p className="text-fg-neutral [overflow-wrap:anywhere]" data-testid="profiles-chart-of">{t('dashboards.profiles.chartOf', { read, from: formatTime(answer.from, zone), until: formatTime(answer.until, zone) })}</p>
       {answer.trimmed && <p className="text-fg-neutral-muted" data-testid="profiles-chart-trimmed">{t('dashboards.profiles.chartTrimmed')}</p>}
       {answer.namespaceUnknown && <p className="text-fg-neutral-muted" data-testid="profiles-chart-namespace-unknown">{t('dashboards.profiles.chartNamespaceUnknown')}</p>}
       {answer.lanesCut > 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-lanes-cut">{t('dashboards.profiles.chartLanesCut', { count: answer.lanesCut })}</p>}
       {answer.barsCut > 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-bars-cut">{t('dashboards.profiles.chartBarsCut', { count: answer.barsCut })}</p>}
+      {(answer.barsOutside ?? 0) > 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-bars-outside">{t('dashboards.profiles.chartBarsOutside', { count: answer.barsOutside })}</p>}
       {lanes.map((lane) => (
         <div key={lane.name} className="flex flex-col gap-1" data-testid="profiles-chart-lane">
           <span className="font-semibold text-fg-neutral [overflow-wrap:anywhere]">{lane.name}</span>
+          <span className="text-fg-neutral-muted">{t('dashboards.profiles.chartBarCount', { count: lane.bars.length })}</span>
           <svg viewBox={`0 0 ${width} ${Math.max(1, lane.depths) * ROW}`} width="100%" height={Math.max(1, lane.depths) * ROW} preserveAspectRatio="none" role="group" aria-label={t('dashboards.profiles.chartLane', { lane: lane.name, count: lane.bars.length })}>
             {lane.bars.map((b, i) => {
               const at = next++
@@ -58,9 +62,9 @@ function FlameChartView({ answer, of }: { answer: FlameChartAnswer; of: { type: 
         </div>
       ))}
       <div className="flex justify-between text-fg-neutral-muted tabular-nums" data-testid="profiles-chart-axis">
-        <span>{formatTime(answer.from)}</span>
-        <span>{formatTime((answer.from + answer.until) / 2)}</span>
-        <span>{formatTime(answer.until)}</span>
+        <span>{formatTime(answer.from, zone)}</span>
+        <span>{formatTime((answer.from + answer.until) / 2, zone)}</span>
+        <span>{formatTime(answer.until, zone)}</span>
       </div>
       {picked && <p role="status" className="text-fg-neutral [overflow-wrap:anywhere]" data-testid="profiles-chart-picked">{picked.label}</p>}
     </div>

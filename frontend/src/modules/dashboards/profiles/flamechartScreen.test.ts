@@ -77,3 +77,19 @@ describe('a drawn flame chart when the choices change', () => {
     expect(byId(draw(), 'profiles-chart-stale')).toBeDefined()
   })
 })
+
+describe('the flame chart read with other choices', () => {
+  it('is drawn anew, so that nothing picked in the last one stays', () => {
+    screen.answer = { lanes: [{ labels: {} }] }
+    const read = (pod: string) => {
+      ;(byId(draw(), 'profiles-pod')!.onChange as (e: unknown) => void)({ target: { value: pod } })
+      ;(byId(draw(), 'profiles-chart-run')!.onClick as () => void)()
+      return (elementsOf(draw(), (p) => p.of !== undefined && p.answer !== undefined)[0] as unknown as { key: string | null }).key
+    }
+    const first = read('web-0')
+    const second = read('web-1')
+    expect(first).toBeTruthy()
+    expect(second).not.toBe(first)
+    expect(read('web-0')).not.toBe(second)
+  })
+})
