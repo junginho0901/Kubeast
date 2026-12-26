@@ -81,7 +81,7 @@ export default function ReceiversTab() {
     if (!ok) return
     setStatus('')
     // read once more first, as a save does; an object that is gone goes on, for the Secret it may have left
-    let gone = false
+    let gone: boolean
     try {
       const now = await alertingReceiverApi.list(cluster)
       const got = now.receivers.find((r) => r.namespace === row.namespace && r.name === row.name)
