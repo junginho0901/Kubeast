@@ -153,6 +153,16 @@ export interface InvestigationResult {
   verdict?: InvestigationVerdict
 }
 
+export interface InvestigationServiceContext {
+  target: { resource_type: string; namespace: string; name: string }
+  owner?: { value: string; source: string }
+  tier?: { value: string; source: string }
+  lifecycle?: { value: string; source: string }
+  runbook?: { value: string; source: string }
+  invalid?: string[]
+  read_at: string
+}
+
 export interface Investigation extends InvestigationSummary {
   fingerprint: string
   labels: Record<string, string>
@@ -167,6 +177,8 @@ export interface Investigation extends InvestigationSummary {
   report: string
   error: string
   result?: InvestigationResult
+  // serviceKnowledge.enabled: what the alerted object's author declared when the run started; absent with nothing read
+  service_context?: InvestigationServiceContext
 }
 
 export interface InvestigationFilter {

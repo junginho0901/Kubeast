@@ -101,6 +101,10 @@ def detail_of(row, payload: Optional[TokenPayload] = None) -> dict[str, Any]:
     result = getattr(row, "result", None)
     if result is not None:
         out["result"] = result
+    # serviceKnowledge.enabled: what the alerted object's author declared when the run started; absent with nothing read
+    context = getattr(row, "service_context", None)
+    if context is not None:
+        out["service_context"] = context
     return out
 
 

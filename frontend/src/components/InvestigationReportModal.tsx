@@ -6,6 +6,7 @@ import type { Investigation } from '@/services/api/investigations'
 import { useAIContext } from '@/hooks/useAIContext'
 import { AIMarkdown } from '@/components/AIMarkdown'
 import { InvestigationResultView } from '@/components/InvestigationResultView'
+import { InvestigationServiceContext } from '@/components/InvestigationServiceContext'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge } from '@/components/ui/Badge'
 import { Callout } from '@/components/ui/Callout'
@@ -92,6 +93,8 @@ export default function InvestigationReportModal({ id, load, onClose }: {
               {skipReason(data, tr).text}
             </Callout>
           )}
+
+          {data.service_context && <InvestigationServiceContext context={data.service_context} />}
 
           {data.report && (
             <section>

@@ -244,6 +244,9 @@ class AlertInvestigation(Base):
     # what the server read of the report's rca block and the hypothesis ledger, null with both
     # features.alertInvestigation.evidenceCheck and ledger off (00031, investigation/result.py)
     result = Column(JSON, nullable=True)
+    # what the alerted workload's author declared, read as the run started; null with serviceKnowledge off or nothing
+    # declared (00065, investigation/service_context.py)
+    service_context = Column(JSON, nullable=True)
 
 
 class AlertInboxItem(Base):
@@ -296,7 +299,7 @@ class ClaudeCodeSlot(Base):
 
 # Schema version this build needs — the newest file in
 # services/pkg/dbmigrate/migrations (goose records it in goose_db_version).
-REQUIRED_SCHEMA_VERSION = 64
+REQUIRED_SCHEMA_VERSION = 65
 
 
 async def read_schema_version(engine) -> int:
