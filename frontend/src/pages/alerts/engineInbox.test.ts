@@ -35,6 +35,11 @@ vi.mock('./engine/EngineTab', async () => {
   const { createElement } = await import('react')
   return { default: ({ tab }: { tab: string }) => createElement('div', { 'data-testid': `engine-panel-${tab}` }) }
 })
+// The module's own page is loaded lazily and reads its stores: stood in for, so that what it needs does not decide this test.
+vi.mock('@/modules/dashboards/alerts/rules/AlertRulesTab', async () => {
+  const { createElement } = await import('react')
+  return { default: () => createElement('div', { 'data-testid': 'module-panel-rules' }) }
+})
 
 import { mount, type Mounted } from '@/testing/renderTest'
 import { createElement } from 'react'
@@ -180,7 +185,10 @@ describe('the Rules tab of a module beside the engine\'s', () => {
     const m = await open(ALERT, '/alerts')
     expect(m.find('engine-panel-rules')).not.toBeNull()
     await m.click(m.find('alert-tab-rules'))
-    await m.settle()
+    await vi.waitFor(async () => {
+      await m.settle()
+      expect(m.find('module-panel-rules')).not.toBeNull()
+    }, 5000)
     expect(m.find('engine-panel-rules')).toBeNull()
   })
 })

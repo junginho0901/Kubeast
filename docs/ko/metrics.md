@@ -20,7 +20,7 @@ Kubeast는 콘솔 자체의 상태를 Prometheus 텍스트 포맷으로 내보�
 | `kubeast_ai_investigations_total` | counter | `service`, `outcome` | 기동 뒤 이 ai-service가 끝낸 알림 조사 수: `done`, `failed`(실패한 실행, 그리고 멈추는 서버에 두 번 끊겼거나 시간 한도를 넘긴 것), `skipped`(웹훅이 건너뜀으로 저장했거나 작업자가 꺼낼 때 건너뜀 — 상한, 하루 예산, 제공자 멈춤) |
 | `kubeast_ai_tool_calls_total` | counter | `service`, `tool`, `outcome` | 기동 뒤 채팅, 떠 있는 채팅, 알림 조사가 부른 도구 수. `ai.tool.call` 행 하나에 하나씩 셉니다(행을 저장했든 못 했든). `tool`은 도구 이름이고, Kubeast에 없는 이름이면 `other`입니다. `outcome`은 `ok`(도구가 답함 — `not_found`와 승인을 기다리는 쓰기도 여기), `error`(도구가 오류로 답했거나 답하지 못함), `refused`(금지, 허용 안 됨, 감사 로그를 쓸 수 없음, 속도 제한, 바쁜 로그 저장소, 또는 알림 조사가 부를 수 없는 도구), `repeated`(`ai.refuseRepeatedReads`가 막음 — 아무것도 돌지 않음)입니다. 바깥 에이전트의 MCP 호출은 세지 않습니다. 첫 호출 전에는 시계열이 없습니다 |
 | `kubeast_alert_engine_leader` | gauge 0/1 | `service` | 평가를 맡은 엔진 파드에서 1(`alerting.mode: c`, `k8s-service-alert-engine`). 아래 줄들은 그 파드에서 움직입니다 |
-| `kubeast_alert_engine_last_eval_timestamp_seconds` | gauge | `service` | 리더에서 Watchdog의 네 조건이 모두 참이던 마지막 시각(1970년부터의 초) |
+| `kubeast_alert_engine_last_eval_timestamp_seconds` | gauge | `service` | 리더에서 Watchdog의 네 조건이 모두 참이던 마지막 시각(1970년부터의 초). 평가하지 않는 파드는 0 |
 | `kubeast_alert_engine_rules` | gauge | `service` | 리더가 갖고 있는 규칙 수 |
 | `kubeast_alert_engine_instances` | gauge | `service`, `state` | 상태별 알림 인스턴스 수 |
 | `kubeast_alert_engine_evaluations_total` | counter | `service`, `result` | 규칙 평가 수: `ok`, `nodata`, `error` |
@@ -116,11 +116,11 @@ metrics:
     from:
       - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
   prometheusRule:
-    enabled: true           # 알람 5개, AI를 켜면(기본) · 감사 앵커 싱크가 있으면 · 알림 조사를 켜면 하나씩 더
+    enabled: true           # 알람 5개, `alerting.mode: c`면 하나 더, AI를 켜면(기본) · 감사 앵커 싱크가 있으면 · 알림 조사를 켜면 하나씩 더
     labels: {release: monitoring}   # kube-prometheus-stack은 이 라벨이 있는 PrometheusRule만 읽음
 ```
 
-ServiceMonitor 하나가 `kubeast.io/metrics: "true"` 라벨로 백엔드 Service를 고르고 포트 이름 `http`, 경로 `/metrics`에서 메트릭을 수집합니다. 대상은 auth-service, ai-service, k8s-service, session-service입니다. AI를 켜면 tool-server가, `streams.enabled`를 켜면 k8s-service-stream이, `modules.dashboards.enabled`를 켜면 dashboards-service도 대상에 들어가고, `modules.dashboards.queryPool.enabled`가 켜져 있으면 질의 풀 k8s-service-query도 들어갑니다.
+ServiceMonitor 하나가 `kubeast.io/metrics: "true"` 라벨로 백엔드 Service를 고르고 포트 이름 `http`, 경로 `/metrics`에서 메트릭을 수집합니다. 대상은 auth-service, ai-service, k8s-service, session-service입니다. AI를 켜면 tool-server가, `streams.enabled`를 켜면 k8s-service-stream이, `modules.dashboards.enabled`를 켜면 dashboards-service도 대상에 들어가고, `modules.dashboards.queryPool.enabled`가 켜져 있으면 질의 풀 k8s-service-query도 들어갑니다. `alerting.mode: c`면 k8s-service-alert-engine도 들어갑니다.
 Operator 없이 Prometheus를 쓴다면 `kubernetes_sd_configs`(role `endpoints`)로 같은 라벨을 고르면 됩니다.
 
 kube-prometheus-stack은 기본적으로 `release` 라벨을 보고 ServiceMonitor와 PrometheusRule을 고릅니다(`serviceMonitorSelectorNilUsesHelmValues`, `ruleSelectorNilUsesHelmValues`). `metrics.prometheusRule.labels`가 없으면 규칙을 만들어도 알람이 하나도 올라가지 않습니다. 이때는 오류도 나오지 않으므로 Prometheus의 `/api/v1/rules`에서 `kubeast` 그룹을 확인하세요.
@@ -135,6 +135,7 @@ kube-prometheus-stack은 기본적으로 `release` 라벨을 보고 ServiceMonit
 | `KubeastAuditSinkStalled` | `kubeast_audit_sink_pending > 0`이고 마지막 전송 성공 뒤 10분이 넘게 지남, 5분 | 감사 싱크 전송이 멈췄습니다. 오류는 auth-service 로그에 남고 보존 작업은 미전송 행을 삭제하지 않습니다 |
 | `KubeastSessionRecordingUploadStalled` | `kubeast_session_recording_pending_bytes > 0`이고 마지막 업로드 뒤 10분이 넘게 지남, 5분 | 세션 녹화 업로드가 멈췄습니다. 출력은 k8s-service 스풀에 쌓이며 세션은 계속됩니다 |
 | `KubeastAuditAnchorStalled` | `time() - max by (service) (kubeast_audit_anchor_last_timestamp_seconds)`가 `audit.integrity.anchor.hours`의 두 배를 넘음, 30분. `audit.integrity.anchor.sink`가 있을 때만 | 두 주기 동안 감사 앵커가 쓰이지 않음: 쓰기가 실패하거나 앵커 작업이 돌지 않음. 실패한 앵커는 auth-service 로그와 `audit.chain.anchor` 행에 남음([security-audit.md](security-audit.md)) |
+| `KubeastAlertEngineStalled` | `time() - max by (cluster, namespace) (kubeast_alert_engine_last_eval_timestamp_seconds) > 120` 또는 그 시계열이 없음, 5분. `alerting.mode: c`일 때만 | 한 설치에서 5분 동안 일하는 것이 보인 엔진 파드가 없거나, 긁히는 엔진 파드가 없습니다. 엔진의 알림이 생기지 않거나 안 나갈 수 있습니다. 엔진 파드마다 긁혀야 합니다(ServiceMonitor, 또는 위처럼 role `endpoints`의 `kubernetes_sd_configs`. `networkPolicy.enabled`면 `metrics.networkPolicy.from`에 긁는 쪽을 적습니다). 아니면 울립니다. Service의 주소 하나는 평가하지 않는 파드에 닿을 수 있고 그 값은 0입니다. 설치는 `cluster` · `namespace` 레이블로 나눠 봅니다. 못 보는 경우가 하나 있습니다. 같은 Prometheus가 긁는 다른 설치의 엔진은 떠 있는데 한 설치의 엔진 파드가 다 사라진 때입니다. 그때를 위해서는 `absent(kubeast_alert_engine_last_eval_timestamp_seconds{namespace="<릴리스 네임스페이스>"})` 규칙을 따로 만드세요. `c`로 처음 바꿀 때 파드가 뜨는 데 5분이 넘으면 한 번 울립니다 |
 | `KubeastAIModelUnreachable` | 10분 동안 `kubeast_ai_model_requests_total`이 `ok` 아닌 것 3개 이상이고 `ok`는 0, 10분. `ai.enabled`일 때만 | 모델 제공자에 보낸 요청이 하나도 답을 받지 못함: 만료된 키나 토큰, 크레딧 없음, 제공자 장애, 또는 허용 목록에서 빠진 주소(`networkPolicy.aiEgress`). 어느 것인지는 `outcome` 라벨이 말하고, 채팅은 모델 오류로 끝나며 알림 조사는 실패합니다 |
 | `KubeastAIInvestigationsFailing` | 1시간 동안 `kubeast_ai_investigations_total`이 `failed` 3개 이상이고 `done`과 `failed`의 절반을 넘음, 15분. `features.alertInvestigation.enabled`일 때만 | 알림 조사 대부분이 실패함. 각 조사의 오류는 Admin → Investigations에 있고, `skipped`는 세지 않습니다 |
 
