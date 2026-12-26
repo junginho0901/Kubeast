@@ -13,6 +13,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { Radar, RefreshCw } from '@/components/ui/icons'
 
 import { api } from '@/services/api'
+import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { useCluster } from '@/contexts/ClusterContext'
 import Select from '@/components/ui/Select'
 import { ListPager } from '@/components/ui/TablePagination'
@@ -57,10 +58,13 @@ export default function CoveragePage() {
   const sources = useObsSources(cluster)
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
   const avail = availability(sources, me.data, cluster)
+  // alerting.mode c: the engine's rules watch too. The read waits for the features, so it is not made twice.
+  const features = useClusterFeatures()
+  const engine = features.data?.alerting?.mode === 'c'
   const read = useQuery({
-    queryKey: ['dashboards', 'coverage', cluster],
-    queryFn: ({ signal }) => readCoverage(cluster, liveReads(cluster), signal, avail.kind === 'ok' && avail.rules),
-    enabled: avail.kind === 'ok' && !!cluster,
+    queryKey: ['dashboards', 'coverage', cluster, engine],
+    queryFn: ({ signal }) => readCoverage(cluster, liveReads(cluster, engine), signal, avail.kind === 'ok' && avail.rules),
+    enabled: avail.kind === 'ok' && !!cluster && !features.isPlaceholderData,
     staleTime: 60_000,
     gcTime: 120_000,
     retry: false,
