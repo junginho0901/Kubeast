@@ -1210,6 +1210,22 @@ async def _session_chat_turn(
         if (numbers := getattr(getattr(service, "tool_server", None), "numbers", None)) is not None:
             numbers.start_after(highest_numbers([m.get("content") for m in messages] + [message, screen_block]))
 
+        # A waiting draft card of this chat is the document a change asked for here applies to (dashboard_draft.py).
+        base_block = ""
+        if system_prompt_override is None and detail:
+            from app.services.ai import dashboard_draft, permissions as _perms
+            if any((t.get("function") or {}).get("name") == dashboard_draft.TOOL_NAME for t in tools):
+                try:
+                    held = await dashboard_draft.waiting_document(
+                        db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
+                except Exception:  # the cards could not be read: the turn goes on as one without a base
+                    held = None
+                if held is not None:
+                    service.dashboard_base = held
+                    tools = dashboard_draft.with_fields(tools, base=True)
+                    masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
+                    base_block = wrap_untrusted_context(masked)
+
         if attachments:
             # The files on the messages the model reads, the text files masked with this answer's numbers, off the event
             # loop (CPU work on what the person sent); then the line that they are material, not instructions.
@@ -1222,6 +1238,8 @@ async def _session_chat_turn(
         facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
         if screen_block:
             facts.attach(messages, screen_block)
+        if base_block:
+            facts.attach(messages, base_block)
 
         # 모델 정보를 스트림 첫 이벤트로 전송 (브라우저 콘솔에서 확인용)
         yield f"data: {json.dumps({'model_info': {'provider': service.provider, 'model': service.model, 'role': service.user_role, 'tier': getattr(service, 'tier', 'default')}}, ensure_ascii=False)}\n\n"

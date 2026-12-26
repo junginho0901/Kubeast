@@ -102,20 +102,65 @@ def _matches(op: str, value: str, word: str, fold: bool) -> bool:
     return value.casefold() == word.casefold() if fold else value == word
 
 
-def log_verdict(expr: str, levels: Any, where: str, store: str = "loki") -> Optional[Tuple[str, str]]:
+def _terms(expr: str) -> List[str]:
+    """The filters of a LogsQL query ahead of its first pipe, split at the spaces outside quotes, braces and parentheses."""
+    out, word, quote, depth, i = [], "", "", 0, 0
+    while i < len(expr):
+        c = expr[i]
+        if quote:
+            if c == "\\" and quote != "`" and i + 1 < len(expr):
+                word += c
+                i += 1
+                c = expr[i]
+            elif c == quote:
+                quote = ""
+        elif c in "\"'`":
+            quote = c
+        elif c in "({[":
+            depth += 1
+        elif c in ")}]":
+            depth -= 1
+        elif depth == 0 and c == "|":
+            break
+        if depth == 0 and not quote and c.isspace():
+            out.append(word)
+            word = ""
+        else:
+            word += c
+        i += 1
+    return [t for t in [*out, word] if t]
+
+
+def _covered(expr: str, selector: str) -> bool:
+    """Whether what the level read selected holds every filter of a LogsQL query but its level filters: only then do the
+    lines it saw say that the zero is the level's. A pipe's filter is never part of a selection."""
+    if re.search(r"\|\s*(?:filter|where)\b", _STRINGS.sub('""', expr)):
+        return False
+    held = set(_terms(selector))
+    return all(t in held or t == "*" or t.lower() in ("and", "not") or _level_filters(t.lstrip("-!")) for t in _terms(expr))
+
+
+def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selector: str = "") -> Optional[Tuple[str, str]]:
     """The check and message of a log query that answered nothing in `where`, from the levels of the lines it selects;
     None where the answer does not say (the query stays as it was read)."""
     if not isinstance(levels, dict) or levels.get("failed") or not isinstance(levels.get("lines"), int):
         return None
-    if not selectors_of(expr).strip("{} "):  # nothing is selected: the lines the read saw are the whole store's
+    # nothing is selected: the lines the read saw are the whole store's. A LogsQL selection is filters too, not braces only
+    selected = selectors_of(expr)
+    if store == "victorialogs" and not selected.strip("{} "):
+        selected = " ".join(t for t in _terms(selector) if t != "*")
+    if not selected.strip("{} "):
         return None
     if levels["lines"] == 0:
         return "empty", (f"no log line in {where}; its selectors alone match none either, so check the names and values "
-                         f"in {selectors_of(expr) or 'them'}")
+                         f"in {selected}")
     if _unread_level_filter(expr):
         return None
     zero = ("ok", f"0 in {where}: the lines it selects are there, its filters or comparison leave none"
             ) if _narrows(expr, store) and not _UNWRAP.search(_STRINGS.sub('""', expr)) else None
+    # a LogsQL zero is a true one only where the lines were read with every filter but the level's
+    covered = store != "victorialogs" or _covered(expr, selector)
+    zero = zero if covered else None
     asked = _level_filters(expr)
     if not asked:
         return zero

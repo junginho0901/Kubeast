@@ -37,6 +37,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
 - AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as a value to check.
+- Asking the AI in the chat to change a dashboard draft that waits for approval changes only the panels you name. A new draft on the dashboards screen starts with the cluster's metric, label and template names already read, each read listed in the audit log as `ai.dashboard.material`.
 
 ### Fixed
 

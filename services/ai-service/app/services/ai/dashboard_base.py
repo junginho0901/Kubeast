@@ -128,10 +128,17 @@ def apply(base: Any, operations: Any) -> Edited:
         raise Refused("lost_place", f"the operations leave {', '.join((lost or twice)[:5])} {'without a cell' if lost else 'in two cells'}"
                                     " in spec.layout: a removed panel's cell is removed by the code, leave the layout indexes out")
 
+    marks, check = affected(base, document)
+    return Edited(document, applied, marks, check, unchanged=plans._equal(base, document), notes=notes)
+
+
+def affected(base: Any, document: Any) -> tuple:
+    """(each panel's mark, the panels to read) from base to document: added, changed, and those that read a changed
+    variable."""
     marks = plans.changed_ids(base, document)
     check = {pid for pid, mark in marks.items() if mark in ("added", "changed")}
     if names := _changed_variables(base, document):
         for pid, panel in plans.panels_of(document).items():
             if _reads(panel) & names or _obj(panel.get("repeat")).get("variable") in names:
                 check.add(pid)
-    return Edited(document, applied, marks, check, unchanged=plans._equal(base, document), notes=notes)
+    return marks, check

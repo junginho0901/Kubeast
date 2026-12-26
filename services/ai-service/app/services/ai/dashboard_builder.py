@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_fill, dashboard_grounds, dashboard_signals
+from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_signals
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
@@ -122,7 +122,7 @@ Drawing keys, only when the request asks for them (a key outside this list is ke
 # layout members the screens read (repeat, auto grid). Held to the screens' tables by the same test file.
 LAYOUT_KEYS = """
 Units, descriptions and repeats:
-- Always write fieldDefaults.unit: a saved panel is never given one, so a blank unit draws a bare number. Take it from the metric name as the editor does: _bytes bytes (a rate of a _bytes_total counter binBps), _seconds s (a rate of a _seconds_total counter is cores: short), _milliseconds ms, _ratio or _utilization percentunit (times 100 percent), _percent percent, _celsius celsius, _hertz hertz, count_over_time, count, changes or resets short, a rate of another _total counter ops (reqps for requests), its increase short. A division or a product of two metrics has the unit of the result: pick it by meaning.
+- Always write fieldDefaults.unit: a saved panel is never given one, so a blank unit draws a bare number. Take it from the metric name as the editor does: _bytes bytes (a rate of a _bytes_total counter binBps), _seconds s (a rate of a _seconds_total counter is cores: short), _milliseconds ms, _ratio or _utilization percentunit (times 100 percent), _percent percent, _celsius celsius, _hertz hertz, count_over_time, count, changes or resets short, a rate of a _total of events ops (reqps for requests), its increase short. A division or a product of two metrics has the unit of the result: pick it by meaning.
 - A panel's description, one line, only where the title does not say what to look for.
 - Repeat: the variable needs multi: true or includeAll: true (a query variable is {name, kind query, store prometheus, query {fn label_values, expr, label}, refresh timeRange, multi, includeAll}). A panel's repeat {variable, direction h|v, maxPerRow} draws one copy for each value (its queries use $variable); the layout holds one cell for it, never a copy. A panel repeated with direction h takes a line of its own (x 0, w 24; its copies share it, 24 / maxPerRow each), so place nothing beside it; direction v keeps its cell and pushes what is below it down. A layout row's repeat <variable name> repeats the row.
 - Fixed choices beside the read ones: a query variable's ext {staticOptions [{text, value}], staticOptionsOrder before|after|sorted}.
@@ -448,7 +448,8 @@ async def _log_zero(client, query: plans.Query, cluster: str, span: int, now: fl
             return _second_refused(query, response, query.message)
         data = _data(response) if 200 <= response.status_code < 300 else None
         verdict = dashboard_zero.log_verdict(query.sent, data.get("levels") if isinstance(data, dict) else None,
-                                             _window(span, range_s), query.store)
+                                             _window(span, range_s), query.store,
+                                             str(data.get("selector") or "") if isinstance(data, dict) else "")
     except Exception:  # the read did not answer: the query stays as it was read
         return None
     if verdict is not None:
@@ -1096,10 +1097,12 @@ def _words_of(value: Any, limit: int) -> str:
     return value[:limit] if isinstance(value, str) else ""
 
 
-def _names_reader(client, cluster: str, deadline: float) -> Callable[[], Awaitable[tuple]]:
+def _names_reader(client, cluster: str, deadline: float, held: Optional[tuple] = None) -> Callable[[], Awaitable[tuple]]:
     """The cluster's metric names, read once however often asked: (status, names or None, cut), the status "ok",
     "no_store", "forbidden" or "unread"."""
     async def read() -> tuple:
+        if held is not None:  # read for this turn already (dashboard_material)
+            return held
         try:
             response = await asyncio.wait_for(client.request("GET", METRIC_NAMES_PATH, params={"label": "__name__", "cluster": cluster}),
                                               max(0.0, deadline - time.monotonic()))
@@ -1127,7 +1130,7 @@ def _names_reader(client, cluster: str, deadline: float) -> Callable[[], Awaitab
     return names
 
 
-async def _templates_plan(client, doc: Dict[str, Any], cluster: str, deadline: float, names) -> Dict[str, Any]:
+async def _templates_plan(client, doc: Dict[str, Any], cluster: str, deadline: float, names, held: Any = None) -> Dict[str, Any]:
     """The plan's templates: two reads (the templates, the cluster's metric names), as the person; a read that fails or
     is not answered in time leaves the plan as it was."""
     queried = _queried_names(doc)
@@ -1135,13 +1138,16 @@ async def _templates_plan(client, doc: Dict[str, Any], cluster: str, deadline: f
         return {}
     try:
         left = max(0.0, deadline - time.monotonic())
-        listed, (_status, values, _cut) = await asyncio.wait_for(asyncio.gather(
-            client.request("GET", TEMPLATES_PATH, params={"cluster": cluster}), names()), left)
+        if held is not None:
+            listed, (_status, values, _cut) = None, await asyncio.wait_for(names(), left)
+        else:
+            listed, (_status, values, _cut) = await asyncio.wait_for(asyncio.gather(
+                client.request("GET", TEMPLATES_PATH, params={"cluster": cluster}), names()), left)
     except Exception:
         return {}
-    if not 200 <= listed.status_code < 300:
+    if listed is not None and not 200 <= listed.status_code < 300:
         return {}
-    items = _data(listed)
+    items = held if listed is None else _data(listed)
     if values is None or not isinstance(items, dict):
         return {}
     hints = template_hints(items.get("items"), frozenset(values), queried)
@@ -1388,6 +1394,24 @@ def _completed(doc: Dict[str, Any], ops: List[Dict[str, Any]]) -> Dict[str, Any]
     return plans.apply_patch(doc, ops) if ops else doc
 
 
+def _from_base(service, tool, args: Any) -> tuple:
+    """A dashboards_create that sends operations in place of a document: applied to the document this answer sent last,
+    else to the one the turn holds (the draft's or the editor's: service.dashboard_base). (the held base, to check only
+    what differs from it; the arguments with the whole document; the answer when there is nothing to check)."""
+    base, sent = getattr(service, "dashboard_base", None), getattr(service, "dashboard_sent", None)
+    if (tool.name != "dashboards_create" or (base is None and sent is None) or not isinstance(args, dict)
+            or isinstance(args.get("dashboard"), dict) or not isinstance(args.get("operations"), list)):
+        return None, args, None
+    try:
+        edited = dashboard_base.apply(sent if sent is not None else base, args["operations"])
+    except dashboard_base.Refused as e:
+        return None, args, {"status": "invalid", "error": e.code,
+                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to the document you were given."}
+    if edited.unchanged:
+        return None, args, {"status": "unchanged", "message": "No card was made: the operations change nothing in the document. Tell the user so."}
+    return base, {**{k: v for k, v in args.items() if k != "operations"}, "dashboard": edited.document}, None
+
+
 def _completed_args(args: Any, before: Any, ops: List[Dict[str, Any]]) -> Any:
     """The write's arguments with the code's operations in: after the model's for a change, in the document of a create.
     None when the code changes nothing."""
@@ -1513,6 +1537,10 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     from app.services.http_shared import ScopedClient
 
     deadline = time.monotonic() + CHECK_SECONDS
+    base, args, stopped = _from_base(service, tool, args)
+    if stopped is not None:
+        return Card(cluster, _answer(stopped, numbers), None)
+    held_args = args if base is not None else None  # the write runs the whole document, not the operations
     named, answer, read = await module_ai_tools.changed_document(tool, args, authorization=authorization,
                                                                  cluster=cluster, numbers=numbers)
     if answer is not None:
@@ -1533,6 +1561,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             return Card(named, _answer({"status": "invalid", "message": message, "error": str(e)}, numbers), None)
     if not isinstance(doc, dict):
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
+    if tool.name == "dashboards_create":
+        service.dashboard_sent = doc  # operations of a later call of this answer apply to it
     if before is not None and _cluster_of(doc) != _cluster_of(before):
         # No plan: a card or a plan would name the cluster the dashboard is on, not the one the change writes.
         return Card(named, _answer({"status": "invalid", "message": MOVED, "error": "the change moves the dashboard to another cluster",
@@ -1568,7 +1598,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         except Exception:  # the conversation could not be read: no number of it grounds anything
             words = ()
     doc_before, checked_before = doc, checked
-    completion = _Completion(checked, before, words)
+    completion = _Completion(checked, before if base is None else base, words)
     ops, notes = completion()
     if any(n["code"] in ("threshold_removed", "threshold_unsure") for n in notes):
         completion.rules = await _alert_rules(client, reads_on, deadline)
@@ -1581,13 +1611,17 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     values = plans.values_of(checked)
     at = time.time() if now is None else now
     range_s, times = _times(doc, plans.range_seconds(doc), at)
-    marks = plans.changed_ids(before, doc) if before is not None else None
-    check = {pid for pid, mark in marks.items() if mark in ("added", "changed")} if marks is not None else None
+    # what the document is changed from: the saved dashboard, or the draft or editor document this write's operations change
+    was = before if before is not None else base
+    check = None  # a new document: every panel
+    if was is not None:  # a saved dashboard: what the change adds or changes; a draft: also what reads a changed variable
+        check = dashboard_base.affected(was, doc)[1] if before is None else {
+            pid for pid, mark in plans.changed_ids(was, doc).items() if mark in ("added", "changed")}
     backend = await _log_backend(service, reads_on, deadline) if _names_log_store(doc) else "loki"
     # feeds: the hidden queries a formula draws from are read too, within the check's own reads and time
-    rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=before, feeds=True, times=times)
-    if before is not None:
-        plans.removed_variables_in_kept(rows, before, doc)
+    rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times)
+    if was is not None:
+        plans.removed_variables_in_kept(rows, was, doc)
     ahead = _ahead(doc, rows, range_s, at)
     try:
         schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
@@ -1616,17 +1650,19 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     _note_checks(rows, read, at_limit, checks, answered, reads_on, range_s)
     for query in (q for row in rows if row.id in ahead for q in row.queries if q.instant and q.check == "ok" and not q.message):
         query.message = ENDS_LATER
-    variable_reads = plans.variable_checks(checked, values, range_s, before=before)
+    variable_reads = plans.variable_checks(checked, values, range_s, before=was)
     await _read_variables(client, variable_reads, reads_on, range_s, deadline)
     failed = plans.failing(rows)
     counted = _counted(service, [pid for pid in failed if pid not in at_limit])
     tries = {pid: counted.get(pid, 0) for pid in failed}
-    plan = plans.plan_of(checked, tool=tool.name, cluster=named, rows=rows, values=values, schema=schema, tries=tries, before=before, variable_reads=variable_reads)
+    plan = plans.plan_of(checked, tool=tool.name, cluster=named, rows=rows, values=values, schema=schema, tries=tries, before=was, variable_reads=variable_reads)
     plan.update(_settings(doc, before, args))
     plan.update(_shortened(shortened, range_s, log_range))
-    names = _names_reader(client, reads_on, deadline)
+    material = getattr(service, "dashboard_material", None)
+    material = material if material is not None and material.cluster == reads_on else None
+    names = _names_reader(client, reads_on, deadline, held=material.names if material else None)
     if before is None:
-        plan.update(await _templates_plan(client, doc, reads_on, deadline, names))
+        plan.update(await _templates_plan(client, doc, reads_on, deadline, names, held=material.templates if material else None))
     about = dashboard_signals.about_of(args.get("about") if isinstance(args, dict) else None)
     left_out = args.get("left_out") if isinstance(args, dict) else None
     if about["whole"] or left_out:
@@ -1638,7 +1674,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if notes:
         plan["filled"] = notes[:MAX_NOTES_SHOWN]
     plan = _masked(plan, numbers)
-    completed = _completed_args(args, before, ops)
+    completed = _completed_args(args, before, ops) or held_args
     if not failed and not schema:
         return Card(named, None, plan, completed)
     found = plans.problems(rows, schema, tries)

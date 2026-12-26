@@ -34,13 +34,14 @@ class _Answer:
 class _Pool:
     """A log store with nothing for the query itself, and `labels` for the read of what selects."""
 
-    def __init__(self, labels=None, status=200, traces=()):
+    def __init__(self, labels=None, status=200, traces=(), selector=""):
         self.labels, self.status, self.traces, self.seen = labels, status, list(traces), []
+        self.selector = selector  # what the level read says it selected
 
     async def request(self, method, path, params=None):
         self.seen.append((path, dict(params or {})))
         if path == LABELS:
-            return _Answer(self.status, {"values": ["app"]} if self.labels is None else {"values": ["app"], "levels": self.labels})
+            return _Answer(self.status, {"values": ["app"]} if self.labels is None else {"values": ["app"], "levels": self.labels, "selector": self.selector})
         if path == dashboard_builder.TRACE_SEARCH_PATH:
             return _Answer(200, {"traces": self.traces.pop(0) if self.traces else []})
         if path == dashboard_builder.LOG_METRIC_PATH:
@@ -100,7 +101,7 @@ async def test_a_level_under_a_name_the_lines_do_not_carry_is_empty():
 @pytest.mark.parametrize("expr", ['{app="a"} severity:~"(?i)^(error|err)$"', '{app="a"} severity:error', '{app="a"} "severity":="error"',
                                   '{app="a"} severity:in(error,fatal)', '{app="a"} -severity:debug'])
 async def test_logsql_level_filters_are_read(expr):
-    q = await _read(expr, _Pool(_levels("severity", values=("info",))), store="victorialogs")
+    q = await _read(expr, _Pool(_levels("severity", values=("info",)), selector='{app="a"}'), store="victorialogs")
     assert q.check == "ok"
     if "-severity" not in expr:
         q = await _read(expr, _Pool(_levels("severity", with_level=0)), store="victorialogs")

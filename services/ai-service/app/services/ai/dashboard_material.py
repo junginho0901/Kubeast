@@ -1,0 +1,188 @@
+"""What the code reads for a new-dashboard turn before the first model call: the names a draft is made of, as the person.
+
+Five reads at most (metric names, templates, namespaces, log label names with the newest lines' level, trace attribute
+names), all within SECONDS; names and counts only, no value of a series and no log line. A read that was refused, is not
+served or did not answer is said so, never left out as if there were nothing. The metric names and the templates are
+kept for the turn, so the builder's card does not read them again (dashboard_builder.card).
+"""
+from __future__ import annotations
+
+import asyncio
+import json
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
+
+from app.services.ai import dashboard_builder as builder
+from app.services.ai import dashboard_signals, module_ai_tools
+
+SECONDS = 4.0
+MAX_CHARS = 6000
+PER_SIGNAL = 6
+MAX_NAMESPACES = 200
+MAX_LABELS = 40
+MAX_TRACE_NAMES = 40
+MAX_TEMPLATE_PANELS = 30
+TAGS_TOOL = "traces_tags"
+_WHY = {"no_store": "Kubeast reads no such store for this cluster", "forbidden": "this user may not read them",
+        "unread": "could not be read this time"}
+
+
+@dataclass
+class Material:
+    cluster: str
+    text: str = ""
+    read: Dict[str, int] = field(default_factory=dict)  # what was read, how many of each: the audit row
+    unread: List[str] = field(default_factory=list)
+    names: Optional[tuple] = None  # _names_reader's answer, when it was read
+    templates: Any = None  # the template list's answer, when it was read
+
+
+def _line(value: Any, limit: int = 100) -> str:
+    return " ".join(str(value).split())[:limit]
+
+
+async def _get(client, path: str, params: Dict[str, str], deadline: float) -> tuple:
+    """(status, data) of one read: "ok", "no_store", "forbidden" or "unread"."""
+    try:
+        response = await asyncio.wait_for(client.request("GET", path, params=params), max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return "unread", None
+    if response.status_code == 403:
+        return "forbidden", None
+    data = builder._data(response) if 200 <= response.status_code < 300 else None
+    if not isinstance(data, dict):
+        return "unread", None
+    return ("no_store", None) if data.get("available") is False else ("ok", data)
+
+
+def _by_signal(names: Sequence[str], words: set, used: set) -> List[str]:
+    """PER_SIGNAL names of each signal: those a template reads first, then those the person's words are in."""
+    ordered = sorted(names, key=lambda n: (n not in used, not any(w in n.lower() for w in words), n))
+    found: Dict[str, List[str]] = {}
+    for name in ordered:
+        for signal in dashboard_signals._of_query("prometheus", name, ""):
+            row = found.setdefault(signal, [])
+            if len(row) < PER_SIGNAL:
+                row.append(_line(name))
+    return [f"- {signal}: {', '.join(row)}" for signal, row in sorted(found.items())]
+
+
+def _template_panels(templates: Any, names: set) -> List[str]:
+    out: List[str] = []
+    for t in templates if isinstance(templates, list) else []:
+        requires = t.get("requires") if isinstance(t, dict) else None
+        if not isinstance(requires, list) or not requires or any(r not in names for r in requires):
+            continue
+        spec = ((t.get("dashboard") or {}).get("spec") or {}) if isinstance(t.get("dashboard"), dict) else {}
+        for pid, panel in (spec.get("panels") or {}).items():
+            if not isinstance(panel, dict):
+                continue
+            unit = (panel.get("fieldDefaults") or {}).get("unit")
+            out.append(f'- {_line(t.get("id"), 60)}/{_line(pid, 40)}: {_line(panel.get("title"), 60)}' + (f" ({_line(unit, 20)})" if unit else ""))
+    return out
+
+
+def _level(levels: Any) -> str:
+    if not isinstance(levels, dict) or levels.get("failed"):
+        return "the level of the newest lines could not be read"
+    if not levels.get("lines"):
+        return "no line in the newest read, so no level was seen"
+    name = _line(levels.get("name") or "")
+    if not name:
+        return f"none of the newest {levels.get('lines')} lines has a level name"
+    values = [_line(v.get("value"), 32) for v in levels.get("values") or [] if isinstance(v, dict)][:8]
+    return f"level is the {_line(levels.get('kind'), 20)} {name}, values seen: {', '.join(values)}"
+
+
+async def gather(service, client, cluster: str, message: str, traces: Optional[Callable[[], Awaitable[str]]],
+                 seconds: float = SECONDS) -> Material:
+    """The material of one turn. traces: the trace attribute names' read (the chat's traces_tags tool, as this person),
+    None where the turn does not offer it."""
+    out = Material(cluster)
+    deadline = time.monotonic() + seconds
+    names_read = builder._names_reader(client, cluster, deadline)
+
+    async def trace_names() -> tuple:
+        if traces is None:
+            return "not_offered", None
+        try:
+            data = json.loads(await asyncio.wait_for(traces(), max(0.0, deadline - time.monotonic())))
+        except Exception:
+            return "unread", None
+        scopes = data.get("scopes") if isinstance(data, dict) else None
+        if not isinstance(scopes, dict):
+            return "unread", None
+        return "ok", [f"{scope}.{n}" for scope, row in scopes.items() if scope in ("resource", "span") and isinstance(row, list) for n in row]
+
+    now = int(time.time())
+    (names_state, names, cut), templates, spaces, logs, tags = await asyncio.gather(
+        names_read(),
+        _get(client, builder.TEMPLATES_PATH, {"cluster": cluster}, deadline),
+        _get(client, builder.METRIC_NAMES_PATH, {"label": "namespace", "cluster": cluster}, deadline),
+        _get(client, builder.LOG_LABELS_PATH, {"levels": "true", "cluster": cluster, "start": builder._rfc3339(now - 3600),
+                                               "end": builder._rfc3339(now)}, deadline),
+        trace_names())
+
+    words = {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]{2,}", message.lower())}
+    parts: List[str] = []
+    used: set = set()
+    items = templates[1].get("items") if templates[0] == "ok" else None
+    if items is not None:
+        out.templates = templates[1]
+        used = {r for t in items if isinstance(t, dict) for r in t.get("requires") or [] if isinstance(r, str)}
+    if names is not None:
+        out.names = (names_state, names, cut)
+        out.read["metric_names"] = len(names)
+        total = f"{len(names)} in all" + (", the list was cut, so more may be there" if cut else "")
+        parts += [f"Metric names ({total}), some of each signal:", *_by_signal(names, words, used)]
+    else:
+        out.unread.append(f"metric names: {_WHY.get(names_state, _WHY['unread'])}")
+    if items is None:
+        out.unread.append(f"templates: {_WHY.get(templates[0], _WHY['unread'])}")
+    elif names is not None:
+        panels = _template_panels(items, set(names))
+        out.read["templates"] = len(items)
+        if panels:
+            more = f" (the first {MAX_TEMPLATE_PANELS} of {len(panels)})" if len(panels) > MAX_TEMPLATE_PANELS else ""
+            parts += [f"Template panels whose metrics are all here{more}:", *panels[:MAX_TEMPLATE_PANELS]]
+    if spaces[0] == "ok" and isinstance(spaces[1].get("values"), list):
+        values = [_line(v, 63) for v in spaces[1]["values"] if isinstance(v, str)]
+        named = [v for v in values if v.lower() in words]
+        shown = list(dict.fromkeys(named + values))[:MAX_NAMESPACES]
+        out.read["namespaces"] = len(values)
+        more = " and more" if len(values) > len(shown) or spaces[1].get("truncated") else ""
+        parts.append(f"Namespaces ({len(values)}): {', '.join(shown)}{more}")
+    else:
+        out.unread.append(f"namespaces: {_WHY.get(spaces[0], _WHY['unread'])}")
+    if logs[0] == "ok" and isinstance(logs[1].get("values"), list):
+        values = [_line(v, 63) for v in logs[1]["values"] if isinstance(v, str)]
+        out.read["log_labels"] = len(values)
+        more = " and more" if len(values) > MAX_LABELS or logs[1].get("truncated") else ""
+        parts.append(f"Log label names: {', '.join(values[:MAX_LABELS])}{more}; {_level(logs[1].get('levels'))}")
+    else:
+        out.unread.append(f"log labels: {_WHY.get(logs[0], _WHY['unread'])}")
+    if tags[0] == "ok":
+        values = [_line(v, 80) for v in tags[1]]
+        out.read["trace_attributes"] = len(values)
+        more = " and more" if len(values) > MAX_TRACE_NAMES else ""
+        parts.append(f"Trace attribute names: {', '.join(values[:MAX_TRACE_NAMES])}{more}")
+    elif tags[0] != "not_offered":  # why a tool is not offered is said by the turn's own note (facts.missing_tools)
+        out.unread.append(f"trace attributes: {_WHY['unread']}")
+
+    head = (f"Read from cluster {_line(cluster, 63)} before this turn: names and counts, to write queries with. A name not "
+            "listed here may still be there: look it up with the tools.")
+    not_read = [f"Not read (do not take this as none): {'; '.join(out.unread)}."] if out.unread else []
+    text = "\n".join([head, *not_read, *parts])
+    out.text = text if len(text) <= MAX_CHARS else text[:MAX_CHARS].rsplit("\n", 1)[0] + "\n(the rest is cut)"
+    return out
+
+
+def reader(authorization: Optional[str]):
+    """The builder's client: the gateway, as the person, counted as the AI's reads."""
+    from app.services.http_shared import ScopedClient
+
+    headers = {"Authorization": authorization.strip()} if authorization and authorization.strip() else {}
+    headers["X-Kubeast-Query-Origin"] = "ai"
+    return ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)

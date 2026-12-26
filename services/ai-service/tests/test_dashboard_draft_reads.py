@@ -1,0 +1,187 @@
+"""What a draft turn reads before the model is called, the document a change applies to, and when a log query's zero is
+a true one. Fake model, fake stores."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from app.services.ai import dashboard_base, dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero
+from app.services.ai import module_ai_tools
+from tests.module_tools_on import modules_on  # noqa: F401
+from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway, reads  # noqa: F401
+from tests.test_dashboard_builder_zero import _levels
+from tests.test_module_ai_tools import ADMIN
+
+NOW = 1_800_000_000
+
+
+class _Stores:
+    """The gateway: a body for each (path, label), else the status given."""
+
+    def __init__(self, answers, status=200):
+        self.answers, self.status, self.seen = answers, status, []
+
+    async def request(self, method, path, params=None):
+        self.seen.append((path, dict(params or {})))
+        status, body = self.answers.get((path, (params or {}).get("label", "")), (self.status, {}))
+        return SimpleNamespace(status_code=status, json=lambda: body, text=json.dumps(body))
+
+
+def _ok(**data):
+    return 200, {"data": data} if False else data
+
+
+NAMES = ["http_requests_total", "http_request_duration_seconds_bucket", "container_cpu_usage_seconds_total"] + [
+    f"other_errors_{i}_total" for i in range(20)]
+
+
+def _answers():
+    templates = {"items": [{"id": "web", "title": "Web", "requires": ["http_requests_total"], "dashboard": {"spec": {"panels": {
+        "rps": {"title": "Requests", "fieldDefaults": {"unit": "reqps"}}}}}}, {"id": "no", "requires": ["absent_total"]}]}
+    return {(dashboard_builder.METRIC_NAMES_PATH, "__name__"): _ok(values=NAMES),
+            (dashboard_builder.TEMPLATES_PATH, ""): _ok(**templates),
+            (dashboard_builder.METRIC_NAMES_PATH, "namespace"): _ok(values=["shop", "kube-system"]),
+            (dashboard_builder.LOG_LABELS_PATH, ""): _ok(values=["app", "namespace"], levels=_levels())}
+
+
+async def _gather(stores, message="shop errors", traces=None):
+    return await dashboard_material.gather(SimpleNamespace(), stores, "c1", message, traces)
+
+
+async def test_the_material_holds_names_and_counts_within_its_bounds():
+    async def traces():
+        return json.dumps({"scopes": {"resource": ["service.name"], "intrinsic": ["duration"]}})
+
+    stores = _Stores(_answers())
+    out = await _gather(stores, traces=traces)
+    assert "23 in all" in out.text and "web/rps: Requests (reqps)" in out.text and "no/" not in out.text
+    errors = next(line for line in out.text.splitlines() if line.startswith("- errors:"))
+    assert errors.count(",") == dashboard_material.PER_SIGNAL - 1
+    assert "Namespaces (2): shop, kube-system" in out.text and "resource.service.name" in out.text and "intrinsic" not in out.text
+    assert out.read == {"metric_names": 23, "templates": 2, "namespaces": 2, "log_labels": 2, "trace_attributes": 1}
+    assert len(stores.seen) == 4 and len(out.text) <= dashboard_material.MAX_CHARS
+
+
+@pytest.mark.parametrize("status, said", [(403, "may not read"), (500, "could not be read")])
+async def test_a_read_that_did_not_answer_is_said_and_never_as_none(status, said):
+    out = await _gather(_Stores({}, status=status))
+    assert said in out.text and "do not take this as none" in out.text and "Metric names (" not in out.text
+    assert out.read == {} and len(out.unread) == 4
+
+
+async def test_a_store_that_is_not_served_and_a_slow_one():
+    out = await _gather(_Stores({(dashboard_builder.METRIC_NAMES_PATH, "__name__"): _ok(available=False)}, status=500))
+    assert "reads no such store" in out.text
+
+    class Slow:
+        async def request(self, method, path, params=None):
+            import asyncio
+            await asyncio.sleep(5)
+
+    out = await dashboard_material.gather(SimpleNamespace(), Slow(), "c1", "x", None, seconds=0.05)
+    assert len(out.unread) == 4 and out.names is None
+
+
+def _tool():
+    return {"type": "function", "function": {"name": "dashboards_create", "parameters": {
+        "type": "object", "properties": {"dashboard": {"type": "object"}}, "required": ["dashboard"]}}}
+
+
+def test_operations_are_offered_only_where_a_document_is_held():
+    tools = [_tool()]
+    plain = draft.with_fields(tools, base=False)[0]["function"]["parameters"]
+    held = draft.with_fields(tools, base=True)[0]["function"]["parameters"]
+    assert plain["required"] == ["dashboard"] and "operations" not in plain["properties"] and "about" in plain["properties"]
+    assert held["required"] == [] and "operations" in held["properties"] and "left_out" in held["properties"]
+    assert tools[0]["function"]["parameters"] == {"type": "object", "properties": {"dashboard": {"type": "object"}}, "required": ["dashboard"]}
+
+
+def test_an_answer_with_no_card_is_said():
+    user = SimpleNamespace(role="user", tool_calls=None)
+    answer = lambda calls: SimpleNamespace(role="assistant", tool_calls=calls)
+    assert not draft.made_no_draft([user])
+    assert draft.made_no_draft([user, answer([{"function": "prometheus_labels"}])])
+    assert not draft.made_no_draft([user, answer([{"function": "dashboards_create", "approval_id": "a"}]), user])
+
+
+async def test_the_newest_waiting_card_of_this_cluster_is_the_base():
+    def row(cluster, title, tool="dashboards_create"):
+        return SimpleNamespace(tool=tool, cluster=cluster, args={"dashboard": {"metadata": {"title": title}, "spec": {"panels": {}}}})
+
+    async def rows(session_id, user_id, pending_only=True):
+        return [row("c1", "old"), row("c1", "new"), row("c2", "other"), row("c1", "patch", "dashboards_patch")]
+
+    held = await draft.waiting_document(SimpleNamespace(list_tool_approvals=rows), "s", "u", "c1")
+    assert held["metadata"]["title"] == "new"
+
+
+async def _card(service, args):
+    return await dashboard_builder.card(service, module_ai_tools.get("dashboards_create"), args, authorization=AUTH,
+                                        cluster="c1", now=NOW)
+
+
+def _base():
+    return _doc({"cpu": _panel("timeseries", "CPU", "sum(rate(a_total[5m]))", unit="ops"),
+                 "mem": _panel("stat", "Memory", "b_bytes", unit="bytes")})
+
+
+async def test_a_change_of_a_draft_reads_only_what_changed_and_leaves_the_rest_letter_for_letter(modules_on, gateway):
+    base = _base()
+    service = _person(ADMIN)
+    service.dashboard_base = json.loads(json.dumps(base))
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/queries/0/expr", "value": "sum(rate(c_total[5m]))"}]})
+    assert made.answer is None and "operations" not in made.args
+    assert json.dumps(made.args["dashboard"]["spec"]["panels"]["mem"]) == json.dumps(base["spec"]["panels"]["mem"])
+    marks = {p["id"]: p.get("change") for p in made.plan["panels"]}
+    assert marks["cpu"] == "changed" and marks["mem"] == "kept"
+    assert not [r for r in reads(gateway, dashboard_builder.INSTANT_PATH) if "b_bytes" in r.url.params["query"]]
+
+
+@pytest.mark.parametrize("operations, status", [
+    ([{"op": "replace", "path": "/spec/panels", "value": {}}], "invalid"),
+    ([], "unchanged"),
+])
+async def test_a_change_that_cannot_be_made_or_changes_nothing_gets_no_card(modules_on, gateway, operations, status):
+    service = _person(ADMIN)
+    service.dashboard_base = _base()
+    made = await _card(service, {"operations": operations})
+    assert made.plan is None and json.loads(made.answer)["status"] == status
+
+
+async def test_operations_after_a_refused_call_apply_to_what_was_sent(modules_on, gateway):
+    gateway.prom["sum(rate(bad_total[5m]))"] = (400, {"error": "parse error"})
+    service = _person(ADMIN)
+    first = await _card(service, {"dashboard": _doc({"a": _panel("stat", "A", "sum(rate(bad_total[5m]))", unit="ops"),
+                                                     "b": _panel("stat", "B", "sum(rate(worse_total[5m]))", unit="ops")})})
+    assert first.answer is not None
+    second = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/a/queries/0/expr", "value": "up"}]})
+    # every panel is read again: what was sent was never accepted
+    assert [r for r in reads(gateway, dashboard_builder.INSTANT_PATH) if "worse_total" in r.url.params["query"]]
+    assert second.args is None or "operations" not in second.args
+
+
+async def test_the_card_reads_the_names_and_templates_only_once(modules_on, gateway):
+    service = _person(ADMIN)
+    service.dashboard_material = dashboard_material.Material("c1", names=("ok", ["up"], False), templates={"items": []})
+    await _card(service, {"dashboard": _doc({"r": _panel("stat", "R", "up", unit="short")}), "about": {"kind": "service", "whole": True}})
+    assert not reads(gateway, dashboard_builder.METRIC_NAMES_PATH) or all(
+        r.url.params.get("label") != "__name__" for r in reads(gateway, dashboard_builder.METRIC_NAMES_PATH))
+    assert not reads(gateway, dashboard_builder.TEMPLATES_PATH)
+
+
+_SELECTS = {"lines": 100, "with_level": 100, "name": "level", "values": [{"value": "info", "lines": 100}]}
+
+
+@pytest.mark.parametrize("expr, selector, check", [
+    ('level:=error', '', "empty"),  # nothing selects: the lines seen are the whole store's
+    ('namespace:=shop level:=error', 'namespace:=shop', "ok"),
+    ('{namespace="shop"} and level:=error', '{namespace="shop"}', "ok"),
+    ('namespace:=shop level:=error', '', "empty"),
+    ('namspace:=shop level:=error', '{namespace="shop"}', "empty"),
+    ('"connection refused" level:=error', '', "empty"),
+    ('level:=error | filter status:>499', '', "empty"),
+    ('app:=cart or level:=error', 'app:=cart', "empty"),
+])
+def test_a_victorialogs_zero_is_true_only_where_every_other_filter_was_selected(expr, selector, check):
+    verdict = dashboard_zero.log_verdict(expr, _SELECTS, "the last 1h", "victorialogs", selector)
+    assert (verdict[0] if verdict else "empty") == check
