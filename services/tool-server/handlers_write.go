@@ -90,7 +90,7 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 	wait := argBool(args, "wait")
 	ignoreNotFound := argBool(args, "ignore_not_found")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -138,7 +138,7 @@ func handlePatchResource(ctx context.Context, args map[string]interface{}, heade
 	namespace := argString(args, "namespace", "")
 	patchType := argString(args, "patch_type", "")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -171,7 +171,7 @@ func handleAnnotateResource(ctx context.Context, args map[string]interface{}, he
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -207,7 +207,7 @@ func handleRemoveAnnotation(ctx context.Context, args map[string]interface{}, he
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -243,7 +243,7 @@ func handleLabelResource(ctx context.Context, args map[string]interface{}, heade
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -279,7 +279,7 @@ func handleRemoveLabel(ctx context.Context, args map[string]interface{}, headers
 	namespace := argString(args, "namespace", "")
 	overwrite := argBool(args, "overwrite")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -314,7 +314,7 @@ func handleScaleResource(ctx context.Context, args map[string]interface{}, heade
 	}
 	namespace := argString(args, "namespace", "")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		notice, err := gitopsGuard(ctx, headers, resourceType, resourceName, namespace)
 		if err != nil {
 			return "", err
@@ -349,7 +349,7 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 	}
 	timeout := argString(args, "timeout", "")
 
-	return inNamespace(resourceType, resourceName, namespace, func(namespace string) (string, error) {
+	return inNamespace(ctx, headers, resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		var notice string
 		if action != "status" && action != "history" {
 			var err error

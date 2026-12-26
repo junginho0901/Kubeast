@@ -45,6 +45,14 @@ func kubectlType(t string) string {
 }
 
 func handleGetResources(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	out, err := handleGetResourcesOne(ctx, args, headers)
+	if err != nil {
+		return out, err
+	}
+	return withKindNote(ctx, headers, kubectlType(argString(args, "resource_type", "")), out), nil
+}
+
+func handleGetResourcesOne(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := kubectlType(argString(args, "resource_type", ""))
 	if resourceType == "" {
 		return "", wrapBadRequest("resource_type parameter is required")
@@ -138,6 +146,14 @@ func stripCutSecret(ctx context.Context, out, resourceType string) string {
 }
 
 func handleGetResourceYAML(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	out, err := handleGetResourceYAMLOne(ctx, args, headers)
+	if err != nil {
+		return out, err
+	}
+	return withKindNote(ctx, headers, kubectlType(argString(args, "resource_type", "")), out), nil
+}
+
+func handleGetResourceYAMLOne(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := argString(args, "resource_type", "")
 	resourceName := argString(args, "resource_name", "")
 	if resourceType == "" || resourceName == "" {
@@ -161,6 +177,14 @@ func handleGetResourceYAML(ctx context.Context, args map[string]interface{}, hea
 }
 
 func handleDescribeResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	out, err := handleDescribeResourceOne(ctx, args, headers)
+	if err != nil {
+		return out, err
+	}
+	return withKindNote(ctx, headers, kubectlType(argString(args, "resource_type", "")), out), nil
+}
+
+func handleDescribeResourceOne(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := argString(args, "resource_type", "")
 	resourceName := argString(args, "resource_name", "")
 	if resourceType == "" || resourceName == "" {

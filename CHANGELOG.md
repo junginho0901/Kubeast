@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The AI no longer writes by a resource type that two API groups both have, nor, with no namespace named, by a word the cluster lists as no kind (it may be a category); a read of such a two-group kind says it holds one of them. `k8s_find_resource` that stopped at its limit lists the kinds it did not search.
 - For a grant of several namespaces, the AI's name search names the namespaces whose list was cut, in one note for each kind.
 - An AI read that does not find an object, with no namespace named, no longer says only `default` was looked in when every namespace's names were listed and none matched, and says so when the list of similar names could not be read or was cut. It reported no similar names.
 - An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.

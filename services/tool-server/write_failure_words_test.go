@@ -18,6 +18,7 @@ func TestAFailedWriteOfOneCustomObject(t *testing.T) {
 		`Unable to connect to the server: dial tcp: i/o timeout`:                    false,
 	} {
 		fakeKubectl(t, func([]string) (string, error) { return said, errors.New("exit status 1") })
+		listKinds(t, "widgets")
 		_, err := buildToolRegistry()["k8s_delete_resource"].Handler(context.Background(),
 			map[string]interface{}{"resource_type": "widgets", "resource_name": "w"}, http.Header{})
 		if err == nil || strings.Contains(err.Error(), "which namespace") != asks || strings.Contains(err.Error(), "may have been") {

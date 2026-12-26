@@ -128,7 +128,7 @@ func noNamespaceFailure(err error, what string, one bool) error {
 }
 
 // inNamespace runs a write by name or of every object of a type. write gets the namespace to give kubectl.
-func inNamespace(resourceType, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
+func inNamespace(ctx context.Context, headers http.Header, resourceType, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
 	scope := typeScope(resourceType)
 	what := strings.TrimSpace(resourceType + " " + resourceName)
 	if resourceName == "" {
@@ -140,7 +140,13 @@ func inNamespace(resourceType, resourceName, namespace string, write func(namesp
 	case namespace == "" && scope == scopeUnknown && strings.Contains(resourceType, ","):
 		return "", wrapBadRequest("no namespace was given, so nothing was changed: one run over " + resourceType +
 			" could change some of these types and leave the others without saying so. Call one type at a time, or give the namespace the user named")
-	case namespace == "" && scope == scopeUnknown:
+	}
+	if scope == scopeUnknown {
+		if err := writeNamesOneKind(ctx, headers, resourceType, namespace); err != nil {
+			return "", err
+		}
+	}
+	if namespace == "" && scope == scopeUnknown {
 		out, err := write(noNamespace)
 		if err != nil {
 			return "", noNamespaceFailure(err, what, resourceName != "" && !strings.Contains(resourceType, ","))
