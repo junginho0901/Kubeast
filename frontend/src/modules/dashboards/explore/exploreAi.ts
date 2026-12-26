@@ -3,6 +3,7 @@
 // audit row and daily budget are the editor's. Nothing here runs a query or saves anything: an answer fills the box.
 
 import { MAX_QUERY_TRIES, PLACEHOLDER, requestBody, type AssistAnswer } from '../ai/assist'
+import type { QueryScope } from '../ai/queryScope'
 import type { QueryStore } from './completion'
 import { pickAttributeNames, pickMetricNames, searchWord } from './metricChips'
 import { METRIC_NAMES_MAX, type CompletionSource } from './source'
@@ -47,6 +48,8 @@ export interface ExploreAiInput {
   // the proposals applied so far
   tries: number
   lang: string
+  // what the server holds the answer to (queryScope.ts)
+  scope?: QueryScope
 }
 
 /** The request body of one press: the box's query as query A, set_query the only action offered. */
@@ -58,6 +61,7 @@ export function exploreAiBody(i: ExploreAiInput) {
       panel: { kind: i.kind, title: '', unit: '', queries: [{ refId: 'A', store: i.store, expr: i.expr }], thresholds: [], suggested: [], error: i.error, empty: false },
     }),
     actions: ['set_query'],
+    ...i.scope,
   }
 }
 
@@ -95,13 +99,19 @@ export interface ExploreAiResult {
   // the model and the provider's tokens the server reported
   model: string
   usage: AssistAnswer['usage']
+  // why no query was given, for the person to choose (NotPut.tsx)
+  namespaces?: AssistAnswer['namespace_held']
+  store?: AssistAnswer['store']
+  unchecked?: string[]
+  // the name the query given keeps from the box
+  kept?: AssistAnswer['namespace_kept']
 }
 
 /** One press: one request, and the query it gives (null when it gave none). */
 export async function exploreAsk(post: Post, i: ExploreAiInput): Promise<ExploreAiResult> {
   const a = await post(exploreAiBody(i))
   const expr = queryOf(a)
-  return { expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage }
+  return { expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
 }
 
 /** The locale group of a store's fixed questions, which open the floating chat with the text in its box and send nothing (a LogsQL store asks what a LogQL one does). */

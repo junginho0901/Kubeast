@@ -374,6 +374,33 @@
       "explainTitle": "Panel explanation: {{title}}",
       "undo": "Undo AI changes",
       "working": "The AI is working…",
+      "namespaceMissing": "You can see no namespace named \"{{name}}\" in this cluster, so the query was not put in.",
+      "namespaceKept": "The name \"{{name}}\" of the query in the box was kept as it was.",
+      "namespaceKeptUnseen": "You can see no namespace of that name in this cluster.",
+      "namespaceKeptNamed": "Your words name \"{{named}}\".",
+      "namespaceSwap": "Use \"{{name}}\" instead",
+      "ofQuery": "Query {{ref}}:",
+      "clusterMoved": "The cluster changed while the AI was working, so its answer was not used.",
+      "storeMoved": "A query changed its data source or was removed while the AI was working, so what the answer said for it was not used.",
+      "otherStoreAlso": {
+        "logs": "If you are after log lines, they are in the log store.",
+        "metrics": "If you are after metrics, they are in the metrics store.",
+        "traces": "If you are after traces, they are in the trace store."
+      },
+      "namespacePick": "Did you mean one of these?",
+      "namespaceKeep": "Use \"{{name}}\" anyway",
+      "namespaceUnread": "The namespace list could not be read, so the namespace in this query was not checked.",
+      "namespaceUnchecked": "The namespace list sent was cut, so \"{{name}}\" was not checked.",
+      "otherStore": {
+        "logs": "You are looking for log lines, which are in the log store.",
+        "metrics": "You are looking for metrics, which are in the metrics store.",
+        "traces": "You are looking for traces, which are in the trace store."
+      },
+      "searchIn": {
+        "logs": "Search in Logs",
+        "metrics": "Search in Metrics",
+        "traces": "Search in Traces"
+      },
       "tryLimit": "The AI proposed this panel's queries 3 times. Write it by hand.",
       "askLabel": "Ask the AI to change this panel",
       "askPlaceholder": "For example: show memory in MiB, red above 90 percent",

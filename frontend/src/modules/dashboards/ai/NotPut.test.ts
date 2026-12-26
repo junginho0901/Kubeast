@@ -1,0 +1,30 @@
+import { describe, expect, it, vi } from 'vitest'
+import { elementsOf, fakeRender } from '@/testing/fakeHooks'
+
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, o?: Record<string, string>) => (o ? `${k} ${Object.values(o).join(' ')}` : k) }) }))
+
+import { NotPut, type Held } from './NotPut'
+
+const lines = (held: Held) => elementsOf(fakeRender(() => NotPut({ held, onQuery: () => {} })), (p) => p.role === 'status')
+  .map((e) => [e.props.children].flat().filter(Boolean).join(''))
+
+const held = (ref: string) => ({ ref_id: ref, names: ['shop'], expr: 'up', choices: [] })
+
+describe('what was held back or kept', () => {
+  it('names the query of each line where the panel has more than one', () => {
+    const shown = lines({ namespaces: [held('A'), held('B')], labelled: true })
+    expect(shown[0]).toContain('dashboards.ai.ofQuery A')
+    expect(shown[1]).toContain('dashboards.ai.ofQuery B')
+    expect(lines({ namespaces: [held('A')] })[0]).not.toContain('ofQuery')
+  })
+
+  it('says a kept name is not in the list only when it is not, and which name the words hold', () => {
+    const [unseen] = lines({ kept: [{ ref_id: 'A', names: ['shop'], named: [], unseen: true, choices: [] }] })
+    expect(unseen).toContain('dashboards.ai.namespaceKeptUnseen')
+    expect(unseen).not.toContain('namespaceKeptNamed')
+    const [other] = lines({ kept: [{ ref_id: 'A', names: ['shop', 'web'], named: ['shop-api'], unseen: false, choices: [] }] })
+    expect(other).toContain('dashboards.ai.namespaceKept shop, web')
+    expect(other).toContain('dashboards.ai.namespaceKeptNamed shop-api')
+    expect(other).not.toContain('namespaceKeptUnseen')
+  })
+})

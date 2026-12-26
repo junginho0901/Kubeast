@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- "Write the query", "Fix with AI" and "Change the panel" no longer put in a query that names a namespace the cluster does not list (with `=`, a `=~` of plain names or LogsQL `:`, `:=` and `in()`, under a fixed set of label names): the screen says so and offers similar names, or the query as written. A name the query in the box already had goes in and is told of. With no list, or past 500 names, names are not checked. When the model finds that what you look for is in another connected store, the screen names it, with a button to ask there where the screen can change the store ([Dashboards](docs/dashboards.md)).
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.

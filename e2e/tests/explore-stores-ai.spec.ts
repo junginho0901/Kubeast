@@ -176,6 +176,57 @@ test.describe('explore: the stores and the AI under the query box', () => {
     expect(bodies[0].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'loki' })
   })
 
+  test('a query held back for a namespace the person cannot see is put in only when they pick a name', async ({ page }) => {
+    await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
+    await page.route(/\/cluster\/namespaces(\?|$)/, (route) => route.fulfill({ json: [{ name: 'default' }, { name: 'shop-api' }] }))
+    const held = { ref_id: 'A', names: ['shop'], expr: 'kube_pod_info{namespace="shop"}', choices: [{ name: 'shop-api', expr: 'kube_pod_info{namespace="shop-api"}' }] }
+    const bodies: any[] = []
+    await page.route(SCREEN_ASSIST, (route) => {
+      bodies.push(route.request().postDataJSON())
+      return route.fulfill({ json: { say: 'Done.', actions: [], ask: [], dropped: [{ id: 'set_query', reason: 'namespace_not_listed' }], tries: 1, namespace_held: [held] } })
+    })
+    await page.goto(explore())
+    await expect(page.getByTestId('explore-ai')).toBeVisible({ timeout: 20_000 })
+    await setQuery(page, 'up')
+    await page.getByTestId('explore-ai-text').fill('pods of the shop namespace')
+    await page.getByTestId('explore-ai-write').click()
+    await expect(page.getByTestId('ai-namespace-missing')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByTestId('explore-ai-say')).toHaveCount(0)
+    await expectQuery(page, 'up')
+    expect(bodies[0]).toMatchObject({ namespaces: ['default', 'shop-api'], namespaces_truncated: false, other_stores: [] })
+    await page.getByTestId('ai-namespace-choice').click()
+    await expectQuery(page, 'kube_pod_info{namespace="shop-api"}')
+    await expect(page.getByTestId('ai-namespace-missing')).toHaveCount(0)
+    expect(bodies, 'picking a name asks nothing').toHaveLength(1)
+  })
+
+  test('what is in another store is pointed to, and the same words are asked there only when pressed', async ({ page }) => {
+    await standIn(page, { metrics: true, logs: true, traces: false, ai: true })
+    await page.route(/\/logsearch\/labels(\?|$)/, (route) => route.fulfill({ json: { values: ['k8s_namespace_name'] } }))
+    await page.route(/\/cluster\/namespaces(\?|$)/, (route) => route.fulfill({ json: [{ name: 'shop-api' }] }))
+    const bodies: any[] = []
+    await page.route(SCREEN_ASSIST, (route) => {
+      const body = route.request().postDataJSON()
+      bodies.push(body)
+      return route.fulfill({ json: body.panel.queries[0].store === 'loki' ? answer('{k8s_namespace_name="shop-api"}') : { say: '', actions: [], ask: [], dropped: [], tries: 0, store: 'logs' } })
+    })
+    await page.goto(explore())
+    await expect(page.getByTestId('explore-ai')).toBeVisible({ timeout: 20_000 })
+    await setQuery(page, 'up')
+    await page.getByTestId('explore-ai-text').fill('error lines of shop-api')
+    await page.getByTestId('explore-ai-write').click()
+    await expect(page.getByTestId('ai-other-store')).toBeVisible({ timeout: 30_000 })
+    await expect(page).toHaveURL(/[?&]store=prometheus(&|$)/)
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0].other_stores).toEqual(['logs'])
+    await page.getByTestId('ai-other-store-go').click()
+    await expect(page).toHaveURL(/[?&]store=loki(&|$)/)
+    await expectQuery(page, '{k8s_namespace_name="shop-api"}', { timeout: 30_000 })
+    expect(bodies).toHaveLength(2)
+    expect(bodies[1]).toMatchObject({ task: 'write_query', text: 'error lines of shop-api' })
+    expect(bodies[1].panel.queries[0]).toMatchObject({ store: 'loki', expr: '' })
+  })
+
   test('an answer that cannot be read changes nothing and says so', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     await page.route(SCREEN_ASSIST, (route) => route.fulfill({ json: { say: '', actions: [], ask: [], dropped: [], invalid: true, tries: 1 } }))

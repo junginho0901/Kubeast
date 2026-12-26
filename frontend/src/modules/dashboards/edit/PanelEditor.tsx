@@ -238,7 +238,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     cluster: preview.cluster, scopeCluster: context.scopeCluster, dashboardId: context.dashboardId ?? '', draft, setDraft, suggested,
     error: brokenPreviewError(told), empty: told?.state === 'no_data',
     shape: answerShape ? shapeLayer(answerShape) : undefined,
-    source, sourceFor, window: readWindow, panel: { title: form.title, unit: form.unit }, written, resolveQueries, transformInfo,
+    source, sourceFor, obs: sources, window: readWindow, panel: { title: form.title, unit: form.unit }, written, resolveQueries, transformInfo,
   })
   // what the AI changed is gone (undone, or the person changed it): the preview is the draft again
   if (beforeSnap && !assist.original) setBeforeSnap(null)

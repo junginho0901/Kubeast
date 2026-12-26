@@ -1,10 +1,14 @@
-import { useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useEffect, useId, useImperativeHandle, useRef, useState, type Ref } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { client } from '@/services/api/client'
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
 import { UNREADABLE_ANSWER } from '../ai/useAssist'
+import { NotPut, type Held } from '../ai/NotPut'
+import { queryScope, storeOfSignal, type StoreSignal } from '../ai/queryScope'
+import type { ObsSources } from '@/utils/obsSources'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { TextField } from '@/components/ui/TextField'
 import { LABEL } from './controls'
@@ -31,6 +35,10 @@ interface Props {
   error: string
   range: { from: string; to: string }
   source: CompletionSource
+  // what the cluster has connected
+  obs: ObsSources
+  // changes Explore's store; none on a screen held to one
+  onStore?: (store: QueryStore) => void
   // the Builder mode of the card hides the AI line and keeps its state
   hidden?: boolean
   ref?: Ref<ExploreAssistHandle>
@@ -47,8 +55,9 @@ const OTHER_LANGUAGE = 'other_language'
 // The AI under Explore's query box. "Write the query" and "Fix with AI" make one request each, when pressed, and put the
 // query they get in the box: it is not run and nothing is saved; an example question of the empty result asks the same
 // way (`write`). Where the AI is off or not granted, nothing of it is drawn.
-export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, draft, onDraft, error, range, source, hidden = false, ref }: Props) {
+export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, draft, onDraft, error, range, source, obs, onStore, hidden = false, ref }: Props) {
   const { t } = useTranslation()
+  const queryClient = useQueryClient()
   const inputId = useId()
   const input = useRef<HTMLInputElement>(null)
   const [hint, setHint] = useState('')
@@ -64,8 +73,16 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const answerId = useAnswerId(JSON.stringify([say, tries, answer?.usage?.prompt_tokens ?? 0, answer?.usage?.completion_tokens ?? 0]))
   // a press is one at a time, and this says so at once
   const working = useRef(false)
+  // why the last answer put no query in, and the words to ask again once the store has changed
+  const [held, setHeld] = useState<(Held & { expr?: string }) | null>(null)
+  const again = useRef<{ store: QueryStore; cluster: string; text: string } | null>(null)
+  // where the page is now: an answer asked of another store or cluster is dropped
+  const at = useRef({ store, cluster })
+  at.current = { store, cluster }
+  const left = () => at.current.store !== store || at.current.cluster !== cluster
 
-  const ask = async (task: ExploreAiTask, asked = text) => {
+  // `fresh`: asked in a store the box's query is not of, which is left out
+  const ask = async (task: ExploreAiTask, asked = text, fresh = false) => {
     if (working.current || !mayAsk(tries)) return
     working.current = true
     setBusy(true)
@@ -74,33 +91,49 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setSay('')
     setNotices([])
     setAnswer(null)
+    setHeld(null)
     try {
       const names = store === 'prometheus' ? await metricNamesFor(source, asked) : []
       // a fix is often pressed with an empty line: the query and why it failed rank the names then
       const read = store === 'prometheus' ? { names: [], failed: '' } : await attributeNamesFor(source, asked.trim() || `${draft} ${error}`)
       const labels = read.names
       const notes = read.failed ? [t('dashboards.ai.namesUnread', { reason: read.failed })] : []
-      const body = { task, text: asked, store, kind, expr: draft, error, range, names, labels, tries, lang: uiLang() }
-      const estimate = estimateInputTokens(exploreAiBody(body))
+      const scope = await queryScope(queryClient, cluster, obs, store)
+      const expr = fresh ? '' : draft
+      const body = { task, text: asked, store, kind, expr, error: fresh ? '' : error, range, names, labels, tries, lang: uiLang(), scope }
+      // the namespace names are checked by the server and are no input of the model
+      const estimate = estimateInputTokens({ ...exploreAiBody(body), namespaces: undefined })
+      if (left()) return
       const r = await exploreAsk(
         async (b) => (await client.post<AssistAnswer>('/ai/screen-assist', b, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })).data,
         body,
       )
-      setAnswer({ task, model: r.model, usage: r.usage, estimate })
       setTries(r.tries)
+      if (left()) return
+      setAnswer({ task, model: r.model, usage: r.usage, estimate })
       if (r.unreadable) setFailure(UNREADABLE_ANSWER)
-      else if (r.expr) {
-        const fit = await answerFit(store, r.expr)
-        if (fit === 'other') setFailure(OTHER_LANGUAGE)
+      else {
+        // the language of every query the answer carries, held back or not
+        const fits = await Promise.all([...(r.namespaces ?? []).map((q) => q.expr), ...(r.expr ? [r.expr] : [])].map((q) => answerFit(store, q)))
+        if (left()) return
+        if (fits.includes('other')) setFailure(OTHER_LANGUAGE)
         else {
-          setBefore(draft)
-          onDraft(r.expr)
-          setSay(r.say)
-          if (fit === 'unsure') notes.push(t('dashboards.ai.languageUnsure'))
+          if (r.expr) {
+            setBefore(draft)
+            onDraft(r.expr)
+            if (fits.includes('unsure')) notes.push(t('dashboards.ai.languageUnsure'))
+            if (r.unchecked) notes.push(t('dashboards.ai.namespaceUnchecked', { name: r.unchecked.join(', ') }))
+            else if (!scope.namespaces && /namespace/i.test(r.expr)) notes.push(t('dashboards.ai.namespaceUnread'))
+          }
+          const kept = r.expr ? r.kept : undefined
+          if (r.namespaces || kept || r.store) setHeld({ namespaces: r.namespaces, kept, store: r.store, put: !!r.expr, expr: r.expr || undefined })
+          // the sentence of an answer that was held back speaks of a query that is not there
+          if (!r.namespaces && (r.expr || !r.store)) setSay(r.say)
         }
-      } else setSay(r.say)
+      }
       setNotices(notes)
     } catch (err) {
+      if (left()) return
       const e = err as { response?: { data?: { detail?: unknown } }; message?: string }
       const detail = e.response?.data?.detail
       setFailure(typeof detail === 'string' && detail ? detail : e.message || 'failed')
@@ -108,6 +141,23 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       working.current = false
       setBusy(false)
     }
+  }
+
+  // what was held back was of the store and cluster it was asked in
+  useEffect(() => {
+    setHeld(null)
+    const next = again.current
+    again.current = null
+    if (next && next.store === store && next.cluster === cluster) void ask('write_query', next.text, true)
+    // only the change of store or cluster asks again, with the render's own values
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store, cluster])
+
+  const searchIn = (signal: StoreSignal) => {
+    const next = storeOfSignal(obs, signal)
+    if (!next || next === store || !onStore) return
+    again.current = { store: next, cluster, text }
+    onStore(next)
   }
 
   const write = (asked: string) => {
@@ -131,7 +181,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   }
   const limited = !mayAsk(tries)
   const fixShown = !!error && !!draft.trim()
-  const status = hint || failure || say || notices.length > 0 || answer || fixShown || before !== null
+  const status = hint || failure || say || held || notices.length > 0 || answer || fixShown || before !== null
   return (
     <section className="col-span-2 mt-1 grid grid-cols-subgrid gap-x-2 gap-y-1" aria-label={t('dashboards.explore.ai.title')} hidden={hidden} data-testid="explore-ai">
       <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit() }}>
@@ -152,7 +202,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 </ActionButton>
               )}
               {before !== null && (
-                <ActionButton size="xsmall" onClick={() => { onDraft(before); setBefore(null); setSay('') }} data-testid="explore-ai-undo">{t('dashboards.ai.undo')}</ActionButton>
+                <ActionButton size="xsmall" onClick={() => { onDraft(before); setBefore(null); setSay(''); if (held?.kept) setHeld(null) }} data-testid="explore-ai-undo">{t('dashboards.ai.undo')}</ActionButton>
               )}
             </div>
           )}
@@ -160,6 +210,16 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
           {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
           {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
+          {held && (
+            <NotPut
+              // the kept line and its swap speak of the query as put in: none once the box was edited
+              held={held.kept && draft !== held.expr ? { ...held, kept: undefined } : held}
+              disabled={busy}
+              // a swap of a kept name is one more change of the answer: Undo still goes back to what was typed
+              onQuery={(_, q) => { if (!held.kept) setBefore(draft); onDraft(q); setHeld(null) }}
+              onStore={onStore && text.trim() && !limited ? searchIn : undefined}
+            />
+          )}
           {answer && <TokenLine estimate={answer.estimate} usage={answer.usage} model={answer.model} />}
           {answer && say && !busy && (
             <AnswerMarks key={answerId} surface="explore" task={answer.task} cluster={cluster} dashboardId="" answerId={answerId} model={answer.model} />
