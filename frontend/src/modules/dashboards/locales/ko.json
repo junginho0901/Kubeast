@@ -4067,6 +4067,28 @@
       "prev": "이전",
       "next": "다음",
       "pageOf": "{{pages}}쪽 중 {{page}}쪽"
+    },
+    "aiChecks": {
+      "groupLabelMissing": "묶은 라벨 \"{{label}}\"이 결과에 없습니다.",
+      "counterRaw": "{{metric}}은 카운터라 누적값입니다. 늘어난 양을 보려면 비율이나 증가량을 구합니다.",
+      "rateOnGauge": "{{metric}}은 게이지입니다. 비율 함수는 카운터에 씁니다.",
+      "rateMaybeNotCounter": "저장소는 {{metric}}이 카운터가 아닐 수 있다고 말합니다.",
+      "quantileNeedsLe": "histogram_quantile에는 le 라벨이 필요한데 묶기에서 빠졌습니다.",
+      "quantileNeedsBucket": "histogram_quantile은 히스토그램 버킷을 읽는데 {{metric}}은 버킷이 아닙니다.",
+      "quantileAveraged": "분위수를 평균했습니다. 전체의 분위수가 아닙니다.",
+      "allNotNumbers": "시리즈는 있지만 숫자인 값이 없습니다.",
+      "windowShorterThanStep": "창 {{window}}가 점 사이 간격 {{step}}보다 짧아 사이의 값을 건너뜁니다.",
+      "logsTruncated": "처음 {{count}}줄만 읽었습니다.",
+      "unchecked": "이 질의는 확인하지 못했습니다.",
+      "fix": {
+        "rate": "초당 비율로",
+        "increase": "늘어난 양으로",
+        "raw": "값 그대로",
+        "byLe": "le를 함께 묶기",
+        "windowToStep": "창을 간격에 맞춤",
+        "pickLabel": "다른 라벨 고르기",
+        "aiFix": "AI로 고치기"
+      }
     }
   }
 }

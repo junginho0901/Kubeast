@@ -1,0 +1,104 @@
+// LogsQL has no parser here, so only what its pipes say on the face of it is read: the filters before the first pipe,
+// `filter` pipes and `stats by (...)`. Everything else is handed back as it is written.
+
+import { pairProblems } from '../../explore/queryCheck'
+
+import { READ_MAX_CHARS } from './tree'
+
+export interface StatsFunction {
+  name: string
+  args: string
+}
+
+export interface LogsQL {
+  // the filter words before the first pipe and of each `filter` pipe
+  filters: string[]
+  stream: string[]
+  time: string[]
+  by: string[]
+  stats: StatsFunction[]
+  // false when a later pipe may rename or drop the fields `stats` gave
+  keepsStats: boolean
+  other: string[]
+}
+
+/** The text cut where `at` matches outside quotes and brackets. */
+function split(text: string, at: RegExp): string[] {
+  const out: string[] = []
+  let depth = 0
+  let quote = ''
+  let start = 0
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]
+    if (quote) {
+      if (c === '\\' && quote !== '`') i++
+      else if (c === quote) quote = ''
+    } else if (c === '"' || c === "'" || c === '`') quote = c
+    else if (c === '(' || c === '{' || c === '[') depth++
+    else if (c === ')' || c === '}' || c === ']') depth--
+    else if (depth === 0 && at.test(c)) {
+      out.push(text.slice(start, i))
+      start = i + 1
+    }
+  }
+  out.push(text.slice(start))
+  return out.map((s) => s.trim()).filter(Boolean)
+}
+
+function filtersInto(q: LogsQL, text: string) {
+  const words = split(text, /\s/)
+  // an `or` changes what each word means, so the whole filter stays one condition
+  if (words.some((w) => w.toLowerCase() === 'or')) {
+    q.filters.push(text)
+    return
+  }
+  let not = ''
+  for (const w of words) {
+    if (w === '*' || w.toLowerCase() === 'and') continue
+    if (w.toLowerCase() === 'not' || w === '!') {
+      not = w
+      continue
+    }
+    const word = not ? text.slice(text.lastIndexOf(not, text.indexOf(w)), text.indexOf(w) + w.length) : w
+    not = ''
+    if (w.startsWith('_time:')) q.time.push(word)
+    else if (w.startsWith('_stream:') || w.startsWith('{')) q.stream.push(word)
+    else q.filters.push(word)
+  }
+}
+
+export function readLogsQL(query: string): LogsQL | null {
+  if (!query.trim() || query.length > READ_MAX_CHARS || pairProblems(query, 'logsql').length > 0) return null
+  const [first, ...pipes] = query.trim().startsWith('|') ? ['', ...split(query, /\|/)] : split(query, /\|/)
+  const q: LogsQL = { filters: [], stream: [], time: [], by: [], stats: [], keepsStats: true, other: [] }
+  if (first) filtersInto(q, first)
+  for (const pipe of pipes) {
+    const filter = /^(?:filter|where)\s+([\s\S]+)$/i.exec(pipe)
+    const stats = /^stats\s+([\s\S]+)$/i.exec(pipe)
+    if (filter && q.stats.length === 0) filtersInto(q, filter[1])
+    else if (stats && q.stats.length === 0) {
+      let rest = stats[1]
+      // `by (...)` anywhere, or a bare `(...)` before the first function (a function's own brackets follow its name)
+      const by = /^\s*(?:by\s*)?\(([^()]*)\)|(?:^|\s)by\s*\(([^()]*)\)/i.exec(rest)
+      if (by) {
+        q.by = split(by[1] ?? by[2], /,/)
+        rest = `${rest.slice(0, by.index)} ${rest.slice(by.index + by[0].length)}`
+      }
+      for (const part of split(rest, /,/)) {
+        const f = /^([A-Za-z_][\w]*)\s*\(([\s\S]*?)\)/.exec(part)
+        if (!f) {
+          q.other.push(part)
+          continue
+        }
+        q.stats.push({ name: f[1], args: f[2].trim() })
+        // past the call only the result's name is read; an `if (...)` changes what is counted
+        const after = part.slice(f[0].length).trim()
+        if (after && !/^(?:as\s+)?[\w.]+$/i.test(after)) q.other.push(after)
+      }
+    } else {
+      if (q.stats.length > 0 && !/^(?:sort|order|limit|head|offset|skip|first|last)\b/i.test(pipe)) q.keepsStats = false
+      q.other.push(pipe)
+    }
+  }
+  return q
+}

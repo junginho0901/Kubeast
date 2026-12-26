@@ -4150,6 +4150,28 @@
       "prev": "Previous",
       "next": "Next",
       "pageOf": "Page {{page}} of {{pages}}"
+    },
+    "aiChecks": {
+      "groupLabelMissing": "The grouping label \"{{label}}\" is not in the result.",
+      "counterRaw": "{{metric}} is a counter, so these are totals so far. Take a rate or an increase to see how much it grows.",
+      "rateOnGauge": "{{metric}} is a gauge, and a rate suits counters.",
+      "rateMaybeNotCounter": "The store says {{metric}} might not be a counter.",
+      "quantileNeedsLe": "histogram_quantile needs the le label, and the grouping drops it.",
+      "quantileNeedsBucket": "histogram_quantile reads histogram buckets, and {{metric}} is not one.",
+      "quantileAveraged": "This averages quantiles, which does not give a quantile of the whole.",
+      "allNotNumbers": "Series came back, but none of their values is a number.",
+      "windowShorterThanStep": "The window {{window}} is shorter than the {{step}} between points, so samples in between are skipped.",
+      "logsTruncated": "Only the first {{count}} lines were read.",
+      "unchecked": "This query was not checked.",
+      "fix": {
+        "rate": "As a per-second rate",
+        "increase": "As the amount of increase",
+        "raw": "The value as it is",
+        "byLe": "Group by le too",
+        "windowToStep": "Widen the window to the interval",
+        "pickLabel": "Pick another label",
+        "aiFix": "Fix with AI"
+      }
     }
   }
 }
