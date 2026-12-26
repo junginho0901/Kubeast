@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The AI's node stats leave out a CPU, memory or ephemeral storage figure the kubelet did not give, instead of 0, and rank such a pod last.
 - A pod resize whose pod cannot be read back afterwards says the request was sent and not confirmed, not "resized".
 - With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "unknown" instead of the "healthy" stored at registration.
 - An HTTPRoute or GRPCRoute with `PartiallyInvalid=True` reads "PartiallyInvalid" in its Status, not "Accepted".
