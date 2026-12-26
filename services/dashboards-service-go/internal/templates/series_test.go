@@ -57,7 +57,7 @@ func TestTheNodeNetworkPanelsLeaveVirtualDevicesOut(t *testing.T) {
 
 func TestPodNetworkPanelsLeaveHostNetworkPodsOutAndStayUsableWithoutKubeStateMetrics(t *testing.T) {
 	for _, e := range exprsOf(t, "k8s-network") {
-		if strings.Count(e, `unless on (namespace, pod) kube_pod_info{host_network="true"}`) != strings.Count(e, "rate(") {
+		if strings.Count(e, `unless on (namespace, pod) max_over_time(kube_pod_info{host_network="true",exported_pod=""}[$__rate_interval])`) != strings.Count(e, "rate(") {
 			t.Error(e)
 		}
 	}

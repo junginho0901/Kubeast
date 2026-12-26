@@ -41,10 +41,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - Node network figures (the node window and the Kubernetes nodes template) no longer add the pods' veth, bridge and overlay devices to the node's own interfaces.
 - The Pods figure of the overview's cluster utilization counts pods by their exported labels on a kube-state-metrics scrape without `honor_labels`; it read 1 there.
-- With two kube-state-metrics, or one scraped twice, the Namespace window's Pods and restarts, a workload's restarts and the templates' kube-state-metrics sums are no longer doubled.
+- With two kube-state-metrics, or one scraped twice, the Namespace window's Pods and restarts, a workload's restarts and the templates' kube-state-metrics sums are no longer doubled where they are scraped with `honor_labels: true`.
 - "Memory used against limits" (Kubernetes workloads template) compares only the containers that have a memory limit.
 - "Kubernetes pod network" template: pods on the host network are left out, where kube-state-metrics says which they are.
-- **Dashboards already made from a template keep their old queries**: make them again from the Templates tab, or edit the queries, to get the fixes above to the templates.
+- **Dashboards already made from a template keep their old queries**: make them again from the Templates tab, or edit the queries, to get the changes to the Kubernetes nodes, workloads, network, cluster overview and pod health templates.
 - The HPA window's 24-hour history is one line across restarts of kube-state-metrics; it showed one piece of the day.
 - The Ingress window's response time is read with `honorLabels: true` scrapes of ingress-nginx too.
 - Coverage counts log panels that select by `k8s_deployment_name`, `k8s_pod_name` and the other `k8s_*` workload labels, and with `alerting.mode: c` Coverage and "Alert rules using this metric" read the alert engine's metric rules.

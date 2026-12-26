@@ -24,7 +24,7 @@ const DISK_EXCLUDE = promString('(z?ram|loop|fd|(h|s|v|xv)d[a-z]|nvme\\d+n\\d+p)
 
 // The node's own traffic goes through its physical interfaces; the pods' veth pairs, bridges and overlay devices carry
 // it again, so they are left out.
-const VIRTUAL_NET = 'device!~"lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}"'
+const VIRTUAL_NET = 'device!~"lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}|ovs-system|ovn-k8s.+|genev.+|cbr.+|antrea.+|kube-bridge|wireguard.cali|(\\\\d|a|b|c|d|e|f){15}"'
 
 type Queries = Record<'cpu' | 'memory' | 'disk_read' | 'disk_write' | 'network_rx' | 'network_tx' | 'load1' | 'filesystem', string>
 

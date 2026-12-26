@@ -36,17 +36,17 @@ describe('nodeInstanceSelector', () => {
   })
 })
 
-const VIRTUAL_NET = 'lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}'
+const VIRTUAL_NET = 'lo|veth.+|cali.+|cilium.+|lxc.+|docker.+|br-.+|cni.+|flannel.+|vxlan.+|tunl.+|kube-ipvs.+|nodelocaldns|dummy.+|virbr.+|weave|vethwe.+|datapath|azv.+|eni.{11}|gke.{11}|ovs-system|ovn-k8s.+|genev.+|cbr.+|antrea.+|kube-bridge|wireguard.cali|(\\\\d|a|b|c|d|e|f){15}'
 
 describe('nodeQueries', () => {
   it('leaves the pods\' and overlays\' virtual devices out of the network figures', () => {
     const { network_rx, network_tx } = nodeQueries('n1')
     for (const promql of [network_rx, network_tx]) {
-      const values = [...promql.matchAll(/device!~"([^"]*)"/g)].map((x) => new RegExp(`^(?:${x[1]})$`))
+      const values = [...promql.matchAll(/device!~"([^"]*)"/g)].map((x) => new RegExp(`^(?:${JSON.parse(`"${x[1]}"`)})$`))
       expect(values).toHaveLength(2)
       for (const re of values) {
-        for (const dev of ['lo', 'veth1a2b', 'cali0f1e', 'cilium_host', 'lxc123', 'docker0', 'br-9f8e', 'cni0', 'flannel.1', 'vxlan.calico', 'tunl0', 'kube-ipvs0', 'eni0123456789a', 'gke0123456789a', 'azv1234']) expect(re.test(dev), dev).toBe(true)
-        for (const dev of ['eth0', 'ens5', 'eno1', 'enp0s3', 'bond0', 'br0', 'em1', 'ib0']) expect(re.test(dev), dev).toBe(false)
+        for (const dev of ['lo', 'veth1a2b', 'cali0f1e', 'cilium_host', 'lxc123', 'docker0', 'br-9f8e', 'cni0', 'flannel.1', 'vxlan.calico', 'tunl0', 'kube-ipvs0', 'eni0123456789a', 'gke0123456789a', 'azv1234', 'ovs-system', 'ovn-k8s-mp0', 'genev_sys_6081', '3031f43d67c167f', '0a1b2c3d4e5f607', 'cbr0', 'antrea-gw0', 'antrea-tun0', 'kube-bridge', 'wireguard.cali']) expect(re.test(dev), dev).toBe(true)
+        for (const dev of ['eth0', 'ens5', 'eno1', 'enp0s31f6', 'enx001122334455', 'bond0', 'team0', 'em1', 'p1p1', 'ib0', 'wlan0', 'eth0.100', 'hsn0', 'br0']) expect(re.test(dev), dev).toBe(false)
       }
     }
   })
