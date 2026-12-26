@@ -72,6 +72,12 @@ export interface HelmRollbackResponse {
   diff?: string
 }
 
+export interface HelmRemovedResource {
+  kind: string
+  namespace?: string
+  name: string
+}
+
 export interface HelmUpgradeResponse {
   dryRun: boolean
   fromRevision: number
@@ -79,6 +85,8 @@ export interface HelmUpgradeResponse {
   status?: string
   diff?: string
   chartVersion: string
+  // resources the save would delete although the stored chart and values do not render them
+  removes?: HelmRemovedResource[]
   // where a value hidden from the caller stays as it was, for a caller without resource.secret.reveal
   kept_masked?: string[]
   // where such a value was written over or removed, which a masked diff cannot show; names only, no value
@@ -197,7 +205,7 @@ export const helmApi = {
   upgradeValues: async (
     namespace: string,
     name: string,
-    payload: { values: string; dryRun: boolean; fromRevision?: number },
+    payload: { values: string; dryRun: boolean; fromRevision?: number; confirmRemoved?: boolean },
   ): Promise<HelmUpgradeResponse> => {
     const { data } = await client.put(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/values`,

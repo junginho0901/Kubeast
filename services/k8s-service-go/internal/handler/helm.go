@@ -237,6 +237,9 @@ func (h *Handler) GetHelmReleaseImages(w http.ResponseWriter, r *http.Request) {
 // before falling back to the generic handleError.
 func (h *Handler) handleHelmError(w http.ResponseWriter, err error) {
 	err = helm.Refusal(err)
+	if writeHelmRemovals(w, err) {
+		return
+	}
 	switch {
 	case errors.Is(err, helm.ErrNotFound):
 		response.Error(w, http.StatusNotFound, err.Error())
@@ -250,6 +253,16 @@ func (h *Handler) handleHelmError(w http.ResponseWriter, err error) {
 	default:
 		h.handleError(w, err)
 	}
+}
+
+// writeHelmRemovals answers a save refused for what it would delete: 409 with the resources, for the screen to ask.
+func writeHelmRemovals(w http.ResponseWriter, err error) bool {
+	var removals *helm.RemovalsError
+	if !errors.As(err, &removals) {
+		return false
+	}
+	response.JSON(w, http.StatusConflict, map[string]any{"detail": removals.Error(), "code": "removes_resources", "removes": removals.Removes})
+	return true
 }
 
 // parsePositiveInt parses a base-10 integer, returning fallback on any

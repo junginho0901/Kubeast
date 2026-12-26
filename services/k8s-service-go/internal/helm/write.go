@@ -361,11 +361,25 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseSubchartLoss(cfg, current); err != nil {
+	base, err := deployedRevision(cfg, current)
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseSubchartLoss(current, base); err != nil {
 		return nil, err
 	}
 	cfg, pruned := notePrunes(cfg)
+	guard := &removalGuard{base: base, refuse: !dryRun && !removalsConfirmed(ctx), render: func() (string, error) {
+		again := action.NewUpgrade(cfg)
+		again.Namespace, again.DryRun, again.ResetValues = namespace, true, true
+		rel, err := again.Run(name, current.Chart, base.Config)
+		if err != nil {
+			return "", err
+		}
+		return rel.Manifest, nil
+	}}
 	up := action.NewUpgrade(cfg)
+	up.PostRenderer = guard
 	up.Namespace = namespace
 	up.DryRun = dryRun
 	// ReuseValues=false + ResetValues=true: replace the stored values
@@ -407,6 +421,7 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 			ChartVersion: chartVersion,
 			Diff:         unifiedDiff(fromLabel, toLabel, current.Manifest, newRel.Manifest),
 			MaskedDiff:   maskedDiff(fromLabel, toLabel, current.Manifest, newRel.Manifest),
+			Removes:      guard.removes,
 		}, nil
 	}
 

@@ -4805,6 +4805,8 @@
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",
+      "removesIntro": "Saving deletes these resources, although the stored chart and values do not create them. A post-renderer, a lookup, or a random or time-based name can cause this.",
+      "removesConfirm": "Delete these resources",
       "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart.",
       "done": "Upgraded {{name}}."
     },

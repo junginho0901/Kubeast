@@ -135,6 +135,8 @@ type UpgradeValuesRequest struct {
 	DryRun bool   `json:"dryRun"`
 	// FromRevision is the preview's fromRevision; 0 (not sent) saves onto whatever is latest.
 	FromRevision int `json:"fromRevision,omitempty"`
+	// ConfirmRemoved saves although resources the stored chart does not render would be deleted (UpgradeResult.Removes).
+	ConfirmRemoved bool `json:"confirmRemoved,omitempty"`
 }
 
 // ErrReleaseMoved is a save whose preview was made of another revision than the latest one. Mapped to HTTP 409.
@@ -151,6 +153,8 @@ type UpgradeResult struct {
 	Diff         string `json:"diff,omitempty"`
 	MaskedDiff   string `json:"-"` // see DiffResult
 	ChartVersion string `json:"chartVersion"`
+	// Removes are resources the save would delete although the stored chart and values do not render them.
+	Removes []RemovedResource `json:"removes,omitempty"`
 	// KeptMasked names where a value the caller could not read stayed as it was (masked_values.go).
 	KeptMasked []string `json:"kept_masked,omitempty"`
 	// ChangedMasked names where such a value was written over or removed, which a masked diff cannot show.
