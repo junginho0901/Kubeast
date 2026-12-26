@@ -248,7 +248,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
   - 저장소 종류는 `/-/healthy` 응답 문구로 판단합니다.
 - 클러스터 안 자동 발견: 아래 순서로 찾습니다. `/-/healthy`가 응답하면 그 Service를 쓰고, 결과는 클러스터마다 기억합니다. 찾았으면 10분, 못 찾았거나 찾다가 오류 · 시간 초과가 나면 1분입니다.
   - ① 모든 Namespace에서 레이블로 찾고, Service의 포트를 모두 시도합니다. 레이블 순서는 다음과 같습니다.
-    - `kubeast.io/prometheus=true`
+    - `kubeast.io/prometheus=true`. 이 레이블이 붙은 Service는 답하지 않는 동안에도 그것을 읽습니다. 다른 Prometheus로 대신하지 않고, 조회가 실패한 까닭을 알립니다
     - prometheus 차트 서버(`app.kubernetes.io/name=prometheus,app.kubernetes.io/component=server`, 포트 80)
     - Prometheus Operator의 `prometheus-operated`(`operated-prometheus=true`)
   - ② 없으면 이름에 `prometheus`가 들어간 Service 중 **포트 9090**을 다음 Namespace 순서로 찾습니다: `monitoring` → `prometheus` → `jupyterhub` → `kube-system` → `gpu-operator` → `observability` → `default`.

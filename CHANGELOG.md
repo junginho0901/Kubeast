@@ -42,6 +42,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Narrowing to a Deployment no longer takes the pods of a DaemonSet or a Job named after it (`cart`, `cart-db`): the part after its name has to be a pod-template-hash.
 - Finding Prometheus and OpenCost takes a Service that answers before one the API server only refuses to reach. A Service marked `kubeast.io/prometheus=true` is taken as before.
 - Optimization shows metrics-server's numbers, and says why, when the metrics store cannot be read, instead of an error. The store is given 15 seconds, and the screen waits 30.
+- A Service marked `kubeast.io/prometheus=true` that does not answer is no longer replaced by another Prometheus without a word: it is read, and the reads say why it fails.
 - The Cost screen of an install with cost turned off says that, not that OpenCost was not found.
 - The optimization table no longer says a StatefulSet's usage covers less after a rollout: its Pods keep their names.
 - A workload's network flows say when its Pods could not be listed or not all were asked for.

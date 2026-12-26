@@ -227,7 +227,7 @@ These read Prometheus:
   - The status API reports whether `/-/healthy` is reachable. It reads the response text to identify the store and returns prometheus or victoriametrics in `flavor`.
 - **Auto-discovery in the cluster** has two steps:
   - ① By label, in all namespaces, in this order:
-    - `kubeast.io/prometheus=true`
+    - `kubeast.io/prometheus=true`. A Service with this label is the one read even while it does not answer: no other Prometheus takes its place, and the reads say why they fail
     - the prometheus chart server (`app.kubernetes.io/name=prometheus,app.kubernetes.io/component=server`, port 80)
     - Prometheus Operator's `prometheus-operated` (`operated-prometheus=true`), trying every port of the Service
   - ② If none is found, Services with `prometheus` in the name on **port 9090**, in the namespaces `monitoring` → `prometheus` → `jupyterhub` → `kube-system` → `gpu-operator` → `observability` → `default`.

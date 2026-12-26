@@ -79,6 +79,8 @@ type promServiceInfo struct {
 	valueNotApplied bool
 	// refused: the discovery counted it found on the API server's 403 alone, with no answer of its own
 	refused bool
+	// unanswered: marked for Kubeast and not answering, taken all the same so that its reads say why
+	unanswered bool
 }
 
 // proxyBase is the API server proxy path to the store's API root.
@@ -581,6 +583,10 @@ func (s *Service) getPromService(ctx context.Context) *promServiceInfo {
 			c.keepUnanswered(prev, time.Now())
 			return
 		}
+		if found != nil && found.unanswered {
+			c.keepUnanswered(found, time.Now())
+			return
+		}
 		c.keep(found, time.Now())
 	})
 	svc, _ = c.last(time.Now())
@@ -630,7 +636,7 @@ func (s *Service) discoverPrometheus(ctx context.Context) *promServiceInfo {
 	}
 
 	// A Service that answers is taken over one the API server only refused to reach: the first of those is kept for when
-	// none answers. The one marked for Kubeast was chosen by the operator, so it is taken either way.
+	// none answers. The one marked for Kubeast was chosen by the operator, so it is taken whether it answers or not.
 	var refused *promServiceInfo
 	answered := func(info *promServiceInfo, how string) bool {
 		if info == nil {
@@ -647,7 +653,7 @@ func (s *Service) discoverPrometheus(ctx context.Context) *promServiceInfo {
 	}
 	// Labels first, in every namespace (Headlamp's order): a Service marked for
 	// Kubeast, the prometheus chart's server, the Operator's prometheus-operated.
-	if info := probeServiceLabels(ctx, cs, PrometheusServiceLabels[:1]); info != nil {
+	if info := markedPrometheus(ctx, cs); info != nil {
 		slog.Info("Prometheus discovered by label via K8s API proxy",
 			"namespace", info.Namespace, "service", info.Name, "port", info.Port)
 		return info
@@ -782,6 +788,32 @@ func probeServiceLabels(ctx context.Context, cs kubernetes.Interface, selectors 
 		}
 	}
 	return held
+}
+
+// markedPrometheus is the Service marked for Kubeast (PrometheusServiceLabels' first), or nil when none is (or the list
+// failed). Of several the first that answers or is refused; when none does, the first on port 9090, else the first, with
+// unanswered set: another Prometheus is not read in its place.
+func markedPrometheus(ctx context.Context, cs kubernetes.Interface) *promServiceInfo {
+	list, err := cs.CoreV1().Services("").List(ctx, metav1.ListOptions{LabelSelector: PrometheusServiceLabels[0]})
+	if err != nil {
+		slog.Debug("Prometheus label discovery: list failed", "selector", PrometheusServiceLabels[0], "err", err)
+		return nil
+	}
+	var candidates []*promServiceInfo
+	for _, svc := range list.Items {
+		for _, port := range svc.Spec.Ports {
+			candidates = append(candidates, &promServiceInfo{Namespace: svc.Namespace, Name: svc.Name, Port: port.Port})
+		}
+	}
+	if len(candidates) == 0 {
+		return nil
+	}
+	if info := firstVerified(ctx, cs, candidates); info != nil {
+		return info
+	}
+	info := candidates[max(0, slices.IndexFunc(candidates, func(c *promServiceInfo) bool { return c.Port == 9090 }))]
+	info.unanswered = true
+	return info
 }
 
 // verifyPrometheusProxy checks if a service is Prometheus by hitting /-/healthy
