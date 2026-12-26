@@ -52,6 +52,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - An alert investigation reads a `configmap` label and `exported_namespace` for the alert's object as the screens do.
 - An alert investigation and the MCP server's tools no longer offer a graph under the answer, which only the chat draws.
 
+### Security
+
+- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
+
 ## [0.9.1] - 2026-12-27
 
 Fixes for 0.9.0.
