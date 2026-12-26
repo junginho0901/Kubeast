@@ -61,6 +61,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The overview cards of a person limited to namespaces say that they count those namespaces only.
 - CPU and memory totals of the Namespace and workload windows, and the per-pod CPU bars, are no longer coloured by fixed thresholds that did not follow the cluster's size.
 - A workload window's Per-Pod CPU says when it lists only the busiest 200 pods.
+- What the server could not read is no longer shown as absent, off or passed. GPU: time-slicing and device plugins that could not be read say so, a ConfigMap without a `timeSlicing` section no longer reads as time-slicing, MIG instances no longer overwrite each other, and Prometheus without DCGM series no longer shows "Live · 0 GPUs".
+- Network Path: without a sender it judges the policies of every ready backend pod of a Service with a selector (20 of one without), not the first one's; with one it does not say reachable after looking at only some pods; and beside Cilium or Calico policies, present or unreadable, it says neither that every sender is allowed nor that a NetworkPolicy's refusal is final.
+- Cluster Hygiene: unread pods are not "0 pods", clusters with Cilium or Calico policy kinds are told those are not read, unread past sign-offs are not "Not signed off yet", the CSV lists what was not read and that it was cut, kube-proxy started with `--proxy-mode=ipvs` is found, and Rocky, AlmaLinux and Oracle Linux 8 nodes are in the cgroup v1 check.
+- A ConfigMap's data count includes `binaryData`, a VPA of several containers shows each one's target, and the Dashboard's top pods card says it is ranked by CPU.
 
 ## [0.9.1] - 2026-12-27
 

@@ -72,6 +72,7 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
     healthy: tr('gpuDashboardPage.status.pluginHealthy', 'Device plugin healthy'),
     unhealthy: tr('gpuDashboardPage.status.pluginUnhealthy', 'Device plugin unhealthy'),
     missing: tr('gpuDashboardPage.status.pluginNotFound', 'Device plugin not found'),
+    unread: tr('gpuDashboardPage.status.pluginNotRead', 'Device plugin not read'),
   }
   // the company before the badge's words when the badges are of more than one
   const named = (b: DevicePluginBadge, text: string) => (b.vendor ? `${b.vendor} ${text}` : text)
@@ -122,9 +123,11 @@ export function SummaryCardsRow({ data, allocationRate, devicePlugins, tr }: Pro
         />
         <StatusBadge
           testId="gpu-badge-timeslicing"
-          enabled={data.time_slicing_enabled}
+          enabled={data.time_slicing_enabled === true}
           label={
-            data.time_slicing_enabled
+            data.time_slicing_enabled === null
+              ? tr('gpuDashboardPage.status.timeSlicingUnread', 'Time-slicing not read')
+              : data.time_slicing_enabled
               ? tr('gpuDashboardPage.status.timeSlicingEnabled', 'Time-slicing enabled')
               : tr('gpuDashboardPage.status.timeSlicingDisabled', 'Time-slicing disabled')
           }

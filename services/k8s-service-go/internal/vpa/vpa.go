@@ -5,6 +5,7 @@ package vpa
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
@@ -29,6 +30,23 @@ func list(m map[string]interface{}, key string) []map[string]interface{} {
 func str(m map[string]interface{}, key string) string {
 	v, _ := m[key].(string)
 	return v
+}
+
+// targets is the containers' recommended amount of one resource, "" where none has it.
+func targets(recommendations []map[string]interface{}, resource string) string {
+	var out []string
+	for _, r := range recommendations {
+		target, _ := r["target"].(map[string]interface{})
+		v, _ := target[resource].(string)
+		if v == "" {
+			continue
+		}
+		if len(recommendations) > 1 {
+			v = fmt.Sprintf("%s %s", r["container_name"], v)
+		}
+		out = append(out, v)
+	}
+	return strings.Join(out, ", ")
 }
 
 // Info is the VPA's row.
@@ -105,13 +123,8 @@ func Info(u *unstructured.Unstructured) map[string]interface{} {
 		}
 		recommendations = append(recommendations, rec)
 	}
-	cpu, memory := "", ""
-	if len(recommendations) > 0 {
-		if target, ok := recommendations[0]["target"].(map[string]interface{}); ok {
-			cpu, _ = target["cpu"].(string)
-			memory, _ = target["memory"].(string)
-		}
-	}
+	// one container's target bare; several, each named, as none of them stands for the pod
+	cpu, memory := targets(recommendations, "cpu"), targets(recommendations, "memory")
 	updatePolicy := object(spec, "updatePolicy")
 
 	return map[string]interface{}{

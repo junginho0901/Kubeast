@@ -74,6 +74,7 @@
     }
   },
   "clusterHygiene": {
+    "reviewUnread": "지난 서명 기록을 읽지 못했습니다",
     "title": "Cluster Hygiene",
     "subtitle": "클러스터를 내 권한으로 읽어 설정상 위험을 모읍니다. 대상은 Pod Security Standards, 이미지 태그, 리소스, Namespace 정책입니다. ServiceAccount 토큰, RBAC, TLS 만료, 다음 Kubernetes 마이너 준비도 봅니다. 검토하고 내보내고 서명합니다.",
     "cluster": "클러스터",
@@ -176,7 +177,7 @@
           "crd": "CRD의 served 아닌 storedVersions"
         },
         "deprecated-api": {
-          "requests": "폐기 API를 아직 부르는 클라이언트"
+          "requests": "폐기 API를 아직 부르는 클라이언트(API 서버 한 대가 센 것)"
         },
         "webhook": {
           "fail-closed": "백엔드 없는·전부 매치하는 fail-closed 웹훅"
@@ -214,6 +215,11 @@
       "saved": "{{when}}에 서명했습니다."
     },
     "message": {
+      "networkPolicyCRDsPodsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod와 CRD는 읽지 못했습니다)",
+      "networkPolicyCRDsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod {{pods}}개). CRD를 읽지 못해 다른 플러그인의 정책 종류는 알 수 없습니다",
+      "networkPolicyOtherPodsUnread": "Kubernetes NetworkPolicy가 없습니다(Pod는 읽지 못했습니다). {{kinds}} 정책은 읽지 않습니다",
+      "networkPolicyOther": "Kubernetes NetworkPolicy가 없습니다(Pod {{pods}}개). {{kinds}} 정책은 읽지 않습니다",
+      "networkPolicyPodsUnread": "NetworkPolicy가 없습니다(Pod는 읽지 못했습니다)",
       "privileged": "privileged 컨테이너: {{containers}}",
       "hostNamespaces": "호스트 Namespace 사용: {{fields}}",
       "hostPath": "hostPath: {{paths}}",
@@ -2260,6 +2266,7 @@
     "source": "각 Node의 Network Flow Monitor 에이전트가 최근 {{w}} 동안 잰 값입니다(모니터 {{monitor}}). 양쪽 끝에서 잰 연결은 한 줄만 보입니다. 연결을 연 쪽에서 잰 값입니다."
   },
   "networkPath": {
+    "unevaluatedUnread": "이 종류의 정책은 읽지 못했습니다: {{kinds}}.",
     "featuresError": "켜진 기능을 읽지 못했습니다: {{reason}}",
     "intro": "Ingress, Gateway, 라우트, Service에서 Pod까지 객체를 따라가고 NetworkPolicy를 확인합니다. 객체만 읽으며 패킷은 보내지 않습니다.",
     "kind": "시작점",
@@ -2316,6 +2323,11 @@
       "parent_kind_unsupported": "Gateway가 아닌 부모는 따라가지 않습니다.",
       "reference_not_permitted": "이 Namespace에 {{route_namespace}}의 라우트를 허용하는 ReferenceGrant가 없습니다.",
       "netpol_not_isolated": "이 Pod를 격리하는 정책이 없습니다: 모든 보내는 쪽이 허용됩니다.",
+      "netpol_isolated_some": "{{policies}} 정책이 격리합니다: 본 Pod {{checked}}개 중 {{isolated}}개(준비된 Pod {{total}}개). 보내는 쪽(From)을 적으면 판정합니다.",
+      "netpol_other_policies": "{{kinds}} 객체가 있는데 판정하지 않으므로 정할 수 없습니다.",
+      "netpol_other_policies_unread": "{{kinds}} 정책을 읽지 못해 정할 수 없습니다.",
+      "netpol_denied_other_policies": "NetworkPolicy는 {{from}}의 접근을 막지만, {{kinds}} 정책은 판정하지 않으며 그 정책이 허용할 수 있습니다.",
+      "netpol_pods_unchecked": "백엔드 Pod 가운데 일부만 봤으므로 모두 닿는다고 할 수 없습니다.",
       "netpol_isolated_name_sender": "격리 정책: {{policies}}. 보내는 쪽(From)을 적으면 판정합니다.",
       "netpol_denied": "NetworkPolicy가 {{from}}의 이 Service 접근을 막습니다.",
       "netpol_denied_some": "NetworkPolicy가 {{from}}의 일부 포트나 Pod 접근을 막습니다.",
@@ -2397,7 +2409,7 @@
       "samePod": "Pod는 자기 자신에게 늘 연결됩니다.",
       "hostNetwork": "호스트 네트워크 Pod입니다. 네트워크 플러그인이 정합니다.",
       "targetPortMissing": "이 Pod들은 Service의 대상 포트를 선언하지 않았습니다.",
-      "dnsEgressDenied": "출발 쪽이 클러스터 DNS로 나갈 수 없어 Service 이름이 풀리지 않습니다. 대상은 kube-system의 kube-dns(UDP 53)입니다. Service IP로는 됩니다."
+      "dnsEgressDenied": "출발 쪽이 클러스터 DNS로 나가지 못해 Service 이름이 풀리지 않을 수 있습니다. DNS는 kube-system의 k8s-app=kube-dns Pod(UDP 53)로 봤고, DNS Pod의 레이블이 다르면 해당하지 않습니다. Service IP로는 됩니다."
     },
     "sideNotIsolated": "격리 안 됨: 허용",
     "sideAllowedBy": "허용한 규칙: {{rules}}",
@@ -2819,7 +2831,7 @@
       "subtitle": "누르면 상태별 Node를 봅니다."
     },
     "topPods": {
-      "title": "리소스 사용 상위 5개 Pod",
+      "title": "CPU 사용 상위 5개 Pod",
       "metricsError": "Pod 메트릭을 가져오지 못했습니다. 잠시 뒤 다시 시도하세요."
     },
     "autoRefresh": "5초마다 자동 갱신",
@@ -4859,6 +4871,7 @@
     "sameGroupRefused": "'{{role}}' 역할은 클러스터에 부여하지 않습니다. 이름이 '{{other}}' 역할과 대소문자·공백·기호만 다릅니다. 먼저 Role Management에서 이름을 바꾸세요."
   },
   "gpuDashboardPage": {
+    "emptyDra": "DRA로 장치를 잡은 Pod가 있습니다. DRA로 준 장치는 이 화면에서 세지 않습니다.",
     "title": "GPU Dashboard",
     "subtitle": "클러스터 전체 GPU 리소스를 한눈에 봅니다.",
     "empty": "이 클러스터에서 GPU 리소스가 감지되지 않았습니다.",
@@ -4873,6 +4886,8 @@
       "allocationRate": "할당률"
     },
     "status": {
+      "timeSlicingUnread": "Time-slicing을 읽지 못했습니다",
+      "pluginNotRead": "Device plugin을 읽지 못했습니다",
       "ready": "정상",
       "pluginHealthy": "디바이스 플러그인 정상",
       "pluginUnhealthy": "디바이스 플러그인 비정상",
@@ -4886,6 +4901,7 @@
       "timeSlicingDisabled": "Time-Slicing 미사용"
     },
     "realtime": {
+      "noSeries": "Prometheus에 DCGM 시계열이 없어 GPU 사용량을 읽지 못했습니다. dcgm-exporter를 수집하는지 확인하세요.",
       "title": "실시간 GPU 메트릭",
       "avgUtil": "평균 GPU 사용률",
       "avgUtilOf": "GPU {{total}}개 중 사용률을 보고하는 {{n}}개의 평균입니다.",
