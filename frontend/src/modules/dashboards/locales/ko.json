@@ -2012,7 +2012,9 @@
       "sourcesFailed": "클러스터의 데이터 소스를 읽지 못했습니다: {{reason}}",
       "metricsOff": "이 클러스터에는 여기서 읽을 지표가 없습니다.",
       "logsOff": "이 클러스터에는 여기서 읽을 로그가 없습니다.",
+      "logsDenied": "이 클러스터의 로그를 읽을 권한이 없습니다({{permission}} 권한이 필요합니다).",
       "tracesOff": "이 클러스터에는 여기서 읽을 트레이스가 없습니다.",
+      "tracesDenied": "이 클러스터의 트레이스를 읽을 권한이 없습니다({{permission}} 권한이 필요합니다).",
       "tabs": "묶어 보는 트레이스",
       "tabExceptions": "Exceptions",
       "tabExternalRate": "External calls",
@@ -2027,6 +2029,7 @@
       "tabMessagingRateHint": "초당 메시징 스팬 수, 목적지별",
       "tabMessagingP95Hint": "그 스팬 100개 중 95개가 이 시간 안에 끝난 값, 목적지별",
       "profilesOff": "이 클러스터에는 여기서 읽을 프로파일이 없습니다.",
+      "profilesDenied": "이 클러스터의 프로파일을 읽을 권한이 없습니다({{permission}} 권한이 필요합니다).",
       "namespaceStarter": "Namespace {{namespace}}에서 시작했습니다. 아래 질의는 출발점이니 고쳐서 실행하세요.",
       "drilldown": {
         "title": "드릴다운",
