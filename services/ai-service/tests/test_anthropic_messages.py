@@ -184,7 +184,9 @@ def test_request_hoists_system_merges_tool_results_and_maps_tools():
         tool_choice="auto", temperature=0.7, top_p=0.9, max_tokens=900, stop=["\n\nHuman:", "  "], stream=True,
         stream_options={"include_usage": True}, timeout=60.0,
     ))
-    assert body["system"] == [{"type": "text", "text": "You are Kubeast.\nAnswer in Korean.", "cache_control": {"type": "ephemeral"}}]
+    mark = {"type": "ephemeral"}
+    assert body["system"] == [{"type": "text", "text": "You are Kubeast.", "cache_control": mark},
+                              {"type": "text", "text": "\nAnswer in Korean.", "cache_control": mark}]
     assert [m["role"] for m in body["messages"]] == ["user", "assistant", "user"]
     assert body["messages"][1]["content"] == [
         {"type": "tool_use", "id": "t1", "name": "k8s_get_resources", "input": {"resource_type": "pods"}},

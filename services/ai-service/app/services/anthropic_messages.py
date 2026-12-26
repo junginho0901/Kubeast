@@ -266,8 +266,11 @@ class AnthropicMessagesClient:
         body: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "messages": messages}
         if system:
             text = "\n".join(system)
-            # its own cache mark: the request's mark below sits on the question, which the next question does not repeat
-            body["system"] = [{"type": "text", "text": text, "cache_control": {"type": "ephemeral"}}] if self._prompt_cache else text
+            # cache marks of their own: the request's mark below sits on the question, which the next question does not
+            # repeat. The first block has one too, for when a later line (language, rule cards) follows the question.
+            parts = [system[0], *(["\n" + "\n".join(system[1:])] if len(system) > 1 else [])]
+            body["system"] = ([{"type": "text", "text": part, "cache_control": {"type": "ephemeral"}} for part in parts]
+                              if self._prompt_cache else text)
 
         if tools:
             body["tools"] = [

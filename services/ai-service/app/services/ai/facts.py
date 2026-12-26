@@ -79,9 +79,13 @@ _SIGNALS = (("metrics store", "prometheus_query", "prometheus"), ("log store", "
 
 
 def _not_served(features: Dict[str, Any], section: str) -> str:
-    """Why a store's tool is not offered, as far as /features shows: k8s-service lists the clusters from its registry and
-    answers an empty list when it could not read it, and it never looks into the cluster for a store that runs there."""
+    """Why a store's tool is not offered, as far as /features shows: k8s-service lists the clusters from the chart and its
+    registry, says clustersUnread when the registry was not read (an older one does not: then only an empty list is taken
+    as maybe unread), and never looks into the cluster for a store that runs there."""
     said = features.get(section) or {}
+    if said.get("clustersUnread"):
+        return ("Kubeast could not read its list of registered clusters, so whether it reads one for this cluster is not "
+                "known. Do not say there is none.")
     if section != "prometheus" and said.get("enabled") and not said.get("clusters"):
         return ("Kubeast's answer names no cluster with one. That list is empty also when it could not be read, so do not "
                 "say there is none.")
