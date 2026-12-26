@@ -6557,7 +6557,7 @@
     },
     "role": "읽으려면 AlertmanagerConfig 권한이 필요합니다. ClusterRole kubeast:alert-receiver-editor(auth.impersonation.alertReceiverEditor, 기본 꺼짐)가 그 권한입니다.",
     "deleteAgain": "Delete {{name}} again",
-    "madeLeft": "{{name}}: 저장이 답을 받지 못했고 목록에 객체가 없습니다. Secret이 남았을 수 있으니 다시 지우면 없어집니다.",
+    "madeLeft": "{{name}}: 저장이 답을 받지 못했고 객체가 목록에 없습니다. 늦게 저장될 수 있으니 먼저 목록을 새로 읽어 주시기 바랍니다. 그래도 없으면 Secret이 남았을 수 있으니 다시 지워 없애 주시기 바랍니다.",
     "deleteGone": "이미 없습니다.",
     "fromHint": "주소 하나를 씁니다."
   },
