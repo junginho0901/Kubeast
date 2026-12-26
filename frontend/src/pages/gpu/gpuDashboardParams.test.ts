@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
-import { client } from './client'
-import { gpuApi } from './gpu'
-import dashboardHook from '@/pages/gpu/gpu-dashboard/useGPUDashboardData.ts?raw'
+import { client } from '@/services/api/client'
+import { gpuApi } from '@/services/api/gpu'
+import dashboardHook from './gpu-dashboard/useGPUDashboardData.ts?raw'
 
 // Only the GPU Dashboard asks for dra_publication: the server lists ResourceSlices for who shows it.
 describe('GPU dashboard read', () => {
