@@ -71,23 +71,23 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # changed, and in tests/fixtures/log_store_golden/ only all_sha256.
 # 12-26: the chat tools' hash is taken anew: the write tools no longer call the namespace optional (write_namespace.py).
 V078 = {
-    "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
-    "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
-    "chat messages fr": "3ac4b8a19e9d2c5e5b3ec24d519395f12fead8e0871487c9de94eaa599687608",
-    "chat tools": "2487e84b616a4671e113e750d093d01627648b92c311d6f69d9b50fe90b6a443",
+    "chat messages ko": "aeb6f89d646e55f3b2740819fe7ed6aa8bf3ed962c24ddfe2c2375954e4d2808",
+    "chat messages en": "981cbea56db7516b3ba74386a737f115637e5fc27610a94f07c231732f06c80f",
+    "chat messages fr": "b1b395a79b4242f777306a87e0317f1fd437b686841152349343754434adc2aa",
+    "chat tools": "752664b8c92dd0211f2d823f4af47226b51beedaa07d3fc9b67487968e65d056",
     "floating messages ko": "53fa0b9de7d1f0ac2413dcce49e016028dd23efaf35971ab0809b981e4374e78",
     "floating messages en": "5a33fe77c40289a08ed4c0a1097d7ab72202b10465e9576afdb332fb66e3a85d",
     "floating messages fr": "c2f48b9cd581a2a215cfed7c637c0fa70bb918eb74f86580256c855784ac3988",
-    "floating tools": "44f2a9190ed3dab680edb64b4d4f51770d4c99326050963fa927831d26e8f4c2",
-    "chat second call": "109f86d3914d2bcf916602c28f9b0d4ab45f5718aba066ffe60d9c383a07c621",
+    "floating tools": "e103c0f3a7a9318c55b1ed13be79dfb034fd2a888996d703a308ece47a298540",
+    "chat second call": "6ec94ecc8f10b26e6b563a43146f305896a36aa890313ea19ca5029fd8af180d",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "a4a326ada111aad60c815d8408219e64b8f846ccfd97b26dbe1d444a0a999f7e",
-    "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
+    "investigation first call": "7e75c3bae50f6d587a0ad34108a81d90c222c569b42747d453924c996bdaa36a",
+    "investigation second call": "aa153e329d9c3bf3a47bb5f5981f341fe5a31d12bb375e4cadb9aa827ba50ba6",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "c22ae5292cd3e029999afe2fec19f3ec7f90c852960664d8efc8ddbcc7c912a9",
+    "mcp tools": "f7945af6e56bd289260de3661f8c7dcea68af00870944e54a9cdfce492cd3848",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

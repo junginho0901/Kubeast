@@ -19,7 +19,7 @@ import (
 const (
 	lokiPatternsCap     = 20
 	lokiPatternTextCap  = 300
-	patternsAlternative = "This log store keeps no patterns (Loki needs pattern_ingester.enabled). Count line shapes with loki_query instead, e.g. sum by (k8s_pod_name) (count_over_time({k8s_namespace_name=\"<ns>\"} |= \"error\" [5m]))."
+	patternsAlternative = "This log store keeps no patterns (Loki needs pattern_ingester.enabled). Count line shapes with loki_query instead, e.g. sum by (<label>) (count_over_time({<namespace label>=\"<ns>\"} <level filter> [5m])), with the names and the level filter loki_labels gives."
 )
 
 // lokiGet calls a k8s-service log store path (namespaced when namespace is
@@ -159,6 +159,11 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "The result is cut: do not answer from it. Aggregate (sum by (…), topk(10, …)), add matchers or narrow the window, then query again.", victoriaLogsCutHint)
 	}
+	if (reply.ResultType == "matrix" && len(reply.Series) == 0) || (reply.ResultType != "matrix" && len(reply.Lines) == 0) {
+		if check := emptyLevelCheck(ctx, headers, namespace, logql, start, end); check != "" {
+			result["level_check"] = check
+		}
+	}
 	if len(reply.Warnings) > 0 {
 		result["warnings"] = reply.Warnings
 		if len(reply.Lines) == 0 && len(reply.Series) == 0 {
@@ -177,6 +182,8 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 	label := strings.TrimSpace(argString(args, "label", ""))
 	if label != "" {
 		q.Set("label", label)
+	} else {
+		q.Set("levels", "true") // one more read in k8s-service: the level of the newest lines
 	}
 	if _, _, err := lokiWindow(args, q); err != nil {
 		return "", wrapBadRequest(err.Error())
@@ -188,6 +195,8 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 
 		NamespaceLabel string `json:"namespaceLabel"`
 		ServiceLabel   string `json:"serviceLabel"`
+
+		Levels *lokiLevels `json:"levels"`
 	}
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/labels", q, logAlternative, &reply); done {
 		return out, err
@@ -196,7 +205,13 @@ func handleLokiLabels(ctx context.Context, args map[string]interface{}, headers 
 	if label != "" {
 		result["label"] = label
 	}
+	if len(reply.Values) > 0 {
+		addLevels(result, reply.Levels, logStoreKindIsVictoriaLogs(reply.Backend))
+	}
 	switch {
+	case reply.Truncated && label == "":
+		result["truncated"] = true
+		result["hint"] = "More names than listed: the namespace, pod, service, app and level names are kept, and a name not listed may still exist."
 	case reply.Truncated:
 		result["truncated"] = true
 		result["hint"] = logWordsFor(reply.Backend, "More values than listed: match the ones you need with a regex matcher (label=~\"web-.*\") instead of listing them.", victoriaLogsValuesCutHint)

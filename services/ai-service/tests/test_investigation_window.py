@@ -487,9 +487,9 @@ async def test_with_every_switch_off_no_result_is_numbered(monkeypatch):
 # What v0.7.8 sent the model with every switch off, as sha256 of its system prompt and first message for row() (the
 # prompt of merge base 142b50b5): the switches' functions above compare with themselves, these with the release.
 V078_SYSTEM = {
-    ("apps", "en"): "0a39f3d9ffc2990bd020f0f25ef3e5e54cc50055e5eaf7c7947abfe74c08ae55",
-    ("", "ko"): "6b47cbc52d168d28e151b8f4673de0ecb440747bad08df7ff20bd4037e5e842a",
-    ("apps", "fr"): "516e8030991829d2bf2afbee09f029a52ca19daf874eb4ea6fbff80fa5723eb4",
+    ("apps", "en"): "cc248e324756b2636019a9bc511a26de8abf1862bedfd2153b5b8e6e350f1c6e",
+    ("", "ko"): "2e3522ea80dd757cb11c0b69cbd7dd928024c86ea63b1d3acb5b616c9bfc72d0",
+    ("apps", "fr"): "2b4e315dae998df31419b33713382afb57a3a20a538ae9b5cab75ff2d08064e6",
 }
 # Not 142b50b5's, on purpose with no switch: the alert leaves out its generatorURL and keeps only the rule's expression
 # (none in row()); with "generatorURL": "" put back last in the alert it is 142b50b5's 9894a30d258e3de5….

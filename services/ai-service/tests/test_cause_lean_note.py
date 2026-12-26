@@ -56,10 +56,10 @@ async def sent_by(monkeypatch, replies, names=("AI_CAUSE_MODE",)):
 
 # sha256 of every model call's messages and tools (sorted keys) as the tree before this switch sent them
 BYTES = {
-    ("cause mode", "no block"): "c79e5af25df7149306b5f5978eb930c10099e1b68126c9c4944163f9a63d702a",
-    ("cause mode", "closed block"): "16164b8f9bf44d32e8e8474868c5dd3823bdbb76a0eb659e0148a6ff436ded7c",
-    ("0.8.4 first candidate", "no block"): "4a521fd6244ed515a5f065265fb29253c3afc8207108185366aa70a8c30b9c7b",
-    ("0.8.4 first candidate", "closed block"): "c4b834f78c47436524bf8e517771c2e5fd28913592c6a012455c80cf0faa24ce",
+    ("cause mode", "no block"): "e7273fce07cac47f3f7ea3800acb1f7caced5804e36a38503cd1facfd6bc575b",
+    ("cause mode", "closed block"): "f4ac7fd365aa80e2a9493629bd4396c71f9905778da90d921c64c0b51077ba73",
+    ("0.8.4 first candidate", "no block"): "8bf9292e471db031625529c63ac1b4ebe246d4efad44bcea98b670d0881c56ec",
+    ("0.8.4 first candidate", "closed block"): "33746bcd96ede814ac7c3f802424c9b7d372eb715d1272ac323aff941dafbdad",
 }
 
 

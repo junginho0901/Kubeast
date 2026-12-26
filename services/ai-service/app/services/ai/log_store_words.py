@@ -17,12 +17,13 @@ VL_LOGSEARCH_SWAP = ("(Loki)", "(VictoriaLogs)")
 VL_LOKI_QUERY = (
     "LogsQL on the cluster's log store (VictoriaLogs). logql takes LogsQL, not LogQL: LogQL examples elsewhere in your instructions do not apply to this store. "
     "Without a stats pipe it returns the newest lines (limit, default 100, max 200). "
-    "Filters: a bare word matches a whole word (error), \"two words\" a phrase, ~\"re\" a regex anywhere in the line (~\"time ?out\"), i(word) any case, "
-    "-word or NOT word leaves lines out, field:=value an exact value, field:~\"re\" a regex on a field, and a stream filter {k8s.pod.name=~\"web-.*\"} "
-    "(=~ there matches the whole value). Parse with | unpack_json or | unpack_logfmt, then | filter level:=error. "
-    "A stats pipe returns one series per group at step, e.g. {k8s.namespace.name=\"shop\"} error | stats by (k8s.pod.name) count() errors for errors per pod over time; "
+    "Filters: a bare word matches a whole word (timeout), \"two words\" a phrase, ~\"re\" a regex anywhere in the line (~\"time ?out\"), i(word) any case, "
+    "-word or NOT word leaves lines out, field:=value an exact value, field:~\"re\" a regex on a field, and a stream filter {<field>=~\"<start>.*\"} "
+    "(=~ there matches the whole value). Parse with | unpack_json or | unpack_logfmt, then | filter <field>:=<value>. "
+    "For errors or warnings add the level filter loki_labels gives, not a bare word. "
+    "A stats pipe returns one series per group at step, e.g. {<namespace field>=\"<ns>\"} <level filter> | stats by (<field>) count() errors for errors per group over time; "
     "add | first 5 by (errors desc) to keep the largest. "
-    "Field names keep their dots (k8s.namespace.name, k8s.pod.name, k8s.container.name, service.name): find names and values with loki_labels first instead of guessing, "
+    "Field names keep their dots: find names and values with loki_labels first instead of guessing, "
     "and a full pod name works for pods that no longer exist. "
     "Kubeast adds the cluster and namespace filter to the query and to its subqueries (effective_query shows it); options(...) is refused. Start with a short window. "
     "To show the user a stats query's trend, set chart=true with a short title and unit (same rules as prometheus_query's graph). "
@@ -34,15 +35,16 @@ VL_LOKI_QUERY = (
 VL_LOKI_LABELS = (
     "Field names on the cluster's logs in VictoriaLogs, or the values of one field (label=…), within since (default 1h) — only of this cluster and of namespace when given; "
     "at most 200, and which ones are kept past that is not defined. "
-    "Call it before writing LogsQL so the filters use names and values that exist "
-    "(OpenTelemetry names keep their dots: k8s.namespace.name, k8s.pod.name, k8s.container.name, service.name). Only offered when the cluster has log search."
+    "Call it before writing LogsQL so the filters use names and values that exist (names keep their dots). "
+    "Without label it also answers `level`: the field that holds the level of the newest lines, the values seen and the filters to add (or that no line has one). "
+    "Only offered when the cluster has log search."
 )
 
 VL_LOKI_PATTERNS = (
     "Log shapes of the lines a LogsQL filter picks, from VictoriaLogs: each shape with numbers, IDs, addresses and times masked "
     "(<N>, <UUID>, <IP4>, <TIME>, <DATE>, <DATETIME>), how many lines had it, and when it was first and last seen — the kinds of errors at a glance, "
     "most frequent first (top 20; a shape is listed from its first line). "
-    "selector is a LogsQL filter without | pipes, e.g. {k8s.container.name=\"api\"} or {k8s.container.name=\"api\"} error; Kubeast adds the cluster and namespace filter. "
+    "selector is a LogsQL filter without | pipes, e.g. {<field>=\"<value>\"}, alone or followed by a filter; Kubeast adds the cluster and namespace filter. "
     "To read the lines of one shape, run loki_query with its fixed words. Only offered when the cluster has log search."
 )
 
@@ -50,7 +52,7 @@ VL_PARAMS: Dict[str, Dict[str, str]] = {
     "loki_query": {"logql": "The LogsQL query (VictoriaLogs; not LogQL)"},
     "loki_labels": {"label": "List this field's values (empty = list the field names)"},
     "loki_patterns": {
-        "selector": "LogsQL filter without | pipes, e.g. {k8s.pod.name=~\"web-.*\"}",
+        "selector": "LogsQL filter without | pipes, e.g. {<field>=~\"<start>.*\"}",
         "since": "Window, e.g. 1h, 3h (default 1h)",
     },
 }
