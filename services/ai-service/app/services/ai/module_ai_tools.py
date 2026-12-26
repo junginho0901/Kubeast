@@ -210,6 +210,14 @@ def _set(body: Dict[str, Any], pointer: str, value: Any) -> Dict[str, Any]:
     return body
 
 
+def written_cluster(tool: ModuleTool, args: Any) -> Any:
+    """What the call's own arguments hold where request_of puts the chat's cluster, or None."""
+    node = args
+    for token in (tool.cluster or "")[1:].split("/"):
+        node = node.get(token.replace("~1", "/").replace("~0", "~")) if isinstance(node, dict) else None
+    return node
+
+
 def _segment(name: str, value: Any) -> str:
     """A path parameter: its value when it has the parameter's shape (_PATH_SHAPES), whose letters a URL takes as they
     are, so no value from the model turns into another route; else ToolInputError."""

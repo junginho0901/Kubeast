@@ -33,17 +33,21 @@ export default function TempoBuilderPanel({ source, value, onChange, onRun, atte
   const [state, setState] = useState<TempoBuilderState>({ ...EMPTY_TEMPO, tags: [BLANK] })
   const [touched, setTouched] = useState(false)
   const [lists, setLists] = useState<Record<string, string[]>>({})
-  const [failed, setFailed] = useState('')
+  const [failures, setFailures] = useState<Record<string, string>>({})
   const names = source.traceNames
+  // the lists are kept by the store they were read from, so a late or earlier answer never shows under another one
+  const of = `${source.scope?.cluster ?? ''}/${source.scope?.source ?? ''}/`
+  const failed = failures[of]
 
   const load = (key: string, read: () => Promise<{ names: string[]; failed?: string }>) => {
-    if (!names || lists[key]) return
+    if (!names || lists[of + key]) return
     void read().then((a) => {
-      setLists((l) => ({ ...l, [key]: a.names }))
-      if (a.failed) setFailed(a.failed)
+      setLists((l) => ({ ...l, [of + key]: a.names }))
+      const why = a.failed
+      if (why) setFailures((f) => ({ ...f, [of]: why }))
     })
   }
-  const listOf = (key: string) => lists[key] ?? []
+  const listOf = (key: string) => lists[of + key] ?? []
   const made = (s: TempoBuilderState): TempoBuilderState => ({ ...s, tags: s.tags.filter(used) })
   const change = (next: TempoBuilderState) => {
     setState(next)

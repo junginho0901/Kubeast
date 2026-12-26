@@ -1,5 +1,6 @@
-import type { AlertIncidentSummary, InvestigateNowState } from '@/services/api/alertInbox'
+import type { AlertIncidentDetail, AlertIncidentSummary, InvestigateNowState } from '@/services/api/alertInbox'
 import { investigateNowView, type InvestigateNowView } from './investigateNow'
+import { formatTime } from './time'
 
 type Tr = (key: string, fallback: string, opts?: Record<string, unknown>) => string
 
@@ -34,6 +35,15 @@ export function investigateIncidentView(state: InvestigateNowState | undefined, 
 // `investigated` only after `forbidden`). A queued or running one has no button; a press queues one new one.
 export function canInvestigateAgain(state: InvestigateNowState | undefined, investigationStatus: string | undefined): boolean {
   return !!state && state.reason === 'investigated' && investigationStatus === 'done'
+}
+
+// The line beside an investigation that alerts of the incident came after (one that fired again among them), or null: it
+// did not read them.
+export function alertsSinceText(investigation: AlertIncidentDetail['investigation'] | undefined, tr: Tr): string | null {
+  if (!investigation?.alerts_since) return null
+  return tr('alertIncidents.alertsSince', 'Not covered: {{count}} of these alerts came after this investigation started ({{when}}).', {
+    count: investigation.alerts_since, when: investigation.started_at ? formatTime(investigation.started_at) : '-',
+  })
 }
 
 // The ids of the other open incidents a given incident can be merged into (the same cluster is the list's own).

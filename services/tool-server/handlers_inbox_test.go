@@ -735,3 +735,21 @@ func TestHygiene_TheUpgradeChecksComeThrough(t *testing.T) {
 		t.Errorf("one check's few findings are not cut: %v", filtered["truncated"])
 	}
 }
+
+func TestAlertInvestigate_AnEarlierFiringsReportIsNotCalledThisFirings(t *testing.T) {
+	for status, want := range map[string]string{"done": noteEarlierDone, "running": fmt.Sprintf(noteEarlierBusy, "running"),
+		"failed": fmt.Sprintf(noteEarlier, "failed")} {
+		fakeAIService(t, func(r *http.Request) (int, string) {
+			if strings.HasSuffix(r.URL.Path, "/investigation") {
+				return 200, `{"id":"inv-1","status":"` + status + `","report":"yesterday's"}`
+			}
+			window := inboxWindow("a1", "c1", "inv-1", status, nil)
+			return 200, strings.Replace(window, `"received_at":"2026-11-06T10:00:00Z"}`,
+				`"received_at":"2026-11-06T10:00:00Z","starts_at":"2026-11-05T09:00:00Z","earlier_firing":true}`, 1)
+		})
+		reply := decode(t, runTool(t, ctxWithPayload("c1", holderOf()), "alert_investigate", args{"alert_id": "a1", "status_only": true}))
+		if reply["note"] != want {
+			t.Errorf("%s: note %v", status, reply["note"])
+		}
+	}
+}

@@ -107,7 +107,7 @@ const source = (name: string): string => readFileSync(new URL(name, HERE), 'utf8
 describe('where the zone is published and where the viewer clock stays', () => {
   it('is published by every page that draws data', () => {
     for (const [file, line] of [
-      ['DashboardViewPage.tsx', 'useShownZone(timezone)'],
+      ['DashboardViewPage.tsx', 'useShownZone(timezone, embedded)'],
       ['explore/ExplorePage.tsx', 'useShownZone(timezone)'],
       ['edit/DashboardEditor.tsx', "useShownZone(doc.spec.timezone ?? '')"],
       ['profiles/ProfilesView.tsx', 'useShownZone(zone)'],

@@ -1974,6 +1974,8 @@
     },
     "plan": {
       "title": "Dashboard plan",
+      "now": "The check read: {{values}}",
+      "nowLargest": "The check read (the largest {{shown}}): {{values}}",
       "libraryVariable": "library variable",
       "label": "Dashboard plan: {{title}}",
       "cluster": "cluster",
@@ -5739,6 +5741,7 @@
     "investigate": "Investigate incident",
     "investigateAgain": "Investigate again",
     "investigation": "Investigation: {{status}}",
+    "alertsSince": "Not covered: {{count}} of these alerts came after this investigation started ({{when}}).",
     "close": "Close incident",
     "reopen": "Reopen",
     "mergeInto": "Merge into",
@@ -5988,6 +5991,11 @@
     "switchCluster": "Switch to {{cluster}}",
     "goneCluster": "This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.",
     "noObject": "No object is offered: the labels name only the exporter that collected the metric, or do not say which object it is about.",
+    "earlierFiring": {
+      "since": "Investigation of an earlier firing (began {{began}}, queued {{when}}), not of this one.",
+      "queued": "Investigation of an earlier firing (queued {{when}}), not of this one.",
+      "short": "Earlier firing"
+    },
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",
@@ -6097,7 +6105,7 @@
       "title": "Result and hypotheses",
       "titleCauses": "Result",
       "missing": "The report did not end with a result block the server could read, so it has no causes or hypotheses to show.",
-      "cut": "The answer reached its length limit inside its result block, so the report has no causes or hypotheses to show.",
+      "cut": "The answer reached its length limit before its result block ended, so the report has no causes or hypotheses to show.",
       "askedAgain": "The model was asked once more without tools, because a cause or a hypothesis was not shown by the calls or the block was missing.",
       "askFailed": "The model was asked once more without tools and that call failed: this is the first report.",
       "noFault": "The report finds no fault.",
