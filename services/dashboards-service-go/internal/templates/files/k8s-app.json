@@ -45,10 +45,13 @@
           "store": "prometheus",
           "query": {
             "fn": "label_values",
-            "expr": "kube_deployment_spec_replicas",
+            "expr": "kube_deployment_spec_replicas{exported_namespace=\"\"}",
             "label": "namespace"
           },
-          "refresh": "timeRange"
+          "refresh": "timeRange",
+          "ext": {
+            "required": true
+          }
         },
         {
           "name": "deployment",
@@ -57,10 +60,13 @@
           "store": "prometheus",
           "query": {
             "fn": "label_values",
-            "expr": "kube_deployment_spec_replicas{namespace=\"$namespace\"}",
+            "expr": "kube_deployment_spec_replicas{namespace=\"$namespace\",exported_namespace=\"\"}",
             "label": "deployment"
           },
-          "refresh": "timeRange"
+          "refresh": "timeRange",
+          "ext": {
+            "required": true
+          }
         }
       ],
       "panels": {
@@ -71,13 +77,13 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "max by (namespace, deployment) (kube_deployment_status_replicas_ready{namespace=\"$namespace\",deployment=\"$deployment\"})",
+              "expr": "max by (namespace, deployment) (kube_deployment_status_replicas_ready{namespace=\"$namespace\",deployment=\"$deployment\",exported_namespace=\"\"})",
               "legend": "ready"
             },
             {
               "refId": "B",
               "store": "prometheus",
-              "expr": "max by (namespace, deployment) (kube_deployment_spec_replicas{namespace=\"$namespace\",deployment=\"$deployment\"})",
+              "expr": "max by (namespace, deployment) (kube_deployment_spec_replicas{namespace=\"$namespace\",deployment=\"$deployment\",exported_namespace=\"\"})",
               "legend": "wanted"
             }
           ],
@@ -93,7 +99,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
               "minStep": "1m",
               "legend": "{{pod}}"
             }
@@ -110,7 +116,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
               "minStep": "1m",
               "legend": "{{pod}}"
             }
@@ -128,7 +134,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"cpu\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"cpu\",namespace=\"$namespace\"}) and on (namespace, pod, container) container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"cpu\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"cpu\",namespace=\"$namespace\"}) and on (namespace, pod, container) rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval]) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
               "minStep": "1m",
               "legend": "{{pod}}"
             }
@@ -145,7 +151,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"}) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"}) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
               "legend": "{{pod}}"
             }
           ],
@@ -162,7 +168,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"}) and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"memory\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\",namespace=\"$namespace\"}) and on (namespace, pod, container) container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"}) and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"memory\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\",namespace=\"$namespace\"}) and on (namespace, pod, container) container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
               "legend": "{{pod}}"
             }
           ],
@@ -179,7 +185,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_cfs_throttled_periods_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_cfs_periods_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_cfs_throttled_periods_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_cfs_periods_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
               "minStep": "1m",
               "legend": "{{pod}}"
             }
@@ -191,12 +197,13 @@
         },
         "net-rx": {
           "title": "Network received by pod",
+          "description": "A pod on the host network has no line: its counters are the node's.",
           "kind": "timeseries",
           "queries": [
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, interface) (rate(container_network_receive_bytes_total{namespace=\"$namespace\",interface!=\"lo\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
+              "expr": "sum by (pod) (max by (namespace, pod, interface) (rate(container_network_receive_bytes_total{namespace=\"$namespace\",interface!=\"lo\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
               "minStep": "1m",
               "legend": "{{pod}}"
             }
@@ -208,12 +215,13 @@
         },
         "net-tx": {
           "title": "Network sent by pod",
+          "description": "A pod on the host network has no line: its counters are the node's.",
           "kind": "timeseries",
           "queries": [
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (pod) (max by (namespace, pod, interface) (rate(container_network_transmit_bytes_total{namespace=\"$namespace\",interface!=\"lo\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
+              "expr": "sum by (pod) (max by (namespace, pod, interface) (rate(container_network_transmit_bytes_total{namespace=\"$namespace\",interface!=\"lo\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\",exported_pod=\"\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
               "minStep": "1m",
               "legend": "{{pod}}"
             }

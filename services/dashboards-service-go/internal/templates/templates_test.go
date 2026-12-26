@@ -154,6 +154,10 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 				if strings.Count(q.Expr, `span_kind="SPAN_KIND_SERVER"`) != strings.Count(q.Expr, "traces_") || !strings.Contains(q.Expr, `="$service"`) {
 					t.Errorf("%s: %s reads other spans than the service's own server spans: %s", id, pid, q.Expr)
 				}
+				// series whose status arrives under another label, or under none, say nothing of failures: not 0
+				if strings.Contains(q.Expr, "* 0") && !strings.Contains(q.Expr, `status_code!=""}[$__rate_interval])) * 0`) {
+					t.Errorf("%s: %s draws 0 for a status that is not known: %s", id, pid, q.Expr)
+				}
 			}
 		}
 	}
@@ -179,11 +183,27 @@ func TestTheDeploymentTemplateReadsItsOwnPodsOnce(t *testing.T) {
 		}
 	}
 	selector := regexp.MustCompile(`(?:container|kube)_[a-z_]+\{[^}]*\}`)
+	// scraped without honor_labels, every row of kube-state-metrics carries the namespace and pod of kube-state-metrics itself
+	own := regexp.MustCompile(`(kube_pod_owner|kube_deployment_[a-z_]+)\{[^}]*\}`)
+	for _, v := range app.Dashboard.Spec.Variables {
+		if v.Query != nil && !strings.Contains(v.Query.Expr, `exported_namespace=""`) {
+			t.Errorf("$%s lists the namespace of kube-state-metrics: %s", v.Name, v.Query.Expr)
+		}
+	}
 	for id, p := range app.Dashboard.Spec.Panels {
 		if p.FieldDefaults.Thresholds != nil {
 			t.Errorf("%s: a threshold nothing grounds", id)
 		}
 		for _, q := range p.Queries {
+			for _, sel := range own.FindAllString(q.Expr, -1) {
+				if !strings.Contains(sel, `exported_pod=""`) && !strings.Contains(sel, `exported_namespace=""`) {
+					t.Errorf("%s: takes the pod of kube-state-metrics for the deployment's: %s", id, sel)
+				}
+			}
+			// used and limit are of the same containers: one that exited keeps its rate for the window
+			if id == "cpu-limit" && strings.Count(q.Expr, "rate(container_cpu_usage_seconds_total{") != strings.Count(q.Expr, "container_cpu_usage_seconds_total{") {
+				t.Errorf("%s: counts a container's use and not its limit: %s", id, q.Expr)
+			}
 			if strings.Contains(q.Expr, `pod=~`) {
 				t.Errorf("%s: picks pods by their names: %s", id, q.Expr)
 			}
