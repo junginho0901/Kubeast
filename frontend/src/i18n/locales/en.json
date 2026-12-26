@@ -6673,15 +6673,19 @@
       "failed": "Could not read the engine's status: {{reason}}",
       "never": "never",
       "stale": "The alert engine has not judged any rule for over 5 minutes (last: {{time}}). Alerts may not be sent. Check the alert engine pods.",
+      "failing_one": "The last send of {{count}} contact point failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
+      "failing": "The last send of {{count}} contact points failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
       "line": "Engine: last run {{time}} · rules {{rules}} · skipped checks {{missed}}"
     },
     "rules": {
-      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager.",
+      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager. Quiet means the last check returned nothing; Preview says whether the metrics are there.",
       "readOnly": "You can look but not change these rules (needs {{permission}} on this cluster).",
       "off": "Off",
       "firing": "Firing {{count}}",
       "pending": "Pending {{count}}",
       "quiet": "Quiet",
+      "noSeries": "The last check returned no series. A condition that is not met does that, and so does a wrong metric name.",
+      "noReceiver": "No contact point takes this cluster: these alerts are sent nowhere.",
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "deleteTitle": "Delete the rule",
@@ -6771,7 +6775,10 @@
       "sameNameUnchecked": "Could not check for an alert of the same name, so there may already be one.",
       "engineAccess": "Could not ask whether the engine may read the metrics store. Check the rule for an error after its first run.",
       "seriesEvents": "Some of these events are updated only about every half hour. Use a window of 40 minutes or more and a threshold of 1 or 2.",
-      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low."
+      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low.",
+      "noMatch": "Nothing matches {{selector}} now, so this rule may never fire. Check the metric name and the labels. A metric that appears only when something is wrong is fine.",
+      "noSeries": "The expression returns no series now, and the store did not say whether its metrics are there.",
+      "noReceiver": "No contact point in Policies takes this cluster, so this rule's alerts are sent nowhere. An administrator changes it in Contact points or Policies."
     },
     "noData": {
       "ok": "Treat as fine",
@@ -6796,6 +6803,7 @@
       "windowS": "Count over (seconds)",
       "threshold": "Fire at this many",
       "groupBy": "One alert per",
+      "groupByNone": "Nothing chosen: one alert per namespace and reason, as if both were chosen.",
       "warningOnly": "Only Warning events are counted."
     },
     "contacts": {
