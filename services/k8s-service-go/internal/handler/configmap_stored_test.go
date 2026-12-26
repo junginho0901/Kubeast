@@ -140,9 +140,9 @@ func TestConfigMapReadsHideFromOneWhoCannotSave(t *testing.T) {
 		t.Run(read.name, func(t *testing.T) {
 			rig, _ := newCMRig(t)
 			body := cmGet(t, rig, read.path)
-			for _, leak := range []string{cmToken, cmApplied, cmURLPass} {
-				if strings.Contains(body, leak) {
-					t.Errorf("%s is sent:\n%s", leak, body)
+			for _, value := range []string{cmToken, cmApplied, cmURLPass} {
+				if strings.Contains(body, value) {
+					t.Errorf("%s is sent:\n%s", value, body)
 				}
 			}
 			for _, stays := range []string{"team-shop", "#shop"} {
@@ -361,9 +361,9 @@ func TestAReadWhoseKindCannotBeToldIsNotAnswered(t *testing.T) {
 					answer.ServeHTTP(w, r)
 				})
 				res := rig.do("GET", "/api/v1/resources/"+what+"?"+named+"&namespace="+inside, "")
-				for _, leak := range []string{cmToken, cmApplied, fakeValueB64, "fake-secret-value"} {
-					if strings.Contains(res.Body.String(), leak) {
-						t.Errorf("%s of %s, the first %d API list reads failing: %d with %q", what, named, fails, res.Code, leak)
+				for _, value := range []string{cmToken, cmApplied, fakeValueB64, "fake-secret-value"} {
+					if strings.Contains(res.Body.String(), value) {
+						t.Errorf("%s of %s, the first %d API list reads failing: %d with %q", what, named, fails, res.Code, value)
 					}
 				}
 			}

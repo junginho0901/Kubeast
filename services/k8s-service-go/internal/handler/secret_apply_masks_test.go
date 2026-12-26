@@ -284,14 +284,14 @@ func (r *secretRig) wantKept(t *testing.T, w *httptest.ResponseRecorder) {
 	if !strings.Contains(sent, `"tier":"edited"`) {
 		t.Errorf("the edit itself was not sent: %s", sent)
 	}
-	for _, leak := range []string{fakeValueB64, fakeOtherB64, "fake-secret-value"} {
-		if strings.Contains(w.Body.String(), leak) {
+	for _, value := range []string{fakeValueB64, fakeOtherB64, "fake-secret-value"} {
+		if strings.Contains(w.Body.String(), value) {
 			t.Errorf("the answer holds a value: %s", w.Body)
 		}
-		if strings.Contains(sent, leak) {
+		if strings.Contains(sent, value) {
 			t.Errorf("the save sent a value it was never shown: %s", sent)
 		}
-		if row := r.rowAfter(t, "k8s.yaml.apply"); strings.Contains(jsonBody(t, row), leak) {
+		if row := r.rowAfter(t, "k8s.yaml.apply"); strings.Contains(jsonBody(t, row), value) {
 			t.Errorf("the audit row holds a value: %v", row)
 		}
 	}
@@ -331,8 +331,8 @@ func TestSecretYAMLWithoutRevealPrintsTheMaskTheWindowSaves(t *testing.T) {
 			t.Errorf("no line %q in\n%s", line, answer["yaml"])
 		}
 	}
-	for _, leak := range []string{fakeValueB64, fakeOtherB64, "fake-secret-value"} {
-		if strings.Contains(answer["yaml"], leak) {
+	for _, value := range []string{fakeValueB64, fakeOtherB64, "fake-secret-value"} {
+		if strings.Contains(answer["yaml"], value) {
 			t.Errorf("the YAML holds a value: %s", answer["yaml"])
 		}
 	}
@@ -468,8 +468,8 @@ func TestSecretApplyWithoutRevealWritesWhatWasChanged(t *testing.T) {
 	if read.Code != 200 {
 		t.Fatalf("read: %d %s", read.Code, read.Body)
 	}
-	for _, leak := range []string{fakeOtherB64, newValue, "fake-secret-value"} {
-		if strings.Contains(read.Body.String(), leak) {
+	for _, value := range []string{fakeOtherB64, newValue, "fake-secret-value"} {
+		if strings.Contains(read.Body.String(), value) {
 			t.Errorf("the reader without reveal reads a value: %s", read.Body)
 		}
 	}
