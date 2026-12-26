@@ -1222,7 +1222,7 @@ async def _session_chat_turn(
                     held = None
                 if held is not None:
                     service.dashboard_base = held
-                    tools = dashboard_draft.with_fields(tools, base=True)
+                    tools = dashboard_draft.with_fields(tools)
                     masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
                     base_block = wrap_untrusted_context(masked)
 

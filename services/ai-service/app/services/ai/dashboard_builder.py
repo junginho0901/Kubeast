@@ -1399,9 +1399,13 @@ def _from_base(service, tool, args: Any) -> tuple:
     else to the one the turn holds (the draft's or the editor's: service.dashboard_base). (the held base, to check only
     what differs from it; the arguments with the whole document; the answer when there is nothing to check)."""
     base, sent = getattr(service, "dashboard_base", None), getattr(service, "dashboard_sent", None)
-    if (tool.name != "dashboards_create" or (base is None and sent is None) or not isinstance(args, dict)
-            or isinstance(args.get("dashboard"), dict) or not isinstance(args.get("operations"), list)):
+    if (tool.name != "dashboards_create" or not isinstance(args, dict) or isinstance(args.get("dashboard"), dict)
+            or not isinstance(args.get("operations"), list)):
         return None, args, None
+    if base is None and sent is None:
+        return None, args, {"status": "invalid", "error": "no_document",
+                            "message": "Nothing was saved and the user got no card: there is no document yet for operations to "
+                                       "change. Call dashboards_create again with the whole document in dashboard."}
     try:
         edited = dashboard_base.apply(sent if sent is not None else base, args["operations"])
     except dashboard_base.Refused as e:

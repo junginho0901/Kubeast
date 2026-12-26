@@ -87,12 +87,10 @@ def _tool():
         "type": "object", "properties": {"dashboard": {"type": "object"}}, "required": ["dashboard"]}}}
 
 
-def test_operations_are_offered_only_where_a_document_is_held():
+def test_a_draft_turns_create_takes_operations_and_the_contract_stays():
     tools = [_tool()]
-    plain = draft.with_fields(tools, base=False)[0]["function"]["parameters"]
-    held = draft.with_fields(tools, base=True)[0]["function"]["parameters"]
-    assert plain["required"] == ["dashboard"] and "operations" not in plain["properties"] and "about" in plain["properties"]
-    assert held["required"] == [] and "operations" in held["properties"] and "left_out" in held["properties"]
+    offered = draft.with_fields(tools)[0]["function"]["parameters"]
+    assert offered["required"] == [] and {"operations", "about", "left_out"} <= set(offered["properties"])
     assert tools[0]["function"]["parameters"] == {"type": "object", "properties": {"dashboard": {"type": "object"}}, "required": ["dashboard"]}
 
 
@@ -158,6 +156,24 @@ async def test_operations_after_a_refused_call_apply_to_what_was_sent(modules_on
     # every panel is read again: what was sent was never accepted
     assert [r for r in reads(gateway, dashboard_builder.INSTANT_PATH) if "worse_total" in r.url.params["query"]]
     assert second.args is None or "operations" not in second.args
+
+
+async def test_operations_with_no_document_to_change_are_answered_with_why(modules_on, gateway):
+    made = await _card(_person(ADMIN), {"operations": [{"op": "replace", "path": "/metadata/title", "value": "x"}]})
+    answer = json.loads(made.answer)
+    assert made.plan is None and answer["error"] == "no_document" and "in dashboard" in answer["message"]
+
+
+async def test_a_turns_material_is_at_most_five_reads():
+    calls = []
+
+    async def traces():
+        calls.append("traces")
+        return json.dumps({"scopes": {}})
+
+    stores = _Stores(_answers())
+    await _gather(stores, traces=traces)
+    assert len(stores.seen) + len(calls) == 5 and len({(p, q.get("label")) for p, q in stores.seen}) == 4
 
 
 async def test_the_card_reads_the_names_and_templates_only_once(modules_on, gateway):

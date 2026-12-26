@@ -41,22 +41,22 @@ _LEFT_OUT = {"type": "array", "maxItems": dashboard_signals.MAX_LEFT_OUT,
                  "signal": {"type": "string", "enum": list(dashboard_signals.APP_SIGNALS + dashboard_signals.NODE_SIGNALS)}},
                  "required": ["what"]}}
 _OPERATIONS = {"type": "array", "maxItems": dashboard_base.MAX_OPERATIONS, "items": {"type": "object"},
-               "description": "JSON Patch (RFC 6902) on the document given: send these in place of dashboard, with only what "
-                              "changes. The code holds the document; never replace /spec, /spec/panels or /spec/layout whole."}
+               "description": "JSON Patch (RFC 6902) in place of dashboard, with only what changes: on the document given, or "
+                              "on the one you sent when its answer was invalid. The code holds that document; with neither, "
+                              "send dashboard. Never replace /spec, /spec/panels or /spec/layout whole."}
 
 
-def with_fields(tools: List[Dict[str, Any]], *, base: bool) -> List[Dict[str, Any]]:
-    """A copy of the list whose dashboards_create also takes about and left_out, and, where the turn holds a document to
-    change (base), operations in place of dashboard. The module's contract is not changed."""
+def with_fields(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """A copy of the list whose dashboards_create also takes about and left_out, and operations in place of dashboard,
+    so a small fix does not write the whole document again. The module's contract is not changed."""
     out = []
     for tool in tools:
         function = tool.get("function") or {}
         if function.get("name") == TOOL_NAME:
             tool = copy.deepcopy(tool)
             schema = tool["function"].setdefault("parameters", {"type": "object"})
-            schema.setdefault("properties", {}).update(about=_ABOUT, left_out=_LEFT_OUT, **({"operations": _OPERATIONS} if base else {}))
-            if base:
-                schema["required"] = [r for r in schema.get("required") or [] if r != "dashboard"]
+            schema.setdefault("properties", {}).update(about=_ABOUT, left_out=_LEFT_OUT, operations=_OPERATIONS)
+            schema["required"] = [r for r in schema.get("required") or [] if r != "dashboard"]
         out.append(tool)
     return out
 

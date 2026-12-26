@@ -154,7 +154,7 @@ async def dashboard_draft(
         block = "\n\n".join(part for part in (
             note, material.text if material is not None else "", draft.base_block(document) if document is not None else "") if part)
         def tool_filter(tools):
-            return draft.with_fields(draft.tool_filter(tools), base=document is not None)
+            return draft.with_fields(draft.tool_filter(tools))
 
         def context(numbers):
             return redact_text(block, None, numbers)[0]

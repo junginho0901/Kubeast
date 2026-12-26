@@ -2,7 +2,7 @@
 from types import SimpleNamespace
 
 from app import api_dashboard_draft as api
-from app.services.ai import dashboard_draft as draft
+from app.services.ai import dashboard_draft as draft, dashboard_material
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_draft import _post, client  # noqa: F401
 
@@ -37,6 +37,21 @@ def test_without_a_base_a_new_draft_is_asked_as_before(client, monkeypatch):  # 
     assert _post(client.make()).status_code == 200
     (call,) = client.stream
     assert "extra_context_block" not in call
+    tools = call["tool_filter"]([{"type": "function", "function": {"name": "dashboards_create", "parameters": {"type": "object", "required": ["dashboard"]}}}])
+    assert "operations" in tools[0]["function"]["parameters"]["properties"]
+
+
+def test_what_the_turn_read_is_one_audit_row_of_counts(client, monkeypatch):  # noqa: F811
+    _db(monkeypatch)
+
+    async def read(service, authorization, cluster, message):
+        return dashboard_material.Material(cluster, text="Metric names: secret_series_total", read={"metric_names": 3}, unread=["templates: x"])
+
+    monkeypatch.setattr(api, "read_material", read)
+    assert _post(client.make()).status_code == 200
+    (row,) = [r for r in client.rows if r["action"] == "ai.dashboard.material"]
+    assert row["after"] == {"read": {"metric_names": 3}, "not_read": 1} and row["cluster"] == "c1" and row["target_id"] == "s1"
+    assert "secret_series_total" in client.stream[0]["extra_context_block"](None)
 
 
 def test_a_base_that_is_no_document_or_too_long_is_refused_before_anything_runs(client):  # noqa: F811
