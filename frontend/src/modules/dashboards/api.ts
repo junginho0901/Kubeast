@@ -339,12 +339,14 @@ export const queryApi = {
     return data
   },
 
-  // label values (label set) or label names (none) on the series the selector matches, within since
-  labels: async (cluster: string, opts: { label?: string; selector?: string; since?: string; source?: string }, signal?: AbortSignal): Promise<{ available: boolean; values?: string[]; names?: string[]; truncated?: boolean; warnings?: string[] }> => {
+  // label values (label set) or label names (none) on the series the selector matches, within since, or from start to end
+  // (Unix seconds) for a range that ended before now
+  labels: async (cluster: string, opts: { label?: string; selector?: string; since?: string; start?: number; end?: number; source?: string }, signal?: AbortSignal): Promise<{ available: boolean; values?: string[]; names?: string[]; truncated?: boolean; warnings?: string[] }> => {
     const params: Record<string, string> = {}
     if (opts.label) params.label = opts.label
     if (opts.selector) params.selector = opts.selector
     if (opts.since) params.since = opts.since
+    if (opts.start !== undefined && opts.end !== undefined) Object.assign(params, { start: String(opts.start), end: String(opts.end) })
     const { data } = await client.get(`${QUERY_BASE}/prometheus/labels`, { ...queryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },

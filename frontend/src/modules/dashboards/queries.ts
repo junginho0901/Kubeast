@@ -775,6 +775,13 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
 
 // ---- the options of a query variable ----
 
+// The range the label reads of a variable ask about: the one on screen. A range that ends now is asked as its length back
+// from now (one path for every screen of that length); one that ended earlier by its start and end, on whole minutes.
+function labelRange(fromMs: number, toMs: number): { since: string } | { start: number; end: number } {
+  if (toMs >= Date.now() - 60_000) return { since: `${Math.max(60, Math.round((toMs - fromMs) / 1000))}s` }
+  return { start: Math.floor(fromMs / 60_000) * 60, end: Math.ceil(toMs / 60_000) * 60 }
+}
+
 /**
  * A query variable's options from its store (Grafana's Prometheus variable functions): label_values and label_names
  * through /prometheus/labels within the dashboard's range, metrics through /prometheus/metrics, and query_result or a
@@ -783,15 +790,15 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
 export function makeVariableFetcher(cached: <T>(key: unknown[], read: () => Promise<T>) => Promise<T>): VariableFetcher {
   return async (req) => {
     if (req.store !== 'prometheus') throw new Error(`variables of the ${req.store} store are not read yet`)
-    const since = `${Math.max(60, Math.round((req.toMs - req.fromMs) / 1000))}s`
-    const key = ['dashboards', 'variable', req.cluster, req.source ?? '', req.fn, req.expr, req.label ?? '', since]
+    const range = labelRange(req.fromMs, req.toMs)
+    const key = ['dashboards', 'variable', req.cluster, req.source ?? '', req.fn, req.expr, req.label ?? '', Object.values(range).join('-')]
     switch (req.fn) {
       case 'label_values': {
-        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { label: req.label, selector: req.expr || undefined, since, ...sourceOf(req) }), true))
+        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { label: req.label, selector: req.expr || undefined, ...range, ...sourceOf(req) }), true))
         return { values: answer.values ?? [], truncated: answer.truncated === true }
       }
       case 'label_names': {
-        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { selector: req.expr || undefined, since, ...sourceOf(req) }), true))
+        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { selector: req.expr || undefined, ...range, ...sourceOf(req) }), true))
         return { values: answer.names ?? [], truncated: answer.truncated === true }
       }
       case 'metrics': {
@@ -833,8 +840,7 @@ export async function searchVariableStore(search: NonNullable<ResolvedVariable['
   } else {
     const selector = searchSelector(search.label ?? '', search.expr, words)
     if (selector === null) throw new Error('this variable cannot be searched')
-    const since = `${Math.max(60, Math.round((range.toMs - range.fromMs) / 1000))}s`
-    const answer = await dashboardQueries.run(() => queryApi.labels(search.cluster, { label: search.label, selector, since, ...sourceOf(search) }, signal))
+    const answer = await dashboardQueries.run(() => queryApi.labels(search.cluster, { label: search.label, selector, ...labelRange(range.fromMs, range.toMs), ...sourceOf(search) }, signal))
     texts = answer.values ?? []
     truncated = answer.truncated === true
   }
@@ -844,8 +850,7 @@ export async function searchVariableStore(search: NonNullable<ResolvedVariable['
 
 /** The label names of the cluster's store, for a group-by variable's picker (read when the picker opens; at most FOUND_MAX, `__name__` left out). */
 export async function readLabelNames(cluster: string, range: { fromMs: number; toMs: number }, signal: AbortSignal, source?: string): Promise<string[]> {
-  const since = `${Math.max(60, Math.round((range.toMs - range.fromMs) / 1000))}s`
-  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { since, ...sourceOf({ source }) }, signal))
+  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { ...labelRange(range.fromMs, range.toMs), ...sourceOf({ source }) }, signal))
   return (answer.names ?? []).filter((n) => n !== '__name__' && /^[a-zA-Z_][a-zA-Z0-9_]{0,127}$/.test(n)).slice(0, FOUND_MAX)
 }
 
