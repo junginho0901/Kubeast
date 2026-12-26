@@ -41,11 +41,18 @@ export function statusBroken(status: unknown): boolean {
   return MUST_HOLD.some((type) => status === `${type}(False)`)
 }
 
-// The broken rows counted by the word their column shows, and that said in words ('' none).
-export function brokenRows(rows: ReadonlyArray<{ status?: string | null }>): { counts: Record<string, number>; said: string } {
+// The broken rows counted by the word their column shows and, apart from them, the rows it calls Unknown: no controller
+// has judged those, which is no fault and not fine either (a Gateway whose class no controller serves stays so). said:
+// both in words ('' none).
+export function brokenRows(rows: ReadonlyArray<{ status?: string | null }>): { counts: Record<string, number>; unknown: number; mark: string; said: string } {
   const counts: Record<string, number> = {}
-  for (const { status } of rows) if (status && statusBroken(status)) counts[status] = (counts[status] ?? 0) + 1
-  return { counts, said: Object.entries(counts).map(([status, n]) => `${status} ${n}`).join(', ') }
+  let unknown = 0
+  for (const { status } of rows) {
+    if (status === 'Unknown') unknown += 1
+    else if (status && statusBroken(status)) counts[status] = (counts[status] ?? 0) + 1
+  }
+  const words = Object.entries(counts).map(([status, n]) => `${status} ${n}`)
+  return { counts, unknown, mark: words.length ? '⚠️ ' : '', said: [...words, ...(unknown ? [`Unknown ${unknown}`] : [])].join(', ') }
 }
 
 function text(value: unknown): string {

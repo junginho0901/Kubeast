@@ -540,6 +540,17 @@ async def test_a_turn_begun_before_the_approval_does_not_take_back_what_a_later_
     assert early.answers == [3] and world.reads == 3, "the later turn has ended: nothing of its reads is kept"
 
 
+async def test_a_running_question_reads_again_when_one_asked_beside_it_knows_of_the_write(world, refuses):
+    """The write ran on another pod; the question asked after it, on this one, reads the conversation and knows."""
+    a, b = Pod(world), Pod(world)
+    card = await _card(a)
+    first = await (await a.turn([READ], [READ], "Read it.")).until("function_result")
+    await b.decide(card)
+    assert await a.ask() == [3]
+    await first.rest()
+    assert first.answers == [1, 3] and not first.refused
+
+
 async def test_of_two_approved_writes_the_newer_message_counts_whatever_the_clocks_say(world, monkeypatch):
     """Two pods' clocks differ: the message stored later may carry the earlier time."""
     from datetime import timedelta

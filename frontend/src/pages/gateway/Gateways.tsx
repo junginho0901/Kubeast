@@ -176,13 +176,12 @@ export default function Gateways() {
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = gateways.length
     const broken = brokenRows(gateways)
-    const prefix = broken.said ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Gateway: ${total}${broken.said ? ` (${broken.said})` : ''}`,
+      summary: `${broken.mark}${nsLabel} Gateway: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, broken: broken.counts },
+        stats: { total, programmed: gateways.filter((g) => g.programmed).length, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGateways as unknown as Record<string, unknown>[], {
           total: sortedGateways.length,
           currentPage,

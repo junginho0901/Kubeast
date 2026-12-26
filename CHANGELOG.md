@@ -40,7 +40,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - AI chat: a question running beside another of the same conversation no longer gets what was read for the other one.
-- AI chat: the Gateway API lists tell it as problems the rows whose status column says `(False)`, a dashboard window's search how many it keeps, a timeline with unread namespaces that some were not read, and a cluster you cannot view that another one is shown.
+- AI chat: the Gateway API lists tell it as problems the rows whose status column says `(False)` and how many it calls `Unknown`, a dashboard window's search how many it keeps, a timeline with unread namespaces that some were not read, and a cluster you cannot view that another one is shown.
 - A stored panel link in a chat answer opens the cluster the answer was about.
 - Cluster Hygiene says so when the cluster list cannot be read.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.

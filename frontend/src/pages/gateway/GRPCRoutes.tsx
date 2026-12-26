@@ -176,13 +176,12 @@ export default function GRPCRoutes() {
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = grpcRoutes.length
     const broken = brokenRows(grpcRoutes)
-    const prefix = broken.said ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} GRPCRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
+      summary: `${broken.mark}${nsLabel} GRPCRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, broken: broken.counts },
+        stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGRPCRoutes as unknown as Record<string, unknown>[], {
           total: sortedGRPCRoutes.length,
           currentPage,

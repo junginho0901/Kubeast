@@ -156,10 +156,10 @@ export default function GatewayClasses() {
     const broken = brokenRows(gatewayClasses)
     return {
       source: 'base' as const,
-      summary: `${broken.said ? '⚠️ ' : ''}GatewayClass: ${total}${broken.said ? ` (${broken.said})` : ''}`,
+      summary: `${broken.mark}GatewayClass: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { search: searchQuery || undefined },
-        stats: { total, broken: broken.counts },
+        stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGatewayClasses as unknown as Record<string, unknown>[], {
           total: sortedGatewayClasses.length,
           currentPage,

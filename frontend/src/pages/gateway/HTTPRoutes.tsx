@@ -179,13 +179,12 @@ export default function HTTPRoutes() {
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = httpRoutes.length
     const broken = brokenRows(httpRoutes)
-    const prefix = broken.said ? '⚠️ ' : ''
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} HTTPRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
+      summary: `${broken.mark}${nsLabel} HTTPRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, broken: broken.counts },
+        stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedHTTPRoutes as unknown as Record<string, unknown>[], {
           total: sortedHTTPRoutes.length,
           currentPage,

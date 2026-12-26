@@ -179,9 +179,16 @@ def approved_write(messages) -> int:
 
 
 def heard_of_writes(tool_context, messages) -> None:
-    """A turn reads its conversation anyway, so it knows of an approved write another pod ran: the answers it keeps are
-    named by it, so what another turn of this conversation read before the write is not given to it."""
-    tool_context.after = max(tool_context.after, approved_write(messages))
+    """A turn reads its conversation anyway, so it knows of an approved write another pod ran: what the turns running
+    beside it in this pod read before that write is not given to them again."""
+    from app.services.ai_service import ToolContext
+
+    newest = approved_write(messages)
+    for beside in list(ToolContext.live):
+        if beside is not tool_context and beside.session_id == tool_context.session_id and beside.after < newest:
+            beside.after = newest
+            _forget(beside)
+    tool_context.after = max(tool_context.after, newest)
 
 
 async def execute_function_with_context(

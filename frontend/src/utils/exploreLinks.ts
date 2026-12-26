@@ -24,7 +24,7 @@ export interface ExploreLink {
 }
 
 /** The store of a stored-panel link (ai-service console_links.PANEL_STORE) and its address: /dashboards/<id>?viewPanel=<name>&cluster=<id>
- * (answers saved before name no cluster). */
+ * (in an answer saved before, the address names no cluster: the link's own is put there). */
 export const PANEL_STORE = 'dashboard'
 const PANEL_PATH = /^\/dashboards\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\?viewPanel=[A-Za-z0-9_.-]{1,100}(?:&cluster=([^&#]{1,300}))?$/
 
@@ -48,7 +48,7 @@ export function exploreLinksOf(call: unknown): ExploreLink[] {
       if (named || typeof panelCluster !== 'string' || !panelCluster || !opened) continue
       if (opened[1] !== undefined && new URLSearchParams(`c=${opened[1]}`).get('c') !== panelCluster) continue
       const title = typeof rawTitle === 'string' ? rawTitle.slice(0, 200) : ''
-      out.push({ store, query, path, cluster: panelCluster, namespace: '', title })
+      out.push({ store, query, path: opened[1] === undefined ? `${path}&cluster=${encodeURIComponent(panelCluster)}` : path, cluster: panelCluster, namespace: '', title })
       continue
     }
     // a relative path of this console, on the Explore page only
