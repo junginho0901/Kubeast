@@ -34,7 +34,7 @@ vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => 
 vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => false }))
 
 import { mount, type Mounted } from '@/testing/renderTest'
-import { act, createElement } from 'react'
+import { createElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { client } from '@/services/api/client'
