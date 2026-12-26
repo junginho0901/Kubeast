@@ -656,16 +656,16 @@ func (d db) notifyState(ctx context.Context, now time.Time) (planInput, error) {
 		rows, err = tx.Query(ctx, `WITH sent AS (SELECT DISTINCT jsonb_array_elements_text(firing) AS fp FROM alert_notify_log)
 			SELECT i.fingerprint, r.cluster_id, r.kind, i.labels, i.state = 'firing', COALESCE(i.fired_at, i.active_at), i.resolved_at,
 				COALESCE(left(i.annotations->>'summary', 500), ''), COALESCE(left(i.annotations->>'description', 500), ''),
-				COALESCE(left(i.annotations->>$1, 200), '')
+				COALESCE(left(i.annotations->>$1, 200), ''), COALESCE(left(i.annotations->>$2, 500), '')
 			FROM alert_instances i JOIN alert_rules r ON r.id = i.rule_id LEFT JOIN sent ON sent.fp = i.fingerprint
-			WHERE i.state = 'firing' OR sent.fp IS NOT NULL`, alertrules.AnnotationReason)
+			WHERE i.state = 'firing' OR sent.fp IS NOT NULL`, alertrules.AnnotationReason, alertrules.AnnotationEventMessage)
 		if err != nil {
 			return err
 		}
 		if in.Alerts, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (alert, error) {
 			var a alert
 			var ended *time.Time
-			err := row.Scan(&a.Fingerprint, &a.ClusterID, &a.Kind, &a.Labels, &a.Firing, &a.StartsAt, &ended, &a.Summary, &a.Description, &a.Reason)
+			err := row.Scan(&a.Fingerprint, &a.ClusterID, &a.Kind, &a.Labels, &a.Firing, &a.StartsAt, &ended, &a.Summary, &a.Description, &a.Reason, &a.EventMessage)
 			a.EndsAt = timeOf(ended)
 			return a, err
 		}); err != nil {

@@ -82,6 +82,32 @@ func (s *Store) Page(ctx context.Context, scope Scope, limit, offset int) ([]Lis
 	return items, total, nil
 }
 
+// SeriesCount is how many series of a rule fire and wait.
+type SeriesCount struct{ Firing, Pending int }
+
+// SeriesCounts counts the series of the named rules in one query; a rule with none that fires or waits is not in it.
+func (s *Store) SeriesCounts(ctx context.Context, ruleIDs []string) (map[string]SeriesCount, error) {
+	out := map[string]SeriesCount{}
+	if len(ruleIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.pool.Query(ctx, `SELECT rule_id, count(*) FILTER (WHERE state = 'firing'), count(*) FILTER (WHERE state = 'pending')
+		FROM alert_instances WHERE rule_id = ANY($1) AND state IN ('firing','pending') GROUP BY rule_id`, ruleIDs)
+	if err != nil {
+		return nil, fmt.Errorf("count series of alert rules: %w", err)
+	}
+	var id string
+	var n SeriesCount
+	_, err = pgx.ForEachRow(rows, []any{&id, &n.Firing, &n.Pending}, func() error {
+		out[id] = n
+		return nil
+	})
+	if err != nil {
+		return nil, fmt.Errorf("count series of alert rules: %w", err)
+	}
+	return out, nil
+}
+
 // GetListed is one live rule.
 func (s *Store) GetListed(ctx context.Context, id string) (Listed, error) {
 	rows, err := s.pool.Query(ctx, listedFrom+`id = $1`, id)
@@ -304,11 +330,23 @@ type EngineStatus struct {
 	Rules       int        `json:"rules"`
 	MissedTotal int64      `json:"missed_total"`
 	Stale       bool       `json:"stale"`
+	// whether the policy's top route names a contact point that is there, one is the Watchdog's, and an Alertmanager
+	// takes every alert without the policy; no names
+	DefaultContact      bool `json:"default_contact"`
+	Watchdog            bool `json:"watchdog"`
+	AlertmanagerContact bool `json:"alertmanager_contact"`
 }
 
 // Status is the engine's status line; an install whose engine never ran reads as stale.
 func (s *Store) Status(ctx context.Context) (EngineStatus, error) {
 	out := EngineStatus{Stale: true}
+	if err := s.pool.QueryRow(ctx, `SELECT
+		EXISTS(SELECT 1 FROM alert_policies p JOIN alert_contact_points c ON c.id = p.tree->>'contact_point' WHERE p.id = 1),
+		EXISTS(SELECT 1 FROM alert_contact_points WHERE watchdog),
+		EXISTS(SELECT 1 FROM alert_contact_points WHERE kind = 'alertmanager' AND NOT watchdog)`).
+		Scan(&out.DefaultContact, &out.Watchdog, &out.AlertmanagerContact); err != nil {
+		return EngineStatus{}, fmt.Errorf("read the engine status: %w", err)
+	}
 	err := s.pool.QueryRow(ctx, `SELECT holder, last_pass_at, rules, missed_total,
 		COALESCE(now() - last_pass_at > make_interval(secs => $1), true) FROM alert_engine_status WHERE id = 1`,
 		StatusStaleAfter.Seconds()).Scan(&out.Holder, &out.LastPassAt, &out.Rules, &out.MissedTotal, &out.Stale)

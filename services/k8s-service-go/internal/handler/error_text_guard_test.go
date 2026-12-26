@@ -62,6 +62,7 @@ var allowedErrorText = map[string]string{
 	"logsearch/search.go: out[\"message\"] = err.Error()":       "store status: storeStatusFor",
 
 	"alertengine/eval_metric.go: res.Failure = &Failure{Class: FailureOwnerCheck, Message: err.Error()}": "errNoOwnerAnswer: a fixed sentence",
+	"alertengine/eval_event.go: res.Failure = &Failure{Class: FailureQuery, Message: jerr.Error()}":      "judgeEvents fails only on the rule's own message_regex, shown with the rule",
 }
 
 func TestNoErrorTextReachesAReaderUnlessItIsListed(t *testing.T) {

@@ -18,6 +18,8 @@ export interface AlertInboxItem {
   labels: Record<string, string>
   summary: string
   status: AlertInboxStatus
+  // 'engine' for one Kubeast's own engine sent; absent for one that came over the webhook
+  source?: string
   starts_at: string
   resolved_at: string | null
   first_received_at: string
@@ -111,6 +113,8 @@ export interface AlertStoreAlert {
   fingerprint: string
   state: string
   silencedBy?: string[]
+  // on an alert Kubeast's engine handed to Alertmanager: "<cluster id>/<fingerprint>"
+  engineAlert?: string
 }
 
 // A silence's label condition (Alertmanager API v2), and a silence as the alert store lists it.

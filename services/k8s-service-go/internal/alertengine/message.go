@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -60,7 +61,8 @@ func redactedMap(m map[string]string) map[string]string {
 
 func toldOf(status string, a alert) told {
 	annotations := map[string]string{}
-	for name, value := range map[string]string{"summary": a.Summary, "description": a.Description, alertrules.AnnotationReason: a.Reason} {
+	for name, value := range map[string]string{"summary": a.Summary, "description": a.Description, alertrules.AnnotationReason: a.Reason,
+		alertrules.AnnotationEventMessage: a.EventMessage} {
 		if value != "" {
 			annotations[name] = value
 		}
@@ -78,6 +80,17 @@ func toldOf(status string, a alert) told {
 	return t
 }
 
+// plain is a label value as a line holds it: one that could read as more than a value is quoted, since what writes an
+// event chooses its reason.
+func plain(v string) string {
+	for _, r := range v {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || strings.ContainsRune("_./:-", r)) {
+			return strconv.Quote(v)
+		}
+	}
+	return v
+}
+
 // line is one alert as a line of a chat message or a mail.
 func (t told) line() string {
 	var s strings.Builder
@@ -89,7 +102,7 @@ func (t told) line() string {
 	var pairs []string
 	for _, name := range slices.Sorted(maps.Keys(t.Labels)) {
 		if name != alertrules.LabelAlertName {
-			pairs = append(pairs, name+"="+t.Labels[name])
+			pairs = append(pairs, name+"="+plain(t.Labels[name]))
 		}
 	}
 	if len(pairs) > 0 {
@@ -99,6 +112,10 @@ func (t told) line() string {
 		if v := t.Annotations[name]; v != "" {
 			s.WriteString(": " + v)
 		}
+	}
+	// quoted and named, so that what the cluster wrote cannot pass as the program's words
+	if v := t.Annotations[alertrules.AnnotationEventMessage]; v != "" {
+		s.WriteString(" (cluster wrote: " + strconv.Quote(v) + ")")
 	}
 	return notify.Truncate(notify.OneLine(s.String()), maxLineChars)
 }

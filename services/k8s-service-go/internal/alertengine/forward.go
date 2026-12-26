@@ -557,15 +557,15 @@ func (d db) forwardMarks(ctx context.Context, now time.Time) ([]forwardMark, err
 func (d db) forwardAlerts(ctx context.Context, now time.Time, only []string) ([]alert, error) {
 	rows, err := d.pool.Query(ctx, `SELECT i.fingerprint, r.cluster_id, r.kind, i.labels, i.state = 'firing', COALESCE(i.fired_at, i.active_at), i.resolved_at,
 		COALESCE(left(i.annotations->>'summary', 500), ''), COALESCE(left(i.annotations->>'description', 500), ''),
-		COALESCE(left(i.annotations->>$2, 200), '') `+forwarded+` AND ($3::text[] IS NULL OR i.fingerprint = ANY($3))`,
-		now.Add(-resolvedKeep), alertrules.AnnotationReason, only)
+		COALESCE(left(i.annotations->>$2, 200), ''), COALESCE(left(i.annotations->>$4, 500), '') `+forwarded+` AND ($3::text[] IS NULL OR i.fingerprint = ANY($3))`,
+		now.Add(-resolvedKeep), alertrules.AnnotationReason, only, alertrules.AnnotationEventMessage)
 	if err != nil {
 		return nil, fmt.Errorf("read what is to be handed on: %w", err)
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (alert, error) {
 		var a alert
 		var ended *time.Time
-		err := row.Scan(&a.Fingerprint, &a.ClusterID, &a.Kind, &a.Labels, &a.Firing, &a.StartsAt, &ended, &a.Summary, &a.Description, &a.Reason)
+		err := row.Scan(&a.Fingerprint, &a.ClusterID, &a.Kind, &a.Labels, &a.Firing, &a.StartsAt, &ended, &a.Summary, &a.Description, &a.Reason, &a.EventMessage)
 		a.EndsAt = timeOf(ended)
 		return a, err
 	})

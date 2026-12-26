@@ -19,7 +19,8 @@ describe('the alert window', () => {
   })
 
   it('draws the status, investigation and handling badges of the list and the window as pills', () => {
-    expect(source.match(/<Badge[\s>]/g)).toHaveLength(7)
+    // the eighth marks a row that came from Kubeast's own engine
+    expect(source.match(/<Badge[\s>]/g)).toHaveLength(8)
     expect(source).not.toContain('rounded-sm')
   })
 

@@ -1,17 +1,17 @@
 requests: 1
 POST /services/T0/B0/x
 Accept-Encoding: gzip
-Content-Length: 474
+Content-Length: 548
 Content-Type: application/json
 User-Agent: kubeast-audit-sink
 
-{"blocks":[{"text":{"text":"*Kubeast: 2 audit events (k8s.pod.delete, access.request.create)*","type":"mrkdwn"},"type":"section"},{"text":{"text":"• k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z\n• access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u0026lt;x\u0026gt;","type":"mrkdwn"},"type":"section"}],"text":"Kubeast: 2 audit events (k8s.pod.delete, access.request.create)"}
+{"blocks":[{"text":{"text":"*Kubeast: 2 audit events (k8s.pod.delete, access.request.create)*","type":"mrkdwn","verbatim":true},"type":"section"},{"text":{"text":"• k8s.pod.delete success · alice@example.com · pod nginx · default/test2 · 2026-10-05T07:01:02Z\n• access.request.create failure · bob@example.com · 2026-10-05T07:01:03Z · error: denied \u0026lt;x\u0026gt;","type":"mrkdwn","verbatim":true},"type":"section"}],"text":"Kubeast: 2 audit events (k8s.pod.delete, access.request.create)","unfurl_links":false,"unfurl_media":false}
 ===
 requests: 1
 POST /services/T0/B0/x
 Accept-Encoding: gzip
-Content-Length: 927
+Content-Length: 1001
 Content-Type: application/json
 User-Agent: kubeast-audit-sink
 
-{"blocks":[{"text":{"text":"*Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)*","type":"mrkdwn"},"type":"section"},{"text":{"text":"• k8s.pod.delete failure · a_b@example.com · pod [click](https://example.test/) **bold** @everyone \u0026lt;@\u0026amp;1\u0026gt; `code` \u0026amp; #1 |x| ~y~ \\z · 2026-10-05T07:01:02Z · error: first  second eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…\n• k8s.node.drain unknown · u-1 · prod · 2026-10-05T07:01:02Z\n• admin.cluster.register success · 2026-10-05T07:01:02Z\n• access.request.create success · team · 2026-10-05T07:01:02Z · error: 접근 거부 ✓","type":"mrkdwn"},"type":"section"}],"text":"Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)"}
+{"blocks":[{"text":{"text":"*Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)*","type":"mrkdwn","verbatim":true},"type":"section"},{"text":{"text":"• k8s.pod.delete failure · a_b@example.com · pod [click](https://example.test/) **bold** @everyone \u0026lt;@\u0026amp;1\u0026gt; `code` \u0026amp; #1 |x| ~y~ \\z · 2026-10-05T07:01:02Z · error: first  second eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee…\n• k8s.node.drain unknown · u-1 · prod · 2026-10-05T07:01:02Z\n• admin.cluster.register success · 2026-10-05T07:01:02Z\n• access.request.create success · team · 2026-10-05T07:01:02Z · error: 접근 거부 ✓","type":"mrkdwn","verbatim":true},"type":"section"}],"text":"Kubeast: 4 audit events (k8s.pod.delete, k8s.node.drain, admin.cluster.register, …)","unfurl_links":false,"unfurl_media":false}

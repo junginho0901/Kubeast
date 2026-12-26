@@ -48,22 +48,26 @@ export function silenceStart(labels: Record<string, string>, clusterLabel = 'clu
 // What the alert store says now about a firing inbox alert: "firing", "silenced", "inhibited", "absent" (the
 // store holds no such alert — the resolved notification did not come) or null (no store for this cluster, not
 // asked yet, or its list was cut short so absence proves nothing). A resolved alert is not asked about.
+// An alert of Kubeast's engine is in the store only if a contact point hands it over, which the inbox does not know:
+// it is told by the name the engine gave it there, and one that is not found is null, never "absent".
 export type LiveState = 'firing' | 'silenced' | 'inhibited' | 'absent'
 
 export function liveStateOf(
-  item: Pick<AlertInboxItem, 'status' | 'fingerprint'>,
+  item: Pick<AlertInboxItem, 'status' | 'fingerprint' | 'source' | 'cluster'>,
   store: { alerts: AlertStoreAlert[]; truncated: boolean } | undefined,
 ): LiveState | null {
   if (!store || item.status === 'resolved') return null
-  const found = store.alerts.find((a) => a.fingerprint === item.fingerprint)
-  if (!found) return store.truncated ? null : 'absent'
+  const engine = item.source === 'engine'
+  const found = store.alerts.find((a) => (engine ? a.engineAlert === `${item.cluster}/${item.fingerprint}` : a.fingerprint === item.fingerprint))
+  if (!found) return engine || store.truncated ? null : 'absent'
   if (found.state === 'silenced' || found.state === 'inhibited') return found.state
   return 'firing'
 }
 
 // The "Alertmanager now" line of a firing alert: the store's state, or why it is not known — the store's list was
 // cut at its limit before this alert (with the answer's numbers), the store has not answered yet, it failed, or the
-// cluster has no alert store. Null for a resolved alert, which the store is not asked about.
+// cluster has no alert store. Null for a resolved alert, which the store is not asked about, and for an engine's alert
+// the store's answer does not hold.
 export type LiveLine =
   | { state: LiveState }
   | { unknown: 'cut'; listed: number; total: number }
@@ -93,10 +97,14 @@ export function storeLimitedSeconds(until: number | null, now: number): number |
 }
 
 export function liveLineOf(
-  item: Pick<AlertInboxItem, 'status' | 'fingerprint'>,
+  item: Pick<AlertInboxItem, 'status' | 'fingerprint' | 'source' | 'cluster'>,
   store: { on: boolean; answer?: { alerts: AlertStoreAlert[]; total: number; truncated: boolean }; failed: boolean; limited?: number | null },
 ): LiveLine | null {
   if (item.status === 'resolved') return null
+  if (item.source === 'engine') {
+    const found = store.on ? liveStateOf(item, store.answer) : null
+    return found ? { state: found } : null
+  }
   if (!store.on) return { unknown: 'none' }
   if (!store.answer && typeof store.limited === 'number') return { unknown: 'limited', seconds: store.limited }
   if (!store.answer) return { unknown: store.failed ? 'failed' : 'loading' }

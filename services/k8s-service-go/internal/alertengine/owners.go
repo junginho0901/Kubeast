@@ -22,6 +22,7 @@ const (
 	ownerStaleUse   = 5 * time.Minute
 	ownerBatch      = 500
 	ownerTimeout    = 5 * time.Second
+	ownerLocksWait  = 2 * time.Second
 	ownerAnswerCap  = 16 << 20
 	ownerGrantsPath = "/api/v1/auth/internal/owner-grants"
 )
@@ -40,14 +41,15 @@ type Owner struct {
 	} `json:"grants"`
 }
 
-// judgeOwner is why the owner can no longer hold a metric rule, "" while they can. A locked dormant account goes on.
+// judgeOwner is why the owner can no longer hold a rule, "" while they can. A locked dormant account goes on.
 func judgeOwner(rule alertrules.Rule, o Owner) string {
 	if !o.Exists || o.Pending {
 		return alertrules.DisabledOwnerGone
 	}
 	p := auth.TokenPayload{Perms: o.Grants.Perms}
 	if !p.HasPermissionForCluster("resource.alertrule.write", rule.ClusterID) ||
-		!p.HasPermissionForCluster("resource.pod.read", rule.ClusterID) || len(o.Grants.Namespaces[rule.ClusterID]) > 0 {
+		!p.HasPermissionForCluster("resource.pod.read", rule.ClusterID) || len(o.Grants.Namespaces[rule.ClusterID]) > 0 ||
+		rule.Kind == alertrules.KindEvent && !p.HasPermissionForCluster(auth.PermObjectsRead, rule.ClusterID) {
 		return alertrules.DisabledOwnerGrant
 	}
 	return ""
@@ -180,4 +182,54 @@ func (c *ownerChecks) ask(ctx context.Context, ids []string) (answer map[string]
 		return nil, false, fmt.Errorf("owner check: %w", err)
 	}
 	return answer, false, nil
+}
+
+// OwnerLocks says which users are dormant locked accounts, for the rule list of the API's own process. Answers stand
+// for ownerFresh; while auth-service does not answer no one is said to be locked anew.
+type OwnerLocks struct {
+	checks *ownerChecks
+}
+
+// NewOwnerLocks asks the auth-service at authURL with the internal token.
+func NewOwnerLocks(authURL, token string) *OwnerLocks {
+	c := newOwnerChecks(authURL, token, time.Now)
+	// a list waits this long for the locks and no longer
+	c.client.Timeout = ownerLocksWait
+	return &OwnerLocks{checks: c}
+}
+
+// Locked is which of the users are dormant locked. One request at a time asks; the others take what is kept.
+func (o *OwnerLocks) Locked(ctx context.Context, userIDs []string) map[string]bool {
+	c := o.checks
+	c.mu.Lock()
+	now := c.now()
+	var ask []string
+	for _, id := range slices.Compact(slices.Sorted(slices.Values(userIDs))) {
+		if a, ok := c.answers[id]; id != "" && (!ok || now.Sub(a.at) >= ownerFresh) {
+			ask = append(ask, id)
+		}
+	}
+	if len(ask) > 0 && now.Sub(c.asked) >= time.Second {
+		c.asked = now
+		// the lock is let go while auth-service is asked, so a slow one holds up no other list
+		c.mu.Unlock()
+		answer, _, err := c.ask(ctx, ask[:min(len(ask), ownerBatch)])
+		c.mu.Lock()
+		if err == nil {
+			at := c.now()
+			for id, owner := range answer {
+				if owner != nil {
+					c.answers[id] = ownerAnswer{*owner, at}
+				}
+			}
+		}
+	}
+	defer c.mu.Unlock()
+	out := map[string]bool{}
+	for _, id := range userIDs {
+		if a, ok := c.answers[id]; ok && a.owner.DormantLocked && c.now().Sub(a.at) < ownerStaleUse {
+			out[id] = true
+		}
+	}
+	return out
 }

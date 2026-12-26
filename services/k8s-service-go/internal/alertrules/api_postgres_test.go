@@ -151,3 +151,46 @@ func TestPostgresHistoryPagesAndSilences(t *testing.T) {
 		t.Errorf("%+v of %d, %v", items, total, err)
 	}
 }
+
+func TestPostgresSeriesCountsAndStatusFlags(t *testing.T) {
+	pool := testDB(t)
+	ctx := context.Background()
+	s := NewStore(pool)
+	r := Rule{ID: "r", ClusterID: "a", Name: "r", Expr: "up == 0", Enabled: true, OwnerUserID: "u", CreatedBy: "u"}
+	r.ApplyDefaults()
+	if _, err := s.CreateCapped(ctx, r, 100); err != nil {
+		t.Fatal(err)
+	}
+	for i, state := range []string{"firing", "firing", "pending", "normal"} {
+		if _, err := pool.Exec(ctx, `INSERT INTO alert_instances (rule_id, fingerprint, labels, state, active_at) VALUES ('r', $1, '{}', $2, now())`,
+			fmt.Sprint(i), state); err != nil {
+			t.Fatal(err)
+		}
+	}
+	counts, err := s.SeriesCounts(ctx, []string{"r", "none"})
+	if err != nil || len(counts) != 1 || counts["r"] != (SeriesCount{Firing: 2, Pending: 1}) {
+		t.Fatalf("%+v, %v", counts, err)
+	}
+	if st, err := s.Status(ctx); err != nil || st.DefaultContact || st.Watchdog {
+		t.Fatalf("with nothing set: %+v, %v", st, err)
+	}
+	c, err := s.CreateContactPoint(ctx, ContactPoint{ID: "c", Name: "c", Kind: "slack", SecretName: "x", AllClusters: true, Watchdog: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.Status(ctx); err != nil || st.DefaultContact || !st.Watchdog || st.AlertmanagerContact {
+		t.Fatalf("with a watchdog: %+v, %v", st, err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO alert_policies (id, tree, updated_by) VALUES (1, jsonb_build_object('contact_point', $1::text), 'u')`, c.ID); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.Status(ctx); err != nil || !st.DefaultContact {
+		t.Fatalf("with a policy: %+v, %v", st, err)
+	}
+	if _, err := s.CreateContactPoint(ctx, ContactPoint{ID: "am", Name: "am", Kind: "alertmanager", SecretName: "x", AllClusters: true}); err != nil {
+		t.Fatal(err)
+	}
+	if st, err := s.Status(ctx); err != nil || !st.AlertmanagerContact {
+		t.Fatalf("with an Alertmanager: %+v, %v", st, err)
+	}
+}

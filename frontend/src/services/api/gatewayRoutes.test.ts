@@ -54,7 +54,10 @@ function moduleLocations(): Location[] {
   return out
 }
 
-const LOCATIONS = [...parseNginx(readFileSync(join(REPO, 'helm/kubeast/files/nginx.conf'), 'utf8')), ...moduleLocations()]
+// with alerting.mode c the chart puts the alert engine's location into the file (kubeast.gatewayNginxConf)
+const ENGINE_LOCATION = /\$alertEngine := `([^`]*)`/.exec(readFileSync(join(REPO, 'helm/kubeast/templates/_helpers.tpl'), 'utf8'))?.[1] ?? ''
+
+const LOCATIONS = [...parseNginx(readFileSync(join(REPO, 'helm/kubeast/files/nginx.conf'), 'utf8')), ...parseNginx(ENGINE_LOCATION), ...moduleLocations()]
 
 function pick(path: string): Location | undefined {
   const exact = LOCATIONS.find((l) => l.kind === '=' && l.path === path)

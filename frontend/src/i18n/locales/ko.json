@@ -6391,6 +6391,8 @@
     "merge": "합치기"
   },
   "alertInbox": {
+    "clusterWrote": "클러스터가 쓴 글:",
+    "engine": "Engine",
     "routing": {
       "tab": "Routing",
       "yes": "예",
@@ -6491,6 +6493,9 @@
       "details": "상세"
     },
     "title": "Alerts",
+    "liveInAlertmanager": "Alertmanager: {{state}}",
+    "subtitle_engine": "Alertmanager나 Kubeast 알림 엔진이 이 클러스터에 대해 보낸 알림을 울리는 중·해결됨 모두 보여 줍니다. 해결은 알림 규칙이 정하고, 여기의 처리 표시는 Kubeast 안에만 남습니다.",
+    "subtitleEngineTab": "Kubeast 자체 알림 엔진의 규칙, 보내는 곳, 무음과 이력입니다.",
     "subtitle": "Alertmanager가 이 클러스터에 대해 보낸 알림을 울리는 중·해결됨 모두 보여 줍니다. 해결은 알림 규칙이 정하고, 여기의 처리 표시는 Kubeast 안에만 남습니다.",
     "subtitleAll": "전체를 읽을 수 있는 모든 클러스터의 알림을 울리는 중·해결됨 모두 보여 줍니다. Alertmanager의 지금 상태는 고른 클러스터의 것만 보입니다.",
     "scope": {
@@ -7261,5 +7266,228 @@
     "copied": "복사했습니다.",
     "copyFailed": "복사하지 못했습니다.",
     "readFailed": "Service context를 읽지 못했습니다: {{reason}}"
+  },
+  "alertEngine": {
+    "tab": {
+      "rules": "Engine rules",
+      "contacts": "Contact points",
+      "policy": "Policies",
+      "silences": "Engine silences",
+      "history": "State history"
+    },
+    "delete": "삭제",
+    "readFailed": "읽지 못했습니다: {{reason}}",
+    "kind": {
+      "event": "이벤트 규칙",
+      "metric": "지표 규칙"
+    },
+    "status": {
+      "failed": "엔진 상태를 읽지 못했습니다: {{reason}}",
+      "never": "한 번도 없음",
+      "stale": "알림 엔진이 5분 넘게 규칙을 판정하지 않았습니다(마지막: {{time}}). 알림이 안 갈 수 있습니다. 알림 엔진 Pod를 확인하세요.",
+      "line": "엔진: 마지막 판정 {{time}} · 규칙 {{rules}}개 · 건너뛴 판정 {{missed}}회"
+    },
+    "rules": {
+      "about": "Kubeast가 직접 검사하는 규칙입니다. Rules · Silences 탭은 클러스터의 Prometheus · Alertmanager 것입니다.",
+      "readOnly": "보기만 할 수 있습니다(바꾸려면 이 클러스터의 {{permission}} 권한이 필요합니다).",
+      "off": "꺼짐",
+      "firing": "울림 {{count}}",
+      "pending": "대기 {{count}}",
+      "quiet": "조용함",
+      "turnOff": "끄기",
+      "turnOn": "켜기",
+      "deleteTitle": "규칙 삭제",
+      "deleteConfirm": "{{cluster}}의 규칙 \"{{name}}\"의 삭제를 진행할까요? 울리던 알림은 해제로 보냅니다.",
+      "empty": "아직 규칙이 없습니다.",
+      "new": "New rule",
+      "history": "State history",
+      "nowhere": "기본 받는 곳이 없어 알림이 어디로도 가지 않습니다. 관리자가 Policies에서 정합니다.",
+      "ownerLocked": "주인 계정이 잠겨 있습니다. 규칙은 계속 동작합니다. 껐다가 다시 켜면 켠 사람이 주인이 됩니다. 끄면 울리던 알림은 풀립니다.",
+      "onlyAlertmanager": "기본 받는 곳이 없어 알림이 Alertmanager로만 갑니다. 관리자가 Policies에서 정합니다."
+    },
+    "col": {
+      "state": "상태",
+      "rule": "규칙",
+      "health": "판정 상태",
+      "lastEval": "마지막 판정",
+      "queryTime": "질의 시간",
+      "owner": "주인(사용자 ID)",
+      "name": "이름",
+      "kind": "종류",
+      "secret": "Secret",
+      "clusters": "클러스터",
+      "lastSend": "마지막 보내기",
+      "conditions": "조건",
+      "by": "만든 사람(사용자 ID)",
+      "ends": "끝나는 시각",
+      "time": "시각",
+      "alert": "알림",
+      "change": "바뀜",
+      "value": "값"
+    },
+    "health": {
+      "ok": "정상",
+      "nodata": "데이터 없음",
+      "error": "오류",
+      "unknown": "판정 전"
+    },
+    "disabled": {
+      "user": "사람이 끔",
+      "owner_gone": "멈춤: 주인 계정이 없습니다. 켜면 내가 주인이 됩니다.",
+      "owner_grant": "멈춤: 주인의 권한이 없어졌습니다. 켜면 내가 주인이 됩니다.",
+      "cluster_gone": "멈춤: 클러스터가 삭제됨"
+    },
+    "close": "닫기",
+    "save": "저장",
+    "edit": {
+      "open": "Edit",
+      "title": "Rule",
+      "where": "클러스터에 Prometheus Operator나 Mimir가 있으면 중요한 알림은 거기에 두세요(Kubeast 없이도 동작합니다). 중앙 지표 저장소만 있을 때 이 엔진을 씁니다.",
+      "kind": "무엇을 검사하나",
+      "clusters": "클러스터(각각에 규칙이 하나씩 생깁니다)",
+      "noCluster": "{{permission}} 권한이 있는 클러스터가 없습니다.",
+      "cluster": "클러스터: {{cluster}} (규칙은 다른 클러스터로 옮길 수 없습니다)",
+      "name": "이름",
+      "expr": "PromQL 식",
+      "exprHint": "결과로 나온 시계열 하나가 알림 하나입니다. 지표가 사라지는 것은 absent() 식이나 '데이터 없음' 설정으로 잡습니다.",
+      "store": "지표 저장소",
+      "storeHint": "저장소 이름. 비우면 클러스터의 기본 저장소입니다.",
+      "for": "이만큼 이어지면 울림(초)",
+      "keepFiring": "조건이 풀려도 유지(초)",
+      "interval": "검사 간격(초)",
+      "severity": "심각도",
+      "labels": "Labels",
+      "annotations": "Annotations",
+      "pairsHint": "한 줄에 이름=값 하나. 줄바꿈은 \\n, 역슬래시는 \\\\ 로 적습니다.",
+      "badLine": "이름=값 꼴이 아닙니다: {{line}}",
+      "noData": "데이터가 없을 때",
+      "onError": "검사가 계속 실패할 때",
+      "enabled": "켜기",
+      "preview": "Preview",
+      "previewResult": "{{cluster}}: 지금 맞는 시계열 {{series}}개(저장소 {{store}}). 저장한 것은 없습니다.",
+      "previewFailedTitle": "Preview 실패",
+      "previewFailed": "시험에 실패했습니다: {{reason}}. 저장할 때 클러스터마다 다시 검사합니다.",
+      "warningsTitle": "저장 전에 확인",
+      "saveAnyway": "저장",
+      "savedWithWarnings": "저장했습니다. 확인할 것:",
+      "made": "만들었습니다",
+      "notMade": "만들지 못했습니다: {{reason}}",
+      "changed": "다른 사람이 먼저 바꿨습니다. 창을 닫고 다시 여세요.",
+      "atMost": "한 번에 {{count}}개까지 고를 수 있습니다.",
+      "eventsForbidden": "이벤트 규칙에는 이 클러스터의 resource.objects.read 권한과, Namespace 전체의 이벤트를 볼 권한이 필요합니다.",
+      "previewEvents": "{{cluster}}: 지금 맞는 이벤트 {{events}}개, 알림 묶음 {{series}}개. 저장한 것은 없습니다."
+    },
+    "warning": {
+      "sameNameInbox": "같은 이름의 알림이 바깥에서 이미 들어왔습니다(마지막 {{time}}). 알림이 두 번 갈 수 있습니다.",
+      "sameNameCluster": "클러스터의 Prometheus에 같은 이름의 규칙이 이미 있습니다. 알림이 두 번 갈 수 있습니다.",
+      "engineAccess": "엔진이 지표 저장소를 읽을 수 있는지 묻지 못했습니다. 첫 판정 뒤 규칙에 오류가 있는지 확인하세요.",
+      "seriesEvents": "이 이벤트 가운데 일부는 30분쯤마다만 고쳐집니다. 세는 기간은 40분 이상, 문턱은 1이나 2로 하세요.",
+      "eventsIncomplete": "클러스터의 이벤트가 읽을 수 있는 수보다 많아, 개수가 적게 나올 수 있습니다."
+    },
+    "noData": {
+      "ok": "정상으로 봄",
+      "nodata": "No data 알림을 보냄",
+      "alerting": "규칙을 울림",
+      "keep_last": "앞 상태 유지"
+    },
+    "onError": {
+      "ok": "정상으로 봄",
+      "error": "Error 알림을 보냄",
+      "alerting": "규칙을 울림",
+      "keep_last": "앞 상태 유지"
+    },
+    "event": {
+      "reasons": "Event reasons",
+      "listHint": "쉼표로 나눕니다. 비우면 전부.",
+      "kinds": "Object kinds",
+      "include": "이 Namespace만",
+      "exclude": "이 Namespace는 뺌",
+      "involvedNames": "대상 이름",
+      "messageRegex": "메시지 패턴(정규식)",
+      "windowS": "세는 기간(초)",
+      "threshold": "이 수 이상이면 울림",
+      "groupBy": "알림 하나의 단위",
+      "warningOnly": "Warning 이벤트만 셉니다."
+    },
+    "contacts": {
+      "about": "엔진이 알림을 보낼 곳입니다. 주소와 토큰은 차트로 등록한 Kubernetes Secret에 있고, 이 화면은 Secret 이름만 고릅니다.",
+      "noSecrets": "엔진에 등록된 Secret이 없습니다. 먼저 차트 값 alerting.engine.contactPointSecrets에 추가하세요.",
+      "noWatchdog": "Watchdog을 받는 곳이 없어, 엔진이 멈춰도 알려 주는 곳이 없습니다.",
+      "new": "New contact point",
+      "windowTitle": "Contact point",
+      "empty": "아직 받는 곳이 없습니다.",
+      "allClusters": "모든 클러스터",
+      "test": "시험 보내기",
+      "testAsked": "시험을 요청했습니다. 엔진이 약 10초 안에 보냅니다. 새로 고침을 눌러 결과를 확인하세요.",
+      "testWaiting": "시험 대기 중",
+      "noError": "오류 없음",
+      "deleteTitle": "받는 곳 삭제",
+      "deleteConfirm": "\"{{name}}\" 받는 곳의 삭제를 진행할까요?",
+      "secretHint": "Secret의 내용은 여기에 보이지 않습니다.",
+      "from": "보내는 주소",
+      "to": "받는 주소",
+      "fromAlert": "알림의 심각도를 따름",
+      "watchdog": "Watchdog 받는 곳(\"엔진이 살아 있다\"는 신호만 받음, 하나만 가능)"
+    },
+    "policy": {
+      "about": "어떤 알림이 어디로 갈지 정합니다. 조건이 맞는 첫 하위 경로로 가고, 맞는 것이 없으면 맨 위 기본값으로 갑니다.",
+      "none": "기본 받는 곳이 없어 알림이 어디로도 가지 않습니다.",
+      "rootContact": "기본 받는 곳",
+      "contact": "받는 곳",
+      "pick": "고르세요",
+      "inherit": "위와 같음",
+      "matchers": "조건",
+      "matchersHint": "한 줄에 하나: 이름=값, !=, =~, !~",
+      "keepOn": "다음 경로도 계속 확인",
+      "groupBy": "묶는 기준(Label)",
+      "groupWait": "첫 전송 전 대기(초)",
+      "groupInterval": "묶음 갱신 간격(초)",
+      "repeat": "다시 보내는 간격(초)",
+      "addChild": "하위 경로 추가",
+      "remove": "경로 삭제",
+      "badMatcher": "조건을 읽을 수 없습니다: {{line}}",
+      "saved": "저장했습니다",
+      "changed": "다른 사람이 먼저 바꿨습니다. 새로 고침하면 그쪽 것을 읽고, 여기 고친 것은 사라집니다",
+      "noneButAlertmanager": "기본 받는 곳이 없어 알림이 Alertmanager로만 갑니다."
+    },
+    "silences": {
+      "inAlertmanager": "Alertmanager에서 무음",
+      "alertmanagerStill": "Alertmanager 받는 곳에는 계속 갑니다. 엔진 무음은 그쪽을 막지 않습니다.",
+      "about": "무음은 조건에 맞는 알림을 잠시 안 보냅니다. 규칙 검사와 이력 기록은 계속됩니다.",
+      "new": "New silence",
+      "windowAbout": "{{cluster}}에만, 지금부터",
+      "readOnly": "보기만 할 수 있습니다(무음을 만들려면 이 클러스터의 {{permission}} 권한이 필요합니다).",
+      "pickCluster": "무음을 만들려면 클러스터를 고르세요.",
+      "running": "적용 중",
+      "ended": "끝남",
+      "end": "지금 끝내기",
+      "endTitle": "무음 끝내기",
+      "endConfirm": "이 무음을 지금 끝낼까요? 맞는 알림이 다시 갑니다.",
+      "empty": "무음이 없습니다.",
+      "duration": "기간",
+      "hours": "{{count}}시간",
+      "comment": "이유"
+    },
+    "history": {
+      "oneRule": "규칙 하나만 보는 중 — 전체 보기",
+      "older": "이전 기록",
+      "empty": "아직 바뀐 기록이 없습니다.",
+      "state": {
+        "normal": "정상",
+        "pending": "대기",
+        "firing": "울림"
+      },
+      "reason": {
+        "settings": "규칙이 바뀜",
+        "error": "검사 실패",
+        "nodata": "데이터 없음",
+        "outage": "엔진이 한동안 멈춰 있었음",
+        "deleted": "규칙을 삭제함",
+        "disabled": "규칙을 끔",
+        "cluster_gone": "클러스터가 삭제됨",
+        "owner_gone": "주인 계정이 없음",
+        "owner_grant": "주인의 권한이 없어짐"
+      }
+    }
   }
 }

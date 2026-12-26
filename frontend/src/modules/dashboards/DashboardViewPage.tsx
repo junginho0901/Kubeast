@@ -135,6 +135,7 @@ const QuickEditDialog = lazy(() => import('./QuickEditDialog'))
 const ServiceDetailPanel = lazy(() => import('./serviceDetail/ServiceDetailPanel'))
 const StylePresets = lazy(() => import('./edit/StylePresets'))
 const RuleDraftDialog = lazy(() => import('./alerts/RuleDraftDialog'))
+const EngineRuleDraft = lazy(() => import('./alerts/EngineRuleDraft'))
 const CopyToDashboardDialog = lazy(() => import('./edit/CopyToDashboardDialog'))
 
 // The time range's step buttons (back, zoom out, forward), the pause button's look.
@@ -1548,7 +1549,10 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
 
       {ruleDraft && !editing && (
         <Suspense fallback={null}>
-          <RuleDraftDialog seed={ruleDraft.seed} cluster={ruleDraft.cluster} onClose={() => setRuleDraft(null)} />
+          {/* alerting.mode c: the engine's rule window in place of the PrometheusRule draft */}
+          {clusterFeatures?.alerting?.mode === 'c'
+            ? <EngineRuleDraft seed={ruleDraft.seed} cluster={ruleDraft.cluster} onClose={() => setRuleDraft(null)} />
+            : <RuleDraftDialog seed={ruleDraft.seed} cluster={ruleDraft.cluster} onClose={() => setRuleDraft(null)} />}
         </Suspense>
       )}
       {copyTo && spec.panels[copyTo] && !editing && (
