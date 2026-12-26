@@ -1,0 +1,296 @@
+{
+  "id": "k8s-app",
+  "title": "Kubernetes deployment",
+  "description": "One deployment: replicas, restarts, and its pods' CPU, memory, throttling and network.",
+  "tags": [
+    "template",
+    "kubernetes"
+  ],
+  "optional": [
+    "container_cpu_cfs_periods_total",
+    "container_cpu_cfs_throttled_periods_total",
+    "kube_pod_container_resource_limits",
+    "kube_pod_info"
+  ],
+  "dashboard": {
+    "apiVersion": "kubeast.io/dashboards/v1alpha1",
+    "kind": "Dashboard",
+    "metadata": {
+      "name": "k8s-app",
+      "title": "Kubernetes deployment",
+      "description": "One deployment: replicas, restarts, and its pods' CPU, memory, throttling and network.",
+      "tags": [
+        "template:k8s-app"
+      ],
+      "scope": {
+        "cluster": "*"
+      }
+    },
+    "spec": {
+      "time": {
+        "from": "now-3h",
+        "to": "now"
+      },
+      "refresh": "1m",
+      "cursorSync": "shared",
+      "variables": [
+        {
+          "name": "cluster",
+          "kind": "cluster"
+        },
+        {
+          "name": "namespace",
+          "label": "Namespace",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "kube_deployment_spec_replicas",
+            "label": "namespace"
+          },
+          "refresh": "timeRange"
+        },
+        {
+          "name": "deployment",
+          "label": "Deployment",
+          "kind": "query",
+          "store": "prometheus",
+          "query": {
+            "fn": "label_values",
+            "expr": "kube_deployment_spec_replicas{namespace=\"$namespace\"}",
+            "label": "deployment"
+          },
+          "refresh": "timeRange"
+        }
+      ],
+      "panels": {
+        "replicas": {
+          "title": "Replicas ready and wanted",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "max by (namespace, deployment) (kube_deployment_status_replicas_ready{namespace=\"$namespace\",deployment=\"$deployment\"})",
+              "legend": "ready"
+            },
+            {
+              "refId": "B",
+              "store": "prometheus",
+              "expr": "max by (namespace, deployment) (kube_deployment_spec_replicas{namespace=\"$namespace\",deployment=\"$deployment\"})",
+              "legend": "wanted"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short",
+            "min": 0
+          }
+        },
+        "restarts": {
+          "title": "Restarts by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (increase(kube_pod_container_status_restarts_total{namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "minStep": "1m",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short",
+            "min": 0
+          }
+        },
+        "cpu": {
+          "title": "CPU cores used by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "minStep": "1m",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "short",
+            "min": 0
+          }
+        },
+        "cpu-limit": {
+          "title": "CPU used against limits",
+          "description": "Containers with a CPU limit only. A pod with none has no line.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"cpu\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"cpu\",namespace=\"$namespace\"}) and on (namespace, pod, container) container_cpu_usage_seconds_total{container!=\"\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "minStep": "1m",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "memory": {
+          "title": "Memory in use by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"}) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "bytes",
+            "min": 0
+          }
+        },
+        "memory-limit": {
+          "title": "Memory used against limits",
+          "description": "Containers with a memory limit only. A pod with none has no line.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"}) and on (namespace, pod, container) kube_pod_container_resource_limits{resource=\"memory\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (kube_pod_container_resource_limits{resource=\"memory\",namespace=\"$namespace\"}) and on (namespace, pod, container) container_memory_working_set_bytes{container!=\"\",namespace=\"$namespace\"} and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "throttled": {
+          "title": "CPU periods throttled",
+          "description": "Only containers with a CPU limit are throttled.",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_cfs_throttled_periods_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"})) / sum by (pod) (max by (namespace, pod, container) (rate(container_cpu_cfs_periods_total{container!=\"\",namespace=\"$namespace\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}))",
+              "minStep": "1m",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "percentunit",
+            "min": 0
+          }
+        },
+        "net-rx": {
+          "title": "Network received by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, interface) (rate(container_network_receive_bytes_total{namespace=\"$namespace\",interface!=\"lo\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
+              "minStep": "1m",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "Bps",
+            "min": 0
+          }
+        },
+        "net-tx": {
+          "title": "Network sent by pod",
+          "kind": "timeseries",
+          "queries": [
+            {
+              "refId": "A",
+              "store": "prometheus",
+              "expr": "sum by (pod) (max by (namespace, pod, interface) (rate(container_network_transmit_bytes_total{namespace=\"$namespace\",interface!=\"lo\"}[$__rate_interval])) and on (namespace, pod) (label_replace(kube_pod_owner{owner_kind=\"ReplicaSet\",namespace=\"$namespace\"}, \"replicaset\", \"$1\", \"owner_name\", \"(.+)\") and on (namespace, replicaset) kube_replicaset_owner{owner_kind=\"Deployment\",owner_name=\"$deployment\",namespace=\"$namespace\"}) unless on (namespace, pod) kube_pod_info{host_network=\"true\"})",
+              "minStep": "1m",
+              "legend": "{{pod}}"
+            }
+          ],
+          "fieldDefaults": {
+            "unit": "Bps",
+            "min": 0
+          }
+        }
+      },
+      "layout": {
+        "items": [
+          {
+            "panel": "replicas",
+            "x": 0,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "restarts",
+            "x": 12,
+            "y": 0,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "cpu",
+            "x": 0,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "cpu-limit",
+            "x": 12,
+            "y": 8,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "memory",
+            "x": 0,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "memory-limit",
+            "x": 12,
+            "y": 16,
+            "w": 12,
+            "h": 8
+          },
+          {
+            "panel": "throttled",
+            "x": 0,
+            "y": 24,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "net-rx",
+            "x": 8,
+            "y": 24,
+            "w": 8,
+            "h": 8
+          },
+          {
+            "panel": "net-tx",
+            "x": 16,
+            "y": 24,
+            "w": 8,
+            "h": 8
+          }
+        ]
+      }
+    }
+  }
+}
