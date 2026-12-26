@@ -17,6 +17,12 @@ _LEVEL_NAME = re.compile(r"(?:^|[._])(?:level|severity|lvl|loglevel)(?:[._](?:na
 _MATCHER = re.compile(
     r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?P<op>:=|:~|=~|!~|!=|=|:)\s*'
     r'(?P<value>' + _STRING + r'|in\([^)]*\)|[A-Za-z_][\w\-]*)')
+# a level filtered through a function or a group (severity:i(error), lvl:(error OR fatal)): its values are not read here
+_UNREAD_LEVEL = re.compile(r'(?P<neg>(?:!|-|\bNOT\s+))?(?P<name>"[^"\\]+"|[A-Za-z_][\w.\-]*)\s*(?::=|:~|=~|=|:)\s*(?!in\()(?:[A-Za-z_]\w*)?\(')
+# what names no line: the parsers' and formats' own arguments, range and time filters, a metric query's offset
+_NO_FILTER = re.compile(r"\|\s*(?:json|logfmt|regexp|pattern|unpack\w*|label_format|line_format)\b[^|\[)]*|\[[^\]]*\]|\b_time:\S+")
+_UNWRAP = re.compile(r"\|\s*unwrap\b")
+_COMPARED = re.compile(r"[<>]|==|!=|=~|!~|=|\|=|\|~")
 # a stage that takes names out of the line: a level filtered after one is not a stored name
 _PARSER = re.compile(r"\|\s*(?:json|logfmt|regexp|pattern|unpack\w*|extract\w*|label_format)\b")
 
@@ -51,6 +57,23 @@ def selectors_of(expr: str) -> str:
     return " ".join(_SELECTOR.findall(expr))
 
 
+def _unread_level_filter(expr: str) -> bool:
+    strings = [m.span() for m in _STRINGS.finditer(expr)]
+    return any(not m.group("neg") and _LEVEL_NAME.search(_unquoted(m.group("name")))
+               and not any(a < m.start("name") < b for a, b in strings) for m in _UNREAD_LEVEL.finditer(expr))
+
+
+def _narrows(expr: str, store: str) -> bool:
+    """Whether the query holds a filter or a comparison past what it selects: without one, lines that are there and
+    no value is a read that does not work (or a name that is wrong), no true zero."""
+    if store == "victorialogs":
+        head, _, pipes = _SELECTOR.sub(" ", expr).partition("|")
+        head = _NO_FILTER.sub(" ", head).replace("*", " ").strip()
+        return bool(head) or bool(re.search(r"(?:^|\|)\s*(?:filter|where)\b|[<>]", pipes))
+    rest = _NO_FILTER.sub(" ", _SELECTOR.sub(" ", _STRINGS.sub('""', _SELECTOR.sub(" ", expr))))
+    return bool(_COMPARED.search(rest))
+
+
 def _matches(op: str, value: str, word: str, fold: bool) -> bool:
     if op in ("=~", ":~"):
         try:
@@ -61,15 +84,20 @@ def _matches(op: str, value: str, word: str, fold: bool) -> bool:
     return value.casefold() == word.casefold() if fold else value == word
 
 
-def log_verdict(expr: str, levels: Any, where: str) -> Optional[Tuple[str, str]]:
+def log_verdict(expr: str, levels: Any, where: str, store: str = "loki") -> Optional[Tuple[str, str]]:
     """The check and message of a log query that answered nothing in `where`, from the levels of the lines it selects;
     None where the answer does not say (the query stays as it was read)."""
     if not isinstance(levels, dict) or levels.get("failed") or not isinstance(levels.get("lines"), int):
         return None
+    if not selectors_of(expr):  # nothing is selected: the lines the read saw are the whole store's
+        return None
     if levels["lines"] == 0:
         return "empty", (f"no log line in {where}; its selectors alone match none either, so check the names and values "
                          f"in {selectors_of(expr) or 'them'}")
-    zero = ("ok", f"0 in {where}: the lines it selects are there, its filters or comparison leave none")
+    if _unread_level_filter(expr):
+        return None
+    zero = ("ok", f"0 in {where}: the lines it selects are there, its filters or comparison leave none"
+            ) if _narrows(expr, store) and not _UNWRAP.search(_STRINGS.sub('""', expr)) else None
     asked = _level_filters(expr)
     if not asked:
         return zero
@@ -98,16 +126,18 @@ def log_verdict(expr: str, levels: Any, where: str) -> Optional[Tuple[str, str]]
             # a spelling that differs only in case never matches; a class word no line has had yet is a true zero
             if any(_matches(op, value, v, True) for v in seen) or not any(
                     _matches(op, value, w, True) for w in ERROR_LEVELS + WARN_LEVELS):
-                return "empty", f"no log line in {where}; nothing writes the level {value!r}, seen: {', '.join(seen[:8])}"
+                return "empty", (f"no log line in {where}; none of the newest {levels['lines']} lines it selects has the level "
+                                 f"{value!r}, seen: {', '.join(seen[:8])}")
     return zero
 
 
-_RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*=\s*(?:' + _STRING + r'|-?[\w.]+)')
+_RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*=~?\s*(?:' + _STRING + r'|-?[\w.]+)')
 
 
 def trace_selection(expr: str) -> Optional[str]:
-    """A TraceQL query of one spanset cut to its `resource.` equality conditions; None where it cannot be parted
-    (spansets combined, `||`, a name whose scope is not written) or the cut is the query itself."""
+    """A TraceQL query of one spanset cut to its `resource.` equality and regex conditions; None where it cannot be
+    parted (spansets combined, `||`, a name whose scope is not written, the root's service) or nothing is left out and
+    the pipe compares nothing."""
     text = expr.strip()
     spanset = _SELECTOR.match(text)
     if spanset is None:
@@ -127,8 +157,9 @@ def trace_selection(expr: str) -> Optional[str]:
     for part in (p.strip() for p in parts):
         if _RESOURCE_EQUALS.fullmatch(part):
             kept.append(part)
-        elif re.match(r"\(*\s*(?:\.|resource\.)[^=<>!~]*=(?!~)", part):  # may select by a resource name: not to be dropped
+        elif re.match(r"\(*\s*(?:\.|resource\.|rootServiceName\b|trace:rootService\b)[^=<>!~]*=", part):  # may select by a resource name: not to be dropped
             return None
     selected = "{ " + " && ".join(kept) + " }" if kept else "{ }"
-    whole = not rest and len(kept) == len([p for p in parts if p.strip()])
-    return None if whole else selected
+    compared = re.search(r"[<>=]", re.sub(r"\bwith\s*\([^)]*\)", "", rest))
+    whole = len(kept) == len([p for p in parts if p.strip()])
+    return None if whole and not compared else selected

@@ -97,7 +97,7 @@ async def test_a_level_under_a_name_the_lines_do_not_carry_is_empty():
     assert q.check == "empty" and "log.severity" in q.message
 
 
-@pytest.mark.parametrize("expr", ['severity:~"(?i)^(error|err)$"', '{app="a"} severity:error', '{app="a"} "severity":="error"',
+@pytest.mark.parametrize("expr", ['{app="a"} severity:~"(?i)^(error|err)$"', '{app="a"} severity:error', '{app="a"} "severity":="error"',
                                   '{app="a"} severity:in(error,fatal)', '{app="a"} -severity:debug'])
 async def test_logsql_level_filters_are_read(expr):
     q = await _read(expr, _Pool(_levels("severity", values=("info",))), store="victorialogs")
@@ -172,3 +172,54 @@ async def test_no_error_line_in_a_namespace_makes_a_card_and_a_wrong_name_does_n
         await client.aclose()
     assert made.answer is None and "are there" in made.plan["panels"][0]["queries"][0]["message"]
     assert json.loads(wrong.answer)["problems"][0]["check"] == "empty"
+
+
+async def test_a_query_that_selects_and_nothing_more_is_no_true_zero():
+    for expr in ('sum(rate({app="web"}[5m]))', 'sum(rate({app="web"} | json [5m]))',
+                 'sum(avg_over_time({app="web"} | logfmt | unwrap durationn [5m]))',
+                 'sum(avg_over_time({app="web"} |= "x" | unwrap durationn [5m]))'):
+        q = await _read(expr, _Pool(_levels()))
+        assert q.check == "empty", expr
+    for expr in ('sum(count_over_time({app="web"}[5m])) > 10', '{app="web"} | pod_name="x"'):
+        q = await _read(expr, _Pool(_levels()))
+        assert q.check == "ok", expr
+
+
+@pytest.mark.parametrize("expr", ['{ resource.service.name = "web" } | rate()',
+                                  '{ resource.service.name = "web" } | quantile_over_time(duration, .95)',
+                                  '{ resource.service.name = "web" } | rate() with (sample=true)'])
+async def test_a_metric_of_a_service_alone_is_no_true_zero(expr):
+    pool = _Pool(traces=[[{"traceId": "ab"}]])
+    q = await _read(expr, pool, store="tempo")
+    assert q.check == "empty" and not [p for p, _ in pool.seen if p == dashboard_builder.TRACE_SEARCH_PATH]
+
+
+@pytest.mark.parametrize("expr, selected", [
+    ('{ resource.service.name =~ "nosuch.*" && status = error }', '{ resource.service.name =~ "nosuch.*" }'),
+    ('{ resource.service.name =~ "nosuch|gone" && status = error }', '{ resource.service.name =~ "nosuch|gone" }'),
+    ('{ resource.service.name = "web" && resource.k8s.namespace.name =~ "nosuch" && status = error }',
+     '{ resource.service.name = "web" && resource.k8s.namespace.name =~ "nosuch" }'),
+    ('{ rootServiceName = "nosuch" && status = error }', None), ('{ trace:rootService =~ "no.*" && status = error }', None)])
+async def test_a_service_picked_by_a_regex_or_as_the_root_that_nothing_has_stays_empty(expr, selected):
+    pool = _Pool()
+    q = await _read(expr, pool, store="tempo")
+    assert q.check == "empty"
+    assert pool.seen[-1][1]["q"] == (selected or expr)
+
+
+@pytest.mark.parametrize("expr", ['kubernetes.namespace_name:="nosuch" severity:="error"', 'namespace:=nosuch'])
+async def test_logsql_without_a_stream_selector_selects_nothing_to_compare(expr):
+    q = await _read(expr, _Pool(_levels("severity")), store="victorialogs")
+    assert q.check == "empty" and "are there" not in q.message
+
+
+@pytest.mark.parametrize("expr", ['{app="a"} severity:i(error)', '{app="a"} severity:contains_any(error, fatal)',
+                                  '{app="a"} lvl:(error OR fatal)'])
+async def test_a_level_filtered_through_a_function_is_not_judged(expr):
+    q = await _read(expr, _Pool(_levels("severity")), store="victorialogs")
+    assert (q.check, q.message) == ("empty", "no log line in the dashboard's time")
+
+
+async def test_a_level_not_seen_says_how_many_lines_were_looked_at():
+    q = await _read('{app="web"} | detected_level="debug"', _Pool(_levels(values=("info",))))
+    assert q.check == "empty" and "none of the newest 100 lines" in q.message and "nothing writes" not in q.message

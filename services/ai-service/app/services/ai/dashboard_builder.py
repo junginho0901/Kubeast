@@ -439,7 +439,8 @@ async def _log_zero(client, query: plans.Query, cluster: str, span: int, now: fl
         if response.status_code == 429:
             return _failed(query, response)
         data = _data(response) if 200 <= response.status_code < 300 else None
-        verdict = dashboard_zero.log_verdict(query.sent, data.get("levels") if isinstance(data, dict) else None, _window(span, range_s))
+        verdict = dashboard_zero.log_verdict(query.sent, data.get("levels") if isinstance(data, dict) else None,
+                                             _window(span, range_s), query.store)
     except Exception:  # the read did not answer: the query stays as it was read
         return None
     if verdict is not None:
@@ -1432,31 +1433,41 @@ async def _alert_rules(client, cluster: str, deadline: float) -> List[str]:
 
 
 async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], filled: set, values, range_s: int,
-                     cluster: str, at: float, deadline: float) -> set:
-    """Each query the code gave the 1m step that then answered nothing, read once more in the 5m step's window: those
-    that answer there, as (panel, refId). Their row keeps that answer; the others keep the first."""
+                     cluster: str, at: float, deadline: float, made: int) -> set:
+    """Each query the code gave the 1m step that then answered nothing, read once more in the 5m step's window, as the
+    check's other reads are and counted with the `made` ones: those that answer there, as (panel, refId). Their row keeps
+    that answer and an empty one keeps the first; a re-read that was not made leaves the query not read, never empty."""
     title = plans._words(plans._obj(doc.get("metadata")).get("title"))
     panels = plans.panels_of(doc)
-    slow: set = set()
+    again: List[tuple] = []
     for row in rows:
         for query in row.queries:
-            left = deadline - time.monotonic()
-            if (query.panel, query.ref) not in filled or query.check != "empty" or left <= 0:
+            if (query.panel, query.ref) not in filled or query.check != "empty":
+                continue
+            if made + len(again) >= MAX_CHECKED_QUERIES:
+                query.check = "unchecked"
+                query.message = f"not read at the 5m step: past the {MAX_CHECKED_QUERIES} queries one check reads"
                 continue
             expr = next((str(q.get("expr") or "") for q in map(plans._obj, plans._list(panels[query.panel].get("queries")))
                          if str(q.get("refId") or "") == query.ref), "")
-            was = (query.sent, query.message)
             try:
-                query.sent = plans.written(expr, values, query.span or range_s, title, SLOW_WINDOW_STEP)
-                query.check = "pending"
-                await asyncio.wait_for(_read(client, query, cluster, query.span or range_s, query.end or at), left)
-            except (plans.Unchecked, plans.Undeclared, asyncio.TimeoutError):
-                pass
-            if query.check == "ok":
-                slow.add((query.panel, query.ref))
-            else:
-                query.sent, query.message = was
-                query.check = "empty"
+                sent = plans.written(expr, values, query.span or range_s, title, SLOW_WINDOW_STEP)
+            except (plans.Unchecked, plans.Undeclared):
+                continue
+            again.append((query, query.sent, query.message))
+            query.sent, query.check = sent, "pending"
+    if again:
+        await _read_all(client, [plans.Panel("", "", "", "", [q for q, _, _ in again])], cluster, range_s, at, deadline)
+    slow: set = set()
+    for query, sent, message in again:
+        if query.check == "ok":
+            slow.add((query.panel, query.ref))
+            continue
+        query.sent = sent
+        if query.check == "empty":
+            query.message = message
+        elif query.check not in ("busy", "time"):
+            query.check, query.message = "unchecked", "not read at the 5m step: that read failed"
     return slow
 
 
@@ -1585,7 +1596,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     log_range = await _log_range(service, cluster, deadline) if logs else MAX_LOG_RANGE_SECONDS
     shortened = await _read_all(client, rows, reads_on, range_s, at, deadline, log_range)
     stepped = {(n["panel"], n["ref"]) for n in notes if n["code"] == "min_step"}
-    if slow := await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline):
+    if slow := await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read)):
         completion.slow = slow
         again, said_again = completion()
         if before is None or len(given or []) + len(again) <= MAX_OPERATIONS:
