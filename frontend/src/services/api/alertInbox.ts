@@ -285,7 +285,8 @@ export interface AlertIncidentSummary {
 export interface AlertIncidentDetail extends AlertIncidentSummary {
   alerts: AlertInboxItem[]
   suggested: AlertInboxItem[]
-  investigation: AlertInboxItem['investigation'] | null
+  // alerts_since: how many of its alerts came after the investigation started (started_at), so it did not read them
+  investigation: (NonNullable<AlertInboxItem['investigation']> & { started_at?: string | null; alerts_since?: number }) | null
   investigate_now: InvestigateNowState
 }
 

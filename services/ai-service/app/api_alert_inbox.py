@@ -389,7 +389,9 @@ async def _incident_window(db, cfg, payload: TokenPayload, incident, rows) -> di
     out["alerts"] = [item_of(r, inbox.status_of(r, stale_before), found.get(r.id)) for r in members]
     out["suggested"] = [item_of(r, inbox.status_of(r, stale_before), found.get(r.id)) for r in suggested]
     investigation = await incidents.investigation_of(db, incident.id)
-    out["investigation"] = investigation_of(investigation)
+    out["investigation"] = None if investigation is None else {
+        **investigation_of(investigation), "started_at": _iso(investigation.started_at),
+        "alerts_since": incidents.alerts_since(investigation, members)}
     state = await investigate_now_of(db, cfg, payload, incident, investigation, now)
     if not members and state["reason"] == "":
         state["allowed"], state["reason"] = False, "no_alerts"

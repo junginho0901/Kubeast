@@ -737,7 +737,8 @@ func TestHygiene_TheUpgradeChecksComeThrough(t *testing.T) {
 }
 
 func TestAlertInvestigate_AnEarlierFiringsReportIsNotCalledThisFirings(t *testing.T) {
-	for status, want := range map[string]string{"done": noteEarlierDone, "running": fmt.Sprintf(noteEarlier, "running")} {
+	for status, want := range map[string]string{"done": noteEarlierDone, "running": fmt.Sprintf(noteEarlierBusy, "running"),
+		"failed": fmt.Sprintf(noteEarlier, "failed")} {
 		fakeAIService(t, func(r *http.Request) (int, string) {
 			if strings.HasSuffix(r.URL.Path, "/investigation") {
 				return 200, `{"id":"inv-1","status":"` + status + `","report":"yesterday's"}`

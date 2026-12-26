@@ -341,7 +341,8 @@ const (
 	noteEnded   = "The last investigation ended %s (see error or investigation.skip_reason) and nothing new was started. A call without status_only starts a new one, which costs tokens: only if the user asks."
 	// the investigation shown is of an earlier firing of the alert (investigation.earlier_firing)
 	noteEarlierDone = "The report is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one, which has not been investigated. Nothing new was started. Say so with the time when giving report or report_link. A call without status_only starts this firing's, which costs tokens: only if the user asks."
-	noteEarlier     = "The investigation shown, %s, is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one. Nothing new was started. Say so with the time."
+	noteEarlierBusy = "The investigation of an EARLIER firing of this alert (it began at investigation.starts_at) is still %s, so nothing new was started: this firing's can be started once it ends. Say so with the time and give report_link. Its summary comes from a later call with status_only=true."
+	noteEarlier     = "The investigation shown ended %s and is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one, which has not been investigated. Nothing new was started. Say so with the time. A call without status_only starts this firing's, which costs tokens: only if the user asks."
 	noteNotAsked    = "This alert has no investigation yet and none was started. A call without status_only starts one, which costs tokens: only if the user asks."
 )
 
@@ -351,6 +352,8 @@ func noteFor(started bool, status string, earlier bool) string {
 		return noteStarted
 	case earlier && status == "done":
 		return noteEarlierDone
+	case earlier && (status == "queued" || status == "running"):
+		return fmt.Sprintf(noteEarlierBusy, status)
 	case earlier:
 		return fmt.Sprintf(noteEarlier, status)
 	case status == "done":

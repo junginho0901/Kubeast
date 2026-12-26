@@ -317,7 +317,7 @@ _CUT_NOTE = {
 
 
 def cut_note(language: str) -> str:
-    """Under a report that stopped at its answer length, when no block check says so (both checks off)."""
+    """Under a report that stopped at its answer length before it was whole."""
     return "\n\n---\n\n" + _CUT_NOTE.get(language, _CUT_NOTE["en"])
 
 

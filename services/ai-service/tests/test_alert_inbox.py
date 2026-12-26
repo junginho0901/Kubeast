@@ -8,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.services.investigation import inbox, store, webhook
+from app.services.investigation import inbox, skip_reasons, store, webhook
 from app.services.investigation.settings import InvestigationSettings
 
 NOW = datetime(2026, 10, 20, 3, 0, 0)
@@ -775,6 +775,25 @@ async def test_an_investigation_without_a_start_belongs_to_the_firing_it_was_rec
     db = sqlite_db
     await put(db)
     row = (await rows_of(db))[0][0]
-    same = SimpleNamespace(starts_at=None, received_at=row.first_received_at)
-    before = SimpleNamespace(starts_at=None, received_at=row.first_received_at - timedelta(hours=1))
+    same = SimpleNamespace(status="done", starts_at=None, received_at=row.first_received_at)
+    before = SimpleNamespace(status="done", starts_at=None, received_at=row.first_received_at - timedelta(hours=1))
     assert (store.of_earlier_firing(same, row), store.of_earlier_firing(before, row)) == (False, True)
+
+
+@pytest.mark.asyncio
+async def test_a_skip_that_folded_into_an_earlier_firings_row_is_this_firings(monkeypatch, sqlite_db):
+    """The webhook keeps one skipped row per alert in the dedupe window and writes the newest reason into it: the reason a
+    later firing's window shows is why that firing was not investigated."""
+    paused = [skip_reasons.hourly_cap(1), skip_reasons.daily_token_budget(5)]
+
+    async def reason(*args, **kwargs):
+        return paused.pop(0)
+
+    monkeypatch.setattr(store, "pause_reason", reason)
+    await a_firing_while_behind(monkeypatch, sqlite_db)
+    later = BEHIND + timedelta(hours=23)
+    again = await resolved_then_fired_again(monkeypatch, sqlite_db, later)
+    assert (await store.list_rows(sqlite_db))[1] == 1 and paused == []
+    c, _ = client(monkeypatch, sqlite_db, matrix=INVESTIGATOR, at=later + timedelta(minutes=1))
+    shown = c.get(f"/api/v1/alerts/inbox/{again.id}").json()["investigation"]
+    assert (shown["status"], shown["skip_reason_key"], shown["earlier_firing"]) == ("skipped", "daily_token_budget", False)

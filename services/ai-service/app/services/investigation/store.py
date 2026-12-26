@@ -275,7 +275,10 @@ async def hourly_cap_locked(db, lock) -> AsyncIterator[None]:
 
 def of_earlier_firing(inv, item: AlertInboxItem) -> bool:
     """Whether the investigation an inbox row shows (inbox.investigations_for) is of an earlier firing of its alert:
-    its starts_at is another's; without one, it was received before the row's first notification."""
+    its starts_at is another's; without one, it was received before the row's first notification. A skipped row is not: it
+    holds no report, and its reason is of the last time the alert was skipped (fold_skip), this firing's too."""
+    if inv.status == "skipped":
+        return False
     if inv.starts_at is not None:
         return inv.starts_at != item.starts_at
     return inv.received_at < item.first_received_at

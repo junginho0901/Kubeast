@@ -268,6 +268,29 @@ async def test_an_answer_stopped_at_its_length_before_the_block_is_cut(monkeypat
 
 
 @pytest.mark.asyncio
+async def test_a_report_cut_before_its_block_twice_is_not_done_and_one_cut_inside_its_block_is(monkeypatch):
+    async def no_link(c, db, r):
+        return ""
+
+    monkeypatch.setattr(runner, "link_for", no_link)
+    half = "## Summary\nweb crashes and"
+    for replies, status, incomplete in (([at_length(half), at_length(half)], "failed", True),  # no report was finished
+                                        ([at_length(half), completion(content=GOOD)], "done", False),  # the second one is kept
+                                        ([at_length(CUT), at_length(CUT)], "done", False),  # the report is whole, its block is not
+                                        ([at_length(CUT[CUT.index("```rca"):]), at_length(half)], "failed", True)):  # no report before it
+        finished = []
+
+        async def finish(db, inv_id, **f):
+            finished.append(f)
+
+        monkeypatch.setattr(runner.store, "finish", finish)
+        install_loop(monkeypatch, _service(_reads_pods(), *replies), [])
+        assert await runner.run_one(cfg(**BOTH), None, row()) == finished[0]["status"] == status
+        assert ("it is not complete" in finished[0]["report"], bool(finished[0]["error"])) == (incomplete, incomplete)
+        assert finished[0]["result"]["failures"] == ([{"kind": "block_cut", "finish_reason": "length"}] if not finished[0]["result"]["causes"] else [])
+
+
+@pytest.mark.asyncio
 async def test_the_answer_length_grows_only_with_the_block_and_never_past_the_models_own(monkeypatch):
     for on, tokens in (({}, 2048), ({"rules": True}, 2048), ({"evidence_check": True}, rca.ANSWER_TOKENS),
                        ({"ledger": True}, rca.ANSWER_TOKENS)):
