@@ -8,6 +8,7 @@ import en from '@/i18n/locales/en.json'
 import RevisionDetailModal from './RevisionDetailModal'
 import UpgradePreviewModal from './UpgradePreviewModal'
 import { diffForChat, sectionForChat } from './textForChat'
+import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
 
 vi.mock('@tanstack/react-query', async (original) => ({
   ...(await original<typeof import('@tanstack/react-query')>()),
@@ -54,6 +55,23 @@ describe('a long Helm text told to the floating chat', () => {
       lines_sent: 4,
       lines_total: content.split('\n').length,
     })
+  })
+
+  // the chat's layer is held to 8192 bytes: a text of Hangul (3 bytes a character) is cut by bytes, and arrives
+  it.each([
+    ['cut at 4096 characters', 200],
+    ['shorter than 4096 characters', 60],
+  ])('sends the lines it says it sent, in Korean: %s', (_, n) => {
+    const content = Array.from({ length: n }, () => `${'가'.repeat(30)}${'a'.repeat(30)}`).join('\n')
+    for (const [key, told] of [['content', sectionForChat(content)], ['diff', diffForChat(content)]] as [string, Record<string, unknown>][]) {
+      const data = enforceTokenBudget({ source: 'HelmRevisionDetail', summary: 's', data: { release: 'app', namespace: 'ns', section: 'notes', ...told } } as never).data as Record<string, string | number>
+      expect(data.__truncated__).toBeUndefined()
+      const sent = String(data[key]).replace('\n... (truncated)', '')
+      expect(content.startsWith(sent)).toBe(true)
+      expect(data.lines_sent).toBe(sent.split('\n').length - 1)
+      expect(data.lines_sent).toBeGreaterThan(30)
+      expect(data[`${key}_truncated`]).toBe(`the first ${sent.length} of ${content.length} characters; the screen shows the whole text`)
+    }
   })
 
   it('is what the upgrade preview tells', async () => {

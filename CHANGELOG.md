@@ -6,6 +6,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
+- Three dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics (requests, errors, latency, routes).
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
 - An alert engine for metric and event rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The Alerts screen has its pages: rules, contact points, policies, silences and state history. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
@@ -23,6 +24,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - With `serviceKnowledge.enabled` and `features.alertInvestigation`, an alert investigation keeps the owner, tier, lifecycle and runbook that the alerted object's workload declared when the run started, and the report window shows them above the report; the copy kept for the report is not given to the model (with `ai.serviceKnowledge` the AI's describe still gives these facts). Migration 00065 adds the nullable column `alert_investigations.service_context`. A runbook address whose query or fragment gives a value to a name such as `key`, `token` or `password` is named as not valid and not shown.
 - With `alerting.mode: b`, the server side of alert rules kept as PrometheusRule objects of each cluster: where they are written is stored per cluster, and `/api/v1/alerting/` lists them with their state, checks a new one and exports it as YAML. Where the write target is direct, it also saves and deletes the objects Kubeast made, as the signed-in user, with audit rows `alert.rule.apply` and `alert.rule.delete`; an object Flux applies, or Argo CD manages in `block` mode, is refused, and so is one holding fields Kubeast does not edit. `GET /api/v1/alerting/rules/{namespace}/{name}` reads one object for editing. `auth.impersonation.alertEditor` (off) renders the ClusterRole `kubeast:alert-editor` for the Write group, also for registered clusters. With the dashboards module on, the Alerts screen's Rules tab then lists these objects and, for who holds `resource.alertrule.write` on the whole cluster, creates, checks, edits and deletes them or downloads the YAML; a panel's rule draft gets the same Check and Save.
 - With `alerting.mode: b`, **Admin > Data sources**: each cluster's own stores, and a window that sets where its alert rules and receivers are written (editing needs `admin.clusters.update`). `/admin/clusters?stores=<id>` opens a cluster's Stores window.
+- Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
+- The new-dashboard screen's AI draft is drawn in the box with its panels' data, under a line that gives its time range; the queries and checks fold under it, and a turn that made no draft can be asked again with one press. A dashboard plan, on AI Chat's approval card too, shows the values its check read.
 
 ### Changed
 
@@ -40,7 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - A log search without a match says how many of the lines read hold a hidden value, where any do; on a cluster with two or more trace stores a trace answer names the store read; a name search that filled its list before reading every namespace says it was cut; and the AI's tools read the cluster's list of kinds less often.
-- Gateway API: an HTTPRoute with `PartiallyInvalid` is an issue and a route-check finding, and the chat is told an HTTPRoute or GRPCRoute that is not accepted or is partially invalid is a problem row.
+- Gateway API: an HTTPRoute with `PartiallyInvalid` is an issue and a route-check finding, and an HTTPRoute or GRPCRoute that is partially invalid counts among the broken routes of its list and is told to the chat as a problem row.
 - The AI is no longer told that an unknown cluster status means never checked (health checks may be off), is told the StatefulSet exception and an unread metrics store of the optimization table, is told when the table or suggestion it gets is not whole, and no longer hears that a Prometheus that does not answer is connected.
 - AI approval cards of a write that names no namespace say so. Several types of a custom API group with no namespace are now refused before a card.
 - The AI no longer says no resource has a name when the lists it looked in could not be read.
@@ -54,6 +57,100 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.
 - A failed AI write of a custom object with no namespace named no longer asks for the namespace when kubectl failed for another reason, and a refused manifest says whether the cluster's kinds could not be read, the kind is not listed, or it lives in a namespace.
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
+- A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
+- The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
+- ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
+- An import of a Grafana dashboard counts News panels as not drawn.
+- Dashboards: a `PATCH` that replaced a panel whose library panel was not read for its size with a panel of another kind that needs no query (an Alert list) was refused.
+- Dashboards: saving failed in the editor when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
+- AI: the cause mode did not count as a CronJob's own the pods of a "run now" Job whose name was cut for length (a CronJob name of 38 characters or more), nor those of a manual Job named as k9s names it (`<cronjob>-manual-<3 letters>`).
+- A node drain no longer evicts a new pod of the same name that was made while a PodDisruptionBudget held the eviction (a StatefulSet's): the eviction names the UID of the pod the drain listed, and that pod counts as gone.
+- A cause question's server-read brief says how many more there are where it cut a list, names a second object of the same name in another namespace, and no longer says a webhook's Service does not exist when the resource graph was cut or Services could not be listed.
+- The check of an answer no longer counts a Service or ConfigMap as the cause's because its name begins with the cause's name.
+- An alert investigation reads a `configmap` label and `exported_namespace` for the alert's object as the screens do.
+- An alert investigation and the MCP server's tools no longer offer a graph under the answer, which only the chat draws.
+- Narrowing to a Deployment no longer takes the pods of a DaemonSet or a Job named after it (`cart`, `cart-db`): the part after its name has to be a pod-template-hash.
+- Finding Prometheus and OpenCost takes a Service that answers before one the API server only refuses to reach. A Service marked `kubeast.io/prometheus=true` is taken as before.
+- Optimization shows metrics-server's numbers, and says why, when the metrics store cannot be read, instead of an error. The store is given 15 seconds, and the screen waits 30.
+- A Service marked `kubeast.io/prometheus=true` that does not answer is no longer replaced by another Prometheus without a word: it is read, and the reads say why it fails.
+- The Cost screen of an install with cost turned off says that, not that OpenCost was not found.
+- The optimization table no longer says a StatefulSet's usage covers less after a rollout: its Pods keep their names.
+- A workload's network flows say when its Pods could not be listed or not all were asked for.
+- Saving an alert rule warns when it could not check for one of the same name, and an alert rule check says the Prometheus selection is unknown when the namespace's labels could not be read.
+- Following a log file starts with as many lines as asked for when the lines are long.
+- The Resource Graph draws a suspended CronJob as "Suspended", and an HPA that cannot scale (`AbleToScale` or `ScalingActive` False) as broken, not "Active"; one whose target is scaled to 0 reads "ScalingDisabled" and counts as no problem.
+- The AI's node stats leave out a CPU, memory or ephemeral storage figure the kubelet did not give, instead of 0, and rank such a pod last.
+- A pod resize whose pod cannot be read back afterwards says the request was sent and not confirmed, not "resized".
+- With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "Unknown" instead of a stored "healthy" (from registration or a Test) or "disconnected".
+- An HTTPRoute or GRPCRoute with `PartiallyInvalid=True` reads "PartiallyInvalid" in its Status, not "Accepted"; a Gateway API object whose `Accepted` is Unknown reads "Unknown".
+- Node network figures (the node window and the Kubernetes nodes template) no longer add the pods' veth, bridge and overlay devices to the node's own interfaces.
+- The Pods figure of the overview's cluster utilization counts pods by their exported labels on a kube-state-metrics scrape without `honor_labels`; it read 1 there.
+- With two kube-state-metrics, or one scraped twice, the Namespace window's Pods and restarts, a workload's restarts and the templates' kube-state-metrics sums are no longer doubled where they are scraped with `honor_labels: true`.
+- "Memory used against limits" (Kubernetes workloads template) compares only the containers that have a memory limit.
+- "Kubernetes pod network" template: pods on the host network are left out, where kube-state-metrics says which they are.
+- **Dashboards already made from a template keep their old queries**: make them again from the Templates tab, or edit the queries, to get the changes to the Kubernetes nodes, workloads, network, cluster overview and pod health templates.
+- The HPA window's 24-hour history is one line across restarts of kube-state-metrics; it showed one piece of the day.
+- The Ingress window's response time is read with `honorLabels: true` scrapes of ingress-nginx too.
+- Coverage counts log panels that select by `k8s_deployment_name`, `k8s_pod_name` and the other `k8s_*` workload labels, and with `alerting.mode: c` Coverage and "Alert rules using this metric" read the alert engine's metric rules.
+- The disk percentage is labelled "Root disk": it is the root filesystem's alone.
+- The overview cards of a person limited to namespaces say that they count those namespaces only.
+- CPU and memory totals of the Namespace and workload windows, and the per-pod CPU bars, are no longer coloured by fixed thresholds that did not follow the cluster's size.
+- A workload window's Per-Pod CPU says when it lists only the busiest 200 pods.
+- What the server could not read is no longer shown as absent, off or passed. GPU: time-slicing and device plugins that could not be read say so, a ConfigMap without a `timeSlicing` section no longer reads as time-slicing, MIG instances no longer overwrite each other, and Prometheus without DCGM series no longer shows "Live · 0 GPUs".
+- Network Path: without a sender it judges the policies of every ready backend pod of a Service with a selector (20 of one without), not the first one's; with one it does not say reachable after looking at only some pods; and beside Cilium or Calico policies, present or unreadable, it says neither that every sender is allowed nor that a NetworkPolicy's refusal is final.
+- Cluster Hygiene: unread pods are not "0 pods", clusters with Cilium or Calico policy kinds are told those are not read, unread past sign-offs are not "Not signed off yet", the CSV lists what was not read and that it was cut, kube-proxy started with `--proxy-mode=ipvs` is found, and Rocky, AlmaLinux and Oracle Linux 8 nodes are in the cgroup v1 check.
+- A ConfigMap's data count includes `binaryData`, a VPA of several containers shows each one's target, and the Dashboard's top pods card says it is ranked by CPU.
+- A dashboard on a range that ended before now reads its variables' label values and names over that range, not over the same length back from now. API: `GET /api/v1/obs/prometheus/labels` also takes `start` and `end` (Unix seconds).
+- A dashboard's trace search that left matched spans out as outside the reader's scope says how many, on an empty panel and in a heatmap area's summary too, and tells the floating chat; it read as "No data" or as the whole answer.
+- A dashboard's checks panel draws the lists the check could not read also past its row limit, where they were cut without a word.
+- Comparing two traces of a dashboard's search reads each from the cluster and trace store its row came from, not from the selected cluster's default store.
+- "Fix with AI" on a panel tells the model how often the jobs its query names are scraped.
+- An interval variable set to automatic says that an address value no automatic step can be (`var-iv=7m`) was not taken.
+- The floating chat is told what "Why is it empty?" answered about the scrape targets.
+- A profile of more than 200,000 frames says that the rest is left out of the graph and the table.
+- The floating chat is told which dashboard variables did not take the address's or the saved value, and a panel with no title shows its own time and warning marks without the pointer on it.
+- Alerts: the object and the starting silence read `exported_namespace` and `exported_pod` (a scrape without `honorLabels`), and ConfigMap and Service alerts of kube-state-metrics name their object. Where the labels may name only the collector's Pod or Node, no object is offered and the alert says why; a silence that asks such a Pod says it ends when the Pod is replaced.
+- Alerts: where a scrape moved the object's namespace to `exported_namespace`, the table, the alert window, its context panel, its guided checks and "Open in dashboards" use that namespace and object, not the collector's.
+- Pods: with a server that does not filter by several namespaces, the cards' counts are no longer told to the chat, the status reason badges are not shown, and the chat is told that the rows and their total are of every namespace.
+- Helm: a long manifest, values, notes or diff is cut for the chat by bytes as well as characters, so Korean text is no longer dropped while the chat is told how many lines were sent.
+- Helm: a release page opened without `?cluster=` adds the cluster it reads to the address, so Back no longer opens another cluster's release of the same name.
+- Helm: the links to a release in the list and in a resource's Helm badge name the cluster, so a new tab or a copied link opens that cluster's release.
+- The sign-in page says when it could not check whether single sign-on is available, with a Retry, instead of showing no button.
+- A Logs, Traces or Profiles screen opened by a person without the right to read it says the permission is missing, not that the cluster has no store.
+- Setup: pressing Continue again after the connection check timed out checks the registered cluster again; a changed input the server cannot take says it was not saved.
+- A failed "Load more" of the chat history and a failed member read on Roles say so with a Retry; the line that the features could not be read is told to the floating chat too.
+- Advanced Search's summary for the chat names failed and cut kinds before the expression, so a long expression no longer pushes them out.
+- A change in a cluster's Stores window is followed at once by the window's own lines and the sidebar menu; before, they could show the old stores for up to five minutes.
+- AI Usage says when the marks on answers could not be read.
+- The AI's dashboard card marks a query variable of another store or function as not checked.
+- Service map: a box grouped by service or namespace no longer shows a failure rate that counts calls whose failures were not read as succeeded; the line keeps its failing colour, says no rate and says in words that some calls failed. The App map keeps the failures of a line it joins with one that has none, and services of one name in two namespaces that fit no workload are two boxes. The service map and App map also say that same-named services may be merged when the metric names no namespace for only some of the ends.
+- App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
+- Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
+- Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- AI chat: a question running beside another of the same conversation no longer gets what was read for the other one.
+- AI chat: the Gateway API lists tell it as problems the rows whose status column says `(False)` and how many it calls `Unknown`, a dashboard window's search how many it keeps, a timeline with unread namespaces that some were not read, and a cluster you cannot view that another one is shown.
+- A stored panel link in a chat answer opens the cluster the answer was about.
+- Cluster Hygiene says so when the cluster list cannot be read.
+- An alert that fires again after it resolved no longer shows the earlier investigation as its own: it is named as of an earlier firing, and "Investigate now" starts one for this firing.
+- A report cut at the model's answer length ends the investigation as failed and says it is incomplete, with `evidenceCheck` and `ledger` on or off. One cut only inside its result block stays done and says so.
+- An incident says how many of its alerts came after its investigation started.
+- AI writes take only the arguments of the tool's definition (and the older spellings tool-server reads), with values they can use as written. Anything else is refused before the approval card, and again in tool-server for MCP. A delete passes `wait=false` and `ignore_not_found=false` to kubectl. An undo card names the revision it goes to, and the result says when the workload was rolled out after the card was made. An undo card made before the upgrade that names no revision is not run: ask for the undo again.
+- Dashboards: a metric whose type the store gives as `unknown` or `untyped` is no longer treated as a gauge in the query builder, which warned about a correct `rate`.
+- Explore's AI help and the trace builder read the attribute names of a trace store registered by name.
+- An AI query for a VictoriaLogs store is refused only for marks LogsQL does not use; what cannot be told goes into the box with a notice.
+- Explore's query box and the Drilldown line read Prometheus label names and values over the range on screen when it ended before now.
+- "Traces" from a value's menu, Explore's correlation buttons and a heatmap area's trace summary filter by the cluster's own namespace attribute, not always `k8s.namespace.name`. On a Jaeger cluster those entries search by service name, or say why they cannot.
+
+### Security
+
+- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
+
+## [0.9.1] - 2026-12-27
+
+Fixes for 0.9.0.
+
+### Fixed
+
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.
 - **If your settings change only the namespace label of the log store** (`features.logSearch.labels.namespace`, or a cluster's Label names) and leave the pod and container names at their defaults, log links and a `container` filter that worked in 0.9.0 can come back empty: set all three names to the store's.
@@ -70,33 +167,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A Service connectivity check asked without a namespace reads the namespaces one by one and stops at about 100 services; finding nothing there, the AI was told that no service matched, and finding one, that Service was checked although a later namespace could hold another. In both cases it is now told how many namespaces and services were searched and to give the namespace.
 - AI Chat and the floating chat: what a read answered serves that question only. A conversation gave the same answer again for up to five minutes, so a question asked after a change made outside the chat (a terminal, another screen, a deployment) could be answered with the state from before it. A new question now reads the cluster again; an alert investigation keeps its answers for its run as before.
 - "Write the query" and "Fix with AI" on a log or trace query (Explore and the panel editor) no longer answer that a metric is missing: the model is told the store's query language and sent the label or attribute names the store holds, not metric names. An answer in another query language is no longer put in the query box or the panel.
-- The new API key window says when the clusters could not be read, and that a key issued then reaches every cluster you can reach.
-- The user window says when the roles could not be read. It said "No permissions assigned."
-- When a dashboard the AI writes has a variable with no value or one that was not read, the model is told so, not only the approval card.
-- The approval card of a dashboard the AI writes says what the check read of each query variable (no value, not read, not checked). It showed the variables with no result and only "Checked".
-- The Scale window of one workload says when the HPAs could not be read, as the window of several does.
-- When the list of features could not be read, a dashboard's address says so with a retry, as the sidebar does. It showed Page not found.
-- API keys, Roles, Teams and Cluster access say when a list could not be read. They said there were no keys, no members or no cluster access, and counted 0 people.
-- Dashboards: a JSON Patch (the API and the AI) that unlinks a library panel too large to be read and only gives it a title is refused; it saved an empty panel.
-- Node drain: a pod that could not be read while the drain waited for it to terminate is no longer counted as gone. A drain that cannot confirm every pod is gone ends as failed and says how many are not known, not as Completed.
-- "Dashboards using this metric" (Explore, and the panel links under an AI answer) finds dashboards of every cluster (`*`) and panels that read the metric beside another, such as usage divided by limit. When nothing is found it says how far it looked, and a query it cannot read is said to be unread.
-- Dashboards: a panel whose library panel you may not read no longer says it is gone and to unlink it, and it cannot be unlinked: that saved an empty panel for everyone. The server refuses such a save too.
-- Change History says which namespaces of a limited grant are not counted.
-- A namespace of a limited grant that was refused or deleted shows as `Unreadable`, not `Active`, and is not counted as active.
-- Overview → Storage and the AI's storage summary say when the volume usage was refused or could not be read, not that the CSI driver reports none.
-- The "Cluster overview" dashboard template's "Nodes not ready" counts nodes whose Ready condition is `unknown` too; a node whose kubelet stopped showed as 0. A dashboard already created from it keeps its query: change `status="false"` to `status=~"false|unknown"`.
-- The AI's write tools ran in `default` when a call named no namespace, and the approval card did not say so. Now a write of an object that lives in a namespace is not run until one is named: the model is told to ask (chat, `ai.writeApproval` off and MCP alike), and a write's answer says which namespace it changed.
-- `k8s_describe_resource` given a name no object has answered with the description of another object whose name starts with it. It now says not found and lists those as candidates.
-- A read given no namespace looked in `default` alone and answered not found without saying so. It now says only `default` was looked in.
-- The AI's YAML read of a resource whose type or namespace was left out read another object whose name held the one asked for (`checkout` read `checkout-mock`). It now reads only an object of that name.
-- Dashboard templates: the queries that use `$__rate_interval` set the smallest step to 1 minute, so the CPU, network, restart and request panels draw on a metrics store scraped every minute, and so do the Drilldown rate panels. "Why is it empty?" says when a rate window is shorter than two scrapes.
-- Dashboards: a variable value of a link that the list does not hold is said above the panels instead of being replaced without a word.
-- Pod health template: "Containers waiting, by reason" reads the whole cluster like the other panels, not the first namespace.
-- Dashboards: a panel with its own relative time or time shift says so in its header, and the chat and "Explain this panel" read it over that time.
-- A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
-- The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
-- ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
-- An import of a Grafana dashboard counts News panels as not drawn.
 - An alert carrying kube-state-metrics' or node-exporter's own `pod` is shown as about the Deployment, Job, HPA or Node it names. Its silence leaves the exporter's Pod out only where the labels show the Pod is the exporter's (its job, name and instance, and an object a Pod's metrics never name); otherwise, as for a node's alert, it asks both. **Check the silences you made from such alerts**: one with `pod=<kube-state-metrics or node-exporter Pod>` alone also mutes the other objects' alerts of that name. A node alert's silence keeps the kube-state-metrics Pod among its conditions, so when that Pod is replaced the alert comes back, as before.
 - On a dashboard, a row of a kube-state-metrics or node-exporter series that names its object (a Deployment, Job, HPA or node, say) no longer links to the exporter's own Pod and Service, and Ask AI no longer sends them. A series with no label for its object (a Namespace's, a Service's) is as before.
 - A link to an object in the AI's answer keeps the kind's case (ConfigMap, StatefulSet, HorizontalPodAutoscaler), and a link to a custom resource carries its Kind and API version instead of the words `CustomResource`, so it opens the object instead of saying it does not exist.
@@ -119,6 +189,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Admin > AI Models: a model list that could not be read says why, with Retry, not that no model is registered.
 - AI chat: a conversation list that could not be read says why, with Retry, not that there is no history, also under the row a new question adds while the list still fails.
 - Overview: an Issues window that could not read the issues tells the floating chat so, not that there are 0.
+- API keys, Roles, Teams and Cluster access say when a list could not be read. They said there were no keys, no members or no cluster access, and counted 0 people.
+- When the list of features could not be read, a dashboard's address says so with a retry, as the sidebar does. It showed Page not found.
+- The Scale window of one workload says when the HPAs could not be read, as the window of several does.
+- The approval card of a dashboard the AI writes says what the check read of each query variable (no value, not read, not checked). It showed the variables with no result and only "Checked".
+- When a dashboard the AI writes has a variable with no value or one that was not read, the model is told so, not only the approval card.
+- The user window says when the roles could not be read. It said "No permissions assigned."
+- The new API key window says when the clusters could not be read, and that a key issued then reaches every cluster you can reach.
 - Deployment: the Rollback window marks the current revision and no longer offers it as a target.
 - A link to a cluster you cannot view, or one that is gone, says so and no longer opens the object of the same name on another cluster.
 - Helm: saving values no longer writes over a revision that arrived after the preview; it asks you to preview again. `PUT .../values` takes `fromRevision` and answers 409 `release_moved`; a request without it saves as before.
@@ -131,15 +208,31 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI chat: rolling a workload back to a given revision now works (`--to-revision`).
 - AI chat: a resource search whose list was cut at the output limit says so instead of "nothing matched".
 - AI chat: a trace search that left matches out for your scope says how many spans, instead of "No trace matched".
-- AI: a ConfigMap, Secret or policy changed before a failure was not offered as its cause when its name started with the workload's (`cart-config` for `cart`).
-- AI: the prompt named the resource types `pvcs` and `pvs`, which kubectl does not know.
-- MCP: a list asked with no namespace read `default` only and did not say so.
-- AI: `timeline`'s `symptom_after` of a rollout took in the failing pods of a workload whose name starts with its own (`cart-api` under `cart`), and missed a ReplicaSet that could not create pods.
-- AI: `traces_search` with `group: exceptions` said none of the traces read held a failed span when some were read only in part.
-- AI: `traces_compare` of two traces said a call was in only one of them when the other trace had been cut at 300 spans or read only in part.
-- MCP: the read tools' descriptions carry the words AI Chat adds for `ended_because`, window values and silences of scope all.
 - AI: the cause mode's checks counted the pods of a workload whose name starts with another's as that one's too (`cart-api` as `cart`'s): its reads, error logs, failures and image changes.
+- MCP: the read tools' descriptions carry the words AI Chat adds for `ended_because`, window values and silences of scope all.
+- AI: `traces_compare` of two traces said a call was in only one of them when the other trace had been cut at 300 spans or read only in part.
+- AI: `traces_search` with `group: exceptions` said none of the traces read held a failed span when some were read only in part.
+- AI: `timeline`'s `symptom_after` of a rollout took in the failing pods of a workload whose name starts with its own (`cart-api` under `cart`), and missed a ReplicaSet that could not create pods.
+- MCP: a list asked with no namespace read `default` only and did not say so.
+- AI: the prompt named the resource types `pvcs` and `pvs`, which kubectl does not know.
+- AI: a ConfigMap, Secret or policy changed before a failure was not offered as its cause when its name started with the workload's (`cart-config` for `cart`).
 - **A Deployment's detail** no longer adds the pods of another workload whose name adds a short word to this one's (`cart` took `cart-db`'s) to its CPU, per-pod CPU, memory and restart counts: the screen now reads pod names as the AI tools do.
+- Dashboards: a JSON Patch (the API and the AI) that unlinks a library panel too large to be read and only gives it a title is refused; it saved an empty panel.
+- Dashboards: a panel whose library panel you may not read no longer says it is gone and to unlink it, and it cannot be unlinked: that saved an empty panel for everyone. The server refuses such a save too.
+- Node drain: a pod that could not be read while the drain waited for it to terminate is no longer counted as gone. A drain that cannot confirm every pod is gone ends as failed and says how many are not known, not as Completed.
+- "Dashboards using this metric" (Explore, and the panel links under an AI answer) finds dashboards of every cluster (`*`) and panels that read the metric beside another, such as usage divided by limit. When nothing is found it says how far it looked, and a query it cannot read is said to be unread.
+- Change History says which namespaces of a limited grant are not counted.
+- A namespace of a limited grant that was refused or deleted shows as `Unreadable`, not `Active`, and is not counted as active.
+- Overview → Storage and the AI's storage summary say when the volume usage was refused or could not be read, not that the CSI driver reports none.
+- The "Cluster overview" dashboard template's "Nodes not ready" counts nodes whose Ready condition is `unknown` too; a node whose kubelet stopped showed as 0. A dashboard already created from it keeps its query: change `status="false"` to `status=~"false|unknown"`.
+- The AI's write tools ran in `default` when a call named no namespace, and the approval card did not say so. Now a write of an object that lives in a namespace is not run until one is named: the model is told to ask (chat, `ai.writeApproval` off and MCP alike), and a write's answer says which namespace it changed.
+- `k8s_describe_resource` given a name no object has answered with the description of another object whose name starts with it. It now says not found and lists those as candidates.
+- A read given no namespace looked in `default` alone and answered not found without saying so. It now says only `default` was looked in.
+- The AI's YAML read of a resource whose type or namespace was left out read another object whose name held the one asked for (`checkout` read `checkout-mock`). It now reads only an object of that name.
+- Dashboards: a variable value of a link that the list does not hold is said above the panels instead of being replaced without a word.
+- Pod health template: "Containers waiting, by reason" reads the whole cluster like the other panels, not the first namespace.
+- Dashboards: a panel with its own relative time or time shift says so in its header, and the chat and "Explain this panel" read it over that time.
+- Dashboard templates: the queries that use `$__rate_interval` set the smallest step to 1 minute, so the CPU, network, restart and request panels draw on a metrics store scraped every minute, and so do the Drilldown rate panels. "Why is it empty?" says when a rate window is shorter than two scrapes.
 
 ## [0.9.0] - 2026-12-26
 
@@ -1221,6 +1314,7 @@ Read [Upgrading from 0.7.7 to 0.7.8](docs/upgrade-0.7.8.md) first. Some installs
 - A redirect from a Service that Kubeast reads through a cluster's API server is followed only on that API server ([GHSA-2hh4-6h6c-6979](https://github.com/junginho0901/Kubeast/security/advisories/GHSA-2hh4-6h6c-6979)). Up to 0.7.7 such a redirect could carry the cluster's credential to another host: when a Prometheus, OpenCost, Hubble Relay or Calico Whisker Service answered a read with a redirect to another host, Kubeast followed it and sent that host the cluster's credential, when it is a token, and the headers that name the signed-in person. This needed someone who could change what answers behind such a Service, or create a Service and a pod where Kubeast looks for one: for Prometheus when Kubeast finds it itself, and for OpenCost in `opencost`, `kubecost`, `monitoring` or `cost`. Where that was possible, replace the token in that cluster's kubeconfig and revoke the old one; the advisory says which credentials need nothing.
 - `go.opentelemetry.io/otel/trace` 1.47.0 in tool-server's kubectl module (GHSA-q7gw-24fr-5p69).
 
+[0.9.1]: https://github.com/junginho0901/Kubeast/compare/v0.9.0...v0.9.1
 [0.9.0]: https://github.com/junginho0901/Kubeast/compare/v0.8.5...v0.9.0
 [0.8.5]: https://github.com/junginho0901/Kubeast/compare/v0.8.4...v0.8.5
 [0.8.4]: https://github.com/junginho0901/Kubeast/compare/v0.8.3...v0.8.4

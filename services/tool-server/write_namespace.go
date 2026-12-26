@@ -92,6 +92,38 @@ func typeScope(resourceType string) kindScope {
 	return scope
 }
 
+// clusterWideType is the first type of a resource_type argument that lives in no namespace, or "". A namespace
+// beside one is refused.
+func clusterWideType(resourceType string) string {
+	for _, one := range strings.Split(resourceType, ",") {
+		if typeScope(one) == scopeCluster {
+			return strings.TrimSpace(one)
+		}
+	}
+	return ""
+}
+
+// everyOfNamespace refuses "every object of a type in a namespace" for a custom type the cluster serves cluster-wide, or
+// whose scope cannot be read.
+func everyOfNamespace(ctx context.Context, headers http.Header, resourceType, namespace string) error {
+	for _, one := range strings.Split(resourceType, ",") {
+		if typeScope(one) != scopeUnknown {
+			continue
+		}
+		resources, err := apiResources(ctx, headers)
+		if err != nil {
+			return fmt.Errorf("nothing was deleted: whether %s lives in a namespace could not be read: %w", one, err)
+		}
+		word, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(one)), ".")
+		for _, r := range resources {
+			if resourceNamed(r, word) && r["namespaced"] == false {
+				return wrapBadRequest(fmt.Sprintf("%s is cluster-wide, so namespace %s would not limit the call to it; nothing was run", one, namespace))
+			}
+		}
+	}
+	return nil
+}
+
 // objectScope is the scope of one object of a manifest, whose group is exact ("" is the core group).
 func objectScope(o gitops.Object) kindScope {
 	if kind, ok := builtinKinds[strings.ToLower(o.Kind)]; ok && kind.group == o.Group {

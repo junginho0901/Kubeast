@@ -136,6 +136,9 @@ type Request struct {
 	Scope []string
 	// Pods are a workload's current pods, asked for by name as well, for flows that name no workload.
 	Pods []string
+	// PodsUnread: the pods could not be listed. PodsLeftOut (Normalize) is how many past MaxPods are not asked for.
+	PodsUnread  bool
+	PodsLeftOut int
 	// PodSet is the pod's set as Calico names it (<generateName>*): a Pod read on Calico reads its set's flows.
 	PodSet string
 	// Lookup fills in what the flows leave out (nil: nothing).
@@ -181,6 +184,7 @@ func (s *Store) Normalize(r *Request) error {
 		return fmt.Errorf("%w: pods are for a workload read", ErrInvalidRequest)
 	}
 	if len(r.Pods) > MaxPods {
+		r.PodsLeftOut = len(r.Pods) - MaxPods
 		r.Pods = r.Pods[:MaxPods]
 	}
 	max := s.cfg.MaxFlows
@@ -337,6 +341,10 @@ type Result struct {
 	Truncated bool `json:"truncated"`
 	// Redacted: peers outside the reader's namespaces are shown by namespace and address only.
 	Redacted bool `json:"redacted,omitempty"`
+	// PodsUnread and PodsLeftOut, of a workload read: its pods could not be listed, or this many were not asked for by
+	// name, so flows that name no workload may be missing.
+	PodsUnread  bool `json:"pods_unread,omitempty"`
+	PodsLeftOut int  `json:"pods_left_out,omitempty"`
 	// Groups folds the flows of one connection (Hubble reports each step of a
 	// packet, at the source's egress and the destination's ingress, and the
 	// replies): same ends, port, protocol and verdict.
@@ -543,6 +551,7 @@ func (s *Store) Read(ctx context.Context, t Target, client *http.Client, url str
 		res, err = s.Query(ctx, client, url, req, now)
 	}
 	if res != nil {
+		res.PodsUnread, res.PodsLeftOut = req.PodsUnread, req.PodsLeftOut
 		res.Provider = SourceHubble
 		if t.Calico() {
 			res.Provider = SourceCalico

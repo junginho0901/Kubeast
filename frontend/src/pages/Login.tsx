@@ -62,7 +62,7 @@ export default function Login() {
   // Single sign-on: shown when the server has an OpenID Connect provider
   // configured. The password form can be turned off (or kept for the local
   // admin only, which still renders the form).
-  const { data: oidc } = useQuery({
+  const { data: oidc, isError: oidcUnread, refetch: readOidcAgain } = useQuery({
     queryKey: ['oidc-config'],
     queryFn: api.oidcConfig,
     staleTime: 60000,
@@ -257,15 +257,27 @@ export default function Login() {
                 </Callout>
               )}
 
+              {/* nobody is signed in yet: the reason of the failure is not shown */}
+              {oidcUnread && !oidc && mode === 'login' && (
+                <Callout tone="warning" className="mt-4" role="status" data-testid="sso-unread">
+                  {tr('login.errors.ssoUnread', 'Could not check whether single sign-on is available.')}{' '}
+                  <LinkButton tone="neutral" size="sm" onClick={() => void readOidcAgain()} className="inline-flex min-h-6 items-center" data-testid="sso-unread-retry">
+                    {tr('common.retry', 'Retry')}
+                  </LinkButton>
+                </Callout>
+              )}
+
+              {/* why the sign-in that came back failed, also when the setting could not be read; only the words listed above */}
+              {ssoError && (ssoEnabled || (oidcUnread && !oidc)) && mode === 'login' && (
+                <Callout tone="critical" className="mt-5" aria-live="polite" data-testid="sso-error">
+                  {SSO_ERROR_KEYS[ssoError]
+                    ? tr(SSO_ERROR_KEYS[ssoError][0], SSO_ERROR_KEYS[ssoError][1])
+                    : tr('login.errors.ssoFailed', 'Single sign-on failed. Try again.')}
+                </Callout>
+              )}
+
               {ssoEnabled && mode === 'login' && (
-                <div className="mt-5 space-y-3">
-                  {ssoError && (
-                    <Callout tone="critical" aria-live="polite" data-testid="sso-error">
-                      {SSO_ERROR_KEYS[ssoError]
-                        ? tr(SSO_ERROR_KEYS[ssoError][0], SSO_ERROR_KEYS[ssoError][1])
-                        : tr('login.errors.ssoFailed', 'Single sign-on failed. Try again.')}
-                    </Callout>
-                  )}
+                <div className={`${ssoError ? 'mt-3' : 'mt-5'} space-y-3`}>
                   {/* A plain link: the server starts the redirect flow and sets the session cookie on return. */}
                   <LinkActionButton
                     variant="brandSolid"

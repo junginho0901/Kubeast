@@ -19,6 +19,11 @@ describe('the alert names the context panel knows', () => {
     expect(['KubePodNotReady', 'KubeContainerWaiting', 'CPUThrottlingHigh', 'Watchdog', 'Zoom', '', 'KubeNodeReadinessFlapping'].map(enrichKindOf)).toEqual([null, null, null, null, null, null, null])
   })
 
+  it('reads the object a scrape without honorLabels moved, not the collector beside it', () => {
+    expect(enrichTarget('crashLoop', { job: 'kube-state-metrics', namespace: 'monitoring', pod: 'ksm-0', container: 'kube-state-metrics', exported_namespace: 'shop', exported_pod: 'cart-1', exported_container: 'app', uid: '6f1c' }))
+      .toEqual({ kind: 'pod', namespace: 'shop', pod: 'cart-1', container: 'app' })
+  })
+
   it('takes the object from the labels the kind reads, and none without them', () => {
     expect(enrichTarget('crashLoop', { namespace: 'web', pod: 'api-1', container: 'app' })).toEqual({ kind: 'pod', namespace: 'web', pod: 'api-1', container: 'app' })
     expect(enrichTarget('oom', { namespace: 'web', pod: 'api-1' })).toEqual({ kind: 'pod', namespace: 'web', pod: 'api-1', container: '' })

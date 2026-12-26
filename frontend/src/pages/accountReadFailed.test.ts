@@ -138,6 +138,10 @@ describe('Roles', () => {
     expect(byId(draw(), 'role-members-failed')).toHaveLength(1)
     expect(words(draw())).not.toContain('No users assigned to this role.')
   })
+  it('offers to read the members again under the table', () => {
+    ui.failed = ['admin-users']
+    expect(byId(draw(), 'role-counts-retry')).toHaveLength(1)
+  })
   it('says there are none for an empty answer', () => {
     open()
     expect(words(draw())).toContain('No users assigned to this role.')

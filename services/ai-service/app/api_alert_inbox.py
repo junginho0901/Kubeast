@@ -51,20 +51,24 @@ def _settings() -> inv_settings.InvestigationSettings:
     return cfg
 
 
-def investigation_of(inv) -> Optional[dict[str, Any]]:
+def investigation_of(inv, row=None) -> Optional[dict[str, Any]]:
     """The row's investigation as the list shows it: its status and, when skipped, why (with its catalog key); who
-    asked for it in the inbox ("" for the webhook's) and when it was queued."""
+    asked for it in the inbox ("" for the webhook's) and when it was queued. Of an alert's `row`: the start of the firing it
+    was queued for, and whether that is an earlier one than the row's."""
     if inv is None:
         return None
     key, args = skip_reasons.key_of(inv.skip_reason)
     return {"id": inv.id, "status": inv.status, "skip_reason": inv.skip_reason, "skip_reason_key": key, "skip_reason_args": args,
-            "requested_by": inv.requested_by or "", "received_at": _iso(inv.received_at)}
+            "requested_by": inv.requested_by or "", "received_at": _iso(inv.received_at),
+            **({"starts_at": _iso(inv.starts_at), "earlier_firing": store.of_earlier_firing(inv, row)} if row is not None else {})}
 
 
-async def investigate_now_of(db, cfg: inv_settings.InvestigationSettings, payload: TokenPayload, row, investigation, now: datetime) -> dict[str, Any]:
+async def investigate_now_of(db, cfg: inv_settings.InvestigationSettings, payload: TokenPayload, row, investigation, now: datetime,
+                             *, earlier: bool = False) -> dict[str, Any]:
     """The alert window's "Investigate now" for this user: allowed, or why not (reason) and when it works again
     (until), with today's manual token budget and use (UTC day). forbidden: no resource.alert.investigate here;
-    investigating / investigated: this firing's investigation is queued or running / done; manual_off: the chart
+    investigating / investigated: an investigation is queued or running / this firing's is done (`earlier`: the one shown is
+    of an earlier firing, so a done one does not count); manual_off: the chart
     switch; provider_paused: the model provider refused (store.pause_state); manual_budget: the day's budget is spent."""
     budget = cfg.manual_daily_token_budget
     used = await store.tokens_since(db, store.day_start(now), manual=True) if budget else 0
@@ -72,7 +76,7 @@ async def investigate_now_of(db, cfg: inv_settings.InvestigationSettings, payloa
                            "automatic": cfg.automatic, "budget": budget, "used": used}
     if not payload.has_permission_for_cluster(INVESTIGATE_PERMISSION, row.cluster):
         out["reason"] = "forbidden"
-    elif investigation is not None and investigation.status in store.BUSY_STATUSES:
+    elif investigation is not None and investigation.status in store.BUSY_STATUSES and not (earlier and investigation.status == "done"):
         out["reason"] = "investigated" if investigation.status == "done" else "investigating"
     elif not cfg.manual:
         out["reason"] = "manual_off"
@@ -108,7 +112,7 @@ def item_of(row, status: str, investigation=None) -> dict[str, Any]:
         "done": bool(row.done_at),
         "done_by": row.done_by,
         "done_at": _iso(row.done_at),
-        "investigation": investigation_of(investigation),
+        "investigation": investigation_of(investigation, row),
         # only an alert of Kubeast's own engine says where it is from
         **({"source": row.source} if row.source != "webhook" else {}),
         # only an alert that is in an incident, or was suggested to one, says so
@@ -156,7 +160,9 @@ async def _window(db, cfg: inv_settings.InvestigationSettings, payload: TokenPay
     stale_before = inbox.stale_cutoff(now, cfg.inbox_stale_hours)
     investigation = (await inbox.investigations_for(db, [row])).get(row.id)
     out = detail_of(row, inbox.status_of(row, stale_before), investigation)
-    out["investigate_now"] = await investigate_now_of(db, cfg, payload, row, investigation, now)
+    out["investigate_now"] = await investigate_now_of(
+        db, cfg, payload, row, investigation, now,
+        earlier=investigation is not None and store.of_earlier_firing(investigation, row))
     if past and cfg.past_window:
         out["past_investigations"] = await inv_past.listed(db, row, investigation, now)
     return out
@@ -292,7 +298,8 @@ async def investigate_inbox_item(item_id: str, request: Request, past: bool = Qu
         raise
     now = utcnow()
     investigation = (await inbox.investigations_for(db, [row])).get(row.id)
-    state = await investigate_now_of(db, cfg, payload, row, investigation, now)
+    state = await investigate_now_of(db, cfg, payload, row, investigation, now,
+                                     earlier=investigation is not None and store.of_earlier_firing(investigation, row))
     if state["reason"] in _REFUSALS:
         status, message = _REFUSALS[state["reason"]]
         await audit(row, result="failure", error=message, code=state["reason"], until=state["until"])
@@ -382,7 +389,9 @@ async def _incident_window(db, cfg, payload: TokenPayload, incident, rows) -> di
     out["alerts"] = [item_of(r, inbox.status_of(r, stale_before), found.get(r.id)) for r in members]
     out["suggested"] = [item_of(r, inbox.status_of(r, stale_before), found.get(r.id)) for r in suggested]
     investigation = await incidents.investigation_of(db, incident.id)
-    out["investigation"] = investigation_of(investigation)
+    out["investigation"] = None if investigation is None else {
+        **investigation_of(investigation), "started_at": _iso(investigation.started_at),
+        "alerts_since": incidents.alerts_since(investigation, members)}
     state = await investigate_now_of(db, cfg, payload, incident, investigation, now)
     if not members and state["reason"] == "":
         state["allowed"], state["reason"] = False, "no_alerts"

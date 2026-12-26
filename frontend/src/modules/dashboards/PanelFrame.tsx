@@ -203,7 +203,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // pinned values (at most six) read the panel's queries once each with that variable value: the same pool and limits
   const pins = pinsOf(panel)
   const pinned = pinnedRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }, requests)
-  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${panelView(panel, { ...ctx, logNames: sources.logs.names })}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
+  const view = panelView(panel, { ...ctx, logNames: sources.logs.names })
+  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${view}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
   const read = assembleRead(raw, compare, compare > 0 ? t('dashboards.panel.compareLabel', { span: humanDuration(compare / 1000) }) : '', pins, pinned.length)
   // series came back and every value of them is empty (null): the chart would be blank, so the middle says that, as it says an answer of no series
   const allNull = !tableView && DRAWINGS.has(panel.kind) && panelState(read, storeAbsent) === 'shown' && allValuesEmpty(read.result)
@@ -309,6 +310,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     : null
   // a panel with no title and no description draws no header line: its menu and marks show over its corner while the pointer or focus is on the panel (the editor's preview and a panel that failed keep the header)
   const headless = !title.trim() && !description && !statusIcon && !onRead
+  // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
+  const marked = !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
@@ -376,7 +379,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // (a cluster with no trace store holds no trace: that is said as the missing store, not as a missing trace)
     const traceMissing = panel.kind === 'traces' && requests.some((r) => r.kind === 'trace') && !storeAbsent
       && (statusOf(read.error) === 404 || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
-    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind === 'prometheus') ? whyOf(ctx, requests) : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited} allNull={allNull} />
+    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(ctx, requests), limited: namespaceLimited, view: ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} allNull={allNull} />
   }
 
   // the alarm-only view: a panel with a series past its first threshold step stays sharp, the others are dim until hovered
@@ -394,7 +397,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
       data-panel={name}
       data-kind={panel.kind}
     >
-      <header className={headless ? 'absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100' : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
+      <header className={headless ? `absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1${marked ? '' : ' opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none'} [@media(hover:none)]:opacity-100` : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
         <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-fg-neutral'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
         {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
         <span className="flex-1" />
@@ -503,15 +506,16 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
 
 const EMPTY = { frames: [], moreSeries: 0, logs: [], logsTruncated: false }
 
-/** What the "why is it empty" button reads: the panel's Prometheus queries as sent, and the filters in effect with the range and source its label reads follow. */
-function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: AdhocFilter[] }, requests: Array<{ kind: string; expr?: string; source?: string }>): WhyProps {
+/** What the "why is it empty" button reads: the panel's queries as sent, and the filters in effect with the range and source its label reads follow. */
+function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: AdhocFilter[] }, requests: PanelRequest[]): WhyProps {
   const prom = requests.filter((r) => r.kind === 'prometheus')
   return {
     cluster: ctx.cluster,
-    exprs: prom.map((r) => r.expr ?? ''),
+    exprs: prom.map((r) => ('expr' in r ? r.expr : '')),
     filters: ctx.adhoc ?? [],
-    source: prom[0]?.source,
+    source: prom[0] && 'source' in prom[0] ? prom[0].source : undefined,
     since: whySince(ctx.fromMs, ctx.toMs, Date.now()),
+    queries: requests,
   }
 }
 
@@ -564,6 +568,8 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
   // the reason a read was not made, or a trace is not there, is what the middle says; not "No data"
   if (traceStore && (state === 'failed' || state === 'no_data')) return block('quiet', t('dashboards.panel.traceNotFound', { store: traceStore }), 'panel-trace-not-found')
   if (skipped.length > 0 && state === 'no_data') return block('quiet', skipped.join(' '), 'panel-skipped')
+  // a search that matched spans outside the person's scope did not find nothing
+  if (read.result?.hiddenSpans && state === 'no_data') return block('quiet', t('dashboards.traces.hiddenSpans', { count: read.result.hiddenSpans }), 'panel-traces-hidden')
   switch (state) {
     case 'limited':
       // the server's words say the limit; Retry-After, when sent, says when the next read is taken
@@ -590,8 +596,8 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
     case 'loading':
       return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{read.loading ? t('dashboards.panel.loading') : ''}</p>
     default:
-      if (allNull) return block('quiet', panel.fieldDefaults?.noValue || t('dashboards.panel.allNullBody'), 'panel-all-null', {}, false, <>{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</>)
-      return block('quiet', panel.fieldDefaults?.noValue || (sent > 0 ? t('dashboards.panel.noDataSent', { count: sent }) : t('dashboards.panel.noData')), 'panel-no-data', {}, false, state === 'no_data' ? <>{limited && why ? <p className="text-center text-xs text-fg-neutral-muted" data-testid="panel-no-data-limited">{t('dashboards.panel.noDataLimited')}</p> : null}{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</> : null)
+      if (allNull) return block('quiet', panel.fieldDefaults?.noValue || t('dashboards.panel.allNullBody'), 'panel-all-null', {}, false, <>{emptyWhy}{fix}{why ? <WhyEmpty key={why.view} {...why} /> : null}</>)
+      return block('quiet', panel.fieldDefaults?.noValue || (sent > 0 ? t('dashboards.panel.noDataSent', { count: sent }) : t('dashboards.panel.noData')), 'panel-no-data', {}, false, state === 'no_data' ? <>{limited && why ? <p className="text-center text-xs text-fg-neutral-muted" data-testid="panel-no-data-limited">{t('dashboards.panel.noDataLimited')}</p> : null}{emptyWhy}{fix}{why ? <WhyEmpty key={why.view} {...why} /> : null}</> : null)
   }
 }
 

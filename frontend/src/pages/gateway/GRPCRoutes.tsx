@@ -25,11 +25,11 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
 import { Stat } from '@/components/ui/Stat'
-import { routeHasProblem } from './routeProblem'
 
 export default function GRPCRoutes() {
   const queryClient = useQueryClient()
@@ -175,21 +175,20 @@ export default function GRPCRoutes() {
     if (!Array.isArray(grpcRoutes)) return null
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = grpcRoutes.length
-    const unresolved = grpcRoutes.filter((r) => r.resolved_refs === false).length
-    const prefix = unresolved > 0 ? '⚠️ ' : ''
+    const broken = brokenRows(grpcRoutes)
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} GRPCRoute: ${total}${unresolved ? ` (unresolved references ${unresolved})` : ''}`,
+      summary: `${broken.mark}${nsLabel} GRPCRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, unresolved_refs: unresolved },
+        stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGRPCRoutes as unknown as Record<string, unknown>[], {
           total: sortedGRPCRoutes.length,
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'hostnames', 'parent_refs_count', 'rule_count', 'backend_refs_count', 'accepted', 'resolved_refs', 'status'],
-          filterProblematic: (r) => routeHasProblem(r as unknown as GRPCRouteInfo),
+          filterProblematic: (r) => statusBroken((r as unknown as GRPCRouteInfo).status),
           linkBuilder: (r) => {
             const gr = r as unknown as GRPCRouteInfo
             return buildResourceLink('GRPCRoute', gr.namespace, gr.name)

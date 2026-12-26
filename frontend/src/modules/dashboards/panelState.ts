@@ -3,6 +3,7 @@
 // before still drawn, no Prometheus, outside the person's namespaces (the query pool's outOfScope for an answer of no
 // series), no data, or the answer drawn.
 
+import { NO_STORE_DETAIL } from './noStore'
 import { retryAfterMs } from '@/services/queryDefaults'
 import type { PanelRead } from './usePanelResult'
 import { optionsOf, type PanelResult } from './panels/common'
@@ -39,7 +40,7 @@ export function staleDrawing(read: PanelRead): { result: PanelResult; readAt: nu
 export function storeNotConfigured(err: unknown): boolean {
   if (statusOf(err) !== 404) return false
   const detail = (err as { response?: { data?: { detail?: unknown } } } | null | undefined)?.response?.data?.detail
-  return typeof detail === 'string' && /(log search|trace store) is not configured for this cluster/i.test(detail)
+  return typeof detail === 'string' && NO_STORE_DETAIL.test(detail)
 }
 
 /**
@@ -252,6 +253,8 @@ export function panelShown(read: PanelRead, title: string, kind: string, request
   const old = read.staleClusters ?? []
   const r = read.result && old.length > 0 ? { ...read.result, frames: read.result.frames.filter((f) => !old.includes(f.of?.id ?? '')) } : read.result
   if (state === 'out_of_scope' && r?.outOfScope) shown.out_of_scope = r.outOfScope
+  // a trace search that left matched spans out, drawn or with nothing left to draw
+  if ((state === 'no_data' || state === 'shown') && r?.hiddenSpans) shown.hidden_spans = r.hiddenSpans
   if (state === 'shown' && r) {
     if (r.logs.length > 0) shown.log_lines = r.logs.length
     else if ((r.traces?.length ?? 0) > 0 && r.frames.length === 0) shown.traces = r.traces?.length

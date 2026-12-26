@@ -84,3 +84,28 @@ describe('what opening the coverage map reads', () => {
     await expect(readCoverage(C, reads({ deployments: vi.fn(async () => { throw new Error('boom') }) }))).rejects.toThrow('boom')
   })
 })
+
+describe("the rules of Kubeast's own alert engine (alerting.mode c)", () => {
+  const rule = (over: Record<string, unknown>) => ({ id: '1', cluster_id: C, kind: 'metric', name: 'E', expr: 'rate(http_requests_total{app="api"}[5m])', labels: {}, enabled: true, ...over })
+
+  it('are rules of the map: the enabled metric rules, page after page', async () => {
+    const engineRules = vi.fn(async (offset: number): Promise<any> => ({ items: offset === 0 ? [rule({}), rule({ name: 'off', enabled: false })] : [rule({ name: 'Ev', kind: 'event', expr: '' }), rule({ name: 'Two' })], total: 4 }))
+    const d = await readCoverage(C, { ...reads(), engineRules })
+    expect(d.rules.map((r) => r.name)).toEqual(['A', 'E', 'Two'])
+    expect(engineRules.mock.calls.map((c) => c[0])).toEqual([0, 2])
+    expect(d.rulesRead).toBe(true)
+  })
+
+  it('leave the rules unread when they cannot be read', async () => {
+    const d = await readCoverage(C, { ...reads(), engineRules: vi.fn(async () => { throw Object.assign(new Error('no'), { response: { status: 403 } }) }) })
+    expect(d.rulesRead).toBe(false)
+    expect(d.rulesWhy?.kind).toBe('refused')
+    expect(d.rules.map((r) => r.name)).toEqual(['A'])
+  })
+
+  it('are not asked when no rules are', async () => {
+    const engineRules = vi.fn(async () => ({ items: [], total: 0 }))
+    await readCoverage(C, { ...reads(), engineRules }, undefined, false)
+    expect(engineRules).not.toHaveBeenCalled()
+  })
+})

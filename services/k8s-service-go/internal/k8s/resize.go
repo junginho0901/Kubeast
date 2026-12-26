@@ -27,8 +27,9 @@ type ResizeRequest struct {
 }
 
 // PodResizeResult is what happened to one pod: resized (the kubelet accepted
-// it), pending (PodResizePending: Infeasible or Deferred), skipped (with the
-// reason) or error (the API refused it).
+// it), pending (PodResizePending: Infeasible or Deferred), unconfirmed (sent,
+// but the pod could not be read back), skipped (with the reason) or error (the
+// API refused it).
 type PodResizeResult struct {
 	Pod    string `json:"pod"`
 	Result string `json:"result"`
@@ -45,6 +46,8 @@ type ResizeResult struct {
 	Pending   int               `json:"pending"`
 	Skipped   int               `json:"skipped"`
 	Failed    int               `json:"failed"`
+	// sent, the outcome unread
+	Unconfirmed int `json:"unconfirmed"`
 	// the request's, so the audit record names the workload's group
 	APIVersion string `json:"api_version,omitempty"`
 }
@@ -134,6 +137,7 @@ func (s *Service) ResizeWorkload(ctx context.Context, namespace string, req Resi
 			}
 			pod, err := cs.CoreV1().Pods(namespace).Get(ctx, res.Pods[i].Pod, metav1.GetOptions{})
 			if err != nil {
+				res.Pods[i].Result, res.Pods[i].Reason = "unconfirmed", response.Public(err)
 				continue
 			}
 			if reason := resizePendingReason(pod); reason != "" {
@@ -143,6 +147,7 @@ func (s *Service) ResizeWorkload(ctx context.Context, namespace string, req Resi
 	}
 	sort.Slice(res.Pods, func(i, j int) bool { return res.Pods[i].Pod < res.Pods[j].Pod })
 	res.Resized, res.Pending, res.Skipped, res.Failed = res.count("resized"), res.count("pending"), res.count("skipped"), res.count("error")
+	res.Unconfirmed = res.count("unconfirmed")
 	return res, nil
 }
 
