@@ -137,7 +137,9 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     storeCluster(id)
     // The address named the cluster left, or an object in it: the object of the same name elsewhere is another one.
     const onObjectPage = OBJECT_PAGE.test(pathname)
-    const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage)
+    // the App Map's app is in the query too
+    const namesApp = pathname === '/app-map' && searchParams.has('name')
+    const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage || namesApp)
     setRefusedFor(misdirected ? id : '')
     // a choice made is read by a render of its own, not only once the address change (a transition) lands; a
     // misdirected one waits for it, so the drawer is never read on the new cluster with the old address
@@ -147,6 +149,10 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     if (misdirected) {
       next.delete('detail')
       next.delete('detailApi')
+      if (namesApp) {
+        next.delete('kind')
+        next.delete('name')
+      }
     }
     if (misdirected && onObjectPage) navigate(id ? `/helm/releases?cluster=${encodeURIComponent(id)}` : '/helm/releases', { replace: true })
     else setSearchParams(next, { replace: true })
