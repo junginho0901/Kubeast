@@ -14,6 +14,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -105,13 +106,14 @@ func TestParcaLive(t *testing.T) {
 	}
 	typeID := ""
 	for _, ty := range types {
-		parts := strings.Split(ty.ID, ":")
-		if isDelta(ty.ID) && parts[2] == "nanoseconds" && (typeID == "" || strings.HasPrefix(ty.ID, "process_cpu:cpu:nanoseconds:")) {
+		// CPU first, as a scrape or Parca Agent names it
+		cpu := strings.HasPrefix(ty.ID, "process_cpu:cpu:nanoseconds:") || strings.HasPrefix(ty.ID, "parca_agent:samples:count:cpu:")
+		if checkFlameChart(Filter{Type: ty.ID, Pod: pod}, start, end) == nil && (typeID == "" || cpu) {
 			typeID = ty.ID
 		}
 	}
 	if typeID == "" {
-		t.Fatalf("no delta type in nanoseconds among %d types (scraping for a minute?)", len(types))
+		t.Fatalf("no type a flame chart can be made of among %d types (scraping for a minute?)", len(types))
 	}
 
 	// no data, and a path the store does not serve: 200 with a page
@@ -165,6 +167,9 @@ func TestParcaLive(t *testing.T) {
 	write("sizes.txt", []byte(fmt.Sprintf("response %d bytes\nrecord %d bytes\n", len(kept.last), len(in.FlamegraphArrow.Record))))
 	write("flamechart.json", chart)
 	switch {
+	// an Agent writes each sample's own time, so there the refusal is a failure
+	case errors.Is(err, errFlameMoment) && !strings.HasPrefix(typeID, "parca_agent:"):
+		unchecked = append(unchecked, "flame chart bars: the stacks of this store's profiles share their profile's time, as a scrape's do; read them where an Agent runs")
 	case err != nil:
 		t.Errorf("flame chart: %v (column types in columns.txt)", err)
 	case len(chart.Bars) == 0:

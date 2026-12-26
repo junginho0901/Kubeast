@@ -1,7 +1,8 @@
 # A Parca server for the profile reads of the dashboards module on a single kind cluster (kubeast-v091): one Parca
 # v0.30.1 that keeps its data in an emptyDir and scrapes the Go pprof endpoint of itself, so it always holds profiles of
-# a running Go program. No Parca Agent: the scrape writes a fixed
-# thread_id itself, so that a flame chart has its one lane, and no series carries a real thread_id or cpu. NodePort 31700 is the query API Kubeast
+# a running Go program. No Parca Agent: the scrape writes a fixed thread_id itself, and no series carries a real thread_id
+# or cpu. A scraped profile has one time for all its stacks, so a flame chart of it is refused as having no time of each
+# sample; a drawn one needs Parca Agent. NodePort 31700 is the query API Kubeast
 # reads (http://kubeast-v091-control-plane:31700). The series carry cluster=kubeast-v091, namespace=parca and
 # pod=parca-self. scripts/kind-profiles-parca.sh applies it.
 apiVersion: v1
