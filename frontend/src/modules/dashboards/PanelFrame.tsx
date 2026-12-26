@@ -309,6 +309,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     : null
   // a panel with no title and no description draws no header line: its menu and marks show over its corner while the pointer or focus is on the panel (the editor's preview and a panel that failed keep the header)
   const headless = !title.trim() && !description && !statusIcon && !onRead
+  // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
+  const marked = !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
@@ -394,7 +396,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
       data-panel={name}
       data-kind={panel.kind}
     >
-      <header className={headless ? 'absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100' : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
+      <header className={headless ? `absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1${marked ? '' : ' opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none'} [@media(hover:none)]:opacity-100` : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
         <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-fg-neutral'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
         {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
         <span className="flex-1" />
