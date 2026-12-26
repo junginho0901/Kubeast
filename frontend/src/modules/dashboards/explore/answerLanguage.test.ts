@@ -56,3 +56,12 @@ describe('what cannot be told', () => {
     expect(await answerFit(store, expr)).toBe('unsure')
   })
 })
+
+// no LogsQL mark and another language's parser reads it, with what only that language writes: it goes in, with a notice
+describe('a query of another language in a LogsQL box', () => {
+  it.each([
+    '{ status = error }', '{ kind = server } | rate()', '{ span:status = error }', '{app="api"} | status >= 500', '{app="api"} | pattern "<ip> <_>"', 'up == 0', 'time() - container_start_time_seconds',
+  ])('is not taken without a notice: %s', async (expr) => {
+    expect(await answerFit('victorialogs', expr)).not.toBe('ok')
+  })
+})

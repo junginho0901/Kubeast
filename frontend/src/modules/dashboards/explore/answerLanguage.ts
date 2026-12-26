@@ -27,6 +27,13 @@ const TRACEQL_ONLY = /\{[^{}]*(?:&&|[<>])|\}\s*(?:>>|<<|&&|\|\|)\s*\{/
 // a function against its parenthesis, or with its grouping: `sum (a OR b)` alone is also two LogsQL filters
 const PROMQL_CALL_CLOSE = /^\s*[a-z_]+(?:\(|\s*(?:by|without)\s*\()/
 // a stage that keeps lines by a label, as LogQL writes it and LogsQL does not
+// What only the other language writes, so a text its parser reads with it is not taken silently as LogsQL:
+// TraceQL: a value without quotes, an empty or `true` filter, a scoped intrinsic (LogsQL's stream filter quotes every value)
+const TRACEQL_WRITES = /\{\s*(?:true\s*)?\}|\{[^{}]*?[\w.:]+\s*(?:=~|!~|!=|=)\s*[^"\s{}]|\{\s*(?:span|trace):/
+// LogQL: a stage after a stream selector that parses lines or compares a label with a number
+const LOGQL_WRITES = /\}[^}]*\|\s*(?:(?:pattern|regexp)\s+""|unpack\s*(?:\||$)|[A-Za-z_][\w.]*\s*[<>]=?\s*[\d"])/
+// PromQL: comparing and spaced arithmetic operators, its own functions at the start, `offset` after a selector
+const PROMQL_WRITES = /==|\s[-+*/%]\s|\btime\(\)|^\s*(?:absent|changes|delta|deriv|label_replace|vector|round|clamp\w*)\s*\(|\boffset\s+\d/
 const LOGQL_LABEL_STAGE = /\}\s*\|\s*[A-Za-z_][\w.]*\s*(?:=|!=|!~)/
 const TRACE_ID = /^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i
 
@@ -43,6 +50,7 @@ async function logsqlFit(text: string, bare: string): Promise<AnswerFit> {
   if ((TRACEQL_MARK.test(bare) || TRACEQL_ONLY.test(bare)) && !LOGSQL_MARK.test(bare) && parses(text, traceql, 'traceql')) return 'other'
   if (!marked && (METRIC_SELECTOR.test(bare) || (call && PROMQL_CALL_CLOSE.test(bare))) && parses(text, promql, 'promql')) return 'other'
   if ((!marked && call && parses(text, promql, 'promql')) || LOGQL_LABEL_STAGE.test(bare)) return 'unsure'
+  if (!LOGSQL_MARK.test(bare) && ((TRACEQL_WRITES.test(bare) && parses(text, traceql, 'traceql')) || (LOGQL_WRITES.test(bare) && parses(text, logql, 'logql')) || (PROMQL_WRITES.test(bare) && parses(text, promql, 'promql')))) return 'unsure'
   return pairProblems(text, CHECK_LANG.victorialogs).length === 0 ? 'ok' : 'unsure'
 }
 
