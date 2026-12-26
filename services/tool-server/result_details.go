@@ -231,6 +231,25 @@ func withListReason(out, reason string) string {
 	return `{"empty_reason":` + string(quoted) + "," + strings.TrimPrefix(text, "{") + "\n"
 }
 
+// withDefaultNamespaceNote says of a list, empty or not, asked with no namespace, that only the default one was read, unless
+// the answer says so already. A JSON object takes it as a key; any other output, and what an
+// expression printed (the caller's own shape, left as it is), as a comment line after it.
+func withDefaultNamespaceNote(out string, expression bool) string {
+	note := strings.TrimSpace(listNoNamespaceReason)
+	if strings.Contains(out, note) { // the reason of an empty list (listEmpty) says it already
+		return out
+	}
+	if text := strings.TrimSpace(out); !expression && strings.HasPrefix(text, "{") {
+		if quoted, err := json.Marshal(note); err == nil {
+			return `{"scope_note":` + string(quoted) + "," + strings.TrimPrefix(text, "{") + "\n"
+		}
+	}
+	if out != "" && !strings.HasSuffix(out, "\n") {
+		out += "\n"
+	}
+	return out + "# " + note + "\n"
+}
+
 // logEmpty is the line for a pod log read that held nothing, and logNoMatch the one for a grep without a match.
 func logEmpty(lines int, since string, previous, allContainers bool) string {
 	return fmt.Sprintf("# No line was read: the newest %d lines%s were asked for.%s\n", lines, sinceText(since), emptyLogNote(previous, allContainers))

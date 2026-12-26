@@ -36,6 +36,8 @@ export interface CompletionSource {
   traceNames?: TraceNames
   // the metric names the cache already holds for this cluster and store (every word read so far), none when nothing was read; it never reads
   cachedMetrics?: () => CachedNames | null
+  // the names a log or trace store holds, for the AI help: a log store's labels or fields, a trace store's resource. and span. attributes
+  attributeNames?: () => Promise<string[]>
 }
 
 /** The names the cache holds, and whether they are the cluster's whole list: the read of every name (no word) came back uncut. */
@@ -174,6 +176,18 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
   return {
     scope: { cluster, source },
     traceNames,
+    attributeNames: store === 'prometheus' ? undefined : async () => {
+      if (store !== 'tempo') return labelNames()
+      if (!traceNames) return []
+      const scoped = await Promise.all((['resource', 'span'] as const).map(async (scope) => {
+        const answer = await traceNames.tagNames(scope)
+        return { names: answer.names.map((n) => `${scope}.${n}`), failed: answer.failed }
+      }))
+      const names = scoped.flatMap((s) => s.names)
+      const failed = scoped.find((s) => s.failed)?.failed
+      if (failed && names.length === 0) throw new Error(failed)
+      return names
+    },
     cachedMetrics: store === 'prometheus' && peek ? () => metricNamesOfCache(peek()) : undefined,
     async suggest(ctx) {
       const words = languageWords(store, ctx)

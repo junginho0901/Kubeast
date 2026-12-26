@@ -178,3 +178,41 @@ func evictions(cs *fake.Clientset) int {
 	}
 	return n
 }
+
+// A read of an evicted pod that fails says nothing of it: the wait asks again and, at the deadline, says it does not
+// know. Only no pod of the name, or one of another UID, is gone.
+func TestWaitForPodsGone_AFailedReadIsNotAGonePod(t *testing.T) {
+	was := podsGoneInterval
+	podsGoneInterval = time.Millisecond
+	defer func() { podsGoneInterval = was }()
+	pod := drainTestPod("db-0")
+	failing := func(times int) *fake.Clientset {
+		cs := fake.NewSimpleClientset(&pod)
+		cs.PrependReactor("get", "pods", func(k8stesting.Action) (bool, runtime.Object, error) {
+			if times--; times >= 0 {
+				return true, nil, apierrors.NewServiceUnavailable("the API server is restarting")
+			}
+			return false, nil, nil
+		})
+		return cs
+	}
+	wait := func(cs *fake.Clientset) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+		defer cancel()
+		return waitForPodsGone(ctx, cs, []corev1.Pod{pod}, nil)
+	}
+	if err := wait(failing(1 << 30)); err == nil || !strings.Contains(err.Error(), "1 pods that could not be read") || !strings.Contains(err.Error(), "restarting") {
+		t.Fatalf("every read failing: %v", err)
+	}
+	if err := wait(failing(1)); err == nil || err.Error() != "timed out waiting for 1 pods to terminate" {
+		t.Fatalf("one read failing, the pod still there: %v", err)
+	}
+	replaced := drainTestPod("db-0")
+	replaced.UID = "uid-the-new-one"
+	if err := wait(fake.NewSimpleClientset(&replaced)); err != nil {
+		t.Fatalf("a new pod of the same name: %v", err)
+	}
+	if err := wait(fake.NewSimpleClientset()); err != nil {
+		t.Fatalf("no pod of the name: %v", err)
+	}
+}

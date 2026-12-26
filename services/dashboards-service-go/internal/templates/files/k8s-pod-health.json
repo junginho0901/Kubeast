@@ -31,18 +31,6 @@
         {
           "name": "cluster",
           "kind": "cluster"
-        },
-        {
-          "name": "namespace",
-          "label": "Namespace",
-          "kind": "query",
-          "store": "prometheus",
-          "query": {
-            "fn": "label_values",
-            "expr": "kube_pod_info",
-            "label": "namespace"
-          },
-          "refresh": "timeRange"
         }
       ],
       "panels": {
@@ -69,7 +57,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (namespace, pod, reason) (kube_pod_container_status_waiting_reason{namespace=\"$namespace\"}) > 0",
+              "expr": "sum by (namespace, pod, reason) (kube_pod_container_status_waiting_reason) > 0",
               "legend": "{{namespace}}/{{pod}} {{reason}}",
               "instant": true
             }
@@ -102,6 +90,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (namespace) (increase(kube_pod_container_status_restarts_total[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{namespace}}"
             }
           ],

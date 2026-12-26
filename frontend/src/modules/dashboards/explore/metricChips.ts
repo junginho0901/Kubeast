@@ -7,6 +7,7 @@ import type { CachedNames } from './source'
 const KOREAN_TERMS: Record<string, string> = {
   재시작: 'restart', 메모리: 'memory', 오류: 'error', 에러: 'error', 지연: 'duration', 요청: 'request', 디스크: 'disk', 네트워크: 'network',
   파드: 'pod', 노드: 'node', 컨테이너: 'container', 배포: 'deployment', 볼륨: 'volume',
+  네임스페이스: 'namespace', 클러스터: 'cluster', 데몬셋: 'daemonset', 스테이트풀셋: 'statefulset', 크론잡: 'cronjob', 인그레스: 'ingress', 레플리카: 'replica',
 }
 const STOP = new Set(['the', 'and', 'for', 'with', 'what', 'which', 'that', 'how', 'many', 'last', 'hour', 'hours', 'most', 'are', 'were', 'show', 'metric', 'metrics', 'pods', 'default'])
 // words in most names of a cluster: they rank a name low and are never the one word a read asks for
@@ -24,6 +25,19 @@ export function questionTerms(question: string): string[] {
 /** The one word a read of metric names asks for: the first word of the question that is not a broad one, none when there is none. */
 export function searchWord(question: string): string {
   return questionTerms(question).find((t) => !BROAD.has(t)) ?? ''
+}
+
+// the names most questions filter by, under whatever prefix a setup keeps them (k8s_namespace_name, kubernetes.pod_name, resource.service.name, detected_level)
+const COMMON_ATTRIBUTE = /(^|[._])(namespace|pod|container|service|level|severity)([._](name|text))?$/i
+
+/** At most `limit` label or attribute names: a word of the question weighs one over the number of names that hold it, so a word most names hold does not cut off the one name another word means. A cut keeps the common filter names, whatever the question says. */
+export function pickAttributeNames(question: string, names: string[], limit: number): string[] {
+  const lower = names.map((n) => n.toLowerCase())
+  const weights = questionTerms(question).map((t) => ({ t, w: 1 / Math.max(1, lower.filter((n) => n.includes(t)).length) }))
+  const scored = names.map((n, i) => ({ n, i, s: weights.reduce((s, { t, w }) => (lower[i].includes(t) ? s + w : s), 0) }))
+  scored.sort((a, b) => b.s - a.s || a.i - b.i)
+  const kept = new Set([...scored.filter((x) => COMMON_ATTRIBUTE.test(x.n)), ...scored.filter((x) => !COMMON_ATTRIBUTE.test(x.n))].slice(0, limit))
+  return scored.filter((x) => kept.has(x)).map((x) => x.n)
 }
 
 /** At most `limit` names: those holding words of the question first, the one holding more (a specific word weighs ten broad ones) before the one holding fewer, equal ones in the order given; then the rest. */

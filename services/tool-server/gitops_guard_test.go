@@ -205,7 +205,7 @@ func TestWriteToolsWriteAFreeObjectOnBlock(t *testing.T) {
 			setGitopsMode(t, gitops.ModeBlock)
 			calls := kubectlScript(t, answerWith(argoFree("apps", "Deployment", "shop", "web")))
 			out, err := registry[tc.tool].Handler(writerCtx(t), tc.args, bearer())
-			if err != nil || out != "done" {
+			if err != nil || bare(out) != "done" {
 				t.Fatalf("got %q, %v (calls %v)", out, err, *calls)
 			}
 			if got := writesIn(*calls); len(got) != 1 || got[0] != tc.write {
@@ -214,6 +214,9 @@ func TestWriteToolsWriteAFreeObjectOnBlock(t *testing.T) {
 		})
 	}
 }
+
+// bare is a write's answer without the line naming the namespace it changed.
+func bare(out string) string { return strings.TrimSuffix(out, "\n(namespace: shop)") }
 
 // warn writes, and the result starts with a notice naming the Application.
 func TestWriteToolsWriteAManagedObjectOnWarnWithANotice(t *testing.T) {
@@ -227,7 +230,7 @@ func TestWriteToolsWriteAManagedObjectOnWarnWithANotice(t *testing.T) {
 				t.Fatalf("%v (calls %v)", err, *calls)
 			}
 			want := "⚠ Deployment shop/web is managed by Argo CD application the-app (gitops.argocd.mode=warn): this change drifts from Git until the Application syncs it back.\n\ndone"
-			if out != want {
+			if bare(out) != want {
 				t.Fatalf("output %q", out)
 			}
 			if got := writesIn(*calls); len(got) != 1 || got[0] != tc.write {
@@ -298,7 +301,7 @@ func TestWriteToolsReadNothingWithTheGuardOff(t *testing.T) {
 			setGitopsMode(t, "off")
 			calls := kubectlScript(t, answerWith(argoTracked("apps", "Deployment", "shop", "web")))
 			out, err := registry[tc.tool].Handler(writerCtx(t), tc.args, bearer())
-			if err != nil || out != "done" {
+			if err != nil || bare(out) != "done" {
 				t.Fatalf("got %q, %v", out, err)
 			}
 			if got := readsIn(*calls); len(got) != 0 {
@@ -353,7 +356,7 @@ func TestDeleteEverythingOfATypeLooksAtEveryObject(t *testing.T) {
 	}
 
 	calls = kubectlScript(t, func([]string) (string, error) { return kubeList(), nil })
-	if out, err := registry["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer()); err != nil || out != "done" {
+	if out, err := registry["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer()); err != nil || bare(out) != "done" {
 		t.Fatalf("nothing there: %q %v", out, err)
 	}
 	if got := writesIn(*calls); len(got) != 1 {
@@ -380,7 +383,7 @@ func TestObjectOfSeveralTypesIsCheckedAcrossThem(t *testing.T) {
 	calls = kubectlScript(t, func([]string) (string, error) {
 		return kubeList(argoFree("apps", "Deployment", "shop", "web")) + notFound + "\n", errors.New("exit status 1")
 	})
-	if out, err := buildToolRegistry()["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer()); err != nil || out != "done" {
+	if out, err := buildToolRegistry()["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer()); err != nil || bare(out) != "done" {
 		t.Fatalf("free among the found: %q %v", out, err)
 	}
 	if got := writesIn(*calls); len(got) != 1 {
@@ -456,7 +459,7 @@ func TestTargetThatCannotBeReadIsRefusedOnlyOnBlockForTheTools(t *testing.T) {
 			setGitopsMode(t, gitops.ModeWarn)
 			calls = kubectlScript(t, failure)
 			out, err := registry[tc.tool].Handler(writerCtx(t), tc.args, bearer())
-			if err != nil || out != "done" {
+			if err != nil || bare(out) != "done" {
 				t.Fatalf("warn: %q %v", out, err)
 			}
 			if got := writesIn(*calls); len(got) != 1 {
@@ -479,7 +482,7 @@ func TestMissingTargetIsLeftToTheWrite(t *testing.T) {
 			t.Run(name+" "+tc.name, func(t *testing.T) {
 				setGitopsMode(t, gitops.ModeBlock)
 				calls := kubectlScript(t, func([]string) (string, error) { return answer, errors.New("exit status 1") })
-				if out, err := registry[tc.tool].Handler(writerCtx(t), tc.args, bearer()); err != nil || out != "done" {
+				if out, err := registry[tc.tool].Handler(writerCtx(t), tc.args, bearer()); err != nil || bare(out) != "done" {
 					t.Fatalf("%q %v", out, err)
 				}
 				if got := writesIn(*calls); len(got) != 1 {
@@ -520,7 +523,7 @@ func TestManagedObjectIsReadThroughWarningsAndAtAnySize(t *testing.T) {
 	calls := kubectlScript(t, func([]string) (string, error) {
 		return "Warning: apps/v1 Deployment is deprecated\n" + argoFree("apps", "Deployment", "shop", "web"), nil
 	})
-	if out, err := registry["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer()); err != nil || out != "done" {
+	if out, err := registry["k8s_delete_resource"].Handler(ctxFor("c1"), args, bearer()); err != nil || bare(out) != "done" {
 		t.Fatalf("free object: %q %v", out, err)
 	}
 	if got := writesIn(*calls); len(got) != 1 {
@@ -550,7 +553,7 @@ func TestManifestIsCheckedObjectByObject(t *testing.T) {
 		{"a List", "apiVersion: v1\nkind: List\nitems:\n- apiVersion: apps/v1\n  kind: Deployment\n  metadata:\n    name: web\n    namespace: shop\n", kubeList(argoFree("apps", "Deployment", "shop", "web")), false},
 		{"a typed list whose items do not repeat the kind", "apiVersion: apps/v1\nkind: DeploymentList\nitems:\n- metadata:\n    name: web\n    namespace: shop\n", kubeList(argoFree("apps", "Deployment", "shop", "web")), false},
 		{"quoted keys and values", "'apiVersion': 'apps/v1'\n'kind': 'Deployment'\n'metadata':\n  'name': 'web'\n  'namespace': 'shop'\n", argoFree("apps", "Deployment", "shop", "web"), false},
-		{"beside a document kubectl cannot map", managedWebManifest + "---\napiVersion: nowhere.example.com/v1\nkind: Nothing\nmetadata:\n  name: n\n", "", true},
+		{"beside a document kubectl cannot map", managedWebManifest + "---\napiVersion: nowhere.example.com/v1\nkind: Nothing\nmetadata:\n  name: n\n  namespace: shop\n", "", true},
 		{"before a document that does not parse", managedWebManifest + "---\nkind: [\n", "", true},
 	}
 	for _, tc := range cases {

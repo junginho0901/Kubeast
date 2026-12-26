@@ -321,7 +321,7 @@ async function readShown(page: Page): Promise<Shown> {
 const MEANING = {
   refused: { key: /^(refused|forbidden|no_permission)$|^(refused|forbidden)_|_(refused|forbidden)$/, value: /^(refused|forbidden|no_permission)$/ },
   failed: { key: /^(failed|error|errors)$|^(failed|error)_|_(failed|error|errors)$/, value: /^(failed|error|list_failed|read_failed|refresh_failed)$/ },
-  notServed: { key: /^not_(served|installed)($|_)|_not_(served|installed)$/, value: /^(not_served|not_installed|notInstalled)$/ },
+  notServed: { key: /^not_(served|installed|found)($|_)|_not_(served|installed|found)$/, value: /^(not_served|not_installed|notInstalled)$/ },
 }
 type Meaning = keyof typeof MEANING
 

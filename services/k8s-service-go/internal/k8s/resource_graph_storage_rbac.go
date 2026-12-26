@@ -115,41 +115,35 @@ func buildStorageRBACGraph(
 		nodeMap[id] = rgNode{ID: id, Kind: "ServiceAccount", Name: sa.Name, Namespace: sa.Namespace, Status: "Active"}
 	}
 
-	// --- ServiceAccount used by Deployments/DaemonSets ---
-	for i := range res.deployments {
-		d := &res.deployments[i]
-		if !inScope(d.Namespace) {
-			continue
+	// --- ServiceAccount used by the workloads whose pod template names it ---
+	usedBy := func(kind, namespace, name, saName string) {
+		if !inScope(namespace) {
+			return
 		}
-		saName := d.Spec.Template.Spec.ServiceAccountName
 		if saName == "" {
 			saName = "default"
 		}
-		saID := rgNodeID("ServiceAccount", d.Namespace, saName)
+		saID := rgNodeID("ServiceAccount", namespace, saName)
 		if _, exists := nodeMap[saID]; exists {
-			edges = append(edges, rgEdge{
-				Source: saID,
-				Target: rgNodeID("Deployment", d.Namespace, d.Name),
-				Type:   RGEdgeSAUsedBy,
-			})
+			edges = append(edges, rgEdge{Source: saID, Target: rgNodeID(kind, namespace, name), Type: RGEdgeSAUsedBy})
 		}
 	}
-	for i := range res.daemonSets {
-		ds := &res.daemonSets[i]
-		if !inScope(ds.Namespace) {
-			continue
-		}
-		saName := ds.Spec.Template.Spec.ServiceAccountName
-		if saName == "" {
-			saName = "default"
-		}
-		saID := rgNodeID("ServiceAccount", ds.Namespace, saName)
-		if _, exists := nodeMap[saID]; exists {
-			edges = append(edges, rgEdge{
-				Source: saID,
-				Target: rgNodeID("DaemonSet", ds.Namespace, ds.Name),
-				Type:   RGEdgeSAUsedBy,
-			})
+	for _, d := range res.deployments {
+		usedBy("Deployment", d.Namespace, d.Name, d.Spec.Template.Spec.ServiceAccountName)
+	}
+	for _, d := range res.daemonSets {
+		usedBy("DaemonSet", d.Namespace, d.Name, d.Spec.Template.Spec.ServiceAccountName)
+	}
+	for _, d := range res.statefulSets {
+		usedBy("StatefulSet", d.Namespace, d.Name, d.Spec.Template.Spec.ServiceAccountName)
+	}
+	for _, d := range res.cronJobs {
+		usedBy("CronJob", d.Namespace, d.Name, d.Spec.JobTemplate.Spec.Template.Spec.ServiceAccountName)
+	}
+	// a CronJob's Jobs are said by their CronJob
+	for _, d := range res.jobs {
+		if len(d.OwnerReferences) == 0 {
+			usedBy("Job", d.Namespace, d.Name, d.Spec.Template.Spec.ServiceAccountName)
 		}
 	}
 

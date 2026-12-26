@@ -45,6 +45,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Optional, Sequence
 
 from app.services.ai import cause_verify
+from app.services.owned_names import owned
 
 # The tool call 0 is given as: its first read's, which every brief has and the turn offers. The investigator's step 0
 # names offered tools only too: a provider may hold a call in the history to the tools the request offers.
@@ -391,6 +392,8 @@ class Graph:
             self.into.setdefault((kind, t), []).append(s)
         self.truncated = bool(data.get("truncated"))
         self.forbidden = [k for k in data.get("forbidden_kinds") or [] if isinstance(k, str)]
+        # a cut answer drops mounts and policy lines after what a Service selects: one of them left, the selects are whole
+        self.selects_whole = not self.truncated or any(kind in ("mounts", "network_policy") for kind, _ in self.out)
 
     def id_of(self, key: tuple[str, str, str]) -> Optional[str]:
         kind, ns, name = key
@@ -679,7 +682,7 @@ class Candidate:
 
 def _owns_pod(key: tuple[str, str, str], pod: str) -> bool:
     kind, _ns, name = key
-    return kind in _WORKLOAD_KINDS and pod.startswith(name + "-")
+    return kind in _WORKLOAD_KINDS and owned(pod, name, kind.lower())
 
 
 DEPENDS = frozenset(("config", "selects_it", "policy", "node", "backend"))
@@ -725,7 +728,7 @@ def relate(c: Candidate, graph_of: Callable[[str], Optional[Graph]]) -> None:
             workloads.append(c.key)
         elif kind == "Service" and node:
             pod_ids = graph.targets("selects", [node])
-            c.no_pods_selected = not pod_ids
+            c.no_pods_selected = not pod_ids and graph.selects_whole
             for p in pod_ids:
                 if (up := graph.owner_of(p)) is not None:
                     rel.setdefault(graph.key_of(up), "selected")
@@ -767,7 +770,7 @@ def relate(c: Candidate, graph_of: Callable[[str], Optional[Graph]]) -> None:
             backend: dict[str, Any] = {"service": f"{svc_ns}/{svc}"}
             if (g := graph_of(svc_ns)) is not None:
                 sid = g.id_of(("Service", svc_ns, svc))
-                backend["selects_pods"] = len(g.targets("selects", [sid])) if sid else "no such Service"
+                backend["selects_pods"] = _counted(g, len(g.targets("selects", [sid]))) if sid else "no such Service"
                 wid = next((i for wk in ("Deployment", "StatefulSet", "DaemonSet") if (i := g.id_of((wk, svc_ns, svc)))), None)
                 if wid:
                     backend["workload"] = _said(g.key_of(wid)) + f", {len(g.pods_of(wid))} pods"
@@ -793,6 +796,22 @@ def _names(graph: Graph, ids: Sequence[str], kind: Optional[str] = None) -> list
     return out
 
 
+def _counted(graph: Graph, found: Any) -> Any:
+    """A count or a list read off the selects edges. Nothing is not "none" when those edges may be what was cut."""
+    return "not read" if not found and not graph.selects_whole else found
+
+
+def _policies(graph: Graph, pod_ids: list[str]) -> Any:
+    """The NetworkPolicies that select the pods. An empty list says none does, so a graph without its NetworkPolicies
+    (not listed, or cut) says "not read" instead."""
+    names = _names(graph, graph.sources("network_policy", pod_ids), "NetworkPolicy")[:NAMES_PER_LIST]
+    if not names and (graph.truncated or any(k.split(" (")[0] == "NetworkPolicy" for k in graph.forbidden)):
+        return "not read"
+    if names and graph.truncated:  # some of them: the rest may be among the edges cut
+        return names + ["the graph was cut: there may be more"]
+    return names
+
+
 def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, nodes: list[str]) -> dict:
     out: dict[str, Any] = {}
     if workloads:
@@ -811,22 +830,26 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
                 else:
                     pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
             out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
-    services = _names(graph, graph.sources("selects", pod_ids), "Service")
-    if services:
-        out["services"] = services[:NAMES_PER_LIST]
+    services = _counted(graph, _names(graph, graph.sources("selects", pod_ids), "Service")[:NAMES_PER_LIST])
+    if services and (pod_ids or c.key[0] in _WORKLOAD_KINDS):
+        out["services"] = services
     if c.key[0] == "Service" and c.graph_read:
-        out["selects_pods"] = len(pod_ids)
-    if pod_ids:  # an empty list says no NetworkPolicy selects its pods
-        out["network_policies"] = _names(graph, graph.sources("network_policy", pod_ids), "NetworkPolicy")[:NAMES_PER_LIST]
+        out["selects_pods"] = _counted(graph, len(pod_ids))
+    if pod_ids:
+        out["network_policies"] = _policies(graph, pod_ids)
     mounts = graph.targets("mounts", pod_ids)
     for kind, label in (("ConfigMap", "config_maps"), ("Secret", "secrets"), ("PersistentVolumeClaim", "claims")):
         names = _names(graph, mounts, kind)
         if names:
             out[label] = names[:NAMES_PER_LIST]
+        elif pod_ids and not mounts and graph.truncated:  # the pods' mounts may be among the edges cut
+            out[label] = "not read"
     if c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim"):
         users = [_said(graph.key_of(u)) for p in pod_ids if (u := graph.owner_of(p))]
         if users:
             out["used_by"] = list(dict.fromkeys(users))[:NAMES_PER_LIST]
+        elif graph.truncated:
+            out["used_by"] = "not read"
     if nodes:
         out["nodes"] = nodes[:3]
     return out
@@ -1194,8 +1217,8 @@ class Plan:
         owners = list(dict.fromkeys(_said(graph.key_of(o)) for p in pods if (o := graph.owner_of(p))))
         if owners:
             out["workloads"] = owners[:2]
-        if pods:  # an empty list says no NetworkPolicy selects its pods
-            out["network_policies"] = _names(graph, graph.sources("network_policy", pods), "NetworkPolicy")[:NAMES_PER_LIST]
+        if pods:
+            out["network_policies"] = _policies(graph, pods)
         pod_keys = {graph.key_of(p) for p in pods}
         around = {key, *pod_keys, *(graph.key_of(o) for p in pods if (o := graph.owner_of(p))),
                   *(graph.key_of(m) for m in graph.targets("mounts", pods)),
@@ -1230,9 +1253,9 @@ class Plan:
             node = graph.id_of(subject.key)
             pods = [node] if kind == "Pod" and node else (graph.pods_of(node) if node else [])
             fronts = graph.sources("selects", pods)
-            out["in_front"] = [self._hop(graph, s, start, changes, warnings) for s in fronts[:PATH_HOPS]]
+            out["in_front"] = _counted(graph, [self._hop(graph, s, start, changes, warnings) for s in fronts[:PATH_HOPS]])
             if pods:
-                out["network_policies"] = _names(graph, graph.sources("network_policy", pods), "NetworkPolicy")[:NAMES_PER_LIST]
+                out["network_policies"] = _policies(graph, pods)
         spec = self._spec()
         if spec is None or not spec.ok:
             out["calls"] = "not read"

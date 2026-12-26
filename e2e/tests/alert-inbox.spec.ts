@@ -384,4 +384,15 @@ test.describe('Alerts inbox', () => {
     const rows = (Array.isArray(logs) ? logs : logs.items || []).filter((i: any) => (i.TargetID ?? i.target_id) === made!.id)
     expect(rows.map((i: any) => i.Action ?? i.action).sort()).toEqual(['alert.silence.create', 'alert.silence.expire'])
   })
+
+  // kube-state-metrics' series keep the collector's own pod, service and container from the scrape
+  test("an alert carrying kube-state-metrics' Pod is about its Deployment", async ({ page, request }) => {
+    const ksm = { job: 'kube-state-metrics', service: 'kps-kube-state-metrics', container: 'kube-state-metrics', pod: 'kps-kube-state-metrics-6d8f9c7b5-x2x4k' }
+    await post(request, 'self', [alert('firing', new Date().toISOString(), {
+      labels: { alertname: `Ksm${name}`, severity: 'info', namespace: 'default', deployment: 'e2e-unschedulable', ...ksm }, fingerprint: `inbox-ksm-${id}`,
+    })])
+    const row = (await list(request, admin)).find((r) => r.alertname === `Ksm${name}`)!
+    await page.goto('/alerts?cluster=self')
+    await expect(page.getByTestId(`alert-row-${row.id}`).getByTestId('alert-object')).toHaveText('Deployment/e2e-unschedulable')
+  })
 })

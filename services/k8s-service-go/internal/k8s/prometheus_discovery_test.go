@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -26,12 +27,18 @@ import (
 type promServer struct {
 	found      bool
 	healthy403 bool
+	// down: the found Service's proxy answers 503, as one with no pod ready does.
+	down bool
+	// second: what a "monitoring/prometheus-nodeport" Service beside it answers its health with (0 = no such Service).
+	second int
 	// labelled: an "o11y/prometheus-server" Service on port 80 carries the
 	// prometheus chart's server labels (found by the cluster-wide label list).
 	labelled bool
-	mu       sync.Mutex
-	lists    int
-	queries  int
+	// labelledRefused: the API server refuses its proxy.
+	labelledRefused bool
+	mu              sync.Mutex
+	lists           int
+	queries         int
 	// failing: every Service list answers 500, as an API server that cannot list does.
 	failing bool
 	// gate, while set, keeps every Service list waiting, as an API server slow to list.
@@ -87,7 +94,7 @@ func newPromServer(t *testing.T, found, healthy403 bool) (*kubernetes.Clientset,
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
 		ps.mu.Lock()
-		found, failing := ps.found, ps.failing
+		found, failing, down, second := ps.found, ps.failing, ps.down, ps.second
 		ps.mu.Unlock()
 		switch {
 		case strings.HasSuffix(p, "/services"):
@@ -112,17 +119,44 @@ func newPromServer(t *testing.T, found, healthy403 bool) (*kubernetes.Clientset,
 				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"prometheus-server","namespace":"o11y"},"spec":{"ports":[{"name":"http","port":80}]}}]}`))
 				return
 			}
+			if second != 0 && p == "/api/v1/namespaces/monitoring/services" {
+				items := []string{`{"metadata":{"name":"prometheus-nodeport","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9090}]}}`}
+				if found {
+					items = append([]string{`{"metadata":{"name":"prometheus","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9090}]}}`}, items...)
+				}
+				_, _ = w.Write([]byte(`{"items":[` + strings.Join(items, ",") + `]}`))
+				return
+			}
 			if found && p == "/api/v1/namespaces/monitoring/services" {
 				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"prometheus","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9090}]}}]}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"items":[]}`))
+		case down && strings.HasPrefix(p, "/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/"):
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"ServiceUnavailable","code":503}`))
+		case second != 0 && strings.HasPrefix(p, "/api/v1/namespaces/monitoring/services/prometheus-nodeport:9090/proxy/"):
+			if second != http.StatusOK {
+				w.WriteHeader(second)
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`))
+				return
+			}
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = w.Write([]byte("Prometheus Server is Healthy.\n"))
+		case failing && p == "/api/v1/namespaces/monitoring/services/prometheus":
+			w.WriteHeader(http.StatusInternalServerError)
+			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"InternalError","code":500}`))
 		case found && p == "/api/v1/namespaces/monitoring/services/prometheus":
 			_, _ = w.Write([]byte(`{"metadata":{"name":"prometheus","namespace":"monitoring"},"spec":{"ports":[{"name":"web","port":9090}]}}`))
 		case ps.healthy403 && strings.HasSuffix(p, "/proxy/-/healthy"):
 			w.WriteHeader(http.StatusForbidden)
 			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`))
 		case ps.labelled && p == "/api/v1/namespaces/o11y/services/prometheus-server:80/proxy/-/healthy":
+			if ps.labelledRefused {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"Forbidden","code":403}`))
+				return
+			}
 			w.Header().Set("Content-Type", "text/plain")
 			_, _ = w.Write([]byte("Prometheus Server is Healthy.\n"))
 		case found && p == "/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/-/healthy":
@@ -698,5 +732,183 @@ func TestPrometheusStatus_ConfiguredServiceRefusedProxy(t *testing.T) {
 	b.promSvc = &promServiceInfo{Namespace: "monitoring", Name: "prometheus", Port: 9090}
 	if st := s.PrometheusStatus(context.Background()); st["available"] != true {
 		t.Fatalf("an existing Service behind a refused proxy = %v", st)
+	}
+}
+
+// A Service found before that stops answering stays the cluster's Prometheus, so a query says it did not answer, not
+// that there is none. It is looked for again as often as a miss is, and is given up once it is listed no more or for
+// another that answers.
+func TestPrometheusDiscovery_AFoundServiceThatStopsAnsweringIsKept(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	if !promAvailable(s) {
+		t.Fatal("not found")
+	}
+	srv.mu.Lock()
+	srv.down = true
+	srv.mu.Unlock()
+	passPromTime(s, promCacheTTL)
+	if !promAvailable(s) {
+		t.Fatal("a Prometheus that is down reads as none")
+	}
+	if st := s.PrometheusStatus(context.Background()); st["unanswered"] != true {
+		t.Errorf("status of the Service that is down: %v", st)
+	}
+	if _, err := s.PrometheusQueryRaw(context.Background(), "up"); !errors.Is(err, ErrPrometheusUpstream) {
+		t.Errorf("query of the Service that is down: %v", err)
+	}
+	lists, _ := srv.counts()
+	passPromTime(s, 59*time.Second)
+	if !promAvailable(s) {
+		t.Fatal("lost within the minute")
+	}
+	if now, _ := srv.counts(); now != lists {
+		t.Errorf("%d Service lists within the minute", now-lists)
+	}
+	// the lists fail: nothing says the Service is gone
+	srv.become(true, true)
+	passPromTime(s, 2*time.Second)
+	if !promAvailable(s) {
+		t.Error("given up on lists that failed")
+	}
+	// removed
+	srv.become(false, false)
+	passPromTime(s, promMissTTL)
+	if promAvailable(s) {
+		t.Error("a removed Service is still the cluster's Prometheus")
+	}
+}
+
+func TestPrometheusDiscovery_AnotherThatAnswersReplacesTheOneThatStopped(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	if !promAvailable(s) {
+		t.Fatal("not found")
+	}
+	srv.mu.Lock()
+	srv.down, srv.labelled = true, true
+	srv.mu.Unlock()
+	passPromTime(s, promCacheTTL)
+	if got := s.PrometheusStatus(context.Background())["endpoint"]; got != "o11y/prometheus-server:80 (via K8s API proxy)" {
+		t.Errorf("endpoint = %v", got)
+	}
+}
+
+// Whether the Service is gone is asked in its own time, and a port it no longer has is gone.
+func TestPrometheusServiceGone(t *testing.T) {
+	promDiscoveryEnv(t)
+	ended, cancel := context.WithCancel(context.Background())
+	cancel()
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	info := &promServiceInfo{Name: "prometheus", Namespace: "monitoring", Port: 9090}
+	if s.serviceGone(ended, info) {
+		t.Error("a Service that is there is gone")
+	}
+	if !s.serviceGone(context.Background(), &promServiceInfo{Name: "prometheus", Namespace: "monitoring", Port: 9091}) {
+		t.Error("a port the Service no longer has is still there")
+	}
+	srv.become(false, false)
+	if !s.serviceGone(ended, info) {
+		t.Error("a removed Service is kept when the search ran out of its time")
+	}
+}
+
+// The Service found before stays when the only other one is one the API server refuses to reach; another that answers,
+// or one left after it was removed, is taken.
+func TestPrometheusDiscovery_ARefusedOtherDoesNotReplaceTheOneThatStopped(t *testing.T) {
+	promDiscoveryEnv(t)
+	const first, other = "monitoring/prometheus:9090 (via K8s API proxy)", "monitoring/prometheus-nodeport:9090 (via K8s API proxy)"
+	start := func(second int, healthy403 bool) (*Service, *promServer) {
+		cs, srv := newPromServer(t, true, healthy403)
+		srv.second = second
+		s := newPromService(cs, nil)
+		if got := s.PrometheusStatus(context.Background())["endpoint"]; got != first {
+			t.Fatalf("first found = %v", got)
+		}
+		return s, srv
+	}
+	stop := func(s *Service, srv *promServer, found bool) map[string]interface{} {
+		srv.mu.Lock()
+		srv.down, srv.found = true, found
+		srv.mu.Unlock()
+		passPromTime(s, promCacheTTL)
+		return s.PrometheusStatus(context.Background())
+	}
+
+	s, srv := start(http.StatusForbidden, false)
+	if st := stop(s, srv, true); st["endpoint"] != first || st["unanswered"] != true {
+		t.Errorf("a refused other: %v", st)
+	}
+	srv.mu.Lock()
+	srv.down = false
+	srv.mu.Unlock()
+	passPromTime(s, promMissTTL)
+	if st := s.PrometheusStatus(context.Background()); st["endpoint"] != first || st["unanswered"] != nil {
+		t.Errorf("back a minute later: %v", st)
+	}
+
+	s, srv = start(http.StatusOK, false)
+	if st := stop(s, srv, true); st["endpoint"] != other || st["unanswered"] != nil {
+		t.Errorf("another that answers: %v", st)
+	}
+
+	s, srv = start(http.StatusForbidden, false)
+	if st := stop(s, srv, false); st["endpoint"] != other || st["unanswered"] != nil {
+		t.Errorf("the one before is removed: %v", st)
+	}
+
+	// an install that only ever gets refusals is found as before
+	s, srv = start(http.StatusForbidden, true)
+	passPromTime(s, promCacheTTL)
+	if st := s.PrometheusStatus(context.Background()); st["endpoint"] != first || st["unanswered"] != nil || st["available"] != true {
+		t.Errorf("both refused: %v", st)
+	}
+}
+
+// A refused candidate the search meets before the one found earlier does not make that one read as not answering.
+func TestPrometheusDiscovery_ARefusedEarlierCandidateLeavesTheAnsweringOne(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	if !promAvailable(s) {
+		t.Fatal("not found")
+	}
+	srv.mu.Lock()
+	srv.labelled, srv.labelledRefused = true, true
+	srv.mu.Unlock()
+	passPromTime(s, promCacheTTL)
+	if st := s.PrometheusStatus(context.Background()); st["endpoint"] != "monitoring/prometheus:9090 (via K8s API proxy)" || st["unanswered"] != nil {
+		t.Errorf("status = %v", st)
+	}
+}
+
+// A read of the Service that fails does not say it is gone.
+func TestPrometheusServiceGone_AFailedReadIsNotGone(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, false)
+	s := newPromService(cs, nil)
+	srv.become(true, true)
+	if s.serviceGone(context.Background(), &promServiceInfo{Name: "prometheus", Namespace: "monitoring", Port: 9090}) {
+		t.Error("a Service that could not be read is gone")
+	}
+}
+
+// One found on a refusal alone has nothing to be kept for: a refused one the search now meets first is taken.
+func TestPrometheusDiscovery_ARefusedOneIsNotHeldAgainstAnEarlierOne(t *testing.T) {
+	promDiscoveryEnv(t)
+	cs, srv := newPromServer(t, true, true)
+	s := newPromService(cs, nil)
+	if !promAvailable(s) {
+		t.Fatal("not found")
+	}
+	srv.mu.Lock()
+	srv.labelled = true
+	srv.mu.Unlock()
+	passPromTime(s, promCacheTTL)
+	if st := s.PrometheusStatus(context.Background()); st["endpoint"] != "o11y/prometheus-server:80 (via K8s API proxy)" || st["unanswered"] != nil {
+		t.Errorf("status = %v", st)
 	}
 }

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import type { LogNames } from '@/utils/logNames'
 import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -12,6 +13,8 @@ interface Props {
   result: PanelResult | null
   store: QueryStore
   offered: QueryStore[]
+  // the label names of the cluster's log store (logNames.ts)
+  names?: LogNames
   // opens the correlation in the second pane
   onPick: (c: Correlation) => void
 }
@@ -26,9 +29,9 @@ const STORE_NAME: Record<QueryStore, string> = {
 // The fields of the answer on screen as buttons: a press on one lists the other stores' queries that read it, and a
 // press on a query opens it in the second pane. Nothing is read until that last press. A field no other store reads
 // (no store offered for it) has no button.
-export default function CorrelateBar({ result, store, offered, onPick }: Props) {
+export default function CorrelateBar({ result, store, offered, names, onPick }: Props) {
   const { t } = useTranslation()
-  const fields = useMemo(() => fieldsOf(result).map((f) => ({ f, c: correlationsFor(f, store, offered) })).filter((x) => x.c.length > 0), [result, store, offered])
+  const fields = useMemo(() => fieldsOf(result).map((f) => ({ f, c: correlationsFor(f, store, offered, names) })).filter((x) => x.c.length > 0), [result, store, offered, names])
   const [open, setOpen] = useState<Field | null>(null)
   if (fields.length === 0) return null
   const choices = open ? fields.find((x) => x.f.name === open.name && x.f.value === open.value)?.c ?? [] : []

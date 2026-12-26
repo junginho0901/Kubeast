@@ -7,7 +7,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const seen = vi.hoisted(() => ({
   frames: [] as Array<Record<string, unknown>>,
   layers: [] as Array<{ data?: Record<string, unknown> } | null>,
-  explained: null as null | { panel: { queries: Array<Record<string, unknown>> } },
+  explained: null as null | { panel: { queries: Array<Record<string, unknown>> }; ctx: { fromMs: number; toMs: number }; time: { from: string; to: string } },
+  below: {} as Record<string, unknown>,
+  variables: [] as Array<Record<string, unknown>>,
+  bar: null as null | { variables: Array<{ name: string; dropped?: unknown }>; onChange: (name: string, values: string[]) => void },
   fit: [] as Array<{ id: string; onRows: (id: string, rows: number | undefined) => void }>,
   entry: '/dashboards/d-1',
   refresh: '10s',
@@ -19,11 +22,11 @@ vi.mock('./strings', () => ({}))
 vi.mock('./panels/useNavSources', () => ({ useNavSources: () => ({ offered: [], metrics: false }) }))
 vi.mock('./PanelFrame', () => ({ default: (props: Record<string, unknown>) => { seen.frames.push(props); return null } }))
 vi.mock('./FitHeight', () => ({ default: (props: { id: string; onRows: (id: string, rows: number | undefined) => void; children?: unknown }) => { seen.fit.push(props); return props.children ?? null } }))
-vi.mock('./ai/ViewAssist', () => ({ default: (props: { input: { panel: { queries: Array<Record<string, unknown>> } } }) => { seen.explained = props.input; return null } }))
+vi.mock('./ai/ViewAssist', () => ({ default: (props: { input: NonNullable<typeof seen.explained> }) => { seen.explained = props.input; return null } }))
 vi.mock('./ai/useViewAssist', () => ({ useViewAssistAccess: () => ({ explain: true, fix: false }) }))
 vi.mock('./RefreshControls', () => ({ default: () => null }))
 vi.mock('./TimeRangePicker', () => ({ default: () => null }))
-vi.mock('./VariablesBar', () => ({ default: () => null }))
+vi.mock('./VariablesBar', () => ({ default: (props: NonNullable<typeof seen.bar>) => { seen.bar = props; return null } }))
 vi.mock('./ViewMenu', () => ({ default: () => null }))
 vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./ExportDialog', () => ({ default: () => null }))
@@ -44,10 +47,10 @@ function dashboard() {
     apiVersion: 'v1', kind: 'Dashboard',
     metadata: { id: 'd-1', title: 'Ops', version: 1, scope: { cluster: 'kind-a' } },
     spec: {
-      time: seen.time, refresh: seen.refresh, variables: [],
+      time: seen.time, refresh: seen.refresh, variables: seen.variables,
       panels: {
         p1: { kind: 'table', title: 'Fit', ext: { [AUTO_HEIGHT_KEY]: true }, queries: [{ refId: 'A', expr: 'up', source: 'other' }, { refId: 'B', expr: 'up', source: 'kept' }] },
-        p2: { kind: 'timeseries', title: 'Below', queries: [{ refId: 'A', expr: 'up' }] },
+        p2: { kind: 'timeseries', title: 'Below', ext: seen.below, queries: [{ refId: 'A', expr: 'up' }] },
       },
       layout: { items: [{ panel: 'p1', x: 0, y: 0, w: 12, h: 6 }, { panel: 'p2', x: 0, y: 6, w: 12, h: 6 }] },
     },
@@ -66,7 +69,7 @@ let mounted: Mounted | null = null
 afterEach(async () => {
   await mounted?.unmount()
   mounted = null
-  Object.assign(seen, { frames: [], layers: [], explained: null, fit: [], entry: '/dashboards/d-1', refresh: '10s', time: { from: 'now-1h', to: 'now' } })
+  Object.assign(seen, { frames: [], layers: [], explained: null, below: {}, variables: [], bar: null, fit: [], entry: '/dashboards/d-1', refresh: '10s', time: { from: 'now-1h', to: 'now' } })
 })
 
 async function view() {
@@ -105,6 +108,32 @@ describe('the view page wiring', () => {
     await act(async () => { (frame!.actions as { explain: (ids: string[]) => void }).explain(['A']) })
     await mounted!.settle()
     expect(seen.explained?.panel.queries.map((q) => q.source)).toEqual([undefined, 'kept'])
+  })
+
+  it('explains a panel with a time of its own over that time', async () => {
+    seen.time = { from: '2026-12-02T00:00:00Z', to: '2026-12-02T01:00:00Z' }
+    seen.below = { timeShift: '1d' }
+    await view()
+    const frame = [...seen.frames].reverse().find((f) => !!(f.actions as { explain?: unknown } | undefined)?.explain && f.title === 'Below')
+    await act(async () => { (frame!.actions as { explain: (ids: string[]) => void }).explain([]) })
+    await mounted!.settle()
+    expect([seen.explained?.ctx.fromMs, seen.explained?.ctx.toMs]).toEqual([Date.parse('2026-12-01T00:00:00Z'), Date.parse('2026-12-01T01:00:00Z')])
+    expect(seen.explained?.time).toEqual({ from: '2026-12-01T00:00:00.000Z', to: '2026-12-01T01:00:00.000Z' })
+  })
+
+  it('says a value of the link that is not listed, and not one a change of the variable above left behind', async () => {
+    seen.variables = [
+      { name: 'env', kind: 'custom', options: [{ text: 'a', value: 'a' }, { text: 'b', value: 'b' }] },
+      { name: 'pod', kind: 'custom', options: [{ text: 'web-0', value: 'web-0' }], query: { expr: '$env' } },
+    ]
+    seen.entry = '/dashboards/d-1?var-pod=web-1'
+    await view()
+    const pod = () => seen.bar!.variables.find((v) => v.name === 'pod')
+    expect(pod()?.dropped).toEqual({ from: 'address', values: ['web-1'] })
+    await act(async () => { seen.bar!.onChange('env', ['b']) })
+    await mounted!.settle()
+    expect(seen.bar!.variables.find((v) => v.name === 'env')).toMatchObject({ value: ['b'] })
+    expect(pod()?.dropped).toBeUndefined()
   })
 
   it('moves the panels below when a panel that fits its height reports its rows', async () => {

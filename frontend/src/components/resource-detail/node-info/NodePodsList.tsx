@@ -19,6 +19,8 @@ interface NodePodsListProps {
   // the pods were not read (on the way, failed or refused): no rows, no "None", the reason
   unread: boolean
   error: unknown
+  // a namespace-limited grant: the rows are the pods of these namespaces only
+  scope?: string[]
   totalPages: number
   tr: (key: string, fallback: string, opts?: Record<string, any>) => string
 }
@@ -33,6 +35,7 @@ export default function NodePodsList({
   pageSize,
   unread,
   error,
+  scope,
   totalPages,
   tr,
 }: NodePodsListProps) {
@@ -52,6 +55,9 @@ export default function NodePodsList({
     >
       <PodsReadNote pods={{ unread, error }} list="Pods" />
       {unread ? null : (<>
+      {scope && (
+        <p className="text-xs text-fg-neutral-muted mb-2" data-testid="node-pods-scope"><Tx text="Counts only the pods in your namespaces ({{namespaces}})." values={{ namespaces: scope.join(', ') }} /></p>
+      )}
       <div className="overflow-x-auto">
         <Table size="dense" fixed className="min-w-[640px]">
           <TableHead>

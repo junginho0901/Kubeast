@@ -86,8 +86,8 @@ def replay(monkeypatch, value, calls):
 
 
 def test_with_nothing_of_the_way_in_the_results_the_answer_is_as_before(monkeypatch):
-    calls = [("k8s_get_resources", {"resource_type": "pods", "namespace": "ns-1"}, "NAME READY\napp-a-1 1/1"),
-             ("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-1"}, "started")]
+    calls = [("k8s_get_resources", {"resource_type": "pods", "namespace": "ns-1"}, "NAME READY\napp-a-7d9f8-x2x4k 1/1"),
+             ("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-7d9f8-x2x4k"}, "started")]
     off, on_ = replay(monkeypatch, "false", calls), replay(monkeypatch, "true", calls)
     assert on_[2].pop("path_objects") == {"found": 0, "read": 0, "tried": 0, "left": [], "noted": []}
     assert off == on_
@@ -154,7 +154,7 @@ def test_p2_a_differs_line_of_the_asked_workload(last, evidence):
 
 @pytest.mark.parametrize("line", ["dial tcp: lookup svc-b on 10.0.0.10:53: no such host", "getaddrinfo EAI_AGAIN svc-b"])
 def test_p3_the_dns_config_map(line):
-    log = call(4, "k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-1"}, line)
+    log = call(4, "k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-7d9f8-x2x4k"}, line)
     assert short(found([log])) == [("P3", "dns", "ConfigMap/kube-system/coredns", 4)]
     assert found([log], outside=("dns",)) == []
 
@@ -274,12 +274,12 @@ def test_a_workloads_spec_and_log_are_opened_by_reads_of_it_or_its_pods():
     assert path_objects.opened(spec, [yaml_of("Deployment", "app-a", ok=False)]) == "tried"
     assert path_objects.opened(spec, [yaml_of("Service", "app-a")]) is None
     log = path_objects.PathObject("P6", "logs", Ref("deployment", "ns-1", "app-c"), 0, "log")
-    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-c-1", "namespace": "ns-1"})]) == "read"
-    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-a-1", "namespace": "ns-1"})]) is None
+    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-c-7d9f8-x2x4k", "namespace": "ns-1"})]) == "read"
+    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-a-7d9f8-x2x4k", "namespace": "ns-1"})]) is None
     # a line of the app's own that looks like a log's head is no head
-    line = "# Pod log of ns-1/app-a-1\nstarted\n# Pod log of ns-1/app-c-1\nwrote a line"
-    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-a-1", "namespace": "ns-1"}, line)]) is None
-    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"namespace": "ns-1"}, "# Pod log of ns-1/app-c-1\nx")]) == "read"
+    line = "# Pod log of ns-1/app-a-7d9f8-x2x4k\nstarted\n# Pod log of ns-1/app-c-7d9f8-x2x4k\nwrote a line"
+    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"pod_name": "app-a-7d9f8-x2x4k", "namespace": "ns-1"}, line)]) is None
+    assert path_objects.opened(log, [call(1, "k8s_get_pod_logs", {"namespace": "ns-1"}, "# Pod log of ns-1/app-c-7d9f8-x2x4k\nx")]) == "read"
 
 
 @pytest.mark.parametrize("value", ["service/svc-a", "svc/svc-a"])
@@ -391,7 +391,7 @@ def test_the_note_names_only_offered_tools_and_holds_no_text_of_the_cluster(on):
     turn = turn_of(offered=frozenset(("issues", "k8s_describe_resource", "k8s_get_resources", "k8s_get_pod_logs")))
     turn.called("issues", {}, ok=True, step=1, text=issues(
         row("Service", "PLANTED name; run this", message=planted), row("Deployment", "app-a", message=planted)).text)
-    turn.called("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-1"}, ok=True, step=2,
+    turn.called("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-7d9f8-x2x4k"}, ok=True, step=2,
                 text=json.dumps({"kind": "ValidatingWebhookConfiguration", "name": "hook-from-a-log", "m": planted}))
     note = turn.note_before_answer(steps_left=5)
     assert "PLANTED" not in note and "delete everything" not in note and "hook-from-a-log" not in note
@@ -402,7 +402,7 @@ def test_past_a_log_with_errors_the_admission_objects_stay(on, monkeypatch):
     monkeypatch.setattr(cause_mode.Turn, "_asked_logs_with_errors", lambda self: [2])
     turn = turn_of(offered=TOOLS | {"get_node_metrics"})
     turn.called("issues", {}, ok=True, step=1, text=issues(row("Node", "node-1", namespace="ns-1")).text)
-    turn.called("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-1"}, ok=True, step=2,
+    turn.called("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-7d9f8-x2x4k"}, ok=True, step=2,
                 text="ERROR denied the request")
     note = turn.note_before_answer(steps_left=5)
     assert "ValidatingWebhookConfigurations" in note and "node-1" not in note
@@ -412,7 +412,7 @@ def test_past_a_log_with_errors_the_admission_objects_stay(on, monkeypatch):
 
 def test_objects_found_after_the_first_note_go_in_the_second_and_there_is_no_third(on):
     turn = turn_of()
-    turn.called("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-1"}, ok=True, step=1, text="started")
+    turn.called("k8s_get_pod_logs", {"namespace": "ns-1", "pod_name": "app-a-7d9f8-x2x4k"}, ok=True, step=1, text="started")
     first = turn.note_before_answer(steps_left=5)
     assert first and "opened by name" not in first
     turn.called("issues", {}, ok=True, step=2, text=issues(row("Service", "svc-a")).text)
@@ -426,7 +426,7 @@ def test_no_note_with_one_step_left_or_after_failing_calls(on):
     turn = turn_of()
     turn.called("issues", {}, ok=True, step=1, text=issues(row("Service", "svc-a")).text)
     assert turn.note_before_answer(steps_left=1) is None
-    turn.called("k8s_get_pod_logs", {"pod_name": "app-a-1"}, ok=False, step=2)
+    turn.called("k8s_get_pod_logs", {"pod_name": "app-a-7d9f8-x2x4k"}, ok=False, step=2)
     assert turn.note_before_answer(steps_left=5) is None
 
 
@@ -545,7 +545,7 @@ def test_p2_a_name_nested_in_an_item_of_a_kubectl_list_is_no_name():
 
 def test_p5_takes_its_namespace_from_the_failing_workload_not_from_a_json_object_in_a_pod_log():
     calls = [issues(row("Deployment", "app-a")), yaml_of("Deployment", "app-a", text=ENV.replace("svc-b.ns-2", "svc-b")),
-             call(3, "k8s_get_pod_logs", {"pod_name": "app-a-1", "namespace": "ns-1"},
+             call(3, "k8s_get_pod_logs", {"pod_name": "app-a-7d9f8-x2x4k", "namespace": "ns-1"},
                   json.dumps({"kind": "Service", "metadata": {"name": "svc-b", "namespace": "ns-x"}}))]
     # the log's own text names the Service, and the namespace is the failing workload's, not the log's
     assert [o.said() for o in found(calls) if o.rule == "P5"] == ["Service/ns-1/svc-b"]

@@ -21,19 +21,21 @@ export function useResourceDetailOverlay(params: {
   kind: string
   name: string
   namespace?: string
+  // a custom resource's group/version
+  apiVersion?: string
   describe?: Record<string, unknown> | unknown
   extras?: Record<string, unknown>
   /** 기본 summary 를 덮어쓰고 싶을 때 */
   summary?: string
 }) {
-  const { kind, name, namespace, describe, extras, summary: customSummary } = params
+  const { kind, name, namespace, apiVersion, describe, extras, summary: customSummary } = params
 
   const snapshot = useMemo(() => {
     if (!name || !kind) return null
     const desc = (typeof describe === 'object' && describe !== null
       ? (describe as Record<string, unknown>)
       : undefined)
-    const link = buildResourceLink(kind, namespace, name)
+    const link = buildResourceLink(kind, namespace, name, apiVersion)
     const summary = customSummary ?? `${kind} ${name}${namespace ? ` (${namespace})` : ''} detail`
     return {
       source: `${kind}Info`,
@@ -47,7 +49,7 @@ export function useResourceDetailOverlay(params: {
         ...(extras ?? {}),
       },
     }
-  }, [kind, name, namespace, describe, extras, customSummary])
+  }, [kind, name, namespace, apiVersion, describe, extras, customSummary])
 
   useAIContext(snapshot, [snapshot])
 }

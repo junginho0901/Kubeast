@@ -45,7 +45,7 @@ import WhyEmpty, { type WhyProps } from './WhyEmpty'
 import { whySince } from './whyFilters'
 import { pinnedRequests, pinsOf } from './pins'
 import { askedRequests, assembleRead, readTitle } from './panelRead'
-import { compareSpan, earlierRequests, ownContext } from './timeCompare'
+import { compareSpan, earlierRequests, ownContext, ownTimeWritten } from './timeCompare'
 import { inspectOf, panelJsonOf } from './inspect'
 import { topSeriesOf } from './drilldown/model'
 import { resultToDraw, runsTransform, transformResult, type TransformRun } from './transforms'
@@ -127,6 +127,12 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const published = usePublishedZone()
   const zone = timezone ?? (published || undefined)
   const ctx = ownContext(panel, dashCtx, zone)
+  // said in the header: without it a number of yesterday reads as the dashboard's time
+  const ownTime = ownTimeWritten(panel, dashCtx.fromMs, dashCtx.toMs, zone)
+  const ownTimeText = ownTime ? [
+    ownTime.from && t(ownTime.from.startsWith('now') ? 'dashboards.panel.timeSince' : 'dashboards.panel.timeLast', { span: ownTime.from }),
+    ownTime.shift && t('dashboards.panel.timeShifted', { span: ownTime.shift }),
+  ].filter(Boolean).join(', ') : ''
   const compare = compareSpan(panel, ctx.fromMs, ctx.toMs)
   // a panel that has been near keeps its last drawing while it is away; only reads (below) follow `near` as it is now
   const seenRef = useRef(false)
@@ -180,7 +186,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // the stores the cluster does list for those queries, for the line that says which are there (a cluster that lists none says only what was not sent)
   const storesListed = storesThere(panel, sources, missingNames.keys()).join(', ')
   const readPanel = defaultRead ? withoutSources(panel, new Set(missingNames.keys())) : panel
-  const readCtx = { ...ctx, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
+  const readCtx = { ...ctx, logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
   // a cluster that answered it has no store for any query of the panel is asked nothing: the panel says so (panelState)
   const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited
     ? panelRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }) : []
@@ -191,7 +197,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // pinned values (at most six) read the panel's queries once each with that variable value: the same pool and limits
   const pins = pinsOf(panel)
   const pinned = pinnedRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }, requests)
-  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${panelView(panel, ctx)}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
+  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${panelView(panel, { ...ctx, logNames: sources.logs.names })}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
   const read = assembleRead(raw, compare, compare > 0 ? t('dashboards.panel.compareLabel', { span: humanDuration(compare / 1000) }) : '', pins, pinned.length)
   // series came back and every value of them is empty (null): the chart would be blank, so the middle says that, as it says an answer of no series
   const allNull = !tableView && DRAWINGS.has(panel.kind) && panelState(read, storeAbsent) === 'shown' && allValuesEmpty(read.result)
@@ -293,14 +299,15 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const fixedCanvas = panel.kind === 'canvas' && !(panel.queries ?? []).some((q) => isExpression(q) || (!q.hide && q.expr?.trim()))
   // the answer of the cluster's features is not in: nothing is asked yet, which is no "No data"
   const waitingStores = logStoreWaited || traceStoreWaited
+  const ownTimeTold = ownTime ? { own_time: { ...(ownTime.from ? { relative: ownTime.from } : {}), ...(ownTime.shift ? { shift: ownTime.shift } : {}), from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } } : {}
   // what it tells, as JSON so that an equal state of a new render tells nothing again
   const told = !tell ? '' : JSON.stringify(
     !drawn ? { title, kind: panel.kind, state: 'not_drawn' }
       : panel.kind === 'text' || fixedCanvas ? { title, kind: panel.kind, state: 'text' }
         : selfRead ? { title, kind: panel.kind, ...(near && shown && self ? self : { state: 'not_read' }) }
         // away from the screen with the range moved on (a read is due, none is made): what it drew is not the answer of now
-        : !drawable || width === 0 || waitingStores || (!near && read.refreshing) ? { title, kind: panel.kind, state: 'not_read', ...documentQueriesShown(panel.queries) }
-          : { ...panelShown(read, title, panel.kind, requests, panel, storeAbsent, { missing: [...missingNames.keys()], defaultRead }), ...(visible ? { visible_series: visible } : {}), ...(viewer && Object.keys(viewer).length > 0 ? { viewer } : {}) },
+        : !drawable || width === 0 || waitingStores || (!near && read.refreshing) ? { title, kind: panel.kind, state: 'not_read', ...ownTimeTold, ...documentQueriesShown(panel.queries) }
+          : { ...ownTimeTold, ...panelShown(read, title, panel.kind, requests, panel, storeAbsent, { missing: [...missingNames.keys()], defaultRead }), ...(visible ? { visible_series: visible } : {}), ...(viewer && Object.keys(viewer).length > 0 ? { viewer } : {}) },
   )
   useEffect(() => {
     if (tell && told) tell(name, JSON.parse(told) as PanelShown)
@@ -367,6 +374,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
         <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-fg-neutral'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
         {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
         <span className="flex-1" />
+        {ownTimeText && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-neutral-muted" title={t('dashboards.panel.ownTime', { time: ownTimeText })} data-testid="panel-own-time">{ownTimeText}</span>}
         {panel.libraryPanel && (
           <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.library.badge', { name: panel.libraryPanel.name ?? '', count: panel.libraryPanel.uses ?? 0 })} data-testid="panel-library-icon"><Library aria-hidden className="h-3.5 w-3.5" /></span>
         )}

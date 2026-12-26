@@ -65,24 +65,27 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-20: the hashes of what holds gitops_status's name, description, parameters or prompt lines (tool choice argocd, flux, rollouts) are taken anew; the others are d58cf599's.
 # 12-23: taken anew for the chat and MCP tools (audit_search's result takes unknown) and for the floating messages and the
 # masked text (a new <EMAIL_n> is past the numbers the text already holds).
+# 12-26: and of what holds the description of optimization (Prometheus reads only the Pods running now); no other line
+# changed, and in tests/fixtures/log_store_golden/ only all_sha256.
+# 12-26: the chat tools' hash is taken anew: the write tools no longer call the namespace optional (write_namespace.py).
 V078 = {
     "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
     "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
     "chat messages fr": "3ac4b8a19e9d2c5e5b3ec24d519395f12fead8e0871487c9de94eaa599687608",
-    "chat tools": "763bcc205da02133e477bc79de24dfe63536aef66bacbde4af9ecce7f232c415",
+    "chat tools": "4fef0a26df4f962cd50d5b5c29c33463c72f43e5c36ae97b04fd12b3d48f5f26",
     "floating messages ko": "53fa0b9de7d1f0ac2413dcce49e016028dd23efaf35971ab0809b981e4374e78",
     "floating messages en": "5a33fe77c40289a08ed4c0a1097d7ab72202b10465e9576afdb332fb66e3a85d",
     "floating messages fr": "c2f48b9cd581a2a215cfed7c637c0fa70bb918eb74f86580256c855784ac3988",
-    "floating tools": "3a97abedce8f1f28f9e10169778f99084f407784f1bda1785e7caa3adbabb584",
+    "floating tools": "6b3cade56cd7099ad6f87ef68c17a65c20ed69b2307f1361d630624ffbadbf93",
     "chat second call": "109f86d3914d2bcf916602c28f9b0d4ab45f5718aba066ffe60d9c383a07c621",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "a70a650e24a5005e48ff7762bc03a7e1104538a5bf0ee276543724450abbc04f",
+    "investigation first call": "25f2e29c2d08b2fe2a8c8cf059dd7854cfedc46544a499445a55040f7e04a9c2",
     "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "7acef14d3b1574115f94402387af38541b61d607169b036bce5991e316d475be",
+    "mcp tools": "84dc09f9976b556705eaafcd72fd677035f60ba4ed389c722a342dd343b33497",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

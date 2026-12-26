@@ -142,6 +142,7 @@ export default function Timeline() {
           total_events: totalEvents, total_rollouts: totalRollouts, warnings,
           listed_events: timeline.events?.length ?? 0, events_matching: timeline.summary.events_matching,
           rollouts_error: timeline.summary.rollouts_error,
+          not_read_in: timeline.summary.not_read_in,
         },
         // the page of the list on screen; recent_items stays the newest of the whole window, whichever page is open
         shown: { page, total_pages: totalPages, from: total === 0 ? 0 : (page - 1) * rowsPerPage + 1, to: Math.min(page * rowsPerPage, total), of: total },
@@ -272,6 +273,14 @@ export default function Timeline() {
                 type: eventFilter,
                 defaultValue: 'The newest {{shown}} of the {{total}} {{type}} events in this range are listed.',
               })}
+        </p>
+      )}
+      {held?.summary.not_read_in && (
+        <p className="shrink-0 text-xs text-fg-warning" data-testid="timeline-not-read-in">
+          {t('timeline.notReadIn', {
+            parts: Object.entries(held.summary.not_read_in).map(([part, why]) => `${part} ${why}`).join('; '),
+            defaultValue: 'Some namespaces are not counted here: {{parts}}',
+          })}
         </p>
       )}
       {held?.summary.rollouts_error && (

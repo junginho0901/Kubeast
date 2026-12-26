@@ -87,10 +87,11 @@ export function searchLayer(searched: Searched | null, typed: string, now: { nam
       // the toolbar's "N failed" and "the first N only" of the read these results went over
       ...searchReadGaps(over),
       top_results: results.slice(0, 20).map((r) => {
-        const link = buildResourceLink(r.kind, r.namespace, r.name)
+        const apiVersion = typeof r.raw?.apiVersion === 'string' ? r.raw.apiVersion : undefined
+        const link = buildResourceLink(r.kind, r.namespace, r.name, apiVersion?.includes('/') ? apiVersion : undefined)
         return {
           kind: r.kind,
-          api_version: typeof r.raw?.apiVersion === 'string' ? r.raw.apiVersion : undefined,
+          api_version: apiVersion,
           name: r.name,
           namespace: r.namespace || undefined,
           status: r.status,

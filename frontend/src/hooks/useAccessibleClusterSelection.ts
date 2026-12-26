@@ -9,11 +9,12 @@ import { retryAsAsked, retryAsAskedDelay } from '@/services/queryDefaults'
  * The clusters this user can access (/clusters?accessibleOnly, the same whatever cluster is selected). A cluster switch
  * keeps it (clusterQueryScope): the screens' gate waits on it. A failure with Retry-After is asked again as told.
  */
-export function useClusterList(): UseQueryResult<ClusterMeta[]> {
+export function useClusterList(refetchInterval?: number): UseQueryResult<ClusterMeta[]> {
   return useQuery<ClusterMeta[], Error>({
     queryKey: ['clusters-accessible'],
     queryFn: () => clustersApi.listClusters(true),
     staleTime: 30_000,
+    refetchInterval,
     retry: retryAsAsked(1),
     retryDelay: retryAsAskedDelay,
   })
@@ -53,13 +54,13 @@ export function useAccessibleClusterSelection(): void {
   useEffect(() => {
     if (!clusters) return
     if (clusters.length === 0) {
-      if (currentCluster) setCurrentCluster('')
+      if (currentCluster) setCurrentCluster('', { unviewable: true })
       return
     }
     const accessible = clusters.some((c) => c.id === currentCluster)
     if (!currentCluster || !accessible) {
       const preferred = clusters.find((c) => c.id === 'default') ?? clusters[0]
-      if (preferred.id !== currentCluster) setCurrentCluster(preferred.id)
+      if (preferred.id !== currentCluster) setCurrentCluster(preferred.id, { unviewable: !!currentCluster })
     }
   }, [currentCluster, clusters, setCurrentCluster])
 }

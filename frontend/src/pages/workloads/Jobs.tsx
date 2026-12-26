@@ -192,6 +192,7 @@ export default function Jobs() {
         ...bulk.chat,
         ...summarizeList(pagedJobs as unknown as Record<string, unknown>[], {
           total: sortedJobs.length,
+          all: sortedJobs as unknown as Record<string, unknown>[],
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
@@ -205,7 +206,7 @@ export default function Jobs() {
         }),
       },
     }
-  }, [jobs, filteredJobs, pagedJobs, sortedJobs.length, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat])
+  }, [jobs, filteredJobs, pagedJobs, sortedJobs, currentPage, rowsPerPage, selectedNamespace, selectedNamespaces, searchQuery, stateFilter, bulk.chat])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 

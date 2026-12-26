@@ -211,7 +211,7 @@ export default function CustomResourceInstances() {
           pickFields: ['name', 'namespace', 'kind', 'group'],
           linkBuilder: (i) => {
             const inst = i as unknown as CustomResourceInstanceInfo
-            return buildResourceLink('CustomResource', inst.namespace, inst.name)
+            return buildResourceLink(inst.kind, inst.namespace, inst.name, `${inst.group}/${inst.version}`)
           },
         }),
       },

@@ -141,6 +141,18 @@ export async function applyElkLayout(
   return buildLaidOut(rfNodes, rfEdges, await placeElk(rfNodes, rfEdges, groupBy, graphData, options), groupBy, options)
 }
 
+// A NetworkPolicy that selects every pod draws one line a pod, and laying those out froze the screen. Its first lines
+// are laid out, so the box sits by its pods; the rest are only drawn. Asked once a line, in the graph's own direction.
+export function wideLines(): (e: { type: string; source: string }) => boolean {
+  const seen = new Map<string, number>()
+  return (e) => {
+    if (e.type !== 'network_policy') return false
+    const n = (seen.get(e.source) ?? 0) + 1
+    seen.set(e.source, n)
+    return n > 10
+  }
+}
+
 // placeElk asks ELK where everything goes and answers in numbers only (a Placement).
 export async function placeElk(
   rfNodes: Node[],
@@ -166,7 +178,7 @@ export async function placeElk(
   }
 
   const rfNodeIds = new Set(rfNodes.map(n => n.id))
-  const validEdges = rfEdges.filter(e => rfNodeIds.has(e.source) && rfNodeIds.has(e.target))
+  const validEdges = rfEdges.filter(e => rfNodeIds.has(e.source) && rfNodeIds.has(e.target) && !e.data?.unplaced)
   const elkIds = validEdges.map((_, i) => `elk-e-${i}`)
   const withRows = new Set(rfNodes.filter(n => boxLayout(n)).map(n => n.id))
 

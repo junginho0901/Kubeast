@@ -29,7 +29,12 @@ export function clearStoredCluster() {
 
 export type ClusterContextValue = {
   currentCluster: string
-  setCurrentCluster: (id: string) => void
+  // `unviewable`: the selection being left is not one of the person's clusters (useAccessibleClusterSelection).
+  setCurrentCluster: (id: string, opts?: { unviewable?: boolean }) => void
+  // True once an address that named such a cluster, or an object, was answered with another one, until closed or a
+  // cluster is chosen (UnviewableClusterNotice).
+  refusedAddress?: boolean
+  dismissRefusedAddress?: () => void
   // Drops this tab's choice and the stored one (a sign-in in this tab).
   forgetCluster: () => void
   // True from the moment the user switches clusters until the new cluster's
@@ -40,6 +45,8 @@ export type ClusterContextValue = {
 export const ClusterContext = createContext<ClusterContextValue>({
   currentCluster: '',
   setCurrentCluster: () => {},
+  refusedAddress: false,
+  dismissRefusedAddress: () => {},
   forgetCluster: () => {},
   isSwitching: false,
 })

@@ -89,6 +89,10 @@ export function StorageModal({
   const tr = (key: string, fallback: string, options?: Record<string, any>) =>
     t(key, { defaultValue: fallback, ...options })
   const na = tr('common.notAvailable', 'N/A')
+  const unread = sortedPVCs.find((p: any) => p.usage_unread)?.usage_unread
+  const unreadUsageText = unread === 'refused'
+    ? tr('dashboard.storage.usageRefused', "You are not allowed to read this cluster's Prometheus, so usage is not shown.")
+    : unread ? tr('dashboard.storage.usageFailed', 'The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).') : null
   const empty = tr('common.empty', '-')
 
   const namespaceButton = useRef<HTMLButtonElement>(null)
@@ -119,9 +123,11 @@ export function StorageModal({
       ...(pvcsUnread ? {} : { pvc_status_counts: pvcStatusCounts }),
       ...(pvsUnread ? {} : { pv_status_counts: pvStatusCounts }),
       ...otherFailure,
+      ...(unread ? { usage_unread: unread } : {}),
+      ...(sortedPVCs.some((p: any) => p.usage_blocked) ? { usage_blocked: true } : {}),
       visible_items: (pvTab ? sortedPVs : sortedPVCs).slice(0, 30).map((v) => ({
         kind: pvTab ? 'PersistentVolume' : 'PersistentVolumeClaim', name: v.name, namespace: v.namespace, status: v.status,
-        capacity: v.capacity, storage_class: v.storage_class, claim: v.claim_ref ?? v.volume_name,
+        capacity: v.capacity, storage_class: v.storage_class, claim: v.claim_ref ?? v.volume_name, usage_percent: v.usage?.percent,
         _link: buildResourceLink(pvTab ? 'PersistentVolume' : 'PersistentVolumeClaim', v.namespace, v.name),
       })),
     },
@@ -245,6 +251,11 @@ export function StorageModal({
               <ResultSection size="small" className="py-12" title={searchQuery.trim() ? tr('common.noSearchResults', 'No results found.') : tr('dashboard.storage.noPVC', 'No PVCs to display.')} />
             ) : (
               <>
+              {unreadUsageText && (
+                <p className="mb-2 text-xs text-fg-neutral-muted" data-testid="pvc-usage-unread">
+                  {unreadUsageText}
+                </p>
+              )}
               {sortedPVCs.some((p: any) => p.usage_blocked) && (
                 <p className="mb-2 text-xs text-fg-neutral-muted" data-testid="pvc-usage-blocked">
                   {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
@@ -290,7 +301,7 @@ export function StorageModal({
                               <p
                                 className="text-xs text-fg-neutral-subtle"
                                 data-testid="pvc-usage-na"
-                                title={tr('dashboard.storage.usageUnavailableHint', 'The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet.')}
+                                title={unreadUsageText ?? tr('dashboard.storage.usageUnavailableHint', 'The CSI driver reports no volume stats, or Prometheus does not scrape the kubelet.')}
                               >
                                 {tr('dashboard.storage.usage', 'Usage')}: {na}
                               </p>

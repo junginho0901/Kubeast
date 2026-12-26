@@ -155,7 +155,7 @@ const rowsOf = (rows: Record<string, string>) => Object.fromEntries(Object.entri
 // a condition's status as kubectl's column prints it; a route's parents pooled — True when one says so, else the first
 const conditionOf = (conds: Obj[], type: string) => {
   const of = conds.filter((c) => c.type === type)
-  return dash((of.find((c) => c.status === 'True') ?? of[0])?.status)
+  return dash((of.find((c) => c.status === 'False') ?? of.find((c) => c.status === 'True') ?? of[0])?.status)
 }
 const conditionsTable = (conds: Obj[]): TableView[] => {
   if (!conds.length) return []

@@ -126,7 +126,7 @@ export default function TraceSearchTable({ traces: given, title, tookMs, search,
               </Td>
               <Td className="font-mono">
                 <LinkButton
-                  to={{ pathname: location.pathname, search: withTrace(location.search, r.traceId) }}
+                  to={{ pathname: location.pathname, search: withTrace(location.search, r.traceId, (r.from ?? search)?.cluster, (r.from ?? search)?.source) }}
                   aria-label={t('dashboards.traces.open', { id: r.traceId })}
                   data-testid="trace-search-link"
                 >

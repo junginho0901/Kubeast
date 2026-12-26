@@ -4,7 +4,7 @@ ai.refuseRepeatedReads, off by default).
 A read tool called again with the same arguments less than REPEAT_SECONDS after the first call of that turn (chat) or
 run (investigation) answered is not run: the model is told where it already has the answer and that other arguments
 would run, as HolmesGPT does. Past REPEAT_SECONDS it goes on as any call, which the dispatch still answers from what the
-conversation or run keeps of it (ToolContext.cache, five minutes). After a write that ran in the turn (ai.writeApproval
+chat answer or run keeps of it (ToolContext.cache, five minutes at most). After a write that ran in the turn (ai.writeApproval
 off), or one approved from its card in this pod while the turn runs, nothing is held, what the conversation keeps
 included, so the read reaches the cluster; a read that the write overtook is not held either. A call that failed or was
 refused is not kept, so it can be tried again. The check sits where the tool calls arrive (streaming._call_tool for the

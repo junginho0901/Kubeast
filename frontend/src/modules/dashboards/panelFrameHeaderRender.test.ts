@@ -77,6 +77,29 @@ describe('the header of a panel frame', () => {
   })
 })
 
+describe('a panel with its own time', () => {
+  it('says so in the header, and a panel of the dashboard\'s range says nothing', async () => {
+    const shifted = await frame({ ext: { timeShift: '1d' } } as Partial<Panel>, 'CPU')
+    expect(shifted.find('panel-own-time')).not.toBeNull()
+    // on a narrow panel it is cut, not the buttons pushed out (the whole text is in its title)
+    expect(shifted.find('panel-own-time')?.attributes.class).toContain('truncate')
+    await mounted?.unmount()
+    expect((await frame({}, 'CPU')).find('panel-own-time')).toBeNull()
+  })
+
+  it('tells the chat the time it reads, not only the dashboard\'s', async () => {
+    const told: Array<{ own_time?: unknown }> = []
+    const tell = (_: string, s: { own_time?: unknown } | null) => { if (s) told.push(s) }
+    await frame({ ext: { timeShift: '1d' } } as Partial<Panel>, 'CPU', undefined, { tell, ctx: { cluster: 'kind-a', fromMs: 90_000_000, toMs: 93_600_000, scope: { variables: [], fromMs: 90_000_000, toMs: 93_600_000 } } })
+    expect(told.at(-1)?.own_time).toEqual({ shift: '1d', from: '1970-01-01T01:00:00.000Z', to: '1970-01-01T02:00:00.000Z' })
+    await mounted?.unmount()
+    told.length = 0
+    await frame({}, 'CPU', undefined, { tell })
+    expect(told.at(-1)).toBeDefined()
+    expect(told.at(-1)?.own_time).toBeUndefined()
+  })
+})
+
 describe('the answer a panel frame tells the enlarged window', () => {
   it('is the answer as drawn: past the top-series cut, not the one read', async () => {
     const frameOf = (name: string, v: number) => ({ refId: 'A', name, labels: {}, times: [1, 2], values: [v, v] })

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api } from '@/services/api'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import { openOnPress } from '@/components/openOnPress'
-import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, Th, Tx } from '../DetailCommon'
+import { EventsSection, InfoSection, InfoRow, KeyValueTags, StatusBadge, SectionFailed, Th, Tx } from '../DetailCommon'
 import { fmtRel, fmtTs } from '../detailFormat'
 import { usePagination } from '../usePagination'
 import { allowedTopologyLines } from '../netstoreDetail'
@@ -58,6 +58,8 @@ interface StorageClassDescribeResponse {
   related_pvcs?: StorageClassRelatedPVC[]
   events?: Array<Record<string, unknown>>
   events_error?: string
+  // the volumes or claims could not be listed: there is no usage to show
+  usage_error?: string
 }
 
 export default function StorageClassDetail({ name, rawJson }: { name: string; rawJson?: Record<string, unknown> }) {
@@ -101,8 +103,10 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
   const pvBoundCount = Number(usage.pv_bound_count || 0)
   const pvcCount = Number(usage.pvc_count || 0)
   const pvcBoundCount = Number(usage.pvc_bound_count || 0)
-  const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : '-'
-  const pvcRatio = pvcCount > 0 ? `${pvcBoundCount}/${pvcCount}` : '-'
+  // no count because a read failed is "—", not the "-" of a class nothing uses
+  const noCount = describe?.usage_error ? '—' : '-'
+  const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : noCount
+  const pvcRatio = pvcCount > 0 ? `${pvcBoundCount}/${pvcCount}` : noCount
   const successRate = pvCount > 0 ? Math.round((pvBoundCount / pvCount) * 100) : null
   const successTone = successRate == null
     ? 'neutral'
@@ -124,6 +128,9 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
           <InfoRow label="Allow expansion" value={(describe?.allow_volume_expansion ?? rawJson?.allowVolumeExpansion) ? 'Yes' : 'No'} />
           <InfoRow label="Bound PVs / Total PVs" value={pvRatio} />
           <InfoRow label="Bound PVCs / Total PVCs" value={pvcRatio} />
+          {describe?.usage_error && (
+            <SectionFailed><Tx text="Could not count the volumes and claims of this StorageClass: {{error}}" values={{ error: describe.usage_error }} /></SectionFailed>
+          )}
           {successRate !== null && (
             <InfoRow
               label="Provisioning success rate"

@@ -158,6 +158,24 @@ test.describe('explore: the stores and the AI under the query box', () => {
     expect(await page.evaluate(() => (window as unknown as { __drafts: number }).__drafts)).toBe(0)
   })
 
+  test('"Write the query" of a log store sends the store\'s label names and no metric name', async ({ page }) => {
+    await standIn(page, { metrics: true, logs: true, traces: false, ai: true })
+    await page.route(/\/logsearch\/labels(\?|$)/, (route) => route.fulfill({ json: { values: ['k8s_namespace_name', 'k8s_pod_name'] } }))
+    const bodies: any[] = []
+    await page.route(SCREEN_ASSIST, (route) => {
+      bodies.push(route.request().postDataJSON())
+      return route.fulfill({ json: answer('{k8s_namespace_name="alpha"}') })
+    })
+    await page.goto(explore({ store: 'loki', kind: 'logs' }))
+    await expect(page.getByTestId('explore-ai')).toBeVisible({ timeout: 20_000 })
+    await page.getByTestId('explore-ai-text').fill('pods of the alpha namespace')
+    await page.getByTestId('explore-ai-write').click()
+    await expectQuery(page, '{k8s_namespace_name="alpha"}', { timeout: 30_000 })
+    expect(bodies).toHaveLength(1)
+    expect(bodies[0]).toMatchObject({ task: 'write_query', metrics: [], labels: ['k8s_namespace_name', 'k8s_pod_name'] })
+    expect(bodies[0].panel.queries[0]).toMatchObject({ ref_id: 'A', store: 'loki' })
+  })
+
   test('an answer that cannot be read changes nothing and says so', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     await page.route(SCREEN_ASSIST, (route) => route.fulfill({ json: { say: '', actions: [], ask: [], dropped: [], invalid: true, tries: 1 } }))

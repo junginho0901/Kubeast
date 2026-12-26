@@ -20,12 +20,14 @@ function rulesWhyFields(why: RulesWhy | null | undefined): Record<string, unknow
 export function coverageLayer(cluster: string, rows: Row[], columns: SignalColumns, d: CoverageData, refreshError?: unknown): AIContextInput {
   const shown = SIGNALS.filter((s) => columns[s])
   const withGap = rows.filter((r) => r.gaps > 0)
-  const perSignal = Object.fromEntries(shown.map((s) => [s, rows.filter((r) => ['gap', 'grouped'].includes(r.cells[s].state)).length]))
+  // a count that leaves out cells which could not be told is not a count: it is given as unknown
+  const untold = rows.some((r) => !!r.untold?.length)
+  const perSignal = Object.fromEntries(shown.map((s) => [s, rows.some((r) => r.untold?.includes(s)) ? 'unknown' : rows.filter((r) => ['gap', 'grouped'].includes(r.cells[s].state)).length]))
   return {
     source: 'base',
-    summary: `Coverage map of cluster ${cluster}: ${rows.length} workloads, ${withGap.length} with a gap`,
+    summary: `Coverage map of cluster ${cluster}: ${rows.length} workloads, ${untold ? 'how many have a gap is unknown' : `${withGap.length} with a gap`}`,
     data: {
-      screen: 'coverage', cluster, workloads: rows.length, workloads_with_gap: withGap.length, signals: shown, gaps_by_signal: perSignal,
+      screen: 'coverage', cluster, workloads: rows.length, workloads_with_gap: untold ? 'unknown' : withGap.length, ...(untold && withGap.length > 0 ? { workloads_with_gap_at_least: withGap.length } : {}), signals: shown, gaps_by_signal: perSignal,
       rules_read: d.rulesRead, rules_asked: d.rulesAsked, ...rulesWhyFields(d.rulesWhy), dashboard_list_read: d.listRead, dashboards_read: d.dashboardsRead, ...(d.dashboardsLeftOut ? { dashboards_left_out: true } : {}),
       ...(d.dashboardsFailed > 0 ? { dashboards_unread: d.dashboardsFailed } : {}),
       ...(refreshError !== undefined ? failureFields('refresh', refreshError) : {}),

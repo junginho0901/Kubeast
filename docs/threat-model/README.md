@@ -13,6 +13,7 @@ Each release writes one page covering only what that release changes. The pages 
 | v0.8.4 (draft) | The first rows of the shared live lists, the live list's ALIVE beat, the Restart key, the Claude subscription's runs (no session file, the egress allow list, the cause conclusion) | [v0.8.4](v0.8.4.md) |
 | v0.9.0 | The dashboards module: its query pool (its credentials, the namespace scope of its reads, its audit rows and log minute, the signal links), dashboards-service with its import of Grafana JSON from outside and its size caps, text panels, and its AI tools (the paths the model writes, approvals, instructions in a dashboard's text); outside the module, the pod debug container, the command-line cluster registration with one-time codes and the alert Routing read | [v0.9.0](v0.9.0.md) |
 | v0.8.5 | What an audit row keeps of a model setting, and the OpenAI models called in the Responses API | [v0.8.5](v0.8.5.md) |
+| v0.9.1 | The log label names the features answer carries, the label and attribute names sent to the model for a log or trace query, which Pod a silence names, which store a trace is read from, AI writes with no namespace, unlinking a library panel, links to a cluster the person cannot view and Helm values saves | [v0.9.1](v0.9.1.md) |
 
 Beside the release pages, the [ASVS 5.0 self-check](asvs-5.0.md) checks the whole of Kubeast against the OWASP ASVS 5.0.0: every level 1 requirement and the level 2 areas it names. It is read again against each release's tree.
 

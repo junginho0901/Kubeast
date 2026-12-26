@@ -8,6 +8,7 @@ import type { Link } from '../model'
 import type { RowEnv } from './common'
 import { EXPLORE_MODULE, EXPLORE_PERMISSION } from '@/utils/exploreLinks'
 import { safeHttpHref } from '@/utils/safeHttpHref'
+import { measuredLabels } from '@/utils/scrapeLabels'
 
 /** What a link's text may name of the row it is on. */
 export interface LinkRow {
@@ -178,8 +179,9 @@ const DNS_LABEL = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?$/
 const DNS_NAME = /^[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*$/
 
 /** The chips of a row's labels: the label `pod`, `node`, `service` or `namespace` holding a Kubernetes name (a Pod and a Service also need the row's `namespace`). A panel of a cluster other than the selected one gets none, as the drawer reads the selected cluster. */
-export function labelChips(labels: Record<string, string>, sameCluster: boolean): LabelChip[] {
+export function labelChips(all: Record<string, string>, sameCluster: boolean): LabelChip[] {
   if (!sameCluster) return []
+  const labels = measuredLabels(all)
   const namespace = labels.namespace ?? ''
   const nsOk = namespace.length > 0 && namespace.length <= 63 && DNS_LABEL.test(namespace)
   const out: LabelChip[] = []

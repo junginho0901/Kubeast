@@ -1106,6 +1106,20 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		}
 	}
 	_, restore := extra["restored_from"]
+	// a restore brings back what a version held; any other save may not empty a panel whose content it was not given.
+	// An editor out of date is left to the save, which tells it to read again.
+	if !restore && asked == current.Doc.Metadata.Version {
+		emptied, err := a.emptiedUnread(r.Context(), p, doc, current.Doc)
+		if err != nil {
+			row.store(before, nil, err.Error())
+			response.InternalError(w, r, err)
+			return
+		}
+		if len(emptied) > 0 {
+			row.invalid(w, emptied)
+			return
+		}
+	}
 	doc, linkProblems, err := a.linkLibrary(r.Context(), p, doc, &current.Doc, restore)
 	if err != nil {
 		row.store(before, nil, err.Error())

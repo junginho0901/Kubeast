@@ -135,3 +135,22 @@ describe("the Services list and a Service drawer's backend sums", () => {
     expect(m.store.getListStatus('services')).toEqual({ state: 'error', code: 500, reason: 'list services: etcd timed out' })
   })
 })
+
+describe('a list turned away without a server error', () => {
+  const statusAfter = async (status: number, detail: string) => {
+    answering({ '/cluster/pods/all': { status, data: { detail } } })
+    await settled(m.client.get('/cluster/pods/all'))
+    return m.store.getListStatus('pods')
+  }
+
+  it('says it could not load for the rate limit and for a cluster that is gone', async () => {
+    expect(await statusAfter(429, 'rate limit exceeded for cluster c1')).toMatchObject({ state: 'error', code: 429 })
+    expect(await statusAfter(404, 'cluster not found')).toMatchObject({ state: 'error', code: 404 })
+  })
+
+  it('takes a 404 about one object as before: it says nothing about the list', async () => {
+    answering({ '/cluster/namespaces/shop/pods/web-1': { status: 404, data: { detail: 'pods "web-1" not found' } } })
+    await settled(m.client.get('/cluster/namespaces/shop/pods/web-1'))
+    expect(m.store.getListStatus('pods')).toBeUndefined()
+  })
+})

@@ -824,6 +824,48 @@ TASK_WORDS = {
     "draft_recording_rule": "NOTE holds one query, the rule name, group, interval and namespace the screen drafted. Put in say one Prometheus Operator rule file (YAML) with exactly these lines in this order: apiVersion: monitoring.coreos.com/v1, kind: PrometheusRule, metadata: with name (kubeast- and the rule name in lower case with dashes) and namespace, spec: groups: - name: the group, interval, rules: - record: the rule name, expr: |- and the query unchanged on the lines below. No comment, no other key, no other kind, no alert, nothing outside the YAML; the screen drops an answer that differs. No actions.",
 }
 
+# A query of a log or trace store is not PromQL: what these two tasks are told of it. A panel with Prometheus queries alone
+# is told the words above, unchanged.
+OTHER_STORES = ("loki", "victorialogs", "tempo")
+_OTHER_LANGUAGE = (
+    "Each query is in the language of its store (panel.queries[].store): loki is LogQL, victorialogs is LogsQL, tempo is TraceQL. "
+    "A log or trace store holds no metric names: do not look for one and never answer that one is missing. "
+    "label_names are the names that the store of the first query holds (a log store's labels or fields, a trace store's resource. and span. attributes). "
+    "Filter by a name copied from label_names and never guess one from habit, because one thing is kept under different names by different setups; take the values from the person's words. "
+    "A LogQL query always begins with a stream selector that names at least one label from label_names (when nothing else narrows it, that label with =~\".+\"), and words in a log line are filtered after the selector. "
+    "A filter that needs no name (words in a LogsQL query; a span's duration, status or name in TraceQL) may be written without one, and TraceQL's resource.service.name may be used when it is not listed. "
+    "When only some of what was asked has a listed name, write the query with the filters that fit and say which one you left out and what you looked for. When nothing can be filtered, leave actions empty and say which label or attribute you looked for and that the list has none. "
+    "When label_names is empty you were given no names: do not say the store lacks a name, say that its names were not available here. "
+)
+OTHER_WORDS = {
+    "fix_query": "The panel's query failed or shows nothing. Propose a corrected query with set_query (and set_kind or set_unit when they are wrong); say what was wrong. " + _OTHER_LANGUAGE,
+    "write_query": "Write the query the person describes with set_query on the query they name or the first one. " + _OTHER_LANGUAGE,
+}
+
+
+# the screen sends at most this many label or attribute names (api_screen_assist's labels): a full list may have been cut
+MAX_STORE_NAMES = 100
+_CUT_NAMES = (
+    f"label_names is full ({MAX_STORE_NAMES} names), so the store may hold names that are not in it: a name missing from it is no proof that the store lacks it. "
+    "Never answer that the store lacks a name; say that it is not among the names you were given. "
+)
+
+
+def _stores(panel: Dict[str, Any]) -> set:
+    return {q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict) and not str(q.get("store")).startswith("__expr")}
+
+
+def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False) -> str:
+    """The task's words for the stores the panel's queries read."""
+    stores = _stores(panel)
+    if task not in OTHER_WORDS or not any(s in OTHER_STORES for s in stores):
+        return TASK_WORDS[task]
+    words = OTHER_WORDS[task] + (_CUT_NAMES if names_cut else "")
+    if all(s in OTHER_STORES for s in stores):
+        return words
+    return words + "For a query whose store is prometheus: " + TASK_WORDS[task]
+
+
 # The actions a task is offered, whatever the screen registered: the transformations are set by their own task alone, and
 # no explanation takes any
 def allowed_for(task: str, registered: List[str]) -> List[str]:
@@ -867,9 +909,12 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
             "answers": body.get("answers") or {},
             **({"summary": summary} if summary is not None else {}),
         })
-    asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(ASKS)}\n"
+    # a metric and a namespace are chosen from a metric store's lists: a panel of log or trace queries alone asks for neither
+    stores = _stores(panel)
+    fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
+    asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
     user = (
-        f"TASK: {TASK_WORDS[task]}\n{asks}ACTIONS:\n{listing}\n"
+        f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES)}\n{asks}ACTIONS:\n{listing}\n"
         f"Reply in the language of this interface: {body.get('lang') or 'en'}.\n"
         f"PERSON'S WORDS: <<<\n{_text(body.get('text'), MAX_TEXT)}\n>>>\n"
         f"SCREEN: <<<\n{inside_arrows(json.dumps(context, ensure_ascii=False, default=str))}\n>>>"

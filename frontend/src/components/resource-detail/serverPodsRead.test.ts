@@ -23,18 +23,20 @@ vi.mock('@/hooks/useAIContext', () => ({
 vi.mock('@/services/useKubeWatchList', () => ({ useKubeWatchList: () => undefined }))
 vi.mock('./useDrawerFollowsObject', () => ({ useDrawerFollowsObject: () => {} }))
 vi.mock('./useDrawerFollowsEvents', () => ({ useDrawerFollowsEvents: () => {} }))
+const me = vi.hoisted(() => ({ namespaces: null as string[] | null }))
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, clusterNamespaces: me.namespaces }) }))
 
 const httpError = (status: number, detail: string) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data: { detail } } })
 const pod = { name: 'web-1', namespace: 'ns', status: 'Running', node: 'n1', age: '1d' }
 
-type Window = { name: string; Info: ComponentType<any>; props: Record<string, unknown>; describeKey: unknown[]; describe: unknown; filter: Record<string, string>; none: string }
+type Window = { name: string; Info: ComponentType<any>; props: Record<string, unknown>; describeKey: unknown[]; describe: unknown; filter: Record<string, string>; none: string; limitedNone: string }
 const WINDOWS: Window[] = [
-  { name: 'PriorityClass', Info: PriorityClassInfo, props: { name: 'high' }, describeKey: ['priorityclass-describe', 'high'], describe: { value: 1000 }, filter: { priority_class: 'high' }, none: 'No pod in the cluster uses this PriorityClass.' },
-  { name: 'RuntimeClass', Info: RuntimeClassInfo, props: { name: 'gvisor' }, describeKey: ['runtimeclass-describe', 'gvisor'], describe: { handler: 'runsc' }, filter: { runtime_class: 'gvisor' }, none: 'No pod in the cluster uses this RuntimeClass.' },
+  { name: 'PriorityClass', Info: PriorityClassInfo, props: { name: 'high' }, describeKey: ['priorityclass-describe', 'high'], describe: { value: 1000 }, filter: { priority_class: 'high' }, none: 'No pod in the cluster uses this PriorityClass.', limitedNone: 'No pod in the namespaces you see uses this PriorityClass.' },
+  { name: 'RuntimeClass', Info: RuntimeClassInfo, props: { name: 'gvisor' }, describeKey: ['runtimeclass-describe', 'gvisor'], describe: { handler: 'runsc' }, filter: { runtime_class: 'gvisor' }, none: 'No pod in the cluster uses this RuntimeClass.', limitedNone: 'No pod in the namespaces you see uses this RuntimeClass.' },
   {
     name: 'ClusterRoleBinding', Info: ClusterRoleBindingInfo, props: { name: 'crb' }, describeKey: ['clusterrolebinding-describe', 'crb'],
     describe: { role_ref_kind: 'ClusterRole', role_ref_name: 'r', subjects: [{ kind: 'ServiceAccount', name: 'sa', namespace: 'ns' }] },
-    filter: { service_account: 'ns/sa' }, none: 'No pod uses any of the bound ServiceAccounts.',
+    filter: { service_account: 'ns/sa' }, none: 'No pod uses any of the bound ServiceAccounts.', limitedNone: 'No pod in the namespaces you see uses any of the bound ServiceAccounts.',
   },
 ]
 
@@ -48,7 +50,7 @@ function draw(w: Window, read: Read): string {
   return renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(MemoryRouter, null, createElement(PageContextProvider, null, createElement(w.Info, w.props)))))
 }
 
-beforeEach(() => { ai.layers = [] })
+beforeEach(() => { ai.layers = []; me.namespaces = null })
 
 describe.each(WINDOWS)('the $name drawer\'s pods', (w) => {
   it.each([[403, 'You may not list pods'], [502, 'the pod index did not answer']])('a read that failed with %i says why, with no count and no "No pod" line', (status, detail) => {
@@ -76,5 +78,15 @@ describe.each(WINDOWS)('the $name drawer\'s pods', (w) => {
     const held = draw(w, { page: { items: [pod], total: 1 }, error: httpError(502, 'the pod index did not answer') })
     expect(held).toContain('web-1')
     expect(held).toContain('Could not read the list')
+  })
+})
+
+// A namespace-limited person's read holds their namespaces only: an empty one is not "none in the cluster".
+describe.each(WINDOWS)('the $name drawer for a namespace-limited person', (w) => {
+  it('says none in the namespaces they see, not in the cluster', () => {
+    me.namespaces = ['team-a']
+    const html = draw(w, { page: { items: [], total: 0 } })
+    expect(html).toContain(w.limitedNone)
+    expect(html).not.toContain(w.none)
   })
 })
