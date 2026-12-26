@@ -18,14 +18,19 @@ const STORE_NAMES: Record<string, string> = { prometheus: 'Prometheus', loki: 'L
 const checkClass = (check: string) =>
   check === 'ok' ? 'text-fg-positive-contrast' : PROBLEM_CHECKS.has(check) ? 'text-fg-critical' : 'text-fg-neutral-subtle'
 
-function CheckCell({ query }: { query: PlanQuery }) {
+// how a value of a panel's unit is written: the dashboards module's to say, so a screen outside it gives none and shows none
+type WriteValue = (value: number, unit: string) => string
+
+function CheckCell({ query, unit, write }: { query: PlanQuery; unit: string; write?: WriteValue }) {
   const { t } = useTranslation()
   const word = query.check === 'ok'
     ? t('aiChat.plan.series', { count: query.series, defaultValue: 'Data: {{count}} series' })
     : t(`aiChat.plan.checks.${query.check}`, query.check)
+  const now = write ? (query.now ?? []).map((n) => [...Object.values(n.labels), write(n.value, unit)].join(' ')).join(', ') : ''
   return (
     <td className={`px-2 py-1 align-top ${checkClass(query.check)}`} data-check={query.check}>
       <span className="font-medium">{PROBLEM_CHECKS.has(query.check) ? '✗ ' : query.check === 'ok' ? '✓ ' : ''}{word}</span>
+      {now && <span className="block text-fg-neutral [overflow-wrap:anywhere]" data-testid="dashboard-plan-now">{t('aiChat.plan.now', { values: now, defaultValue: 'Now: {{values}}' })}</span>}
       {query.message && <span className="block text-fg-neutral [overflow-wrap:anywhere]">{query.message}</span>}
     </td>
   )
@@ -127,7 +132,7 @@ function TemplatesNote({ templates }: { templates: DashboardPlan['templates'] })
   )
 }
 
-export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
+export function DashboardPlanTable({ plan, write }: { plan: DashboardPlan; write?: WriteValue }) {
   const { t } = useTranslation()
   useAIContext(planLayer(plan), [plan])
   const name = plan.title || plan.name
@@ -228,7 +233,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
                       : <span className="text-fg-neutral-muted">{t('aiChat.plan.noQuery', 'No query')}</span>}
                   </td>
                   {i === 0 && <td rowSpan={rows.length} className="px-2 py-1 align-top">{p.unit || '-'}</td>}
-                  {q ? <CheckCell query={q} /> : <td className="px-2 py-1 align-top text-fg-neutral-muted">-</td>}
+                  {q ? <CheckCell query={q} unit={p.unit} write={write} /> : <td className="px-2 py-1 align-top text-fg-neutral-muted">-</td>}
                   {changes && i === 0 && <td rowSpan={rows.length} className="px-2 py-1 align-top">{p.change ? t(`aiChat.plan.changes.${p.change}`, p.change) : '-'}</td>}
                 </tr>
               ))

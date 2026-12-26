@@ -1934,6 +1934,7 @@
     },
     "plan": {
       "title": "대시보드 계획",
+      "now": "지금 값: {{values}}",
       "libraryVariable": "Library variable",
       "label": "대시보드 계획: {{title}}",
       "cluster": "클러스터",
