@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   state: { phase: 'idle', step: 'start', count: 0, queued: false, say: '', plan: null, card: null, usage: null, error: '', sessionId: null } as Record<string, unknown>,
   start: vi.fn(), stop: vi.fn(), use: vi.fn(), discard: vi.fn(),
   navigate: vi.fn(),
+  sources: { metrics: { state: 'on' }, logs: { state: 'off' }, traces: { state: 'off' } },
   location: { pathname: '/dashboards/new', state: null as unknown },
 }))
 
@@ -14,6 +15,7 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: unknown) => (o ? key + JSON.stringify(o) : key) }) }))
 vi.mock('react-router-dom', () => ({ useNavigate: () => h.navigate, useLocation: () => h.location }))
 vi.mock('@/components/DashboardPlanTable', () => ({ DashboardPlanTable: 'DashboardPlanTable' }))
+vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => h.sources }))
 vi.mock('./useDashboardDraft', () => ({ useDashboardDraft: () => ({ ...h.state, start: h.start, stop: h.stop, use: h.use, discard: h.discard }) }))
 
 import DraftBox from './DraftBox'
@@ -29,6 +31,7 @@ beforeEach(() => {
   h.start.mockReset(); h.navigate.mockReset(); h.use.mockReset()
   h.state = { phase: 'idle', step: 'start', count: 0, queued: false, say: '', plan: null, card: null, usage: null, error: '', sessionId: null }
   h.location.state = null
+  h.sources = { metrics: { state: 'on' }, logs: { state: 'off' }, traces: { state: 'off' } }
   events.length = 0
 })
 
@@ -169,6 +172,45 @@ describe('the AI box of the new-dashboard screen', () => {
     expect(find(tree, 'ai-draft-text')[0].props.value).toBe('make a panel')
     expect(h.navigate).toHaveBeenCalledWith('/dashboards/new', { replace: true, state: null })
     expect(h.start).not.toHaveBeenCalled()
+  })
+
+  it('draws the card’s picture beside it, also while the next turn runs', () => {
+    expect(find(render(), 'ai-draft-picture')).toHaveLength(0)
+    for (const phase of ['done', 'running', 'failed']) {
+      h.state = { ...h.state, phase, card: { id: 'abc', envelope: {} } }
+      expect(find(render(), 'ai-draft-picture')).toHaveLength(1)
+    }
+  })
+
+  it('folds the queries and checks under the picture, and opens them when no card came', () => {
+    const plan = { panels: [] }
+    h.state = { ...h.state, phase: 'done', plan, card: { id: 'abc', envelope: {} } }
+    expect(find(render(), 'ai-draft-plan')[0].props.open).toBe(false)
+    h.state = { ...h.state, card: null }
+    expect(find(render(), 'ai-draft-plan')[0].props.open).toBe(true)
+  })
+
+  it('a turn that ended with no draft offers to make one from the same request', () => {
+    h.state = { ...h.state, phase: 'done', card: null, request: 'pods of prod' }
+    ;(find(render(), 'ai-draft-retry')[0].props.onClick as () => void)()
+    expect(h.start).toHaveBeenCalledWith('pods of prod')
+  })
+
+  it('has no such button while a card waits or is read, or when the cluster has no store', () => {
+    const base = { ...h.state, phase: 'done', request: 'pods of prod' }
+    for (const over of [{ card: { id: 'abc', envelope: {} } }, { card: null, waiting: true }, { card: null, cardReadFailed: true }]) {
+      h.state = { ...base, ...over }
+      expect(find(render(), 'ai-draft-retry')).toHaveLength(0)
+    }
+    h.state = { ...base, card: null }
+    h.sources = { metrics: { state: 'off' }, logs: { state: 'off' }, traces: { state: 'off' } }
+    expect(find(render(), 'ai-draft-retry')).toHaveLength(0)
+  })
+
+  it('writes the checked values of its table in the panel unit', () => {
+    h.state = { ...h.state, phase: 'done', plan: { panels: [] } }
+    const table = elementsOf(render(), (p) => typeof p.write === 'function')[0] as El
+    expect((table.props.write as (v: number, unit: string) => string)(536870912, 'bytes')).toBe('512 MiB')
   })
 
   it('shows a failure in an alert', () => {

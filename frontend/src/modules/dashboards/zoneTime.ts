@@ -20,10 +20,11 @@ const subscribe = (read: () => void): (() => void) => {
   return () => { readers.delete(read) }
 }
 
-/** The zone the page on screen draws its data in: '' or 'browser' is the viewer's own. */
-export function useShownZone(zone: string): void {
-  shown = zone
+/** The zone the page on screen draws its data in: '' or 'browser' is the viewer's own; null (a view drawn inside another screen) publishes none. */
+export function useShownZone(zone: string | null): void {
+  if (zone !== null) shown = zone
   useEffect(() => {
+    if (zone === null) return
     show(zone)
     return () => show('')
   }, [zone])
