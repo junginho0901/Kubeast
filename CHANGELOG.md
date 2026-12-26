@@ -44,6 +44,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Optimization shows metrics-server's numbers, and says so, when the metrics store does not answer, instead of an error.
 - The Cost screen of an install with cost turned off says that, not that OpenCost was not found.
 - The optimization table no longer says a StatefulSet's usage covers less after a rollout: its Pods keep their names.
+- A workload's network flows say when its Pods could not be listed or not all were asked for.
+- Saving an alert rule warns when it could not check for one of the same name, and an alert rule check says the Prometheus selection is unknown when the namespace's labels could not be read.
+- Following a log file starts with as many lines as asked for when the lines are long.
 
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.
 - Log queries written by a screen (Logs in Explore, Correlate, the heatmap's logs, the examples, an ad hoc filter on `namespace`, `pod` or `container` of a Loki panel) use the log store's own label names. On a store whose labels are named differently, such as `k8s_namespace_name` and `k8s_pod_name`, they returned no lines.

@@ -276,13 +276,15 @@ func (h *Handler) CheckClusterAlertRule(w http.ResponseWriter, r *http.Request) 
 	if proms, err := target.Prometheuses(ctx); err != nil {
 		warn("selector_unknown", "")
 	} else if len(proms) > 0 {
-		namespaceLabels, err := target.NamespaceLabels(ctx, in.Namespace)
-		if err != nil {
-			namespaceLabels = nil
+		namespaceLabels, lerr := target.NamespaceLabels(ctx, in.Namespace)
+		if lerr != nil { // the one label every Namespace has
+			namespaceLabels = map[string]string{"kubernetes.io/metadata.name": in.Namespace}
 		}
 		switch selected, watched := alerting.Watched(proms, in.Namespace, obj.GetLabels(), namespaceLabels); {
 		case !selected:
 			warn("selector_mismatch", "")
+		case !watched && lerr != nil: // whether its namespace is watched depends on the labels that were not read
+			warn("selector_unknown", "")
 		case !watched:
 			warn("namespace_not_watched", "")
 		}

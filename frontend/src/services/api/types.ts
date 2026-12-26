@@ -1070,6 +1070,9 @@ export interface NetflowResult {
   lost_events?: number
   truncated: boolean
   redacted?: boolean
+  // a workload read: its Pods could not be listed, or this many were not asked for by name
+  pods_unread?: boolean
+  pods_left_out?: number
 }
 
 // GET /api/v1/cluster/namespaces/{ns}/networkdrops?kind=&name=&range= — drops counted by the Hubble agents
@@ -1461,6 +1464,8 @@ export interface CostStatus {
   disabled?: boolean
   // cost is turned off on this install: nothing was looked for
   disabled?: boolean
+  // cost is turned off on this install: nothing was looked for
+  disabled?: boolean
 }
 
 export type CostWindow = '1h' | '6h' | '12h' | '24h' | '48h' | '7d' | '14d' | '30d'
@@ -1511,6 +1516,7 @@ export interface CostResponse {
 }
 
 export interface OptimizationResponse {
+  store_failed?: boolean // the metrics store did not answer: usage is metrics-server's, or none
   namespace: string
   window_hours: number
   store_failed?: boolean // the metrics store did not answer: usage is metrics-server's, or none
