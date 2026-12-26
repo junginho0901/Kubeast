@@ -11,6 +11,8 @@ import type { ObsSources } from '@/utils/obsSources'
 export type MenuSwitch =
   | 'ai'
   | 'alerts'
+  // the person has two clusters or more
+  | 'fleet'
   | 'cost'
   | 'policyReports'
   | 'investigations'

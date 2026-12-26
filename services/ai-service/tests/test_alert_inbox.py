@@ -654,3 +654,74 @@ async def test_an_older_firing_keeps_its_investigation_after_the_alert_fires_aga
     assert await store.queue_requested(sqlite_db, row_a, requested_by="a@x", now=later + timedelta(minutes=1), record=record) == (inv_a.id, False)
     assert await store.queue_requested(sqlite_db, row_b, requested_by="a@x", now=later + timedelta(minutes=1), record=record) == (inv_b.id, False)
     assert (await store.list_rows(sqlite_db))[1] == 2
+
+
+# --- several clusters at once -----------------------------------------------------------------------------------
+
+
+async def put_in(db, cluster, fp="fp1", firing=True, now=NOW, severity="critical"):
+    return await inbox.record(
+        db, cluster=cluster, fingerprint=fp, firing=firing, starts_at=STARTS, ends_at=None, labels=labels(severity=severity),
+        annotations={}, generator_url="", alertmanager_url="", receiver="kubeast", group_key="g", now=now,
+    )
+
+
+READS = ("resource.pod.read",)
+
+
+@pytest.mark.asyncio
+async def test_several_clusters_leave_out_what_the_caller_may_not_read(monkeypatch, sqlite_db):
+    db = sqlite_db
+    await put_in(db, "a")
+    await put_in(db, "b", severity="warning")
+    await put_in(db, "c", fp="c1", severity="info")
+    await put_in(db, "d", fp="d1", severity="error")
+    c, _ = client(monkeypatch, db, matrix={"a": READS, "c": READS, "d": READS, "e": READS}, namespaces={"d": ("apps",)})
+    body = c.get("/api/v1/alerts/inbox?clusters=a,b,c,d,e,a").json()
+    assert sorted(i["cluster"] for i in body["items"]) == ["a", "c"]
+    assert body["total"] == 2 and body["counts"] == {"firing": 2, "stale": 0, "resolved": 0}
+    assert body["severities"] == ["critical", "info"]
+    # a readable cluster with nothing is 0; one not readable (b) or limited to namespaces (d) has no key
+    assert body["counts_by_cluster"] == {"a": 1, "c": 1, "e": 0}
+    none = c.get("/api/v1/alerts/inbox?clusters=b,d").json()
+    assert (none["items"], none["total"], none["severities"], none["counts_by_cluster"]) == ([], 0, [], {})
+    assert none["counts"] == {"firing": 0, "stale": 0, "resolved": 0}
+    # one cluster answers as before
+    assert "counts_by_cluster" not in c.get("/api/v1/alerts/inbox?cluster=a").json()
+
+
+@pytest.mark.asyncio
+async def test_the_count_by_cluster_is_of_firing_alerts_whatever_the_status_shown(monkeypatch, sqlite_db):
+    db = sqlite_db
+    await put_in(db, "a")
+    await put_in(db, "a", fp="old", now=NOW - timedelta(hours=9))
+    await put_in(db, "b", firing=False)
+    c, _ = client(monkeypatch, db, matrix={"a": READS, "b": READS})
+    body = c.get("/api/v1/alerts/inbox?clusters=a,b&status=resolved&limit=1").json()
+    assert body["counts_by_cluster"] == {"a": 1, "b": 0} and body["total"] == 1
+
+
+@pytest.mark.asyncio
+async def test_what_the_clusters_parameter_takes(monkeypatch, sqlite_db):
+    c, _ = client(monkeypatch, sqlite_db)
+    url = "/api/v1/alerts/inbox"
+    assert c.get(url).status_code == 422
+    assert c.get(f"{url}?cluster=self&clusters=self").status_code == 400
+    assert c.get(f"{url}?clusters=" + ",".join(f"c{i}" for i in range(50))).status_code == 200
+    assert c.get(f"{url}?clusters=" + ",".join(f"c{i}" for i in range(51))).status_code == 400
+    assert c.get(f"{url}?clusters=" + "x" * 129).status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_the_same_alert_in_two_clusters_keeps_its_own_investigation(sqlite_db):
+    db = sqlite_db
+    await put_in(db, "a")
+    await put_in(db, "b")
+    of_a = await store.insert(db, cluster="a", fingerprint="fp1", status="done", received_at=NOW)
+    rows, _, _ = await inbox.list_rows(db, cluster=["a", "b"], stale_before=NOW - timedelta(hours=8))
+    by_cluster = {r.cluster: r.id for r in rows}
+    found = await inbox.investigations_for(db, rows)
+    assert {k: v.id for k, v in found.items()} == {by_cluster["a"]: of_a}
+    of_b = await store.insert(db, cluster="b", fingerprint="fp1", status="done", received_at=NOW + timedelta(minutes=1))
+    found = await inbox.investigations_for(db, rows)
+    assert {k: v.id for k, v in found.items()} == {by_cluster["a"]: of_a, by_cluster["b"]: of_b}

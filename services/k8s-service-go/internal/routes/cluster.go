@@ -11,6 +11,7 @@ import (
 func RegisterCluster(r chi.Router, h *handler.Handler) {
 	// Overview & cluster
 	r.Get("/api/v1/overview", h.GetOverview)
+	r.Get("/api/v1/cluster-counts", h.GetClusterCounts)
 	r.Get("/api/v1/api-resources", h.GetAPIResources)
 	r.Get("/api/v1/cluster-config", h.GetClusterConfig)
 	r.Get("/api/v1/current", h.GetCurrentCluster)

@@ -457,7 +457,35 @@
     "durationHMin": "{{h}} h {{m}} min",
     "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer…"
   },
+  "fleet": {
+    "subtitle": "Every cluster you can reach, one line each. Read when you open the screen or press Refresh.",
+    "col": {
+      "cluster": "Cluster",
+      "health": "Health",
+      "version": "Version",
+      "nodes": "Nodes",
+      "pods": "Pods",
+      "cpu": "CPU",
+      "memory": "Memory",
+      "alerts": "Firing alerts",
+      "alertsNote": "Firing among the alerts Kubeast received. 0 also for a cluster that sends none to Kubeast, or one down so long that its alerts went to Status unknown."
+    },
+    "refresh": "Refresh",
+    "forbidden": "Permission needed",
+    "unreachable": "Unreachable",
+    "rateLimited": "Rate limited",
+    "noAnswer": "No answer",
+    "failed": "Could not read",
+    "notCounted": "Not counted",
+    "estimated": "About this many",
+    "notRead": "Not read",
+    "notReadNote": "Alert counts are read for {{shown}} clusters at once.",
+    "alertsLast": "From the alerts received before it stopped answering",
+    "loading": "Loading…",
+    "unreadable": "Could not read the cluster list: {{reason}}"
+  },
   "nav": {
+    "fleet": "Fleet",
     "relatedPanels": "Related panels",
     "appMap": "App map",
     "gitops": "GitOps",
@@ -5775,6 +5803,14 @@
     },
     "title": "Alerts",
     "subtitle": "Every alert Alertmanager sent for this cluster, firing or resolved. The alert rule decides when it resolves; the marks here are kept in Kubeast.",
+    "subtitleAll": "Alerts of every cluster you can read as a whole, firing or resolved. What Alertmanager says now is shown for the selected cluster only.",
+    "scope": {
+      "label": "Clusters shown",
+      "this": "This cluster",
+      "all": "All clusters",
+      "cut": "{{shown}} of your {{total}} clusters are read, the selected one among them.",
+      "notRead": "Not shown: {{names}} (Permission needed)"
+    },
     "refresh": "Refresh",
     "disabled": "The alert webhook is off on this installation (features.alertInvestigation.enabled), so no alerts come in.",
     "disabledNoAI": "AI is off on this installation (ai.enabled), so no alerts come in. The alert webhook is part of alert investigation, which needs AI.",
@@ -5814,6 +5850,7 @@
       "status": "Status",
       "alert": "Alert",
       "namespace": "Namespace",
+      "cluster": "Cluster",
       "object": "Object",
       "started": "Started",
       "received": "Received",
