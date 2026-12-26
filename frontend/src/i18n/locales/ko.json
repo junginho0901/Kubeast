@@ -3163,6 +3163,7 @@
         "unknownReason": "알 수 없음",
         "terminated": "종료: {{reason}} (exit code: {{code}})"
       },
+      "initLabel": "초기화 컨테이너",
       "imageLabel": "이미지",
       "restartsLabel": "재시작",
       "none": "컨테이너가 없습니다."
@@ -3180,6 +3181,7 @@
       "createdAt": "생성 시각",
       "podIp": "Pod IP",
       "labels": "Labels",
+      "initContainers": "초기화 컨테이너",
       "containers": "컨테이너",
       "containerReady": "Ready",
       "containerNotReady": "Not ready",

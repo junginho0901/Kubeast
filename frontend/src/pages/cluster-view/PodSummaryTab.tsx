@@ -10,6 +10,7 @@ import type { PodDetail } from './types'
 import { formatTime, utcTitle } from '@/utils/time'
 import { ResultSection } from '@/components/ui/ResultSection'
 import { SearchInput } from '@/components/ui/SearchInput'
+import { Badge } from '@/components/ui/Badge'
 
 interface Props {
   pod: PodDetail
@@ -27,7 +28,10 @@ export function PodSummaryTab({
   tr,
 }: Props) {
   const health = getPodHealth(pod)
-  const filteredContainers = (pod.containers || []).filter((container) => {
+  // init containers first, as they run: one that fails is why the app containers wait
+  const inits = (pod.init_containers ?? []).map((c) => ({ ...c, init: true }))
+  const containers = [...inits, ...(pod.containers || []).map((c) => ({ ...c, init: false }))]
+  const filteredContainers = containers.filter((container) => {
     if (!containerSearchQuery.trim()) return true
     const query = containerSearchQuery.toLowerCase()
     return (
@@ -68,7 +72,7 @@ export function PodSummaryTab({
           </h3>
         </div>
         {/* 컨테이너 검색창 */}
-        {pod.containers && pod.containers.length > 0 && (
+        {containers.length > 0 && (
           <SearchInput
             aria-label={tr('clusterView.containers.searchPlaceholder', 'Search containers…')}
             placeholder={tr('clusterView.containers.searchPlaceholder', 'Search containers…')}
@@ -99,7 +103,8 @@ export function PodSummaryTab({
                     reason: state.terminated.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
                     code: state.terminated.exit_code ?? emptyValue,
                   })
-                  stateColor = 'text-fg-critical'
+                  // an init container that ran to its end is what it is for
+                  stateColor = container.init && state.terminated.exit_code === 0 ? 'text-fg-neutral-muted' : 'text-fg-critical'
                 }
               }
 
@@ -113,13 +118,14 @@ export function PodSummaryTab({
                         <XCircle className="w-5 h-5 shrink-0 text-fg-critical" />
                       )}
                       <span className="text-sm font-medium text-fg-neutral break-all">{container.name}</span>
+                      {container.init && <Badge>{tr('clusterView.containers.initLabel', 'Init container')}</Badge>}
                     </div>
                     <span className={`text-sm break-words ${stateColor}`}>{stateText}</span>
                   </div>
                   <p className="text-sm text-fg-neutral-muted truncate" title={container.image}>
                     {tr('clusterView.containers.imageLabel', 'Image')}: {container.image}
                   </p>
-                  {container.restart_count > 0 && (
+                  {(container.restart_count ?? 0) > 0 && (
                     <p className="text-sm text-fg-warning mt-1">
                       {tr('clusterView.containers.restartsLabel', 'Restarts')}: {container.restart_count}
                     </p>

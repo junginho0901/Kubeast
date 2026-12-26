@@ -3213,6 +3213,7 @@
         "unknownReason": "Unknown",
         "terminated": "Terminated: {{reason}} (exit code: {{code}})"
       },
+      "initLabel": "Init container",
       "imageLabel": "Image",
       "restartsLabel": "Restarts",
       "none": "No containers."
@@ -3229,6 +3230,7 @@
       "createdAt": "Created at",
       "podIp": "Pod IP",
       "labels": "Labels",
+      "initContainers": "Init containers",
       "containers": "Containers",
       "containerReady": "Ready",
       "containerNotReady": "Not ready",

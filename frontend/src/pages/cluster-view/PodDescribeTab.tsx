@@ -15,6 +15,48 @@ interface Props {
 }
 
 export function PodDescribeTab({ data, emptyValue, tr }: Props) {
+  const containerRows = (list: any[]) => (
+    <div className="divide-y divide-stroke-neutral-subtle/70">
+      {list.map((container: any, idx: number) => (
+        <div key={idx} className="py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <h4 className="text-subsection-title text-fg-neutral break-all">{container.name}</h4>
+            <Badge tone={container.ready ? 'positive' : 'critical'}>
+              {container.ready
+                ? tr('clusterView.describe.containerReady', 'Ready')
+                : tr('clusterView.describe.containerNotReady', 'Not ready')}
+            </Badge>
+          </div>
+          <div className="space-y-2 text-sm">
+            <div>
+              <span className="text-fg-neutral-muted">{tr('clusterView.describe.containerImage', 'Image')}: </span>
+              <span className="text-fg-neutral font-mono break-all">{container.image}</span>
+            </div>
+            <div>
+              <span className="text-fg-neutral-muted">{tr('clusterView.describe.containerState', 'State')}: </span>
+              <span className="text-fg-neutral">
+                {container.state?.running
+                  ? tr('clusterView.containers.state.running', 'Running')
+                  : container.state?.waiting
+                    ? tr('clusterView.describe.containerWaiting', 'Waiting ({{reason}})', {
+                        reason: container.state.waiting.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
+                      })
+                    : container.state?.terminated
+                      ? tr('clusterView.describe.containerTerminated', 'Terminated ({{reason}})', {
+                          reason: container.state.terminated.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
+                        })
+                      : tr('clusterView.containers.state.unknown', 'Unknown')}
+              </span>
+            </div>
+            <div>
+              <span className="text-fg-neutral-muted">{tr('clusterView.describe.containerRestarts', 'Restart count')}: </span>
+              <span className="text-fg-neutral">{container.restart_count ?? 0}</span>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  )
   return (
     <div className="space-y-6">
       {/* 기본 정보 */}
@@ -76,51 +118,20 @@ export function PodDescribeTab({ data, emptyValue, tr }: Props) {
       </div>
 
       {/* 컨테이너 */}
+      {data.init_containers && data.init_containers.length > 0 && (
+        <div>
+          <h3 className="text-section-title text-fg-neutral mb-3">
+            {tr('clusterView.describe.initContainers', 'Init containers')}
+          </h3>
+          {containerRows(data.init_containers)}
+        </div>
+      )}
       <div>
         <h3 className="text-section-title text-fg-neutral mb-3">
           {tr('clusterView.describe.containers', 'Containers')}
         </h3>
         {data.containers && data.containers.length > 0 ? (
-          <div className="divide-y divide-stroke-neutral-subtle/70">
-            {data.containers.map((container: any, idx: number) => (
-              <div key={idx} className="py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                  <h4 className="text-subsection-title text-fg-neutral break-all">{container.name}</h4>
-                  <Badge tone={container.ready ? 'positive' : 'critical'}>
-                    {container.ready
-                      ? tr('clusterView.describe.containerReady', 'Ready')
-                      : tr('clusterView.describe.containerNotReady', 'Not ready')}
-                  </Badge>
-                </div>
-                <div className="space-y-2 text-sm">
-                  <div>
-                    <span className="text-fg-neutral-muted">{tr('clusterView.describe.containerImage', 'Image')}: </span>
-                    <span className="text-fg-neutral font-mono break-all">{container.image}</span>
-                  </div>
-                  <div>
-                    <span className="text-fg-neutral-muted">{tr('clusterView.describe.containerState', 'State')}: </span>
-                    <span className="text-fg-neutral">
-                      {container.state?.running
-                        ? tr('clusterView.containers.state.running', 'Running')
-                        : container.state?.waiting
-                          ? tr('clusterView.describe.containerWaiting', 'Waiting ({{reason}})', {
-                              reason: container.state.waiting.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
-                            })
-                          : container.state?.terminated
-                            ? tr('clusterView.describe.containerTerminated', 'Terminated ({{reason}})', {
-                                reason: container.state.terminated.reason || tr('clusterView.containers.state.unknownReason', 'Unknown'),
-                              })
-                            : tr('clusterView.containers.state.unknown', 'Unknown')}
-                    </span>
-                  </div>
-                  <div>
-                    <span className="text-fg-neutral-muted">{tr('clusterView.describe.containerRestarts', 'Restart count')}: </span>
-                    <span className="text-fg-neutral">{container.restart_count ?? 0}</span>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          containerRows(data.containers)
         ) : (
           <p className="text-fg-neutral-muted text-sm">{tr('common.none', 'None')}</p>
         )}
