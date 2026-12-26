@@ -1,7 +1,7 @@
 """
 Database models and session management
 """
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Optional, List, Dict, Any, Sequence
 from sqlalchemy import func
 from sqlalchemy import Column, String, DateTime, Text, JSON, Integer, ForeignKey, Boolean, UniqueConstraint
@@ -456,6 +456,7 @@ class DatabaseService:
                 usage=usage,
             )
             db.add(message)
+            await self._reports_after(db, message)
             
             # 세션 updated_at 갱신
             from sqlalchemy import update
@@ -498,9 +499,34 @@ class DatabaseService:
                 return None
             message = Message(session_id=session_id, role="assistant", content=content, tool_calls=tool_calls, usage=usage)
             db.add(message)
+            await self._reports_after(db, message)
             await db.execute(update(Session).where(Session.id == session_id).values(updated_at=utcnow()))
             await db.commit()
             return message
+
+    async def _reports_after(self, db, answer: Message) -> None:
+        """A card approved while its answer was still being written has its run's report saved first, so "executed"
+        read above "awaits your approval". The report is dated just after the answer that asked for it."""
+        from sqlalchemy import select
+
+        if not isinstance(answer.tool_calls, list):
+            return
+        asked = {tc.get("approval_id") for tc in answer.tool_calls
+                 if isinstance(tc, dict) and tc.get("approval_id") and not tc.get("approval_status")}
+        if answer.role != "assistant" or not asked:
+            return
+        await db.flush()
+        rows = (await db.execute(
+            select(Message)
+            .where(Message.session_id == answer.session_id, Message.role == "assistant", Message.id < answer.id)
+            .order_by(Message.id.desc()).limit(20)
+        )).scalars().all()
+        moved = 0
+        for row in reversed(rows):
+            first = row.tool_calls[0] if isinstance(row.tool_calls, list) and row.tool_calls else None
+            if isinstance(first, dict) and first.get("approval_status") and first.get("approval_id") in asked:
+                moved += 1
+                row.created_at = answer.created_at + timedelta(microseconds=moved)
 
     async def get_messages(self, session_id: str, limit: int = 100) -> List[Message]:
         """메시지 목록 조회"""

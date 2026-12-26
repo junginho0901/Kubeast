@@ -33,6 +33,7 @@ from app.services.ai import dashboard_builder
 from app.services.ai import facts
 from app.services.ai import formatters
 from app.services.ai import history as history_mod
+from app.services.ai import history_notes
 from app.services.ai import limits
 from app.services.ai import once_more
 from app.services.ai import read_scope
@@ -183,6 +184,13 @@ def _ready_for_tool_block(out: str) -> str:
     return f"{out.rstrip()}\n{closing}\n\n" if closing else out
 
 
+def _with_cluster(service, usage: Optional[dict]) -> dict:
+    """An answer's usage with the cluster it read, for the history a later question reads (ai/history_notes.py)."""
+    from app.services.ai.permissions import effective_cluster
+
+    return {**(usage or {}), history_notes.CLUSTER_KEY: effective_cluster(service)}
+
+
 async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_calls: list, turn_usage: dict, *, asked: Optional[tuple] = None) -> None:
     """What a failed turn wrote stays with its question, marked failed (messages.usage, frontend turnUsage): a reload and
     the next model call would otherwise lose what its tools did. Awaited before the error event, so the list the screen
@@ -193,7 +201,8 @@ async def _keep_failed_answer(db, service, session_id: str, parts: list, tool_ca
     wrote = any(kind == "tool" or str(value).strip() for kind, value in parts)
     if db is None or not (wrote or tool_calls):
         return
-    usage = {**(usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)) or {}), "failed": True}
+    usage = _with_cluster(service, {**(usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)) or {}),
+                                    "failed": True})
     try:
         content = answer_markdown(parts, tool_calls)
         if asked is None:
@@ -1148,7 +1157,14 @@ async def _session_chat_turn(
                     result="failure" if summary_outcome.error else "success",
                     error=summary_outcome.error,
                 )
+        # ai/history_notes.py: older messages that are neither shown nor in the summary are said to be missing
+        folded = summary_outcome.summary if summary_outcome is not None else None
+        omitted = bool(history_mod.after(older_history, folded.upto_id) if folded is not None else older_history)
+        if omitted:
+            messages.append({"role": "user", "content": history_notes.OMITTED})
+        shown_history: list = []
         for msg in recent_history:
+            shown_history.append((len(messages), msg))
             messages.append({
                 "role": msg.role,
                 "content": service._sanitize_history_content(msg.role, msg.content),
@@ -1224,6 +1240,11 @@ async def _session_chat_turn(
                 attachments_mod.redact_files, attachments, lambda text: redact_text(text, None, numbers)[0])
             attachments_mod.place(messages, attachments, saved_question, attachments_mod.limits())
             messages.append({"role": "system", "content": attachments_mod.SYSTEM_NOTE})
+        # When each earlier answer was written and on which cluster, beside the question it answered.
+        from app.services.ai.permissions import effective_cluster
+        current_note = await history_notes.current_note(db, shown_history, effective_cluster(service))
+        history_notes.annotate(messages, shown_history, time_zone)
+        facts.attach(messages, current_note)
         # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
         # (ai/facts.py), after the files are placed on it.
         facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
@@ -1976,8 +1997,8 @@ async def _session_chat_turn(
         saved_answer = await db.add_message(
             session_id, "assistant", full_message, tool_calls=tool_calls_log or None,
             # ai.causeMode: the axes the answer's calls read, tried and left (cause_axes), and who wrote it (cause_conclusion)
-            usage=cause_mode.with_axes(usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)), cause,
-                                       conclusion_row),
+            usage=_with_cluster(service, cause_mode.with_axes(
+                usage_acct.message_usage(turn_usage, model=getattr(service, "model", None)), cause, conclusion_row)),
         )
         answer_saved = True
         # The saved answer and the next turn's history keep the placeholders; the screen of the person who asked puts
@@ -1988,7 +2009,7 @@ async def _session_chat_turn(
                 event['message_id'] = saved_answer.id
             yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
             answer_numbers.values = {}
-        if (ctx_note := context_note.build(summary_outcome, last_input_tokens, service)) is not None:
+        if (ctx_note := context_note.build(summary_outcome, last_input_tokens, service, omitted=omitted)) is not None:
             yield f"data: {json.dumps({'context_note': ctx_note}, ensure_ascii=False)}\n\n"
         log.debug("[DEBUG] Message saved to DB")
 

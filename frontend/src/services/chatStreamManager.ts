@@ -57,6 +57,8 @@ export interface ChatStreamState {
 
 export interface ContextNote {
   summary?: { folded_messages: number; notes: number; merged: boolean }
+  // older messages were neither sent to the model nor summarized: this answer was written without them
+  omitted?: boolean
   used_tokens?: number
   limit_tokens?: number
 }
@@ -74,7 +76,8 @@ export function contextNoteFrom(raw: unknown): ContextNote | null {
     note.used_tokens = Number(r.used_tokens)
     note.limit_tokens = Number(r.limit_tokens)
   }
-  return note.summary || note.used_tokens !== undefined ? note : null
+  if (r.omitted === true) note.omitted = true
+  return note.summary || note.omitted || note.used_tokens !== undefined ? note : null
 }
 
 type Listener = (state: ChatStreamState) => void
