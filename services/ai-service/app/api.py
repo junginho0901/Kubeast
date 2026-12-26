@@ -627,6 +627,7 @@ async def approve_tool_approval(
     from app.services.audit_writer import AuditUnavailable, require_audit_ready
 
     from app.services.approval_token import ApprovalTokenUnavailable, sign as sign_approval
+    from app.services.ai import write_args
     payload = _caller(authorization)
     try:
         db, approval = await _load_own_pending_approval(approval_id, payload)
@@ -636,7 +637,7 @@ async def approve_tool_approval(
     # The token binds the run to this approval's user, cluster, tool and
     # stored arguments; without the shared secret nothing can be approved.
     try:
-        approval_token = sign_approval(approval.id, approval.user_id, approval.cluster, approval.tool, approval.args or {})
+        approval_token = sign_approval(approval.id, approval.user_id, approval.cluster, approval.tool, write_args.run_args(approval.args or {}))
     except ApprovalTokenUnavailable as e:
         refusal = HTTPException(status_code=503, detail=str(e))
         await _refused_decision_row("ai.tool.approve", refusal, approval_id, approval, request, authorization)
@@ -678,7 +679,7 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     from app.database import APPROVED_RUN_LIMIT_SECONDS, AUDIT_UNAVAILABLE_RESULT, utcnow
     from app.services.audit_target import EXEC_TOOL, kept_tool_args, pod_exec_row, tool_target, write_tool_input
     from app.services.audit_writer import fail_closed_enabled, write_audit
-    from app.services.ai import access as tool_access, formatters, module_ai_tools
+    from app.services.ai import access as tool_access, formatters, module_ai_tools, write_args
     from app.services.ai.permissions import app_permission_error, approved_module_run_error
     from app.services.ai.streaming import tool_outcome
 
@@ -704,16 +705,22 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     # A module's write reaches no tool-server, so its ai.tool.<name> is asked here again (C1).
     refusal = (app_permission_error(payload, approval.cluster, approval.tool, args)
                or approved_module_run_error(payload, approval.cluster, approval.tool))
+    # A card made before these were refused, or an undo card that names no revision: not run.
+    bad = write_args.refusal(approval.tool, args, approval.cluster, stored=True)
+    moved = None
     # The cluster whose document a module's write changed, as its outcome names it; else the approval's.
     changed_on = None
     try:
         if refusal:
             response = json.dumps({"status": "forbidden", "message": refusal})
+        elif bad:
+            response = write_args.refused(bad)
         else:
             # As it starts, for a run cut with this ai-service, and as it ends, for what was read meanwhile.
             await _drop_kept_answers(db, approval.session_id)
             try:
-                response = await ai_service._call_tool_server(approval.tool, args, approval_id=approval.id, approval_token=approval_token)
+                moved = await write_args.moved_since(ai_service, args) if approval.tool == "k8s_rollout" else None
+                response = await ai_service._call_tool_server(approval.tool, write_args.run_args(args), approval_id=approval.id, approval_token=approval_token)
             finally:
                 await _drop_kept_answers(db, approval.session_id)
             if module_ai_tools.get(approval.tool) is not None:
@@ -726,6 +733,8 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     except Exception as e:  # tool-server error (403 from the cluster, kubectl failure, ...)
         status, error = "failed", safe_error(e)  # the audit row keeps the text as it was
         formatted = f"error: {public_error(e)}"
+    if moved:
+        formatted = f"{moved}\n{formatted}"
     call_access = tool_access.with_mode(ai_service.tool_server.last_access, approval.tool)
     call_requests = ai_service.tool_server.last_requests
     # The run is over, so nothing needs the arguments as they were: the row and the saved message keep a masked copy.
@@ -747,7 +756,7 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
         **pod_exec_row(args, tool_input, approval_id=approval.id), actor_user_id=actor.get("user_id"), actor_email=actor.get("email"), cluster=approval.cluster,
         request_ip=http.get("ip"), user_agent=http.get("user_agent"), request_id=http.get("request_id"), path=http.get("path"),
         result="success" if status == "executed" else "failure", error=error[:500] if error else error,
-    )] if approval.tool == EXEC_TOOL and not refusal else []
+    )] if approval.tool == EXEC_TOOL and not refusal and not bad else []
     # The rows before the chat message: the conversation may have been deleted during the call, and the message with it.
     ended, late = await run.ending(_end_run(db, approval.id, status, formatted, kept_args, outcome_row, exec_rows))
     approval = ended or approval

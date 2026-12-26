@@ -92,7 +92,8 @@ export function ResourceModal({
     data: { kind: KIND_BY_TYPE[selectedResourceType], ...failureFields('', listError) },
   } : {
     source: 'ResourceModal',
-    summary: `${selectedStat?.name ?? selectedResourceType} list: ${resourceCount}${searchQuery ? ` (search "${searchQuery}")` : ''}`,
+    // the window's subtitle: how many the search or a chart bar keeps, of how many there are
+    summary: `${selectedStat?.name ?? selectedResourceType} list: ${listTotal}${listTotal !== resourceCount ? ` of ${resourceCount}` : ''}${searchQuery ? ` (search "${searchQuery}")` : ''}`,
     data: {
       visible_items: filteredResources.slice(0, 30).map((r) => {
         const kind = KIND_BY_TYPE[selectedResourceType]
@@ -100,7 +101,7 @@ export function ResourceModal({
         return { kind, name: r.name, namespace: r.namespace, ...fields, _link: buildResourceLink(kind, r.namespace, r.name) }
       }),
     },
-  }) : null, [selectedResourceType, isLoading, listError, selectedStat?.name, resourceCount, searchQuery, filteredResources])
+  }) : null, [selectedResourceType, isLoading, listError, selectedStat?.name, resourceCount, listTotal, searchQuery, filteredResources])
 
   if (!selectedResourceType) return null
 

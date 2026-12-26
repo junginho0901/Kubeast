@@ -144,4 +144,15 @@ describe('the Drilldown line', () => {
     expect(m.find('drilldown-red')?.textContent).toContain('2.0/s')
     state.oneBucket = false
   })
+
+  it('reads the label names of a range that ended before now by its start and end', async () => {
+    const from = Date.UTC(2026, 0, 1)
+    await open(await draw('metrics', `expr=http_requests_total&from=${from}&to=${from + 3_600_000}`))
+    expect(state.labels.mock.calls[0][1]).toEqual({ selector: 'http_requests_total', start: from / 1000, end: from / 1000 + 3600 })
+  })
+
+  it('reads the label names of a range that ends now as its length', async () => {
+    await open(await draw('metrics', 'expr=http_requests_total'))
+    expect(state.labels.mock.calls[0][1]).toEqual({ selector: 'http_requests_total', since: '3600s' })
+  })
 })

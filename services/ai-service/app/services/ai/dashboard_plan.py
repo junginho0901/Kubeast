@@ -804,7 +804,6 @@ def changed_ids(before: Any, after: Any) -> Dict[str, str]:
 # variables: the rest are shown as not checked. A variable's answer is a note on the plan, never a problem that keeps the card.
 MAX_VARIABLE_CHECKS = 8
 VARIABLE_FNS = ("label_values", "label_names")
-NOT_A_CHECKED_VARIABLE = "not checked: the check reads Prometheus label_values and label_names variables only"
 # Each thing a variable's row can say of its read. The screen keeps only these (dashboardPlan.ts VARIABLE_CHECKS).
 VARIABLE_CHECKS = ("ok", "empty", "error", "forbidden", "no_store", "unchecked", "time", "busy", "not_checked")
 
@@ -824,8 +823,8 @@ class VarCheck:
 
 
 def variable_checks(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, before: Any = None) -> List[VarCheck]:
-    """The query variables of doc that the check reads (Prometheus label_values and label_names; a change reads only the
-    variables it adds or changes): the first MAX_VARIABLE_CHECKS "pending" with their selector written as the check sends a
+    """The query variables of doc (a change: only the variables it adds or changes). The check reads Prometheus
+    label_values and label_names, another store or function is "unchecked"; of those it reads, the first MAX_VARIABLE_CHECKS "pending" with their selector written as the check sends a
     query, the rest "not_checked". A selector the check cannot write is "unchecked" and read no more."""
     old = {v.get("name"): v for v in map(_obj, _list(spec_of(before).get("variables")))} if before is not None else None
     out: List[VarCheck] = []
@@ -833,15 +832,14 @@ def variable_checks(doc: Any, values: Dict[str, Optional[Value]], range_s: int, 
         name, query = variable.get("name"), _obj(variable.get("query"))
         if not isinstance(name, str) or variable.get("kind") != "query":
             continue
+        fn = query.get("fn") if isinstance(query.get("fn"), str) else ""
         if old is not None and name in old and _same_variable(old[name], variable):
-            continue
-        fn = query.get("fn")
-        if variable.get("store") not in (None, "", "prometheus") or fn not in VARIABLE_FNS:
-            out.append(VarCheck(name=name, fn=str(fn or ""), label="", selector="", check="not_checked", message=NOT_A_CHECKED_VARIABLE))
             continue
         label = query.get("label") if isinstance(query.get("label"), str) else ""
         found = VarCheck(name=name, fn=fn, label=label, selector="", source=str(variable.get("source") or ""))
-        if len([c for c in out if c.check == "pending"]) >= MAX_VARIABLE_CHECKS:
+        if variable.get("store") not in (None, "", "prometheus") or fn not in VARIABLE_FNS:
+            found.check, found.message = "unchecked", "not read: the check reads only label_values and label_names variables of Prometheus"
+        elif len([c for c in out if c.check == "pending"]) >= MAX_VARIABLE_CHECKS:
             found.check, found.message = "not_checked", f"not read: a draft's check reads at most {MAX_VARIABLE_CHECKS} variables"
         elif fn == "label_values" and not label:
             found.check, found.message = "unchecked", "no label to read the values of"

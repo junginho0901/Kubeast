@@ -118,8 +118,8 @@ export function SessionSidebar({
   t,
 }: Props) {
   // the list could not be read: said in place of "no chat history", or of "end of history" under the rows held
-  const listUnread = sessionsError ? (
-    <ResultSection size="small" className="py-4" tone="critical" title={t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(sessionsError) })} action={<ActionButton size="small" onClick={refetchSessions}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>} data-testid="session-list-failed" />
+  const listFailed = (retry?: () => void) => sessionsError ? (
+    <ResultSection size="small" className="py-4" tone="critical" title={t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason: failureText(sessionsError) })} action={<ActionButton size="small" onClick={retry}>{t('common.retry', { defaultValue: 'Retry' })}</ActionButton>} data-testid="session-list-failed" />
   ) : null
 
   return (
@@ -195,7 +195,7 @@ export function SessionSidebar({
                       style={{ position: 'absolute', top: index * rowHeight, left: 0, right: 0, height: sessionsError ? undefined : rowHeight }}
                       className="flex items-center justify-center text-fg-neutral-muted text-xs"
                     >
-                      {sessionsHasNextPage ? (
+                      {sessionsHasNextPage && (!sessionsError || sessionsFetchingNextPage) ? (
                         <ActionButton
                           variant="ghost"
                           size="small"
@@ -210,7 +210,7 @@ export function SessionSidebar({
                         t('aiChat.loadMoreLoading')
                       ) : sessionsError ? (
                         // the rows drawn may be one a new question wrote over a list that was never read
-                        listUnread
+                        listFailed(sessionsHasNextPage ? () => void fetchNextSessions() : refetchSessions)
                       ) : (
                         t('aiChat.endOfHistory')
                       )}
@@ -281,7 +281,7 @@ export function SessionSidebar({
               )
             })()
           ) : sessionsError ? (
-            listUnread
+            listFailed(refetchSessions)
           ) : (
             <ResultSection size="small" className="py-4" title={t('aiChat.noSessions')} />
           )}

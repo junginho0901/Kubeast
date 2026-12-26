@@ -17,7 +17,8 @@ import { failureText } from '@/utils/failureText'
 const HOURS = [1, 4, 24, 72, 168]
 
 // A new silence of one cluster. The cluster is the one the window was opened on and goes with the write.
-export default function SilenceWindow({ cluster, initial = '', onClose }: { cluster: string; initial?: string; onClose: () => void }) {
+// `exporterPod` is the alert's `pod` when it is the exporter's own.
+export default function SilenceWindow({ cluster, initial = '', exporterPod, onClose }: { cluster: string; initial?: string; exporterPod?: string; onClose: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const clusters = useKnownClusters()
@@ -59,6 +60,9 @@ export default function SilenceWindow({ cluster, initial = '', onClose }: { clus
         <Field label={t('alertEngine.col.conditions')} hint={t('alertEngine.policy.matchersHint')} problem={bad ? t('alertEngine.policy.badMatcher', { line: bad }) : undefined}>
           {(ids) => <Textarea {...ids} size="small" mono rows={3} value={conditions} onChange={(e) => setConditions(e.target.value)} data-testid="engine-silence-conditions" />}
         </Field>
+        {exporterPod && matchers.some((m) => m?.name === 'pod' && m.value === exporterPod) && (
+          <p className="text-xs text-fg-warning-contrast" data-testid="engine-silence-exporter-pod">{t('alertInbox.silence.exporterPod')}</p>
+        )}
         <Fieldset label={t('alertEngine.silences.duration')}>
           <ChipGroup selection="radio">
             {HOURS.map((h) => <Chip key={h} size="tiny" selected={hours === h} onClick={() => setHours(h)}>{t('alertEngine.silences.hours', { count: h })}</Chip>)}

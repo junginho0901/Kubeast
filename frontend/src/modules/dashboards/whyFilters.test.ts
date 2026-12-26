@@ -5,14 +5,15 @@ import { firstSelector, whySince, whyFilters, WHY_VALUES_SHOWN, type LabelRead, 
 
 const f = (key: string, operator: string, value: string, values?: string[]): AdhocFilter => ({ key, operator, value, ...(values ? { values } : {}) })
 
-/** A store of one metric: each series is a label set; a read answers the values of a label over the series the selector's equality matchers keep. */
+/** A store of one metric: each series is a label set; a read answers the values of a label over the series the selector's matchers keep. */
 function store(series: Record<string, string>[], opts: { cap?: number; none?: boolean } = {}) {
   const reads: Array<{ label: string; selector: string }> = []
   const read: ReadLabel = async (label, selector): Promise<LabelRead> => {
     reads.push({ label, selector })
     if (opts.none) return { available: false }
-    const eq = [...selector.matchAll(/(\w+)="([^"]*)"/g)].map((m) => [m[1], m[2]] as const)
-    const kept = series.filter((s) => eq.every(([k, v]) => s[k] === v))
+    // a label a series lacks reads as the empty text, as the store reads it
+    const matchers = [...selector.matchAll(/(\w+)(=~|!~|!=|=)"([^"]*)"/g)]
+    const kept = series.filter((s) => matchers.every(([, k, op, v]) => (op.endsWith('~') ? new RegExp(`^(?:${v})$`).test(s[k] ?? '') : (s[k] ?? '') === v) === !op.startsWith('!')))
     const all = [...new Set(kept.flatMap((s) => (label === '__name__' ? [s.__name__] : s[label] !== undefined ? [s[label]] : [])))]
     const cap = opts.cap ?? 1000
     return { available: true, values: all.slice(0, cap), truncated: all.length > cap }
@@ -110,6 +111,14 @@ describe('whyFilters: which filter leaves the panel empty', () => {
     expect((await whyFilters('up', [f('env', '=|', 'x', ['x', 'y'])], read)).kind).toBe('noMatch')
     expect((await whyFilters('up', [f('env', '!=|', 'prod', ['prod', 'dev'])], read)).kind).toBe('noMatch')
     expect((await whyFilters('up', [f('job', '!~', 'api|web')], read)).kind).toBe('noMatch')
+  })
+
+  it('a regex this browser does not read is asked of the store, never said to match', async () => {
+    const f = [{ key: 'job', operator: '=~', value: '(?i)nope' }, { key: 'ns', operator: '=', value: 'a' }] as AdhocFilter[]
+    const read = async (label: string, selector: string) => ({ available: true, values: selector.includes('nope') ? [] : label === 'ns' ? ['a'] : ['shop'] })
+    expect(await whyFilters('x_total', f, read)).toEqual({ kind: 'noMatch', key: 'job', filter: f[0], values: ['shop'] })
+    const good = async (label: string, selector: string) => ({ available: true, values: selector.includes('ns="a"') ? [] : label === 'ns' ? ['a'] : ['Shop'] })
+    expect(await whyFilters('x_total', [{ ...f[0], value: '(?i)shop' }, f[1]] as AdhocFilter[], good)).toEqual({ kind: 'together' })
   })
 
   it('reads one label key at a time, each key once, at most eight, in order, and last the selector with every filter', async () => {

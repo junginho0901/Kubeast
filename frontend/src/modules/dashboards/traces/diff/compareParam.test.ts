@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { compareIdsOf, withCompare, withoutCompare } from './compareParam'
+import { compareFromOf, compareIdsOf, withCompare, withoutCompare } from './compareParam'
 
 describe('compare address', () => {
   it('reads exactly two different valid IDs', () => {
@@ -18,5 +18,14 @@ describe('compare address', () => {
     expect(compareIdsOf(s)).toEqual(['a1', 'b2'])
     expect(withoutCompare('?compare=a1,b2')).toBe('')
     expect(withoutCompare(s)).toBe('?x=1&trace=ff')
+  })
+})
+
+describe('where each compared trace is read', () => {
+  it('keeps the cluster and store of each row, and none for the selected cluster\'s default store', () => {
+    const s = withCompare('?x=1', 'a1', 'b2', [{ cluster: 'c2', source: 'second' }, undefined])
+    expect(compareFromOf(s)).toEqual([{ cluster: 'c2', source: 'second' }, {}])
+    expect(compareFromOf(withCompare(s, 'a1', 'b2'))).toEqual([{}, {}])
+    expect(withoutCompare(s)).toBe('?x=1')
   })
 })

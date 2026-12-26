@@ -113,10 +113,10 @@ async def test_a_dashboard_asked_as_a_whole_lists_what_it_does_not_look_at(modul
     assert "checklist" not in (await _made(_stepped())).plan
 
 
-async def test_a_variable_the_check_cannot_read_is_said_as_not_checked(modules_on, gateway):
+async def test_a_variable_the_check_cannot_read_is_said_as_unchecked(modules_on, gateway):
     names = {"name": "names", "kind": "query", "query": {"fn": "metrics", "expr": "http_.*"}}
     made = await _made(_doc({"up": _panel("stat", "Up", "up", unit="short")}, [names]))
-    assert [(v["name"], v["check"]) for v in made.plan["variables"]] == [("names", "not_checked")]
+    assert [(v["name"], v["check"]) for v in made.plan["variables"]] == [("names", "unchecked")]
 
 
 async def test_the_stored_write_is_the_completed_one_and_the_values_stay_off_the_model(db, modules_on, gateway, monkeypatch):

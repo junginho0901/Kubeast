@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 
 from app import api_dashboard_draft as api
-from app.services.ai import dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero, streaming
+from app.services.ai import dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero, streaming, write_args
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_cause_conclusion import catalog, chat, text_chunk, tokens_chunk
 from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway, reads  # noqa: F401
@@ -207,3 +207,20 @@ async def test_every_chat_turn_offers_one_create_and_the_instruction_stands_outs
     said = [json.dumps(m, ensure_ascii=False) for m in messages]
     assert any(draft.CHANGE_LINE in m and '"panels"' not in m for m in said)
     assert any('\\"panels\\"' in m and draft.CHANGE_LINE not in m for m in said)
+
+
+@pytest.mark.parametrize("args", [{"dashboard": _doc({}), "about": "web", "left_out": ["logs: none"]},
+                                  {"operations": [{"op": "remove", "path": "/spec/panels/mem"}]}])
+async def test_the_argument_gate_lets_the_checks_own_names_in_before_the_card_and_the_card_passes_the_approval(modules_on, gateway, args):
+    assert write_args.refusal("dashboards_create", args, "c1") is None
+    service = _person(ADMIN)
+    service.dashboard_base = _base()
+    made = await _card(service, args)
+    assert write_args.refusal("dashboards_create", made.args, made.cluster, stored=True) is None
+
+
+def test_the_argument_gate_is_no_wider_than_that(modules_on):
+    # not on a stored card, not on the other write, and no other name
+    assert write_args.refusal("dashboards_create", {"about": "x"}, "c1", stored=True)
+    assert write_args.refusal("dashboards_patch", {"about": "x"}, "c1")
+    assert write_args.refusal("dashboards_create", {"replace": "x"}, "c1")
