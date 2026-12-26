@@ -16,6 +16,8 @@ With `modules.dashboards.enabled`, dashboards-service exposes it too, on 8010.
 
 The gateway doesn't proxy this path, so the scraper must be inside the cluster. If `networkPolicy.enabled` is on, allow the scraper through `metrics.networkPolicy.from`. Setting `METRICS_ENABLED=false` (chart `metrics.enabled`) makes the endpoint return 404.
 
+If one collector fails, the Go services (every service above but ai-service) still answer 200 with the metrics they could read. The failure is counted in `promhttp_metric_handler_errors_total{cause="gathering"}` and logged in one line for each scrape. The scrape succeeds, so `up` stays 1: alert on the counter.
+
 ## Metrics
 
 | Name | Type | Labels | Meaning |
