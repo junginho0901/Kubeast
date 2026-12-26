@@ -770,7 +770,11 @@ def relate(c: Candidate, graph_of: Callable[[str], Optional[Graph]]) -> None:
             backend: dict[str, Any] = {"service": f"{svc_ns}/{svc}"}
             if (g := graph_of(svc_ns)) is not None:
                 sid = g.id_of(("Service", svc_ns, svc))
-                backend["selects_pods"] = _counted(g, len(g.targets("selects", [sid]))) if sid else "no such Service"
+                if sid:
+                    backend["selects_pods"] = _counted(g, len(g.targets("selects", [sid])))
+                else:  # a cut graph, or one whose Services were not listed, cannot say there is none
+                    partial = g.truncated or any(k.split(" (")[0] == "Service" for k in g.forbidden)
+                    backend["selects_pods"] = "not read" if partial else "no such Service"
                 wid = next((i for wk in ("Deployment", "StatefulSet", "DaemonSet") if (i := g.id_of((wk, svc_ns, svc)))), None)
                 if wid:
                     backend["workload"] = _said(g.key_of(wid)) + f", {len(g.pods_of(wid))} pods"
@@ -801,10 +805,15 @@ def _counted(graph: Graph, found: Any) -> Any:
     return "not read" if not found and not graph.selects_whole else found
 
 
+def _capped(items: list, most: int) -> list:
+    """The first `most` of a list, and how many more there are."""
+    return items if len(items) <= most else [*items[:most], f"and {len(items) - most} more"]
+
+
 def _policies(graph: Graph, pod_ids: list[str]) -> Any:
     """The NetworkPolicies that select the pods. An empty list says none does, so a graph without its NetworkPolicies
     (not listed, or cut) says "not read" instead."""
-    names = _names(graph, graph.sources("network_policy", pod_ids), "NetworkPolicy")[:NAMES_PER_LIST]
+    names = _capped(_names(graph, graph.sources("network_policy", pod_ids), "NetworkPolicy"), NAMES_PER_LIST)
     if not names and (graph.truncated or any(k.split(" (")[0] == "NetworkPolicy" for k in graph.forbidden)):
         return "not read"
     if names and graph.truncated:  # some of them: the rest may be among the edges cut
@@ -830,7 +839,7 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
                 else:
                     pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
             out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
-    services = _counted(graph, _names(graph, graph.sources("selects", pod_ids), "Service")[:NAMES_PER_LIST])
+    services = _counted(graph, _capped(_names(graph, graph.sources("selects", pod_ids), "Service"), NAMES_PER_LIST))
     if services and (pod_ids or c.key[0] in _WORKLOAD_KINDS):
         out["services"] = services
     if c.key[0] == "Service" and c.graph_read:
@@ -841,17 +850,17 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
     for kind, label in (("ConfigMap", "config_maps"), ("Secret", "secrets"), ("PersistentVolumeClaim", "claims")):
         names = _names(graph, mounts, kind)
         if names:
-            out[label] = names[:NAMES_PER_LIST]
+            out[label] = _capped(names, NAMES_PER_LIST)
         elif pod_ids and not mounts and graph.truncated:  # the pods' mounts may be among the edges cut
             out[label] = "not read"
     if c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim"):
         users = [_said(graph.key_of(u)) for p in pod_ids if (u := graph.owner_of(p))]
         if users:
-            out["used_by"] = list(dict.fromkeys(users))[:NAMES_PER_LIST]
+            out["used_by"] = _capped(list(dict.fromkeys(users)), NAMES_PER_LIST)
         elif graph.truncated:
             out["used_by"] = "not read"
     if nodes:
-        out["nodes"] = nodes[:3]
+        out["nodes"] = _capped(nodes, 3)
     return out
 
 
@@ -936,6 +945,7 @@ class Plan:
         self.explicit = bool(self.namespace)  # named in so many words: every read keeps to it
         self.scope_from = "the question names the namespace" if self.namespace else ""
         self.focus: Optional[Entry] = None
+        self.same_name: list[str] = []  # entries of the focus's name in other namespaces, the question naming none
         self.entries: list[Entry] = []
         self.summary: dict = {}
         self.issues: Optional[dict] = None
@@ -1047,7 +1057,7 @@ class Plan:
         elif purpose == "graph":
             g = Graph(data)
             if g.forbidden:
-                self.not_read.append({"what": f"objects of namespace {ns}", "why": "not permitted to list " + ", ".join(g.forbidden[:6])})
+                self.not_read.append({"what": f"objects of namespace {ns}", "why": "not permitted to list " + ", ".join(_capped(g.forbidden, 6))})
             if g.truncated:
                 self.not_read.append({"what": f"objects of namespace {ns}", "why": "the resource graph was cut at its node or edge cap"})
 
@@ -1254,13 +1264,15 @@ class Plan:
             pods = [node] if kind == "Pod" and node else (graph.pods_of(node) if node else [])
             fronts = graph.sources("selects", pods)
             out["in_front"] = _counted(graph, [self._hop(graph, s, start, changes, warnings) for s in fronts[:PATH_HOPS]])
+            if len(fronts) > PATH_HOPS:
+                out["in_front_more"] = len(fronts) - PATH_HOPS
             if pods:
                 out["network_policies"] = _policies(graph, pods)
         spec = self._spec()
         if spec is None or not spec.ok:
             out["calls"] = "not read"
         else:
-            calls, unlisted = [], 0
+            calls, unlisted, more = [], 0, set()
             front = {h["service"] for h in out["in_front"]} if isinstance(out["in_front"], list) else set()
             for host, hint in self._callee_hosts():
                 where = hint if hint else ns
@@ -1269,7 +1281,10 @@ class Plan:
                 if sid is None:
                     unlisted += 1
                     continue
-                if _said(("Service", where, host)) in front or len(calls) >= PATH_HOPS:
+                if _said(("Service", where, host)) in front:
+                    continue
+                if len(calls) >= PATH_HOPS:
+                    more.add((where, host))
                     continue
                 hop = self._hop(g, sid, start, changes, warnings)
                 keys = {("Service", where, host)} | {g.key_of(o) for p in g.targets("selects", [sid]) if (o := g.owner_of(p))}
@@ -1278,6 +1293,8 @@ class Plan:
                     hop["candidate"] = rank  # the rank of a candidate given above that is this Service or its workload
                 calls.append(hop)
             out["calls"] = calls
+            if more:
+                out["calls_more"] = len(more)
             if unlisted:
                 out["hosts_not_listed"] = unlisted  # hosts its environment names that no read listed as a Service
         dns = [c.entry.id for c in self.candidates + self.symptoms if c.entry.data.get("why") == "dns"]
@@ -1298,13 +1315,18 @@ class Plan:
             named = [w for w in self.words if w in namespaces]
             if len(named) == 1:
                 self.namespace, self.scope_from = named[0], "the question names the namespace"
+        asked: set[str] = set()  # the words of the question the focus is named by
         for e in self.entries:
             names = {e.key[2], *e.pods()}
             if (owner := e.owner()) is not None:
                 names.add(owner[2])
-            if any(w in names for w in self.words) and (not self.namespace or e.key[1] in ("", self.namespace)):
-                self.focus = e
-                break
+            hit = names.intersection(self.words)
+            if not hit or (self.namespace and e.key[1] not in ("", self.namespace)):
+                continue
+            if self.focus is None:
+                self.focus, asked = e, hit
+            elif hit & asked and e.key[1] and self.focus.key[1] and e.key[1] != self.focus.key[1]:
+                self.same_name.append(e.id)
         if self.focus is not None and not self.namespace and self.focus.key[1]:
             self.namespace, self.scope_from = self.focus.key[1], "the question names the workload"
 
@@ -1454,6 +1476,9 @@ class Plan:
             scope["asked_about"] = self.focus.id
         if self.scope_from:
             scope["from"] = self.scope_from
+        if self.same_name:
+            scope["same_name_in"] = _capped(list(dict.fromkeys(self.same_name)), NAMES_PER_LIST)
+            scope["taken"] = "asked_about is the first the issue check lists; the question names no namespace"
         doc["scope"] = scope
         summary = {k: v for k, v in (self.summary or {}).items() if k in ("rows", "by_severity", "follow", "namespaces", "counts", "window_minutes", "fresh")}
         if self.namespace:
