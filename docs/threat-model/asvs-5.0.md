@@ -143,7 +143,7 @@ Level 1 by chapter: V1 8 (7 met, 1 N/A) · V2 4 (4 met) · V3 8 (7 met, 1 partly
 | Req. | Asks (short) | Status | Evidence | From | Left |
 | --- | --- | --- | --- | --- | --- |
 | V2.1.2 | Documentation: consistency of combined items | To check | [Input rules](../input-rules.md) gives each input its own rule and a few rules on items read together (a model setting's provider with its key variable and `base_url`, an approval token with its user, cluster, tool and arguments); not compared with the places that read two items together (V2.2.3) | second | — |
-| V2.1.3 | Documentation: limits per person and overall | Partly | Written in parts: `docs/architecture.md:160-230` (many users), `docs/features.md:821` (AI tokens per person per day); no page sets the per-person and overall limits together | second | to decide |
+| V2.1.3 | Documentation: limits per person and overall | Partly | Written in parts: `docs/architecture.md:160-230` (many users), `docs/features.md:836` (AI tokens per person per day); no page sets the per-person and overall limits together | second | to decide |
 | V2.2.3 | Combinations of related items checked | To check | Seen: a pod and a workload exclude each other, a workload needs its namespace, start before end (`services/k8s-service-go/internal/logsearch/query.go:60-65`, `:88-90`) | second | — |
 | V2.3.2 | Limits enforced as documented | To check | Not compared (needs V2.1.3) | second | — |
 | V2.3.3 | Business operations all or nothing | To check | Seen: `services/auth-service-go/internal/repository/repository_cluster_roles.go:270`, `:287`; `repository_access_requests.go:244`, `:337` (the other transactions opened in `services` were not read) | second | — |
@@ -202,7 +202,7 @@ Level 1 by chapter: V1 8 (7 met, 1 N/A) · V2 4 (4 met) · V3 8 (7 met, 1 partly
 | --- | --- | --- | --- | --- | --- |
 | V8.1.2 | Documentation: field-level rules | Partly | Written for AI answers (`docs/features.md:278-280`) and masked Helm values (`docs/security-audit.md:260`); no table of fields by permission | second | — |
 | V8.2.3 | Field-level access enforced | To check | Seen: Secret values never reach AI answers (`docs/features.md:278`); the user answer has no hash (`services/auth-service-go/internal/model/model.go:61-77`) | second | check S-5 of the [v0.7.8 page](v0.7.8.md#plan-items-and-checks-this-page-refers-to) |
-| V8.4.1 | Operations never reach another tenant | N/A | One install serves one organization; Organization and Team are groups inside it (`docs/features.md:807`); access per cluster is V8.2.2 | second | — |
+| V8.4.1 | Operations never reach another tenant | N/A | One install serves one organization; Organization and Team are groups inside it (`docs/features.md:821`); access per cluster is V8.2.2 | second | — |
 
 ### V9.2 Token Content (session)
 

@@ -57,10 +57,6 @@ export async function refreshAll(reads: Promise<unknown>[]): Promise<void> {
   if (failed) throw failed.reason
 }
 
-// A page's Refresh: runs the read (which must reject when it fails — invalidateQueries and refetchQueries do so only
-// with { throwOnError: true }), turns the spinner for at least REFRESH_SPIN_MS, and keeps why the last read failed
-// and when, until a read succeeds or the address changes (another namespace, cluster or page: the failure was not
-// about what that shows). RefreshFailure says it under the header.
 /** The page a failure is about: its address without the parameters in `keeps`, which change nothing that was read. */
 export function addressRead(pathname: string, search: string, keeps: string[] = []): string {
   if (!keeps.length) return pathname + search
@@ -69,6 +65,10 @@ export function addressRead(pathname: string, search: string, keeps: string[] = 
   return `${pathname}?${params}`
 }
 
+// A page's Refresh: runs the read (which must reject when it fails — invalidateQueries and refetchQueries do so only
+// with { throwOnError: true }), turns the spinner for at least REFRESH_SPIN_MS, and keeps why the last read failed
+// and when, until a read succeeds or the address changes (another namespace, cluster or page: the failure was not
+// about what that shows). RefreshFailure says it under the header.
 export function useRefresh(read: () => Promise<unknown>, keeps?: string[]): { refresh: () => Promise<void>; refreshing: boolean; failure: RefreshFailed | null } {
   const [refreshing, setRefreshing] = useState(false)
   const [failure, setFailure] = useState<RefreshFailed | null>(null)
