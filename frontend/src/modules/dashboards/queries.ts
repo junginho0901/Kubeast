@@ -777,9 +777,9 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
 
 // ---- the options of a query variable ----
 
-// The range the label reads of a variable ask about: the one on screen. A range that ends now is asked as its length back
+// The range a label read asks about, for a variable, a query box or the Drilldown: the one on screen. A range that ends now is asked as its length back
 // from now (one path for every screen of that length); one that ended earlier by its start and end, on whole minutes.
-function labelRange(fromMs: number, toMs: number): { since: string } | { start: number; end: number } {
+export function labelRange(fromMs: number, toMs: number): { since: string } | { start: number; end: number } {
   if (toMs >= Date.now() - 60_000) return { since: `${Math.max(60, Math.round((toMs - fromMs) / 1000))}s` }
   return { start: Math.floor(fromMs / 60_000) * 60, end: Math.ceil(toMs / 60_000) * 60 }
 }

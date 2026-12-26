@@ -5,7 +5,7 @@ vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof im
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 const tags = vi.hoisted(() => vi.fn())
 vi.mock('../../api', () => ({ queryApi: {}, traceApi: { tags } }))
-vi.mock('../../queries', () => ({ dashboardQueries: { run: <T,>(f: () => Promise<T>) => f() } }))
+vi.mock('../../queries', () => ({ dashboardQueries: { run: <T,>(f: () => Promise<T>) => f() }, labelRange: () => ({ since: '3600s' }) }))
 
 import SuggestInput from '@/components/SuggestInput'
 import { completionSource } from '../source'

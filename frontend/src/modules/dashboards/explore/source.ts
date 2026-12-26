@@ -5,7 +5,7 @@
 // checked against Prometheus's name rules first — never a selector the person wrote.
 
 import { queryApi, traceApi, type MetricInfo } from '../api'
-import { dashboardQueries } from '../queries'
+import { dashboardQueries, labelRange } from '../queries'
 import { LOGSQL_FIELD_NAME } from '../logsql'
 import { LABEL_NAME, METRIC_NAME, languageWords, rank, type CompletionContext, type QueryStore, type Suggestion } from './completion'
 
@@ -92,7 +92,9 @@ function reason(err: unknown): string {
 const nameOf = (m: MetricInfo | string) => (typeof m === 'string' ? { name: m } : m)
 
 export function completionSource({ store, cluster, source = '', fromMs, toMs, namespace, read, peek }: SourceOptions): CompletionSource {
-  const since = `${Math.max(60, Math.round((toMs - fromMs) / 1000))}s`
+  // decided as the source is made: one that was live then stays "back from now" while the screen is open
+  const range = labelRange(fromMs, toMs)
+  const rangeKey = Object.values(range).join('-')
   // the trace store's attribute route takes at most a day (its range limit), whatever range the screen shows
   const traceSince = `${Math.min(86_400, Math.max(60, Math.round((toMs - fromMs) / 1000)))}s`
 
@@ -137,7 +139,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
       return answer.values ?? []
     }
     const selector = metric && METRIC_NAME.test(metric) ? metric : undefined
-    const answer = await keep(['dashboards', 'explore', 'labels', cluster, source, selector ?? '', since], () => dashboardQueries.run(() => queryApi.labels(cluster, { selector, since, source: source || undefined })))
+    const answer = await keep(['dashboards', 'explore', 'labels', cluster, source, selector ?? '', rangeKey], () => dashboardQueries.run(() => queryApi.labels(cluster, { selector, ...range, source: source || undefined })))
     return answer.names ?? []
   }
 
@@ -151,7 +153,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
       return answer.values ?? []
     }
     const selector = metric && METRIC_NAME.test(metric) ? metric : undefined
-    const answer = await keep(['dashboards', 'explore', 'labelValues', cluster, source, label, selector ?? '', since], () => dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, since, source: source || undefined })))
+    const answer = await keep(['dashboards', 'explore', 'labelValues', cluster, source, label, selector ?? '', rangeKey], () => dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, ...range, source: source || undefined })))
     return answer.values ?? []
   }
 

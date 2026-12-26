@@ -10,8 +10,9 @@ import { METRIC_NAMES_MAX, completionSource } from './source'
 // Where the suggestions come from: the same query routes as the panels (api.ts), asked for names only — the metric a
 // selector starts with, a label, the letters of a word — never a selector the person wrote, and never a query.
 
-const FROM = Date.UTC(2026, 11, 4, 0, 0, 0)
-const TO = FROM + 3_600_000
+// a range that ends now, as the screens' default does
+const TO = Date.now()
+const FROM = TO - 3_600_000
 const source = (store: QueryStore = 'prometheus') => completionSource({ store, cluster: 'kind-a', fromMs: FROM, toMs: TO, read: (_key, read) => read() })
 const ctxOf = (store: QueryStore, marked: string) => {
   const caret = marked.indexOf('|')
@@ -98,6 +99,20 @@ describe('the suggestions in a selector', () => {
     const sent = JSON.stringify(api.labels.mock.calls)
     expect(sent).not.toContain('namespace')
     expect(sent).not.toContain('b.*')
+  })
+
+  it('asks a range that ended before now by its start and end, and again as such for another one', async () => {
+    api.labels.mockResolvedValue({ available: true, names: ['job'], values: ['api'] })
+    const keys: unknown[][] = []
+    for (const from of [Date.UTC(2026, 0, 1, 0, 0, 30), Date.UTC(2026, 0, 2, 0, 0, 30)]) {
+      const past = completionSource({ store: 'prometheus', cluster: 'kind-a', fromMs: from, toMs: from + 3_600_000, read: (key, read) => { keys.push(key); return read() } })
+      await past.suggest(ctxOf('prometheus', 'up{|'))
+      await past.suggest(ctxOf('prometheus', 'up{job="|'))
+    }
+    const first = { start: Date.UTC(2026, 0, 1) / 1000, end: Date.UTC(2026, 0, 1, 1, 1) / 1000 }
+    expect(api.labels.mock.calls[0]).toEqual(['kind-a', { selector: 'up', ...first }])
+    expect(api.labels.mock.calls[1]).toEqual(['kind-a', { label: 'job', selector: 'up', ...first }])
+    expect(new Set(keys.map((k) => JSON.stringify(k))).size).toBe(4)
   })
 
   it("reads LogQL's label names and values from the log store's labels over the range", async () => {
