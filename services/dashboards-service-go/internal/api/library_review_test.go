@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
@@ -140,6 +141,37 @@ func TestLinkedReadsAreBoundedAndTheLinksOverTheBoundAreRefused(t *testing.T) {
 	exported := hs.do(writer, http.MethodGet, "/"+d.Dashboard.Metadata.ID+"/export", nil)
 	if body := exported.Body.String(); exported.Code != http.StatusOK || !strings.Contains(body, "past what a read fills in: it is written as an empty panel") {
 		t.Fatalf("export with a panel over the bound = %d %.300s", exported.Code, body)
+	}
+}
+
+// A panel the read left out for its size is replaced, under its name, by a panel of another kind that is whole without a
+// query; unlinked into its own kind or one that reads queries it would be empty.
+func TestAPanelTooLargeToReadIsReplacedByAPanelThatNeedsNoQuery(t *testing.T) {
+	hs := newHarness(t)
+	l := bigLibrary(hs, 300_000)
+	keys := []string{"l00", "l01", "l02"}
+	id := hs.create(writer, textLinks(l, "amp", keys...), "private").Dashboard.Metadata.ID
+	if up := hs.do(writer, http.MethodPut, "/library-panels/"+l.ID, map[string]any{"name": "big", "cluster": "c1", "visibility": "private",
+		"panel": model.Panel{Title: "notes", Kind: "text", Options: json.RawMessage(`{"content":"` + strings.Repeat("y", 500_000) + `"}`)}, "version": l.Version}); up.Code != http.StatusOK {
+		t.Fatalf("grow = %d %.200s", up.Code, up.Body.String())
+	}
+	var large string
+	for k, p := range hs.get(writer, id).Dashboard.Spec.Panels {
+		if p.Library != nil && p.Library.TooLarge {
+			large = k
+		}
+	}
+	replace := func(value string) *httptest.ResponseRecorder {
+		return hs.do(writer, http.MethodPatch, "/"+id, fmt.Sprintf(`{"version":%d,"operations":[{"op":"replace","path":"/spec/panels/%s","value":%s}],"message":"m"}`,
+			hs.get(writer, id).Dashboard.Metadata.Version, large, value))
+	}
+	for _, empty := range []string{`{"kind":"stat","title":"Alerts"}`, `{"kind":"text","title":"notes"}`} {
+		if rec := replace(empty); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "tooLarge") {
+			t.Fatalf("%s = %d %.300s", empty, rec.Code, rec.Body.String())
+		}
+	}
+	if rec := replace(`{"kind":"alertlist","title":"Alerts"}`); rec.Code != http.StatusOK {
+		t.Fatalf("patch into an alert list = %d %.300s", rec.Code, rec.Body.String())
 	}
 }
 

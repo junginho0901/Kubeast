@@ -125,6 +125,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - MCP: the read tools' descriptions carry the words AI Chat adds for `ended_because`, window values and silences of scope all.
 - AI: the cause mode's checks counted the pods of a workload whose name starts with another's as that one's too (`cart-api` as `cart`'s): its reads, error logs, failures and image changes.
 - **A Deployment's detail** no longer adds the pods of another workload whose name adds a short word to this one's (`cart` took `cart-db`'s) to its CPU, per-pod CPU, memory and restart counts: the screen now reads pod names as the AI tools do.
+- Dashboards: a `PATCH` that replaced a panel whose library panel was not read for its size with a panel of another kind that needs no query (an Alert list) was refused.
 
 ## [0.9.0] - 2026-12-26
 
