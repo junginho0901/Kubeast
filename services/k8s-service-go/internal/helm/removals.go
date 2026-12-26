@@ -3,6 +3,7 @@ package helm
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
@@ -41,14 +42,27 @@ func (e *RemovalsError) Error() string {
 
 type confirmRemovalsKey struct{}
 
-// ConfirmRemovals is ctx of a save whose caller has seen the resources it deletes (RemovalsError).
-func ConfirmRemovals(ctx context.Context) context.Context {
-	return context.WithValue(ctx, confirmRemovalsKey{}, true)
+// ConfirmRemovals is ctx of a save whose caller has seen these resources (RemovalsError) and deletes them. A save that
+// would delete any other is refused again.
+func ConfirmRemovals(ctx context.Context, shown ...RemovedResource) context.Context {
+	return context.WithValue(ctx, confirmRemovalsKey{}, shown)
 }
 
-func removalsConfirmed(ctx context.Context) bool {
-	ok, _ := ctx.Value(confirmRemovalsKey{}).(bool)
-	return ok
+func confirmedRemovals(ctx context.Context) []RemovedResource {
+	shown, _ := ctx.Value(confirmRemovalsKey{}).([]RemovedResource)
+	return shown
+}
+
+// ConfirmedRemovals is a save's confirmRemoved: the resources the caller was shown. A true or false, which names none,
+// confirms none, so the save asks again.
+type ConfirmedRemovals []RemovedResource
+
+func (c *ConfirmedRemovals) UnmarshalJSON(data []byte) error {
+	if s := string(data); s == "true" || s == "false" {
+		*c = nil
+		return nil
+	}
+	return json.Unmarshal(data, (*[]RemovedResource)(c))
 }
 
 // deployedRevision is the revision the SDK compares an upgrade of current with: the deployed one, which is not the
@@ -72,10 +86,12 @@ func deployedRevision(cfg *action.Configuration, current *release.Release) (*rel
 // at random, so a resource that leaves is told, not refused: one is reported when rendering the stored values again
 // does not give it either. A resource the new values turn off is in the diff and is not reported.
 type removalGuard struct {
-	base    *release.Release
-	render  func() (string, error) // the base's values rendered again
-	refuse  bool
-	removes []RemovedResource
+	base   *release.Release
+	render func() (string, error) // the base's values rendered again
+	refuse bool
+	// confirmed are the resources the caller was shown and deletes.
+	confirmed []RemovedResource
+	removes   []RemovedResource
 }
 
 func (g *removalGuard) Run(manifest *bytes.Buffer) (*bytes.Buffer, error) {
@@ -103,7 +119,8 @@ func (g *removalGuard) Run(manifest *bytes.Buffer) (*bytes.Buffer, error) {
 	slices.SortFunc(g.removes, func(a, b RemovedResource) int {
 		return strings.Compare(a.Kind+"/"+a.Namespace+"/"+a.Name, b.Kind+"/"+b.Namespace+"/"+b.Name)
 	})
-	if g.refuse && len(g.removes) > 0 {
+	unseen := func(r RemovedResource) bool { return !slices.Contains(g.confirmed, r) }
+	if g.refuse && slices.ContainsFunc(g.removes, unseen) {
 		return nil, &RemovalsError{Removes: g.removes}
 	}
 	return manifest, nil

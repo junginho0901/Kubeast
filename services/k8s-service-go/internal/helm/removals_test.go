@@ -2,6 +2,8 @@ package helm
 
 import (
 	"bytes"
+	"context"
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -52,11 +54,51 @@ func TestUpgradeValuesAsksBeforeItDeletesWhatTheChartDoesNotRender(t *testing.T)
 	if len(history()) != 1 {
 		t.Fatalf("a refused save wrote a revision: %d", len(history()))
 	}
-	if _, err := svc.UpgradeValues(ConfirmRemovals(identity("admin")), testNS, testRelease, "v: changed\n", false); err != nil {
+	if _, err := svc.UpgradeValues(ConfirmRemovals(identity("admin"), want), testNS, testRelease, "v: changed\n", false); err != nil {
 		t.Fatalf("confirmed save: %v", err)
 	}
 	if len(history()) != 2 {
 		t.Fatal("the confirmed save wrote no revision")
+	}
+}
+
+// The confirm covers what was shown and nothing else.
+func TestUpgradeValuesAsksAgainAboutWhatTheConfirmDidNotName(t *testing.T) {
+	svc, history := installPostRendered(t)
+	other := RemovedResource{Kind: "Secret", Namespace: testNS, Name: "other"}
+	for _, ctx := range []context.Context{ConfirmRemovals(identity("admin")), ConfirmRemovals(identity("admin"), other)} {
+		if _, err := svc.UpgradeValues(ctx, testNS, testRelease, "v: changed\n", false); !errors.Is(err, ErrRemovesResources) {
+			t.Fatalf("save: %v", err)
+		}
+	}
+	if len(history()) != 1 {
+		t.Fatal("a refused save wrote a revision")
+	}
+}
+
+func TestConfirmedRemovalsTakesNoneFromABoolean(t *testing.T) {
+	for in, want := range map[string]int{`{"confirmRemoved":true}`: 0, `{"confirmRemoved":false}`: 0, `{"confirmRemoved":[{"kind":"Service","name":"a"}]}`: 1} {
+		var req UpgradeValuesRequest
+		if err := json.Unmarshal([]byte(in), &req); err != nil || len(req.ConfirmRemoved) != want {
+			t.Errorf("%s: %+v, %v", in, req.ConfirmRemoved, err)
+		}
+	}
+}
+
+// A post-renderer's resource that Helm keeps is not deleted, so it is not asked about.
+func TestUpgradeValuesDoesNotAskAboutAKeptResource(t *testing.T) {
+	svc, store := installStored(t, testChart("parent", configMap("parent-cm")))
+	rel, err := store.Get(testRelease, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel.Manifest += "---\napiVersion: v1\nkind: Service\nmetadata:\n  name: added\n  annotations:\n    helm.sh/resource-policy: keep\n"
+	if err := store.Update(rel); err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "v: changed\n", false)
+	if err != nil || len(res.Removes) != 0 {
+		t.Fatalf("%+v, %v", res, err)
 	}
 }
 

@@ -266,6 +266,9 @@ func writeHelmWriteError(w http.ResponseWriter, err error) bool {
 		response.JSON(w, http.StatusInternalServerError, map[string]string{"detail": response.Public(err), "code": "deleted_with_errors"})
 	case errors.Is(err, helm.ErrHookTimeout):
 		response.JSON(w, http.StatusGatewayTimeout, map[string]string{"detail": response.Public(err), "code": "hook_timeout"})
+	case errors.Is(err, helm.ErrActionFailed) && statusForError(err) == http.StatusNotFound:
+		// what was not found is something the action needed, not the release
+		response.Error(w, http.StatusInternalServerError, response.Public(err))
 	default:
 		return false
 	}

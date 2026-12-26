@@ -43,9 +43,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
 - An import of a Grafana dashboard counts News panels as not drawn.
+- A value change or rollback that failed over something not found, such as a namespace or an object, said "release not found". It now gives the reason, and only a release that is not there is a 404.
 - The Values tab of a Helm release with subcharts now says that its values cannot be changed here when you start to edit, not after the preview.
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
-- Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless it is sent with `confirmRemoved`. What a post-renderer only changed in a resource the chart renders is still written over.
+- Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
 
 ## [0.9.1] - 2026-12-27
 

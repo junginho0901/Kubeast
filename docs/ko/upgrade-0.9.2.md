@@ -27,7 +27,7 @@
 - **5분 넘게 돌던 hook은 이제 실패합니다.** Kubeast의 값 변경, 롤백, 삭제(uninstall), 시험은 `helm --timeout`처럼 hook 실행 한 번마다, 그리고 그 앞뒤의 hook 삭제마다 `features.helmReleases.hookTimeout`(기본 `5m`)까지 기다립니다. 전에는 제한이 없어 오래 걸리는 DB 마이그레이션 hook도 성공할 수 있었습니다. 그런 hook이 있으면 값을 늘리세요.
 - 제한은 기다림 하나마다이고 작업 전체의 제한이 아닙니다. 화면은 55초 뒤에 기다리기를 멈추고 작업이 아직 진행 중일 수 있다고 알립니다. 서버는 계속합니다.
 - 실패한 롤백의 리비전은 `pending-rollback`이 아니라 `failed`로 남습니다. 롤백 도중에 서버가 멈추면 `pending-rollback`으로 남으며, 롤백을 한 번 더 하면 풀립니다.
-- 저장된 차트와 값으로는 만들어지지 않는 리소스가 삭제되는 저장은 이제 `PUT .../values`가 409 `removes_resources`를 답합니다. 삭제하려면 `confirmRemoved`를 보내세요.
+- 저장된 차트와 값으로는 만들어지지 않는 리소스가 삭제되는 저장은 이제 `PUT .../values`가 409 `removes_resources`를 답합니다. 삭제하려면 답에 담긴 리소스 목록(또는 미리 보기의 `removes`)을 `confirmRemoved`로 보내세요. 목록에 없는 것이 삭제되는 저장은 다시 거절합니다.
 
 ## 0.9.x로 되돌리기
 

@@ -27,7 +27,7 @@ On a metrics store that several clusters share, a rule without the cluster label
 - **A hook that ran for more than 5 minutes now fails.** A value change, rollback, uninstall or test in Kubeast waits `features.helmReleases.hookTimeout` (default `5m`) for each hook run, and for each delete of a hook before or after it, as `helm --timeout` does. Before, there was no limit, so a long database migration hook could succeed. Raise the value if you have one.
 - The limit is for each wait, not for the whole action. The screen stops waiting after 55 seconds and says that the action may still be running; the server goes on with it.
 - A rollback that fails leaves its revision `failed` instead of `pending-rollback`. If the server stops in the middle of a rollback, the release stays `pending-rollback`; roll back once more.
-- `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` to delete them.
+- `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` with the list of resources it answered (or that the preview's `removes` holds) to delete them. A save that would delete one that is not in the list is refused again.
 
 ## Rolling back to 0.9.x
 

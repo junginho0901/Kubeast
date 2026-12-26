@@ -42,7 +42,7 @@ export default function UpgradePreviewModal({
   const applyMutation = useMutation({
     onMutate: () => clearDone(),
     mutationFn: () =>
-      api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision, ...(confirmed ? { confirmRemoved: true } : {}) }),
+      api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision, ...(confirmed ? { confirmRemoved: removes } : {}) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })

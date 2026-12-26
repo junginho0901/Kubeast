@@ -145,8 +145,8 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	var result *helm.UpgradeResult
 	var err error
 	ctx := r.Context()
-	if req.ConfirmRemoved {
-		ctx = helm.ConfirmRemovals(ctx)
+	if len(req.ConfirmRemoved) > 0 {
+		ctx = helm.ConfirmRemovals(ctx, req.ConfirmRemoved...)
 	}
 	if h.canForCluster(r, "resource.secret.reveal") {
 		result, err = h.helmSvc.UpgradeValues(ctx, ns, name, req.Values, req.DryRun, req.FromRevision)

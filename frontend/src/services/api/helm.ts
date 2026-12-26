@@ -212,7 +212,7 @@ export const helmApi = {
   upgradeValues: async (
     namespace: string,
     name: string,
-    payload: { values: string; dryRun: boolean; fromRevision?: number; confirmRemoved?: boolean },
+    payload: { values: string; dryRun: boolean; fromRevision?: number; confirmRemoved?: HelmRemovedResource[] },
   ): Promise<HelmUpgradeResponse> => {
     const { data } = await client.put(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/values`,

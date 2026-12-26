@@ -29,6 +29,13 @@ func TestTranslateSDKError(t *testing.T) {
 		}
 	})
 
+	t.Run("something else that was not found keeps its words", func(t *testing.T) {
+		src := errors.New(`pre-upgrade hooks failed: namespaces "batch" not found`)
+		if got := translateSDKError(src); got != src {
+			t.Errorf("got %v", got)
+		}
+	})
+
 	t.Run("unrelated errors pass through verbatim", func(t *testing.T) {
 		src := errors.New("some kube error")
 		if translateSDKError(src) != src {

@@ -137,8 +137,8 @@ type UpgradeValuesRequest struct {
 	DryRun bool   `json:"dryRun"`
 	// FromRevision is the preview's fromRevision; 0 (not sent) saves onto whatever is latest.
 	FromRevision int `json:"fromRevision,omitempty"`
-	// ConfirmRemoved saves although resources the stored chart does not render would be deleted (UpgradeResult.Removes).
-	ConfirmRemoved bool `json:"confirmRemoved,omitempty"`
+	// ConfirmRemoved are the resources of UpgradeResult.Removes, or of the refusal, that the caller saw and deletes.
+	ConfirmRemoved ConfirmedRemovals `json:"confirmRemoved,omitempty"`
 }
 
 // ErrReleaseMoved is a save whose preview was made of another revision than the latest one. Mapped to HTTP 409.

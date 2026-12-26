@@ -83,9 +83,9 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	s.invalidateListCache(ctx)
 	if err != nil {
 		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &RollbackResult{DeletedRevisions: deleted}, translateSDKError(err)
+			return &RollbackResult{DeletedRevisions: deleted}, actionFailed(translateSDKError(err))
 		}
-		return nil, translateSDKError(err)
+		return nil, actionFailed(translateSDKError(err))
 	}
 
 	// Helm rollback bumps the revision (it records a new revision that
@@ -399,9 +399,10 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 		return nil, err
 	}
 	cfg, pruned := notePrunes(cfg)
-	guard := &removalGuard{base: base, refuse: !dryRun && !removalsConfirmed(ctx), render: func() (string, error) {
+	guard := &removalGuard{base: base, refuse: !dryRun, confirmed: confirmedRemovals(ctx), render: func() (string, error) {
 		again := action.NewUpgrade(cfg)
-		again.Namespace, again.DryRun, again.ResetValues = namespace, true, true
+		// "server": lookups read the cluster as the save's render does; a client dry run finds nothing
+		again.Namespace, again.DryRun, again.DryRunOption, again.ResetValues = namespace, true, "server", true
 		rel, err := again.Run(name, current.Chart, base.Config)
 		if err != nil {
 			return "", err
@@ -434,9 +435,9 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	}
 	if err != nil {
 		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &UpgradeResult{DeletedRevisions: deleted}, s.timedOut(translateSDKError(err), started, newRel)
+			return &UpgradeResult{DeletedRevisions: deleted}, actionFailed(s.timedOut(translateSDKError(err), started, newRel))
 		}
-		return nil, s.timedOut(translateSDKError(err), started, newRel)
+		return nil, actionFailed(s.timedOut(translateSDKError(err), started, newRel))
 	}
 
 	chartVersion := ""
