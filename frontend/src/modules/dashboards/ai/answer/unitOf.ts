@@ -23,6 +23,10 @@ interface Value {
   hundred?: boolean
   // a number written in the query
   constant?: number
+  // a counter as its name says, with no unit of its own: its rate is operations per second
+  total?: boolean
+  // seconds spent per second, which counts cores: two of them share whatever their metrics
+  cores?: boolean
 }
 
 const NONE: Value = { unit: '', of: '' }
@@ -34,7 +38,7 @@ const SUFFIXES: [RegExp, string][] = [
 ]
 const META_UNITS: Record<string, string> = { bytes: 'bytes', seconds: 's', milliseconds: 'ms', ratio: 'percentunit', celsius: 'celsius', hertz: 'hertz' }
 // a time of day in seconds since 1970 reads as decades when drawn as a duration
-const TIMESTAMP = /(?:^|_)(?:timestamp|created|(?:start|boot|expiry|expiration|last_[a-z_]*)_time)_seconds$/
+const TIMESTAMP = /(?:^|_)(?:timestamp|created|mtime|node_time|(?:start|boot|expiry|expiration|last_[a-z_]*)_time)_seconds$/
 
 function metric(name: string, meta: MetricMeta | undefined): Value {
   const part = /_(sum|count|bucket)$/.exec(name)?.[1]
@@ -42,11 +46,14 @@ function metric(name: string, meta: MetricMeta | undefined): Value {
   if (TIMESTAMP.test(core)) return { unit: '', of: 'time' }
   const own = SUFFIXES.find(([re]) => re.test(core))?.[1] ?? META_UNITS[meta?.[name]?.unit || meta?.[core]?.unit || ''] ?? ''
   const unit = part === 'count' || part === 'bucket' ? 'short' : own
-  return { unit, of: own, family: core, ...(part === 'sum' || part === 'count' ? { part } : {}) }
+  return { unit, of: own, family: core, ...(part === 'sum' || part === 'count' ? { part } : {}), ...(!unit && /_total$/.test(name) ? { total: true } : {}) }
 }
 
 const same = (v: Value, unit: string): Value => ({ ...v, unit })
-const perSecond = (v: Value): Value => same(v, v.unit === 'bytes' ? 'binBps' : v.unit === 's' ? 'none' : '')
+const perSecond = (v: Value): Value => {
+  if (v.unit === 's') return { ...v, unit: 'short', cores: true }
+  return same(v, v.unit === 'bytes' ? 'binBps' : v.total && !v.unit ? 'ops' : '')
+}
 
 /** How two values meet across a binary operator. */
 function meet(op: string, a: Value, b: Value, bool: boolean): Value {
@@ -74,9 +81,12 @@ function meet(op: string, a: Value, b: Value, bool: boolean): Value {
     // the sum of what was measured over the number of times is its mean
     if (a.family && a.family === b.family && a.part === 'sum' && b.part === 'count') return { unit: a.of, of: a.of }
     if (a.unit !== b.unit) return NONE
+    const oneFamily = !!a.family && a.family === b.family
+    // two counts of different things are so many of one for each of the other, not a share
+    if (a.unit === 'short' && !oneFamily && !(a.cores && b.cores)) return NONE
     if (DIVIDES.includes(a.unit)) return share
     // two counts of one metric, whatever it counts
-    return !a.unit && a.family && a.family === b.family && a.part === b.part ? share : NONE
+    return (!a.unit || a.unit === 'ops') && oneFamily && a.part === b.part ? share : NONE
   }
   return NONE
 }
@@ -87,7 +97,8 @@ const KEEPS = /^(sum|avg|min|max|topk|bottomk|quantile|stddev|limitk|limit_ratio
 /** A function or an aggregation of one value. */
 function apply(name: string, v: Value): Value {
   if (COUNTS.test(name)) return { unit: 'short', of: v.of, family: v.family, part: v.part }
-  if (name === 'rate' || name === 'irate' || name === 'deriv') return perSecond(v)
+  if (name === 'rate' || name === 'irate') return perSecond(v)
+  if (name === 'deriv') return perSecond({ ...v, total: false })
   if (name === 'histogram_quantile' || name === 'histogram_sum' || name === 'histogram_avg') return { unit: v.of, of: v.of }
   if (name === 'histogram_fraction') return { unit: 'percentunit', of: '' }
   return KEEPS.test(name) ? { ...v, constant: undefined } : NONE

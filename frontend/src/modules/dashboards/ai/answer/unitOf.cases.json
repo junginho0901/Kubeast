@@ -4,11 +4,11 @@
   {"store": "prometheus", "query": "rate(net_receive_bytes_total[5m])", "unit": "binBps"},
   {"store": "prometheus", "query": "increase(net_receive_bytes_total[1h])", "unit": "bytes"},
   {"store": "prometheus", "query": "net_receive_bytes_total", "unit": "bytes"},
-  {"store": "prometheus", "query": "sum(rate(container_cpu_usage_seconds_total[5m]))", "unit": "none"},
+  {"store": "prometheus", "query": "sum(rate(container_cpu_usage_seconds_total[5m]))", "unit": "short"},
   {"store": "prometheus", "query": "process_cpu_seconds_total", "unit": "s"},
   {"store": "prometheus", "query": "count(x_bytes)", "unit": "short"},
   {"store": "prometheus", "query": "count by (ns) (up)", "unit": "short"},
-  {"store": "prometheus", "query": "rate(http_requests_total[5m])", "unit": ""},
+  {"store": "prometheus", "query": "rate(http_requests_total[5m])", "unit": "ops"},
   {"store": "prometheus", "query": "up", "unit": ""},
   {"store": "prometheus", "query": "x_ratio", "unit": "percentunit"},
   {"store": "prometheus", "query": "a_milliseconds", "unit": "ms"},
@@ -62,5 +62,11 @@
   {"store": "tempo", "query": "{} | count_over_time() by (resource.service.name)", "unit": "short"},
   {"store": "tempo", "query": "{} | quantile_over_time(duration, .9)", "unit": "s"},
   {"store": "tempo", "query": "{ status = error } | rate()", "unit": ""},
-  {"store": "tempo", "query": "{} | avg_over_time(span.size)", "unit": ""}
+  {"store": "tempo", "query": "{} | avg_over_time(span.size)", "unit": ""},
+  {"store": "prometheus", "query": "count(a) / count(b)", "unit": ""},
+  {"store": "prometheus", "query": "count(up == 0) / count(up)", "unit": "percentunit"},
+  {"store": "prometheus", "query": "sum(d_seconds_count) / sum(e_seconds_count)", "unit": ""},
+  {"store": "loki", "query": "sum(count_over_time({a=\"b\"}[5m])) / sum(count_over_time({a=\"c\"}[5m]))", "unit": ""},
+  {"store": "prometheus", "query": "node_time_seconds", "unit": ""},
+  {"store": "prometheus", "query": "node_textfile_mtime_seconds", "unit": ""}
 ]

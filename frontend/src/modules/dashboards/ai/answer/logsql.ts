@@ -64,22 +64,28 @@ function split(text: string, at: RegExp, base = 0): Piece[] {
 }
 
 function filtersInto(q: LogsQL, text: string) {
-  const words = split(text, /\s/).map((w) => w.text)
+  const words = split(text, /\s/)
   // an `or` changes what each word means, so the whole filter stays one condition
-  if (words.some((w) => w.toLowerCase() === 'or')) {
+  if (words.some((w) => w.text.toLowerCase() === 'or')) {
     q.filters.push(text)
     return
   }
-  let not = ''
-  for (const w of words) {
+  // where the `not` in front of the next word stands
+  let not: number | null = null
+  for (let i = 0; i < words.length; i++) {
+    const { text: w, from, to } = words[i]
     if (w === '*' || w.toLowerCase() === 'and') continue
     if (w.toLowerCase() === 'not' || w === '!') {
-      not = w
+      not = from
       continue
     }
-    const word = not ? text.slice(text.lastIndexOf(not, text.indexOf(w)), text.indexOf(w) + w.length) : w
-    not = ''
-    if (w.startsWith('_time:')) q.time.push(word)
+    const word = not === null ? w : text.slice(not, to)
+    not = null
+    // `_time:5m offset 1h` is one window
+    if (w.startsWith('_time:') && words[i + 1]?.text.toLowerCase() === 'offset' && words[i + 2]) {
+      i += 2
+      q.time.push(text.slice(from, words[i].to))
+    } else if (w.startsWith('_time:')) q.time.push(word)
     else if (w.startsWith('_stream:') || w.startsWith('{')) q.stream.push(word)
     else q.filters.push(word)
   }

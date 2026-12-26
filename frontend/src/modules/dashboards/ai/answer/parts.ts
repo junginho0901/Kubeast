@@ -29,6 +29,12 @@ const PUNCTUATION = /^[\s(){}[\],|]*$/
 class Reader {
   readonly parts: QueryParts = { what: [], conditions: [], grouping: [], calc: [], window: [], other: [] }
   private readonly read: Uint8Array
+  // two selectors or more: each is said with its own conditions, or nothing would tell whose a condition is
+  multi = false
+  // under an aggregation that collapses the series: a grouping here is not one of the result
+  inner = false
+  // under histogram_quantile, which takes `le` out of the result
+  noLe = false
 
   constructor(readonly query: string) {
     this.read = new Uint8Array(query.length)
@@ -45,6 +51,17 @@ class Reader {
   put(box: 'what' | 'conditions' | 'grouping' | 'window', n: Node) {
     this.parts[box].push(this.text(n))
     this.mark(n.from, n.to)
+  }
+
+  taken(n: Node): boolean {
+    return this.read[n.from] === 1
+  }
+
+  under(flag: 'inner' | 'noLe', on: boolean, walk: () => void) {
+    const was = this[flag]
+    this[flag] = was || on
+    walk()
+    this[flag] = was
   }
 
   calc(name: string, args: string[] = []) {
@@ -67,13 +84,22 @@ class Reader {
   }
 }
 
-/** `by (a, b)` as its labels; `without (a)` as the whole clause, or a person reads it as its opposite. */
-function grouping(r: Reader, n: Node) {
-  if (kid(n, 'Without')) r.put('grouping', n)
-  else {
-    for (const l of all(n, /^(LabelName|Identifier)$/)) r.put('grouping', l)
-    r.mark(n.from, n.to)
-  }
+// these keep the series they are given, so what is under them still shapes the result
+const PICKS_SERIES = /^(topk|bottomk|limitk|limit_ratio|approx_topk|sort|sort_desc)$/
+
+/**
+ * `by (a, b)` as its labels; `without (a)` as the whole clause, or a person reads it as its opposite. Where the result
+ * does not carry the grouping, the clause is handed back to be said with its calculation.
+ */
+function grouping(r: Reader, n: Node, inCalc: boolean): string[] {
+  const without = !!kid(n, 'Without')
+  const labels = without ? [] : all(n, /^(LabelName|Identifier|QuotedLabelName)$/)
+  const kept = labels.filter((l) => !(r.noLe && r.text(l) === 'le'))
+  const clause = r.text(n)
+  r.mark(n.from, n.to)
+  if (inCalc || (labels.length > 0 && kept.length === 0)) return [clause]
+  for (const word of without ? [clause] : kept.map((l) => r.text(l))) if (!r.parts.grouping.includes(word)) r.parts.grouping.push(word)
+  return []
 }
 
 /** A binary operator with the number beside it (`> 0.5`, `100 *`), or alone with how its sides are matched. */
@@ -88,6 +114,11 @@ function binary(r: Reader, n: Node, walk: (r: Reader, n: Node) => void) {
   if (number(right)) to = right.to
   if (number(left)) from = left.from
   if (!number(left)) walk(r, left)
+  // the right of `unless` only takes series away: it is part of the calculation, not of what is read
+  if (r.text(op) === 'unless') {
+    r.calc(r.query.slice(from, right.to))
+    return r.mark(from, right.to)
+  }
   r.calc(r.query.slice(from, to))
   r.mark(from, to)
   if (!number(right)) walk(r, right)
@@ -96,7 +127,8 @@ function binary(r: Reader, n: Node, walk: (r: Reader, n: Node) => void) {
 const promql = (r: Reader, n: Node): void => {
   switch (n.name) {
     case 'VectorSelector': {
-      const id = kid(n, 'Identifier')
+      if (r.multi) return r.put('what', n)
+      const id = kid(n, 'Identifier') ?? kid(n, 'LabelMatchers')?.kids.find((k) => k.name === 'QuotedLabelName')
       if (id) r.put('what', id)
       for (const m of all(n, /LabelMatcher$/)) r.put(r.text(m).startsWith('__name__') ? 'what' : 'conditions', m)
       return
@@ -124,15 +156,16 @@ const promql = (r: Reader, n: Node): void => {
       const op = kid(n, 'AggregateOp')
       const body = kid(n, 'FunctionCallBody')
       const by = kid(n, 'AggregateModifier')
-      if (by) grouping(r, by)
+      const picks = !!op && PICKS_SERIES.test(r.text(op))
+      const clause = by ? grouping(r, by, r.inner || picks) : []
       if (op) {
         const extra = body ? body.kids.slice(0, -1) : []
-        r.calc(r.text(op), extra.map((e) => r.text(e)))
+        r.calc(r.text(op), [...extra.map((e) => r.text(e)), ...clause])
         r.mark(op.from, op.to)
         extra.forEach((e) => r.mark(e.from, e.to))
       }
       const value = body?.kids[body.kids.length - 1]
-      if (value) promql(r, value)
+      if (value) r.under('inner', !picks, () => promql(r, value))
       return
     }
     case 'FunctionCall': {
@@ -143,10 +176,12 @@ const promql = (r: Reader, n: Node): void => {
         r.calc(r.text(fn), args.filter(literal).map((a) => r.text(a)))
         r.mark(fn.from, fn.to)
       }
-      for (const a of args) {
-        if (literal(a)) r.mark(a.from, a.to)
-        else promql(r, a)
-      }
+      r.under('noLe', !!fn && r.text(fn) === 'histogram_quantile', () => {
+        for (const a of args) {
+          if (literal(a)) r.mark(a.from, a.to)
+          else promql(r, a)
+        }
+      })
       return
     }
     case 'BinaryExpr':
@@ -165,19 +200,25 @@ const promql = (r: Reader, n: Node): void => {
   }
 }
 
+/** The topmost nodes of the name: a filter inside a filter is one condition. */
+const outermost = (n: Node, name: RegExp): Node[] => (name.test(n.name) ? [n] : n.kids.flatMap((k) => outermost(k, name)))
+
 const logql = (r: Reader, n: Node): void => {
+  if (r.multi && (n.name === 'LogRangeExpr' || n.name === 'LogExpr')) {
+    const own = [...outermost(n, /^Selector$/), ...outermost(n, /^(LineFilter|LabelFilter)$/)]
+    r.parts.what.push(own.map((k) => r.text(k)).join(' '))
+    own.forEach((k) => r.mark(k.from, k.to))
+  }
   switch (n.name) {
     case 'Selector':
-      return r.put('what', n)
+      return r.taken(n) ? undefined : r.put('what', n)
     case 'LineFilter':
     case 'LabelFilter':
-      return r.put('conditions', n)
+      return r.taken(n) ? undefined : r.put('conditions', n)
     case 'Range':
       return r.put('window', { ...n, from: n.from + 1, to: n.to - 1 })
     case 'OffsetExpr':
       return r.put('window', n)
-    case 'Grouping':
-      return grouping(r, n)
     case 'LabelParser':
     case 'LogfmtParser':
     case 'LogfmtExpressionParser':
@@ -200,12 +241,16 @@ const logql = (r: Reader, n: Node): void => {
     case 'RangeAggregationExpr': {
       const op = n.kids.find((k) => k.name === 'VectorOp' || k.name === 'RangeOp')
       const numbers = n.kids.filter((k) => k.name === 'Number')
+      const by = kid(n, 'Grouping')
+      const picks = !!op && PICKS_SERIES.test(r.text(op))
+      const clause = by ? grouping(r, by, r.inner || picks) : []
       if (op) {
-        r.calc(r.text(op), numbers.map((k) => r.text(k)))
+        r.calc(r.text(op), [...numbers.map((k) => r.text(k)), ...clause])
         r.mark(op.from, op.to)
       }
       numbers.forEach((k) => r.mark(k.from, k.to))
-      n.kids.filter((k) => k !== op && !numbers.includes(k)).forEach((k) => logql(r, k))
+      const rest = n.kids.filter((k) => k !== op && k !== by && !numbers.includes(k))
+      r.under('inner', n.name === 'VectorAggregationExpr' && !picks, () => rest.forEach((k) => logql(r, k)))
       return
     }
     case 'BinOpExpr':
@@ -218,6 +263,7 @@ const logql = (r: Reader, n: Node): void => {
 const traceql = (r: Reader, n: Node): void => {
   switch (n.name) {
     case 'SpansetFilter':
+      if (r.multi) return r.put('what', n)
       n.kids.forEach((k) => condition(r, k))
       return
     case 'ScalarFilter':
@@ -280,6 +326,8 @@ export function partsOf(store: QueryStore, query: string, parser: LRParser | nul
   const root = readTree(store, query, parser)
   if (!root) return null
   const r = new Reader(query)
+  const selectors = store === 'tempo' ? outermost(root, /^(SpansetFilter|MetricsOperation)$/).filter((n) => n.name === 'SpansetFilter') : all(root, store === 'loki' ? 'Selector' : 'VectorSelector')
+  r.multi = selectors.length > 1
   const walk = store === 'prometheus' ? promql : store === 'loki' ? logql : traceql
   walk(r, root)
   return r.rest()
