@@ -3,6 +3,7 @@
 // before still drawn, no Prometheus, outside the person's namespaces (the query pool's outOfScope for an answer of no
 // series), no data, or the answer drawn.
 
+import { NO_STORE_DETAIL } from './noStore'
 import { retryAfterMs } from '@/services/queryDefaults'
 import type { PanelRead } from './usePanelResult'
 import { optionsOf, type PanelResult } from './panels/common'
@@ -39,7 +40,7 @@ export function staleDrawing(read: PanelRead): { result: PanelResult; readAt: nu
 export function storeNotConfigured(err: unknown): boolean {
   if (statusOf(err) !== 404) return false
   const detail = (err as { response?: { data?: { detail?: unknown } } } | null | undefined)?.response?.data?.detail
-  return typeof detail === 'string' && /(log search|trace store) is not configured for this cluster/i.test(detail)
+  return typeof detail === 'string' && NO_STORE_DETAIL.test(detail)
 }
 
 /**
