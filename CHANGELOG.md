@@ -110,6 +110,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
 - Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
 - Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
+- Alert engine: the preview and a save of a metric rule say when a metric of its expression is not in the store.
+- Alert engine: a contact point keeps its failure while one of its groups still fails.
+- Alert engine: the screens say when no contact point takes a rule's cluster, when the engine stopped, and when the last send of contact points that alerts go to failed.
+- Alert engine: alerts that differ only in a redacted value no longer become one in an Alertmanager.
 
 ### Security
 
