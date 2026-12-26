@@ -33,6 +33,7 @@ import { readsHygiene } from '@/utils/adminAccess'
 import { hygieneFindingTarget } from '@/utils/detailTargets'
 import { utcTitle } from '@/utils/time'
 import { failureText } from '@/utils/failureText'
+import { ListReadFailure } from '@/components/resource-detail/DescribeFailure'
 import { failureFields } from '@/utils/aiContext/readFailure'
 import { keepSameRead } from '@/utils/keepSameRead'
 import { answerPageSize, serverPageRead } from '@/utils/fitServerPage'
@@ -100,7 +101,7 @@ export default function ClusterHygiene() {
   const everyCluster = has('admin.clusters.list')
   const canExport = has('admin.hygiene.export')
   const canSignoff = has('admin.hygiene.signoff')
-  const { data: reachable = [] } = useQuery({ queryKey: ['clusters', 'all', everyCluster], queryFn: () => clustersApi.listClusters(!everyCluster) })
+  const { data: reachable = [], error: clustersError } = useQuery({ queryKey: ['clusters', 'all', everyCluster], queryFn: () => clustersApi.listClusters(!everyCluster) })
   const clusters = reachable.filter((c) => readsHygiene(has, namespacesOn(c.id), c.id))
   const clusterIds = clusters.map((c) => c.id).join(',')
   useEffect(() => {
@@ -319,6 +320,7 @@ export default function ClusterHygiene() {
         </Callout>
       )}
 
+      {clustersError ? <ListReadFailure error={clustersError} list="Clusters" /> : null}
       {(viewId ? viewedError : reportError) && !report && (
         <Callout tone="critical" className="shrink-0" data-testid="hygiene-error">
           {failureText(viewId ? viewedError : reportError)}
