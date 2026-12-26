@@ -1,7 +1,7 @@
 // The project site's demo: screens of the released console (release.json, imported unchanged from its source) on
 // sample data answered in the page. ./sample/install goes first so no console module runs before the stand-ins.
 import './sample/install'
-import React, { lazy, Suspense, useEffect, type ReactNode } from 'react'
+import React, { lazy, Suspense, useEffect, type ComponentType, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { HashRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
@@ -18,7 +18,6 @@ import { TitleTooltip } from '@/components/ui/Tooltip'
 import { restoreColorMode } from '@/utils/colorMode'
 import { ResourceDetailProvider } from '@/components/ResourceDetailProvider'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
-import ResourceDetailDrawer from '@/components/ResourceDetailDrawer'
 import RequireAuth from '@/components/RequireAuth'
 import ClusterGate from '@/components/ClusterGate'
 import i18n from '@/i18n'
@@ -44,13 +43,16 @@ const Cost = lazy(() => import('@/pages/Cost'))
 const Releases = lazy(() => import('@/pages/helm/Releases'))
 const ReleaseDetail = lazy(() => import('@/pages/helm/ReleaseDetail'))
 const AdminAudit = lazy(() => import('@/pages/AdminAudit'))
-const AIChat = lazy(() => import('@/pages/AIChat'))
+const loadAIChat = () => import('@/pages/AIChat')
+let AIChat: ComponentType = lazy(loadAIChat)
 
 const Dashboards = lazy(() => import('@/modules/dashboards/DashboardListPage'))
 const DashboardView = lazy(() => import('@/modules/dashboards/DashboardViewPage'))
 const DashboardHistory = lazy(() => import('@/modules/dashboards/DashboardHistoryPage'))
 const FloatingAIChat = lazy(() => import('@/components/FloatingAIChat'))
 const Explore = lazy(() => import('@/modules/dashboards/explore/ExplorePage'))
+// Every resource kind's panel, the YAML editor and the terminals: fetched with the first object opened, as in the console.
+const ResourceDetailDrawer = lazy(() => import('@/components/ResourceDetailDrawer'))
 
 // The console writes "Open in Explore" as a link to its own root, in a new window. Here the root is the project site's,
 // so the demo opens that address in its own page.
@@ -81,7 +83,7 @@ const drawerTabs: DrawerTab[] = [
 // As LazyResourceDetailDrawer does, the drawer is there only while an object is open, so each object opens on Info.
 function Drawer() {
   const { target } = useResourceDetail()
-  return target ? <ResourceDetailDrawer tabs={drawerTabs} /> : null
+  return target ? <Suspense fallback={null}><ResourceDetailDrawer tabs={drawerTabs} /></Suspense> : null
 }
 
 // A screen or the drawer that throws while drawing shows this line and a way back instead of an empty frame. Another
@@ -228,7 +230,8 @@ function GuardedTour() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(
+const root = createRoot(document.getElementById('root')!)
+const draw = () => root.render(
   <React.StrictMode>
     <QueryClientProvider client={client}>
       <HashRouter>
@@ -250,3 +253,7 @@ createRoot(document.getElementById('root')!).render(
     </QueryClientProvider>
   </React.StrictMode>,
 )
+// The site opens the demo on AI Chat, and its file comes with the entry (build.mjs firstScreen). It is drawn once that file
+// is in: a loading line shown first would stay at least 300 ms, as React spaces out what follows a Suspense fallback.
+if (location.hash.startsWith('#/ai-chat')) loadAIChat().then((page) => { AIChat = page.default }).catch(() => {}).finally(draw)
+else draw()

@@ -7,7 +7,7 @@ import path from 'node:path'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { runKind } from '../tests/kind-names'
 
-// Raw recordings; scripts/site-media.sh keeps the marked parts of each and writes site/media/<name>.mp4 and .jpg.
+// Raw recordings; scripts/site-media.sh keeps the marked parts of each and writes site/media/<name>.mp4 and .webp.
 const OUT = path.resolve(__dirname, '../test-results/clips')
 
 /**
