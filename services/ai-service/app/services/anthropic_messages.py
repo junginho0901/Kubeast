@@ -49,6 +49,7 @@ STOP_REASONS = {
     "max_tokens": "length",
     "tool_use": "tool_calls",
     "refusal": "content_filter",
+    "model_context_window_exceeded": "length",
 }
 SAMPLING = ("temperature", "top_p", "top_k")
 # claude-opus-4-1-20250805 → (4, 1), claude-3-5-haiku-20241022 → (3, 5), claude-sonnet-4-20250514 → (4, 0)
@@ -390,6 +391,7 @@ class AnthropicMessagesClient:
         tools = 0
         first_tool: Optional[str] = None
         stop_reason = None
+        ended = False
         try:
             async for ev in self._events(resp):
                 kind = ev.get("type")
@@ -438,9 +440,12 @@ class AnthropicMessagesClient:
                     err = ev.get("error") or {}
                     raise AnthropicAPIError(None, err.get("type") or "error", err.get("message") or "stream error")
                 elif kind == "message_stop":
+                    ended = True
                     break
         finally:
             await resp.aclose()
         self._remember(first_tool, thinking)
-        yield _chunk(msg_id, model, finish_reason=STOP_REASONS.get(stop_reason or "", "stop"))
+        # a response closed with neither a stop reason nor message_stop was cut: it gives no finish reason
+        finish = STOP_REASONS.get(stop_reason or "", "stop") if stop_reason or ended else None
+        yield _chunk(msg_id, model, finish_reason=finish)
         yield NS(id=msg_id, object="chat.completion.chunk", model=model, choices=[], usage=_usage(usage))

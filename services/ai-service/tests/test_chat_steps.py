@@ -559,10 +559,12 @@ async def test_an_answer_anthropic_refuses_says_the_filter_stopped_it(monkeypatc
 
 
 @pytest.mark.asyncio
-async def test_a_last_answer_the_filter_stopped_part_way_keeps_its_text_alone(monkeypatch):
+async def test_a_last_answer_the_filter_stopped_part_way_says_it_was(monkeypatch):
     monkeypatch.setenv("AI_CHAT_MAX_STEPS", "2")
     turn = await ask(monkeypatch, AlwaysCalls(answer=("It restarts: ",), finish_reason="content_filter"))
-    assert turn.content == ["Reading 1. ", "It restarts: "] and turn.saved["content"].endswith("</details>\n\nIt restarts:")
+    said = "\n\nNote: the model provider's content filter stopped the answer part way."
+    assert turn.content == ["Reading 1. ", "It restarts: ", said]
+    assert turn.saved["content"].endswith("</details>\n\nIt restarts: " + said)
 
 
 @pytest.mark.asyncio

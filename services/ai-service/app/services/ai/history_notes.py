@@ -50,8 +50,9 @@ def _unfinished(msg: Any) -> str:
         return "an error cut it off"
     if usage.get("stopped"):
         return "the user stopped it"
-    if usage.get("cut"):
-        return "the model did not finish it"
+    if usage.get("cut"):  # the finish reason that was not an end of its own (chat_steps.cut_note)
+        return {"length": "it was cut at its length limit", "content_filter": "the provider's filter stopped it"}.get(
+            usage["cut"], "the response was closed before its end was said")
     return ""
 
 

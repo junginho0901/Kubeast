@@ -361,6 +361,16 @@ async def session_chat(
 APPROVAL_RESULT_MAX_CHARS = 4000
 
 
+def _kept_result(text: str) -> str:
+    """A run's result as the card and the conversation keep it. A longer one says it is cut and keeps both ends: an
+    error line at the end of a log is what the person and the next question's model need."""
+    if len(text) <= APPROVAL_RESULT_MAX_CHARS:
+        return text
+    keep = APPROVAL_RESULT_MAX_CHARS - 100  # room for the line that says it
+    head, tail = keep // 2, keep - keep // 2
+    return f"{text[:head]}\n\n[... cut: {len(text) - keep} of {len(text)} characters are not shown here ...]\n\n{text[-tail:]}"
+
+
 def _approval_dict(a) -> dict:
     from app.database import approval_result_key
 
@@ -790,7 +800,7 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
 
     ended = await db.end_tool_run(
         approval_id, "approved", outcome_row, exec_rows,
-        status=status, result=formatted[:APPROVAL_RESULT_MAX_CHARS], decided_at=utcnow(), args=kept_args,
+        status=status, result=_kept_result(formatted), decided_at=utcnow(), args=kept_args,
     )
     if ended is not None:
         return ended, False
@@ -801,7 +811,7 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
         return None, False
     late_row = {**outcome_row, "after": {**outcome_row["after"], "late_after_interrupt": True}}
     ended = await db.end_tool_run(
-        approval_id, "failed", late_row, exec_rows, result=f"{late_result_note(status)}\n\n{formatted}"[:APPROVAL_RESULT_MAX_CHARS],
+        approval_id, "failed", late_row, exec_rows, result=_kept_result(f"{late_result_note(status)}\n\n{formatted}"),
     )
     if ended is None:
         for row in (late_row, *exec_rows):

@@ -39,8 +39,28 @@ def final_message(question: str) -> str:
     )
 
 
-def no_answer(question: str, setting: str, finish_reason: Optional[str] = None) -> str:
-    """What the chat shows when the last call wrote no text, in the language of the question: that the calls are used up,
+NO_END = "no_end"  # in place of a finish reason: the provider's response was closed without giving one
+
+_CUT = {
+    "length": ("※ 답이 길이 한도에서 잘렸습니다. 이어서 써 달라고 하거나 질문을 좁혀 물어보세요.",
+               "Note: the answer was cut at its length limit. Ask it to go on, or ask something narrower."),
+    "content_filter": ("※ 모델 공급자의 콘텐츠 필터가 답을 중간에 멈췄습니다.",
+                       "Note: the model provider's content filter stopped the answer part way."),
+    NO_END: ("※ 모델 서버가 답이 끝났다는 표시 없이 응답을 닫았습니다. 답이 중간에 끊겼을 수 있습니다.",
+             "Note: the model server closed the response without saying the answer had ended. It may be cut off."),
+}
+
+
+def cut_note(question: str, finish_reason: Optional[str]) -> str:
+    """The line under an answer that did not end on its own, in the language of the question; "" for any other end."""
+    said = _CUT.get(finish_reason or "")
+    if said is None:
+        return ""
+    return said[0] if detect_response_language(question) == "Korean" else said[1]
+
+
+def no_answer(question: str, setting: str, finish_reason: Optional[str] = None, *, used_all: bool = True) -> str:
+    """What the chat shows when an answer has no text, in the language of the question: that the calls are used up,
     unless the answer ended at its length or the provider's filter stopped it (the last finish reason), or the run that
     would have written it did not start (NOT_STARTED)."""
     korean = detect_response_language(question) == "Korean"
@@ -59,6 +79,14 @@ def no_answer(question: str, setting: str, finish_reason: Optional[str] = None) 
             return "모델 공급자의 콘텐츠 필터가 답이 나오기 전에 답을 막았습니다. 다른 말로 다시 질문하세요."
         return ("The model provider's content filter stopped the answer before any of it came. Ask the question in other "
                 "words.")
+    if not used_all:  # the model ended on its own, before the last call, with no text
+        if finish_reason == NO_END:
+            if korean:
+                return "모델 서버가 답을 쓰기 전에 응답을 닫았습니다. 다시 질문하세요."
+            return "The model server closed the response before any answer came. Ask again."
+        if korean:
+            return "모델이 아무 글도 쓰지 않고 답을 끝냈습니다. 다시 질문하세요."
+        return "The model ended its answer without writing any text. Ask again."
     if korean:
         return (f"모델이 한 답변에 쓸 수 있는 호출을 모두 쓰고도 답을 쓰지 못했습니다. 질문을 더 좁혀 다시 묻거나, "
                 f"관리자에게 {setting} 값을 올려 달라고 요청하세요.")

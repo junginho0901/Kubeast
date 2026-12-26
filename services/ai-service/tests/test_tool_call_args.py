@@ -1,5 +1,6 @@
 """A tool call whose argument text is empty (the Anthropic adapter streams none for a call with no input) or not
-JSON must not end the chat turn: the tool runs with {} and the history the next model call gets carries "{}"."""
+JSON must not end the chat turn. A call with no input runs with {}; one that cannot be read is not run, since with its
+arguments left out a read would cover more than was asked for (tool_calls.read_args)."""
 import json
 from types import SimpleNamespace
 
@@ -27,7 +28,7 @@ def text_chunk(text):
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize("arguments", ["", "not json", "[1, 2]"])
-async def test_a_call_without_usable_arguments_runs_with_an_empty_object(monkeypatch, arguments):
+async def test_a_call_without_usable_arguments_does_not_end_the_turn(monkeypatch, arguments):
     from app.services.ai import streaming
 
     saved, calls, executed = [], [], []
@@ -93,7 +94,7 @@ async def test_a_call_without_usable_arguments_runs_with_an_empty_object(monkeyp
     events = [e async for e in streaming.session_chat_stream(service, "s1", "clusters?")]
 
     assert not any('"error"' in e for e in events), events
-    assert executed == [("list_clusters", {})]
+    assert executed == ([("list_clusters", {})] if arguments == "" else [])
     assert saved[-1]["role"] == "assistant" and saved[-1]["content"].endswith("Two clusters.")
     sent = [m for m in calls[1] if m.get("tool_calls")][0]
     assert sent["tool_calls"][0]["function"]["arguments"] == (arguments or "{}")
