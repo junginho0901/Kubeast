@@ -20,8 +20,9 @@ export function rulesUsing(rows: RuleRow[], expr: string): RuleRow[] {
   return rows.filter((r) => metricNamesOf(r.query).some((n) => names.has(n))).sort((a, b) => a.name.localeCompare(b.name) || a.group.localeCompare(b.group))
 }
 
-export async function readAlertRulesUsing(cluster: string, expr: string, signal?: AbortSignal): Promise<RuleRow[]> {
+/** The rules found, and how many of a shared store's could not be matched for want of a cluster label. */
+export async function readAlertRulesUsing(cluster: string, expr: string, signal?: AbortSignal): Promise<{ items: RuleRow[]; unlabelled: number }> {
   const { data } = await client.get<RulesAnswerFull>('/cluster/prometheus/rules', { params: { cluster, type: 'alert' }, signal, listStatus: false })
   const view = rulesView(data ?? {})
-  return view.kind === 'rules' ? rulesUsing(view.rows, expr) : []
+  return view.kind === 'rules' ? { items: rulesUsing(view.rows, expr), unlabelled: view.unlabelled } : { items: [], unlabelled: 0 }
 }

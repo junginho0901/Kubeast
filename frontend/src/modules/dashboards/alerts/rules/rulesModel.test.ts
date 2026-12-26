@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { alertRulesLayer } from './rulesLayer'
 import { filterRules, ruleFixYaml, rulesView, sortRules, unhealthy } from './rulesModel'
 
 const answer = {
@@ -67,5 +68,17 @@ describe('sortRules and filterRules', () => {
     expect(filterRules(v.rows, 'HOT').map((r) => r.name)).toEqual(['Hot'])
     expect(filterRules(v.rows, 'up ==').map((r) => r.name)).toEqual(['Quiet'])
     expect(filterRules(v.rows, ' ')).toHaveLength(3)
+  })
+})
+
+describe('rules without a cluster label', () => {
+  it('counts them and marks a row that has only its name and state', () => {
+    const v = rulesView({ shared: true, unlabelled: 2, rules: [{ group: 'g', name: 'Summed', type: 'alerting', query: '', state: 'firing', hidden: true, alerts: [{ state: 'firing' }] }] })
+    if (v.kind !== 'rules') throw new Error('rules')
+    expect(v.unlabelled).toBe(2)
+    expect(v.rows[0]).toMatchObject({ hidden: true, firing: 1 })
+    const layer = alertRulesLayer({ cluster: 'c', limited: false, error: null, view: rulesView({ shared: true, unlabelled: 2, rules: [] }) })
+    expect(layer?.summary).not.toContain('no alerting rules')
+    expect(layer?.data).toMatchObject({ state: 'hidden', rules_without_cluster_label_hidden: 2 })
   })
 })

@@ -244,8 +244,9 @@ func handlePrometheusRules(ctx context.Context, args map[string]interface{}, hea
 		q.Set("rule", r)
 	}
 	var reply struct {
-		Rules  []map[string]interface{} `json:"rules"`
-		Shared bool                     `json:"shared"`
+		Rules      []map[string]interface{} `json:"rules"`
+		Shared     bool                     `json:"shared"`
+		Unlabelled int                      `json:"unlabelled"`
 	}
 	if out, done, err := promFeatureGet(ctx, headers, "/prometheus/rules", q, rulesAlternative, &reply); done {
 		return out, err
@@ -284,9 +285,19 @@ func handlePrometheusRules(ctx context.Context, args map[string]interface{}, hea
 	}
 	result["rules"] = rules
 	if reply.Shared {
-		result["scope"] = "shared store: the rules may be written for every cluster; their alerts and states here are this cluster's only"
+		result["scope"] = "shared store: only the rules labelled for this cluster are listed with their definition; alerts and states are this cluster's only"
 	}
-	if len(reply.Rules) == 0 {
+	if reply.Unlabelled > 0 {
+		result["unlabelled"] = reply.Unlabelled
+		result["unlabelled_note"] = fmt.Sprintf("%d rules of this shared store have no cluster label, so their definitions are not shown; one that alerts for this cluster is listed by name and state (hidden).", reply.Unlabelled)
+	}
+	switch {
+	case len(reply.Rules) > 0:
+	case reply.Unlabelled > 0:
+		result["hint"] = "No rule is listed, but the store holds rules without a cluster label (unlabelled): do not say there is no rule."
+	case reply.Shared:
+		result["hint"] = "No rule matched. Without a filter this shared store has no rule labelled for this cluster."
+	default:
 		result["hint"] = "No rule matched. Without a filter this store has no rules."
 	}
 	return marshalJSON(result)

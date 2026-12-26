@@ -85,6 +85,18 @@ describe('the table', () => {
   const columns: SignalColumns = { requests: true, errors: true, latency: false, saturation: false, logs: false, dependencies: false }
   const data = (over: Partial<CoverageData> = {}): CoverageData => ({ workloads: [{ namespace: 'shop', name: 'web' }], panels: [], rules: [], rulesRead: true, rulesAsked: true, listRead: true, rulesShared: false, dashboardsRead: 3, dashboardsLeftOut: false, dashboardsFailed: 0, ...over })
 
+  it('calls no empty cell a gap while a shared store holds rules without a cluster label, and says how many', () => {
+    const gaps = (unlabelled: number) => {
+      fakeUnmount()
+      layerSeen.mockReset()
+      const tree = fakeRender(() => CoverageView({ cluster: 'c1', data: data({ rulesUnlabelled: unlabelled }), columns, aiOn: false }))
+      const said = elementsOf(tree, (p) => (p as Record<string, unknown>)['data-testid'] === 'coverage-rules-unlabelled').length
+      return { said, gaps: (layerSeen.mock.calls[0][0] as { data: { gaps_by_signal: Record<string, number> } }).data.gaps_by_signal.errors }
+    }
+    expect(gaps(0)).toEqual({ said: 0, gaps: 1 })
+    expect(gaps(2)).toEqual({ said: 1, gaps: 0 })
+  })
+
   it('has a column for each signal that has a source and no more', () => {
     const tree = fakeRender(() => CoverageView({ cluster: 'c1', data: data(), columns, aiOn: false }))
     expect(elementsOf(tree, (_p, type) => type === 'th')).toHaveLength(3)

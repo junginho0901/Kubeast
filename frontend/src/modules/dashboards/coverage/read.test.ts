@@ -74,6 +74,12 @@ describe('what opening the coverage map reads', () => {
     expect(failed.panels).toEqual([])
   })
 
+  it('counts the rules a shared store does not show and leaves the hidden ones out of the map', async () => {
+    const d = await readCoverage(C, reads({ rules: vi.fn(async () => ({ available: true, shared: true, unlabelled: 3, rules: [{ name: 'H', type: 'alerting', query: '', hidden: true }] })) }))
+    expect(d.rulesUnlabelled).toBe(3)
+    expect(d.rules).toEqual([])
+  })
+
   it('has no map when the Deployments cannot be read', async () => {
     await expect(readCoverage(C, reads({ deployments: vi.fn(async () => { throw new Error('boom') }) }))).rejects.toThrow('boom')
   })

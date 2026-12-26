@@ -26,7 +26,7 @@ export function coverageLayer(cluster: string, rows: Row[], columns: SignalColum
     summary: `Coverage map of cluster ${cluster}: ${rows.length} workloads, ${withGap.length} with a gap`,
     data: {
       screen: 'coverage', cluster, workloads: rows.length, workloads_with_gap: withGap.length, signals: shown, gaps_by_signal: perSignal,
-      rules_read: d.rulesRead, rules_asked: d.rulesAsked, ...rulesWhyFields(d.rulesWhy), dashboard_list_read: d.listRead, dashboards_read: d.dashboardsRead, ...(d.dashboardsLeftOut ? { dashboards_left_out: true } : {}),
+      rules_read: d.rulesRead, rules_asked: d.rulesAsked, ...(d.rulesUnlabelled ? { rules_without_cluster_label_hidden: d.rulesUnlabelled } : {}), ...rulesWhyFields(d.rulesWhy), dashboard_list_read: d.listRead, dashboards_read: d.dashboardsRead, ...(d.dashboardsLeftOut ? { dashboards_left_out: true } : {}),
       ...(d.dashboardsFailed > 0 ? { dashboards_unread: d.dashboardsFailed } : {}),
       ...(refreshError !== undefined ? failureFields('refresh', refreshError) : {}),
       worst: withGap.slice(0, TOLD).map((r) => ({ workload: `${r.workload.namespace}/${r.workload.name}`, gaps: shown.filter((s) => ['gap', 'grouped'].includes(r.cells[s].state)) })),

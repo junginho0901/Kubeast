@@ -500,8 +500,8 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "description": (
                 "List the alerting and recording rules of this cluster's Prometheus with their expression, for duration, labels, annotations, state "
                 "(firing, pending, inactive) and active alerts. When investigating an alert, call this first with rule=<alert name> and check the same "
-                "expression with prometheus_query. On a store shared by several clusters the rules may cover every cluster, but the alerts and states "
-                "shown are this cluster's. unavailable = the store serves no rules."
+                "expression with prometheus_query. On a store shared by several clusters only the rules labelled for this cluster are shown with their "
+                "definition (a rule without a cluster label is counted, and listed by name and state while it alerts here). unavailable = the store serves no rules."
             ),
             "parameters": {
                 "type": "object",

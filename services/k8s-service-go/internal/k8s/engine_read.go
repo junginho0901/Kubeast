@@ -148,11 +148,15 @@ func (s *Service) ruleSource(ctx context.Context, b *clientBundle, store string)
 
 // StoreHasAlertRule reports whether the rules of the store of ctx's cluster hold an alerting rule of exactly this name.
 func (s *Service) StoreHasAlertRule(ctx context.Context, store, name string) (bool, error) {
-	rules, _, err := s.PrometheusRules(WithPromSource(ctx, store), "alert", name)
+	list, err := s.PrometheusRules(WithPromSource(ctx, store), "alert", name)
 	if err != nil {
 		return false, err
 	}
-	for _, r := range rules {
+	// a rule of a shared store without a cluster label may alert for this cluster too
+	if list.unlabelledNames[name] {
+		return true, nil
+	}
+	for _, r := range list.Rules {
 		if r.Name == name {
 			return true, nil
 		}

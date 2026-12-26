@@ -151,7 +151,8 @@ func (h *Handler) prometheusLabels(w http.ResponseWriter, r *http.Request) {
 
 // PrometheusRules — alerting and recording rules (?type=alert|record, ?rule=
 // part of the name) with their active alerts; on a shared store the alerts are
-// this cluster's only and "shared" says the rules may cover every cluster.
+// this cluster's only, as are the rules (PrometheusRules), and "shared" says so.
+// "unlabelled" is there only when a shared store holds rules of no cluster.
 func (h *Handler) PrometheusRules(w http.ResponseWriter, r *http.Request) {
 	if h.promUnavailable(w, r) {
 		return
@@ -161,12 +162,16 @@ func (h *Handler) PrometheusRules(w http.ResponseWriter, r *http.Request) {
 		response.Error(w, http.StatusBadRequest, "type must be alert or record")
 		return
 	}
-	rules, shared, err := h.svc.PrometheusRules(r.Context(), ruleType, r.URL.Query().Get("rule"))
+	list, err := h.svc.PrometheusRules(r.Context(), ruleType, r.URL.Query().Get("rule"))
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{"available": true, "rules": rules, "shared": shared})
+	answer := map[string]interface{}{"available": true, "rules": list.Rules, "shared": list.Shared}
+	if list.Unlabelled > 0 {
+		answer["unlabelled"] = list.Unlabelled
+	}
+	response.JSON(w, http.StatusOK, answer)
 }
 
 // PrometheusTSDBStatus — the store's heaviest metric and label names (one read in five minutes). A store shared with

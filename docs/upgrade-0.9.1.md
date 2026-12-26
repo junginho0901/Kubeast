@@ -20,11 +20,13 @@
 
 `modules.dashboards.provisioning` ([Dashboards](dashboards.md#dashboards-from-files)) is off after an upgrade, and nothing changes until it is turned on. The new permission `admin.dashboards.provisioning` is given to no role, but a role that already holds `admin.*` (or `*`) holds it from the upgrade on. Rolled back to 0.9.0, the dashboards made from files stay as ordinary ones that can be changed or deleted; after upgrading again, a scan writes the files over those changes and brings a deleted one back.
 
+On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.0 does not read.
+
 ## Rolling back to 0.9.0
 
 0.9.0 does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
 
-The upgrade moves the database from schema 61 to 65; migrations 00062 to 00065 only add.
+The upgrade moves the database from schema 61 to 66; migrations 00062 to 00066 only add.
 
 0.9.0 runs on the database of 0.9.1, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.0 does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
 
