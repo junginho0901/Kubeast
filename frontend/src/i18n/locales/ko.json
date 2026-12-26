@@ -694,6 +694,7 @@
       "outcome": {
         "resized": "적용했습니다.",
         "pending": "kubelet이 보류 중입니다.",
+        "unconfirmed": "요청은 보냈지만 Pod를 다시 읽지 못해 결과를 확인하지 못했습니다.",
         "skipped": "건너뛰었습니다.",
         "error": "리소스를 바꾸지 못했습니다. Pod의 이벤트를 확인하세요."
       }
@@ -2730,6 +2731,7 @@
         "confirm": "적용",
         "result": "{{resized}}/{{total}} 적용",
         "pending": "대기 {{count}}",
+        "unconfirmed": "보냈지만 확인 못 함 {{count}}",
         "skipped": "건너뜀 {{count}}",
         "failed": "실패 {{count}}",
         "error": "적용 안 됨: {{error}}",

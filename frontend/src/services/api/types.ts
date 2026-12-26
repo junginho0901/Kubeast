@@ -1279,7 +1279,7 @@ export interface ResizeRequest {
 
 export interface PodResizeResult {
   pod: string
-  result: 'resized' | 'pending' | 'skipped' | 'error'
+  result: 'resized' | 'pending' | 'unconfirmed' | 'skipped' | 'error'
   reason?: string
 }
 
@@ -1293,6 +1293,7 @@ export interface ResizeResult {
   pending: number
   skipped: number
   failed: number
+  unconfirmed?: number
   api_version?: string
 }
 

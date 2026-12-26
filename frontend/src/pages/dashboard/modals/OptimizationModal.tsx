@@ -172,6 +172,7 @@ export function OptimizationModal({
   }
   const resizeResultText = (r: ResizeResult) => {
     const parts = [tr('dashboard.optimization.resize.result', '{{resized}}/{{total}} resized', { resized: r.resized, total: r.pods.length })]
+    if (r.unconfirmed) parts.push(tr('dashboard.optimization.resize.unconfirmed', 'sent but not confirmed {{count}}', { count: r.unconfirmed }))
     if (r.pending) parts.push(tr('dashboard.optimization.resize.pending', 'pending {{count}}', { count: r.pending }))
     if (r.skipped) parts.push(tr('dashboard.optimization.resize.skipped', 'skipped {{count}}', { count: r.skipped }))
     if (r.failed) parts.push(tr('dashboard.optimization.resize.failed', 'failed {{count}}', { count: r.failed }))

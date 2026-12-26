@@ -39,6 +39,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A pod resize whose pod cannot be read back afterwards says the request was sent and not confirmed, not "resized".
 - With cluster health checks off (`multicluster.healthcheckIntervalSec: 0`), a cluster reads "unknown" instead of the "healthy" stored at registration.
 - An HTTPRoute or GRPCRoute with `PartiallyInvalid=True` reads "PartiallyInvalid" in its Status, not "Accepted".
 - Changing the values of a Helm release that has subcharts could delete the subcharts' resources, because a release does not store its subcharts. The preview and the save are now refused; change such a release with `helm upgrade` and its original chart.

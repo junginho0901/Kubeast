@@ -693,6 +693,7 @@
       "outcome": {
         "resized": "Applied.",
         "pending": "Pending at the kubelet.",
+        "unconfirmed": "The request was sent, but the pod could not be read back, so the result is not confirmed.",
         "skipped": "Skipped.",
         "error": "Could not change the resources. Check the pod's events."
       }
@@ -2778,6 +2779,7 @@
         "confirm": "Apply",
         "result": "{{resized}}/{{total}} resized",
         "pending": "pending {{count}}",
+        "unconfirmed": "sent but not confirmed {{count}}",
         "skipped": "skipped {{count}}",
         "failed": "failed {{count}}",
         "error": "Not applied: {{error}}",
