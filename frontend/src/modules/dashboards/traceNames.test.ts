@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest'
 import { correlationsFor } from '@/modules/dashboards/explore/correlate'
 import { scopeFilter, summaryPlan } from '@/modules/dashboards/panels/heatmapSelect'
 import { navEntriesOf, type NavEnv } from '@/modules/dashboards/panels/valueNav'
-import { obsSourcesOf, type ObsInput } from './obsSources'
-import { PLAIN_ATTRIBUTE, traceNamespaceKey } from './traceNames'
+import { obsSourcesOf, type ObsInput } from '@/utils/obsSources'
+import { PLAIN_ATTRIBUTE, traceNamespaceKey } from '@/utils/traceNames'
 
 // A cluster that names its namespace attribute otherwise is searched by that name, in every query a screen writes.
 
@@ -49,7 +49,7 @@ describe('the namespace attribute of a cluster\'s traces', () => {
 
 describe('a name the server takes', () => {
   it('is one the screen takes: the same rule as the server\'s', () => {
-    const go = readFileSync(new URL('../../../services/pkg/cluster/labelnames.go', import.meta.url), 'utf8')
+    const go = readFileSync(new URL('../../../../services/pkg/cluster/labelnames.go', import.meta.url), 'utf8')
     const server = /traceAttribute\s*=\s*regexp\.MustCompile\(`([^`]+)`\)/.exec(go)?.[1]
     // Go writes the dash escaped inside the class, which means the same
     expect(PLAIN_ATTRIBUTE.source).toBe(server?.replace('\\-', '-'))
