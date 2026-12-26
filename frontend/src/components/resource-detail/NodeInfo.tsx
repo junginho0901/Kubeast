@@ -251,6 +251,7 @@ export default function NodeInfo({ name }: Props) {
         pageSize={pageSize}
         unread={podsUnread}
         error={podsError}
+        scope={allocated.scope}
         totalPages={totalPages}
         tr={tr}
       />

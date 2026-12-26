@@ -180,7 +180,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // the stores the cluster does list for those queries, for the line that says which are there (a cluster that lists none says only what was not sent)
   const storesListed = storesThere(panel, sources, missingNames.keys()).join(', ')
   const readPanel = defaultRead ? withoutSources(panel, new Set(missingNames.keys())) : panel
-  const readCtx = { ...ctx, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
+  const readCtx = { ...ctx, logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
   // a cluster that answered it has no store for any query of the panel is asked nothing: the panel says so (panelState)
   const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited
     ? panelRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }) : []
@@ -191,7 +191,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // pinned values (at most six) read the panel's queries once each with that variable value: the same pool and limits
   const pins = pinsOf(panel)
   const pinned = pinnedRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }, requests)
-  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${panelView(panel, ctx)}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
+  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${panelView(panel, { ...ctx, logNames: sources.logs.names })}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
   const read = assembleRead(raw, compare, compare > 0 ? t('dashboards.panel.compareLabel', { span: humanDuration(compare / 1000) }) : '', pins, pinned.length)
   // series came back and every value of them is empty (null): the chart would be blank, so the middle says that, as it says an answer of no series
   const allNull = !tableView && DRAWINGS.has(panel.kind) && panelState(read, storeAbsent) === 'shown' && allValuesEmpty(read.result)

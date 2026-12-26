@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider, QueryObserver, type QueryKey } from '
 import { describe, expect, it, vi } from 'vitest'
 import '@/i18n'
 import { PageContextProvider } from '@/components/PageContextProvider'
+import { ClusterContext } from '@/contexts/ClusterContext'
 import { appQueryClient, noteRead } from '@/services/refusedDown'
 import { keepSameRead } from '@/utils/keepSameRead'
 import IngressClassDetail from './network-info/IngressClassDetail'
@@ -122,6 +123,14 @@ describe('the Ingresses of an IngressClass', () => {
   })
   it('read and empty: says none', () => {
     expect(draw({ data: [] })).toContain('No Ingress in the cluster uses this IngressClass.')
+  })
+  it('read and empty for a namespace-limited person: none in the namespaces they see', () => {
+    const qc = qcOf()
+    qc.setQueryData(['me'], { cluster_namespaces: { self: ['a'] } })
+    qc.setQueryData(['ingressclass-used-by', 'nginx'], [])
+    const html = wrap(qc, createElement(ClusterContext.Provider, { value: { currentCluster: 'self' } as never }, createElement(IngressClassDetail, { name: 'nginx', rawJson })))
+    expect(html).toContain('No Ingress in the namespaces you see uses this IngressClass.')
+    expect(html).not.toContain('in the cluster uses')
   })
 })
 

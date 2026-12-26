@@ -1,4 +1,5 @@
 import { injectFilters, type AdhocFilter } from '../adhoc'
+import { PLAIN_LOG_NAMES, type LogNames } from '@/utils/logNames'
 import { metricSubject } from '../drilldown/model'
 import { correlationsFor, plainValue, type FieldName } from '../explore/correlate'
 import type { QueryStore } from '../explore/completion'
@@ -12,6 +13,8 @@ import type { LinkRow } from './dataLinks'
 
 /** What the view gives a panel to lead from its values: the stores the cluster offers the person, the range, the filters in effect and the panel's own query. Set only where the console's addresses are drawn. */
 export interface NavEnv {
+  // the label names of the cluster's log store (logNames.ts); absent = the plain ones
+  logNames?: LogNames
   // the stores of this cluster the person may read (Explore's own list)
   offered: QueryStore[]
   // the store the panel itself reads (what the value is already from is not offered again)
@@ -76,13 +79,13 @@ export function navRange(row: LinkRow, nav: NavEnv): { fromMs: number; toMs: num
 }
 
 /** A correlation's query narrowed to the row's namespace when its field is not the namespace itself, so a pod name two namespaces share reads one pod. The queries are the ones `correlationsFor` writes; a namespace that is not a plain name narrows nothing. */
-function inNamespace(store: QueryStore, expr: string, field: FieldName, namespace: string | undefined): string {
+function inNamespace(store: QueryStore, expr: string, field: FieldName, namespace: string | undefined, names: LogNames): string {
   if (field === 'namespace' || !namespace || !plainValue(namespace)) return expr
   // a service name stands for itself in the traces, and a span of a setup with no Kubernetes attributes has no namespace to match
   if (store === 'tempo' && field === 'service') return expr
   if (store === 'tempo') return expr.replace(/ \}$/, ` && resource.k8s.namespace.name = "${namespace}" }`)
   if (store === 'prometheus') return expr.replace('{', `{namespace="${namespace}",`)
-  return expr.replace(/\}$/, `,namespace="${namespace}"}`)
+  return names.namespace ? expr.replace(/\}$/, `,${names.namespace}="${namespace}"}`) : expr
 }
 
 const quoted =(v: string): string => `"${v.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
@@ -109,12 +112,12 @@ export function navEntriesOf(labels: Record<string, string>, row: LinkRow, nav: 
   for (const name of FIELD_ORDER) {
     const value = labels[name]
     if (!value) continue
-    for (const c of correlationsFor({ name, value }, nav.from, nav.offered)) {
+    for (const c of correlationsFor({ name, value }, nav.from, nav.offered, nav.logNames)) {
       if (seen.has(c.store)) continue
       seen.add(c.store)
       const id = STORE_ID[c.store]
       if (!id) continue
-      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace), nav.filters)
+      const expr = injectFilters(c.store, inNamespace(c.store, c.expr, name, labels.namespace, nav.logNames ?? PLAIN_LOG_NAMES), nav.filters, nav.logNames)
       out.push({ id, field: name, href: exploreHref({ store: c.store, expr, kind: c.kind, from: range.fromMs, to: range.toMs, cluster }) })
     }
   }

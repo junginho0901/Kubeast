@@ -100,6 +100,8 @@ export default function AdminClusters() {
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['clusters-all'] })
     queryClient.invalidateQueries({ queryKey: ['clusters-accessible'] })
+    // saved label names change what /cluster/features says
+    queryClient.invalidateQueries({ queryKey: ['cluster-features'] })
   }
 
   const deleteMutation = useMutation({

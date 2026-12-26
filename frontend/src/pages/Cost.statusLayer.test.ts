@@ -40,7 +40,7 @@ describe('Cost status layer', () => {
     const { html, layer } = open((qc) => qc.setQueryData(STATUS_KEY, { available: false, message: 'none here' }))
     expect(html).toContain('cost-not-installed')
     expect(layer?.summary).toContain('was not found')
-    expect(layer?.data).toMatchObject({ not_installed: 'opencost' })
+    expect(layer?.data).toMatchObject({ not_found: 'opencost' })
   })
 
   it('a refused read says refused with its reason, not "not installed"', () => {
@@ -90,7 +90,7 @@ describe('Cost status layer', () => {
     const { html, layer } = open((qc) => { qc.setQueryData(STATUS_KEY, { available: false, message: 'none here' }); heldFailure(qc, STATUS_KEY) })
     expect(html).toContain('cost-not-installed')
     expect(html).toContain('refresh-failed')
-    expect(layer?.data).toMatchObject({ not_installed: 'opencost' })
+    expect(layer?.data).toMatchObject({ not_found: 'opencost' })
   })
 
   it('a search that could not look keeps the table already read and says so in a failure line', () => {

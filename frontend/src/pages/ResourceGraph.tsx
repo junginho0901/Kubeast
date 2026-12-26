@@ -342,7 +342,10 @@ export default function ResourceGraph() {
   // visible_items: 화면에 그려진 노드 중 (1) 검색·필터 통과 + (2) 문제 있는 것 우선,
   // 토큰 한도 안에서 30 개 cap. 사용자가 그래프에 보이는 박스에 대해 묻기 위함.
   const aiSnapshot = useMemo(() => {
-    if (graphErrorText) return { source: 'base' as const, summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · ${graphErrorText}`, data: { filters: { namespaces: nsArray }, ...failureFields('', graphError) } }
+    // the summary is cut at 300 letters: a long list of names would take the counts, the refused kinds or the error with it (the names are in the data)
+    const names = nsArray?.join(', ')
+    const nsSaid = names === undefined ? 'none selected' : names.length > 60 ? `${nsArray!.length} namespaces` : names
+    if (graphErrorText) return { source: 'base' as const, summary: `resource graph · ${nsSaid} · ${graphErrorText}`, data: { filters: { namespaces: nsArray }, ...failureFields('', graphError) } }
     if (!graphData) return namespacesFailed ? { source: 'base' as const, summary: `resource graph · namespaces not read: ${namespacesFailed}`, data: failureFields('namespaces', namespacesError) } : null
     const totalNodes = totals.nodes
     const totalEdges = totals.edges
@@ -393,7 +396,7 @@ export default function ResourceGraph() {
 
     return {
       source: 'base' as const,
-      summary: `resource graph · ${nsArray?.join(', ') ?? 'none selected'} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${drawnRelated ? `, matched ${drawnRelated.counts.matched}, shown with related ${drawnRelated.counts.shown}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
+      summary: `resource graph · ${nsSaid} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${drawnRelated ? `, matched ${drawnRelated.counts.matched}, shown with related ${drawnRelated.counts.shown}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
       data: {
         forbidden_kinds: refusedKinds.length ? refusedKinds : undefined,
         filters: {
