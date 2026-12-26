@@ -16,7 +16,9 @@ import { everyUntilRefused, retryUnlessRefused } from '@/services/queryDefaults'
 
 export function useGPUDashboardData() {
   const dashboardQuery = useQuery<GPUDashboardData>({
-    queryKey: ['gpu', 'dashboard'],
+    // a read of its own: GPU Nodes and GPU Pods ask under ['gpu', 'dashboard'] without dra_publication, and their answer here
+    // would read as no pool to warn of
+    queryKey: ['gpu', 'dashboard', 'dra-publication'],
     queryFn: () => api.getGPUDashboard(false, true),
     refetchInterval: everyUntilRefused(30000),
     retry: retryUnlessRefused(2),
