@@ -67,6 +67,13 @@ describe('the Data sources line', () => {
     expect(lines(input({ features: undefined }))).toEqual(['/dashboards'])
   })
 
+  it('gives way to the Admin group\'s line with alerting.mode b', () => {
+    const b = obsSourcesOf(input({ features: feat({ alerting: { mode: 'b' } }) }))
+    expect(obsLineSwitches(b, { namespaceLimited: false, canListClusters: true, alertingB: true })).toMatchObject({ obsStores: false, alertTargets: true })
+    expect(obsLineSwitches(b, { namespaceLimited: false, canListClusters: false, alertingB: true })).toMatchObject({ obsStores: false, alertTargets: false })
+    expect(obsLineSwitches(b, { namespaceLimited: false, canListClusters: true })).toMatchObject({ obsStores: true, alertTargets: false })
+  })
+
   it('is never active on its own address (the Admin group keeps the highlight)', () => {
     const item = dashboardsModule.menus[0].items.find((i) => i.testId === 'nav-data-sources')!
     expect(item.match?.('/admin/clusters', '')).toBe(false)

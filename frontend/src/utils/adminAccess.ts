@@ -7,6 +7,7 @@ import type { PermissionMatrix } from './permissions'
 export const ADMIN_PAGE_PERMISSIONS: Record<string, string[]> = {
   '/setup': ['admin.clusters.create'],
   '/admin/clusters': ['admin.clusters.list'],
+  '/admin/data-sources': ['admin.clusters.list'],
   '/admin/users': ['admin.users.read'],
   '/admin/roles': ['admin.roles.create', 'admin.roles.update', 'admin.roles.delete'],
   '/admin/access-requests': ['admin.users.update'],

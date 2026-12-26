@@ -85,7 +85,10 @@ export default function AdminClusters() {
   const { containerRef, bodyRef, theadRef, firstRowRef, rowsPerPage } = useAdaptiveTable({ recalculationKey: `${isLoading}:${found.length}` })
   const shown = pageOf(found, page, rowsPerPage)
   // the menu's Data sources line comes here as #stores: the window of the chosen cluster is open at once; with none chosen (or one the list lacks) the list stands as it is
-  const fromMenu = storesOn && location.hash === '#stores' ? (clusters.find((c) => c.id === currentCluster) ?? null) : null
+  // ?stores=<id> (the Data sources screen) names the cluster itself, and leaves the chosen one as it is
+  const asked = new URLSearchParams(location.search).get('stores')
+  const wanted = asked ?? (location.hash === '#stores' ? currentCluster : null)
+  const fromMenu = storesOn && wanted ? (clusters.find((c) => c.id === wanted) ?? null) : null
   const shownStores = storesTarget ?? fromMenu
   // #stores the menu line pushed is a history entry of its own, whichever screen it was pressed on: closing goes back over it, to that screen. A #stores that was the entry itself (a reload, a typed address) is replaced.
   const navigationType = useNavigationType()
@@ -353,7 +356,11 @@ export default function AdminClusters() {
             setStoresTarget(null)
             if (!fromMenu) return
             if (navigationType === 'PUSH') navigate(-1)
-            else navigate({ pathname: location.pathname, search: location.search }, { replace: true })
+            else {
+              const rest = new URLSearchParams(location.search)
+              rest.delete('stores')
+              navigate({ pathname: location.pathname, search: rest.size ? `?${rest}` : '' }, { replace: true })
+            }
           }}
         />
       )}

@@ -73,7 +73,7 @@ import lazyDrawerSrc from '@/components/LazyResourceDetailDrawer.tsx?raw'
 // without the module — the menus, routes, old addresses and drawer tabs of console alone — the module's addresses are
 // the page of an unknown address, and the browser fetches none of its pages, so none of its reads goes out.
 
-const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'obsAny', 'obsMetrics', 'obsLogs', 'obsTraces', 'obsProfiles', 'obsCalls', 'obsCoverage', 'obsStores']
+const SWITCHES: MenuSwitch[] = ['ai', 'alerts', 'cost', 'policyReports', 'investigations', 'hygiene', 'accessRequests', 'accessReview', 'obsAny', 'obsMetrics', 'obsLogs', 'obsTraces', 'obsProfiles', 'obsCalls', 'obsCoverage', 'obsStores', 'alertTargets']
 const all = Object.fromEntries(SWITCHES.map((s) => [s, true])) as Record<MenuSwitch, boolean>
 
 // What App.tsx draws at one of the module's addresses: the page behind ModuleOn, the unknown address while it is off.
