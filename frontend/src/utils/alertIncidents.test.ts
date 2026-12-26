@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import type { AlertIncidentSummary, InvestigateNowState } from '@/services/api/alertInbox'
-import { canInvestigateAgain, investigateIncidentView, mergeTargets, severityRank, sortIncidents } from './alertIncidents'
+import { alertsSinceText, canInvestigateAgain, investigateIncidentView, mergeTargets, severityRank, sortIncidents } from './alertIncidents'
+import en from '@/i18n/locales/en.json'
+import ko from '@/i18n/locales/ko.json'
+import { formatTime } from './time'
 
 const tr = (_key: string, fallback: string) => fallback
 
@@ -36,6 +39,23 @@ describe('merge targets', () => {
   it('lists the other open incidents only', () => {
     const items = [incident('a'), incident('b'), incident('c', { state: 'resolved' })]
     expect(mergeTargets(items, 'a').map((i) => i.id)).toEqual(['b'])
+  })
+})
+
+describe('alerts the investigation of an incident did not read', () => {
+  const at = '2026-12-10T00:05:00Z'
+  const told = (key: string, _fallback: string, opts?: Record<string, unknown>) => `${key} ${opts?.count} ${opts?.when}`
+  const investigation = { id: 'inv-1', status: 'done', skip_reason: '', started_at: at, alerts_since: 1 }
+
+  it('says how many came after it started, and when that was', () => {
+    expect(alertsSinceText(investigation, told)).toBe(`alertIncidents.alertsSince 1 ${formatTime(at)}`)
+    for (const text of [en.alertIncidents.alertsSince, ko.alertIncidents.alertsSince]) expect(text).toMatch(/{{count}}[^]*{{when}}|{{when}}[^]*{{count}}/)
+  })
+
+  it('says nothing with none, from an older server, or with no investigation', () => {
+    expect(alertsSinceText({ ...investigation, alerts_since: 0 }, told)).toBeNull()
+    expect(alertsSinceText({ ...investigation, alerts_since: undefined }, told)).toBeNull()
+    expect(alertsSinceText(null, told)).toBeNull()
   })
 })
 
