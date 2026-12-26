@@ -239,7 +239,7 @@ audit:
 
 ## 세션 기록 (exec · 노드 셸)
 
-`sessionRecording.enabled`를 켜면(기본 off) Pod exec와 노드 셸의 터미널 출력을 asciicast v2로 녹화합니다. 사용자가 본 화면이 녹화에 남습니다.
+`sessionRecording.enabled`를 켜면(기본 off) Pod exec와 노드 셸의 터미널 출력과 창 크기의 변화를 asciicast v2로 녹화합니다. 사용자가 본 화면이 녹화에 남습니다.
 터미널에 에코되는 명령은 녹화에 남습니다. 비밀번호처럼 에코되지 않는 입력은 녹화되지 않습니다.
 세션을 열면 터미널에 "This session is recorded"(한국어 화면이면 "이 세션은 녹화됩니다") 한 줄이 먼저 찍히고, 이 줄은 녹화에도 그대로 남습니다.
 `k8s.pod.exec`·`k8s.node.shell` 감사 기록에는 `recording_id`가 포함됩니다.

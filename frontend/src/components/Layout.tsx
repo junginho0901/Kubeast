@@ -516,7 +516,7 @@ export default function Layout() {
         </ScreenBoundary>
       ))}
       {/* outside the box remounted for another cluster: a terminal there stays open */}
-      <DockHost kiosk={kiosk} detail={DockDetail} />
+      <DockHost kiosk={kiosk} detail={DockDetail} path={location.pathname} />
       {aiOn && (
         <ScreenBoundary place="chat" at={location.pathname + location.search}>
           <FloatingAIChat />
@@ -549,7 +549,7 @@ export default function Layout() {
         {/* dock-room: the page keeps clear of the Dock (index.css) */}
         <div className="dock-room">
         {/* floating-chat-room: the list footers on a page keep their page buttons clear of the floating chat button (index.css) */}
-        <main className={`min-h-[calc(100vh_-_var(--app-bar-h,0px))] ${location.pathname === '/ai-chat' || kiosk ? '' : 'p-8'}${aiOn ? ' floating-chat-room' : ''}`}>
+        <main className={`min-h-[calc(100vh_-_var(--app-bar-h,0px))] ${location.pathname === '/ai-chat' ? 'pr-[min(1.25rem,var(--app-split-w,0px))]' : kiosk ? '' : 'p-8'}${aiOn ? ' floating-chat-room' : ''}`}>
           {/* page banners span main's whole width: pulled out over its margin, gone while empty */}
           <div
             ref={setBannerSlot}

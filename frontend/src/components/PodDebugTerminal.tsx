@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { terminalStatus, type TerminalStatus } from '@/components/dock/dockModel'
 import { fitIfDrawn, focusIfHere, watchSize } from '@/components/dock/terminalView'
+import { sizeSender } from '@/components/dock/terminalSize'
 import { useTranslation } from 'react-i18next'
 import { X } from '@/components/ui/icons'
 import { Terminal } from '@xterm/xterm'
@@ -101,7 +102,9 @@ export default function PodDebugTerminal({ clusterId, podName, namespace, target
     wsRef.current = ws
     const decoder = new TextDecoder()
 
+    const sizes = sizeSender(ws, term)
     ws.onmessage = (event) => {
+      if (sizes.heard(event.data)) return
       if (typeof event.data === 'string') {
         const s = parseNodeShellStatus(event.data)
         if (s) {
@@ -151,6 +154,7 @@ export default function PodDebugTerminal({ clusterId, podName, namespace, target
     return () => {
       window.removeEventListener('resize', handleResize)
       unwatchSize()
+      sizes.stop()
       disposable.dispose()
       if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
         try {

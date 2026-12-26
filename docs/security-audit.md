@@ -222,7 +222,7 @@ On local kind, the dev values anchor to the `dev-s3` stand-in (`e2e/tests/audit-
 
 ## Session recording (exec · node shell)
 
-With session recording enabled (`sessionRecording.enabled`, default off), Kubeast records Pod exec and node shell terminal output in asciicast v2. The recording shows what the user saw. It includes commands echoed by the terminal and excludes password input with echo turned off.
+With session recording enabled (`sessionRecording.enabled`, default off), Kubeast records Pod exec and node shell terminal output, and each change of the window's size, in asciicast v2. The recording shows what the user saw. It includes commands echoed by the terminal and excludes password input with echo turned off.
 
 When a session opens, the terminal first prints one line, "This session is recorded" ("이 세션은 녹화됩니다" on a Korean screen). The recording keeps that line too. The audit row (`k8s.pod.exec` or `k8s.node.shell`) gets a `recording_id`.
 

@@ -2,6 +2,7 @@ package recording
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"sync"
 	"time"
@@ -9,7 +10,7 @@ import (
 )
 
 // Session is one recording in progress: an asciicast v2 file in the spool
-// directory (header line, then [seconds, "o", text] lines). Safe for the
+// directory (header line, then [seconds, "o", text] lines, and [seconds, "r", "COLSxROWS"] for a new size). Safe for the
 // concurrent stdout/stderr writers of one terminal.
 type Session struct {
 	ID string
@@ -86,6 +87,26 @@ func (s *Session) Output(p []byte) {
 		return
 	}
 	ev, _ := json.Marshal([]any{s.elapsed(), "o", string(data)})
+	if s.written+int64(len(ev))+1 > s.max {
+		s.truncate("size limit reached; recording stopped")
+		return
+	}
+	if err := s.writeLine(ev); err != nil {
+		s.truncate("write error: " + err.Error())
+	}
+}
+
+// Resize records the terminal's new size, which a replay draws with. It counts to the size cap.
+func (s *Session) Resize(columns, rows int) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.truncated {
+		return
+	}
+	ev, _ := json.Marshal([]any{s.elapsed(), "r", fmt.Sprintf("%dx%d", columns, rows)})
 	if s.written+int64(len(ev))+1 > s.max {
 		s.truncate("size limit reached; recording stopped")
 		return

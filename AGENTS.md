@@ -134,7 +134,7 @@ _, _ = h.auditStore.Write(r.Context(), rec)
 
 ## 화면: Dock
 
-- 터미널(exec · attach · debug · 노드 셸)은 Dock(`frontend/src/components/dock`)에서 열린다. Dock은 클러스터가 바뀌면 다시 올리는 상자(`key={currentCluster}`) 밖에 있어 셸이 남는다. 로그 보기가 Pin to Dock한 로그와 상세 드로어가 Pin한 객체도 여기 창이 되며, 보이는 동안에만 그려져 읽는다. 상세 창은 드로어 부품을 `DockWindowContext` 아래에 그린 것이다(쓰기는 창의 클러스터). `components/dock`은 모듈을 가져오지 않으므로 레이아웃이 `DockDetail`을 넘긴다.
+- 터미널(exec · attach · debug · 노드 셸)은 Dock(`frontend/src/components/dock`)에서 열린다. Dock은 클러스터가 바뀌면 다시 올리는 상자(`key={currentCluster}`) 밖에 있어 셸이 남는다. 로그 보기가 Pin to Dock한 로그와 상세 드로어가 Pin한 객체도 여기 창이 되며, 보이는 동안에만 그려져 읽는다. 창이 Dock · Split · Maximize 어디에 있든 CSS로만 옮긴다. 모든 창은 한 상자의 자식으로 남는다(요소를 옮기면 셸이 닫힌다). 상세 창은 드로어 부품을 `DockWindowContext` 아래에 그린 것이다(쓰기는 창의 클러스터). `components/dock`은 모듈을 가져오지 않으므로 레이아웃이 `DockDetail`을 넘긴다.
 - 그 밖에 사는 부품은 `getCurrentClusterID()`를 읽지 않고, 창을 연 클러스터를 prop으로 받는다. 창 안의 쓰기는 `useWindowWrite`(`components/resource-detail`)로 그 클러스터를 댄다. `DockProvider`만 열기 요청의 클러스터가 지금 고른 것과 다른지 거절하려고 읽는다.
 
 ## 빌드 / 배포

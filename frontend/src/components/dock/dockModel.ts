@@ -16,6 +16,9 @@ export type LogsSpec = { namespace: string; pod?: string; workload?: { kind: str
 /** One object's details: `param` and `api` are what the address keeps of an open drawer (detailParam). */
 export type DetailSpec = { kind: string; namespace?: string; name: string; param: string; api: string }
 
+/** Where a window is drawn: the panel along the foot, or the column on the right. */
+export type DockPlace = 'dock' | 'split'
+
 /** A YAML being edited: the text, and the text Edit was pressed on (its resourceVersion goes with a save). */
 export type YamlDraft = { text: string; opened: string }
 
@@ -26,6 +29,7 @@ interface Base {
   instance: number
   /** The cluster the window opened on; never empty, never changed. */
   cluster: string
+  place: DockPlace
   minimized: boolean
 }
 
@@ -39,7 +43,13 @@ export type DockWindow = Base & (
 
 export interface DockState {
   windows: DockWindow[]
+  /** the window last brought forward: the one drawn where there is no room for a Split */
   active?: number
+  /** the window on top in each place */
+  activeDock?: number
+  activeSplit?: number
+  /** the window drawn over the page, the only one drawn then */
+  maximized?: number
   nextInstance: number
 }
 
@@ -104,38 +114,70 @@ function open(state: DockState, cluster: string, selected: string, id: string, m
     return { state: restore(state, same.instance) }
   }
   const instance = state.nextInstance
-  const made = make({ id, instance, cluster, minimized: false })
+  const made = make({ id, instance, cluster, place: same?.place ?? 'dock', minimized: false })
   if (!same) {
     if (state.windows.length >= MAX_WINDOWS) return { state, refused: 'tooMany' }
     if (made.kind === 'terminal' && state.windows.filter((w) => w.kind === 'terminal').length >= MAX_TERMINALS) return { state, refused: 'tooManyTerminals' }
   }
-  return {
-    state: {
-      // added at the end or put where the ended one was: React never moves a mounted window
-      windows: same ? state.windows.map((w) => (w === same ? made : w)) : [...state.windows, made],
-      active: instance,
-      nextInstance: instance + 1,
-    },
-  }
+  // added at the end or put where the ended one was: React never moves a mounted window
+  const windows = same ? state.windows.map((w) => (w === same ? made : w)) : [...state.windows, made]
+  return { state: forward({ ...state, windows, nextInstance: instance + 1 }, made) }
+}
+
+const ON_TOP = { dock: 'activeDock', split: 'activeSplit' } as const
+
+// on top of its place, and in sight: a maximized window would cover another one
+function forward(state: DockState, w: DockWindow): DockState {
+  return { ...state, active: w.instance, [ON_TOP[w.place]]: w.instance, maximized: state.maximized === w.instance ? w.instance : undefined }
 }
 
 export function restore(state: DockState, instance: number): DockState {
-  return {
-    ...state,
-    active: instance,
-    windows: state.windows.map((w) => (w.instance === instance && w.minimized ? { ...w, minimized: false } : w)),
-  }
+  const w = state.windows.find((x) => x.instance === instance)
+  if (!w) return state
+  return forward({ ...state, windows: state.windows.map((x) => (x === w && x.minimized ? { ...x, minimized: false } : x)) }, w)
 }
 
 export function minimize(state: DockState, instance: number): DockState {
-  return { ...state, windows: state.windows.map((w) => (w.instance === instance ? { ...w, minimized: true } : w)) }
+  return {
+    ...state,
+    maximized: state.maximized === instance ? undefined : state.maximized,
+    windows: state.windows.map((w) => (w.instance === instance ? { ...w, minimized: true } : w)),
+  }
+}
+
+// the window itself while it is still in the place, else the last one there
+function onTop(windows: DockWindow[], instance: number | undefined, place: DockPlace): number | undefined {
+  const there = windows.filter((w) => w.place === place)
+  return (there.find((w) => w.instance === instance) ?? there[there.length - 1])?.instance
+}
+
+/** Puts the window into the other place, on top there. */
+export function move(state: DockState, instance: number, place: DockPlace): DockState {
+  const w = state.windows.find((x) => x.instance === instance)
+  if (!w || w.place === place) return state
+  const windows = state.windows.map((x) => (x === w ? { ...x, place } : x))
+  const next = { ...state, windows, activeDock: onTop(windows, state.activeDock, 'dock'), activeSplit: onTop(windows, state.activeSplit, 'split') }
+  return forward(next, { ...w, place })
+}
+
+/** Draws the window over the page, or back where it was. */
+export function toggleMaximized(state: DockState, instance: number): DockState {
+  if (state.maximized === instance) return { ...state, maximized: undefined }
+  return { ...restore(state, instance), maximized: instance }
 }
 
 export function closeWindows(state: DockState, gone: (w: DockWindow) => boolean): DockState {
   const windows = state.windows.filter((w) => !gone(w))
   if (windows.length === state.windows.length) return state
-  const active = windows.some((w) => w.instance === state.active) ? state.active : windows[windows.length - 1]?.instance
-  return { ...state, windows, active }
+  const kept = (instance: number | undefined) => windows.some((w) => w.instance === instance)
+  return {
+    ...state,
+    windows,
+    active: kept(state.active) ? state.active : windows[windows.length - 1]?.instance,
+    activeDock: onTop(windows, state.activeDock, 'dock'),
+    activeSplit: onTop(windows, state.activeSplit, 'split'),
+    maximized: kept(state.maximized) ? state.maximized : undefined,
+  }
 }
 
 export function setStatus(state: DockState, instance: number, status: TerminalStatus): DockState {
@@ -154,9 +196,22 @@ export function setDirty(state: DockState, instance: number, dirty: boolean): Do
   return { ...state, windows: state.windows.map((w) => (w.instance === instance && w.kind === 'detail' ? { ...w, dirty } : w)) }
 }
 
-/** Whether the window is drawn on screen: a window of another cluster never is. */
-export function isShown(state: DockState, w: DockWindow, selected: string): boolean {
-  return w.cluster === selected && !w.minimized && state.active === w.instance
+/** The windows drawn on screen, two at most: one maximized, or one in the Dock and one in the Split. */
+export interface Placed {
+  dock?: DockWindow
+  split?: DockWindow
+  maximized?: DockWindow
+}
+
+/** A window of another cluster is never drawn. `room`: the screen has room for the Split. */
+export function placed(state: DockState, selected: string, room: boolean): Placed {
+  const here = (instance: number | undefined) => state.windows.find((w) => w.instance === instance && w.cluster === selected && !w.minimized)
+  const maximized = here(state.maximized)
+  if (maximized) return { maximized }
+  if (room) return { dock: here(state.activeDock), split: here(state.activeSplit) }
+  // one box for both places: the window last brought forward, and only where that one is another cluster's the others
+  const front = state.windows.find((w) => w.instance === state.active)
+  return { dock: front?.cluster === selected ? here(front.instance) : here(state.activeDock) ?? here(state.activeSplit) }
 }
 
 /** A terminal's own status as the Taskbar reads it. */

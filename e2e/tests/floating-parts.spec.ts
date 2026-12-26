@@ -294,6 +294,53 @@ test.describe('a list with the Dock open', () => {
   }
 })
 
+// The Split stands over the right of the page. A graph's value box is placed on the window, so at the plot's right end
+// it would go under the Split (a row's menu would not: it ends at its button, inside the page)
+test.describe('a graph\'s values with the Split open', () => {
+  let admin = ''
+  let dashboard = ''
+
+  test.beforeAll(async ({ request }) => {
+    admin = await login(request)
+    const features = await (await request.get('/api/v1/cluster/features?cluster=self', { headers: bearer(admin) })).json()
+    if (!features.modules?.enabled?.includes('dashboards')) return
+    const id = stamp()
+    const spec = { time: { from: 'now-1h', to: 'now' }, panels: { one: { kind: 'timeseries', title: 'One', queries: [prom('A', 'vector(1)')] } }, layout: { items: [{ panel: 'one', x: 0, y: 0, w: 24, h: 8 }] } }
+    const made = dashboardOf(`e2e-split-${id}`, `E2E split ${id}`, spec)
+    dashboard = (await createDashboard(request, admin, { ...made, metadata: { ...made.metadata, scope: { cluster: 'self' } } })).id
+  })
+
+  test.afterAll(async ({ request }) => {
+    if (dashboard) await removeDashboard(request, admin, dashboard)
+  })
+
+  test('keep left of the Split at the right end of the plot', async ({ page }) => {
+    skipUnlessKit('E2E_DASHBOARDS', dashboard ? '' : 'the dashboards module is off for self')
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto('/workloads/pods?cluster=self&namespace=kube-system')
+    const name = (await page.locator('tbody tr').filter({ hasText: 'coredns' }).first().locator('td').nth(1).innerText()).trim()
+    await page.goto(`/workloads/pods?cluster=self&namespace=kube-system&detail=${encodeURIComponent(`Pod/kube-system/${name}`)}`)
+    await page.getByTitle(EN.pods.exec.openExec).first().click({ timeout: 30_000 })
+    await page.getByRole('button', { name: EN.dock.moveToSplit, exact: true }).click()
+    const split = page.locator('[data-dock-place="split"]:not([hidden])')
+    await expect(split).toHaveCount(1)
+    await page.evaluate((url) => {
+      window.history.pushState({}, '', url)
+      window.dispatchEvent(new PopStateEvent('popstate'))
+    }, `/dashboards/${dashboard}?cluster=self`)
+    const plot = page.getByTestId('timeseries-plot').locator('.u-over')
+    await expect(plot).toBeVisible({ timeout: 30_000 })
+    const area = (await plot.boundingBox())!
+    await page.mouse.move(area.x + area.width - 24, area.y + area.height / 2)
+    await page.mouse.move(area.x + area.width - 4, area.y + area.height / 2)
+    const values = page.getByTestId('timeseries-readout')
+    await expect(values).toBeVisible()
+    const box = (await values.boundingBox())!
+    expect(box.x + box.width, 'the values end before the Split').toBeLessThanOrEqual((await split.boundingBox())!.x)
+  })
+})
+
 test.describe('a message', () => {
   const message = (page: Page) => page.getByTestId('workload-action-toast')
   // Run now on the fixture CronJob, answered in the browser

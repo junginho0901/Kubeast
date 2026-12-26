@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { DOCK_CYCLE_KEY } from '@/components/dock/dockShortcut'
 import { isMacPlatform } from '@/hooks/useChatShortcut'
 import { tabFocusKeyNames } from '@/utils/terminalTabFocus'
 
@@ -17,6 +18,8 @@ export default function TerminalKeyHint({ id, tabMovesFocus }: { id: string; tab
       {tabMovesFocus
         ? t('keyboardHelp.terminalTabMovesFocus', { key: key.label, defaultValue: 'Tab moves the focus out of the terminal. Press {{key}} to send Tab to the shell again.' })
         : t('keyboardHelp.terminalTab', { key: key.label, defaultValue: 'Tab and Esc go to the shell. Press {{key}} to move the focus with Tab instead.' })}
+      {/* left out on a phone, where the line would take three of the terminal's */}
+      <span className="max-sm:hidden">{' '}{t('dock.hintCycle', { key: DOCK_CYCLE_KEY, defaultValue: '{{key}} moves between the page, Dock and Split.' })}</span>
     </p>
   )
 }

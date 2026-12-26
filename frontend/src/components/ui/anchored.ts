@@ -29,15 +29,25 @@ function dockTop(): number | null {
   return box && box.height > 0 ? box.top : null
 }
 
+// the width a box opened on the page has: up to where the Split begins (the page keeps --app-split-w free of it); the
+// whole window with no Split, and for an anchor standing in it. onPage: not in a drawer or a modal, which are above it
+export function widthBesideSplit(left: number, onPage: boolean): number {
+  const split = onPage ? parseFloat(globalThis.document?.documentElement?.style?.getPropertyValue?.('--app-split-w') || '') || 0 : 0
+  const edge = window.innerWidth - split
+  return left < edge ? edge : window.innerWidth
+}
+
 /** The room of a list opened under a field, what Select, SuggestInput, NamespacePicker and the popover panels take:
  * on the page the window down to the Dock's top edge; the whole window in a drawer or a modal (both above the Dock),
  * with no Dock, and for a field in the Dock or under its edge. dock: a Dock is on the screen, so a list may have to
- * open another way than down. */
-export function useListRoom(): (field: Element) => { height: number; dock: boolean } {
+ * open another way than down. width: up to the Split's left edge, the same way. */
+export function useListRoom(): (field: Element) => { height: number; width: number; dock: boolean } {
   const onPage = useContext(LayerContext) === null
   return useCallback((field: Element) => {
     const top = onPage ? dockTop() : null
-    return { height: top !== null && field.getBoundingClientRect().top < top ? top : window.innerHeight, dock: top !== null }
+    // a field with no box of its own (none drawn) is read as at the left edge
+    const at = field.getBoundingClientRect?.()
+    return { height: top !== null && at && at.top < top ? top : window.innerHeight, width: widthBesideSplit(at?.left ?? 0, onPage), dock: top !== null }
   }, [onPage])
 }
 
@@ -50,8 +60,13 @@ export function useListPlace(open: boolean, box: RefObject<HTMLElement | null>, 
   const [placed, setPlaced] = useState(DOWN)
   useLayoutEffect(() => {
     if (!open || !box.current || !list.current) return
-    const { height, dock } = room(box.current)
+    const { height, width, dock } = room(box.current)
     setPlaced(auto || dock ? placeList(box.current.getBoundingClientRect(), clipOf(box.current, { height }), list.current.scrollHeight, minHeight) : DOWN)
+    // a list wider than its field would reach under the Split: it moves left by what would be hidden
+    const { style, offsetWidth } = list.current
+    if (!style) return
+    const over = width < window.innerWidth ? Math.ceil(box.current.getBoundingClientRect().left + offsetWidth - (width - LIST_EDGE_GAP)) : 0
+    if (over > 0 || style.translate) style.translate = over > 0 ? `${-over}px` : ''
   }, [open, box, list, auto, rows, minHeight, room])
   return placed
 }
@@ -131,7 +146,7 @@ export function useAnchored({ anchorRef, at, from, align, prefer, gap, onClose, 
       if (matchWidth && wide > el.offsetWidth) el.style.minWidth = `${Math.min(wide, window.innerWidth - 2 * EDGE)}px`
       const own = { width: el.offsetWidth, height: el.scrollHeight }
       const room = heightAboveDock(anchor, own.height, window.innerHeight, onPage ? dockTop() : null)
-      const next = { ...placeAnchored(anchor, own, { width: window.innerWidth, height: room.height }, align, prefer, gap, cap), over: room.over }
+      const next = { ...placeAnchored(anchor, own, { width: widthBesideSplit(anchor.left, onPage), height: room.height }, align, prefer, gap, cap), over: room.over }
       setPlace((was) => (was && was.top === next.top && was.left === next.left && was.maxHeight === next.maxHeight && was.side === next.side && was.over === next.over ? was : next))
     }
     put()
@@ -188,7 +203,7 @@ export function usePopoverPlace(open: boolean, box: RefObject<HTMLElement | null
   const [place, setPlace] = useState('top-full mt-1 left-0')
   useLayoutEffect(() => {
     if (!open || !box.current || !panel.current) return
-    const { height, dock } = room(box.current)
+    const { height, width, dock } = room(box.current)
     const anchor = box.current.getBoundingClientRect()
     const clip = clipOf(box.current, { height })
     let tall = panel.current.offsetHeight
@@ -198,7 +213,7 @@ export function usePopoverPlace(open: boolean, box: RefObject<HTMLElement | null
       tall = most
       Object.assign(panel.current.style, { maxHeight: `${most}px`, overflowY: 'auto' })
     }
-    setPlace(popoverClasses(anchor, clip, { width: panel.current.offsetWidth, height: tall }, window.innerWidth))
+    setPlace(popoverClasses(anchor, clip, { width: panel.current.offsetWidth, height: tall }, width))
   }, [open, box, panel, room])
   return place
 }

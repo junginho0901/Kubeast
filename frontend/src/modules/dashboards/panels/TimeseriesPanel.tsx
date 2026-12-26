@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useTranslation } from 'react-i18next'
 import uPlot from 'uplot'
 import 'uplot/dist/uPlot.min.css'
@@ -11,6 +11,8 @@ import { formatValue, formattedText, isPositionMode, reduce, tokenColor } from '
 import { formatTime } from '../zoneTime'
 import { resolveColor, useForcedColors } from '../screenHooks'
 import HoverCard from '@/components/ui/HoverCard'
+import { widthBesideSplit } from '@/components/ui/anchored'
+import { LayerContext } from '@/hooks/menuLayer'
 import { LinkButton } from '@/components/ui/LinkButton'
 import { Table } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
@@ -417,6 +419,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
     const host = rectOf(plotHost.current)
     return host ? { x: host.right, y: host.top } : null
   }
+  const onPage = useContext(LayerContext) === null
   const place = () => {
     const box = tipBox.current
     // no box: nothing is measured (a panel with no tooltip open does not ask the layout on each drawing)
@@ -427,7 +430,7 @@ function TimeseriesBody({ panel, title, result, fromMs, toMs, timezone, syncKey,
     if (!from) return
     // a pinned box whose graph has scrolled out of the window goes with it
     box.style.visibility = pinRel.current && !anchorOnScreen(from, { width: window.innerWidth, height: window.innerHeight }) ? 'hidden' : ''
-    const at = placeTip(from, { width: box.offsetWidth, height: box.offsetHeight }, { width: window.innerWidth, height: window.innerHeight })
+    const at = placeTip(from, { width: box.offsetWidth, height: box.offsetHeight }, { width: widthBesideSplit(from.x, onPage), height: window.innerHeight })
     box.style.left = `${at.left}px`
     box.style.top = `${at.top}px`
   }

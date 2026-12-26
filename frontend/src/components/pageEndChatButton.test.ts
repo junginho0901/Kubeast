@@ -25,8 +25,8 @@ const button = /data-testid="floating-chat-toggle" class="([^"]*)"/.exec(
 const STEP = Number(/--spacing:\s*([\d.]+)rem;/.exec(css)?.[1]) * 16
 // px of a Tailwind spacing class among `classes`, e.g. right-6 → 6 steps
 function step(classes: string, name: string): number {
-  // the button's bottom is lifted by the Dock's height, which is nothing on a page with no Dock
-  const lifted = new RegExp(`(?:^|\\s)${name}-\\[calc\\(var\\(--spacing\\)\\*(\\d+)\\+var\\(--app-dock-h,0px\\)\\)\\](?:\\s|$)`).exec(classes)
+  // the button is moved by the Dock's height and the Split's width, which are nothing on a page with neither
+  const lifted = new RegExp(`(?:^|\\s)${name}-\\[calc\\(var\\(--spacing\\)\\*(\\d+)\\+var\\(--app-(?:dock-h|split-w),0px\\)\\)\\](?:\\s|$)`).exec(classes)
   if (lifted) return Number(lifted[1]) * STEP
   const m = new RegExp(`(?:^|\\s)${name}-(?:(\\d+)|\\[([\\d.]+)rem\\])(?:\\s|$)`).exec(classes)
   if (!m) throw new Error(`no ${name}-N or ${name}-[Nrem] in "${classes}"`)

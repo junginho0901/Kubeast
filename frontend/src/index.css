@@ -1294,11 +1294,13 @@ html {
   scroll-padding-bottom: var(--app-dock-h, 0px);
 }
 
-/* The Dock sits over the foot of the page (--app-dock-h, set on <html> by DockHost). The room is kept around main, and
+/* The Dock sits over the foot of the page (--app-dock-h) and its Split over the right side (--app-split-w), both set on
+   <html> by DockHost. The room is kept around main, and
    inside main the screens sized to the window take it off with the bar; main keeps 24rem and the page scrolls past that. */
 .dock-room {
   --app-top-h: var(--app-bar-h, 0px);
   padding-bottom: var(--app-dock-h, 0px);
+  padding-right: var(--app-split-w, 0px);
 }
 .dock-room > main {
   --app-bar-h: calc(var(--app-top-h) + min(var(--app-dock-h, 0px), max(0px, 100vh - var(--app-top-h) - 24rem)));

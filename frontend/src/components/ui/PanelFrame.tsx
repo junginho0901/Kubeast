@@ -9,7 +9,7 @@ const PLACE = {
   // against the right edge, the height of the page
   side: 'fixed inset-y-0 right-0 w-full max-w-[740px] side-panel rounded-l-2xl',
   // over the page in its corner, the page behind stays usable
-  float: 'fixed bottom-[calc(var(--spacing)*6+var(--app-dock-h,0px))] right-6 z-1300 w-[min(92vw,440px)] dialog',
+  float: 'fixed bottom-[calc(var(--spacing)*6+var(--app-dock-h,0px))] right-[calc(var(--spacing)*6+var(--app-split-w,0px))] z-1300 w-[min(92vw,440px)] dialog',
 } as const
 
 interface PanelFrameProps extends HTMLAttributes<HTMLDivElement> {

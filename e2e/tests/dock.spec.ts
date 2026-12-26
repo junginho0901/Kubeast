@@ -53,6 +53,30 @@ async function openShell(page: Page, pod: string) {
   await expect(rows(page)).toContainText(tr('pods.exec.connected'), { timeout: 20_000 })
 }
 
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+const windowButton = (page: Page, i: number, name: string) => windows(page).nth(i).getByRole('button', { name, exact: true })
+const splitLine = (page: Page) => page.getByRole('separator', { name: tr('dock.resizeSplit') })
+const pinLog = async (page: Page, pod: string) => {
+  await go(page, drawerUrl(pod))
+  await page.locator(DRAWER).last().getByTestId('log-pin').click({ timeout: 30_000 })
+}
+const pinDetail = async (page: Page, pod: string) => {
+  await go(page, drawerUrl(pod))
+  await page.locator(DRAWER).last().getByTestId('detail-pin').click({ timeout: 30_000 })
+}
+
+// what the shell says its size is, against the rows its terminal draws
+async function sttyMatches(page: Page) {
+  const terminal = shown(page).last()
+  const drawn = () => terminal.locator('.xterm-rows > div').count()
+  // the size goes after the line has rested
+  await page.waitForTimeout(800)
+  await terminal.locator('.xterm').click()
+  await page.keyboard.type('clear; stty size')
+  await page.keyboard.press('Enter')
+  await expect.poll(async () => Number((await terminal.locator('.xterm-rows').innerText()).match(/^(\d+) (\d+)\s*$/m)?.[1]), { timeout: 10_000 }).toBe(await drawn())
+}
+
 async function typeLine(page: Page, line: string) {
   await shown(page).locator('.xterm').click()
   await page.keyboard.type(line)
@@ -200,6 +224,52 @@ test.describe('Dock', () => {
     await expect(windows(page)).toHaveCount(0)
   })
 
+  test('Split, Maximize and the sizes: one shell through them all, sized by keyboard', async ({ page }) => {
+    test.setTimeout(150_000)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto(`/workloads/pods?cluster=${CLUSTER}&namespace=${NS}`)
+    await openShell(page, 'dk-a')
+    await typeLine(page, 'K=kept-$((40+2))')
+    const sockets: string[] = []
+    page.on('websocket', (ws) => { if (ws.url().includes('/exec/ws')) sockets.push(ws.url()) })
+    await openShell(page, 'dk-b')
+    await shown(page).getByRole('button', { name: tr('dock.moveToSplit'), exact: true }).click()
+    await expect(shown(page)).toHaveCount(2)
+
+    const split = page.getByRole('separator', { name: tr('dock.resizeSplit') })
+    const before = (await page.locator('[data-dock-place="split"]:not([hidden])').boundingBox())!.width
+    await split.focus()
+    await page.keyboard.press('ArrowLeft')
+    await expect.poll(async () => (await page.locator('[data-dock-place="split"]:not([hidden])').boundingBox())!.width).toBe(before + 16)
+    // the page ends where the Split begins
+    const main = (await page.locator('main').boundingBox())!
+    expect(main.x + main.width).toBeLessThanOrEqual((await page.locator('[data-dock-place="split"]:not([hidden])').boundingBox())!.x + 0.5)
+
+    const first = page.locator('[data-dock-window]').first()
+    await first.getByRole('button', { name: tr('dock.maximize'), exact: true }).click()
+    await expect(shown(page)).toHaveCount(1)
+    await expect(page.locator('.dock-room')).toHaveAttribute('inert', '')
+    await first.getByRole('button', { name: tr('dock.restore'), exact: true }).click()
+    await expect(shown(page)).toHaveCount(2)
+
+    // too narrow for a Split: one window, in the Dock, and back with the width
+    await page.setViewportSize({ width: 800, height: 600 })
+    await expect(shown(page)).toHaveCount(1)
+    await expect(split).toHaveCount(0)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await expect(shown(page)).toHaveCount(2)
+    await first.locator('.xterm').click()
+    await page.keyboard.type('echo "one:$K"')
+    await page.keyboard.press('Enter')
+    await expect(first.locator('.xterm-rows')).toContainText('one:kept-42', { timeout: 10_000 })
+    expect(sockets.length).toBe(1)
+
+    await page.keyboard.press('Control+Backquote')
+    await expect(page.locator('[data-dock-place="split"] .xterm-helper-textarea')).toBeFocused()
+    await page.keyboard.press('Control+Backquote')
+    expect(await page.evaluate(() => !document.activeElement?.closest('[data-testid="dock"]'))).toBe(true)
+  })
+
   test('a folded detail window reads nothing of its object', async ({ page }) => {
     test.setTimeout(150_000)
     // a Lease is read again every 5 s while its details are drawn
@@ -248,6 +318,199 @@ test.describe('Dock', () => {
       const dock = (await page.getByTestId('dock').boundingBox())!
       const button = (await chat.boundingBox())!
       expect(button.y + button.height).toBeLessThanOrEqual(dock.y)
+    })
+  }
+
+  const pods = `/workloads/pods?cluster=${CLUSTER}&namespace=${NS}`
+
+  for (const size of [{ width: 390, height: 844 }, { width: 700, height: 800 }]) {
+    test(`at ${size.width}px a maximized window leaves the menu to the hand, and a link there ends it`, async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize(size)
+      await page.goto(pods)
+      await openShell(page, 'dk-a')
+      await go(page, pods)
+      await windowButton(page, 0, tr('dock.maximize')).click()
+      await page.getByRole('button', { name: tr('layout.openMenu'), exact: true }).click()
+      const link = page.locator('#app-sidebar a[href="/cluster/nodes"]')
+      // a folded group's links keep a box, so they count as visible: its button says whether it is open
+      const group = page.locator('#app-sidebar button[aria-controls="sidenav-group-cluster"]')
+      if (await group.getAttribute('aria-expanded') === 'false') await group.click()
+      await link.click({ timeout: 10_000 })
+      await expect(page).toHaveURL(/\/cluster\/nodes/)
+      await expect(page.locator('[data-dock-place="maximized"]')).toHaveCount(0)
+      await expect(shown(page)).toHaveCount(1)
+    })
+  }
+
+  test('a wide maximized window narrowed to 700px gives the menu back, and closing the last one lands on the page', async ({ page }) => {
+    test.setTimeout(120_000)
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.goto(pods)
+    await openShell(page, 'dk-a')
+    await windowButton(page, 0, tr('dock.maximize')).click()
+    await expect(page.locator('#app-sidebar')).toHaveAttribute('inert', '')
+    await page.setViewportSize({ width: 700, height: 800 })
+    await expect(page.locator('#app-sidebar')).not.toHaveAttribute('inert', '')
+    await page.setViewportSize({ width: 1440, height: 900 })
+    await page.getByRole('button', { name: tr('dock.close', { title: 'Exec dk-a / dk-a (/bin/sh)' }), exact: true }).first().focus()
+    await page.keyboard.press('Enter')
+    await expect(windows(page)).toHaveCount(0)
+    await expect.poll(() => focusedTag(page)).toBe('MAIN')
+  })
+
+  test('the shell has the size of its window: Dock, Split at two widths, vi and a long line', async ({ page }) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto(pods)
+    await openShell(page, 'dk-a')
+    await sttyMatches(page)
+    await windowButton(page, 0, tr('dock.moveToSplit')).click()
+    await sttyMatches(page)
+    await splitLine(page).focus()
+    await page.keyboard.press('Home')
+    await sttyMatches(page)
+
+    // a line longer than the window, edited at its start
+    const long = 'x'.repeat(150)
+    await typeLine(page, `clear; echo ${long}-end | wc -c`)
+    await expect(rows(page)).toContainText(String(long.length + 5), { timeout: 10_000 })
+
+    await typeLine(page, 'clear; vi /etc/hosts')
+    const drawn = rows(page).locator('> div')
+    // vi draws to the last row: its empty lines are tildes
+    await expect.poll(async () => (await drawn.allInnerTexts()).at(-2)?.trim(), { timeout: 10_000 }).toBe('~')
+    await page.keyboard.type(':q')
+    await page.keyboard.press('Enter')
+  })
+
+  test.describe('by touch', () => {
+    test.use({ hasTouch: true })
+    test('the size lines are 24px to take hold of, and a tap goes large and back', async ({ page }) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width: 1600, height: 900 })
+      await page.goto(pods)
+      await openShell(page, 'dk-a')
+      const line = page.getByRole('separator', { name: tr('dock.resizeDock') })
+      expect((await line.boundingBox())!.height).toBeGreaterThanOrEqual(24)
+      const value = () => line.getAttribute('aria-valuenow')
+      const usual = await value()
+      await line.tap()
+      expect(await value()).toBe(await line.getAttribute('aria-valuemax'))
+      await line.tap()
+      expect(await value()).toBe(usual)
+    })
+  })
+
+  for (const [width, sidebar] of [[1280, 'expanded'], [1280, 'collapsed'], [1440, 'expanded']] as const) {
+    test(`a Split at ${width}px, sidebar ${sidebar}, leaves no screen scrolling sideways`, async ({ page }) => {
+      test.setTimeout(150_000)
+      await page.addInitScript((choice) => window.localStorage.setItem('kubeast.sidebar', choice), sidebar)
+      await page.setViewportSize({ width, height: 800 })
+      await page.goto(pods)
+      await openShell(page, 'dk-a')
+      await windowButton(page, 0, tr('dock.moveToSplit')).click()
+      await expect(page.locator('[data-dock-place="split"]:not([hidden])')).toHaveCount(1)
+      for (const to of [pods, `/cluster-view?cluster=${CLUSTER}`, '/dashboards', `/cluster/nodes?cluster=${CLUSTER}`]) {
+        await go(page, to)
+        await expect(page.locator('main h1').first()).toBeVisible({ timeout: 30_000 })
+        await page.waitForTimeout(2_000)
+        expect.soft(await sideways(page), to).toBeLessThanOrEqual(0)
+      }
+    })
+  }
+
+  for (const size of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
+    test(`at ${size.width}×${size.height} a window keeps its buttons in sight and room for its body`, async ({ page }, info) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize(size)
+      await page.goto(pods)
+      await openShell(page, 'dk-a')
+      for (const name of [tr('dock.moveToSplit'), tr('dock.maximize'), tr('dock.minimize')]) await expect(windowButton(page, 0, name)).toBeInViewport()
+      await info.attach('window', { body: await page.screenshot(), contentType: 'image/png' })
+      expect((await shown(page).locator('.xterm').boundingBox())!.height).toBeGreaterThanOrEqual(64)
+      expect(await sideways(page)).toBeLessThanOrEqual(0)
+    })
+  }
+
+  test('the Split is dragged over 5,000 wrapped log lines', async ({ page }, info) => {
+    test.setTimeout(180_000)
+    kubectl(`-n ${NS} run dk-long --image=busybox:1.37 --image-pull-policy=IfNotPresent --restart=Never --command -- sh -c 'w=$(printf %0400d 0); i=0; while [ $i -lt 5000 ]; do i=$((i+1)); echo "$i $w"; done; sleep 3600'`)
+    kubectl(`-n ${NS} wait --for=condition=Ready pod/dk-long --timeout=120s`)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    await page.goto(drawerUrl('dk-long'))
+    await page.locator(DRAWER).last().getByTestId('log-pin').click({ timeout: 30_000 })
+    await shown(page).getByTestId('pod-logs-lines').click()
+    await page.getByRole('option', { name: /^5,?000 lines$/ }).click()
+    await windowButton(page, 0, tr('dock.moveToSplit')).click()
+    await expect(shown(page).getByTestId('pod-log-box')).toContainText('5000 0', { timeout: 60_000 })
+    const lines = await shown(page).getByTestId('pod-log-box').innerText()
+    await info.attach('lines drawn', { body: String(lines.split('\n').length) })
+    await page.evaluate(() => {
+      const w = window as unknown as { longest: number }
+      w.longest = 0
+      let at = performance.now()
+      const tick = (now: number) => { w.longest = Math.max(w.longest, now - at); at = now; requestAnimationFrame(tick) }
+      requestAnimationFrame(tick)
+    })
+    const box = (await splitLine(page).boundingBox())!
+    const before = Number(await splitLine(page).getAttribute('aria-valuenow'))
+    await page.mouse.move(box.x + box.width / 2, box.y + 200)
+    await page.mouse.down()
+    for (let i = 1; i <= 20; i++) await page.mouse.move(box.x + box.width / 2 - i * 10, box.y + 200)
+    await page.mouse.up()
+    expect(Number(await splitLine(page).getAttribute('aria-valuenow'))).toBeGreaterThan(before + 150)
+    const longest = await page.evaluate(() => (window as unknown as { longest: number }).longest)
+    await info.attach('longest frame, ms', { body: String(Math.round(longest)) })
+    expect.soft(longest).toBeLessThan(500)
+  })
+
+  test('two log and two detail windows read only while shown, however the width goes to and fro', async ({ page }, info) => {
+    test.setTimeout(180_000)
+    await page.setViewportSize({ width: 1600, height: 900 })
+    const streams: string[] = []
+    let watched = 0
+    page.on('request', (r) => { if (r.url().includes('/logs/stream')) streams.push(r.url()) })
+    page.on('websocket', (ws) => ws.on('framesent', (f) => { if (String(f.payload).includes('subscribe')) watched++ }))
+    await page.goto(pods)
+    await pinDetail(page, 'dk-c')
+    await pinDetail(page, 'dk-d')
+    await pinLog(page, 'dk-a')
+    await pinLog(page, 'dk-b')
+    await windowButton(page, 3, tr('dock.moveToSplit')).click()
+    await expect(shown(page)).toHaveCount(2)
+    await page.waitForTimeout(3_000)
+    const before = { streams: streams.length, watched }
+    for (let i = 0; i < 3; i++) {
+      await page.setViewportSize({ width: 900, height: 900 })
+      await page.waitForTimeout(1_000)
+      await page.setViewportSize({ width: 1600, height: 900 })
+      await page.waitForTimeout(1_000)
+    }
+    await info.attach('reads', { body: JSON.stringify({ before, after: { streams: streams.length, watched } }) })
+    // one window to open again for each time the Split comes back
+    expect(streams.length - before.streams).toBeLessThanOrEqual(3)
+    expect(watched).toBe(before.watched)
+  })
+
+  for (const mode of ['default', 'dark', 'light', 'hc']) {
+    test(`in the ${mode} colours a size line shows where the focus is, and Ctrl+backtick goes round`, async ({ page }, info) => {
+      test.setTimeout(120_000)
+      await page.addInitScript((m) => window.localStorage.setItem('kubeast.colorMode', m), mode)
+      await page.setViewportSize({ width: 1600, height: 900 })
+      await page.goto(pods)
+      await openShell(page, 'dk-a')
+      const line = page.getByRole('separator', { name: tr('dock.resizeDock') })
+      const colour = () => line.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)
+      const bare = await colour()
+      await line.focus()
+      await page.keyboard.press('ArrowUp')
+      expect(await colour()).not.toBe(bare)
+      await info.attach('focused line', { body: await page.screenshot(), contentType: 'image/png' })
+      await page.keyboard.press('Control+Backquote')
+      expect(await page.evaluate(() => !document.activeElement?.closest('[data-testid="dock"]'))).toBe(true)
+      await page.keyboard.press('Control+Backquote')
+      await expect(shown(page).locator('.xterm-helper-textarea')).toBeFocused()
     })
   }
 })

@@ -4,7 +4,10 @@
 // position is fixed to the viewport. The card's left 16px (before) is a strip that reaches the node's edge, so the card
 // stays while the pointer moves from the node onto the card (WCAG 2.2 1.4.13 — useGlance).
 
+import { useContext } from 'react'
 import { useTranslation } from 'react-i18next'
+import { widthBesideSplit } from '@/components/ui/anchored'
+import { LayerContext } from '@/hooks/menuLayer'
 import HoverCard from '@/components/ui/HoverCard'
 import type { ResourceGraphNode } from '@/services/api'
 import { baseColorMode, useColorMode } from '@/utils/colorMode'
@@ -20,12 +23,13 @@ interface Props {
 export function Glance({ node, position, onMouseEnter, onMouseLeave }: Props) {
   const { t } = useTranslation()
   const colorMode = baseColorMode(useColorMode())
+  const onPage = useContext(LayerContext) === null
   if (!node) return null
 
   const borderColor = nodeColor(node, colorMode)
   // to the node's left when the widest card (300px) would leave the window on the right
   const leftEdge = position.left
-  const flip = leftEdge !== undefined && typeof window !== 'undefined' && position.x + 16 + 300 > window.innerWidth
+  const flip = leftEdge !== undefined && typeof window !== 'undefined' && position.x + 16 + 300 > widthBesideSplit(leftEdge, onPage)
 
   return (
     <HoverCard

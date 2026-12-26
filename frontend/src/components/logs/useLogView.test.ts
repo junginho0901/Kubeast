@@ -272,3 +272,30 @@ describe('a one-time read', () => {
     expect(render().store.rows.map((r) => r.text)).toEqual(['sidecar line'])
   })
 })
+
+describe('a followed log the browser holds back', () => {
+  const over = (protocol: string) => vi.stubGlobal('performance', { getEntriesByType: () => [{ nextHopProtocol: protocol }] })
+
+  it('says so over HTTP/1.1 once it has not opened for 10 seconds, and no longer once it opens', () => {
+    over('http/1.1')
+    const { render, view } = open()
+    expect(view.waiting).toBe(false)
+    vi.advanceTimersByTime(10_000)
+    expect(render().waiting).toBe(true)
+    FakeEventSource.opened[0].open()
+    expect(render().waiting).toBe(false)
+  })
+
+  it('says nothing over HTTP/2, or of a log that opened in time', () => {
+    over('h2')
+    const h2 = open()
+    vi.advanceTimersByTime(60_000)
+    expect(h2.render().waiting).toBe(false)
+    fakeUnmount()
+    over('http/1.1')
+    const { render } = open()
+    FakeEventSource.opened.at(-1)!.open()
+    vi.advanceTimersByTime(60_000)
+    expect(render().waiting).toBe(false)
+  })
+})

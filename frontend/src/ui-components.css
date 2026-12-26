@@ -695,7 +695,7 @@
   }
   .snackbar-region {
     position: fixed;
-    right: 1rem;
+    right: calc(1rem + var(--app-split-w, 0px));
     /* above the chat button, which the Dock lifts; never off the top of a low window */
     bottom: min(calc(5rem + var(--app-dock-h, 0px)), calc(100dvh - 5rem));
     z-index: 1400;

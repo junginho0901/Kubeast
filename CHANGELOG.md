@@ -11,6 +11,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - CloudWatch metrics through an exporter in the cluster (YACE): dashboard templates for application and network load balancers, NAT gateways, RDS and the exporter, a "CloudWatch exporter" line in the cluster check, and a guide with example values ([docs/aws-metrics.md](docs/aws-metrics.md)). Kubeast calls no AWS API.
 - A Dock along the foot of the screen: terminals (exec, attach, debug, node shell), logs pinned from a log view and resource details pinned from the drawer stay open across screens and clusters, each on the cluster it was opened for.
 - With the Dock open, select, suggestion and namespace lists and the date and time panels of a page end above it: they open upward, or are cut and scroll. On a narrow screen a menu or popover of a page comes up from the Dock's top edge, not from the screen's foot behind it.
+- The Dock's Split and Maximize: one window can stand in a column on the right, or cover the page, and the Dock's height and the Split's width are set by dragging, pressing or the keyboard. Lists, menus, date panels and a graph's value box on the page end before the Split. Ctrl+backtick moves between the page, the Dock and the Split.
+- Exec, attach, debug and node shell terminals give the shell the size of their window, so `vi`, `top` and long command lines draw to it; a recording replays the new size.
+- A followed log that has not opened after 10 seconds over HTTP/1.1, where a browser keeps six connections to one address, says so.
 
 ### Changed
 

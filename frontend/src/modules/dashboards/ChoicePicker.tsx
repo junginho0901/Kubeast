@@ -1,5 +1,7 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useContext, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { PickerPanel, PickerRow } from '@/components/ui/PickerList'
+import { widthBesideSplit } from '@/components/ui/anchored'
+import { LayerContext } from '@/hooks/menuLayer'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { SearchInput } from '@/components/ui/SearchInput'
 import { FieldButton } from '@/components/ui/FieldButton'
@@ -89,10 +91,11 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
   // the list opens from the button's left edge and moves left where that would leave the window (a narrow screen)
   const popup = useRef<HTMLDivElement>(null)
   const [shift, setShift] = useState(0)
+  const onPage = useContext(LayerContext) === null
   useLayoutEffect(() => {
     const r = open ? popup.current?.getBoundingClientRect() : undefined
-    setShift((was) => (r ? listShift(r, was, window.innerWidth) : 0))
-  }, [open, options, found, names])
+    setShift((was) => (r ? listShift(r, was, widthBesideSplit(r.left - was, onPage)) : 0))
+  }, [open, options, found, names, onPage])
   const list = useRef<HTMLDivElement>(null)
   const [top, setTop] = useState(0)
   const [, setDrawn] = useState(0)

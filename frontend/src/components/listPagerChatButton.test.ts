@@ -39,6 +39,9 @@ const toggle = (docked = false) => render(createElement(ToggleButton, { onClick:
 const STEP = Number(/--spacing:\s*([\d.]+)rem;/.exec(css)?.[1]) * 16
 // px of a Tailwind spacing class among `classes`, e.g. right-6 → 6 steps, w-[3rem] → 48
 function step(classes: string, name: string): number {
+  // the button is moved by the Split's width, which is nothing on a page with none
+  const moved = new RegExp(`(?:^|\\s)${name}-\\[calc\\(var\\(--spacing\\)\\*(\\d+)\\+var\\(--app-split-w,0px\\)\\)\\](?:\\s|$)`).exec(classes)
+  if (moved) return Number(moved[1]) * STEP
   const m = new RegExp(`(?:^|\\s)${name}-(?:(\\d+)|\\[([\\d.]+)rem\\])(?:\\s|$)`).exec(classes)
   if (!m) throw new Error(`no ${name}-N or ${name}-[Nrem] in "${classes}"`)
   return m[1] ? Number(m[1]) * STEP : Number(m[2]) * 16

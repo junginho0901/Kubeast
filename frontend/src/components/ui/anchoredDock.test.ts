@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { createElement, type CSSProperties } from 'react'
 import { describe, expect, it } from 'vitest'
 import { LayerContext } from '@/hooks/menuLayer'
-import { useAnchored } from './anchored'
+import { useAnchored, widthBesideSplit } from './anchored'
 
 const OWN = 200
 // the drawing's fake node has no sizes of its own: the box is given them before it is placed
@@ -16,8 +16,8 @@ const sized = (el: object) => Object.defineProperties(el, {
 })
 
 let style: CSSProperties = {}
-function Box({ y }: { y: number }) {
-  const a = useAnchored({ at: { x: 10, y }, onClose: () => {}, open: true })
+function Box({ y, x = 10 }: { y: number; x?: number }) {
+  const a = useAnchored({ at: { x, y }, onClose: () => {}, open: true })
   style = a.style
   return createElement('div', { ref: (el: HTMLDivElement | null) => { if (el) sized(el); a.ref.current = el } })
 }
@@ -31,6 +31,34 @@ async function place(y: number, dock: { top: number; height: number } | null, la
   await drawn.unmount()
   return at
 }
+
+describe('a box opened on the page, and the Split', () => {
+  // the box is 160 wide, the window 1280, the Split 480: it begins at 800
+  async function leftOf(x: number, layer: number | null = null) {
+    Object.assign(window, { innerWidth: 1280, innerHeight: 800 })
+    Object.assign(document, { querySelector: () => null })
+    Object.assign(document.documentElement, { style: { getPropertyValue: () => '480px' } })
+    const drawn = await mount(createElement(LayerContext.Provider, { value: layer }, createElement(Box, { y: 100, x })))
+    const left = style.left
+    await drawn.unmount()
+    Object.assign(document.documentElement, { style: { getPropertyValue: () => '' } })
+    return left
+  }
+
+  it('ends before the Split', async () => {
+    expect(await leftOf(760)).toBe(800 - 160 - 8)
+  })
+  it('gives the width to the Split\'s edge to what places itself (a graph\'s values, a variable\'s list)', () => {
+    Object.assign(window, { innerWidth: 1280 })
+    Object.assign(document.documentElement, { style: { getPropertyValue: () => '480px' } })
+    expect([widthBesideSplit(700, true), widthBesideSplit(900, true), widthBesideSplit(700, false)]).toEqual([800, 1280, 1280])
+    Object.assign(document.documentElement, { style: { getPropertyValue: () => '' } })
+  })
+  it('has the whole window for an anchor in the Split, and in a drawer or a modal', async () => {
+    expect(await leftOf(900)).toBe(900)
+    expect(await leftOf(760, 1201)).toBe(760)
+  })
+})
 
 describe('a box opened on the page, and the Dock', () => {
   it('opens upward where the open Dock would cover it', async () => {
