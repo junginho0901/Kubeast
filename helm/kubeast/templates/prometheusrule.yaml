@@ -72,6 +72,19 @@ spec:
             description: "No digest of the audit chain has reached the anchor sink for two periods of audit.integrity.anchor.hours. A failed anchor is in auth-service's log and an audit.chain.anchor row; Admin → Audit Logs shows the last anchor."
         {{- end }}
         {{- end }}
+        {{- if include "kubeast.alertEngine" . | fromYaml }}
+        # seen from outside the engine: its own Watchdog needs the engine to be alive to send it
+        - alert: KubeastAlertEngineStalled
+          expr: |
+            time() - max by (cluster, namespace) (kubeast_alert_engine_last_eval_timestamp_seconds) > 120
+              or absent(kubeast_alert_engine_last_eval_timestamp_seconds)
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Kubeast's alert engine has not been seen working for 5 minutes"
+            description: "No engine pod has had its scheduler, evaluations, notification loop and database writes all working for 5 minutes, or no engine pod is scraped. Alerts of alerting.mode c may not be raised or sent. Look at the k8s-service-alert-engine pods, their logs and kubeast_alert_engine_condition."
+        {{- end }}
         {{- if .Values.ai.enabled }}
         - alert: KubeastAIModelUnreachable
           expr: |
