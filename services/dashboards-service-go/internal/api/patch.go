@@ -125,10 +125,10 @@ func (a *API) patch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// A panel whose library panel the read left out for its size has no content to keep: unlinked alone it would be saved
-	// empty.
+	// empty. A panel of another kind that reads no query is a new one there (as in emptiedUnread).
 	for k, was := range shown.Spec.Panels {
 		if now, ok := doc.Spec.Panels[k]; ok && was.Library != nil && was.Library.TooLarge && now.Library == nil &&
-			holdsNothing(now) {
+			(now.Kind == was.Kind || !readsNoQueries[now.Kind]) && holdsNothing(now) {
 			row.invalid(w, []model.Problem{{Path: "spec.panels." + k + ".libraryPanel", Message: "the library panel of this panel was not read (tooLarge), so unlinking it would leave the panel empty: give the panel its content or remove the panel"}})
 			return
 		}

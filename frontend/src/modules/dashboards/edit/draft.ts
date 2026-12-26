@@ -46,10 +46,10 @@ const numberOf = (s: string): number | undefined | null => {
 
 // ---- panels ----
 
-/** A key no panel of the dashboard has: panel-<n>. */
-export function newPanelKey(panels: Record<string, Panel>): string {
+/** A key no panel of the dashboard has, in the draft or as saved: panel-<n>. */
+export function newPanelKey(panels: Record<string, Panel>, saved: Record<string, Panel> = {}): string {
   let n = Object.keys(panels).length + 1
-  while (`panel-${n}` in panels) n++
+  while (`panel-${n}` in panels || `panel-${n}` in saved) n++
   return `panel-${n}`
 }
 
