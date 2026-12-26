@@ -1,0 +1,139 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(), metrics: vi.fn(), logql: vi.fn(), logLabels: vi.fn() }))
+const traces = vi.hoisted(() => ({ tags: vi.fn() }))
+vi.mock('../api', () => ({ queryApi: api, traceApi: traces, QUERY_BASE: '/obs', dashboardsApi: {} }))
+
+import type { QueryStore } from './completion'
+import { findMetricNames, pickAttributeNames, type ReadNames } from './metricChips'
+import { completionSource } from './source'
+
+// The names the AI help is told of: read from the store the query names, with what was not read said so.
+
+const FROM = Date.UTC(2026, 11, 4)
+const source = (store: QueryStore, name?: string) => completionSource({ store, cluster: 'c1', source: name, fromMs: FROM, toMs: FROM + 3_600_000, read: (_key, read) => read() })
+
+beforeEach(() => {
+  for (const f of [...Object.values(api), traces.tags]) f.mockReset()
+})
+
+describe('a trace store registered by name', () => {
+  it('is asked for its own attribute names and values', async () => {
+    traces.tags.mockImplementation(async (_c: string, o: { scope?: string }) => (o.scope ? { scopes: { [o.scope]: [`a.${o.scope}`] } } : { values: ['v1'] }))
+    const s = source('tempo', 'second')
+    expect(await s.attributeNames?.()).toEqual(['resource.a.resource', 'span.a.span'])
+    expect(await s.traceNames?.tagValues('resource.a.resource')).toEqual({ names: ['v1'] })
+    expect(traces.tags.mock.calls.map((c) => c[1].source)).toEqual(['second', 'second', 'second'])
+  })
+
+  it('leaves source out for the default store', async () => {
+    traces.tags.mockResolvedValue({ scopes: {} })
+    await source('tempo').attributeNames?.()
+    expect(traces.tags.mock.calls.map((c) => c[1].source)).toEqual([undefined, undefined])
+  })
+})
+
+describe('the attribute read', () => {
+  it('gives the names it read and why the rest were not', async () => {
+    traces.tags.mockImplementation(async (_c: string, o: { scope: string }) => {
+      if (o.scope === 'span') throw new Error('too slow')
+      return { scopes: { resource: ['zone'] }, truncated: true }
+    })
+    expect(await source('tempo').attributeRead?.()).toEqual({ names: ['resource.zone'], failed: 'too slow', truncated: true })
+    expect(await source('tempo').attributeNames?.()).toEqual(['resource.zone'])
+  })
+
+  it('says a log store refused, and whether its list was cut', async () => {
+    api.logLabels.mockRejectedValueOnce(new Error('refused'))
+    expect(await source('loki').attributeRead?.()).toEqual({ names: [], failed: 'refused', truncated: false })
+    api.logLabels.mockResolvedValueOnce({ values: ['zone'], truncated: true })
+    expect(await source('victorialogs').attributeRead?.()).toEqual({ names: ['zone'], truncated: true })
+  })
+})
+
+describe('the metric names of a source', () => {
+  it('are every name read, past the fifty a suggestion list shows', async () => {
+    api.metrics.mockResolvedValue({ available: true, metrics: Array.from({ length: 120 }, (_, i) => `m_${i}`), truncated: true })
+    const got = await source('prometheus').metricNames?.('')
+    expect(got?.names).toHaveLength(120)
+    expect(got?.truncated).toBe(true)
+  })
+
+  it('say why they were not read', async () => {
+    api.metrics.mockRejectedValue(new Error('refused'))
+    expect(await source('prometheus').metricNames?.('up')).toEqual({ names: [], truncated: false, failed: 'refused' })
+  })
+})
+
+// a store that answers like the server: the names holding the word, sorted, cut at 200
+function store(all: string[], failing: string[] = []) {
+  const asked: string[] = []
+  const read: ReadNames = async (word) => {
+    asked.push(word)
+    if (failing.includes(word)) return { names: [], truncated: false, failed: 'refused' }
+    const hit = all.filter((n) => n.includes(word)).sort()
+    return { names: hit.slice(0, 200), truncated: hit.length > 200 }
+  }
+  return { read, asked }
+}
+const MANY = Array.from({ length: 250 }, (_, i) => `aaa_service_metric_${i}`)
+
+describe('the names found for a question', () => {
+  it('does not search by a word of a namespace or cluster name the person wrote', async () => {
+    const s = store([...MANY, 'kube_deployment_status_replicas'])
+    const got = await findMetricNames(s.read, 'deployment of user-service의 in prod-east', { namespaces: ['user-service', 'user'], clusters: ['prod-east'] })
+    expect(s.asked).toEqual(['deployment'])
+    expect(got.words).toEqual(['deployment'])
+    expect(got.names).toEqual(['kube_deployment_status_replicas'])
+  })
+
+  it('keeps a word that only sits inside a longer name of the list, and a name the list does not have', async () => {
+    const s = store(['x_service_total'])
+    await findMetricNames(s.read, 'service errors in shop-service', { namespaces: ['my-service-2', 'service-a'] })
+    expect(s.asked).toEqual(['service', 'error'])
+  })
+
+  it('reads two words of a question at most', async () => {
+    const s = store(['restart_total', 'memory_bytes', 'disk_bytes'])
+    const got = await findMetricNames(s.read, 'restart memory disk')
+    expect(s.asked).toEqual(['restart', 'memory'])
+    expect(got.names).toEqual(['restart_total', 'memory_bytes'])
+    expect(got.cut).toBe(true)
+  })
+
+  it('reads every name when no word is known, and says whether that list was whole', async () => {
+    const whole = store(['up', 'go_goroutines'])
+    expect(await findMetricNames(whole.read, '지금 얼마나 바쁜가')).toEqual({ names: ['go_goroutines', 'up'], cut: false, words: [] })
+    expect(whole.asked).toEqual([''])
+    const cut = await findMetricNames(store(MANY).read, '지금 얼마나 바쁜가')
+    expect(cut.names).toHaveLength(200)
+    expect(cut.cut).toBe(true)
+  })
+
+  it('reads a broad word once when it is all there is and the whole list is cut', async () => {
+    const s = store([...MANY, 'zz_node_load'])
+    const got = await findMetricNames(s.read, 'node')
+    expect(s.asked).toEqual(['', 'node'])
+    expect(got.names[0]).toBe('zz_node_load')
+    const small = store(['zz_node_load'])
+    await findMetricNames(small.read, 'node')
+    expect(small.asked).toEqual([''])
+  })
+
+  it('returns the failure of one read beside the names of the other', async () => {
+    const got = await findMetricNames(store(['memory_bytes'], ['restart']).read, 'restart memory')
+    expect(got).toEqual({ names: ['memory_bytes'], cut: true, failed: 'refused', words: ['restart', 'memory'] })
+  })
+
+  it('takes a whole cache as a whole list', async () => {
+    const got = await findMetricNames(store(['restart_total']).read, 'restart', { cached: { names: ['restart_total', 'up'], complete: true } })
+    expect(got).toEqual({ names: ['restart_total', 'up'], cut: false, words: ['restart'] })
+  })
+})
+
+describe('the names a cut always keeps', () => {
+  it.each(['app', 'lvl', 'loglevel', 'k8s.app', 'service_name', 'log_level'])('keeps %s', (name) => {
+    const names = [...Array.from({ length: 10 }, (_, i) => `other_${i}`), name]
+    expect(pickAttributeNames('other', names, 3)).toContain(name)
+  })
+})

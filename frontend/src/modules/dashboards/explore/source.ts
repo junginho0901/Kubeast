@@ -21,6 +21,7 @@ export interface SuggestAnswer {
 export interface NameAnswer {
   names: string[]
   failed?: string
+  truncated?: boolean
 }
 
 export interface TraceNames {
@@ -38,6 +39,10 @@ export interface CompletionSource {
   cachedMetrics?: () => CachedNames | null
   // the names a log or trace store holds, for the AI help: a log store's labels or fields, a trace store's resource. and span. attributes
   attributeNames?: () => Promise<string[]>
+  // the same read with what it lacks said: a part that failed beside the names that were read, and a list the store cut
+  attributeRead?: () => Promise<NameAnswer>
+  // every metric name the read of one word gave (suggest shows only the best fifty), only on a metric source
+  metricNames?: (word: string) => Promise<NameAnswer>
 }
 
 /** The names the cache holds, and whether they are the cluster's whole list: the read of every name (no word) came back uncut. */
@@ -150,13 +155,12 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     return answer.values ?? []
   }
 
-  // the console reads the names from its default trace store only: for another named source the boxes are typed in
-  const traceNames: TraceNames | undefined = store === 'tempo' && source === ''
+  const traceNames: TraceNames | undefined = store === 'tempo'
     ? {
         async tagNames(scope) {
           try {
-            const answer = await keep(['dashboards', 'explore', 'traceTagNames', cluster, source, scope, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { scope, since: traceSince, namespace })))
-            return { names: answer.scopes?.[scope] ?? [] }
+            const answer = await keep(['dashboards', 'explore', 'traceTagNames', cluster, source, scope, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { scope, since: traceSince, namespace, source: source || undefined })))
+            return { names: answer.scopes?.[scope] ?? [], truncated: answer.truncated }
           } catch (err) {
             return { names: [], failed: reason(err) }
           }
@@ -164,8 +168,8 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
         async tagValues(tag) {
           if (!/^(?:resource\.|span\.)?[A-Za-z_][A-Za-z0-9_.-]*$/.test(tag)) return { names: [] }
           try {
-            const answer = await keep(['dashboards', 'explore', 'traceTagValues', cluster, source, tag, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { tag, since: traceSince, namespace })))
-            return { names: answer.values ?? [] }
+            const answer = await keep(['dashboards', 'explore', 'traceTagValues', cluster, source, tag, traceSince, namespace ?? ''], () => dashboardQueries.run(() => traceApi.tags(cluster, { tag, since: traceSince, namespace, source: source || undefined })))
+            return { names: answer.values ?? [], truncated: answer.truncated }
           } catch (err) {
             return { names: [], failed: reason(err) }
           }
@@ -173,20 +177,38 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
       }
     : undefined
 
+  async function attributeRead(): Promise<NameAnswer> {
+    if (traceNames) {
+      const scoped = await Promise.all((['resource', 'span'] as const).map(async (scope) => {
+        const answer = await traceNames.tagNames(scope)
+        return { ...answer, names: answer.names.map((n) => `${scope}.${n}`) }
+      }))
+      return { names: scoped.flatMap((s) => s.names), failed: scoped.find((s) => s.failed)?.failed, truncated: scoped.some((s) => s.truncated) }
+    }
+    try {
+      const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, '', start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { start, end, namespace, source: source || undefined })))
+      return { names: answer.values ?? [], truncated: !!answer.truncated }
+    } catch (err) {
+      return { names: [], failed: reason(err), truncated: false }
+    }
+  }
+
   return {
     scope: { cluster, source },
     traceNames,
+    attributeRead: store === 'prometheus' ? undefined : attributeRead,
     attributeNames: store === 'prometheus' ? undefined : async () => {
-      if (store !== 'tempo') return labelNames()
-      if (!traceNames) return []
-      const scoped = await Promise.all((['resource', 'span'] as const).map(async (scope) => {
-        const answer = await traceNames.tagNames(scope)
-        return { names: answer.names.map((n) => `${scope}.${n}`), failed: answer.failed }
-      }))
-      const names = scoped.flatMap((s) => s.names)
-      const failed = scoped.find((s) => s.failed)?.failed
+      const { names, failed } = await attributeRead()
       if (failed && names.length === 0) throw new Error(failed)
       return names
+    },
+    metricNames: store !== 'prometheus' ? undefined : async (word) => {
+      try {
+        const answer = await metrics(word)
+        return { names: answer.names.map((n) => n.name), truncated: answer.truncated }
+      } catch (err) {
+        return { names: [], truncated: false, failed: reason(err) }
+      }
     },
     cachedMetrics: store === 'prometheus' && peek ? () => metricNamesOfCache(peek()) : undefined,
     async suggest(ctx) {

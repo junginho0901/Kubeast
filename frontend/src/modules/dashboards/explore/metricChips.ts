@@ -1,5 +1,5 @@
-// Which metric names the AI is told of and which example questions are shown. Nothing here reads from a cluster: the
-// names come from the reads the screen already made.
+// Which metric names the AI is told of and which example questions are shown. Nothing here reads from a cluster by
+// itself: the names come from the reads the screen made, or from the read a caller passes in.
 import type { CachedNames } from './source'
 
 // the store sorts the names it finds and cuts at METRIC_NAMES_MAX, so a cluster's kube_* names can fall past the cut of
@@ -28,7 +28,7 @@ export function searchWord(question: string): string {
 }
 
 // the names most questions filter by, under whatever prefix a setup keeps them (k8s_namespace_name, kubernetes.pod_name, resource.service.name, detected_level)
-const COMMON_ATTRIBUTE = /(^|[._])(namespace|pod|container|service|level|severity)([._](name|text))?$/i
+const COMMON_ATTRIBUTE = /(^|[._])(namespace|pod|container|service|app|level|severity|lvl|loglevel)([._](name|text))?$/i
 
 /** At most `limit` label or attribute names: a word of the question weighs one over the number of names that hold it, so a word most names hold does not cut off the one name another word means. A cut keeps the common filter names, whatever the question says. */
 export function pickAttributeNames(question: string, names: string[], limit: number): string[] {
@@ -51,6 +51,57 @@ export function pickMetricNames(question: string, names: string[], limit = 200):
   const scored = names.map((n, i) => ({ n, i, s: score(n) }))
   scored.sort((a, b) => b.s - a.s || a.i - b.i)
   return scored.slice(0, limit).map((x) => x.n)
+}
+
+/** One read of the metric names holding a word ('' is every name), as a source gives it. */
+export type ReadNames = (word: string) => Promise<{ names: string[]; truncated?: boolean; failed?: string }>
+
+export interface FoundNames {
+  names: string[]
+  // the store may hold names that are not in the list
+  cut: boolean
+  // why a read failed, also when another one gave names
+  failed?: string
+  // the words the store was asked for
+  words: string[]
+}
+
+// the question without the namespace and cluster names it holds as whole words, so no part of one is searched for
+function withoutNames(question: string, names: string[]): string {
+  return [...names].sort((a, b) => b.length - a.length).reduce((text, name) => {
+    const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return escaped ? text.replace(new RegExp(`(?<![a-z0-9_.-])${escaped}(?![a-z0-9_-]|\\.[a-z0-9])`, 'g'), ' ') : text
+  }, question.toLowerCase())
+}
+
+/**
+ * The metric names for a question: up to two of its own words are read; every name is read when it has none or they gave
+ * nothing, and then one broad word too if it is all there is and that list came back cut. namespaces and clusters are
+ * the names those lists were read with, never guessed.
+ */
+export async function findMetricNames(read: ReadNames, question: string, { namespaces = [], clusters = [], cached = null, limit = 200 }: { namespaces?: string[]; clusters?: string[]; cached?: CachedNames | null; limit?: number } = {}): Promise<FoundNames> {
+  const text = withoutNames(question, [...namespaces, ...clusters])
+  const terms = questionTerms(text)
+  const specific = terms.filter((t) => !BROAD.has(t)).slice(0, 2)
+  const words = [...specific]
+  const answers = await Promise.all(specific.map(read))
+  let found = answers.flatMap((a) => a.names)
+  let whole = !!cached?.complete
+  if (found.length === 0) {
+    const all = await read('')
+    answers.push(all)
+    found = all.names
+    whole ||= !all.truncated && !all.failed
+    if (all.truncated && specific.length === 0 && terms.length > 0) {
+      words.push(terms[0])
+      const broad = await read(terms[0])
+      answers.push(broad)
+      found = [...broad.names, ...found]
+    }
+  }
+  const names = [...new Set([...found, ...(cached?.names ?? [])])]
+  const failed = answers.find((a) => a.failed)?.failed
+  return { names: pickMetricNames(text, names, limit), cut: !whole || names.length > limit, ...(failed ? { failed } : {}), words }
 }
 
 // The metric names an Explore example question needs, as the cluster must hold them (logs and traces ones need none)

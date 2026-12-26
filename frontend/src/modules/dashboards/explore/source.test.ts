@@ -31,13 +31,15 @@ describe('the names a store holds for the AI help', () => {
     expect(api.logLabels.mock.calls.every(([, opts]) => !opts.label), 'names only, no value').toBe(true)
   })
 
-  it('are read from the default trace store with their scope, fail when none can be read, and are none for a named trace store', async () => {
+  it('are read from the default trace store with their scope, fail when none can be read, and from a named one the same way', async () => {
     traces.tags.mockImplementation(async (_cluster: string, opts: { scope: 'resource' | 'span' }) => ({ scopes: { [opts.scope]: opts.scope === 'resource' ? ['service.name'] : ['http.route'] } }))
     expect(await source('tempo').attributeNames?.()).toEqual(['resource.service.name', 'span.http.route'])
     traces.tags.mockRejectedValue(new Error('refused'))
     await expect(source('tempo').attributeNames?.()).rejects.toThrow('refused')
     const named = completionSource({ store: 'tempo', cluster: 'kind-a', source: 'other', fromMs: FROM, toMs: TO, read: (_key, read) => read() })
+    traces.tags.mockResolvedValue({ scopes: {} })
     expect(await named.attributeNames?.()).toEqual([])
+    expect(traces.tags.mock.calls.at(-1)?.[1].source).toBe('other')
   })
 })
 

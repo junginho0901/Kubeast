@@ -438,12 +438,12 @@ export const traceApi = {
 
   // the trace store's attribute names by scope (`scopes`), or one attribute's values (`values`) over the last `since`
   // seconds. k8s-service's console route: the query pool does not serve it (the gateway holds it out on purpose).
-  tags: async (cluster: string, opts: { scope?: string; tag?: string; since: string; namespace?: string }, signal?: AbortSignal): Promise<{ scopes?: Record<string, string[]>; values?: string[]; truncated?: boolean }> => {
+  tags: async (cluster: string, opts: { scope?: string; tag?: string; since: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ scopes?: Record<string, string[]>; values?: string[]; truncated?: boolean }> => {
     const params: Record<string, string> = { since: opts.since }
     if (opts.scope) params.scope = opts.scope
     if (opts.tag) params.tag = opts.tag
     const path = opts.namespace ? `/cluster/namespaces/${encodeURIComponent(opts.namespace)}/traces/tags` : '/traces/tags'
-    const { data } = await client.get(path, { ...storeQueryConfig(cluster, params), signal })
+    const { data } = await client.get(path, { ...storeQueryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },
 }
