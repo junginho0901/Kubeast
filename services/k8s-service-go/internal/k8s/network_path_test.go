@@ -312,3 +312,31 @@ func TestParsePathStartAndHostOverlap(t *testing.T) {
 		}
 	}
 }
+
+// Without a sender every ready pod's isolation counts, not the first one's, and pods of the same labels are one judgement.
+func TestPathNetworkPolicyLooksAtEveryBackendPod(t *testing.T) {
+	ready := true
+	port := "http"
+	slice := &discoveryv1.EndpointSlice{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "web-two", Labels: map[string]string{discoveryv1.LabelServiceName: "web"}},
+		Ports: []discoveryv1.EndpointPort{{Name: &port}},
+		Endpoints: []discoveryv1.Endpoint{{Addresses: []string{"10.244.0.11"}, Conditions: discoveryv1.EndpointConditions{Ready: &ready},
+			TargetRef: &corev1.ObjectReference{Kind: "Pod", Name: "web-2"}}}}
+	canary := &networkingv1.NetworkPolicy{ObjectMeta: metav1.ObjectMeta{Namespace: "shop", Name: "canary"},
+		Spec: networkingv1.NetworkPolicySpec{PodSelector: metav1.LabelSelector{MatchLabels: map[string]string{"track": "canary"}}, PolicyTypes: []networkingv1.PolicyType{networkingv1.PolicyTypeIngress}}}
+	r, _ := pathReaderOf([]runtime.Object{ingressTo("web"), slice, canary, npPod("shop", "web-2", "10.244.0.11", map[string]string{"app": "web", "track": "canary"})})
+	leg := traceOf(t, r, "ingress/shop/site", "").Legs[0]
+	last := leg.Hops[len(leg.Hops)-1]
+	if last.Status != PathUnknown || last.Code != "netpol_isolated_some" || last.Params["isolated"] != "1" || last.Params["checked"] != "2" {
+		t.Fatalf("%+v", last)
+	}
+}
+
+// A plugin's policy objects are not evaluated: "every sender is allowed" cannot be said beside them.
+func TestPathNetworkPolicyWithOtherPolicyKindsIsUnknown(t *testing.T) {
+	r, _ := pathReaderOf([]runtime.Object{ingressTo("web")})
+	r.np.unevaluated = func(context.Context, string) []NetpolUnevaluated { return []NetpolUnevaluated{{Kind: "CiliumNetworkPolicy", Group: "cilium.io", Count: 1}} }
+	leg := traceOf(t, r, "ingress/shop/site", "").Legs[0]
+	if last := leg.Hops[len(leg.Hops)-1]; last.Status != PathUnknown || last.Code != "netpol_other_policies" {
+		t.Fatalf("%+v", last)
+	}
+}

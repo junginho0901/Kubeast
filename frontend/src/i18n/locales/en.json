@@ -2369,6 +2369,8 @@
       "parent_kind_unsupported": "A parent that is not a Gateway is not followed.",
       "reference_not_permitted": "No ReferenceGrant in this namespace lets routes of {{route_namespace}} reach it.",
       "netpol_not_isolated": "No policy isolates these pods: every sender is allowed.",
+      "netpol_isolated_some": "Isolated by {{policies}}: {{isolated}} of the {{checked}} pods looked at ({{total}} ready). Name the sender (From) to decide.",
+      "netpol_other_policies": "{{kinds}} objects are there and are not evaluated, so this cannot be decided.",
       "netpol_isolated_name_sender": "Isolated by {{policies}}. Name the sender (From) to decide.",
       "netpol_denied": "NetworkPolicy denies {{from}} to reach this Service.",
       "netpol_denied_some": "NetworkPolicy denies {{from}} on some ports or pods.",

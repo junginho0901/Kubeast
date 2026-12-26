@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -449,7 +450,7 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 	}
 	// an endpoint is one pod or address however many slices (one per address family) list it
 	ready, notReady, unlisted, notListed, notReadyUnlisted := 0, 0, 0, 0, 0
-	var pods []string
+	var pods, allPods []string // pods: the ones the hop names; allPods: every ready one, for the policy hop
 	seenReady, seenNotReady := map[string]bool{}, map[string]bool{}
 	for _, sl := range slices.Items {
 		listed := sliceHasPort(sl, sp.Name, protoOf(sp.Protocol))
@@ -480,8 +481,11 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 			}
 			seenReady[id] = true
 			ready++
-			if ep.TargetRef != nil && ep.TargetRef.Kind == "Pod" && len(pods) < pathMaxPods {
-				pods = append(pods, ep.TargetRef.Name)
+			if ep.TargetRef != nil && ep.TargetRef.Kind == "Pod" {
+				allPods = append(allPods, ep.TargetRef.Name)
+				if len(pods) < pathMaxPods {
+					pods = append(pods, ep.TargetRef.Name)
+				}
 			}
 		}
 	}
@@ -512,7 +516,7 @@ func (r *pathReader) readServiceHops(ctx context.Context, ns, name, portName str
 		return append(hops, epHop), nil
 	}
 	hops = append(hops, epHop)
-	return append(hops, r.policyHop(ctx, ns, name, sp, pods, len(svc.Spec.Selector) > 0)), nil
+	return append(hops, r.policyHop(ctx, ns, name, sp, allPods, svc.Spec.Selector)), nil
 }
 
 // endpointID names the backend an endpoint stands for: its pod, else its first address.
@@ -558,7 +562,8 @@ func firstNonEmpty(a, b string) string {
 
 // policyHop: with from, whether NetworkPolicy lets the sender reach the Service port; without it, whether the backend
 // pods are isolated at all (not isolated: every sender is allowed).
-func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.ServicePort, pods []string, hasSelector bool) PathHop {
+func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.ServicePort, pods []string, selector map[string]string) PathHop {
+	hasSelector := len(selector) > 0
 	hop := PathHop{Kind: "NetworkPolicy", Namespace: ns, Status: PathUnknown}
 	if r.from != nil && hasSelector {
 		port := strconv.Itoa(int(sp.Port))
@@ -590,6 +595,9 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		}
 		switch chk.Result {
 		case npeval.Allowed:
+			if len(chk.Unevaluated) > 0 {
+				return otherPolicies(hop, chk.Unevaluated)
+			}
 			hop.Status = PathOK
 			if len(allowedBy) > 0 {
 				hop.Params["allowed_by"] = strings.Join(uniqueSorted(allowedBy), ", ")
@@ -607,7 +615,7 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		hop.Code = "netpol_no_pods"
 		return hop
 	}
-	eff, err := r.np.effective(ctx, ns, "pod", pods[0])
+	iso, err := r.isolation(ctx, ns, pods, selector)
 	if err != nil {
 		hop.Code, hop.Params = "check_failed", map[string]string{"error": response.Public(err)}
 		if apierrors.IsForbidden(err) {
@@ -615,16 +623,98 @@ func (r *pathReader) policyHop(ctx context.Context, ns, svc string, sp *corev1.S
 		}
 		return hop
 	}
-	if !eff.Ingress.Isolated {
+	names := strings.Join(uniqueSorted(iso.policies), ", ")
+	switch {
+	case iso.isolated == 0 && iso.checked == len(pods):
+		if other := r.np.unevaluated(ctx, ns); len(other) > 0 {
+			return otherPolicies(hop, other)
+		}
 		hop.Status, hop.Code = PathOK, "netpol_not_isolated"
-		return hop
+	case iso.isolated == len(pods):
+		hop.Code, hop.Params = "netpol_isolated_name_sender", map[string]string{"policies": names}
+	default:
+		// some are isolated and some not, or some were not looked at
+		hop.Code, hop.Params = "netpol_isolated_some", map[string]string{"policies": firstNonEmpty(names, "-"),
+			"isolated": strconv.Itoa(iso.isolated), "checked": strconv.Itoa(iso.checked), "total": strconv.Itoa(len(pods))}
 	}
-	var names []string
-	for _, p := range eff.Ingress.Policies {
-		names = append(names, p.Name)
-	}
-	hop.Code, hop.Params = "netpol_isolated_name_sender", map[string]string{"policies": strings.Join(names, ", ")}
 	return hop
+}
+
+// otherPolicies: policy kinds of plugins are there, which are not evaluated, so "allowed" cannot be said.
+func otherPolicies(hop PathHop, other []NetpolUnevaluated) PathHop {
+	var kinds []string
+	for _, u := range other {
+		kinds = append(kinds, u.Kind)
+	}
+	hop.Status, hop.Code = PathUnknown, "netpol_other_policies"
+	hop.Params = map[string]string{"kinds": strings.Join(uniqueSorted(kinds), ", ")}
+	return hop
+}
+
+type podIsolation struct {
+	checked, isolated int
+	policies          []string
+}
+
+// isolation: which of pods a NetworkPolicy isolates for ingress. No policy of the namespace limits ingress: no pod is
+// read. Else the Service's pods are listed once (a Service without a selector: pathMaxPods of them are read by name),
+// and pods with the same labels are judged once.
+func (r *pathReader) isolation(ctx context.Context, ns string, pods []string, selector map[string]string) (podIsolation, error) {
+	policies, err := r.np.policies(ctx, ns)
+	if err != nil {
+		return podIsolation{}, err
+	}
+	limitsIngress := false
+	for _, p := range policies {
+		if len(p.Spec.PolicyTypes) == 0 || slices.Contains(p.Spec.PolicyTypes, networkingv1.PolicyTypeIngress) {
+			limitsIngress = true
+		}
+	}
+	if !limitsIngress {
+		return podIsolation{checked: len(pods)}, nil
+	}
+	var found []map[string]string
+	if len(selector) > 0 {
+		list, err := r.cs.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{LabelSelector: labels.SelectorFromSet(selector).String()})
+		if err != nil {
+			return podIsolation{}, err
+		}
+		ready := map[string]bool{}
+		for _, name := range pods {
+			ready[name] = true
+		}
+		for i := range list.Items {
+			if ready[list.Items[i].Name] {
+				found = append(found, list.Items[i].Labels)
+			}
+		}
+	} else {
+		for _, name := range pods[:min(len(pods), pathMaxPods)] {
+			p, err := r.cs.CoreV1().Pods(ns).Get(ctx, name, metav1.GetOptions{})
+			if err != nil {
+				return podIsolation{}, err
+			}
+			found = append(found, p.Labels)
+		}
+	}
+	out := podIsolation{checked: len(found)}
+	seen := map[string]bool{} // labels → isolated
+	for _, l := range found {
+		key := labels.Set(l).String()
+		isolated, judged := seen[key]
+		if !judged {
+			eff := npeval.Summarize(policies, ns, l)
+			isolated = eff.Ingress.Isolated
+			seen[key] = isolated
+			for _, p := range eff.Ingress.Policies {
+				out.policies = append(out.policies, p.Name)
+			}
+		}
+		if isolated {
+			out.isolated++
+		}
+	}
+	return out, nil
 }
 
 // mixedVerdict: checks that differ are blocked only where one is denied; allowed beside unknown stays undecided.

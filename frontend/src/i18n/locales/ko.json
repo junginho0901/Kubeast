@@ -2319,6 +2319,8 @@
       "parent_kind_unsupported": "Gateway가 아닌 부모는 따라가지 않습니다.",
       "reference_not_permitted": "이 Namespace에 {{route_namespace}}의 라우트를 허용하는 ReferenceGrant가 없습니다.",
       "netpol_not_isolated": "이 Pod를 격리하는 정책이 없습니다: 모든 보내는 쪽이 허용됩니다.",
+      "netpol_isolated_some": "{{policies}} 정책이 격리합니다: 본 Pod {{checked}}개 중 {{isolated}}개(준비된 Pod {{total}}개). 보내는 쪽(From)을 적으면 판정합니다.",
+      "netpol_other_policies": "{{kinds}} 객체가 있는데 판정하지 않으므로 정할 수 없습니다.",
       "netpol_isolated_name_sender": "격리 정책: {{policies}}. 보내는 쪽(From)을 적으면 판정합니다.",
       "netpol_denied": "NetworkPolicy가 {{from}}의 이 Service 접근을 막습니다.",
       "netpol_denied_some": "NetworkPolicy가 {{from}}의 일부 포트나 Pod 접근을 막습니다.",
