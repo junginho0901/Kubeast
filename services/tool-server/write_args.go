@@ -1,6 +1,4 @@
-// A write's approval card shows every argument of the call, and a handler reads the ones it knows: an argument nothing
-// reads would be dropped from the run without a word (a delete "by label" deleting every object, a "dry run" that is
-// real). So a write takes the arguments listed here and no other, and a value it cannot use as written is refused.
+// A write takes the arguments listed here and no other, and a value it cannot use as written is refused.
 // ai-service refuses the same before the card (app/services/ai/write_args.py); both read
 // tests/fixtures/write_args_cases.json.
 
@@ -21,7 +19,7 @@ const (
 	kindString argKind = "string"
 	kindBool   argKind = "bool"
 	kindInt    argKind = "int"  // a whole number of 0 or more
-	kindList   argKind = "list" // words, or one line of them
+	kindWords  argKind = "list" // words, or one line of them
 	kindMap    argKind = "map"  // names to plain values
 	kindAny    argKind = "any"
 )
@@ -39,7 +37,7 @@ var writeArgs = func() map[string]map[string]argKind {
 	}
 	target := map[string]argKind{"resource_type": kindString, "resource_name": kindString, "namespace": kindString}
 	manifest := map[string]argKind{"yaml_content": kindString, "manifest": kindString, "resource_manifest": kindAny}
-	removal := with(target, map[string]argKind{"keys": kindList, "overwrite": kindBool})
+	removal := with(target, map[string]argKind{"keys": kindWords, "overwrite": kindBool})
 	cronJob := map[string]argKind{"resource_name": kindString, "namespace": kindString}
 	return map[string]map[string]argKind{
 		"k8s_apply_manifest":  manifest,
@@ -55,7 +53,7 @@ var writeArgs = func() map[string]map[string]argKind {
 		"k8s_scale":             with(target, map[string]argKind{"replicas": kindInt}),
 		"k8s_rollout":           with(target, map[string]argKind{"action": kindString, "revision": kindInt, "timeout": kindString}),
 		"k8s_execute_command": {"pod_name": kindString, "namespace": kindString, "container": kindString,
-			"command": kindList, "cmd": kindList},
+			"command": kindWords, "cmd": kindWords},
 		"k8s_cordon_node":     {"resource_name": kindString, "uncordon": kindBool},
 		"k8s_cronjob_suspend": with(cronJob, map[string]argKind{"suspend": kindBool}),
 		"k8s_cronjob_trigger": cronJob,
@@ -73,7 +71,7 @@ func saysNothing(v interface{}) bool {
 	return v == nil || v == ""
 }
 
-// writeArgsGate refuses a write whose arguments would not all reach the run as written.
+// writeArgsGate refuses a write whose arguments are not all ones it takes as written.
 func writeArgsGate(tool string, args map[string]interface{}) error {
 	if !requiresApproval(tool) {
 		return nil
@@ -128,6 +126,11 @@ func writeArgsGate(tool string, args map[string]interface{}) error {
 			return refused("%s say the same thing and only one would be used: give one", strings.Join(given, " and "))
 		}
 	}
+	if namespace := argString(args, "namespace", ""); namespace != "" && takes["resource_type"] != "" {
+		if one := clusterWideType(argString(args, "resource_type", "")); one != "" {
+			return refused("%s is cluster-wide, so namespace %s would not limit the call to it: leave namespace out, or name a type that lives in %s", one, namespace, namespace)
+		}
+	}
 	switch tool {
 	case "k8s_delete_resource":
 		if argBool(args, "all") && argString(args, "resource_name", "") != "" {
@@ -163,7 +166,7 @@ func usable(name string, kind argKind, v interface{}) string {
 		if n, err := strconv.ParseInt(fmt.Sprint(v), 10, 32); err != nil || n < 0 {
 			return "a whole number of 0 or more"
 		}
-	case kindList:
+	case kindWords:
 		switch list := v.(type) {
 		case string:
 			// split at commas when it has one, and never read as a shell would

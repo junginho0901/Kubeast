@@ -125,6 +125,20 @@ async def test_the_run_uses_the_real_arguments_and_only_then_the_row_is_masked(d
     assert messages[-1].tool_calls[0]["args"]["resource_name"] == "web"
 
 
+async def test_a_failed_undo_says_too_that_the_workload_was_rolled_out_since_its_card(db, monkeypatch):
+    from app.services.ai import write_args
+
+    async def moved(_service, _args):
+        return "The workload was rolled out after the card was made"
+
+    monkeypatch.setattr(write_args, "moved_since", moved)
+    api = _api(monkeypatch, answer=RuntimeError("unable to find specified revision 4 in history"))
+    row = await _pending(db, "k8s_rollout", {"resource_type": "deployment", "resource_name": "web", "namespace": "shop",
+                                             "action": "undo", "revision": 4, write_args.AT_CARD: 5})
+    answer = await api.approve_tool_approval(row.id, request=SimpleNamespace(), authorization="Bearer x")
+    assert answer["status"] == "failed" and "rolled out after the card" in answer["result"]
+
+
 async def test_a_failed_run_masks_the_row_too(db, monkeypatch):
     api = _api(monkeypatch, answer=RuntimeError("kubectl failed"))
     row = await _pending(db, "k8s_patch_resource", PATCH)

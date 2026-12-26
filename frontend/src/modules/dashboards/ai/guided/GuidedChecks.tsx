@@ -7,6 +7,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useAIState } from '@/hooks/usePrometheusQuery'
 import { client } from '@/services/api/client'
 import { failureText } from '@/utils/failureText'
+import { alertSubject } from '@/utils/scrapeLabels'
 import { uiLang } from '@/utils/uiLang'
 import '../../strings'
 import { answerOf } from './answer'
@@ -30,7 +31,7 @@ export default function GuidedChecks({ alert }: AlertPanelProps) {
   const [failure, setFailure] = useState('')
   const running = useRef(false)
 
-  const namespace = alert.labels.namespace ?? ''
+  const namespace = alertSubject(alert.labels).labels.namespace ?? ''
   const workload = workloadOf(alert.labels)
   if (!workload || !guidedShown({ ai, cluster: currentCluster ?? '', alertCluster: alert.cluster, namespace, workload, has })) return null
 

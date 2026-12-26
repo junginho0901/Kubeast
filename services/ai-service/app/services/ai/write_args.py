@@ -1,10 +1,8 @@
-"""A write's approval card shows every argument of the call, and the run reads the ones it knows: an argument nothing
-reads would be dropped without a word (a delete "by label" deleting every object, a "dry run" that is real). So a write
-takes the arguments of its definition and no other, and a value it cannot use as written is refused before the card.
-tool-server refuses the same for console's writes (write_args.go, the last word also for MCP), and
-tests/fixtures/write_args_cases.json holds both.
+"""A write takes the arguments of its tool's definition and no other, and a value the run cannot use as written is
+refused before the approval card, so the card and the run say the same. tool-server refuses the same for console's
+writes (write_args.go, the last word also for MCP), and tests/fixtures/write_args_cases.json holds both.
 
-An undo that names no revision goes to "the previous one" of the moment it runs, so its card is given the number."""
+An undo card is given the number of the revision it goes to."""
 from __future__ import annotations
 
 import json
@@ -20,6 +18,24 @@ ALIASES: Dict[str, Tuple[Tuple[str, ...], ...]] = {
     "k8s_execute_command": (("command", "cmd"),),
 }
 _ONE_OF = (("yaml_content", "manifest", "resource_manifest"), ("patch", "patch_content", "patch_body"), ("command", "cmd"))
+
+# api group -> the words kubectl takes for the built-in kinds that live in no namespace (builtinKinds in tool-server's
+# write_namespace.go)
+_CLUSTER_WIDE = {
+    "": "nodes node no namespaces namespace ns persistentvolumes persistentvolume pv componentstatuses componentstatus cs",
+    "rbac.authorization.k8s.io": "clusterroles clusterrole clusterrolebindings clusterrolebinding",
+    "storage.k8s.io": "storageclasses storageclass sc csidrivers csidriver csinodes csinode volumeattachments volumeattachment",
+    "apiextensions.k8s.io": "customresourcedefinitions customresourcedefinition crds crd api-extensions",
+    "apiregistration.k8s.io": "apiservices apiservice",
+    "scheduling.k8s.io": "priorityclasses priorityclass pc",
+    "node.k8s.io": "runtimeclasses runtimeclass",
+    "networking.k8s.io": "ingressclasses ingressclass",
+    "admissionregistration.k8s.io": "mutatingwebhookconfigurations mutatingwebhookconfiguration "
+                                    "validatingwebhookconfigurations validatingwebhookconfiguration",
+    "certificates.k8s.io": "certificatesigningrequests certificatesigningrequest csr",
+    "flowcontrol.apiserver.k8s.io": "flowschemas flowschema prioritylevelconfigurations prioritylevelconfiguration",
+}
+CLUSTER_WIDE_WORDS = {word: group for group, words in _CLUSTER_WIDE.items() for word in words.split()}
 
 # on an undo card only: the workload's revision when the card was made. Not an argument of the run.
 AT_CARD = "current_revision_at_card"
@@ -44,6 +60,17 @@ def _parameters(tool: str) -> Optional[Dict[str, Any]]:
     if module_tool is None:
         return None
     return module_tool.parameters.get("properties") or {}
+
+
+def _cluster_wide_type(resource_type: str) -> Optional[str]:
+    """The first of a resource_type's types that lives in no namespace, or None. A namespace beside
+    one is refused."""
+    for one in resource_type.lower().split(","):
+        word, _, group = one.strip().partition(".")
+        own = CLUSTER_WIDE_WORDS.get(word)
+        if own is not None and (not group or group == own or group.endswith("." + own)):
+            return one.strip()
+    return None
 
 
 def _whole(value: Any) -> Optional[int]:
@@ -84,7 +111,8 @@ def refusal(tool: str, args: Any, cluster: str, *, stored: bool = False) -> Opti
     parameters = _parameters(tool)
     if parameters is None:
         return None
-    console = module_ai_tools.get(tool) is None
+    module_tool = module_ai_tools.get(tool)
+    console = module_tool is None
     takes: Dict[str, str] = {}
     for name, schema in parameters.items():
         takes[name] = str(schema.get("type") or "")
@@ -94,10 +122,14 @@ def refusal(tool: str, args: Any, cluster: str, *, stored: bool = False) -> Opti
     if stored and tool == "k8s_rollout":
         takes[AT_CARD] = "integer"
     given = {name: value for name, value in args.items() if not _says_nothing(value)}
-    named = given.pop("cluster", None)
-    if named is not None and named != cluster and "cluster" not in takes:
-        return (f"nothing was run: the call names cluster {named!r}, and it would run on {cluster!r}. A write goes to the "
-                "chat's cluster only: leave cluster out")
+    # A module's write that sends no cluster goes to the cluster of what its path names, so there "cluster" is unknown.
+    if console or module_tool.cluster:
+        place = "cluster" if console else module_tool.cluster[1:].replace("/", ".")
+        for at, named in (("cluster", given.pop("cluster", None)),
+                          (place, None if console else module_ai_tools.written_cluster(module_tool, args))):
+            if not _says_nothing(named) and named != cluster:
+                return (f"nothing was run: the call names cluster {named!r}, and it would run on {cluster!r}. A write goes "
+                        f"to the chat's cluster only: leave {at} out")
     unknown = sorted(name for name in given if name not in takes)
     if unknown:
         hint = ""
@@ -117,6 +149,9 @@ def refusal(tool: str, args: Any, cluster: str, *, stored: bool = False) -> Opti
         same = [name for name in group if name in given]
         if len(same) > 1:
             return f"nothing was run: {' and '.join(same)} say the same thing and only one would be used: give one"
+    if "namespace" in given and "resource_type" in given and (one := _cluster_wide_type(given["resource_type"])):
+        return (f"nothing was run: {one} is cluster-wide, so namespace {given['namespace']} would not limit the call to it: "
+                f"leave namespace out, or name a type that lives in {given['namespace']}")
     if tool == "k8s_delete_resource" and str(given.get("all")).lower() == "true" and "resource_name" in given:
         return "nothing was run: all=true and resource_name cannot be given together"
     if tool == "k8s_rollout":
@@ -151,15 +186,21 @@ async def _revisions(service: Any, args: Dict[str, Any]) -> Optional[List[int]]:
     if owned is None or not name or not namespace:
         return None
     objects, kind = owned
+
+    async def read(resource_type: str, program: str, **narrow: str) -> Any:
+        try:
+            return json.loads(await service._call_tool_server("k8s_jq_query", {
+                "resource_type": resource_type, "namespace": namespace, "jq": program, **narrow}))["results"][0]
+        except Exception:  # refused, too large or not reached: the caller says it could not be read
+            return None
+
+    # a namespace's ReplicaSets can be more than the tool reads (1 MiB of JSON), so only those of the workload's labels
+    labels = await read(kind.lower(), '[.items[0].spec.selector.matchLabels | to_entries[] | "\\(.key)=\\(.value)"] | join(",")',
+                        field_selector=f"metadata.name={name}")
     number = '.metadata.annotations["deployment.kubernetes.io/revision"] | tonumber' if kind == "Deployment" else ".revision"
     program = (f"[.items[] | select(any(.metadata.ownerReferences[]?; .kind == {json.dumps(kind)} and .name == "
                f"{json.dumps(str(name))})) | {number}] | sort | .[-2:]")
-    try:
-        answer = json.loads(await service._call_tool_server(
-            "k8s_jq_query", {"resource_type": objects, "namespace": namespace, "jq": program}))
-        found = answer["results"][0]
-    except Exception:  # refused, too large or not reached: the caller says it could not be read
-        return None
+    found = await read(objects, program, **({"label_selector": labels} if isinstance(labels, str) and labels else {}))
     return found if isinstance(found, list) and found and all(type(v) is int for v in found) else None
 
 

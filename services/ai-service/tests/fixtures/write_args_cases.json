@@ -494,6 +494,99 @@
     "action": "status",
     "timeout": "60s"
    }
+  },
+  {
+   "name": "namespaces, given a namespace",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "namespaces",
+    "namespace": "shop",
+    "all": true
+   },
+   "refused": "cluster-wide"
+  },
+  {
+   "name": "a volume of the cluster beside pods, given a namespace",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "pods,PV",
+    "namespace": "shop",
+    "all": true
+   },
+   "refused": "cluster-wide"
+  },
+  {
+   "name": "a cluster role by name, given a namespace",
+   "tool": "k8s_label_resource",
+   "args": {
+    "resource_type": "clusterroles.rbac.authorization.k8s.io",
+    "resource_name": "viewer",
+    "namespace": "shop",
+    "labels": {
+     "a": "b"
+    }
+   },
+   "refused": "cluster-wide"
+  },
+  {
+   "name": "every volume of the cluster, given none",
+   "tool": "k8s_delete_resource",
+   "args": {
+    "resource_type": "pv",
+    "all": true
+   }
   }
- ]
+ ],
+ "cluster_wide": {
+  "nodes": "",
+  "node": "",
+  "no": "",
+  "namespaces": "",
+  "namespace": "",
+  "ns": "",
+  "persistentvolumes": "",
+  "persistentvolume": "",
+  "pv": "",
+  "componentstatuses": "",
+  "componentstatus": "",
+  "cs": "",
+  "clusterroles": "rbac.authorization.k8s.io",
+  "clusterrole": "rbac.authorization.k8s.io",
+  "clusterrolebindings": "rbac.authorization.k8s.io",
+  "clusterrolebinding": "rbac.authorization.k8s.io",
+  "storageclasses": "storage.k8s.io",
+  "storageclass": "storage.k8s.io",
+  "sc": "storage.k8s.io",
+  "csidrivers": "storage.k8s.io",
+  "csidriver": "storage.k8s.io",
+  "csinodes": "storage.k8s.io",
+  "csinode": "storage.k8s.io",
+  "volumeattachments": "storage.k8s.io",
+  "volumeattachment": "storage.k8s.io",
+  "customresourcedefinitions": "apiextensions.k8s.io",
+  "customresourcedefinition": "apiextensions.k8s.io",
+  "crds": "apiextensions.k8s.io",
+  "crd": "apiextensions.k8s.io",
+  "api-extensions": "apiextensions.k8s.io",
+  "apiservices": "apiregistration.k8s.io",
+  "apiservice": "apiregistration.k8s.io",
+  "priorityclasses": "scheduling.k8s.io",
+  "priorityclass": "scheduling.k8s.io",
+  "pc": "scheduling.k8s.io",
+  "runtimeclasses": "node.k8s.io",
+  "runtimeclass": "node.k8s.io",
+  "ingressclasses": "networking.k8s.io",
+  "ingressclass": "networking.k8s.io",
+  "mutatingwebhookconfigurations": "admissionregistration.k8s.io",
+  "mutatingwebhookconfiguration": "admissionregistration.k8s.io",
+  "validatingwebhookconfigurations": "admissionregistration.k8s.io",
+  "validatingwebhookconfiguration": "admissionregistration.k8s.io",
+  "certificatesigningrequests": "certificates.k8s.io",
+  "certificatesigningrequest": "certificates.k8s.io",
+  "csr": "certificates.k8s.io",
+  "flowschemas": "flowcontrol.apiserver.k8s.io",
+  "flowschema": "flowcontrol.apiserver.k8s.io",
+  "prioritylevelconfigurations": "flowcontrol.apiserver.k8s.io",
+  "prioritylevelconfiguration": "flowcontrol.apiserver.k8s.io"
+ }
 }

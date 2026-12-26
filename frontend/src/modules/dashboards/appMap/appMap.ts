@@ -83,13 +83,23 @@ function peerOf(end: CallEnd, edge: CallEdge): AppPeer {
   }
 }
 
-// two edges between the same ends (another source's line): the calls add up, a failure count is known only when both are, the slower p90 stands
+// two edges between the same ends (another source's line): the calls add up and the slower p90 stands. As the graph's
+// grouped lines (nodeGraph regroup): a line that leaves its errors out had none, one that says null was not read, so the
+// sum is not known and the failures read keep the box failing
 function joined(a: CallEdge, b: CallEdge): CallEdge {
-  const fa = edgeFailure(a)
-  const fb = edgeFailure(b)
-  const errors = fa.errors === null || fb.errors === null ? null : fa.errors + fb.errors
+  const sides = [a, b].map((e) => ({ e, errors: edgeFailure(e).errors }))
+  const unread = sides.some((s) => s.errors === null && s.e.errors === null)
+  const counted = sides.some((s) => s.errors !== null)
+  const read = sides.reduce((n, s) => n + (s.errors ?? s.e.errors_at_least ?? 0), 0)
+  const errors = unread || !counted ? null : read
   const requests = (a.requests ?? a.connections ?? 0) + (b.requests ?? b.connections ?? 0)
-  return { from: a.from, to: a.to, sources: [...new Set([...a.sources, ...b.sources])], requests, errors, error_ratio: errors !== null && requests > 0 ? errors / requests : null, p90_ms: Math.max(a.p90_ms ?? 0, b.p90_ms ?? 0) || undefined }
+  return {
+    from: a.from, to: a.to, sources: [...new Set([...a.sources, ...b.sources])], requests,
+    // null is kept apart from left out, for the next line joined to this one
+    ...(unread ? { errors: null, error_ratio: null } : errors === null ? {} : { errors, error_ratio: requests > 0 ? errors / requests : null }),
+    ...(unread && read > 0 ? { errors_at_least: read } : {}),
+    p90_ms: Math.max(a.p90_ms ?? 0, b.p90_ms ?? 0) || undefined,
+  }
 }
 
 /**
@@ -231,11 +241,12 @@ export function toldOf(v: AppMapView): AppMapTold {
 }
 
 /** A box's numbers in words: the requests, the failed share (the failure itself in words, not only colour) and the p90. */
-export function peerText(t: TFunction, p: Pick<AppPeer, 'kind' | 'requests' | 'ratio' | 'p90Ms'>): string {
+export function peerText(t: TFunction, p: Pick<AppPeer, 'kind' | 'requests' | 'ratio' | 'p90Ms' | 'failing'>): string {
   const parts: string[] = []
   if (p.kind) parts.push(p.kind)
   if (p.requests > 0) parts.push(t('dashboards.lists.graph.edgeRequests', { count: p.requests }))
   if (p.ratio !== null) parts.push(t('dashboards.lists.graph.edgeFailed', { percent: Math.round(p.ratio * 1000) / 10 }))
+  else if (p.failing) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
   if (p.p90Ms !== null) parts.push(t('dashboards.lists.graph.edgeP90', { ms: Math.round(p.p90Ms) }))
   return parts.join(', ')
 }

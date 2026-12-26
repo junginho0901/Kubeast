@@ -74,6 +74,11 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 		if err != nil {
 			return "", err
 		}
+		if all && namespace != "" && namespace != noNamespace {
+			if err := everyOfNamespace(ctx, headers, resourceType, namespace); err != nil {
+				return "", err
+			}
+		}
 		cmdArgs := []string{"delete", resourceType}
 		if resourceName != "" {
 			cmdArgs = append(cmdArgs, resourceName)
@@ -359,6 +364,19 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 	})
 }
 
+// execWords is argStringSlice with an array's words whole, the spaces at their ends too: the card shows them so.
+func execWords(args map[string]interface{}, key string) []string {
+	list, ok := args[key].([]interface{})
+	if !ok {
+		return argStringSlice(args, key)
+	}
+	out := make([]string, len(list))
+	for i, item := range list {
+		out[i] = fmt.Sprint(item)
+	}
+	return out
+}
+
 func handleExecuteCommand(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	podName := argString(args, "pod_name", "")
 	if podName == "" {
@@ -369,9 +387,9 @@ func handleExecuteCommand(ctx context.Context, args map[string]interface{}, head
 		return "", namespaceNeeded("pod " + podName)
 	}
 	container := argString(args, "container", "")
-	command := argStringSlice(args, "command")
+	command := execWords(args, "command")
 	if len(command) == 0 {
-		command = argStringSlice(args, "cmd")
+		command = execWords(args, "cmd")
 	}
 	if len(command) == 0 {
 		return "", wrapBadRequest("command parameter is required")

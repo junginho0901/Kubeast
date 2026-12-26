@@ -659,7 +659,7 @@ async def _call_tool(service, db, session, session_id, tools, tool_context, func
             "message": f"{function_name} is not available in this conversation.",
         }, ensure_ascii=False)
     elif is_write_tool(function_name) and (bad := write_args.refusal(function_name, function_args, _perm.effective_cluster(service))):
-        # An argument the run would drop or read otherwise than the card shows it: no card, and nothing run.
+        # Arguments the run cannot take as written: no card, and nothing run.
         function_response = write_args.refused(bad)
     elif (ask := write_namespace.refusal(function_name, function_args)):
         # No namespace for a write of one that lives in it: no card, and nothing run.

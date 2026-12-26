@@ -94,6 +94,14 @@ describe('a chat history that could not be read', () => {
     expect(html).not.toContain(i18n.getFixedT('en')('aiChat.endOfHistory'))
   })
 
+  it('says so in place of "Load more" when the next page failed, and reads that page again', () => {
+    const row = { id: 's1', title: 'old question', created_at: '', updated_at: '', message_count: 0 }
+    const html = empty({ sessionsList: [row], sessionsHasNextPage: true, sessionsError: { response: { status: 500, data: { detail: 'store down' } } } })
+    expect(html).toContain('data-testid="session-list-failed"')
+    expect(html).toContain('store down')
+    expect(html).not.toContain(i18n.getFixedT('en')('aiChat.loadMore'))
+  })
+
   it('says there is none when the read answered empty', () => {
     expect(empty({})).toContain(i18n.getFixedT('en')('aiChat.noSessions'))
   })

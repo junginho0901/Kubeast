@@ -1,10 +1,12 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"os"
 	"reflect"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -16,6 +18,7 @@ type writeArgsFixture struct {
 		Name, Tool, Refused string
 		Args                map[string]interface{}
 	} `json:"cases"`
+	ClusterWide map[string]string `json:"cluster_wide"`
 }
 
 func writeArgsCases(t *testing.T) writeArgsFixture {
@@ -75,6 +78,56 @@ func TestEveryWriteToolHasItsArguments(t *testing.T) {
 	}
 	if len(writeArgs) != len(writeTools) {
 		t.Errorf("%d entries for %d write tools", len(writeArgs), len(writeTools))
+	}
+}
+
+func TestTheClusterWideKindsAreTheFixtures(t *testing.T) {
+	got := map[string]string{}
+	for word, kind := range builtinKinds {
+		if kind.scope == scopeCluster {
+			got[word] = kind.group
+		}
+	}
+	if want := writeArgsCases(t).ClusterWide; !reflect.DeepEqual(got, want) {
+		t.Errorf("builtinKinds differs from the fixture:\n%v\n%v", got, want)
+	}
+}
+
+// A namespace beside a custom type the cluster serves cluster-wide is refused too.
+func TestEveryObjectOfAClusterWideCustomTypeIsNotDeletedForOneNamespace(t *testing.T) {
+	const served = "NAME SHORTNAMES APIVERSION NAMESPACED KIND\nclusterissuers ci cert-manager.io/v1 false ClusterIssuer\nwidgets example.com/v1 true Widget\n"
+	for resourceType, runs := range map[string]bool{"clusterissuers": false, "ClusterIssuer": false, "ci": false,
+		"pods,clusterissuers.cert-manager.io": false, "widgets": true, "widgets.example.com": true} {
+		t.Run(resourceType, func(t *testing.T) {
+			calls := maskedWriteRig(t)
+			forget := func() {
+				apiResourcesMu.Lock()
+				defer apiResourcesMu.Unlock()
+				clear(apiResourcesCache)
+			}
+			forget()
+			t.Cleanup(forget)
+			mocked := kubectlExec
+			kubectlExec = func(ctx context.Context, args []string, stdin *string) ([]byte, error) {
+				if slices.Contains(args, "api-resources") {
+					return []byte(served), nil
+				}
+				return mocked(ctx, args, stdin)
+			}
+			rec := callMaskedWrite(t, "k8s_delete_resource", map[string]interface{}{"resource_type": resourceType, "namespace": "shop", "all": true})
+			if ran := len(*calls) > 0; ran != runs || !runs && !strings.Contains(rec.Body.String(), "cluster-wide") {
+				t.Errorf("status %d, ran %v: %s", rec.Code, *calls, rec.Body)
+			}
+		})
+	}
+}
+
+func TestACommandsWordsRunAsTheCardShowsThem(t *testing.T) {
+	calls := maskedWriteRig(t)
+	callMaskedWrite(t, "k8s_execute_command", map[string]interface{}{"pod_name": "db-0", "namespace": "shop",
+		"command": []interface{}{"rm", "-f", "/data/old ", 7}})
+	if got := (*calls)[0].args; !slices.Equal(got[len(got)-4:], []string{"rm", "-f", "/data/old ", "7"}) {
+		t.Errorf("ran %q", got)
 	}
 }
 

@@ -746,6 +746,8 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
     except Exception as e:  # tool-server error (403 from the cluster, kubectl failure, ...)
         status, error = "failed", safe_error(e)  # the audit row keeps the text as it was
         formatted = f"error: {public_error(e)}"
+    if moved:
+        formatted = f"{moved}\n{formatted}"
     call_access = tool_access.with_mode(ai_service.tool_server.last_access, approval.tool)
     call_requests = ai_service.tool_server.last_requests
     # The run is over, so nothing needs the arguments as they were: the row and the saved message keep a masked copy.

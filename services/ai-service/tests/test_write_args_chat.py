@@ -1,4 +1,4 @@
-"""The card and the approval of a write hold to write_args: no card for an argument the run would drop, an undo card
+"""The card and the approval of a write hold to write_args: no card for an argument a write does not have, an undo card
 that names its revision, and an older card that does not hold to it is not run."""
 import json
 from types import SimpleNamespace
@@ -18,6 +18,10 @@ class _Service:
         self.calls.append((name, args))
         if not self.revisions:
             return "Error: forbidden"
+        if args["resource_type"] not in ("replicasets", "controllerrevisions"):
+            return json.dumps({"results": ["app=web"]})
+        if args.get("label_selector") != "app=web":
+            return json.dumps({"status": "too_large"})  # every ReplicaSet of a namespace is more than 1 MiB
         return json.dumps({"results": [self.revisions]})
 
 
@@ -27,7 +31,8 @@ async def test_an_undo_card_is_given_the_previous_revision_and_the_current_one()
     service = _Service(4, 5)
     assert await write_args.pin_undo(service, args) is None
     assert args["revision"] == 4 and args[write_args.AT_CARD] == 5
-    assert service.calls[0][0] == "k8s_jq_query" and service.calls[0][1]["resource_type"] == "replicasets"
+    assert {name for name, _ in service.calls} == {"k8s_jq_query"}
+    assert [a["resource_type"] for _, a in service.calls] == ["deployment", "replicasets"]
     assert write_args.run_args(args) == {**WEB, "action": "undo", "revision": 4}
 
 
@@ -63,7 +68,7 @@ def test_an_older_undo_card_without_a_revision_is_not_run():
 
 
 @pytest.mark.asyncio
-async def test_the_chat_makes_no_card_for_an_argument_the_run_would_drop(monkeypatch):
+async def test_the_chat_makes_no_card_for_an_argument_the_write_does_not_have(monkeypatch):
     from app.services.ai import permissions
 
     monkeypatch.setattr(permissions, "tool_refusal", lambda *a: None)

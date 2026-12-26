@@ -40,6 +40,10 @@ def test_the_cases_tool_server_holds_too(case):
         assert said is None
 
 
+def test_the_cluster_wide_kinds_are_the_fixtures():
+    assert write_args.CLUSTER_WIDE_WORDS == FIXTURE["cluster_wide"]
+
+
 def test_another_cluster_than_the_cards_is_refused():
     args = {"resource_type": "pods", "namespace": "a", "all": True}
     assert write_args.refusal("k8s_delete_resource", {**args, "cluster": "prod"}, "prod") is None
@@ -59,3 +63,34 @@ def test_a_modules_write_takes_only_what_its_input_declares(monkeypatch):
         assert "dry_run" in write_args.refusal("dashboards_patch", {"id": "1", "dry_run": True}, "prod")
     finally:
         module_ai_tools.clear()
+
+
+@pytest.fixture
+def dashboards(monkeypatch):
+    import yaml
+
+    contract = Path(__file__).parents[3] / "helm" / "kubeast" / "files" / "modules" / "dashboards.yaml"
+    monkeypatch.setenv("MODULE_AI_TOOLS", json.dumps({"dashboards": yaml.safe_load(contract.read_text())["aiTools"]}))
+    monkeypatch.setenv("MODULES_ON", "dashboards")
+    module_ai_tools.clear()
+    yield
+    module_ai_tools.clear()
+
+
+@pytest.mark.parametrize("stored", [False, True])
+@pytest.mark.parametrize("scope,refused", [({"cluster": "staging"}, True), ({"cluster": "*"}, True), ({"cluster": "prod"}, False),
+                                           ({"cluster": ""}, False), ({}, False), (None, False)])
+def test_a_new_dashboard_of_another_cluster_is_not_saved_on_the_chats(dashboards, scope, refused, stored):
+    # request_of writes the chat's cluster over the document's: the card's document would not be what is sent
+    metadata = {"name": "a", **({"scope": scope} if scope is not None else {})}
+    said = write_args.refusal("dashboards_create", {"dashboard": {"metadata": metadata}}, "prod", stored=stored)
+    assert (said is not None and "metadata.scope.cluster" in said) if refused else said is None
+
+
+def test_a_cluster_beside_a_change_of_a_saved_dashboard_is_refused_before_the_card(dashboards):
+    # it runs on the dashboard's cluster, which may not be the chat's: an approval would find them different
+    change = {"id": "1", "version": 1, "operations": [], "cluster": "prod"}
+    assert "takes no argument cluster" in write_args.refusal("dashboards_patch", change, "prod")
+    assert "takes no argument cluster" in write_args.refusal("dashboards_restore", {"id": "1", "version": 1, "cluster": "prod"}, "prod")
+    assert write_args.refusal("dashboards_import_grafana", {"grafana": {}, "cluster": "prod"}, "prod") is None
+    assert "'staging'" in write_args.refusal("dashboards_import_grafana", {"grafana": {}, "cluster": "staging"}, "prod")

@@ -252,6 +252,8 @@ export function panelShown(read: PanelRead, title: string, kind: string, request
   const old = read.staleClusters ?? []
   const r = read.result && old.length > 0 ? { ...read.result, frames: read.result.frames.filter((f) => !old.includes(f.of?.id ?? '')) } : read.result
   if (state === 'out_of_scope' && r?.outOfScope) shown.out_of_scope = r.outOfScope
+  // a trace search that left matched spans out, drawn or with nothing left to draw
+  if ((state === 'no_data' || state === 'shown') && r?.hiddenSpans) shown.hidden_spans = r.hiddenSpans
   if (state === 'shown' && r) {
     if (r.logs.length > 0) shown.log_lines = r.logs.length
     else if ((r.traces?.length ?? 0) > 0 && r.frames.length === 0) shown.traces = r.traces?.length
