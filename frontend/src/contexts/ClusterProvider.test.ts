@@ -827,6 +827,25 @@ describe('a link that names a cluster the person cannot view', () => {
     expect(seen.at(-1)).toMatchObject({ cluster: 'a', search: '?cluster=a' })
   })
 
+  // the cluster added to a release page's address is not a pick: a new tab starts on the one picked last
+  it('a release page opened without ?cluster= leaves the cluster another tab picked as the stored one', async () => {
+    registry = ['a', 'b']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', 'a')
+    let go: (to: To) => void = () => {}
+    function Link() {
+      go = useNavigate()
+      return null
+    }
+    await mount(createElement(Fragment, null, createElement(Link), body()), '/')
+    await until(() => seen.at(-1)?.cluster === 'a')
+    window.localStorage.setItem('kubeast:current-cluster', 'b')
+    await act(async () => go('/helm/releases/shop/web'))
+    await until(() => seen.at(-1)?.search === '?cluster=a')
+    await settle()
+    expect(window.localStorage.getItem('kubeast:current-cluster')).toBe('b')
+  })
+
   it('leaves a switch between clusters the person can view as it was', async () => {
     registry = ['a', 'b']
     seen.length = 0

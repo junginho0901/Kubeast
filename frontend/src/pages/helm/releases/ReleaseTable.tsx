@@ -18,6 +18,7 @@ import {
   type SortDir,
 } from './releaseHelpers'
 import { Card } from '@/components/ui/Card'
+import { useCluster } from '@/contexts/ClusterContext'
 
 interface Props {
   paged: HelmReleaseSummary[]
@@ -55,6 +56,9 @@ export default function ReleaseTable({
 }: Props) {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { currentCluster } = useCluster()
+  // a new tab starts on the cluster last picked in any tab, so the address names this one
+  const at = currentCluster ? `?cluster=${encodeURIComponent(currentCluster)}` : ''
 
   if (sortedCount === 0) {
     return (
@@ -100,7 +104,7 @@ export default function ReleaseTable({
           </TableHead>
           <TableBody>
             {paged.map((r, idx) => {
-              const to = `/helm/releases/${encodeURIComponent(r.namespace)}/${encodeURIComponent(r.name)}`
+              const to = `/helm/releases/${encodeURIComponent(r.namespace)}/${encodeURIComponent(r.name)}${at}`
               return (
                 <tr
                   key={`${r.namespace}/${r.name}`}

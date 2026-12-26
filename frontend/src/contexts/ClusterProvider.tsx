@@ -51,6 +51,9 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
   // Another tab picking, or a sign-in there clearing the stored one, does not move it.
   const [tabChoice, setTabChoice] = useState(readStoredCluster)
   const chosen = fromUrl || tabChoice
+  // read by the effect below without running it again: a pick would run it with the old address
+  const choice = useRef(tabChoice)
+  useLayoutEffect(() => { choice.current = tabChoice })
 
   // The cluster the screen shows: it takes the chosen one in the same step as the cache and the stores (moveTo), so
   // no render names a cluster beside what the one before answered. React Router applies a URL change in a
@@ -66,7 +69,9 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     // choice like one chosen in the picker, so an in-app navigation that drops
     // the query (release detail, drawers, the sidebar) stays on that cluster
     // instead of falling back to the stored or default one. It is stored too.
-    if (!fromUrl) return
+    // An address that names this tab's own choice is no pick (the cluster added to a release page's address): the
+    // stored one, which another tab may have set since, stays.
+    if (!fromUrl || fromUrl === choice.current) return
     setTabChoice(fromUrl)
     if (readStoredCluster() !== fromUrl) storeCluster(fromUrl)
   }, [fromUrl])
