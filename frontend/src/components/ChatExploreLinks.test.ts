@@ -102,7 +102,15 @@ describe('the stored panel links of a metrics call', () => {
       { ...panelLink, namespace: 'apps' },
     ]
     expect(exploreLinksOf({ explore_links: bad })).toEqual([])
-    expect(exploreLinksOf({ explore_links: [panelLink] })).toEqual([{ ...panelLink, namespace: '' }])
+    expect(exploreLinksOf({ explore_links: [panelLink] })).toHaveLength(1)
+  })
+
+  it('open the cluster they name, not another one', () => {
+    const named = { ...panelLink, path: `${PANEL_PATH}&cluster=kind-a` }
+    expect(exploreLinksOf({ explore_links: [named] })).toEqual([{ ...named, namespace: '' }])
+    // saved before the address named one
+    expect(exploreLinksOf({ explore_links: [panelLink] })).toEqual([{ ...named, namespace: '' }])
+    expect(exploreLinksOf({ explore_links: [{ ...panelLink, path: `${PANEL_PATH}&cluster=kind-b` }] })).toEqual([])
   })
 
   it('are shown with the module on and the dashboard grant, and not to a grant limited to namespaces', () => {
@@ -118,7 +126,7 @@ describe('the stored panel links of a metrics call', () => {
   it('draw as "Open dashboard panel" next to the Explore link, in a new window', () => {
     const html = draw(['console', 'dashboards'], [EXPLORE_PERMISSION], [{ ...call, explore_links: [...call.explore_links, panelLink] }])
     expect(html).toContain('Open dashboard panel')
-    expect(html).toContain(`href="${PANEL_PATH.replace(/&/g, '&amp;')}"`)
+    expect(html).toContain(`href="${PANEL_PATH}&amp;cluster=kind-a"`)
     expect(html).toContain('Open in Explore')
     expect(draw(['console'], [EXPLORE_PERMISSION], [{ ...call, explore_links: [panelLink] }])).not.toContain('Open dashboard panel')
   })

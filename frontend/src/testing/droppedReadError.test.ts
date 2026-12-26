@@ -12,7 +12,6 @@ const MAY: Record<string, string> = {
   'pages/AdminAudit.tsx clusters': 'choices of the cluster filter; the log is read and shown without them',
   'pages/Login.tsx teamOptions': 'choices of the Team field on the registration form',
   'pages/admin/AccessRequests.tsx roles': 'marks which approvals the server refuses; it refuses them without the mark',
-  'pages/admin/ClusterHygiene.tsx reachable': 'still to fix: the cluster choices are empty with no word why',
   'pages/admin-users/useAdminUserData.ts teamOptions': 'choices of the team field and filter; the users are read on their own',
 }
 
