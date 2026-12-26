@@ -126,6 +126,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI: the cause mode's checks counted the pods of a workload whose name starts with another's as that one's too (`cart-api` as `cart`'s): its reads, error logs, failures and image changes.
 - **A Deployment's detail** no longer adds the pods of another workload whose name adds a short word to this one's (`cart` took `cart-db`'s) to its CPU, per-pod CPU, memory and restart counts: the screen now reads pod names as the AI tools do.
 
+### Security
+
+- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
+
 ## [0.9.0] - 2026-12-26
 
 The dashboards module is new: Kubeast keeps dashboards in its own database, imports and exports Grafana dashboards, draws their panels from each cluster's Prometheus, log store and trace store, runs one query at a time in Explore, and gives the AI chat tools to find, read, make and change dashboards. It is off by default (`modules.dashboards.enabled`, alpha). With it off the chart renders no part of the module ([Dashboards](docs/dashboards.md)); what else changes in a default install is in [Upgrading from 0.8.5](#upgrading-from-085).
