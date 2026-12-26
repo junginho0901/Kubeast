@@ -3,6 +3,7 @@ import { skipToken, useQuery } from '@tanstack/react-query'
 import type { QueryStore } from '../explore/completion'
 import { storesOffered } from '../explore/explorePanel'
 import { useObsSources } from '@/hooks/useObsSources'
+import type { LogNames } from '@/utils/logNames'
 import type { PrometheusStatus } from '@/services/api'
 
 /**
@@ -13,10 +14,10 @@ import type { PrometheusStatus } from '@/services/api'
  * read to run, so it can start none, and a status that lands after the page was drawn, or a later read that failed, is
  * what the entries then follow. With no status held there is no entry that needs Prometheus.
  */
-export function useNavSources(sameCluster: boolean, cluster: string): { offered: QueryStore[]; metrics: boolean } {
+export function useNavSources(sameCluster: boolean, cluster: string): { offered: QueryStore[]; metrics: boolean; logNames?: LogNames } {
   const obs = useObsSources(sameCluster ? cluster : undefined, { metrics: false, enabled: sameCluster })
   const status = useQuery<PrometheusStatus>({ queryKey: ['obs-prometheus-status', cluster], queryFn: skipToken, enabled: false })
   if (!sameCluster) return { offered: [], metrics: false }
   const metrics = obs.metrics.state !== 'off' && !status.isError && status.data?.available === true
-  return { offered: [...(metrics ? (['prometheus'] as const) : []), ...storesOffered(obs).filter((s) => s !== 'prometheus')], metrics }
+  return { offered: [...(metrics ? (['prometheus'] as const) : []), ...storesOffered(obs).filter((s) => s !== 'prometheus')], metrics, logNames: obs.logs.names }
 }

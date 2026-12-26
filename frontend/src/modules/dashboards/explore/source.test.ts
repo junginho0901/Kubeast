@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(), metrics: vi.fn(), logql: vi.fn(), logLabels: vi.fn() }))
-vi.mock('../api', () => ({ queryApi: api, QUERY_BASE: '/obs', dashboardsApi: {} }))
+const traces = vi.hoisted(() => ({ tags: vi.fn() }))
+vi.mock('../api', () => ({ queryApi: api, traceApi: traces, QUERY_BASE: '/obs', dashboardsApi: {} }))
 
 import { contextAt, type CompletionContext, type QueryStore } from './completion'
 import { METRIC_NAMES_MAX, completionSource } from './source'
@@ -20,6 +21,24 @@ const labels = (items: { label: string }[]) => items.map((s) => s.label)
 
 beforeEach(() => {
   for (const f of Object.values(api)) f.mockReset()
+})
+
+describe('the names a store holds for the AI help', () => {
+  it('are a log store\'s labels, a trace store\'s resource and span attributes, and none of a metric store', async () => {
+    api.logLabels.mockResolvedValue({ values: ['k8s_namespace_name', 'app'] })
+    for (const store of ['loki', 'victorialogs'] as const) expect(await source(store).attributeNames?.()).toEqual(['k8s_namespace_name', 'app'])
+    expect(source('prometheus').attributeNames).toBeUndefined()
+    expect(api.logLabels.mock.calls.every(([, opts]) => !opts.label), 'names only, no value').toBe(true)
+  })
+
+  it('are read from the default trace store with their scope, fail when none can be read, and are none for a named trace store', async () => {
+    traces.tags.mockImplementation(async (_cluster: string, opts: { scope: 'resource' | 'span' }) => ({ scopes: { [opts.scope]: opts.scope === 'resource' ? ['service.name'] : ['http.route'] } }))
+    expect(await source('tempo').attributeNames?.()).toEqual(['resource.service.name', 'span.http.route'])
+    traces.tags.mockRejectedValue(new Error('refused'))
+    await expect(source('tempo').attributeNames?.()).rejects.toThrow('refused')
+    const named = completionSource({ store: 'tempo', cluster: 'kind-a', source: 'other', fromMs: FROM, toMs: TO, read: (_key, read) => read() })
+    expect(await named.attributeNames?.()).toEqual([])
+  })
 })
 
 describe('the suggestions of a word', () => {

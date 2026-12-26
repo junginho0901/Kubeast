@@ -6,17 +6,28 @@ const holds = (c: Condition, status: string) => String(c?.status ?? '').toLowerC
 
 // A condition's status as kubectl's printer column prints it (`.status.conditions[?(@.type=="Programmed")].status`):
 // True, False or Unknown as written, '-' without a condition of that type. A route's conditions are its parents'
-// pooled: True when one parent says so (as the list counts it Accepted), else the first parent's value.
+// pooled: False when one parent says so, else True when one does, else the first parent's value.
 export function conditionStatus(conditions: Condition[] | undefined, type: string): string {
   const of = (Array.isArray(conditions) ? conditions : []).filter((c) => String(c?.type) === type)
-  const shown = of.find((c) => holds(c, 'true')) ?? of[0]
+  const shown = of.find((c) => holds(c, 'false')) ?? of.find((c) => holds(c, 'true')) ?? of[0]
   return String(shown?.status ?? '') || '-'
 }
 
-// The list pages' Status column (gatewayrow.summary): the first of `first` that holds, else the first condition that
+// The conditions whose False says something is broken, the one that explains the others first.
+const MUST_HOLD = ['Accepted', 'Programmed', 'ResolvedRefs']
+
+// Whether a condition of that type holds: a parent says so and none denies it (gatewayrow's accepted, resolved_refs).
+export function conditionHolds(conditions: Condition[] | undefined, type: string): boolean {
+  return conditionStatus(conditions, type).toLowerCase() === 'true'
+}
+
+// The list pages' Status column (gatewayrow.summary): "<type>(False)" of the first of MUST_HOLD that does not hold,
+// else the first of `first` that holds, else the first condition that
 // holds, else the first that does not as "<type>(False)", else Unknown.
 export function conditionSummary(conditions: Condition[] | undefined, ...first: string[]): string {
   const list = (Array.isArray(conditions) ? conditions : []).filter((c) => String(c?.type ?? '') !== '')
+  const broken = MUST_HOLD.find((type) => list.some((c) => String(c.type) === type && holds(c, 'false')))
+  if (broken) return `${broken}(False)`
   const named = first.find((type) => list.some((c) => String(c.type) === type && holds(c, 'true')))
   if (named) return named
   const yes = list.find((c) => holds(c, 'true'))

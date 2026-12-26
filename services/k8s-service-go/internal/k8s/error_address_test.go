@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
@@ -13,7 +14,9 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
 	k8stesting "k8s.io/client-go/testing"
 )
 
@@ -74,6 +77,35 @@ func TestTheNodeDrawerSaysWhyPodsCouldNotBeReadWithoutAnAddress(t *testing.T) {
 	setAllocated(result, &corev1.Node{}, nil, refusedOnTheWire, nil)
 	got, _ := result["allocated_error"].(string)
 	if strings.Contains(got, "10.1.2.3") || got != "server unreachable (connection refused)" {
+		t.Errorf("%q", got)
+	}
+}
+
+// The same for why the volumes of a StorageClass could not be counted.
+func TestTheStorageClassDrawerSaysWhyVolumesCouldNotBeCountedWithoutAnAddress(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/persistentvolumes"):
+			panic(http.ErrAbortHandler)
+		case strings.Contains(r.URL.Path, "/storageclasses/"):
+			_, _ = w.Write([]byte(`{"kind":"StorageClass","apiVersion":"storage.k8s.io/v1","metadata":{"name":"fast"},"provisioner":"p"}`))
+		default:
+			_, _ = w.Write([]byte(`{"items":[]}`))
+		}
+	}))
+	defer srv.Close()
+	cs, err := kubernetes.NewForConfig(&rest.Config{Host: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &Service{}
+	s.defaultBundle.Store(&clientBundle{clientset: cs})
+	out, err := s.DescribeStorageClass(context.Background(), "fast")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := out["usage_error"].(string); got == "" || strings.Contains(got, "127.0.0.1") {
 		t.Errorf("%q", got)
 	}
 }

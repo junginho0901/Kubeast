@@ -33,7 +33,7 @@ export function parseCreatedDays(createdAt?: string | null): number {
 export function getStatusTone(status: string): Tone {
   const lower = (status || '').toLowerCase()
   if (lower === 'active') return 'positive'
-  if (lower === 'terminating') return 'warning'
+  if (lower === 'terminating' || lower === 'unreadable') return 'warning'
   return 'informative'
 }
 

@@ -7,6 +7,7 @@
 // Accepted/ResolvedRefs 판정 + backend_refs_count 합산.
 
 import type { HTTPRouteInfo } from '@/services/api'
+import { conditionHolds, conditionSummary } from '@/components/resource-detail/gatewayDetail'
 
 export function normalizeWatchHTTPRouteObject(obj: any): HTTPRouteInfo {
   if (
@@ -51,20 +52,9 @@ export function normalizeWatchHTTPRouteObject(obj: any): HTTPRouteInfo {
     }
   }
 
-  const accepted = conditions.some((c) => String(c?.type) === 'Accepted' && String(c?.status).toLowerCase() === 'true')
-  const resolvedRefs = conditions.some((c) => String(c?.type) === 'ResolvedRefs' && String(c?.status).toLowerCase() === 'true')
-
-  const trueCondition = conditions.find((c) => String(c?.status).toLowerCase() === 'true')
-  const falseCondition = conditions.find((c) => String(c?.status).toLowerCase() === 'false')
-  const statusText = accepted
-    ? 'Accepted'
-    : resolvedRefs
-      ? 'ResolvedRefs'
-      : trueCondition?.type
-        ? String(trueCondition.type)
-        : falseCondition?.type
-          ? `${String(falseCondition.type)}(False)`
-          : 'Unknown'
+  const accepted = conditionHolds(conditions, 'Accepted')
+  const resolvedRefs = conditionHolds(conditions, 'ResolvedRefs')
+  const statusText = conditionSummary(conditions, 'Accepted', 'ResolvedRefs')
 
   return {
     name: metadata?.name ?? obj?.name ?? '',

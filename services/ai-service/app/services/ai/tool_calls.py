@@ -3,7 +3,7 @@
 Counted once per call where its ai.tool.call row is written, whether the row was stored or not: the chat and the floating
 chat in streaming._call_tool (both loops), alert investigations in investigation.runner's call_tool. MCP calls of outside
 agents are ai.mcp.call rows and not counted here. outcome is repeated (ai.refuseRepeatedReads held the call, nothing ran),
-refused (an answer whose status is a refusal — forbidden, not_permitted, audit_unavailable, rate_limited, busy — or a
+refused (an answer whose status is a refusal — forbidden, not_permitted, audit_unavailable, rate_limited, busy, namespace_required — or a
 tool an investigation may not call, a report of an earlier investigation too), error (the tool answered with an error or its run failed) or ok (any other answer, a
 not_found and a write waiting for approval included), as the row's result and status read. tool is the tool's name when
 Kubeast has that tool, else "other", so a name the model made up adds no series. No cluster, namespace, user or model
@@ -22,7 +22,7 @@ OUTCOMES = (OK, ERROR, REFUSED, REPEATED)
 OTHER_TOOL = "other"
 # The answer statuses that are refusals (streaming.tool_outcome counts them as failed calls); not_found and unavailable
 # are the tool answering.
-REFUSAL_STATUSES = frozenset({"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy"})
+REFUSAL_STATUSES = frozenset({"forbidden", "not_permitted", "audit_unavailable", "rate_limited", "busy", "namespace_required"})
 
 TOOL_CALLS = Counter(
     "kubeast_ai_tool_calls_total",

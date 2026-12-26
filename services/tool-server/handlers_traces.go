@@ -95,6 +95,7 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 	var reply struct {
 		Traces         []map[string]interface{} `json:"traces"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
+		Hidden         int                      `json:"hidden"`
 	}
 	if out, done, err := tracesGet(ctx, headers, namespace, "/traces/search", q, &reply); done {
 		return out, err
@@ -105,7 +106,13 @@ func handleTracesSearch(ctx context.Context, args map[string]interface{}, header
 		"start": start.UTC().Format(time.RFC3339), "end": end.UTC().Format(time.RFC3339),
 		"returned": len(reply.Traces), "traces": reply.Traces,
 	}
+	if reply.Hidden > 0 {
+		result["hidden_spans"] = reply.Hidden
+		result["note"] = fmt.Sprintf("%d matched spans are left out: outside the searched scope, or not shown to be in it.", reply.Hidden)
+	}
 	switch {
+	case len(reply.Traces) == 0 && reply.Hidden > 0:
+		result["hint"] = "Spans matched and none is shown to be in the searched scope (note). Do not say no trace matched."
 	case len(reply.Traces) == 0:
 		result["hint"] = "No trace matched. Check attribute names and values with traces_tags, loosen the filter, or widen the window."
 		if why := tracesEmptyWhy(ctx, headers, namespace, traceql, q); why != "" {

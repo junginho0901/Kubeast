@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   metricsQuery: true,
   oneBucket: false,
   panels: [] as string[],
+  queries: [] as { expr?: string; minStep?: string }[],
   red: [] as { requests: number; enabled: boolean }[],
   labels: vi.fn(),
   metrics: vi.fn(),
@@ -23,7 +24,7 @@ vi.mock('@/hooks/useObsSources', () => ({ useObsSources: () => ({ ai: state.ai, 
 vi.mock('../useLogStore', () => ({ useLogStore: () => 'loki' }))
 vi.mock('../useTraceStore', () => ({ useTraceStore: () => 'tempo' }))
 vi.mock('../api', () => ({ queryApi: { labels: state.labels, metrics: state.metrics, logLabels: state.logLabels } }))
-vi.mock('../PanelFrame', () => ({ default: (p: { name: string }) => { state.panels.push(p.name); return null } }))
+vi.mock('../PanelFrame', () => ({ default: (p: { name: string; panel: { queries: { expr?: string; minStep?: string }[] } }) => { state.panels.push(p.name); state.queries.push(...p.panel.queries); return null } }))
 vi.mock('../usePanelResult', () => ({
   usePanelResult: (requests: { start?: number; end?: number; step?: number }[], enabled: boolean) => {
     state.red.push({ requests: requests.length, enabled })
@@ -49,6 +50,7 @@ beforeEach(() => {
   state.ai = 'on'
   state.metricsQuery = true
   state.panels = []
+  state.queries = []
   state.red = []
   state.labels.mockReset()
   state.metrics.mockReset()
@@ -94,6 +96,13 @@ describe('the Drilldown line', () => {
     expect(state.metrics).toHaveBeenCalledTimes(1)
     expect(new Set(state.panels).size + 2).toBeLessThanOrEqual(24)
     expect(new Set(state.panels).size).toBeGreaterThan(0)
+  })
+
+  it('gives a rate query a window a store scraped every minute can fill', async () => {
+    await open(await draw('metrics', 'expr=http_requests_total'))
+    const rates = state.queries.filter((q) => q.expr?.includes('$__rate_interval'))
+    expect(rates.length).toBeGreaterThan(0)
+    expect(rates.every((q) => q.minStep === '1m')).toBe(true)
   })
 
   it('opened on Logs, makes one name read and draws at most 24 reads in all', async () => {

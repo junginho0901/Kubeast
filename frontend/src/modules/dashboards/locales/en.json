@@ -380,6 +380,9 @@
       "writeQuery": "Write the query",
       "adjust": "Change the panel",
       "failed": "The AI help did not answer: {{reason}}",
+      "otherLanguage": "The AI wrote a query of another query language, so it was not used. Ask again.",
+      "languageUnsure": "Check the query before you run it: it may not be in this store's query language.",
+      "namesUnread": "The store's label or attribute names could not be read, so the AI was sent none: {{reason}}",
       "unreadable": "The AI's answer could not be read, so nothing was changed. Ask again.",
       "dropped": "{{count}} proposals were not applied (refused by the checks, or in a field you changed meanwhile).",
       "syntaxRefused": "The query the AI proposed does not parse, so it was not put in: {{problem}}",
@@ -955,6 +958,9 @@
     },
     "variables": {
       "pickMax": "Up to {{count}} can be picked.",
+      "notListed": "{{name}}: {{values}} in the address is not among its values. Showing {{shown}} instead.",
+      "notListedUnused": "{{name}}: {{values}} in the address is not among its values, so it is not used.",
+      "savedGone": "{{name}}: {{values}} of the saved clusters is not listed for you. The panels are of {{shown}}.",
       "clusterFailed": "{{name}}: without cluster {{cluster}} ({{reason}})",
       "searchStore": "Searching the store…",
       "foundInStore": "From the store",
@@ -1049,7 +1055,7 @@
       "linked": "This panel is the library panel \"{{name}}\" (version {{version}}), used in {{count}} dashboards. A change saved to the library panel reaches all of them.",
       "linked_one": "This panel is the library panel \"{{name}}\" (version {{version}}), used in {{count}} dashboard. A change saved to the library panel reaches all of them.",
       "linkedNew": "This panel is the library panel \"{{name}}\", not yet used by a saved dashboard.",
-      "missing": "The library panel of this panel is no longer there. Unlink it to keep the panel as it is.",
+      "missing": "You may not read the library panel of this panel, or it is not there. None of its content was loaded here, so the panel stays linked and cannot be unlinked.",
       "changed": "The panel differs from the library panel. Save the change to the library panel (it changes {{count}} dashboards), or unlink the panel to change only this dashboard.",
       "changed_one": "The panel differs from the library panel. Save the change to the library panel (it changes {{count}} dashboard), or unlink the panel to change only this dashboard.",
       "saveChanges": "Save changes to the library panel",
@@ -1060,6 +1066,7 @@
       "saved": "Library panel saved (version {{version}}).",
       "conflict": "Someone changed this library panel after you opened it, so nothing was saved. Close this editor and open the panel again to see their change.",
       "unreadEdited": "This library panel's content was not loaded, so what you typed would not be saved. Unlink the panel to keep its content here and change it, or close the editor.",
+      "unreadEditedMissing": "This library panel's content was not loaded, so what you typed would not be saved. Close the editor.",
       "unlinkUnread": "Not unlinked: the library panel's content could not be read ({{reason}}).",
       "panelTooLarge": "The library panel is too large to load here. Together, the library panels of this dashboard are more than a read fills in.",
       "panelMissing": "You may not read this library panel, or it is no longer there.",
@@ -1160,6 +1167,10 @@
       "cancel": "Cancel this read",
       "cancelled": "The read was cancelled.",
       "noData": "No data",
+      "timeLast": "Last {{span}}",
+      "timeSince": "From {{span}}",
+      "timeShifted": "{{span}} earlier",
+      "ownTime": "This panel has its own time, not the dashboard's: {{time}}",
       "noDataLimited": "Your access is limited to namespaces, so only series labelled with one of them are read. A metric of other namespaces, or of none, draws no data here.",
       "noDataSent": "No data: the queries sent ({{count}}) were answered with nothing in this time range. Show queries lists what was asked.",
       "allEmpty": "The series came back with every value empty in this time range.",
@@ -1561,6 +1572,8 @@
       "failed": "The scrape targets could not be read: {{reason}}",
       "noTargets": "This Prometheus lists no scrape targets (it may be fed by remote write), so scraping cannot be checked.",
       "jobMissing": "No scrape target for the job {{jobs}}: nothing is scraped for it.",
+      "shortWindow": "The query takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more; if not, the metric name or the labels match nothing.",
+      "shortWindowToo": "The query also takes a rate over {{window}}, and {{jobs}} is scraped every {{interval}}. A window shorter than two scrapes can hold a single sample, which gives no value. If the metric comes from there, set the query's Smallest step to {{interval}} or more.",
       "allUp": "Every target of {{jobs}} is up: the metric name or the labels of the query match nothing.",
       "down": "Targets that are down (up = 0):",
       "target": "{{job}} {{instance}}: {{error}}",
@@ -1846,7 +1859,7 @@
         "value": "Number"
       },
       "rangeVar": {
-        "rate_interval": "At least four scrapes wide: the safe range for rate.",
+        "rate_interval": "At least 1m, four times a 15s scrape. A store scraped less often needs a larger Smallest step.",
         "interval": "The panel's step"
       },
       "rangePlaceholder": "Search, or type 5m or 1h",
@@ -2181,12 +2194,12 @@
       },
       "queryExample": {
         "prometheus": "rate(http_requests_total[5m])",
-        "loki": "{namespace=\"web\"} |= \"error\"",
+        "loki": "{{selector}} |= \"error\"",
         "victorialogs": "{k8s.namespace.name=\"web\"} error",
         "tempo": "{ resource.service.name = \"cart\" && status = error }"
       },
       "placeholderPrometheus": "A PromQL query, such as rate(http_requests_total[5m])",
-      "placeholderLoki": "A LogQL query, such as {namespace=\"web\"} |= \"error\"",
+      "placeholderLoki": "A LogQL query, such as {{selector}} |= \"error\"",
       "keys": "Enter runs the query and Shift+Enter adds a line. While suggestions show, the arrow keys move through them. Enter or Tab takes one and Escape closes them. Alt+Down or Ctrl+Space opens them.",
       "keysShow": "Keys of the query box",
       "logsOnly": "A LogQL log query is drawn as a logs panel. A metric query (count_over_time, rate, sum by …) is a panel of numbers.",
@@ -2216,7 +2229,8 @@
       "usedIn": {
         "ask": "Dashboards using this metric",
         "list": "Panels that read this metric",
-        "none": "No stored panel reads this metric.",
+        "none": "No panel found that reads every metric of this query. The 20 most recently changed dashboards you can see that use them were looked into, not the queries of library panels.",
+        "unread": "No metric name could be read from this query, so no dashboard was looked into.",
         "failed": "The dashboards could not be asked. Try again."
       },
       "usedInAlerts": {
@@ -3569,6 +3583,7 @@
       "gapsOnly": "Only workloads with a gap",
       "noWorkloads": "This cluster has no Deployments.",
       "noGaps": "No workload has a gap.",
+      "gapsUntold": "Gaps cannot be told: not everything that could cover a workload was read.",
       "workload": "Workload",
       "signal": {
         "requests": "Requests",
@@ -3826,6 +3841,7 @@
           "permission": "{{source}}: not read, a permission is missing (resource.networkflow.read).",
           "failed": "{{source}}: could not be read."
         },
+        "mergedByName": "The call metrics have no namespace dimension: services are matched by name, so calls of a same-named service in another namespace are counted here too.",
         "edgeCalls": "{{from}} calls {{to}}",
         "edgeRequests": "{{count}} requests",
         "edgeFailed": "{{percent}}% failed",

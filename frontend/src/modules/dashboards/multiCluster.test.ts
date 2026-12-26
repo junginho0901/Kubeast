@@ -31,6 +31,10 @@ describe('a cluster variable of several values', () => {
   it('opens on the address, else the saved clusters that exist, else the selected one, never the first', async () => {
     expect(await chosen(variable(saved), { selections: { cluster: ['c4', 'c1'] } })).toEqual(['c4', 'c1'])
     expect(await chosen(variable(saved))).toEqual(['c2', 'c5'])
+    // the one that is gone is said, and so is a cluster of the address that is not listed
+    expect((await resolveVariables([variable(saved)], ctx({ clusters: [] }), noFetch))[0].dropped).toBeUndefined()
+    expect((await resolveVariables([variable(saved)], ctx(), noFetch))[0].dropped).toEqual({ from: 'saved', values: ['gone'] })
+    expect((await resolveVariables([variable()], ctx({ selections: { cluster: ['prod'] } }), noFetch))[0]).toMatchObject({ value: ['c3'], dropped: { from: 'address', values: ['prod'] } })
     expect(await chosen(variable({ current: { value: ['gone'] } }))).toEqual(['c3'])
     expect(await chosen(variable())).toEqual(['c3'])
   })

@@ -21,6 +21,7 @@ import { failureText } from '@/utils/failureText'
 import NamespaceInfo from '@/components/resource-detail/NamespaceInfo'
 import NetworkPolicies from '@/components/resource-detail/NetworkPolicies'
 import VolumeAttachmentDetail from '@/components/resource-detail/config-storage-info/VolumeAttachmentDetail'
+import StorageClassDetail from '@/components/resource-detail/config-storage-info/StorageClassDetail'
 
 // What a drawer says of a read it could not make: a refusal stays until a pod read answers, a claim described without its
 // pods says why, a failure behind rows held reaches the floating chat, and a failed metrics read is no "not installed".
@@ -130,6 +131,30 @@ describe('other windows', () => {
     const refused = ai.layers.filter((l) => l.source === 'NodeInfo').pop()
     expect(refused.data.pods_total).toBeNull()
     expect(refused.data.pods_not_running).toBeNull()
+  })
+
+  it('Node: a namespace-limited grant is said above the pods, so no rows is not an empty node, and the chat has it', async () => {
+    const qc = client()
+    await put(qc, ['cluster', 'nodes', 'describe', 'n1'], { ...nodeDescribe, allocated_resources: [], allocated_scope: ['team-a'] })
+    await put(qc, ['cluster', 'nodes', 'pods', 'n1'], [])
+    expect(draw(qc, createElement(NodeInfo as any, { name: 'n1' }))).toContain('Counts only the pods in your namespaces (team-a).')
+    expect(ai.layers.filter((l) => l.source === 'NodeInfo').pop().data.allocated.scope).toEqual(['team-a'])
+    await put(qc, ['cluster', 'nodes', 'describe', 'n1'], nodeDescribe)
+    expect(draw(qc, createElement(NodeInfo as any, { name: 'n1' }))).not.toContain('Counts only the pods')
+  })
+
+  it('StorageClass: volumes not listed are said as not counted, not shown as a class nothing uses, and the chat has it', async () => {
+    const draw1 = async (answer: Record<string, unknown>) => {
+      const qc = client()
+      await put(qc, ['storageclass-describe', 'fast'], { name: 'fast', events: [], ...answer })
+      return draw(qc, createElement(StorageClassDetail, { name: 'fast' }))
+    }
+    expect(await draw1({ usage_error: 'persistentvolumes is forbidden' })).toContain('Could not count the volumes and claims of this StorageClass: persistentvolumes is forbidden')
+    expect(ai.layers.filter((l) => l.source === 'StorageClassInfo').pop().data.usage_error).toBe('persistentvolumes is forbidden')
+    expect(await draw1({ usage_error: 'persistentvolumes is forbidden' })).toContain('Bound PVs / Total PVs —')
+    expect(await draw1({ usage: { pv_count: 0, pv_bound_count: 0, pvc_count: 0, pvc_bound_count: 0 } })).toContain('Bound PVs / Total PVs -')
+    // an answer without the field (an older server) stays as it was
+    expect(await draw1({})).not.toContain('Could not count')
   })
 
   // the same read the screen makes once a drain has an id: the key holds the drainId

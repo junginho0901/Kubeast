@@ -42,6 +42,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (namespace) (rate(container_network_receive_bytes_total[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{namespace}}"
             }
           ],
@@ -57,6 +58,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (namespace) (rate(container_network_transmit_bytes_total[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{namespace}}"
             }
           ],
@@ -72,6 +74,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (namespace) (rate(container_network_receive_errors_total[$__rate_interval]) + rate(container_network_transmit_errors_total[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{namespace}}"
             }
           ],
@@ -87,6 +90,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (namespace) (rate(container_network_receive_packets_dropped_total[$__rate_interval]) + rate(container_network_transmit_packets_dropped_total[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{namespace}}"
             }
           ],

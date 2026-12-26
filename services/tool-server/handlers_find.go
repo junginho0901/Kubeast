@@ -39,7 +39,9 @@ const (
 	// explainMaxBytes caps kubectl explain --recursive, which can run to hundreds of KB.
 	explainMaxBytes = 64 << 10
 
-	findStopHint = "Nothing matched in the searched kinds and namespaces. Stop searching: tell the user what was searched and ask for the exact name, the namespace, or whether it lives in another cluster."
+	findListCutHint         = "No match in the part of the list that was read; notes say which list was cut. Do not say the object does not exist: search one namespace to read the rest."
+	findOneNamespaceCutHint = "No match in the part of the list that was read, and this was one namespace already, so searching again reads the same. Do not say the object does not exist: read it by its exact name, or ask the user."
+	findStopHint            = "Nothing matched in the searched kinds and namespaces. Stop searching: tell the user what was searched and ask for the exact name, the namespace, or whether it lives in another cluster."
 	// With AI_TOOL_RESULT_DETAILS on: nothing found ends this search, not the work it was part of.
 	findNothingHint = "Nothing matched in the searched kinds and namespaces (notes: what could not be read). Do not repeat this search with the same words: " +
 		"its answer would be the same. Kinds not in searched were not looked at (name them in kinds), and an object deleted earlier is not listed. " +
@@ -88,7 +90,7 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 	needle := strings.ToLower(query)
 	matches := make([]map[string]string, 0, limit)
 	notes := []string{}
-	truncated := false
+	truncated, listCut := false, false
 	for _, kind := range kinds {
 		if truncated {
 			break
@@ -139,6 +141,12 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 					}
 				}
 				break
+			}
+			// a list over the output limit: what follows the cut was not searched, and its last line may be a part
+			if at := strings.Index(text, truncatedMarkerLead); at >= 0 {
+				text = text[:strings.LastIndexByte(text[:at], '\n')+1]
+				listCut = true
+				notes = append(notes, fmt.Sprintf("%s: the list was cut at the output limit; the rest was not searched", kind))
 			}
 			for _, line := range strings.Split(text, "\n") {
 				fields := strings.Fields(line)
@@ -212,6 +220,8 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 			hint = findNamespaceOnlyHint
 		}
 	}
+	// a cut list is told after the namespace names were looked for: it keeps no name from being found
+	truncated = truncated || listCut
 	result := map[string]interface{}{
 		"query":     query,
 		"matches":   matches,
@@ -220,6 +230,12 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		"notes":     notes,
 	}
 	if none {
+		if listCut && len(matches) == 0 {
+			hint = findListCutHint
+			if namespace != "" {
+				hint = findOneNamespaceCutHint
+			}
+		}
 		result["hint"] = hint
 	}
 	return marshalJSON(result)

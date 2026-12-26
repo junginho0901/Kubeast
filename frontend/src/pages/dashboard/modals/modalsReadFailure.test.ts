@@ -110,9 +110,45 @@ describe('a metrics store refused to this person', () => {
     expect(chat(false).data).not.toHaveProperty('store_refused')
   })
 
+  it('says a refused or failed usage read, not a driver or scrape gap', () => {
+    for (const [usage_unread, said] of [['refused', 'not allowed to read'], ['failed', 'could not be read']]) {
+      const claim = { namespace: 'shop', name: 'a', status: 'Bound', usage: null, usage_unread }
+      const html = render(createElement(StorageModal, { ...(storage('pvcs', { pvcs: null, pvs: null }).props as object), sortedPVCs: [claim] } as never))
+      expect(html).toContain(said)
+      expect(html).not.toContain('CSI driver')
+      expect(html).not.toContain('viewerProxyServices')
+    }
+  })
+
+  it('tells the floating chat a full claim from a refused read', () => {
+    const chat = (extra: Record<string, unknown>) => {
+      layers.length = 0
+      const claim = { namespace: 'shop', name: 'a', status: 'Bound', ...extra }
+      render(createElement(StorageModal, { ...(storage('pvcs', { pvcs: null, pvs: null }).props as object), sortedPVCs: [claim] } as never))
+      return layers.at(-1)!.data!
+    }
+    const full = chat({ usage: { percent: 97, used_bytes: 97, capacity_bytes: 100 } })
+    expect(full.visible_items[0]).toMatchObject({ usage_percent: 97 })
+    expect(full).not.toHaveProperty('usage_unread')
+    expect(chat({ usage: null, usage_unread: 'refused' })).toMatchObject({ usage_unread: 'refused' })
+    expect(chat({ usage: null, usage_blocked: true })).toMatchObject({ usage_blocked: true })
+  })
+
   it('is said once above the claims, however many', () => {
     const claim = (name: string) => ({ namespace: 'shop', name, status: 'Bound', usage: null, usage_blocked: true })
     const html = render(createElement(StorageModal, { ...(storage('pvcs', { pvcs: null, pvs: null }).props as object), sortedPVCs: [claim('a'), claim('b')] } as never))
     expect(html.split(line)).toHaveLength(2)
+  })
+})
+
+describe('the Optimization window\'s usage from Prometheus', () => {
+  const table = { namespace: 'shop', window_hours: 24, source: 'prometheus', generated_at: '', rows: [], totals: {}, resize_kinds: [] }
+
+  it('says it is of the Pods running now, on screen and to the floating chat', () => {
+    const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
+    expect(html).toContain('of the Pods running now only')
+    expect(layers.at(-1)?.data?.usage_covers).toContain('running now only')
+    // the long source line breaks inside its badge on a narrow screen
+    expect(html).toMatch(/class="[^"]*badge-wrap[^"]*" data-testid="optimization-source"|data-testid="optimization-source"[^>]*class="[^"]*badge-wrap/)
   })
 })

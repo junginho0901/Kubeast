@@ -6,6 +6,7 @@ import { usePagination } from './usePagination'
 import { draValueMap } from './draText'
 import { useDrawerFollowsEvents } from './useDrawerFollowsEvents'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
+import { usePermission } from '@/hooks/usePermission'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { DescribeFailure, DescribeStale } from './DescribeFailure'
@@ -40,6 +41,7 @@ const text = (v: unknown) => (v != null && v !== '' ? String(v) : '-')
 
 export default function ResourceSliceInfo({ name, rawJson }: Props) {
   const { open: openDetail } = useResourceDetail()
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
   const { data: describe, isLoading, error: describeError, dataUpdatedAt } = useQuery({
     queryKey: ['resourceslice-describe', name],
     queryFn: () => api.describeResourceSlice(name) as Promise<ResourceSliceDescribe>,
@@ -141,7 +143,7 @@ export default function ResourceSliceInfo({ name, rawJson }: Props) {
         ) : describeError && !describe ? (
           <p className="text-xs text-fg-neutral-subtle">—</p>
         ) : allocations.length === 0 ? (
-          <SectionEmpty><Tx>No ResourceClaim currently allocates a device from this slice.</Tx></SectionEmpty>
+          <SectionEmpty>{limited ? <Tx>No ResourceClaim in the namespaces you see currently allocates a device from this slice.</Tx> : <Tx>No ResourceClaim currently allocates a device from this slice.</Tx>}</SectionEmpty>
         ) : (
           <div className="overflow-x-auto">
             <Table size="dense">

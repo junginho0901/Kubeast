@@ -18,16 +18,22 @@ import (
 // whose Prometheus is a Service reached through that API server's proxy.
 func proxyService(t *testing.T, code int, reason string) *Service {
 	t.Helper()
-	t.Setenv("PROMETHEUS_ENABLED", "")
-	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "")
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	return proxyServing(t, func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/v1/namespaces/monitoring/services/prometheus:9/proxy/") {
 			t.Errorf("unexpected path %s", r.URL.Path)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(code)
 		_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"the server is currently unable to handle the request","reason":"` + reason + `","code":` + strconv.Itoa(code) + `}`))
-	}))
+	})
+}
+
+// proxyServing is proxyService with the API server's answers from serve.
+func proxyServing(t *testing.T, serve http.HandlerFunc) *Service {
+	t.Helper()
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "")
+	srv := httptest.NewServer(serve)
 	t.Cleanup(srv.Close)
 	cs, err := kubernetes.NewForConfig(&rest.Config{Host: srv.URL})
 	if err != nil {
@@ -60,5 +66,34 @@ func TestPrometheusProxyNotAnsweringIsUpstreamNotTheCluster(t *testing.T) {
 	_, err := proxyService(t, http.StatusForbidden, "Forbidden").PrometheusQuery(context.Background(), "up")
 	if !apierrors.IsForbidden(err) || errors.Is(err, ErrPrometheusUpstream) {
 		t.Fatalf("403: %v should stay a refusal", err)
+	}
+}
+
+// A claim's usage that was refused or not read says so, which is not a driver or scrape gap.
+func TestAClaimSaysWhyItsUsageWasNotRead(t *testing.T) {
+	for code, want := range map[int]string{http.StatusForbidden: "refused", http.StatusServiceUnavailable: "failed"} {
+		claim := []map[string]interface{}{{"namespace": "shop", "name": "data"}}
+		proxyService(t, code, "x").addPVCUsage(context.Background(), claim)
+		if claim[0]["usage_unread"] != want || claim[0]["usage_blocked"] != nil {
+			t.Errorf("%d: %v", code, claim[0])
+		}
+	}
+}
+
+// The used bytes read and the capacity read fails: the claim says so all the same.
+func TestAClaimSaysItsCapacityWasNotRead(t *testing.T) {
+	for code, want := range map[int]string{http.StatusForbidden: "refused", http.StatusServiceUnavailable: "failed"} {
+		claim := []map[string]interface{}{{"namespace": "shop", "name": "data"}}
+		proxyServing(t, func(w http.ResponseWriter, r *http.Request) {
+			if strings.Contains(r.FormValue("query"), "capacity") {
+				w.WriteHeader(code)
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","code":` + strconv.Itoa(code) + `}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[{"metric":{"namespace":"shop","persistentvolumeclaim":"data"},"value":[0,"1"]}]}}`))
+		}).addPVCUsage(context.Background(), claim)
+		if claim[0]["usage_unread"] != want {
+			t.Errorf("%d: %v", code, claim[0])
+		}
 	}
 }

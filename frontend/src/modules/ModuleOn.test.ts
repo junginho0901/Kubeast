@@ -10,7 +10,7 @@ import type { ClusterFeatures } from '@/services/api'
 
 // What an address of a module that is not always on draws (App.tsx puts its routes behind ModuleOn), for each answer
 // of /cluster/features on the selected cluster "self": the page while the answer names the module, the page of an
-// unknown address once an answer leaves it out, the loading line while there is none.
+// unknown address once an answer leaves it out, the loading line while there is none, the reason when the read failed.
 
 type Answer = ClusterFeatures | 'pending' | 'failed'
 
@@ -27,7 +27,8 @@ function draw(answer: Answer, { name = 'dashboards', before, page }: { name?: st
     createElement(QueryClientProvider, { client: qc },
       createElement(ClusterProvider, null,
         createElement(ModuleOn, { name, off: createElement('p', null, 'not found'), children: page ?? createElement('p', null, 'the page') })))))
-  const found = [html.includes('<p>the page</p>') && 'page', html.includes('<p>not found</p>') && 'off', html.includes('data-testid="route-loading"') && 'waits']
+  const found = [html.includes('<p>the page</p>') && 'page', html.includes('<p>not found</p>') && 'off', html.includes('data-testid="route-loading"') && 'waits',
+    html.includes('data-testid="modules-unread"') && html.includes('Could not read which features are on: ') && 'unread']
     .filter(Boolean)
   return found.length === 1 ? found[0] as string : `drew ${JSON.stringify(found)} in ${html}`
 }
@@ -44,8 +45,16 @@ describe('ModuleOn', () => {
     ]).toEqual(['page', 'off', 'off', 'off'])
   })
 
-  it('reads a server that names no modules, and a read that failed, as console alone', () => {
-    expect([draw(features()), draw('failed')]).toEqual(['off', 'off'])
+  it('reads a server that names no modules as console alone', () => {
+    expect(draw(features())).toBe('off')
+  })
+
+  it('says a read that failed, which is not the module being off, and takes an answer held from before over it', () => {
+    expect([
+      draw('failed'),
+      draw('failed', { before: features(['console', 'dashboards']) }),
+      draw('failed', { before: features(['console']) }),
+    ]).toEqual(['unread', 'page', 'off'])
   })
 
   it('waits while no answer is in, and takes the answer of a cluster asked before meanwhile', () => {

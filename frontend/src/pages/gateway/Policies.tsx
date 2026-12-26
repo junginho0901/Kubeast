@@ -182,7 +182,7 @@ export default function Policies() {
           pickFields: ['kind', 'name', 'namespace', 'targets', 'accepted'],
           linkBuilder: (i) => {
             const p = i as unknown as GatewayPolicyItem
-            return buildResourceLink('CustomResource', p.namespace, p.name)
+            return buildResourceLink(p.kind, p.namespace, p.name, `${p.group}/${p.version}`)
           },
         }),
       },

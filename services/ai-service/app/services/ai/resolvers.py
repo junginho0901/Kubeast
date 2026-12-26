@@ -13,6 +13,7 @@
 # - _pick_log_container — pod 의 container 중 logs 대상 결정
 
 import re
+import sys
 from typing import Dict, List, Optional
 
 
@@ -162,38 +163,32 @@ async def _locate_resource_for_yaml(
         "jobs",
         "cronjobs",
     ]
-    if preferred_type:
-        preferred = str(preferred_type).strip()
-        if preferred:
-            search_types = [preferred] + [t for t in search_types if t != preferred]
+    preferred = str(preferred_type or "").strip()
+    if preferred:
+        search_types = [preferred]
 
-    # 1) If namespace is provided, try that namespace first (for preferred type)
-    if namespace and preferred_type:
-        matches = await _find_resource_matches(service, preferred_type, resource_name, namespace=namespace, limit=20)
-        if matches:
-            chosen = await _resolve_single(service, preferred_type, resource_name, matches)
-            return {
-                "resource_type": preferred_type,
-                "resource_name": chosen.get("name", resource_name),
-                "namespace": chosen.get("namespace") or namespace,
-            }
-
-    # 2) Search across namespaces by type
+    # Only an object of exactly this name is read: one whose name merely holds it is another object.
+    similar: List[str] = []
     for rtype in search_types:
         try:
-            matches = await _find_resource_matches(service, rtype, resource_name, namespace=None, limit=20)
+            matches = await _find_resource_matches(service, rtype, resource_name, namespace=namespace, limit=sys.maxsize)
         except Exception:
             continue
-        if not matches:
+        exact = [m for m in matches if m["name"] == resource_name]
+        if not exact:
+            similar += [f"{rtype} {m.get('namespace', '')}/{m['name']}" for m in matches]
             continue
-        chosen = await _resolve_single(service, rtype, resource_name, matches)
+        chosen = await _resolve_single(service, rtype, resource_name, exact)
         return {
             "resource_type": rtype,
-            "resource_name": chosen.get("name", resource_name),
-            "namespace": chosen.get("namespace"),
+            "resource_name": resource_name,
+            "namespace": chosen.get("namespace") or namespace,
         }
 
-    raise Exception(f"No resource matched '{resource_name}'. Provide namespace and resource type.")
+    if preferred:  # tool-server answers that there is none
+        return {"resource_type": preferred, "resource_name": resource_name, "namespace": namespace}
+    hint = f" Similar names, not this object: {'; '.join(similar[:10])}." if similar else ""
+    raise Exception(f"No resource is named '{resource_name}'.{hint} Provide the exact name, namespace and resource type.")
 
 def _query_in_mapping(service, query: str, mapping: object) -> bool:
     if not isinstance(mapping, dict):
@@ -207,6 +202,12 @@ class _PodMatches(list):
     """The pods a search found, best first, with how many matched in all (the page holds `limit`)."""
 
     total = 0
+
+
+class _ServiceMatches(list):
+    """The services a search found; `unsearched` says how far it looked when it stopped before the last namespace."""
+
+    unsearched = ""
 
 
 async def _find_pods(service, query_raw: str, namespace: Optional[str] = None, limit: int = 20) -> List[Dict]:
@@ -226,6 +227,7 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
     query = query_raw.strip()
     if not query:
         return []
+    unsearched = ""
 
     if namespace and namespace.strip():
         services = await service.k8s_service.get_services(namespace.strip())
@@ -233,7 +235,7 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
     else:
         namespaces = await service.k8s_service.get_namespaces()
         svc_dicts = []
-        for ns in namespaces:
+        for read, ns in enumerate(namespaces, 1):
             ns_name = ns.get("name") if isinstance(ns, dict) else getattr(ns, "name", None)
             if not ns_name:
                 continue
@@ -248,6 +250,9 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
                         svc_dicts.append(dict(s))  # type: ignore[arg-type]
             if len(svc_dicts) >= limit * 5:
                 # safety guard to avoid very large collections in huge clusters
+                if read < len(namespaces):
+                    unsearched = (f"Only {read} of {len(namespaces)} namespaces ({len(svc_dicts)} services) were searched; "
+                                  "give the namespace to search the rest.")
                 break
 
     def _matches(s: Dict) -> bool:
@@ -257,13 +262,19 @@ async def _find_services(service, query_raw: str, namespace: Optional[str] = Non
 
     matches = [s for s in svc_dicts if isinstance(s, dict) and _matches(s)]
     matches.sort(key=lambda s: (str(s.get("namespace", "")), str(s.get("name", ""))))
-    return matches[:limit]
+    found = _ServiceMatches(matches[:limit])
+    found.unsearched = unsearched
+    return found
 
 async def _resolve_single(service, kind: str, query: str, matches: List[Dict]) -> Dict:
-    # a page of matches may hold fewer than matched (_PodMatches.total)
-    if len(matches) == 1 and getattr(matches, "total", 1) <= 1:
+    # a page of matches may hold fewer than matched (_PodMatches.total), and a search cut short (unsearched) may have
+    # left another one in a namespace it did not read
+    unsearched = getattr(matches, "unsearched", "")
+    if len(matches) == 1 and getattr(matches, "total", 1) <= 1 and not unsearched:
         return matches[0]
     if not matches:
+        if unsearched:
+            raise Exception(f"No {kind} matched query '{query}' so far. {unsearched}")
         raise Exception(f"No {kind} matched query '{query}'. Try a more specific name.")
 
     preview = []
@@ -279,7 +290,9 @@ async def _resolve_single(service, kind: str, query: str, matches: List[Dict]) -
 
     total = max(getattr(matches, "total", 0), len(matches))
     shown = f" ({total} in all, the first {len(preview)} here)" if total > len(preview) else ""
+    found = f"One match so far for query '{query}'" if unsearched and total == 1 else f"Multiple {kind} matched query '{query}'{shown}"
     raise Exception(
-        f"Multiple {kind} matched query '{query}'{shown}. Please specify namespace or choose one: "
+        f"{found}. Please specify namespace or choose one: "
         + "; ".join(preview)
+        + (f". {unsearched}" if unsearched else "")
     )

@@ -17,6 +17,7 @@ export interface TraceRow {
   errors: number
   // a span the search matched says it failed: status error, otel.status_code ERROR or error=true
   error?: true
+  from?: FoundTrace['from']
 }
 
 /** The service a span names: its service.name, as a query that names or selects it gets it back. */
@@ -32,6 +33,7 @@ export function traceRows(traces: FoundTrace[]): TraceRow[] {
     const first = spans[0]
     return {
       traceId: t.traceId,
+      ...(t.from ? { from: t.from } : {}),
       startMs: first ? Date.parse(first.start) : NaN,
       service: first ? serviceOf(first.attributes) : '',
       name: first?.name ?? '',

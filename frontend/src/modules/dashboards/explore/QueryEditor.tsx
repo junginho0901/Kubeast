@@ -114,7 +114,7 @@ export default function QueryEditor({ store, value, onChange, onRun, source, lab
         data-value={value}
         data-store={store}
       >
-        {!value && (
+        {!value && placeholderExample && (
           <div className="pointer-events-none absolute inset-x-3 top-0 flex h-8 items-center gap-1.5 overflow-hidden whitespace-nowrap text-sm text-fg-neutral-muted" aria-hidden>
             <span className="shrink-0">{placeholderLead}</span>
             <span className="min-w-0 truncate font-mono">{placeholderExample}</span>

@@ -73,6 +73,11 @@ describe('Cluster Hygiene and Optimization: a workload row opens its owner with 
     }
   })
 
+  it('a webhook row opens its configuration and a Helm row the object rendered, not the two-part name', () => {
+    expect(hygieneFindingTarget(finding({ check: 'upgrade.webhook.fail-closed', kind: 'ValidatingWebhookConfiguration', name: 'guard/deny.example.com', namespace: undefined, api_version: undefined }))).toMatchObject({ kind: 'ValidatingWebhookConfiguration', name: 'guard' })
+    expect(hygieneFindingTarget(finding({ check: 'upgrade.removed-api.helm', kind: 'Ingress', name: 'shop-release/web', api_version: undefined }))).toEqual({ kind: 'Ingress', name: 'web', namespace: NS })
+  })
+
   it('a Deployment as before; an API finding opens nothing', () => {
     expect(hygieneFindingTarget(finding({ kind: 'Deployment', name: 'web', api_version: 'apps/v1' }))).toEqual({ kind: 'Deployment', name: 'web', namespace: NS })
     expect(optimizationRowTarget(row({ kind: 'Deployment', name: 'web', api_version: 'apps/v1' }))).toEqual({ kind: 'Deployment', name: 'web', namespace: NS })

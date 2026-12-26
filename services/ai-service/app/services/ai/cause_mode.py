@@ -49,6 +49,7 @@ from typing import Any, Collection, Iterable, Mapping, Optional, Sequence
 from app.services import service_knowledge, switch
 from app.services.ai import cause_ledger, cause_verify, trace_first
 from app.services.investigation import numbers
+from app.services.owned_names import owned
 
 
 def on() -> bool:
@@ -1110,7 +1111,7 @@ class Turn:
                 continue
             head = cause_verify._LOG_HEAD.search(c.text)
             if head and (not namespace or head.group(1) == namespace) and \
-                    any(head.group(2) == w or head.group(2).startswith(w + "-") for w in words):
+                    any(head.group(2) == w or owned(head.group(2), w, "any") for w in words):
                 out.append(c.number)
         return out
 

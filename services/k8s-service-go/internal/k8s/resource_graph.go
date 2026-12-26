@@ -106,37 +106,66 @@ func toRGPod(p *corev1.Pod) rgPod {
 	for _, cs := range p.Status.ContainerStatuses {
 		out.restarts += cs.RestartCount
 	}
+	// one ref per object: a second one would count a group's edge twice
+	add := func(kind, name string, optional *bool) {
+		for i := range out.refs {
+			if out.refs[i].kind == kind && out.refs[i].name == name {
+				out.refs[i].optional = out.refs[i].optional && isTrue(optional)
+				return
+			}
+		}
+		out.refs = append(out.refs, rgPodRef{kind, name, isTrue(optional)})
+	}
+	required := false
 	for _, vol := range p.Spec.Volumes {
 		if vol.ConfigMap != nil {
-			out.refs = append(out.refs, rgPodRef{"ConfigMap", vol.ConfigMap.Name, isTrue(vol.ConfigMap.Optional)})
+			add("ConfigMap", vol.ConfigMap.Name, vol.ConfigMap.Optional)
 		}
 		if vol.Secret != nil {
-			out.refs = append(out.refs, rgPodRef{"Secret", vol.Secret.SecretName, isTrue(vol.Secret.Optional)})
+			add("Secret", vol.Secret.SecretName, vol.Secret.Optional)
+		}
+		if vol.Projected != nil {
+			for _, src := range vol.Projected.Sources {
+				// every pod with a token has the cluster's CA bundle: not a reference of its own (hygiene and the timeline skip it too)
+				if src.ConfigMap != nil && src.ConfigMap.Name != rootCAConfigMap {
+					add("ConfigMap", src.ConfigMap.Name, src.ConfigMap.Optional)
+				}
+				if src.Secret != nil {
+					add("Secret", src.Secret.Name, src.Secret.Optional)
+				}
+			}
 		}
 		if vol.PersistentVolumeClaim != nil {
-			out.refs = append(out.refs, rgPodRef{"PersistentVolumeClaim", vol.PersistentVolumeClaim.ClaimName, false})
+			add("PersistentVolumeClaim", vol.PersistentVolumeClaim.ClaimName, &required)
 		}
 	}
-	for _, c := range p.Spec.Containers {
-		for _, ef := range c.EnvFrom {
-			if ef.ConfigMapRef != nil {
-				out.refs = append(out.refs, rgPodRef{"ConfigMap", ef.ConfigMapRef.Name, isTrue(ef.ConfigMapRef.Optional)})
+	for _, containers := range [][]corev1.Container{p.Spec.InitContainers, p.Spec.Containers} {
+		for _, c := range containers {
+			for _, ef := range c.EnvFrom {
+				if ef.ConfigMapRef != nil {
+					add("ConfigMap", ef.ConfigMapRef.Name, ef.ConfigMapRef.Optional)
+				}
+				if ef.SecretRef != nil {
+					add("Secret", ef.SecretRef.Name, ef.SecretRef.Optional)
+				}
 			}
-			if ef.SecretRef != nil {
-				out.refs = append(out.refs, rgPodRef{"Secret", ef.SecretRef.Name, isTrue(ef.SecretRef.Optional)})
+			for _, env := range c.Env {
+				if env.ValueFrom == nil {
+					continue
+				}
+				if ref := env.ValueFrom.ConfigMapKeyRef; ref != nil {
+					add("ConfigMap", ref.Name, ref.Optional)
+				}
+				if ref := env.ValueFrom.SecretKeyRef; ref != nil {
+					add("Secret", ref.Name, ref.Optional)
+				}
 			}
 		}
-		for _, env := range c.Env {
-			if env.ValueFrom == nil {
-				continue
-			}
-			if env.ValueFrom.ConfigMapKeyRef != nil {
-				out.refs = append(out.refs, rgPodRef{"ConfigMap", env.ValueFrom.ConfigMapKeyRef.Name, isTrue(env.ValueFrom.ConfigMapKeyRef.Optional)})
-			}
-			if env.ValueFrom.SecretKeyRef != nil {
-				out.refs = append(out.refs, rgPodRef{"Secret", env.ValueFrom.SecretKeyRef.Name, isTrue(env.ValueFrom.SecretKeyRef.Optional)})
-			}
-		}
+	}
+	// a pod starts without a pull secret that is gone
+	optional := true
+	for _, ref := range p.Spec.ImagePullSecrets {
+		add("Secret", ref.Name, &optional)
 	}
 	return out
 }

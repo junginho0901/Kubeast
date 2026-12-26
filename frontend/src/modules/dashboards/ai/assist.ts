@@ -189,7 +189,7 @@ export function withKeys(base: EditorDraft, from: EditorDraft, keys: Iterable<st
 
 /** The actions of an answer applied to a draft, in order; each is checked again, and one that fails leaves the draft as it was.
  *  `skip`: fields the person changed while the answer was awaited, which no action overwrites. */
-export function applyActions(start: EditorDraft, actions: ScreenAction[], ctx: { suggested: string[]; skip?: ReadonlySet<string> }): Applied {
+export function applyActions(start: EditorDraft, actions: ScreenAction[], ctx: { suggested: string[]; skip?: ReadonlySet<string>; otherLanguage?: ReadonlySet<string> }): Applied {
   let draft = start
   const changes = new Map<string, Change>()
   const refused: Applied['refused'] = []
@@ -233,6 +233,7 @@ export function applyActions(start: EditorDraft, actions: ScreenAction[], ctx: {
         if (at < 0) { refuse('unknown_query'); break }
         if (typeof a.expr !== 'string' || a.expr.trim() === '') { refuse('bad_args'); break }
         // a proposal that does not parse is refused before it reaches the box; the parser is read only if already loaded, so nothing waits and nothing is sent
+        if (ctx.otherLanguage?.has(String(a.ref_id))) { refuse('other_language'); break }
         const store = f.queries[at].store as string | undefined
         const problems = store && store in CHECK_LANG ? checkLoaded(store as QueryStore, a.expr.trim()) : null
         if (problems?.length) { refuse('query_syntax', problems[0]); break }

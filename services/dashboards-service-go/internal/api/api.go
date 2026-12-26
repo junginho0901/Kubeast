@@ -1166,6 +1166,19 @@ func (a *API) saveWith(w http.ResponseWriter, r *http.Request, p auth.TokenPaylo
 		}
 		row.invalid(w, problems)
 	}
+	// a restore brings back what a version held; any other save may not empty a panel whose content it was not given
+	if !restore {
+		emptied, err := a.emptiedUnread(r.Context(), p, doc, current.Doc)
+		if err != nil {
+			row.store(before, nil, err.Error())
+			response.InternalError(w, r, err)
+			return
+		}
+		if len(emptied) > 0 {
+			refuseLinks(emptied)
+			return
+		}
+	}
 	doc, panelValues, linkProblems, err := a.linkLibrary(r.Context(), p, doc, &current.Doc, restore)
 	if err != nil {
 		row.store(before, nil, err.Error())

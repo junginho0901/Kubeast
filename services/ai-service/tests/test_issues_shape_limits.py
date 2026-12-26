@@ -73,8 +73,8 @@ def _tool_result(sent):
 @pytest.mark.asyncio
 async def test_a_cause_question_in_the_chat_reads_a_result_to_the_cause_length(monkeypatch):
     shown, _saved, sent = await chat(monkeypatch, "app-1이 왜 계속 죽어?", [
-        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-1", "namespace": "kube-system"})],
-        [_tool_chunk("c2", "k8s_get_pod_logs", {"pod_name": "app-1-0", "namespace": "default"})],  # the symptom's own log
+        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "coredns-7d9f8-x2x4k", "namespace": "kube-system"})],
+        [_tool_chunk("c2", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k", "namespace": "default"})],  # the symptom's own log
         [text_chunk("DNS answers nothing.\n" + hypotheses(
             "h1", {"id": "h1", "state": "cause", "resource": "Deployment/kube-system/coredns", "for": [1]},
             {"id": "h2", "state": "symptom", "resource": "Deployment/app-1", "for": [2]}))],
@@ -89,7 +89,7 @@ async def test_a_cause_question_in_the_chat_reads_a_result_to_the_cause_length(m
 @pytest.mark.asyncio
 async def test_another_question_in_the_chat_reads_a_result_to_the_default(monkeypatch):
     _shown, _saved, sent = await chat(monkeypatch, "Show me the logs of app-1.", [
-        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-0"})],
+        [_tool_chunk("c1", "k8s_get_pod_logs", {"pod_name": "app-1-7d9f8-x2x4k"})],
         [text_chunk("Here they are.")],
     ], {"k8s_get_pod_logs": "line\n" * 4000})
     assert 5000 < len(_tool_result(sent)) <= 6000 + 50

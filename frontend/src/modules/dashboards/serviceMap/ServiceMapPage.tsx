@@ -68,13 +68,14 @@ export default function ServiceMapPage() {
   const nothingRead = unread.length > 0 && !calls?.sources.some((s) => s.read)
   const unreadNote = unread.length > 0 ? `; not read: ${unread.join('; ')}` : ''
   const state = !askable ? 'no_namespace' : readFailed ? readFailed.state : read.error ? 'failed' : !calls ? 'loading' : !calls.available ? `off: ${calls.reason || 'off'}` : nothingRead ? 'calls not read' : `${layout?.nodes.length ?? 0} services, ${layout?.edges.length ?? 0} calls`
+  const merged = shown.graph_merged_by_name ? '; calls of same-named services of other namespaces are counted together' : ''
   const namespacesFailed = namespaces.isError ? failureFields('namespaces', namespaces.error) : null
   const failedNote = [readFailed ? `${readFailed.state}: ${readFailed.reason}` : '', namespacesFailed ? `namespaces: ${errorText(namespaces.error)}` : ''].filter(Boolean).join('; ')
   useAIContext({
     source: 'base',
-    summary: `Service map of cluster ${cluster}: ${state}${unreadNote}${failedNote ? ` (${failedNote})` : ''}`,
-    data: { screen: 'service-map', cluster, namespace, range, state, ...(unread.length > 0 ? { unread } : {}), ...(readFailed ? { reason: readFailed.reason } : {}), ...namespacesFailed, ...(viewer ? { viewer } : {}) },
-  }, [cluster, namespace, range, state, unreadNote, failedNote, viewer])
+    summary: `Service map of cluster ${cluster}: ${state}${unreadNote}${merged}${failedNote ? ` (${failedNote})` : ''}`,
+    data: { screen: 'service-map', cluster, namespace, range, state, ...(unread.length > 0 ? { unread } : {}), ...(merged ? { merged_by_name: true } : {}), ...(readFailed ? { reason: readFailed.reason } : {}), ...namespacesFailed, ...(viewer ? { viewer } : {}) },
+  }, [cluster, namespace, range, state, unreadNote, merged, failedNote, viewer])
   return (
     <div className="flex flex-col gap-4" data-testid="service-map-page">
       <PageHead

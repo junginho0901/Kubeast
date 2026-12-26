@@ -55,6 +55,8 @@ export interface Row {
   workload: Workload
   cells: Record<Signal, Cell>
   gaps: number
+  // cells with a column that are neither covered nor a known gap: what could cover them was not read
+  untold?: Signal[]
 }
 
 /** Which signals the cluster has a source for: a column of a signal with no source is not drawn. */

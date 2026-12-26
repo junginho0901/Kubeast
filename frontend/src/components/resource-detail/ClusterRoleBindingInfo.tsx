@@ -10,6 +10,7 @@ import { PodsReadNote } from './PodsReadNote'
 import { ResourceLink } from './ResourceLink'
 import { BindingSubjects } from './role-info/BindingSubjects'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
+import { usePermission } from '@/hooks/usePermission'
 import { openOnPress } from '@/components/openOnPress'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
@@ -25,6 +26,7 @@ export default function ClusterRoleBindingInfo({ name, rawJson }: Props) {
   const { t } = useTranslation()
   const tr = (key: string, fallback: string) => t(key, { defaultValue: fallback })
   const { open: openDetail } = useResourceDetail()
+  const limited = !!usePermission().clusterNamespaces?.length // the lists here then hold those namespaces only
 
   const { data: describe, isLoading, error: describeError, dataUpdatedAt } = useQuery({
     queryKey: ['clusterrolebinding-describe', name],
@@ -89,7 +91,7 @@ export default function ClusterRoleBindingInfo({ name, rawJson }: Props) {
         <InfoSection title="Bound Pods via ServiceAccount subjects ({{n}})" titleValues={{ n: podsCount({ unread: boundPods.unread, total: boundTotal }) }}>
           <PodsReadNote pods={boundPods} list="Bound Pods" />
           {boundPods.unread ? null : boundTotal === 0 ? (
-            <SectionEmpty><Tx>No pod uses any of the bound ServiceAccounts.</Tx></SectionEmpty>
+            <SectionEmpty>{limited ? <Tx>No pod in the namespaces you see uses any of the bound ServiceAccounts.</Tx> : <Tx>No pod uses any of the bound ServiceAccounts.</Tx>}</SectionEmpty>
           ) : (
             <div className="overflow-x-auto">
               <Table size="dense">

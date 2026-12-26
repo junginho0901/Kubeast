@@ -56,8 +56,8 @@ func migrationDown(t *testing.T) string {
 }
 
 func TestPostgres_WhatASaveStoredIsGivenBackItsDefinitionsOnTheWayBack(t *testing.T) {
-	en := docRollback(t, "../../../../docs/upgrade-0.10.0.md")
-	if ko := docRollback(t, "../../../../docs/ko/upgrade-0.10.0.md"); ko != en {
+	en := docRollback(t, "../../../../docs/upgrade-0.9.2.md")
+	if ko := docRollback(t, "../../../../docs/ko/upgrade-0.9.2.md"); ko != en {
 		t.Fatal("the two pages give different SQL")
 	}
 	for name, back := range map[string]string{"the upgrade page": en, "the migration's Down": migrationDown(t)} {

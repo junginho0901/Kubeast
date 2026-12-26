@@ -145,9 +145,9 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	var result *helm.UpgradeResult
 	var err error
 	if h.canForCluster(r, "resource.secret.reveal") {
-		result, err = h.helmSvc.UpgradeValues(r.Context(), ns, name, req.Values, req.DryRun)
+		result, err = h.helmSvc.UpgradeValues(r.Context(), ns, name, req.Values, req.DryRun, req.FromRevision)
 	} else {
-		result, err = h.helmSvc.UpgradeValuesWithoutReveal(r.Context(), ns, name, req.Values, req.DryRun)
+		result, err = h.helmSvc.UpgradeValuesWithoutReveal(r.Context(), ns, name, req.Values, req.DryRun, req.FromRevision)
 	}
 
 	if !req.DryRun {
@@ -224,8 +224,8 @@ func helmValuesAuditError(err error, values string) error {
 	if errors.Is(err, helm.ErrInvalidValues) {
 		return helm.ErrInvalidValues
 	}
-	if errors.Is(err, helm.ErrMaskedValues) {
-		return err // names keys, which the row keeps anyway
+	if errors.Is(err, helm.ErrMaskedValues) || errors.Is(err, helm.ErrSubcharts) {
+		return err // names keys or subcharts, no value
 	}
 	var parsed any
 	if yaml.Unmarshal([]byte(values), &parsed) != nil {

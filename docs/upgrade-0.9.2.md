@@ -1,6 +1,6 @@
-**English** | [한국어](ko/upgrade-0.10.0.md)
+**English** | [한국어](ko/upgrade-0.9.2.md)
 
-# Upgrading from 0.9.x to 0.10.0
+# Upgrading from 0.9.x to 0.9.2
 
 ## Service knowledge and SLO resources (alpha)
 
@@ -28,9 +28,9 @@ On a metrics store that several clusters share, a rule without the cluster label
 
 The upgrade moves the database from schema 61 to 66; migrations 00062 to 00066 only add.
 
-0.9.x runs on the database of 0.10.0, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.x does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
+0.9.x runs on the database of 0.9.2, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.x does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
 
-1. Roll back, and see that no pod of 0.10.0 is left.
+1. Roll back, and see that no pod of 0.9.2 is left.
 2. Run this on the database of Kubeast. Each linked variable takes the library's definition as it is now, under its own name, value and hide, where the dashboard could be filled from it.
 
 ```sql

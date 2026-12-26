@@ -1,6 +1,7 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"slices"
 	"sort"
@@ -28,16 +29,18 @@ type panelMatch struct {
 	PanelTitle string `json:"panel_title"`
 
 	overlap int
+	exact   bool
 	updated time.Time
 }
 
-// panels answers the stored panels of a cluster's dashboards that read the same metric as a PromQL query (what an AI
-// answer read), at most three: one list read of the candidates the metric index names, their documents read here and
-// not sent, nothing run. A panel matches when one of its Prometheus queries reads exactly the metric names the asked
-// query reads (names the parser reads, so a `{__name__=~"a|b"}` of plain names counts as a and b, a recording rule is
-// its name, and a query that reads no name or cannot be read matches nothing). Its labels are not a condition; they
-// order the panels: more label names in common first, then the dashboard changed last. The dashboards are those the
-// caller may list, of that cluster alone.
+// panels answers the stored panels of the dashboards of a cluster, and of every cluster, that read the metrics of a
+// PromQL query (what an AI answer read), at most three: one list read of the candidates the metric index names, their documents read here and
+// not sent, nothing run. A panel matches when one of its Prometheus queries reads every metric name the asked query
+// reads, alone or beside others (names the parser reads, so a `{__name__=~"a|b"}` of plain names counts as a and b, a recording rule is
+// its name, and a query that reads no name or cannot be read matches nothing). Its labels are not a condition. A panel
+// that reads those names and no other comes first, then more label names in common, then the dashboard changed last.
+// The dashboards are those the caller may list, of that cluster and of scope "*". A query no metric name can be read from is
+// answered unread, so an empty answer is not taken for no panel.
 func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 	p, _ := auth.FromContext(r.Context())
 	qv := r.URL.Query()
@@ -53,30 +56,41 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 	names, keys, ok := search.ExprMetrics(expr)
 	items := []panelMatch{}
 	if !ok || len(names) == 0 {
-		writeJSON(w, http.StatusOK, map[string]any{"items": items})
+		writeJSON(w, http.StatusOK, map[string]any{"items": items, "unread": true})
 		return
 	}
-	rows, _, err := a.Store.List(r.Context(), store.ListQuery{Viewer: p.UserID, Clusters: store.Clusters{Only: []string{cluster}},
+	clusters := []string{cluster}
+	if may(p, PermRead, "*") && !limitedToNone(p, "*") {
+		clusters = append(clusters, "*", "") // "" is stored for "*" too (readableClusters)
+	}
+	rows, _, err := a.Store.List(r.Context(), store.ListQuery{Viewer: p.UserID, Clusters: store.Clusters{Only: clusters},
 		Search: search.Query{Metrics: names}, Limit: panelCandidates, ByTeam: a.Teams != nil})
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
 	}
 	for _, row := range rows {
-		if !a.mayList(r.Context(), p, row) || row.Scope.Cluster != cluster {
+		if !a.mayList(r.Context(), p, row) || !slices.Contains(clusters, row.Scope.Cluster) {
 			continue
 		}
 		d, err := a.Store.Get(r.Context(), row.ID)
+		if errors.Is(err, store.ErrNotFound) {
+			continue // deleted since the list
+		}
 		if err != nil {
-			continue
+			response.InternalError(w, r, err)
+			return
 		}
 		for name, panel := range d.Doc.Spec.Panels {
-			if overlap, same := panelReads(panel, names, keys); same {
-				items = append(items, panelMatch{ID: row.ID, Title: row.Title, Panel: name, PanelTitle: panel.Title, overlap: overlap, updated: row.UpdatedAt})
+			if m, reads := panelReads(panel, names, keys); reads {
+				items = append(items, panelMatch{ID: row.ID, Title: row.Title, Panel: name, PanelTitle: panel.Title, overlap: m.overlap, exact: m.exact, updated: row.UpdatedAt})
 			}
 		}
 	}
 	sort.SliceStable(items, func(i, j int) bool {
+		if items[i].exact != items[j].exact {
+			return items[i].exact
+		}
 		if items[i].overlap != items[j].overlap {
 			return items[i].overlap > items[j].overlap
 		}
@@ -94,27 +108,34 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"items": items})
 }
 
-// panelReads says whether one of the panel's Prometheus queries reads exactly names, and how many label names the
-// best such query shares with keys.
-func panelReads(panel model.Panel, names, keys []string) (overlap int, same bool) {
+// reading is how a panel's best query reads the asked one: exact when it reads no other metric, overlap the label
+// names they share.
+type reading struct {
+	exact   bool
+	overlap int
+}
+
+// panelReads says whether one of the panel's Prometheus queries reads every one of names, and how its best such query
+// compares with the asked one (keys are the asked query's label names).
+func panelReads(panel model.Panel, names, keys []string) (best reading, reads bool) {
 	for _, q := range panel.Queries {
 		if q.Store != model.StorePrometheus && q.Store != "" {
 			continue
 		}
 		have, haveKeys, ok := search.ExprMetrics(q.Expr)
-		if !ok || !slices.Equal(have, names) {
+		if !ok || slices.ContainsFunc(names, func(n string) bool { return !slices.Contains(have, n) }) {
 			continue
 		}
-		n := 0
+		m := reading{exact: len(have) == len(names)}
 		for _, k := range haveKeys {
 			if slices.Contains(keys, k) {
-				n++
+				m.overlap++
 			}
 		}
-		if !same || n > overlap {
-			overlap = n
+		if !reads || m.exact && !best.exact || m.exact == best.exact && m.overlap > best.overlap {
+			best = m
 		}
-		same = true
+		reads = true
 	}
-	return overlap, same
+	return best, reads
 }

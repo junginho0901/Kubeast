@@ -84,6 +84,14 @@ describe('the workload and the range', () => {
     expect(workloadOf({ deployment: 'Api.*' })).toBeNull()
   })
 
+  it('names no workload from the collector\'s Pod on an alert about another object', () => {
+    const ksm = { job: 'kube-state-metrics', service: 'kps-kube-state-metrics', container: 'kube-state-metrics', pod: 'kps-kube-state-metrics-6d8f9c7b5-x2x4k' }
+    expect(workloadOf({ ...ksm, namespace: 'batch', job_name: 'nightly' })).toBeNull()
+    expect(workloadOf({ ...ksm, namespace: 'monitoring', node: 'n1' })).toBeNull()
+    expect(workloadOf({ ...ksm, namespace: 'shop', horizontalpodautoscaler: 'web' })).toBeNull()
+    expect(workloadOf({ ...ksm, namespace: 'monitoring' })).toBe('kps-kube-state-metrics')
+  })
+
   it('reads the range the alert\'s dashboard link shows, an hour at least, at most 120 points', () => {
     const now = Date.parse('2026-12-11T12:00:00Z')
     const w = stepWindow('2026-12-11T11:50:00Z', null, now)

@@ -3,6 +3,7 @@ import type { ClusterFeatures } from '@/services/api/types'
 import type { ResourceDetailTarget } from '@/components/ResourceDetailContext'
 import { detailTarget } from '@/components/resource-detail/crDetail'
 import { aiEnabled, alertInvestigationEnabled } from '@/utils/features'
+import { certainlyCollectorPod, scrapeLabels, WORKLOAD_LABELS } from '@/utils/scrapeLabels'
 
 // The object an alert is about, from the labels kube-state-metrics and the kube-prometheus rules put on it:
 // the most specific one first. `service` is left out (it names the scrape target there, not the object).
@@ -10,6 +11,7 @@ const NAMESPACED: [string, string][] = [
   ['pod', 'Pod'], ['deployment', 'Deployment'], ['statefulset', 'StatefulSet'], ['daemonset', 'DaemonSet'],
   ['job_name', 'Job'], ['cronjob', 'CronJob'], ['persistentvolumeclaim', 'PersistentVolumeClaim'],
   ['horizontalpodautoscaler', 'HorizontalPodAutoscaler'], ['replicaset', 'ReplicaSet'],
+  ['poddisruptionbudget', 'PodDisruptionBudget'], ['resourcequota', 'ResourceQuota'], ['ingress', 'Ingress'],
 ]
 const CLUSTER_SCOPED: [string, string][] = [['node', 'Node'], ['persistentvolume', 'PersistentVolume']]
 
@@ -23,8 +25,9 @@ export function alertResource(labels: Record<string, string>): ResourceDetailTar
   if (crKind && crName && labels.customresource_group && labels.customresource_version) {
     return detailTarget(crKind, crName, namespace, `${labels.customresource_group}/${labels.customresource_version}`)
   }
+  const scraped = scrapeLabels(labels)
   if (namespace) {
-    for (const [label, kind] of NAMESPACED) if (labels[label]) return { kind, namespace, name: labels[label] }
+    for (const [label, kind] of NAMESPACED) if (labels[label] && !scraped.includes(label)) return { kind, namespace, name: labels[label] }
   }
   for (const [label, kind] of CLUSTER_SCOPED) if (labels[label]) return { kind, name: labels[label] }
   return null
@@ -35,13 +38,33 @@ export function inboxAlertHref(a: Pick<AlertInboxItem, 'id' | 'cluster'>): strin
   return `/alerts?alert=${encodeURIComponent(a.id)}${a.cluster ? `&cluster=${encodeURIComponent(a.cluster)}` : ''}`
 }
 
+// The labels a silence takes its object from, the first the alert carries. The two cluster-scoped ones are last.
+const SILENCE_LABELS = ['pod', 'deployment', 'statefulset', 'daemonset', 'job_name', 'cronjob', 'persistentvolumeclaim',
+  'horizontalpodautoscaler', 'replicaset', 'node', 'persistentvolume']
+
 // The conditions a silence of this alert starts from: its name, namespace and the object it is about — narrow, so
-// it mutes this alert and not its neighbours. The cluster label is left out (the server adds it).
+// it mutes this alert and not its neighbours. The cluster label is left out (the server adds it). What the alert is
+// about is guessed (alertResource); a silence leaves the `pod` out only when it is certainly a collector's, else it
+// asks both the Pod and the object: a wrong guess must not widen it.
 export function silenceStart(labels: Record<string, string>, clusterLabel = 'cluster'): Record<string, string> {
+  const usable = (label: string) => !!labels[label] && label !== clusterLabel
+  const namespaced = !!labels.namespace
+  const first = SILENCE_LABELS.find((label) => (namespaced || label === 'node' || label === 'persistentvolume') && usable(label))
+  let keys = first ? [first] : []
+  if (first === 'pod') {
+    const scraped = scrapeLabels(labels).length > 0
+    // a custom resource's series name it by `name` or by its kind
+    const crName = [labels.customresource_kind?.toLowerCase() ?? '', 'name'].find(usable)
+    const named = scraped && labels.customresource_kind && crName
+      ? ['customresource_group', 'customresource_kind', crName].filter(usable)
+      : [...WORKLOAD_LABELS, ...(scraped ? ['node', 'persistentvolume'] : [])].filter(usable).slice(0, 1)
+    keys = named.some((k) => k !== 'node' && k !== 'persistentvolume') && certainlyCollectorPod(labels) ? named : ['pod', ...named]
+  } else if (namespaced && (!first || first === 'node' || first === 'persistentvolume')) {
+    // a Node alone may be the scrape's relabel: the object beside it is asked too
+    keys = [...keys, ...WORKLOAD_LABELS.filter(usable).slice(0, 1)]
+  }
   const out: Record<string, string> = {}
-  for (const key of ['alertname', 'namespace']) if (labels[key] && key !== clusterLabel) out[key] = labels[key]
-  const object = [...(labels.namespace ? NAMESPACED : []), ...CLUSTER_SCOPED].find(([label]) => labels[label] && label !== clusterLabel)
-  if (object) out[object[0]] = labels[object[0]]
+  for (const key of ['alertname', 'namespace', ...keys]) if (usable(key)) out[key] = labels[key]
   return out
 }
 

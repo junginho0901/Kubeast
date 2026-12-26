@@ -2,7 +2,7 @@
 // 403 (forbiddenStore): "notInstalled" when the server says the cluster does
 // not serve the kind (its CRD is missing — X-Kubeast-Not-Installed on an empty
 // list) and "error" when the request failed on the server or the network
-// (5xx, timeout). A later successful read of the segment clears it. Fed by
+// (5xx, timeout), met the rate limit (429) or named a cluster that is gone. A later successful read of the segment clears it. Fed by
 // LIST_STATUS_EVENT from the API client; read by the list tables' empty row
 // and by the create buttons of CRD-backed pages, which wait for the segment's
 // first answer (a 403 counts, FORBIDDEN_EVENT) so a cluster without the CRD

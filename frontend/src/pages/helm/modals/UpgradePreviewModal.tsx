@@ -9,6 +9,7 @@ import { Callout } from '@/components/ui/Callout'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import DiffView from './DiffView'
+import { diffForChat } from './textForChat'
 
 export default function UpgradePreviewModal({
   namespace,
@@ -28,11 +29,13 @@ export default function UpgradePreviewModal({
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [error, setError] = useState<string | null>(null)
+  // another revision arrived after this preview: it is not what would be written over
+  const [moved, setMoved] = useState(false)
 
   const applyMutation = useMutation({
     onMutate: () => clearDone(),
     mutationFn: () =>
-      api.helm.upgradeValues(namespace, name, { values, dryRun: false }),
+      api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
@@ -43,6 +46,14 @@ export default function UpgradePreviewModal({
       onApplied()
     },
     onError: (err: any) => {
+      if (err?.response?.data?.code === 'release_moved') {
+        setMoved(true)
+        setError(t('helmReleaseDetail.upgrade.releaseMoved', 'The release changed after this preview, so nothing was saved. Close this, preview again and check the difference.'))
+        queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
+        queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
+        queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name] })
+        return
+      }
       setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the release history.'))
     },
   })
@@ -62,7 +73,7 @@ export default function UpgradePreviewModal({
   } : {
     source: 'HelmUpgradePreview',
     summary: `Helm release ${namespace}/${name} upgrade preview — from revision ${preview.fromRevision}, ${whatChanges}`,
-    data: { release: name, namespace, from_revision: preview.fromRevision, chart_version: preview.chartVersion, diff: diff.slice(0, 4096), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
+    data: { release: name, namespace, from_revision: preview.fromRevision, chart_version: preview.chartVersion, ...diffForChat(diff), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
   }, [namespace, name, preview, diff, whatChanges, error])
 
   return (
@@ -82,7 +93,7 @@ export default function UpgradePreviewModal({
           variant="brandSolid"
           data-testid="helm-upgrade-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={applying || noChange || !!preview.failed}
+          disabled={applying || noChange || moved || !!preview.failed}
           progressWords loading={applying}
         >
           {applying

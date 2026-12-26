@@ -17,6 +17,7 @@ The agent connects with one API key and can use the same read tools as the chat.
 - Results are masked before they go to the model. Secret values are always removed.
 - Turn on `ai.redaction.pii` to mask email addresses as `<EMAIL_1>`. Within one text, the same address gets the same number. Phone numbers, resident registration numbers and card numbers appear as `<REDACTED:phone>`, `<REDACTED:rrn>` and `<REDACTED:card>`. If you also turn on `ai.redaction.numbered` (off by default), each value gets its type and a number, such as `<EMAIL_1>` or `<PHONE_1>`. The same value keeps its number within a call. Names, street addresses and other free text have no fixed pattern to mask. Keep them out of logs and attributes at the point of collection.
 - Kubeast records every call as `ai.mcp.call`. If it can't write the audit entry, it refuses the call.
+- `k8s_get_resources` without `namespace` and without `all_namespaces` reads the `default` namespace only, and the answer says so. A list of more than 25 pods is the exception: it covers every namespace, as its `scope` says. AI Chat asks for every namespace in that case.
 - By default the server offers no write tools. If the operator enables `mcp.writeTools`, only keys with a Write ceiling can use them.
 
 ```bash
@@ -237,6 +238,7 @@ With `features.traceStore.enabled` (default off), the AI reads the Tempo HTTP AP
   - `traces_tags`: attribute names and values
   - `traces_metrics`: TraceQL metrics → series, also as a chart
   - `traces_compare`: fast, typical and slow samples + p50, p90
+- **A trace read in part** (cut at the span cap or given in part by the store): `traces_compare` with two trace IDs says so under `incomplete` (`ai.traceInsights`), gives no figures for a side on which a span name was not read, and does not list that name as only in the other trace.
 - **Who**: the same gate as log search. That is Pod read and `get pods/log` in that namespace as the user's identity (asked of the cluster), plus a per-minute limit. A namespace-scoped grant reaches only its own namespaces.
 - **Scope enforcement**: k8s-service ANDs `resource.<attributes.cluster> = "<value from clusters>"` into **every spanset filter `{ }`** of the TraceQL the AI writes. On an NS path, it also adds `resource.<attributes.namespace> = "<ns>"`.
   - Filters are found with the same rules as the Tempo lexer, which reads strings, raw strings, comments and attribute names. Broken brackets or nested braces are refused.

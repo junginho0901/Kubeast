@@ -173,12 +173,9 @@ def approved_write(messages) -> int:
 
 
 def heard_of_writes(tool_context, messages) -> None:
-    """A turn reads its conversation anyway, so it knows of an approved write another pod ran: what was read before is dropped."""
-    newest = approved_write(messages)
-    if newest > tool_context.after:
-        tool_context.after = newest
-        for key in [k for k in tool_context.cache if not k.startswith(f"{newest}|")]:
-            del tool_context.cache[key]
+    """A turn reads its conversation anyway, so it knows of an approved write another pod ran: the answers it keeps are
+    named by it, so what another turn of this conversation read before the write is not given to it."""
+    tool_context.after = max(tool_context.after, approved_write(messages))
 
 
 async def execute_function_with_context(

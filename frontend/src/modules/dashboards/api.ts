@@ -522,6 +522,8 @@ export interface FoundTrace {
   traceId: string
   matched: number
   spans: MatchedSpan[]
+  // where it was found, said by a table that holds several searches' answers
+  from?: { cluster: string; source?: string }
 }
 
 /** The search a table of traces was drawn from, kept so "Load more" can ask it again with a higher limit. */

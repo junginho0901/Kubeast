@@ -20,7 +20,6 @@ import type { CompletionSource } from './source'
 // What a change in the builder and a press on an example question do: the builder writes its query through onChange at
 // each change, and a question asks the AI to write that query on the same screen (the request of "Write the query").
 
-const tick = () => new Promise((r) => setTimeout(r, 0))
 const source = { scope: undefined, suggest: async () => ({ items: [] }) } as unknown as CompletionSource
 const label = (t: string) => `dashboards.explore.tools.${t}`
 const input = (tree: unknown, name: string) => elementsOf(tree, (p, type) => type === SuggestInput && p['aria-label'] === label(name))[0]
@@ -66,19 +65,31 @@ describe('an example question', () => {
     expect(ids('loki', null)).toEqual(['a', 'b'])
   })
 
-  it('asks the AI once to write the query, with the question as the text, and puts the answer in the box', async () => {
-    post.mockResolvedValue({ data: { say: 'A query for it.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }], ask: [], dropped: [], tries: 1 } })
-    const onDraft = vi.fn()
+  const ask = async (expr: string, onDraft: (q: string) => void) => {
+    post.mockReset()
+    post.mockResolvedValue({ data: { say: 'A query for it.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr } }], ask: [], dropped: [], tries: 1 } })
     const ref: { current: ExploreAssistHandle | null } = { current: null }
-    fakeRender(() => ExploreAssist({
-      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source, ref,
+    const logs = { ...source, attributeNames: async () => ['app', 'k8s_namespace_name'] } as CompletionSource
+    const draw = () => fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source: logs, ref,
     }))
-    ref.current?.write('Which pods logged the most errors?')
-    await tick()
+    draw()
+    ref.current?.write('pods of the alpha namespace')
+    await vi.waitFor(() => expect(elementsOf(draw(), (p) => p['data-testid'] === 'explore-ai-status')).toHaveLength(1))
+    await vi.waitFor(() => expect(elementsOf(draw(), (p) => p.disabled === true && p['data-testid'] === 'explore-ai-write')).toHaveLength(0))
+  }
+
+  it('asks the AI once to write the query, with the question as the text and the store\'s label names, and puts the answer in the box', async () => {
+    const onDraft = vi.fn()
+    await ask('{k8s_namespace_name="alpha"}', onDraft)
     expect(post).toHaveBeenCalledTimes(1)
-    const body = post.mock.calls[0][1] as { task: string; text: string }
-    expect(body.task).toBe('write_query')
-    expect(body.text).toBe('Which pods logged the most errors?')
-    expect(onDraft).toHaveBeenCalledWith('sum(up)')
+    expect(post.mock.calls[0][1]).toMatchObject({ task: 'write_query', text: 'pods of the alpha namespace', metrics: [], labels: ['k8s_namespace_name', 'app'] })
+    expect(onDraft).toHaveBeenCalledWith('{k8s_namespace_name="alpha"}')
+  })
+
+  it('leaves the box of a log store alone when the answer is a query of another language', async () => {
+    const onDraft = vi.fn()
+    await ask('sum(up)', onDraft)
+    expect(onDraft).not.toHaveBeenCalled()
   })
 })

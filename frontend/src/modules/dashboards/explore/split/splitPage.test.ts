@@ -30,11 +30,11 @@ const page: PageContextValue = {
   getSnapshot: () => ({ pageType: 'other', pageTitle: '', path: '/explore', snapshotAt: '', contextChanged: false, overlays: [] }),
 }
 
-function draw(address: string, perms = ['resource.dashboard.read', 'resource.prometheus.read']) {
+function draw(address: string, perms = ['resource.dashboard.read', 'resource.prometheus.read'], labels?: object) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['me'], { permissions_matrix: { 'kind-a': perms }, cluster_namespaces: {} })
   qc.setQueryData(['clusters-accessible'], [{ id: 'kind-a', display_name: 'Kind A' }])
-  qc.setQueryData(['cluster-features', 'kind-a'], { logSearch: { enabled: true, clusters: ['kind-a'], backend: 'loki' }, traceStore: { enabled: true, clusters: ['kind-a'], backend: 'tempo' } })
+  qc.setQueryData(['cluster-features', 'kind-a'], { logSearch: { enabled: true, clusters: ['kind-a'], backend: 'loki', ...(labels ? { labels } : {}) }, traceStore: { enabled: true, clusters: ['kind-a'], backend: 'tempo' } })
   qc.setQueryData(['obs-prometheus-status', 'kind-a'], { available: true })
   return renderToStaticMarkup(
     createElement(MemoryRouter, { initialEntries: [address] },
@@ -69,6 +69,16 @@ describe('the Explore page split in two', () => {
     expect(html).not.toContain('data-testid="explore-correlate"')
     expect(api.range).not.toHaveBeenCalled()
     expect(api.instant).not.toHaveBeenCalled()
+  })
+
+  it("shows the second pane's Loki example in the log store's own label name, and none where no name is told", () => {
+    const pane = (namespace?: string) => {
+      const html = draw('/explore?cluster=kind-a&store=prometheus&expr=up&from=1&to=2&split=1&split_store=loki', ['resource.pod.read', 'resource.prometheus.read'], namespace === undefined ? undefined : { namespace, pod: '', container: '' })
+      return html.slice(html.indexOf('data-testid="explore-split-pane"')).replaceAll('&quot;', '"')
+    }
+    expect(pane('k8s_namespace_name')).toContain('{k8s_namespace_name="web"}')
+    expect(pane()).toContain('{namespace="web"}')
+    expect(pane('')).not.toContain('="web"}')
   })
 
   it('does not offer the dashboards using a metric without the dashboard read grant, or for a log query', () => {

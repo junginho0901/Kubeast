@@ -28,6 +28,8 @@ import { keepSameRead } from '@/utils/keepSameRead'
 import { SnackbarNotice } from '@/components/ui/SnackbarNotice'
 import { MY_REQUESTS_PER_PAGE, myRequestsKey, myRequestsQuery } from './myRequestPages'
 import { Divider } from '@/components/ui/Divider'
+import { ReadFailed } from '@/components/ReadFailed'
+import { LoadingSection } from '@/components/ui/LoadingSection'
 
 // Settings → Cluster access: the signed-in user's role on each cluster, a
 // "request temporary access" modal (role, duration, reason) and their
@@ -46,14 +48,14 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
 
   const { data: config } = useQuery({ queryKey: ['access-requests', 'config'], queryFn: api.getAccessRequestsConfig, staleTime: 60_000 })
   const enabled = !!config?.enabled
-  const { data: clusters = [] } = useQuery({
+  const { data: clusters = [], error: clustersError, isLoading: clustersLoading, refetch: readClustersAgain } = useQuery({
     queryKey: ['clusters-accessible'],
     queryFn: () => clustersApi.listClusters(true),
     staleTime: 30_000,
     enabled,
   })
   // the newest requests say which cluster has one pending or approved now
-  const { data: mine = [] } = useQuery({
+  const { data: mine = [], error: mineError, refetch: readMineAgain } = useQuery({
     queryKey: ['access-requests', 'mine'],
     queryFn: api.listMyAccessRequests,
     refetchInterval: 30_000,
@@ -63,7 +65,7 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
   const [requestPage, setRequestPage] = useState(1)
   const requestQuery = myRequestsQuery(requestPage)
   const requestsKey = myRequestsKey(requestQuery)
-  const { data: requests, isPlaceholderData: requestsTurning } = useQuery({
+  const { data: requests, error: requestsError, refetch: readRequestsAgain, isPlaceholderData: requestsTurning } = useQuery({
     queryKey: requestsKey,
     queryFn: () => api.listMyAccessRequestsPage(requestQuery),
     placeholderData: keepSameRead(requestsKey, ['limit', 'offset']),
@@ -168,6 +170,10 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
             {tr('accessRequests.mine.globalAdmin', 'Global admin: you reach every cluster already; nothing to request.')}
           </p>
         </div>
+      ) : rows.length === 0 && clustersError ? (
+        <ReadFailed error={clustersError} onRetry={() => void readClustersAgain()} data-testid="cluster-access-failed" />
+      ) : rows.length === 0 && clustersLoading ? (
+        <LoadingSection size={24} testId="cluster-access-loading" />
       ) : rows.length === 0 ? (
         <ResultSection size="small" title={tr('accessRequests.mine.noClusters', 'You have no cluster access yet. Ask an admin for a grant first.')}>
           <AccessHelp className="text-sm" />
@@ -210,6 +216,14 @@ export default function ClusterAccessSection({ me }: { me: Member | undefined })
           })}
           {/* only with more than one page: an empty last child would add the list's gap under the last row */}
           {rowsNav && <div data-testid="cluster-access-rows-pages">{rowsNav}</div>}
+        </div>
+      )}
+
+      {/* without the requests a pending one would not show, and "My requests" would be gone */}
+      {((!requests && requestsError) || (mine.length === 0 && mineError)) && (
+        <div className="mt-5">
+          <h3 className="text-subsection-title text-fg-neutral mb-2">{tr('accessRequests.mine.list', 'My requests')}</h3>
+          <ReadFailed error={requestsError ?? mineError} onRetry={() => { void readRequestsAgain(); void readMineAgain() }} data-testid="my-access-requests-failed" />
         </div>
       )}
 

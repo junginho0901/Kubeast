@@ -23,12 +23,24 @@ export function traceClusterOf(search: string): string | null {
   return c && c.length <= 200 ? c : null
 }
 
-/** The query string with trace=<traceId> set (and the cluster it is read on, if given) and every other parameter kept, with its "?". */
-export function withTrace(search: string, traceId: string, cluster?: string): string {
+// The trace store it is read from, when a search of a store other than the default one found it. Not `source`: on Explore
+// that names the store of whatever is on screen, a log store too.
+export const TRACE_SOURCE_PARAM = 'traceSource'
+
+/** The trace store a trace address names, or undefined for the default one. */
+export function traceSourceOf(search: string): string | undefined {
+  const s = new URLSearchParams(search).get(TRACE_SOURCE_PARAM)
+  return s && s.length <= 200 ? s : undefined
+}
+
+/** The query string with trace=<traceId> set (with the cluster and trace store it is read on, if given) and every other parameter kept, with its "?". */
+export function withTrace(search: string, traceId: string, cluster?: string, source?: string): string {
   const params = new URLSearchParams(search)
   params.set(TRACE_PARAM, traceId)
   if (cluster) params.set(TRACE_CLUSTER_PARAM, cluster)
   else params.delete(TRACE_CLUSTER_PARAM)
+  if (source) params.set(TRACE_SOURCE_PARAM, source)
+  else params.delete(TRACE_SOURCE_PARAM)
   return `?${params.toString()}`
 }
 
@@ -37,6 +49,7 @@ export function withoutTrace(search: string): string {
   const params = new URLSearchParams(search)
   params.delete(TRACE_PARAM)
   params.delete(TRACE_CLUSTER_PARAM)
+  params.delete(TRACE_SOURCE_PARAM)
   const rest = params.toString()
   return rest ? `?${rest}` : ''
 }

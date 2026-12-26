@@ -9,6 +9,7 @@
 // (strings, comments, the label lists of by/without/on/ignoring, brackets), so a name inside a string or a grouping
 // list is not taken for a metric.
 
+import { PLAIN_LOG_NAMES, type LogNames } from '@/utils/logNames'
 import { repeatBoundsTooCostly } from './structure'
 
 export type AdhocOperator = '=' | '!=' | '=~' | '!~'
@@ -389,9 +390,18 @@ export function adhocReaches(panel: { queries?: Array<{ store?: string; hide?: b
 export const adhocFor = (panel: { ext?: Record<string, unknown>; queries?: unknown } | undefined, filters: AdhocFilter[] | undefined, viewerOff: boolean): AdhocFilter[] | undefined => (viewerOff || adhocExcluded(panel) ? [] : filters)
 
 /** The query as the store takes it: filters written in for a Prometheus or Loki one, the others left as they are. */
-export function injectFilters(store: string, expr: string, filters: AdhocFilter[] | undefined): string {
+export function injectFilters(store: string, expr: string, filters: AdhocFilter[] | undefined, names: LogNames = PLAIN_LOG_NAMES): string {
   if (!filters || filters.length === 0) return expr
   if (store === 'prometheus') return injectPromQL(expr, filters).expr
-  if (store === 'loki') return injectLogQL(expr, filters).expr
+  if (store === 'loki') return injectLogQL(expr, inLogNames(filters, names)).expr
   return expr
+}
+
+// the keys namespace, pod and container are the metrics' words: a log selector takes the store's own name for them. Any other
+// key, the store's own name included, stays; with no name told the key stays too (dropping it would widen the read).
+function inLogNames(filters: AdhocFilter[], names: LogNames): AdhocFilter[] {
+  return filters.map((f) => {
+    const name = f.key === 'namespace' || f.key === 'pod' || f.key === 'container' ? names[f.key] : ''
+    return name ? { ...f, key: name } : f
+  })
 }

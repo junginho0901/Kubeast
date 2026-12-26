@@ -117,6 +117,8 @@ export function panelReadOf(kept: Kept | null, reads: ReadSnapshot[], view?: str
     // "Load more" asks one search again, so it is kept only when the table is that one search's answer
     const searches = done.filter((d) => d?.search)
     if (searches.length === 1 && done.filter((d) => d?.traces !== undefined).length === 1) merged.search = searches[0]?.search
+    // of several, each row opens on its own search's cluster and store
+    else if (merged.traces) merged.traces = done.flatMap((d) => (d?.traces ?? []).map((t) => (d?.search ? { ...t, from: { cluster: d.search.cluster, source: d.search.source } } : t)))
     const trace = done.find((d) => d?.trace)?.trace
     if (trace) merged.trace = trace
     const warnings = warningsOf(done.flatMap((d) => d?.warnings ?? []))

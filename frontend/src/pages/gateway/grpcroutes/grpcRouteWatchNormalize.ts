@@ -8,6 +8,7 @@
 // HTTPRoutes 와 동일한 정규화 로직 (Gateway API 공통 패턴).
 
 import type { GRPCRouteInfo } from '@/services/api'
+import { conditionHolds, conditionSummary } from '@/components/resource-detail/gatewayDetail'
 
 export function normalizeWatchGRPCRouteObject(obj: any): GRPCRouteInfo {
   if (
@@ -52,20 +53,9 @@ export function normalizeWatchGRPCRouteObject(obj: any): GRPCRouteInfo {
     }
   }
 
-  const accepted = conditions.some((c) => String(c?.type) === 'Accepted' && String(c?.status).toLowerCase() === 'true')
-  const resolvedRefs = conditions.some((c) => String(c?.type) === 'ResolvedRefs' && String(c?.status).toLowerCase() === 'true')
-
-  const trueCondition = conditions.find((c) => String(c?.status).toLowerCase() === 'true')
-  const falseCondition = conditions.find((c) => String(c?.status).toLowerCase() === 'false')
-  const statusText = accepted
-    ? 'Accepted'
-    : resolvedRefs
-      ? 'ResolvedRefs'
-      : trueCondition?.type
-        ? String(trueCondition.type)
-        : falseCondition?.type
-          ? `${String(falseCondition.type)}(False)`
-          : 'Unknown'
+  const accepted = conditionHolds(conditions, 'Accepted')
+  const resolvedRefs = conditionHolds(conditions, 'ResolvedRefs')
+  const statusText = conditionSummary(conditions, 'Accepted', 'ResolvedRefs')
 
   return {
     name: metadata?.name ?? obj?.name ?? '',

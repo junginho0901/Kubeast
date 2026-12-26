@@ -42,6 +42,7 @@
     "expiresHint": "최대 {{max}}일",
     "daysRange": "만료는 1-{{max}}일 사이의 정수로 입력하세요.",
     "clusters": "클러스터",
+    "clustersUnread": "지금 발급하는 키는 좁혀지지 않아 접근할 수 있는 모든 클러스터에 닿습니다.",
     "clustersHint": "아무것도 고르지 않으면 내가 접근할 수 있는 모든 클러스터.",
     "allClusters": "접근 가능한 모든 클러스터",
     "ceiling": "역할 상한",
@@ -623,6 +624,7 @@
     "clusterChecking": "연결 확인 중…",
     "clusterConnected": "클러스터 연결됨",
     "clusterDisconnected": "클러스터 연결 안 됨",
+    "clusterNotChecked": "클러스터 상태 모름",
     "noAccessibleCluster": "접근 가능한 클러스터 없음",
     "screenFailed": "이 화면을 그리지 못했습니다. 새로고침하세요.",
     "detailsFailed": "이 상세 정보를 그리지 못했습니다. 새로고침하세요.",
@@ -1961,6 +1963,8 @@
       "series": "데이터: 시리즈 {{count}}개",
       "tries": "확인 {{count}}번 실패",
       "removed": "빠지는 패널",
+      "valuesOver": "데이터: 값 {{count}}개 넘음",
+      "values": "데이터: 값 {{count}}개",
       "morePanels": "패널 {{count}}개는 보이지 않음",
       "document": "보낼 문서 그대로",
       "shortened": "확인은 {{store}} 질의를 대시보드 시간 {{time}} 가운데 마지막 {{read}}만 읽었습니다. 확인이 읽는 가장 긴 시간입니다.",
@@ -1997,7 +2001,8 @@
         "kept": "그대로, 확인 안 함",
         "pending": "확인 안 함",
         "time": "확인 못 함: 시간 끝남",
-        "busy": "확인 못 함: 분당 질의 수를 다 씀"
+        "busy": "확인 못 함: 분당 질의 수를 다 씀",
+        "not_checked": "확인 안 함: 한 번에 확인하는 변수 수를 넘음"
       },
       "changes": {
         "added": "추가",
@@ -2167,7 +2172,7 @@
     },
     "noController": "컨트롤러 없음",
     "checking": "이 클러스터에서 OpenCost를 찾는 중…",
-    "notInstalled": "이 클러스터에는 OpenCost가 설치되어 있지 않습니다. 클러스터의 Prometheus 옆에 설치하세요(opencost.io/docs/installation). 그 Prometheus가 OpenCost도 수집하면 이 화면이 채워집니다.",
+    "notInstalled": "이 클러스터에서 OpenCost를 찾지 못했습니다. Kubeast는 opencost · kubecost · monitoring · cost Namespace에서 이름에 opencost가 든 Service(포트 9003)를 찾습니다. 설치하지 않았다면 클러스터의 Prometheus 옆에 설치하고(opencost.io/docs/installation) 그 Prometheus가 OpenCost도 수집하게 하면 이 화면이 채워집니다.",
     "statusRefused": "이 클러스터에서 OpenCost를 확인할 권한이 없습니다: {{reason}}",
     "statusConsoleRefused": "OpenCost가 있는지 확인하지 못했습니다. 콘솔의 읽기 계정이 이 클러스터의 Service 목록을 거절당했습니다: {{reason}}",
     "statusFailed": "이 클러스터에서 OpenCost를 확인하지 못했습니다: {{reason}}",
@@ -2663,7 +2668,7 @@
       "running": "설명 중…",
       "run": "AI 설명",
       "source": {
-        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대)",
+        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대), 지금 도는 Pod의 기록만 사용 · 최근에 배포했으면 이보다 짧음",
         "metricsServer": "metrics-server · 순간값 1회",
         "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)"
       },
@@ -2866,6 +2871,8 @@
       "fillsIn": "{{days}}일 뒤 가득 참",
       "usageUnavailableHint": "CSI 드라이버가 볼륨 통계를 내지 않거나 Prometheus가 kubelet을 수집하지 않습니다.",
       "usageBlocked": "관리자가 이 클러스터의 등록을 고칠 때까지 이 메트릭 저장소를 읽지 않습니다. 고칠 것은 Admin → Clusters → Check에 나옵니다.",
+      "usageRefused": "이 클러스터의 Prometheus를 읽을 권한이 없어 사용량을 표시하지 않습니다.",
+      "usageFailed": "Prometheus에서 사용량을 읽지 못했습니다. 다시 시도하세요. 관리자는 연결을 확인할 수 있습니다(Admin → Clusters → Check).",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC 상태",
@@ -4558,6 +4565,7 @@
     "eventsCapped": "이 기간의 이벤트 {{total}}개 중 최신 {{shown}}개를 보여 줍니다.",
     "eventsCappedType": "이 기간의 {{type}} 이벤트 {{total}}개 중 최신 {{shown}}개를 보여 줍니다.",
     "rolloutsError": "롤아웃을 읽지 못해 목록에 넣지 못했습니다.",
+    "notReadIn": "일부 Namespace는 여기에 세지 않았습니다: {{parts}}",
     "readAt": "{{time}}에 읽었습니다. 이 목록처럼 큰 것은 30초에 한 번 읽습니다."
   },
   "adminOrg": {
@@ -5159,6 +5167,7 @@
       "done": "되돌렸습니다: {{name}} 리비전 {{revision}}"
     },
     "upgrade": {
+      "releaseMoved": "미리보기 뒤에 release가 바뀌어 아무것도 저장하지 않았습니다. 창을 닫고 다시 미리보기 해서 차이를 확인하세요.",
       "edit": "Values 편집",
       "cancel": "취소",
       "preview": "변경 미리보기(Dry Run)",
@@ -5275,6 +5284,7 @@
     }
   },
   "cluster": {
+    "unviewable": "요청한 클러스터는 볼 수 없습니다. 대신 {{name}} 클러스터를 보여 줍니다.",
     "switching": "{{cluster}} 클러스터로 전환 중…",
     "picker": {
       "label": "클러스터",
@@ -5440,6 +5450,7 @@
         "serviceValue": "Service는 클러스터 값과 테넌트를 받지 않아 적용되지 않습니다. 비우거나 저장소를 URL로 적으세요.",
         "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "클러스터 안에서 찾음: {{endpoint}}",
+        "resultProxyDown": "{{endpoint}}: 클러스터에서 찾았지만 답하지 않음",
         "resultNone": "Prometheus 없음: {{message}}",
         "ok": "정상",
         "fail": "실패: {{message}}",
@@ -6058,6 +6069,7 @@
     "1 rescale · {{samples}} samples": "스케일 변경 1회 · 샘플 {{samples}}개",
     "{{n}} rescales · {{samples}} samples": "스케일 변경 {{n}}회 · 샘플 {{samples}}개",
     "No other instance of {{kind}} in the cluster.": "클러스터에 다른 {{kind}} 인스턴스가 없습니다.",
+    "No other instance of {{kind}} in the namespaces you see.": "보이는 Namespace에는 다른 {{kind}} 인스턴스가 없습니다.",
     "Multiple globalDefault PriorityClasses ({{n}}) — only one is honored": "globalDefault PriorityClass가 {{n}}개: 하나만 적용됩니다.",
     "Total: {{routes}} route(s) attached across {{listeners}} listener(s). Route details are available in HTTPRoute / GRPCRoute resources that reference this gateway.": "합계: 리스너 {{listeners}}개에 Route {{routes}}개 연결. Route 상세는 이 Gateway를 참조하는 HTTPRoute / GRPCRoute 리소스에서 봅니다.",
     "Desired: {{desired}} · Ready: {{ready}} · Available: {{available}}": "목표: {{desired}} · 준비: {{ready}} · 사용 가능: {{available}}",
@@ -6067,9 +6079,12 @@
     "Same (apiGroup, resource) is covered by multiple rules — verbs are unioned at evaluation time but the duplication may be unintentional.": "같은(apiGroup, resource)를 여러 규칙이 다룹니다. 평가 때 verbs는 합쳐지지만 의도하지 않은 중복일 수 있습니다.",
     "No ClusterRoleBinding references this ClusterRole.": "이 ClusterRole을 참조하는 ClusterRoleBinding이 없습니다.",
     "No Ingress in the cluster uses this IngressClass.": "클러스터에 이 IngressClass를 쓰는 Ingress가 없습니다.",
+    "No Ingress in the namespaces you see uses this IngressClass.": "보이는 Namespace에는 이 IngressClass를 쓰는 Ingress가 없습니다.",
     "No Node matches scheduling.nodeSelector.": "scheduling.nodeSelector에 맞는 Node가 없습니다.",
     "No ResourceClaim currently allocates a device from this slice.": "이 슬라이스의 디바이스를 할당받은 ResourceClaim이 없습니다.",
+    "No ResourceClaim in the namespaces you see currently allocates a device from this slice.": "보이는 Namespace에는 이 슬라이스의 디바이스를 할당받은 ResourceClaim이 없습니다.",
     "No ResourceClaim in the cluster references this DeviceClass.": "클러스터에 이 DeviceClass를 참조하는 ResourceClaim이 없습니다.",
+    "No ResourceClaim in the namespaces you see references this DeviceClass.": "보이는 Namespace에는 이 DeviceClass를 참조하는 ResourceClaim이 없습니다.",
     "No RoleBinding in this namespace references this Role.": "이 Namespace에 이 Role을 참조하는 RoleBinding이 없습니다.",
     "No RoleBinding references this ClusterRole.": "이 ClusterRole을 참조하는 RoleBinding이 없습니다.",
     "Your access to this cluster covers only the namespaces {{namespaces}}, so only RoleBindings there are listed; how many RoleBindings in other namespaces reference this ClusterRole is not known.": "이 클러스터에서 볼 수 있는 Namespace는 {{namespaces}}뿐이라 그 안의 RoleBinding만 보입니다. 다른 Namespace의 RoleBinding이 이 ClusterRole을 몇 번 참조하는지는 알 수 없습니다.",
@@ -6083,7 +6098,9 @@
     "No other EndpointSlice for this Service in the namespace.": "이 Namespace에 이 Service의 다른 EndpointSlice가 없습니다.",
     "No pod currently mounts this PVC.": "이 PVC를 마운트한 Pod가 없습니다.",
     "No pod in the cluster uses this PriorityClass.": "클러스터에 이 PriorityClass를 쓰는 Pod가 없습니다.",
+    "No pod in the namespaces you see uses this PriorityClass.": "보이는 Namespace에는 이 PriorityClass를 쓰는 Pod가 없습니다.",
     "No pod in the cluster uses this RuntimeClass.": "클러스터에 이 RuntimeClass를 쓰는 Pod가 없습니다.",
+    "No pod in the namespaces you see uses this RuntimeClass.": "보이는 Namespace에는 이 RuntimeClass를 쓰는 Pod가 없습니다.",
     "No pod in this namespace currently violates this LimitRange.": "이 Namespace에 이 LimitRange를 위반하는 Pod가 없습니다.",
     "You may not read the pods of this namespace, so this window cannot say which of them violate this LimitRange.": "이 Namespace의 Pod를 읽을 권한이 없어 이 LimitRange를 위반하는 Pod를 알 수 없습니다.",
     "Could not read the pods of this namespace, so this window cannot say which of them violate this LimitRange.": "이 Namespace의 Pod를 읽지 못해 이 LimitRange를 위반하는 Pod를 알 수 없습니다.",
@@ -6097,6 +6114,7 @@
     "No pods match this selector.": "이 셀렉터에 맞는 Pod가 없습니다.",
     "No pods match this podSelector.": "이 podSelector에 맞는 Pod가 없습니다.",
     "No pod uses any of the bound ServiceAccounts.": "묶인 ServiceAccount를 쓰는 Pod가 없습니다.",
+    "No pod in the namespaces you see uses any of the bound ServiceAccounts.": "보이는 Namespace에는 묶인 ServiceAccount를 쓰는 Pod가 없습니다.",
     "No replica sets owned by this deployment yet.": "이 Deployment가 소유한 ReplicaSet이 아직 없습니다.",
     "Active": "활성",
     "Expired": "만료됨",
@@ -6113,6 +6131,7 @@
     "Total limits may be over 100 percent, i.e., overcommitted.": "limits 합계는 100%를 넘을 수 있습니다(오버커밋).",
     "Counts only the pods in your namespaces ({{namespaces}}).": "내 Namespace({{namespaces}})의 Pod만 셉니다.",
     "Could not read the node's pods: {{error}}": "Node의 Pod를 읽지 못했습니다: {{error}}",
+    "Could not count the volumes and claims of this StorageClass: {{error}}": "이 StorageClass의 볼륨과 클레임 수를 세지 못했습니다: {{error}}",
     "Last state": "마지막 상태",
     "exit code {{n}}": "종료 코드 {{n}}",
     "Allocation": "할당",

@@ -71,6 +71,15 @@ describe('GPU Dashboard read failure layer', () => {
     expect(html).toContain('gpu read failed')
     expect(layers.some((l) => l.source === 'RefreshFailure' && l.data?.reason === 'gpu read failed')).toBe(true)
   })
+  it.each([
+    ['not ready on its nodes', 2, false],
+    ['with no node to run on', 0, true],
+  ])('0 GPUs with a device plugin %s', (_what, desired, empty) => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
+    qc.setQueryData(['gpu', 'dashboard'], { total_gpu_capacity: 0, total_gpu_allocatable: 0, total_gpu_used: 0, total_gpu_waiting: 0, gpu_nodes: [], gpu_pods: [], device_plugins: [{ vendor: 'NVIDIA', found: true, ready: 0, desired }], vendors: [] })
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(GPUDashboard)))))
+    expect(html.includes('No GPU resources detected')).toBe(empty)
+  })
   it('numbers the cluster now refuses are taken down and told as refused', () => {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
     const key = ['gpu', 'dashboard']

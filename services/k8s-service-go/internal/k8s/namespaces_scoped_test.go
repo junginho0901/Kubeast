@@ -127,7 +127,7 @@ func TestScopedNamespacesAreReadSideBySide(t *testing.T) {
 	}
 }
 
-// A namespace the cluster refuses or does not have keeps its row with what the grant says, as before.
+// A namespace the cluster refuses or does not have keeps its row with the grant's name, which is not said to be Active.
 func TestScopedNamespacesKeepTheRowsTheClusterDidNotGive(t *testing.T) {
 	api := &namespaceAPI{refused: map[string]int{"ns-01": http.StatusForbidden, "ns-02": http.StatusNotFound}}
 	s := api.service(t)
@@ -140,7 +140,7 @@ func TestScopedNamespacesKeepTheRowsTheClusterDidNotGive(t *testing.T) {
 	}
 	for _, row := range got[1:] {
 		labels, _ := row["labels"].(map[string]string)
-		if row["status"] != "Active" || row["created_at"] != "" || labels == nil || len(labels) != 0 {
+		if row["status"] != "Unreadable" || row["created_at"] != "" || labels == nil || len(labels) != 0 {
 			t.Errorf("row %v, want the grant's own row", row)
 		}
 	}

@@ -1,0 +1,74 @@
+"""Whether an object's name is one a workload's controller makes. "<workload>-…" alone also takes a sibling's objects
+(cart, cart-api)."""
+
+from __future__ import annotations
+
+import re
+
+# What follows a workload's name in the name of its ReplicaSet (the template hash), of its pod (that and a random suffix, a
+# StatefulSet's ordinal, a DaemonSet's or Job's suffix, an indexed Job's index and suffix, a CronJob's Job's number). The
+# API server makes hashes and suffixes of letters without a vowel and of digits without 0, 1 and 3, so the next part of a
+# sibling's name ("api", "worker", "v1") is none. A short hash (under 6) is held to those letters; a longer one, and a
+# suffix, only has to be no word (a digit, or no vowel). A hash without a digit is 4 or more long ("db" is a name).
+_SAFE = frozenset("bcdfghjklmnpqrstvwxz2456789")
+# the longest generateName base the API server keeps before its five letters (63 in all): a longer one is cut
+_BASE = 58
+# a CronJob's Job: its schedule's minute, or manual-<unix second> (k8s-service's TriggerCronJob), and that Job's pod,
+# an indexed one too
+_CRON_RUN = re.compile(r"(?:manual-[0-9]{10}|[0-9]{8})(?:(?:-[0-9]+)?-([a-z0-9]{5}))?")
+
+
+def _generated(part: str, least: int, most: int) -> bool:
+    return least <= len(part) <= most and part.isalnum() and (not part.isalpha() or not set(part) & set("aeiou"))
+
+
+def _hash(part: str) -> bool:
+    if not _generated(part, 2, 10) or part.isalpha() and len(part) < 4:
+        return False
+    return len(part) >= 6 or set(part) <= _SAFE
+
+
+def _suffix(part: str) -> bool:
+    return _generated(part, 1, 5)
+
+
+def owned(name: str, owner: str, kind: str) -> bool:
+    """Whether `name` is the ReplicaSet or pod of `owner` of `kind` (lower case; "any" or "": any way such names are made)."""
+    kind = kind or "any"
+    head = owner + "-"
+    if kind != "statefulset" and len(name) == _BASE + 5 and len(head) > _BASE - 11 and _suffix(name[_BASE:]):
+        base = name[:_BASE]
+        if base.startswith(head[:_BASE]):
+            # what is left of a Deployment's hash (or a Job's index) after the workload's name: one part, never two
+            rest = base[len(head):].removesuffix("-")
+            if not rest or kind not in ("daemonset", "replicaset") and _generated(rest, 1, 10):
+                return True
+    if not name.startswith(head):
+        return False
+    run = _CRON_RUN.fullmatch(name[len(head):]) if kind in ("cronjob", "any") else None
+    if run and (run[1] is None or _suffix(run[1])):
+        return True
+    parts = name[len(head):].split("-")
+    ordinal = len(parts) == 1 and parts[0].isdigit()
+    if kind == "statefulset":
+        return ordinal
+    one = len(parts) == 1 and _suffix(parts[0])
+    if kind == "replicaset":
+        return one
+    # "<part>-<digits>" with fewer digits than a random suffix has is a StatefulSet's pod (cart-mysql-0)
+    pod = len(parts) == 2 and _suffix(parts[1]) and not (parts[1].isdigit() and len(parts[1]) < 5)
+    hashed = _hash(parts[0]) and (len(parts) == 1 or pod)
+    if kind == "deployment":
+        return hashed
+    indexed = len(parts) == 2 and parts[0].isdigit() and _suffix(parts[1])
+    if kind == "daemonset":
+        return one or hashed
+    if kind == "job":
+        return one or hashed or indexed
+    return ordinal or one or hashed or indexed
+
+
+def names_owned(owner: str, kind: str, text: str) -> bool:
+    """Whether a text names a ReplicaSet or pod of `owner`."""
+    found = re.finditer(r"(?<![A-Za-z0-9_-])" + re.escape(owner) + r"-[a-z0-9-]+", text or "")
+    return any(owned(m.group(0).rstrip("-"), owner, kind) for m in found)

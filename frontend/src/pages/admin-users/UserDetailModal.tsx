@@ -5,6 +5,7 @@
 // state 와 mutation 을 보유하기 때문 — useUserCRUD 같은 hook 으로 묶기엔
 // 외부 setter 의존이 12+개라 ROI 낮아 그대로 둠.
 
+import { ReadFailed } from '@/components/ReadFailed'
 import { useQuery, type UseMutationResult } from '@tanstack/react-query'
 import { api, type Member, type RoleWithDetails } from '@/services/api'
 import { roleReachesEveryCluster } from '@/utils/adminAccess'
@@ -36,6 +37,9 @@ interface Props {
   detailUserId: string | null
   rows: Member[]
   roles: RoleWithDetails[]
+  // the roles could not be read: the user's permissions are not known, which is not "none"
+  rolesError?: unknown
+  onReadRolesAgain?: () => void
   detailEditing: boolean
   detailDraft: DetailDraft
   setDetailDraft: React.Dispatch<React.SetStateAction<DetailDraft>>
@@ -53,6 +57,8 @@ export function UserDetailModal({
   detailUserId,
   rows,
   roles,
+  rolesError,
+  onReadRolesAgain,
   detailEditing,
   detailDraft,
   setDetailDraft,
@@ -211,7 +217,9 @@ export function UserDetailModal({
           </h3>
           <div>
             <Divider className="mb-3" />
-            {permissions.length === 0 ? (
+            {roles.length === 0 && rolesError ? (
+              <ReadFailed error={rolesError} onRetry={() => onReadRolesAgain?.()} data-testid="user-permissions-failed" />
+            ) : permissions.length === 0 ? (
               <p className="text-xs text-fg-neutral-subtle">{tr('adminUsers.detail.noPerms', 'No permissions assigned.')}</p>
             ) : (
               <div className="flex flex-wrap gap-1.5">

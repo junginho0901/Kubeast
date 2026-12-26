@@ -23,6 +23,9 @@ var ErrInvalidRevision = errors.New("from/to revisions must be positive")
 // parser's words after it can quote the values, so the audit row keeps this part only.
 var ErrInvalidValues = errors.New("values must be valid YAML")
 
+// ErrSubcharts is a change of values refused because the release has subcharts (subcharts.go). Mapped to HTTP 400.
+var ErrSubcharts = errors.New("the values of a release with subcharts cannot be changed here")
+
 // translateSDKError converts a low-level Helm SDK error to one of our
 // sentinel errors where possible, preserving the original message.
 // Used so callers can errors.Is(err, helm.ErrNotFound) without importing

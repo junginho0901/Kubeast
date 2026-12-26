@@ -10,6 +10,7 @@ import { formatDay, isDay, todayIn, validZone } from './dateVariable'
 import type { Variable, VariableOption } from './model'
 import { MAX_CLUSTERS_PER_PANEL, savedClusters } from './multiCluster'
 // (not from panelState, which imports this file)
+import { variableDependencies } from './edit/variableDependencies'
 import { retryAfterMs } from '@/services/queryDefaults'
 
 export interface VariableQueryRequest {
@@ -49,6 +50,7 @@ export interface ResolvedVariable {
   // screen words the reason (error holds that variable's name)
   unreadParent?: string
   // a query variable whose options the store cut (cutAt: the number of options All stands for, the static options included)
+  dropped?: { from: 'address' | 'saved'; values: string[] }
   truncated?: boolean
   cutAt?: number
   // a label_values (or other) list asked of several clusters: those that did not answer, and why
@@ -88,6 +90,8 @@ export interface VariableContext {
   maxClusters?: number
   // values in the address (var-<name>), one per entry
   selections: Record<string, string[]>
+  // the address's values as they were when a variable above them was changed (movedBy): gone from the list without a word
+  left?: Record<string, string[]>
   builtIns?: Record<string, string>
   // the time today is read at (tests); the clock when absent
   nowMs?: number
@@ -207,6 +211,26 @@ export function sortOptions(options: VariableOption[], sort: number): VariableOp
   return desc ? sorted.reverse() : sorted
 }
 
+/**
+ * The variables whose list a change of `name` can move: those that read it, through any others, and, for a cluster
+ * variable, every query variable. What the address still holds for them is left over from before the change.
+ */
+export function movedBy(variables: Variable[], name: string): string[] {
+  const moved = new Set([name])
+  const cluster = variables.some((v) => v.name === name && v.kind === 'cluster')
+  const deps = variableDependencies(variables)
+  for (let more = true; more;) {
+    more = false
+    for (const [i, d] of deps.entries()) {
+      if (moved.has(d.name) || !(cluster && variables[i].kind === 'query' || d.reads.some((r) => moved.has(r)))) continue
+      moved.add(d.name)
+      more = true
+    }
+  }
+  moved.delete(name)
+  return [...moved]
+}
+
 /** The value of a variable: the address's when its options hold it, else the saved one when they do, else the first option. */
 export function pickValue(options: VariableOption[], multi: boolean, includeAll: boolean, selection: string[] | undefined, saved: { value: string[]; text: string[] } | null, allowCustom = false): { value: string[]; text: string[] } {
   // a variable that allows the viewer's own values keeps a value the options do not list (All stays an option's)
@@ -256,6 +280,11 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
     const selection = ctx.selections[v.name]
     const ext = (v.ext ?? {}) as Record<string, unknown>
     const choiceKind = v.kind === 'query' || v.kind === 'custom'
+    // values of the address the list does not hold, which another value stands in for: said, except where a change above left them
+    const dropped = (options: VariableOption[], allowCustom = false): Pick<ResolvedVariable, 'dropped'> => {
+      const values = (selection ?? []).filter((x) => x !== '' && !(x === ALL ? v.includeAll : allowCustom || options.some((o) => o.value === x)) && !ctx.left?.[v.name]?.includes(x))
+      return values.length > 0 ? { dropped: { from: 'address', values } } : {}
+    }
     if (choiceKind && ext.allowCustom === true) base.allowCustom = true
     if (choiceKind && ext.required === true) base.required = true
     switch (v.kind) {
@@ -288,7 +317,10 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
         const saved = multi ? options.filter((o) => savedClusters(v).includes(o.value)) : []
         const fallback = saved.length > 0 ? saved : options.filter((o) => o.value === ctx.selectedCluster)
         const picked = pickValue(options, multi, false, selection, fallback.length > 0 ? { value: fallback.map((o) => o.value), text: fallback.map((o) => o.text) } : null)
-        out.push({ ...base, multi, includeAll: false, options, ...picked })
+        // the saved default's clusters that are gone change what a sum over several is of
+        const gone = multi && !selection ? savedClusters(v).filter((id) => !options.some((o) => o.value === id)) : []
+        // with no cluster listed there is nothing the panels are of to name
+        out.push({ ...base, multi, includeAll: false, options, ...picked, ...(gone.length > 0 && picked.value.length > 0 ? { dropped: { from: 'saved' as const, values: gone } } : dropped(options)) })
         continue
       }
       case 'custom':
@@ -304,10 +336,11 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           try {
             auto = screenInterval(ctx.toMs - ctx.fromMs, steps, min).interval
           } catch { /* a min that is no interval keeps 1m */ }
+          // nothing is said of the address's value: a link carries the step auto was at its own range (${__all_variables})
           out.push({ ...base, options: withAll, value: [auto], text: ['auto'] })
           continue
         }
-        out.push({ ...base, options: withAll, ...picked })
+        out.push({ ...base, options: withAll, ...picked, ...dropped(withAll, base.allowCustom) })
         continue
       }
       case 'query': {
@@ -367,7 +400,8 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           }
           const options = queryOptions(texts, v.regex, v.sort ?? 0, queryOptionExtras(v.ext))
           const withAll = v.includeAll ? [{ text: 'All', value: ALL }, ...options] : options
-          out.push({ ...base, options: withAll, ...pickValue(withAll, !!v.multi, !!v.includeAll, selection, saved, ext.allowCustom === true || cut || partial.length > 0), ...(partial.length > 0 ? { partial } : {}), ...(cut ? { truncated: true, cutAt: options.length, allowCustom: true } : {}), ...(cut && ids.length < 2 && (q.fn === 'label_values' || q.fn === 'metrics') && (v.store ?? 'prometheus') === 'prometheus' ? { search: { fn: q.fn, expr: written.text, label: q.label, cluster, ...(v.source ? { source: v.source } : {}), regex: v.regex, sort: v.sort ?? 0, extras: queryOptionExtras(v.ext) } } : {}) })
+          const open = ext.allowCustom === true || cut || partial.length > 0
+          out.push({ ...base, options: withAll, ...pickValue(withAll, !!v.multi, !!v.includeAll, selection, saved, open), ...dropped(withAll, open), ...(partial.length > 0 ? { partial } : {}), ...(cut ? { truncated: true, cutAt: options.length, allowCustom: true } : {}), ...(cut && ids.length < 2 && (q.fn === 'label_values' || q.fn === 'metrics') && (v.store ?? 'prometheus') === 'prometheus' ? { search: { fn: q.fn, expr: written.text, label: q.label, cluster, ...(v.source ? { source: v.source } : {}), regex: v.regex, sort: v.sort ?? 0, extras: queryOptionExtras(v.ext) } } : {}) })
         } catch (err) {
           out.push({ ...base, ...unreadOptions(), error: errorText(err) })
         }

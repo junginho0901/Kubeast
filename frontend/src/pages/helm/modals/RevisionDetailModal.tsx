@@ -7,7 +7,10 @@ import { LoadingSection } from '@/components/ui/LoadingSection'
 import { Tabs } from '@/components/ui/Tabs'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmSection } from '@/services/api'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import DiffView from './DiffView'
+import { diffForChat, sectionForChat } from './textForChat'
+import HelmSectionFailure from '../tabs/HelmSectionFailure'
 
 // RevisionDetailModal shows a single historic revision's manifest /
 // values / notes, plus a "Diff vs current" toggle that reuses the
@@ -87,12 +90,21 @@ function SectionPane({
   useAIContext(q.data ? {
     source: 'HelmRevisionDetail',
     summary: `Helm release ${namespace}/${name} revision ${revision} — ${section}`,
-    data: { release: name, namespace, revision, section, content: (q.data.content ?? '').slice(0, 4096) },
+    data: { release: name, namespace, revision, section, ...sectionForChat(q.data.content ?? '') },
   } : null, [q.data, namespace, name, revision, section])
+  // a read that failed says why, as the pane does
+  useAIContext(q.isError && !q.data ? {
+    source: 'HelmRevisionDetail',
+    summary: `Helm release ${namespace}/${name} revision ${revision} — ${section} could not be read`,
+    data: { release: name, namespace, revision, section, ...failureFields(section, q.error) },
+  } : null, [q.isError, q.data, q.error, namespace, name, revision, section])
 
   if (q.isLoading) {
     return <LoadingSection size={24} />
   }
+
+  // a revision that could not be read says so, never an empty "None"
+  if (q.isError && !q.data) return <HelmSectionFailure section={section} error={q.error} />
 
   const content = q.data?.content ?? ''
   return (
@@ -120,12 +132,20 @@ function DiffPane({
   useAIContext(q.data ? {
     source: 'HelmRevisionDetail',
     summary: `Helm release ${namespace}/${name} revision ${from} → current ${to} manifest diff`,
-    data: { release: name, namespace, from, to, diff: (q.data.diff ?? '').slice(0, 4096) },
+    data: { release: name, namespace, from, to, ...diffForChat(q.data.diff ?? '') },
   } : null, [q.data, namespace, name, from, to])
+  useAIContext(q.isError && !q.data ? {
+    source: 'HelmRevisionDetail',
+    summary: `Helm release ${namespace}/${name} revision ${from} → current ${to} manifest diff could not be read`,
+    data: { release: name, namespace, from, to, ...failureFields('diff', q.error) },
+  } : null, [q.isError, q.data, q.error, namespace, name, from, to])
 
   if (q.isLoading) {
     return <LoadingSection size={24} />
   }
+
+  // not read is not "no difference"
+  if (q.isError && !q.data) return <HelmSectionFailure section="diff" error={q.error} />
 
   return <DiffView diff={q.data?.diff ?? ''} />
 }

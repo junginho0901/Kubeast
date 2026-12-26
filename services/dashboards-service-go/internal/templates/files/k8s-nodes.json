@@ -42,6 +42,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "1 - avg by (instance) (rate(node_cpu_seconds_total{mode=\"idle\"}[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{instance}}"
             }
           ],
@@ -125,6 +126,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (instance) (rate(node_network_receive_bytes_total{device!=\"lo\"}[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{instance}}"
             }
           ],
@@ -140,6 +142,7 @@
               "refId": "A",
               "store": "prometheus",
               "expr": "sum by (instance) (rate(node_network_transmit_bytes_total{device!=\"lo\"}[$__rate_interval]))",
+              "minStep": "1m",
               "legend": "{{instance}}"
             }
           ],
