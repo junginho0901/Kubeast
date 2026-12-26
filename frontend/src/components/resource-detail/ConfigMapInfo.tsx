@@ -101,7 +101,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
           {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
-          <InfoRow label="Data keys" value={String(describe?.data_count ?? dataKeys.length)} />
+          <InfoRow label="Data keys" value={String(dataKeys.length)} />
           {binaryKeys.length > 0 && <InfoRow label="Binary keys" value={String(describe?.binary_count ?? binaryKeys.length)} />}
           {(describe as any)?.immutable !== undefined && <InfoRow label="Immutable" value={(describe as any).immutable ? 'Yes' : 'No'} />}
         </div>

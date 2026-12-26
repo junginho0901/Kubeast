@@ -501,7 +501,8 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 			}
 		}
 		for _, pf := range sum.findings {
-			if excluded[pf.finding.Namespace] {
+			// kube-proxy's mode is the cluster's, not kube-system's: excluding the namespace keeps it, as the ConfigMap check does
+			if excluded[pf.finding.Namespace] && pf.finding.Check != "upgrade.kube-proxy.ipvs" {
 				continue
 			}
 			b.addPods(pf.finding, mergeExemptions(pf.own, parseExemption(nsAnnotations[pf.finding.Namespace])), pf.pods)
@@ -513,6 +514,7 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 		for _, np := range in.NetworkPolicies {
 			withPolicy[np.Namespace] = true
 		}
+		others := otherPolicyKinds(in.CRDs)
 		for _, n := range in.Namespaces {
 			if excluded[n.Name] {
 				continue
@@ -528,9 +530,9 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 				b.add(f, ex)
 			}
 			if !in.Failed["networkpolicies"] && !withPolicy[n.Name] {
-				pods := strconv.Itoa(podsPerNS[n.Name])
-				b.add(HygieneFinding{Check: "ns.network-policy", Kind: "Namespace", Name: n.Name,
-					Message: "no NetworkPolicy (" + pods + " pods)", MessageKey: "networkPolicy", MessageArgs: msgArgs("pods", pods)}, ex)
+				f := networkPolicyFinding(podsPerNS[n.Name], in.Failed["pods"], others, in.Failed["customresourcedefinitions"])
+				f.Name = n.Name
+				b.add(f, ex)
 			}
 		}
 	}
@@ -616,6 +618,50 @@ func EvaluateHygiene(in HygieneInput, opts HygieneOptions) HygieneReport {
 		c.Applies = target > 0 && hygieneCheckApplies(c.ID, target) || !strings.HasPrefix(c.ID, "upgrade.")
 	}
 	return rep
+}
+
+// otherPolicyKinds names the network policy kinds of plugins the cluster's CRDs define, which the check does not read.
+func otherPolicyKinds(crds []unstructured.Unstructured) string {
+	defined := map[string]bool{}
+	for _, c := range crds {
+		defined[c.GetName()] = true
+	}
+	var out []string
+	for _, k := range netpolOtherKinds {
+		kind := k.kind
+		if strings.Contains(k.group, "projectcalico.org") {
+			kind = "Calico " + kind
+		}
+		if defined[k.resource+"."+k.group] && !contains(out, kind) {
+			out = append(out, kind)
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// networkPolicyFinding is a namespace without a Kubernetes NetworkPolicy. It says neither a pod count that was not read
+// nor "no policy" where the cluster has policy kinds nobody read.
+func networkPolicyFinding(pods int, podsUnread bool, others string, crdsUnread bool) HygieneFinding {
+	f := HygieneFinding{Check: "ns.network-policy", Kind: "Namespace"}
+	n := strconv.Itoa(pods)
+	switch {
+	case crdsUnread && !podsUnread:
+		f.Message = "no Kubernetes NetworkPolicy (" + n + " pods); CRDs were not read, so other plugins' policy kinds are unknown"
+		f.MessageKey, f.MessageArgs = "networkPolicyCRDsUnread", msgArgs("pods", n)
+	case crdsUnread:
+		f.Message, f.MessageKey = "no Kubernetes NetworkPolicy (pods and CRDs not read)", "networkPolicyCRDsPodsUnread"
+	case others == "" && !podsUnread:
+		f.Message, f.MessageKey, f.MessageArgs = "no NetworkPolicy ("+n+" pods)", "networkPolicy", msgArgs("pods", n)
+	case others == "":
+		f.Message, f.MessageKey = "no NetworkPolicy (pods not read)", "networkPolicyPodsUnread"
+	case !podsUnread:
+		f.Message = "no Kubernetes NetworkPolicy (" + n + " pods); policies of " + others + " are not read"
+		f.MessageKey, f.MessageArgs = "networkPolicyOther", msgArgs("pods", n, "kinds", others)
+	default:
+		f.Message = "no Kubernetes NetworkPolicy (pods not read); policies of " + others + " are not read"
+		f.MessageKey, f.MessageArgs = "networkPolicyOtherPodsUnread", msgArgs("kinds", others)
+	}
+	return f
 }
 
 // --- pods ---------------------------------------------------------------

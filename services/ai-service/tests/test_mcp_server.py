@@ -14,6 +14,7 @@ from starlette.applications import Starlette
 from starlette.routing import Route
 
 from app import mcp_server
+from app.services.ai import charts
 from app.security import OAUTH_TOKEN_MARKER, TokenPayload
 from app.services.audit_writer import AuditUnavailable
 from tests.module_tools_on import modules_off, modules_on  # noqa: F401
@@ -65,9 +66,9 @@ async def test_list_clusters_says_the_trace_and_log_store_as_the_chat_does(fakes
     state["features"] = {**base, "logSearch": {"enabled": True, "clusters": ["self"], "backend": "victorialogs"}}
     vl = await listed()
     chat = {t["function"]["name"]: " ".join(t["function"]["description"].split())
-            for t in feature_gate.offer_victorialogs_store(
+            for t in charts.without_graphs(feature_gate.offer_victorialogs_store(
                 [mcp_server.READ_ENTRIES[n] for n in ("logsearch", "loki_query", "loki_labels", "loki_patterns")],
-                state["features"])}
+                state["features"]))}
     assert vl["log_store"] == "victorialogs" and "traces_metrics" in vl["tools"]
     assert vl["tool_descriptions"] == chat and "LogsQL" in chat["loki_query"]
     assert K8S_READONLY_TOOLS  # the chat's own list is not touched by this
