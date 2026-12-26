@@ -168,6 +168,7 @@ export function boxPageLayer(page: number, totalPages: number, total: number, bo
 }
 
 export interface NodeViewShown {
+  unknownNode?: boolean
   node: string
   page: number
   totalPages: number
@@ -187,6 +188,8 @@ export interface NodeViewShown {
 // What the floating chat is told of the node's own view: the node, the page, the range of its pods shown, whether only
 // problem pods are shown, the search and how many pods it matches there, and the pods on the page.
 export function nodeViewLayer(v: NodeViewShown): AIContextInput {
+  // an empty read of a node nothing lists: neither its pods nor that there are none
+  if (v.unknownNode) return { source: 'ClusterViewNodePods', part: true, summary: `cluster view only Node ${v.node} — the node list has not been read, whether this Node exists is not known`, data: { node_view: { node: v.node, node_existence: 'not_known' } } }
   const only = v.problemsOnly ? ' · problem Pods only' : ''
   const searched = v.search ? ` · search '${v.search}' matching Pod: ${v.matches}` : ''
   const range = v.total === 0 ? 'Pod: 0' : `Pod: ${v.total} (${v.start + 1}-${v.end} shown)`

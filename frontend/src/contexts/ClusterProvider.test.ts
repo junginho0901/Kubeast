@@ -772,6 +772,22 @@ describe('a link that names a cluster the person cannot view', () => {
     expect(seen.at(-1)).toMatchObject({ path: '/helm/releases/shop/web', refused: false })
   })
 
+  // the App Map names a workload in its address: the one of the same name elsewhere is another workload
+  it.each([
+    ['an address that names the cluster', '/app-map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
+    ['a stored choice that is no longer viewable', '/app-map?namespace=shop&kind=Deployment&name=web', 'prod'],
+  ])('drops the app the App Map names: %s', async (_, address, stored) => {
+    registry = ['self']
+    seen.length = 0
+    window.localStorage.setItem('kubeast:current-cluster', stored)
+    await mount(body(), address)
+    await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.search.includes('cluster=self') === true)
+    await settle()
+    expect(seen.at(-1)).toMatchObject({ path: '/app-map', refused: true })
+    expect(Object.fromEntries(new URLSearchParams(seen.at(-1)?.search))).toEqual({ cluster: 'self', namespace: 'shop' })
+    expect(seen.filter((c) => c.cluster === 'self' && c.search.includes('name=web'))).toEqual([])
+  })
+
   it('takes the notice down once a link moves to another cluster', async () => {
     registry = ['self', 'b']
     seen.length = 0

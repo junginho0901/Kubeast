@@ -60,6 +60,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A change in a cluster's Stores window is followed at once by the window's own lines and the sidebar menu; before, they could show the old stores for up to five minutes.
 - AI Usage says when the marks on answers could not be read.
 - The AI's dashboard card marks a query variable of another store or function as not checked.
+- Service map: a box grouped by service or namespace no longer shows a failure rate that counts calls whose failures were not read as succeeded; the line keeps its failing colour, says no rate and says in words that some calls failed. The App map keeps the failures of a line it joins with one that has none, and services of one name in two namespaces that fit no workload are two boxes. The service map and App map also say that same-named services may be merged when the metric names no namespace for only some of the ends.
+- App map: a cluster you cannot view in the address or the stored choice no longer leaves the app named for it drawn on another cluster.
+- Cluster View: a failed read of a node's Pods ends the placeholders with the reason and Retry, and a node that cannot be checked because the node list was not read is not shown as 0 Pods.
+- Cluster View: the Pod window lists init containers in Summary, Describe and the Logs container picker.
 
 ## [0.9.1] - 2026-12-27
 
