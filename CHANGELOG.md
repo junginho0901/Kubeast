@@ -39,6 +39,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
+- The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
+- ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
+- An import of a Grafana dashboard counts News panels as not drawn.
+- Dashboards: a `PATCH` that replaced a panel whose library panel was not read for its size with a panel of another kind that needs no query (an Alert list) was refused.
+- Dashboards: saving failed in the editor when a removed panel linked to a library panel you may not read was followed by a new panel of the same kind that needs no query; a panel added, pasted or copied no longer takes the name of a saved panel.
+- AI: the cause mode did not count as a CronJob's own the pods of a "run now" Job whose name was cut for length (a CronJob name of 38 characters or more), nor those of a manual Job named as k9s names it (`<cronjob>-manual-<3 letters>`).
+- A node drain no longer evicts a new pod of the same name that was made while a PodDisruptionBudget held the eviction (a StatefulSet's): the eviction names the UID of the pod the drain listed, and that pod counts as gone.
 - Narrowing to a Deployment no longer takes the pods of a DaemonSet or a Job named after it (`cart`, `cart-db`): the part after its name has to be a pod-template-hash.
 - Finding Prometheus and OpenCost takes a Service that answers before one the API server only refuses to reach. A Service marked `kubeast.io/prometheus=true` is taken as before.
 - Optimization shows metrics-server's numbers, and says why, when the metrics store cannot be read, instead of an error. The store is given 15 seconds, and the screen waits 30.
@@ -48,10 +56,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A workload's network flows say when its Pods could not be listed or not all were asked for.
 - Saving an alert rule warns when it could not check for one of the same name, and an alert rule check says the Prometheus selection is unknown when the namespace's labels could not be read.
 - Following a log file starts with as many lines as asked for when the lines are long.
-- A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
-- The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
-- ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
-- An import of a Grafana dashboard counts News panels as not drawn.
 - The Resource Graph draws a suspended CronJob as "Suspended", and an HPA that cannot scale (`AbleToScale` or `ScalingActive` False) as broken, not "Active"; one whose target is scaled to 0 reads "ScalingDisabled" and counts as no problem.
 - The AI's node stats leave out a CPU, memory or ephemeral storage figure the kubelet did not give, instead of 0, and rank such a pod last.
 - A pod resize whose pod cannot be read back afterwards says the request was sent and not confirmed, not "resized".
@@ -74,6 +78,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Network Path: without a sender it judges the policies of every ready backend pod of a Service with a selector (20 of one without), not the first one's; with one it does not say reachable after looking at only some pods; and beside Cilium or Calico policies, present or unreadable, it says neither that every sender is allowed nor that a NetworkPolicy's refusal is final.
 - Cluster Hygiene: unread pods are not "0 pods", clusters with Cilium or Calico policy kinds are told those are not read, unread past sign-offs are not "Not signed off yet", the CSV lists what was not read and that it was cut, kube-proxy started with `--proxy-mode=ipvs` is found, and Rocky, AlmaLinux and Oracle Linux 8 nodes are in the cgroup v1 check.
 - A ConfigMap's data count includes `binaryData`, a VPA of several containers shows each one's target, and the Dashboard's top pods card says it is ranked by CPU.
+
+### Security
+
+- The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27
 

@@ -269,12 +269,12 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   const addPanel = () => setPanelEdit({ key: null, panel: blankPanel('timeseries'), place: newPlaceForm(doc) })
   const applyPanel = (panel: Panel, place: PlaceForm, ai?: AiApply) => {
     const key = panelEdit?.key ?? null
-    setDoc((d) => applyPanelTo(d, key, panel, place), ai ? 'ai' : 'person')
+    setDoc((d) => applyPanelTo(d, key, panel, place, envelope?.dashboard), ai ? 'ai' : 'person')
     // what the AI help changed stays until Save, which shows it (the editor's own marks go with the editor)
     aiChanged.carry(key, panel.title ?? '', ai)
     setPanelEdit(null)
   }
-  const duplicatePanel = (key: string) => setDoc((d) => duplicatePanelIn(d, key))
+  const duplicatePanel = (key: string) => setDoc((d) => duplicatePanelIn(d, key, envelope?.dashboard))
   const deletePanel = async (key: string) => {
     const title = doc.spec.panels[key]?.title || key
     if (!(await confirm({ title: t('dashboards.edit.panel.deleteTitle'), message: t('dashboards.edit.panel.deleteMessage', { title }), confirmLabel: t('dashboards.edit.panel.deleteConfirm'), danger: true }))) return
@@ -511,7 +511,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
         <LibraryPicker
           onClose={() => setPicking(false)}
           onPick={(panel) => {
-            setDoc((d) => applyPanelTo(d, null, panel, newPlaceForm(d, panel.kind)))
+            setDoc((d) => applyPanelTo(d, null, panel, newPlaceForm(d, panel.kind), envelope?.dashboard))
             setPicking(false)
           }}
         />
