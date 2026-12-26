@@ -396,8 +396,12 @@ export const changedQueryRefs = (changes: Change[]): string[] => changes.filter(
 
 export type Ask = { field: 'namespace' | 'metric' | 'range' | 'kind'; question: string }
 
-// A query held back: as written, and with each name offered in place of its own
-export interface HeldQuery { ref_id: string; why: 'not_listed' | 'not_named'; names: string[]; expr: string; choices: { name: string; expr: string }[] }
+// A query held back for a name that is not in the cluster's list: as written, and with each name offered in place of its own
+export interface HeldQuery { ref_id: string; names: string[]; expr: string; choices: { name: string; expr: string }[] }
+
+// A query that is put in and reads a name the box had already: `named` are the names the person's words hold instead,
+// `unseen` says the kept name is not in the cluster's list
+export interface KeptQuery { ref_id: string; names: string[]; named: string[]; unseen: boolean; choices: { name: string; expr: string }[] }
 
 export interface AssistAnswer {
   say: string
@@ -408,6 +412,8 @@ export interface AssistAnswer {
   tries: number
   // the queries held back for their namespace (screen_assist_scope.py)
   namespace_held?: HeldQuery[]
+  // the queries put in with a name kept from the box, to tell the person of
+  namespace_kept?: KeptQuery[]
   // the names the query holds that a cut list could not check
   namespace_unchecked?: string[]
   // what the person looks for is in this other kind of store

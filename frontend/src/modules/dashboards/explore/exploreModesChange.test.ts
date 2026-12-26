@@ -105,7 +105,7 @@ describe('an example question', () => {
 
   it('puts a query held back for its namespace in the box only when the person picks one', async () => {
     post.mockReset()
-    const namespace = { ref_id: 'A', why: 'not_listed', names: ['shop'], expr: '{k8s_namespace_name="shop"}', choices: [{ name: 'shop-api', expr: '{k8s_namespace_name="shop-api"}' }] }
+    const namespace = { ref_id: 'A', names: ['shop'], expr: '{k8s_namespace_name="shop"}', choices: [{ name: 'shop-api', expr: '{k8s_namespace_name="shop-api"}' }] }
     post.mockResolvedValue({ data: { say: 'Done.', actions: [], ask: [], dropped: [], tries: 1, namespace_held: [namespace] } })
     const onDraft = vi.fn()
     const ref: { current: ExploreAssistHandle | null } = { current: null }
@@ -184,5 +184,16 @@ describe('an example question', () => {
     const onDraft = vi.fn()
     await ask('sum(up)', onDraft)
     expect(onDraft).not.toHaveBeenCalled()
+  })
+
+  it('puts the query in with the kept name, swaps it on a press, and Undo still goes back to what was typed', async () => {
+    const p = press()
+    const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }
+    await p.answered({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'up{namespace="shop"}' } }], namespace_kept: [kept] })
+    expect(p.onDraft).toHaveBeenLastCalledWith('up{namespace="shop"}')
+    ;(p.notPut()[0].props.onQuery as (ref: string, q: string) => void)('A', kept.choices[0].expr)
+    expect(p.onDraft).toHaveBeenLastCalledWith('up{namespace="shop-api"}')
+    ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
+    expect(p.onDraft).toHaveBeenLastCalledWith('up')
   })
 })

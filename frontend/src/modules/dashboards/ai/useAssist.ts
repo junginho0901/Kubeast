@@ -88,7 +88,7 @@ export interface AssistInput {
   transformInfo?: (step?: number) => TransformInfo
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved'; params: Record<string, string> }
 
 export interface AssistState {
   // the buttons are shown: ai on, the grants held
@@ -143,7 +143,14 @@ const detailOf = (err: unknown): string => {
   return typeof detail === 'string' && detail ? detail : e?.message || 'failed'
 }
 
-const storesOf = (d: EditorDraft): string => d.form.queries.map((q) => `${q.refId}:${q.store || 'prometheus'}:${q.source ?? ''}`).join()
+const storeKey = (q: Query): string => `${q.store || 'prometheus'}:${q.source ?? ''}`
+const storesOf = (d: EditorDraft): string => d.form.queries.map((q) => `${q.refId}:${storeKey(q)}`).join()
+
+/** The queries of `sent` that now read another store, or are gone. */
+const movedRefs = (sent: EditorDraft, now: EditorDraft): Set<string> => {
+  const stores = new Map(now.form.queries.map((q) => [q.refId, storeKey(q)]))
+  return new Set(sent.form.queries.filter((q) => stores.get(q.refId) !== storeKey(q)).map((q) => q.refId))
+}
 
 const reads = (keys: Iterable<string>): boolean => [...keys].some((k) => k.startsWith('query:') || k === 'time')
 
@@ -202,7 +209,7 @@ export function useAssist(i: AssistInput): AssistState {
 
   // an answer's actions on the draft as it is now; `sent` is the draft they were asked of
   const apply = useCallback((data: Pick<AssistAnswer, 'actions' | 'dropped'>, sent: EditorDraft, otherLanguage: ReadonlySet<string>) => {
-    if (data.actions.length === 0) return
+    if (data.actions.length === 0) return undefined
     // the draft as it is now: the person went on while the answer was awaited
     const now = latest.current
     const meanwhile = changedKeys(sent, now.draft)
@@ -221,6 +228,7 @@ export function useAssist(i: AssistInput): AssistState {
     const skipped = done.refused.filter((r) => r.reason === 'edited_meanwhile').length
     if (skipped > 0) setDropped(data.dropped.length + skipped)
     setSyntaxRefused(done.refused.find((r) => r.reason === 'query_syntax')?.detail ?? null)
+    return done.draft
   }, [])
 
   const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number }) => {
@@ -308,14 +316,24 @@ export function useAssist(i: AssistInput): AssistState {
       let scope: QueryScope | undefined
       if ((task === 'fix_query' || task === 'write_query' || task === 'adjust') && cur.obs) scope = await queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore)
       const body = { ...requestBody(input), ...scope }
-      setEstimate(estimateInputTokens(body))
+      // the namespace names are checked by the server and are no input of the model
+      setEstimate(estimateInputTokens({ ...body, namespaces: undefined }))
       const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
-      // an answer asked of another cluster or store is dropped: it speaks of what is no longer shown
-      if (latest.current.cluster !== cur.cluster || storesOf(latest.current.draft) !== storesOf(cur.draft)) {
+      // an answer asked of another cluster is dropped: it speaks of what is no longer shown
+      if (latest.current.cluster !== cur.cluster) {
         triesNow.current = data.tries
         setTries(data.tries)
+        setNotices([{ key: 'clusterMoved', params: {} }])
         return
       }
+      // of a query that reads another store by now, nothing the answer says is used
+      const moved = movedRefs(cur.draft, latest.current.draft)
+      const still = <T,>(list: T[] | undefined, ref: (item: T) => unknown): T[] => (list ?? []).filter((x) => !moved.has(String(ref(x))))
+      const actions = data.actions.filter((x) => x.id !== 'set_query' || !moved.has(String(x.args.ref_id)))
+      let heldQueries = still(data.namespace_held, (q) => q.ref_id)
+      const keptQueries = still(data.namespace_kept, (q) => q.ref_id)
+      const otherStore = moved.size === 0 ? data.store : undefined
+      if (actions.length < data.actions.length || heldQueries.length < (data.namespace_held?.length ?? 0) || otherStore !== data.store) notes.push({ key: 'storeMoved', params: {} })
       setEvidence(data.evidence)
       setUsage(data.usage)
       setModel(data.model ?? '')
@@ -323,22 +341,32 @@ export function useAssist(i: AssistInput): AssistState {
       triesNow.current = data.tries
       setTries(data.tries)
       // a query held back says so on its own, not as a dropped change
-      const dropped = data.dropped.filter((d) => d.reason !== 'namespace_not_listed' && d.reason !== 'namespace_not_named')
+      const dropped = data.dropped.filter((d) => d.reason !== 'namespace_not_listed')
       setDropped(dropped.length)
       setSyntaxRefused(null)
       // the queries the answer writes, judged in their stores' languages before any reaches the draft
       const otherLanguage = new Set<string>()
-      for (const action of data.actions) {
+      const storeAt = (ref: unknown) => {
+        const target = cur.draft.form.queries.find((q) => q.refId === ref)
+        return target && !isExpressionTarget(target) ? storeOf(target) : ''
+      }
+      for (const action of actions) {
         if (action.id !== 'set_query' || typeof action.args.expr !== 'string') continue
-        const target = cur.draft.form.queries.find((q) => q.refId === action.args.ref_id)
-        const store = target && !isExpressionTarget(target) ? storeOf(target) : ''
+        const store = storeAt(action.args.ref_id)
         if (!(store in CHECK_LANG)) continue
         const fit = await answerFit(store as QueryStore, action.args.expr)
         if (fit === 'other') otherLanguage.add(String(action.args.ref_id))
         // a query the draft refuses for its syntax is not there to check
         else if (fit === 'unsure' && !checkLoaded(store as QueryStore, action.args.expr.trim())?.length) notes.push({ key: 'languageUnsure', params: {} })
       }
-      if (otherLanguage.size > 0) notes.push({ key: 'otherLanguage', params: {} })
+      // a held query of another language is not offered either
+      const fits = await Promise.all(heldQueries.map(async (q) => {
+        const store = storeAt(q.ref_id)
+        return store in CHECK_LANG ? answerFit(store as QueryStore, q.expr) : 'ok'
+      }))
+      const otherHeld = fits.includes('other')
+      heldQueries = heldQueries.filter((_, n) => fits[n] !== 'other')
+      if (otherLanguage.size > 0 || otherHeld) notes.push({ key: 'otherLanguage', params: {} })
       setNotices(notes)
       if (explain || task === 'explain_transform') {
         setExplanation(data.say)
@@ -351,14 +379,19 @@ export function useAssist(i: AssistInput): AssistState {
       }
       setSay(data.say)
       setAsks(data.ask)
-      const put = data.actions.some((x) => x.id === 'set_query')
-      if (data.store || data.namespace_held) setNotPut({ namespaces: data.namespace_held, store: data.store, put })
+      const put = actions.some((x) => x.id === 'set_query')
       // the sentence of an answer that was held back speaks of a query that is not there
       if (data.namespace_held || (data.store && !put)) setSay('')
       if (data.namespace_unchecked) notes.push({ key: 'namespaceUnchecked', params: { name: data.namespace_unchecked.join(', ') } })
-      else if (scope && !scope.namespaces && data.actions.some((x) => x.id === 'set_query' && /namespace/i.test(String(x.args.expr)))) notes.push({ key: 'namespaceUnread', params: {} })
+      else if (scope && !scope.namespaces && actions.some((x) => x.id === 'set_query' && /namespace/i.test(String(x.args.expr)))) notes.push({ key: 'namespaceUnread', params: {} })
       setNotices([...notes])
-      apply({ actions: data.actions, dropped }, cur.draft, otherLanguage)
+      const filled = apply({ actions, dropped }, cur.draft, otherLanguage)
+      // a name is said to be kept only of a query the draft now holds
+      const inBox = keptQueries.filter((k) => actions.some((x) => x.id === 'set_query' && x.args.ref_id === k.ref_id
+        && filled?.form.queries.find((q) => q.refId === k.ref_id)?.expr?.trim() === String(x.args.expr).trim()))
+      if (otherStore || heldQueries.length > 0 || inBox.length > 0) {
+        setNotPut({ namespaces: heldQueries, kept: inBox, store: otherStore, put, labelled: cur.draft.form.queries.length > 1 })
+      }
     } catch (err) {
       setFailure(detailOf(err))
     } finally {
@@ -372,12 +405,13 @@ export function useAssist(i: AssistInput): AssistState {
   // the query the person picked after all, put in as the answer's would have been (its syntax checked, one undo)
   const putQuery = useCallback(async (ref: string, expr: string) => {
     const rest = notPut?.namespaces?.filter((q) => q.ref_id !== ref) ?? []
-    setNotPut(rest.length > 0 || notPut?.store ? { ...notPut, namespaces: rest } : null)
+    const kept = notPut?.kept?.filter((q) => q.ref_id !== ref) ?? []
+    setNotPut(rest.length > 0 || kept.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, kept } : null)
     apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }], dropped: [] }, latest.current.draft, new Set())
   }, [notPut, apply])
 
   const only = i.draft.form.queries.length === 1 ? i.draft.form.queries[0] : undefined
-  const searchIn = only && !isExpressionTarget(only) && i.obs && last.current.text.trim()
+  const searchIn = only && !isExpressionTarget(only) && i.obs && last.current.text.trim() && mayProposeQueries(tries)
     ? (signal: StoreSignal) => {
       const next = storeOfSignal(latest.current.obs as ObsSources, signal)
       const now = latest.current

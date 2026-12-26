@@ -1,8 +1,9 @@
 """What the query help holds to the cluster by code, not to the model's answer alone.
 
-A namespace: the screen sends the names the person can see (never to the model). A query that names, by equality or by a
-pattern of plain names, one that is not among them is not put in the box; nor is one that keeps the name of the query in
-the box while the person's words name another. The person is told, and picks a name or keeps the query as written.
+A namespace: the screen sends the names the person can see (never to the model). A query that names one that is not
+among them, by equality or by a pattern of plain names, is not put in the box: the person is told, and picks a name or
+keeps the query as written. A name the query in the box already had goes in and is told of instead: one that is not in
+the list and that the person's words do not name, or one kept while the words name another listed name.
 Another kind of data: the screen sends which other kinds of store can be asked; when the model says the person is after
 one of those, the screen points there. A query the model gives all the same is put in."""
 from __future__ import annotations
@@ -15,7 +16,9 @@ KINDS = ("metrics", "logs", "traces")
 _KIND_OF = {"prometheus": "metrics", "loki": "logs", "victorialogs": "logs", "tempo": "traces"}
 # the tasks that are told of the stores and of how to write a namespace; every task's set_query is checked
 TASKS = ("write_query", "fix_query")
-NOT_LISTED, NOT_NAMED = "namespace_not_listed", "namespace_not_named"
+NOT_LISTED = "namespace_not_listed"
+# the label names a metric store names a namespace by (the coverage map reads the same five: coverage/classify.ts)
+METRIC_LABELS = ("namespace", "kubernetes_namespace", "k8s_namespace_name", "exported_namespace", "destination_workload_namespace")
 MAX_CHOICES = 5
 _SIMILAR = 0.6
 
@@ -27,6 +30,11 @@ _NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!]")
 _PLAIN_NAMES = re.compile(r"[A-Za-z0-9_-]+(?:\|[A-Za-z0-9_-]+)*")
 _BARE = r'[^\s,(){}|"\'`]+'
 _ITEM = re.compile(rf"\s*(?:{_STRING.pattern}|{_BARE})\s*")
+
+# the LogQL stages whose name="value" is a JSON path, a template or a label to take off, up to the next stage
+_NO_MATCH_STAGE = re.compile(r"\|\s*(?:json|logfmt|label_format|drop|keep)\b[^|]*")
+# a LogsQL negation written before a filter
+_NEGATED = re.compile(r"(?:!|(?<![\w.\-])not)\s*$", re.IGNORECASE)
 
 Span = Tuple[int, int, str]
 
@@ -74,10 +82,10 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]]) -
 def _labels(store: str, log_label: str) -> List[str]:
     """The label names that hold a namespace in a store's language."""
     if store == "tempo":
-        return ["resource.k8s.namespace.name", "k8s.namespace.name"]
+        return ["resource.k8s.namespace.name", "k8s.namespace.name", ".k8s.namespace.name"]
     if store in ("loki", "victorialogs"):
         return [name for name in (log_label, "namespace") if name]
-    return ["namespace", "k8s_namespace_name"]
+    return list(METRIC_LABELS)
 
 
 def _value(store: str, expr: str, at: int) -> Optional[Tuple[int, int, int]]:
@@ -117,15 +125,18 @@ def _in_list(expr: str, at: int) -> List[Tuple[int, int]]:
 
 
 def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
-    """(start, end, value) of each namespace a query asks for: by equality, by a LogsQL list, or by a PromQL or LogQL
-    pattern that only lists plain names. Another pattern, a negation, a prefix, a variable and anything inside another
-    string are left alone."""
+    """(start, end, value) of each namespace a query asks for: by equality, by a LogsQL list, or by a PromQL, LogQL or
+    TraceQL pattern that only lists plain names. Another pattern, a negation, a prefix, a variable, anything inside
+    another string and a LogQL json, logfmt, label_format, drop or keep stage are left alone."""
     labels = sorted(set(_labels(store, log_label)), key=len, reverse=True)
     name = "|".join(re.escape(n) for n in labels)
     # LogsQL also writes field:value (a phrase) and field:=value, with or without quotes
-    op = r"(:=|=(?![~=])|:(?!=|~))" if store == "victorialogs" else r"(=~|=(?![~=]))" if store in ("prometheus", "loki") else r"(=(?![~=]))"
+    op = r"(:=|=(?![~=])|:(?!=|~))" if store == "victorialogs" else r"(=~|=(?![~=]))" if store in ("prometheus", "loki") else r"(=~|=(?![~=]))"
     matcher = re.compile(rf'(?<![\w.$\-])(["\']?)(?:{name})\1\s*{op}\s*')
     strings = [m.span() for m in _STRING.finditer(expr)]
+    # strings blanked, so a "|" inside one ends no stage
+    bare = _STRING.sub(lambda s: "_" * len(s.group()), expr)
+    skipped = [m.span() for m in _NO_MATCH_STAGE.finditer(bare)] if store == "loki" else []
     out: List[Span] = []
 
     def take(start: int, end: int) -> None:
@@ -134,7 +145,9 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
             out.append((start, end, value))
 
     for m in matcher.finditer(expr):
-        if any(a < m.start() < b for a, b in strings):
+        if any(a < m.start() < b for a, b in strings) or any(a < m.start() < b for a, b in skipped):
+            continue
+        if store == "victorialogs" and _NEGATED.search(bare[:m.start()]):
             continue
         listed = re.compile(r"in\s*\(").match(expr, m.end()) if store == "victorialogs" else None
         if listed:
@@ -166,10 +179,16 @@ def similar(name: str, listed: List[str]) -> List[str]:
     return [other for *_, other in sorted(scored)[:MAX_CHOICES]]
 
 
+def word_in(text: str, name: str) -> bool:
+    """Whether the text holds the name as a whole word: not as a part of a longer one, joined by "-", "_" or a "." that
+    letters follow or come before (a full stop ends a word)."""
+    low, word = text.lower(), re.escape(name.lower())
+    return name.lower() in low and re.search(rf"(?<![a-z0-9_-])(?<![a-z0-9]\.){word}(?![a-z0-9_-]|\.[a-z0-9])", low) is not None
+
+
 def named_in(words: str, listed: List[str]) -> List[str]:
-    """The listed names the words hold as whole words (a part of a longer name is not one)."""
-    low = words.lower()
-    return [n for n in listed if n.lower() in low and re.search(rf"(?<![a-z0-9-]){re.escape(n.lower())}(?![a-z0-9-])", low)]
+    """The listed names the words hold as whole words."""
+    return [n for n in listed if word_in(words, n)]
 
 
 def _swapped(expr: str, found: List[Span], old: str, new: str) -> str:
@@ -179,16 +198,18 @@ def _swapped(expr: str, found: List[Span], old: str, new: str) -> str:
     return expr
 
 
-def _held(ref: str, why: str, expr: str, found: List[Span], names: List[str], offered: List[str]) -> Dict[str, Any]:
+def _choices(expr: str, found: List[Span], names: List[str], offered: List[str]) -> List[Dict[str, str]]:
     # a name is swapped for another only when one is in question
-    choices = [{"name": other, "expr": _swapped(expr, found, names[0], other)} for other in offered] if len(names) == 1 else []
-    return {"ref_id": ref, "why": why.removeprefix("namespace_"), "names": names, "expr": expr, "choices": choices}
+    return [{"name": other, "expr": _swapped(expr, found, names[0], other)} for other in offered] if len(names) == 1 else []
 
 
 def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, panel: Dict[str, Any], other_stores: Optional[List[str]],
           namespaces: Optional[List[str]], truncated: bool, log_label: str, words: str = "") -> Tuple[Dict[str, Any], List[str]]:
     """(the answer as the screen gets it, why each query held back was). `namespaces` None: the list was not read, and
-    nothing is said of a name. `words`: what the person wrote or chose."""
+    nothing is said of a name. `words`: what the person wrote or chose.
+
+    `namespace_held`: queries taken out of the actions. `namespace_kept`: queries left in the actions that read a name the
+    box had already, for the person to be told."""
     if answer.get("invalid"):
         return answer, []
     wanted = (raw or {}).get("store")
@@ -201,9 +222,9 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
     by_ref = {q.get("ref_id"): q for q in panel.get("queries") or []}
     named = named_in(words, namespaces)
     held: List[Dict[str, Any]] = []
+    told: List[Dict[str, Any]] = []
     unchecked: List[str] = []
     kept: List[Dict[str, Any]] = []
-    reasons: List[str] = []
     for action in answer["actions"]:
         if action["id"] != "set_query":
             kept.append(action)
@@ -211,24 +232,37 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
         ref, expr = action["args"]["ref_id"], action["args"]["expr"]
         query = by_ref.get(ref) or {}
         store = str(query.get("store") or "prometheus")
+        box = str(query.get("expr") or "")
         found = namespace_values(store, expr, log_label)
         values = list(dict.fromkeys(v for *_, v in found))
+        before = {v for *_, v in namespace_values(store, box, log_label)}
         missing = [v for v in values if v not in namespaces]
-        if missing and not truncated:
-            held.append(_held(ref, NOT_LISTED, expr, found, missing, similar(missing[0], namespaces)))
-            reasons.append(NOT_LISTED)
-            continue
-        unchecked += [v for v in missing if v not in unchecked]
-        # every name the query reads is one the box already had, and the words name another
-        before = {v for *_, v in namespace_values(store, str(query.get("expr") or ""), log_label)}
-        if named and values and not set(values) & set(named) and set(values) <= before:
-            held.append(_held(ref, NOT_NAMED, expr, found, values, named[:MAX_CHOICES]))
-            reasons.append(NOT_NAMED)
-            continue
+        unseen: List[str] = []
+        if not truncated:
+            # not in the list, but the box had it and the words do not call for it
+            unseen = [v for v in missing if v in before and not word_in(words, v)]
+            missing = [v for v in missing if v not in unseen]
+            if missing:
+                others = [n for n in namespaces if n not in values]
+                held.append({"ref_id": ref, "names": missing, "expr": expr, "choices": _choices(expr, found, missing, similar(missing[0], others))})
+                continue
         kept.append(action)
+        # the query reads only names the box had, and the words name another: not one taken out, nor one used elsewhere
+        others = []
+        if task != "fix_query" and expr.strip() != box.strip() and values and set(values) <= before and not set(values) & set(named):
+            others = [n for n in named if n not in before and not word_in(expr, n)]
+        if unseen or others:
+            names = unseen or values
+            offered = others[:MAX_CHOICES] or similar(names[0], [n for n in namespaces if n not in values])
+            told.append({"ref_id": ref, "names": names, "named": others[:MAX_CHOICES], "unseen": bool(unseen),
+                         "choices": _choices(expr, found, names, offered)})
+        else:
+            unchecked += [v for v in missing if v not in unchecked]
     answer = {**answer, "actions": kept}
     if held:
         answer["namespace_held"] = held
+    if told:
+        answer["namespace_kept"] = told
     if unchecked:
         answer["namespace_unchecked"] = unchecked
-    return answer, reasons
+    return answer, [NOT_LISTED] * len(held)

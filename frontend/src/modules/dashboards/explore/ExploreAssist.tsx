@@ -101,7 +101,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       const scope = await queryScope(queryClient, cluster, obs, store)
       const expr = fresh ? '' : draft
       const body = { task, text: asked, store, kind, expr, error: fresh ? '' : error, range, names, labels, tries, lang: uiLang(), scope }
-      const estimate = estimateInputTokens(exploreAiBody(body))
+      // the namespace names are checked by the server and are no input of the model
+      const estimate = estimateInputTokens({ ...exploreAiBody(body), namespaces: undefined })
       if (left()) return
       const r = await exploreAsk(
         async (b) => (await client.post<AssistAnswer>('/ai/screen-assist', b, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })).data,
@@ -124,7 +125,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             if (r.unchecked) notes.push(t('dashboards.ai.namespaceUnchecked', { name: r.unchecked.join(', ') }))
             else if (!scope.namespaces && /namespace/i.test(r.expr)) notes.push(t('dashboards.ai.namespaceUnread'))
           }
-          if (r.namespaces || r.store) setHeld({ namespaces: r.namespaces, store: r.store, put: !!r.expr })
+          const kept = r.expr ? r.kept : undefined
+          if (r.namespaces || kept || r.store) setHeld({ namespaces: r.namespaces, kept, store: r.store, put: !!r.expr })
           // the sentence of an answer that was held back speaks of a query that is not there
           if (!r.namespaces && (r.expr || !r.store)) setSay(r.say)
         }
@@ -200,7 +202,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 </ActionButton>
               )}
               {before !== null && (
-                <ActionButton size="xsmall" onClick={() => { onDraft(before); setBefore(null); setSay('') }} data-testid="explore-ai-undo">{t('dashboards.ai.undo')}</ActionButton>
+                <ActionButton size="xsmall" onClick={() => { onDraft(before); setBefore(null); setSay(''); if (held?.kept) setHeld(null) }} data-testid="explore-ai-undo">{t('dashboards.ai.undo')}</ActionButton>
               )}
             </div>
           )}
@@ -212,7 +214,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             <NotPut
               held={held}
               disabled={busy}
-              onQuery={(_, q) => { setBefore(draft); onDraft(q); setHeld(null) }}
+              // a swap of a kept name is one more change of the answer: Undo still goes back to what was typed
+              onQuery={(_, q) => { if (!held.kept) setBefore(draft); onDraft(q); setHeld(null) }}
               onStore={onStore && text.trim() && !limited ? searchIn : undefined}
             />
           )}

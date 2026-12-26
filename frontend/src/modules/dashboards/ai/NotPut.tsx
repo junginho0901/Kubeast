@@ -1,13 +1,17 @@
-// What the server held back or points to: a query whose namespace the person cannot see, or that keeps a name their words
-// replace, and what is in another store. The person chooses; nothing is asked or changed until they press.
+// What the server held back, kept or points to: a query whose namespace the person cannot see (not put in), one put in
+// with a name kept from the query in the box, and what is in another store. The person chooses; nothing is asked or
+// changed until they press.
 import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
-import type { HeldQuery } from './assist'
+import type { HeldQuery, KeptQuery } from './assist'
 import type { StoreSignal } from './queryScope'
 
 export interface Held {
   namespaces?: HeldQuery[]
+  kept?: KeptQuery[]
+  // the panel has more than one query: each line says which it is of
+  labelled?: boolean
   store?: StoreSignal
   // the answer gave a query for this store all the same, and it is in the box
   put?: boolean
@@ -22,7 +26,8 @@ export function NotPut({ held, disabled, onQuery, onStore }: {
   onStore?: (signal: StoreSignal) => void
 }) {
   const { t } = useTranslation()
-  const { namespaces = [], store, put } = held
+  const { namespaces = [], kept = [], store, put, labelled } = held
+  const of = (ref: string) => (labelled ? `${t('dashboards.ai.ofQuery', { ref })} ` : '')
   return (
     <>
       {store && (
@@ -36,10 +41,9 @@ export function NotPut({ held, disabled, onQuery, onStore }: {
         return (
           <div key={q.ref_id} className="flex flex-col items-start gap-2" data-testid="ai-namespace-missing">
             <p role="status" className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
-              {q.why === 'not_named'
-                ? t('dashboards.ai.namespaceNotNamed', { name, named: q.choices.map((c) => c.name).join(', ') })
-                : t('dashboards.ai.namespaceMissing', { name })}
-              {q.why !== 'not_named' && q.choices.length > 0 && ` ${t('dashboards.ai.namespacePick')}`}
+              {of(q.ref_id)}
+              {t('dashboards.ai.namespaceMissing', { name })}
+              {q.choices.length > 0 && ` ${t('dashboards.ai.namespacePick')}`}
             </p>
             <div className="flex flex-wrap gap-2">
               {q.choices.map((c) => (
@@ -50,6 +54,23 @@ export function NotPut({ held, disabled, onQuery, onStore }: {
           </div>
         )
       })}
+      {kept.map((q) => (
+        <div key={q.ref_id} className="flex flex-col items-start gap-2" data-testid="ai-namespace-kept">
+          <p role="status" className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
+            {of(q.ref_id)}
+            {t('dashboards.ai.namespaceKept', { name: q.names.join(', ') })}
+            {q.unseen && ` ${t('dashboards.ai.namespaceKeptUnseen')}`}
+            {q.named.length > 0 && ` ${t('dashboards.ai.namespaceKeptNamed', { named: q.named.join(', ') })}`}
+          </p>
+          {q.choices.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {q.choices.map((c) => (
+                <ActionButton key={c.name} size="xsmall" disabled={disabled} onClick={() => onQuery(q.ref_id, c.expr)} data-testid="ai-namespace-swap">{t('dashboards.ai.namespaceSwap', { name: c.name })}</ActionButton>
+              ))}
+            </div>
+          )}
+        </div>
+      ))}
     </>
   )
 }

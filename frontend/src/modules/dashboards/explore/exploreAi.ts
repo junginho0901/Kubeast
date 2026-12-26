@@ -103,13 +103,15 @@ export interface ExploreAiResult {
   namespaces?: AssistAnswer['namespace_held']
   store?: AssistAnswer['store']
   unchecked?: string[]
+  // the name the query given keeps from the box
+  kept?: AssistAnswer['namespace_kept']
 }
 
 /** One press: one request, and the query it gives (null when it gave none). */
 export async function exploreAsk(post: Post, i: ExploreAiInput): Promise<ExploreAiResult> {
   const a = await post(exploreAiBody(i))
   const expr = queryOf(a)
-  return { expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked }
+  return { expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
 }
 
 /** The locale group of a store's fixed questions, which open the floating chat with the text in its box and send nothing (a LogsQL store asks what a LogQL one does). */

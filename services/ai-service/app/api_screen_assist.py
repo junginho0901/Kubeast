@@ -178,7 +178,7 @@ class AssistBody(BaseModel):
     namespace_label: str = Field("", max_length=128)
     other_stores: Optional[List[Literal["metrics", "logs", "traces"]]] = Field(None, max_length=3)
     dashboard_id: str = Field("", max_length=64)
-    # how many proposals for this panel's queries were applied already (the screen counts; a third is the last)
+    # how many answers for this panel's queries gave a query already, put in or held back (the screen counts; a third is the last)
     tries: int = Field(0, ge=0, le=100)
     lang: str = Field("en", max_length=8)
 

@@ -179,7 +179,7 @@ test.describe('explore: the stores and the AI under the query box', () => {
   test('a query held back for a namespace the person cannot see is put in only when they pick a name', async ({ page }) => {
     await standIn(page, { metrics: true, logs: false, traces: false, ai: true })
     await page.route(/\/cluster\/namespaces(\?|$)/, (route) => route.fulfill({ json: [{ name: 'default' }, { name: 'shop-api' }] }))
-    const held = { ref_id: 'A', why: 'not_listed', names: ['shop'], expr: 'kube_pod_info{namespace="shop"}', choices: [{ name: 'shop-api', expr: 'kube_pod_info{namespace="shop-api"}' }] }
+    const held = { ref_id: 'A', names: ['shop'], expr: 'kube_pod_info{namespace="shop"}', choices: [{ name: 'shop-api', expr: 'kube_pod_info{namespace="shop-api"}' }] }
     const bodies: any[] = []
     await page.route(SCREEN_ASSIST, (route) => {
       bodies.push(route.request().postDataJSON())

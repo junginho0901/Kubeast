@@ -1,8 +1,12 @@
 """What the query help checks by code, beyond the model's answer: a namespace that the cluster's list does not have is
 not put in the box, data of another kind is pointed to its store, and the person's words come before the query shown."""
+import re
+from pathlib import Path
+
 import pytest
 
 from app.services.ai import screen_assist as sa
+from app.services.ai import screen_assist_scope as scope
 from tests.test_screen_assist import _client, _post
 
 LIST = ["default", "kube-system", "shop-api", "shop-web"]
@@ -35,7 +39,7 @@ def test_a_namespace_that_is_not_listed_is_not_put_in_the_box_and_the_similar_na
     out, _, audits = _press(monkeypatch, _answer(expr), store)
     assert out["actions"] == []
     [found] = out["namespace_held"]
-    assert found["why"] == "not_listed" and found["names"] == ["shop"] and found["ref_id"] == "A" and found["expr"] == expr
+    assert found["names"] == ["shop"] and found["ref_id"] == "A" and found["expr"] == expr
     assert [c["name"] for c in found["choices"]] == ["shop-api", "shop-web"]
     assert found["choices"][0]["expr"] == swapped
     assert any(a["action"] == sa.AUDIT_ACTION and a.get("error") == "namespace_not_listed" for a in audits)
@@ -59,7 +63,7 @@ def test_what_names_no_unlisted_namespace_passes(monkeypatch, store, expr):
 
 def test_without_a_list_nothing_is_said_to_be_missing(monkeypatch):
     out, _, _ = _press(monkeypatch, _answer('up{namespace="shop"}'), namespaces=None)
-    assert len(out["actions"]) == 1 and "namespace_held" not in out
+    assert len(out["actions"]) == 1 and "namespace_held" not in out and "namespace_kept" not in out
 
 
 def test_with_a_cut_list_the_query_goes_in_and_the_name_is_said_to_be_unchecked(monkeypatch):
@@ -167,7 +171,7 @@ def test_what_is_no_one_name_is_left_alone(monkeypatch, store, expr):
 def test_each_name_of_an_in_list_is_checked(monkeypatch):
     out, _, _ = _press(monkeypatch, _answer('k8s_namespace_name:in("shop-api","shop")'), "victorialogs")
     assert out["actions"] == [] and out["namespace_held"][0]["names"] == ["shop"]
-    assert out["namespace_held"][0]["choices"][0]["expr"] == 'k8s_namespace_name:in("shop-api","shop-api")'
+    assert out["namespace_held"][0]["choices"][0]["expr"] == 'k8s_namespace_name:in("shop-api","shop-web")'
 
 
 @pytest.mark.parametrize("store,expr,names,first", [
@@ -206,14 +210,141 @@ def test_a_query_of_the_change_task_is_checked_too(monkeypatch):
 BOX = 'kube_pod_info{namespace="kube-system"}'
 
 
-@pytest.mark.parametrize("text", ["pods of the shop-api namespace", "shop-api에서 도는 파드", "Shop-API pods."])
-def test_a_namespace_kept_from_the_box_when_the_words_name_another_is_held(monkeypatch, text):
-    out, _, audits = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", BOX)]}, ("prometheus",), (BOX,), text=text)
-    assert out["actions"] == []
-    [held] = out["namespace_held"]
-    assert held["why"] == "not_named" and held["names"] == ["kube-system"] and held["expr"] == BOX
-    assert held["choices"] == [{"name": "shop-api", "expr": 'kube_pod_info{namespace="shop-api"}'}]
-    assert any(a.get("error") == "namespace_not_named" for a in audits)
+@pytest.mark.parametrize("text", ["pods of the shop-api namespace", "shop-api에서 도는 파드", "Shop-API pods.", "I mean shop-api."])
+def test_a_namespace_kept_from_the_box_when_the_words_name_another_goes_in_and_is_told(monkeypatch, text):
+    expr = 'kube_pod_info{namespace="kube-system",phase="Running"}'
+    out, _, audits = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", expr)]}, ("prometheus",), (BOX,), text=text)
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out
+    [kept] = out["namespace_kept"]
+    assert kept["ref_id"] == "A" and kept["names"] == ["kube-system"] and kept["named"] == ["shop-api"] and kept["unseen"] is False
+    assert kept["choices"] == [{"name": "shop-api", "expr": 'kube_pod_info{namespace="shop-api",phase="Running"}'}]
+    assert not any(a.get("result") == "failure" for a in audits) and out["dropped"] == [] and out["tries"] == 1
+
+
+def test_two_names_kept_from_the_box_still_say_which_name_the_words_hold(monkeypatch):
+    box = 'up{namespace=~"kube-system|default"}'
+    out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", box + " > 0")]}, ("prometheus",), (box,), text="shop-web 네임스페이스")
+    [kept] = out["namespace_kept"]
+    assert kept["names"] == ["kube-system", "default"] and kept["named"] == ["shop-web"] and kept["choices"] == []
+
+
+@pytest.mark.parametrize("store,text,box,expr", [
+    # the name of the words was taken out of the query
+    ("prometheus", "leave kube-system out", 'up{namespace=~"shop-api|kube-system"}', 'up{namespace="shop-api"}'),
+    ("prometheus", "kube-system은 빼고", 'up{namespace=~"shop-api|kube-system"}', 'up{namespace="shop-api"}'),
+    # the name of the words is elsewhere in the query
+    ("prometheus", "web 파드만", 'up{namespace="shop-api"}', 'up{namespace="shop-api",pod=~"web.*"}'),
+    ("prometheus", "monitoring 잡만 보여줘", 'up{namespace="shop-api"}', 'up{namespace="shop-api",job="monitoring"}'),
+    ("victorialogs", "lines that say shop-web", 'NOT k8s_namespace_name:="kube-system"', 'NOT k8s_namespace_name:="kube-system" "shop-web"'),
+    # a name that is only a part of a longer one
+    ("prometheus", "use web_requests_total instead", 'up{namespace="shop-api"}', 'web_requests_total{namespace="shop-api"}'),
+    ("prometheus", "the host web.example.com", 'up{namespace="shop-api"}', 'up{namespace="shop-api",host!=""}'),
+    ("prometheus", "example.web 호스트", 'up{namespace="shop-api"}', 'up{namespace="shop-api",host!=""}'),
+    ("prometheus", "my_web 지표", 'up{namespace="shop-api"}', 'my{namespace="shop-api"}'),
+    # the query was not changed
+    ("prometheus", "errors of shop-web", 'up{namespace="shop-api"}', 'up{namespace="shop-api"}'),
+])
+def test_nothing_is_said_of_the_words_when_the_answer_follows_them(monkeypatch, store, text, box, expr):
+    names = LIST + ["web", "monitoring"]
+    out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", expr)]}, (store,), (box,), text=text, namespaces=names)
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out and "namespace_kept" not in out
+
+
+def test_a_full_stop_ends_a_name(monkeypatch):
+    out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", BOX + " > 0")]}, ("prometheus",), (BOX,), text="Show web.", namespaces=LIST + ["web"])
+    assert out["namespace_kept"][0]["named"] == ["web"]
+
+
+def test_a_fix_says_nothing_of_the_names_in_the_words(monkeypatch):
+    out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", "sum(" + BOX + ")")]}, ("prometheus",), ("sum(" + BOX,), task="fix_query", text="pods of shop-api")
+    assert len(out["actions"]) == 1 and "namespace_kept" not in out
+
+
+def test_only_the_query_that_changed_is_told_of(monkeypatch):
+    answer = {"say": "", "actions": [_set("A", BOX), _set("B", '{k8s_namespace_name="shop-api"} |= "error"')]}
+    out, _, _ = _mixed(monkeypatch, answer, ("prometheus", "loki"), (BOX, ""), text="B: error lines of shop-api")
+    assert len(out["actions"]) == 2 and "namespace_kept" not in out
+
+
+@pytest.mark.parametrize("task,text", [("write_query", "average over 5 minutes"), ("fix_query", ""), ("adjust", "5분 평균으로")])
+def test_an_unlisted_name_the_box_already_had_goes_in_and_is_told(monkeypatch, task, text):
+    expr = 'rate(x{namespace="shop-old"}[5m])'
+    out, _, audits = _mixed(monkeypatch, {"say": "", "actions": [_set("A", expr)]}, ("prometheus",), ('rate(x{namespace="shop-old"}[1m])',), task=task, text=text)
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out
+    [kept] = out["namespace_kept"]
+    assert kept["names"] == ["shop-old"] and kept["unseen"] is True and kept["named"] == []
+    assert not any(a.get("result") == "failure" for a in audits)
+
+
+@pytest.mark.parametrize("text,box,expr", [
+    ("pods of shop-old", 'up{namespace="shop-old"}', 'up{namespace="shop-old"} > 0'),
+    ("shop-old 파드", 'up{namespace="shop-old"}', 'up{namespace="shop-old"}'),
+    ("only running", 'up{namespace="shop-old"}', 'up{namespace="shop-new"}'),
+    ("only running", "", 'up{namespace="shop-old"}'),
+    ("only running", 'up{namespace="shop-old"}', 'up{namespace=~"shop-old|shop-new"}'),
+])
+def test_an_unlisted_name_the_person_or_the_model_brings_is_still_held(monkeypatch, text, box, expr):
+    out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", expr)]}, ("prometheus",), (box,), text=text)
+    assert out["actions"] == [] and "namespace_held" in out and "namespace_kept" not in out
+
+
+def test_a_name_already_in_the_query_is_not_offered(monkeypatch):
+    out, _, _ = _press(monkeypatch, _answer('up{namespace=~"shop-api|shop"}'))
+    assert [c["name"] for c in out["namespace_held"][0]["choices"]] == ["shop-web"]
+
+
+def test_a_query_of_a_cut_list_is_told_of_once(monkeypatch):
+    box = 'up{namespace="shop-old"}'
+    out, _, _ = _mixed(monkeypatch, {"say": "", "actions": [_set("A", box + " > 0")]}, ("prometheus",), (box,), text="shop-api pods", namespaces_truncated=True)
+    assert [k["ref_id"] for k in out["namespace_kept"]] == ["A"] and "namespace_unchecked" not in out
+
+
+@pytest.mark.parametrize("store,expr", [
+    ("loki", '{app="a"} | json namespace="kubernetes.namespace_name" | namespace="shop-api"'),
+    ("loki", '{app="a"} | logfmt namespace="ns"'),
+    ("loki", '{app="a"} | logfmt --strict k8s_namespace_name="meta.ns"'),
+    ("loki", '{app="a"} | json a="b|c", namespace="meta.ns"'),
+    ("loki", '{app="a"} | label_format namespace="other_label"'),
+    ("loki", '{app="a"} | drop namespace="zzz"'),
+    ("loki", '{app="a"} | keep k8s_namespace_name="zzz"'),
+    ("victorialogs", "NOT k8s_namespace_name:shop error"),
+    ("victorialogs", "!k8s_namespace_name:shop error"),
+    ("victorialogs", "error not k8s_namespace_name:=shop"),
+    ("victorialogs", '! "k8s_namespace_name":="shop"'),
+])
+def test_a_path_of_a_parser_and_a_negation_are_no_names(monkeypatch, store, expr):
+    out, _, _ = _press(monkeypatch, _answer(expr), store)
+    assert [a["args"]["expr"] for a in out["actions"]] == [expr] and "namespace_held" not in out
+
+
+@pytest.mark.parametrize("store,expr", [
+    ("loki", '{app="a"} | json | namespace="shop"'),
+    ("loki", '{app="a"} |= "| json" | namespace="shop"'),
+    ("loki", '{namespace="shop"} | json'),
+    ("victorialogs", "cannot k8s_namespace_name:shop"),
+    ("victorialogs", "NOT error k8s_namespace_name:shop"),
+    ("tempo", '{ .k8s.namespace.name = "shop" }'),
+    ("tempo", '{ resource.k8s.namespace.name =~ "shop|shop-api" }'),
+    ("tempo", '{.k8s.namespace.name=~"shop"}'),
+    ("prometheus", 'up{exported_namespace="shop"}'),
+    ("prometheus", 'up{kubernetes_namespace="shop"}'),
+    ("prometheus", 'x{destination_workload_namespace="shop"}'),
+])
+def test_a_name_beside_those_is_still_held(monkeypatch, store, expr):
+    out, _, _ = _press(monkeypatch, _answer(expr), store)
+    assert out["actions"] == [] and out["namespace_held"][0]["names"] == ["shop"]
+
+
+@pytest.mark.parametrize("expr", ['{ span.k8s.namespace.name = "shop" }', '{ .k8s.namespace.name =~ "shop.*" }', '{ resource.k8s.namespace.name != "shop" }'])
+def test_other_traceql_writing_is_left_alone(monkeypatch, expr):
+    out, _, _ = _press(monkeypatch, _answer(expr), "tempo")
+    assert len(out["actions"]) == 1 and "namespace_held" not in out and "namespace_kept" not in out
+
+
+def test_the_metric_labels_are_the_ones_the_coverage_map_reads():
+    source = Path(__file__).resolve().parents[3] / "frontend/src/modules/dashboards/coverage/classify.ts"
+    listed = re.search(r"NAMESPACE_LABELS = \[([^\]]*)\]", source.read_text()).group(1)
+    assert tuple(re.findall(r"'([^']+)'", listed)) == scope.METRIC_LABELS
 
 
 @pytest.mark.parametrize("text,box,expr", [
@@ -227,4 +358,4 @@ def test_a_namespace_kept_from_the_box_when_the_words_name_another_is_held(monke
 ])
 def test_what_does_not_show_a_name_kept_against_the_words_passes(monkeypatch, text, box, expr):
     out, _, _ = _mixed(monkeypatch, {"say": "Done.", "actions": [_set("A", expr)]}, ("prometheus",), (box,), text=text)
-    assert len(out["actions"]) == 1 and "namespace_held" not in out
+    assert len(out["actions"]) == 1 and "namespace_held" not in out and "namespace_kept" not in out

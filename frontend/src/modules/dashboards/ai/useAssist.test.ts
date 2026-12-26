@@ -450,7 +450,7 @@ describe('a fix press and the scrape targets', () => {
 
 describe('what the server held back, in the editor', () => {
   const obs = { write: 'on', metrics: { state: 'on' }, logs: { state: 'on', readable: true, stores: ['loki'], names: { namespace: 'k8s_namespace_name' } }, traces: { state: 'off', readable: true } } as never
-  const held = (ref: string) => ({ ref_id: ref, why: 'not_listed' as const, names: ['shop'], expr: `up{namespace="shop",q="${ref}"}`, choices: [] })
+  const held = (ref: string) => ({ ref_id: ref, names: ['shop'], expr: `up{namespace="shop",q="${ref}"}`, choices: [] })
 
   it('sends the namespaces with a press of "Change the panel" too', async () => {
     other.mockResolvedValue({ data: [{ name: 'shop-api' }] })
@@ -492,5 +492,106 @@ describe('what the server held back, in the editor', () => {
     finish(answer())
     await running
     expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  // one press held until `finish`; the draft is changed while it is awaited
+  const awaited = async (task: 'write_query' | 'adjust' | 'explain_panel', meanwhile: () => void) => {
+    other.mockResolvedValue({ data: [] })
+    let finish: (v: unknown) => void = () => {}
+    post.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const running = hook({ obs }).run(task, 'x')
+    await vi.waitFor(() => expect(post).toHaveBeenCalled())
+    meanwhile()
+    hook({ obs })
+    return async (over: Partial<AssistAnswer>) => { finish(answer(over)); await running }
+  }
+  const addB = () => typed({ queries: [...current.form.queries, { refId: 'B', store: 'prometheus', expr: '' }] })
+  const moveA = () => typed({ queries: [{ refId: 'A', store: 'loki', expr: '{app="a"}' }] })
+
+  it('keeps the answer when a query was added while it was awaited', async () => {
+    const finish = await awaited('adjust', addB)
+    await finish({ say: 'Done.', actions: [{ id: 'set_unit', args: { unit: 'bytes' } }, { id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }] })
+    expect(current.form.unit).toBe('bytes')
+    expect(current.form.queries.map((q) => q.expr)).toEqual(['sum(up)', ''])
+    expect(hook({ obs }).say).toBe('Done.')
+    expect(hook({ obs }).notices).toEqual([])
+  })
+
+  it('keeps an explanation when the queries changed while it was awaited', async () => {
+    const finish = await awaited('explain_panel', moveA)
+    await finish({ say: 'It is the rate.', actions: [] })
+    expect(hook({ obs }).explanation).toBe('It is the rate.')
+  })
+
+  it('leaves out only what was for a query whose store changed, and says so', async () => {
+    const finish = await awaited('adjust', moveA)
+    await finish({ actions: [{ id: 'set_unit', args: { unit: 'bytes' } }, { id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }], store: 'logs' })
+    expect(current.form.unit).toBe('bytes')
+    expect(current.form.queries[0].expr).toBe('{app="a"}')
+    expect(hook({ obs }).notPut).toBeNull()
+    expect(hook({ obs }).notices.map((n) => n.key)).toEqual(['storeMoved'])
+  })
+
+  it('says that an answer of another cluster was not used', async () => {
+    other.mockResolvedValue({ data: [] })
+    let finish: (v: unknown) => void = () => {}
+    post.mockImplementation(() => new Promise((resolve) => { finish = resolve }))
+    const running = hook({ obs }).run('write_query', 'x')
+    await vi.waitFor(() => expect(post).toHaveBeenCalled())
+    hook({ obs, cluster: 'c2', scopeCluster: 'c2' })
+    finish(answer())
+    await running
+    expect(hook({ obs, cluster: 'c2', scopeCluster: 'c2' }).notices.map((n) => n.key)).toEqual(['clusterMoved'])
+  })
+
+  const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }
+
+  it('puts the query in, says the name was kept, and swaps it on a press', async () => {
+    other.mockResolvedValue({ data: [{ name: 'shop-api' }] })
+    post.mockResolvedValue(answer({ say: 'Done.', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'up{namespace="shop"}' } }], namespace_kept: [kept] }))
+    await hook({ obs }).run('write_query', 'shop-api pods')
+    expect(current.form.queries[0].expr).toBe('up{namespace="shop"}')
+    expect(hook({ obs }).say).toBe('Done.')
+    expect(hook({ obs }).notPut?.kept).toEqual([kept])
+    await hook({ obs }).putQuery('A', kept.choices[0].expr)
+    expect(current.form.queries[0].expr).toBe('up{namespace="shop-api"}')
+    expect(hook({ obs }).notPut).toBeNull()
+  })
+
+  it('says nothing was kept of a query the draft did not take', async () => {
+    other.mockResolvedValue({ data: [] })
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '' }] } }
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }], namespace_kept: [kept] }))
+    await hook({ obs }).run('write_query', 'shop-api pods')
+    expect(hook({ obs }).notPut).toBeNull()
+  })
+
+  it('does not offer a held query of another language', async () => {
+    other.mockResolvedValue({ data: { values: [] } })
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '' }] } }
+    post.mockResolvedValue(answer({ actions: [], namespace_held: [held('A')] }))
+    await hook({ obs }).run('write_query', 'shop')
+    expect(hook({ obs }).notPut?.namespaces ?? []).toEqual([])
+    expect(hook({ obs }).notices.map((n) => n.key)).toEqual(['otherLanguage'])
+  })
+
+  it('offers no other store once the tries are used up', async () => {
+    other.mockResolvedValue({ data: [] })
+    post.mockResolvedValue(answer({ store: 'logs', tries: 3 }))
+    await hook({ obs }).run('write_query', 'error lines')
+    expect(hook({ obs }).notPut?.store).toBe('logs')
+    expect(hook({ obs }).searchIn).toBeUndefined()
+  })
+
+  it('counts the request without the namespace names, which the model is not given', async () => {
+    other.mockResolvedValue({ data: [] })
+    post.mockResolvedValue(answer())
+    await hook({ obs }).run('write_query', 'x')
+    const without = hook({ obs }).estimate
+    fakeUnmount()
+    current = first
+    other.mockResolvedValue({ data: Array.from({ length: 300 }, (_, i) => ({ name: `team-space-${i}` })) })
+    await hook({ obs }).run('write_query', 'x')
+    expect(hook({ obs }).estimate).toBe(without)
   })
 })
