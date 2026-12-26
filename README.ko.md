@@ -38,7 +38,7 @@ helm install kubeast oci://ghcr.io/junginho0901/charts/kubeast --version 0.9.0 \
 | 문서 | 내용 |
 | --- | --- |
 | [설치와 첫 설정](docs/ko/getting-started.md) | 설치 방법 3가지 · 제거 · 첫 접속 · 클러스터 연결 · AI 켜기 |
-| [0.9.0에서 0.9.1로 업그레이드](docs/ko/upgrade-0.9.1.md) | 서비스 지식과 SLO 리소스(alpha, 기본 꺼짐), 다시 적용할 대상 클러스터 RBAC |
+| [0.9.x에서 0.10.0으로 업그레이드](docs/ko/upgrade-0.10.0.md) | 서비스 지식과 SLO 리소스(alpha, 기본 꺼짐), 다시 적용할 대상 클러스터 RBAC |
 | [0.8.5에서 0.9.0으로 업그레이드](docs/ko/upgrade-0.9.0.md) | 대시보드 모듈(기본 꺼짐) · 켜는 법 · 데이터베이스 스키마 43에서 61 · 역할 · 되돌리기 |
 | [0.8.4에서 0.8.5로 업그레이드](docs/ko/upgrade-0.8.5.md) | 바꿀 값과 데이터베이스 변경 없음, AI Models 목록의 모델 이름, 롤백 방법 |
 | [0.8.3에서 0.8.4로 업그레이드](docs/ko/upgrade-0.8.4.md) | 저절로 바뀌는 것(Restart 키, Claude 구독 실행, 실시간 목록 소켓), 새 값, 공유 실시간 목록의 첫 행 켜기, 롤백 방법 |
