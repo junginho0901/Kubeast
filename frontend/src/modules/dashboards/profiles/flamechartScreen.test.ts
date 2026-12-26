@@ -1,0 +1,63 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
+
+const screen = vi.hoisted(() => ({ kind: 'parca', reads: [] as boolean[] }))
+
+vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
+vi.mock('react-i18next', () => ({
+  Trans: () => null,
+  useTranslation: () => ({ t: (key: string) => key }),
+}))
+vi.mock('../strings', () => ({}))
+vi.mock('react-router-dom', () => ({ useSearchParams: () => [new URLSearchParams('from=now-5m&to=now'), () => undefined] }))
+vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => undefined }))
+vi.mock('@/hooks/useObsSources', () => ({
+  useObsSources: () => ({ profiles: { choices: [{ name: 'a', kind: screen.kind, default: true }] } }),
+}))
+const CPU = 'parca_agent:cpu:nanoseconds:cpu:nanoseconds:delta'
+vi.mock('@tanstack/react-query', () => ({
+  useQuery: (o: { queryKey: unknown[]; enabled?: boolean }) => {
+    if (o.queryKey[2] === 'flamechart') screen.reads.push(!!o.enabled)
+    return {
+      data: o.queryKey[2] === 'types' ? { types: [{ id: CPU, name: 'cpu' }] } : undefined,
+      error: null, isError: false, isFetching: false, isLoading: false, isPending: false, refetch: () => undefined,
+    }
+  },
+}))
+
+import ProfilesView from './ProfilesView'
+
+beforeEach(() => {
+  screen.kind = 'parca'
+  screen.reads = []
+  vi.useFakeTimers()
+  vi.stubGlobal('window', globalThis)
+})
+afterEach(() => {
+  fakeUnmount()
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+})
+
+const draw = () => fakeRender(() => ProfilesView())
+const byId = (tree: unknown, id: string) => elementsOf(tree, (p) => p['data-testid'] === id)[0]?.props
+
+describe('the flame chart on the Profiles screen', () => {
+  it('is not offered for a Pyroscope store', () => {
+    screen.kind = 'pyroscope'
+    expect(byId(draw(), 'profiles-chart-section')).toBeUndefined()
+    expect(screen.reads).not.toContain(true)
+  })
+
+  it('reads for a Parca store only once its button is pressed', () => {
+    ;(byId(draw(), 'profiles-pod')!.onChange as (e: unknown) => void)({ target: { value: 'web-0' } })
+    const button = byId(draw(), 'profiles-chart-run')!
+    expect(button.disabled).toBe(false)
+    expect(screen.reads).not.toContain(true)
+    ;(button.onClick as () => void)()
+    screen.reads = []
+    draw()
+    expect(screen.reads).toContain(true)
+  })
+})

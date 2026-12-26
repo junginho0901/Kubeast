@@ -104,6 +104,8 @@ func checkStore(s cluster.Store, creating bool, n storeNeeds) error {
 			err = validateLogSearchTenantFor(s.Kind, s.Tenant)
 		case s.Signal == cluster.SignalMetrics:
 			err = validatePrometheusTenant(s.Tenant)
+		case s.Signal == cluster.SignalProfiles && s.Kind == cluster.StoreKindParca:
+			err = errors.New("tenant: Parca takes no tenant; clear it")
 		default:
 			err = validateTraceStoreTenantFor(s.Kind, s.Tenant)
 		}

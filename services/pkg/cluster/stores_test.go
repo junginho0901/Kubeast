@@ -97,12 +97,9 @@ func TestStoreKindsOfASignal(t *testing.T) {
 	if got := StoreKinds(SignalMetrics); len(got) != 1 || got[0] != StoreKindPrometheus {
 		t.Errorf("metrics store kinds = %v", got)
 	}
-	if got := StoreKinds(SignalProfiles); len(got) != 1 || got[0] != StoreKindPyroscope {
+	// the first is the kind of the install's store
+	if got := StoreKinds(SignalProfiles); !slices.Equal(got, []string{StoreKindPyroscope, StoreKindParca}) {
 		t.Errorf("profiles store kinds = %v", got)
-	}
-	// the profile reads know Parca; no store can be saved as one until StoreKinds lists it
-	if slices.Contains(StoreKinds(SignalProfiles), StoreKindParca) {
-		t.Error("a Parca store can be registered")
 	}
 	if got := StoreKinds("events"); got != nil {
 		t.Errorf("an unknown signal has kinds %v", got)

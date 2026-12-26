@@ -73,7 +73,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
     <>
       <Dialog
         title={tr('cluster.stores.title', 'Stores of {{name}}', { name: cluster.display_name })}
-        subtitle={tr('cluster.stores.subtitle', 'Log and trace stores only this cluster reads, in place of the install-wide store; a store added here is not read by other clusters. The default of a signal is read when a screen names no store. Metrics and profiles are listed once this cluster has a store for them; its Prometheus (Admin > Clusters > Edit) is its metrics store.')}
+        subtitle={tr('cluster.stores.subtitle', 'Log, trace and profile stores only this cluster reads, in place of the install-wide store; a store added here is not read by other clusters. The default of a signal is read when a screen names no store. Metrics are listed once this cluster has a store for them; its Prometheus (Admin > Clusters > Edit) is its metrics store.')}
         size="lg"
         body="scroll"
         onClose={onClose}
@@ -204,7 +204,8 @@ const PROBLEM_TEXT: Record<Exclude<StoreProblem, null>, [string, string]> = {
   tenantKind: ['tenantKind', 'This kind takes no tenant: leave it empty.'],
   tenantVt: ['tenantVt', 'AccountID, or AccountID:ProjectID (numbers).'],
   value: ['value', 'Letters, digits, _ . : / - only (max 128).'],
-  valueRequired: ['valueRequired', 'A trace store needs the value of its cluster attribute.'],
+  valueRequired: ['valueRequired', 'A trace or profile store needs the value of its cluster attribute.'],
+  addressUrl: ['addressUrl', 'Give a URL.'],
   serviceValue: ['serviceValue', 'A metrics Service takes no tenant and no cluster value: clear them, or name the store by its URL.'],
   full: ['full', 'This signal has the most stores a cluster may have.'],
 }
@@ -268,15 +269,22 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
           />
         )}
       </Field>
+      {signal === 'profiles' && f.kind === 'parca' && (
+        <p className="mt-2 text-t1 text-fg-warning-contrast" data-testid="cluster-store-parca-note">
+          {tr('cluster.stores.parcaNote', "A Parca store's cluster label is not an access boundary: give each cluster a Parca server of its own.")}
+        </p>
+      )}
       <Field className="mt-3" label={tr('cluster.stores.url', 'URL')}>
         {(ids) => <>
           <TextField {...ids} data-testid="cluster-store-url" value={f.url} onChange={(e) => set('url', e.target.value)} className="w-full" />
           <UrlFieldProblem problem={urlWrong} testId="cluster-store-url-problem" />
         </>}
       </Field>
-      <Field className="mt-3" label={tr('cluster.stores.service', 'Or a Service in the cluster')}>
-        {(ids) => <TextField {...ids} data-testid="cluster-store-service" value={f.service} onChange={(e) => set('service', e.target.value)} placeholder="namespace/service:port" className="w-full" />}
-      </Field>
+      {signal !== 'profiles' && (
+        <Field className="mt-3" label={tr('cluster.stores.service', 'Or a Service in the cluster')}>
+          {(ids) => <TextField {...ids} data-testid="cluster-store-service" value={f.service} onChange={(e) => set('service', e.target.value)} placeholder="namespace/service:port" className="w-full" />}
+        </Field>
+      )}
       {!store && FINDER_SIGNALS.includes(signal) && (
         <StoreFinder
           cluster={cluster.id}

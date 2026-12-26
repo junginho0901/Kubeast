@@ -22,18 +22,18 @@ const (
 	SignalLogs    Signal = "logs"
 	SignalTraces  Signal = "traces"
 	SignalMetrics Signal = "metrics"
-	// SignalProfiles are the stores of continuous profiles, one kind of them: pyroscope.
+	// SignalProfiles are the stores of continuous profiles: pyroscope or parca.
 	SignalProfiles Signal = "profiles"
 )
 
 // StoreKindPrometheus is the one kind of a metrics store.
 const StoreKindPrometheus = "prometheus"
 
-// StoreKindPyroscope is the one kind of a profiles store that can be registered.
-const StoreKindPyroscope = "pyroscope"
-
-// StoreKindParca is a kind the profile reads know but StoreKinds does not list yet, so no store can be saved as it.
-const StoreKindParca = "parca"
+// StoreKindPyroscope and StoreKindParca are the kinds of a profiles store.
+const (
+	StoreKindPyroscope = "pyroscope"
+	StoreKindParca     = "parca"
+)
 
 const (
 	// InstallStoreName is the name the install-wide store (features.logSearch, features.traceStore) has in a cluster's
@@ -186,7 +186,7 @@ func StoreKinds(s Signal) []string {
 	case SignalMetrics:
 		return []string{StoreKindPrometheus}
 	case SignalProfiles:
-		return []string{StoreKindPyroscope}
+		return []string{StoreKindPyroscope, StoreKindParca}
 	}
 	return nil
 }
