@@ -43,13 +43,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- AI chat: on Custom Resources, Gateway Policies and the dashboard editor, a long list of names could push what was not read past the 300 characters a screen summary keeps; it is now said first.
-- Alerts, an alert window: reads you have no permission for (the Pod, the node, the Job) were left out with nothing said; each now says so.
-- Alerts: a firing alert that does not carry the cluster label value the alert store read is limited to showed **Not in Alertmanager**; it now shows **Unknown** with the condition, and the AI is not told it is absent.
-- Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
-- Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
-- Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
-- Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -160,6 +153,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Values tab of a Helm release with subcharts now says that its values cannot be changed here when you start to edit, not after the preview.
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
 - Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
+- AI chat: on Custom Resources, Gateway Policies and the dashboard editor, a long list of names could push what was not read past the 300 characters a screen summary keeps; it is now said first.
+- Alerts, an alert window: reads you have no permission for (the Pod, the node, the Job) were left out with nothing said; each now says so.
+- Alerts: a firing alert that does not carry the cluster label value the alert store read is limited to showed **Not in Alertmanager**; it now shows **Unknown** with the condition, and the AI is not told it is absent.
+- Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
+- Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
+- Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
+- Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
 
 ### Security
 
