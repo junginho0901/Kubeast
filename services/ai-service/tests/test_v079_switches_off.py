@@ -79,14 +79,16 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-27: the chat, floating and MCP tools' hashes and the investigation's first call are taken anew: optimization's
 # description says memory counts earlier Pods, and names store_mixes_clusters and the currency; in
 # tests/fixtures/log_store_golden/ only all_sha256.
+# 12-27: the floating messages are taken anew: the floating chat's system prompt holds the rules for screen data, which were
+# written inside the screen's data block; no other line changed.
 V078 = {
     "chat messages ko": "f58f272b2c5111cd8a960b82fb0fa30b75b5d8f82029a0726542b90f9f5e803c",
     "chat messages en": "06dc6161f7c729621c6c0823f1e472d707f5967e89b45b91756521a3aab59bf9",
     "chat messages fr": "8ec8d61ea2c03de17a81c87ee1509984538dbf5bfacf12e6dd2db1b422b77a97",
     "chat tools": "6174032c2dafd9b411b349b63e076fbcd0b90a6c5f729f69e4fd9cdaae307810",
-    "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
-    "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
-    "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
+    "floating messages ko": "35d3e4e88aaa952ee1022803d219a89bc806e89b0e4b2ccd918db30e1008ae76",
+    "floating messages en": "f5834bdbba2e214d44ca63e930641e8c0bf914083407b10c8c9e214380c4a04d",
+    "floating messages fr": "3c53d47721cc63fc4b3a9a8d1b3eda0376456f142415f83338a0cc0304be1dbd",
     "floating tools": "d089c43a1a40c1542b62a5f7159cbe7f9db7f44040e6423029e173e0d75648da",
     "chat second call": "ef0e98f3657d9cde1e1be4db71f31f88f0b9904199241ec09b0339e5a21cb300",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",

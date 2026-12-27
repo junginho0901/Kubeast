@@ -149,6 +149,8 @@ async def test_a_panel_query_and_a_panels_state_carry_the_stores_remarks_bounded
     state = await _service(WRITER)._call_tool_server("dashboards_panel_state", {"id": D1, "panels": ["rate"]})
     entry = json.loads(state)["panels"][0]["queries"][0]
     assert len(entry["store_infos"]) == 2 and "hunter2secret" not in state
+    for got in (json.loads(text)["queries"][0], entry):
+        assert got["store_infos_note"] == dashboard_panel_query.STORE_INFOS_NOTE
     gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
     assert "store_infos" not in await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})
 
@@ -166,6 +168,7 @@ async def test_a_panel_reads_warnings_come_with_it_and_an_empty_warned_answer_is
         assert panel["state"] == state and panel["queries"][0]["state"] == state
         for got in (query, panel["queries"][0]):
             assert got.get("store_infos") == reply.get("infos")
+            assert ("store_infos_note" in got) == ("infos" in reply)
             if "warnings" in reply:
                 assert len(got["store_warnings"]) == 2 and len(got["store_warnings"][1]) == 201 and "part of the data" in got["store_warnings_note"]
             else:

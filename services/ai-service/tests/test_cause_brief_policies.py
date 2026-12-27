@@ -31,6 +31,14 @@ def test_none_and_some():
         ["default-deny", "the graph was cut: there may be more"]
 
 
+def test_policies_of_a_host_network_pod_say_the_plugin_decides():
+    nodes = [{"id": POD, "kind": "Pod", "name": "web-1", "hostNetwork": True},
+             {"id": POLICY, "kind": "NetworkPolicy", "name": "default-deny"}]
+    on = cause_brief.Graph({"nodes": nodes, "edges": [{"source": POLICY, "target": POD, "type": "network_policy"}]})
+    assert cause_brief._policies(on, [POD]) == ["default-deny", cause_brief.HOST_NETWORK_POLICIES]
+    assert cause_brief._policies(cause_brief.Graph({"nodes": nodes, "edges": []}), [POD]) == []
+
+
 def test_the_candidates_context_says_not_read():
     c = SimpleNamespace(key=("Deployment", "shop", "web"), graph_read=True)
     assert cause_brief._context(graph(forbidden_kinds=["NetworkPolicy"]), c, [POD], [], [])["network_policies"] == "not read"

@@ -15,7 +15,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import i18next from 'i18next'
 import type { ResourceGraphNode, ResourceGraphEdge, TrafficEnd, TrafficLine } from '@/services/api'
 import type { ColorMode } from '@/utils/colorMode'
-import { edgeLabel, edgeStroke, edgeStyles, isIssueNode, kindIcon, nodeColor, pointsUp, type GroupBy } from './constants'
+import { edgeDrawn, edgeStroke, isIssueNode, kindIcon, nodeColor, pointsUp, type GroupBy } from './constants'
 import { buildLaidOut, placeElk, wideLines } from './elkLayout'
 import { layoutCache, layoutOnce } from './layoutCache'
 import { boxesKey } from './groupKey'
@@ -270,12 +270,13 @@ export function useResourceGraphLayout({
 
     // Build RF edges
     const kindOf = new Map(gNodes.map(n => [n.id, n.kind]))
+    const onHostNetwork = new Set(gNodes.filter(n => n.hostNetwork).map(n => n.id))
     const unplaced = wideLines()
     const rfEdges: Edge[] = (view === 'traffic' ? [] : graphData.edges)
       .filter(e => edgeTypeFilters.has(e.type) && nodeIds.has(e.source) && nodeIds.has(e.target))
       .map((e, i) => {
-        const style = edgeStyles[e.type] || edgeStyles.owns
-        const word = edgeLabel(edgeStyles[e.type] ? e.type : 'owns', (key, fallback) => i18next.t(key, fallback))
+        const style = edgeDrawn(e.type, onHostNetwork.has(e.target), (key, fallback) => i18next.t(key, fallback))
+        const word = style.word
         const stroke = edgeStroke(e.type, colorMode)
         const arrow = { type: MarkerType.ArrowClosed, color: stroke }
         const up = pointsUp(kindOf.get(e.source) ?? '', kindOf.get(e.target) ?? '')

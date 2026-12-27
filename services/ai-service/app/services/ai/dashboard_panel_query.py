@@ -213,6 +213,10 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
 STORE_PARTIAL = ("The store answered with part of the data: these series may be a part of what exists, so a missing series "
                  "or a low value may come from that.")
 
+# tool-server's sentence beside a store's remarks (storeInfosNote there).
+STORE_INFOS_NOTE = ("The store's remarks on the query. Some are false positives (a counter name without _total). One that says "
+                    "samples were ignored or did not match means those samples are not in this result.")
+
 
 # k8s-service's two lines about the store itself (services/pkg/storeurl): no partial answer, so each is given whole and takes
 # no place of the store's own warnings, as tool-server gives them.
@@ -247,7 +251,7 @@ def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
         if not rest[0].strip().startswith(QUERY_WARNING):
             out["store_warnings_note"] = STORE_PARTIAL
     if infos := _capped(data.get("infos")):
-        out["store_infos"] = infos
+        out["store_infos"], out["store_infos_note"] = infos, STORE_INFOS_NOTE
     return out
 
 

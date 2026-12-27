@@ -349,7 +349,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	}
 	// apart from the warnings, as the screen keeps them, and in a data field alone: the text is the store's
 	if said := capStoreLines(reply.Infos, numbers); len(said) > 0 {
-		result["store_infos"] = said
+		result["store_infos"], result["store_infos_note"] = said, storeInfosNote
 	}
 	if resultDetails() {
 		window, emptyReason := "", ""
@@ -361,7 +361,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		addDetails(result, seriesCut(len(reply.Results)+reply.More, len(results), false, 0, mostPoints), window, emptyReason)
 	}
 	// the warnings first: a model reads a long result from its start and only so far
-	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note", "store_infos"}, nil)
+	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note", "store_infos", "store_infos_note"}, nil)
 }
 
 // promWindow is a range query's span: since_time (24h, 7d or an RFC3339 time)

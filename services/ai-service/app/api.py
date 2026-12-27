@@ -792,6 +792,7 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
         tool_calls=[{"function": approval.tool, "args": kept_args, "result": approval.result, "approval_id": approval.id,
                      "approval_status": approval.status if late else status,
                      **({"access": call_access} if call_access else {}), **({"requests": call_requests} if call_requests else {})}],
+        usage={"ran": approval.id},  # names the card, as a rejection's usage does (database.add_answer)
     )
     _invalidate_caches()
     return _approval_dict(approval)

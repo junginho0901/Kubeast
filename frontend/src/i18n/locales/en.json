@@ -3920,6 +3920,7 @@
       "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
+    "policyByPlugin": "policy (host network: depends on the plugin)",
     "controls": {
       "zoomIn": "Zoom in",
       "zoomOut": "Zoom out",

@@ -37,6 +37,9 @@ func splitStoreNotice(warnings []string) (notice string, rest []string) {
 	return notice, rest
 }
 
+// storeInfosNote is said beside Prometheus's "infos": remarks on a query; some name samples it left out.
+const storeInfosNote = "The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result."
+
 // queryWarningPrefix begins Prometheus' remark that the query is off, not that data was left out.
 const queryWarningPrefix = "PromQL warning: "
 

@@ -371,8 +371,13 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         kept = False  # the answer was one the run's cache still held
         status: Optional[str] = None  # the tool's own, as its answer gives it
         seen = None
+        if args is None:  # arguments that could not be read (tool_calls.read_args): not run, and still a call on record
+            args = entry["args"] = {}
+            result = tool_calls.unreadable_result()
+            entry["error"] = tool_calls.UNREADABLE_ARGS
+            outcome = tool_calls.outcome_of(result, tool_outcome(result))
         # anomaly_rank with its switch off is refused as before it was a read-only tool
-        if name not in READONLY_TOOL_NAMES or (name == "anomaly_rank" and not anomaly_rank_on()):
+        elif name not in READONLY_TOOL_NAMES or (name == "anomaly_rank" and not anomaly_rank_on()):
             result = json.dumps({"error": f"'{name}' is not a read-only tool; investigations only read"})
             entry["error"] = "not a read-only tool"
             outcome = tool_calls.REFUSED
@@ -602,6 +607,7 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
     longer = {"answer_tokens": rca.ANSWER_TOKENS} if rca.on(cfg) else {}
     turn = await run_tool_turn(service, messages, tools, run_tool, max_steps=cfg.max_steps, final_message=final_message,
                                remaining=remaining, lane="investigation", usage=progress["usage"], **longer,
+                               unreadable=lambda name, step: run_tool(name, None, step),
                                **({"cause": cause} if cause is not None else {}))
     usage = turn.usage
     answer, steps, extra, finish_reason = turn.answer, turn.steps, {}, turn.finish_reason

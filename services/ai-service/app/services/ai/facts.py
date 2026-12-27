@@ -477,8 +477,9 @@ def clusters_in(message: str, items: List[Dict[str, Any]], current: str) -> List
     return list(found.values())[:5]
 
 
-async def chat_note(service, message: str, offered: Iterable[str], time_zone: Any) -> str:
-    """The block of one chat turn: the time, the cluster names the question holds and the data tools it goes without."""
+async def chat_note(service, message: str, offered: Iterable[str], time_zone: Any, history: str = "") -> str:
+    """The block of one chat turn: the time, the cluster names the question holds, the history's lines (before the tool
+    lines, which are a list of their own) and the data tools it goes without."""
     cluster = permissions.effective_cluster(service)
     authorization = getattr(service, "_authorization", None)
     items = await fetch_clusters(authorization) if isinstance(authorization, str) and authorization else []
@@ -489,6 +490,8 @@ async def chat_note(service, message: str, offered: Iterable[str], time_zone: An
     words = [HEAD, render({"time_zone": time_zone, "clusters_named": named}, "chat", datetime.now(timezone.utc))]
     if items is None:
         words.append("- The cluster list could not be read this time, so a name in the question was not checked against it.")
+    if history:
+        words.append(history)
     if missing := missing_tools(offered, features, getattr(service, "token", None), cluster):
         words.append(missing)
     return "\n".join(words)

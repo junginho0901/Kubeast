@@ -921,7 +921,7 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
             name, args = step
             call_id = len(tool_calls_log)
             yield f"data: {json.dumps({'function': name, 'args': shown_tool_args(name, args), 'call_id': call_id}, ensure_ascii=False)}\n\n"
-            with brief_reads():  # around the call only: never across a yield of this generator
+            with brief_reads(plan.around_of(name, args)):  # around the call only: never across a yield of this generator
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
                     iteration=0, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id, timeout=plan.timeout(),
@@ -1283,10 +1283,10 @@ async def _session_chat_turn(
         from app.services.ai.permissions import effective_cluster
         current_note = await history_notes.current_note(db, shown_history, effective_cluster(service))
         history_notes.annotate(messages, shown_history, time_zone)
-        facts.attach(messages, current_note)
         # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
-        # (ai/facts.py), after the files are placed on it.
-        facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
+        # (ai/facts.py), after the files are placed on it, with the history's lines under the same head.
+        facts.attach(messages, await facts.chat_note(
+            service, message, offered_names, time_zone, current_note.removeprefix(facts.HEAD + "\n")))
         if screen_block:
             facts.attach(messages, screen_block)
         if base_block:

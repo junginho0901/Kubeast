@@ -168,3 +168,27 @@ func TestStoreWarnings_TheCasesSharedWithThePanelReads(t *testing.T) {
 		}
 	}
 }
+
+// Prometheus's "infos" about the query reach the result apart from the warnings, two lines of 200 characters at most,
+// with the switch on or off; without them the result has no such key.
+func TestStoreInfos_CutAndSaidApartFromWarnings(t *testing.T) {
+	long := strings.Repeat("é", 300)
+	for _, on := range []string{"true", ""} {
+		t.Setenv("AI_STORE_WARNINGS", on)
+		out := storeQuery(t, `{"available":true,"results":[{"metric":{"pod":"a"},"value":[1700000000,"1"]}],"infos":["metric might not be a counter","`+long+`","a third line"]}`)
+		m := decode(t, out)
+		lines, ok := m["store_infos"].([]interface{})
+		if !ok || len(lines) != 2 || lines[0] != "metric might not be a counter" || utf8.RuneCountInString(lines[1].(string)) != 201 {
+			t.Fatalf("switch %q: %s", on, out)
+		}
+		if note, _ := m["store_infos_note"].(string); note != "The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result." || m["store_warnings"] != nil || m["warnings"] != nil || strings.Contains(out, "a third line") {
+			t.Errorf("switch %q: %s", on, out)
+		}
+		if at := func(k string) int { return strings.Index(out, `"`+k+`":`) }; at("store_infos") > at("results") {
+			t.Errorf("switch %q: the infos follow the results: %s", on, out)
+		}
+		if plain := decode(t, storeQuery(t, storeAnswerNoWarnings)); plain["store_infos"] != nil || plain["store_infos_note"] != nil {
+			t.Errorf("switch %q: an answer without infos has the keys", on)
+		}
+	}
+}

@@ -90,6 +90,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A Jaeger trace search says that spans outside the searched scope are not listed or counted.
 - An investigation no longer reads the service context of the Pod beside an alert about a claim, an ingress or another attached object.
 - Admin → Data sources says that the receiver setting is stored and not used yet.
+- The AI investigation records a tool call whose arguments cannot be read in the report's calls, the audit log and the counter.
+- A chat answer stopped after its approval card was approved or rejected is kept.
+- A question carries the "Facts from the console" heading once, and `prometheus_query` passes on Prometheus's `infos`.
+- A log level count of a VictoriaLogs query keeps the query's negated filters on pod, namespace and container, so a query that only excludes some of them is not reported as empty.
+- `alerts_list` gives back the matchers it asked with; an incident brief keeps who uses a candidate ConfigMap, Secret or claim when the resource graph is cut.
+- A NetworkPolicy line to a host network pod is drawn and worded apart, and the AI is told the policy may not apply there.
+- The text a screen sends the floating chat holds data only, each title and summary on one line; the answering rules moved to its system prompt.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.

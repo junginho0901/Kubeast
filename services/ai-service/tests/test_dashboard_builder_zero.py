@@ -233,6 +233,8 @@ async def test_a_level_not_seen_says_how_many_lines_were_looked_at():
     ('{app="web"} level:=error | stats count() n', '{app="web"}', "ok"),
     ('{app="web"} level:=error', '{"namespace"="shop"} {app="web"}', "ok"),
     ('namespace:=shop level:=error', 'namespace:=shop', "ok"),
+    ('{app="web"} -pod:=x level:=error', '{app="web"} -pod:=x', "ok"),
+    ('{app="web"} not pod:=x level:=error', '{app="web"} not pod:=x', "ok"),
     ('{app="web"} level:=error namspace:=nosuch', '{app="web"}', "empty"),
     ('{app="web"} level:=error "no such words"', '{app="web"}', "empty"),
     ('{app="web"} level:=error | namspace:=nosuch | stats count() n', '{app="web"}', "empty"),
