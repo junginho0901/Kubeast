@@ -74,6 +74,12 @@ describe('the namespace of a trace query', () => {
     expect(traceNamespaceLeft(words, ['ledger-batch', 'quote-desk'], `{ ${ATTRIBUTE} = "x" }`, ATTRIBUTE)).toEqual([])
   })
 
+  it('is not told of a name written as a service, a path or a describing word', () => {
+    const left = (words: string) => traceNamespaceLeft(words, ['quote-desk', 'api', 'default'], '{ status = error }')
+    for (const words of ['the quote-desk service is slow', 'quote-desk 서비스가 느림', 'spans of GET /api/orders', 'errors with the default timeout']) expect(left(words), words).toEqual([])
+    for (const words of ['slow in quote-desk', 'quote-desk 느린 요청', 'errors in the default namespace', 'the quote-desk service in quote-desk']) expect(left(words), words).toHaveLength(1)
+  })
+
   it('is not told where the words name none', () => {
     expect(traceNamespaceLeft('느린 요청', ['quote-desk'], '{ }')).toEqual([])
     expect(traceNamespaceLeft('slow requests in quote-desk', undefined, '{ }')).toEqual([])

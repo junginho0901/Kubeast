@@ -104,7 +104,19 @@ export function traceNamespaceAttribute(obs: ObsSources, store: QueryStore): str
 /** The namespaces the words name, where a trace query written for them picks no namespace. */
 export function traceNamespaceLeft(words: string, namespaces: readonly string[] | undefined, expr: string, attribute?: string): string[] {
   if (!namespaces || readsNamespace(expr, attribute)) return []
-  return namesIn(words, namespaces)
+  return namesIn(words, namespaces).filter((name) => !otherThing(words, name))
+}
+
+// Whether a name is written as something else than a namespace: a service (`the shop service`, `shop 서비스`), a part of a
+// path (`/api/orders`) or a describing word (`the default timeout`). Each place it is written has to be one of these.
+function otherThing(words: string, name: string): boolean {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const places = [...words.matchAll(new RegExp(`(?<![a-z0-9_.-])${escaped}(?![a-z0-9_-]|\\.[a-z0-9])`, 'gi'))]
+  return places.every((m) => {
+    const before = words.slice(Math.max(0, m.index - 8), m.index)
+    const after = words.slice(m.index + m[0].length, m.index + m[0].length + 24)
+    return before.endsWith('/') || after.startsWith('/') || /^\s*(?:services?\b|서비스)/i.test(after) || (/\bthe\s+$/i.test(before) && /^\s+(?!(?:namespace|ns|in|and|or)\b)[a-z]/i.test(after))
+  })
 }
 
 /** `labelStore` is the store whose namespace label is sent, where it is not the one the press is led by. */
