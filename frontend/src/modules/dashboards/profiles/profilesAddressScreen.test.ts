@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
 
-const address = vi.hoisted(() => ({ params: new URLSearchParams(), sets: 0, keys: [] as unknown[][] }))
+const address = vi.hoisted(() => ({ params: new URLSearchParams(), sets: 0, keys: [] as unknown[][], series: undefined as unknown }))
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-i18next', () => ({
@@ -21,7 +21,7 @@ vi.mock('@/hooks/useObsSources', () => ({
 const TYPES = [{ id: 'process_cpu:cpu:nanoseconds:cpu:nanoseconds', name: 'cpu' }, { id: 'memory:inuse_space:bytes:space:bytes', name: 'memory' }]
 vi.mock('@tanstack/react-query', () => ({
   useQuery: (o: { queryKey: unknown[] }) => (address.keys.push(o.queryKey), {
-    data: o.queryKey[2] === 'types' ? { types: TYPES } : undefined,
+    data: o.queryKey[2] === 'types' ? { types: TYPES } : o.queryKey[2] === 'series' && o.queryKey[4] ? address.series : undefined,
     error: null, isError: false, isFetching: false, isLoading: false, isPending: false, refetch: () => undefined,
   }),
 }))
@@ -33,6 +33,7 @@ import { formatTime } from '../zoneTime'
 beforeEach(() => {
   address.params = new URLSearchParams()
   address.sets = 0
+  address.series = undefined
   vi.useFakeTimers()
 })
 afterEach(() => {
@@ -206,5 +207,43 @@ describe('the time range of the Profiles screen', () => {
     address.keys = []
     choose(String(from), String(from + 60_000))
     expect(reads('render').filter((k) => k[5]).at(-1)![5]).toEqual({ fromMs: from, toMs: from + 60_000 })
+  })
+})
+
+describe('the split list when the range is changed', () => {
+  const reads = () => address.keys.filter((k) => k[2] === 'series' && k[4])
+  const press = (id: string) => { (byId(draw(), id).onClick as () => void)(); draw() }
+  // Split reads the list, and its two values are then ticked
+  const splitAndPick = () => {
+    address.series = { items: [{ value: 'a', pct: 60 }, { value: 'b', pct: 40 }] }
+    open('pby=pod')
+    press('profiles-split-run')
+    for (const i of [0, 1]) { (elementsOf(draw(), (p) => p.testId === 'profiles-split-pick')[i]!.props.onChange as () => void)(); draw() }
+  }
+
+  it('is read once over the new range, and says which picked values it no longer has', () => {
+    splitAndPick()
+    expect(elementsOf(draw(), (p) => p['data-testid'] === 'profiles-split-gone')).toEqual([])
+    address.series = { items: [{ value: 'a', pct: 100 }] }
+    address.keys = []
+    const from = Date.UTC(2026, 0, 1)
+    ;(elementsOf(draw(), (p) => typeof p.onRange === 'function')[0]!.props.onRange as (r: unknown) => void)({ from: String(from), to: String(from + 60_000) })
+    draw()
+    // the window read before, and then the new one alone: one more read
+    expect(reads().at(-1)![6]).toEqual({ fromMs: from, toMs: from + 60_000 })
+    expect(new Set(reads().map((k) => JSON.stringify(k[6]))).size).toBeLessThanOrEqual(2)
+    expect(byId(draw(), 'profiles-split-gone').children).toBe('dashboards.profiles.splitGone')
+  })
+
+  it('compares the two values over the new range, not the one the list was first read over', () => {
+    splitAndPick()
+    const from = Date.UTC(2026, 0, 1)
+    ;(elementsOf(draw(), (p) => typeof p.onRange === 'function')[0]!.props.onRange as (r: unknown) => void)({ from: String(from), to: String(from + 60_000) })
+    draw()
+    address.keys = []
+    press('profiles-split-compare')
+    const windows = address.keys.filter((k) => k[2] === 'render' && k[5]).map((k) => k[5])
+    expect(windows.length).toBeGreaterThan(1)
+    for (const win of windows) expect(win).toEqual({ fromMs: from, toMs: from + 60_000 })
   })
 })

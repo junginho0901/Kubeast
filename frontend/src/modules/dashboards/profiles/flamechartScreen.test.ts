@@ -123,12 +123,28 @@ describe('one step of a flame chart', () => {
     expect(byId(draw(), 'profiles-chart-whole')).toBeUndefined()
   })
 
+  it('moves the focus to the way back once a step is read, and to the picked bar on the way back', () => {
+    read()
+    expect(view()!.focusAt).toBeUndefined()
+    const step = (at: number) => (view()!.onStep as (w: unknown, at: number) => void)({ fromMs: 60_000, toMs: 60_000 + at }, at)
+    step(7)
+    const focus = vi.fn()
+    // the fake draws no DOM: the button's ref is filled by hand before the next step
+    ;(byId(draw(), 'profiles-chart-whole')!.ref as { current: unknown }).current = { focus }
+    step(2)
+    draw()
+    expect(focus).toHaveBeenCalledTimes(1)
+    ;(byId(draw(), 'profiles-chart-whole')!.onClick as () => void)()
+    // the bar picked in the whole range, not the one picked in a step of it
+    expect(view()!.focusAt).toBe(7)
+  })
+
   it('hands the drawing the same props while a field is typed in, so it is not drawn again', () => {
     read()
     const before = view()!
     ;(byId(draw(), 'profiles-pod')!.onChange as (e: unknown) => void)({ target: { value: 'web-0x' } })
     const after = view()!
-    expect(Object.keys(after).sort()).toEqual(['answer', 'of', 'onStep'])
+    expect(Object.keys(after).sort()).toEqual(['answer', 'focusAt', 'of', 'onStep'])
     for (const k of Object.keys(after)) expect(after[k], k).toBe(before[k])
   })
 })

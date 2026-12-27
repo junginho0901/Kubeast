@@ -154,7 +154,9 @@ describe('a flame chart drawn in steps', () => {
     await act(async () => { (mounted!.props(bar).onFocus as () => void)() })
     expect(onStep).not.toHaveBeenCalled()
     await mounted.click(mounted.find('profiles-chart-read-step'))
-    expect(onStep.mock.calls).toEqual([[{ fromMs: DAY + 60_000, toMs: DAY + 120_000 }]])
+    expect(onStep.mock.calls).toEqual([[{ fromMs: DAY + 60_000, toMs: DAY + 120_000 }, 1]])
+    // the button names the times alone, the day is in the line above it
+    expect(mounted.find('profiles-chart-read-step')!.textContent).toMatch(/^dashboards\.profiles\.chartReadStep:\d\d:\d\d:\d\d\|\d\d:\d\d:\d\d$/)
   })
 
   it('says a bar longer than its step is the sum of its samples, and nothing of it otherwise', async () => {
@@ -170,5 +172,51 @@ describe('a flame chart drawn in steps', () => {
     const m = await draw({ ...stepped, truncated: true, levelsCut: 4, barsCut: 90 })
     expect(m.find('profiles-chart-levels-cut')!.textContent).toBe('dashboards.profiles.chartLevelsCut:4')
     expect(m.find('profiles-chart-bars-cut')).toBeNull()
+  })
+})
+
+describe('the picked bar of a flame chart', () => {
+  const bars = (m: Mounted) => m.findAll((n) => n.attributes?.role === 'img')
+  const focus = async (m: Mounted, i: number, scroll = vi.fn()) => {
+    await act(async () => { (m.props(bars(m)[i]).onFocus as (e: unknown) => void)({ currentTarget: { scrollIntoView: scroll } }) })
+    return scroll
+  }
+
+  it('is named on a line that stays at the foot of the screen, and is kept above it', async () => {
+    const m = await draw(stepped)
+    expect(m.find('profiles-chart-pick')).toBeNull()
+    const scroll = await focus(m, 0)
+    expect(String(m.props(m.find('profiles-chart-pick')).className)).toContain('sticky bottom-0')
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+    expect((m.props(bars(m)[0]).style as { scrollMarginBottom: number }).scrollMarginBottom).toBeGreaterThan(80)
+  })
+
+  it('is focused again when the drawing is asked to', async () => {
+    const first = await draw(stepped)
+    const spy = vi.spyOn(Object.getPrototypeOf(first.container) as { focus: () => void }, 'focus')
+    await first.unmount()
+    mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't' }, focusAt: 2 }))
+    await mounted.settle()
+    expect(spy.mock.contexts).toEqual([bars(mounted)[2]])
+    spy.mockRestore()
+  })
+})
+
+describe('a bar longer than the box it is in', () => {
+  it('is drawn to the box’s end and no further', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 90e9, 0], [0, 0, 59e9, 30e9, 1]] })
+    const chart = m.find('profiles-chart') as unknown as Node
+    const width = Number(all(chart, 'svg')[0].getAttribute!('viewBox')!.split(' ')[2])
+    const drawn = all(chart, 'rect').map((r) => Number(r.getAttribute!('width')))
+    expect(drawn[0]).toBeCloseTo((60 / 150) * width, 6)
+    expect(drawn[1]).toBeCloseTo((1 / 150) * width, 6)
+    expect(all(chart, 'g')[0].getAttribute!('aria-label')).toContain('|90.00 s|')
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+  })
+
+  it('is told of too where bars shorter than a step reach past it together', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 50e9, 0], [0, 0, 50e9, 50e9, 1]] })
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+    expect(all(m.find('profiles-chart') as unknown as Node, 'g')[1].getAttribute!('aria-label')).toContain('chartStepBar:work|')
   })
 })
