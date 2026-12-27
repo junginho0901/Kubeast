@@ -6,6 +6,7 @@ import type { CRDInfo } from '@/services/api/types'
 import type { AccessTarget } from '@/hooks/useCanCreate'
 import { kindToPlural } from './utils'
 import { DRAWER_GROUPS } from '@/utils/drawerGroups'
+import { permResource } from '@/utils/permissions'
 
 export { DRAWER_GROUPS }
 
@@ -68,6 +69,16 @@ export function namedByKey(key: string): { namespace: string; name: string } | n
   return Array.isArray(parts) && typeof parts[1] === 'string' && typeof parts[2] === 'string' && parts[2]
     ? { namespace: parts[1], name: parts[2] }
     : null
+}
+
+// The name in resource.<name>.delete that the server asks for a drawer's delete. A custom resource of a Kind the console
+// has screens for, in their group, asks that Kind's (customResourceName in k8s-service); another one "customresource".
+export function deletePermissionName(kind: string, rawJson?: Record<string, unknown>): string {
+  if (kind !== 'CustomResourceInstance') return permResource(kind)
+  const group = rawJson?.group
+  const own = typeof rawJson?.kind === 'string' ? rawJson.kind : ''
+  if (group === 'wgpolicyk8s.io' && (own === 'PolicyReport' || own === 'ClusterPolicyReport')) return 'policyreport'
+  return own in DRAWER_GROUPS && DRAWER_GROUPS[own] === group ? permResource(own) : permResource(kind)
 }
 
 // What a drawer's delete acts on, for the cluster's answer (SelfSubjectAccessReview): the group and resource, the

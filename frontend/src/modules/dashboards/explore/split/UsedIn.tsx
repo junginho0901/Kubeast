@@ -14,7 +14,7 @@ interface Props {
   mayRead: boolean
 }
 
-type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: UsedPanel[]; unread: boolean } | { kind: 'failed' }
+type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: UsedPanel[]; unread: boolean; more: boolean; teamsUnread: boolean } | { kind: 'failed' }
 
 // "Dashboards using this metric": a button under a Prometheus result that asks the service for the stored panels that
 // read the same metric, once, when it is pressed. A new query forgets the answer; nothing is asked until the next press.
@@ -44,7 +44,8 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
         {t('dashboards.explore.usedIn.ask')}
       </ActionButton>
       {state.kind === 'failed' && <p className="text-xs text-fg-critical" role="alert" data-testid="explore-used-in-failed">{t('dashboards.explore.usedIn.failed')}</p>}
-      {state.kind === 'done' && state.items.length === 0 && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-none">{t(state.unread ? 'dashboards.explore.usedIn.unread' : 'dashboards.explore.usedIn.none')}</p>}
+      {state.kind === 'done' && state.items.length === 0 && !state.teamsUnread && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-none">{t(state.unread ? 'dashboards.explore.usedIn.unread' : 'dashboards.explore.usedIn.none')}</p>}
+      {state.kind === 'done' && state.teamsUnread && <p className="text-xs text-fg-critical" role="alert" data-testid="explore-used-in-teams-unread">{t('dashboards.list.teamsUnread')}</p>}
       {state.kind === 'done' && state.items.length > 0 && (
         <ul className="flex flex-col gap-0.5" aria-label={t('dashboards.explore.usedIn.list')} data-testid="explore-used-in-list">
           {state.items.map((p) => (
@@ -56,6 +57,8 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
           ))}
         </ul>
       )}
+      {state.kind === 'done' && state.items.length > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="explore-used-in-library">{t('dashboards.explore.usedIn.library')}</p>}
+      {state.kind === 'done' && state.items.length > 0 && state.more && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-more">{t('dashboards.explore.usedIn.more')}</p>}
     </div>
   )
 }

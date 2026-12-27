@@ -134,7 +134,7 @@ function UseNames({ row, clusterId, reasked, onSaved }: { row: CheckRow; cluster
 
 function RowView({ row, language, clusterId, reasked, canUse, onNamesSaved }: { row: CheckRow; language: string; clusterId: string; reasked: number; canUse: boolean; onNamesSaved: () => void }) {
   const { t } = useTranslation()
-  const view = stateView(row.state)
+  const view = stateView(row.state, row.unanswered)
   const Icon = ICONS[view.icon]
   const title = rowTitle(row)
   const label = title.key ? t(title.key, { defaultValue: title.label, ...(title.vars ?? {}) }) : title.label

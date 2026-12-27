@@ -129,6 +129,8 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 				return
 			}
 			w.WriteHeader(http.StatusOK)
+		case strings.Contains(p, "/namespaces/opt/"):
+			_, _ = w.Write([]byte(`{"metadata":{},"items":[]}`))
 		case p == "/api/v1/namespaces/opencost/services/opencost:9003/proxy/allocation/compute":
 			cs.mu.Lock()
 			cs.allocs++
@@ -259,7 +261,7 @@ func TestCostAllocation_NormalizesScopesAndCaches(t *testing.T) {
 
 	// The optimization table's unit prices come from the namespace allocation
 	// over the window that covers its hours: cost ÷ hours over every namespace.
-	p := s.costUnitPricesForCtx(ctx, 24)
+	p, _ := s.costUnitPricesForCtx(ctx, 24)
 	if p == nil || p.Window != "24h" || p.Source != "opencost" || !near(p.CPUCoreHourUSD, 0.00063/0.01987) || !near(p.RAMByteHourUSD, 0.00005/(11362151.80698+3000000)) {
 		t.Fatalf("unit prices = %+v", p)
 	}
@@ -317,7 +319,7 @@ func TestCostAllocation_NotFoundIsRememberedForAWhile(t *testing.T) {
 	if st := s.CostStatus(ctx); st["available"] != false || st["source"] != "none" || !strings.Contains(st["message"].(string), "OpenCost not found") {
 		t.Fatalf("status = %v", st)
 	}
-	if s.costUnitPricesForCtx(ctx, 24) != nil {
+	if got, _ := s.costUnitPricesForCtx(ctx, 24); got != nil {
 		t.Fatal("no OpenCost must mean no pricing for the optimization table")
 	}
 	// A window or aggregate OpenCost would not take never reaches the cluster.
@@ -658,5 +660,22 @@ func TestCostCurrency(t *testing.T) {
 	t.Setenv("COST_CURRENCY", "KRW")
 	if p := costUnitPrices([]CostRow{{CPUCost: 1, CPUCoreHours: 1}}, "24h"); p == nil || p.Currency != "KRW" {
 		t.Errorf("unit prices: %+v", p)
+	}
+}
+
+// The optimization table says so when OpenCost is there and its prices could not be read.
+func TestOptimizationSaysWhenPricesWereNotRead(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	s, srv := newCostServer(t, true)
+	ctx := context.Background()
+	srv.mu.Lock()
+	srv.allocGone = true
+	srv.mu.Unlock()
+	res, err := s.CollectOptimization(ctx, "opt", 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.PricingUnread {
+		t.Errorf("%+v", res)
 	}
 }

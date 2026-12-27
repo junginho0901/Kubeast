@@ -221,7 +221,10 @@ func TestDescribeNamespace_CountsAndPodSummaryWithoutAWholeList(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	counts := res["resource_counts"].(map[string]int)
+	counts := map[string]int{}
+	for k, v := range res["resource_counts"].(map[string]*int) {
+		counts[k] = *v
+	}
 	if counts["pods"] != 1100 || counts["services"] != 7 || counts["deployments"] != 3 || counts["configmaps"] != 1200 || counts["secrets"] != 0 {
 		t.Fatalf("counts %v", counts)
 	}

@@ -647,6 +647,7 @@
       "private": "Private",
       "shared": "Shared",
       "loading": "Reading the dashboards…",
+      "teamsUnread": "Your teams could not be read, so dashboards shared with your teams are not listed. Reload to try again.",
       "more": "The screen read the first {{rows}} dashboards and the service has more. Search to narrow the list.",
       "import": "Import",
       "new": "New dashboard",
@@ -2340,6 +2341,8 @@
         "ask": "Dashboards using this metric",
         "list": "Panels that read this metric",
         "none": "No panel found that reads every metric of this query. The 20 most recently changed dashboards you can see that use them were looked into, not the queries of library panels.",
+        "library": "The queries of library panels were not checked.",
+        "more": "Only the first panels are listed. Other panels or dashboards may read this metric.",
         "unread": "No metric name could be read from this query, so no dashboard was looked into.",
         "failed": "The dashboards could not be asked. Try again."
       },

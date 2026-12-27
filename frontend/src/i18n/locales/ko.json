@@ -486,6 +486,7 @@
     "noAnswer": "응답 없음",
     "failed": "읽지 못함",
     "notCounted": "세지 않음",
+    "partial": "최소 이만큼입니다. 일부 Namespace는 읽을 권한이 없어 세지 못했습니다",
     "estimated": "대략의 수",
     "notRead": "읽지 않음",
     "notReadNote": "알림 수는 한 번에 클러스터 {{shown}}개까지 읽습니다.",
@@ -1130,7 +1131,9 @@
     "kinds": {
       "title": "확인한 종류",
       "none": "이 클러스터에 설치된 정책 종류가 없습니다.",
-      "forbidden": "권한 없음"
+      "forbidden": "권한 없음",
+      "labelledForbidden": "CustomResourceDefinition을 읽을 권한이 없어, label로 등록한 정책 종류는 찾지 않았습니다.",
+      "labelledFailed": "label로 등록한 정책 종류를 읽지 못했습니다: {{reason}}"
     },
     "source": {
       "label": "레이블 CRD",
@@ -2407,6 +2410,7 @@
     }
   },
   "netpolCheck": {
+    "namesUnread": "이름을 읽지 못했습니다",
     "open": "Check a connection",
     "title": "Check a connection",
     "subtitle": "NetworkPolicy가 이 연결을 허용하는지와 어느 정책·규칙이 정하는지 봅니다.",
@@ -2433,6 +2437,8 @@
     "hostNetwork": "이 Pod는 호스트 네트워크를 씁니다. 정책이 적용되는지는 네트워크 플러그인에 따라 다릅니다.",
     "unevaluated": "이 화면에 들어가지 않는 정책: {{list}}. 이 정책들도 연결을 허용하거나 막을 수 있습니다.",
     "unevaluatedCheck": "이 확인에 들어가지 않는 정책: {{list}}. 이 정책들도 연결을 허용하거나 막을 수 있습니다.",
+    "otherKinds": "그 밖의 정책 종류",
+    "discoveryFailed": "API 찾기 실패",
     "countUnknown": "개수 모름",
     "direction": "방향",
     "directionOut": "{{name}}에서 상대로",
@@ -2731,6 +2737,7 @@
   },
   "dashboard": {
     "optimization": {
+      "pricingUnread": "OpenCost 가격을 읽지 못해 비용을 표시하지 않습니다",
       "missingMeta": "서버가 meta(finish reason)를 보내지 않았습니다. ai-service가 재빌드/재시작되지 않았을 수 있습니다.",
       "title": "최적화 제안",
       "subtitle": "워크로드 컨테이너별 requests/limits와 사용량을 비교합니다. 추천값은 CPU 95퍼센타일, 메모리 최댓값 +15%입니다.",
@@ -5830,6 +5837,7 @@
         "warn": "경고",
         "missing": "없음",
         "off": "꺼짐",
+        "unanswered": "응답 없음",
         "unchecked": "확인 못 함",
         "manual": "직접 확인"
       },
@@ -6182,6 +6190,8 @@
     "Linux only": "Linux Node만",
     "Helm release {{release}}": "Helm 릴리스 {{release}}",
     "Used by Pods ({{n}})": "사용 중인 Pod ({{n}})",
+    "Used by Pods": "사용 중인 Pod",
+    "Not read:": "읽지 못함:",
     "Using Pods ({{n}})": "사용 중인 Pod ({{n}})",
     "Used by ServiceAccounts ({{n}})": "사용 중인 ServiceAccount ({{n}})",
     "Used by ResourceClaims ({{n}})": "사용 중인 ResourceClaim ({{n}})",
@@ -6321,6 +6331,7 @@
     "Total limits may be over 100 percent, i.e., overcommitted.": "limits 합계는 100%를 넘을 수 있습니다(오버커밋).",
     "Counts only the pods in your namespaces ({{namespaces}}).": "내 Namespace({{namespaces}})의 Pod만 셉니다.",
     "Could not read the node's pods: {{error}}": "Node의 Pod를 읽지 못했습니다: {{error}}",
+    "Could not count the claims of this StorageClass: {{error}}": "이 StorageClass의 클레임 수를 세지 못했습니다: {{error}}",
     "Could not count the volumes and claims of this StorageClass: {{error}}": "이 StorageClass의 볼륨과 클레임 수를 세지 못했습니다: {{error}}",
     "Last state": "마지막 상태",
     "exit code {{n}}": "종료 코드 {{n}}",
@@ -6355,6 +6366,8 @@
     "Receive": "수신",
     "Transmit": "송신",
     "Per-Pod CPU (millicores)": "Pod당 CPU (밀리코어)",
+    "the claim is in a namespace outside yours": "claim이 권한 밖의 Namespace에 있습니다.",
+    "Bars compare with the busiest pod.": "막대는 가장 바쁜 Pod를 기준으로 비교합니다.",
     "At most the busiest {{n}} pods are listed.": "가장 바쁜 Pod는 최대 {{n}}개까지만 표시합니다.",
     "Period (s)": "기간(초)",
     "Metric name": "메트릭 이름",

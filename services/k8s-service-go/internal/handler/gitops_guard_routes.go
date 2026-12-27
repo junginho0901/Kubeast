@@ -22,6 +22,9 @@ func (h *Handler) gitopsRoutePermission(r *http.Request) error {
 		}
 		return h.requirePermissionForCluster(r, "resource."+permResource(kind)+".edit")
 	}
+	if key == "DELETE /api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}" {
+		return h.requireCustomResourcePermission(r, "delete") // the kind's own
+	}
 	if perm, ok := gitopsWritePermissions[key]; ok {
 		if strings.HasSuffix(key, "/{name}/restart") {
 			// a workload's restart, which also takes the Restart key (requireRestartPermission)

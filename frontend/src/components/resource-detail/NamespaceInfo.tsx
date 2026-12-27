@@ -17,7 +17,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { buildResourceLink } from '@/utils/resourceLink'
 import { DescribeFailure, ListReadFailure } from './DescribeFailure'
 import { failureText } from '@/utils/failureText'
-import { oncePerObject } from '@/utils/ksmQueries'
+import { ksmOfNamespace } from '@/utils/ksmQueries'
 import { promString } from '@/utils/promString'
 import { Table, TableHead, TableBody } from '@/components/ui/Table'
 import { Badge } from '@/components/ui/Badge'
@@ -125,8 +125,8 @@ export default function NamespaceInfo({ name }: Props) {
     [
       { name: 'cpu', promql: `sum(rate(container_cpu_usage_seconds_total{namespace=${promString(name)},container!="",container!="POD"}[5m])) * 1000` },
       { name: 'memory', promql: `sum(container_memory_working_set_bytes{namespace=${promString(name)},container!="",container!="POD"})` },
-      { name: 'pod_count', promql: `count(${oncePerObject(`kube_pod_info{namespace=${promString(name)}}`, 'namespace', 'pod')})` },
-      { name: 'restart_total', promql: `sum(${oncePerObject(`kube_pod_container_status_restarts_total{namespace=${promString(name)}}`, 'namespace', 'pod', 'container')})` },
+      { name: 'pod_count', promql: `count(max by (namespace, pod) (${ksmOfNamespace('kube_pod_info', name)}))` },
+      { name: 'restart_total', promql: `sum(max by (namespace, pod, container) (${ksmOfNamespace('kube_pod_container_status_restarts_total', name)}))` },
     ],
     { enabled: !!name },
   )

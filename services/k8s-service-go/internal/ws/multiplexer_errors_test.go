@@ -182,3 +182,18 @@ func TestAWatchBackAfterAFailureAsksTheClientToReadTheListAgain(t *testing.T) {
 		t.Fatalf("third frame = %+v, want DATA", f)
 	}
 }
+
+// A refusal in a body that is no Kubernetes Status reads without the address it names.
+func TestAWatchRefusedByATextBodyNamesNoAddress(t *testing.T) {
+	m := muxOn(t, func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte("denied at 10.1.2.3"))
+	})
+	conn := socketTo(t, m, everyCluster)
+	request(t, conn, "REQUEST", "c1", "/api/v1/pods", "watch=1")
+	f := nextFrame(t, conn)
+	if reason := frameReason(t, f); reason != reasonForbidden || strings.Contains(f.Error.Message, "10.1.2.3") {
+		t.Fatalf("%q %q", reason, f.Error.Message)
+	}
+}

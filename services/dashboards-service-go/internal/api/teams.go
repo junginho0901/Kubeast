@@ -25,8 +25,9 @@ type teamMemoKey struct{}
 
 // teamMemo is the caller's teams, read at most once in a request.
 type teamMemo struct {
-	once  sync.Once
-	teams []int
+	once   sync.Once
+	teams  []int
+	failed bool
 }
 
 // withTeamMemo gives a request room to remember the caller's teams.
@@ -36,25 +37,32 @@ func withTeamMemo(next http.Handler) http.Handler {
 	})
 }
 
+// teamsUnread says whether this request asked for the caller's teams and could not read them.
+func teamsUnread(ctx context.Context) bool {
+	m, ok := ctx.Value(teamMemoKey{}).(*teamMemo)
+	return ok && m.failed
+}
+
 // viewerTeams is the IDs of the teams of p, none for a person with none, for a person not there and for a read that
 // failed.
 func (a *API) viewerTeams(ctx context.Context, p auth.TokenPayload) []int {
 	if a.Teams == nil || p.UserID == "" {
 		return nil
 	}
-	read := func() []int {
+	read := func() ([]int, bool) {
 		teams, err := a.Teams.UserTeams(ctx, p.UserID)
 		if err != nil {
 			slog.Warn("a person's teams could not be read; team dashboards stay unseen", "error", err)
-			return nil
+			return nil, true
 		}
-		return teams
+		return teams, false
 	}
 	m, ok := ctx.Value(teamMemoKey{}).(*teamMemo)
 	if !ok {
-		return read()
+		teams, _ := read()
+		return teams
 	}
-	m.once.Do(func() { m.teams = read() })
+	m.once.Do(func() { m.teams, m.failed = read() })
 	return m.teams
 }
 

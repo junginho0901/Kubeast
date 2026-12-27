@@ -1,16 +1,19 @@
 package k8s
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
+	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	pvrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/pv"
 	pvcrow "github.com/junginho0901/kubeast/services/k8s-service-go/internal/pvc"
+	"github.com/junginho0901/kubeast/services/pkg/response"
 )
 
 // --- PersistentVolumes ---
@@ -139,8 +142,22 @@ func (s *Service) DescribePV(ctx context.Context, name string) (map[string]inter
 	}
 
 	// Used by pods (pods using the PVC bound to this PV)
-	if podsErr == nil && pv.Spec.ClaimRef != nil && pv.Spec.ClaimRef.Name != "" {
-		result["used_by_pods"] = findPodsUsingPVC(pods, users)
+	if ref := pv.Spec.ClaimRef; ref != nil && ref.Name != "" {
+		switch {
+		case !inCallerScope(ctx, ref.Namespace):
+			const reason = "the claim is in a namespace outside yours"
+			result["bound_claim_error"], result["used_by_pods_error"] = reason, reason
+		default:
+			// a claim that is not there is not an error: the claimRef still names it
+			if pvcErr != nil && !apierrors.IsNotFound(pvcErr) {
+				result["bound_claim_error"] = cmp.Or(response.Public(pvcErr), "the claim could not be read")
+			}
+			if podsErr == nil {
+				result["used_by_pods"] = findPodsUsingPVC(pods, users)
+			} else {
+				result["used_by_pods_error"] = cmp.Or(response.Public(podsErr), "the pods of the claim could not be listed")
+			}
+		}
 	}
 
 	// Conditions

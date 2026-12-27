@@ -25,7 +25,8 @@ const STATES: Record<CheckState, StateView> = {
 }
 
 // A state the server adds later reads as not checked rather than as a pass.
-export function stateView(state: string): StateView {
+export function stateView(state: string, unanswered = false): StateView {
+  if (unanswered && state === 'missing') return { ...STATES.missing, key: 'cluster.check.state.unanswered', label: 'No answer' }
   return STATES[state as CheckState] ?? STATES.unchecked
 }
 

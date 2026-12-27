@@ -25,8 +25,8 @@ func (s *Service) GetStorageClasses(ctx context.Context) ([]map[string]interface
 	return formatStorageClassList(scList.Items), nil
 }
 
-// callerPVCs is the claims of every namespace, or of each of a limited grant's namespaces; left is told each one the cluster refused.
-func (s *Service) callerPVCs(ctx context.Context, left ...func(namespace string, why error)) (*corev1.PersistentVolumeClaimList, error) {
+// callerPVCs is the claims of every namespace, or of each of a limited grant's namespaces; the refused ones are in ctx's notes.
+func (s *Service) callerPVCs(ctx context.Context) (*corev1.PersistentVolumeClaimList, error) {
 	scope := scopeFromCtx(ctx)
 	if len(scope) == 0 {
 		return s.clientsetCtx(ctx).CoreV1().PersistentVolumeClaims("").List(ctx, metav1.ListOptions{})
@@ -37,7 +37,7 @@ func (s *Service) callerPVCs(ctx context.Context, left ...func(namespace string,
 			return nil, err
 		}
 		return l.Items, nil
-	}, left...)
+	}, noteRefusedTo(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -51,10 +51,10 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	var pvList *corev1.PersistentVolumeList
 	var pvcList *corev1.PersistentVolumeClaimList
 	var events *corev1.EventList
-	var scErr, pvErr, pvcErr, eventsErr error
+	var scErr, pvErr, pvcErr, eventsErr, claimsWhy error
+	var claimsLeft []string
 
 	var wg sync.WaitGroup
-	var refused []string
 	wg.Add(4)
 	go func() {
 		defer wg.Done()
@@ -66,7 +66,9 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	}()
 	go func() {
 		defer wg.Done()
-		pvcList, pvcErr = s.callerPVCs(ctx, func(ns string, _ error) { refused = append(refused, ns) })
+		claimsCtx, refused := noteRefusedNamespaces(ctx)
+		pvcList, pvcErr = s.callerPVCs(claimsCtx)
+		claimsLeft, claimsWhy = refused.refused()
 	}()
 	go func() {
 		defer wg.Done()
@@ -120,10 +122,11 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	}
 	// a limited grant's claims are those of its namespaces alone (callerPVCs): said, so that the count is not read as the cluster's
 	if scope := scopeFromCtx(ctx); len(scope) > 0 && pvcErr == nil {
-		counted := slices.DeleteFunc(slices.Clone(scope), func(ns string) bool { return slices.Contains(refused, ns) })
+		counted := slices.DeleteFunc(slices.Clone(scope), func(ns string) bool { return slices.Contains(claimsLeft, ns) })
 		result["claims_counted_in"] = counted
-		if len(refused) > 0 {
-			result["claims_not_read_in"] = refused
+		if len(claimsLeft) > 0 {
+			result["claims_not_read_in"] = claimsLeft
+			result["usage_partial"] = notReadIn(claimsLeft, response.Public(claimsWhy))
 		}
 	}
 	if pvErr == nil && pvList != nil {
@@ -158,6 +161,9 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 			}
 		}
 		result["related_pvs"] = relatedPVs
+		// the volumes' counts stand on their own: claims that could not be read take only their own counts away
+		usage := map[string]interface{}{"pv_count": pvCount, "pv_bound_count": pvBoundCount}
+		result["usage"] = usage
 
 		if pvcErr == nil && pvcList != nil {
 			pvcCount := 0
@@ -197,12 +203,7 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 				}
 			}
 			result["related_pvcs"] = relatedPVCs
-			result["usage"] = map[string]interface{}{
-				"pv_count":        pvCount,
-				"pv_bound_count":  pvBoundCount,
-				"pvc_count":       pvcCount,
-				"pvc_bound_count": pvcBoundCount,
-			}
+			usage["pvc_count"], usage["pvc_bound_count"] = pvcCount, pvcBoundCount
 		}
 	}
 
