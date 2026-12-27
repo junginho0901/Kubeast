@@ -50,6 +50,8 @@ export interface CallSource {
   read: boolean
   reason?: string
   detail?: string
+  // what a read source left out (nettraffic's notes)
+  notes?: string[]
 }
 
 export interface CallsAnswer {
