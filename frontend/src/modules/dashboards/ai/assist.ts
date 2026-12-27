@@ -252,7 +252,7 @@ export function applyActions(start: EditorDraft, actions: ScreenAction[], ctx: {
         break
       }
       case 'set_unit': {
-        if (typeof a.unit !== 'string' || !/^[A-Za-z0-9%/ _.:()-]{1,40}$/.test(a.unit)) { refuse('bad_args'); break }
+        if (typeof a.unit !== 'string' || !/^[A-Za-z0-9µ%/ _.:()-]{1,40}$/.test(a.unit)) { refuse('bad_args'); break }
         draft = { ...draft, form: { ...f, unit: a.unit } }
         note('unit', f.unit, a.unit)
         break
