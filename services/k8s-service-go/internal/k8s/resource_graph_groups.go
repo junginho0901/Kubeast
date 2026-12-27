@@ -190,7 +190,8 @@ func podsOf(byID map[string]rgPodInfo, ids []string) []*rgPod {
 }
 
 // perPodClaim: a mount of the PVC "<template>-<pod name>" — one per pod, as a StatefulSet's volumeClaimTemplates
-// make them.
+// make them — or of a generic ephemeral volume's "<pod name>-<volume>", whose template is "-<volume>" (no
+// volumeClaimTemplates name starts with a dash).
 func perPodClaim(e rgEdge, p *rgPod) (string, bool) {
 	if e.Type != RGEdgeMounts {
 		return "", false
@@ -200,8 +201,21 @@ func perPodClaim(e rgEdge, p *rgPod) (string, bool) {
 		return "", false
 	}
 	name := strings.TrimPrefix(e.Target, prefix)
+	for _, ref := range p.refs {
+		if ref.ephemeral != "" && ref.name == name {
+			return "-" + ref.ephemeral, true
+		}
+	}
 	tmpl, ok := strings.CutSuffix(name, "-"+p.name)
 	return tmpl, ok && tmpl != ""
+}
+
+// claimName is the claim a pod has of a per-pod template (perPodClaim).
+func claimName(tmpl, pod string) string {
+	if strings.HasPrefix(tmpl, "-") {
+		return pod + tmpl
+	}
+	return tmpl + "-" + pod
 }
 
 // groupClaims puts the members' PVCs of one template into a PVC group, and their PVs into a PV group when they
@@ -212,7 +226,7 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 	claimSet := map[string]bool{}
 	status := ""
 	for _, p := range pods {
-		id := rgNodeID("PersistentVolumeClaim", p.namespace, tmpl+"-"+p.name)
+		id := rgNodeID("PersistentVolumeClaim", p.namespace, claimName(tmpl, p.name))
 		n, listed := nodeMap[id]
 		if !listed {
 			continue
@@ -228,7 +242,7 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 	}
 	sort.Strings(claims)
 	nodeMap[claimGroup] = rgNode{
-		ID: claimGroup, Kind: "PersistentVolumeClaim", Name: tmpl + "-" + g.owner + "-*", Namespace: g.namespace,
+		ID: claimGroup, Kind: "PersistentVolumeClaim", Name: claimName(tmpl, g.owner+"-*"), Namespace: g.namespace,
 		Status: status, Group: true, Count: len(claims), Members: claims, OwnerKind: g.ownerKind, OwnerName: g.owner,
 	}
 
@@ -247,7 +261,7 @@ func groupClaims(nodeMap map[string]rgNode, edges []rgEdge, g *rgGroup, tmpl str
 		return
 	}
 	volumeGroup := groupID("PersistentVolume", "", claimGroup)
-	node := rgNode{ID: volumeGroup, Kind: "PersistentVolume", Name: tmpl + "-" + g.owner + "-*", Group: true, Count: len(volumes), OwnerKind: g.ownerKind, OwnerName: g.owner}
+	node := rgNode{ID: volumeGroup, Kind: "PersistentVolume", Name: claimName(tmpl, g.owner+"-*"), Group: true, Count: len(volumes), OwnerKind: g.ownerKind, OwnerName: g.owner}
 	sort.Strings(volumes)
 	for _, id := range volumes {
 		n := nodeMap[id]

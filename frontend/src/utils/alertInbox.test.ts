@@ -191,6 +191,19 @@ describe('what the alert store says now', () => {
   })
 })
 
+describe('an alert the store was not asked about', () => {
+  const answer = { alerts: [], total: 0, truncated: false, filter: ['cluster="pr\\"od"'] }
+  const item = { status: 'firing' as const, fingerprint: 'a', cluster: 'c1' }
+
+  it('is not told as absent when it does not carry the label value the read was limited to', () => {
+    expect(liveStateOf({ ...item, labels: {} }, answer)).toBeNull()
+    expect(liveStateOf({ ...item, labels: { cluster: 'dev' } }, answer)).toBeNull()
+    expect(liveStateOf({ ...item, labels: { cluster: 'pr"od' } }, answer)).toBe('absent')
+    expect(liveStateOf({ ...item, labels: {} }, { ...answer, filter: [] })).toBe('absent')
+    expect(liveLineOf({ ...item, labels: {} }, { on: true, answer, failed: false })).toEqual({ unknown: 'filtered', condition: 'cluster="pr\\"od"' })
+  })
+})
+
 describe('an alert of Kubeast\'s engine in the store', () => {
   const engine = { status: 'firing' as const, fingerprint: 'a', source: 'engine', cluster: 'c1' }
   const store = (alerts: { fingerprint: string; state: string; engineAlert?: string }[], truncated = false) => ({ alerts, truncated })

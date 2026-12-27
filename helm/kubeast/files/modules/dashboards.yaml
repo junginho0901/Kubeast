@@ -34,6 +34,7 @@ api:
       - profiles/types
       - profiles/labels
       - profiles/render
+      - profiles/flamechart
       - profiles/series
       - profiles/top
 # The AI tools of the module, which ai-service offers in the chat while the module is on (MODULE_AI_TOOLS in the
