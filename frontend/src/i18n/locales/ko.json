@@ -2745,7 +2745,7 @@
       },
       "totals": "요청 CPU {{cpuReq}} · 메모리 {{memReq}} → 추천 {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "(사용량 없는 {{count}}행은 요청값 그대로)",
-      "storeMixed": "메트릭 저장소에 여러 클러스터가 있는데 이 클러스터의 클러스터 값이 없어, 사용량이 다른 클러스터의 것일 수 있습니다. Admin → Clusters에서 값을 적습니다.",
+      "storeMixed": "메트릭 저장소에 여러 클러스터가 있는데 이 클러스터의 클러스터 값이 없어, 사용량이 다른 클러스터의 것일 수 있고 이전 Pod는 세지 않았습니다. Admin → Clusters에서 값을 적습니다.",
       "storeFailed": "메트릭 저장소를 읽지 못해 그 이력은 여기에 쓰지 않았습니다: {{reason}}",
       "totalsCost": "→ 요청 기준 월 {{cost}}, 추천대로면 월 {{saving}} 절약",
       "pricing": "OpenCost 단가 · CPU {{cpu}}/core-h · 메모리 {{ram}}/GiB-h · 요청 × 730시간",

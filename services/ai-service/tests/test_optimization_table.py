@@ -110,7 +110,7 @@ def test_prometheus_source_says_earlier_pods_count_for_memory_only():
 def test_a_store_of_several_clusters_is_said_to_the_explanation():
     mixed = {**SAMPLE, "source": "prometheus", "window_hours": 24, "store_mixes_clusters": True}
     assert "the usage may be another cluster's" in render_optimization_table(mixed)
-    assert "사용량이 다른 클러스터의 것일 수 있습니다" in render_optimization_table(mixed, lang="ko")
+    assert "사용량이 다른 클러스터의 것일 수 있고 이전 Pod는 세지 않았습니다" in render_optimization_table(mixed, lang="ko")
     assert "another cluster" not in render_optimization_table(SAMPLE)
 
 

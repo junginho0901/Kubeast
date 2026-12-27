@@ -33,6 +33,7 @@ import (
 
 // ServiceValueWarning is what an answer of a metrics store that is a Service registered with a cluster value or a tenant
 // says (k8s-service, among its "warnings"). It is about the registration, not about data the store left out.
+// The frontend knows both by how they begin (useConditionWhy.ts, REGISTRATION_WARNINGS): change them together.
 const ServiceValueWarning = "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
 
 // MixedClustersWarning is what an answer says when its metrics store holds several clusters and nothing narrows it to

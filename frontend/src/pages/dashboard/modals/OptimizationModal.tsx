@@ -195,7 +195,7 @@ export function OptimizationModal({
 
   useAIContext(open && table && !tableError ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}${table.store_mixes_clusters ? "; the metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's" : ''}`,
+    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}${table.store_mixes_clusters ? "; the metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted" : ''}`,
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
       ...(table.store_mixes_clusters ? { store_mixes_clusters: true } : {}),
@@ -419,7 +419,7 @@ export function OptimizationModal({
             )}
             {table?.store_mixes_clusters && (
               <span className="text-xs text-fg-warning-contrast" data-testid="optimization-store-mixed">
-                {tr('dashboard.optimization.storeMixed', "The metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's. Set it in Admin → Clusters.")}
+                {tr('dashboard.optimization.storeMixed', "The metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted. Set it in Admin → Clusters.")}
               </span>
             )}
             {table?.store_failed && (
