@@ -469,6 +469,7 @@
     "searchPlaceholder": "요청자, 클러스터, 역할, 사유, 처리자 검색…"
   },
   "fleet": {
+    "refused": "자격 증명 거절",
     "subtitle": "접근할 수 있는 클러스터를 한 줄씩 보여 줍니다. 화면을 열거나 Refresh를 누를 때 읽습니다.",
     "col": {
       "cluster": "클러스터",

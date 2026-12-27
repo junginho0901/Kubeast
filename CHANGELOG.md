@@ -56,6 +56,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A registered cluster whose credentials are refused is said so on GPU Dashboard, Cost, Fleet and Advanced Search, which said it might be unreachable, showed the raw Unauthorized, or only counted the failures. `GET /api/v1/cost/status` answers such a cluster with 502 `cluster_credentials_refused`, as other reads do.
 - Cluster Hygiene: a report with no finding no longer fails to draw. A count from lists that could not be read says "Not read" (or `N+`) instead of 0, on the screen, in past sign-offs, to the screen's chat and to the AI's hygiene tools.
 - Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.

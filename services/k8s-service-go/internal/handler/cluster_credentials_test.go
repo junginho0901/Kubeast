@@ -71,11 +71,14 @@ func TestAClusterRefusingItsCredentialsIsNamedNotASignOut(t *testing.T) {
 	}))
 	defer api.Close()
 	h := metricsHandler(t, api.URL)
+	t.Setenv("COST_ENABLED", "true")
 	everything := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"*": {"*"}}}
 	for target, read := range map[string]http.HandlerFunc{
 		"/api/v1/cluster/overview": h.GetOverview,
 		"/api/v1/cluster-counts":   h.GetClusterCounts,
 		"/api/v1/namespaces":       h.GetNamespaces,
+		"/api/v1/cost/status":      h.GetCostStatus,
+		"/api/v1/gpu/dashboard":    h.GetGPUDashboard,
 	} {
 		req := httptest.NewRequest(http.MethodGet, target+"?cluster=c1", nil)
 		req = req.WithContext(auth.WithPayload(req.Context(), everything))

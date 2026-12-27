@@ -471,6 +471,7 @@
     "searchPlaceholder": "Search by requester, cluster, role, reason or reviewer…"
   },
   "fleet": {
+    "refused": "Credentials refused",
     "subtitle": "Every cluster you can reach, one line each. Read when you open the screen or press Refresh.",
     "col": {
       "cluster": "Cluster",

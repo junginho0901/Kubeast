@@ -54,5 +54,11 @@ func (h *Handler) GetCostStatus(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, h.svc.CostStatus(r.Context()))
+	status, unchecked := h.svc.CostStatusChecked(r.Context())
+	// refused credentials answer as every other read of the cluster does, so the screen says so
+	if credentialsRefusal(w, unchecked) != nil {
+		h.handleError(w, unchecked)
+		return
+	}
+	response.JSON(w, http.StatusOK, status)
 }

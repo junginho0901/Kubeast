@@ -326,13 +326,19 @@ type openCostResponse struct {
 
 // CostStatus says whether this cluster has an OpenCost and where.
 func (s *Service) CostStatus(ctx context.Context) map[string]interface{} {
+	status, _ := s.CostStatusChecked(ctx)
+	return status
+}
+
+// CostStatusChecked is CostStatus with why it could not look, nil when it could.
+func (s *Service) CostStatusChecked(ctx context.Context) (map[string]interface{}, error) {
 	if !CostFeatureEnabled() {
 		return map[string]interface{}{
 			"available": false,
 			"source":    "none",
 			"message":   "Cost integration disabled (features.cost.enabled=false)",
 			"disabled":  true,
-		}
+		}, nil
 	}
 	info, unchecked := s.getCostServiceChecked(ctx)
 	if info == nil && unchecked != nil {
@@ -345,20 +351,20 @@ func (s *Service) CostStatus(ctx context.Context) map[string]interface{} {
 			"check_failed": true,
 			"refused":      apierrors.IsForbidden(unchecked),
 			"reason":       response.Public(unchecked),
-		}
+		}, unchecked
 	}
 	if info == nil {
 		return map[string]interface{}{
 			"available": false,
 			"source":    "none",
 			"message":   "OpenCost not found in this cluster (a Service named *opencost* or labelled app.kubernetes.io/name=opencost, on port 9003, answering /healthz)",
-		}
+		}, nil
 	}
 	return map[string]interface{}{
 		"available": true,
 		"source":    "proxy",
 		"endpoint":  fmt.Sprintf("%s/%s:%d (via K8s API proxy)", info.Namespace, info.Name, info.Port),
-	}
+	}, nil
 }
 
 // CostAllocation returns OpenCost's allocation for the window, by namespace or
