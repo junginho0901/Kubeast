@@ -147,6 +147,9 @@ export interface PanelShown {
   graph_off?: string
   // the sources of its calls that were not read, with why
   graph_unread?: string[]
+  // the calls were cut at the limit, and the lines drawn whose failed calls were not read
+  graph_cut?: boolean
+  graph_lines_unread?: number
   // the lists a checks panel could not read, with why; `items` does not count them
   issues_unread?: string[]
   // a stat panel's values by threshold state (ok, warning, critical, info), counts only

@@ -15,6 +15,7 @@ import type { MenuEntry } from '../panels/valueItems'
 import { peersOfBox, relatedOf, unplacedCount, type Conn, type Pick } from './connections'
 import type { Connections } from './useConnections'
 import { mergedByName } from '../panels/nodeGraph'
+import { CutNote } from '../panels/graphNotes'
 import { APP_SIDE_MAX, appId, appMapAddress, appMapView, drawerAddress, peerText, serviceMapAddress, type AppMapAnswer, type AppMapView as View, type AppPeer, type AppPod, type AppSide } from './appMap'
 
 const NO_ITEMS = { chips: [], links: [] }
@@ -65,7 +66,7 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
       {view.self > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-self">{t('dashboards.appMap.self', { count: view.self })}</p>}
       {view.unread.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="app-map-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
       {mergedByName(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-merged-note">{t('dashboards.lists.graph.mergedByName')}</p>}
-      {calls.available && calls.truncated && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-cut">{t('dashboards.lists.graph.more', { shown: calls.edges.length, total: calls.edges_total })}</p>}
+      {calls.available && calls.truncated && <CutNote shown={calls.edges.length} total={calls.edges_total} more={calls.edges_total > calls.edges.length} testId="app-map-cut" />}
     </div>
   )
 }
@@ -80,7 +81,7 @@ function Side({ kind, side, readable, partial, cut, cluster, range, held }: { ki
       <h2 className="text-subsection-title text-fg-neutral-muted">{t(`dashboards.appMap.${kind}`)}</h2>
       {side.peers.length === 0 && (
         <p className="text-xs text-fg-neutral-muted" data-testid={`app-map-${kind}-none`}>
-          {!readable ? t('dashboards.appMap.notRead') : cut ? t('dashboards.appMap.noneCut') : partial ? t('dashboards.appMap.noneRead') : t(`dashboards.appMap.${kind}None`)}
+          {!readable ? t('dashboards.appMap.notRead') : cut ? t('dashboards.appMap.noneCut') : partial ? t('dashboards.appMap.noneRead') : side.unmatched > 0 ? t('dashboards.appMap.noneUnmatched') : t(`dashboards.appMap.${kind}None`)}
         </p>
       )}
       {shown.map((p) => <PeerBox key={p.id} peer={p} cluster={cluster} range={range} kind={kind} held={held} />)}

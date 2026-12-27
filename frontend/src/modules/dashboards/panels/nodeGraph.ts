@@ -31,6 +31,8 @@ export interface GraphNode {
   labels: Record<string, string>
   // a box with no call to any other box (only a call to itself): drawn apart, under the rest
   loose: boolean
+  // set when another box has the same name in another Namespace: this box's Namespace, '' where none was named
+  apart?: string
 }
 
 export interface GraphEdge {
@@ -45,7 +47,15 @@ export interface GraphEdge {
   token: 'state-crit' | 'state-warn' | 'neutral'
   failing: boolean
   width: number
+  // the connections the network dropped
+  dropped?: number
+  // the failed calls were not read (the route said null), and how many of them were on a grouped line
+  unread?: boolean
+  errorsAtLeast?: number
 }
+
+/** Whether the failed calls of a line were not read: the route says null for that, and leaves the field out for none. */
+export const failuresUnread = (e: CallEdge): boolean => e.errors === null && !e.codes
 
 export interface GraphLayout {
   nodes: GraphNode[]
@@ -115,7 +125,8 @@ export function edgeLook(e: CallEdge, o: Pick<GraphOpts, 'colourBy' | 'failCritP
   // a line whose failures are partly unread is at least as bad as the ones read make it
   const least = e.errors_at_least ?? 0
   const ratio = f.ratio ?? (requests > 0 ? least / requests : 0)
-  const failing = ratio > 0 || (f.errors ?? 0) > 0 || least > 0
+  // a connection the network drops has failed, as the server counts it
+  const failing = ratio > 0 || (f.errors ?? 0) > 0 || least > 0 || (e.dropped ?? 0) > 0
   const width = Math.round((1 + Math.min(3, Math.log10(requests + 1))) * 2) / 2
   if (o.colourBy === 'latency') {
     const crit = o.latencyCritMs ?? GRAPH_LATENCY_CRIT_DEFAULT
@@ -166,14 +177,15 @@ export function regroup(edges: CallEdge[], unit: 'workload' | 'service' | 'names
     }
     if (typeof e.p90_ms === 'number') m.edge.p90_ms = Math.max(m.edge.p90_ms ?? 0, e.p90_ms)
     if (e.connections) m.edge.connections = (m.edge.connections ?? 0) + e.connections
+    if (e.dropped) m.edge.dropped = (m.edge.dropped ?? 0) + e.dropped
     m.edge.sources = [...new Set([...m.edge.sources, ...e.sources])]
     merged.set(key, m)
   }
   return [...merged.values()].map((m) => ({
     ...m.edge,
     requests: m.requests,
-    errors: m.known && !m.unread ? Math.round(m.errors) : null,
-    error_ratio: m.known && !m.unread && m.requests > 0 ? m.errors / m.requests : null,
+    // null only where a count was not read: calls that all leave the field out had no failures, and the line leaves it out too
+    ...(m.unread ? { errors: null, error_ratio: null } : m.known ? { errors: Math.round(m.errors), error_ratio: m.requests > 0 ? m.errors / m.requests : null } : {}),
     ...(m.unread && m.errors > 0 ? { errors_at_least: Math.round(m.errors) } : {}),
     // codes counted for only some of the calls would give the rate of those alone
     ...(m.codes && m.coded ? { codes: m.codes } : {}),
@@ -274,6 +286,8 @@ export function layoutOf(calls: CallsAnswer, opts: GraphOpts): GraphLayout {
     const h = nodeHealth(id, end, suspects, signals, kept, opts)
     return { id, label: endLabel(end), sub: endSub(end), health: h, layer: at.layer, x: at.x, y: at.y, labels: endLabels(end), loose: !joined.has(id) }
   })
+  const apart = sharedNames(nodes.filter((n) => !ends.get(n.id)?.outside).map((n) => ({ name: n.label, namespace: n.labels.namespace ?? '' })))
+  for (const n of nodes) if (apart.has(n.label) && !ends.get(n.id)?.outside) n.apart = n.labels.namespace ?? ''
   // a line is named by its two ends, not by its place in the answer, so a pick held across a re-read stays on the same line when the server orders its calls differently; a second call between the same ends adds its sources, then a count
   const taken = new Set<string>()
   const keyOf = (e: CallEdge): string => {
@@ -286,6 +300,7 @@ export function layoutOf(calls: CallsAnswer, opts: GraphOpts): GraphLayout {
   }
   const edges: GraphEdge[] = kept.map((e) => ({
     key: keyOf(e), from: endId(e.from), to: endId(e.to), requests: e.requests ?? 0, ...ratioOf(e, opts), p90Ms: e.p90_ms ?? null, ...look(e),
+    ...(e.dropped ? { dropped: e.dropped } : {}), ...(failuresUnread(e) ? { unread: true } : {}), ...(e.errors_at_least ? { errorsAtLeast: e.errors_at_least } : {}),
   }))
   const looseRows = Math.ceil(looseIds.length / perRow)
   const hiddenNodes = Math.max(0, new Set(failing.flatMap((e) => [endId(e.from), endId(e.to)])).size - ends.size)
@@ -299,6 +314,21 @@ export function layoutOf(calls: CallsAnswer, opts: GraphOpts): GraphLayout {
     left: Math.max(0, (opts.unit ?? 'workload') === 'workload' ? calls.edges_total - kept.length : calls.edges_total - Math.min(calls.edges.length, GRAPH_EDGES_MAX) + unranked),
   }
 }
+
+/** The names borne in more than one Namespace (none named counts as one of them). */
+export function sharedNames(boxes: readonly { name: string; namespace: string }[]): Set<string> {
+  const seen = new Map<string, string>()
+  const shared = new Set<string>()
+  for (const b of boxes) {
+    const held = seen.get(b.name)
+    if (held === undefined) seen.set(b.name, b.namespace)
+    else if (held !== b.namespace) shared.add(b.name)
+  }
+  return shared
+}
+
+/** A box's name where only a name is said: with its Namespace when another box has the same name. */
+export const boxName = (n: Pick<GraphNode, 'label' | 'apart'>): string => (n.apart ? `${n.apart}/${n.label}` : n.label)
 
 const ratioOf = (e: CallEdge, o: GraphOpts): { errors: number | null; ratio: number | null } => edgeFailure(e, expectedFor(o.expected ?? {}, endLabel(e.to)))
 
@@ -389,7 +419,8 @@ export function graphShown(s: { askable: boolean; namespace: string; calls: Call
   if (!s.askable) return { state: 'no_data', reason: s.namespace === '' ? 'no_namespace' : 'namespace_unset' }
   if (s.calls && !s.calls.available) return { state: 'no_data', graph_off: s.calls.reason || 'off' }
   const unread = s.calls && !s.error ? unreadWords(s.calls) : []
-  return { ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}), ...(unread.length > 0 ? { graph_unread: unread } : {}), ...(s.calls && !s.error && mergedByName(s.calls) ? { graph_merged_by_name: true } : {}) }
+  const lines = s.layout?.edges.filter((e) => e.unread).length ?? 0
+  return { ...(s.calls && !s.error && s.calls.truncated ? { graph_cut: true } : {}), ...(lines > 0 && !s.error ? { graph_lines_unread: lines } : {}), ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}), ...(unread.length > 0 ? { graph_unread: unread } : {}), ...(s.calls && !s.error && mergedByName(s.calls) ? { graph_merged_by_name: true } : {}) }
 }
 
 export type GraphArrangement = 'layered' | 'grid'
@@ -436,7 +467,7 @@ export function rankNodes(layout: Pick<GraphLayout, 'nodes' | 'edges'>, max = RA
     }
   }
   return [...layout.nodes]
-    .map((n) => ({ id: n.id, label: n.label, sub: n.sub, requests: sums.get(n.id)?.requests ?? 0, failing: sums.get(n.id)?.failing ?? 0 }))
+    .map((n) => ({ id: n.id, label: boxName(n), sub: n.sub, requests: sums.get(n.id)?.requests ?? 0, failing: sums.get(n.id)?.failing ?? 0 }))
     .sort((a, b) => b.failing - a.failing || b.requests - a.requests || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .slice(0, Math.max(0, Math.min(max, RANK_MAX)))
     .map((n, i) => ({ ...n, rank: i + 1 }))
@@ -512,12 +543,13 @@ export function pathPoint(d: string, t: number): { x: number; y: number } {
 }
 
 /** The line of numbers on an edge: requests, the failure share when any call failed, p90. A failing edge starts with "! ". Only what the edge holds. */
-export function edgeNumbers(e: Pick<GraphEdge, 'requests' | 'ratio' | 'p90Ms' | 'errors'> & { failing?: boolean }): string {
+export function edgeNumbers(e: Pick<GraphEdge, 'requests' | 'ratio' | 'p90Ms' | 'errors' | 'dropped'> & { failing?: boolean }): string {
   const parts: string[] = []
   if (e.requests > 0) parts.push(e.requests >= 1000 ? `${Math.round(e.requests / 100) / 10}k` : `${Math.round(e.requests * 10) / 10}`)
   const failing = !!e.failing || (e.ratio !== null && e.ratio > 0) || (e.errors !== null && e.errors > 0)
   if (e.ratio !== null && e.ratio > 0) parts.push(`${Math.round(e.ratio * 1000) / 10}%`)
   if (e.p90Ms !== null) parts.push(`p90 ${Math.round(e.p90Ms)}ms`)
+  if (e.dropped) parts.push(`drop ${e.dropped}`)
   const text = parts.join(' · ')
   return text === '' ? '' : failing ? `! ${text}` : text
 }
@@ -573,10 +605,11 @@ export function placeNumbers(layout: GraphLayout, pathOf: (e: GraphEdge) => stri
 export function pickedName(layout: Pick<GraphLayout, 'nodes' | 'edges'>, p: GraphPick | null): string | undefined {
   if (!p) return undefined
   let name: string | undefined
-  if (p.kind === 'node') name = layout.nodes.find((n) => n.id === p.id)?.label
+  const node = (id: string) => layout.nodes.find((n) => n.id === id)
+  if (p.kind === 'node') { const n = node(p.id); name = n && boxName(n) }
   else {
     const e = layout.edges.find((x) => x.key === p.key)
-    const label = (id: string) => layout.nodes.find((n) => n.id === id)?.label ?? id
+    const label = (id: string) => { const n = node(id); return n ? boxName(n) : id }
     name = e ? `${label(e.from)} > ${label(e.to)}` : undefined
   }
   return name === undefined ? undefined : name.slice(0, 80)

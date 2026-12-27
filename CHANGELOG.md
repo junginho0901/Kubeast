@@ -43,6 +43,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Service map and App map: a connection the network dropped is a failed call with its count, not a grey line; a cut answer no longer reads as all calls shown; a line whose failed calls were not read is dotted and says so, and "errors only" does not then say that no call failed. An App map side whose calls name an unmatched service no longer says nothing called the app. Boxes of one name show their namespace.
+- Cluster View: a Node box whose read again failed says so over the Pods it holds, and the Pod window's Manifest tab says a failed read instead of loading for ever.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.

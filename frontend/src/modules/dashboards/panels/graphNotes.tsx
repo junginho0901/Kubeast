@@ -15,6 +15,12 @@ export function SourceNotes({ calls }: { calls: CallsAnswer }) {
   )
 }
 
+/** That the drawing is not all the calls: how many of how many, or that the answer was cut with no count of what is beyond. */
+export function CutNote({ shown, total, more, testId }: { shown: number; total: number; more: boolean; testId: string }) {
+  const { t } = useTranslation()
+  return <p className="text-xs text-fg-neutral-muted" data-testid={testId}>{more ? t('dashboards.lists.graph.more', { shown, total }) : t('dashboards.lists.graph.moreUnknown', { shown })}</p>
+}
+
 /** Why no call is drawn: "no calls" only when every source was read, else that they were not read or not all of them. */
 const noCallsKey = (calls: CallsAnswer): string =>
   unreadSources(calls).length === 0 ? 'dashboards.lists.graph.none' : calls.sources.some((s) => s.read) ? 'dashboards.lists.graph.noneRead' : 'dashboards.lists.graph.nothingRead'
