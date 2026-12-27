@@ -387,3 +387,27 @@ func TestTheTeamsSearchIsCutByCharactersNotBytes(t *testing.T) {
 		t.Fatalf("bytes that are no text: %d %s searches %d", rec.Code, rec.Body.String(), len(th.teams.searches))
 	}
 }
+
+// A list that could not read the caller's teams says so: team dashboards are not in it.
+func TestAListThatCouldNotReadTheCallersTeamsSaysSo(t *testing.T) {
+	th := newTeamHarness(t)
+	th.shareWithInfra()
+	list := func() (n int, unread bool) {
+		rec := th.do(infraTwo, http.MethodGet, "/", nil)
+		var out struct {
+			Items       []summary `json:"items"`
+			TeamsUnread bool      `json:"teams_unread"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return len(out.Items), out.TeamsUnread
+	}
+	if n, unread := list(); n != 1 || unread {
+		t.Fatalf("teams read: %d rows, unread %v", n, unread)
+	}
+	th.teams.fail = true
+	if n, unread := list(); n != 0 || !unread {
+		t.Fatalf("teams not read: %d rows, unread %v", n, unread)
+	}
+}

@@ -14,7 +14,7 @@ interface Props {
   mayRead: boolean
 }
 
-type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: UsedPanel[]; unread: boolean } | { kind: 'failed' }
+type State = { kind: 'idle' } | { kind: 'reading' } | { kind: 'done'; items: UsedPanel[]; unread: boolean; more: boolean } | { kind: 'failed' }
 
 // "Dashboards using this metric": a button under a Prometheus result that asks the service for the stored panels that
 // read the same metric, once, when it is pressed. A new query forgets the answer; nothing is asked until the next press.
@@ -56,6 +56,7 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
           ))}
         </ul>
       )}
+      {state.kind === 'done' && state.items.length > 0 && state.more && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-more">{t('dashboards.explore.usedIn.more')}</p>}
     </div>
   )
 }

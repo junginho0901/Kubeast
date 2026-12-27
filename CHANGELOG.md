@@ -43,6 +43,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Dashboards: a save that would leave a panel empty because its library panel was not read for its size (`tooLarge`) is refused, as a patch already was.
+- Dashboards: "Dashboards using this metric" says when there may be more panels than the three it lists.
+- Dashboards: the list says when your teams could not be read, so dashboards shared with your teams are not in it.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.

@@ -318,6 +318,8 @@ export interface DashboardList {
   more: boolean
   // with more, where the next page starts (?after=)
   next?: string
+  // the service could not read the person's teams: team dashboards are not in the list
+  teams_unread?: boolean
 }
 
 // A problem the service found in a document, at its JSON path (spec.panels.cpu.queries[0].expr).

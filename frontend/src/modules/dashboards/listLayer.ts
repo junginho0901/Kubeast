@@ -16,6 +16,8 @@ export interface ListShown {
   total: number
   // the service has more past the rows read (LIST_ROWS_READ)
   more: boolean
+  // the service could not read the person's teams
+  teamsUnread?: boolean
   page: number
   pages: number
   rows: DashboardSummary[]
@@ -32,12 +34,13 @@ export function listLayer(s: ListShown): AIContextInput {
   const count = s.more ? `the first ${s.total} the screen read; the service has more` : `${s.total}`
   return {
     source: 'base',
-    summary: `Dashboards${narrowed(s.q, s.tags)}: ${count} · page ${s.page} of ${s.pages}${s.refreshError ? ` — refresh failed: ${failureText(s.refreshError)}` : ''}`,
+    summary: `Dashboards${narrowed(s.q, s.tags)}: ${count} · page ${s.page} of ${s.pages}${s.teamsUnread ? ' — your teams could not be read, so team dashboards are not listed' : ''}${s.refreshError ? ` — refresh failed: ${failureText(s.refreshError)}` : ''}`,
     data: {
       screen: 'dashboards',
       filters: { q: s.q || undefined, tags: s.tags.length ? s.tags : undefined },
       total: s.total,
       ...(s.more ? { more: true } : {}),
+      ...(s.teamsUnread ? { teams_unread: true } : {}),
       page: s.page,
       pages: s.pages,
       items: s.rows.map((d) => ({
