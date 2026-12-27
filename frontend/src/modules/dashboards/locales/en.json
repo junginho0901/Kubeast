@@ -719,7 +719,8 @@
       "listMore": "The screen read the first {{rows}} library variables and the service has more. Search to narrow the list.",
       "pickTitle": "Library variables",
       "none": "No library variable found.",
-      "pickMore": "Only the first variables are listed: search by name to narrow them."
+      "pickMore": "Only the first variables are listed: search by name to narrow them.",
+      "unread": "This library variable could not be read, so it is not filled in."
     },
     "stars": {
       "author": "Only my dashboards",
@@ -1080,7 +1081,9 @@
       "adhocEdit": "Edit filter {{filter}}",
       "adhocSave": "Save filter",
       "adhocCut": "{{name}}: only the first {{max}} filters are sent.",
-      "viewerFilters": "Filters"
+      "viewerFilters": "Filters",
+      "labelsCut": "Only the first {{count}} label names are listed. Type a name to use one that is not listed.",
+      "labelsCut_one": "Only the first {{count}} label name is listed. Type a name to use one that is not listed."
     },
     "valueMenu": {
       "filterFor": "Filter: {{key}} = {{value}}",
@@ -1317,7 +1320,8 @@
         "logs": "No log line matched in this range. Widen the range, remove a filter, or check that the pods send logs to the store.",
         "traceLogs": "No log line carries this trace. The service may not write the trace ID into its logs. The lines may be past the store's retention, or the trace's time outside this range.",
         "traces": "No trace matched in this range. Widen the range, loosen a filter, or check that the services send spans.",
-        "range": "Searched: {{from}} to {{to}}"
+        "range": "Searched: {{from}} to {{to}}",
+        "limited": "Your access is limited to namespaces, so only theirs were searched."
       },
       "tableFilter": "Filter {{column}}",
       "tableFilterShort": "Filter",
@@ -1337,7 +1341,15 @@
       "logCopyLink": "Copy the link to this line",
       "htmlAsText": "HTML is shown as text: text panels draw Markdown only.",
       "xyNeedsTwo": "An XY chart reads one series against another: this panel has fewer than two.",
-      "trendNotAscending": "The values of {{x}} do not rise. The lines are drawn in the order of {{x}}, not in the order they were read."
+      "trendNotAscending": "The values of {{x}} do not rise. The lines are drawn in the order of {{x}}, not in the order they were read.",
+      "seriesEnded": "{{count}} series have no value at the end of the range: what is shown is their last one, the oldest from {{time}}.",
+      "seriesEnded_one": "1 series has no value at the end of the range: what is shown is its last one, from {{time}}.",
+      "scoped": "Your namespaces only",
+      "scopedHint": "Your access is limited to namespaces, so these numbers are of their series only, not of the whole cluster.",
+      "xMissing": "No series is named {{name}}, so the x axis uses {{used}}.",
+      "xClustersLeft": "Not drawn, having no x series: {{clusters}}",
+      "candleOneSeries": "Only {{name}} is drawn as candles; {{count}} other series are not drawn.",
+      "candleOneSeries_one": "Only {{name}} is drawn as candles; 1 other series is not drawn."
     },
     "chart": {
       "legendAll": "All",
@@ -1616,7 +1628,8 @@
         "calls": "Calls",
         "inTraces": "Traces",
         "density": "Layout density",
-        "densities": { "compact": "Compact", "normal": "Normal", "wide": "Wide" }
+        "densities": { "compact": "Compact", "normal": "Normal", "wide": "Wide" },
+        "searchServiceIn": "Search traces of {{service}} in {{cluster}}"
       },
       "quality": {
         "title": "How far to trust these traces",
@@ -2501,7 +2514,8 @@
         "event": "Events",
         "query": "Queries",
         "note": "Notes"
-      }
+      },
+      "unread": "Marks not read, so some may be missing: {{layers}}"
     },
     "edit": {
       "json": {
@@ -3076,7 +3090,7 @@
         "failed": "The dashboards could not be read: {{reason}}",
         "none": "No other dashboard you may change.",
         "noMatch": "No dashboard matches.",
-        "more": "Only the first {{rows}} dashboards are listed. Search narrows the list; the dashboards screen has the rest.",
+        "more": "Only the first {{rows}} dashboards are listed. Search also finds others by their title.",
         "go": "Copy and open",
         "hint": "The panel waits in this browser. In the other dashboard, press Edit, then Paste panel, and save it yourself."
       },
@@ -3692,7 +3706,7 @@
       "none": "No series to draw cells from.",
       "summary": "Host map of {{count}} cells",
       "row": "{{name}}: {{value}}, {{state}}",
-      "state": { "ok": "normal", "warn": "warning", "crit": "critical" },
+      "state": { "ok": "normal", "warn": "warning", "crit": "critical", "none": "no data" },
       "more": "{{count}} more series are not drawn."
     },
     "profiles": {

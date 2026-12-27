@@ -708,7 +708,8 @@
       "listMore": "화면이 Library variable 처음 {{rows}}개를 읽었고 서비스에 더 있습니다. 검색으로 목록을 좁히세요.",
       "pickTitle": "Library variables",
       "none": "Library variable이 없습니다.",
-      "pickMore": "앞의 변수만 보입니다. 이름으로 찾아 좁히세요."
+      "pickMore": "앞의 변수만 보입니다. 이름으로 찾아 좁히세요.",
+      "unread": "라이브러리 variable을 읽지 못해 채우지 못했습니다."
     },
     "stars": {
       "author": "내 대시보드만",
@@ -1057,7 +1058,9 @@
       "adhocEdit": "필터 {{filter}} 고치기",
       "adhocSave": "필터 저장",
       "adhocCut": "{{name}}: 앞의 {{max}}개 필터만 보냅니다.",
-      "viewerFilters": "필터"
+      "viewerFilters": "필터",
+      "labelsCut": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요.",
+      "labelsCut_one": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요."
     },
     "valueMenu": {
       "filterFor": "필터: {{key}} = {{value}}",
@@ -1283,7 +1286,8 @@
         "logs": "이 범위에서 맞는 로그 줄이 없습니다. 범위를 넓히거나 필터를 빼거나, Pod가 로그 저장소로 보내는지 확인하세요.",
         "traceLogs": "이 트레이스가 붙은 로그 줄이 없습니다. 서비스가 로그에 트레이스 ID를 쓰지 않을 수 있습니다. 줄이 저장소 보관 기간을 지났거나, 트레이스 시각이 이 범위 밖일 수도 있습니다.",
         "traces": "이 범위에서 맞는 트레이스가 없습니다. 범위를 넓히거나 필터를 풀거나, 서비스가 스팬을 보내는지 확인하세요.",
-        "range": "검색한 범위: {{from}} - {{to}}"
+        "range": "검색한 범위: {{from}} - {{to}}",
+        "limited": "권한이 Namespace로 제한되어 있어 그 Namespace에서만 찾았습니다."
       },
       "tableFilter": "{{column}} 거르기",
       "tableFilterShort": "거르기",
@@ -1303,7 +1307,15 @@
       "logCopyLink": "이 줄의 링크 복사",
       "htmlAsText": "HTML은 글자로 보입니다: text 패널은 Markdown만 그립니다.",
       "xyNeedsTwo": "XY 차트는 시리즈 하나를 다른 시리즈와 맞대어 읽습니다. 이 패널은 시리즈가 둘보다 적습니다.",
-      "trendNotAscending": "{{x}}의 값이 오르지 않아 선은 읽은 순서가 아니라 {{x}} 순서로 그렸습니다."
+      "trendNotAscending": "{{x}}의 값이 오르지 않아 선은 읽은 순서가 아니라 {{x}} 순서로 그렸습니다.",
+      "seriesEnded": "{{count}}개 series는 범위 끝에 값이 없어 마지막 값을 보여 줍니다. 가장 오래된 값의 시각: {{time}}",
+      "seriesEnded_one": "{{count}}개 series는 범위 끝에 값이 없어 마지막 값을 보여 줍니다. 가장 오래된 값의 시각: {{time}}",
+      "scoped": "내 Namespace만",
+      "scopedHint": "권한이 Namespace로 제한되어 있어 이 수치는 그 Namespace의 series만 센 것이며 클러스터 전체가 아닙니다.",
+      "xMissing": "이름이 {{name}}인 series가 없어 x축에 {{used}}를 씁니다.",
+      "xClustersLeft": "x series가 없어 그리지 않은 클러스터: {{clusters}}",
+      "candleOneSeries": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
+      "candleOneSeries_one": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다."
     },
     "chart": {
       "legendAll": "모두",
@@ -1561,7 +1573,8 @@
         "calls": "호출 수",
         "inTraces": "트레이스 수",
         "density": "배치 간격",
-        "densities": { "compact": "좁게", "normal": "보통", "wide": "넓게" }
+        "densities": { "compact": "좁게", "normal": "보통", "wide": "넓게" },
+        "searchServiceIn": "{{cluster}}에서 {{service}}의 트레이스 검색"
       },
       "quality": {
         "title": "이 트레이스를 얼마나 믿을지",
@@ -2440,7 +2453,8 @@
         "event": "이벤트",
         "query": "쿼리",
         "note": "메모"
-      }
+      },
+      "unread": "표시를 읽지 못해 빠진 것이 있을 수 있습니다: {{layers}}"
     },
     "edit": {
       "json": {
@@ -3013,7 +3027,7 @@
         "failed": "대시보드를 읽지 못했습니다: {{reason}}",
         "none": "고칠 수 있는 다른 대시보드가 없습니다.",
         "noMatch": "맞는 대시보드가 없습니다.",
-        "more": "처음 {{rows}}개만 보입니다. 찾는 말로 좁히거나 대시보드 화면에서 나머지를 보세요.",
+        "more": "앞의 {{rows}}개 대시보드만 나옵니다. 그 밖의 대시보드는 검색하면 제목으로 찾습니다.",
         "go": "복사하고 열기",
         "hint": "패널은 이 브라우저에 담겨 있습니다. 다른 대시보드에서 편집을 누르고 패널 붙여넣기를 누른 뒤 직접 저장하세요."
       },
@@ -3620,7 +3634,7 @@
       "none": "칸을 그릴 시리즈가 없습니다.",
       "summary": "칸 {{count}}개의 호스트 맵",
       "row": "{{name}}: {{value}}, {{state}}",
-      "state": { "ok": "정상", "warn": "경고", "crit": "위험" },
+      "state": { "ok": "정상", "warn": "경고", "crit": "위험", "none": "데이터 없음" },
       "more": "시리즈 {{count}}개를 더 그리지 않았습니다."
     },
     "profiles": {

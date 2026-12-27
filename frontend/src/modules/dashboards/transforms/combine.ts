@@ -494,7 +494,17 @@ export const histogram: Op = (tables, o) => {
     size = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
   }
   const offset = Number(o.bucketOffset) || 0
-  const first = Math.floor((lo - offset) / size) * size + offset
+  let first = Math.floor((lo - offset) / size) * size + offset
+  const needed = Math.floor((hi - first) / size) + 1
+  if (needed > BUCKETS) {
+    // past the most buckets drawn they are widened by a whole factor, so that every value is still counted in its own
+    const asked = size
+    let times = Math.ceil(needed / BUCKETS)
+    do {
+      size = asked * times++
+      first = Math.floor((lo - offset) / size) * size + offset
+    } while (Math.floor((hi - first) / size) + 1 > BUCKETS)
+  }
   const count = Math.min(BUCKETS, Math.floor((hi - first) / size) + 1)
   const mins = Array.from({ length: count }, (_, i) => first + i * size)
   const bucket = (v: number) => Math.min(count - 1, Math.max(0, Math.floor((v - first) / size)))
