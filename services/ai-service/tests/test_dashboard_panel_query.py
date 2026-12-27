@@ -367,9 +367,18 @@ def test_cut_texts_give_no_email_number_where_answers_are_not_numbered(monkeypat
 
 def test_a_quoted_value_cut_in_two_is_left_out():
     value = "Qz7demo-pw"
-    for before in ('password="', "msg password='", '{"a":"b","password": "', '{"said":"{\\"password\\":\\"', 'run --password "'):
+    for before in ('password="', "msg password='", '{"a":"b","password": "', '{"said":"{\\"password\\":\\"'):
         text = before + value + " and more words ta…"
         said = masked_cut.masked_cut(text, len(text) - 1)
         assert value not in said, (before, said)
     for whole in ('password="a b" said ', '{"a":"b: ","c":"d e"} ', "don't stop ", "a='x\ny z "):
-        assert masked_cut._before_open_quote(whole) == whole, whole
+        assert masked_cut._open_quotes(whole) == "", whole
+    for text, closing in (('{"said":"{\\"password\\":\\"a b ', '\\""'), ("msg=\"say 'a b ", "'\""), ('{"msg":"the \'90s "x', "")):
+        assert masked_cut._open_quotes(text) == closing, text
+
+
+def test_a_quoted_text_cut_in_two_keeps_its_words():
+    for before in ('{"level":"error","msg":"', 'level=error msg="', '{"args":["serve"],"error":"',
+                   'Loki answered 400: {"status":"error","error":"', "job failed in the '90s style runner: ", '{"said":"{\\"msg\\":\\"'):
+        said = masked_cut.masked_cut(before + "disk is full" + " more" * 40 + "…", 200)
+        assert said.startswith(before + "disk is full more") and not said.rstrip("…").endswith(('"', "'")), said

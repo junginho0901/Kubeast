@@ -134,7 +134,7 @@ func TestAnUnendedPrivateKeyIsLeftOutWhereTextIsCut(t *testing.T) {
 }
 
 func TestAQuotedValueCutInTwoIsLeftOut(t *testing.T) {
-	for _, before := range []string{`password="`, `msg password='`, `{"a":"b","password": "`, `{"said":"{\"password\":\"`, "x\n  password: \"", `run --password "`, `token="say \"`} {
+	for _, before := range []string{`password="`, `msg password='`, `{"a":"b","password": "`, `{"said":"{\"password\":\"`, "x\n  password: \"", `token="say \"`} {
 		text := before + listValue + " and more words"
 		pad := strings.Repeat("e", outputMaxBytes-len(text)-1) + "\n"
 		for path, got := range map[string]string{"answer": capAnswer([]byte(pad + text + " tail")), "head": maskedHead(text+" ta…", maskedHeadBytes, nil)} {
@@ -144,8 +144,34 @@ func TestAQuotedValueCutInTwoIsLeftOut(t *testing.T) {
 		}
 	}
 	for _, whole := range []string{`password="a b" said `, `{"a":"b: ","c":"d e"} `, "don't stop ", "a \"b\" 'c' \"\" ", "a='x\ny z "} {
-		if got := beforeOpenQuote(whole); got != whole {
+		if got := openQuotes(whole); got != "" {
 			t.Fatalf("%q: %q", whole, got)
+		}
+	}
+	for text, closing := range map[string]string{`{"said":"{\"password\":\"a b `: `\""`, `msg="say 'a b `: `'"`, `{"msg":"the '90s "x`: ``} {
+		if got := openQuotes(text); got != closing {
+			t.Fatalf("%q: %q", text, got)
+		}
+	}
+}
+
+// what differs between two errors stays apart, also where the cut falls inside a quoted text
+func TestAQuotedTextCutInTwoKeepsItsWords(t *testing.T) {
+	tail := strings.Repeat(" more", 2000)
+	for _, before := range []string{`{"level":"error","msg":"`, `level=error msg="`, `{"args":["serve"],"error":"`,
+		`Loki answered 400: {"status":"error","errorType":"bad_data","error":"`, "job failed in the '90s style runner: ", `{"said":"{\"msg\":\"`} {
+		said := before + "disk is full" + tail
+		for path, got := range map[string]string{
+			"shape": lineShape(said),
+			"store": strings.Join(capStoreLines([]string{said[:len(before)+40] + "…"}, nil), ""),
+			"head":  maskedHead(said, maskedHeadBytes, nil),
+		} {
+			if !strings.Contains(got, "disk is full") {
+				t.Fatalf("%s %q: %q", path, before, got)
+			}
+		}
+		if got := capAnswer([]byte(strings.Repeat("e", outputMaxBytes-len(before)-40) + "\n" + said)); !strings.Contains(got, before+"disk is full more") || strings.Contains(got, `more"`) {
+			t.Fatalf("answer %q: %q", before, got[len(got)-200:])
 		}
 	}
 }

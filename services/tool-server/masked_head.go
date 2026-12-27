@@ -13,7 +13,8 @@ import (
 const maskedHeadBytes = 8000
 
 // maskedHead is s masked, of at most `most` bytes of it. Where s was cut, here or before it came (it ends in "…"), what
-// the cut left unfinished is left out (atBreak, beforeOpenQuote, beforeOpenList): a part of a secret would not be found.
+// the cut left unfinished is left out (atBreak, beforeOpenList), and
+// a quote it left open is closed for the masking (openQuotes): a part of a secret would not be found.
 func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	cut := false
 	if len(s) > most {
@@ -21,14 +22,16 @@ func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	} else if strings.HasSuffix(s, "…") {
 		s, cut = strings.TrimSuffix(s, "…"), true
 	}
+	closing := ""
 	if cut {
 		head, found := atBreak(s)
 		if !found {
 			head = ""
 		}
-		s = beforeOpenList(beforeOpenQuote(head))
+		s = beforeOpenList(head)
+		closing = openQuotes(s)
 	}
-	masked := maskBeforeCut(s, numbers)
+	masked := withoutEnd(maskBeforeCut(s+closing, numbers), closing)
 	if cut {
 		masked += "…"
 	}
@@ -40,9 +43,6 @@ func maskedHead(s string, most int, numbers *redact.Numbers) string {
 // does not get two.
 func maskBeforeCut(s string, numbers *redact.Numbers) string {
 	o := redactOpts
-	if !o.Numbered {
-		numbers = nil
-	}
 	numbersLock.Lock()
 	defer numbersLock.Unlock()
 	masked, _, isJSON := redact.JSONNumbered(s, o, numbers)
@@ -87,15 +87,18 @@ func atBreak(kept string) (string, bool) {
 	return kept[:from+i+1], true
 }
 
-// beforeOpenQuote is s, a text cut at its end, up to a quote its last line leaves open: a value with spaces is found by
-// its closing quote.
-func beforeOpenQuote(s string) string {
+// openQuotes is what closes the quotes s, a text cut at its end, leaves open on its last line, the innermost first. A
+// value with spaces is found by its closing quote, so a cut text is masked with these behind it.
+func openQuotes(s string) string {
 	from := max(0, len(s)-openListBytes)
 	if i := strings.LastIndexByte(s[from:], '\n'); i >= 0 {
 		from += i + 1
 	}
-	open, level := -1, 0
-	var quote byte
+	type quote struct {
+		level int
+		c     byte
+	}
+	var open []quote
 	for i := from; i < len(s); i++ {
 		c := s[i]
 		if c != '"' && c != '\'' {
@@ -105,20 +108,58 @@ func beforeOpenQuote(s string) string {
 		for i-b > from && s[i-b-1] == '\\' {
 			b++
 		}
-		switch {
-		case open < 0:
-			// an opening quote stands behind a separator, a closing one behind the value
-			if j := i - b; j == from || strings.IndexByte("=:([{, \t", s[j-1]) >= 0 {
-				open, level, quote = i-b, b, c
-			}
-		case b < level || (b == level && c == quote):
-			open = -1
+		at := len(open) - 1
+		for at >= 0 && open[at] != (quote{b, c}) {
+			at--
+		}
+		if at >= 0 {
+			open = open[:at]
+			continue
+		}
+		// a quote of fewer backslashes ends the strings written with more; an opening one stands behind a separator
+		for len(open) > 0 && open[len(open)-1].level > b {
+			open = open[:len(open)-1]
+		}
+		if j := i - b; j == from || strings.IndexByte("=:([{, \t", s[j-1]) >= 0 {
+			open = append(open, quote{b, c})
 		}
 	}
-	if open < 0 {
+	var closing strings.Builder
+	for i := len(open) - 1; i >= 0; i-- {
+		closing.WriteString(strings.Repeat(`\`, open[i].level))
+		closing.WriteByte(open[i].c)
+	}
+	return closing.String()
+}
+
+// withoutEnd is masked, a text that was masked with closing behind it, without what is left of closing at its end.
+func withoutEnd(masked, closing string) string {
+	for n := len(closing); n > 0; n-- {
+		if strings.HasSuffix(masked, closing[len(closing)-n:]) {
+			return masked[:len(masked)-n]
+		}
+	}
+	return masked
+}
+
+// maskedQuoteBytes bounds the end of a last line that is masked for a quote the cut left open.
+const maskedQuoteBytes = 2 * openListBytes
+
+// maskOpenQuote is s, a text cut at its end, with the secrets of a quoted value the cut left open masked; the last mask
+// of an answer would not find them without the closing quote. Personal data is left to that mask.
+func maskOpenQuote(s string) string {
+	closing := openQuotes(s)
+	if closing == "" {
 		return s
 	}
-	return s[:open+level+1] // the quote itself stays
+	from := max(0, len(s)-maskedQuoteBytes)
+	if i := strings.LastIndexByte(s[from:], '\n'); i >= 0 {
+		from += i + 1
+	}
+	o := redactOpts
+	o.PII = false
+	masked, _ := redact.TextNumbered(strings.ToValidUTF8(s[from:], "")+closing, o, nil)
+	return s[:from] + withoutEnd(masked, closing)
 }
 
 // longestCommandList is the longest [...] the masking rules read as a command.

@@ -55,14 +55,14 @@ func capOutput(output []byte) string {
 // pemEnd is the whole last line of a PEM block.
 var pemEnd = regexp.MustCompile(`-----END [A-Z0-9 ]*-----`)
 
-// capAnswer is capOutput for an answer: what follows the last space or quote, an unended private key, a quote left open
-// or an unfinished command list at the cut is left out. All are looked for in the last 16 KiB.
+// capAnswer is capOutput for an answer: what follows the last space or quote, an unended private key or an unfinished
+// command list at the cut is left out, and a quoted value the cut left open is masked. All are looked for in the last 16 KiB.
 func capAnswer(output []byte) string {
 	if len(output) <= outputMaxBytes {
 		return string(output)
 	}
 	kept, _ := atBreak(string(output[:outputMaxBytes]))
-	return beforeOpenList(beforeOpenQuote(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
+	return maskOpenQuote(beforeOpenList(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
 }
 
 // endBuffer keeps the last max bytes written to it, holding at most about twice that.

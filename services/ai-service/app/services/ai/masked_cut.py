@@ -22,6 +22,7 @@ _BETWEEN_LISTS = re.compile(r"""(?:[ \t\r\n,]|-[ \t])*["']?""")
 _PART_COMMAND_KEY = re.compile(r"""command["']?[ \t]*:?[ \t\r\n]*-?\Z""")
 _EMAIL_NUMBER = re.compile(r"<EMAIL_[0-9]+>")
 _QUOTES = re.compile("""["']""")
+_STRING_END = re.compile(r'[\n"]')
 # the number table of the answer being made, so that one person keeps one number and two keep two
 _NUMBERS: ContextVar[Any] = ContextVar("masked_cut_numbers", default=None)
 
@@ -55,23 +56,34 @@ def _at_break(head: str) -> str:
     return head[:last + 1]
 
 
-def _before_open_quote(head: str) -> str:
-    """head, a text cut at its end, up to a quote its last line leaves open, the quote itself kept: a value with spaces
-    is found by its closing quote (tool-server's beforeOpenQuote)."""
+def _open_quotes(head: str) -> str:
+    """What closes the quotes head, a text cut at its end, leaves open on its last line, the innermost first. A value
+    with spaces is found by its closing quote, so a cut text is masked with these behind it (tool-server's openQuotes)."""
     start = max(0, len(head) - _OPEN_CHARS)
     start = max(start, head.rfind("\n", start) + 1)
-    opened, level, quote = -1, 0, ""
+    opened: list = []  # (backslashes, quote)
     for mark in _QUOTES.finditer(head, start):
         i, c = mark.start(), mark[0]
         b = 0
         while i - b > start and head[i - b - 1] == "\\":
             b += 1
-        if opened < 0:  # an opening quote stands behind a separator, a closing one behind the value
-            if i - b == start or head[i - b - 1] in "=:([{, \t":
-                opened, level, quote = i - b, b, c
-        elif b < level or (b == level and c == quote):
-            opened = -1
-    return head if opened < 0 else head[:opened + level + 1]
+        if (b, c) in opened:
+            del opened[len(opened) - 1 - opened[::-1].index((b, c)):]
+            continue
+        # a quote of fewer backslashes ends the strings written with more; an opening one stands behind a separator
+        while opened and opened[-1][0] > b:
+            opened.pop()
+        if i - b == start or head[i - b - 1] in "=:([{, \t":
+            opened.append((b, c))
+    return "".join("\\" * b + c for b, c in reversed(opened))
+
+
+def _without_end(masked: str, closing: str) -> str:
+    """masked, a text that was masked with closing behind it, without what is left of closing at its end."""
+    for n in range(len(closing), 0, -1):
+        if masked.endswith(closing[-n:]):
+            return masked[:-n]
+    return masked
 
 
 def _backslashes(s: str, i: int) -> int:
@@ -85,9 +97,9 @@ def _list_end(s: str, start: int, at: int, slashes: int) -> int:
     """Where the list of the key at start, whose `[` or first `- ` ends at at, is closed; -1 where the cut left it open
     (tool-server's listEnd)."""
     if slashes:
-        for i in range(at, len(s)):
-            if s[i] == "\n" or (s[i] == '"' and _backslashes(s, i) % (slashes + 1) != slashes):
-                return i
+        for mark in _STRING_END.finditer(s, at):
+            if mark[0] == "\n" or _backslashes(s, mark.start()) % (slashes + 1) != slashes:
+                return mark.start()
     elif s[at - 1] == "[":
         quote = ""
         for i in range(at, min(len(s), at + _LONGEST_LIST - 1)):
@@ -132,9 +144,13 @@ def _before_open_list(head: str) -> str:
     """head, a text cut at its end, up to the first command list the cut left unfinished: a list that is not closed, or
     an args list with its command still to come behind it. A value in such a list is found by the list's `]` and the
     command beside it (tool-server's beforeOpenList)."""
+    ends: dict = {}  # backslashes -> where the string of the last key of that depth ends
     for key in _COMMAND_LIST.finditer(head, max(0, len(head) - _OPEN_CHARS)):
         slashes = len(key[2])
+        if slashes and key.end() <= ends.get(slashes, 0):
+            continue
         end = _list_end(head, key.start(), key.end(), slashes)
+        ends[slashes] = end
         if end < 0 or (not slashes and key[1] == "args" and _command_to_come(head, end)):
             return head[:key.start()]
     return head
@@ -147,12 +163,14 @@ def masked_cut(text: str, limit: int) -> str:
     if len(text) <= limit:
         return text
     head = text[:MASKED_HEAD_CHARS]
+    closing = ""
     cut = len(head) < len(text) or head.endswith("…")
     if cut:
-        head = _before_open_list(_before_open_quote(_at_break(head.removesuffix("…"))))
+        head = _before_open_list(_at_break(head.removesuffix("…")))
+        closing = _open_quotes(head)
     opts = redact.from_env()
     numbers = _NUMBERS.get() if opts.numbered else None
-    masked = redact.redact_text(head, opts, numbers=numbers)[0]
+    masked = _without_end(redact.redact_text(head + closing, opts, numbers=numbers)[0], closing)
     if numbers is not None:
         numbers.keep_own()
     if opts.pii and not opts.numbered:  # an address masked here gets no number, so that one person does not get two
