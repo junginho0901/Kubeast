@@ -227,9 +227,9 @@ async def fetch_features(k8s_client, cluster: Optional[str]) -> Optional[Dict[st
 
 async def scrape_intervals(k8s_client, cluster: Optional[str], seconds: float, doc: Any) -> Dict[str, str]:
     """How often the cluster's metrics stores are scraped, by source (features.prometheus.scrapeIntervals), for a document
-    that uses $__rate_interval or $__interval; empty when none is set or the features were not read in time."""
+    that uses $__rate_interval or $__interval, or takes a rate over a window of its own; empty when none is set or the features were not read in time."""
     text = "" if k8s_client is None else json.dumps(doc, default=str)
-    if "__rate_interval" not in text and "__interval" not in text:
+    if not any(used in text for used in ("__rate_interval", "__interval", "rate(", "increase(")):
         return {}
     try:
         found = await asyncio.wait_for(fetch_features(k8s_client, cluster), max(0.0, seconds))

@@ -629,6 +629,7 @@ class Query:
     now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
     drawn: bool = True  # its values are drawn in the panel's unit: no formula's hidden input, transform or override unit
     selection: Optional[str] = None  # a panel the code wrote: its "where" alone, read when it answers nothing ("": not read)
+    stays: bool = False  # empty, and said to be, but no problem: the change did not write what leaves it empty
 
 
 @dataclass
@@ -957,14 +958,35 @@ def problems(rows: Sequence[Panel], schema: Sequence[Dict[str, Any]], tries: Dic
         if row.problem:
             out.append({"panel": row.id, "problem": row.problem, "tries": tries.get(row.id, 0)})
         for q in row.queries:
-            if q.check in PROBLEM_CHECKS:
+            if q.check in PROBLEM_CHECKS and not q.stays:
                 out.append({"panel": row.id, "refId": q.ref, "expr": q.expr, "check": q.check,
                             "message": _words(q.message, MAX_MESSAGE_CHARS), "tries": tries.get(row.id, 0)})
     return out
 
 
 def failing(rows: Sequence[Panel]) -> List[str]:
-    return [row.id for row in rows if row.problem or any(q.check in PROBLEM_CHECKS for q in row.queries)]
+    return [row.id for row in rows if row.problem or any(q.check in PROBLEM_CHECKS and not q.stays for q in row.queries)]
+
+
+_NAMESPACE_MATCHER = re.compile(
+    r"""[\w.]*namespace[\w.]*["']?\s*(?:=~|!~|!=|:=|=|:)\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|[\w$.*|-]+)""", re.I)
+
+
+def but_for_namespace(expr: str) -> str:
+    """A query without the conditions on a namespace."""
+    out = _NAMESPACE_MATCHER.sub("", expr)
+    out = re.sub(r"(?<=\{)\s*(?:,|&&)|(?:,|&&)\s*(?=\})", "", out)
+    out = re.sub(r"(,|&&)\s*(?:,|&&)", r"\1", out)
+    return re.sub(r"\s+", "", re.sub(r"\{\s*\}", "", out))
+
+
+def moved_only(old: Any, new: Any) -> bool:
+    """Whether a panel the dashboard had reads what it read, its namespace aside."""
+    def read(panel: Any) -> list:
+        return [(str(q.get("refId")), str(q.get("store") or "prometheus"), str(q.get("source") or ""), but_for_namespace(str(q.get("expr") or "")))
+                for q in map(_obj, _list(_obj(panel).get("queries")))]
+
+    return bool(old) and read(old) == read(new)
 
 
 def plan_of(doc: Any, *, tool: str, cluster: str, rows: Sequence[Panel], values: Dict[str, Optional[Value]],

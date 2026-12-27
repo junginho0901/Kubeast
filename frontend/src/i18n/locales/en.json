@@ -1993,6 +1993,7 @@
       "codes": {
         "min_step": "minimum step set to 1m, so the query draws where data comes once a minute",
         "slow_series": "minimum step set to 5m: this metric comes in every 5 minutes",
+        "window_widened": "window {{before}} is shorter than two collections of this metric: written as $__rate_interval",
         "placed": "panels without a place were placed",
         "laid_out_again": "panels that overlapped or left the grid were placed again",
         "layout_item_removed": "the place of a removed panel was removed",

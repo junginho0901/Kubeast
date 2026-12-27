@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- AI dashboards: a change that only moves panels to another namespace keeps a panel with no data there and says it is empty; a unit the screens do not draw is refused with the closest ones; a rate window shorter than two collections of its store is written as `$__rate_interval`; the model is told to take requests, errors and latency from the services' own metrics before span metrics.
 - AI help, traces: the namespace attribute the cluster's trace store uses is sent to the model, also where the store lists no attribute names (Jaeger) or they could not be read, and a query that does not filter by the namespace you named says so.
 - AI help, metric names: the first read now searches for what a request is about and not for what it leaves out, its time window, a label value or a namespace written as a place (`in shop`); where a list comes back cut, two words of the request are also read joined, such as `container_memory`.
 - AI help for queries (`POST /api/v1/ai/screen-assist`): a request that carries `facts` is told the rules of its query languages (PromQL, LogQL, LogsQL, TraceQL), and the server takes metric kinds, metric descriptions, the words a query was written from, queries not kept and why a result was empty.

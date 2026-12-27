@@ -41,7 +41,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals
+from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals, dashboard_units
 from app.services.ai import plain_names
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
@@ -139,7 +139,9 @@ Units, descriptions and repeats:
 - A panel's description, one line, only where the title does not say what to look for.
 - Repeat: the variable needs multi: true or includeAll: true (a query variable is {name, kind query, store prometheus, query {fn label_values, expr, label}, refresh timeRange, multi, includeAll}). A panel's repeat {variable, direction h|v, maxPerRow} draws one copy for each value (its queries use $variable); the layout holds one cell for it, never a copy. A panel repeated with direction h takes a line of its own (x 0, w 24; its copies share it, 24 / maxPerRow each), so place nothing beside it; direction v keeps its cell and pushes what is below it down. A layout row's repeat <variable name> repeats the row.
 - Fixed choices beside the read ones: a query variable's ext {staticOptions [{text, value}], staticOptionsOrder before|after|sorted}.
-- Auto grid: spec.layout.auto (a row's auto too) {maxColumns 1-12, columnWidthMode narrow|standard|wide|custom with columnWidth px, rowHeightMode short|standard|tall|custom with rowHeight px, fillScreen} lays the panels out by those settings; layout.items still holds a cell for every panel, as the fallback."""
+- Auto grid: spec.layout.auto (a row's auto too) {maxColumns 1-12, columnWidthMode narrow|standard|wide|custom with columnWidth px, rowHeightMode short|standard|tall|custom with rowHeight px, fillScreen} lays the panels out by those settings; layout.items still holds a cell for every panel, as the fallback.
+- Requests, errors and latency: first the services' own server metrics, since span metrics count only what is traced.
+- Moved to another namespace, a panel with no data there stays: say it is empty."""
 
 NOTE_BASE = """## Dashboards (the dashboards module)
 When the user asks for a dashboard, or for a change to one:
@@ -1410,6 +1412,18 @@ def _when(query: plans.Query) -> str:
     return "now" if query.end is None else "at the end of the time"
 
 
+STAYS = "no data here: the change moved only the namespace, so the panel stays. Say that it is empty"
+
+
+def _keep_moved(rows: Sequence[plans.Panel], doc: Any, before: Any) -> None:
+    """A panel the dashboard had, whose queries differ by the namespace alone, is not dropped for answering nothing."""
+    old, new = plans.panels_of(before) if before is not None else {}, plans.panels_of(doc)
+    for row in rows:
+        if plans.moved_only(old.get(row.id), new.get(row.id)):
+            for query in (q for q in row.queries if q.check == "empty"):
+                query.stays, query.message = True, "; ".join(filter(None, [query.message, STAYS]))
+
+
 def _reuse(rows: Sequence[plans.Panel], answered: Dict[tuple, tuple], cluster: str, range_s: int) -> None:
     """Each pending query that answered earlier in this answer, read the same way: that answer again, not read."""
     for query in (q for row in rows for q in row.queries if q.check == "pending"):
@@ -1791,9 +1805,10 @@ class _Completion:
         self.slow: set = set()
         self.templates: Dict[str, Any] = {}  # panel id -> the template panel it was made from
         self.rules: Sequence[str] = ()
+        self.scrape: Dict[str, str] = {}
 
     def __call__(self) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before)
+        ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before, scrape=self.scrape)
         # a template panel's own thresholds are grounded by the template
         had = {**(self.before or {}), **self.templates}
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
@@ -2026,8 +2041,17 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             words = await asyncio.wait_for(said(), max(0.0, deadline - time.monotonic()))
         except Exception:  # the conversation could not be read: no number of it grounds anything
             words = ()
+    # how often the metrics stores are scraped: a window too short for it is widened, and the check reads by it
+    from app.services.ai import features
+
+    of_dashboard = K8sServiceClient(authorization=authorization, cluster_name=reads_on)
+    scrape, seconds = {}, _features_wait(service, reads_on, deadline)
+    if seconds is not None:
+        with _waiting(service, reads_on):
+            scrape = await features.scrape_intervals(of_dashboard, reads_on, seconds, checked)
     doc_before, checked_before = doc, checked
     completion = _Completion(checked, before if base is None else base, words)
+    completion.scrape = scrape
     completion.templates = {pid: t["panel"] for pid, t in taken.items()}
     ops, notes = completion()
     if any(n["code"] in ("threshold_removed", "threshold_unsure") for n in notes):
@@ -2051,11 +2075,6 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     # feeds: the hidden queries a formula draws from are read too, within the check's own reads and time
     from app.services.ai import features
 
-    of_dashboard = K8sServiceClient(authorization=authorization, cluster_name=reads_on)
-    scrape, seconds = {}, _features_wait(service, reads_on, deadline)
-    if seconds is not None:
-        with _waiting(service, reads_on):
-            scrape = await features.scrape_intervals(of_dashboard, reads_on, seconds, checked)
     rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times,
                         scrape=scrape)
     if was is not None:
@@ -2073,6 +2092,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         schema = schema + link_problems(doc, base)
     if link_refusals:
         schema = (schema or []) + link_refusals
+    if wrong := dashboard_units.problems(checked, was):
+        schema = (schema or []) + wrong
     answered, checks = _kept(service, "_dashboard_builder_answered"), _kept(service, "_dashboard_builder_checks")
     _reuse(rows, answered, reads_on, range_s)
     at_limit = _limit(rows, checks)
@@ -2088,6 +2109,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             doc, checked = _completed(doc_before, again), _completed(checked_before, again)
             ops, notes = again, said_again
     _note_checks(rows, read, at_limit, checks, answered, reads_on, range_s)
+    _keep_moved(rows, checked, was)
     await _label_reasons(client, rows, reads_on, range_s, deadline)
     for query in (q for row in rows if row.id in ahead for q in row.queries if q.instant and q.check == "ok" and not q.message):
         query.message = ENDS_LATER
