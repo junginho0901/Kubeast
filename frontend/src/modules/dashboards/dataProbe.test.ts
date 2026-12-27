@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(), metrics: vi.fn(), logql: vi.fn() }))
 vi.mock('./api', () => ({ queryApi: api, QUERY_BASE: '/obs', dashboardsApi: {} }))
 
-import { dataOf, hasData, planProbes, probeOf, PROBE_MAX, ROW_PROBE_PANELS } from './dataProbe'
+import { dataOf, extendProbes, hasData, planProbes, probeOf, PROBE_MAX, ROW_PROBE_PANELS } from './dataProbe'
 import { CONCURRENT_QUERIES, dashboardQueries, panelRequests, runRequest, type PanelContext } from './queries'
 import { expandRepeats } from './structure'
 import { showVerdict } from './structure'
@@ -68,6 +68,15 @@ describe('the instant read of a data condition', () => {
     expect([many.requests.size, many.left]).toEqual([PROBE_MAX, 5])
     // a target past the cap is left unread, so its rule is unknown and the panel shows
     expect(dataOf(many.byId['panel:14'], {})).toBeUndefined()
+  })
+
+  it('gives a row a read that is made anyway, the limit being reached', () => {
+    const long = Array.from({ length: 20 }, (_, i) => panel(`a_${i}`))
+    const plan = planProbes([{ id: 'row:0', panels: long }, { id: 'row:1', panels: [panel('b0'), panel('b1'), panel('b2'), panel('a_0')] }], ctx())
+    const none = Object.fromEntries([...plan.requests.keys()].map((k) => [k, false]))
+    const whole = extendProbes(plan, none)
+    expect(whole.requests.size).toBe(PROBE_MAX)
+    expect([whole.byId['row:1'].length, whole.partial.has('row:1'), whole.left]).toEqual([4, false, 1])
   })
 })
 

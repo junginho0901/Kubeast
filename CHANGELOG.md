@@ -51,6 +51,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
+- AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
+- A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
+- Data conditions: the same query on two metrics stores of a cluster is read from each, and a read already made still answers a row when the view's 12 reads are reached.
 - A list turned away by the rate limit says too many requests (429), not a server error.
 - A StorageClass's window says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
 - A trace read through a store Service that is not in the cluster says so, not that the trace was not found.
