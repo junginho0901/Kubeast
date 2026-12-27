@@ -8,7 +8,7 @@ import en from '@/i18n/locales/en.json'
 import { addDashboardsStrings } from '../strings'
 import TraceWaterfall from './TraceWaterfall'
 import type { TraceAnswer, TraceSpan } from './traceModel'
-import { traceReadView } from './traceReadView'
+import { isTraceNotFound, traceReadView } from './traceReadView'
 import {
   ancestorsOf, attributeFilter, barToken, basisValues, durationPercentile, legend, neighbour, searchWords, spanMatches, stepMatch, waterfallOf,
 } from './waterfall'
@@ -117,5 +117,14 @@ describe('the colour legend', () => {
     const spans = [span('1', undefined, 0, 1, { status: 'OK', kind: 'SERVER' }), span('2', undefined, 0, 1, { status: 'ERROR', kind: 'CLIENT' }), span('3', undefined, 0, 1)]
     expect(legend('status', new Map(), spans, 'not set')).toEqual([{ label: 'ERROR', token: 'state-crit' }, { label: 'OK', token: 'state-ok' }, { label: 'not set', token: 'neutral' }])
     expect(legend('kind', new Map([['CLIENT', 'series-1'], ['SERVER', 'series-2']]), spans, 'not set').map((e) => e.label)).toEqual(['ERROR', 'CLIENT', 'SERVER', 'not set'])
+  })
+})
+
+describe('which 404 is a trace that is not there', () => {
+  it('is not one about the trace store', () => {
+    expect(isTraceNotFound(404, 'trace not found')).toBe(true)
+    expect(isTraceNotFound(404, 'trace store "gone" is not registered on this cluster (it has: main)')).toBe(false)
+    expect(isTraceNotFound(404, 'trace store is not configured for this cluster')).toBe(false)
+    expect(isTraceNotFound(502, 'trace not found')).toBe(false)
   })
 })

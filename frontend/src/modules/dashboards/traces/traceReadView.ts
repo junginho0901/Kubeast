@@ -3,6 +3,9 @@
 
 export type TraceReadView = 'no_cluster' | 'loading' | 'shown' | 'stale' | 'not_found' | 'failed'
 
+/** Whether a failed read says the trace is not there: a 404 that is not about the trace store (none set up, or none of the name asked). */
+export const isTraceNotFound = (status: number | undefined, reason: string): boolean => status === 404 && !reason.startsWith('trace store ')
+
 export function traceReadView(input: { cluster: string; hasData: boolean; failed: boolean; notFound: boolean }): TraceReadView {
   if (!input.cluster) return 'no_cluster'
   if (input.hasData) return input.failed ? 'stale' : 'shown'

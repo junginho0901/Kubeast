@@ -67,6 +67,13 @@ func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namesp
 	var limit int
 	if h.traceStore != nil {
 		limit = h.traceStore.Config().PerUserPerMinute
+		// a store named in the address that the cluster does not have: say so, the install store does not answer for it.
+		// Only to a person who may read traces; anyone else gets the door's own refusal below.
+		id, _ := cluster.FromContext(r.Context())
+		if err := h.traceStore.SourceProblem(r.Context(), string(id)); err != nil && h.requirePermissionForCluster(r, "resource.pod.read") == nil {
+			response.Error(w, http.StatusNotFound, err.Error())
+			return false
+		}
 	}
 	return h.openReadDoorIn(w, r, readStore{h.traceStore, "trace store", "trace reads", limit}, namespace, action, prepare, after, pool)
 }
