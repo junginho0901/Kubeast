@@ -542,8 +542,12 @@ func runsIPVSByK3sArgs(annotation string) bool {
 			return false
 		}
 		if a == "--kube-proxy-arg" && i+1 < len(args) {
-			if v, ok := strings.CutPrefix(strings.TrimPrefix(args[i+1], "--"), "proxy-mode="); ok {
+			arg := strings.TrimPrefix(args[i+1], "--")
+			if v, ok := strings.CutPrefix(arg, "proxy-mode="); ok {
 				mode = v
+			} else if arg == "proxy-mode" && i+2 < len(args) {
+				// k3s writes an argument holding "=" as two
+				mode = args[i+2]
 			}
 		}
 	}
