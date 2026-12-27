@@ -52,6 +52,8 @@ type Options struct {
 	// the texts of one run (REDACTION_NUMBERED, chart ai.redaction.numbered, default false). Off: one address keeps one
 	// <EMAIL_n> within a text, the other kinds are <REDACTED:kind>, and no table is read.
 	Numbered bool
+	// alertmanager runs the Alertmanager rule with key_name off (Stored).
+	alertmanager bool
 }
 
 // Stats says what was replaced, for the audit row.
@@ -141,15 +143,17 @@ var keyValueLine = regexp.MustCompile(`(?m)^([ \t]*-?[ \t]*(?:export[ \t]+)?"?([
 // (the escaped form is what a last-applied-configuration annotation holds).
 // Group 1 = key quote, 2 = key, 3 = through the opening value quote,
 // 4 = value, 5 = closing quote.
-var jsonPair = regexp.MustCompile(`(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?")((?:[^"\\]|\\[^"]|\\\\")*?)(\\?")`)
+// jsonPairPlain is jsonPair for quotes as they are, where the value's own quotes are escaped once.
+var jsonPair = regexp.MustCompile(`(\\?")([A-Za-z0-9_.\-]+)(\\?"[ \t]*:[ \t]*\\?")((?:[^"\\]|\\\\\\"|\\\\\\\\|\\[^"\\])*?)(\\?")`)
+var jsonPairPlain = regexp.MustCompile(`(")([A-Za-z0-9_.\-]+)("[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)*)(")`)
 
 // envListYAML / envListJSON: a container env entry `- name: X_PASSWORD` +
 // `value: ...` (and the JSON form) — the key is "value", so the name decides.
 var envListYAML = regexp.MustCompile(`(?m)^([ \t]*-?[ \t]*name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?\n[ \t]*value:[ \t]*)("?)([^"\r\n]*?)("?)[ \t]*(\r?)$`)
-var envListJSON = regexp.MustCompile(`("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"]*)(")`)
+var envListJSON = regexp.MustCompile(`("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\]|\\.)*)(")`)
 
 // envCutJSON: the same entry whose value has no closing quote on its line, as a cut answer ends.
-var envCutJSON = regexp.MustCompile(`(?m)("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")([^"\r\n]+)()$`)
+var envCutJSON = regexp.MustCompile(`(?m)("name"[ \t]*:[ \t]*"([A-Za-z0-9_.\-]+)"[ \t]*,[ \t\r\n]*"value"[ \t]*:[ \t]*")((?:[^"\\\r\n]|\\.)+)()$`)
 
 // envNameLine: the `name:` line of an env entry, whose `value:` on the next line may go over several lines.
 var envNameLine = regexp.MustCompile(`^[ \t]*(?:-[ \t]+)?name:[ \t]*"?([A-Za-z0-9_.\-]+)"?[ \t]*\r?$`)
@@ -742,13 +746,19 @@ func fileAfterAKey(before, value string) bool {
 }
 
 var (
-	inlinePair   = regexp.MustCompile(`(?i)` + inlineBefore + inlineKey + `(=)([^\s"'\\&;,)\]}|={*%<>\[(][^\s"'\\&;,)\]}|]*)`)
-	inlineQuoted = regexp.MustCompile(`(?i)` + inlineBefore + inlineKey + `(["'\\]*[ \t]*[=:][ \t]*)("[^"\r\n]*"|'[^'\r\n]*'|\\"[^"\\\r\n]*\\")`)
+	inlinePair = regexp.MustCompile(`(?i)` + inlineBefore + inlineKey + `(=)((?:%[0-9A-Fa-f]{2}|[^\s"'\\&;,)\]}|={*%<>\[(])[^\s"'\\&;,)\]}|]*(?:["'\\]+[^\s"'\\&;,)\]}|]+)*)`)
+	// ''value'' is 'value' inside a single-quoted YAML scalar, whose own quote is never taken: the scalar would end early.
+	inlineQuoted = regexp.MustCompile(`(?i)` + inlineBefore + inlineKey + `(["'\\]*[ \t]*[=:][ \t]*)("(?:[^"\\\r\n]|\\.)*"(?:[^\s,;&)\]}"'<>]+"?)*` +
+		`|''[^\s'][^'\r\n]*(?:''[^\s,;&)\]}"'\\<>]+)*(?:'')?|'[^'\r\n]*'(?:[^\s,;&)\]}"'<>]+'?)*|\\"[^"\\\r\n]*\\")`)
 	// What says a place for a value, not the value: password=$DB_PASSWORD, password=%s.
 	inlineReference = regexp.MustCompile(`^(\$\{?[A-Za-z_][A-Za-z0-9_]*\}?|%[a-z#+]{1,2}|\*+)$`)
 	// These words also name an object: in a Kubernetes log secret=kube-system/my-tls is a Secret, not its value.
 	inlineNamesAnObject = regexp.MustCompile(`(secret|credentials?)$`)
 	nameShaped          = regexp.MustCompile(`^[a-z0-9._/\-]+$`)
+	// What closes the text a value stands in, at the end of the value: the quote and the ":" or "." of exec: "… x=y": …
+	// A quote with anything else after it is part of the value.
+	pairClosing   = regexp.MustCompile(`(?:["'\\]+[:.]+)+$`)
+	quotedClosing = regexp.MustCompile(`["'][:.]+$`)
 )
 
 // inlineNotAValue says a state, not a value (token=expired), or is the key every Ollama client sends for none.
@@ -783,22 +793,31 @@ func inlineValueStays(key, value string) bool {
 
 func maskInlinePair(m string) string {
 	sub := inlinePair.FindStringSubmatch(m)
-	if inlineValueStays(sub[2], sub[4]) || fileAfterAKey(sub[1], sub[4]) {
+	closing := pairClosing.FindString(sub[4])
+	value := strings.TrimSuffix(sub[4], closing)
+	if inlineValueStays(sub[2], value) || fileAfterAKey(sub[1], value) {
 		return m
 	}
-	return sub[1] + sub[2] + sub[3] + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">"
+	return sub[1] + sub[2] + sub[3] + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">" + closing
 }
 
 func maskInlineQuoted(m string) string {
 	sub := inlineQuoted.FindStringSubmatch(m)
-	if inlineValueStays(sub[2], sub[4]) || fileAfterAKey(sub[1], sub[4]) {
+	closing := ""
+	if at := quotedClosing.FindStringIndex(sub[4]); at != nil {
+		closing = sub[4][at[0]+1:]
+	}
+	value := strings.TrimSuffix(sub[4], closing)
+	if inlineValueStays(sub[2], value) || fileAfterAKey(sub[1], value) {
 		return m
 	}
-	quote := sub[4][:1]
+	quote := value[:1]
 	if quote == `\` {
 		quote = `\"`
+	} else if strings.HasPrefix(value, "''") {
+		quote = "''"
 	}
-	return sub[1] + sub[2] + sub[3] + quote + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">" + quote
+	return sub[1] + sub[2] + sub[3] + quote + "<REDACTED:" + strings.TrimLeft(sub[2], "-") + ">" + quote + closing
 }
 
 // --- value-pattern rules ---------------------------------------------------
@@ -809,7 +828,6 @@ const spaceChars = `\s\x0b\x1c-\x1f\x{85}\x{a0}\x{1680}\x{2000}-\x{200a}\x{2028}
 
 var (
 	privateKeyBlock = regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----`)
-	urlCredentials  = regexp.MustCompile(`([A-Za-z][A-Za-z0-9+.\-]*://[^:/\s@"']+:)[^@\s"']+(@)`)
 	// webhookURL: the addresses whose path is the credential, as their vendors document them: Slack's incoming webhooks
 	// (docs.slack.dev, its GovSlack domain too) and workflow triggers (slack.com/help), Discord's webhook id and token
 	// (docs.discord.com; discordapp.com and the PTB and Canary clients' hosts serve the same API). Group 1 = the
@@ -862,10 +880,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		s = replaceCount(privateKeyBlock, s, func(string) string { return "<REDACTED:private_key>" }, &st, "private_key")
 	}
 	if o.on("url_credentials") && strings.Contains(s, "://") && strings.IndexByte(s, '@') >= 0 {
-		s = replaceCount(urlCredentials, s, func(m string) string {
-			sub := urlCredentials.FindStringSubmatch(m)
-			return sub[1] + "<REDACTED:password>" + sub[2]
-		}, &st, "url_credentials")
+		s = maskURLPasswords(s, &st)
 	}
 	if o.on("url_credentials") && (containsFold(s, "hooks.slack") || containsFold(s, "discord")) {
 		s = replaceCount(webhookURL, s, func(m string) string {
@@ -916,16 +931,23 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 	}
 	if o.on("key_name") && nextCredentialWord(s, 0) >= 0 {
 		s = maskBlockValues(s, &st)
+		s = maskFoldedValues(s, &st)
 		s = maskListValues(s, &st)
 		s = maskJSONLists(s, &st)
-		s = replaceCount(jsonPair, s, func(m string) string {
-			sub := jsonPair.FindStringSubmatch(m)
-			key, value := sub[2], sub[4]
-			if !keyIsSensitive(key) || valueStays(key, value) {
-				return m
-			}
-			return sub[1] + key + sub[3] + "<REDACTED:" + key + ">" + sub[5]
-		}, &st, "key_name")
+		pairs := []*regexp.Regexp{jsonPair}
+		if strings.Contains(s, `\"`) {
+			pairs = []*regexp.Regexp{jsonPairPlain, jsonPair}
+		}
+		for _, re := range pairs {
+			s = replaceCount(re, s, func(m string) string {
+				sub := re.FindStringSubmatch(m)
+				key, value := sub[2], sub[4]
+				if !keyIsSensitive(key) || valueStays(key, value) {
+					return m
+				}
+				return sub[1] + key + sub[3] + "<REDACTED:" + key + ">" + sub[5]
+			}, &st, "key_name")
+		}
 		if strings.Contains(s, `"name"`) {
 			for _, re := range []*regexp.Regexp{envListJSON, envCutJSON} {
 				s = replaceCount(re, s, func(m string) string {
@@ -937,6 +959,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 				}, &st, "key_name")
 			}
 		}
+		s = maskQuotedLines(s, &st)
 		s = replaceOnCredentialLines(keyValueLine, s, func(m string) string {
 			sub := keyValueLine.FindStringSubmatch(m)
 			key, value := sub[2], sub[4]
@@ -957,7 +980,7 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 		s = replaceOnCredentialLines(inlineQuoted, s, maskInlineQuoted, &st, "key_name")
 		s = replaceOnCredentialLines(inlinePair, s, maskInlinePair, &st, "key_name")
 	}
-	if o.on("key_name") {
+	if o.on("key_name") || o.alertmanager {
 		s = maskAlertmanagerConfig(s, &st)
 	}
 	return redactPII(s, o, &st, n), st
@@ -1128,7 +1151,8 @@ func stripSecretDocuments(s string) (string, int) {
 // Secret may sit inside a List's items: ("- data:" or "  data:") rather than
 // at the top level — and end at the first line that is not deeper than the
 // key. Lines deeper than a value's key continue that value ("key: |" blocks)
-// and are dropped.
+// and are dropped. A block that starts with no key (a template's include) gets
+// one mark there, which a save puts the lines back from.
 func stripSecretYAML(doc string) (string, int) {
 	lines := strings.Split(doc, "\n")
 	n := 0
@@ -1136,6 +1160,7 @@ func stripSecretYAML(doc string) (string, int) {
 	value := -1 // indent of the block's key lines; deeper lines continue a value
 	anno := -1  // indent of the annotations: key while inside it
 	last := -1  // indent of the last-applied key while inside its (block) value
+	marked := false
 	for i, line := range lines {
 		trim := strings.TrimSpace(line)
 		if trim == "" || strings.HasPrefix(trim, "#") {
@@ -1154,9 +1179,13 @@ func stripSecretYAML(doc string) (string, int) {
 				if indent == value && strings.Contains(trim, ":") {
 					lines[i] = strings.Repeat(" ", indent) + strings.SplitN(trim, ":", 2)[0] + ": " + secretPlaceholder
 					n++
-				} else {
+				} else if marked {
 					lines[i] = ""
+				} else {
+					lines[i] = strings.Repeat(" ", indent) + secretPlaceholder
+					n++
 				}
+				marked = true
 				continue
 			}
 			block, value = -1, -1
@@ -1188,13 +1217,13 @@ func stripSecretYAML(doc string) (string, int) {
 		case name == "data" || name == "stringData":
 			switch {
 			case onItsOwn:
-				block, value = keyIndent, -1
+				block, value, marked = keyIndent, -1, false
 			case rest == "{}" || rest == "null" || rest == "~":
 			case !strings.HasPrefix(field, `"`): // JSON's `"data": {` is stripSecretJSON's
 				// a flow mapping or a scalar on the key's line, which may go on below it
 				lines[i] = line[:strings.Index(line, key)] + field + ": " + secretPlaceholder
 				n++
-				block, value = keyIndent, -1
+				block, value, marked = keyIndent, -1, true
 			}
 		case name == "annotations" && onItsOwn:
 			anno, last = keyIndent, -1

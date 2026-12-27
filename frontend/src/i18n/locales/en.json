@@ -1,4 +1,8 @@
 {
+  "configMapInfo": {
+    "hiddenNote": "Some values of this ConfigMap are hidden (notification receiver addresses and tokens, passwords in URLs). This does not mean the rest holds no secret. Keep secrets in a Secret and have them read through the *_file fields.",
+    "partlyHidden": "Partly hidden"
+  },
   "oauth": {
     "consent": {
       "title": "Let {{name}} use Kubeast as you?",
@@ -1974,6 +1978,8 @@
     },
     "plan": {
       "title": "Dashboard plan",
+      "now": "The check read: {{values}}",
+      "nowLargest": "The check read (the largest {{shown}}): {{values}}",
       "libraryVariable": "library variable",
       "label": "Dashboard plan: {{title}}",
       "cluster": "cluster",
@@ -3159,11 +3165,11 @@
       "logql": "LogQL",
       "logqlTitle": "Write the query yourself. The cluster and namespace matchers are added to every selector.",
       "logqlLabel": "LogQL query",
-      "logqlPlaceholder": "{} |= \"error\" | json | level=\"error\"",
+      "logqlPlaceholder": "{} |= \"timeout\" | json",
       "logsql": "LogsQL",
       "logsqlTitle": "Write the query yourself in LogsQL (VictoriaLogs). The cluster and namespace filter is added to the query and its subqueries.",
       "logsqlLabel": "LogsQL query",
-      "logsqlPlaceholder": "{k8s.container.name=\"api\"} error",
+      "logsqlPlaceholder": "timeout",
       "effective": "Sent: {{query}}",
       "errors": {
         "tooMany": "Too many searches in a minute. Try again shortly.",
@@ -3969,6 +3975,7 @@
     }
   },
   "advancedSearch": {
+    "hiddenConfigMaps": "ConfigMaps searched with some values hidden: {{total}}",
     "downloadCsv": "Download CSV",
     "csvPartial": "Only the first {{limit}} of {{types}} are in the file.",
     "csvFailed": "Not all of {{types}} is in the file: the read failed.",
@@ -5074,6 +5081,7 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"
       },
@@ -5172,6 +5180,8 @@
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
       },
       "blocked": {
+        "lsAuthMoved": "Not saved yet: the log search credentials are not sent to the new address (see Authentication).",
+        "promAuthMoved": "Not saved yet: the Prometheus credentials are not sent to the new address (see Authentication).",
         "name": "Not saved yet: the display name is empty.",
         "promAuth": "Not saved yet: the Prometheus authentication has no credentials.",
         "promService": "Not saved yet: the Prometheus Service is not in namespace/service:port form.",
@@ -5221,6 +5231,8 @@
       "removed": "Removed access to {{cluster}}."
     },
     "aiModels": {
+      "movedHeaders": "Extra headers (JSON)",
+      "movedHeadersHint": "The stored headers ({{names}}) were given for the old provider or address. Enter them again with their values, or {} to remove them.",
       "add": "Add model",
       "azureDeploymentHint": "Azure OpenAI: the deployment name, not the model name (Azure AI Foundry → Deployments).",
       "azureEndpointHint": "The v1 endpoint, ending in /openai/v1/. Deployment URLs and api-version are not supported.",
@@ -5249,7 +5261,8 @@
         "confirmTitle": "Add a next model",
         "confirmAdd": "When \"{{name}}\" refuses a call, send it to \"{{next}}\"? What the call holds then goes to that model, at that model's price.",
         "confirm": "Add",
-        "saved": "{{model}}: next models updated."
+        "saved": "{{model}}: next models updated.",
+        "textOnly": "Skipped for calls with tools, AI Chat's among them."
       },
       "limitsError": {
         "max_tokens": "Enter the answer length as a whole number from 1 to 1,000,000.",
@@ -6675,15 +6688,19 @@
       "failed": "Could not read the engine's status: {{reason}}",
       "never": "never",
       "stale": "The alert engine has not judged any rule for over 5 minutes (last: {{time}}). Alerts may not be sent. Check the alert engine pods.",
+      "failing_one": "The last send of {{count}} contact point failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
+      "failing": "The last send of {{count}} contact points failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
       "line": "Engine: last run {{time}} · rules {{rules}} · skipped checks {{missed}}"
     },
     "rules": {
-      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager.",
+      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager. Quiet means the last check returned nothing; Preview says whether the metrics are there.",
       "readOnly": "You can look but not change these rules (needs {{permission}} on this cluster).",
       "off": "Off",
       "firing": "Firing {{count}}",
       "pending": "Pending {{count}}",
       "quiet": "Quiet",
+      "noSeries": "The last check returned no series. A condition that is not met does that, and so does a wrong metric name.",
+      "noReceiver": "No contact point takes this cluster: these alerts are sent nowhere.",
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "deleteTitle": "Delete the rule",
@@ -6773,7 +6790,10 @@
       "sameNameUnchecked": "Could not check for an alert of the same name, so there may already be one.",
       "engineAccess": "Could not ask whether the engine may read the metrics store. Check the rule for an error after its first run.",
       "seriesEvents": "Some of these events are updated only about every half hour. Use a window of 40 minutes or more and a threshold of 1 or 2.",
-      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low."
+      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low.",
+      "noMatch": "Nothing matches {{selector}} now, so this rule may never fire. Check the metric name and the labels. A metric that appears only when something is wrong is fine.",
+      "noSeries": "The expression returns no series now, and the store did not say whether its metrics are there.",
+      "noReceiver": "No contact point in Policies takes this cluster, so this rule's alerts are sent nowhere. An administrator changes it in Contact points or Policies."
     },
     "noData": {
       "ok": "Treat as fine",
@@ -6798,6 +6818,7 @@
       "windowS": "Count over (seconds)",
       "threshold": "Fire at this many",
       "groupBy": "One alert per",
+      "groupByNone": "Nothing chosen: one alert per namespace and reason, as if both were chosen.",
       "warningOnly": "Only Warning events are counted."
     },
     "contacts": {

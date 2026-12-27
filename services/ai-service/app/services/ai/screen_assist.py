@@ -27,6 +27,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.services import redact
+from app.services.ai import screen_assist_scope as scope
 from app.services.ai.masked_writes import _placeholders
 from app.services.prompt_fence import inside_arrows
 
@@ -176,6 +177,8 @@ MAX_READS = 4
 MAX_ANSWER_BYTES = 256 * 1024
 MAX_SERIES_TOLD = 8
 MAX_NAMES = 200
+# the namespaces a screen sends for the check of a query (cut past this, and said to be)
+MAX_NAMESPACES = 500
 MAX_TEXT = 1000
 MAX_EXPR = 4000
 MAX_RANGE_SECONDS = 31 * 86400
@@ -913,6 +916,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     stores = _stores(panel)
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
+    asks += scope.rules(task, panel, body.get("other_stores"))
     user = (
         f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES)}\n{asks}ACTIONS:\n{listing}\n"
         f"Reply in the language of this interface: {body.get('lang') or 'en'}.\n"

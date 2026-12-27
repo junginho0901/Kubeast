@@ -314,7 +314,7 @@ async def test_the_openai_connection_test_passes_on_a_reasoning_model(monkeypatc
 
     bodies = serve(monkeypatch, refuses=("max_tokens", "temperature"))
     res = await api_public._test_openai_compatible("k", "reasoning-5", "https://api.openai.com/v1", True, provider="openai")
-    assert res["success"] and bodies[-1]["max_completion_tokens"] == 5 and "max_tokens" not in bodies[-1]
+    assert res["success"] and bodies[-1]["max_completion_tokens"] == 4096 and "max_tokens" not in bodies[-1]
 
 
 @pytest.mark.asyncio

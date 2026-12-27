@@ -206,7 +206,7 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
           onRun={run}
           source={source}
           label={t('dashboards.explore.split.query')}
-          placeholder={state.store !== 'loki' ? t(PLACEHOLDER[state.store]) : obs.logs.names.namespace ? t(PLACEHOLDER.loki, { selector: `{${obs.logs.names.namespace}="web"}`, interpolation: { escapeValue: false } }) : ''}
+          placeholder={state.store !== 'loki' && state.store !== 'victorialogs' ? t(PLACEHOLDER[state.store]) : obs.logs.names.namespace ? t(PLACEHOLDER[state.store], { selector: `{${obs.logs.names.namespace}="web"}`, interpolation: { escapeValue: false } }) : ''}
           hint={t('dashboards.explore.keys')}
           minLines={1}
           testId="explore-split-query"
@@ -216,7 +216,7 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
       <div ref={resultRef} className="flex min-w-0 flex-col gap-2" data-testid="explore-split-result">
         {ran && panel && ctx && !block ? (
           <div className={ran.kind === 'logs' || ran.kind === 'timeseries' || ran.kind === 'table' || ran.kind === 'traces' ? 'h-[420px]' : 'h-[240px]'}>
-            <PanelFrame key={view} name="explore-split" panel={panel} title={panel.title ?? ''} ctx={ctx} />
+            <PanelFrame key={view} name="explore-split" panel={panel} title={panel.title ?? ''} ctx={ctx} marksInfos />
           </div>
         ) : (
           !block && <p className="text-sm text-fg-neutral-muted" data-testid="explore-split-not-run">{t('dashboards.explore.notRun')}</p>

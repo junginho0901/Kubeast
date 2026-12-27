@@ -127,10 +127,10 @@ describe('the key variable of a model setting', () => {
 
   it('makes Test and Save wait and says why under the field, in the form, the Add Model window and setup', () => {
     expect(formSource).toContain('disabled={testing || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
-    expect(formSource).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
+    expect(formSource).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused || headersProblem}')
     expect(formSource).toContain('data-testid="model-key-env-missing"')
     expect(formSource).toContain('data-testid="model-key-env-refused"')
-    expect(pageSource).toContain('!!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused}')
+    expect(pageSource).toContain('!!form.baseUrlProblem || form.keyEnvMissing || form.keyEnvRefused || form.headersProblem}')
     expect(setupSource).toContain('disabled={aiTesting || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
     expect(setupSource).toContain('disabled={aiSaving || !aiModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
     expect(setupSource).toContain('data-testid="setup-key-env-missing"')

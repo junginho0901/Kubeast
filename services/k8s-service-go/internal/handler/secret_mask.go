@@ -30,11 +30,30 @@ func maskSecretValues(obj map[string]interface{}) bool {
 	return true
 }
 
-// isSecretResourceType says whether resource_type names core/v1 Secrets
-// (whatever spelling: secret, secrets, v1/secrets ...).
-func (h *Handler) isSecretResourceType(r *http.Request, resourceType string) bool {
+// coreResource is the core/v1 resource a resource_type names, whatever its spelling ("secrets" for secret, v1/secrets ...),
+// and "" for one of another group. A read answers the error: without the cluster's API list the rules of the type are not
+// known.
+func (h *Handler) coreResource(r *http.Request, resourceType string) (string, error) {
 	gvr, _, err := h.svc.ResolveResource(r.Context(), resourceType)
-	return err == nil && gvr.Group == "" && gvr.Resource == "secrets"
+	if err != nil || gvr.Group != "" {
+		return "", err
+	}
+	return gvr.Resource, nil
+}
+
+// hidesConfigMapValues: a ConfigMap's values are hidden from a caller who can neither save it nor reveal Secrets on
+// this cluster. One who can save it must read what is stored, or a save would write the mark over the value.
+func (h *Handler) hidesConfigMapValues(r *http.Request) bool {
+	return !h.canForCluster(r, "resource.secret.reveal") && !h.canForCluster(r, "resource.configmap.edit")
+}
+
+// yamlAnswer is a YAML read's answer, with the keys whose values were hidden when there are any.
+func yamlAnswer(yaml string, hidden []string) map[string]interface{} {
+	answer := map[string]interface{}{"yaml": yaml}
+	if len(hidden) > 0 {
+		answer["hidden_keys"] = hidden
+	}
+	return answer
 }
 
 // secretRevealAllowed is the dedicated endpoints' rule: true (and audited)

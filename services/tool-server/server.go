@@ -133,6 +133,10 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 		respondToolError(w, http.StatusForbidden, err.Error(), nil, nil, req.Masks)
 		return
 	}
+	if err := writeArgsGate(req.Name, req.Arguments); err != nil {
+		respondToolError(w, http.StatusBadRequest, err.Error(), nil, nil, req.Masks)
+		return
+	}
 	if err := maskedWriteGate(req.Name, req.Arguments); err != nil {
 		respondToolError(w, http.StatusBadRequest, err.Error(), nil, nil, req.Masks)
 		return

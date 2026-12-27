@@ -100,7 +100,7 @@ export default function TraceStoreFields({ form }: { form: TraceStoreForm }) {
             value={form.authType}
             onChange={(v) => form.setAuthType(v as TraceStoreForm['authType'])}
             options={[
-              ...(form.stored.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed') }] : []),
+              ...(form.stored.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed'), disabled: form.authMoved }] : []),
               { value: 'none', label: form.stored.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
               { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
               { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
@@ -108,6 +108,7 @@ export default function TraceStoreFields({ form }: { form: TraceStoreForm }) {
           />
         )}
       </Field>
+      {form.authMoved && <p data-testid="edit-tracestore-auth-moved" className="mt-1 text-t1 text-fg-warning-contrast">{tr('cluster.edit.authMoved', 'The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.')}</p>}
       {form.authType === 'bearer' && (
         <>
           <Field className="mt-3" label={tr('cluster.edit.prometheus.token', 'Token')}>

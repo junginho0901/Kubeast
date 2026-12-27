@@ -19,7 +19,7 @@ import { panelOf } from '../explore/explorePanel'
 import { METRIC_NAMES_MAX } from '../explore/source'
 import { utcOffsetSec } from '../layout'
 import PanelFrame from '../PanelFrame'
-import { dashboardQueries, panelRequests, type PanelContext } from '../queries'
+import { dashboardQueries, labelRange, panelRequests, type PanelContext } from '../queries'
 import { useAfter, usePageVisible } from '../screenHooks'
 import { resolveRange } from '../timeRange'
 import { useLogStore } from '../useLogStore'
@@ -68,10 +68,10 @@ function DrilldownBody({ screen, nowMs, onRefresh }: { screen: Screen; nowMs: nu
   const range = { from: params.get('from') ?? DEFAULT_RANGE.from, to: params.get('to') ?? DEFAULT_RANGE.to }
   const resolved = resolveRange(range, nowMs, params.get('tz') ?? '')
   const ctx = useMemo<PanelContext | null>(() => (cluster && resolved ? {
-    cluster, screen: 'explore', fromMs: resolved.fromMs, toMs: resolved.toMs,
+    cluster, screen: 'explore', range: `${range.from}|${range.to}`, fromMs: resolved.fromMs, toMs: resolved.toMs,
     scope: { variables: [], fromMs: resolved.fromMs, toMs: resolved.toMs }, utcOffsetSec: utcOffsetSec('', resolved.toMs), widthPx: 400,
     logStore: logStore ?? undefined, traceStore: traceStore ?? undefined, ...(namespace ? { namespace } : {}),
-  } : null), [cluster, resolved?.fromMs, resolved?.toMs, logStore, traceStore, namespace]) // eslint-disable-line react-hooks/exhaustive-deps
+  } : null), [cluster, range.from, range.to, resolved?.fromMs, resolved?.toMs, logStore, traceStore, namespace]) // eslint-disable-line react-hooks/exhaustive-deps
   const [draft, setDraft] = useState(() => params.get('expr') ?? '')
   const [applied, setApplied] = useState(draft)
   const subjectText = screen === 'traces' ? '' : applied
@@ -124,8 +124,8 @@ function MetricsGrid({ ctx, text }: { ctx: PanelContext; text: string }) {
   const shown = usePageVisible()
   const subject = metricSubject(text)
   const selector = subject ? `${subject.name}${subject.matchers}` : ''
-  const since = `${Math.max(60, Math.round((ctx.toMs - ctx.fromMs) / 1000))}s`
-  const labels = useNames(['labels', ctx.cluster, selector, since], !!subject && shown, () => queryApi.labels(ctx.cluster, { selector, since }))
+  const range = useMemo(() => labelRange(ctx.fromMs, ctx.toMs), [ctx.fromMs, ctx.toMs])
+  const labels = useNames(['labels', ctx.cluster, selector, Object.values(range).join('-')], !!subject && shown, () => queryApi.labels(ctx.cluster, { selector, ...range }))
   const word = subject?.name.split('_')[0] ?? ''
   const names = useNames(['metrics', ctx.cluster, word], !!subject && shown, () => queryApi.metrics(ctx.cluster, word, undefined, METRIC_NAMES_MAX))
   if (!subject) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-no-subject">{t('dashboards.signal.drilldown.noMetric')}</p>

@@ -51,6 +51,8 @@ import StaleDraftNotice from './edit/StaleDraftNotice'
 import { dataOf, planProbes, probesOn, type ProbeTarget } from './dataProbe'
 import { useDataProbes } from './useDataProbes'
 import { useProbeStoresOff } from './useProbeStoresOff'
+import { useFilterLabels } from './useFilterLabels'
+import { PLAIN_LOG_NAMES } from '@/utils/logNames'
 import { MAX_MESSAGE, saveDashboard, type SaveOutcome } from './writes'
 import { movedRange, shifted, zoomedOut } from './zoom'
 import { ownExplainTime } from './timeCompare'
@@ -71,11 +73,11 @@ import AnnotationLayerToggle from './AnnotationLayerToggle'
 import { useAnnotationLayers, useAnnotations, usePanelMarks } from './useAnnotations'
 import { applyPanelTo, deletePanelFrom, duplicatePanelIn, newPlaceForm, placeFormOf } from './edit/docOps'
 import { ServiceProblems } from './edit/fields'
-import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone } from './timeRange'
+import { delayMs, endedRangeEnd, kioskRaisedRefresh, kioskRefreshSays, kioskRefreshSeconds, marksLive, panelsLive, refreshedOnPress, refreshSeconds, rangeFromParams, refreshTicks, resolveSpecRange, validZone, offsetText } from './timeRange'
 import { changedElsewhere, useChangedElsewhere } from './dashboardStale'
 import { clusterOf, clustersOf, cutAllVariables, errorText, movedBy, resolveVariables, toScope, variableFocusCss, type ResolvedVariable } from './variableState'
 import { MAX_CLUSTERS_PER_PANEL, refreshFloorSeconds, type PanelCluster } from './multiCluster'
-import { dashboardQueries, isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore } from './queries'
+import { dashboardQueries, isPanelReadKey, isRefreshKey, makeVariableFetcher, readLabelNames, searchVariableStore, type PanelContext } from './queries'
 import { useTimeZone, zoneOrder } from '@/utils/timeZonePref'
 import { withTrace } from './traces/traceParam'
 import { ALL, interpolate, interpolateAddress, interpolateText, variableUsage, variablesNamedBy } from './variables'
@@ -111,6 +113,7 @@ import { panelNavSource } from './panels/valueNav'
 import { screenInterval } from './interval'
 import { useNavSources } from './panels/useNavSources'
 import TimeRangePicker from './TimeRangePicker'
+import { useRangeLabel } from './useRangeLabel'
 import RefreshControls from './RefreshControls'
 import NotesBar from './NotesBar'
 import AlertLaneStrip from './AlertLaneStrip'
@@ -142,6 +145,8 @@ const CopyToDashboardDialog = lazy(() => import('./edit/CopyToDashboardDialog'))
 // The time range's step buttons (back, zoom out, forward), the pause button's look.
 // Past this many panels a dashboard says it may be slow.
 const MANY_PANELS = 40
+
+type ExplainRead = Pick<PanelContext, 'filterLabels' | 'logStore' | 'traceStore'>
 
 // One dashboard: its time range, refresh and variables in the address (from, to, refresh, var-<name>, as Grafana
 // writes them, so a link opens it as it was), its panels on Grafana's grid, each read once it nears the screen. The
@@ -206,11 +211,22 @@ function BackLink({ onLeave }: { onLeave?: () => void }) {
   )
 }
 
+// the view's fields (the time, var-*, tz and the rest): the address's own, or held in memory for a view drawn inside
+// another screen, whose address is not the dashboard's
+function useViewParams(embedded: boolean): ReturnType<typeof useSearchParams> {
+  const inAddress = useSearchParams()
+  const [held, setHeld] = useState(() => new URLSearchParams())
+  const setMemory = useCallback<ReturnType<typeof useSearchParams>[1]>((next) => setHeld((before) => new URLSearchParams((typeof next === 'function' ? next(before) : next) as URLSearchParams)), [])
+  return embedded ? [held, setMemory] : inAddress
+}
+
 // preview: an AI draft that is not saved (DashboardPreviewPage): drawn as the person, with nothing to change, save,
-// export or look the history of.
-export function DashboardView({ envelope, preview = false, latest, readFailed = '', gone = false, onRetry, onHold }: {
+// export or look the history of. embedded (with preview): inside another screen, only the variables and the panels, with
+// no refresh, and the other screen's address, shortcuts, shown time zone and floating-chat layer left as they are.
+export function DashboardView({ envelope, preview = false, embedded = false, latest, readFailed = '', gone = false, onRetry, onHold }: {
   envelope: DashboardEnvelope
   preview?: boolean
+  embedded?: boolean
   // the newest read (envelope is the one on screen), why the last read failed, and who holds the screen while editing
   latest?: DashboardEnvelope
   readFailed?: string
@@ -230,7 +246,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   // cluster, a session that ended) loses nothing: the dashboard opens in the edit mode with it again. A kiosk or a
   // playlist shows the saved dashboard and leaves the draft where it is.
   const viewDraft = draftKey(`view.${d.metadata.id}`)
-  const address = useLocation().search
+  const here = useLocation().search
+  const address = embedded ? '' : here
   const leftOver = () => (preview ? null : loadDraft<Dashboard>(sessionStore(), viewDraft, null, queryClient.getQueryData<{ id?: string }>(['me'])?.id))
   const [kept, setKept] = useState(() => {
     const q = new URLSearchParams(address)
@@ -262,7 +279,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const [busy, setBusy] = useState(false)
   const [outcome, setOutcome] = useState<SaveOutcome | null>(null)
   const [message, setMessage] = useState('')
-  const [params, setParams] = useSearchParams()
+  const [params, setParams] = useViewParams(embedded)
   const { currentCluster } = useCluster()
   const clusters = useClusterList()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
@@ -312,14 +329,15 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const [exporting, setExporting] = useState(false)
   const shown = usePageVisible()
   const range = rangeFromParams(params, spec.time)
-  const refresh = params.has('refresh') ? params.get('refresh') ?? '' : spec.refresh ?? ''
+  const refresh = embedded ? '' : params.has('refresh') ? params.get('refresh') ?? '' : spec.refresh ?? ''
   // the time zone the viewer chose in the time picker (?tz=), else the dashboard's own
   // (the address first, then the dashboard's own, then the viewer's own zone from the Account page, else the browser's)
   const askedZone = params.get('tz') ?? spec.timezone ?? ''
   const zoneKnown = validZone(askedZone)
   const myZone = useTimeZone()
   const timezone = zoneOrder({ asked: params.get('tz'), dashboard: spec.timezone, mine: myZone, valid: validZone })
-  useShownZone(timezone)
+  useShownZone(timezone, embedded)
+  const rangeLabel = useRangeLabel(timezone)
   // the alarm-only view (?alarms=1): panels not past their first threshold step are drawn dim; nothing is read for it
   const alarmOnly = params.get('alarms') === '1'
   const toggleAlarms = () => setParams((before) => {
@@ -387,8 +405,9 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }, [params])
   const variables = spec.variables ?? []
   const byTime = variables.some((v) => v.refresh === 'timeRange')
-  // a library variable is changed without the dashboard's version moving: the variables are read again at its new one
-  const versions = libraryVersions(variables)
+  // a library variable is changed without the dashboard's version moving: the variables are read again at its new one.
+  // An unsaved draft has no id or version to be told by, so its own variables stand in the key
+  const versions = d.metadata.id ? libraryVersions(variables) : [variables, (spec.layout.rows ?? []).map((r) => r.variables)]
   const varRange = resolved && byTime ? [Math.floor(resolved.fromMs / 60_000), Math.floor(resolved.toMs / 60_000)] : [range.from, range.to]
   const clusterRows = useMemo(() => (clusters.data ?? []).map((c) => ({ id: c.id, name: c.display_name || c.id })), [clusters.data])
   const builtIns = useMemo(() => ({ __dashboard: d.metadata.title, __user: me.data?.email || me.data?.name || '' }), [d.metadata.title, me.data])
@@ -490,14 +509,19 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const [explainOf, setExplainOf] = useState<string | null>(null)
   // the queries of that panel the viewer reads from the default store on this screen
   const explainFromDefault = useRef<readonly string[]>([])
+  const explainRead = useRef<ExplainRead | undefined>(undefined)
   // the panel menu's analyses: the AI on and the analysis and read grants held on this dashboard's cluster
   const analysisAllowed = useAnalysisAccess(cluster)
   // an exemplar opens its trace in the trace view (?trace=, one history entry) on the cluster the panel reads: the address
   // names that cluster (?traceCluster=) when it is not the one chosen in the console
   const sameCluster = onSelectedCluster(cluster, currentCluster)
-  const openTrace = useCallback((traceId: string) => setParams((before) => new URLSearchParams(withTrace(before.toString(), traceId, sameCluster ? undefined : cluster))), [setParams, sameCluster, cluster])
+  // (the trace view is over the whole console: from inside another screen it opens on that screen's own address)
+  const [, setAddress] = useSearchParams()
+  const setTraceIn = embedded ? setAddress : setParams
+  const openTrace = useCallback((traceId: string) => setTraceIn((before) => new URLSearchParams(withTrace(before.toString(), traceId, sameCluster ? undefined : cluster))), [setTraceIn, sameCluster, cluster])
   // the panel menu's Explore reads the console's cluster too: a panel of another cluster says so instead of running its query there
-  const exploreBlocked = sameCluster ? undefined : t('dashboards.panel.exploreOtherCluster', { selected: currentCluster || '-', cluster: cluster || '-' })
+  // (inside another screen it would leave that screen, and an unsaved draft with it)
+  const exploreBlocked = embedded ? t('dashboards.ai.draft.exploreLeaves') : sameCluster ? undefined : t('dashboards.panel.exploreOtherCluster', { selected: currentCluster || '-', cluster: cluster || '-' })
   // where a value's menu may lead: the stores of the console's cluster the person may read and its Metrics screen (a panel of another cluster gets none)
   const navSources = useNavSources(sameCluster, cluster)
   // the annotations: one timeline read for the dashboard when it asks for them, has a time series panel and reads the selected cluster
@@ -505,7 +529,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   const hasSeries = useMemo(() => Object.values(spec.panels ?? {}).some((p) => p.kind === 'timeseries'), [spec.panels])
   const liveMarks = marksLive(refreshSecs, paused, !!resolved?.relative, resolved?.toMs ?? 0, nowMs, range.to)
   const endedAt = endedRangeEnd(!!resolved?.relative, range.to, resolved?.toMs ?? 0, nowMs)
-  const annotationMarks = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
+  const annotationMarks = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
   const annotationStart = useMemo(() => annotationStartOf(spec), [spec])
   const annotationLayers = useAnnotationLayers(annotationStart.off)
   const panelMarks = usePanelMarks(annotationMarks, spec.panels, annotationLayers.off)
@@ -633,7 +657,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   // data conditions: one instant read for each panel, row or tab that asks (at most PROBE_MAX), only for what is on an open
   // section, and none in the edit mode; until it is read the rule is unknown and the thing shows
   const several = !!severalClusters
-  const probePlan = useMemo(() => {
+  const probeTargets = useMemo(() => {
     const targets: ProbeTarget[] = []
     const panelsOf = (s: Section) => s.items.map((i) => spec.panels[i.panel]).filter((p): p is Panel => !!p)
     const open = (s: Section) => {
@@ -655,9 +679,24 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         open(s)
       }
     }
-    // over several clusters a data condition would be judged on the first alone: nothing is asked, and the thing shows
-    return planProbes(several ? [] : targets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
-  }, [scopeNamespaces, adhocOff, sections, spec.panels, folded, tabAt, showInput, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
+    return targets
+  }, [sections, spec.panels, folded, tabAt, showInput])
+  // the names the filters are written with, as the panels write them: for the data conditions and the question chips
+  const chipsAsk = viewAi.explain && !preview && (!!spec.questions?.length || sections.some((s) => !!s.row?.questions?.length))
+  const namedPanels = [...new Set([...(several ? [] : probeTargets.flatMap((x) => x.panels)), ...(chipsAsk ? Object.values(spec.panels ?? {}) : [])])]
+    .filter((p): p is Panel => !!p && !!adhocFor(p, adhoc, Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))?.length)
+  const askedNames = useFilterLabels({
+    // every query of those panels, under letters of no meaning: only its store and source are read here
+    panel: { kind: 'table', queries: namedPanels.flatMap((p) => p.queries ?? []).map((q, i) => ({ ...q, refId: String(i), hide: false })) } as Panel,
+    clusters: [cluster], filters: adhoc, logNames: logNames ?? PLAIN_LOG_NAMES, loki: probeStoresOff.loki,
+    fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, enabled: probesOn(ready, editing, shown),
+  })
+  const filterLabels = askedNames.labels
+  const probePlan = useMemo(() => {
+    // over several clusters a data condition would be judged on the first alone: nothing is asked, and the thing shows;
+    // nothing is asked either while the filters' names are on their way
+    return planProbes(several || askedNames.waiting ? [] : probeTargets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, filterLabels, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
+  }, [scopeNamespaces, adhocOff, spec.panels, probeTargets, filterLabels, askedNames.waiting, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
   const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed)), [showInput, probePlan, probed])
   // the one row and tab judgement of the view: the bar, the section variables, the edit boxes and each section use it
@@ -956,6 +995,8 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
   }
   // `box` is the name the panel's box carries: a repeated copy's is `name#value` (copyName), which a picture looks for
   const actionsFor = (name: string, large: boolean, box: string = name): PanelActions => {
+    // nothing of a panel's menu leads anywhere from inside another screen
+    if (embedded) return {}
     const at = { panel: spec.panels[name], large, editing, preview, cluster, me: me.data }
     const seed = ruleSeedOf({ ...at, panel: spec.panels[name] ? withSharedQueries(spec.panels[name], spec.panels) : undefined })
     return {
@@ -979,7 +1020,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     ...(aiOn && spec.panels[name] ? { ask: () => openFloatingChatWith(t('dashboards.panel.askDraft', { title: write(spec.panels[name].title ?? '') || name, interpolation: { escapeValue: false } })) } : {}),
     ...(analysisOffered({ allowed: analysisAllowed, large, editing, kind: spec.panels[name]?.kind })
       ? { analysis: { ask: (text: string) => openFloatingChatWith(text) } } : {}),
-    ...(viewAi.explain && !large && spec.panels[name] ? { explain: (fromDefault?: readonly string[]) => { explainFromDefault.current = fromDefault ?? []; setExplainOf(name) } } : {}),
+    ...(viewAi.explain && !large && spec.panels[name] ? { explain: (fromDefault?: readonly string[], read?: ExplainRead) => { explainFromDefault.current = fromDefault ?? []; explainRead.current = read; setExplainOf(name) } } : {}),
     ...(!editing && spec.panels[name] && isDrawn(spec.panels[name].kind) && spec.panels[name].kind !== 'text' ? { timeSettings: () => setTimeOf(name) } : {}),
     ...(editing && mayWrite && !large && spec.panels[name] && !spec.panels[name].libraryPanel ? { newLibraryPanel: () => { openPanelEditor(name); window.setTimeout(() => document.querySelector('[data-testid="library-section"]')?.scrollIntoView?.({ block: 'center' }), 50) } } : {}),
     ...(viewAi.fix && mayWrite && !large && spec.panels[name] ? { fix: () => openPanelEditor(name, true) } : {}),
@@ -994,7 +1035,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
         ...(editing ? {} : { navigate }),
         ...(aiOn ? { ask: (text: string) => openFloatingChatWith(text) } : {}),
         ...(aiOn ? { askAbout: askAboutOf(name) } : {}),
-        ...(!editing && sameCluster && resolved ? { nav: { ...panelNavSource(spec.panels[name].queries, write), offered: navSources.offered, metrics: navSources.metrics, logNames: navSources.logNames, range: { fromMs: resolved.fromMs, toMs: resolved.toMs }, stepMs: screenInterval(resolved.toMs - resolved.fromMs, 500).intervalMs, filters: adhocFor(spec.panels[name], adhoc, !!adhocOff[name]), openTrace } } : {}),
+        ...(!editing && sameCluster && resolved ? { nav: { ...panelNavSource(spec.panels[name].queries, write), offered: navSources.offered, metrics: navSources.metrics, logNames: navSources.logNames, traceNamespace: navSources.traceNamespace, traceJaeger: navSources.traceJaeger, range: { fromMs: resolved.fromMs, toMs: resolved.toMs }, stepMs: screenInterval(resolved.toMs - resolved.fromMs, 500).intervalMs, filters: adhocFor(spec.panels[name], adhoc, !!adhocOff[name]), openTrace } } : {}),
         current: (v: string) => resolvedVars.find((x) => x.name === v)?.value ?? [],
         variableNames: resolvedVars.map((x) => x.name),
         ...(!editing && !large && FILTER_KINDS.includes(spec.panels[name].kind) ? { variableTargets: variableTargetsOf(spec.variables ?? [], resolvedVars) } : {}),
@@ -1054,7 +1095,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       <QuestionChips
         questions={questions}
         ask={(question) => {
-          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames }
+          const ctx = { cluster, range: rangeKey, fromMs: resolved.fromMs, toMs: resolved.toMs, utcOffsetSec: offset, dashboard: d.metadata.id, logNames, filterLabels }
           // each panel with the variables of the tab and the row it sits in (a repeated row's copy: its value) and its filters
           const inTab = blocksOf(sections).flatMap((b) => (b.kind === 'tabs' ? b.tabs : []))
           const parts = sectionsHeld.filter((s) => !s.row || verdict(s.row.show, `row:${s.index}`) !== 'hide').flatMap((s) => {
@@ -1249,7 +1290,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
       removePanel: () => { const n = hoveredPanel(); if (n) void deletePanel(n) },
       pastePanel: () => pastePanel(),
     } : {}),
-  })
+  }, !embedded)
   const helpOff: Shortcut[] = [
     ...(editing ? (['goDashboards', 'goExplore', 'goAlerts', 'jump', 'legends', 'viewPanel', 'inspect', 'explorePanel', 'sharePanel', 'copyPanel', 'legendPanel', 'kiosk'] as Shortcut[]) : []),
     ...(!editing ? (['duplicatePanel', 'removePanel', 'pastePanel'] as Shortcut[]) : []),
@@ -1257,6 +1298,24 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
     ...(!mayWrite || editing ? (['editPanel', 'dashSettings'] as Shortcut[]) : []),
     ...(spec.hideTimePicker ? (['shiftBack', 'shiftForward', 'zoomOut', 'zoomIn', 'copyTime', 'pasteTime'] as Shortcut[]) : []),
   ]
+
+  // inside another screen: no head, buttons, notes, dialogs or floating-chat layer
+  if (embedded) {
+    return (
+      <NoticeContext.Provider value={notices}>
+        <div className="flex flex-col gap-3" data-testid="dashboard-embedded">
+          <p className="text-xs text-fg-neutral-muted" data-testid="dashboard-embedded-range">
+            {t('dashboards.ai.draft.range', { range: rangeLabel(range) })}{resolved && offset !== utcOffsetSec('browser', resolved.toMs) ? ` ${offsetText(offset)}` : ''}
+            {hasSeries && sameCluster && annotationConfig ? ` · ${t('dashboards.ai.draft.marksLater')}` : ''}
+          </p>
+          {!resolved && <p className="text-sm text-fg-critical">{t('dashboards.view.rangeInvalid', { from: range.from, to: range.to })}</p>}
+          <VariablesBar variables={resolvedVars} onChange={chooseVariable} suggest={suggest} searchOf={searchOf} labelsOf={labelsOf} maxClusters={maxClusters} />
+          {resolved && (vars.isFetching || !vars.data) && <p className="text-xs text-fg-neutral-muted">{t('dashboards.variables.loading')}</p>}
+          {ready && blocks.map((b) => blockView(b))}
+        </div>
+      </NoticeContext.Provider>
+    )
+  }
 
   return (
     <NoticeContext.Provider value={notices}>
@@ -1549,7 +1608,7 @@ export function DashboardView({ envelope, preview = false, latest, readFailed = 
               panel: withoutSources(withSharedQueries(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), spec.panels), new Set(explainFromDefault.current)),
               title: write(spec.panels[explainOf].title ?? '') || explainOf,
               // a panel with a time of its own is explained over that time, the one its header says
-              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
+              ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc: adhocFor(spec.panels[explainOf], adhoc, !!adhocOff[explainOf]), logNames, ...explainRead.current, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
             }}
             onClose={() => setExplainOf(null)}
           />

@@ -167,7 +167,7 @@ def route_doubles(monkeypatch, stored=None):
             written.append(data)
             return row(**data)
 
-        async def update_model_config(self, _id, data):
+        async def update_model_config(self, _id, data, _settle=None):
             written.append(data)
             return row(**{**vars(stored), **data})
 

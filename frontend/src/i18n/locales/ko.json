@@ -1,4 +1,8 @@
 {
+  "configMapInfo": {
+    "hiddenNote": "이 ConfigMap의 값 일부를 숨겼습니다(알림 받는 곳의 주소와 토큰, URL의 비밀번호). 나머지 값이 비밀이 아니라는 뜻은 아닙니다. 비밀은 Secret에 두고 *_file 칸으로 읽게 하세요.",
+    "partlyHidden": "일부 숨김"
+  },
   "oauth": {
     "consent": {
       "title": "{{name}}에 내 이름으로 Kubeast를 쓰도록 허용할까요?",
@@ -1941,6 +1945,8 @@
     },
     "plan": {
       "title": "대시보드 계획",
+      "now": "점검에서 읽은 값: {{values}}",
+      "nowLargest": "점검에서 읽은 값(큰 것부터 {{shown}}개): {{values}}",
       "libraryVariable": "Library variable",
       "label": "대시보드 계획: {{title}}",
       "cluster": "클러스터",
@@ -3110,11 +3116,11 @@
       "logql": "LogQL",
       "logqlTitle": "질의를 직접 씁니다. 클러스터·Namespace 매처는 모든 선택자에 서버가 더합니다.",
       "logqlLabel": "LogQL 질의",
-      "logqlPlaceholder": "{} |= \"error\" | json | level=\"error\"",
+      "logqlPlaceholder": "{} |= \"timeout\" | json",
       "logsql": "LogsQL",
       "logsqlTitle": "질의를 LogsQL(VictoriaLogs)로 직접 씁니다. 클러스터·Namespace 거름은 질의와 그 하위 질의에 서버가 더합니다.",
       "logsqlLabel": "LogsQL 질의",
-      "logsqlPlaceholder": "{k8s.container.name=\"api\"} error",
+      "logsqlPlaceholder": "timeout",
       "effective": "보낸 질의: {{query}}",
       "errors": {
         "tooMany": "1분에 검색이 너무 많습니다. 잠시 뒤 다시 하세요.",
@@ -3367,6 +3373,8 @@
   },
   "admin": {
     "aiModels": {
+      "movedHeaders": "추가 헤더(JSON)",
+      "movedHeadersHint": "저장된 헤더({{names}})는 이전 provider 또는 주소용입니다. 값과 함께 다시 입력하거나, {}를 입력해 삭제하세요.",
       "title": "AI Models",
       "subtitle": "AI 서비스에서 사용할 모델 연결 정보를 관리합니다.",
       "add": "모델 추가",
@@ -3394,7 +3402,8 @@
         "confirmTitle": "다음 모델 추가",
         "confirmAdd": "'{{name}}' 모델이 호출을 거절하면 다음 모델로 보낼까요? 다음 모델: '{{next}}'. 그때 호출에 담긴 내용이 그 모델로, 그 모델의 요금으로 갑니다.",
         "confirm": "추가",
-        "saved": "{{model}}: 다음 모델을 바꿨습니다."
+        "saved": "{{model}}: 다음 모델을 바꿨습니다.",
+        "textOnly": "도구를 쓰는 호출(AI Chat 포함)에서는 건너뜁니다."
       },
       "limitsError": {
         "max_tokens": "답 최대 길이는 1-1,000,000 사이의 정수로 입력하세요.",
@@ -4092,6 +4101,7 @@
     }
   },
   "advancedSearch": {
+    "hiddenConfigMaps": "ConfigMap {{total}}개는 값 일부를 숨긴 채 찾았습니다",
     "downloadCsv": "Download CSV",
     "csvPartial": "{{types}}: 처음 {{limit}}개만 파일에 있습니다.",
     "csvFailed": "{{types}} 중 일부가 파일에 없습니다. 읽기에 실패했습니다.",
@@ -5450,6 +5460,7 @@
       "removed": "{{user}} 접근을 뺐습니다."
     },
     "edit": {
+      "authMoved": "주소의 scheme, host, port가 달라졌습니다. 저장된 인증 정보는 새 주소로 보내지 않습니다. 다시 입력하거나 삭제하세요.",
       "rbac": {
         "title": "RBAC for this cluster"
       },
@@ -5552,6 +5563,8 @@
         "serviceWithAuth": "Service는 클러스터 API 서버를 거쳐 읽고, API 서버는 인증 정보를 넘기지 않습니다. 인증을 없음으로 둡니다."
       },
       "blocked": {
+        "lsAuthMoved": "저장 안 됨: 로그 검색 인증 정보를 새 주소로 보내지 않습니다(인증 항목 확인).",
+        "promAuthMoved": "저장 안 됨: Prometheus 인증 정보를 새 주소로 보내지 않습니다(인증 항목 확인).",
         "name": "아직 저장되지 않았습니다: 표시 이름이 비어 있습니다.",
         "promAuth": "아직 저장되지 않았습니다: Prometheus 인증에 자격 증명이 없습니다.",
         "promService": "아직 저장되지 않았습니다: Prometheus Service가 namespace/service:port 꼴이 아닙니다.",
@@ -5627,6 +5640,7 @@
       "auth": "인증",
       "isDefault": "이 신호의 기본 저장소",
       "problem": {
+        "authMoved": "주소의 scheme, host, port가 달라졌습니다. 저장된 인증 정보는 새 주소로 보내지 않습니다. 다시 입력하거나 삭제하세요.",
         "name": "이름: 소문자·숫자·- 1-32자이며 --는 쓸 수 없고, 양 끝은 글자나 숫자입니다.",
         "nameTaken": "이 클러스터에 같은 이름의 저장소가 이미 있습니다.",
         "kind": "저장소 종류를 고르세요.",
@@ -7405,15 +7419,19 @@
       "failed": "엔진 상태를 읽지 못했습니다: {{reason}}",
       "never": "한 번도 없음",
       "stale": "알림 엔진이 5분 넘게 규칙을 판정하지 않았습니다(마지막: {{time}}). 알림이 안 갈 수 있습니다. 알림 엔진 Pod를 확인하세요.",
+      "failing_one": "받는 곳 {{count}}개의 마지막 보내기가 실패해 알림이 도착하지 않을 수 있습니다. 관리자가 Contact points에서 어느 곳이 왜 실패했는지 봅니다.",
+      "failing": "받는 곳 {{count}}개의 마지막 보내기가 실패해 알림이 도착하지 않을 수 있습니다. 관리자가 Contact points에서 어느 곳이 왜 실패했는지 봅니다.",
       "line": "엔진: 마지막 판정 {{time}} · 규칙 {{rules}}개 · 건너뛴 판정 {{missed}}회"
     },
     "rules": {
-      "about": "Kubeast가 직접 검사하는 규칙입니다. Rules · Silences 탭은 클러스터의 Prometheus · Alertmanager 것입니다.",
+      "about": "Kubeast가 직접 검사하는 규칙입니다. Rules · Silences 탭은 클러스터의 Prometheus · Alertmanager 것입니다. 조용함은 마지막 판정에서 나온 것이 없다는 뜻이고, 지표가 있는지는 Preview가 말합니다.",
       "readOnly": "보기만 할 수 있습니다(바꾸려면 이 클러스터의 {{permission}} 권한이 필요합니다).",
       "off": "꺼짐",
       "firing": "울림 {{count}}",
       "pending": "대기 {{count}}",
       "quiet": "조용함",
+      "noSeries": "마지막 판정에서 시계열이 하나도 나오지 않았습니다. 조건이 안 맞아도 그렇고, 지표 이름이 틀려도 그렇습니다.",
+      "noReceiver": "이 클러스터를 받는 곳이 없어 알림이 어디로도 가지 않습니다.",
       "turnOff": "끄기",
       "turnOn": "켜기",
       "deleteTitle": "규칙 삭제",
@@ -7503,7 +7521,10 @@
       "sameNameUnchecked": "같은 이름의 알림이 있는지 확인하지 못했습니다. 이미 있을 수 있습니다.",
       "engineAccess": "엔진이 지표 저장소를 읽을 수 있는지 묻지 못했습니다. 첫 판정 뒤 규칙에 오류가 있는지 확인하세요.",
       "seriesEvents": "이 이벤트 가운데 일부는 30분쯤마다만 고쳐집니다. 세는 기간은 40분 이상, 문턱은 1이나 2로 하세요.",
-      "eventsIncomplete": "클러스터의 이벤트가 읽을 수 있는 수보다 많아, 개수가 적게 나올 수 있습니다."
+      "eventsIncomplete": "클러스터의 이벤트가 읽을 수 있는 수보다 많아, 개수가 적게 나올 수 있습니다.",
+      "noMatch": "지금 {{selector}}에 맞는 시계열이 없어 이 규칙이 울리지 않을 수 있습니다. 지표 이름과 레이블을 확인하세요. 문제가 생길 때만 나타나는 지표라면 괜찮습니다.",
+      "noSeries": "지금은 식에서 시계열이 하나도 나오지 않습니다. 식의 지표가 저장소에 있는지는 답을 받지 못했습니다.",
+      "noReceiver": "Policies에 있는 받는 곳 가운데 이 클러스터를 받는 곳이 없어, 이 규칙의 알림은 어디로도 가지 않습니다. 관리자가 Contact points나 Policies에서 바꿉니다."
     },
     "noData": {
       "ok": "정상으로 봄",
@@ -7528,6 +7549,7 @@
       "windowS": "세는 기간(초)",
       "threshold": "이 수 이상이면 울림",
       "groupBy": "알림 하나의 단위",
+      "groupByNone": "고른 것이 없으면 namespace와 reason을 고른 것처럼 그 둘마다 알림 하나가 됩니다.",
       "warningOnly": "Warning 이벤트만 셉니다."
     },
     "contacts": {

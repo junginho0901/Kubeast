@@ -418,7 +418,9 @@ async def test_a_write_waits_for_approval_and_reaches_no_route_until_then(module
                                                                             "report": {"panels": 0, "preserved": [], "dropped": [], "adjusted": [], "unsupported": []}})
     service = _service(WRITER)
     tools = permissions.filter_tools_by_role(service, catalog.get_tools_definition(Unfiltered()))
-    for name, args in (("dashboards_create", {"dashboard": DOC}), ("dashboards_patch", {"id": D1, "version": 1, "operations": OPS}),
+    # a document that names another cluster gets no card (test_write_args.py), so this one names the chat's
+    here = {**DOC, "metadata": {**DOC["metadata"], "scope": {"cluster": "c1"}}}
+    for name, args in (("dashboards_create", {"dashboard": here}), ("dashboards_patch", {"id": D1, "version": 1, "operations": OPS}),
                        ("dashboards_import_grafana", {"grafana": GRAFANA})):
         made.clear()
         rows.clear()

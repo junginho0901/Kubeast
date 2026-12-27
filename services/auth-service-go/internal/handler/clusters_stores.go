@@ -334,6 +334,12 @@ func (h *ClustersHandler) UpdateClusterStore(w http.ResponseWriter, r *http.Requ
 		h.refuseStore(w, r, auditStoreUpdate, payload, id, beforeAudit, asAudit(auditOfStore(s, authChange)), http.StatusBadRequest, err)
 		return
 	}
+	// ReplaceStore refuses a row changed since before was read, so this holds for what it writes.
+	if cluster.AuthWouldMove(before.URL, s.URL, before.AuthSecretName != "", req.Auth != nil) {
+		h.refuseStore(w, r, auditStoreUpdate, payload, id, beforeAudit, asAudit(auditOfStore(s, "")), http.StatusBadRequest,
+			&cluster.AuthWouldMoveError{Field: "url", AuthField: "auth"})
+		return
+	}
 	if err := h.checkStoreShared(r, s); err != nil {
 		h.refuseStore(w, r, auditStoreUpdate, payload, id, beforeAudit, asAudit(auditOfStore(s, authChange)), http.StatusBadRequest, err)
 		return

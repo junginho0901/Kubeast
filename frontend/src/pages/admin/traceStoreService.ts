@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { ClusterMeta, ClusterPatch } from '@/services/api/clusters'
 import { urlProblem } from '@/utils/urlField'
+import { authWouldMove } from '@/utils/storeAddress'
 import { LOG_STORE_SERVICE_RE } from './logStoreService'
 
 export type TraceStoreKind = '' | 'tempo' | 'jaeger' | 'victoriatraces'
@@ -96,11 +97,12 @@ export function useTraceStoreForm(cluster: ClusterMeta) {
   const authComplete = authType === 'bearer' ? token.trim() !== '' : authType === 'basic' ? username !== '' && password !== '' : true
   const problem = traceStoreProblem({ kind, url, service, authType, tenant, value })
   const dirty = Object.keys(patch).length > 0
+  const authMoved = authType === 'keep' && authWouldMove(cluster.trace_store_url ?? '', url, !!cluster.trace_store_auth)
   return {
     kind, setKind, url, setUrl, service, setService, tenant, setTenant, value, setValue,
     authType, setAuthType, token, setToken, username, setUsername, password, setPassword,
-    stored: { auth: cluster.trace_store_auth === true },
-    problem, patch, dirty, valid: problem === null && authComplete && !urlProblem(url, { noQuery: true }),
+    stored: { auth: cluster.trace_store_auth === true }, authMoved,
+    problem, patch, dirty, valid: problem === null && authComplete && !authMoved && !urlProblem(url, { noQuery: true }),
   }
 }
 

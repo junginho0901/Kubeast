@@ -31,6 +31,10 @@ func (s *Service) customResourceObjectTable(ctx context.Context, group, version,
 }
 
 func (s *Service) tableAt(ctx context.Context, segments ...string) (*metav1.Table, error) {
+	// the first segment is the API's own root
+	if err := pathSegments(segments[1:]...); err != nil {
+		return nil, err
+	}
 	cs := s.clientsetCtx(ctx)
 	if cs == nil {
 		return nil, errNotLoaded
