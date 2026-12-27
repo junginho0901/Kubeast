@@ -256,7 +256,7 @@ func TestHelmUpgradeRowHoldsTheTopLevelKeysAndTheLength(t *testing.T) {
 			for _, k := range tc.keys {
 				keys = append(keys, k)
 			}
-			want := map[string]any{"newRevision": float64(2), "values_keys": keys, "values_len": float64(len(tc.values))}
+			want := map[string]any{"phase": "finished", "newRevision": float64(2), "values_keys": keys, "values_len": float64(len(tc.values))}
 			if !reflect.DeepEqual(after, want) {
 				t.Errorf("after = %v, want %v", after, want)
 			}
@@ -368,6 +368,11 @@ func TestHelmWritesLeaveARowBeforeTheyStart(t *testing.T) {
 			}
 			if len(r.store.rows) != 2 || r.lastRow().Result == audit.ResultUnknown {
 				t.Fatalf("rows: %+v", r.store.rows)
+			}
+			// The two rows are told to be one write: the same Request-ID, though the request came with none.
+			start, end := r.store.rows[0], r.store.rows[1]
+			if start.RequestID == "" || start.RequestID != end.RequestID || !strings.Contains(string(end.After), `"phase":"finished"`) {
+				t.Fatalf("start %q, end %q %s", start.RequestID, end.RequestID, end.After)
 			}
 		})
 	}

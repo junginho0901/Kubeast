@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/yaml"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/helm"
@@ -64,6 +65,7 @@ func (h *Handler) RollbackHelmRelease(w http.ResponseWriter, r *http.Request) {
 		}
 		before := audit.MustJSON(map[string]any{"revision": fromRev})
 		row := map[string]any{
+			"phase":       "finished",
 			"toRevision":  req.Revision,
 			"newRevision": newRev,
 		}
@@ -100,14 +102,11 @@ func (h *Handler) TestHelmRelease(w http.ResponseWriter, r *http.Request) {
 	// Audit whether the test ran, success vs failure is captured via
 	// the Result field (error from action.ReleaseTesting means a hook
 	// failed, which for operators is a meaningful outcome).
-	var payload json.RawMessage
+	payload := map[string]any{"phase": "finished"}
 	if result != nil {
-		payload = audit.MustJSON(map[string]any{
-			"success":   result.Success,
-			"hookCount": len(result.Hooks),
-		})
+		payload["success"], payload["hookCount"] = result.Success, len(result.Hooks)
 	}
-	h.recordHelmAudit(r, "helm.release.test", "release", name, ns, err, nil, payload)
+	h.recordHelmAudit(r, "helm.release.test", "release", name, ns, err, nil, audit.MustJSON(payload))
 
 	status, body := helmTestAnswer(result, err)
 	if status == 0 {
@@ -164,7 +163,7 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !req.DryRun {
-		fromRev := 0
+		fromRev := req.FromRevision // a write with no result still says which revision it was sent from
 		newRev := 0
 		var kept, changed []string
 		var deleted []int
@@ -193,10 +192,14 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 }
 
 // recordHelmStarted writes a Helm write's row before it runs: a service that stops under the write writes no other.
-// The result is unknown, since this row does not say how the write ended; the row of the outcome follows it.
+// The result is unknown, since this row does not say how the write ended; the row of the outcome follows it. The two have
+// one Request-ID, made here when the request came with none.
 func (h *Handler) recordHelmStarted(r *http.Request, action, name, ns string, before json.RawMessage, after map[string]any) {
 	if h == nil || h.auditStore == nil {
 		return
+	}
+	if r.Header.Get("X-Request-ID") == "" {
+		r.Header.Set("X-Request-ID", rand.String(12))
 	}
 	rec := auditBase(r, audit.ServiceHelm, action, "release", name, ns)
 	after["phase"] = "started"
@@ -226,6 +229,7 @@ func helmValuesKeys(values string) []string {
 func helmValuesAudit(newRevision int, values string, kept, changed []string, deleted []int) json.RawMessage {
 	keys := helmValuesKeys(values)
 	row := map[string]any{
+		"phase":       "finished",
 		"newRevision": newRevision,
 		"values_keys": keys,
 		"values_len":  len(values),
@@ -330,7 +334,7 @@ func (h *Handler) UninstallHelmRelease(w http.ResponseWriter, r *http.Request) {
 		before := audit.MustJSON(map[string]any{
 			"keepHistory": keepHistory,
 		})
-		h.recordHelmAudit(r, "helm.release.uninstall", "release", name, ns, err, before, nil)
+		h.recordHelmAudit(r, "helm.release.uninstall", "release", name, ns, err, before, audit.MustJSON(map[string]any{"phase": "finished"}))
 	}
 
 	if err != nil {

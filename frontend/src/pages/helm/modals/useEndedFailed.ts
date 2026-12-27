@@ -2,8 +2,8 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type HelmReleaseDetail } from '@/services/api'
 
-// Whether a write sent from a window is known to have ended failed: the release, read again, has a newer revision than
-// at the send and that one is failed. While it is pending or not read yet it is not. It shares the release page's read,
+// The revision a write sent from a window is known to have ended failed as: the release, read again, has a newer one
+// than at the send and it is failed. Undefined while it is pending or not read yet. It shares the release page's read,
 // which the Helm stream's events read again; nothing is read on a timer.
 export function useEndedFailed(namespace: string, name: string) {
   const queryClient = useQueryClient()
@@ -12,6 +12,6 @@ export function useEndedFailed(namespace: string, name: string) {
   const [sentAt, setSentAt] = useState<number | undefined>(undefined)
   return {
     sent: () => setSentAt(queryClient.getQueryData<HelmReleaseDetail>(queryKey)?.revision),
-    endedFailed: sentAt !== undefined && data?.status === 'failed' && data.revision > sentAt,
+    endedRevision: sentAt !== undefined && data?.status === 'failed' && data.revision > sentAt ? data.revision : undefined,
   }
 }

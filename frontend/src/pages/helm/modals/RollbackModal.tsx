@@ -62,7 +62,8 @@ export default function RollbackModal({
     },
   })
 
-  const { sent, endedFailed } = useEndedFailed(namespace, name)
+  const { sent, endedRevision } = useEndedFailed(namespace, name)
+  const endedFailed = endedRevision !== undefined
 
   const applyMutation = useMutation({
     onMutate: () => {
