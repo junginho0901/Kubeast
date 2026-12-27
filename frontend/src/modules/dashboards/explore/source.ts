@@ -53,7 +53,12 @@ export interface CompletionSource {
 }
 
 /** The names the cache holds, and whether they are the cluster's whole list: the read of every name (no word) came back uncut. */
-export interface CachedNames { names: string[]; complete: boolean; info?: MetricInfo[] }
+export interface CachedNames {
+  names: string[]
+  complete: boolean
+  // the type, help and unit the store told, for the names it told any of
+  info?: MetricInfo[]
+}
 
 /** The metric names of the cache's kept name reads (`['dashboards','explore','metrics',cluster,source,word,'kept']` entries, as a query client lists them): every name once, none when no read has answered. */
 export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unknown]>): CachedNames | null {
@@ -68,7 +73,7 @@ export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unk
     if (Array.isArray(key) && key[key.length - 2] === '' && !value.truncated && !value.warnings?.length) complete = true
     for (const m of value.metrics) {
       seen.add(typeof m === 'string' ? m : m.name)
-      if (typeof m !== 'string' && (m.type || m.unit)) info.set(m.name, m)
+      if (typeof m !== 'string' && (m.type || m.help || m.unit)) info.set(m.name, m)
     }
   }
   return any ? { names: [...seen], complete, ...(info.size ? { info: [...info.values()] } : {}) } : null

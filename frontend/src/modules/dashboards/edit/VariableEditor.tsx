@@ -85,10 +85,12 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
   // the reads that depend on the selector go out after the typing in it stops, not on each key
   const exprSettled = useDebounced(form.expr, EXPR_SETTLE_MS)
   const metricOf = METRIC_ONLY.test(exprSettled) ? exprSettled : ''
-  const names = useRead(`names:${at}${exprSettled}`, () => source.labelNames(metricOf), NO_NAMES)
+  // a list that could not be read is read again by the next press of the AI draft
+  const [again, setAgain] = useState(0)
+  const names = useRead(`names:${at}${exprSettled}:${again}`, () => source.labelNames(metricOf), NO_NAMES)
   const [search, setSearch] = useState('')
   const settled = useDebounced(search, 250)
-  const metrics = useRead(`metrics:${at}${settled}`, () => source.metrics(settled), NO_METRICS)
+  const metrics = useRead(`metrics:${at}${settled}:${again}`, () => source.metrics(settled), NO_METRICS)
   const values = useRead(`values:${at}${form.queryLabel}:${exprSettled}`, () => source.labelValues(form.queryLabel, metricOf), NO_NAMES)
   useEffect(() => {
     if (labelValues && form.queryLabel) values.request()
@@ -184,7 +186,11 @@ export default function VariableEditor({ variable, otherNames, laterNames = [], 
 
         {!link && <VariableAiDraft
           cluster={readCluster} scopeCluster={cluster} form={form} setForm={setForm}
-          ensure={() => { names.request(); metrics.request() }}
+          ensure={() => {
+            if (!names.loading && !metrics.loading && (names.answer.failed || metrics.answer.failed)) setAgain((n) => n + 1)
+            names.request(); metrics.request()
+          }}
+          reading={names.loading || metrics.loading} labelRead={names.answer} metricRead={metrics.answer}
           context={{ labels: names.answer.items, metrics: metrics.answer.items.map((m) => m.name), otherNames, isNew: !variable, nameTyped }}
         />}
 

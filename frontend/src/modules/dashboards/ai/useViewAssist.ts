@@ -9,7 +9,9 @@ import { uiLang } from '@/utils/uiLang'
 import { changesOn } from '../access'
 import { panelForm } from '../edit/draft'
 import type { Panel } from '../model'
-import type { PanelContext } from '../queries'
+import type { PanelShown } from '../panelState'
+import { readsNoQueries } from '../panels/listKinds'
+import { panelRequests, type PanelContext } from '../queries'
 import { requestBody, type AssistAnswer, type ReadSummary } from './assist'
 import { explainedUnits } from './analysis/units'
 import { resolveQueries } from './resolveQueries'
@@ -46,6 +48,8 @@ export interface ExplainInput {
   time: { from: string; to: string }
   // the person's words with the request (an author's question chip they pressed)
   question?: string
+  // what the panel drew of lines and traces; without it the screen does not know, and asks
+  shown?: Pick<PanelShown, 'series' | 'log_lines' | 'traces' | 'spans'>
 }
 
 /** The request body of an explanation: the panel's names and queries (variables written in), never a value. */
@@ -65,6 +69,22 @@ export function explainBody(i: ExplainInput) {
   })
 }
 
+/**
+ * Why an explanation is not asked: the panel has queries, the server would read none of them (no metric query, no query
+ * that counts logs or traces) and the panel drew nothing. The letters of its queries, or null where it is asked: also for a
+ * kind with no query (a list, a text, a fixed picture), which draws something without one.
+ */
+export function nothingToExplain(i: ExplainInput, body = explainBody(i)): string[] | null {
+  if (body.panel.queries.some((q) => (q.store || 'prometheus') === 'prometheus' && !q.hidden && q.expr.trim())) return null
+  if (readsNoQueries(i.panel.kind) || !i.panel.queries?.length) return null
+  // a screen that was not told a log or trace store takes it for the default one, and skips a query of the other: not known to be unread
+  const sent = panelRequests(i.panel, { ...i.ctx, widthPx: 600 }).filter((r) => r.kind !== 'skipped' || (!i.shown && (r.reason === 'logStore' || r.reason === 'traceStore')))
+  if (sent.some((r) => r.kind === 'logMetric' || r.kind === 'traceMetric')) return null
+  const s = i.shown
+  if (s ? [s.series, s.log_lines, s.traces, s.spans].some((n) => !!n) : sent.length > 0) return null
+  return (i.panel.queries ?? []).filter((q) => !q.hide).map((q) => q.refId)
+}
+
 export interface ViewExplain {
   busy: boolean
   explanation: string
@@ -75,6 +95,13 @@ export interface ViewExplain {
   usage: AssistAnswer['usage']
   estimate: number | null
   failure: string
+  // the answer ended at the model's length limit, or could not be read at all
+  cut: boolean
+  unreadable: boolean
+  // nothing was read or drawn, so the model was not asked: the queries' letters
+  notAsked: string[] | null
+  // the server read nothing of the panel and asked no model: its summary says why
+  serverNotRead: boolean
   // asks once; a second call while one runs or after it is ignored
   run: () => Promise<void>
 }
@@ -94,6 +121,10 @@ export function useViewExplain(input: ExplainInput): ViewExplain {
   const [usage, setUsage] = useState<AssistAnswer['usage']>(undefined)
   const [estimate, setEstimate] = useState<number | null>(null)
   const [failure, setFailure] = useState('')
+  const [cut, setCut] = useState(false)
+  const [unreadable, setUnreadable] = useState(false)
+  const [notAsked, setNotAsked] = useState<string[] | null>(null)
+  const [serverNotRead, setServerNotRead] = useState(false)
   const started = useRef(false)
   const latest = useRef(input)
   latest.current = input
@@ -104,18 +135,31 @@ export function useViewExplain(input: ExplainInput): ViewExplain {
     try {
       const cur = latest.current
       const body = explainBody(cur)
+      const nothing = nothingToExplain(cur, body)
+      if (nothing) { setNotAsked(nothing); return }
       setEstimate(estimateInputTokens(body))
-      const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
+      const { data } = await client.post<AssistAnswer & { cut?: boolean }>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
+      if (!data || typeof data.say !== 'string') { setUnreadable(true); return }
+      // no text, no model named and nothing read: the server asked none, which is not an answer that could not be read
+      if (!data.invalid && !data.say && !data.model && data.summary && !data.summary.queries?.length) {
+        setEstimate(null)
+        setReadSummary(data.summary)
+        setServerNotRead(true)
+        return
+      }
+      setUsage(data.usage)
+      setModel(data.model ?? '')
+      // a server before `cut` answers a cut reply as invalid, or with no text: neither is an empty window
+      if (data.invalid || !data.say) { setUnreadable(true); return }
+      setCut(data.cut === true)
       setExplanation(data.say)
       setReadSummary(data.summary)
       setEvidence(data.evidence)
-      setUsage(data.usage)
-      setModel(data.model ?? '')
     } catch (err) {
       setFailure(detailOf(err))
     } finally {
       setBusy(false)
     }
   }, [])
-  return { busy, explanation, readSummary, evidence, model, usage, estimate, failure, run }
+  return { busy, explanation, readSummary, evidence, model, usage, estimate, failure, cut, unreadable, notAsked, serverNotRead, run }
 }

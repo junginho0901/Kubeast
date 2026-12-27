@@ -69,6 +69,7 @@ export default function ModelFallbacks({ configs }: { configs: ModelConfigRespon
                           {next?.name ?? `#${id}`}
                           {next && <code className="ml-2 text-fg-neutral-subtle">{getModelLabel(next.provider, next.model)}</code>}
                           {next && !next.enabled && <span className="ml-2 text-fg-warning-contrast">{tr('admin.aiModels.disabled', 'Disabled')}</span>}
+                          {next?.provider === 'claude-code' && <span className="ml-2 text-fg-warning-contrast">{tr('admin.aiModels.fallbacks.textOnly', 'Skipped for calls with tools, AI Chat\'s among them.')}</span>}
                         </span>
                         <ActionButton size="xsmall" disabled={save.isPending || i === 0}
                           title={tr('admin.aiModels.fallbacks.up', 'Earlier')} aria-label={tr('admin.aiModels.fallbacks.up', 'Earlier')} onClick={() => change(cfg, moved(list, i, -1))} data-testid={`model-fallbacks-${cfg.id}-up-${id}`}>

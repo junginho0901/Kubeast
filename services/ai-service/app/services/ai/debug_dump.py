@@ -78,6 +78,15 @@ def safe_error(err: Any, secrets: Iterable[Optional[str]] = ()) -> str:
     return text
 
 
+def listed_error(err: Any) -> dict:
+    """The error of an answer whose body is a list ([{"error": {…}}], Gemini's OpenAI-compatible API), else {}. The OpenAI
+    SDK reads nothing out of such a body: its exception says only the status."""
+    body = getattr(err, "body", None)
+    first = body[0] if isinstance(body, list) and body else None
+    error = first.get("error") if isinstance(first, dict) else None
+    return error if isinstance(error, dict) else {}
+
+
 # What a failed call's text may not carry out to a screen, a chat answer or an MCP client: where an internal server is
 # (a URL, host:port, an IP, a *.svc name, asyncio's ('10.1.2.3', 5432)). The reason and the status stay. The rules are
 # those of services/pkg/response `Answer` (Go), so a text reads the same whichever service wrote it.
@@ -161,7 +170,8 @@ def public_error(err: Any, secrets: Iterable[Optional[str]] = ()) -> str:
     An error tool-server already wrote (tool_server_client.ToolFailed) is not touched again. A model admin's own Test
     and model list keep safe_error: they exist to show why a model's address fails."""
     from app.services.tool_server_client import ToolFailed
-    text = safe_error(err, secrets)
+    said = listed_error(err).get("message")
+    text = safe_error(f"{err}: {said}" if isinstance(said, str) and said not in str(err) else err, secrets)
     if isinstance(err, ToolFailed):
         return text
     shown = hide_addresses(text)
