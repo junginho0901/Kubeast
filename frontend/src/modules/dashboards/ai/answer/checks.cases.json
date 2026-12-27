@@ -87,6 +87,7 @@
   {"note": "a filter after stats", "store": "victorialogs", "query": "* | stats by (svc) count() c | filter c:>1", "frames": [{"labels": {}, "times": [0], "values": [1]}], "codes": ["groupLabelMissing"]},
   {"note": "a filter after stats, the field there", "store": "victorialogs", "query": "* | stats by (svc) count() c | filter c:>1", "frames": [{"labels": {"svc": "a"}, "times": [0], "values": [1]}], "codes": []},
   {"note": "a rate of a sum", "store": "prometheus", "query": "rate(sum by (pod) (x_total{a=\"b\"})[5m:1m]) > 1", "codes": ["rateOfSum"], "fixes": {"rate": "sum by (pod) (rate(x_total{a=\"b\"}[5m])) > 1"}},
+  {"note": "a rate of a sum, with an offset", "store": "prometheus", "query": "rate(sum by (a) (x_total)[5m:1m] offset 1h)", "codes": ["rateOfSum"], "fixes": {"rate": "sum by (a) (rate(x_total[5m] offset 1h))"}},
   {"note": "a rate of a sum, grouped after", "store": "prometheus", "query": "increase((sum(x_total) by (pod))[1h:])", "codes": ["rateOfSum"], "fixes": {"increase": "sum(increase(x_total[1h])) by (pod)"}},
   {"note": "a rate of a sum of a gauge", "store": "prometheus", "query": "deriv(sum(node_load1)[5m:1m])", "codes": []},
   {"note": "one of two scrapers' copies, then a rate", "store": "prometheus", "query": "rate(max by (pod) (x_total)[5m:1m])", "codes": []},

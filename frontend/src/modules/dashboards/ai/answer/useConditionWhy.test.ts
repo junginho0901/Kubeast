@@ -19,12 +19,12 @@ const SERVICE = 'this metrics store is a Service: the cluster value and the tena
 describe('"Why is it empty?" beside a warning about the registration', () => {
   it('still judges the query: an answer that may hold more clusters is not a partial one', async () => {
     api.warnings = undefined
-    const plain = await explainEmpty(sent, undefined)
+    const plain = await explainEmpty(sent, undefined, undefined)
     for (const w of [MIXED, SERVICE]) {
       api.warnings = [w]
-      expect(await explainEmpty(sent, undefined)).toEqual(plain)
+      expect(await explainEmpty(sent, undefined, undefined)).toEqual(plain)
     }
     api.warnings = ['receive store unavailable']
-    expect(await explainEmpty(sent, undefined)).not.toEqual(plain)
+    expect(await explainEmpty(sent, undefined, undefined)).not.toEqual(plain)
   })
 })

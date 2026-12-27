@@ -37,6 +37,7 @@ class Reader {
   noLe = false
   // under a one-to-one on() or ignoring(): the labels the result keeps
   matched: ((label: string) => boolean) | null = null
+  onMatched = false
 
   constructor(readonly query: string) {
     this.read = new Uint8Array(query.length)
@@ -100,7 +101,8 @@ function grouping(r: Reader, n: Node, inCalc: boolean): string[] {
   const kept = left.filter((l) => !r.matched || r.matched(unquote(r.text(l))))
   const clause = r.text(n)
   r.mark(n.from, n.to)
-  if (inCalc || (labels.length > 0 && kept.length === 0)) return [clause]
+  // `without` under `on` leaves more labels than the result carries: said with its calculation, not as the grouping
+  if (inCalc || (without && r.onMatched) || (labels.length > 0 && kept.length === 0)) return [clause]
   for (const word of without ? [clause] : kept.map((l) => r.text(l))) if (!r.parts.grouping.includes(word)) r.parts.grouping.push(word)
   return kept.length < left.length ? [clause] : []
 }
@@ -119,8 +121,9 @@ function binary(r: Reader, n: Node, walk: (r: Reader, n: Node) => void) {
   // one-to-one matching keeps the labels of on() alone, or all but those of ignoring()
   const matching = modifier ? r.text(modifier) : ''
   const match = /group_(?:left|right)/i.test(matching) || /^(?:and|or|unless)$/.test(r.text(op)) ? null : /\b(on|ignoring)\s*\(([^)]*)\)/i.exec(matching)
-  const was = r.matched
+  const [was, wasOn] = [r.matched, r.onMatched]
   if (match) {
+    r.onMatched = wasOn || match[1].toLowerCase() === 'on'
     const listed = match[2].split(',').map((s) => unquote(s.trim()))
     r.matched = (label) => (was?.(label) ?? true) && listed.includes(label) === (match[1].toLowerCase() === 'on')
   }
@@ -135,6 +138,7 @@ function binary(r: Reader, n: Node, walk: (r: Reader, n: Node) => void) {
   // the right of `and` only picks series of the left
   if (!number(right)) r.under('inner', r.text(op) === 'and', () => walk(r, right))
   r.matched = was
+  r.onMatched = wasOn
 }
 
 const promql = (r: Reader, n: Node): void => {

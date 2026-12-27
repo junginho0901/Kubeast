@@ -299,3 +299,117 @@ describe('a query that names the ends of the range', () => {
     expect((await metric('x_total @ 100')).kind).toBe('match')
   })
 })
+
+describe('a threshold inside a subquery', () => {
+  it('is not said to be a metric with no series', async () => {
+    for (const q of ['max_over_time((x_total > 100)[1h:5m])', 'count_over_time((rate(x_total[5m]) > 5)[1h:1m])']) {
+      expect(await metric(q, metricStore(SERIES, ['> ']))).toEqual({ kind: 'unknown' })
+    }
+    // a subquery of one selector still tells that it reads nothing, and a threshold outside one is still the step
+    expect(await metric('max_over_time(nothing[1h:5m])')).toEqual({ kind: 'noSeries', selector: 'nothing[1h:5m]' })
+    expect(await metric('max_over_time((nothing)[1h:5m])')).toMatchObject({ kind: 'noSeries' })
+    expect(await metric('max_over_time(x_total[1h:5m]) > 100', metricStore(SERIES, ['> 100']))).toEqual({ kind: 'step', step: '> 100' })
+  })
+
+  it('reads a subquery of two selectors once', async () => {
+    const store = metricStore()
+    await metric('sum_over_time((x_total / x_total)[1h:1m]) > 5', store)
+    expect(new Set(store.reads).size).toBe(store.reads.length)
+  })
+})
+
+describe('a subquery with a time of its own', () => {
+  it('is not said to be a metric with no series', async () => {
+    for (const q of ['max_over_time((x_total > 100)[1h:5m] offset 1h)', 'max_over_time((x_total > 100)[1h:5m] @ 1700000000)']) {
+      expect(await metric(q, metricStore(SERIES, ['> ']))).toEqual({ kind: 'unknown' })
+    }
+  })
+})
+
+describe('the escapes of a matcher', () => {
+  it('are read as the store reads them', async () => {
+    const series = [{ __name__: 'x_total', app: 'café' }, { __name__: 'x_total', app: 'a-b' }, { __name__: 'x_total', app: 'ab' }, { __name__: 'x_total', app: 'a\rb' }, { __name__: 'x_total', app: '😀' }]
+    for (const written of ['caf\\u00e9', 'caf\\xc3\\xa9', 'a\\x2db', 'a\\055b', '\\141b', 'a\\rb', '\\U0001F600']) {
+      const store = { ...metricStore(series), empty: async () => false }
+      expect(await metric(`x_total{app="${written}"}`, store), written).toEqual({ kind: 'match' })
+    }
+  })
+
+  it('leave a matcher alone when they cannot be read', async () => {
+    const store = { ...metricStore(), empty: async () => false }
+    expect(await metric('x_total{app="\\xff"}', store)).toEqual({ kind: 'match' })
+    expect(store.reads).toEqual([])
+  })
+})
+
+describe('a label the metric lacks', () => {
+  it('is said of the condition that needs the label, not one that passes without it', async () => {
+    expect(await metric('x_total{zone!="a", zone="b"}')).toEqual({ kind: 'labelMissing', condition: 'zone="b"', label: 'zone' })
+  })
+})
+
+describe('the reads of two selectors', () => {
+  it('asks for the values of a label once', async () => {
+    const store = metricStore()
+    await metric('sum(rate(x_total{app="cart",code=~"5.."}[5m])) / sum(rate(x_total{app="cart"}[5m]))', store)
+    expect(store.reads.filter((r) => r === 'labels app x_total')).toHaveLength(1)
+  })
+})
+
+describe('a window that reaches before the range', () => {
+  const HOUR = 3600
+  const withSpan = (store: ReturnType<typeof metricStore>) => {
+    const backs: number[] = []
+    return { backs, store: { ...store, span: HOUR, labels: (label: string, selector: string, back = 0) => { backs.push(back); return store.labels(label, selector) } } }
+  }
+
+  it('blames no label when the window is longer than the range', async () => {
+    for (const q of ['increase(x_total{app="batch"}[24h]) > 5', 'sum_over_time(rate(x_total{app="batch"}[5m])[1d:5m]) > 5', 'max_over_time(increase(x_total{app="batch"}[45m])[45m:1m]) > 5']) {
+      const inner = metricStore([{ __name__: 'x_total', app: 'cart' }], ['> 5'])
+      inner.empty = async (query: string) => query.includes('> 5')
+      const { store } = withSpan(inner)
+      expect(await metric(q, store), q).toEqual({ kind: 'step', step: '> 5' })
+      expect(inner.reads.filter((r) => r.startsWith('labels'))).toEqual([])
+    }
+  })
+
+  it('reads the labels as far back as a shorter window and offset reach', async () => {
+    const { store, backs } = withSpan(metricStore())
+    await metric('rate(x_total{app="shop"}[5m])', store)
+    expect(backs).toEqual([300])
+  })
+
+  const lines = (backs: number[]) => ({
+    span: HOUR,
+    line: async (_: string, back = 0) => { backs.push(back); return false },
+    values: async (_: string, back = 0) => { backs.push(back); return { available: true, values: ['cart'] } },
+    names: async () => ({ available: true, values: ['app'] }),
+  })
+
+  it('judges no condition of a LogQL count over a longer window', async () => {
+    const backs: number[] = []
+    expect(await whyLogs('loki', 'count_over_time({app="batch"}[24h]) > 5', true, await parserFor('loki'), lines(backs))).toEqual({ kind: 'unknown' })
+  })
+
+  it('reads the lines and values of a LogQL count as far back as its window', async () => {
+    const backs: number[] = []
+    expect(await whyLogs('loki', 'count_over_time({app="batch"}[5m]) > 5', true, await parserFor('loki'), lines(backs))).toMatchObject({ kind: 'noValue' })
+    expect(backs).toEqual([300, 300])
+  })
+})
+
+describe('a LogsQL stream filter that is not an AND of conditions', () => {
+  const reads = { line: async () => false, values: async () => ({ available: true, values: ['cart', 'pay'] }) }
+  it('is not said to match only apart when it holds `or`', async () => {
+    expect(await whyLogs('victorialogs', '{app="cart" or app="pay"} boom', false, null, reads)).not.toMatchObject({ kind: 'together' })
+    expect(await whyLogs('victorialogs', '{app="web" or app="pay"}', false, null, reads)).toEqual({ kind: 'unknown' })
+  })
+
+  it('is not taken as its opposite when it is negated', async () => {
+    for (const q of ['!{app="web"} boom', 'not {app="web"} boom']) expect(await whyLogs('victorialogs', q, false, null, reads), q).not.toMatchObject({ kind: 'noValue' })
+  })
+
+  it('reads the escapes of a field', async () => {
+    expect(await whyLogs('victorialogs', 'app:="caf\\u00e9"', false, null, { ...reads, values: async () => ({ available: true, values: ['café'] }) })).not.toMatchObject({ kind: 'noValue' })
+  })
+})

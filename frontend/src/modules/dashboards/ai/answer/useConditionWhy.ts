@@ -36,11 +36,15 @@ export const labelReader = (cluster: string, source: string | undefined, since: 
   return partial(answer.warnings) || shortened(since, answer.since) ? { available: false } : answer
 }
 
-export async function explainEmpty(r: Sent, since: string | undefined, signal?: AbortSignal): Promise<ConditionWhy> {
+/** The label reads' `since` moved `back` seconds further, to where the query reads from. */
+export const widened = (since: string | undefined, back: number) => (since ? `${parseInt(since, 10) + Math.ceil(back)}s` : since)
+
+export async function explainEmpty(r: Sent, since: string | undefined, span: number | undefined, signal?: AbortSignal): Promise<ConditionWhy> {
   const run = dashboardQueries.run.bind(dashboardQueries)
   if (r.kind === 'prometheus') {
     return whyMetric(r.expr, await parserFor('prometheus'), {
-      labels: labelReader(r.cluster, r.source, since, signal),
+      span,
+      labels: (label, selector, back) => labelReader(r.cluster, r.source, widened(since, back), signal)(label, selector),
       empty: async (query) => {
         const answer = await run(() => queryApi.instant(r.cluster, query, r.end, signal, r.origin, r.source, r.namespaces))
         if (!answer.available) return null
@@ -59,18 +63,20 @@ export async function explainEmpty(r: Sent, since: string | undefined, signal?: 
   // the request does not name its log store: what is LogQL is read as LogQL, anything else as LogsQL
   const parser = await parserFor('loki')
   const store = readTree('loki', r.expr, parser) ? 'loki' : 'victorialogs'
-  const listed = async (label?: string) => {
-    const answer = await run(() => queryApi.logLabels(r.cluster, { label, ...range, namespace: r.namespace, source: r.source }, signal))
+  const from = (back: number) => (back > 0 ? new Date(Date.parse(range.start) - back * 1000).toISOString() : range.start)
+  const listed = async (back: number, label?: string) => {
+    const answer = await run(() => queryApi.logLabels(r.cluster, { label, start: from(back), end: range.end, namespace: r.namespace, source: r.source }, signal))
     return { available: !partial(answer.warnings), values: answer.values, truncated: answer.truncated }
   }
   return whyLogs(store, r.expr, r.kind === 'logMetric', parser, {
-    line: async (query) => {
-      const answer = await run(() => queryApi.logql(r.cluster, query, range.start, range.end, 1, signal, r.dashboard, r.namespace, r.origin, r.source))
+    span,
+    line: async (query, back) => {
+      const answer = await run(() => queryApi.logql(r.cluster, query, from(back), range.end, 1, signal, r.dashboard, r.namespace, r.origin, r.source))
       // an empty answer that was cut short is no proof of no line
       return (answer.lines ?? []).length > 0 ? true : answer.truncated || partial(answer.warnings) ? null : false
     },
-    values: (label) => listed(label),
-    ...(store === 'loki' ? { names: () => listed() } : {}),
+    values: (label, back) => listed(back, label),
+    ...(store === 'loki' ? { names: (back: number) => listed(back) } : {}),
   })
 }
 
@@ -81,7 +87,7 @@ export interface ConditionState {
   of?: string
 }
 
-export function useConditionWhy(requests: PanelRequest[], since: string | undefined, enabled: boolean): ConditionState {
+export function useConditionWhy(requests: PanelRequest[], since: string | undefined, span: number | undefined, enabled: boolean): ConditionState {
   const target = queryToExplain(requests)
   const now = target?.request
   // the request is the one at the press: a refresh moves its ends (and what is written from them) and must not read
@@ -90,7 +96,7 @@ export function useConditionWhy(requests: PanelRequest[], since: string | undefi
   if (enabled && now && !r) setPinned(now)
   const read = useQuery({
     queryKey: ['dashboards', 'why-conditions', ...(r ? [r.cluster, r.source ?? '', 'namespace' in r ? r.namespace ?? '' : '', 'namespaces' in r ? (r.namespaces ?? []).join(',') : '', r.kind, r.expr, iso(r.start), iso(r.end)] : [])],
-    queryFn: ({ signal }) => explainEmpty(r as Sent, since, signal),
+    queryFn: ({ signal }) => explainEmpty(r as Sent, since, span, signal),
     enabled: enabled && !!r,
     staleTime: 60_000,
     gcTime: 120_000,

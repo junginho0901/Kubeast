@@ -7,7 +7,9 @@ import { client } from '@/services/api/client'
 import { filterText, type AdhocFilter } from './adhoc'
 import { diagnose, jobsOf, type Target, type Verdict } from './diagnose'
 import type { PanelRequest } from './queries'
-import { labelReader, useConditionWhy } from './ai/answer/useConditionWhy'
+import { parserFor } from './ai/answer/tree'
+import { labelReader, useConditionWhy, widened } from './ai/answer/useConditionWhy'
+import { beyondRange, reachOf } from './ai/answer/whyConditions'
 import { ConditionSaid } from './ai/answer/WhyConditionsSaid'
 import { firstSelector, whyFilters, type FilterWhy } from './whyFilters'
 import { errorText } from './variableState'
@@ -41,6 +43,8 @@ export interface WhyProps {
   filters?: AdhocFilter[]
   source?: string
   since?: string
+  // the length of the panel's range in seconds
+  span?: number
   // the panel's requests as sent: their conditions are looked at after the filters and the scrape targets
   queries?: PanelRequest[]
   // where the query can be written back: each value found becomes a button
@@ -55,14 +59,14 @@ export interface WhyProps {
  * The button under "No data": why the panel may be empty, from the scrape targets of the jobs its queries name (up = 0 and
  * the last scrape's error). Nothing is read until it is pressed; the answer is fixed sentences, no model.
  */
-export default function WhyEmpty({ cluster, exprs, filters = [], source, since, queries = [], onQuery, limited }: WhyProps) {
+export default function WhyEmpty({ cluster, exprs, filters = [], source, since, span, queries = [], onQuery, limited }: WhyProps) {
   const { t } = useTranslation()
   // what the label reads look back over is as it was at the press: it grows with the clock, and a refresh must not read again
   const [pressed, setPressed] = useState<{ since?: string } | null>(null)
   const asked = pressed !== null
   // with filters in effect the button looks at them first; the scrape targets are read only when they are not the reason
   const selector = filters.length > 0 ? firstSelector(exprs[0] ?? '', filters) : null
-  const filtered = useFilterVerdict(cluster, selector, filters, source, pressed?.since, asked && selector !== null)
+  const filtered = useFilterVerdict(cluster, selector, exprs[0] ?? '', filters, source, pressed?.since, span, asked && selector !== null)
   const filterDone = selector === null || filtered.data?.kind === 'none'
   // a panel of logs or traces has no metric query, and scraping says nothing of it
   const metrics = exprs.length > 0
@@ -76,7 +80,7 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
   // the query's own conditions, once nothing before them explains it: a target down or a short window is the answer,
   // where the query names the job. Where it names none, the targets may not be its own
   const explained = verdict !== null && verdict.kind !== 'allUp' && verdict.kind !== 'noTargets' && jobsOf(exprs).length > 0
-  const conditions = useConditionWhy(queries, pressed?.since, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
+  const conditions = useConditionWhy(queries, pressed?.since, span, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
   return (
     <div className="flex flex-col items-center gap-1 text-xs text-fg-neutral-muted" data-testid="why-empty">
       {!asked && <ActionButton size="xsmall" onClick={() => setPressed({ since })} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
@@ -102,10 +106,15 @@ function verdictNotice(v: Verdict): Record<string, unknown> {
 }
 
 /** The reads of the filter check: one per label key, each through the dashboard's query door, cut when the panel goes or the button is read again after a minute. */
-function useFilterVerdict(cluster: string, selector: string | null, filters: AdhocFilter[], source: string | undefined, since: string | undefined, enabled: boolean) {
+function useFilterVerdict(cluster: string, selector: string | null, expr: string, filters: AdhocFilter[], source: string | undefined, since: string | undefined, span: number | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboards', 'why-filters', cluster, source ?? '', since ?? '', selector, JSON.stringify(filters.map((f) => [f.key, f.operator, f.value, f.values ?? null]))],
-    queryFn: ({ signal }) => whyFilters(selector as string, filters, labelReader(cluster, source, since, signal)),
+    queryKey: ['dashboards', 'why-filters', cluster, source ?? '', since ?? '', span ?? 0, expr, selector, JSON.stringify(filters.map((f) => [f.key, f.operator, f.value, f.values ?? null]))],
+    queryFn: async ({ signal }): Promise<FilterWhy> => {
+      const reach = reachOf('prometheus', expr, await parserFor('prometheus'))
+      // a filter cannot be blamed by label values that do not cover what the query reads
+      if (beyondRange(reach, span)) return { kind: 'none' }
+      return whyFilters(selector as string, filters, labelReader(cluster, source, widened(since, reach?.back ?? 0), signal))
+    },
     enabled,
     staleTime: 60_000,
     gcTime: 120_000,

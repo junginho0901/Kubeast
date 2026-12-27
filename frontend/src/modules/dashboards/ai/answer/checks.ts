@@ -259,12 +259,19 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
     }
     if (n.name !== 'FunctionCall') return
     const fn = t.opName(n)
-    if (/^(rate|irate|increase)$/.test(fn) && t.args(n)[0]?.name === 'SubqueryExpr') {
+    let under: Node | undefined = t.args(n)[0]
+    // the offset and `@` of the subquery: the rate of the counter takes them over
+    let times = ''
+    while (under && /^(OffsetExpr|StepInvariantExpr|ParenExpr)$/.test(under.name) && under.kids[0]) {
+      if (under.name !== 'ParenExpr') times = query.slice(under.kids[0].to, under.to) + times
+      under = under.kids[0]
+    }
+    if (/^(rate|irate|increase)$/.test(fn) && under?.name === 'SubqueryExpr') {
       // the series added up first: one of them starting from zero again reads as the whole sum doing so
-      const [value, range] = [open(t.args(n)[0].kids[0]), /\[\s*([^:\]]+?)\s*:/.exec(query.slice(t.args(n)[0].kids[0].to))?.[1]]
+      const [value, range] = [open(under.kids[0]), /\[\s*([^:\]]+?)\s*:/.exec(query.slice(under.kids[0].to, under.to))?.[1]]
       const counter = value.name === 'AggregateExpr' && t.opName(value) === 'sum' ? open(t.args(value).at(-1) as Node) : null
       const name = counter?.name === 'VectorSelector' ? t.name(counter) : ''
-      if (counter && name && isCounter(name, meta)) sums.push({ metric: name, fn, from: n.from, to: n.to, text: range ? query.slice(value.from, counter.from) + `${fn}(${t.text(counter)}[${range}])` + query.slice(counter.to, value.to) : '' })
+      if (counter && name && isCounter(name, meta)) sums.push({ metric: name, fn, from: n.from, to: n.to, text: range ? query.slice(value.from, counter.from) + `${fn}(${t.text(counter)}[${range}]${times})` + query.slice(counter.to, value.to) : '' })
     }
     if (/^(rate|irate|increase)$/.test(fn)) {
       let arg = t.args(n)[0]
