@@ -243,7 +243,7 @@ export default function ReceiverEditDialog({ cluster, row, defaults, strategy, o
             {(ids) => <TextField {...ids} size="small" readOnly={locked || !!row || !!pinned} value={form.name} onChange={(e) => set({ name: e.target.value })} data-testid="receiver-edit-object" />}
           </Field>
         </div>
-        <p className="text-xs text-fg-neutral-muted" data-testid="receiver-edit-scope">{t(`alertReceivers.sees.${strategy === 'OnNamespace' ? 'namespace' : strategy === 'None' ? 'all' : 'unknown'}`)}</p>
+        <p className="text-xs text-fg-neutral-muted" data-testid="receiver-edit-scope">{t(`alertReceivers.sees.${row?.scope ?? (strategy === 'OnNamespace' ? 'namespace' : strategy === 'None' ? 'all' : 'unknown')}`)}</p>
         <Field label={t('alertReceivers.field.labels')} hint={t(existing ? 'alertReceivers.labelsKept' : 'alertReceivers.labelsHint')} problem={problem('labels')} announce>
           {(ids) => <Textarea {...ids} size="small" mono rows={2} readOnly={locked} value={form.labels} onChange={(e) => set({ labels: e.target.value })} data-testid="receiver-edit-labels" />}
         </Field>
