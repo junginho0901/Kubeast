@@ -121,6 +121,13 @@ describe('the values change window after its write ended failed', () => {
     expect(offered(box, upgrade.button)).toBe('nothing')
   })
 
+  // the page's read can be older than the preview: the write is the one after the previewed revision
+  it('counts its revision from the preview, not from the older one the page holds', async () => {
+    release = { revision: 2, status: 'deployed' }
+    const { box } = await failedWrite(upgrade, hookTimeout, { revision: 4, status: 'failed' })
+    expect(offered(box, upgrade.button)).toBe('preview again')
+  })
+
   it('leaves apply on after an ordinary refusal of the send from the new preview', async () => {
     const { box } = await failedWrite(upgrade, hookTimeout, { revision: 4, status: 'failed' })
     helm.upgradeValues.mockResolvedValueOnce({ dryRun: true, fromRevision: 4, chartVersion: '1', diff: '-a' })

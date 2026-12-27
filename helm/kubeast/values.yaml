@@ -1494,7 +1494,8 @@ audit:
   #   type: file
   #   file: {path: /var/lib/kubeast-audit, maxSizeMB: 100, maxFiles: 10}   # must sit under /var/lib/kubeast-audit
   # Per sink, optional: startFrom (beginning | latest; default beginning for s3/file,
-  # latest for the rest), batch: {maxEvents, maxWaitSeconds}, filter.results: [success|failure|unknown] (failure takes unknown too).
+  # latest for the rest), batch: {maxEvents, maxWaitSeconds}, filter.results: [success|failure|unknown] (failure takes unknown too, but not
+  # the row a Helm write leaves before it runs, after.phase = started).
   #
   # Extra NetworkPolicy egress rules for auth-service to reach sinks the
   # default rules do not cover (443 is open; SMTP ports and in-cluster
