@@ -41,7 +41,7 @@ export interface ProbePlan {
   partial: Set<string>
   // the reads of a target's panels past its first ones, asked only when those hold no value (extendProbes)
   rest: Record<string, ProbeRequest[]>
-  // targets with a panel that reads something no probe can ask (logs, traces)
+  // targets with a panel that is not asked: it reads something no probe can ask (logs, traces), or it is past the limit
   unasked: Set<string>
 }
 
@@ -69,24 +69,34 @@ export function planProbes(targets: ProbeTarget[], ctx: PanelContext, max = PROB
     if (rest.length > 0) plan.rest[t.id] = rest
     if (rest.length > 0 || plan.unasked.has(t.id)) plan.partial.add(t.id)
   }
+  // what the limit leaves for the other panels is shared out here, in the rows' order: shared by the answers as they came
+  // in, a row could be given reads another was already sent, and the view would send more than the limit
+  const taken = new Set(plan.requests.keys())
+  for (const [id, rest] of Object.entries(plan.rest)) {
+    plan.rest[id] = rest.filter((r) => {
+      const key = keyOf(r)
+      if (!taken.has(key) && taken.size >= max) return false
+      taken.add(key)
+      return true
+    })
+    if (plan.rest[id].length < rest.length) plan.unasked.add(id)
+  }
   return plan
 }
 
-/** The plan with the other panels of each target whose first reads all came back empty, while the limit lasts. */
-export function extendProbes(plan: ProbePlan, answers: Record<string, boolean | undefined>, max = PROBE_MAX): ProbePlan {
+/** The plan with the other panels of each target whose first reads all came back empty (planProbes kept them within the limit). */
+export function extendProbes(plan: ProbePlan, answers: Record<string, boolean | undefined>): ProbePlan {
   const out: ProbePlan = { ...plan, byId: { ...plan.byId }, requests: new Map(plan.requests), partial: new Set(plan.partial) }
   for (const [id, rest] of Object.entries(plan.rest)) {
     if (!plan.byId[id].every((k) => answers[k] === false)) continue
     const keys = new Set(plan.byId[id])
-    let all = true
     for (const r of rest) {
       const key = keyOf(r)
-      if (!out.requests.has(key) && out.requests.size >= max) { all = false; continue }
       out.requests.set(key, r)
       keys.add(key)
     }
     out.byId[id] = [...keys]
-    if (all && !plan.unasked.has(id)) out.partial.delete(id)
+    if (!plan.unasked.has(id)) out.partial.delete(id)
   }
   return out
 }

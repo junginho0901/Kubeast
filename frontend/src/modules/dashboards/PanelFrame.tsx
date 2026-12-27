@@ -763,7 +763,7 @@ function panelNotes(t: TFunction, panel: Panel, requests: PanelRequest[], result
   if (exprFailed.length > 0) notes.push(t('dashboards.panel.expressionsNotRun', { count: exprFailed.length, ids: exprFailed.join(', ') }))
   if (run?.truncated && !tooLong) notes.push(t('dashboards.panel.transformsCut', { count: ROW_LIMIT }))
   const widened = run?.steps.find((s) => s.widened)?.widened
-  if (widened) notes.push(t('dashboards.panel.bucketsWidened', { size: widened.size.toLocaleString(), asked: widened.asked.toLocaleString() }))
+  if (widened) notes.push(t('dashboards.panel.bucketsWidened', { size: widened.size.toLocaleString(undefined, { maximumSignificantDigits: 6 }), asked: widened.asked.toLocaleString(undefined, { maximumSignificantDigits: 6 }) }))
   if (panel.repeat?.variable) notes.push(t('dashboards.panel.repeatNotRun', { variable: panel.repeat.variable }))
   // the kinds that write one number a series (its last one, unless the panel asks another calculation)
   // (not where transformations made other numbers of them, nor where every value is shown)

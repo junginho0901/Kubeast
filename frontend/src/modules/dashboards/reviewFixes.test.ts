@@ -217,6 +217,28 @@ describe('the reads of a data condition at each refresh', () => {
   })
 })
 
+describe('the reads of several empty rows, whatever order their answers come in', () => {
+  const rows = (count: number, size: number) => planProbes(Array.from({ length: count }, (_, r) => ({ id: `row:${r}`, panels: Array.from({ length: size }, (_, i) => ({ kind: 'stat', queries: [{ refId: 'A', expr: `r${r}_m${i}` }] }) as unknown as Panel) })), { cluster: 'c', widthPx: 800, utcOffsetSec: 0, fromMs: 0, toMs: 3_600_000, scope: { variables: [], fromMs: 0, toMs: 3_600_000 } } as unknown as PanelContext)
+  const sent = async (count: number, size: number, slow: (expr: string) => number) => {
+    api.instant.mockReset()
+    api.instant.mockImplementation((_c: string, expr: string) => new Promise((done) => setTimeout(() => done({ available: true, results: [] }), slow(expr))))
+    const plan = rows(count, size)
+    const Probe = () => {
+      useDataProbes(plan, true)
+      return null
+    }
+    mounted = await mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(Probe)))
+    for (let i = 0; i < 8; i++) await mounted.settle()
+    return api.instant.mock.calls.length
+  }
+  it.each([
+    ['two rows of 9, the first one slower', 2, 9, (e: string) => (e.startsWith('r0_') ? 40 : 1)],
+    ['three rows of 6, the later ones quicker', 3, 6, (e: string) => (e.startsWith('r0_') ? 60 : e.startsWith('r1_') ? 30 : 1)],
+  ])('%s: never more than the limit', async (_name, count, size, slow) => {
+    expect(await sent(count, size, slow)).toBeLessThanOrEqual(PROBE_MAX)
+  })
+})
+
 describe('an ad hoc filter box says its suggestions were cut', () => {
   it('for names and for values', async () => {
     const variable = { name: 'f', label: 'f', kind: 'adhoc', value: [], text: [], options: [], filters: [] }
@@ -233,6 +255,12 @@ describe('an ad hoc filter box says its suggestions were cut', () => {
 })
 
 describe('the chat is told a library variable was not read', () => {
+  const told = (over: object) => dashboardLayer({ id: 'd', title: 't', cluster: 'c', state: 'variables_loading', from: 'a', to: 'b', panels: 0, libraryVariables: [{ name: 'v', library: '', uses: 0, missing: false, ...over }] } as never, {})
+  it.each([[{ unread: true }, '$v not read'], [{ missing: true }, '$v cannot be read or is gone']])('%j: with no count of dashboards', (over, words) => {
+    const got = told(over)
+    expect(got.summary).toContain(words)
+    expect(JSON.stringify(got.data)).not.toContain('used_by_dashboards')
+  })
   it('as unread, not as used by no dashboard', () => {
     const got = dashboardLayer({ id: 'd', title: 't', cluster: 'c', state: 'variables_loading', from: 'a', to: 'b', panels: 0, libraryVariables: [{ name: 'v', library: '', uses: 0, missing: false, unread: true }] } as never, {})
     expect(JSON.stringify(got.data)).toContain('"unread":true')

@@ -65,7 +65,7 @@ function viewWords(about: DashboardAbout): string {
     about.changedElsewhere ? ' · saved by someone else since this page was read' : '',
     about.locked ? ' · locked against changes' : '',
     about.libraryPanels?.length ? ` · ${about.libraryPanels.length} library panels (${about.libraryPanels.map((l) => `${l.name || l.key} used by ${l.uses}`).join(', ')}), a change to one reaches every dashboard using it` : '',
-    about.libraryVariables?.length ? ` · ${about.libraryVariables.length} library variables (${about.libraryVariables.map((l) => (l.unread ? `$${l.name} not read` : `$${l.name} used by ${l.uses}`)).join(', ')}), a change to one reaches every dashboard using it` : '',
+    about.libraryVariables?.length ? ` · ${about.libraryVariables.length} library variables (${about.libraryVariables.map((l) => (l.unread ? `$${l.name} not read` : l.missing ? `$${l.name} cannot be read or is gone` : `$${l.name} used by ${l.uses}`)).join(', ')}), a change to one reaches every dashboard using it` : '',
   ].join('')
 }
 
@@ -132,7 +132,7 @@ export function dashboardLayer(about: DashboardAbout, panels: Record<string, Pan
     ...(about.changedElsewhere ? { changed_elsewhere: true } : {}),
     ...(about.locked ? { locked: true } : {}),
     ...(about.libraryPanels?.length ? { library_panels: about.libraryPanels.map((l) => ({ panel: l.key, library: l.name, used_by_dashboards: l.uses, ...(l.missing ? { missing: true } : {}) })) } : {}),
-    ...(about.libraryVariables?.length ? { library_variables: about.libraryVariables.map((l) => ({ variable: l.name, library: l.library, used_by_dashboards: l.uses, ...(l.missing ? { missing: true } : {}), ...(l.unread ? { unread: true } : {}) })) } : {}),
+    ...(about.libraryVariables?.length ? { library_variables: about.libraryVariables.map((l) => ({ variable: l.name, library: l.library, ...(l.missing || l.unread ? {} : { used_by_dashboards: l.uses }), ...(l.missing ? { missing: true } : {}), ...(l.unread ? { unread: true } : {}) })) } : {}),
     ...(about.structure && Object.values(about.structure).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)) ? { structure: about.structure } : {}),
   }
   const head = `Dashboard ${about.title} on ${about.cluster || 'no cluster'}${viewWords(about)}`

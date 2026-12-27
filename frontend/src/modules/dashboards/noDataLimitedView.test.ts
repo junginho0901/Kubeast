@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({ read: null as unknown, limited: false, granted: false }))
 
-vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
+// (the width note's two numbers are read, so its words carry them)
+vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: { size?: string; asked?: string }) => (o?.asked ? `${key} ${o.size} for ${o.asked}` : key) }) }))
 vi.mock('./strings', () => ({}))
 vi.mock('./screenHooks', () => ({
   useAfter: () => false,
@@ -138,5 +139,11 @@ describe('a histogram transformation that widened its buckets', () => {
     state.limited = false
     const m = await frame({ kind: 'table', title: 'x', queries: [{ refId: 'A', expr: 'up' }], transforms: [{ id: 'histogram', options: { bucketSize: 0.001 } }] } as unknown as Panel)
     expect(m.text()).toContain('dashboards.panel.bucketsWidened')
+  })
+  it('writes a small width as it is, not as 0', async () => {
+    state.read = { ...empty, result: { frames: [{ refId: 'A', name: 'n', labels: {}, times: [1, 2], values: [0, 1] }], moreSeries: 0, logs: [], logsTruncated: false } }
+    state.limited = false
+    const m = await frame({ kind: 'table', title: 'x', queries: [{ refId: 'A', expr: 'up' }], transforms: [{ id: 'histogram', options: { bucketSize: 0.0001 } }] } as unknown as Panel)
+    expect(m.text()).toContain(`${(0.0011).toLocaleString(undefined, { maximumSignificantDigits: 6 })} for ${(0.0001).toLocaleString(undefined, { maximumSignificantDigits: 6 })}`)
   })
 })

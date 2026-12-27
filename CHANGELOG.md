@@ -40,6 +40,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
+- A data condition no longer hides a row or tab on its first three panels alone: the others are read too when those are empty (within the view's 12 reads), and it stays shown while one of them could not be asked.
 
 ### Fixed
 
@@ -154,8 +155,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
 - Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
 - Dashboards say what they did not read or draw: annotation marks whose read failed, a library variable an AI draft's preview could not read, a cut `query_result()` variable or group by label list, an alert lane read only in part, series with no value at the end of the range, a trend or XY chart whose named x series is missing or that leaves a cluster out, and a candlestick that draws one of several series.
-- For a grant limited to namespaces, metric panels say their numbers are of those namespaces, and an empty log or trace search says only they were searched.
-- A data condition no longer hides a row or tab on its first three panels alone: the others are read too when those are empty (within the view's 12 reads), and it stays shown while one of them could not be asked.
+- For a grant limited to namespaces, panels of numbers (metrics, logs or traces) say they are of those namespaces, and an empty log or trace search says only they were searched.
 - A histogram transformation past 1,000 buckets no longer counts the overflow in the last one: the buckets are made wider than the size set, and the panel says so; a box plot keeps the furthest outliers of both sides; a host map cell with no value is read as "no data", not "normal".
 - Copy panel to another dashboard finds dashboards past the first page by title; comparing traces of two clusters links each service's search to its own cluster.
 
