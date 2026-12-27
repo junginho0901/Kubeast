@@ -129,6 +129,11 @@
    "name": "escaped value holding an escaped quote",
    "input": "msg=\"[\\\"--password\\\",\\\"Qz7\\\\\\\"demo-pw\\\"]\"",
    "want": "msg=\"[\\\"--password\\\",\\\"<REDACTED:password>\\\"]\""
+  },
+  {
+   "name": "list echo with a written line break",
+   "input": "[\"app\",\"--password\",\"$(echo\\\\nQz7demo-pw)\"]",
+   "want": "[\"app\",\"--password\",\"<REDACTED:password>\"]"
   }
  ],
  "kept": [
@@ -163,7 +168,8 @@
   "msg=\"[\\\"--password\\\",\\\"$(DB_PASSWORD)\\\"]\"",
   "msg=\"[\\\"--password-file\\\",\\\"/etc/pw\\\"]\"",
   "msg=\"[\\\"--password\\\", \\\"unterminated]\"",
-  "msg=\"[\\\"a\\\", \\\"b\\\"]\""
+  "msg=\"[\\\"a\\\", \\\"b\\\"]\"",
+  "[\"app\",\"--password\",\"$(echo-secret)\"]"
  ],
  "objects": [
   {

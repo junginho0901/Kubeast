@@ -409,6 +409,41 @@
    "name": "password spelled by echo in curl",
    "input": "curl -u \"admin:$(echo -n Qz7demo-pw | base64 -d)\" x",
    "want": "curl -u \"admin:<REDACTED:password>\" x"
+  },
+  {
+   "name": "quoted printf of a quoted value behind a flag",
+   "input": "app --password \"$(printf 'Qz7demo-pw')\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "quoted printf of a quoted value glued to mysql",
+   "input": "mysql -uroot -p\"$(printf 'Qz7demo-pw')\"",
+   "want": "mysql -uroot -p\"<REDACTED:password>\""
+  },
+  {
+   "name": "quoted echo of a quoted value in curl",
+   "input": "curl -u \"admin:$(echo -n 'Qz7demo-pw' | base64 -d)\" x",
+   "want": "curl -u \"admin:<REDACTED:password>\" x"
+  },
+  {
+   "name": "quoted echo of a quoted value in sshpass",
+   "input": "sshpass -p \"$(echo 'Qz7demo-pw')\" ssh h",
+   "want": "sshpass -p \"<REDACTED:password>\" ssh h"
+  },
+  {
+   "name": "quoted printf of a value in double quotes",
+   "input": "redis-cli -a \"$(printf \"Qz7demo-pw\")\"",
+   "want": "redis-cli -a \"<REDACTED:password>\""
+  },
+  {
+   "name": "quoted printf in a registry login",
+   "input": "docker login -p \"$(printf 'Qz7demo-pw')\" r.example",
+   "want": "docker login -p \"<REDACTED:password>\" r.example"
+  },
+  {
+   "name": "escaped quotes around a printf",
+   "input": "app --password \\\"$(printf 'Qz7demo-pw')\\\"",
+   "want": "app --password \\\"<REDACTED:password>\\\""
   }
  ],
  "kept": [
@@ -558,7 +593,13 @@
   "mysql -uroot -p\"%PW%\"",
   "curl -u \"admin:%DB_PASSWORD%\" x",
   "app --password \"%DB_PASSWORD%\"",
-  "app --password \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--token Qz7demo-pw\""
+  "app --password \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--token Qz7demo-pw\"",
+  "app --password \"$(echo-secret)\"",
+  "app --password \"$(echo.sh)\"",
+  "mysql -uroot -p\"$(printf-secret a)\"",
+  "app --password \"$(echo `cat /run/pw1`)\"",
+  "mysql -uroot -p\"$(printf '%s' $PW)\"",
+  "mysql -uroot -p\"$(echo한글)\""
  ],
  "objects": [
   {

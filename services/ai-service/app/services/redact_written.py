@@ -78,7 +78,7 @@ _NOT_A_PASS = re.compile(r"[0-9]{1,4}+(?:ms|[smhd])?|[a-z][a-z0-9.\-]*+:[0-9]{1,
 # What an example writes where a value goes: ... or %NAME%.
 _PLACEHOLDER = re.compile(r"\.{3,}+|%[A-Za-z_][A-Za-z0-9_]{0,64}+%")
 # A substitution that spells its value out: echo or printf with no variable in it holds the value, not a place for it.
-_SPELLED = re.compile(r"\$\([ \t]*+(?:echo|printf)\b[^$]*+")
+_SPELLED = re.compile(r"\$\([ \t]*+(?:echo|printf)(?:[ \t]|\\++[nrt])[^$`]*+")
 
 
 def _only_references(value: str) -> bool:
@@ -289,10 +289,13 @@ def _mask_next_line(text: str, stats: Stats) -> str:
 
 # --- command lines ---------------------------------------------------------------
 
+# What stands between quotes: a substitution that spells its value out, its own quotes included, or up to the next quote.
+_IN_QUOTES = r"""(?:\$\([ \t]{0,8}+(?:echo|printf)[ \t](?:[^$()\\\n]|\\++["']){1,256}+\)[^"'\\\n]{0,256}+|[^"'\\\n]{1,256}+)"""
+
 _FLAG = re.compile(
     r"(?<![A-Za-z0-9_.\-])(--(?!-*+(?:no|skip|disable|allow-empty)-)(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)"
     r"|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))(?![A-Za-z0-9_.\-])"
-    r"""((?:[ \t]|\\\r?\n){1,16}+)(?:(\\?["'])([^"'\\\n]{1,256}+)|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*+))""",
+    r"""((?:[ \t]|\\\r?\n){1,16}+)(?:(\\?["'])(""" + _IN_QUOTES + r""")|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*+))""",
     re.I | re.A,
 )
 
@@ -320,9 +323,9 @@ _BLANK = r"(?:[ \t=]|\\\r?\n)"
 # group 1 = through the colon after the user, 2 = an opening quote, 3 = the password
 _USER_FLAG = re.compile(
     r"""((?<=[ \t\n])(?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)""" + _BLANK + r"""{0,16}+(\\?["'])?[^ \t\r\n:"'=\\$\-`][^ \t\r\n:"'\\`]{0,127}+:)"""
-    r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"'\\`]++))"""
+    r"""((?(2)""" + _IN_QUOTES + r"""|[^ \t\r\n"'\\`]++))"""
 )
-_QUOTED_OR_BARE = r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-`][^ \t\r\n"';|&\\`]*+))"""
+_QUOTED_OR_BARE = r"""((?(2)""" + _IN_QUOTES + r"""|[^ \t\r\n"';|&\\$\-`][^ \t\r\n"';|&\\`]*+))"""
 _PLACED = {
     "mysql": re.compile(r"""((?<=[ \t])-p(\\?["'])?)""" + _QUOTED_OR_BARE),
     # sshpass reads its own flags only before the command it runs

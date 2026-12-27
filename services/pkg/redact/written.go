@@ -93,7 +93,7 @@ var (
 var placeholder = regexp.MustCompile(`^(?:\.{3,}|%[A-Za-z_][A-Za-z0-9_]{0,64}%)$`)
 
 // A substitution that spells its value out: echo or printf with no variable in it holds the value, not a place for it.
-var spelledSubstitution = regexp.MustCompile(`^\$\([ \t]*(?:echo|printf)\b[^$]*$`)
+var spelledSubstitution = regexp.MustCompile(`^\$\([ \t]*(?:echo|printf)(?:[ \t]|\\+[nrt])[^$\x60]*$`)
 
 // onlyReferences reports a value kept elsewhere: nothing but marks stands beside its references.
 func onlyReferences(value string) bool {
@@ -435,9 +435,12 @@ func maskNextLine(s string, st *Stats) string {
 
 // --- command lines ---
 
+// What stands between quotes: a substitution that spells its value out, its own quotes included, or up to the next quote.
+const inQuotes = `(?:\$\([ \t]{0,8}(?:echo|printf)[ \t](?:[^$()\\\n]|\\+["']){1,256}\)[^"'\\\n]{0,256}|[^"'\\\n]{1,256})`
+
 var spacedFlag = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_.\-])(--(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)` +
 	`|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))` +
-	`((?:[ \t]|\\\r?\n){1,16})(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*))`)
+	`((?:[ \t]|\\\r?\n){1,16})(?:(\\?["'])(` + inQuotes + `)|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*))`)
 
 // turnsOff reports a flag that turns something off: --no-password takes no value.
 func turnsOff(name string) bool {
@@ -501,7 +504,7 @@ var (
 	// longer names first: the leftmost alternative is taken
 	programName = regexp.MustCompile(`curl|mysqldump|mysqladmin|mysql|mariadb-dump|mariadb|sshpass|redis-cli|docker login|podman login|helm registry login`)
 	// group 1 through the colon after the user: 2 the quote; 3 the password
-	userFlagQuoted = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}(\\?["'])[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)([^"'\\\n]{1,256})`
+	userFlagQuoted = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}(\\?["'])[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)(` + inQuotes + `)`
 	userFlagBare   = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)([^ \t\r\n"'\\` + "`" + `]+)`
 	userFlag       = regexp.MustCompile(userFlagQuoted + `|` + userFlagBare)
 	// group 1 through the flag; 2 quote, 3 quoted password; or 4 through the flag, 5 bare
@@ -519,7 +522,7 @@ var (
 )
 
 func placedFlag(flag string) *regexp.Regexp {
-	return regexp.MustCompile(`(` + flag + `)(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"';|&\\$\-` + "`" + `][^ \t\r\n"';|&\\` + "`" + `]*))`)
+	return regexp.MustCompile(`(` + flag + `)(?:(\\?["'])(` + inQuotes + `)|([^ \t\r\n"';|&\\$\-` + "`" + `][^ \t\r\n"';|&\\` + "`" + `]*))`)
 }
 
 func programFamily(name string) string {
