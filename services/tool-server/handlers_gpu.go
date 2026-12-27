@@ -390,6 +390,7 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 		classesPart:   "/deviceclasses",
 		templatesPart: "/resourceclaimtemplates/all",
 	}
+	grant := scopedNamespaces(ctx)
 	reads := map[string]*gpuRead{}
 	var wg sync.WaitGroup
 	for part, path := range paths {
@@ -402,6 +403,9 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 			if part == dashboardPart {
 				// only who shows it is read the DRA pools for
 				q = url.Values{"dra_publication": {"1"}}
+				if len(grant) > 0 {
+					q = url.Values{"pods_only": {"1"}} // the pods of the grant's namespaces, and no node
+				}
 			}
 			r.status, r.header, r.body, r.err = k8sServiceGetWithHeader(ctx, headers, path, q)
 		}()
@@ -457,8 +461,16 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 			return "", err
 		}
 		gpuDashboardNumbers(result, dashboard)
-		if on, has := dashboard["time_slicing_enabled"]; has && on == nil {
+		if on, has := dashboard["time_slicing_enabled"]; has && on == nil && len(grant) == 0 {
 			notRead["time_slicing"] = "a time-slicing ConfigMap could not be read and no node label says"
+		}
+		if len(grant) > 0 {
+			for _, key := range nodesNotSeen {
+				result[key] = nil
+			}
+			delete(result, "hint") // it speaks of the whole cluster's GPUs
+			refused["nodes"] = "nodes, the pods holding DRA devices and what is counted from them: " + boundRefusalText(grant) +
+				". gpu_pods, pod_counts and the used and waiting totals are of your namespaces only"
 		}
 	}
 

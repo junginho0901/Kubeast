@@ -21,6 +21,8 @@ def test_names_a_controller_makes():
     for name, owner, kind, want in [
         (OWN, "cart", "deployment", True), (SIBLING, "cart", "deployment", False), (SIBLING, "cart", "any", False),
         ("cart-7d9f8b6c5d", "cart", "deployment", True), ("cart-api-7d9f8b6c5d", "cart", "deployment", False),
+        # one digit alone is a sibling's name part (DaemonSet cart-4), not a hash
+        ("cart-4-x2x4k", "cart", "deployment", False), ("cart-4", "cart", "any", True),
         ("cart-12", "cart", "statefulset", True), ("cart-api-0", "cart", "statefulset", False),
         ("cart-x2x4k", "cart", "daemonset", True), ("cart-api-x2x4k", "cart", "daemonset", False),
         ("load-3-x2x4k", "load", "job", True), ("sweep-29123456-x2x4k", "sweep", "cronjob", True),
@@ -211,3 +213,12 @@ def test_another_workloads_pod_is_not_a_cronjobs_by_what_a_cut_leaves():
         w = "n" * length
         for minute in ("29859360", "30239999"):
             assert not owned(pod(f"{w}-manual-{minute}"), w, "cronjob"), (length, minute)
+
+
+def test_k9s_run_now_is_not_read_from_a_name_longer_than_k9s_keeps():
+    """k9s cuts a name at 42 in its Job's, so past that "manual-298" is the minute of a CronJob "<name>-manual"."""
+    for length, index in ((43, 17), (44, 7)):
+        w = "n" * length
+        app = f"-{index}-"
+        name = f"{w}-manual-29859360"[:58 - len(app)] + app + "x2x4z"
+        assert not owned(name, w, "cronjob"), (length, name)

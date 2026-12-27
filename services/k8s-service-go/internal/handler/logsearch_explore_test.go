@@ -317,3 +317,32 @@ func TestALogLabelReadThatNamesAStoreTheClusterLacksSaysSo(t *testing.T) {
 		t.Fatalf("status %d %s", w.Code, w.Body)
 	}
 }
+
+func TestALogSearchNamingAStoreIsAnsweredToPodReaders(t *testing.T) {
+	for name, c := range map[string]struct {
+		f    *logSearchFixture
+		read func(*Handler) http.HandlerFunc
+	}{
+		"search":       {newLogSearchFixture(t, lokiAnswers()), func(h *Handler) http.HandlerFunc { return h.LogSearchNamespace }},
+		"logql":        {newLogQLFixture(t, lokiAnswers()), func(h *Handler) http.HandlerFunc { return h.LogQLSearchNamespace }},
+		"logql screen": {newLogQLFixture(t, lokiAnswers()), func(h *Handler) http.HandlerFunc { return h.LogQLNamespace }},
+	} {
+		c.f.h.logSearch.OwnStores = func(context.Context, string) []logsearch.NamedStore {
+			return []logsearch.NamedStore{{Name: "archive", Default: true}}
+		}
+		ask := func(payload auth.TokenPayload) *httptest.ResponseRecorder {
+			r := logSearchRequestAs("/api/v1/namespaces/apps/logsearch?q=x", "self", "apps", payload)
+			return c.f.serve(c.read(c.f.h), r.WithContext(logsearch.WithSource(r.Context(), "gone")))
+		}
+		if w := ask(podReader); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "it has: archive") {
+			t.Errorf("%s: status %d %s", name, w.Code, w.Body)
+		}
+		w := ask(auth.TokenPayload{UserID: "u9", Perms: auth.PermissionMatrix{"*": {"resource.deployment.read"}}})
+		if w.Code != http.StatusForbidden || strings.Contains(w.Body.String(), "archive") {
+			t.Errorf("%s: status %d %s", name, w.Code, w.Body)
+		}
+		if len(c.f.queries) != 0 {
+			t.Errorf("%s: store asked %d times", name, len(c.f.queries))
+		}
+	}
+}

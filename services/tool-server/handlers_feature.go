@@ -67,6 +67,10 @@ func k8sServiceGetWithHeader(ctx context.Context, headers http.Header, path stri
 
 // k8sServiceRead sends the query as it is, for a route outside the cluster middleware, whose cluster is a filter.
 func k8sServiceRead(ctx context.Context, headers http.Header, path string, q url.Values) (int, http.Header, []byte, error) {
+	if scope := scopedNamespaces(ctx); len(scope) > 0 && slices.Contains(clusterLists, path) {
+		body, err := json.Marshal(map[string]string{"detail": strings.TrimPrefix(path, "/") + ": " + boundRefusalText(scope)})
+		return http.StatusForbidden, http.Header{}, body, err
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, k8sServiceURL+"/api/v1"+path+"?"+q.Encode(), nil)
 	if err != nil {
 		return 0, nil, nil, err

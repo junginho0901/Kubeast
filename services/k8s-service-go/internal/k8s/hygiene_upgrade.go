@@ -1,6 +1,7 @@
 package k8s
 
 import (
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"sort"
@@ -461,6 +462,16 @@ func upgradeFindings(in HygieneInput, target int, excluded map[string]bool, nsAn
 		}
 	}
 
+	if applies("upgrade.kube-proxy.ipvs") && !in.Failed["nodes"] {
+		for _, n := range in.Nodes {
+			if runsIPVSByK3sArgs(n.Annotations["k3s.io/node-args"]) {
+				b.add(HygieneFinding{Check: "upgrade.kube-proxy.ipvs", Kind: "Node", Name: n.Name,
+					Message:    "kube-proxy runs in ipvs mode, deprecated since v1.35: move to nftables (or iptables) before it is removed",
+					MessageKey: "kubeProxyIPVS"}, parseExemption(n.Annotations))
+			}
+		}
+	}
+
 	if applies("upgrade.service.external-ips") && !in.Failed["services"] {
 		for _, s := range in.Services {
 			if excluded[s.Namespace] || len(s.Spec.ExternalIPs) == 0 {
@@ -516,6 +527,31 @@ func runsIPVSByFlag(p corev1.Pod) bool {
 		return ipvs
 	}
 	return false
+}
+
+// runsIPVSByK3sArgs: k3s runs kube-proxy inside its own process and writes the arguments it started with, those of its
+// config file too, on the Node as a JSON list. The last proxy-mode counts.
+func runsIPVSByK3sArgs(annotation string) bool {
+	var args []string
+	if json.Unmarshal([]byte(annotation), &args) != nil {
+		return false
+	}
+	mode := ""
+	for i, a := range args {
+		if a == "--disable-kube-proxy" || a == "--disable-kube-proxy=true" {
+			return false
+		}
+		if a == "--kube-proxy-arg" && i+1 < len(args) {
+			arg := strings.TrimPrefix(args[i+1], "--")
+			if v, ok := strings.CutPrefix(arg, "proxy-mode="); ok {
+				mode = v
+			} else if arg == "proxy-mode" && i+2 < len(args) {
+				// k3s writes an argument holding "=" as two
+				mode = args[i+2]
+			}
+		}
+	}
+	return mode == "ipvs"
 }
 
 // podUpgradeFindings are the per-pod upgrade checks (run in the pod loop so

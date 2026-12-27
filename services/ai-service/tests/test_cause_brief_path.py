@@ -25,7 +25,7 @@ SWITCH = "AI_CAUSE_BRIEF_PATH"
 OFF = {SWITCH: "false"}
 TOOLS = ("issues", "timeline", "resource_graph", "k8s_get_resource_yaml", "k8s_describe_resource")
 # sha256 of every fixture brief below (text, record without its seconds, the reads) as the commit before the switch writes them.
-OFF_BRIEFS = "d223219b207d821fb8914d8991cdb3d892bc84b8bee320579c3dfba96f398ef2"
+OFF_BRIEFS = "dd56f7523a978519f649eefea3299c3fbc1b4c93d3206508a9fe383fd546231f"
 
 
 def spec_yaml(args):

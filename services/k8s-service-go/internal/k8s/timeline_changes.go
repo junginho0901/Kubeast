@@ -110,6 +110,10 @@ type changeSink struct {
 	more *moreChanges
 	// configs is set with the users of ConfigMap and Secret writes (ai.quietChanges, timeline_config_use.go)
 	configs *configUse
+	// ownNodes is set for a grant limited to namespaces: the nodes its pods read here are on. Node changes are of
+	// those only.
+	ownNodes   map[string]bool
+	nodesScope string
 }
 
 func newChangeSink(since, until time.Time, most int) *changeSink {
@@ -242,6 +246,9 @@ func (c *changeSink) result() *TimelineChangesResult {
 	if len(c.skipped) > 0 {
 		summary["skipped"] = c.skipped
 	}
+	if c.nodesScope != "" {
+		summary["nodes_scope"] = c.nodesScope
+	}
 	res := &TimelineChangesResult{Changes: changes, Summary: summary}
 	if c.configs != nil {
 		if res.ConfigInUse = c.configs.result(); len(res.ConfigInUse) > 0 {
@@ -318,6 +325,9 @@ type changeSource struct {
 // ConfigMaps and Secrets are read and their users found as the restarts walk the pods, which come after them.
 func (s *Service) readTimelineChanges(ctx context.Context, namespace string, since, until time.Time, limit int, opts ChangesOptions) (*TimelineChangesResult, error) {
 	sink := newChangeSink(since, until, limit)
+	if len(scopeFromCtx(ctx)) > 0 {
+		sink.ownNodes = map[string]bool{}
+	}
 	if opts.Quiet {
 		sink.configs = newConfigUse()
 	}
@@ -820,11 +830,21 @@ type nodeFact struct {
 // events only. One list of the nodes serves every changes read of the same identity at that moment, whatever its window
 // (nodeFacts).
 func (s *Service) nodeChanges(ctx context.Context, sink *changeSink) error {
+	if sink.ownNodes != nil {
+		if len(sink.ownNodes) == 0 {
+			sink.skip("nodes", "node changes are left out: no node of a pod in your namespaces is known here")
+			return nil
+		}
+		sink.nodesScope = "node changes are only of the nodes the pods read here are on now. A node a pod has left (moved, replaced or deleted) and any other node are not counted, and may have changed."
+	}
 	facts, err := s.nodeFacts(ctx)
 	if err != nil {
 		return fmt.Errorf("list nodes: %w", err)
 	}
 	for i := range facts {
+		if sink.ownNodes != nil && !sink.ownNodes[facts[i].name] {
+			continue
+		}
 		nodeChangesOf(&facts[i], sink)
 	}
 	return nil
@@ -882,6 +902,9 @@ func (s *Service) restartChangesIn(ctx context.Context, namespace string, sink *
 	err := eachPod(ctx, s.clientsetCtx(ctx).CoreV1(), namespace, metav1.ListOptions{}, func(p *corev1.Pod) {
 		if sink.configs != nil {
 			sink.configs.pod(p)
+		}
+		if sink.ownNodes != nil && p.Spec.NodeName != "" {
+			sink.ownNodes[p.Spec.NodeName] = true
 		}
 		statuses := make([]corev1.ContainerStatus, 0, len(p.Status.InitContainerStatuses)+len(p.Status.ContainerStatuses))
 		statuses = append(append(statuses, p.Status.InitContainerStatuses...), p.Status.ContainerStatuses...)

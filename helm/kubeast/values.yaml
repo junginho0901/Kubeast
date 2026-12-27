@@ -1949,6 +1949,11 @@ features:
     # Grafana Mimir with multi-tenancy on (its default; a|b reads several when
     # its tenant federation is on); "" sends none
     tenant: ""
+    # (alpha) how often the Prometheus this install reads (url, or the one found
+    # in a cluster) scrapes, such as 1m; the dashboards module works out
+    # $__rate_interval and the smallest step from it. "" reads as 15s. A metrics
+    # store registered on a cluster has its own value (Admin → Clusters).
+    scrapeInterval: ""
     # (alpha) true: a person whose grant on a cluster is limited to namespaces
     # reads that cluster's Prometheus — queries, metric names, label values,
     # and the AI's prometheus_query, prometheus_metrics, prometheus_labels —

@@ -148,12 +148,13 @@ export default function SplitPane({ state, onChange, onClose, pageRange, timezon
   const panel = useMemo(() => (ran ? panelOf({ store: ran.store, expr: ran.expr, kind: ran.kind }, t('dashboards.explore.split.resultTitle'), ran.maxDataPoints) : null), [ran, t])
   const ranLog = useLogStore(cluster)
   const ranTrace = useTraceStore(cluster)
+  const ranScrape = useObsSources(cluster, { metrics: false }).scrapeIntervals
   const ctx = useMemo(() => (ran ? {
     cluster, fromMs: ran.fromMs, toMs: ran.toMs,
     scope: { variables: [], fromMs: ran.fromMs, toMs: ran.toMs }, utcOffsetSec: utcOffsetSec(timezone, ran.toMs),
-    logStore: ranLog ?? undefined, traceStore: ranTrace ?? undefined,
+    logStore: ranLog ?? undefined, traceStore: ranTrace ?? undefined, scrapeIntervals: ranScrape,
     ...(ns ? { namespace: ns } : {}),
-  } : null), [ran, cluster, ranLog, ranTrace, timezone, ns])
+  } : null), [ran, cluster, ranLog, ranTrace, ranScrape, timezone, ns])
   const requests = useMemo(() => (panel && ctx ? panelRequests(panel, { ...ctx, screen: 'explore', widthPx: ran?.maxDataPoints ?? 1000 }) : []), [panel, ctx, ran?.maxDataPoints])
   const view = ran ? viewOf({ ...ran, cluster }) : ''
   usePanelResult(requests, !!ran && shown && !block, view)

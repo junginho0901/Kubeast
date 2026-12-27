@@ -130,15 +130,15 @@ type Images struct {
 // looks upstream for newer releases every week.
 //   - alpine/git v2.54.1 (git 2.54.1; the tag as built on 2026-11-15):
 //     https://hub.docker.com/r/alpine/git
-//   - BuildKit v0.35.0 (2026-11-11):
-//     https://github.com/moby/buildkit/releases/tag/v0.35.0
+//   - BuildKit v0.35.2 (2026-12-10):
+//     https://github.com/moby/buildkit/releases/tag/v0.35.2
 //   - Trivy 0.76.2 (2026-11-05):
 //     https://github.com/aquasecurity/trivy/releases/tag/v0.76.2
 func DefaultImages() Images {
 	return Images{
 		Git:              "docker.io/alpine/git:v2.54.1@sha256:2306e2b05ee0ef99f5d25b0779f645b24ae9f91ba187107503592fcdfe78da3a",
-		BuildKit:         "docker.io/moby/buildkit:v0.35.0@sha256:aa632b921ef07411d2cb77292cd34213d4f7b384001d6fceef1e1f25bf9752bb",
-		BuildKitRootless: "docker.io/moby/buildkit:v0.35.0-rootless@sha256:5987568f92dafbfb679879de59c1cd8d26597f5f6635c314e166164e2615870c",
+		BuildKit:         "docker.io/moby/buildkit:v0.35.2@sha256:806a47f64ca083ba5729962932a9a5221cce2caf09948e20e671161835091f0c",
+		BuildKitRootless: "docker.io/moby/buildkit:v0.35.2-rootless@sha256:0d706fe3ed5604c894881c3c2b15a15f786f90520c3e40d3954b93c03db52585",
 		Trivy:            "docker.io/aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb",
 	}
 }
