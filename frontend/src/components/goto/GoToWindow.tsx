@@ -99,7 +99,7 @@ export default function GoToWindow({ screens, moduleSources, onClose }: {
     else if (stopped !== typed || pods.isPending) podGroup = { id: 'pods', title, items: [], note: { kind: 'reading', text: t('goto.reading', { defaultValue: 'Reading…' }) } }
     else {
       const items = podItems(pods.data ?? [])
-      podGroup = items.length > 0 ? { id: 'pods', title, items } : { id: 'pods', title, items: [], note: { kind: 'none', text: t('goto.noPod', { defaultValue: 'No pod has this name.' }) } }
+      podGroup = items.length > 0 ? { id: 'pods', title, items } : { id: 'pods', title, items: [], note: { kind: 'none', text: t('goto.noPod', { defaultValue: 'No pod with this name among those you may view.' }) } }
     }
   }
 

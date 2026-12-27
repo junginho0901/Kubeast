@@ -43,6 +43,8 @@ interface Submitted {
   ignoreCase: boolean
   start: string
   end: string
+  // the range picked when it was searched: the picker may have moved since
+  minutes: number
   // LogQL written by hand (features.logSearch.logql): the server adds the scope matchers.
   logql?: string
   // what it reads (logSearchRead): the lines on screen stay only for the same read
@@ -155,6 +157,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
       q: filter.q,
       regex,
       ignoreCase,
+      minutes,
       start: new Date(end.getTime() - minutes * 60_000).toISOString(),
       end: end.toISOString(),
       logql: filter.logql,
@@ -281,11 +284,11 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
           ? (vl
               ? t('clusterView.logSearch.summaryNoBytes', '{{count}} lines from the last {{range}}.', {
                   count: lines.length,
-                  range: rangeLabel(minutes),
+                  range: rangeLabel(submitted.minutes),
                 })
               : t('clusterView.logSearch.summary', '{{count}} lines from the last {{range}} · {{bytes}} scanned.', {
                   count: lines.length,
-                  range: rangeLabel(minutes),
+                  range: rangeLabel(submitted.minutes),
                   bytes: formatBytes(bytes),
                 })) + ' '
           : ''}
