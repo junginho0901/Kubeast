@@ -594,7 +594,7 @@ describe('what a look reads and sends again', () => {
     const { input } = view({ name: 'pod', label: 'pod', value: [], options: pods, fallback: [], cut: true }, () => undefined)
     post.mockResolvedValueOnce(look())
     await hook(input).run('x')
-    expect(hook(input).notices).toEqual([])
+    expect(hook(input).notices).toEqual([{ id: 'nothing_done' }])
   })
 
   it('offers what it found with an answer that changed something too', async () => {

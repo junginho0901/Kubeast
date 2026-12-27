@@ -3,6 +3,7 @@
     "aiFacts": {
       "notice": {
         "nothing_changed": "Nothing was changed: what the answer proposed was not accepted.",
+        "nothing_done": "Nothing was changed: the answer proposed no change.",
         "no_store": "No store was found for this cluster to read the names from.",
         "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
         "cut": "The end of the answer was cut off.",

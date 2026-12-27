@@ -17,7 +17,7 @@ vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 import { panelForm } from '../edit/draft'
 import type { AssistAnswer, EditorDraft } from './assist'
 import { applyActions } from './assist'
-import { useAssist, type AssistInput } from './useAssist'
+import { UNREADABLE_ANSWER, useAssist, type AssistInput } from './useAssist'
 
 // What the panel editor's help says of what it could not read or did not put in.
 
@@ -201,7 +201,24 @@ describe('the panel editor\'s help says what it knows', () => {
     source.metrics.mockResolvedValueOnce(cut)
     post.mockResolvedValue(reply({ actions: [], notices: [{ id: 'list_cut' }] }))
     await hook().run('write_query', '')
-    expect(hook().told).toEqual([{ id: 'list_cut' }])
+    expect(hook().told).toEqual([{ id: 'list_cut' }, { id: 'nothing_done' }])
+  })
+
+  it('says nothing was changed under a sentence that only says what it will do, or none', async () => {
+    for (const say of ['I will change the title.', '']) {
+      post.mockResolvedValue(reply({ say, actions: [] }))
+      await hook().run('adjust', 'x')
+      expect(hook().told).toEqual([{ id: 'nothing_done' }])
+    }
+    post.mockResolvedValue(reply({ say: 'Which?', actions: [], ask: [{ field: 'namespace', question: '' }] }))
+    await hook().run('adjust', 'x')
+    expect(hook().told).toEqual([])
+  })
+
+  it('says an explanation with no text could not be read', async () => {
+    post.mockResolvedValue(reply({ say: '', actions: [], model: 'm' }))
+    await hook().run('explain_panel')
+    expect(hook().failure).toBe(UNREADABLE_ANSWER)
   })
 
   it('asks the answered question again as the first ask was: without the queries', async () => {

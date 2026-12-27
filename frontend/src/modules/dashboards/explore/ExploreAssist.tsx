@@ -383,6 +383,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           const cutUnsaid = !query && metric?.cut && ![...r.notices, ...offered].some((n) => n.id === 'list_cut')
           setTold([
             ...r.notices, ...levelNotices, ...offered,
+            // an answer that proposed nothing and asks nothing, whatever its sentence says it did or will do
+            ...(!r.proposed && !r.range && !r.store && !r.namespaces && r.asks.length === 0 && offered.length === 0 ? [{ id: 'nothing_done' }] : []),
             ...(cutUnsaid ? [{ id: 'list_cut' }] : []),
             ...(metric?.missing || read?.missing ? [{ id: 'no_store' }] : []),
             ...(metric?.namespaces ? [{ id: 'own_namespaces', args: { names: metric.namespaces } }] : []),

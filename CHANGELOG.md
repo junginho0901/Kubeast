@@ -69,6 +69,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI chat: in a conversation with earlier questions the model is told to say which namespace it narrowed to, and to say that a name was not found rather than put another in its place.
 - AI chat: a message that is only a name, a number or code is answered in the conversation's language.
 - AI `loki_query` that picks error lines by their words says these are not log levels and gives the level filter; the anomaly ranking says its error-line count is a count of words.
+- AI help of the panel editor, Explore and the view filters: an answer that proposes no change and asks nothing has a line saying nothing was changed; an explanation with no text is reported as unreadable.
 - AI `loki_patterns`: a selector with another store's namespace label that matches nothing is run once more with the cluster's own label, and the answer says so.
 - AI `loki_query`: a query that names the namespace by another store's label (`namespace`, `k8s_namespace_name`) and finds nothing, or groups by it, is run once more with the cluster's own label, and the answer says so.
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
