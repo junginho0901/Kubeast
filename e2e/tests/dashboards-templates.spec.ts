@@ -111,10 +111,7 @@ test.describe('dashboards: templates', () => {
       const group = shown.filter((c) => items.find((x) => x.id === c.id)?.variant === t.variant)
       expect(group.map((c) => c.state), `${t.id} is left out for a variant with data`).toContain('have')
       expect(group.filter((c) => c.state !== 'have'), `beside ${t.id} only variants with data are shown`).toEqual([])
-      const res = await request.get(`/api/v1/dashboards?${new URLSearchParams({ tag: `template:${t.id}` })}`, { headers: bearer(admin) })
-      expect(res.status(), await res.text()).toBe(200)
-      const used = (await res.json()).items.length > 0
-      expect(used || t.requires.some((n) => !names.has(n)), `${t.id} has its data and is left out`).toBe(true)
+      expect(t.requires.some((n) => !names.has(n)), `${t.id} has its data and is left out`).toBe(true)
     }
     for (const card of await page.getByTestId('template-card').all()) {
       const state = await card.getAttribute('data-state')
