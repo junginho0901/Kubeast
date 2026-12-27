@@ -170,6 +170,13 @@ func TestAQuotedTextCutInTwoKeepsItsWords(t *testing.T) {
 				t.Fatalf("%s %q: %q", path, before, got)
 			}
 		}
+		// the quotes put behind the text for the masking are taken off again
+		if got := maskedHead(said, maskedHeadBytes, nil); !strings.HasSuffix(got, "more …") {
+			t.Fatalf("head %q ends %q", before, got[len(got)-40:])
+		}
+		if got := maskOpenQuote(before + "disk is full more"); got != before+"disk is full more" {
+			t.Fatalf("open quote %q: %q", before, got)
+		}
 		if got := capAnswer([]byte(strings.Repeat("e", outputMaxBytes-len(before)-40) + "\n" + said)); !strings.Contains(got, before+"disk is full more") || strings.Contains(got, `more"`) {
 			t.Fatalf("answer %q: %q", before, got[len(got)-200:])
 		}

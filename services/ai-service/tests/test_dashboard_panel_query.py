@@ -382,5 +382,48 @@ def test_a_quoted_value_cut_in_two_is_left_out():
 def test_a_quoted_text_cut_in_two_keeps_its_words():
     for before in ('{"level":"error","msg":"', 'level=error msg="', '{"args":["serve"],"error":"',
                    'Loki answered 400: {"status":"error","error":"', "job failed in the '90s style runner: ", '{"said":"{\\"msg\\":\\"'):
-        said = masked_cut.masked_cut(before + "disk is full" + " more" * 40 + "…", 200)
-        assert said.startswith(before + "disk is full more") and not said.rstrip("…").endswith(('"', "'")), said
+        # the unbroken end is left out, so the whole of the answer is seen: no quote put behind it for the masking stays
+        said = masked_cut.masked_cut(before + "disk is full more " + "x" * 500 + "…", 200)
+        assert said == before + "disk is full more …", said
+
+
+async def test_a_relative_time_that_does_not_read_is_said_as_the_screen_says_it(modules_on, gateway):
+    doc = json.loads(json.dumps(DASHBOARD))
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    service = _service(WRITER)
+
+    async def asked(tool, time_from, **args):
+        doc["spec"]["panels"]["rate"]["ext"] = {"timeFrom": time_from}
+        gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": doc})
+        return json.loads(await service._call_tool_server(tool, {"id": D1, **args}))
+
+    one = await asked("dashboards_panel_query", "abc", panel="rate")
+    assert one["window_seconds"] == 6 * 3600 and "abc does not read and is not applied" in one["range_note"]
+    analysed = await asked("dashboards_analysis", "abc", panel="rate")
+    assert "abc does not read and is not applied" in analysed["range_note"]
+    state = await asked("dashboards_panel_state", "abc", panels=["rate"])
+    assert "abc does not read and is not applied" in state["panels"][0]["range_note"]
+    assert "range_note" not in state
+    for read in ("1h", "now/d", "6h/h", "", 5):
+        assert "does not read" not in (await asked("dashboards_panel_query", read, panel="rate")).get("range_note", "")
+
+
+async def test_a_time_shift_that_does_not_read_is_said_alone_and_beside_the_relative_time(modules_on, gateway):
+    doc = json.loads(json.dumps(DASHBOARD))
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    service = _service(WRITER)
+
+    async def asked(tool, ext, **args):
+        doc["spec"]["panels"]["rate"]["ext"] = ext
+        gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": doc})
+        return json.loads(await service._call_tool_server(tool, {"id": D1, **args}))
+
+    both = {"timeFrom": "abc", "timeShift": "1d/d"}
+    for note in ((await asked("dashboards_panel_query", {"timeShift": "1d/d"}, panel="rate"))["range_note"],
+                 (await asked("dashboards_analysis", {"timeShift": "1d/d"}, panel="rate"))["range_note"]):
+        assert "time shift 1d/d does not read and is not applied" in note and "relative time" not in note
+    for note in ((await asked("dashboards_panel_query", both, panel="rate"))["range_note"],
+                 (await asked("dashboards_panel_state", both, panels=["rate"]))["panels"][0]["range_note"]):
+        assert "relative time abc does not read" in note and "time shift 1d/d does not read" in note
+    for shift in ("1h", "", 5):
+        assert "does not read" not in (await asked("dashboards_panel_query", {"timeShift": shift}, panel="rate")).get("range_note", "")

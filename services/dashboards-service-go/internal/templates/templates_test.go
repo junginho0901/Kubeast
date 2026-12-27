@@ -161,6 +161,25 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 			}
 		}
 	}
+	// the OpenTelemetry SDK's own server metrics: the service is the job, and series an app's collector renamed to
+	// exported_job are not taken for the collector's own
+	sdk, ok := byID["service-detail-http"]
+	if !ok || sdk.Variant != "service-detail" {
+		t.Fatal("service-detail-http: missing or not in the service-detail group")
+	}
+	for pid, p := range sdk.Dashboard.Spec.Panels {
+		for _, q := range p.Queries {
+			if n := strings.Count(q.Expr, "http_server_request_duration_seconds_"); n == 0 || strings.Count(q.Expr, `job="$service",exported_job=""`) != n {
+				t.Errorf("service-detail-http: %s reads other series than the service's own: %s", pid, q.Expr)
+			}
+			if strings.Contains(q.Expr, "* 0") && !strings.Contains(q.Expr, `http_response_status_code!=""}[$__rate_interval])) * 0`) {
+				t.Errorf("service-detail-http: %s draws 0 for a status that is not known: %s", pid, q.Expr)
+			}
+		}
+	}
+	if want := []string{"http_server_request_duration_seconds_bucket", "http_server_request_duration_seconds_count"}; !slices.Equal(sdk.Requires, want) {
+		t.Errorf("service-detail-http requires %v", sdk.Requires)
+	}
 	for _, n := range byID["service-overview-otel"].Requires {
 		if strings.HasPrefix(n, "traces_spanmetrics_") {
 			t.Errorf("the OpenTelemetry variant reads Tempo's name %s", n)

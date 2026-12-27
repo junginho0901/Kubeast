@@ -37,23 +37,26 @@ TRACE_TOOLS = frozenset({"traces_search", "traces_get", "traces_compare"})
 # symptom word (timeout, slow, refused, fail, error) with a word of the requests' way (request, response, connection,
 # upstream, an HTTP or gRPC call) in the same sentence. A bare "requests" or "timeout" is neither: a pod's resource
 # requests or a mount that timed out are not on the requests' way.
+# Their \b, \w and \s are ASCII's (re.ASCII): a Korean particle written onto a number or an English word ("502가",
+# "timeout이") is then past the word's end, where a Unicode \b finds none. A count word written onto the number
+# ("503개", "503초") makes it a quantity.
 _STRONG = re.compile(
-    r"\b5\d\d(?:s|['’]s)?\b(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
+    r"\b5\d\d(?:s|['’]s)?\b(?!개|건|회|초|명|번째|퍼센트|밀리|바이트|메가|기가|코어)(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
     r"5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|latenc\w*|\bp9\d\b|error[ _-]?rate|"
     r"\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect\w* (?:refused|reset)\b|"
     r"\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|\bno healthy upstream\b|\beconn(?:refused|reset)\b|"
     r"\bdeadline[ _]exceeded\b|"
     r"연결\s?(?:거부|오류|실패|끊)|(?:응답|요청|호출)\s?(?:이\s?|가\s?)?(?:실패|오류|없|거부)|접속\s?(?:불가|실패|오류)|"
-    r"(?:접속|연결|응답)\s?(?:이\s?|가\s?)?안\s?(?:돼|됩|된)")
+    r"(?:접속|연결|응답)\s?(?:이\s?|가\s?)?안\s?(?:돼|됩|된)", re.ASCII)
 _SYMPTOM = re.compile(r"time[sd]?[ -]?out\w*|\btiming out\b|\bslow\w*|\brefus\w*|\breset\b|\bfail\w*|\berror\w*|\bhang\w*|\bhung\b|"
-                      r"타임\s?아웃|시간\s?초과|지연|느려|느리|느린|느림|에러|오류")
+                      r"타임\s?아웃|시간\s?초과|지연|느려|느리|느린|느림|에러|오류", re.ASCII)
 _WAY = re.compile(r"\brequests?\b|\brespon\w*|\bcalls?\b|\bcalled\b|\bcalling\b|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|\bpages?\b|"
-                  r"\bapi\b|\bingress\b|\bgateway\b|요청|응답|호출|접속|연결")
-_RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b")
+                  r"\bapi\b|\bingress\b|\bgateway\b|요청|응답|호출|접속|연결", re.ASCII)
+_RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b", re.ASCII)
 # Text that holds a word of the requests' way without being one: an address, the cluster's own API server or etcd, an
 # admission webhook, an image pull and its registry.
 _NOT_REQUESTS = re.compile(r"https?://\S+|\bapi[ -]?server\b(?:\s+latenc\w*)?|\betcd\b(?:(?!\band\b|\bbut\b)[^.,;\n])*|\bingress[ -]controller\b[^.\n]*|노드\s?접속|\badmission webhooks?\b[^.\n]*|"
-                           r"\bpull\w*\s+(?:the\s+)?image\b[^\n]*|\bfailed to do request\b|\bregistry\b")
+                           r"\bpull\w*\s+(?:the\s+)?image\b[^\n]*|\bfailed to do request\b|\bregistry\b", re.ASCII)
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 

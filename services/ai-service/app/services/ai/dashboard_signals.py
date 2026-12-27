@@ -39,6 +39,9 @@ def _matchers(expr: str) -> List[tuple]:
     return [(m.group(1), m.group(2), next((g for g in m.groups()[2:] if g is not None), "")) for m in _MATCHER.finditer(expr)]
 
 
+_CALL_AHEAD = re.compile(r"\s*\(")
+
+
 def metric_names_of(expr: str) -> List[str]:
     """The metric names an expression reads (classify.ts metricNamesOf)."""
     labels = {m[0] for m in _matchers(expr)}
@@ -46,7 +49,7 @@ def metric_names_of(expr: str) -> List[str]:
     names: Dict[str, None] = {}
     for m in _IDENT.finditer(bare):
         word = m.group(0)
-        if word.lower() in _FUNCTIONS or word in labels or re.match(r"\s*\(", bare[m.end():]):
+        if word.lower() in _FUNCTIONS or word in labels or _CALL_AHEAD.match(bare, m.end()):
             continue
         names[word] = None
     by_lists = {x.strip() for m in _BY_CLAUSE.finditer(bare) for x in m.group(1).split(",")}

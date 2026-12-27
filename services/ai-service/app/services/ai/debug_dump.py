@@ -118,7 +118,7 @@ _SOURCE_FILE = re.compile(
     re.IGNORECASE,
 )
 # what follows a registry's host:port in an image reference: /path/name with a :tag or an @sha256 digest
-_IMAGE_TAIL = re.compile(r"^/[a-z0-9][a-z0-9._-]*(?:/[a-z0-9._-]+)*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[0-9a-f]{64})")
+_IMAGE_TAIL = re.compile(r"/[a-z0-9][a-z0-9._-]*(?:/[a-z0-9._-]+)*(?::[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}|@sha256:[0-9a-f]{64})")
 _IPV4_START = re.compile(r"^(?:\d{1,3}\.){3}\d{1,3}")
 _VERSION_BEFORE = re.compile(r"(?:version[ :=]*v?|@)$", re.IGNORECASE)
 _QUERY = re.compile(r"(://[^\s\"'?]*)\?[^\s\"']*")
@@ -155,7 +155,7 @@ def hide_addresses(text: str) -> str:
             continue
         if ":" in found and "[" not in found and _SOURCE_FILE.search(found[:found.rfind(":")]):
             continue
-        if ":" in found and not found.startswith("[") and not _IPV4_START.match(found) and _IMAGE_TAIL.match(text[m.end():]):
+        if ":" in found and not found.startswith("[") and not _IPV4_START.match(found) and _IMAGE_TAIL.match(text, m.end()):
             continue
         out.append(text[at:m.start()])
         out.append("<address>")
