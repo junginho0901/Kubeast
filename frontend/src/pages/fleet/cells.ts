@@ -1,3 +1,5 @@
+import { isClusterGone } from '@/utils/clusterGone'
+
 // What one cell of the Fleet table says. A read that did not answer is never drawn as 0.
 
 export type CellState = 'forbidden' | 'unreachable' | 'rateLimited' | 'noAnswer' | 'failed' | 'notCounted' | 'loading' | 'notRead' | 'none'
@@ -10,8 +12,8 @@ export function failureState(error: unknown): CellState {
   if (status === 429) return 'rateLimited'
   if (status === undefined || status === 503) return 'unreachable'
   if (status === 502 || status === 504) return 'noAnswer'
-  // the cluster serves no Prometheus: an empty cell, as a cluster with no series
-  if (status === 404) return 'none'
+  // the cluster serves no Prometheus: an empty cell, as a cluster with no series. A cluster that is gone is no such answer.
+  if (status === 404 && !isClusterGone(error)) return 'none'
   return 'failed'
 }
 

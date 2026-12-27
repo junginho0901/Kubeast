@@ -469,6 +469,19 @@ tests:
           path: data.COST_ENABLED
           value: "true"
 
+  - it: passes features.cost.currency only when it is set
+    set:
+      features.cost.currency: KRW
+    asserts:
+      - equal:
+          path: data.COST_CURRENCY
+          value: KRW
+
+  - it: renders no cost currency by default
+    asserts:
+      - notExists:
+          path: data.COST_CURRENCY
+
   - it: takes features.cost.enabled false
     set:
       features.cost.enabled: false
