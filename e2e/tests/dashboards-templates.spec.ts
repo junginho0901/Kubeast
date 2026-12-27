@@ -102,7 +102,10 @@ test.describe('dashboards: templates', () => {
     const ids = shown.map((c) => c.id)
     expect(new Set(ids).size, 'each template once').toBe(ids.length)
     expect(ids.filter((id) => !items.some((t) => t.id === id))).toEqual([])
-    // of a variant group, the gallery leaves out the ones without data while one of the group has it
+    // of a variant group, the gallery leaves out the ones without data while one of the group has it: none of those is drawn
+    const variantOf = (id: string) => items.find((t) => t.id === id)?.variant
+    const withData = new Set(shown.filter((c) => c.state === 'have').map((c) => variantOf(c.id)).filter(Boolean))
+    expect(shown.filter((c) => c.state === 'none' && withData.has(variantOf(c.id))), 'no variant without data beside one that has it').toEqual([])
     for (const t of items.filter((t) => !ids.includes(t.id))) {
       expect(t.variant, `${t.id} is left out and is no variant`).toBeTruthy()
       const group = shown.filter((c) => items.find((x) => x.id === c.id)?.variant === t.variant)
