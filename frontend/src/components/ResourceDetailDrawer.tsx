@@ -1,3 +1,4 @@
+import { isClusterGone } from '@/utils/clusterGone'
 import { Suspense, useState, useEffect, useContext, useId, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -50,6 +51,7 @@ import { drawerObjectLayer, followsObjectForChat, objectReadInterval } from './r
 import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFollowsRead'
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
 import { ObjectUnreadable } from './resource-detail/DetailCommon'
+import { DescribeFailure } from './resource-detail/DescribeFailure'
 import { useConfirm, useShownSignal } from '@/services/confirm'
 import type { DrawerTab, DrawerTabAccess } from '@/modules/contract'
 
@@ -524,7 +526,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
             {/* keyed by the object: what a view holds (a value shown, a log or shell window, a page of a list) starts over for the next one */}
             <div className="p-5 space-y-6 text-sm" key={objectId}>
               {unreadable ? (
-                <ObjectUnreadable kind={displayKind} name={name} namespace={ns} notFound={loadStatus === 404} />
+                isClusterGone(rawJsonError) ? <DescribeFailure error={rawJsonError} /> : <ObjectUnreadable kind={displayKind} name={name} namespace={ns} notFound={loadStatus === 404} />
               ) : renderInfoContent()}
               {!unreadable && !resolving && !linkPending && violationsAfterInfo(kind, ns) && <PolicyViolations kind={displayKind} namespace={ns ?? ''} name={name} apiVersion={violationsApiVersion(kind, target?.rawJson)} />}
             </div>

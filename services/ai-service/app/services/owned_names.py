@@ -7,10 +7,10 @@ import re
 
 # What follows a workload's name in the name of its ReplicaSet (the template hash), of its pod (that and a random suffix, a
 # StatefulSet's ordinal, a DaemonSet's or Job's suffix, an indexed Job's index and suffix, a CronJob's Job's number). The
-# API server makes hashes and suffixes of letters without a vowel and of digits without 0, 1 and 3, so the next part of a
-# sibling's name ("api", "worker", "v1") is none. A short hash (under 6) is held to those letters; a longer one, and a
-# suffix, only has to be no word (a digit, or no vowel). A hash without a digit is 4 or more long ("db" is a name).
-_SAFE = frozenset("bcdfghjklmnpqrstvwxz2456789")
+# API server makes hashes and suffixes of letters without a vowel and of digits without 0, 1 and 3 (a template hash of
+# only the ten in _SAFE), so the next part of a sibling's name ("api", "worker", "v1") is none. A short hash (under 6) is
+# held to those ten; a longer one, and a suffix, only has to be no word (a digit, or no vowel). A hash without a digit is 4 or more long ("db" is a name).
+_SAFE = frozenset("bcdf456789")
 # the longest generateName base the API server keeps before its five letters (63 in all): a longer one is cut
 _BASE = 58
 # a CronJob's Job: its schedule's minute, manual-<unix second> (k8s-service's TriggerCronJob) or manual-<3 random

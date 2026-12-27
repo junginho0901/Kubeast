@@ -100,3 +100,8 @@ describe('classifyFailure', () => {
     expect([200, 401, 403, 404, 409, 422, 500, 502, 503].map((s) => classifyFailure(http(s)).stop)).toEqual([false, true, false, false, false, false, false, false, true])
   })
 })
+
+it('does not count a row as already gone when the 404 says the cluster is gone', () => {
+  const err = { response: { status: 404, data: { detail: 'cluster not found' } } }
+  expect(classifyFailure(err, { missingIsGone: true }).state).toBe('failed')
+})
