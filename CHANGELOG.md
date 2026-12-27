@@ -46,7 +46,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards AI: a name in your words that is a namespace is told to the model as one, and a query that gives it to another label and returns nothing is offered again with the namespace label.
 - Dashboards AI: the model is given the unit ids the picker lists.
 - Dashboards AI: on a panel whose unit is a fraction, thresholds said in percent are written as fractions; thresholds far above values of 0 to 1 are offered as fractions.
-- Dashboards AI: a unit no panel draws is not set, and the closest ones are named.
+- Dashboards AI: a unit said by another name (`req/s`, `minutes`) is set as the unit the panels draw.
 - Dashboards AI: the model is told not to carry the filters of a query in the box into a new question.
 - Dashboards AI: "Fix with AI" on a query that returned nothing offers the values a label has when a filter's value is not among them.
 - Dashboards AI: a request leaves out the panel's empty fields and describes its actions in fewer words.

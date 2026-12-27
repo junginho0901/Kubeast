@@ -537,10 +537,8 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
         unit = args.get("unit")
         if not (isinstance(unit, str) and _UNIT.fullmatch(unit)):
             return None, "bad_args"
-        # the same judgment a dashboard's write gets; the unit the panel has is not the answer's to change
-        if not (unit in dashboard_units.UNITS or unit.startswith(dashboard_units.PREFIXES) or unit == panel.get("unit")):
-            return None, "unknown_unit"
-        out = {"unit": unit}
+        # another name of a unit the screens draw is written as theirs; any other is written after the number, as it is
+        out = {"unit": dashboard_units.same_as(unit) or unit}
     elif aid == "set_thresholds":
         steps = args.get("steps")
         if not (isinstance(steps, list) and 1 <= len(steps) <= 8):
@@ -1236,8 +1234,6 @@ def notices_of(answer: Dict[str, Any], *, task: str, panel: Dict[str, Any], fact
         chosen = facts.get("namespace")
         if chosen and values and chosen not in values and not any(n["id"] == "other_namespace" for n in out):
             out.append({"id": "other_namespace", "args": {"name": values[0], "chosen": chosen}})
-    for one in answer.get("units_refused") or []:
-        out.append({"id": "unknown_unit", "args": {"unit": one, "close": ", ".join(dashboard_units.nearest(one) or ["short", "none"])}})
     held = [name for one in answer.get("namespace_held") or [] for name in one["names"]]
     # only a name looked for in the whole list is said to be no namespace
     missing = held + ([v for v in asked if v not in namespaces] if namespaces is not None and not truncated else [])
@@ -1290,7 +1286,6 @@ def answer_of(task: str, raw: Optional[Dict[str, Any]], *, registered: List[str]
         return {"say": "", "actions": [], "ask": [], "dropped": [], "invalid": True}
     actions: List[Dict[str, Any]] = []
     dropped: List[Dict[str, str]] = []
-    units: List[str] = []
     for item in raw.get("actions") if isinstance(raw.get("actions"), list) else []:
         if task in ("explain_panel", "explain_transform") or task in NOTE_TASKS:
             _log_refused(item, "explanation_takes_no_action")
@@ -1301,12 +1296,10 @@ def answer_of(task: str, raw: Optional[Dict[str, Any]], *, registered: List[str]
             dropped.append({"id": str(item["id"])[:40], "reason": "not_offered"})
             continue
         checked, why = check_action(item, registered=registered, panel=panel, view=view, lists=lists, facts=facts)
-        if why == "unknown_unit":
-            units.append(_text(item["args"]["unit"], 40))
         if checked is None:
             _log_refused(item, why)
             dropped.append({"id": str(item.get("id", ""))[:40] if isinstance(item, dict) else "", "reason": why})
         else:
             actions.append(checked)
     return {"say": _text(raw.get("say"), 1500), "actions": actions[:8], "ask": check_ask(raw.get("ask")) if task not in ("explain_panel", "explain_transform", "adjust_view", "draft_variable") and task not in NOTE_TASKS else [],
-            "dropped": dropped, "invalid": False, **({"units_refused": units[:3]} if units else {})}
+            "dropped": dropped, "invalid": False}

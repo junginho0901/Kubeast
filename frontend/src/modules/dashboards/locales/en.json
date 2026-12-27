@@ -3,7 +3,6 @@
     "aiFacts": {
       "notice": {
         "thresholds_far": "The thresholds {{from}} are far above the values drawn (up to {{max}}). As fractions they are {{to}}.",
-        "unknown_unit": "No panel draws a unit \"{{unit}}\". Closest: {{close}}.",
         "nothing_changed": "Nothing was changed: what the answer proposed was not accepted.",
         "no_store": "No store was found for this cluster to read the names from.",
         "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
