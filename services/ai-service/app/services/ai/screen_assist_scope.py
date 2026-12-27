@@ -119,12 +119,16 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], m
 NAMED_TASKS = (*TASKS, "adjust")
 
 
+_LABEL_SHAPE = re.compile(r"[A-Za-z_][\w.\-/]{0,127}")
+
+
 def _namespace_label(store: str, log_label: str, labels: List[str]) -> str:
     """The label a new filter of a namespace takes in a store's language (`labels`: the names the lead store holds)."""
     if store == "tempo":
         return "resource.k8s.namespace.name"
     if store in ("loki", "victorialogs"):
-        return log_label or "namespace"
+        # the screen's word goes into the prompt outside the data marks: only a label's shape does
+        return log_label if _LABEL_SHAPE.fullmatch(log_label) else "namespace"
     return next((name for name in METRIC_LABELS if name in labels), "namespace")
 
 
@@ -139,7 +143,7 @@ def named_line(task: str, panel: Dict[str, Any], words: str, namespaces: Optiona
     held = {store: _namespace_label(store, log_label, labels if store == stores[0] else []) for store in stores}
     by = next(iter(held.values())) if len(set(held.values())) == 1 else ", ".join(f"{label} ({store})" for store, label in held.items())
     return (f"Namespaces in the person's words: <<<{', '.join(named)}>>>. Filter one meant as a namespace by {by}; "
-            "another label only if they call it an app, service or workload.\n")
+            "another label only when they call it something else (an app, a service, a queue, a container).\n")
 
 
 def _labels(store: str, log_label: str) -> List[str]:
@@ -295,7 +299,7 @@ def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: L
     op = r"(?::=|=~|=|:)" if store == "victorialogs" else r"(?:=~|=(?![~=]))"
     matcher = re.compile(rf'(?<![\w.$\-/])(?P<label>\.?[A-Za-z_][\w.\-/]*)\s*{op}\s*"(?P<value>[^"\\]*)"')
     theirs = {value for *_, value in namespace_values(store, expr, log_label)}
-    out: List[Dict[str, str]] = []
+    found = []
     for m in matcher.finditer(text):
         label, name = m["label"], m["value"]
         if name not in named or label.startswith("__") or "namespace" in label or label in _labels(store, log_label):
@@ -305,9 +309,19 @@ def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: L
         # the query reads another namespace already: the two filters could not both hold
         if (store == "victorialogs" and _negated(bare[:m.start()])) or theirs - {name}:
             continue
-        to = _namespace_label(store, log_label, labels)
-        out.append({"name": name, "label": label, "was": expr, "expr": expr[:m.start("label")] + to + expr[m.end("label"):]})
-    return out[:1]
+        found.append(m)
+    if not found:
+        return []
+    label, name = found[0]["label"], found[0]["value"]
+    to, rewritten = _namespace_label(store, log_label, labels), expr
+    # every place that asks for it, a ratio's divisor among them
+    for m in reversed([m for m in found if (m["label"], m["value"]) == (label, name)]):
+        rewritten = rewritten[:m.start("label")] + to + rewritten[m.end("label"):]
+    # one written another way (a pattern, other quotes) would be left behind: a half-changed query is not offered
+    left = rf"""(?<![\w.$\-/]){re.escape(label)}["']?\s*(?::=|=~|=|:)\s*["'`]?[^"'`,}}\s)]*(?<![\w\-]){re.escape(name)}(?![\w\-])"""
+    if re.search(left, rewritten if store == "tempo" else blank_comments(rewritten)):
+        return []
+    return [{"name": name, "label": label, "was": expr, "expr": rewritten}]
 
 
 def _used(expr: str, name: str, found: List[Span]) -> bool:
