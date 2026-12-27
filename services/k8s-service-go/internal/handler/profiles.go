@@ -259,6 +259,9 @@ func (h *Handler) serveProfileFlameChart(w http.ResponseWriter, r *http.Request,
 		if res.Truncated {
 			counts["bars_cut"], counts["lanes_cut"] = res.BarsCut, res.LanesCut
 		}
+		if res.StepMs > 0 {
+			counts["step_ms"] = res.StepMs
+		}
 		return res, res.EffectiveQuery, counts, err
 	})
 }

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -170,7 +170,10 @@ export default function ProfilesView() {
   const [applied, setApplied] = useState<Applied | null>(null)
   const [sandwich, setSandwich] = useState('')
   // the flame chart read, made when its button is pressed
-  const [chartRun, setChartRun] = useState<{ filter: ProfileFilter; win: { fromMs: number; toMs: number }; range: string } | null>(null)
+  // `whole` is the range that was read before one step of it
+  const [chartRun, setChartRun] = useState<{ filter: ProfileFilter; win: { fromMs: number; toMs: number }; range: string; whole?: { fromMs: number; toMs: number } } | null>(null)
+  // kept the same across draws: the chart is memoized, and thousands of bars are not drawn again for a typed letter
+  const readStep = useCallback((win: { fromMs: number; toMs: number }) => setChartRun((run) => run && { ...run, win, whole: run.whole ?? run.win }), [])
   // the split: the label, the read made when Split is pressed, and the two values picked to compare (read nothing until pressed)
   const [splitBy, setSplitBy] = useState(fromAddress.splitBy)
   const [labelsWanted, setLabelsWanted] = useState(false)
@@ -495,6 +498,7 @@ export default function ProfilesView() {
         <section className="flex flex-col gap-2 text-xs" aria-label={t('dashboards.profiles.chart')} data-testid="profiles-chart-section">
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton size="small" disabled={!resolved || !!chartBlock} onClick={readChart} data-testid="profiles-chart-run">{t('dashboards.profiles.chart')}</ActionButton>
+            {chartRun?.whole && <ActionButton size="small" onClick={() => setChartRun({ filter: chartRun.filter, range: chartRun.range, win: chartRun.whole! })} data-testid="profiles-chart-whole">{t('dashboards.profiles.chartWhole')}</ActionButton>}
             {chartBlock && <span className="text-fg-neutral-muted" data-testid="profiles-chart-blocked">{t(`dashboards.profiles.chartNeeds${chartBlock === 'type' ? 'Type' : chartBlock === 'pod' ? 'Pod' : 'Range'}`)}</span>}
           </div>
           {chart.isFetching && <p className="text-fg-neutral-muted">{t('dashboards.profiles.reading')}</p>}
@@ -502,7 +506,7 @@ export default function ProfilesView() {
           {chart.data && chartStale && <p role="status" className="text-fg-neutral-muted" data-testid="profiles-chart-stale">{t('dashboards.profiles.chartStale')}</p>}
           {chart.data?.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-trimmed">{t('dashboards.profiles.chartTrimmed')}</p>}
           {chart.data && !chart.data.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-empty">{t('dashboards.profiles.chartEmpty')}</p>}
-          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView key={JSON.stringify([chartRun!.filter, chartRun!.win])} answer={chart.data} of={chartRun!.filter} />}
+          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView key={JSON.stringify([chartRun!.filter, chartRun!.win])} answer={chart.data} of={chartRun!.filter} onStep={readStep} />}
         </section>
       )}
       {resolved && (
