@@ -457,6 +457,9 @@ func TestPodListsAndRowPlacesHoldNoMoreThanRowPlacesLists(t *testing.T) {
 	if testing.Short() {
 		t.Skip("lists 50 000 pods")
 	}
+	if !inOwnProcess(t) {
+		return
+	}
 	const n = 50_000
 	before := heapInUse()
 	rows, err := listPodRows(context.Background(), madePods{n: n}, nil)

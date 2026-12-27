@@ -6014,6 +6014,7 @@
     "discardMessage": "What you typed in this window will be lost.",
     "discardUnknown": "What you typed in this window will be lost. Check the list to see whether it was saved.",
     "discard": "Discard",
+    "personChanged": "Another person has signed in since this was started, so nothing was sent. Reload the page.",
     "saveUnchecked": "The object could not be read first, so nothing was saved: {{reason}}",
     "cutAway": "The list is cut and does not hold this object, so it could not be read again.",
     "readKeep": "Read again and keep my changes",
@@ -6710,6 +6711,7 @@
     "chooseOne": "Choose one namespace to see what you may read there."
   },
   "goto": {
+    "failed": "Go to could not be loaded. Reload the page.",
     "placeholder": "Screen, cluster, pod or kind",
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",
@@ -6937,7 +6939,8 @@
     "sideNav": {
       "collapse": "Collapse menu",
       "expand": "Expand menu",
-      "pending": "Access requests waiting: {{count}}"
+      "pending": "Access requests waiting: {{count}}",
+      "belowFailed": "These lines could not be loaded. Reload the page."
     }
   },
   "dataSources": {

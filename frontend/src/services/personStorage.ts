@@ -61,6 +61,23 @@ export function lastTabPerson(): string {
   }
 }
 
+/**
+ * Taken before a read that a write follows: false once another person was read in this tab, and while the browser's mark
+ * names another one than this tab shows (a sign-in in another tab), however often it is asked. No mark names nobody.
+ */
+export function samePerson(): () => boolean {
+  const who = lastTabPerson()
+  return () => {
+    if (lastTabPerson() !== who) return false
+    try {
+      const mark = window.localStorage.getItem(PERSON_KEY)
+      return !mark || !who || mark === who
+    } catch {
+      return true
+    }
+  }
+}
+
 function dropTabLists(person: string): void {
   try {
     const tab = window.sessionStorage

@@ -1,6 +1,7 @@
 import { lazy } from 'react'
 import { ChartLine, Database, Flame, LayoutGrid, Network, Radar } from '@/components/ui/icons'
 import type { ModuleContract } from '@/modules/contract'
+import { quietImport } from '@/utils/quietImport'
 import { traceIdOf } from './traces/traceParam'
 import { compareIdsOf } from './traces/diff/compareParam'
 import { filesOpen } from './traces/upload/filesParam'
@@ -29,7 +30,8 @@ const CoverageScreen = lazy(() => import('./coverage/CoveragePage'))
 const ServiceMapScreen = lazy(() => import('./serviceMap/ServiceMapPage'))
 const AppMapScreen = lazy(() => import('./appMap/AppMapPage'))
 const AppMapTab = lazy(() => import('./appMap/AppMapTab'))
-const StarredNav = lazy(() => import('./nav/StarredNav'))
+// on every screen: a chunk that cannot be read says so in its place, and does not reload the console over and over
+const StarredNav = lazy(() => quietImport(() => import('./nav/StarredNav')))
 const SaveChartAsPanel = lazy(() => import('./chat/SaveChartAsPanel'))
 const ReadAgain = lazy(() => import('./chat/ReadAgain'))
 const TraceDrawer = lazy(() => import('./traces/TraceDrawer'))

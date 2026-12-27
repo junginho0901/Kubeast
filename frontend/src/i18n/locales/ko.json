@@ -6718,6 +6718,7 @@
     "discardMessage": "창을 닫으면 여기에 쓴 값이 사라집니다.",
     "discardUnknown": "창을 닫으면 여기에 쓴 값이 사라집니다. 저장됐는지는 목록에서 확인해 주시기 바랍니다.",
     "discard": "Discard",
+    "personChanged": "시작한 뒤에 다른 사람이 로그인해서 아무것도 보내지 않았습니다. 페이지를 새로 고치세요.",
     "saveUnchecked": "먼저 읽지 못해서 저장하지 않았습니다: {{reason}}",
     "cutAway": "목록이 잘려 이 객체가 들어 있지 않아 다시 읽지 못했습니다.",
     "readKeep": "다시 읽고 내가 바꾼 것 유지",
@@ -7448,6 +7449,7 @@
     "chooseOne": "Namespace를 하나만 고르면 볼 수 있는 것이 나옵니다."
   },
   "goto": {
+    "failed": "Go to를 불러오지 못했습니다. 페이지를 새로 고치세요.",
     "placeholder": "화면, 클러스터, Pod, 종류",
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",
@@ -7675,7 +7677,8 @@
     "sideNav": {
       "collapse": "메뉴 접기",
       "expand": "메뉴 펴기",
-      "pending": "대기 중인 접근 요청: {{count}}건"
+      "pending": "대기 중인 접근 요청: {{count}}건",
+      "belowFailed": "아래 줄을 불러오지 못했습니다. 페이지를 새로 고치세요."
     }
   },
   "dataSources": {

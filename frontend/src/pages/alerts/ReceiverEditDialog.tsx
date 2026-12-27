@@ -12,6 +12,7 @@ import { alertingReceiverApi, type AlertingReceiverList, type AlertingReceiverRo
 import { useConfirm } from '@/services/confirm'
 import { refusal, type Refused } from '@/utils/alertingAnswer'
 import { failureText } from '@/utils/failureText'
+import { samePerson } from '@/services/personStorage'
 import {
   emptyReceiver, formOfRow, hasSecret, inputOfForm, keepTyped, sameForm, MATCH_TYPES, MOST_MATCHERS, MOST_RECEIVERS, newForm, ofType, RECEIVER_TYPES,
   removedLabels, storedOf, storedValue, type Part, type ReceiverFields, type ReceiverForm,
@@ -86,6 +87,7 @@ export default function ReceiverEditDialog({ cluster, row, defaults, strategy, o
     setBusy('save')
     setFailed('')
     setNote('')
+    const same = samePerson()
     // read once more first, to say why before anything is sent: an object Argo CD took over meanwhile is not editable
     if (form.resourceVersion) {
       try {
@@ -105,6 +107,12 @@ export default function ReceiverEditDialog({ cluster, row, defaults, strategy, o
         setBusy('')
         return
       }
+    }
+    // the write would go with the session of whoever is signed in now
+    if (!same()) {
+      setFailed(t('alertReceivers.personChanged'))
+      setBusy('')
+      return
     }
     try {
       const saved = await alertingReceiverApi.put(address.namespace, address.name, inputOfForm(form, stored), cluster)

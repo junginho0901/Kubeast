@@ -348,6 +348,9 @@ func TestPodRowMemory_WithReferences(t *testing.T) {
 	if testing.Short() {
 		t.Skip("allocates 50 000 rows")
 	}
+	if !inOwnProcess(t) {
+		return
+	}
 	const n = 50_000
 	rng := rand.New(rand.NewSource(5))
 	in := newInterner()
