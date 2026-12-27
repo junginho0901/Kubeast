@@ -295,7 +295,12 @@ func (h *Handler) CreateResourcesFromYAML(w http.ResponseWriter, r *http.Request
 	if err != nil && len(data) > 0 {
 		// the documents before the one it stopped at stay made: the refusal names them, so a partial create is not
 		// read as nothing made (and pressing Create again as "already exists")
-		response.JSON(w, statusForError(err), map[string]interface{}{"detail": response.Public(err), "created": data})
+		body := credentialsRefusal(w, err)
+		if body == nil {
+			body = map[string]any{"detail": response.Public(err)}
+		}
+		body["created"] = data
+		response.JSON(w, statusForError(err), body)
 		return
 	}
 	if err != nil {

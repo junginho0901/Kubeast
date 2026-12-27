@@ -33,6 +33,17 @@ describe('the app\'s query defaults', () => {
     return new QueryObserver(client, { queryKey: ['nodes', 'c1'], queryFn }).subscribe(() => {})
   }
 
+  it('do not try again a read whose cluster refused the credentials, and ask it again on its timer', async () => {
+    const refused = vi.fn(async () => { throw Object.assign(new Error('HTTP 502'), { response: { status: 502, data: { code: 'cluster_credentials_refused' } } }) })
+    const client = new QueryClient({ defaultOptions: { queries: queryDefaults } })
+    const stop = new QueryObserver(client, { queryKey: ['nodes', 'c1'], queryFn: refused, refetchInterval: everyUntilRefused(20_000) }).subscribe(() => {})
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(refused).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(refused).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
   it('do not try a refused read again, and try a read that failed otherwise once more', async () => {
     const refused = vi.fn(async () => { throw httpError(403) })
     const failed = vi.fn(async () => { throw httpError(503) })

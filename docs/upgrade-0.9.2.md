@@ -103,3 +103,7 @@ SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exi
 A variable the dashboard could not be filled from (another person's private one, or one of another cluster) stays as its link, also in the trash and in older versions; 0.9.x reads it without a definition. A dashboard grows by the definitions it takes, at most 16 KiB each, so one near the size limit of a save may be refused at its next save.
 
 Upgrading again does not link the variables again: they stay the copies the SQL made, so link them again on the dashboard where you want the library's definition.
+
+## A cluster's refusal of the credential is a 502
+
+- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in.

@@ -4,6 +4,7 @@
 // `client` rather than duplicating the axios setup.
 
 import { isClusterGone } from '@/utils/clusterGone'
+import { CLUSTER_CREDENTIALS_REFUSED } from '@/utils/clusterRefused'
 import { onlineManager } from '@tanstack/react-query'
 import axios from 'axios'
 import i18n from 'i18next'
@@ -111,8 +112,6 @@ const dispatchListStatus = (detail: ListStatusDetail) => {
 
 // A registered cluster whose API server refuses what Kubeast holds for it (k8s-service's 502 with this code): the words
 // the screens show are put in the person's language here, for every read at once.
-const CLUSTER_CREDENTIALS_REFUSED = 'cluster_credentials_refused'
-
 const sayInTheirLanguage = (data: any) => {
   if (data?.code === CLUSTER_CREDENTIALS_REFUSED) data.detail = i18n.t('common.clusterCredentialsRefused', { cluster: data.cluster })
 }

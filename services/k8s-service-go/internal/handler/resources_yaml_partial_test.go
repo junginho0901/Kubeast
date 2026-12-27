@@ -62,6 +62,29 @@ func TestYAMLCreateStoppedPartWayNamesWhatItMade(t *testing.T) {
 	}
 }
 
+// A cluster that refuses the credentials part way (they ran out between two writes): the answer carries the code and the
+// cluster's id beside what was made.
+func TestYAMLCreateStoppedByRefusedCredentialsNamesTheCluster(t *testing.T) {
+	doc := "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: first\n  namespace: shop\n---\napiVersion: v1\nkind: Service\nmetadata:\n  name: web\n  namespace: shop\n"
+	a := newArgoCluster(t)
+	a.writeFails["services"] = http.StatusUnauthorized
+	rig := newArgoRigWith(t, a, argoOff, argoWriter(), config.Config{})
+	w := rig.do("POST", "/api/v1/resources/yaml/create", jsonBody(t, map[string]string{"yaml": doc}))
+	var got struct {
+		Detail  string                   `json:"detail"`
+		Code    string                   `json:"code"`
+		Cluster string                   `json:"cluster"`
+		Created []map[string]interface{} `json:"created"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil {
+		t.Fatalf("answer %d %q: %v", w.Code, w.Body.String(), err)
+	}
+	if w.Code != http.StatusBadGateway || got.Code != "cluster_credentials_refused" || got.Cluster == "" ||
+		!strings.Contains(got.Detail, "cluster "+got.Cluster+" refused") || len(got.Created) != 1 {
+		t.Fatalf("answer %d %s", w.Code, w.Body)
+	}
+}
+
 // What the caller wrote wrong is a 400 with its reason and no write: text that is not an object, a YAML of comments
 // only (which made nothing and answered 200 before), a kind left out and one the cluster does not serve; a document
 // after one that was made still answers it as made.

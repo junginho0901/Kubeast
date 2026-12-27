@@ -297,6 +297,20 @@ func reachedCluster(w http.ResponseWriter) string {
 	return access.Cluster
 }
 
+// credentialsRefusal is the body of an answer for a cluster whose API server refused the credentials, nil for any other error.
+func credentialsRefusal(w http.ResponseWriter, err error) map[string]any {
+	id := reachedCluster(w)
+	if id == "" || !apierrors.IsUnauthorized(err) {
+		return nil
+	}
+	slog.Warn("cluster refused Kubeast's credentials", "cluster", id, "err", err)
+	return map[string]any{
+		"code":    codeClusterCredentials,
+		"cluster": id,
+		"detail":  "cluster " + id + " refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)",
+	}
+}
+
 // handleError sends an appropriate error response based on the error message.
 func (h *Handler) handleError(w http.ResponseWriter, err error) {
 	status := statusForError(err)
@@ -308,13 +322,8 @@ func (h *Handler) handleError(w http.ResponseWriter, err error) {
 	if errors.Is(err, k8s.ErrReadRoom) {
 		w.Header().Set("Retry-After", retryAfterBusy)
 	}
-	if id := reachedCluster(w); id != "" && apierrors.IsUnauthorized(err) {
-		slog.Warn("cluster refused Kubeast's credentials", "cluster", id, "err", err)
-		response.JSON(w, status, map[string]string{
-			"code":    codeClusterCredentials,
-			"cluster": id,
-			"detail":  "cluster " + id + " refused Kubeast's credentials: an administrator has to replace its kubeconfig or token (Admin → Clusters)",
-		})
+	if body := credentialsRefusal(w, err); body != nil {
+		response.JSON(w, status, body)
 		return
 	}
 	response.Error(w, status, response.Public(err))
@@ -374,7 +383,7 @@ func statusForError(err error) int {
 		// The caller's YAML did not parse (duplicate key, bad indent): a request error.
 		return http.StatusBadRequest
 	case strings.Contains(msg, "unauthorized"):
-		// a chart registry or a repository refusing what it was given
+		// an error with no status that only says unauthorized
 		return http.StatusBadGateway
 	case strings.Contains(msg, "forbidden"):
 		return http.StatusForbidden
