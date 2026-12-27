@@ -142,7 +142,8 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   const { namespace, refused: namespaceRefused } = metricsNs ? { namespace: '', refused: metricsNs.refused } : addressNamespace(params, store)
   const clusterTraceStore = useTraceStore()
   // the cluster's features could not be read: the kind of its log or trace store is not known, nothing is sent, the reason shows
-  // (a trace ID is read all the same: it is a read of one trace, as a dashboard's traces panel sends it)
+  // (a trace ID is read all the same, as a dashboard's traces panel sends it — but not when it is the list of trace stores
+  // that was not read: the server would answer that there is no store)
   const storeUnreadableFor = (e: string) => ((store === 'loki' || store === 'victorialogs') && clusterLogStore === 'unreadable') || (store === 'tempo' && clusterTraceStore === 'unreadable' && (!!obs.traces.unread || kindForQuery(store, e, kind) !== 'traces'))
   // a run waits for the kind of the store the query is read from (a link opens before the cluster's features are in)
   const storeWaited = ((store === 'loki' || store === 'victorialogs') && clusterLogStore === null) || (store === 'tempo' && clusterTraceStore === null) || (sourceState === 'wait' && !(store === 'prometheus' ? false : store === 'tempo' ? obs.traces.unread : obs.logs.unread))
