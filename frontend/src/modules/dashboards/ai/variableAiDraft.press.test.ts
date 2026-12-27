@@ -183,4 +183,18 @@ describe('an answer that only says what it will do', () => {
     await press()
     expect(find('variable-ai-nothing')).toBeUndefined()
   })
+
+  it('offers it after an answer that could not be read or a draft that was refused, and takes it down on the next press', async () => {
+    for (const bad of [{ invalid: true }, { actions: [{ id: 'draft_variable', args: { kind: 'nope', name: 'env' } }] }]) {
+      fakeUnmount()
+      props = base()
+      post.mockResolvedValue(answer(bad))
+      await press()
+      expect(find('variable-ai-again')).toBeDefined()
+      post.mockReturnValue(new Promise(() => {}))
+      ;(find('variable-ai-again')!.props.onClick as () => void)()
+      draw()
+      expect(find('variable-ai-nothing')).toBeUndefined()
+    }
+  })
 })

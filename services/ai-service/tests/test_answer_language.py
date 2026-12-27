@@ -2,23 +2,34 @@
 answered in its own."""
 import pytest
 
+from tests.test_chat_turn_edges import one_turn
 from app.services.ai.language import detect_response_language, only_names, spoken
 
 EARLIER = ["depot 네임스페이스에서 죽는 파드 있어?"]
 
 
-@pytest.mark.parametrize("message", ["ledger-worker", "quartz", "depot/ledger-7d9f", "42", "`kubectl get po`", "14:05", "v1.2.3 ledger-worker",
-                                     "{app=\"ledger\"}", "quartz."])
-def test_a_bare_name_number_or_code_keeps_the_language_before(message):
+@pytest.mark.parametrize("message", ["ledger-worker", "quartz", "quartz?", "quartz, ledger", "depot/ledger-7d9f", "ledger-worker pod",
+                                     "3 pods", "42", "14:05", "v1.2.3 ledger-worker", "café-api", "follow-up?", "Describe",
+                                     "`kubectl get po`", "kubectl get pods -n depot", "{app=\"ledger\"}", "why?", "yes", "ok",
+                                     "continue", "restart", "yes please",
+                                     "Error: failed to create pod: the server rejected it", "NAME   READY   STATUS",
+                                     "```\nthe pod is not ready\n```"])
+def test_a_name_a_short_reply_or_pasted_output_keeps_the_language_before(message):
     assert only_names(message)
     assert detect_response_language(spoken(message, EARLIER)) == "Korean"
 
 
-@pytest.mark.parametrize("message", ["show me the logs", "why?", "yes", "English please", "and the other one", "ok", "continue", "restart",
-                                     "what about ledger-worker"])
-def test_words_said_in_english_are_answered_in_english(message):
+@pytest.mark.parametrize("message", ["show me the logs", "why is it down?", "English please", "and the other one",
+                                     "what about ledger-worker", "delete ledger-worker", "please restart quartz",
+                                     "it's 5:30", "let's re-check", "who's on-call?", "pods crashing again?",
+                                     "what does this mean?\nError: failed to create pod"])
+def test_an_english_sentence_or_request_is_answered_in_english(message):
     assert spoken(message, EARLIER) == message
     assert detect_response_language(spoken(message, EARLIER)) == "English"
+
+
+def test_korean_inside_code_alone_is_still_korean():
+    assert spoken("`원장 로그`", ["show me the logs"]) == "`원장 로그`"
 
 
 def test_the_last_message_that_says_a_language_counts():
@@ -39,3 +50,10 @@ def test_the_cause_mode_answers_in_the_conversations_language(monkeypatch):
     turn = cause_mode.chat_turn(question, ALL_TOOLS, said=spoken(question, ["원장 쪽 좀 봐줘"]))
     assert turn.korean and turn.language == "Korean"
     assert not cause_mode.chat_turn(question, ALL_TOOLS).korean
+
+
+@pytest.mark.asyncio
+async def test_the_words_for_no_answer_to_a_bare_name_are_in_the_conversations_language(monkeypatch):
+    _, saved, _ = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=("depot 파드 봐줘", "quartz"), reply="",
+                                 finish="content_filter")
+    assert "콘텐츠 필터" in [row["content"] for row in saved if row["role"] == "assistant"][-1]

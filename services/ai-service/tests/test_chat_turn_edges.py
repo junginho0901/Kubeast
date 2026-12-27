@@ -44,9 +44,9 @@ def tool_call_chunk(name, arguments):
     return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason="tool_calls")], usage=None)
 
 
-def text_chunk(text):
+def text_chunk(text, finish="stop"):
     delta = SimpleNamespace(content=text, tool_calls=None)
-    return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason="stop")], usage=None)
+    return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason=finish)], usage=None)
 
 
 def parsed(events):
@@ -58,7 +58,7 @@ def parsed(events):
 
 
 async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
-                   said=("well?",), directed=None, reply=None):
+                   said=("well?",), directed=None, reply=None, finish=None):
     """A turn whose model calls the tool once, gets `answer` and writes one sentence."""
     from app.services.ai import streaming
 
@@ -103,7 +103,7 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
 
     replies = [stream([tool_call_chunk(name, json.dumps(args))]), stream([text_chunk("Read it.")])]
     if reply is not None:  # the model writes this and calls nothing
-        replies = [stream([text_chunk(reply)])]
+        replies = [stream([text_chunk(reply, finish or "stop")])]
 
     async def create(**kwargs):
         calls.append(json.loads(json.dumps(kwargs["messages"], default=str)))

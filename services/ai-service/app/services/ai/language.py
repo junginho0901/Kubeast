@@ -11,6 +11,7 @@
 #     항상 끼므로 ASCII 비율 비교는 무의미.
 
 import re
+import unicodedata
 from typing import Sequence
 
 
@@ -32,33 +33,54 @@ def detect_response_language(text: str) -> str:
     return "English"
 
 
-# single words that are a reply or a request of their own, so a message of one of them is in the language it is written in
-_SPOKEN = frozenset("yes no ok okay sure why how what when where who which more again continue go stop thanks thank please "
-                    "english korean next retry help done hi hello yep nope right wrong explain show fix delete restart logs "
-                    "events pods status details summary all".split())
-_CODE_SPAN = re.compile(r"`[^`]*`")
-_NAME_LIKE = re.compile(r"[\d\-_./:=*{}\[\]\"'$|]")
+_CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
+# a line pasted from a terminal, a log or a table: a command, a time, a level or `key=value` at its start, or columns
+_PASTED = re.compile(r"^\s*(?:\$ |(?:kubectl|helm) |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|Error|Warning)\b|[\w.-]+=\S)"
+                     r"|\S {2,}\S+ {2,}\S|\t|\|")
+_WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
+# words an English sentence is built of, whatever it is about (those a query uses too, by, from, and, or, on, are left
+# out), and the verbs a request starts with
+_SENTENCE = frozenset("a an the is are was were be it its this that these those there i you we they he she my your our me "
+                      "us them what why how when where who which whose can could do does did will would should may must has "
+                      "have had don doesn didn isn aren wasn won couldn shouldn let not but if then than of in at to for "
+                      "with about into tell show give english".split())
+_REQUEST = frozenset("check compare delete describe explain find fix get list look restart scale show tell".split())
+_BEFORE_A_REQUEST = frozenset("please ok okay yes and now then also".split())
+
+
+def _says_a_language(line: str) -> bool:
+    """A line of the person's own that is a sentence or a request, not a name or a reply of a word."""
+    tokens = [t.strip(",;:.!?()\"'\u201c\u201d") for t in line.split()]
+    tokens = [t for t in tokens if t]
+    words = [t.lower().split("'")[0] for t in tokens if _WORD.fullmatch(t)]
+    if "english" in words:
+        return True
+    if len(tokens) < 2:
+        return False
+    asked = [t.lower() for t in tokens]
+    while asked and asked[0] in _BEFORE_A_REQUEST:
+        asked = asked[1:]
+    if len(asked) > 1 and asked[0] in _REQUEST:  # a verb and what it is asked of
+        return True
+    if any(word in _SENTENCE for word in words):
+        return True
+    # by its length: a run of plain words, or a question of three
+    return len(words) >= (3 if line.rstrip().endswith("?") else 4) and "," not in line
 
 
 def only_names(text: str) -> bool:
-    """Whether a message is nothing but names, numbers and code, which say nothing of the language spoken."""
-    rest = _CODE_SPAN.sub(" ", text or "").strip()
+    """Whether a message says no language: names, numbers, code, pasted output or a reply of a word or two."""
     if not (text or "").strip():
         return False
-    if not rest:
-        return True
-    if not rest.isascii():
+    rest = _CODE_SPAN.sub(" ", text)
+    if any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in rest):
         return False
-    words = [w.strip(",;") for w in rest.split()]
-    if all(_NAME_LIKE.search(w.rstrip(".!?")) for w in words):
-        return True
-    word = words[0].rstrip(".!")
-    return len(words) == 1 and word.isalpha() and word.lower() not in _SPOKEN
+    return not any(_says_a_language(line) for line in rest.splitlines() if not _PASTED.search(line))
 
 
 def spoken(message: str, earlier: Sequence[str]) -> str:
     """The message whose language the answer is in: this one, or the person's last one that says a language when this
-    one is only names, numbers or code."""
+    one says none (only_names)."""
     if not only_names(message) or detect_response_language(message) == "Korean":
         return message
     return next((said for said in reversed(earlier) if said and not only_names(said)), message)
@@ -66,8 +88,9 @@ def spoken(message: str, earlier: Sequence[str]) -> str:
 
 # part of the line after the history, in every turn of AI Chat
 NAME_RULE = (
-    "Names: if a name the user gives is not found, say first that it is not found; do not put another name in its "
-    "place, or read it as every namespace, without saying so."
+    "Names: before you say that a name the user gives is not found, look for it as a namespace and as a workload; where "
+    "you cannot read where it could be, say that instead. When it is not found, say so first; do not put another name "
+    "in its place, or read it as every namespace, without saying so."
 )
 # and, in a conversation that has earlier messages of the person's
 EARLIER_TURNS_RULE = (
