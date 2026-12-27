@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -230,6 +231,7 @@ spec:
         title={tr('gatewaysPage.title', 'Gateways')}
         description={tr('gatewaysPage.subtitle', 'Inspect and manage Gateway API Gateways across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.gateway.create" group="gateway.networking.k8s.io" resource="gateways" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

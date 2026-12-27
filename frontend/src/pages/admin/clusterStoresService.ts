@@ -11,10 +11,10 @@ const KNOWN_KINDS: Record<string, string[]> = {
   logs: ['loki', 'victorialogs'],
   traces: ['tempo', 'jaeger', 'victoriatraces'],
   metrics: ['prometheus'],
-  profiles: ['pyroscope'],
+  profiles: ['pyroscope', 'parca'],
 }
 // The signals the server takes a new store for before the cluster has one (the others appear once a row exists).
-const CREATABLE = ['logs', 'traces']
+const CREATABLE = ['logs', 'traces', 'profiles']
 const ORDER = ['metrics', 'logs', 'traces', 'profiles']
 const NAME_RE = /^[a-z0-9]([-a-z0-9]{0,30}[a-z0-9])?$/
 const VT_TENANT_RE = /^[0-9]{1,10}(:[0-9]{1,10})?$/
@@ -64,7 +64,7 @@ export function formOfStore(s: ClusterStore): StoreFormValue {
   return { name: s.name, displayName: s.display_name ?? '', kind: s.kind ?? '', url: s.url ?? '', service: s.service ?? '', tenant: s.tenant ?? '', clusterValue: s.cluster_value ?? '', authType: s.auth ? 'keep' : 'none', token: '', username: '', password: '', isDefault: s.is_default }
 }
 
-export type StoreProblem = 'name' | 'nameTaken' | 'kind' | 'address' | 'both' | 'service' | 'url' | 'withAuth' | 'authIncomplete' | 'authMoved' | 'tenantKind' | 'tenantVt' | 'value' | 'valueRequired' | 'serviceValue' | 'full' | null
+export type StoreProblem = 'name' | 'nameTaken' | 'kind' | 'address' | 'both' | 'service' | 'url' | 'withAuth' | 'authIncomplete' | 'authMoved' | 'tenantKind' | 'tenantVt' | 'value' | 'valueRequired' | 'addressUrl' | 'serviceValue' | 'full' | null
 
 // What keeps the form from being saved, in the order the server checks it; null when it can be.
 export function storeProblem(signal: string, f: StoreFormValue, o: { creating: boolean; taken: string[]; kinds: string[]; count: number; max: number; before?: ClusterStore }): StoreProblem {
@@ -76,7 +76,8 @@ export function storeProblem(signal: string, f: StoreFormValue, o: { creating: b
   if (!o.kinds.includes(f.kind)) return 'kind'
   const url = f.url.trim()
   const service = f.service.trim()
-  if (url === '' && service === '') return 'address'
+  // a profile store is read by its URL alone
+  if (url === '' && service === '') return signal === 'profiles' ? 'addressUrl' : 'address'
   if (url !== '' && service !== '') return 'both'
   if (url !== '' && urlProblem(url, { noQuery: true })) return 'url'
   if (service !== '' && !LOG_STORE_SERVICE_RE.test(service)) return 'service'
@@ -84,13 +85,13 @@ export function storeProblem(signal: string, f: StoreFormValue, o: { creating: b
   if (service !== '' && (f.authType === 'bearer' || f.authType === 'basic' || f.authType === 'keep')) return 'withAuth'
   if (f.authType === 'keep' && authWouldMove(o.before?.url ?? '', url, !!o.before?.auth)) return 'authMoved'
   const tenant = f.tenant.trim()
-  if (tenant !== '' && f.kind === 'jaeger') return 'tenantKind'
+  if (tenant !== '' && (f.kind === 'jaeger' || f.kind === 'parca')) return 'tenantKind'
   if (tenant !== '' && (f.kind === 'victoriatraces' || f.kind === 'victorialogs')) {
     if (!VT_TENANT_RE.test(tenant) || tenant.split(':').some((p) => Number(p) > UINT32_MAX)) return 'tenantVt'
   }
   const value = f.clusterValue.trim()
   if (value !== '' && !VALUE_RE.test(value)) return 'value'
-  if (signal === 'traces' && value === '') return 'valueRequired'
+  if ((signal === 'traces' || signal === 'profiles') && value === '') return 'valueRequired'
   if (signal === 'metrics' && service !== '' && (tenant !== '' || value !== '')) return 'serviceValue'
   return null
 }
@@ -146,20 +147,24 @@ export function clusterWrites(has: (perm: string) => boolean): { register: boole
 
 // What a signal with no store of the cluster's own reads, from the answer the screens already hold (/cluster/features
 // through useObsSources): the install-wide store (its kind, and its name where the answer lists it), none, or unknown
-// while that answer is not in. Only logs and traces can be added before a cluster has a row.
-// 'installOff' is the install-wide switch of the signal (chart features.logSearch.enabled / features.traceStore.enabled):
+// while that answer is not in. Only logs, traces and profiles can be added before a cluster has a row.
+// 'installOff' is the install-wide switch of the signal (chart features.logSearch.enabled / features.traceStore.enabled /
+// features.profileStore.enabled):
 // off there, no cluster reads a store, so one added here changes nothing until the switch is on; 'none' is the switch on
 // with this cluster not among those that read.
 export type InstallStore = { state: 'reads'; store: string } | { state: 'none' } | { state: 'installOff'; key: string } | { state: 'unknown' }
 
-const SWITCH_KEY: Record<string, string> = { logs: 'features.logSearch.enabled', traces: 'features.traceStore.enabled' }
+const SWITCH_KEY: Record<string, string> = { logs: 'features.logSearch.enabled', traces: 'features.traceStore.enabled', profiles: 'features.profileStore.enabled' }
 
-export function installStoreOf(signal: string, obs: Pick<ObsSources, 'logs' | 'traces'>, features?: Pick<ClusterFeatures, 'logSearch' | 'traceStore'> | null): InstallStore {
-  const src: { state: string; stores: string[]; choices: StoreFeature[] } | null = signal === 'logs' ? obs.logs : signal === 'traces' ? obs.traces : null
+export function installStoreOf(signal: string, obs: Pick<ObsSources, 'logs' | 'traces' | 'profiles'>, features?: Pick<ClusterFeatures, 'logSearch' | 'traceStore' | 'profileStore' | 'modules'> | null): InstallStore {
+  const src: { state: string; stores: string[]; choices: StoreFeature[] } | null = signal === 'logs' ? obs.logs : signal === 'traces' ? obs.traces : signal === 'profiles' ? obs.profiles : null
   if (!src || src.state === 'unknown') return { state: 'unknown' }
   if (src.state === 'off') {
-    const sw = signal === 'logs' ? features?.logSearch : features?.traceStore
-    return sw?.enabled === false ? { state: 'installOff', key: SWITCH_KEY[signal] } : { state: 'none' }
+    // the profile store's key is absent altogether while its switch is off
+    const off = signal === 'profiles' ? !!features && features.profileStore?.enabled !== true : (signal === 'logs' ? features?.logSearch : features?.traceStore)?.enabled === false
+    // the server leaves the key out with the dashboards module off too, whatever the store's switch is set to
+    const moduleOff = signal === 'profiles' && !!features?.modules && !features.modules.enabled?.includes('dashboards')
+    return off ? { state: 'installOff', key: moduleOff ? `modules.dashboards.enabled, ${SWITCH_KEY[signal]}` : SWITCH_KEY[signal] } : { state: 'none' }
   }
   const named = src.choices.find((c) => c.install)
   const store = named ? `${named.kind}/${named.name}` : (src.stores[0] ?? '')

@@ -182,6 +182,7 @@ export function useBackendPoliciesData<T extends BackendPolicyLike>({
   return {
     namespaces,
     canCreate,
+    served,
     isLoading,
     isRefreshing,
     handleRefresh,
