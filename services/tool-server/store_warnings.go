@@ -36,14 +36,13 @@ func splitStoreNotice(warnings []string) (notice string, rest []string) {
 	return notice, rest
 }
 
-// addStoreWarnings puts store_warnings and store_warnings_note into result when the switch is on and the store named
-// warnings. Lines past two and characters past 200 of a line are cut.
-func addStoreWarnings(result map[string]interface{}, warnings []string) {
-	if !storeWarningsOn() {
-		return
-	}
+// storeInfosNote is said beside Prometheus's "infos": remarks on how a query is written, no sign of missing data.
+const storeInfosNote = "The store's remarks on how the query is written. They can be false positives and do not mean data is missing."
+
+// storeTextLines is the non-empty lines of a store's text, at most two, each cut at 200 characters.
+func storeTextLines(said []string) []string {
 	var lines []string
-	for _, w := range warnings {
+	for _, w := range said {
 		w = strings.TrimSpace(w)
 		if w == "" {
 			continue
@@ -56,6 +55,16 @@ func addStoreWarnings(result map[string]interface{}, warnings []string) {
 			break
 		}
 	}
+	return lines
+}
+
+// addStoreWarnings puts store_warnings and store_warnings_note into result when the switch is on and the store named
+// warnings. Lines past two and characters past 200 of a line are cut.
+func addStoreWarnings(result map[string]interface{}, warnings []string) {
+	if !storeWarningsOn() {
+		return
+	}
+	lines := storeTextLines(warnings)
 	if len(lines) == 0 {
 		return
 	}

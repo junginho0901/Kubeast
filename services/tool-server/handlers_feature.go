@@ -275,6 +275,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		More int `json:"more"`
 		// Warnings: what the store said of data it left out (k8s-service keeps five, each cut at 300 characters, and puts its registration line first)
 		Warnings []string `json:"warnings"`
+		// Infos: Prometheus's remarks on the query, apart from the warnings (k8s-service bounds them as it does those)
+		Infos []string `json:"infos"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -344,6 +346,9 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	} else if len(reply.Warnings) > 0 {
 		result["warnings"] = reply.Warnings
 	}
+	if infos := storeTextLines(reply.Infos); len(infos) > 0 {
+		result["store_infos"], result["store_infos_note"] = infos, storeInfosNote
+	}
 	if resultDetails() {
 		window, emptyReason := "", ""
 		if isRange {
@@ -354,7 +359,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		addDetails(result, seriesCut(len(reply.Results)+reply.More, len(results), false, 0, mostPoints), window, emptyReason)
 	}
 	// the warnings first: a model reads a long result from its start and only so far
-	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note"}, nil)
+	return marshalOrdered(result, []string{"warnings", "store_notice", "store_warnings", "store_warnings_note", "store_infos", "store_infos_note"}, nil)
 }
 
 // promWindow is a range query's span: since_time (24h, 7d or an RFC3339 time)
