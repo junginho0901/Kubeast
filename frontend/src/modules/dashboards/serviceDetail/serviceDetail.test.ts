@@ -14,6 +14,13 @@ describe('the reads of the service panel', () => {
     expect(db).not.toContain('SPAN_KIND_SERVER')
   })
 
+  it('reads the durations in milliseconds or in seconds, and answers milliseconds', () => {
+    for (const q of [endpointQuery('web', 60), databaseQuery('web', 60)]) {
+      expect(q).toContain('rate(traces_span_metrics_duration_milliseconds_bucket{')
+      expect(q).toContain(' or 1000 * histogram_quantile(0.95, sum by (le, span_name) (rate(traces_span_metrics_duration_seconds_bucket{')
+    }
+  })
+
   it('orders the operations, leaving out a series with no number', () => {
     const rows = operations([{ metric: { span_name: 'a' }, value: 5 }, { metric: { span_name: 'n' }, value: null }, { metric: { span_name: 'b' }, value: 50 }])
     expect(rows).toEqual([{ name: 'b', p95Ms: 50 }, { name: 'a', p95Ms: 5 }])

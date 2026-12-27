@@ -43,6 +43,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
+- A traces panel names the saved span filters it does not apply (not "equals", several values, a duration bound).
 - Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
 - Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.

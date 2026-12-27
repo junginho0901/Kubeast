@@ -8,25 +8,30 @@ import { quote } from '../explore/builders/tempoBuilder'
 /** The tag a dashboard made from the service overview template carries. */
 export const SERVICE_TEMPLATE_TAG = 'template:service-overview-otel'
 export const CALLS = 'traces_span_metrics_calls_total'
-const BUCKET = 'traces_span_metrics_duration_milliseconds_bucket'
+// the connector names its duration histogram after the unit it is set to: ms (its default) or s
+const DURATION = 'traces_span_metrics_duration'
 export const TOP_ROWS = 10
 export const SEARCH_LIMIT = 50
 export const SEARCH_SPSS = 3
 
 export const rangeSeconds = (fromMs: number, toMs: number): number => Math.max(60, Math.round((toMs - fromMs) / 1000))
 
-const topP95 = (selector: string): string => `topk(${TOP_ROWS}, histogram_quantile(0.95, sum by (le, span_name) (${selector})))`
-const rateOf = (matchers: string, seconds: number): string => `rate(${BUCKET}{${matchers}}[${seconds}s])`
+const p95 = (selector: string): string => `histogram_quantile(0.95, sum by (le, span_name) (${selector}))`
+/** The top p95 in milliseconds of the spans `matchers` select, from whichever of the two histograms the store holds. */
+function topP95(matchers: readonly string[], seconds: number): string {
+  const rates = (unit: string) => matchers.map((m) => `rate(${DURATION}_${unit}_bucket{${m}}[${seconds}s])`).join(' or ')
+  return `topk(${TOP_ROWS}, ${p95(rates('milliseconds'))} or 1000 * ${p95(rates('seconds'))})`
+}
 
 /** The slowest endpoints: the service's server spans by name, by their p95. */
 export function endpointQuery(service: string, seconds: number): string {
-  return topP95(rateOf(`service_name=${quote(service)},span_kind="SPAN_KIND_SERVER"`, seconds))
+  return topP95([`service_name=${quote(service)},span_kind="SPAN_KIND_SERVER"`], seconds)
 }
 
 /** The slowest database calls: client spans whose metrics carry a database attribute, under either of its two names. */
 export function databaseQuery(service: string, seconds: number): string {
-  const of = (label: string) => rateOf(`service_name=${quote(service)},span_kind="SPAN_KIND_CLIENT",${label}!=""`, seconds)
-  return topP95(`${of('db_system')} or ${of('db_system_name')}`)
+  const of = (label: string) => `service_name=${quote(service)},span_kind="SPAN_KIND_CLIENT",${label}!=""`
+  return topP95([of('db_system'), of('db_system_name')], seconds)
 }
 
 export interface Operation {
