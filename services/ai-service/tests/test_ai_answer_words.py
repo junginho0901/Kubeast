@@ -103,6 +103,17 @@ def test_a_name_that_is_an_address_is_no_name_of_a_store():
     assert "instructions: app.kubernetes.io/name. " in problem and "example.invalid" not in problem
 
 
+def test_an_integer_past_a_float_drops_that_action_alone_and_a_long_one_stays_as_written():
+    got = sa.answer_of("adjust_view", {"actions": [{"id": "remove_filter", "args": {"n": 10 ** 400}}, {"id": "remove_filter", "args": {"n": 1}}]},
+                       registered=["remove_filter"], panel={}, facts=FACTS)
+    assert [a["args"] for a in got["actions"]] == [{"n": 1}] and [d["reason"] for d in got["dropped"]] == ["unknown_filter"]
+    values = [9007199254740993, 12345678901234567890, True]
+    assert _check("draft_variable", {"kind": "custom", "name": "host", "values": values})[0]["args"]["values"] == [
+        "9007199254740993", "12345678901234567890", "true"]
+    assert _check("set_size", {"w": 10 ** 400, "h": 2}) == (None, "bad_args")
+    assert _check("set_thresholds", {"steps": [{"color": "state-ok"}, {"value": 10 ** 400, "color": "state-warn"}]}) == (None, "bad_args")
+
+
 def _editor():
     """A turn that holds the editor's document: operations alone change it."""
     person = _person()

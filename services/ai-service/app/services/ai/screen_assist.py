@@ -378,9 +378,13 @@ def time_range_ok(start: str, end: str, now: Optional[float] = None) -> bool:
 
 
 def _number(value: Any) -> Optional[float]:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:  # an integer past what a float holds
+        return None
+    return number if math.isfinite(number) else None
 
 
 # A model writes a number as text, a whole one with a point, a listed choice as a number or a yes as a word: each is read
@@ -407,8 +411,10 @@ def _word(value: Any) -> Any:
     """A number or a boolean as the text a choice list holds it as; anything else as it came."""
     if isinstance(value, bool):
         return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)  # as written: a float would change one past 2**53
     number = _number(value)
-    if number is None:
+    if number is None or abs(number) > 2 ** 53:
         return value
     return str(int(number)) if number == int(number) else str(number)
 
