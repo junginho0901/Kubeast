@@ -354,6 +354,8 @@ def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optiona
 
 # field:~"^$name$", the LogsQL match of a variable of several values held to the whole field
 _ANCHORED_REF = re.compile(rf'~(?P<sp>\s*)"\^\$(?P<c>{_NAME})\$"', re.A)
+# what stands before the ~ of a negated match: !~, or LogsQL's -field:, !field: and not field:
+_NEGATED = re.compile(r'(!|(?:^|[\s({|])(?:-|!|not\s+)\s*(?:"[^"]*"|\w[\w./-]*):)$', re.I)
 
 
 def _logsql_exact(m: "re.Match[str]") -> bool:
@@ -387,7 +389,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
         value = values[name]
         if value is None:
             raise Unchecked(f"${name} has no value the check can use")
-        if not value.known and m.string[:m.start()].endswith("!"):  # "not anything" would leave nothing
+        if not value.known and _NEGATED.search(m.string[:m.start()]):  # "not anything" would leave nothing
             raise Unchecked(f"${name} has no value the check can use")
         return f'~{m.group("sp")}"^{value.text}$"'
 

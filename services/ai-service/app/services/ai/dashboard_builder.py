@@ -412,6 +412,22 @@ async def _log_backend(service, cluster: str, deadline: float) -> str:
                             kinds={s.get("name"): s.get("kind") for s in stores if isinstance(s, dict)})
 
 
+async def _trace_backend(service, cluster: str, deadline: float) -> str:
+    """The default trace store's kind (features.traceStore.backend, cached); "" for Tempo and when it was not read."""
+    from app.services.ai import features
+
+    k8s = getattr(service, "k8s_service", None)
+    if k8s is None:
+        return ""
+    try:
+        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+                                       max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return ""
+    store = found.get("traceStore") if isinstance(found, dict) else None
+    return str(store.get("backend") or "") if isinstance(store, dict) else ""
+
+
 async def _read_log_metric(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:
     """A LogQL metric query read as a panel of numbers reads it: its series now (Loki's instant query), else over the
     dashboard's time (at most the log search's longest range) at a step of RANGE_POINTS points (its range query).
@@ -1580,6 +1596,8 @@ async def _sources(service, material, client, cluster: str, wanted: set, deadlin
         elif material and state == "ok":
             out.trace_names, out.trace_cut = material.trace_names, material.trace_cut
         out.trace_state = state
+        if state == "ok":
+            out.trace_backend = await _trace_backend(service, cluster, deadline)
     if dashboard_pieces.LATENCY_REF in wanted:
         await _latency_source(service, client, cluster, deadline, names, out)
     return out

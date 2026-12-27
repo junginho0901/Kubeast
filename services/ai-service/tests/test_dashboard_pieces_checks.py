@@ -3,6 +3,7 @@ board's variables behind, pass an app that does not exist as zero, block a healt
 without saying. Each through the card, against a gateway that refuses what the dashboards service refuses."""
 import copy
 import json
+import time
 
 import pytest
 
@@ -530,3 +531,43 @@ def test_a_negated_anchored_match_of_a_variable_without_a_value_is_not_checked()
             with pytest.raises(plans.Unchecked):
                 plans.written('up{namespace!~"^$ns$"}', values, 3600)
     assert plans.written('up{namespace=~"^$ns$"}', {"ns": plans.Value(text=".*", regex=True, known=False)}, 3600) == 'up{namespace=~"^.*$"}'
+
+
+def test_only_jaeger_sends_back_a_trace_piece_it_cannot_take():
+    several = {"name": "svc", "kind": "query", "multi": True, "current": {"value": "api"}, "query": {"label": "service"}}
+    names = ["resource.service.name", "span.app"]
+    for backend in ("jaeger", "", "victoriatraces"):
+        doc = board({"a": piece("traces/slow", where={"span.app": "web"}),
+                     "b": piece("traces/errors", where={"resource.service.name": "$svc"})})
+        doc["spec"]["variables"] = [several]
+        got = sources()
+        got.trace_names, got.trace_backend = names, backend
+        problems, taken = dashboard_pieces.expand(doc, got)[3:]
+        if backend == "jaeger":
+            assert taken == [] and problems == [
+                'panel a: traces/slow where needs "resource.service.name": this trace store is Jaeger, which finds traces by one service',
+                'panel b: traces/errors "$svc" may stand for several values, and this trace store is Jaeger, which takes one: '
+                'write the value or a variable of one value']
+        else:
+            assert problems == [] and sorted(taken) == ["a", "b"]
+
+
+async def test_the_trace_store_s_kind_comes_from_the_features(modules_on, gateway, monkeypatch):
+    for found, expected in (({"traceStore": {"backend": "jaeger"}}, "jaeger"), ({"traceStore": {}}, ""), (None, "")):
+        async def fetch(*_a, _found=found):
+            return _found
+        monkeypatch.setattr(features, "fetch_features", fetch)
+        service = _person()
+        service.k8s_service = object()
+        material_ = dashboard_material.Material("c1", trace_state="ok", trace_names=["resource.service.name"])
+        got = await dashboard_builder._sources(service, material_, None, "c1", {"traces/slow"}, time.monotonic() + 5, None)
+        assert got.trace_backend == expected
+
+
+def test_a_logsql_field_negated_in_front_of_an_unknown_variable_is_not_checked():
+    unknown = {"app": plans.Value(text=".*", regex=True, known=False)}
+    for expr in ('-app:~"^$app$"', '!app:~"^$app$"', 'error not app:~"^$app$"', '(-"log.app":~"^$app$")'):
+        with pytest.raises(plans.Unchecked):
+            plans.written(expr, unknown, 3600)
+    for expr in ('app:~"^$app$"', 'my-app:~"^$app$"', 'cannot:~"^$app$"'):
+        assert plans.written(expr, unknown, 3600) == expr.replace("$app", ".*")

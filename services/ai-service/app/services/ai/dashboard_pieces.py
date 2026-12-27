@@ -47,6 +47,7 @@ class Sources:
     trace_state: str = "unread"
     trace_names: List[str] = field(default_factory=list)
     trace_cut: bool = False
+    trace_backend: str = ""  # features.traceStore.backend; "" for Tempo and when it was not read
     latency_state: str = "unread"  # or "no_trace_metric"
     latency_metric: str = ""
     latency_labels: List[str] = field(default_factory=list)
@@ -109,6 +110,17 @@ def _bind(pairs: Sequence[Tuple[str, str]], variables: Sequence[Mapping[str, Any
         else:
             out.append((name, value, False))
     return out
+
+
+def _jaeger_refuses(bound: Sequence[Tuple[str, str, bool]]) -> str:
+    """Why a Jaeger trace store, which takes one service and single values only, would refuse these pairs; "" when not."""
+    if all(n not in ("resource.service.name", ".service.name") for n, _, _ in bound):
+        return 'where needs "resource.service.name": this trace store is Jaeger, which finds traces by one service'
+    for _, value, several in bound:
+        if several:
+            return (f'"{value}" may stand for several values, and this trace store is Jaeger, which takes one: '
+                    "write the value or a variable of one value")
+    return ""
 
 
 def _log_selector(bound: Sequence[Tuple[str, str, bool]], backend: str) -> str:
@@ -210,6 +222,10 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
                 problems.append(f"panel {pid}: {ref} {problem}")
                 continue
             bound = _bind(pairs, variables, logs and sources.backend != "victorialogs" or latency)
+            narrow = "" if logs or latency or sources.trace_backend != "jaeger" else _jaeger_refuses(bound)
+            if narrow:
+                problems.append(f"panel {pid}: {ref} {narrow}")
+                continue
             fixed = [(n, v) for n, v, _ in bound if not v.startswith("$")]
             if logs:
                 selector = _log_selector(bound, sources.backend)

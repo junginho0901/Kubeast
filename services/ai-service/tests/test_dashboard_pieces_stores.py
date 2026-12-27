@@ -34,7 +34,7 @@ def queries():
     return {
         "loki": written(logs, sources()) + written(one, sources(NO_LEVEL)) + written(logs, sources(), [several]),
         "victorialogs": written(logs, sources(VL, "victorialogs")) + written(one, sources(VL_WORDS, "victorialogs"))
-        
+
         + written({"a": {"from": "logs/errors", "where": {"namespace": "$namespace"}}}, sources(VL, "victorialogs"), [several]),
         "traces": written(traces, sources()),
         "prometheus": written(latency, sources()) + written({"a": {"from": "traces/latency", "where": {"service_name": "api"}}}, ms),
