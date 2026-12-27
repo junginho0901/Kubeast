@@ -27,6 +27,12 @@ describe('a stored header and a new address', () => {
     expect(updateBody(store, { ...formOfStore(store), url: 'http://other:1', authType: 'none' })).toEqual({ url: 'http://other:1', auth: { type: 'none' } })
   })
 
+  it('is the same rule for a Parca profiles store', () => {
+    const parca: ClusterStore = { ...store, signal: 'profiles', kind: 'parca', url: 'http://parca.example.com:7070' }
+    const form = { ...formOfStore(parca), url: 'http://other.example.com:7070' }
+    expect(storeProblem('profiles', form, { creating: false, taken: [], kinds: ['parca'], count: 1, max: 5, before: parca })).toBe('authMoved')
+  })
+
   it('turns the keep choice off and says why in each form', () => {
     expect(storesSource).toContain("disabled: authMoved")
     for (const moved of ['promAuthMoved', 'lsAuthMoved']) expect(editSource).toContain(`disabled: ${moved}`)

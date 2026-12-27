@@ -141,14 +141,16 @@ export async function applyElkLayout(
   return buildLaidOut(rfNodes, rfEdges, await placeElk(rfNodes, rfEdges, groupBy, graphData, options), groupBy, options)
 }
 
-// A NetworkPolicy that selects every pod draws one line a pod, and laying those out froze the screen. Its first lines
-// are laid out, so the box sits by its pods; the rest are only drawn. Asked once a line, in the graph's own direction.
-export function wideLines(): (e: { type: string; source: string }) => boolean {
+// A NetworkPolicy that selects every pod draws one line a pod, and one wildcard Secret draws a line from every Ingress:
+// laying those out froze the screen. The first lines of each are laid out, so its box sits by the others; the rest are
+// only drawn. Asked once a line, in the graph's own direction.
+export function wideLines(): (e: { type: string; source: string; target: string }) => boolean {
   const seen = new Map<string, number>()
   return (e) => {
-    if (e.type !== 'network_policy') return false
-    const n = (seen.get(e.source) ?? 0) + 1
-    seen.set(e.source, n)
+    const hub = e.type === 'network_policy' ? e.source : e.type === 'tls' ? e.target : ''
+    if (!hub) return false
+    const n = (seen.get(hub) ?? 0) + 1
+    seen.set(hub, n)
     return n > 10
   }
 }

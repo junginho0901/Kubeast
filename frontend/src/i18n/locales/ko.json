@@ -5592,6 +5592,9 @@
       "removed": "{{user}} 접근을 뺐습니다."
     },
     "edit": {
+      "addressChanged": "주소가 그 사이 바뀌어 아무것도 저장하지 않았습니다. 다시 읽고 창을 다시 열어 주소를 확인한 뒤 인증 정보를 넣으세요.",
+      "addressChangedKubeconfigSaved": "새 kubeconfig는 저장했지만, 주소가 그 사이 바뀌어 나머지는 저장하지 않았습니다. 다시 읽고 창을 다시 열어 주소를 확인한 뒤 인증 정보를 넣으세요.",
+      "readAgain": "다시 읽기",
       "notCompared": {
         "title": "클러스터를 비교하지 않고 kubeconfig를 바꿀까요?",
         "message": "이 kubeconfig가 {{id}}로 등록된 클러스터를 가리키는지 Kubeast가 확인하지 못했습니다.",
@@ -5784,6 +5787,8 @@
       "service": "또는 클러스터 안의 Service",
       "tenant": "테넌트",
       "clusterValue": "클러스터 값",
+      "scrapeInterval": "수집 간격",
+      "scrapeIntervalHelp": "이 저장소를 수집하는 간격입니다(예: 1m). 대시보드의 $__rate_interval과 최소 간격에 씁니다. 비우면 15s입니다.",
       "auth": "인증",
       "isDefault": "이 신호의 기본 저장소",
       "problem": {
@@ -5799,6 +5804,7 @@
         "authIncomplete": "자격 증명을 채우세요.",
         "tenantKind": "이 종류는 테넌트를 받지 않습니다: 비우세요.",
         "tenantVt": "AccountID 또는 AccountID:ProjectID(숫자)입니다.",
+        "scrapeInterval": "1h 이하의 정수 초·분·시간입니다(예: 30s, 1m).",
         "serviceValue": "메트릭 Service는 테넌트와 클러스터 값을 받지 않습니다: 비우거나 저장소를 URL로 적으세요.",
         "value": "글자·숫자·_ . : / - 만 쓸 수 있습니다(128자까지).",
         "valueRequired": "트레이스·프로파일 저장소는 클러스터 속성의 값이 필요합니다.",

@@ -374,6 +374,9 @@ func handleTimelineChanges(ctx context.Context, args map[string]interface{}, hea
 			result["hint"] = "Nothing changed in this window as far as the objects keep it. Each ConfigMap, Secret, NetworkPolicy, Service, HPA, replica count and container keeps only its last change; older ones are in events, which live about an hour."
 		}
 	}
+	if hint, ok := result["hint"].(string); ok && summary["nodes_scope"] != nil {
+		result["hint"] = hint + " Node changes are only of the nodes pods are on now: a node a pod has left is not here and may have changed."
+	}
 	if withConfig {
 		addConfigInUse(result, reply, near, argString(args, "near_time", "") != "")
 	}

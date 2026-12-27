@@ -160,3 +160,14 @@ describe('a canvas panel of fixed shapes', () => {
     expect(m.find('panel-no-data')).not.toBeNull()
   })
 })
+
+describe('a panel on a store whose scrape interval is set', () => {
+  const rate = { kind: 'timeseries', queries: [{ refId: 'A', expr: 'rate(x_total[$__rate_interval])' }] }
+
+  it('sends a window of four scrapes', async () => {
+    state.features = { prometheus: { enabled: true, scrapeIntervals: { '': '1m' } } }
+    state.read = read(empty)
+    await frame(rate)
+    expect((state.asked ?? []).map((r) => [r.expr, r.step])).toEqual([['rate(x_total[4m0s])', 60]])
+  })
+})

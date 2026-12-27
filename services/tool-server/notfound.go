@@ -241,6 +241,9 @@ func failureResult(ctx context.Context, headers http.Header, err error, kind, na
 			"reason": f.Name,
 			"hint":   "The cluster refused this for the signed-in user (RBAC). Tell the user what was refused; do not try another way around it.",
 		}
+		if strings.Contains(f.Name, cannotBeSeen) {
+			result["hint"] = "Tell the user this cannot be seen in this scope. Do not say that it does not exist, and do not try another way around it. What this namespace's own objects and events say of it may be read and told."
+		}
 	default:
 		return "", false
 	}

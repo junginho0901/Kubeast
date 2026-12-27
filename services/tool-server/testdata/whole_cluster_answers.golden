@@ -1,0 +1,52 @@
+== resource_graph "namespace":"shop",
+{"namespace":"shop","counts_by_kind":{"PersistentVolume":2,"PersistentVolumeClaim":2,"StorageClass":2},"nodes_total":6,"edges_total":4,"nodes":[{"id":"PersistentVolumeClaim/shop/own-claim","kind":"PersistentVolumeClaim","name":"own-claim","namespace":"shop","status":"Bound"},{"id":"PersistentVolumeClaim/shop/waiting","kind":"PersistentVolumeClaim","name":"waiting","namespace":"shop","status":"Pending"},{"id":"PersistentVolume//pv-own","kind":"PersistentVolume","name":"pv-own","namespace":"","status":"Bound"},{"id":"PersistentVolume//pv-of-finance","kind":"PersistentVolume","name":"pv-of-finance","namespace":"","status":"Bound"},{"id":"StorageClass//fast","kind":"StorageClass","name":"fast","namespace":"","status":"p"},{"id":"StorageClass//class-of-others","kind":"StorageClass","name":"class-of-others","namespace":"","status":"p"}],"edges":[{"source":"PersistentVolumeClaim/shop/own-claim","target":"PersistentVolume//pv-own","type":"bound_to"},{"source":"PersistentVolumeClaim/shop/waiting","target":"PersistentVolume//pv-of-finance","type":"bound_to"},{"source":"StorageClass//fast","target":"PersistentVolume//pv-own","type":"provisions"},{"source":"StorageClass//class-of-others","target":"PersistentVolume//pv-of-finance","type":"provisions"}]}
+== gpu 
+{"total_gpu_capacity":8,"total_gpu_allocatable":8,"total_gpu_used":1,"total_gpu_free":7,"total_gpu_waiting":0,"allocation_rate":13,"vendors":[{"allocatable":8,"capacity":8,"free":7,"nodes":1,"used":1,"vendor":"NVIDIA"}],"node_counts":{"not_ready":0,"ready":1,"total":1},"pod_counts":{"failed":0,"namespaces":1,"pending":0,"requested":1,"running":1,"total":1},"pod_vendors":[{"pods":1,"requested":1,"vendor":"NVIDIA"}],"models":[{"allocatable":8,"capacity":8,"model":"some-model","nodes":1,"used":1}],"device_plugins":[],"mig_enabled":false,"time_slicing_enabled":false,"time_slicing_config":null,"utilization":{"available":false,"avg_gpu_util":null,"avg_memory_util":null,"gpu_count":null,"note":"This cluster has no Prometheus Kubeast can read, so utilization is not counted, not zero.","total_memory_free_mb":null,"total_memory_mb":null,"total_memory_used_mb":null},"device_classes_total":1,"device_classes":[{"name":"some-device-class"}],"resource_claim_templates_total":0,"resource_claim_templates":[],"gpu_nodes_total":1,"gpu_nodes":[{"gpu_allocatable":8,"gpu_capacity":8,"gpu_free":7,"gpu_used":1,"gpu_vendors":[{"allocatable":8,"capacity":8,"model":"some-model","used":1,"vendor":"NVIDIA"}],"name":"gpu-node-of-others","status":"Ready","used_percent":13}],"gpu_pods_total":1,"gpu_pods":[{"gpu_requested":1,"gpu_vendors":[{"requested":1,"vendor":"NVIDIA"}],"name":"own-train","namespace":"shop","phase":"Running","status":"Running"}],"dra_pods_total":0,"dra_pods":[],"gpus":null}
+== storage_summary 
+{"namespace":"all namespaces","pvcs_total":1,"pvc_status_counts":{"Bound":1},"pvs_total":1,"pv_status_counts":{"Bound":1},"note":"usage is the kubelet's view through Prometheus and is absent where it is not scraped or the volume's driver reports none. topology is every claim and volume this user may read, whatever namespace was asked.","pvcs":[{"name":"own-claim","namespace":"shop","status":"Bound","volume_name":"pv-own"}],"pvs":[{"claim_ref":{"name":"other-claim","namespace":"other"},"name":"pv-a","status":"Bound"}],"topology":{"edges":[],"edges_total":0,"nodes_total":3,"pv_count":2,"pvc_count":1}}
+== k8s_find_resource "query":"node-a","kinds":["pods","nodes","persistentvolumes","storageclasses"],
+{"matches":[{"kind":"nodes","name":"node-a"}],"notes":[],"query":"node-a","searched":{"kinds":["pods","nodes","persistentvolumes","storageclasses"],"namespaces":"all namespaces"},"truncated":false}
+== k8s_find_resource "query":"sho","kinds":["namespaces"],
+{"matches":[{"kind":"namespaces","name":"shop"}],"notes":[],"query":"sho","searched":{"kinds":["namespaces"],"namespaces":"all namespaces"},"truncated":false}
+== k8s_describe_resource "resource_type":"node","resource_name":"node-a","namespace":"shop",
+Name:               node-a
+Roles:              <none>
+Labels:             <none>
+Annotations:        <none>
+CreationTimestamp:  Mon, 01 Jan 0001 00:00:00 +0000
+Taints:             <none>
+Unschedulable:      false
+Lease:              Failed to get lease: 
+Addresses:
+Allocatable:
+  cpu:                4
+  ephemeral-storage:  100Gi
+  memory:             16Gi
+System Info:
+  Machine ID:                 
+  System UUID:                
+  Boot ID:                    
+  Kernel Version:             
+  OS Image:                   
+  Operating System:           
+  Architecture:               
+  Container Runtime Version:  
+  Kubelet Version:            
+Non-terminated Pods:          (1 in total)
+  Namespace                   Name              CPU Requests  CPU Limits  Memory Requests  Memory Limits  Age
+  ---------                   ----              ------------  ----------  ---------------  -------------  ---
+  other                       other-team-pod    0 (0%)        0 (0%)      0 (0%)           0 (0%)         <unknown>
+Allocated resources:
+  (Total limits may be over 100 percent, i.e., overcommitted.)
+  Resource           Requests  Limits
+  --------           --------  ------
+  cpu                0 (0%)    0 (0%)
+  memory             0 (0%)    0 (0%)
+  ephemeral-storage  0 (0%)    0 (0%)
+Events:              <none>
+
+== k8s_get_resources "resource_type":"namespaces","namespace":"shop",
+NAME      AGE
+shop      <unknown>
+finance   <unknown>
+

@@ -1,0 +1,310 @@
+{
+ "masked": [
+  {
+   "name": "flow list flag",
+   "input": "args: [\"--password\", \"Qz7demo-pw\"]",
+   "want": "args: [\"--password\", \"<REDACTED:password>\"]"
+  },
+  {
+   "name": "JSON list over lines",
+   "input": "\"args\": [\n  \"--token\",\n  \"Qz7demo-pw\"\n]",
+   "want": "\"args\": [\n  \"--token\",\n  \"<REDACTED:token>\"\n]"
+  },
+  {
+   "name": "block list flag",
+   "input": "args:\n- --password\n- Qz7demo-pw",
+   "want": "args:\n- --password\n- <REDACTED:password>"
+  },
+  {
+   "name": "quoted block list",
+   "input": "  - \"--db-password\"\n  - \"Qz7demo-pw\"",
+   "want": "  - \"--db-password\"\n  - \"<REDACTED:db-password>\""
+  },
+  {
+   "name": "mysql glued in a list",
+   "input": "command: [\"mysql\", \"-uroot\", \"-pQz7demo-pw\"]",
+   "want": "command: [\"mysql\", \"-uroot\", \"-p<REDACTED:password>\"]"
+  },
+  {
+   "name": "command then args",
+   "input": "command: [\"mysql\"]\nargs: [\"-pQz7demo-pw\"]",
+   "want": "command: [\"mysql\"]\nargs: [\"-p<REDACTED:password>\"]"
+  },
+  {
+   "name": "command then args in blocks",
+   "input": "command:\n- redis-cli\nargs:\n- -a\n- Qz7demo-pw",
+   "want": "command:\n- redis-cli\nargs:\n- -a\n- <REDACTED:password>"
+  },
+  {
+   "name": "requirepass",
+   "input": "[\"redis-server\", \"--requirepass\", \"Qz7demo-pw\"]",
+   "want": "[\"redis-server\", \"--requirepass\", \"<REDACTED:requirepass>\"]"
+  },
+  {
+   "name": "curl in a list",
+   "input": "[\"curl\", \"-u\", \"admin:xxxxxxxx\", \"http://x\"]",
+   "want": "[\"curl\", \"-u\", \"admin:<REDACTED:password>\", \"http://x\"]"
+  },
+  {
+   "name": "block args before command",
+   "input": "containers:\n- args:\n  - -uroot\n  - -pQz7demo-pw\n  command:\n  - mysql",
+   "want": "containers:\n- args:\n  - -uroot\n  - -p<REDACTED:password>\n  command:\n  - mysql"
+  },
+  {
+   "name": "JSON args before command",
+   "input": "{\"args\":[\"-a\",\"Qz7demo-pw\",\"ping\"],\"command\":[\"redis-cli\"]}",
+   "want": "{\"args\":[\"-a\",\"<REDACTED:password>\",\"ping\"],\"command\":[\"redis-cli\"]}"
+  },
+  {
+   "name": "flow args before command",
+   "input": "args: [\"-pQz7demo-pw\"]\ncommand: [\"mysql\"]",
+   "want": "args: [\"-p<REDACTED:password>\"]\ncommand: [\"mysql\"]"
+  },
+  {
+   "name": "block args before a flow command",
+   "input": "args:\n- -pQz7demo-pw\ncommand: [\"mysql\"]",
+   "want": "args:\n- -p<REDACTED:password>\ncommand: [\"mysql\"]"
+  },
+  {
+   "name": "unquoted flow list",
+   "input": "[app, --password, Qz7demo-pw]",
+   "want": "[app, --password, <REDACTED:password>]"
+  },
+  {
+   "name": "passphrase in a list",
+   "input": "[\"gpg\", \"--passphrase\", \"Qz7demo-pw\"]",
+   "want": "[\"gpg\", \"--passphrase\", \"<REDACTED:passphrase>\"]"
+  },
+  {
+   "name": "curl joined flags in a list",
+   "input": "[\"curl\", \"-su\", \"a:xxxxxxxx\"]",
+   "want": "[\"curl\", \"-su\", \"a:<REDACTED:password>\"]"
+  },
+  {
+   "name": "sshpass glued in a list",
+   "input": "[\"sshpass\", \"-pQz7demo-pw\", \"ssh\", \"h\"]",
+   "want": "[\"sshpass\", \"-p<REDACTED:password>\", \"ssh\", \"h\"]"
+  },
+  {
+   "name": "sshpass behind its own flags",
+   "input": "[\"sshpass\", \"-v\", \"-p\", \"Qz7demo-pw\", \"ssh\", \"h\"]",
+   "want": "[\"sshpass\", \"-v\", \"-p\", \"<REDACTED:password>\", \"ssh\", \"h\"]"
+  },
+  {
+   "name": "list password with a leading percent",
+   "input": "[\"mysql\",\"-p%Qz7demo1\"]",
+   "want": "[\"mysql\",\"-p<REDACTED:password>\"]"
+  },
+  {
+   "name": "list curl password with a leading dot",
+   "input": "[\"curl\",\"-u\",\"admin:.Qz7demo1\"]",
+   "want": "[\"curl\",\"-u\",\"admin:<REDACTED:password>\"]"
+  },
+  {
+   "name": "list reference inside a password",
+   "input": "[\"mysql\",\"-pQz7${A}demo1\"]",
+   "want": "[\"mysql\",\"-p<REDACTED:password>\"]"
+  }
+ ],
+ "kept": [
+  "args: [\"--password-file\", \"/etc/pw\"]",
+  "args: [\"--password\", \"$(DB_PASSWORD)\"]",
+  "args:\n- --token\n- --verbose",
+  "[\"docker\", \"run\", \"-u\", \"1000:1000\"]",
+  "[\"curl\", \"-u\", \"http://svc\"]",
+  "- --password string\n- Password for the server",
+  "- --password\n- The password of the user",
+  "command: [\"mysql\", \"-p\", \"db\"]",
+  "args: [\"-p\", \"8080\"]",
+  "command: [\"ls\"]\nargs: [\"-p3306\"]",
+  "[\"--secret\", \"my-tls\"]",
+  "[\"sshpass\",\"-e\",\"ssh\",\"-p\",\"2222\",\"a@b\"]",
+  "[\"app\",\"--no-password\",\"db\"]",
+  "[\"app\",\"--allow-empty-password\",\"db1\"]",
+  "[\"app\",\"--token\",\"kube-system\"]",
+  "[\"etcd\",\"--initial-cluster-token\",\"etcd-cluster-1\"]",
+  "[\"app\",\"--auth-token\",\"jwt\"]",
+  "[\"app\",\"--api-key\",\"API_KEY\"]",
+  "[\"app\",\"--private-key\",\"certs/tls.key\"]",
+  "command: [\"mysql\"]\n---\nargs: [\"-p3x9\"]",
+  "command:\n- mysql\n---\nargs:\n- -p3x9",
+  "see [the --password, flag] below",
+  "10.0.0.1 - - [27/Dec/2026] \"GET / HTTP/1.1\" 200 1 \"-\" \"curl/8\"",
+  "[\"app\",\"--password\",\"$(cat /run/pw1)\"]",
+  "[\"app\",\"--password\",\"$(cat '/run/pw1')\"]"
+ ],
+ "objects": [
+  {
+   "name": "args flag",
+   "input": {
+    "args": [
+     "--password",
+     "Qz7demo-pw"
+    ]
+   },
+   "want": {
+    "args": [
+     "--password",
+     "<REDACTED:password>"
+    ]
+   }
+  },
+  {
+   "name": "args token",
+   "input": {
+    "args": [
+     "--token",
+     "Qz7demo-pw"
+    ]
+   },
+   "want": {
+    "args": [
+     "--token",
+     "<REDACTED:token>"
+    ]
+   }
+  },
+  {
+   "name": "command curl",
+   "input": {
+    "command": [
+     "curl",
+     "-u",
+     "admin:xxxxxxxx"
+    ]
+   },
+   "want": {
+    "command": [
+     "curl",
+     "-u",
+     "admin:<REDACTED:password>"
+    ]
+   }
+  },
+  {
+   "name": "command mysql with args",
+   "input": {
+    "command": [
+     "mysql"
+    ],
+    "args": [
+     "-uroot",
+     "-pQz7demo-pw"
+    ]
+   },
+   "want": {
+    "command": [
+     "mysql"
+    ],
+    "args": [
+     "-uroot",
+     "-p<REDACTED:password>"
+    ]
+   }
+  },
+  {
+   "name": "requirepass",
+   "input": {
+    "command": [
+     "redis-server",
+     "--requirepass",
+     "Qz7demo-pw"
+    ]
+   },
+   "want": {
+    "command": [
+     "redis-server",
+     "--requirepass",
+     "<REDACTED:requirepass>"
+    ]
+   }
+  },
+  {
+   "name": "password file",
+   "input": {
+    "args": [
+     "--password-file",
+     "/etc/pw"
+    ]
+   },
+   "want": {
+    "args": [
+     "--password-file",
+     "/etc/pw"
+    ]
+   }
+  },
+  {
+   "name": "another program's -p",
+   "input": {
+    "command": [
+     "docker",
+     "run",
+     "-p",
+     "8080:80"
+    ]
+   },
+   "want": {
+    "command": [
+     "docker",
+     "run",
+     "-p",
+     "8080:80"
+    ]
+   }
+  },
+  {
+   "name": "sshpass leaves the command's port",
+   "input": {
+    "command": [
+     "sshpass",
+     "-e",
+     "ssh",
+     "-p",
+     "2222",
+     "a@b"
+    ]
+   },
+   "want": {
+    "command": [
+     "sshpass",
+     "-e",
+     "ssh",
+     "-p",
+     "2222",
+     "a@b"
+    ]
+   }
+  },
+  {
+   "name": "a flag that takes no value",
+   "input": {
+    "args": [
+     "--no-password",
+     "db1"
+    ]
+   },
+   "want": {
+    "args": [
+     "--no-password",
+     "db1"
+    ]
+   }
+  },
+  {
+   "name": "an object's name behind a token flag",
+   "input": {
+    "args": [
+     "--token",
+     "kube-system"
+    ]
+   },
+   "want": {
+    "args": [
+     "--token",
+     "kube-system"
+    ]
+   }
+  }
+ ]
+}

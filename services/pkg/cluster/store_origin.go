@@ -66,9 +66,10 @@ func (e *AuthWouldMoveError) Error() string {
 }
 
 // refuseMovedAuth is AuthWouldMove for the old store columns, read in the transaction that holds the row and before the
-// row is changed. A patch names the auth of a store when it names the Secret (set or cleared).
+// row is changed. A patch names the auth of a store when it names the Secret (set or cleared). One that sets an auth
+// and no address is also held to the address its request read (MetaPatch.AuthGivenFor).
 func (p MetaPatch) refuseMovedAuth(ctx context.Context, tx pgx.Tx, id ID) error {
-	if p.PrometheusURL == nil && p.LogSearchURL == nil && p.TraceStoreURL == nil {
+	if p.PrometheusURL == nil && p.LogSearchURL == nil && p.TraceStoreURL == nil && p.AuthGivenFor == nil && p.Seen == nil {
 		return nil
 	}
 	var promURL, promSecret, logURL, logSecret, traceURL, traceSecret *string
@@ -76,6 +77,27 @@ func (p MetaPatch) refuseMovedAuth(ctx context.Context, tx pgx.Tx, id ID) error 
 		trace_store_url, trace_store_auth_secret_name FROM clusters WHERE id = $1`, id).
 		Scan(&promURL, &promSecret, &logURL, &logSecret, &traceURL, &traceSecret); err != nil {
 		return err
+	}
+	if seen := p.Seen; seen != nil {
+		for _, c := range []struct{ seen, now *string }{{seen.Prometheus, promURL}, {seen.LogSearch, logURL}, {seen.TraceStore, traceURL}} {
+			if c.seen != nil && *c.seen != deref(c.now) {
+				return ErrAddressChanged
+			}
+		}
+	}
+	if read := p.AuthGivenFor; read != nil {
+		for _, c := range []struct {
+			read               string
+			now, after, secret *string
+		}{
+			{read.Prometheus, promURL, p.PrometheusURL, p.PrometheusAuthSecretName},
+			{read.LogSearch, logURL, p.LogSearchURL, p.LogSearchAuthSecretName},
+			{read.TraceStore, traceURL, p.TraceStoreURL, p.TraceStoreAuthSecretName},
+		} {
+			if c.after == nil && deref(c.secret) != "" && AuthWouldMove(c.read, deref(c.now), true, false) {
+				return ErrStoreChanged
+			}
+		}
 	}
 	for _, c := range []struct {
 		field, authField     string

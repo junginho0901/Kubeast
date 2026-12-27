@@ -51,6 +51,7 @@ export interface StoreFormValue {
   service: string
   tenant: string
   clusterValue: string
+  scrapeInterval: string
   authType: StoreAuthType
   token: string
   username: string
@@ -58,13 +59,19 @@ export interface StoreFormValue {
   isDefault: boolean
 }
 
-export const emptyStoreForm = (kind = ''): StoreFormValue => ({ name: '', displayName: '', kind, url: '', service: '', tenant: '', clusterValue: '', authType: 'none', token: '', username: '', password: '', isDefault: false })
+export const emptyStoreForm = (kind = ''): StoreFormValue => ({ name: '', displayName: '', kind, url: '', service: '', tenant: '', clusterValue: '', scrapeInterval: '', authType: 'none', token: '', username: '', password: '', isDefault: false })
 
 export function formOfStore(s: ClusterStore): StoreFormValue {
-  return { name: s.name, displayName: s.display_name ?? '', kind: s.kind ?? '', url: s.url ?? '', service: s.service ?? '', tenant: s.tenant ?? '', clusterValue: s.cluster_value ?? '', authType: s.auth ? 'keep' : 'none', token: '', username: '', password: '', isDefault: s.is_default }
+  return { name: s.name, displayName: s.display_name ?? '', kind: s.kind ?? '', url: s.url ?? '', service: s.service ?? '', tenant: s.tenant ?? '', clusterValue: s.cluster_value ?? '', scrapeInterval: s.scrape_interval ?? '', authType: s.auth ? 'keep' : 'none', token: '', username: '', password: '', isDefault: s.is_default }
 }
 
-export type StoreProblem = 'name' | 'nameTaken' | 'kind' | 'address' | 'both' | 'service' | 'url' | 'withAuth' | 'authIncomplete' | 'authMoved' | 'tenantKind' | 'tenantVt' | 'value' | 'valueRequired' | 'addressUrl' | 'serviceValue' | 'full' | null
+export type StoreProblem = 'name' | 'nameTaken' | 'kind' | 'address' | 'both' | 'service' | 'url' | 'withAuth' | 'authIncomplete' | 'authMoved' | 'tenantKind' | 'tenantVt' | 'value' | 'valueRequired' | 'scrapeInterval' | 'addressUrl' | 'serviceValue' | 'full' | null
+
+// services/pkg/cluster ValidScrapeInterval: whole seconds, minutes or hours up to an hour.
+function scrapeIntervalOk(text: string): boolean {
+  const m = /^([1-9][0-9]{0,3})(s|m|h)$/.exec(text)
+  return !!m && Number(m[1]) * (m[2] === 's' ? 1 : m[2] === 'm' ? 60 : 3600) <= 3600
+}
 
 // What keeps the form from being saved, in the order the server checks it; null when it can be.
 export function storeProblem(signal: string, f: StoreFormValue, o: { creating: boolean; taken: string[]; kinds: string[]; count: number; max: number; before?: ClusterStore }): StoreProblem {
@@ -93,6 +100,7 @@ export function storeProblem(signal: string, f: StoreFormValue, o: { creating: b
   if (value !== '' && !VALUE_RE.test(value)) return 'value'
   if ((signal === 'traces' || signal === 'profiles') && value === '') return 'valueRequired'
   if (signal === 'metrics' && service !== '' && (tenant !== '' || value !== '')) return 'serviceValue'
+  if (signal === 'metrics' && f.scrapeInterval.trim() !== '' && !scrapeIntervalOk(f.scrapeInterval.trim())) return 'scrapeInterval'
   return null
 }
 
@@ -109,6 +117,7 @@ export function createBody(signal: string, f: StoreFormValue): ClusterStoreCreat
   if (f.service.trim()) body.service = f.service.trim()
   if (f.tenant.trim()) body.tenant = f.tenant.trim()
   if (f.clusterValue.trim()) body.cluster_value = f.clusterValue.trim()
+  if (signal === 'metrics' && f.scrapeInterval.trim()) body.scrape_interval = f.scrapeInterval.trim()
   const auth = authOf(f)
   if (auth) body.auth = auth
   if (f.isDefault) body.is_default = true
@@ -127,10 +136,14 @@ export function updateBody(before: ClusterStore, f: StoreFormValue): ClusterStor
   if (service !== (before.service ?? '')) out.service = service
   if (f.tenant.trim() !== (before.tenant ?? '')) out.tenant = f.tenant.trim()
   if (f.clusterValue.trim() !== (before.cluster_value ?? '')) out.cluster_value = f.clusterValue.trim()
+  if (f.scrapeInterval.trim() !== (before.scrape_interval ?? '')) out.scrape_interval = f.scrapeInterval.trim()
   if (f.isDefault !== before.is_default) out.is_default = f.isDefault
   if (f.authType === 'none' && before.auth) out.auth = { type: 'none' }
   const auth = authOf(f)
-  if (auth) out.auth = auth
+  if (auth) {
+    out.auth = auth
+    out.url_seen = before.url ?? ''
+  }
   return out
 }
 

@@ -9,6 +9,7 @@ import { mergeSources, tagSources } from './logview/drawer'
 import { injectFilters, type AdhocFilter, type FilterLabels } from './adhoc'
 import type { LogNames } from '@/utils/logNames'
 import type { LogStore } from './useLogStore'
+import { panelScrape, rateMinStep, readMinStep, type ScrapeIntervals } from './storeScrape'
 import type { TraceStore } from './useTraceStore'
 import { exactInterval, promInterpolate, promRange, promStep, screenInterval, statStepFloor, type PromQuery } from './interval'
 import { seriesName } from './format'
@@ -174,6 +175,8 @@ export interface PanelContext {
   missingSources?: ReadonlyMap<string, string>
   // the stores the cluster answered it has none of (useObsSources): their queries are not sent, the others are
   storesOff?: { logs?: boolean; traces?: boolean }
+  // how often the metrics stores are scraped, by source (useScrapeIntervals); a source not in it reads as 15s
+  scrapeIntervals?: ScrapeIntervals
 }
 
 const ext =(panel: Panel) => (panel.ext ?? {}) as Record<string, unknown>
@@ -194,7 +197,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
   // Explore's own value is the width of its result by construction, so only the store's 11,000 holds it
   const maxDataPoints = panelPoints(e, ctx.widthPx, ctx.screen === 'explore') ?? Math.max(1, Math.round(ctx.widthPx))
   // ">1m" is how a smallest interval is often written: the sign says what the field already means
-  const lowLimit = (typeof e.interval === 'string' ? e.interval.replace(/^\s*>=?\s*/, '') : '') || '15s'
+  const lowLimit = (typeof e.interval === 'string' ? e.interval.replace(/^\s*>=?\s*/, '') : '') || panelScrape(panel, ctx.scrapeIntervals) || '15s'
   let screen: { intervalMs: number; interval: string }
   try {
     screen = screenInterval(ctx.toMs - ctx.fromMs, maxDataPoints, lowLimit)
@@ -374,7 +377,8 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
       out.push({ kind: 'skipped', refId: q.refId, reason: 'textboxValue', store, variable: query.refused })
       continue
     }
-    const pq: PromQuery = { fromMs: ctx.fromMs, toMs: ctx.toMs, maxDataPoints, intervalMs: screen.intervalMs, minStep: q.minStep ?? '', utcOffsetSec: ctx.utcOffsetSec ?? 0 }
+    const minStep = readMinStep(q.minStep ?? '', scope)
+    const pq: PromQuery = { fromMs: ctx.fromMs, toMs: ctx.toMs, maxDataPoints, intervalMs: screen.intervalMs, minStep, scrapeInterval: ctx.scrapeIntervals?.[q.source ?? ''] ?? '', utcOffsetSec: ctx.utcOffsetSec ?? 0 }
     let step: bigint
     try {
       step = promStep(pq)
@@ -387,7 +391,9 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
     // the step as it is sent (whole seconds), which $__interval is written from; a raised one is also the interval
     // $__rate_interval is worked out from, so no rate window is shorter than the step
     const sent = wholeSeconds(step)
-    const written = promInterpolate(raised ? { ...pq, intervalMs: Number(sent / MS) } : pq, query.text, sent, exactInterval)
+    // a min step of $__interval stands for the step as sent
+    const stands = minStep === '$__interval' || minStep === '${__interval}' ? `${Number(sent / SEC)}s` : minStep
+    const written = promInterpolate({ ...pq, minStep: rateMinStep(minStep, pq.scrapeInterval ?? '', stands), ...(raised ? { intervalMs: Number(sent / MS) } : {}) }, query.text, sent, exactInterval)
     const { start, end } = promRange(pq, sent)
     const stepSec = Number(sent / SEC)
     const endSec = Number(end / SEC)

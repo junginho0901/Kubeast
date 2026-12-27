@@ -192,6 +192,10 @@ func kubectlCommand(ctx context.Context, args []string) ([]string, func(), error
 		if kubectlProxyRefusal != nil {
 			return nil, nil, kubectlProxyRefusal
 		}
+		// with the proxy off no request can be held to a limited grant's namespaces
+		if scope := scopedNamespaces(ctx); kubectlProxyOff && len(scope) > 0 {
+			return nil, nil, fmt.Errorf("%w: %s; tool-server's kubectl proxy is turned off (TOOL_SERVER_KUBECTL_PROXY=false)", errForbidden, boundRefusalText(scope))
+		}
 		if kubectlProxyOff && computedOutput(ctx) {
 			return nil, nil, errMaskedNeedsProxy
 		}
@@ -219,7 +223,7 @@ func kubectlCommand(ctx context.Context, args []string) ([]string, func(), error
 			}
 		})
 	}
-	path, done, err := kubectlProxy.prepare(clusterIDFromCtx(ctx), kubeconfigForCtx(ctx), imp, rec, protectedRequestCheck(ctx), opts...)
+	path, done, err := kubectlProxy.prepare(clusterIDFromCtx(ctx), kubeconfigForCtx(ctx), imp, rec, requestChecks(boundRequestCheck(ctx), protectedRequestCheck(ctx)), opts...)
 	if err != nil {
 		return nil, nil, fmt.Errorf("kubectl proxy: %w", err)
 	}

@@ -22,6 +22,7 @@ import { useObsSources } from '@/hooks/useObsSources'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
 import { authWouldMove } from '@/utils/storeAddress'
+import { addressChanged } from './addressChanged'
 import StoreFinder from './StoreFinder'
 import { FINDER_SIGNALS } from './storeCandidates'
 import { createBody, emptyStoreForm, formOfStore, kindsOf, signalsOf, storeProblem, storesOf, updateBody, type StoreAuthType, type StoreFormValue, type StoreProblem, canEditStores, installStoreOf, noStoreText } from './clusterStoresService'
@@ -50,6 +51,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
     void queryClient.invalidateQueries({ queryKey: key })
     // the features (which signals are on, store names, log label names) are read again: this window and the menu use them
     void queryClient.invalidateQueries({ queryKey: ['cluster-features', cluster.id] })
+    void queryClient.invalidateQueries({ queryKey: ['clusters-all'] })
   }
 
   const remove = useMutation({
@@ -165,6 +167,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
           items={items}
           max={max}
           onClose={() => setEditing(null)}
+          onReread={() => { setEditing(null); setError(null); refresh() }}
           onSaved={() => { setEditing(null); setError(null); refresh() }}
         />
       )}
@@ -213,10 +216,11 @@ const PROBLEM_TEXT: Record<Exclude<StoreProblem, null>, [string, string]> = {
   valueRequired: ['valueRequired', 'A trace or profile store needs the value of its cluster attribute.'],
   addressUrl: ['addressUrl', 'Give a URL.'],
   serviceValue: ['serviceValue', 'A metrics Service takes no tenant and no cluster value: clear them, or name the store by its URL.'],
+  scrapeInterval: ['scrapeInterval', 'Whole seconds, minutes or hours up to 1h, for example 30s or 1m.'],
   full: ['full', 'This signal has the most stores a cluster may have.'],
 }
 
-function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
+function StoreForm({ cluster, signal, store, items, max, onClose, onSaved, onReread }: {
   cluster: ClusterMeta
   signal: string
   store: ClusterStore | null
@@ -224,6 +228,7 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
   max: number
   onClose: () => void
   onSaved: () => void
+  onReread: () => void
 }) {
   const { t } = useTranslation()
   const tr = (k: string, d: string, opts?: Record<string, unknown>) => t(k, { defaultValue: d, ...opts })
@@ -231,6 +236,7 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
   const rows = storesOf(items, signal)
   const [f, setF] = useState<StoreFormValue>(() => (store ? formOfStore(store) : { ...emptyStoreForm(kinds.length === 1 ? kinds[0] : ''), isDefault: rows.length === 0 }))
   const [error, setError] = useState<string | null>(null)
+  const [moved, setMoved] = useState(false)
   const set = <K extends keyof StoreFormValue>(k: K, v: StoreFormValue[K]) => setF((p) => ({ ...p, [k]: v }))
   const problem = storeProblem(signal, f, { creating: !store, taken: rows.map((r) => r.name), kinds, count: rows.length, max, before: store ?? undefined })
   const authMoved = authWouldMove(store?.url ?? '', f.url, !!store?.auth)
@@ -239,7 +245,11 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
   const save = useMutation({
     mutationFn: () => (store ? clusterStoresApi.update(cluster.id, signal, store.name, body ?? {}) : clusterStoresApi.create(cluster.id, createBody(signal, f))),
     onSuccess: onSaved,
-    onError: (e) => setError(failureText(e)),
+    onError: (e) => {
+      const changed = addressChanged(e)
+      setMoved(changed)
+      setError(changed ? tr('cluster.edit.addressChanged', 'The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.') : failureText(e))
+    },
   })
   const urlWrong = urlProblem(f.url, { noQuery: true })
   return (
@@ -252,8 +262,9 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
       testId="cluster-store-form"
       footer={
         <>
+          {moved && <ActionButton size="small" data-testid="cluster-store-reread" onClick={onReread}>{tr('cluster.edit.readAgain', 'Read again')}</ActionButton>}
           <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={save.isPending}>{tr('common.cancel', 'Cancel')}</ActionButton>
-          <ActionButton size="small" variant="brandSolid" data-testid="cluster-store-save" onClick={() => { setError(null); save.mutate() }} disabled={problem !== null || !dirty || save.isPending} loading={save.isPending}>{tr('common.save', 'Save')}</ActionButton>
+          <ActionButton size="small" variant="brandSolid" data-testid="cluster-store-save" onClick={() => { setError(null); save.mutate() }} disabled={problem !== null || !dirty || save.isPending || moved} loading={save.isPending}>{tr('common.save', 'Save')}</ActionButton>
         </>
       }
     >
@@ -307,6 +318,11 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
       <Field className="mt-3" label={tr('cluster.stores.clusterValue', 'Cluster value')}>
         {(ids) => <TextField {...ids} data-testid="cluster-store-value" value={f.clusterValue} onChange={(e) => set('clusterValue', e.target.value)} className="w-full" />}
       </Field>
+      {signal === 'metrics' && (
+        <Field className="mt-3" label={tr('cluster.stores.scrapeInterval', 'Scrape interval')} hint={tr('cluster.stores.scrapeIntervalHelp', 'How often this store is scraped, such as 1m: $__rate_interval and the smallest step of dashboards use it. Empty reads as 15s.')}>
+          {(ids) => <TextField {...ids} data-testid="cluster-store-scrape" value={f.scrapeInterval} onChange={(e) => set('scrapeInterval', e.target.value)} placeholder="15s" className="w-full" />}
+        </Field>
+      )}
       <Field className="mt-3" label={tr('cluster.stores.auth', 'Authentication')}>
         {(ids) => (
           <Select
