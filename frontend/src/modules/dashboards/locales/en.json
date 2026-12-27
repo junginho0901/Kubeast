@@ -3927,6 +3927,7 @@
         "edgeFailed": "{{percent}}% failed",
         "edgeFailedSome": "some calls failed (not all were read)",
         "edgeUnread": "failed calls not read",
+        "edgeDropped": "{{count}} packets dropped by the network",
         "edgeDropped_one": "{{count}} packet dropped by the network",
         "edgeDropped_other": "{{count}} packets dropped by the network",
         "unreadLeftOut": "Lines not drawn whose failed calls were not read: {{lines}}.",
