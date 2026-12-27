@@ -4,7 +4,7 @@
 
 ## Service knowledge and SLO resources (alpha)
 
-- `serviceKnowledge.enabled` is off by default. Turned on, `GET /api/v1/cluster/service-context` answers the owner, tier, lifecycle, runbook and SLO a workload declares in the annotations (else labels) `service.kubeast.io/owner`, `/tier`, `/lifecycle`, `/runbook` and `/slo`; `serviceKnowledge.keys` renames them. A workload's and a pod's window then show them under "Service context", and show no such section where nothing is declared.
+- `serviceKnowledge.enabled` is off by default. Turned on, `GET /api/v1/cluster/service-context` answers the owner, tier, lifecycle, runbook and SLO a workload declares in the annotations (else labels) `service.kubeast.io/owner`, `/tier`, `/lifecycle`, `/runbook` and `/slo`; `serviceKnowledge.keys` renames them. A workload's and a pod's window then show them under "Service context", and show no such section where nothing is declared, unless the SLO resources could not be read: then it says so.
 - **Re-apply the target cluster RBAC.** `kubeast:cluster-reader` now gives `get`, `list` and `watch` on Sloth's `prometheusservicelevels` and Pyrra's `servicelevelobjectives`, with the switch off too. The chart applies it to the cluster it is installed in; for every other cluster follow [Cluster requirements §1](cluster-requirements.md#1-permissions-rbac--every-target-cluster).
 - `ai.serviceKnowledge` is off by default and needs `serviceKnowledge.enabled` (the render stops without it). Turned on, the AI's describe of a workload or a pod starts with one marked line of those facts and the SLOs, read as the caller (MCP clients and the floating chat use the same tool), so text the authors of the object and of its SLO resources wrote reaches the model.
 - A Sloth or Pyrra resource is joined to a workload only from the workload's own namespace ([§24](cluster-requirements.md#24-service-knowledge-slo-resources-alpha)).
@@ -22,6 +22,13 @@
 
 On a metrics store that several clusters share, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again. With `alerting.mode: b`, where a cluster's alert rules are written is kept in a new table, which 0.9.x does not read.
 
+## Helm hooks have a time limit
+
+- **A hook that ran for more than 5 minutes now fails.** A value change, rollback, uninstall or test in Kubeast waits `features.helmReleases.hookTimeout` (default `5m`) for each hook run, and for each delete of a hook before or after it, as `helm --timeout` does. Before, there was no limit, so a long database migration hook could succeed. Raise the value if you have one.
+- The limit is for each wait, not for the whole action. The screen stops waiting after 55 seconds and says that the action may still be running; the server goes on with it.
+- A rollback that fails leaves its revision `failed` instead of `pending-rollback`. If the server stops in the middle of a rollback, the release stays `pending-rollback`; roll back once more.
+- `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` with the list of resources it answered (or that the preview's `removes` holds) to delete them. A save that would delete one that is not in the list is refused again. Reload a screen left open over the upgrade.
+
 ## ConfigMap values are partly hidden
 
 From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secret.reveal` reads ConfigMaps with some values hidden: Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside ([Features](features.md)). Other secrets in a ConfigMap, such as `DB_PASSWORD: …`, are still shown. With the built-in roles this is Read. There is no switch: give a role that needs the whole value `resource.secret.reveal`.
@@ -36,7 +43,7 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
 
-The upgrade moves the database from schema 61 to 66; migrations 00062 to 00066 only add.
+The upgrade moves the database from schema 61 to 67; migrations 00062 to 00066 only add, and 00067 lets a profiles store be of kind `parca`. 0.9.x does not read a Parca store: while one is a cluster's default profiles store, a read there on 0.9.x that names no other store answers that profiles are not set up.
 
 0.9.x runs on the database of 0.9.2, and `helm rollback` leaves the schema as it is. A dashboard that links a [library variable](dashboards.md#library-variables) stores the link alone, which 0.9.x does not know: it reads the variable without a definition, its panels stay empty, a save of a dashboard with a linked query or custom variable is refused, and a save of one with a linked variable of another kind drops the link and the definition. So unlink them in the database, right after the rollback and before anyone saves:
 

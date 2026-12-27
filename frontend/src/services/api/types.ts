@@ -2265,7 +2265,7 @@ export interface TopologyGraph {
 export type ResourceGraphEdgeType =
   | 'owns' | 'selects' | 'mounts' | 'routes' | 'binds'
   | 'bound_to' | 'provisions' | 'hpa_targets' | 'network_policy'
-  | 'endpoint_of' | 'sa_used_by'
+  | 'endpoint_of' | 'sa_used_by' | 'tls'
 
 export interface ResourceGraphNode {
   id: string

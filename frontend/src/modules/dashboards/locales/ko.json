@@ -2,10 +2,12 @@
   "dashboards": {
     "aiFacts": {
       "notice": {
+        "no_store": "이 클러스터에서 이름을 읽을 저장소를 찾지 못했습니다.",
+        "own_namespaces": "볼 수 있는 Namespace({{names}})의 최근 1시간에 있던 이름입니다.",
         "cut": "답의 뒤가 잘렸습니다.",
-        "other_namespace": "쿼리가 읽는 Namespace는 {{name}}이고, 이 화면에서 고른 Namespace는 {{chosen}}입니다.",
+        "other_namespace": "질의가 읽는 Namespace는 {{name}}이고, 이 화면에서 고른 Namespace는 {{chosen}}입니다.",
         "cluster_name": "Namespace가 아니라 Cluster의 이름입니다: {{name}}",
-        "no_metrics_query": "이 트레이스 저장소({{kind}})는 수를 세는 쿼리를 돌리지 못해 쿼리를 넣지 않았습니다.",
+        "no_metrics_query": "이 트레이스 저장소({{kind}})는 수를 세는 질의를 돌리지 못해 질의를 넣지 않았습니다.",
         "list_cut": "저장소의 이름 가운데 일부만 읽었습니다. 목록에 없는 이름도 있을 수 있습니다.",
         "list_unread": "이름을 읽지 못해 어떤 이름이 있는지 모릅니다.",
         "names_found": "저장소에서 이름을 더 찾았습니다: {{names}}",
@@ -15,8 +17,8 @@
         "no_lines": "이 시간 범위에서 이 이름으로는 줄이 없습니다.",
         "text_search": "본 줄 {{lines}}개에 등급 정보가 없어 줄의 글자로 찾았습니다.",
         "level_unchecked": "이 줄들에 등급이 있는지 확인하지 못했습니다: {{reason}}",
-        "level_not_swapped": "본 줄 {{lines}}개에 등급 정보가 없어 이 등급 거르기는 아무것도 못 찾을 수 있습니다. 쿼리는 쓰인 그대로 두었습니다.",
-        "words_search": "이 쿼리는 줄의 낱말로 찾습니다."
+        "level_not_swapped": "본 줄 {{lines}}개에 등급 정보가 없어 이 등급 거르기는 아무것도 못 찾을 수 있습니다. 질의는 쓰인 그대로 두었습니다.",
+        "words_search": "이 질의는 줄의 낱말로 찾습니다."
       },
       "action": {
         "useNames": "이 이름으로 다시 쓰기",
@@ -39,7 +41,9 @@
       "callersNone": "이 기간에 이 앱을 부른 곳이 없습니다.",
       "calleesNone": "이 기간에 이 앱이 부른 곳이 없습니다.",
       "noneCut": "보인 선에는 없습니다. 답이 잘려서 이 앱의 선이 빠졌을 수 있습니다. 아래를 보세요.",
+      "noneUnmatched": "이 앱으로 맞춰진 호출이 없습니다. 워크로드 하나로 맞추지 못한 호출이 있어, 이 앱의 것일 수 있습니다.",
       "noneRead": "읽은 범위에는 없습니다. 읽지 못한 출처가 있습니다. 아래를 보세요.",
+      "noneNoConnections": "읽은 범위에는 없습니다. 연결은 읽지 못했습니다. 아래를 보세요.",
       "notRead": "읽지 못했습니다. 여기서는 호출 자료를 쓸 수 없습니다.",
       "unnamed": "출처가 이름을 달지 못한 상대",
       "more": "{{count}}개 더",
@@ -140,6 +144,8 @@
       "openSlowest": "가장 긴 스팬이 있는 트레이스 열기"
     },
     "alertEnrich": {
+      "notAllowed": "읽지 않았습니다. 여기서 Pod를 읽을 권한이 없습니다.",
+      "forbidden": "{{part}}: 읽을 권한이 없습니다.",
       "title": "상황",
       "note": "창을 열 때 본인 권한으로 읽습니다. 모델은 부르지 않습니다.",
       "meaningTitle": "무슨 뜻인가",
@@ -212,6 +218,7 @@
       "memory": "메모리",
       "notSet": "정해지지 않음",
       "noMetrics": "지금 이 Pod의 사용량 값이 없습니다.",
+      "noNodeMetrics": "지금 이 Node의 사용량 값이 없습니다.",
       "nodeAllocation": "Node 할당",
       "nodeAllocationFor": "Node {{node}}",
       "nodeUse": "Node 지금 사용: CPU {{cpu}}, 메모리 {{memory}}",
@@ -228,6 +235,7 @@
       },
       "unreadable": "{{part}}: 읽지 못했습니다({{reason}}).",
       "parts": {
+        "nodeUsage": "Node 사용량",
         "pod": "Pod",
         "logs": "로그",
         "usage": "사용량",
@@ -261,6 +269,7 @@
             "no-hostnames": "HTTPRoute {{name}}에 hostnames가 없어서 Gateway 리스너의 모든 호스트와 맞습니다.",
             "backend-missing": "HTTPRoute {{name}}의 대상 Service가 이 Namespace에 없습니다: {{detail}}.",
             "not-accepted": "HTTPRoute {{name}}: 부모가 받아들이지 않았습니다({{detail}}).",
+            "partially-invalid": "HTTPRoute {{name}}에 컨트롤러가 유효하지 않다고 본 규칙이 있습니다({{detail}}).",
             "refs-unresolved": "HTTPRoute {{name}}에 컨트롤러가 해석하지 못한 참조가 있습니다({{detail}}).",
             "no-status": "HTTPRoute {{name}}에 컨트롤러가 쓴 상태가 아직 없습니다."
           },
@@ -441,6 +450,7 @@
       "failed": "AI 도움이 답하지 못했습니다: {{reason}}",
       "otherLanguage": "AI가 다른 질의 언어로 질의를 써서 넣지 않았습니다. 다시 요청하세요.",
       "languageUnsure": "실행하기 전에 질의를 확인하세요. 이 저장소의 질의 언어가 아닐 수 있습니다.",
+      "namesBudget": "이 패널에서 AI 도움이 읽을 수 있는 이름을 다 읽어, 일부는 읽지 못했습니다. 편집기를 다시 열면 더 읽습니다.",
       "namesUnread": "저장소의 이름을 읽지 못해 AI에 목록을 다 보내지 못했습니다: {{reason}}",
       "unreadable": "AI의 답을 읽지 못해 아무것도 바꾸지 않았습니다. 다시 요청하세요.",
       "dropped": "제안 {{count}}개는 적용하지 않았습니다(검사에서 거절됐거나, 기다리는 동안 직접 고친 칸입니다).",
@@ -708,7 +718,8 @@
       "listMore": "화면이 Library variable 처음 {{rows}}개를 읽었고 서비스에 더 있습니다. 검색으로 목록을 좁히세요.",
       "pickTitle": "Library variables",
       "none": "Library variable이 없습니다.",
-      "pickMore": "앞의 변수만 보입니다. 이름으로 찾아 좁히세요."
+      "pickMore": "앞의 변수만 보입니다. 이름으로 찾아 좁히세요.",
+      "unread": "라이브러리 variable을 읽지 못해 채우지 못했습니다."
     },
     "stars": {
       "author": "내 대시보드만",
@@ -1057,7 +1068,11 @@
       "adhocEdit": "필터 {{filter}} 고치기",
       "adhocSave": "필터 저장",
       "adhocCut": "{{name}}: 앞의 {{max}}개 필터만 보냅니다.",
-      "viewerFilters": "필터"
+      "viewerFilters": "필터",
+      "labelsCut": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요.",
+      "labelsCut_one": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요.",
+      "adhocValuesCut": "값은 앞의 {{count}}개만 나옵니다. 없는 값은 직접 입력하세요.",
+      "adhocValuesCut_one": "값은 앞의 {{count}}개만 나옵니다. 없는 값은 직접 입력하세요."
     },
     "valueMenu": {
       "filterFor": "필터: {{key}} = {{value}}",
@@ -1283,7 +1298,8 @@
         "logs": "이 범위에서 맞는 로그 줄이 없습니다. 범위를 넓히거나 필터를 빼거나, Pod가 로그 저장소로 보내는지 확인하세요.",
         "traceLogs": "이 트레이스가 붙은 로그 줄이 없습니다. 서비스가 로그에 트레이스 ID를 쓰지 않을 수 있습니다. 줄이 저장소 보관 기간을 지났거나, 트레이스 시각이 이 범위 밖일 수도 있습니다.",
         "traces": "이 범위에서 맞는 트레이스가 없습니다. 범위를 넓히거나 필터를 풀거나, 서비스가 스팬을 보내는지 확인하세요.",
-        "range": "검색한 범위: {{from}} - {{to}}"
+        "range": "검색한 범위: {{from}} - {{to}}",
+        "limited": "권한이 Namespace로 제한되어 있어 그 Namespace에서만 찾았습니다."
       },
       "tableFilter": "{{column}} 거르기",
       "tableFilterShort": "거르기",
@@ -1303,7 +1319,17 @@
       "logCopyLink": "이 줄의 링크 복사",
       "htmlAsText": "HTML은 글자로 보입니다: text 패널은 Markdown만 그립니다.",
       "xyNeedsTwo": "XY 차트는 시리즈 하나를 다른 시리즈와 맞대어 읽습니다. 이 패널은 시리즈가 둘보다 적습니다.",
-      "trendNotAscending": "{{x}}의 값이 오르지 않아 선은 읽은 순서가 아니라 {{x}} 순서로 그렸습니다."
+      "trendNotAscending": "{{x}}의 값이 오르지 않아 선은 읽은 순서가 아니라 {{x}} 순서로 그렸습니다.",
+      "seriesEnded": "{{count}}개 series는 범위 끝에 값이 없어 마지막 값을 보여 줍니다. 가장 오래된 값의 시각: {{time}}",
+      "seriesEnded_one": "{{count}}개 series는 범위 끝에 값이 없어 마지막 값을 보여 줍니다. 가장 오래된 값의 시각: {{time}}",
+      "scoped": "내 Namespace만",
+      "scopedHint": "권한이 Namespace로 제한되어 있어 이 수치는 그 Namespace의 series만 센 것이며 클러스터 전체가 아닙니다.",
+      "xMissing": "이름이 {{name}}인 series가 없어 x축에 {{used}}를 씁니다.",
+      "xClustersLeft": "x series가 없어 그리지 않은 클러스터: {{clusters}}",
+      "candleOneSeries": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
+      "candleOneSeries_one": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
+      "xMissingTime": "이름이 {{name}}인 series가 없어 시각 축으로 그렸습니다.",
+      "bucketsWidened": "버킷 너비를 설정한 {{asked}} 대신 {{size}}로 넓혔습니다. 더 많으면 다 그릴 수 없습니다."
     },
     "chart": {
       "legendAll": "모두",
@@ -1561,7 +1587,8 @@
         "calls": "호출 수",
         "inTraces": "트레이스 수",
         "density": "배치 간격",
-        "densities": { "compact": "좁게", "normal": "보통", "wide": "넓게" }
+        "densities": { "compact": "좁게", "normal": "보통", "wide": "넓게" },
+        "searchServiceIn": "{{cluster}}에서 {{service}}의 트레이스 검색"
       },
       "quality": {
         "title": "이 트레이스를 얼마나 믿을지",
@@ -2183,6 +2210,8 @@
       "storeMissing": "이 클러스터에서 쓸 수 없는 저장소입니다: {{store}}. 아무것도 실행하지 않았습니다.",
       "nothingHere": "이 클러스터에서 읽을 수 있는 데이터 원천이 없습니다.",
       "ai": {
+        "rangeSet": "시간 범위를 {{from}} – {{to}}(으)로 바꿨습니다.",
+        "tryLimit": "이 질문으로 3번 제안했습니다. 질문을 바꾸거나 직접 쓰세요.",
         "title": "AI 도움",
         "askLabel": "찾고 싶은 것을 적으세요.",
         "askPlaceholder": {
@@ -2440,7 +2469,10 @@
         "event": "이벤트",
         "query": "쿼리",
         "note": "메모"
-      }
+      },
+      "unread": "표시를 읽지 못해 빠진 것이 있을 수 있습니다: {{layers}}",
+      "cut": "최근 이벤트 {{count}}개만 읽어 {{time}} 앞의 표시는 빠졌을 수 있습니다.",
+      "cut_one": "최근 이벤트 {{count}}개만 읽어 {{time}} 앞의 표시는 빠졌을 수 있습니다."
     },
     "edit": {
       "json": {
@@ -2937,7 +2969,7 @@
         "shorterThan": "이보다 짧을 때",
         "durationHint": "30m, 6h, 7d 같은 기간입니다.",
         "dataIs": "패널에",
-        "dataHint": "열린 탭이나 행에 있을 때만 즉시 질의 1회로 읽습니다. 읽기 전에는 보입니다.",
+        "dataHint": "열린 탭이나 행에 있을 때만 패널마다 instant 질의로 한 번 읽습니다. 행이나 탭은 앞의 패널 3개를 먼저 묻고, 모두 값이 없을 때만 나머지를 화면 전체 12번 한도 안에서 묻습니다. 읽기 전에는 보이며, 묻지 못한 패널(한도 초과, 로그·트레이스)이 있으면 숨기지 않습니다.",
         "dataName": { "has": "데이터가 있음", "none": "데이터가 없음" },
         "addCondition": "조건 추가",
         "removeCondition": "이 조건 지우기",
@@ -3013,9 +3045,10 @@
         "failed": "대시보드를 읽지 못했습니다: {{reason}}",
         "none": "고칠 수 있는 다른 대시보드가 없습니다.",
         "noMatch": "맞는 대시보드가 없습니다.",
-        "more": "처음 {{rows}}개만 보입니다. 찾는 말로 좁히거나 대시보드 화면에서 나머지를 보세요.",
+        "more": "앞의 {{rows}}개 대시보드만 나옵니다. 그 밖의 대시보드는 검색하면 제목으로 찾습니다.",
         "go": "복사하고 열기",
-        "hint": "패널은 이 브라우저에 담겨 있습니다. 다른 대시보드에서 편집을 누르고 패널 붙여넣기를 누른 뒤 직접 저장하세요."
+        "hint": "패널은 이 브라우저에 담겨 있습니다. 다른 대시보드에서 편집을 누르고 패널 붙여넣기를 누른 뒤 직접 저장하세요.",
+        "cut": "맞는 대시보드 가운데 {{rows}}개만 나옵니다. 제목을 더 입력해 좁히세요."
       },
       "clip": {
         "styleCopied": "{{title}}의 스타일을 복사했습니다.",
@@ -3620,7 +3653,7 @@
       "none": "칸을 그릴 시리즈가 없습니다.",
       "summary": "칸 {{count}}개의 호스트 맵",
       "row": "{{name}}: {{value}}, {{state}}",
-      "state": { "ok": "정상", "warn": "경고", "crit": "위험" },
+      "state": { "ok": "정상", "warn": "경고", "crit": "위험", "none": "데이터 없음" },
       "more": "시리즈 {{count}}개를 더 그리지 않았습니다."
     },
     "profiles": {
@@ -3638,6 +3671,26 @@
       "labelsFailed": "label 목록을 읽지 못했습니다: {{reason}}",
       "splitNoTotals": "이 저장소는 값마다의 몫을 주지 않습니다.",
       "splitNoValue": "({{by}} 없음)",
+      "chart": "Flame chart",
+      "chartNeedsType": "Flame chart는 단위가 nanoseconds인 delta 프로파일 종류나, 주기가 nanoseconds인 delta 표본 수 종류만 읽습니다.",
+      "chartNeedsRange": "Flame chart는 15분까지만 읽습니다.",
+      "chartNeedsPod": "Flame chart는 Pod 하나를 읽습니다. Pod를 입력하세요.",
+      "chartEmpty": "이 범위에 표본이 없습니다.",
+      "chartLanesCut": "시간이 적은 줄 {{count}}개는 보이지 않습니다.",
+      "chartTooLarge": "이 범위는 Flame chart가 그릴 수 있는 것보다 많습니다. 시간 범위를 줄이세요.",
+      "chartNamespaceUnknown": "이 프로파일에는 namespace 레이블이 없어, 여러 Namespace에 있는 같은 이름의 Pod는 함께 그려집니다.",
+      "chartBarsCut": "가장 깊은 막대 {{count}}개는 보이지 않습니다. 범위를 좁히세요.",
+      "chartLane": "{{lane}}: 막대 {{count}}개",
+      "chartBarCount": "막대 {{count}}개",
+      "chartBarsOutside": "시각이 범위 밖인 막대 {{count}}개는 그리지 않았습니다.",
+      "chartSameTime": "이 자료로는 Flame chart를 그릴 수 없습니다. 한 스레드의 여러 스택이 같은 시각이라, 표본마다의 시각이 아니라 프로파일의 시각입니다.",
+      "chartOf": "{{read}} · {{from}} ~ {{until}}",
+      "chartBar": "{{name}}, 범위 시작에서 {{start}} 뒤, 길이 {{length}}",
+      "chartStale": "그린 뒤에 고른 것이 바뀌었습니다. Flame chart를 누르면 새로 읽습니다.",
+      "chartTrimmed": "저장소가 일부 표본을 잘라 내고 답했습니다. 전부가 아닙니다.",
+      "chartNoRows": "저장소가 이 범위에 표본이 있다고 셌지만 그릴 자료를 보내지 않았습니다.",
+      "chartTime": "저장소가 보낸 표본 시각이 읽은 범위 밖입니다. 시각은 pprof처럼 Unix epoch부터의 nanoseconds로 읽으므로, 단위가 다를 수 있습니다.",
+      "chartUnit": "저장소가 nanoseconds가 아닌 단위로 답해 막대 길이를 시간으로 그릴 수 없습니다.",
       "compareValues": "둘을 비교",
       "pickTwo": "값 2개를 고르세요.",
       "store": "프로파일 저장소",
@@ -3816,6 +3869,7 @@
         "namespaceUnset": "Namespace '{{namespace}}'는 아직 값이 없는 변수입니다.",
         "none": "이 구간에 서비스 사이의 호출이 없습니다.",
         "noneRead": "읽은 범위에는 서비스 사이의 호출이 없습니다. 읽지 못한 출처가 있습니다. 아래를 보세요.",
+        "noneNoConnections": "읽은 범위에는 서비스 사이의 호출이 없습니다. 연결은 읽지 못했습니다. 아래를 보세요.",
         "nothingRead": "서비스 사이의 호출을 읽지 못했습니다. 아래를 보세요.",
         "noFailing": "이 구간에 실패한 호출이 없습니다.",
         "summary": "서비스 맵: 서비스 {{nodes}}개, 호출 {{edges}}개",
@@ -3851,6 +3905,17 @@
         "edgeRequests": "요청 {{count}}개",
         "edgeFailed": "{{percent}}% 실패",
         "edgeFailedSome": "일부 호출 실패(실패 수를 다 읽지 못함)",
+        "edgeUnread": "실패한 호출 수를 읽지 못함",
+        "edgeDropped": "네트워크에서 패킷 {{count}}개 버려짐",
+        "edgeDropped_other": "네트워크에서 패킷 {{count}}개 버려짐",
+        "unreadLeftOut": "그리지 않은 선 가운데 실패한 호출 수를 읽지 못한 선: {{lines}}개.",
+        "boxUnread": ", 못 읽은 선 {{unread}}개",
+        "dropsUnread": "버려진 패킷은 읽지 못했습니다. 클러스터의 Hubble 차단 지표가 없거나 워크로드 레이블이 없습니다.",
+        "connectionsUnread": "연결은 읽지 못했습니다. 클러스터의 Hubble TCP 지표가 없거나 워크로드 레이블이 없습니다.",
+        "namespaceUnknown": "Namespace 모름",
+        "unreadLines": "점선 {{lines}}개: 실패한 호출 수를 읽지 못했습니다.",
+        "noFailingRead": "이 구간에서 실패한 것으로 확인된 호출은 없습니다. 호출이나 실패 수를 다 읽지는 못했습니다.",
+        "moreUnknown": "호출을 한도에서 잘라 읽었습니다. {{shown}}개를 표시했고 더 있을 수 있습니다.",
         "edgeP90": "p90 {{ms}} ms",
         "grid": "격자 배치",
         "loose": "다른 박스와 이어지지 않은 박스 ({{count}}개)",

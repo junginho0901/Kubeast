@@ -11,7 +11,7 @@ import type { CellSize } from '@/utils/cellGrid'
 /** The most cells drawn: the series limit of a panel's read. */
 export const HOST_MAX = 200
 
-export type HostState = 'ok' | 'warn' | 'crit'
+export type HostState = 'ok' | 'warn' | 'crit' | 'none'
 
 export interface HostCell {
   name: string
@@ -33,7 +33,7 @@ export function hostCells(panel: Panel, frames: Frame[]): { cells: HostCell[]; l
   const { min, max } = rangeOf(panel.fieldDefaults ?? {}, values)
   const cells = used.map((f, i) => {
     const token = thresholdToken(values[i], fields[i].thresholds, min, max) ?? 'neutral'
-    return { name: f.name, value: values[i], token, state: stateOf(token), index: i }
+    return { name: f.name, value: values[i], token, state: values[i] === null ? ('none' as const) : stateOf(token), index: i }
   })
   return { cells, left: Math.max(0, frames.length - HOST_MAX) }
 }

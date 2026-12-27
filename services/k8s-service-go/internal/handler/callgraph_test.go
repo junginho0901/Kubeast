@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"testing"
 	"time"
@@ -283,5 +284,36 @@ func TestResourceGraphCallsSayWhatTheCappedQueriesLeftOut(t *testing.T) {
 	edge = m["edges"].([]interface{})[0].(map[string]interface{})
 	if _, ok := edge["errors"]; ok || traceSource(m)["truncated"] != nil {
 		t.Fatalf("failed short of the cap: errors 0 (left out), not truncated, got %v", m)
+	}
+}
+
+// A network source read without the drop metric says so: a line with no dropped count is not "nothing dropped".
+func TestResourceGraphCallsSayTheDropMetricIsMissing(t *testing.T) {
+	h := &Handler{netdropsSrc: callsSource(), cfg: config.Config{CallGraphEnabled: true}}
+	req := func() *http.Request {
+		return logSearchRequestAs("/api/v1/namespaces/shop/resource-graph?include=calls", "self", "shop", flowReader)
+	}
+	res, err := h.resourceGraphCalls(req(), "shop", callsGraph, "")
+	if err != nil || !res.Sources[1].Read || len(res.Sources[1].Notes) != 1 || res.Sources[1].Notes[0] != nettraffic.NoteNoDropMetric {
+		t.Fatalf("without the drop metric: %+v %v", res.Sources, err)
+	}
+	src := callsSource()
+	src.labels[netdrops.Metric] = dropsShape
+	h.netdropsSrc = src
+	res, err = h.resourceGraphCalls(req(), "shop", callsGraph, "")
+	if err != nil || !res.Sources[1].Read || len(res.Sources[1].Notes) != 0 {
+		t.Fatalf("with the drop metric: %+v %v", res.Sources, err)
+	}
+}
+
+// With the drop metric and no TCP metric the network source is read but holds no connection: it says so.
+func TestResourceGraphCallsSayTheTCPMetricIsMissing(t *testing.T) {
+	src := callsSource()
+	delete(src.labels, nettraffic.TCPMetric)
+	src.labels[netdrops.Metric] = dropsShape
+	h := &Handler{netdropsSrc: src, cfg: config.Config{CallGraphEnabled: true}}
+	res, err := h.resourceGraphCalls(logSearchRequestAs("/api/v1/namespaces/shop/resource-graph?include=calls", "self", "shop", flowReader), "shop", callsGraph, "")
+	if err != nil || !res.Sources[1].Read || len(res.Sources[1].Notes) != 1 || res.Sources[1].Notes[0] != nettraffic.NoteNoTCPMetric {
+		t.Fatalf("without the TCP metric: %+v %v", res.Sources, err)
 	}
 }

@@ -61,7 +61,7 @@ describe('the line of a signal with no store of its own', () => {
   it('says the same in the subtitle: metrics and profiles are not refused here', async () => {
     const html = await draw(null)
     expect(html.text()).not.toContain('neither is added here')
-    expect(html.text()).toContain('Metrics and profiles are listed once this cluster has a store for them')
+    expect(html.text()).toContain('Metrics are listed once this cluster has a store for them')
   })
 
   it('keeps the old line while the features are not in', async () => {
@@ -71,7 +71,7 @@ describe('the line of a signal with no store of its own', () => {
 
 describe('what the install-wide store is called', () => {
   const store = (kind: string, name: string) => ({ name, kind, default: true, shared: false, nodeGraph: false, install: true })
-  const obs = (logs: object, traces: object) => ({ logs, traces }) as never
+  const obs = (logs: object, traces: object, profiles?: object) => ({ logs, traces, profiles }) as never
   const say = (_key: string, d: string, o?: Record<string, unknown>) => d.replace('{{store}}', String(o?.store ?? '')).replace('{{key}}', String(o?.key ?? ''))
 
   it('is the install store the features list, else the kind of the backend', () => {
@@ -80,6 +80,16 @@ describe('what the install-wide store is called', () => {
     expect(installStoreOf('logs', obs(on, bare))).toEqual({ state: 'reads', store: 'loki/main' })
     expect(installStoreOf('traces', obs(on, bare))).toEqual({ state: 'reads', store: 'tempo' })
     expect(noStoreText(say, installStoreOf('logs', obs(on, bare)))).toContain('install-wide store (loki/main)')
+  })
+
+  it('says of profiles that the install switched them off when the features name no profile store', () => {
+    const off = { state: 'off', stores: [], choices: [] }
+    expect(installStoreOf('profiles', obs(off, off, off), {})).toEqual({ state: 'installOff', key: 'features.profileStore.enabled' })
+    expect(installStoreOf('profiles', obs(off, off, off), { profileStore: { enabled: true, clusters: ['c2'] } })).toEqual({ state: 'none' })
+    // the dashboards module off hides the key too, whatever the profile switch is set to: both are named
+    expect(installStoreOf('profiles', obs(off, off, off), { modules: { enabled: [] } })).toEqual({ state: 'installOff', key: 'modules.dashboards.enabled, features.profileStore.enabled' })
+    expect(installStoreOf('profiles', obs(off, off, off), { modules: { enabled: ['dashboards'] } })).toEqual({ state: 'installOff', key: 'features.profileStore.enabled' })
+    expect(installStoreOf('profiles', obs(off, off, { state: 'on', stores: ['pyroscope'], choices: [] }))).toEqual({ state: 'reads', store: 'pyroscope' })
   })
 
   it('is none when the signal is off and unknown before the features are in', () => {

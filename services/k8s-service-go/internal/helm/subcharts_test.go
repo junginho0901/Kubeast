@@ -129,3 +129,12 @@ func TestUpgradeValuesStillSavesAReleaseWithoutSubcharts(t *testing.T) {
 		})
 	}
 }
+
+// The page says a values edit will be refused from the release it has read.
+func TestTheDetailNamesTheSubcharts(t *testing.T) {
+	svc, _ := installStored(t, declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), ""))
+	d, err := svc.GetRelease(identity("admin"), testNS, testRelease)
+	if err != nil || len(d.Subcharts) != 1 || d.Subcharts[0] != "child" {
+		t.Fatalf("%+v, %v", d, err)
+	}
+}

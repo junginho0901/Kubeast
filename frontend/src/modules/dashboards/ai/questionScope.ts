@@ -13,7 +13,7 @@ export const QUESTION_READS = 4
 
 // a variable still written in a query: the store would answer it with nothing. A replacement group (${1}) and a
 // character class ([[:alpha:]]) are the query's own.
-const UNFILLED = /\$\{?[A-Za-z_]|\[\[[A-Za-z_]\w*(:[^\]]*)?\]\]/
+const UNFILLED = /\$\{?[A-Za-z_]|\[\[[A-Za-z_]\w*(:[^[\]]*)?\]\]/
 
 export interface QuestionPanel {
   // the panel's key, and the panel as the view reads it (its own time written into ext, the variables of its title as values)

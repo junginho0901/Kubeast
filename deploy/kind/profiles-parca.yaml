@@ -1,0 +1,90 @@
+# A Parca server for the profile reads of the dashboards module on a single kind cluster (kubeast-v091): one Parca
+# v0.30.1 that keeps its data in an emptyDir and scrapes the Go pprof endpoint of itself, so it always holds profiles of
+# a running Go program. No Parca Agent: the scrape writes a fixed thread_id itself, and no series carries a real thread_id
+# or cpu. A scraped profile has one time for all its stacks, so a flame chart of it is refused as having no time of each
+# sample; a drawn one needs Parca Agent. NodePort 31700 is the query API Kubeast
+# reads (http://kubeast-v091-control-plane:31700). The series carry cluster=kubeast-v091, namespace=parca and
+# pod=parca-self. scripts/kind-profiles-parca.sh applies it.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: parca
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: parca
+  namespace: parca
+data:
+  parca.yaml: |
+    object_storage:
+      bucket:
+        type: "FILESYSTEM"
+        config:
+          directory: "/data"
+    scrape_configs:
+      - job_name: "parca"
+        scrape_interval: "15s"
+        static_configs:
+          - targets: ["127.0.0.1:7070"]
+            labels:
+              cluster: "kubeast-v091"
+              namespace: "parca"
+              pod: "parca-self"
+              thread_id: "1"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: parca
+  namespace: parca
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: parca}
+  template:
+    metadata:
+      labels: {app: parca}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: parca
+          image: ghcr.io/parca-dev/parca:v0.30.1@sha256:9bf4bac742ae55bb4fea893622111ea12137fd7c5de3904b672cfd83f7ea43c3
+          command: ["/parca"]
+          args: ["--config-path=/etc/parca/parca.yaml"]
+          ports:
+            - {name: http, containerPort: 7070}
+          readinessProbe:
+            tcpSocket: {port: http}
+          resources:
+            requests: {cpu: 100m, memory: 512Mi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: config, mountPath: /etc/parca}
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: config
+          configMap: {name: parca}
+        - {name: data, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: parca
+  namespace: parca
+spec:
+  type: NodePort
+  selector: {app: parca}
+  ports:
+    - {name: http, port: 7070, targetPort: http, nodePort: 31700}

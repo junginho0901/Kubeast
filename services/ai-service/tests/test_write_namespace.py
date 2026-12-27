@@ -57,3 +57,13 @@ def test_an_exec_that_named_no_namespace_is_not_written_down_as_defaults():
     row = pod_exec_row({"pod_name": "web-1"}, {})
     assert row["namespace"] is None
     assert pod_exec_row({"pod_name": "web-1", "namespace": "default"}, {})["namespace"] == "default"
+
+
+def test_several_types_of_a_custom_kind_get_no_card_without_a_namespace():
+    args = {"resource_type": "gadgets.example.com,widgets.example.com", "all": True}
+    ask = write_namespace.refusal("k8s_delete_resource", args)
+    assert ask and "no namespace was given" in ask and "one type at a time" in ask
+    assert write_namespace.refusal("k8s_delete_resource", {**args, "namespace": "shop"}) is None
+    # what is not known to be custom goes on, to tool-server
+    for kept in ("nodes,namespaces", "nodes,widgets", "clusterroles.v1.rbac.authorization.k8s.io,nodes", "widgets.example.com"):
+        assert write_namespace.refusal("k8s_delete_resource", {"resource_type": kept, "all": True}) is None, kept

@@ -7,6 +7,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -209,6 +210,7 @@ spec:
         title={tr('vpas.title', 'VerticalPodAutoscalers')}
         description={tr('vpas.subtitle', 'Manage vertical pod autoscaling recommendations across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.vpa.create" group="autoscaling.k8s.io" resource="verticalpodautoscalers" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton variant="brandSolid"
               onClick={() => setCreateDialogOpen(true)}>

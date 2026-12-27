@@ -20,7 +20,7 @@ vi.mock('react-router-dom', async (original) => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k, i18n: { language: 'en' } }), Trans: () => null, initReactI18next: { type: '3rdParty', init: () => {} } }))
 
 import ExplorePage from './ExplorePage'
-import { emptyRun } from './resultEmpty'
+import { drawnRun, emptyRun } from './resultEmpty'
 
 const nothing = { frames: [], logs: [] } as never
 
@@ -54,6 +54,37 @@ describe('Explore and its AI line', () => {
     expect(emptyRun(ran, { ...read, refreshing: true }, 'up')).toBe(false)
     expect(emptyRun(ran, { ...read, error: new Error('x') }, 'up')).toBe(false)
     expect(emptyRun(ran, read, 'up2')).toBe(false)
+  })
+
+  it('is told the zone, both names of each cluster and what the run drew', () => {
+    seen.result = { frames: [], logs: [{ ts: '1', line: 'x' }] }
+    const told = draw() as unknown as Record<string, unknown>
+    expect(told.timeZone).toBeTypeOf('string')
+    expect(told.clusters).toEqual([{ id: 'kind-a', display_name: 'Kind A' }])
+    expect(told.drawn).toEqual({ log_lines: 1 })
+  })
+
+  it('says the counts of a run only of the query in the box, of an answer read now, and never a zero', () => {
+    const ran = { expr: 'up' }
+    const read = { loading: false, refreshing: false, result: { frames: [{ values: [1] }], logs: [] } as never }
+    expect(drawnRun(ran, read, ' up ')).toEqual({ series: 1 })
+    expect(drawnRun(null, read, 'up')).toBeUndefined()
+    expect(drawnRun(ran, read, 'down')).toBeUndefined()
+    expect(drawnRun(ran, { ...read, refreshing: true }, 'up')).toBeUndefined()
+    // a run again that failed leaves the answer before it on screen
+    expect(drawnRun(ran, { ...read, error: new Error('x') }, 'up')).toBeUndefined()
+    expect(drawnRun(ran, { ...read, result: nothing }, 'up')).toBeUndefined()
+    expect(drawnRun(ran, { ...read, result: { frames: [], logs: [], trace: { traceId: 't', spans: [{}, {}], hidden: 0 } } as never }, 'up')).toEqual({ spans: 2 })
+  })
+
+  it('counts nothing of a run made on a cluster the person has left', () => {
+    const ran = { expr: 'up', cluster: 'east' }
+    const read = { loading: false, refreshing: false, result: nothing }
+    expect(emptyRun(ran, read, 'up', 'east')).toBe(true)
+    expect(emptyRun(ran, read, 'up', 'west')).toBe(false)
+    const drew = { ...read, result: { frames: [{ values: [1] }], logs: [] } as never }
+    expect(drawnRun(ran, drew, 'up', 'east')).toEqual({ series: 1 })
+    expect(drawnRun(ran, drew, 'up', 'west')).toBeUndefined()
   })
 
   it('sets the range on screen to the one chosen for the model\'s question', () => {

@@ -72,17 +72,32 @@ export function strideKeepingHoles(points: XYSeries['points'], max: number): XYS
  * time of its samples (seconds). Points pair by the time of a sample, a pair with a missing end is left out. A trend is
  * ordered by x.
  */
-export function xySeries(panel: Panel, frames: Frame[]): { xName: string; series: XYSeries[]; byTime: boolean } {
+export interface XYPairs {
+  xName: string
+  series: XYSeries[]
+  byTime: boolean
+  /** The x series the panel names and the answer does not hold: another one (xName) runs along the bottom. */
+  xMissing?: string
+  /** The clusters left out for having no x series where others have one. */
+  left?: string[]
+}
+
+export function xySeries(panel: Panel, frames: Frame[]): XYPairs {
   const clusters = [...new Set(frames.map((f) => f.of?.id))]
   if (clusters.length < 2) return pairedSeries(panel, frames)
   // of several clusters each pairs its own x and y; one with no x to pair is left out beside those that have
   const parts = clusters.map((id) => pairedSeries(panel, frames.filter((f) => f.of?.id === id)))
-  const byTime = parts.every((p) => p.byTime)
-  const kept = parts.filter((p) => p.byTime === byTime)
-  return { xName: kept[0]?.xName ?? '', series: kept.flatMap((p) => p.series), byTime }
+  // those that have the x series the panel names (or any x to pair, when it names none) are drawn alone
+  const held = parts.filter((p) => !p.byTime && !p.xMissing)
+  const allByTime = parts.every((p) => p.byTime)
+  const kept = held.length > 0 ? held : parts.filter((p) => p.byTime === allByTime)
+  const byTime = kept.every((p) => p.byTime)
+  const left = clusters.flatMap((id, i) => (kept.includes(parts[i]) ? [] : [frames.find((f) => f.of?.id === id)?.of?.name ?? String(id)]))
+  const xMissing = kept.find((p) => p.xMissing)?.xMissing
+  return { xName: kept[0]?.xName ?? '', series: kept.flatMap((p) => p.series), byTime, ...(xMissing ? { xMissing } : {}), ...(left.length > 0 ? { left } : {}) }
 }
 
-function pairedSeries(panel: Panel, frames: Frame[]): { xName: string; series: XYSeries[]; byTime: boolean } {
+function pairedSeries(panel: Panel, frames: Frame[]): XYPairs {
   if (frames.length === 0) return { xName: '', series: [], byTime: false }
   const named = xFieldOf(panel)
   const xi = frames.length > 1 ? Math.max(0, frames.findIndex((f) => (named ? matches(f, named) : true))) : -1
@@ -107,7 +122,9 @@ function pairedSeries(panel: Panel, frames: Frame[]): { xName: string; series: X
     if (panel.kind === 'trend') points = points.sort((a, b) => a.x - b.x)
     return [{ name: f.name, frame: f, points: strideKeepingHoles(points, MAX_POINTS) }]
   })
-  return { xName: xf?.name ?? '', series, byTime: !xf }
+  // with a single series x is its time: the named one is missing unless it is that series
+  const xMissing = named && !(xf ? matches(xf, named) : matches(frames[0], named)) ? named : undefined
+  return { xName: xf?.name ?? '', series, byTime: !xf, ...(xMissing ? { xMissing } : {}) }
 }
 
 /** The point size (pixels across) and the way marks are drawn, read from fieldConfig.defaults.custom as Grafana writes it. */

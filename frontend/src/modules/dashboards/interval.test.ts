@@ -60,6 +60,14 @@ describe('the Prometheus data source', () => {
     expect(nsToSecondsText(promStep({ ...q, minStep: '$__rate_interval' }))).toBe('60')
   })
 
+  it('writes $__rate_interval as the AI builder reckons it (dashboard_fill.py rate_window)', () => {
+    const cases = JSON.parse(readFileSync('src/modules/dashboards/rateWindow.cases.json', 'utf8')) as { intervalMs: number; minStep: string; window: string }[]
+    for (const c of cases) {
+      const q: PromQuery = { fromMs: 0, toMs: 3_600_000, maxDataPoints: 500, intervalMs: c.intervalMs, minStep: c.minStep }
+      expect(promInterpolate(q, '$__rate_interval', 0n), JSON.stringify(c)).toBe(c.window)
+    }
+  })
+
   it('refuses a min step that is no duration, as Grafana does', () => {
     expect(() => promStep({ fromMs: 0, toMs: 3_600_000, maxDataPoints: 500, intervalMs: 0, minStep: 'abc' })).toThrow()
   })

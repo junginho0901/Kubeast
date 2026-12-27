@@ -37,7 +37,15 @@
       "expr": "sum by (pod) (rate(http_requests_total{namespace=\"$namespace\", job=\"web\"}[$__rate_interval]))",
       "check": "ok",
       "series": 1,
-      "message": ""
+      "message": "",
+      "now": [
+       {
+        "labels": {
+         "pod": "web-1"
+        },
+        "value": 4.5
+       }
+      ]
      }
     ]
    },
@@ -53,7 +61,15 @@
       "expr": "sum(rate(http_requests_total{job=\"web\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=\"web\"}[5m]))",
       "check": "ok",
       "series": 1,
-      "message": ""
+      "message": "",
+      "now": [
+       {
+        "labels": {
+         "pod": "web-1"
+        },
+        "value": 4.5
+       }
+      ]
      }
     ]
    },
@@ -124,6 +140,15 @@
     "after": {
      "text": "{\"items\":[{\"panel\":\"rate\",\"x\":0,\"y\":0,\"w\":24,\"h\":8},{\"panel\":\"errors\",\"x\":0,\"y\":8,\"w\":24,\"h\":8},{\"panel\":\"logs\",\"x\":0,\"y\":16,\"w\":24,\"h\":8},{\"panel\":\"notes\",\"x\":0,\"y\":24,\"w\":24,\"h\":8}]}"
     }
+   }
+  ],
+  "filled": [
+   {
+    "code": "min_step",
+    "why": "rate_window",
+    "panel": "rate",
+    "ref": "A",
+    "after": "1m"
    }
   ]
  },
@@ -165,7 +190,15 @@
       "expr": "sum by (pod) (rate(http_requests_total{namespace=\"$namespace\", job=\"web\"}[$__rate_interval]))",
       "check": "ok",
       "series": 1,
-      "message": ""
+      "message": "",
+      "now": [
+       {
+        "labels": {
+         "pod": "web-1"
+        },
+        "value": 4.5
+       }
+      ]
      }
     ]
    },
@@ -181,7 +214,15 @@
       "expr": "sum(rate(http_requests_total{job=\"web\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=\"web\"}[5m]))",
       "check": "ok",
       "series": 1,
-      "message": ""
+      "message": "",
+      "now": [
+       {
+        "labels": {
+         "pod": "web-1"
+        },
+        "value": 4.5
+       }
+      ]
      }
     ]
    },
@@ -252,6 +293,15 @@
     "after": {
      "text": "{\"items\":[{\"panel\":\"rate\",\"x\":0,\"y\":0,\"w\":24,\"h\":8},{\"panel\":\"errors\",\"x\":0,\"y\":8,\"w\":24,\"h\":8},{\"panel\":\"logs\",\"x\":0,\"y\":16,\"w\":24,\"h\":8},{\"panel\":\"notes\",\"x\":0,\"y\":24,\"w\":24,\"h\":8}]}"
     }
+   }
+  ],
+  "filled": [
+   {
+    "code": "min_step",
+    "why": "rate_window",
+    "panel": "rate",
+    "ref": "A",
+    "after": "1m"
    }
   ]
  },
@@ -293,7 +343,15 @@
       "expr": "sum by (pod) (rate(http_requests_total{namespace=\"$namespace\", job=\"web\"}[$__rate_interval]))",
       "check": "ok",
       "series": 1,
-      "message": ""
+      "message": "",
+      "now": [
+       {
+        "labels": {
+         "pod": "web-1"
+        },
+        "value": 4.5
+       }
+      ]
      }
     ]
    },
@@ -309,7 +367,15 @@
       "expr": "sum(rate(http_requests_total{job=\"web\",code=~\"5..\"}[5m])) / sum(rate(http_requests_total{job=\"web\"}[5m]))",
       "check": "ok",
       "series": 1,
-      "message": ""
+      "message": "",
+      "now": [
+       {
+        "labels": {
+         "pod": "web-1"
+        },
+        "value": 4.5
+       }
+      ]
      }
     ]
    },
@@ -380,6 +446,15 @@
     "after": {
      "text": "{\"items\":[{\"panel\":\"rate\",\"x\":0,\"y\":0,\"w\":24,\"h\":8},{\"panel\":\"errors\",\"x\":0,\"y\":8,\"w\":24,\"h\":8},{\"panel\":\"logs\",\"x\":0,\"y\":16,\"w\":24,\"h\":8},{\"panel\":\"notes\",\"x\":0,\"y\":24,\"w\":24,\"h\":8}]}"
     }
+   }
+  ],
+  "filled": [
+   {
+    "code": "min_step",
+    "why": "rate_window",
+    "panel": "rate",
+    "ref": "A",
+    "after": "1m"
    }
   ]
  }

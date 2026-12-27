@@ -562,6 +562,29 @@ tests:
       - failedTemplate:
           errorPattern: "features.helmReleases.maxHistory must be a whole number, 0 \\(every revision kept\\) or more \\(got 2.5\\)"
 
+  - it: waits 5 minutes for a Helm hook by default, also when the values hold none (--reuse-values)
+    set:
+      features.helmReleases: null
+    asserts:
+      - equal:
+          path: data.HELM_HOOK_TIMEOUT
+          value: "5m"
+
+  - it: hands features.helmReleases.hookTimeout to k8s-service
+    set:
+      features.helmReleases.hookTimeout: 1h30m
+    asserts:
+      - equal:
+          path: data.HELM_HOOK_TIMEOUT
+          value: "1h30m"
+
+  - it: refuses a hook timeout of 0, which would be no limit
+    set:
+      features.helmReleases.hookTimeout: 0s
+    asserts:
+      - failedTemplate:
+          errorPattern: "features.helmReleases.hookTimeout must be a duration above 0 such as 5m or 90s \\(got 0s\\)"
+
   - it: turns the cluster hygiene report on by default with a 30-day interval and the system namespaces excluded
     asserts:
       - equal:

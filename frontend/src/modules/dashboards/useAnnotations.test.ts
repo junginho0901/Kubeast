@@ -23,7 +23,7 @@ function marksOn(list: HandAnnotationList | undefined, on: boolean, dashboardId 
   if (list) qc.setQueryData(notesKey(ID, from, to), list)
   let got: AnnotationMark[] = []
   const Probe = () => {
-    got = useAnnotations(null, on, FROM, TO, NOW, 'c1', dashboardId)
+    got = useAnnotations(null, on, FROM, TO, NOW, 'c1', dashboardId).marks
     return null
   }
   renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(Probe)))
@@ -49,7 +49,7 @@ describe('the marks of a dashboard with hand-written notes', () => {
     qc.setQueryData(['dashboards', 'annotations', '', 13, ''], { events, rollout_history: [], summary: {} })
     let got: AnnotationMark[] = []
     const Probe = () => {
-      got = useAnnotations({ rollouts: false, events: 'all', namespace: '', queries: [] }, true, FROM, TO, NOW, 'c1', ID)
+      got = useAnnotations({ rollouts: false, events: 'all', namespace: '', queries: [] }, true, FROM, TO, NOW, 'c1', ID).marks
       return null
     }
     renderToStaticMarkup(createElement(QueryClientProvider, { client: qc }, createElement(Probe)))

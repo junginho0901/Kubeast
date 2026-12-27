@@ -15,10 +15,10 @@ const answer = (over: Partial<AssistAnswer> = {}): AssistAnswer => ({
 })
 
 describe('Explore AI request', () => {
-  it('sends the box as query A and offers set_query alone', () => {
+  it('sends the box as query A and offers the query and the time range', () => {
     const body = exploreAiBody({ ...input, task: 'fix_query', expr: 'rate(x[5m', error: 'parse error' })
     expect(body.task).toBe('fix_query')
-    expect(body.actions).toEqual(['set_query'])
+    expect(body.actions).toEqual(['set_query', 'set_time_range'])
     expect(body.panel.queries).toEqual([{ ref_id: 'A', store: 'prometheus', expr: 'rate(x[5m', hidden: false }])
     expect(body.panel.error).toBe('parse error')
     expect(body.dashboard_id).toBe('')
@@ -38,8 +38,8 @@ describe('Explore AI request', () => {
     const names = await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => many }, 'pods of the alpha namespace')
     expect(names.names).toHaveLength(100)
     expect(names.names[0]).toBe('k8s_namespace_name')
-    expect(await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => { throw new Error('refused') } }, 'x')).toEqual({ names: [], failed: 'refused' })
-    expect(await attributeNamesFor({ suggest: vi.fn() }, 'x')).toEqual({ names: [], failed: '' })
+    expect(await attributeNamesFor({ suggest: vi.fn(), attributeNames: async () => { throw new Error('refused') } }, 'x')).toEqual({ names: [], failed: 'refused', cut: true })
+    expect(await attributeNamesFor({ suggest: vi.fn() }, 'x')).toEqual({ names: [], failed: '', cut: false })
   })
 
   // a word most of the names hold must not cut the one name another word of the question means

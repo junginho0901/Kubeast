@@ -324,6 +324,9 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 			result["hint"] = result["hint"].(string) + " Native histograms were merged into fewer buckets or left out: ask histogram_quantile(…), histogram_count(…) or histogram_sum(…) instead of reading buckets (sum by (…) does not shrink them)."
 		}
 	}
+	if own := scopedNamespaces(ctx); len(own) > 0 {
+		result["only_namespaces"] = "Your grant is limited to " + notedNames(own) + ": sums, counts and rankings cover these alone, not the cluster."
+	}
 	if len(reply.Results) == 0 {
 		result["hint"] = "The query matched no series. Find the metric with prometheus_metrics and its labels with prometheus_labels instead of guessing (the cluster may not run the exporter that produces it)."
 	}
