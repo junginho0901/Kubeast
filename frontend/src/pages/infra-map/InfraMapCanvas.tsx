@@ -42,7 +42,7 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     entries: 'Ingresses, HTTPRoutes',
     services: 'Services',
     nodes: 'Nodes, Pods',
-    unscheduled: 'Not scheduled',
+    unscheduled: t('infraMap.notScheduled', { defaultValue: 'Not scheduled' }),
     noZone: t('infraMap.noZone', { defaultValue: 'No zone' }),
     nodeNotRead: t('infraMap.nodeNotRead', { defaultValue: 'status not read' }),
   }
