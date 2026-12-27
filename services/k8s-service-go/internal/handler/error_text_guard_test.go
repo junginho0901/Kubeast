@@ -30,6 +30,7 @@ var allowedErrorText = map[string]string{
 	"handler/connection_check.go: ans = connectioncheck.Answer{Err: err.Error()}":        "connection check, registrar only",
 	"handler/connection_check.go: Detail: err.Error(),":                                  "connection check, registrar only",
 	"handler/connection_check.go: response.Error(w, http.StatusBadGateway, err.Error())": "connection check fix text, registrar only (the text built from the Services found)",
+	"handler/connection_check.go: Detail: err.Error()}}":                                 "SourceProblem: the store names Kubeast has, or a fixed sentence",
 	// the cluster's own refusal: the words are the message
 	"handler/namespace_scope.go: response.JSON(w, http.StatusForbidden, map[string]string{\"detail\": err.Error()": "protected namespace refusal: Kubeast's own text",
 	"handler/namespace_scope.go: response.Error(w, http.StatusForbidden, err.Error())":                             "protected namespace refusal: Kubeast's own text",

@@ -51,8 +51,20 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
+- AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
+- A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
+- Data conditions: the same query on two metrics stores of a cluster is read from each, and a read already made still answers a row when the view's 12 reads are reached.
+- A list turned away by the rate limit says too many requests (429), not a server error.
+- A StorageClass's window says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
+- A trace read through a store Service that is not in the cluster says so, not that the trace was not found.
+- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, or a 503 to try again while the cluster's stores cannot be read. The change checks and the connection check say the same. Drill down says so and reads nothing.
+- The annotations list says which events or rollouts could not be read, also when the whole read failed.
+- The Namespaces screen has an Unreadable card when some state could not be read, so the cards add up.
+- The storage window says when no Prometheus is set up or found, and when the growth trend behind "Full in" could not be read.
+- An App Map address in other letter case drops the app it names when its cluster cannot be viewed.
+- A panel says when its time shift (such as `1d/d`) or its relative time cannot be read and is not applied.
 - The prepared Traces queries and the RED table's rows keep the namespace of the address.
-- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, and Drill down says so and reads nothing.
 - Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
 - Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
 - Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
@@ -221,9 +233,19 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
 - A release page's address written in other letter case keeps its cluster like any other.
 - Helm: a values save is refused when another revision arrives while it is being made (409 `release_moved`), and so are values that turn on by `<name>.enabled` a subchart the release was made without, which were saved and created nothing.
+- A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
+- A discovered Prometheus says how many other Services also looked like one in the search step that found it, in the cluster's connection check and settings.
+- An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
+- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
+- A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so. One saved before does not stop changes of other fields.
+- A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
+- Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
+- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
+- The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 
 ### Security
 
+- Redirects of the metrics, log, trace, profile and alert stores: a request with authentication or a tenant for the store follows one only on the same host and port, or from http to https on the default ports (80 to 443), and never from https to http. This also holds for stores set in chart values. With such a setup, set the URL the store answers on; until then its screens say the redirect was not followed. Without authentication or a tenant nothing changes.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27

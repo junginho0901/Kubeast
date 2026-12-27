@@ -2,7 +2,9 @@ package main
 
 import (
 	"fmt"
+	"net/http"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -127,5 +129,49 @@ func TestResourceGraphCutTLSTakesNoPlace(t *testing.T) {
 				t.Errorf("%+v accounts %t: %d other lines kept with TLS lines, %d without", c, accounts, len(with), len(without))
 			}
 		}
+	}
+}
+
+// A cut graph says how many lines of each type it left out; a whole one says nothing of it.
+func TestResourceGraphSaysWhichLinesTheCutLeftOut(t *testing.T) {
+	answer := func(apps int) string {
+		var edges []string
+		add := func(kind, source, target string) {
+			edges = append(edges, fmt.Sprintf(`{"type":%q,"source":%q,"target":%q}`, kind, source, target))
+		}
+		for a := 0; a < apps; a++ {
+			app := fmt.Sprint(a)
+			add("owns", "Deployment/"+app, "ReplicaSet/"+app)
+			add("routes", "Ingress/"+app, "Service/"+app)
+			add("tls", "Ingress/"+app, "Secret/tls-"+app)
+			for i := 0; i < 2; i++ {
+				pod := fmt.Sprintf("Pod/%d-%d", a, i)
+				add("owns", "ReplicaSet/"+app, pod)
+				add("selects", "Service/"+app, pod)
+				add("mounts", pod, "ConfigMap/"+app)
+				add("mounts", pod, "Secret/pull")
+			}
+		}
+		fakeK8sService(t, func(*http.Request) (int, string) {
+			return 200, `{"nodes":[],"edges":[` + strings.Join(edges, ",") + `]}`
+		})
+		out, err := handleResourceGraph(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	out := answer(35) // 385 lines: whole
+	if strings.Contains(out, "edges_cut") {
+		t.Errorf("a whole graph names cut lines: %.300s", out)
+	}
+	out = answer(45) // 495 lines: 95 cut, the 45 TLS lines and 50 second-pod mounts
+	m := decode(t, out)
+	cut, _ := m["edges_cut"].(map[string]interface{})
+	if len(cut) != 2 || cut["tls"] != float64(45) || cut["mounts"] != float64(50) {
+		t.Errorf("edges_cut = %v", m["edges_cut"])
+	}
+	if at := strings.Index(out, `"edges_cut":`); at < 0 || at > strings.Index(out, `"nodes":`) {
+		t.Errorf("edges_cut is not before the objects: %d", at)
 	}
 }

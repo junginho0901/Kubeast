@@ -225,6 +225,8 @@ export interface SelfShown {
   reason?: string
   retry_after_s?: number
   items?: number
+  // an annotations list: the parts of the timeline that were not read, so that no row is not told as nothing happened
+  not_read_in?: string[]
   // a node graph's calls
   edges?: number
   // a node graph that read nothing because features.callGraph is off, or why else no call is drawn

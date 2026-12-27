@@ -89,9 +89,9 @@ describe('an alert whose namespace label the scrape moved', () => {
 })
 
 // the window's layer for the chat, as last told
-const open = async (labels: Record<string, string>) => {
-  setCurrentClusterRef('a')
-  state.selected = 'a'
+const open = async (labels: Record<string, string>, on = 'a') => {
+  setCurrentClusterRef(on)
+  state.selected = on
   state.told = []
   const queries = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } } })
   queries.setQueryData(['alert-inbox', 'one', 'x1'], { ...alert, labels })
@@ -108,6 +108,19 @@ describe('what the chat is told of the object an alert window offers', () => {
     expect(object).toEqual({ kind: 'Pod', namespace: 'shop', name: 'cart-1' })
     expect(m.find('alert-detail-object')?.textContent).toContain(`${object.kind}/${object.name}`)
     expect(data.object_unknown).toBeUndefined()
+  })
+
+  it('says it is of another cluster than the console reads', async () => {
+    const { m, data } = await open(alert.labels, 'b')
+    expect(m.find('alert-detail-object')).toBeNull()
+    expect(data.cluster).toBe('a')
+    expect(data.other_cluster).toBe('this alert is of cluster a and the console is on b: reads go to b')
+  })
+
+  it('says nothing of another cluster on its own', async () => {
+    const { data } = await open(alert.labels)
+    expect(data.cluster).toBe('a')
+    expect(data.other_cluster).toBeUndefined()
   })
 
   it('is why the window offers none', async () => {

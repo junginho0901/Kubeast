@@ -1255,6 +1255,8 @@
       "timeLast": "Last {{span}}",
       "timeSince": "From {{span}}",
       "timeShifted": "{{span}} earlier",
+      "timeShiftNotApplied": "Time shift {{span}} not applied",
+      "timeFromNotApplied": "Relative time {{span}} not applied",
       "ownTime": "This panel has its own time, not the dashboard's: {{time}}",
       "noDataLimited": "Your access is limited to namespaces, so only series labelled with one of them are read. A metric of other namespaces, or of none, draws no data here.",
       "noDataSent": "No data: the queries sent ({{count}}) were answered with nothing in this time range. Show queries lists what was asked.",

@@ -97,6 +97,13 @@ func (s *Searcher) SourceProblem(ctx context.Context, id string) error {
 	if s == nil || s.OwnStores == nil || sourceOf(ctx) == "" || sourceOf(ctx) == cluster.InstallStoreName {
 		return nil
 	}
+	// neither is "the cluster has no store of that name"
+	if s.NamesUnreadable != nil && s.NamesUnreadable(ctx, id) {
+		return ErrNamesUnreadable
+	}
+	if s.StoresUnlisted != nil && s.StoresUnlisted(ctx, id) {
+		return ErrStoresUnlisted
+	}
 	_, _, err := s.pickOwn(ctx, s.OwnStores(ctx, id), false)
 	return err
 }

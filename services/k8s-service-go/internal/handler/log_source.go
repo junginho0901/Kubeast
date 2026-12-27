@@ -1,10 +1,13 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strings"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -30,6 +33,27 @@ func LogSourceFromQuery(next http.Handler) http.Handler {
 		}
 		ctx := traces.WithSource(logsearch.WithSource(r.Context(), source), source)
 		next.ServeHTTP(w, r.WithContext(ctx))
+	})
+}
+
+// NamedStoreReadable refuses, after LogSourceFromQuery, a log or trace read that names one of the cluster's stores while
+// they cannot be read (503): their names are not known then, and another store would answer it.
+func (h *Handler) NamedStoreReadable(next http.Handler) http.Handler {
+	return namedStoreReadable(h.svc.PromSourceProblem, next)
+}
+
+// namedStoreReadable is NamedStoreReadable with the check of a name: PromSourceProblem says ErrStoresUnreadable while
+// the cluster's stores, of every signal, could not be listed.
+func namedStoreReadable(problem func(context.Context, string) error, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if source := r.URL.Query().Get("source"); source != "" && carriesStoreSource(r.URL.Path) {
+			if errors.Is(problem(r.Context(), source), k8s.ErrStoresUnreadable) {
+				w.Header().Set("Retry-After", retryAfterBusy)
+				response.Error(w, http.StatusServiceUnavailable, "the cluster's stores cannot be read now: try again shortly")
+				return
+			}
+		}
+		next.ServeHTTP(w, r)
 	})
 }
 
@@ -68,7 +92,7 @@ func (h *Handler) logNotConfigured(w http.ResponseWriter, r *http.Request, id cl
 			h.handleError(w, perr)
 			return
 		}
-		response.Error(w, http.StatusNotFound, response.Public(err))
+		sourceProblemAnswer(w, err)
 		return
 	}
 	response.Error(w, http.StatusNotFound, "log search is not configured for this cluster")
@@ -87,4 +111,16 @@ func withSource(r *http.Request, after json.RawMessage) json.RawMessage {
 	m["source"] = source
 	b, _ := json.Marshal(m)
 	return b
+}
+
+// sourceProblemAnswer answers a read that names a log or trace store it cannot be given: 404 for a name the cluster does
+// not have, 503 with when to ask again while its settings or stores cannot be read.
+func sourceProblemAnswer(w http.ResponseWriter, err error) {
+	if errors.Is(err, logsearch.ErrNamesUnreadable) || errors.Is(err, logsearch.ErrStoresUnlisted) ||
+		errors.Is(err, traces.ErrNamesUnreadable) || errors.Is(err, traces.ErrStoresUnlisted) {
+		w.Header().Set("Retry-After", retryAfterBusy)
+		response.Error(w, http.StatusServiceUnavailable, response.Public(err))
+		return
+	}
+	response.Error(w, http.StatusNotFound, response.Public(err))
 }

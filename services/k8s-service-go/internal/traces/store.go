@@ -27,6 +27,10 @@ var ErrNotConfigured = errors.New("trace store is not configured for this cluste
 // not be read: it is not read with the installation's names instead.
 var ErrNamesUnreadable = errors.New("the cluster's settings could not be read or its client could not be made")
 
+// ErrStoresUnlisted is a read that names a trace store while the cluster's stores could not be read: whether it has one of
+// that name is not known.
+var ErrStoresUnlisted = errors.New("the cluster's trace stores cannot be read now: try again shortly")
+
 // ErrInvalidRequest is a request the store is not asked (a bad trace ID, tag or scope name).
 var ErrInvalidRequest = errors.New("invalid request")
 
@@ -63,6 +67,9 @@ type Store struct {
 	// NamesUnreadable says cluster id's settings could not be read, so whether it has names is not known: its reads
 	// are refused (ErrNamesUnreadable). nil = never.
 	NamesUnreadable func(ctx context.Context, id string) bool
+	// StoresUnlisted reports that cluster id's registered stores could not be read, so their names are not known
+	// (ErrStoresUnlisted for a read that names one). nil = never.
+	StoresUnlisted func(ctx context.Context, id string) bool
 
 	// collided are the names already warned about, so a read logs them once per process.
 	collided sync.Map

@@ -26,6 +26,10 @@ var ErrNotConfigured = errors.New("log search is not configured for this cluster
 // be read: it is not read with the installation's names instead.
 var ErrNamesUnreadable = errors.New("the cluster's settings could not be read or its client could not be made")
 
+// ErrStoresUnlisted is a read that names a log store while the cluster's stores could not be read: whether it has one of
+// that name is not known.
+var ErrStoresUnlisted = errors.New("the cluster's log stores cannot be read now: try again shortly")
+
 // Searcher runs searches for the configured clusters and keeps the per-user
 // rate limit (per k8s-service replica).
 type Searcher struct {
@@ -60,6 +64,9 @@ type Searcher struct {
 	// NamesUnreadable says cluster id's settings could not be read, so whether it has names is not known: its reads
 	// are refused (ErrNamesUnreadable). nil = never.
 	NamesUnreadable func(ctx context.Context, id string) bool
+	// StoresUnlisted reports that cluster id's registered stores could not be read, so their names are not known
+	// (ErrStoresUnlisted for a read that names one). nil = never.
+	StoresUnlisted func(ctx context.Context, id string) bool
 	// SharedRefusal says why a read of cluster id's store at an address (the install's or a registered one) is refused:
 	// the store is read by other clusters and this read names no cluster in it (no value, or no label to carry it);
 	// nil error = read it. The hook itself nil = never.

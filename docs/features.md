@@ -311,7 +311,7 @@
   - There is one conversation per browser tab, and it continues after a refresh. "+" to the left of the input starts a new conversation, and previous conversations stay in the AI Chat list. The conversation is cleared on logout.
 - **Resource optimization suggestions** — a table of namespace observations (requests/limits and usage), streamed AI suggestions, and per-row **apply without restart** on the pods of that row's workload, of its API group (Pod `resize` subresource, Kubernetes 1.35+, `features.inPlaceResize`).
   - Values can also be entered directly in the container card of the Pod drawer and adjusted the same way.
-- **Cost (OpenCost)** — finds OpenCost in the cluster the same way as Prometheus: a 9003 Service with `opencost` in its name, through the API server proxy (`features.cost`).
+- **Cost (OpenCost)** — finds OpenCost in the cluster the same way as Prometheus: a 9003 Service with `opencost` in its name or with the OpenCost chart's label, through the API server proxy (`features.cost`).
   - It shows cost tables by Namespace and by workload (Cost menu), and the **monthly cost** and **monthly savings** columns of the optimization table.
   - Permission `resource.cost.read`. A Namespace-scoped grant covers only those Namespaces.
 - **Policy Reports** — reads the `wgpolicyk8s.io` PolicyReport and ClusterPolicyReport written by Kyverno, Trivy Operator and others (`features.policyReports`).

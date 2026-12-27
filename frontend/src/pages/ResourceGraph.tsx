@@ -299,9 +299,9 @@ export default function ResourceGraph() {
     ? graphRefused
       ? t('common.forbiddenEmpty', { resource: 'Resource Graph', defaultValue: 'You do not have permission to view {{resource}} in this cluster.' })
       : graphErrorCode && graphErrorReason
-      ? t('common.loadErrorEmptyReason', { resource: 'Resource Graph', code: graphErrorCode, reason: graphErrorReason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
+      ? t('common.loadErrorEmptyReason', { context: graphErrorCode === 429 ? '429' : '', resource: 'Resource Graph', code: graphErrorCode, reason: graphErrorReason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
       : graphErrorCode
-      ? t('common.loadErrorEmpty', { resource: 'Resource Graph', code: graphErrorCode, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
+      ? t('common.loadErrorEmpty', { context: graphErrorCode === 429 ? '429' : '', resource: 'Resource Graph', code: graphErrorCode, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
       : t('common.loadErrorEmptyNetwork', { resource: 'Resource Graph', defaultValue: 'Could not load {{resource}} (no response from the server).' })
     : null
   const forbiddenKinds = graphData?.forbidden_kinds ?? []
