@@ -147,6 +147,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Lists that have had no live updates for 30 seconds because the WebSocket is down or blocked say so above the page, instead of standing still without a word.
 - Service context: a window whose SLO resources could not be read says so also when nothing else is declared.
 - Fleet: a cluster list that could not be read is told to the AI chat too.
+- AI chat: a list that could not be read is told with the note that a count beside it is from an earlier read.
 
 ### Security
 

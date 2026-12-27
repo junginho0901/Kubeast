@@ -272,3 +272,15 @@ describe('the notices among the windows the floating chat is told of', () => {
     expect([...NOTICE_SOURCES].sort()).toEqual(['DescribeFailure', 'DescribeStale', 'ForbiddenBanner', 'ListReadFailure', 'MetricsNotRead', 'ModulesUnread', 'RefreshFailure', 'TableEmptyRow', 'WatchProblemNotice'])
   })
 })
+
+describe('a failed list beside counts read before', () => {
+  it('tells the chat that a count beside it is not one of now, for either way the row learns of the failure', () => {
+    resetListStatus()
+    render(row({ colSpan: 2, resource: 'admin-roles', error: { response: { status: 500, data: { detail: 'down' } }, message: 'x' } }))
+    expect(onlyLayer().data).toMatchObject({ counts: expect.stringContaining('earlier read') })
+    recordListStatus({ url: '/cluster/deployments/all', state: 'error', code: 500, reason: 'etcd timed out' })
+    render(row({ colSpan: 2, resource: 'deployments' }))
+    expect(onlyLayer().data).toMatchObject({ counts: expect.stringContaining('earlier read') })
+    resetListStatus()
+  })
+})
