@@ -57,6 +57,21 @@ describe('a store that scrapes once a minute', () => {
     expect(drawn(panel({ minStep: '10s' }), ctx(), 15).window).toBe(40)
   })
 
+  it('holds four scrapes where the min step is $__interval and the step is shorter than the interval', () => {
+    for (const minStep of ['$__interval', '${__interval}']) {
+      expect(drawn(panel({ minStep }, { interval: '30s' }), ctx({ '': '1m' }), 60).window).toBeGreaterThanOrEqual(240)
+    }
+  })
+
+  it('reads a min step variable as its value, and one it cannot read as no min step', () => {
+    const vars = (value: string): PanelContext => ({ ...ctx(), scope: { variables: [{ name: 'iv', value: [value], text: [value], options: [] }], fromMs: HOUR, toMs: 2 * HOUR } as never })
+    const none = drawn(panel(), ctx(), 15)
+    expect(drawn(panel({ minStep: '$iv' }), vars('2m'), 15)).toMatchObject({ step: 120, window: 480 })
+    for (const minStep of ['$iv', '$gone', 'soon', '$__interval_ms', '>1m']) {
+      expect(drawn(panel({ minStep }), vars('often'), 15)).toEqual(none)
+    }
+  })
+
   it('does not count a query that is not sent', () => {
     const fast = { refId: 'A', source: 'fast', expr: 'rate(x_total[$__rate_interval])' }
     const hidden = { kind: 'timeseries', queries: [fast, { refId: 'B', source: 'slow', expr: 'up', hide: true }] } as Panel

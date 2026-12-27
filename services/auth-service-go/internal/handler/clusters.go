@@ -776,6 +776,12 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	// A new address takes the metrics store's scrape interval off (cluster.syncDefaultFromLegacy): the audit row keeps it.
+	addressAsked := req.PrometheusURL != nil || req.PrometheusService != nil
+	var everyBefore string
+	if addressAsked {
+		everyBefore, _ = h.defaultScrapeInterval(r.Context(), id)
+	}
 	// A patch that changes the connection sets a new config_version in the
 	// same row change, which commits only when the header Secrets are written.
 	meta, err := h.registry.UpdateMetaStoring(r.Context(), id, patch, secretWrites(staged))
@@ -807,13 +813,30 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	}
 	after := struct {
 		*cluster.Meta
-		PrometheusAuthChange string `json:"prometheus_auth_change,omitempty"`
-		LogSearchAuthChange  string `json:"log_search_auth_change,omitempty"`
-		TraceStoreAuthChange string `json:"trace_store_auth_change,omitempty"`
-	}{meta, promAuthChange, logSearchAuthChange, traceStoreAuthChange}
+		PrometheusAuthChange  string `json:"prometheus_auth_change,omitempty"`
+		LogSearchAuthChange   string `json:"log_search_auth_change,omitempty"`
+		TraceStoreAuthChange  string `json:"trace_store_auth_change,omitempty"`
+		ScrapeIntervalCleared string `json:"scrape_interval_cleared,omitempty"`
+	}{Meta: meta, PrometheusAuthChange: promAuthChange, LogSearchAuthChange: logSearchAuthChange, TraceStoreAuthChange: traceStoreAuthChange}
+	if everyBefore != "" {
+		if now, err := h.defaultScrapeInterval(r.Context(), id); err == nil && now != everyBefore {
+			after.ScrapeIntervalCleared = everyBefore
+		}
+	}
 	h.audit(r, "admin.cluster.update", payload, string(id), before, after, nil)
 	h.shownHealth(meta)
 	response.JSON(w, http.StatusOK, meta)
+}
+
+// defaultScrapeInterval is the scrape interval of the cluster's default metrics store, "" for none.
+func (h *ClustersHandler) defaultScrapeInterval(ctx context.Context, id cluster.ID) (string, error) {
+	stores, err := h.registry.ListStores(ctx, id)
+	for _, s := range stores {
+		if s.Signal == cluster.SignalMetrics && s.IsDefault {
+			return s.ScrapeInterval, err
+		}
+	}
+	return "", err
 }
 
 // movedAuth is the first of the old store URLs that would take its stored header to another scheme, host or port.

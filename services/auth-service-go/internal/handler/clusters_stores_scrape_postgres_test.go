@@ -33,3 +33,19 @@ func TestPostgresStorePatchKeepsTheScrapeInterval(t *testing.T) {
 		}
 	}
 }
+
+// The interval goes with the address on the cluster's form; its audit row keeps the value that was taken off.
+func TestPostgresClusterPatchAuditsTheClearedScrapeInterval(t *testing.T) {
+	h, rows, _, id := labelNamesHandler(t)
+	wantStatus(t, "set the address", patchClusterAs(h, id, `{"prometheus_url":"http://prom.example.com:9090"}`), 200)
+	wantStatus(t, "set the interval", patchStoreAs(h, id, "metrics", "default", `{"scrape_interval":"1m"}`), 200)
+	const cleared = `"scrape_interval_cleared":"1m"`
+	wantStatus(t, "another field", patchClusterAs(h, id, `{"prometheus_url":"http://prom.example.com:9090"}`), 200)
+	if got := string(rows.written[len(rows.written)-1].After); strings.Contains(got, "scrape_interval_cleared") {
+		t.Errorf("the same address: audit after = %s", got)
+	}
+	wantStatus(t, "move", patchClusterAs(h, id, `{"prometheus_url":"https://prom.example.com:9090"}`), 200)
+	if got := string(rows.written[len(rows.written)-1].After); !strings.Contains(got, cleared) {
+		t.Errorf("a new address: audit after = %s", got)
+	}
+}

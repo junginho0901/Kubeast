@@ -9,7 +9,7 @@ import { mergeSources, tagSources } from './logview/drawer'
 import { injectFilters, type AdhocFilter, type FilterLabels } from './adhoc'
 import type { LogNames } from '@/utils/logNames'
 import type { LogStore } from './useLogStore'
-import { panelScrape, rateMinStep, type ScrapeIntervals } from './storeScrape'
+import { panelScrape, rateMinStep, readMinStep, type ScrapeIntervals } from './storeScrape'
 import type { TraceStore } from './useTraceStore'
 import { exactInterval, promInterpolate, promRange, promStep, screenInterval, statStepFloor, type PromQuery } from './interval'
 import { seriesName } from './format'
@@ -377,7 +377,8 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
       out.push({ kind: 'skipped', refId: q.refId, reason: 'textboxValue', store, variable: query.refused })
       continue
     }
-    const pq: PromQuery = { fromMs: ctx.fromMs, toMs: ctx.toMs, maxDataPoints, intervalMs: screen.intervalMs, minStep: q.minStep ?? '', scrapeInterval: ctx.scrapeIntervals?.[q.source ?? ''] ?? '', utcOffsetSec: ctx.utcOffsetSec ?? 0 }
+    const minStep = readMinStep(q.minStep ?? '', scope)
+    const pq: PromQuery = { fromMs: ctx.fromMs, toMs: ctx.toMs, maxDataPoints, intervalMs: screen.intervalMs, minStep, scrapeInterval: ctx.scrapeIntervals?.[q.source ?? ''] ?? '', utcOffsetSec: ctx.utcOffsetSec ?? 0 }
     let step: bigint
     try {
       step = promStep(pq)
@@ -390,7 +391,9 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
     // the step as it is sent (whole seconds), which $__interval is written from; a raised one is also the interval
     // $__rate_interval is worked out from, so no rate window is shorter than the step
     const sent = wholeSeconds(step)
-    const written = promInterpolate({ ...pq, minStep: rateMinStep(q.minStep ?? '', pq.scrapeInterval ?? ''), ...(raised ? { intervalMs: Number(sent / MS) } : {}) }, query.text, sent, exactInterval)
+    // a min step of $__interval stands for the step as sent
+    const stands = minStep === '$__interval' || minStep === '${__interval}' ? `${Number(sent / SEC)}s` : minStep
+    const written = promInterpolate({ ...pq, minStep: rateMinStep(minStep, pq.scrapeInterval ?? '', stands), ...(raised ? { intervalMs: Number(sent / MS) } : {}) }, query.text, sent, exactInterval)
     const { start, end } = promRange(pq, sent)
     const stepSec = Number(sent / SEC)
     const endSec = Number(end / SEC)
