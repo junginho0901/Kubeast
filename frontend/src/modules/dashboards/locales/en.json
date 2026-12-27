@@ -2254,6 +2254,7 @@
         "applyRange": "Apply this time range",
         "youAsked": "You asked: {{words}}",
         "rangeSet": "The time range was set to {{from}} – {{to}}.",
+        "rangeSame": "The time range is already {{from}} – {{to}}.",
         "tryLimit": "This question has had a query proposed 3 times. Change the question, or write the query yourself.",
         "title": "AI help",
         "askLabel": "Describe what to look for",
@@ -4311,7 +4312,9 @@
       "partialEmpty": "The store answered only in part, and nothing came back.",
       "tracesAtLimit": "Only the first {{count}} traces over {{span}} were read.",
       "fixed": "The AI corrected the query in the box.",
-      "heldRange": "The answer set the time range {{from}} – {{to}}: Run applies it.",
+      "heldRange": "The answer set the time range {{from}} – {{to}}, and it is not applied yet.",
+      "heldRangeRun": "Run applies it.",
+      "warnedEmpty": "Nothing came back, and the store sent a warning.",
       "warned": "The store sent a warning.",
       "why": {
         "picked": "Press Run to read it.",

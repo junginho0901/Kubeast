@@ -5,7 +5,7 @@ import { runAnswer, type AnswerRunPage } from './useAnswerRun'
 // The one run of a query the AI wrote: each thing that stops it leaves the store unread.
 
 interface Ran { expr: string; store: 'prometheus'; source: string; cluster: string; namespace: string; from: string; to: string; fromMs: number; toMs: number }
-const RAN: Ran = { expr: 'up', store: 'prometheus', source: '', cluster: 'c1', namespace: '', from: 'now-1h', to: 'now', fromMs: 0, toMs: 3600_000 }
+const RAN: Ran = { expr: 'up', store: 'prometheus', source: '', cluster: 'c1', namespace: '', from: 'now-1h', to: 'now', fromMs: Date.now() - 3600_000, toMs: Date.now() }
 
 function page(over: Partial<AnswerRunPage<Ran>> = {}) {
   const run = vi.fn()
@@ -51,6 +51,12 @@ describe('the run of a query the AI wrote', () => {
     const s = page()
     expect(runAnswer(s.p, 'up').block).toBe('same')
     expect(s.run).not.toHaveBeenCalled()
+  })
+
+  it('reads it again once its time has moved on by a minute', () => {
+    const s = page({ ran: { ...RAN, fromMs: RAN.fromMs - 120_000, toMs: RAN.toMs - 120_000 } })
+    expect(runAnswer(s.p, 'up').block).toBeNull()
+    expect(s.run.mock.calls).toEqual([['up', {}]])
   })
 
   it('reads nothing with a longer range the answer asks for', () => {

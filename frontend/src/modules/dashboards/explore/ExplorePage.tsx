@@ -557,6 +557,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           hidden={shownMode === 'builder'}
           runAnswer={answerRun.run}
           holdScreen={answerRun.hold}
+          judgeRange={answerRun.judge}
           shown={ran && requests.length > 0 ? {
             expr: ran.expr, store: ran.store, cluster: ran.cluster, namespace: ran.namespace, fromMs: ran.fromMs, toMs: ran.toMs,
             stepSeconds: requests.find((r) => r.kind === 'prometheus' || r.kind === 'logMetric' || r.kind === 'traceMetric')?.step,

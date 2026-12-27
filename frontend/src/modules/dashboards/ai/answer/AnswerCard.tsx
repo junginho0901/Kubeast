@@ -85,12 +85,12 @@ export function AnswerCard({ store, query, before, read, notRun, meta, onFix, la
   else if (facts) {
     const span = spanText(read!.toMs - read!.fromMs)
     if (facts.kind === 'unavailable') line = t('dashboards.panel.noPrometheus')
-    const key = facts.atLimit ? 'tracesAtLimit' : facts.kind === 'empty' && facts.partial ? 'partialEmpty' : facts.kind
+    const key = facts.atLimit ? 'tracesAtLimit' : facts.kind === 'empty' && facts.partial ? 'partialEmpty' : facts.missing ? 'warnedEmpty' : facts.kind
     line ||= t(`dashboards.aiCard.${key}`, { count: facts.count, span, reason: facts.error, names: facts.names, interpolation: { escapeValue: false } })
     if (facts.top) line += ` · ${t('dashboards.aiCard.top', { value: facts.top.value, name: facts.top.name, interpolation: { escapeValue: false } })}`
     if (facts.more > 0) line += ` · ${t('dashboards.aiCard.more', { count: facts.more })}`
     if (facts.partial && facts.kind !== 'empty') line += ` · ${t('dashboards.aiCard.partial')}`
-    if (facts.warned) line += ` · ${t('dashboards.aiCard.warned')}`
+    if (facts.warned && !facts.missing) line += ` · ${t('dashboards.aiCard.warned')}`
   } else if (notRun) line = t('dashboards.aiCard.notRun', { reason: notRun })
 
   const press = async (finding: Finding, fix: Fix) => {

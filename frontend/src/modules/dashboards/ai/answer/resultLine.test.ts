@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { PanelResult } from '../../panels/common'
-import { resultFacts, spanText } from './resultLine'
+import { mayMiss, resultFacts, spanText } from './resultLine'
 import { FACTS_MAX } from '../facts'
 import { keptWhy, moreFacts, whyText } from './moreFacts'
 
@@ -137,5 +137,15 @@ describe('a warning, and an answer with a part missing', () => {
   it('says neither nothing nor zeros of a query whose rows may be what is missing', () => {
     expect(resultFacts({ result: read({}), gap: true }, '')).toBeNull()
     expect(resultFacts({ result: read({ frames: [zero] }), gap: true }, '')).toBeNull()
+  })
+})
+
+describe('nothing back, with a warning', () => {
+  const read = (warnings: string[]) => resultFacts({ result: { frames: [], moreSeries: 0, logs: [], logsTruncated: false, warnings } as never }, '')
+
+  it('does not say nothing matched where series may be missing', () => {
+    for (const w of ['No StoreAPIs matched for this query', 'receive series from Addr: x: rpc error: code = Unavailable']) expect(read([w])).toMatchObject({ kind: 'empty', missing: true })
+    for (const w of ['PromQL warning: x', 'this metrics store is a Service with a cluster value or a tenant']) expect(read([w])).not.toHaveProperty('missing')
+    expect(mayMiss(['No StoreAPIs matched for this query'])).toBe(true)
   })
 })

@@ -24,6 +24,7 @@ import { addDashboardsStrings } from '@/modules/dashboards/strings'
 import { ClusterContext } from '@/contexts/ClusterContext'
 import { PageContextCtx } from '@/components/PageContext'
 import ExplorePage from './ExplorePage'
+import { clearHeldReads } from '../incremental'
 
 const pageContext = {
   pageType: 'other', pageTitle: '', path: '/explore', registerLayer: () => {}, unregisterLayer: () => {}, consumeContextChanged: () => false,
@@ -77,6 +78,8 @@ const reads = () => api.range.mock.calls.map((c) => c[1] as string)
 const later = () => { let done: (v: unknown) => void = () => undefined; const p = new Promise((r) => { done = r }); return { p, done } }
 
 beforeEach(() => {
+  // a read another test kept would ask for its newest part only, and a long read would look short
+  clearHeldReads()
   for (const f of [...Object.values(api), net.post, net.get]) f.mockReset()
   api.range.mockImplementation(async () => ({ available: true, results: [series(1, 2)] }))
   api.instant.mockResolvedValue({ available: true, results: [] })
@@ -237,6 +240,102 @@ describe('an answer of the AI on the Explore page', () => {
   })
 })
 
+describe('the range of an answer against the screen as it is now', () => {
+  const range = (from: string) => ({ id: 'set_time_range', args: { from, to: 'now' } })
+  const after = (minutes: number) => { const then = Date.now() + minutes * 60_000; vi.spyOn(Date, 'now').mockImplementation(() => then) }
+  afterEach(() => vi.restoreAllMocks())
+
+  it('Undo after the card’s Run keeps the range the person chose before it', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('sum(up)'), range('now-30d')] }))
+    await open('/explore?store=prometheus&expr=up')
+    await ask('x')
+    await press('explore-range-zoom-out')
+    const chosen = from()
+    await press('explore-ai-run')
+    await press('explore-ai-undo')
+    expect(from()).toBe(chosen)
+    expect(chosen).not.toBe('now-1h')
+  })
+
+  it('Undo keeps a range chosen between two answers', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('sum(up)'), range('now-15m')] }))
+    await open('/explore?store=prometheus&expr=up')
+    await ask('one')
+    await press('explore-range-zoom-out')
+    const chosen = from()
+    net.post.mockResolvedValue(reply({ actions: [q('avg(up)'), range('now-5m')] }))
+    await ask('two')
+    await press('explore-ai-undo')
+    expect(from()).toBe(chosen)
+  })
+
+  it.each([
+    ['a range only', [range('now-1h')], 'up'],
+    ['the query and range on screen', [q('up'), range('now-1h')], 'up'],
+  ])('reads once for %s whose time has moved on, and not before', async (_, actions, expr) => {
+    net.post.mockResolvedValue(reply({ actions }))
+    await open('/explore?store=prometheus&expr=up')
+    api.range.mockClear()
+    await ask('now')
+    expect(reads()).toEqual([])
+    expect(text('explore-ai-status')).toContain('already now-1h')
+    after(40)
+    await ask('again')
+    expect(reads()).toEqual([expr])
+    expect(text('explore-ai-status')).toContain('was set to now-1h')
+  })
+
+  it('leaves a range longer than a day to the press, however old the result is', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('up'), range('now-2d')] }))
+    await open('/explore?store=prometheus&expr=up&from=now-2d&to=now')
+    after(40)
+    api.range.mockClear()
+    await ask('x')
+    expect(reads()).toEqual([])
+    await press('explore-ai-apply-range')
+    expect(reads()).toEqual(['up'])
+  })
+
+  it('says a held range is not applied, and names Run only where the card has one', async () => {
+    net.post.mockResolvedValue(reply({ actions: [range('now-30d')] }))
+    await open('/explore?store=prometheus&expr=up')
+    await ask('x')
+    expect(text('explore-ai-held-range')).toContain('not applied yet')
+    expect(text('explore-ai-held-range')).not.toContain('Run')
+    net.post.mockResolvedValue(reply({ actions: [q('sum(up)'), range('now-30d')] }))
+    await ask('y')
+    expect(text('ai-card-result')).toContain('Run applies it')
+    const wait = later()
+    net.post.mockReturnValue(wait.p)
+    await ask('z')
+    await type('mine')
+    wait.done(reply({ actions: [q('sum(up)'), range('now-30d')] }))
+    await settle()
+    expect(text('ai-card-result')).toContain('not applied yet')
+    expect(text('ai-card-result')).not.toContain('Run applies it')
+  })
+
+  it('leaves a shorter range with no query to the press after a read that met a limit', async () => {
+    api.range.mockRejectedValue(Object.assign(new Error('too much'), { response: { status: 422 } }))
+    net.post.mockResolvedValue(reply({ actions: [range('now-15m')] }))
+    await open('/explore?store=prometheus&expr=up')
+    api.range.mockClear()
+    await ask('x')
+    expect(reads()).toEqual([])
+    expect(page!.m.find('explore-ai-apply-range')).toBeTruthy()
+  })
+
+  it('takes Undo off where the Namespace of a log store changes', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('{app="api"} |= "x"')] }))
+    api.logql.mockResolvedValue({ available: true, lines: [], streams: [] })
+    const { m } = await open('/explore?store=loki&namespace=api&expr=' + encodeURIComponent('{app="web"}'))
+    await ask('x')
+    expect(m.find('explore-ai-undo')).toBeTruthy()
+    await press('explore-namespace-clear')
+    expect(m.find('explore-ai-undo')).toBeFalsy()
+  })
+})
+
 // Every way an answer can reach the screen, by the range it sets, the panes on screen and what the person does next: what
 // is read without a press, and where Undo leaves the screen.
 const KINDS = ['query', 'asked again', 'to fill in', 'range only'] as const
@@ -273,10 +372,11 @@ describe('an answer, what the person does next, and Undo', () => {
 
     await ask('x')
     const answered = taken()
-    const unasked = kind === 'query' ? (range === 'longer' ? [] : [AI_QUERY.query]) : range === 'shorter' ? ['up'] : []
+    const unasked = kind === 'query' ? (range === 'longer' ? [] : [AI_QUERY.query]) : kind === 'range only' && range === 'shorter' ? ['up'] : []
     expect(exprs(answered.main)).toEqual(unasked)
-    expect(exprs(answered.second)).toEqual(panes === 2 && range === 'shorter' ? ['heavy_metric'] : [])
-    expect(from()).toBe(range === 'shorter' ? RANGES.shorter : 'now-1h')
+    const atOnce = range === 'shorter' && (kind === 'query' || kind === 'range only')
+    expect(exprs(answered.second)).toEqual(panes === 2 && atOnce ? ['heavy_metric'] : [])
+    expect(from()).toBe(atOnce ? RANGES.shorter : 'now-1h')
 
     const held = kind === 'asked again' || kind === 'to fill in'
     if (held && (action === 'the card’s Run' || action === 'the page’s Run')) await press(kind === 'asked again' ? 'ai-namespace-choice' : 'ai-fill-in-put')
@@ -298,7 +398,7 @@ describe('an answer, what the person does next, and Undo', () => {
     else expect([...answered.main, ...answered.second, ...acted.main, ...acted.second].filter((c) => c.span > 86_400)).toEqual([])
 
     const chose = held && (action === 'the card’s Run' || action === 'the page’s Run')
-    const changed = kind === 'query' || chose || (range === 'shorter') || applied
+    const changed = kind === 'query' || chose || atOnce || applied || (held && range === 'shorter' && action === 'the card’s Run')
     expect(has('explore-ai-undo')).toBe(changed)
     if (!changed) return
     const chosen = from()

@@ -109,6 +109,8 @@ describe('the answer card in the panel editor', () => {
     preview.status = { A: { refId: 'A', reading: false, series: 0 }, B: { refId: 'B', reading: false, series: 1 } }
     await told({ state: 'shown' }, answer([frame('B', 9)], { outOfScope: ['http_requests_total'] }))
     expect(line()).toBe('')
+    await told({ state: 'shown' }, answer([frame('B', 9)], { warnings: ['No StoreAPIs matched for this query'] }))
+    expect(line()).toBe('')
     await told({ state: 'shown' }, answer([frame('B', 9)]))
     expect(line()).toContain('Nothing matched')
   })

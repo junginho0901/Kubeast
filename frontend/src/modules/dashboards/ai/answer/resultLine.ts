@@ -21,6 +21,8 @@ export interface ResultFacts {
   partial?: boolean
   // the store sent a warning of another kind
   warned?: boolean
+  // that warning may mean series are missing
+  missing?: boolean
   // the search gave as many traces as it was asked for
   atLimit?: boolean
 }
@@ -40,6 +42,8 @@ export interface ResultRead {
 export const partialOf = (warnings?: string[]) => (warnings ?? []).some((w) => /partial/i.test(w))
 // PromQL's own remarks are on the query, not on the data
 const warnedOf = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
+/** Whether a store's warnings leave it open that series are missing: any but PromQL's remarks and the note on a Service registration. */
+export const mayMiss = (warnings?: string[]) => warnedOf((warnings ?? []).filter((w) => !w.includes('this metrics store is a Service')))
 
 const lastNumber = (values: (number | null)[]): number | null => {
   for (let i = values.length - 1; i >= 0; i--) {
@@ -65,7 +69,7 @@ export function resultFacts(read: ResultRead, unit: string): ResultFacts | null 
   const finite = r.frames.flatMap((f) => f.values.filter((v): v is number => v !== null && Number.isFinite(v)))
   // series whose points are all NaN or infinite (read as none) are there, without a number
   if (r.frames.length > 0 && finite.length === 0 && r.frames.some((f) => f.values.length > 0)) return { kind: 'nonumber', count: r.frames.length, more: r.moreSeries, ...partial }
-  if (resultIsEmpty(r)) return read.gap ? null : none('empty', partial)
+  if (resultIsEmpty(r)) return read.gap ? null : none('empty', !partial.partial && mayMiss(r.warnings) ? { warned: true, missing: true } : partial)
   if (r.frames.length === 0) {
     if (r.logs.length > 0) return { kind: 'lines', count: r.logs.length, more: 0, ...partial }
     return { kind: 'traces', count: traces, more: 0, ...partial, ...(r.search && traces >= r.search.limit ? { atLimit: true } : {}) }

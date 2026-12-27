@@ -2194,6 +2194,7 @@
         "applyRange": "이 시간 범위 적용",
         "youAsked": "방금 한 말: {{words}}",
         "rangeSet": "시간 범위를 {{from}} – {{to}}(으)로 바꿨습니다.",
+        "rangeSame": "시간 범위는 이미 {{from}} – {{to}}입니다.",
         "tryLimit": "이 질문으로 3번 제안했습니다. 질문을 바꾸거나 직접 쓰세요.",
         "title": "AI 도움",
         "askLabel": "찾고 싶은 것을 적으세요.",
@@ -4227,7 +4228,9 @@
       "partialEmpty": "저장소가 일부만 답했고 돌아온 것이 없습니다.",
       "tracesAtLimit": "{{span}} 동안의 트레이스 중 앞의 {{count}}개만 읽었습니다.",
       "fixed": "AI가 칸의 질의를 고쳤습니다.",
-      "heldRange": "답이 정한 시간 범위는 {{from}} – {{to}}이고, 실행하면 적용합니다.",
+      "heldRange": "답이 정한 시간 범위는 {{from}} – {{to}}이고 아직 적용하지 않았습니다.",
+      "heldRangeRun": "실행하면 적용합니다.",
+      "warnedEmpty": "돌아온 것이 없고 저장소가 경고를 보냈습니다.",
       "warned": "저장소가 경고를 함께 보냈습니다.",
       "why": {
         "picked": "실행을 누르면 읽습니다.",
