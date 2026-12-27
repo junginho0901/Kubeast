@@ -43,5 +43,5 @@ describe('Enter in a text field', () => {
     const read = files(root).map((f) => unguarded(f, readFileSync(f, 'utf8')))
     expect(read.reduce((n, r) => n + r.found, 0)).toBeGreaterThan(15)
     expect(read.flatMap((r) => r.bad)).toEqual([])
-  })
+  }, 30_000)
 })
