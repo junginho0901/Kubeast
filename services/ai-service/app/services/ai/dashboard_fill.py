@@ -11,7 +11,7 @@ import copy
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from app.services.ai import dashboard_base
+from app.services.ai import dashboard_base, dashboard_pieces
 from app.services.ai import dashboard_plan as plans
 from app.services.ai.dashboard_signals import metric_names_of, panel_signals
 
@@ -272,7 +272,7 @@ _OWN_MEMBERS = ("title", "description")  # what the model may write beside "from
 
 
 def wants_templates(doc: Any) -> bool:
-    return any(isinstance(p.get("from"), str) for p in plans.panels_of(doc).values())
+    return any(isinstance(p.get("from"), str) and p["from"] not in dashboard_pieces.REFS for p in plans.panels_of(doc).values())
 
 
 def _value(current: Any) -> Any:
@@ -317,7 +317,7 @@ def expand(doc: Any, templates: Any, *, names: Optional[Iterable[str]] = None,
     added: Dict[str, Dict[str, Any]] = {}  # template variables this write brings, by name
     for pid, mine in list(panels.items()):
         ref = mine.get("from") if isinstance(mine, dict) else None
-        if not isinstance(ref, str):
+        if not isinstance(ref, str) or ref in dashboard_pieces.REFS:
             continue
         if ref not in by_ref:
             problems.append(f"panel {pid}: no template panel is called {ref[:100]!r}: use one of the listed `template/panel` names, or write the queries")

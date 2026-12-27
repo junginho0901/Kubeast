@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_signals
+from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
@@ -1392,6 +1392,45 @@ def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
+async def _sources(service, material, client, cluster: str, wanted: set, deadline: float) -> dashboard_pieces.Sources:
+    """What the pieces are written from: the turn's material, and one read of a store the material did not read (a
+    change of a held document reads neither). A read the person's role does not allow is not made."""
+    from app.services.ai import dashboard_material, permissions  # the material imports this module
+
+    out = dashboard_pieces.Sources()
+    if wanted & set(dashboard_pieces.LOG_REFS):
+        state = material.log_state if material else None
+        if permissions.tool_refusal(service, dashboard_material.LOGS_TOOL, {}):
+            state = "forbidden"
+        elif state == "not_offered":
+            state = "no_store"
+        elif state is None:
+            state, data = await dashboard_material.read_log_labels(client, cluster, deadline)
+            if state == "ok":
+                out.log_names = [v for v in data.get("values") or [] if isinstance(v, str)]
+                out.log_cut, out.levels = bool(data.get("truncated")), data.get("levels")
+        if material and material.log_state == "ok":
+            out.log_names, out.log_cut, out.levels = material.log_names, material.log_cut, material.levels
+        out.log_state = state
+        out.backend = str(await _log_backend(service, cluster, deadline))
+    if wanted & set(dashboard_pieces.TRACE_REFS):
+        state = material.trace_state if material else None
+        if permissions.tool_refusal(service, dashboard_material.TAGS_TOOL, {}):
+            state = "forbidden"
+        elif state == "not_offered":
+            state = "no_store"
+        elif state is None:
+            async def traces() -> str:
+                return await service._call_tool_server(dashboard_material.TAGS_TOOL, {})
+
+            state, names = await dashboard_material.read_trace_names(traces, deadline)
+            out.trace_names = names or []
+        if material and material.trace_state == "ok":
+            out.trace_names = material.trace_names
+        out.trace_state = state
+    return out
+
+
 async def _template_list(client, cluster: str, deadline: float) -> Optional[Dict[str, Any]]:
     """The templates list's answer, or None when it was not read."""
     try:
@@ -1623,23 +1662,33 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     templates = material.templates if material else None
     taken: Dict[str, Dict[str, Any]] = {}
     not_put: List[Dict[str, Any]] = []
+    by_words: List[str] = []
     expanded = False
-    if tool.name == "dashboards_create" and dashboard_fill.wants_templates(doc):
+    wanted_templates = dashboard_fill.wants_templates(doc)
+    wanted_pieces = dashboard_pieces.refs_of(doc)
+    if tool.name == "dashboards_create" and (wanted_templates or wanted_pieces):
         written = doc
-        if templates is None:
-            templates = await _template_list(client, reads_on, deadline)
-        if templates is None:
-            return Card(named, _answer({"status": "invalid", "error": "templates_unread",
-                                        "message": "Nothing was saved and the user got no card: the templates could not be read. "
-                                                   "Write the queries of those panels yourself."}, numbers), None)
-        _status, listed, cut = await names()
         held = plans.panels_of(base if base is not None else getattr(service, "dashboard_base", None))
-        doc, taken, not_put, found = dashboard_fill.expand(
-            doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
+        found: List[str] = []
+        if wanted_pieces:  # first: a piece's name is no template's
+            sources = await _sources(service, material, client, reads_on, wanted_pieces, deadline)
+            doc, by_words, not_put, found, _written = dashboard_pieces.expand(doc, sources, keep=held)
+        if wanted_templates:
+            if templates is None:
+                templates = await _template_list(client, reads_on, deadline)
+            if templates is None:
+                return Card(named, _answer({"status": "invalid", "error": "templates_unread",
+                                            "message": "Nothing was saved and the user got no card: the templates could not be read. "
+                                                       "Write the queries of those panels yourself."}, numbers), None)
+            _status, listed, cut = await names()
+            doc, taken, lost, more = dashboard_fill.expand(
+                doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
+            not_put, found = not_put + lost, found + more
         if found or not plans.panels_of(doc):
             # operations of the next call apply to the document as this one wrote it
             service.dashboard_sent = written
-            found += [f"panel {r['panel']}: {r['from']} needs {', '.join(r['metrics'][:5])}, which this cluster has not" for r in not_put]
+            found += [f"panel {r['panel']}: {r['from']} needs {', '.join(r['metrics'][:5])}, which this cluster has not"
+                      if "metrics" in r else f"panel {r['panel']}: not put ({r['why']})" for r in not_put]
             return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS, "problems": found}, numbers), None)
         args, expanded = {**args, "dashboard": doc}, True
         service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
@@ -1741,7 +1790,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         if checklist["rows"] or checklist["asked"]:
             plan["checklist"] = checklist
     from_templates = [{"code": "template_not_put", "why": "no_metric", "panel": r["title"][:80], "before": ", ".join(r["metrics"][:5])}
-                      for r in not_put]
+                      if "metrics" in r else {"code": f"not_put_{r['why']}", "why": r["why"], "panel": r["title"][:80]} for r in not_put]
+    from_templates += [{"code": "level_by_words", "panel": pid} for pid in by_words]
     from_templates += [{"code": "from_template", "panel": pid, "before": t["title"][:80]} for pid, t in taken.items()]
     if from_templates or notes:
         plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
@@ -1867,8 +1917,8 @@ async def supersede(db, *, session_id: str, user_id: str, keep_id: str, tool: st
 
 def _not_put(plan: Dict[str, Any]) -> Dict[str, Any]:
     """The panels the code did not put, for the model's answer to say so."""
-    found = [{"panel": n.get("panel"), "why": n.get("why"), "missing": n.get("before")}
-             for n in plan.get("filled") or [] if n.get("code") == "template_not_put"]
+    found = [{"panel": n.get("panel"), "why": n.get("why"), **({"missing": n["before"]} if n.get("before") else {})}
+             for n in plan.get("filled") or [] if n.get("code") == "template_not_put" or str(n.get("code")).startswith("not_put_")]
     return {"not_put": found} if found else {}
 
 
