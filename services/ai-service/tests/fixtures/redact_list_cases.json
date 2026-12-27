@@ -104,6 +104,11 @@
    "name": "list reference inside a password",
    "input": "[\"mysql\",\"-pQz7${A}demo1\"]",
    "want": "[\"mysql\",\"-p<REDACTED:password>\"]"
+  },
+  {
+   "name": "list password spelled by printf",
+   "input": "[\"app\",\"--password\",\"$(printf 'Qz7demo-pw')\"]",
+   "want": "[\"app\",\"--password\",\"<REDACTED:password>\"]"
   }
  ],
  "kept": [
@@ -131,7 +136,10 @@
   "see [the --password, flag] below",
   "10.0.0.1 - - [27/Dec/2026] \"GET / HTTP/1.1\" 200 1 \"-\" \"curl/8\"",
   "[\"app\",\"--password\",\"$(cat /run/pw1)\"]",
-  "[\"app\",\"--password\",\"$(cat '/run/pw1')\"]"
+  "[\"app\",\"--password\",\"$(cat '/run/pw1')\"]",
+  "[\"mysql\",\"-p...\"]",
+  "[\"curl\",\"-u\",\"admin:%DB_PASSWORD%\"]",
+  "[\"app\",\"--password\",\"%DB_PASSWORD%\"]"
  ],
  "objects": [
   {

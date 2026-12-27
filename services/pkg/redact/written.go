@@ -89,15 +89,27 @@ var (
 	notAPass = regexp.MustCompile(`^(?:[0-9]{1,4}(?:ms|[smhd])?|[a-z][a-z0-9.\-]*:[0-9]{1,5}|[0-9A-Za-z_\-]+\.(?:mp4|log|txt|json|ya?ml))$`)
 )
 
+// What an example writes where a value goes: ... or %NAME%.
+var placeholder = regexp.MustCompile(`^(?:\.{3,}|%[A-Za-z_][A-Za-z0-9_]{0,64}%)$`)
+
+// A substitution that spells its value out: echo or printf with no variable in it holds the value, not a place for it.
+var spelledSubstitution = regexp.MustCompile(`^\$\([ \t]*(?:echo|printf)\b[^$]*$`)
+
 // onlyReferences reports a value kept elsewhere: nothing but marks stands beside its references.
 func onlyReferences(value string) bool {
-	return reference.MatchString(value) && !alnum.MatchString(reference.ReplaceAllLiteralString(value, ""))
+	rest := reference.ReplaceAllStringFunc(value, func(r string) string {
+		if spelledSubstitution.MatchString(r) {
+			return r
+		}
+		return ""
+	})
+	return rest != value && !alnum.MatchString(rest)
 }
 
 // quotesAReference reports a reference that fills the quotes opened before s[at]; it may hold quotes of the other kind.
 func quotesAReference(s string, at int, quote string) bool {
 	m := leadingReference.FindStringIndex(s[at:])
-	return m != nil && strings.HasPrefix(s[at+m[1]:], quote[len(quote)-1:])
+	return m != nil && !spelledSubstitution.MatchString(s[at:at+m[1]]) && strings.HasPrefix(s[at+m[1]:], quote)
 }
 
 // Flags whose names end in "pass" and hold a password; the rules for such a key would read a result.
@@ -111,7 +123,7 @@ func isLabelValue(key, value string, quoted bool) bool {
 // isWrittenValue reports whether what stands where a value would is one. In quotes a first character says nothing about it.
 func isWrittenValue(key, value string, quoted bool) bool {
 	v := strings.Trim(value, "*_`~\"'.,;:!()")
-	if v == "" || !isASCII(v) || onlyReferences(value) || (!quoted && (value == "{{" || value == "{{-")) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
+	if v == "" || !isASCII(v) || placeholder.MatchString(value) || onlyReferences(value) || (!quoted && (value == "{{" || value == "{{-")) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
 		return false
 	}
 	if !quoted && (bracketed.MatchString(value) || hasAnyPrefix(v, "http://", "https://", "/", "./", "~/")) {
@@ -448,6 +460,11 @@ func maskFlags(s string, st *Stats) string {
 		}
 		at = sub[1]
 		key := strings.TrimLeft(s[sub[4]:sub[5]], "-")
+		// ^ also matches where a long quoted value was cut; a flag glued to a name is none
+		if sub[2] == sub[3] && sub[4] > 0 && isProgramByte(s[sub[4]-1]) {
+			at = sub[5]
+			continue
+		}
 		if turnsOff(key) {
 			// what follows it is not its value, and may be the next flag
 			at = sub[5]
@@ -550,7 +567,7 @@ func commandEnd(s string, at int) int {
 // reference. In quotes it may begin with any character a closing quote is not read as.
 func password(value string, quoted bool) bool {
 	if value == "" || strings.IndexByte(" \t,;:)]}", value[0]) >= 0 || strings.HasPrefix(value, "//") ||
-		inlineReference.MatchString(value) || onlyReferences(value) {
+		inlineReference.MatchString(value) || placeholder.MatchString(value) || onlyReferences(value) {
 		return false
 	}
 	if strings.HasPrefix(value, "<") && strings.Contains(value, ">") {

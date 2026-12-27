@@ -75,16 +75,22 @@ _ALNUM = re.compile(r"[A-Za-z0-9]")
 _NOT_A_PASS = re.compile(r"[0-9]{1,4}+(?:ms|[smhd])?|[a-z][a-z0-9.\-]*+:[0-9]{1,5}|[\w\-]++\.(?:mp4|log|txt|json|ya?ml)")
 
 
+# What an example writes where a value goes: ... or %NAME%.
+_PLACEHOLDER = re.compile(r"\.{3,}+|%[A-Za-z_][A-Za-z0-9_]{0,64}+%")
+# A substitution that spells its value out: echo or printf with no variable in it holds the value, not a place for it.
+_SPELLED = re.compile(r"\$\([ \t]*+(?:echo|printf)\b[^$]*+")
+
+
 def _only_references(value: str) -> bool:
     """A value is kept elsewhere when nothing but marks stands beside its references."""
-    rest, count = _REFERENCE.subn("", value)
-    return count > 0 and not _ALNUM.search(rest)
+    rest = _REFERENCE.sub(lambda m: m.group() if _SPELLED.fullmatch(m.group()) else "", value)
+    return rest != value and not _ALNUM.search(rest)
 
 
 def _quotes_a_reference(text: str, at: int, quote: str) -> bool:
     """A reference fills the quotes that open before text[at]; it may hold quotes of the other kind."""
     reference = _REFERENCE.match(text, at)
-    return bool(reference) and text.startswith(quote[-1], reference.end())
+    return bool(reference) and not _SPELLED.fullmatch(reference.group()) and text.startswith(quote, reference.end())
 
 
 # A note or a placeholder that opens with a bracket: (the, [optional], [REDACTED
@@ -97,7 +103,7 @@ def _is_value(key: str, value: str, quoted: bool = False, composed: bool = True)
     """Whether what stands where a value would is one. In quotes a first character says nothing about it. A value composed
     around a named reference stays under a label; behind a flag only one that is all references does."""
     v = value.strip("*_`~\"'.,;:!()")
-    if not v or not v.isascii() or _only_references(value) or (composed and _NAMED_REFERENCE.search(value)) or (not quoted and value in ("{{", "{{-")) or (value.startswith("<") and ">" in value):
+    if not v or not v.isascii() or _PLACEHOLDER.fullmatch(value) or _only_references(value) or (composed and _NAMED_REFERENCE.search(value)) or (not quoted and value in ("{{", "{{-")) or (value.startswith("<") and ">" in value):
         return False
     if not quoted and (_BRACKETED.fullmatch(value) or v.startswith(("http://", "https://", "/", "./", "~/"))):
         return False
@@ -350,7 +356,8 @@ def _line_end(text: str, at: int) -> int:
 def _password(value: str, quoted: bool = False) -> bool:
     """Whether what a program's flag holds is a password, not the text that closes around the flag or a reference. In
     quotes it may begin with any character a closing quote is not read as."""
-    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _only_references(value):
+    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _PLACEHOLDER.fullmatch(value) \
+            or _only_references(value):
         return False
     if value.startswith("<") and ">" in value:
         return False
