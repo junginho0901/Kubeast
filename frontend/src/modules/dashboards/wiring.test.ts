@@ -32,6 +32,10 @@ describe('what the screens call', () => {
     expect(frame).toMatch(/inspectOf\(askedRequests\(requests, earlier, pinned\), read\.result, readAt,/)
     expect(frame).toMatch(/<QueryInspector inspect=\{[^\n]*\} cluster=\{ctx\.cluster\} \/>/)
   })
+  it("the screens where a query is written mark the store's infos on the panel, the dashboard view does not", () => {
+    for (const file of ['explore/ExplorePage.tsx', 'explore/split/SplitPane.tsx', 'edit/PanelEditor.tsx']) expect(source(file), file).toMatch(/<PanelFrame\b(?:(?!\/>)[\s\S])*\bmarksInfos\b/)
+    expect(source('DashboardViewPage.tsx')).not.toContain('marksInfos')
+  })
   it('a read names its frames by the refId of the request this panel sent', () => {
     const use = source('usePanelResult.ts')
     expect(use).toMatch(/refId: requests\[i\]\.refId/)

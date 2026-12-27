@@ -197,13 +197,23 @@ function visit(n: Node, above: Node[], fn: (n: Node, above: Node[]) => void) {
 
 const NOT_COUNTER_TYPES = /^(gauge|summary|histogram|gaugehistogram|info|stateset)$/
 
+/**
+ * The type of the metric a `_bucket`, `_count` or `_sum` series is of, '' for any other name: the server gives a histogram's
+ * type to the series itself, else it is under the name without the ending.
+ */
+function familyType(name: string, meta: MetricMeta | undefined): string {
+  if (!/_(bucket|count|sum)$/.test(name)) return ''
+  const own = meta?.[name]?.type?.toLowerCase() ?? ''
+  return /histogram$/.test(own) ? own : meta?.[name.replace(/_(bucket|count|sum)$/, '')]?.type?.toLowerCase() ?? ''
+}
+
 /** Whether the metric is a counter: by the store's type, and by `_total` and `_bucket` alone where it has none. */
 function isCounter(name: string, meta: MetricMeta | undefined): boolean {
   const type = meta?.[name]?.type?.toLowerCase() ?? ''
-  const root = meta?.[name.replace(/_(bucket|count|sum)$/, '')]?.type?.toLowerCase() ?? ''
+  const root = familyType(name, meta)
   if (type === 'counter') return true
   if (/_bucket$/.test(name)) return root !== 'gaugehistogram' && type !== 'gauge'
-  if (NOT_COUNTER_TYPES.test(type)) return false
+  if (type !== root && NOT_COUNTER_TYPES.test(type)) return false
   if (/_(count|sum)$/.test(name) && /^(histogram|summary)$/.test(root)) return true
   return /_total$/.test(name)
 }
@@ -360,7 +370,7 @@ function quantile(t: Tree, input: CheckInput, call: Node, finite: boolean, out: 
   // a histogram without `_bucket` may be a native one and a name with a colon a recording rule of buckets
   const typeOf = (name: string) => input.meta?.[name]?.type ?? ''
   const plain = (name: string) => !!name && !name.endsWith('_bucket') && !name.includes(':')
-    && (/^(gauge|counter|summary)$/i.test(typeOf(name)) || (/_(sum|count)$/.test(name) && /^(histogram|summary)$/i.test(typeOf(name.replace(/_(sum|count)$/, '')))))
+    && (/^(gauge|counter|summary)$/i.test(typeOf(name)) || (/_(sum|count)$/.test(name) && /^(histogram|summary)$/.test(familyType(name, input.meta))))
   if (names.length > 0 && names.every(plain)) out.push({ code: 'quantileNeedsBucket', params: { metric: names[0] }, fixes: [] })
 }
 

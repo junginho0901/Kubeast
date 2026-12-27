@@ -366,6 +366,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
                   onRead={beforeSnap ? undefined : setResult}
                   onRequests={beforeSnap ? undefined : setSent}
                   tell={beforeSnap ? undefined : onTell}
+                  marksInfos
                 />
               ) : <LoadingSection size={24} label={t('dashboards.variables.loading')} />}
             </section>

@@ -84,6 +84,8 @@ export interface PoolAnswer {
   samples?: number
   // what the metrics store said about the answer (Prometheus' warnings: at most 5, each up to 300 letters); absent when it said none
   warnings?: string[]
+  // what the store remarked about the query (Prometheus' infos, the same bounds); not a failure
+  infos?: string[]
   namespaces?: string[]
   outOfScope?: string[]
 }

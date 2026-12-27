@@ -27,6 +27,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - `GET …/logsearch/labels` can answer the level of the newest 100 log lines (`levels=true`, `levels=only&q=`): names and counts, no line text.
 - Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
 - The new-dashboard screen's AI draft is drawn in the box with its panels' data, under a line that gives its time range; the queries and checks fold under it, and a turn that made no draft can be asked again with one press. A dashboard plan, on AI Chat's approval card too, shows the values its check read.
+- What Prometheus says of a query under `infos` shows as a grey mark in Explore and in the panel editor's preview, and under Show the queries on a dashboard's panel, apart from the store's warnings (those a store writes among its warnings, beginning `PromQL info: `, are moved there); a histogram's `_bucket`, `_count` and `_sum` series are listed with the histogram's type and help.
 
 ### Changed
 

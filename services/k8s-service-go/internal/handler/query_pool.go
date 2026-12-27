@@ -264,6 +264,7 @@ func (h *Handler) poolPrometheusQuery(w http.ResponseWriter, r *http.Request, p 
 	}
 	answer := cutAnswer(items, cut.More)
 	withWarnings(answer, cut.Warnings)
+	withInfos(answer, cut.Infos)
 	p.scoped(ctx, answer, scope, query)
 	response.JSON(w, http.StatusOK, answer)
 }
@@ -312,6 +313,7 @@ func (h *Handler) poolPrometheusQueryRange(w http.ResponseWriter, r *http.Reques
 	}
 	answer := cutAnswer(items, cut.More)
 	withWarnings(answer, cut.Warnings)
+	withInfos(answer, cut.Infos)
 	if cut.Samples >= 0 {
 		// what the store says it read for this answer; absent when it does not say, which the screen shows as unknown
 		answer["samples"] = cut.Samples
@@ -366,6 +368,13 @@ func cutAnswer(items []map[string]interface{}, more int) map[string]interface{} 
 func withWarnings(answer map[string]interface{}, warnings []string) {
 	if len(warnings) > 0 {
 		answer["warnings"] = warnings
+	}
+}
+
+// withInfos puts the store's remarks on the query under "infos", apart from the warnings; no key when it gave none.
+func withInfos(answer map[string]interface{}, infos []string) {
+	if len(infos) > 0 {
+		answer["infos"] = infos
 	}
 }
 
