@@ -1418,8 +1418,9 @@ STAYS = "no data here: its queries differ from before in the namespace alone, so
 def _keep_moved(rows: Sequence[plans.Panel], doc: Any, before: Any) -> None:
     """A panel the dashboard had, whose queries differ in the namespace values alone, is not dropped for answering nothing."""
     old, new = plans.panels_of(before) if before is not None else {}, plans.panels_of(doc)
+    had, has = plans.values_of(before), plans.values_of(doc)
     for row in rows:
-        if plans.moved_only(old.get(row.id), new.get(row.id)):
+        if plans.moved_only(old.get(row.id), new.get(row.id), had, has):
             for query in (q for q in row.queries if q.check == "empty"):
                 query.stays, query.message = True, "; ".join(filter(None, [query.message, STAYS]))
 
@@ -1863,6 +1864,7 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
     for query, sent, message in again:
         if query.check == "ok":
             slow.add((query.panel, query.ref))
+            query.message = ""
             continue
         query.sent = sent
         if query.check != "empty":
@@ -1903,6 +1905,7 @@ async def _read_wide(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], b
     for query, expr, sent, message in again:
         if query.check == "ok":
             wide.add((query.panel, query.ref))
+            query.message = ""
             query.expr = plans._words(expr, plans.MAX_EXPR_CHARS)
             continue
         query.sent, query.check, query.series, query.message = sent, "empty", 0, message
@@ -2142,6 +2145,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     shortened = await _read_all(client, rows, reads_on, range_s, at, deadline, log_range)
     stepped = {(n["panel"], n["ref"]) for n in notes if n["code"] == "min_step"}
     before_panels = None if was is None else plans.panels_of(was)
+    held = [(q, (q.expr, q.sent, q.check, q.series, q.message)) for row in rows for q in row.queries]
     wide, widened = await _read_wide(client, rows, checked, before_panels, values, range_s, reads_on, at, deadline, len(read), scrape)
     slow = await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read) + widened, scrape)
     if slow or wide:
@@ -2150,6 +2154,10 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         if before is None or len(given or []) + len(again) <= MAX_OPERATIONS:
             doc, checked = _completed(doc_before, again), _completed(checked_before, again)
             ops, notes = again, said_again
+        else:  # past what a patch takes: the queries stay as written, and so does what they answered
+            for query, was_read in held:
+                if (query.panel, query.ref) in slow | wide:
+                    query.expr, query.sent, query.check, query.series, query.message = was_read
     _note_checks(rows, read, at_limit, checks, answered, reads_on, range_s)
     _keep_moved(rows, checked, was)
     await _label_reasons(client, rows, reads_on, range_s, deadline)

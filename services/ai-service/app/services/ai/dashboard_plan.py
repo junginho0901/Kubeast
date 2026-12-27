@@ -987,19 +987,20 @@ def _namespace_apart(expr: str, logsql: bool) -> Tuple[list, list]:
     return tokens, values
 
 
-def moved_only(old: Any, new: Any) -> bool:
+def moved_only(old: Any, new: Any, had_values: Any = None, has_values: Any = None) -> bool:
     """Whether a panel's queries differ from the ones it had in the values its namespaces are matched against, and in
     nothing else."""
-    def read(panel: Any) -> Tuple[list, list]:
+    def read(panel: Any, variables: Any) -> Tuple[list, list]:
         kept, values = [], []
+        fill = lambda m: getattr((variables or {}).get(m["a"] or m["b"] or m["c"]), "text", m.group(0))
         for q in map(_obj, _list(_obj(panel).get("queries"))):
             store = str(q.get("store") or "prometheus")
-            tokens, found = _namespace_apart(str(q.get("expr") or ""), store == "victorialogs")
+            tokens, found = _namespace_apart(_REF.sub(fill, str(q.get("expr") or "")), store == "victorialogs")
             kept.append((str(q.get("refId")), store, str(q.get("source") or ""), tokens))
             values.append(found)
         return kept, values
 
-    (had, was), (has, now) = read(old), read(new)
+    (had, was), (has, now) = read(old, had_values), read(new, has_values)
     return had == has and was != now
 
 

@@ -104,7 +104,7 @@ def test_another_name_of_a_drawn_unit_is_answered_with_that_unit(unit, same):
 
 
 def test_a_word_no_drawn_unit_means_is_left_as_written():
-    for unit in ("cores", "pods", "messages", "millicores", "errors/s", "Mb", "ratio", "suffix: jobs", "Bps"):
+    for unit in ("cores", "pods", "messages", "millicores", "errors/s", "Mb", "M", "H", "D", "S", "ratio", "suffix: jobs", "Bps"):
         assert dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)})) == [], unit
     doc = _doc({"p": _panel("stat", "P", "up", unit="seconds")})
     assert dashboard_units.problems(doc, before=doc) == []
@@ -151,7 +151,34 @@ async def test_the_card_widens_a_window_only_where_the_one_written_answers_nothi
     saved = made.args["dashboard"]["spec"]["panels"]["p"]["queries"][0]["expr"] if made.args else written
     sent = [r.url.params["query"] for r in reads(gateway, dashboard_builder.INSTANT_PATH)]
     assert sent[0] == written
+    (query,) = made.plan["panels"][0]["queries"]
+    assert query["check"] == "ok" and not query.get("message")
     if answers:
         assert saved == written and len(sent) == 1
     else:
         assert saved == "sum(rate(jobs_done_total[$__rate_interval]))" and "[4m0s]" in sent[1]
+
+
+def test_a_namespace_moved_by_a_variable_is_read_with_each_documents_value():
+    def doc(value, expr='up{namespace="$namespace"}'):
+        variables = [{"name": "namespace", "kind": "custom", "current": {"text": value, "value": value}}]
+        return _doc({"p": _panel("stat", "P", expr)}, variables=variables)
+
+    for new, stays in ((doc("ledger-batch"), True), (doc("ledger-batch", 'up{namespace="$namespace", pod="a"}'), False), (doc("quote-desk"), False)):
+        row = plans.Panel("p", "P", "stat", "", [plans.Query("p", "A", "prometheus", "up", check="empty")])
+        dashboard_builder._keep_moved([row], new, doc("quote-desk"))
+        assert row.queries[0].stays is stays
+
+
+async def test_a_widened_window_that_does_not_fit_the_change_is_not_shown_as_saved(modules_on, gateway, monkeypatch):
+    async def found(_k8s, _cluster):
+        return {"prometheus": {"enabled": True, "scrapeIntervals": {"": "1m"}}}
+
+    monkeypatch.setattr(features, "fetch_features", found)
+    written = "sum(rate(jobs_done_total[1m]))"
+    _saved(gateway, {"p": _panel("stat", "P", "up", unit="ops")})
+    gateway.prom[written] = EMPTY
+    titles = [{"op": "replace", "path": "/spec/panels/p/title", "value": f"Jobs {n}"} for n in range(dashboard_builder.MAX_OPERATIONS - 1)]
+    made = await _patch([_replace("p", written), *titles])
+    answer = json.loads(made.answer)
+    assert answer["status"] == "invalid" and answer["problems"][0]["expr"] == written

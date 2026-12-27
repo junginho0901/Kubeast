@@ -36,7 +36,7 @@ def same_as(unit: str) -> Optional[str]:
     name = " ".join(unit.split())
     if name in UNITS or name.startswith(("suffix:", "prefix:", "si:", "count:")):
         return None
-    return _SYMBOLS.get(name) or _WORDS.get(name.lower()) or (name.lower() if name.lower() in UNITS else None)
+    return _SYMBOLS.get(name) or _WORDS.get(name.lower()) or (name.lower() if len(name) > 1 and name.lower() in UNITS else None)
 
 
 def _written(panel: Any) -> List[tuple]:
