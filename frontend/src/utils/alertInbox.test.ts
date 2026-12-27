@@ -128,6 +128,12 @@ describe('a Pod\'s own series with its uid dropped', () => {
     expect(silenceStart(labels)).toEqual({ alertname: 'A', namespace: 'shop', pod: CART, deployment: 'web' })
   })
 
+  // the prometheus chart puts kube-state-metrics' own Node on every series: the silence would end when it moves
+  it.each([['uid', '8d1f'], ['job', 'kubelet']])('leaves the Node out where the alert carries %s %s', (label, value) => {
+    const labels = { alertname: 'KubePodCrashLooping', namespace: 'monitoring', pod: KSM.pod, node: 'n5', [label]: value }
+    expect(silenceStart(labels)).toEqual({ alertname: 'KubePodCrashLooping', namespace: 'monitoring', pod: KSM.pod })
+  })
+
   it('keeps the collector\'s Pod where only a Node would be left for it', () => {
     const labels = { alertname: 'A', ...KSM, namespace: 'monitoring', node: 'n1', customresource_kind: 'Certificate' }
     expect(silenceStart(labels)).toEqual({ alertname: 'A', namespace: 'monitoring', pod: KSM.pod, node: 'n1' })

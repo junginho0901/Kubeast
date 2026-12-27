@@ -39,7 +39,7 @@ auth:
   #   scripts/render-target-rbac.sh -f values.yaml -f <that cluster's values> | kubectl --context <cluster> apply -f -
   # Kubeast credentials need only the ClusterRole kubeast-impersonator. It also lets them get the kube-system
   # namespace, whose UID refuses a second entry for one cluster and a registered cluster's kubeconfig replaced
-  # by another cluster's; a credential without that get is registered without a UID and both checks are skipped.
+  # by another cluster's; a credential without that get is registered without a UID or a duplicate check, and replacing the kubeconfig asks first.
   # The k8s-service and tool-server ServiceAccounts in the cluster Kubeast is installed in also get only this,
   # plus a Role to read the kubeconfig Secret. When false, they get cluster-admin as before. auth-service may
   # get the kube-system namespace of that cluster (its UID, so a kubeconfig of the same cluster is not

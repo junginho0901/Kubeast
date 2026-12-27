@@ -2674,6 +2674,8 @@
     "notServedEmpty": "{{resource}} is not served by this cluster (a built-in Kubernetes API that its version does not have or that is turned off).",
     "loadErrorEmpty": "Could not load {{resource}} (server error {{code}}).",
     "loadErrorEmptyReason": "Could not load {{resource}} (server error {{code}}): {{reason}}",
+    "loadErrorEmpty_429": "Could not load {{resource}}: too many requests for now (429). Try again shortly.",
+    "loadErrorEmptyReason_429": "Could not load {{resource}}: too many requests for now (429): {{reason}}",
     "loadErrorEmptyNetwork": "Could not load {{resource}} (no response from the server).",
     "loadErrorEmptyNetworkReason": "Could not load {{resource}} (no response from the server): {{reason}}",
     "retry": "Retry",
@@ -2999,6 +3001,8 @@
       "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
       "usageRefused": "You are not allowed to read this cluster's Prometheus, so usage is not shown.",
       "usageFailed": "The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).",
+      "usageOff": "No Prometheus is set up or found for this cluster (or Prometheus reads are turned off), so usage is not shown.",
+      "trendUnread": "The growth trend could not be read from Prometheus, so no \"Full in\" estimate is shown.",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",
       "pvcStatusTitle": "PVC status",
@@ -3373,7 +3377,8 @@
     "stats": {
       "total": "Total",
       "active": "Active",
-      "terminating": "Terminating"
+      "terminating": "Terminating",
+      "unreadable": "Unreadable"
     },
     "detail": {
       "title": "Namespace details",
@@ -5148,6 +5153,17 @@
       "addressChanged": "The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.",
       "addressChangedKubeconfigSaved": "The new kubeconfig was saved, but the address changed meanwhile and the rest was not. Read the cluster again, then check the address before entering the credentials.",
       "readAgain": "Read again",
+      "notCompared": {
+        "title": "Replace the kubeconfig without comparing the clusters?",
+        "message": "Kubeast could not tell whether this kubeconfig points to the cluster registered as {{id}}.",
+        "registered": "The UID of the registered cluster's kube-system namespace is not known.",
+        "new": "The new kubeconfig cannot read the UID of the kube-system namespace.",
+        "servers": "Registered API server: {{registered}}. New kubeconfig: {{next}}.",
+        "registeredAs": "The new kubeconfig points to the cluster registered as {{other}}.",
+        "warning": "Everyone with access to {{id}} will have the same access on the cluster the new kubeconfig points to.",
+        "confirm": "Replace",
+        "cancelled": "The kubeconfig was not replaced and nothing was saved."
+      },
       "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"

@@ -154,6 +154,19 @@ export interface MarkColours {
   note: string
 }
 
+/** What a timeline answer says it did not read, of what would be shown: a part some namespaces did not give, or the rollout lists. */
+export function timelineUnread(result: TimelineResult | undefined, show: { rollouts: boolean; events: string }): string[] {
+  const summary = result?.summary
+  if (!summary) return []
+  const out: string[] = []
+  if (show.events !== 'none' && summary.not_read_in?.events) out.push(`events ${summary.not_read_in.events}`)
+  if (show.rollouts) {
+    const rollouts = summary.not_read_in?.rollouts ?? summary.rollouts_error
+    if (rollouts) out.push(`rollouts ${rollouts}`)
+  }
+  return out
+}
+
 /** Whether the dashboard reads the timeline at all: not when it asks for annotation queries alone. */
 export const readsTimeline = (cfg: AnnotationConfig): boolean => cfg.rollouts || cfg.events !== 'none'
 

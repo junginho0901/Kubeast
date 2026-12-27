@@ -29,8 +29,8 @@ export function crReadNotice(forbidden: string[] | undefined, failed: CustomReso
       testId: 'cr-instances-load-error',
       text: code
         ? reason
-          ? tr('common.loadErrorEmptyReason', 'Could not load {{resource}} (server error {{code}}): {{reason}}', { resource, code, reason })
-          : tr('common.loadErrorEmpty', 'Could not load {{resource}} (server error {{code}}).', { resource, code })
+          ? tr('common.loadErrorEmptyReason', 'Could not load {{resource}} (server error {{code}}): {{reason}}', { resource, code, reason, context: code === 429 ? '429' : '' })
+          : tr('common.loadErrorEmpty', 'Could not load {{resource}} (server error {{code}}).', { resource, code, context: code === 429 ? '429' : '' })
         : reason
           ? tr('common.loadErrorEmptyNetworkReason', 'Could not load {{resource}} (no response from the server): {{reason}}', { resource, reason })
           : tr('common.loadErrorEmptyNetwork', 'Could not load {{resource}} (no response from the server).', { resource }),

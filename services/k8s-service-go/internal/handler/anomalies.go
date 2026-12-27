@@ -526,6 +526,12 @@ func (h *Handler) logChecksRefusal(r *http.Request, src anomalySource, namespace
 	ctx := r.Context()
 	id, _ := cluster.FromContext(ctx)
 	payload, _ := auth.FromContext(ctx)
+	// a named store that cannot be given is said so, as the reads do (only to a person who may read there)
+	if payload.HasPermissionForCluster("resource.pod.read", string(id)) {
+		if err := h.logSearch.SourceProblem(ctx, string(id)); err != nil {
+			return err.Error()
+		}
+	}
 	switch {
 	case h.logSearch == nil || !h.logSearch.Configured(ctx, string(id)):
 		return "no log store for this cluster (features.logSearch, or the cluster's own store)"
@@ -557,6 +563,11 @@ func (h *Handler) traceChecksRefusal(r *http.Request, namespace string, win anom
 	ctx := r.Context()
 	id, _ := cluster.FromContext(ctx)
 	payload, _ := auth.FromContext(ctx)
+	if payload.HasPermissionForCluster("resource.pod.read", string(id)) {
+		if err := h.traceStore.SourceProblem(ctx, string(id)); err != nil {
+			return err.Error()
+		}
+	}
 	switch {
 	case h.traceStore == nil || !h.traceStore.Configured(ctx, string(id)):
 		return "no trace store for this cluster (features.traceStore)"

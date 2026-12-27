@@ -39,6 +39,10 @@ type ClustersHandler struct {
 	getMeta func(context.Context, cluster.ID) (*cluster.Meta, error)
 	// getStore is where a store's update reads it as it is; nil = registry (tests set it).
 	getStore func(context.Context, cluster.ID, cluster.Signal, string) (*cluster.Store, error)
+	// clusterUID and clusterIDByUID are where a kubeconfig replacement reads the stored kube-system UIDs; nil = registry
+	// (tests set them).
+	clusterUID     func(context.Context, cluster.ID) (string, error)
+	clusterIDByUID func(context.Context, string) (cluster.ID, error)
 	// listMeta is where the list reads the clusters; nil = registry (tests set it).
 	listMeta func(context.Context) ([]cluster.Meta, error)
 	// alerting is where the write targets are kept; nil = registry (tests set it).
@@ -357,6 +361,27 @@ func (h *ClustersHandler) DeleteCluster(w http.ResponseWriter, r *http.Request) 
 	w.WriteHeader(http.StatusNoContent)
 }
 
+// askUncompared answers a kubeconfig replacement whose cluster could not be compared with the registered one: what was
+// not read and the two API server addresses, for the person to judge.
+func (h *ClustersHandler) askUncompared(w http.ResponseWriter, before *cluster.Meta, probe probeResult, storedUID, registeredAs string) {
+	unread := []string{}
+	if storedUID == "" {
+		unread = append(unread, "registered")
+	}
+	if probe.UID == "" {
+		unread = append(unread, "new")
+	}
+	body := map[string]any{
+		"code":   "cluster_not_compared",
+		"detail": "Kubeast could not compare the cluster of this kubeconfig with the registered one. Check that they are the same cluster, then send the request again with accept_uncompared_kubeconfig: true.",
+		"unread": unread, "registered_server": before.APIServerURL, "new_server": probe.Server,
+	}
+	if registeredAs != "" {
+		body["registered_as"] = registeredAs
+	}
+	response.JSON(w, http.StatusConflict, body)
+}
+
 // UpdateCluster handles PATCH /api/v1/clusters/{id} (display_name / api_server_url).
 func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) {
 	payload, ok := requirePerm(h.auditStore, w, r, auth.PermClustersUpdate)
@@ -439,7 +464,8 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 
 	// Kubeconfig rotation (credential renewal). The id + RBAC grants are kept;
 	// only the stored secret is replaced. Guarded so it can't be re-pointed at a
-	// different physical cluster (kube-system UID must match the stored one).
+	// different physical cluster: the kube-system UID must match the registered
+	// one, and where the two cannot be compared the person is asked first.
 	if req.Kubeconfig != nil && *req.Kubeconfig != "" {
 		if before == nil {
 			response.Error(w, http.StatusNotFound, "Cluster not found")
@@ -455,19 +481,64 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			response.Error(w, http.StatusBadRequest, verr.Error())
 			return
 		}
+		clusterUID := h.clusterUID
+		if clusterUID == nil {
+			clusterUID = h.registry.ClusterUID
+		}
+		storedUID, uerr := clusterUID(r.Context(), id)
+		if uerr != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("read the registered cluster's UID: %w", uerr))
+			response.InternalError(w, r, uerr)
+			return
+		}
+		// A row without a UID is read with the kubeconfig it has, beside the new one: one after the other could
+		// outlast the time the screen waits. A read that fails leaves the UID unknown.
+		var read chan string
+		if storedUID == "" {
+			read = make(chan string, 1)
+			go func() {
+				p, err := probeCluster(r, h.cfg, id)
+				if err != nil {
+					p = probeResult{}
+				}
+				read <- p.UID
+			}()
+		}
 		probe, verr := probeKubeconfig(r, h.cfg, *req.Kubeconfig)
+		if read != nil {
+			storedUID = <-read
+		}
 		if verr != nil {
 			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("connection test failed: %w", verr))
 			response.Error(w, http.StatusBadRequest, "Connection test failed: "+shownProbeError(verr))
 			return
 		}
 		newUID := probe.UID
-		storedUID, _ := h.registry.ClusterUID(r.Context(), id)
 		if storedUID != "" && newUID != "" && storedUID != newUID {
 			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the kubeconfig points to a different cluster"))
 			response.Error(w, http.StatusConflict,
 				"This kubeconfig points to a different cluster than the one registered. Delete and re-register instead.")
 			return
+		}
+		notCompared := storedUID == "" || newUID == ""
+		if notCompared {
+			// A cluster already registered under another name is told and recorded, not refused: an entry may have been
+			// registered twice while its UID could not be read.
+			if newUID != "" {
+				byUID := h.clusterIDByUID
+				if byUID == nil {
+					byUID = h.registry.ClusterIDByUID
+				}
+				if other, err := byUID(r.Context(), newUID); err == nil && other != id {
+					rotate["registered_as"] = string(other)
+				}
+			}
+			if !req.AcceptUncomparedKubeconfig {
+				h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the cluster of the kubeconfig could not be compared with the registered one"))
+				h.askUncompared(w, before, probe, storedUID, rotate["registered_as"])
+				return
+			}
+			rotate["same_cluster"] = "not_compared"
 		}
 		// The Secret is written inside the row change that sets a new
 		// config_version (and the UID, when the probe read one), which commits
@@ -480,6 +551,10 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		if err := h.registry.ReplaceKubeconfig(r.Context(), id, newUID, secretWrites(staged)); err != nil {
 			h.failClusterChange(w, r, payload, id, nil, rotate, staged, err)
 			return
+		}
+		if notCompared {
+			// its own row: the rest of the request can still be refused
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
 		}
 		// Drop downstream caches so the new kubeconfig takes effect immediately:
 		// k8s-service's client bundle (UI) AND tool-server's kubeconfig cache (AI

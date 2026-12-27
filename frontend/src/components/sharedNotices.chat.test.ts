@@ -143,6 +143,14 @@ describe('RefreshFailure', () => {
 })
 
 describe('TableEmptyRow', () => {
+  it('says a list past the rate limit as too many requests, not as a server error', () => {
+    recordListStatus({ url: '/cluster/deployments/all', state: 'error', code: 429, reason: 'too many requests' })
+    const html = textOf(render(row({ colSpan: 3, resource: 'deployments' })))
+    expect(html).toContain('too many requests for now (429)')
+    expect(html).not.toContain('server error')
+    expect(onlyLayer().summary).toContain('too many requests for now (429)')
+  })
+
   it('tells the chat a list the server failed, with its code and the server\'s reason', () => {
     recordListStatus({ url: '/cluster/deployments/all', state: 'error', code: 500, reason: 'list deployments: etcd timed out' })
     const html = render(row({ colSpan: 4, resource: 'deployments' }))

@@ -19,6 +19,8 @@ import { api } from '@/services/api'
 import { useConnectionCheck } from './useConnectionCheck'
 import type { ClusterFeatures, LogSearchStatus, PrometheusStatus } from '@/services/api/types'
 import { failureText } from '@/utils/failureText'
+import { useConfirm } from '@/services/confirm'
+import { notComparedOf } from './kubeconfigNotCompared'
 import { urlProblem } from '@/utils/urlField'
 import { authWouldMove } from '@/utils/storeAddress'
 import { addressChanged } from './addressChanged'
@@ -108,6 +110,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved, onReread 
   const [error, setError] = useState<string | null>(null)
   // the server holds another address than this window shows: nothing more is saved from it
   const [moved, setMoved] = useState(false)
+  const confirm = useConfirm()
 
   const onFile = async (f: File) => setKubeconfig(await f.text())
 
@@ -171,7 +174,30 @@ export default function EditClusterDialog({ cluster, onClose, onSaved, onReread 
       if (lsAuthType === 'bearer') patch.log_search_auth = { type: 'bearer', token: lsToken.trim() }
       if (lsAuthType === 'basic') patch.log_search_auth = { type: 'basic', username: lsUsername, password: lsPassword }
       if (lsAuthType === 'bearer' || lsAuthType === 'basic') patch.log_search_url_seen = cluster.log_search_url ?? ''
-      await clustersApi.updateCluster(cluster.id, patch)
+      try {
+        await clustersApi.updateCluster(cluster.id, patch)
+      } catch (e: unknown) {
+        const unsure = notComparedOf(e)
+        if (!unsure) throw e
+        const id = cluster.id
+        const yes = await confirm({
+          title: t('cluster.edit.notCompared.title'),
+          message: [
+            t('cluster.edit.notCompared.message', { id }),
+            ...unsure.unread.map((which) => t(`cluster.edit.notCompared.${which}`)),
+            t('cluster.edit.notCompared.servers', { registered: unsure.registeredServer || '—', next: unsure.newServer || '—' }),
+            ...(unsure.registeredAs ? [t('cluster.edit.notCompared.registeredAs', { other: unsure.registeredAs })] : []),
+          ].join(' '),
+          warning: t('cluster.edit.notCompared.warning', { id }),
+          confirmLabel: t('cluster.edit.notCompared.confirm'),
+          danger: true,
+        })
+        if (!yes) {
+          setError(t('cluster.edit.notCompared.cancelled'))
+          return
+        }
+        await clustersApi.updateCluster(cluster.id, { ...patch, accept_uncompared_kubeconfig: true })
+      }
       onSaved(patch.display_name ?? cluster.display_name, savedGroups(patch))
     } catch (e: unknown) {
       const changed = addressChanged(e)
