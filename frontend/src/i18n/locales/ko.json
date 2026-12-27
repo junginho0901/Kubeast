@@ -6045,6 +6045,8 @@
     "Linux only": "Linux Node만",
     "Helm release {{release}}": "Helm 릴리스 {{release}}",
     "Used by Pods ({{n}})": "사용 중인 Pod ({{n}})",
+    "Used by Pods": "사용 중인 Pod",
+    "Not read:": "읽지 못함:",
     "Using Pods ({{n}})": "사용 중인 Pod ({{n}})",
     "Used by ServiceAccounts ({{n}})": "사용 중인 ServiceAccount ({{n}})",
     "Used by ResourceClaims ({{n}})": "사용 중인 ResourceClaim ({{n}})",

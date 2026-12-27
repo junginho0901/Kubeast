@@ -85,6 +85,8 @@ interface PVDescribeResponse {
   conditions?: Array<Record<string, unknown>>
   events?: Array<Record<string, unknown>>
   events_error?: string
+  bound_claim_error?: string
+  used_by_pods_error?: string
   reason?: string | null
   message?: string | null
 }
@@ -184,6 +186,16 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
       {csiVolumeAttributes && Object.keys(csiVolumeAttributes).length > 0 && (
         <InfoSection title="Volume attributes">
           <KeyValueTags data={csiVolumeAttributes} />
+        </InfoSection>
+      )}
+      {describe?.bound_claim_error && (
+        <InfoSection title="Bound PersistentVolumeClaim">
+          <p className="text-xs text-fg-warning" data-testid="pv-claim-unread"><Tx>Not read:</Tx> {describe.bound_claim_error}</p>
+        </InfoSection>
+      )}
+      {describe?.used_by_pods_error && (
+        <InfoSection title="Used by Pods">
+          <p className="text-xs text-fg-warning" data-testid="pv-pods-unread"><Tx>Not read:</Tx> {describe.used_by_pods_error}</p>
         </InfoSection>
       )}
       {boundClaim?.name && (
