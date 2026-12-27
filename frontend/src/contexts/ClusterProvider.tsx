@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient, useIsFetching, type QueryClient } from '@tanstack/react-query'
 
 import { clustersApi } from '@/services/api/clusters'
@@ -36,15 +36,17 @@ function moveTo(queryClient: QueryClient, cluster: string) {
 
 // A screen whose path names an object of the cluster and can change it: the same path on another cluster is another
 // object. Every other object is named in the query (?detail=).
-const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/i
+const OBJECT_PAGE = '/helm/releases/:namespace/:name'
 
 // Provider half of ClusterContext, in its own file so Fast Refresh treats it as
 // a component module. Design notes live in ClusterContext.tsx.
 export function ClusterProvider({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { pathname } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  // asked of the router, which reads an address as it does to draw the page
+  const onObjectPage = !!useMatch(OBJECT_PAGE)
+  const onAppMap = !!useMatch('/app-map')
 
   const fromUrl = searchParams.get('cluster') || ''
   // This tab's own choice: the stored one when the tab starts, then only what this tab picks or its address names.
@@ -126,24 +128,24 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
 
   // An object page's address keeps its cluster: Back to it opens that cluster's object or, refused, none.
   useEffect(() => {
-    if (fromUrl || !currentCluster || !OBJECT_PAGE.test(pathname)) return
+    if (fromUrl || !currentCluster || !onObjectPage) return
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev)
       next.set('cluster', currentCluster)
       return next
     }, { replace: true })
-  }, [fromUrl, currentCluster, pathname, setSearchParams])
+  }, [fromUrl, currentCluster, onObjectPage, setSearchParams])
 
   // The URL changes here; the screen follows in the layout effect above. The address is read through a ref, so the
   // context value changes with the cluster or the indicator, not with every navigation.
-  const latest = useRef({ searchParams, setSearchParams, currentCluster, pathname, navigate })
+  const latest = useRef({ searchParams, setSearchParams, currentCluster, onObjectPage, onAppMap, navigate })
   useLayoutEffect(() => {
-    latest.current = { searchParams, setSearchParams, currentCluster, pathname, navigate }
+    latest.current = { searchParams, setSearchParams, currentCluster, onObjectPage, onAppMap, navigate }
   })
   const refusedAddress = !!refusedFor && refusedFor === currentCluster
   const dismissRefusedAddress = useCallback(() => setRefusedFor(''), [])
   const setCurrentCluster = useCallback((id: string, opts?: { unviewable?: boolean }) => {
-    const { searchParams, setSearchParams, currentCluster, pathname, navigate } = latest.current
+    const { searchParams, setSearchParams, currentCluster, onObjectPage, onAppMap, navigate } = latest.current
     // A user-driven change from one cluster to another leaves an audit row.
     // The picker's first auto-select ('' → cluster) is not a switch.
     if (id && currentCluster && id !== currentCluster) {
@@ -151,9 +153,8 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     }
     storeCluster(id)
     // The address named the cluster left, or an object in it: the object of the same name elsewhere is another one.
-    const onObjectPage = OBJECT_PAGE.test(pathname)
     // the App Map's app is in the query too
-    const namesApp = pathname === '/app-map' && searchParams.has('name')
+    const namesApp = onAppMap && searchParams.has('name')
     const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage || namesApp)
     setRefusedFor(misdirected ? id : '')
     // a choice made is read by a render of its own, not only once the address change (a transition) lands; a
