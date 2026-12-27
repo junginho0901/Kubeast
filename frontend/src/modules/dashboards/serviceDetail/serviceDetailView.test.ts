@@ -126,6 +126,18 @@ describe('the service panel', () => {
     expect(state.search).not.toHaveBeenCalled()
   })
 
+  it.each([['unknown', 'unreadable'], ['off', 'unreadable']])('says the trace store could not be read, not that it is another kind (%s, %s)', async (traces, store) => {
+    state.traces = traces
+    state.store = store
+    const m = await draw()
+    await m.click(m.find('service-detail-service'))
+    await m.settle()
+    await m.settle()
+    expect(m.find('service-detail-store-unread')!.textContent).toBe('dashboards.serviceDetail.storeUnread')
+    expect(m.find('service-detail-no-search')).toBeNull()
+    expect(state.search).not.toHaveBeenCalled()
+  })
+
   it.each([[null, 'dashboards.serviceDetail.noMetrics'], [['shop'], 'dashboards.serviceDetail.noMetricsLimited']])('says there are no span metrics (namespaces %s) and reads nothing more', async (namespaces, text) => {
     state.services = []
     state.namespaces = namespaces

@@ -188,7 +188,11 @@ async def read_trace_names(traces: Callable[[], Awaitable[str]], deadline: float
     # the tool says why it read nothing instead of answering names
     status = data.get("status") if isinstance(data, dict) else None
     if status in ("unavailable", "forbidden"):
-        return "no_store" if status == "unavailable" else "forbidden", None, False
+        if status == "forbidden":
+            return "forbidden", None, False
+        # a store that is set and does not give its names is unavailable too: that one is not "no store"
+        reason = str(data.get("reason") or "")
+        return "unread" if reason and "not configured" not in reason else "no_store", None, False
     scopes = data.get("scopes") if isinstance(data, dict) else None
     if not isinstance(scopes, dict):
         return "unread", None, False

@@ -57,6 +57,7 @@ export default function ServiceDetailPanel({ cluster, fromMs: nowFrom, toMs: now
   const endpoints = useQuery<InstantAnswer>(instant('endpoints', endpointQuery(service, seconds), service !== ''))
   const database = useQuery<InstantAnswer>(instant('database', databaseQuery(service, seconds), service !== ''))
   const threshold = slowThresholdMs(operations(endpoints.data?.results ?? []))
+  const storeUnread = traceStore === 'unreadable'
   const noSearch = (traceStore !== null && traceStore !== 'tempo') || traces === 'off'
   const spans = useQuery({
     queryKey: ['dashboards', 'service-detail', 'spans', cluster, fromMs, toMs, service, threshold, press],
@@ -95,7 +96,8 @@ export default function ServiceDetailPanel({ cluster, fromMs: nowFrom, toMs: now
               <Operations title={t('dashboards.serviceDetail.endpoints')} empty={t('dashboards.serviceDetail.noEndpoints')} read={endpoints} testId="service-detail-endpoints" />
               <Operations title={t('dashboards.serviceDetail.database')} empty={t('dashboards.serviceDetail.noDatabase')} read={database} testId="service-detail-database" />
               <Section title={t('dashboards.serviceDetail.spans')} testId="service-detail-spans">
-                {noSearch ? <p className="text-fg-neutral-muted" data-testid="service-detail-no-search">{t('dashboards.serviceDetail.noSearch')}</p>
+                {storeUnread ? <p className="text-fg-neutral-muted" data-testid="service-detail-store-unread">{t('dashboards.serviceDetail.storeUnread')}</p>
+                  : noSearch ? <p className="text-fg-neutral-muted" data-testid="service-detail-no-search">{t('dashboards.serviceDetail.noSearch')}</p>
                   : spans.isError ? <p role="alert" className="text-fg-critical">{t('dashboards.serviceDetail.failed', { reason: errorText(spans.error) })}</p>
                   : !spans.data ? <p className="text-fg-neutral-muted" role="status">{t('dashboards.serviceDetail.reading')}</p>
                   : <SlowSpans found={spans.data.traces ?? []} limit={spans.data.limit ?? SEARCH_LIMIT} threshold={threshold} cluster={cluster} />}

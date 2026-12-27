@@ -66,6 +66,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A store whose list of registered clusters could not be read, or a trace store that gives no names, is said to be unread and not absent: in the AI's dashboard checks, in an alert investigation and in the Service details window.
 - The AI's reads of a dashboard panel, and its check of a draft, say when the panel's own relative time or time shift cannot be read and is not applied.
 - With `ai.causeTraceFirst` on, cause investigation: a question in Korean such as `502가` or `timeout이 request에서` is seen as a symptom of failing or slow requests.
 - AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no interval set they ask as before. They write `$__interval` as 1 minute, or longer where a query's smallest step, a panel's smallest interval or the scrape interval holds the screen's longer. A guided check's restart count reads longer than 10 minutes where that does not hold four scrapes, and says the time it read.

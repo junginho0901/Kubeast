@@ -3535,7 +3535,8 @@
       "spansBasis": "Spans longer than {{ms}} ms in the {{traces}} traces the search returned (at most {{limit}} traces, {{spss}} spans of each); not every slow span.",
       "spansBasisAll": "The slowest spans in the {{traces}} traces the search returned (at most {{limit}} traces, {{spss}} spans of each); not every slow span.",
       "noSpans": "The search returned no span.",
-      "noSearch": "Slow spans are shown where the cluster's trace store is Tempo."
+      "noSearch": "Slow spans are shown where the cluster's trace store is Tempo.",
+      "storeUnread": "Which trace store this cluster has could not be read, so slow spans were not searched."
     },
     "serviceMap": {
       "title": "Service map",

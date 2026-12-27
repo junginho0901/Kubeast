@@ -1531,6 +1531,12 @@ def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
+def _not_listed(found: dict, tool: str) -> str:
+    """Why /features does not name a store for the cluster: "unread" when the list of registered clusters was not read."""
+    said = found.get("logSearch" if tool.startswith("loki") else "traceStore") or {}
+    return "unread" if said.get("clustersUnread") else "no_store"
+
+
 async def _store_offered(service, tool: str, cluster: str, deadline: float) -> str:
     """Why the turn did not offer a store's read: "no_store", "unread" when the cluster's features could not be read,
     or "" when the store is there."""
@@ -1544,7 +1550,7 @@ async def _store_offered(service, tool: str, cluster: str, deadline: float) -> s
         found = None
     if found is None:
         return "unread"
-    return "" if features.gated_names([tool], found, cluster, getattr(service, "token", None)) else "no_store"
+    return "" if features.gated_names([tool], found, cluster, getattr(service, "token", None)) else _not_listed(found, tool)
 
 
 async def _latency_source(service, client, cluster: str, deadline: float, names, out: dashboard_pieces.Sources) -> None:
@@ -1830,7 +1836,7 @@ async def _stores(service, token, cluster: str, metrics: str, deadline: float) -
         elif found is None:
             out[family] = "unread"
         else:
-            out[family] = "ok" if features.gated_names([tool], found, cluster, token) else "no_store"
+            out[family] = "ok" if features.gated_names([tool], found, cluster, token) else _not_listed(found, tool)
     return out
 
 
