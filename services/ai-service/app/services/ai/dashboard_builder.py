@@ -77,9 +77,8 @@ METRIC_INFO_PATH = "/api/v1/obs/prometheus/metrics"
 MAX_TYPE_READS = 3
 MAX_LABEL_READS = 3
 MAX_LABELS_SAID = 15
-# Re-reads of a written panel's "where" alone in one check, and the seconds each may take.
+# Re-reads of a written panel's "where" alone in one check, each within the check's own time.
 MAX_WHERE_READS = 6
-WHERE_SECONDS = 4.0
 UNCONFIRMED = "whether anything matches its where alone was not confirmed"
 RULES_PATH = "/api/v1/prometheus/rules"  # read once, only for a threshold nothing else grounds
 # A series that answers nothing in the window of the filled 1m step and something in the 5m one comes every 5 minutes.
@@ -456,9 +455,9 @@ async def _where_lines(client, query: plans.Query, cluster: str, span: int, now:
         query.message = f"{first}; {UNCONFIRMED}"
         return None
     try:
-        response = await asyncio.wait_for(client.request("GET", LOGS_PATH, params={
+        response = await client.request("GET", LOGS_PATH, params={
             "q": query.selection, "start": _rfc3339(int(now) - span), "end": _rfc3339(int(now)), "limit": 1, "cluster": cluster,
-            **plans.source_params(query.source)}), WHERE_SECONDS)
+            **plans.source_params(query.source)})
         if response.status_code == 429:
             return _second_refused(query, response, first)
         data = _data(response) if 200 <= response.status_code < 300 else None
@@ -2121,5 +2120,7 @@ def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     short = [{k: row[k] for k in ("name", "check", "message", "values", "truncated") if k in row}
              for row in plan.get("variables") or [] if row.get("check", "ok") not in ("ok", "not_checked") or row.get("truncated")]
     unread = sum(1 for row in plan.get("variables") or [] if row.get("check") == "not_checked")
+    absent = [{k: row[k] for k in ("signal", "state", "why") if k in row}
+              for row in (plan.get("checklist") or {}).get("rows") or [] if row.get("state") != "present"]
     return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {}),
-            **_not_put(plan)}
+            **({"not_on_the_board": absent} if absent else {}), **_not_put(plan)}

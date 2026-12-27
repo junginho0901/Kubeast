@@ -4,7 +4,9 @@ without saying. Each through the card, against a gateway that refuses what the d
 import copy
 import json
 
-from app.services.ai import dashboard_builder, dashboard_fill, dashboard_material, dashboard_pieces, features, module_ai_tools
+import pytest
+
+from app.services.ai import dashboard_builder, dashboard_draft, dashboard_fill, dashboard_material, dashboard_pieces, features, module_ai_tools
 from app.services.ai import dashboard_plan as plans
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_builder import AUTH, DOC, _person, gateway, reads  # noqa: F401
@@ -125,6 +127,7 @@ async def test_a_template_variable_that_need_not_be_chosen_opens_at_the_first_an
     serve(gateway, names=sorted({n for q in exprs[pid]["queries"] for n in dashboard_fill.metric_names_of(q["expr"])}))
     made = await card(board({"a": {"from": f"k8s-workloads/{pid}"}}))
     assert made.plan and "first_value_unset" in codes(made)
+    assert dashboard_builder.pending_fields(made.plan)["open_at_the_first_of_the_list"] == "$namespace"
     assert any(n["before"] == "$namespace" for n in made.plan["filled"] if n["code"] == "first_value_unset")
 
 
@@ -139,7 +142,7 @@ def test_a_where_that_is_a_variable_s_first_value_follows_the_variable():
     error = out["spec"]["panels"]["e"]
     assert error["queries"][0]["expr"].startswith('{namespace="$namespace", app="web"}')
     assert error["title"] == "Error log lines (web)" and error["description"] == 'Only app="web".'
-    assert out["spec"]["panels"]["s"]["queries"][0]["expr"] == '{ resource.k8s.namespace.name="$namespace" && duration > 1s }'
+    assert out["spec"]["panels"]["s"]["queries"][0]["expr"] == '{ resource.k8s.namespace.name="$namespace" && kind = server && duration > 1s }'
     several = {**namespace, "multi": True, "current": {"text": "shop", "value": ["shop"]}}
     doc = with_variables({"e": piece("logs/errors"), "s": piece("traces/slow", where={"resource.k8s.namespace.name": "shop"})}, [several])
     out, *_ = dashboard_pieces.expand(doc, src)
@@ -149,7 +152,7 @@ def test_a_where_that_is_a_variable_s_first_value_follows_the_variable():
     out, *_ = dashboard_pieces.expand(doc, src)
     assert out["spec"]["panels"]["e"]["queries"][0]["expr"].startswith('namespace:="shop"')
     out, *_ = dashboard_pieces.expand(with_variables({"e": piece("logs/errors", where={"namespace": "$namespace"})}, [several]), src)
-    assert out["spec"]["panels"]["e"]["queries"][0]["expr"].startswith('namespace:~"$namespace"')
+    assert out["spec"]["panels"]["e"]["queries"][0]["expr"].startswith('namespace:~"^$namespace$"')
 
 
 def test_a_logsql_exact_match_becomes_a_regular_expression_for_several_values():
@@ -194,7 +197,7 @@ async def test_a_trace_panel_of_an_app_that_is_not_there_is_empty(modules_on, ga
     made = await card(board({"x": piece("traces/errors", where=where)}))
     assert answer(made)["status"] == "invalid"
     seen = [r.url.params["q"] for r in reads(gateway, SEARCH)]
-    assert seen == ['{ span.app="shpo" && status = error }', '{ span.app="shpo" }']
+    assert seen == ['{ span.app="shpo" && kind = server && status = error }', '{ span.app="shpo" }']
     assert "none of its resource conditions" in json.dumps(answer(made))
 
 
@@ -285,7 +288,8 @@ async def test_a_cut_metric_list_does_not_refuse_a_template_panel(modules_on, ga
     serve(gateway, names=("up",))
     gateway.answers[("GET", NAMES)] = (200, {"available": True, "values": ["up"], "truncated": True})
     made = await card(board({"a": {"from": "k8s-nodes/load"}}))
-    assert "template_not_put" not in (codes(made) if made.plan else [])
+    assert made.answer is None, made.answer
+    assert list(panels(made)) == ["a"] and "template_not_put" not in codes(made)
 
 
 # --- latency ------------------------------------------------------------------------------------------------------------
@@ -363,3 +367,146 @@ async def test_a_label_list_that_was_cut_or_warned_says_no_label_is_missing(modu
         gateway.answers[("GET", NAMES)] = (200, {"available": True, "names": ["code"], **extra})
         made = await card(d)
         assert "none with the label" not in made.answer and made.answer
+
+
+async def test_the_latency_query_counts_server_spans_and_takes_either_service_label(modules_on, gateway):
+    serve(gateway, names=("traces_spanmetrics_latency_bucket",))
+    gateway.answers[("GET", NAMES)] = (200, {"available": True, "values": ["traces_spanmetrics_latency_bucket"],
+                                              "names": ["service_name", "span_kind", "status_code", "le"]})
+    made = await card(board({"l": piece("traces/latency", where={"service": "api"})}))
+    assert made.answer is None, made.answer
+    assert panels(made)["l"]["queries"][0]["expr"] == (
+        'histogram_quantile(0.95, sum by (le, outcome) (label_replace(label_replace('
+        'rate(traces_spanmetrics_latency_bucket{service_name="api", span_kind="SPAN_KIND_SERVER"}[$__rate_interval]), '
+        '"outcome", "success", "status_code", ".*"), "outcome", "error", "status_code", "STATUS_CODE_ERROR")))')
+    made = await card(board({"l": piece("traces/latency", where={"service_name": "api", "span_kind": "SPAN_KIND_CLIENT"})}))
+    assert panels(made)["l"]["queries"][0]["expr"].count("span_kind") == 1
+
+
+async def test_a_slow_re_read_has_the_check_s_time(modules_on, gateway, monkeypatch):
+    async def victorialogs(*_a):
+        return plans.LogBackend("victorialogs")
+
+    monkeypatch.setattr(dashboard_builder, "_log_backend", victorialogs)
+    assert not hasattr(dashboard_builder, "WHERE_SECONDS")
+
+
+async def test_a_re_read_that_is_not_answered_is_no_zero(modules_on, gateway, monkeypatch):
+    async def victorialogs(*_a):
+        return plans.LogBackend("victorialogs")
+
+    monkeypatch.setattr(dashboard_builder, "_log_backend", victorialogs)
+    serve(gateway)
+    errors = {"lines": 100, "with_level": 100, "name": "level", "filters": {"error": 'level:~"(?i)^error$"'}, "text_filters": {}, "failed": ""}
+    gateway.logs.update({'namespace:="shop" level:~"(?i)^error$"': NO_LINES, 'namespace:="shop" level:*': (500, {})})
+    made = await card(board({"e": piece("logs/errors")}), material(levels=errors, log_backend="victorialogs"))
+    assert answer(made)["status"] == "invalid" and "was not confirmed" in made.answer
+
+
+@pytest.mark.parametrize("value", [None, [], "$__all", ""])
+async def test_a_first_value_that_picks_nothing_is_none(modules_on, gateway, value):
+    serve(gateway, names=cpu_names())
+    made = await card(with_variables({"a": {"from": "k8s-app/cpu"}}, shop(namespace=value, deployment="web")))
+    assert made.plan is None and '"name": "namespace"' in made.answer.replace("\\", "")
+
+
+def test_a_multi_variable_stands_in_victorialogs_between_anchors():
+    expr = 'namespace:~"^$namespace$" x'
+    assert plans.written(expr, {"namespace": plans.Value("shop")}, 60) == 'namespace:~"^shop$" x'
+    assert plans.written(expr, {"namespace": plans.Value("(a|b)", regex=True)}, 60) == 'namespace:~"^(a|b)$" x'
+
+
+async def test_a_whole_look_tells_the_model_which_signals_are_not_on_the_board(modules_on, gateway):
+    serve(gateway, names=("up",))
+    up = {"kind": "timeseries", "title": "Up", "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}
+    made = await card(board({"u": up}), about={"kind": "service", "whole": True})
+    absent = dashboard_builder.pending_fields(made.plan)["not_on_the_board"]
+    rows = made.plan["checklist"]["rows"]
+    assert [r["signal"] for r in absent] == [r["signal"] for r in rows if r["state"] != "present"] and absent
+    assert all(set(r) <= {"signal", "state", "why"} and r["state"] != "present" for r in absent)
+    assert "name everything the result says was not put" in dashboard_draft.SYSTEM
+
+
+async def test_a_store_the_turn_did_not_offer_but_is_there_is_read(modules_on, gateway, monkeypatch):
+    async def some(*_a):
+        return {}
+
+    monkeypatch.setattr(features, "fetch_features", some)
+    monkeypatch.setattr(features, "gated_names", lambda names, *_a: list(names))
+    gateway.answers[("GET", LABELS)] = (200, {"available": True, "values": ["namespace"], "levels": LOKI})
+    service = _person()
+    service.k8s_service = object()
+    made = await card(board({"e": piece("logs/errors")}), material(log_state="not_offered"), service)
+    assert made.answer is None, made.answer
+    assert [r.url.params["levels"] for r in reads(gateway, LABELS)] == ["true"]
+
+
+def test_a_variable_read_only_by_a_repeat_has_no_definition():
+    doc = with_variables({"a": {"kind": "text", "title": "x", "repeat": {"variable": "namespace"}}}, shop(namespace="shop"))
+    assert dashboard_fill.drop_unread_values(doc)[1] == ["namespace"]
+
+
+async def test_a_metric_without_series_says_how_far_back_it_looked(modules_on, gateway):
+    expr = 'sum(rate(http_requests_total{service="api"}[5m]))'
+    gateway.prom[expr] = (200, {"available": True, "results": []})
+    gateway.answers[("GET", NAMES)] = (200, {"available": True, "names": []})
+    made = await card(board({"a": {"kind": "timeseries", "title": "A", "queries": [{"refId": "A", "store": "prometheus", "expr": expr}]}}))
+    assert "has no series in the last " in made.answer
+
+
+async def test_the_backend_the_labels_read_says_is_the_one_written_for(modules_on, gateway, monkeypatch):
+    async def loki(*_a):
+        return plans.LogBackend("loki", unread=True)
+
+    monkeypatch.setattr(dashboard_builder, "_log_backend", loki)
+    gateway.answers[("GET", LABELS)] = (200, {"available": True, "values": ["namespace"], "levels": LOKI, "backend": "victorialogs"})
+    made = await card(board({"e": piece("logs/errors")}), dashboard_material.Material("c1"))
+    assert 'namespace:=\\"shop\\"' in json.dumps(made.args["dashboard"] if made.args else made.answer)
+
+
+async def test_the_trace_names_of_a_change_turn_are_read_once(modules_on, gateway):
+    gateway.answers[("GET", SEARCH)] = (200, {"traces": [{"traceID": "a1"}]})
+    calls = []
+
+    async def tool(name, args):
+        calls.append(name)
+        return json.dumps({"scopes": {"resource": ["service.name"]}})
+
+    service = _person()
+    service._call_tool_server = tool
+    held = dashboard_material.Material("c1")
+    for _ in range(2):
+        made = await card(board({"s": piece("traces/slow")}), held, service)
+        assert made.answer is None, made.answer
+    assert calls == ["traces_tags"]
+
+
+@pytest.mark.parametrize("names_answer, why", [({"available": False}, "no_store"), ({"available": True}, "unread")])
+async def test_the_latency_panel_says_why_it_was_not_put(modules_on, gateway, names_answer, why):
+    gateway.answers[("GET", NAMES)] = (200, names_answer)
+    up = {"kind": "timeseries", "title": "Up", "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}
+    made = await card(board({"l": piece("traces/latency", where={"service": "api"}), "u": up}))
+    assert [r["why"] for r in dashboard_builder.pending_fields(made.plan)["not_put"]] == [why]
+
+
+async def test_the_latency_panel_needs_the_read_permission(modules_on, gateway, monkeypatch):
+    from app.services.ai import permissions
+
+    real = permissions.tool_refusal
+    monkeypatch.setattr(permissions, "tool_refusal",
+                        lambda service, tool, args=None: "no" if tool == "prometheus_labels" else real(service, tool, args))
+    up = {"kind": "timeseries", "title": "Up", "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}
+    made = await card(board({"l": piece("traces/latency", where={"service": "api"}), "u": up}))
+    assert [r["why"] for r in dashboard_builder.pending_fields(made.plan)["not_put"]] == ["forbidden"]
+
+
+async def test_the_latency_metric_past_a_cut_name_list_is_looked_up(modules_on, gateway, monkeypatch):
+    serve(gateway)
+    gateway.answers[("GET", NAMES)] = (200, {"available": True, "values": ["up"], "truncated": True, "names": ["service", "le"]})
+
+    async def among(*_a):
+        return ["traces_spanmetrics_latency_bucket"]
+
+    monkeypatch.setattr(dashboard_material, "_names_among", among)
+    made = await card(board({"l": piece("traces/latency", where={"service": "api"})}))
+    assert made.answer is None, made.answer

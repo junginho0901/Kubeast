@@ -113,7 +113,7 @@ def _bind(pairs: Sequence[Tuple[str, str]], variables: Sequence[Mapping[str, Any
 
 def _log_selector(bound: Sequence[Tuple[str, str, bool]], backend: str) -> str:
     if backend == "victorialogs":
-        return " ".join(f'{n if _LOG_NAME.fullmatch(n) else chr(34) + n + chr(34)}{":~" if several else ":="}"{v}"'
+        return " ".join(f'{n if _LOG_NAME.fullmatch(n) else chr(34) + n + chr(34)}' + (f':~"^{v}$"' if several else f':="{v}"')
                         for n, v, several in bound)
     return "{" + ", ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound) + "}"
 
@@ -156,10 +156,19 @@ def _log_panel(ref: str, sources: Sources, selector: str) -> Tuple[Optional[Dict
     return panel, "", True
 
 
+def _service_label(where: Mapping[str, Any], labels: Sequence[str]) -> Dict[str, Any]:
+    """service and service_name are one thing, under whichever of the two the metric has."""
+    other = {"service": "service_name", "service_name": "service"}
+    return {other[n] if n in other and n not in labels and other[n] in labels else n: v for n, v in where.items()}
+
+
 def _latency_panel(sources: Sources, bound: Sequence[Tuple[str, str, bool]]) -> Dict[str, Any]:
     """The requests' p95, a line for those that succeeded and one for those that failed, in one query: a service with no
     failed request draws its one line instead of answering an empty query."""
-    selector = "{" + ", ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound) + "}"
+    matchers = [f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound]
+    if "span_kind" in sources.latency_labels and all(n != "span_kind" for n, _, _ in bound):
+        matchers.append('span_kind="SPAN_KIND_SERVER"')  # a request is a server's span, as the templates count it
+    selector = "{" + ", ".join(matchers) + "}"
     rate = f"rate({sources.latency_metric}{selector}[$__rate_interval])"
     by, legend = "le", "p95"
     if "status_code" in sources.latency_labels:
@@ -191,6 +200,8 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
         logs, latency = ref in LOG_REFS, ref == LATENCY_REF
         state = sources.log_state if logs else sources.latency_state if latency else sources.trace_state
         panel, why, by_words, fixed = None, state, False, []
+        if latency and state == "ok" and isinstance(mine.get("where"), dict):
+            mine = {**mine, "where": _service_label(mine["where"], sources.latency_labels)}
         if state == "ok":
             names = sources.log_names if logs else sources.latency_labels if latency else sources.trace_names
             what = "log label" if logs else "label of " + sources.latency_metric if latency else "trace attribute"
@@ -214,13 +225,13 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
                 match = " && ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound)
                 sources.selections[pid] = f"{{ {match} }}"
                 if ref == "traces/errors":
-                    panel = _panel("Failed requests", "table", "tempo", f"{{ {match} && status = error }}")
+                    panel = _panel("Failed requests", "table", "tempo", f"{{ {match} && kind = server && status = error }}")
                 else:
                     over = mine.get("over", SLOWER_THAN)
                     if not isinstance(over, str) or not _DURATION.fullmatch(over):
                         problems.append(f'panel {pid}: {ref} "over" is a duration such as 500ms or 2s')
                         continue
-                    panel = _panel(f"Requests slower than {over}", "table", "tempo", f"{{ {match} && duration > {over} }}")
+                    panel = _panel(f"Requests slower than {over}", "table", "tempo", f"{{ {match} && kind = server && duration > {over} }}")
         if panel is None:
             not_put.append({"panel": pid, "title": str(mine.get("title") or ref), "why": why})
             if keep and pid in keep:

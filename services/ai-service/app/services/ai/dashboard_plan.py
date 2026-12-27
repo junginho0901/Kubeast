@@ -352,6 +352,10 @@ def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optiona
             "__dashboard": title}.get(name)
 
 
+# field:~"^$name$", the LogsQL match of a variable of several values held to the whole field
+_ANCHORED_REF = re.compile(rf'~(?P<sp>\s*)"\^\$(?P<c>{_NAME})\$"', re.A)
+
+
 def _logsql_exact(m: "re.Match[str]") -> bool:
     """Whether a matcher's = is LogsQL's field:= ."""
     return m.group("op") == "=" and m.string[max(0, m.start() - 1):m.start()] == ":"
@@ -376,6 +380,15 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
             op = "~" if _logsql_exact(m) else {"=": "=~", "!=": "!~"}.get(op, op)  # field:="…" is matched by field:~"…"
         return f'{op}{m.group("sp")}"{value.text}"'
 
+    def anchored(m: "re.Match[str]") -> str:
+        name = m.group("c")
+        if name not in values:
+            return m.group(0)
+        value = values[name]
+        if value is None:
+            raise Unchecked(f"${name} has no value the check can use")
+        return f'~{m.group("sp")}"^{value.text}$"'
+
     def other(m: "re.Match[str]") -> str:
         name = m.group("a") or m.group("b") or m.group("c")
         if name.startswith("__"):
@@ -391,7 +404,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
             raise Unchecked(f"${name} has no value the check can use where it stands")
         return value.text
 
-    return _REF.sub(other, _MATCHER_REF.sub(matcher, expr))
+    return _REF.sub(other, _ANCHORED_REF.sub(anchored, _MATCHER_REF.sub(matcher, expr)))
 
 
 # --- what to check ------------------------------------------------------------------------------------------------------

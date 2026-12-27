@@ -387,7 +387,11 @@ def unset_values(written: Any, doc: Any) -> Tuple[List[str], List[str]]:
     required, other = [], []
     for variable in map(_obj, _list(plans.spec_of(doc).get("variables"))):
         name = str(variable.get("name"))
-        if name in own or variable.get("kind") != "query" or "current" in variable or variable.get("includeAll"):
+        if name in own or variable.get("kind") != "query" or variable.get("includeAll"):
+            continue
+        # null, an empty list, and All where the variable has none: the screen opens on the first of the list
+        values = [v for v in plans._plain_values(variable.get("current")) if v and plans._usable(v)]
+        if values and "$__all" not in values:
             continue
         (required if _obj(variable.get("ext")).get("required") else other).append(name)
     return required, other
