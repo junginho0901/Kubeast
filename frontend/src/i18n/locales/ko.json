@@ -6661,7 +6661,7 @@
     "routingNote": "알림 저장소가 지금 돌리는 설정입니다. 쓰는 객체는 Receivers & routes에 있습니다.",
     "needsDashboards": "규칙 편집 화면은 dashboards 모듈을 켜야 보입니다(modules.dashboards.enabled).",
     "new": "New receiver object",
-    "refresh": "새로고침",
+    "refresh": "Refresh",
     "reading": "AlertmanagerConfig 객체를 읽는 중입니다…",
     "failed": "AlertmanagerConfig 객체를 읽지 못했습니다: {{reason}}",
     "empty": "이 클러스터에는 AlertmanagerConfig 객체가 없습니다.",
