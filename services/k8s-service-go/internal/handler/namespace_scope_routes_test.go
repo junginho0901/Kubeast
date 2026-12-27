@@ -128,6 +128,18 @@ func (a *standIn) serve(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]interface{}{"kind": "APIGroupList", "apiVersion": "v1", "groups": groups})
 		return
 	}
+	// the CRDs of example.com, which the custom resource routes read before they ask for an object
+	if plural, ok := strings.CutPrefix(r.URL.Path, "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/"); ok {
+		if plural, ok = strings.CutSuffix(plural, ".example.com"); ok {
+			if _, served := standInKinds["example.com/v1"][plural]; served {
+				writeJSON(w, 200, map[string]interface{}{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+					"metadata": map[string]string{"name": plural + ".example.com"},
+					"spec": map[string]interface{}{"group": "example.com", "names": map[string]string{"plural": plural},
+						"versions": []map[string]interface{}{{"name": "v1", "served": true}}}})
+				return
+			}
+		}
+	}
 	// a group's discovery document, as the API server serves one for each group it lists
 	if group, ok := strings.CutPrefix(r.URL.Path, "/apis/"); ok && !strings.Contains(group, "/") {
 		for gv := range standInKinds {

@@ -39,6 +39,12 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 - **The same holds for a model's extra headers.** `PATCH /api/v1/ai/model-configs/{id}` that changes the provider, or the scheme, host or port of `base_url`, is a 400 while the model has stored extra headers, unless it sends their values again (not `***`) or `"extra_headers": {}`.
 - Emptying **Base URL** in a model's edit window now removes the stored address.
 
+## Custom resource API
+
+`/api/v1/custom-resources/{group}/{version}/{plural}` (list, describe, delete) serves a group, version and plural that a CustomResourceDefinition serves. Other kinds answer 404 there.
+
+Before each call Kubeast reads that one CRD as the signed-in user, so the user needs `get` on `customresourcedefinitions`. `kubeast:cluster-reader` has it. A custom role or a grant limited to namespaces whose ClusterRoles do not give it gets the cluster's refusal.
+
 ## Rolling back to 0.9.x
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).

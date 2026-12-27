@@ -15,6 +15,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 )
@@ -31,6 +32,15 @@ type crAPI struct {
 }
 
 func (a *crAPI) serve(w http.ResponseWriter, r *http.Request) {
+	if name, ok := strings.CutPrefix(r.URL.Path, "/apis/apiextensions.k8s.io/v1/customresourcedefinitions/"); ok {
+		plural, group, _ := strings.Cut(name, ".")
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]interface{}{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition",
+			"metadata": map[string]string{"name": name},
+			"spec": map[string]interface{}{"group": group, "names": map[string]string{"plural": plural},
+				"versions": []map[string]interface{}{{"name": "v1", "served": true}}}})
+		return
+	}
 	asked := r.URL.Path + "?" + r.URL.RawQuery
 	ns, isEvents := strings.CutSuffix(r.URL.Path, "/events")
 	if !isEvents {
@@ -141,8 +151,12 @@ func newCRDescribeService(t *testing.T) (*Service, *crAPI) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	dyn, err := dynamic.NewForConfig(&rest.Config{Host: srv.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
 	s := &Service{}
-	s.defaultBundle.Store(&clientBundle{clientset: cs})
+	s.defaultBundle.Store(&clientBundle{clientset: cs, dynamic: dyn})
 	return s, api
 }
 
