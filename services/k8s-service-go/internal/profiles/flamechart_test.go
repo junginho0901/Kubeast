@@ -324,7 +324,8 @@ func TestFlameChartDropsTheDeepestDepths(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(got)
-	if len(body) > flameChartMaxBytes || !got.Truncated || got.BarsCut != 1600-len(got.Bars) || got.BarsCut == 0 || len(got.Names) != len(got.Bars) {
+	// adding up in steps would show no more levels of these, so every bar stays where it was
+	if got.StepMs != 0 || len(body) > flameChartMaxBytes || !got.Truncated || got.BarsCut != 1600-len(got.Bars) || got.BarsCut == 0 || len(got.Names) != len(got.Bars) {
 		t.Fatalf("%d bytes, %d bars, %d cut, %d names", len(body), len(got.Bars), got.BarsCut, len(got.Names))
 	}
 	depths := map[int64]int{}

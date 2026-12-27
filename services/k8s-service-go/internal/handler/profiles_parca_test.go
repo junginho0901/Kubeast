@@ -232,6 +232,17 @@ func TestAFlameChartIsAuditedAndAskedOfAParcaStoreOnly(t *testing.T) {
 	if after := string(f.audit.rows[len(f.audit.rows)-1].After); !strings.Contains(after, `"kind":"flamechart"`) || !strings.Contains(after, `"lanes":0`) {
 		t.Fatalf("row %s", after)
 	}
+	// an answer in steps says its step in the row
+	stepped, _ := parcaFixture(t, parcaFlameAnswer(t, 30_000, false))
+	if w := stepped.top(stepped.h.ProfileFlameChart, target, podReader); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"stepMs":`) {
+		t.Fatalf("%d %.300s", w.Code, w.Body)
+	}
+	if after := string(stepped.audit.rows[len(stepped.audit.rows)-1].After); !strings.Contains(after, `"step_ms":`) {
+		t.Fatalf("row %s", after)
+	}
+	if after := string(f.audit.rows[len(f.audit.rows)-1].After); strings.Contains(after, "step_ms") {
+		t.Fatalf("row %s", after)
+	}
 	for name, bad := range map[string]string{
 		"16 minutes": "/api/v1/profiles/flamechart?since=16m&pod=web&type=" + parcaFlameType,
 		"no pod":     "/api/v1/profiles/flamechart?since=5m&type=" + parcaFlameType,

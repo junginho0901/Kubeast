@@ -157,6 +157,15 @@ describe('a flame chart drawn in steps', () => {
     expect(onStep.mock.calls).toEqual([[{ fromMs: DAY + 60_000, toMs: DAY + 120_000 }]])
   })
 
+  it('says a bar longer than its step is the sum of its samples, and nothing of it otherwise', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 90e9, 0]] })
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+    expect(all(m.find('profiles-chart') as unknown as Node, 'g')[0].getAttribute!('aria-label')).toContain('chartStepBarOver:main|90.00 s|60|')
+    await mounted!.unmount()
+    mounted = null
+    expect((await draw(stepped)).find('profiles-chart-step-over')).toBeNull()
+  })
+
   it('says how many levels were left out instead of bars', async () => {
     const m = await draw({ ...stepped, truncated: true, levelsCut: 4, barsCut: 90 })
     expect(m.find('profiles-chart-levels-cut')!.textContent).toBe('dashboards.profiles.chartLevelsCut:4')

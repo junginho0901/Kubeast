@@ -33,6 +33,12 @@ function FlameChartView({ answer, of, onStep }: { answer: FlameChartAnswer; of: 
   // one Tab stop for all the lanes, the arrows move among their bars
   const listed = useMemo(() => lanes.flatMap((l) => l.bars.map(() => true)), [lanes])
   const roving = useRoving(listed)
+  // samples that overlap in time, or run past the range, add up to more than their step holds; a twentieth over is let be
+  const over = (start: number, length: number) => {
+    const step = flameChartStep(answer, start)
+    return length > (step.toMs - step.fromMs) * 1.05e6
+  }
+  const anyOver = !!answer.stepMs && answer.bars.some((b) => over(b[2], b[3]))
   const [picked, setPicked] = useState<{ at: number; label: string; step?: { fromMs: number; toMs: number } } | null>(null)
   const stepSeconds = (answer.stepMs ?? 0) / 1000
   // each step's start written once, not once a bar
@@ -55,6 +61,7 @@ function FlameChartView({ answer, of, onStep }: { answer: FlameChartAnswer; of: 
       {answer.namespaceUnknown && <p className="text-fg-neutral-muted" data-testid="profiles-chart-namespace-unknown">{t('dashboards.profiles.chartNamespaceUnknown')}</p>}
       {answer.lanesCut > 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-lanes-cut">{t('dashboards.profiles.chartLanesCut', { count: answer.lanesCut })}</p>}
       {answer.stepMs && <p className="text-fg-neutral-muted" data-testid="profiles-chart-steps-note">{t('dashboards.profiles.chartSteps', { seconds: stepSeconds })}</p>}
+      {anyOver && <p className="text-fg-neutral-muted" data-testid="profiles-chart-step-over">{t('dashboards.profiles.chartStepOver')}</p>}
       {(answer.levelsCut ?? 0) > 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-levels-cut">{t('dashboards.profiles.chartLevelsCut', { count: answer.levelsCut })}</p>}
       {answer.barsCut > 0 && !answer.stepMs && <p className="text-fg-neutral-muted" data-testid="profiles-chart-bars-cut">{t('dashboards.profiles.chartBarsCut', { count: answer.barsCut })}</p>}
       {(answer.barsOutside ?? 0) > 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-bars-outside">{t('dashboards.profiles.chartBarsOutside', { count: answer.barsOutside })}</p>}
@@ -69,7 +76,7 @@ function FlameChartView({ answer, of, onStep }: { answer: FlameChartAnswer; of: 
               const w = (b.length / span) * width
               const step = answer.stepMs ? flameChartStep(answer, b.start) : undefined
               const label = step
-                ? t('dashboards.profiles.chartStepBar', { name: b.name, length: unitText(b.length, answer.units), seconds: (step.toMs - step.fromMs) / 1000, from: stepTimes.get(step.fromMs) })
+                ? t(over(b.start, b.length) ? 'dashboards.profiles.chartStepBarOver' : 'dashboards.profiles.chartStepBar', { name: b.name, length: unitText(b.length, answer.units), seconds: (step.toMs - step.fromMs) / 1000, from: stepTimes.get(step.fromMs) })
                 : t('dashboards.profiles.chartBar', { name: b.name, start: unitText(b.start, answer.units), length: unitText(b.length, answer.units) })
               return (
                 <g key={i} transform={`translate(${(b.start / span) * width},${b.depth * ROW})`} role="img" aria-label={label} tabIndex={roving.tabIndex(at)} ref={roving.ref(at)}

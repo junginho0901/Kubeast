@@ -56,6 +56,15 @@ func TestFlameChartThatFitsIsAsItWas(t *testing.T) {
 	}
 }
 
+// laneSums is the time of every lane and depth.
+func laneSums(bars [][5]int64) map[[2]int64]int64 {
+	out := map[[2]int64]int64{}
+	for _, b := range bars {
+		out[[2]int64{b[0], b[1]}] += b[3]
+	}
+	return out
+}
+
 // Five threads over 13 minutes, each an eighth busy in two branches of 12 frames: the answer holds every level by
 // adding up each lane's time in steps, to the nanosecond.
 func TestFlameChartAddsUpInStepsWhatDoesNotFit(t *testing.T) {
@@ -87,9 +96,10 @@ func TestFlameChartAddsUpInStepsWhatDoesNotFit(t *testing.T) {
 	if got.StepMs == 0 || got.LevelsCut != 0 || got.BarsCut != 0 || got.Truncated || len(body) > flameChartMaxBytes || len(f.asked) != 1 {
 		t.Fatalf("step %d, levels cut %d, bars cut %d, %d bytes, asked %d", got.StepMs, got.LevelsCut, got.BarsCut, len(body), len(f.asked))
 	}
-	want, sums := levelSums(frames), levelSums(got.Bars)
-	if len(sums) != depth || fmt.Sprint(sums) != fmt.Sprint(want) {
-		t.Fatalf("levels add up to %v, want %v", sums, want)
+	// each lane keeps its own time: the lanes are in the order of their samples here
+	want, sums := laneSums(frames), laneSums(got.Bars)
+	if len(sums) != 5*depth || fmt.Sprint(sums) != fmt.Sprint(want) {
+		t.Fatalf("lanes and levels add up to %v, want %v", sums, want)
 	}
 	step := got.StepMs * int64(time.Millisecond)
 	cells := map[[2]int64]int64{}
@@ -104,6 +114,22 @@ func TestFlameChartAddsUpInStepsWhatDoesNotFit(t *testing.T) {
 	for cell, v := range cells {
 		if v > step {
 			t.Fatalf("lane and step %v hold %d ns of a step of %d", cell, v, step)
+		}
+	}
+	// the bars of a lane and depth in a step lie side by side, and each callee under a bar of the level above
+	rows1 := map[[3]int64][][5]int64{}
+	for _, b := range got.Bars {
+		at := [3]int64{b[0], b[1], b[2] / step}
+		for _, o := range rows1[at] {
+			if b[2] < o[2]+o[3] && o[2] < b[2]+b[3] {
+				t.Fatalf("bars %v and %v are drawn over each other", o, b)
+			}
+		}
+		rows1[at] = append(rows1[at], b)
+	}
+	for _, b := range got.Bars {
+		if b[1] > 0 && !slices.ContainsFunc(rows1[[3]int64{b[0], b[1] - 1, b[2] / step}], func(p [5]int64) bool { return p[2] <= b[2] && b[2]+b[3] <= p[2]+p[3] }) {
+			t.Fatalf("bar %v is under no bar of the level above", b)
 		}
 	}
 }
@@ -208,6 +234,49 @@ func TestFlameStepsDropTheDeepestLevels(t *testing.T) {
 	body, _ := json.Marshal(got)
 	if err != nil || got.StepMs != 60_000 || got.LevelsCut != 1 || got.BarsCut != 30_000 || !got.Truncated || len(body) > flameChartMaxBytes {
 		t.Fatalf("step %d, levels cut %d, bars cut %d, %d bytes, %v", got.StepMs, got.LevelsCut, got.BarsCut, len(body), err)
+	}
+}
+
+// Samples whose values overlap in time add up to more than their step holds: the time is kept, not cut to the step.
+func TestFlameStepsKeepTheTimeOfSamplesThatOverlap(t *testing.T) {
+	const n, each = 30_000, 200 * int64(time.Millisecond)
+	// flameSame gives every row 1 ns
+	rows := flameSame(n, func(int) string { return "main" }, func(i int) int64 { return int64(i) * 20_000_000 })
+	for i := 1; i < len(rows); i++ {
+		rows[i].cumulative = each
+	}
+	got, err := readFlame(flameParca(t, flameRecord(t, false, rows...)))
+	var sum, most int64
+	for _, b := range got.Bars {
+		sum, most = sum+b[3], max(most, b[3])
+	}
+	if err != nil || got.StepMs != 5000 || sum != n*each || most <= (5*time.Second).Nanoseconds() {
+		t.Fatalf("step %d, %d ns in all, %d in the longest bar, %v", got.StepMs, sum, most, err)
+	}
+}
+
+// The parts bars split into and the stacks they make are both bounded.
+func TestFlameStepsAreBounded(t *testing.T) {
+	stacks := func(n int, depth int32, name func(int) int64) *flameMerge {
+		m, err := flameStacks(n, func(i int) (flameFrame, bool) {
+			return flameFrame{parent: i - 1, depth: min(depth, int32(i)), start: int64(i), length: (15 * time.Minute).Nanoseconds()}, true
+		}, func(i int) (int64, error) { return name(i), nil })
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m
+	}
+	// 23,000 bars of 15 minutes are over 4,000,000 parts of 5 s
+	m := stacks(23_000, 0, func(int) int64 { return 0 })
+	if _, ok := m.atStep(5*time.Second, 15*time.Minute, true); ok {
+		t.Error("more parts than the bound were added up")
+	}
+	// outermost calls past the bound are no merge; callees past it go
+	if m := stacks(flameChartMaxBars+1, 0, func(i int) int64 { return int64(i) }); m != nil {
+		t.Errorf("%d outermost calls made %d stacks", flameChartMaxBars+1, len(m.paths))
+	}
+	if m := stacks(flameChartMaxBars+10, 1, func(i int) int64 { return int64(i) }); m == nil || m.limit != 1 {
+		t.Errorf("callees past the bound: %+v", m != nil)
 	}
 }
 
