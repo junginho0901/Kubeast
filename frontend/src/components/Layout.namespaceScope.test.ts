@@ -53,14 +53,14 @@ describe("a namespace-limited person's screens in the floating chat", () => {
     expect(sent.summary).toContain('not the whole cluster')
     expect(sent.summary).toContain('on cluster "self"')
     expect(sent.summary).toContain('This says nothing about other clusters.')
-    expect(sent.summary).toContain('a namespace the cluster refuses is left out without a word')
+    expect(sent.summary).toContain('a namespace the cluster refuses may be left out without a word')
     expect(sent.data?.visible_namespaces).toEqual(names)
   })
 
   it('keeps every sentence with a long cluster name', () => {
     const name = 'c'.repeat(60)
     const sent = enforceTokenBudget(scopeLayer(['team-a'], name) as never)
-    expect(sent.summary).toContain('a namespace the cluster refuses is left out without a word')
+    expect(sent.summary).toContain('a namespace the cluster refuses may be left out without a word')
     expect(sent.summary).toContain('This says nothing about other clusters.')
   })
 

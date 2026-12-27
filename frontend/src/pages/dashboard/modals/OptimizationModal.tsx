@@ -195,10 +195,11 @@ export function OptimizationModal({
 
   useAIContext(open && table && !tableError ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}${table.store_mixes_clusters ? "; the metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted" : ''}`,
+    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}${table.store_mixes_clusters ? "; the metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted" : ''}${table.pricing_unread ? '; the OpenCost prices could not be read, so no amounts are given' : ''}`,
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
       ...(table.store_mixes_clusters ? { store_mixes_clusters: true } : {}),
+      ...(table.pricing_unread ? { pricing_unread: true } : {}),
       ...(table.store_failed ? { store_failed: true, store_failed_reason: table.store_failed_reason } : {}),
       ...(table.source === 'prometheus' ? { usage_covers: 'memory peak: the running Pods and the same workload\'s earlier Pods in the window; CPU p95: the Pods running now only' } : {}),
       totals: table.totals,
