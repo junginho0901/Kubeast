@@ -106,4 +106,4 @@ Upgrading again does not link the variables again: they stay the copies the SQL 
 
 ## A cluster's refusal of the credential is a 502
 
-- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in.
+- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in. `GET /api/v1/cluster/cost/status` answers the same `502` where it answered `200` with `check_failed`, and so does `GET /api/v1/cluster/cost`.

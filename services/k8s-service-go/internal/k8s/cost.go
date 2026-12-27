@@ -390,6 +390,9 @@ func (s *Service) costAllocation(ctx context.Context, window, aggregate string, 
 	}
 	info, unchecked := s.getCostServiceChecked(ctx)
 	if info == nil && unchecked != nil {
+		if apierrors.IsUnauthorized(unchecked) { // refused credentials keep their own error, which the caller names
+			return nil, unchecked
+		}
 		return nil, newCostCheckError(unchecked)
 	}
 	if info == nil {

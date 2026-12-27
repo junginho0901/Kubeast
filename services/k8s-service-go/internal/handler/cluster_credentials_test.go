@@ -77,6 +77,7 @@ func TestAClusterRefusingItsCredentialsIsNamedNotASignOut(t *testing.T) {
 		"/api/v1/cluster/overview": h.GetOverview,
 		"/api/v1/cluster-counts":   h.GetClusterCounts,
 		"/api/v1/namespaces":       h.GetNamespaces,
+		"/api/v1/cost":             h.GetCost,
 		"/api/v1/cost/status":      h.GetCostStatus,
 		"/api/v1/gpu/dashboard":    h.GetGPUDashboard,
 	} {

@@ -106,4 +106,4 @@ SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exi
 
 ## 클러스터의 자격 증명 거절은 502입니다
 
-- **상태 코드를 읽는 대본은 다른 값을 받습니다.** 등록한 클러스터의 API 서버가 Kubeast의 자격 증명을 거절하면, 전에는 `401`이던 답이 이제 `502`와 `code: cluster_credentials_refused`, 클러스터 id로 옵니다. `401`은 콘솔 자신의 로그인에만 씁니다.
+- **상태 코드를 읽는 대본은 다른 값을 받습니다.** 등록한 클러스터의 API 서버가 Kubeast의 자격 증명을 거절하면, 전에는 `401`이던 답이 이제 `502`와 `code: cluster_credentials_refused`, 클러스터 id로 옵니다. `401`은 콘솔 자신의 로그인에만 씁니다. `GET /api/v1/cluster/cost/status`도 `200`과 `check_failed` 대신 같은 `502`로 답하고, `GET /api/v1/cluster/cost`도 같습니다.
