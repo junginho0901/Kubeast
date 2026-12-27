@@ -155,6 +155,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Values tab of a Helm release with subcharts now says that its values cannot be changed here when you start to edit, not after the preview.
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
 - Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
+- Log search: the line under the form says the range of the search on screen, not one picked after it.
+- Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty, and the AI chat is told the same.
+- Go to window: when no pod matches, it says it looked among the pods you may view.
+- With All namespaces chosen, a list whose Create button the cluster refuses there says to choose a Namespace, instead of showing no button without a reason.
+- Lists that have had no live updates for 30 seconds because the live connection is not working say so above the page, instead of standing still without a word.
+- Service context: a window whose SLO resources could not be read says so also when nothing else is declared.
+- Fleet: a cluster list that could not be read is told to the AI chat too.
+- AI chat: a list that could not be read is told with the note that a count beside it is from an earlier read.
+- Users: while the roles are being read, the user window says so instead of "No permissions assigned."
 
 ### Security
 
