@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
-import { UNREADABLE_ANSWER } from '../ai/useAssist'
+import { ANSWER_FAILURES, CUT_ANSWER, UNREADABLE_ANSWER } from '../ai/useAssist'
 import { NotPut, type Held } from '../ai/NotPut'
 import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, traceNamespaceAttribute, traceNamespaceLeft, type StoreSignal } from '../ai/queryScope'
 import { AskChoices, type LoadNames } from '../ai/AskChoices'
@@ -293,7 +293,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       if (left()) return
       setRound((n) => n + 1)
       setAnswer({ task, model: r.model, usage: r.usage, estimate })
-      if (r.unreadable) setFailure(UNREADABLE_ANSWER)
+      if (r.unreadable) setFailure(r.cut ? CUT_ANSWER : UNREADABLE_ANSWER)
       else {
         // the language of every query the answer carries, held back or not
         const fits = await Promise.all([...(r.namespaces ?? []).map((q) => q.expr), ...(r.expr ? [r.expr] : r.fill ? [r.fill.expr] : [])].map((q) => answerFit(store, q)))
@@ -555,7 +555,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             </div>
           )}
           {hint && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-hint">{hint}</p>}
-          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
+          {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure in ANSWER_FAILURES ? t(ANSWER_FAILURES[failure]) : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
           {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
           {carded && (
             <>

@@ -21,7 +21,7 @@ vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 
 import { panelForm } from '../edit/draft'
 import type { AssistAnswer, EditorDraft } from './assist'
-import { TOOL_PERMISSION, UNREADABLE_ANSWER, readTargets, useAssist, type AssistInput } from './useAssist'
+import { ANSWER_FAILURES, CUT_ANSWER, TOOL_PERMISSION, UNREADABLE_ANSWER, readTargets, useAssist, type AssistInput } from './useAssist'
 
 // The AI help's hook: one request per press and none by itself, the answer's actions fill the draft and one undo takes
 // them back, a third applied query proposal is the last, and nothing it does writes a dashboard (S3: LLM calls = presses,
@@ -642,6 +642,14 @@ describe('the AI help hook', () => {
     post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [], invalid: true, tries: 0 } })
     await hook().run('adjust', 'x')
     expect(hook().failure).toBe(UNREADABLE_ANSWER)
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
+  it('says the answer was too long when what it could not read ended at its length', async () => {
+    post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [], invalid: true, cut: true, tries: 0 } })
+    await hook().run('write_query', 'x')
+    expect(hook().failure).toBe(CUT_ANSWER)
+    expect(ANSWER_FAILURES[hook().failure]).toBe('dashboards.ai.answerCut')
     expect(setDraft).not.toHaveBeenCalled()
   })
 

@@ -411,6 +411,8 @@ export interface AssistAnswer {
   ask: Ask[]
   dropped: { id: string; reason: string }[]
   invalid?: boolean
+  // the answer was cut at its length
+  cut?: boolean
   tries: number
   // the queries held back for their namespace (screen_assist_scope.py)
   namespace_held?: HeldQuery[]

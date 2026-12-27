@@ -351,7 +351,12 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 	if sv, err := s.clusterVersion(ctx); ok("serverversion", err) {
 		in.ServerVersion = sv.GitVersion
 	}
-	if sum, err := hygienePodSummaryFor(ctx, cs, hygieneTarget(opts, in.ServerVersion), opts.Reliability, opts.Now); ok("pods", err) {
+	sum, err := hygienePodSummaryFor(ctx, cs, hygieneTarget(opts, in.ServerVersion), opts.Reliability, opts.Now)
+	if apierrors.IsUnauthorized(err) {
+		// credentials the cluster refuses read no list at all: the caller names the refusal, as other screens do
+		return HygieneReport{}, err
+	}
+	if ok("pods", err) {
 		in.podSummary = sum
 	}
 	if l, err := cs.CoreV1().Namespaces().List(ctx, all); ok("namespaces", err) {

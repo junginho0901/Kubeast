@@ -206,6 +206,9 @@ const reads = (keys: Iterable<string>): boolean => [...keys].some((k) => k.start
 
 // What `failure` holds when the model's answer was no JSON object the help could read (the parts say it in words)
 export const UNREADABLE_ANSWER = 'unreadable_answer'
+// and when it was none because the model's reply ended at its length
+export const CUT_ANSWER = 'cut_answer'
+export const ANSWER_FAILURES: Record<string, string> = { [UNREADABLE_ANSWER]: 'dashboards.ai.unreadable', [CUT_ANSWER]: 'dashboards.ai.answerCut' }
 
 // The held fields the person has not changed since the AI set them (`set`: the draft as the AI left it)
 const stillAI = (list: Change[], set: EditorDraft | null, draft: EditorDraft): Change[] => {
@@ -583,7 +586,7 @@ export function useAssist(i: AssistInput): AssistState {
         ...(ownNamespaces ? [{ id: 'own_namespaces', args: { names: ownNamespaces } }] : []),
       ])
       if (data.invalid) {
-        setFailure(UNREADABLE_ANSWER)
+        setFailure(data.cut ? CUT_ANSWER : UNREADABLE_ANSWER)
         return
       }
       if (explain || task === 'explain_transform') {

@@ -9,7 +9,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Explore runs a query the AI wrote once, where that is cheap and safe, and a card says what came back, what the query counts and what looks wrong with the answer. A query you typed while the answer was awaited is not written over. A time range longer than the one on screen that an answer sets waits for your press, and nothing back with a store warning is said as such.
 - Explore has "Write new" and "Refine this query": a new query no longer carries the one in the box, and a refinement shows what changed.
 - The panel editor's AI help shows the same card for the query it wrote, and has "Write new" and "Refine this query" for a panel of one query.
-- Dashboards, AI drafts: a panel can be a shipped template's panel, with its queries, unit and variables; one whose metric the cluster has not is left out and the card says so.
+- Dashboards, AI drafts: a panel can be a shipped template's panel, with its queries, unit and variables; one whose metric the cluster has not is left out and the card says so. The panels below it move up, so no empty lines are left where it stood.
 - Dashboards, AI drafts: an app's dashboard can hold log lines by level, error lines, traces with a slow or failed span, written from the level and trace names read from the cluster; nothing is shown as "no errors" where no level is known.
 - Dashboards, AI drafts: request duration p95 of successful and failed server requests, from the duration metrics made of traces.
 - "Change with the AI" in the editor of a dashboard that has panels: your words are sent with the document, the result goes in as one change that Undo takes out, and it asks before writing over what you changed meanwhile. A panel linked to the library keeps the library's content.
@@ -68,6 +68,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Cluster Hygiene: a long list of lists that could not be read names three and shows the rest on a press, so the findings table keeps its place.
+- English: many lines that count things, such as proposals not applied, series not drawn or bars in a chart, use the singular when the count is 1.
+- An AI request to write or change a query whose reply was cut off at its length says that the answer was too long, that nothing was changed, and to ask for less.
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
 - The AI help of the panel editor names a query by the name it has in the panel, one with spaces or other characters too
 - The AI help and the range comparison take a query name of up to 64 characters; a query with a longer one is left out and the others are answered
@@ -107,7 +110,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Resource optimization: a table with no usage data no longer says the cluster has no Prometheus when its Prometheus may only have no series for the namespace, or when the metrics store is not read. The AI's table no longer says Prometheus did not answer when it gave none.
 - App map: a Network Flow Monitor end with no name is shown as not known, not as outside the cluster, and its zone is counted, so traffic to it across zones is no longer left out of the share. The share says it is of what was counted, with how much was not. A row counts by its category (within or across zones), also where a peer's zone is not shown.
 - A list read while the live connection was down, its tries to open failing, is read once more when a connection opens, so it keeps no row deleted in between. A connection that never opens reads nothing more.
-- A registered cluster whose credentials are refused is said so on GPU Dashboard, Cost, Fleet and Advanced Search, which said it might be unreachable, showed the raw Unauthorized, or only counted the failures. `GET /api/v1/cluster/cost/status` and `GET /api/v1/cluster/cost` answer such a cluster with 502 `cluster_credentials_refused`, as other reads do.
+- A registered cluster whose credentials are refused is said so on GPU Dashboard, Cost, Fleet, Advanced Search and Cluster Hygiene, which said it might be unreachable, showed the raw Unauthorized, or only counted the failures. Cluster Hygiene answers 502 with `cluster_credentials_refused` for it instead of a report of unread lists, and no sign-off is stored. `GET /api/v1/cluster/cost/status` and `GET /api/v1/cluster/cost` answer such a cluster with 502 `cluster_credentials_refused`, as other reads do.
 - Cluster Hygiene: a report with no finding no longer fails to draw. A count from lists that could not be read says `N+` when part was read and "Not read" when none was, instead of 0, on the screen, in sign-offs saved from now on, to the screen's chat and to the AI's hygiene tools. Sign-offs saved before 0.9.2 carry no such mark and keep their 0; open one to see the lists it could not read.
 - Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.

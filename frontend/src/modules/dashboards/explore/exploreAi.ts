@@ -137,6 +137,8 @@ export interface ExploreAiResult {
   tries: number
   // the answer was no object the help could read
   unreadable: boolean
+  // the model's reply ended at its length
+  cut: boolean
   // the model and the provider's tokens the server reported
   model: string
   usage: AssistAnswer['usage']
@@ -178,7 +180,7 @@ export async function exploreAsk(post: Post, i: ExploreAiInput): Promise<Explore
   const queried = a.actions.some((x) => x.id === 'set_query') || dropped.some((d) => d.id === 'set_query')
   const set = a.invalid ? undefined : a.actions.find((x) => x.id === 'set_time_range')?.args
   const range = typeof set?.from === 'string' && typeof set.to === 'string' ? { from: set.from, to: set.to } : undefined
-  return { asks: a.ask ?? [], dropped: dropped.length, unfilled, fill, proposed, queried, range, lookFor: a.look_for, without: a.without, notices: serverNotices(a), expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
+  return { asks: a.ask ?? [], dropped: dropped.length, unfilled, fill, proposed, queried, range, lookFor: a.look_for, without: a.without, notices: serverNotices(a), expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, cut: !!a.cut, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
 }
 
 /** The locale group of a store's fixed questions, which open the floating chat with the text in its box and send nothing (a LogsQL store asks what a LogQL one does). */

@@ -137,7 +137,7 @@ Docker Compose는 `v0.9.2`를 받은 곳에서 `./install-docker.sh --port <쓰�
 
 ## 클러스터의 자격 증명 거절은 502입니다
 
-- **상태 코드를 읽는 스크립트는 다른 값을 받습니다.** 등록한 클러스터의 API 서버가 Kubeast의 자격 증명을 거절하면, 전에는 `401`이던 답이 이제 `502`와 `code: cluster_credentials_refused`, 클러스터 id로 옵니다. `401`은 콘솔 자신의 로그인에만 씁니다. `GET /api/v1/cluster/cost/status`도 `200`과 `check_failed` 대신 같은 `502`로 답합니다. `GET /api/v1/cluster/cost`는 전에도 `502`였고 이제 `code`가 붙습니다.
+- **상태 코드를 읽는 스크립트는 다른 값을 받습니다.** 등록한 클러스터의 API 서버가 Kubeast의 자격 증명을 거절하면, 전에는 `401`이던 답이 이제 `502`와 `code: cluster_credentials_refused`, 클러스터 id로 옵니다. `401`은 콘솔 자신의 로그인에만 씁니다. `GET /api/v1/cluster/cost/status`도 `200`과 `check_failed` 대신 같은 `502`로 답합니다. Cluster Hygiene 보고(`GET /api/v1/cluster/hygiene`, CSV·JSON 내려받기 포함)도 모든 목록을 읽지 못한 `200` 대신 같은 `502`로 답하고, 그런 클러스터의 서명은 같은 답으로 거절되어 저장되지 않습니다. `GET /api/v1/cluster/cost`는 전에도 `502`였고 이제 `code`가 붙습니다.
 
 ## 0.9.x로 되돌리기
 

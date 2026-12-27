@@ -419,7 +419,7 @@ def _read_by(panel: Dict[str, Any], variables: Dict[str, Any]) -> set:
 
 
 def expand(doc: Any, templates: Any, *, names: Optional[Iterable[str]] = None,
-           keep: Optional[Dict[str, Any]] = None) -> Tuple[Any, Dict[str, Dict[str, Any]], List[Dict[str, Any]], List[str]]:
+           keep: Optional[Dict[str, Any]] = None, held: Any = None) -> Tuple[Any, Dict[str, Dict[str, Any]], List[Dict[str, Any]], List[str]]:
     """Each panel that names a template panel ("from") made that panel, with the variables it reads.
 
     Answers (the document, {panel id: {template, title, panel}} of the panels taken, the panels not put, the problems
@@ -497,11 +497,7 @@ def expand(doc: Any, templates: Any, *, names: Optional[Iterable[str]] = None,
             # a template's variable reads only those before it: theirs keep the template's order, after the document's own
             own = [v for v in _list(spec.get("variables")) if str(_obj(v).get("name")) not in added]
             spec["variables"] = own + list(added.values())
-        gone = {r["panel"] for r in not_put if r["panel"] not in panels}
-        layout = _obj(spec.get("layout"))
-        for holder in [layout, *map(_obj, _list(layout.get("rows")))]:
-            if gone and isinstance(holder.get("items"), list):
-                holder["items"] = [i for i in holder["items"] if _obj(i).get("panel") not in gone]
+        dashboard_pieces.drop_cells(spec.get("layout"), {r["panel"] for r in not_put if r["panel"] not in panels}, held)
     return out, taken, not_put, problems
 
 
