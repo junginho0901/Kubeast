@@ -29,6 +29,7 @@ import { appQueryClient } from '@/services/refusedDown'
 import InfraMap from '@/pages/InfraMap'
 
 const status = { pods: 200, nodes: 200 }
+let routes404 = ''
 let over = false
 const failure = (s: number) => Object.assign(new Error(`x${s}`), { response: { status: s, data: { detail: `boom ${s}` } } })
 client.defaults.adapter = (async (config) => {
@@ -42,6 +43,7 @@ client.defaults.adapter = (async (config) => {
     if (status.nodes !== 200) throw failure(status.nodes)
     return ok([{ name: 'n1', status: 'Ready', labels: {} }])
   }
+  if (url === '/cluster/httproutes/all' && routes404) throw Object.assign(new Error('x404'), { response: { status: 404, data: { detail: routes404 } } })
   return ok([])
 }) as AxiosAdapter
 
@@ -51,6 +53,7 @@ afterEach(async () => {
   mounted = null
   status.pods = status.nodes = 200
   over = false
+  routes404 = ''
   layers.length = 0
 })
 
@@ -123,5 +126,17 @@ describe('nodes that were not read', () => {
     status.nodes = 500
     await open()
     expect(base()?.summary).toContain('the node count is of the nodes the pods name')
+  })
+})
+
+describe('a 404 of the HTTPRoute list', () => {
+  it('of a cluster that is gone is not read as no HTTPRoutes', async () => {
+    routes404 = 'cluster not found'
+    expect(await open()).toContain('HTTPRoutes: could not be read')
+    expect(base()?.data?.not_read).toBe('HTTPRoutes')
+  })
+  it('of a cluster without the Gateway API says nothing', async () => {
+    routes404 = 'Gateway API not available'
+    expect(await open()).not.toContain('HTTPRoutes: could not be read')
   })
 })

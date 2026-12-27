@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, isForbiddenError } from '@/services/api'
 import { useHeldRead } from '@/hooks/useHeldRead'
 import { useRefresh, refreshAll } from '@/hooks/useRefresh'
+import { isClusterGone } from '@/utils/clusterGone'
 import { mapOverLimits, buildInfraMap, type InfraMapReads, type LayerRead } from './model'
 
 const ONCE = {
@@ -20,12 +21,12 @@ export function layerRead<T>(q: { data?: T[]; error: unknown }): LayerRead<T> | 
   return q.error ? { failed: 'error' } : undefined
 }
 
-// A cluster without the Gateway API answers 404: it has no HTTPRoute, which is not a failure.
+// A 404 that is not of a gone cluster: there is no HTTPRoute to read, which is not a failure.
 async function routesOrNone(read: () => ReturnType<typeof api.getAllHTTPRoutes>) {
   try {
     return await read()
   } catch (e) {
-    if ((e as { response?: { status?: number } })?.response?.status === 404) return []
+    if ((e as { response?: { status?: number } })?.response?.status === 404 && !isClusterGone(e)) return []
     throw e
   }
 }
