@@ -56,6 +56,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.
 - The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
 - AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
 - A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.

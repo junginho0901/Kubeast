@@ -36,6 +36,8 @@ import (
 type helmAPI struct {
 	mu      sync.Mutex
 	secrets map[string]*corev1.Secret
+	// onRequest, when set, sees each request before it is answered.
+	onRequest func(r *http.Request)
 }
 
 func writeAPIJSON(w http.ResponseWriter, status int, v any) {
@@ -47,6 +49,9 @@ func writeAPIJSON(w http.ResponseWriter, status int, v any) {
 func (a *helmAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if a.onRequest != nil {
+		a.onRequest(r)
+	}
 	const secrets = "/api/v1/namespaces/team-a/secrets"
 	switch {
 	case r.URL.Path == "/version":
@@ -120,7 +125,7 @@ func releaseSecret(t *testing.T, rel *release.Release) *corev1.Secret {
 }
 
 // upgradeValues sends values to the upgrade handler for a deployed release of a chart with the given schema and
-// returns the handler's answer and the one audit row it left.
+// returns the handler's answer and the audit row of its outcome.
 func upgradeValues(t *testing.T, schema, values string) (*httptest.ResponseRecorder, audit.Record) {
 	t.Helper()
 	ch := &chart.Chart{Metadata: &chart.Metadata{Name: "app", Version: "1.0.0", APIVersion: "v2"}}
@@ -159,10 +164,10 @@ func upgradeValuesOn(t *testing.T, a *helmAPI, maxHistory int, values string) (*
 	w := httptest.NewRecorder()
 	h.UpgradeHelmValues(w, req.WithContext(ctx))
 
-	if len(store.rows) != 1 || store.rows[0].Action != "helm.release.upgrade" {
+	if len(store.rows) != 2 || store.rows[0].Result != audit.ResultUnknown || store.rows[1].Action != "helm.release.upgrade" {
 		t.Fatalf("audit rows: %+v", store.rows)
 	}
-	return w, store.rows[0]
+	return w, store.rows[1]
 }
 
 // An upgrade past the revisions Kubeast keeps names in its row the revisions Helm deleted, which no read of the release
@@ -321,5 +326,58 @@ func TestHelmUpgradeWithValuesThatAreNotAMapListsNoKeys(t *testing.T) {
 		if !strings.Contains(string(rec.After), `"values_keys":[]`) || strings.Contains(rowText(rec), "fake-") {
 			t.Errorf("values %q: %s", values, rowText(rec))
 		}
+	}
+}
+
+// A write the service restarts under writes no row of its end, so each of the four leaves one before it touches the
+// release: result unknown, after.phase started.
+func TestHelmWritesLeaveARowBeforeTheyStart(t *testing.T) {
+	const base = "/api/v1/helm/releases/team-a/app"
+	params := map[string]string{"namespace": "team-a", "name": "app"}
+	for _, c := range []struct {
+		action string
+		call   func(r *helmValuesRig, w *httptest.ResponseRecorder)
+	}{
+		{"helm.release.upgrade", func(r *helmValuesRig, w *httptest.ResponseRecorder) {
+			body := []byte(`{"values":"replicaCount: 2\n","fromRevision":2}`)
+			r.h.UpgradeHelmValues(w, r.request(http.MethodPut, base+"/values", body, params))
+		}},
+		{"helm.release.rollback", func(r *helmValuesRig, w *httptest.ResponseRecorder) {
+			r.h.RollbackHelmRelease(w, r.request(http.MethodPost, base+"/rollback", []byte(`{"revision":1}`), params))
+		}},
+		{"helm.release.test", func(r *helmValuesRig, w *httptest.ResponseRecorder) {
+			r.h.TestHelmRelease(w, r.request(http.MethodPost, base+"/test", nil, params))
+		}},
+		{"helm.release.uninstall", func(r *helmValuesRig, w *httptest.ResponseRecorder) {
+			r.h.UninstallHelmRelease(w, r.request(http.MethodDelete, base+"?confirm=app", nil, params))
+		}},
+	} {
+		t.Run(c.action, func(t *testing.T) {
+			r := newHelmValuesRig(t, helmValuesChart(), append(helmReaderPerms(), "resource.secret.reveal")...)
+			var before []audit.Record
+			asked := false
+			r.api.onRequest = func(q *http.Request) {
+				if !asked && strings.Contains(q.URL.Path, "/secrets") {
+					asked, before = true, append(before, r.store.rows...)
+				}
+			}
+			c.call(r, httptest.NewRecorder())
+			if len(before) != 1 || before[0].Action != c.action || before[0].Result != audit.ResultUnknown ||
+				before[0].TargetID != "app" || before[0].Namespace != "team-a" || !strings.Contains(string(before[0].After), `"phase":"started"`) {
+				t.Fatalf("rows when the release was first asked for: %+v", before)
+			}
+			if len(r.store.rows) != 2 || r.lastRow().Result == audit.ResultUnknown {
+				t.Fatalf("rows: %+v", r.store.rows)
+			}
+		})
+	}
+}
+
+// A dry run changes nothing and writes no row of a start either.
+func TestHelmDryRunsLeaveNoStartedRow(t *testing.T) {
+	r := newHelmValuesRig(t, helmValuesChart(), append(helmReaderPerms(), "resource.secret.reveal")...)
+	r.h.UninstallHelmRelease(httptest.NewRecorder(), r.request(http.MethodDelete, "/api/v1/helm/releases/team-a/app?dryRun=true", nil, map[string]string{"namespace": "team-a", "name": "app"}))
+	if len(r.store.rows) != 0 {
+		t.Fatalf("rows: %+v", r.store.rows)
 	}
 }
