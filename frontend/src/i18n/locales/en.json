@@ -2626,6 +2626,8 @@
     "notServedEmpty": "{{resource}} is not served by this cluster (a built-in Kubernetes API that its version does not have or that is turned off).",
     "loadErrorEmpty": "Could not load {{resource}} (server error {{code}}).",
     "loadErrorEmptyReason": "Could not load {{resource}} (server error {{code}}): {{reason}}",
+    "loadErrorEmpty_429": "Could not load {{resource}}: too many requests for now (429). Try again shortly.",
+    "loadErrorEmptyReason_429": "Could not load {{resource}}: too many requests for now (429): {{reason}}",
     "loadErrorEmptyNetwork": "Could not load {{resource}} (no response from the server).",
     "loadErrorEmptyNetworkReason": "Could not load {{resource}} (no response from the server): {{reason}}",
     "retry": "Retry",

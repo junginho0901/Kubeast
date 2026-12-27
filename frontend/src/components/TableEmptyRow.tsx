@@ -90,9 +90,9 @@ export function TableEmptyRow({ colSpan, resource = '', searching = false, child
   } else if (status?.state === 'error') {
     testId = 'table-load-error'
     const text = status.code && status.reason
-      ? t('common.loadErrorEmptyReason', { resource: kind, code: status.code, reason: status.reason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
+      ? t('common.loadErrorEmptyReason', { context: status.code === 429 ? '429' : '', resource: kind, code: status.code, reason: status.reason, defaultValue: 'Could not load {{resource}} (server error {{code}}): {{reason}}' })
       : status.code
-      ? t('common.loadErrorEmpty', { resource: kind, code: status.code, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
+      ? t('common.loadErrorEmpty', { context: status.code === 429 ? '429' : '', resource: kind, code: status.code, defaultValue: 'Could not load {{resource}} (server error {{code}}).' })
       : t('common.loadErrorEmptyNetwork', { resource: kind, defaultValue: 'Could not load {{resource}} (no response from the server).' })
     told = { source: 'TableEmptyRow', summary: text, data: { notice: 'list_failed', list: kind, code: status.code ?? null, ...(status.reason ? { reason: status.reason } : {}) } }
     body = (

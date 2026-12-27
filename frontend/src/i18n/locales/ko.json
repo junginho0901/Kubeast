@@ -2573,6 +2573,8 @@
     "notServedEmpty": "이 클러스터는 {{resource}} API를 제공하지 않습니다(이 Kubernetes 버전에 없거나 꺼져 있는 내장 API).",
     "loadErrorEmpty": "{{resource}}: 불러오지 못했습니다(서버 오류 {{code}}).",
     "loadErrorEmptyReason": "{{resource}}: 불러오지 못했습니다(서버 오류 {{code}}): {{reason}}",
+    "loadErrorEmpty_429": "{{resource}}: 불러오지 못했습니다. 지금은 요청이 너무 많습니다(429). 잠시 뒤 다시 시도하세요.",
+    "loadErrorEmptyReason_429": "{{resource}}: 불러오지 못했습니다. 지금은 요청이 너무 많습니다(429): {{reason}}",
     "loadErrorEmptyNetwork": "{{resource}}: 불러오지 못했습니다(서버 응답 없음).",
     "loadErrorEmptyNetworkReason": "{{resource}}: 불러오지 못했습니다(서버 응답 없음): {{reason}}",
     "retry": "다시 시도",
