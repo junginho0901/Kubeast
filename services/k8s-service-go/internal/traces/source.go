@@ -41,6 +41,9 @@ func WithSource(ctx context.Context, name string) context.Context {
 	return context.WithValue(ctx, sourceKey{}, name)
 }
 
+// SourceFrom is the store the read in ctx names, "" for the default.
+func SourceFrom(ctx context.Context) string { return sourceOf(ctx) }
+
 func sourceOf(ctx context.Context) string {
 	v, _ := ctx.Value(sourceKey{}).(string)
 	return v

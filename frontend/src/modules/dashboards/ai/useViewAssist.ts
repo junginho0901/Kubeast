@@ -1,9 +1,10 @@
+import { drawnOf, factsOf, type StoreFact } from './facts'
+import { postAssist } from './postAssist'
 import { useCallback, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
 import { useAIState } from '@/hooks/usePrometheusQuery'
 import { api } from '@/services/api'
-import { client } from '@/services/api/client'
 import { hasPermission, parsePermissions } from '@/utils/permissions'
 import { uiLang } from '@/utils/uiLang'
 import { changesOn } from '../access'
@@ -50,6 +51,9 @@ export interface ExplainInput {
   question?: string
   // what the panel drew of lines and traces; without it the screen does not know, and asks
   shown?: Pick<PanelShown, 'series' | 'log_lines' | 'traces' | 'spans'>
+  // the zone the view draws times in, and the kinds of the stores connected
+  timeZone?: string
+  stores?: StoreFact[]
 }
 
 /** The request body of an explanation: the panel's names and queries (variables written in), never a value. */
@@ -59,14 +63,15 @@ export function explainBody(i: ExplainInput) {
   const end = Math.floor(i.ctx.toMs / 1000)
   const queries = resolveQueries(i.panel, i.ctx, form.queries)
   const said = explainedUnits({ ...i.panel, queries: form.queries }, queries, i.title, form.unit)
-  return requestBody({
+  // the counts the panel drew, never a line: what a server that reads no log line or trace list knows of them
+  return { facts: factsOf({ timeZone: i.timeZone ?? '', stores: i.stores, drawn: drawnOf(i.shown) }), ...requestBody({
     task: 'explain_panel', text: i.question ?? '', answers: {}, metrics: [], labels: [], dashboardId: i.dashboardId, tries: 0, lang: uiLang(), time: i.time,
     window: end > start ? { start, end, step: Math.max(10, Math.ceil((end - start) / 300)) } : null,
     panel: {
       kind: form.kind, title: said.title, unit: said.unit, queries,
       thresholds: form.thresholds ? form.steps : [], suggested: [], error: '', empty: false, options: form.options,
     },
-  })
+  }) }
 }
 
 /**
@@ -138,7 +143,7 @@ export function useViewExplain(input: ExplainInput): ViewExplain {
       const nothing = nothingToExplain(cur, body)
       if (nothing) { setNotAsked(nothing); return }
       setEstimate(estimateInputTokens(body))
-      const { data } = await client.post<AssistAnswer & { cut?: boolean }>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
+      const data = await postAssist(body, { cluster: cur.cluster })
       if (!data || typeof data.say !== 'string') { setUnreadable(true); return }
       // no text, no model named and nothing read: the server asked none, which is not an answer that could not be read
       if (!data.invalid && !data.say && !data.model && data.summary && !data.summary.queries?.length) {

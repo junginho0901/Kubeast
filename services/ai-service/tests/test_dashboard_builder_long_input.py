@@ -8,8 +8,9 @@ import pytest
 
 from app.services.ai import dashboard_builder
 
-OLD_EN = re.compile(r"\b(?:create|make|build|add|import)\b\s+(?:me\s+)?(?:a|an|the|new|one)?\s*(?:\w+\s+){0,3}?(?:dashboards?|panels?)\b")
-OLD_KO = re.compile(r"(?:\ub300\uc2dc\ubcf4\ub4dc|\ud328\ub110)\S*\s*(?:\S+\s+){0,2}?(?:\ub9cc\ub4e4\uc5b4|\ucd94\uac00\ud574|\uc0dd\uc131\ud574|\uadf8\ub824|\uac00\uc838\uc640)"
+# (either language's noun with either's verb since: the nouns are shared)
+OLD_EN = re.compile(r"\b(?:create|make|build|add|import)\b\s+(?:me\s+)?(?:a|an|the|new|one)?\s*(?:\w+\s+){0,3}?(?:(?:dashboards?|panels?)\b|\ub300\uc2dc\ubcf4\ub4dc|\ud328\ub110)")
+OLD_KO = re.compile(r"(?:\ub300\uc2dc\ubcf4\ub4dc|\ud328\ub110|(?<![a-z0-9_-])(?:dashboards?|panels?)(?![a-z0-9_-]))\S*\s*(?:\S+\s+){0,2}?(?:\ub9cc\ub4e4\uc5b4|\ucd94\uac00\ud574|\uc0dd\uc131\ud574|\uadf8\ub824|\uac00\uc838\uc640)"
                     r"\s*(?:\uc918|\uc8fc\uc138\uc694|\uc904\ub798|\ubd10)")
 PANEL, MAKE, PLEASE = "\ud328\ub110", "\ub9cc\ub4e4\uc5b4", "\uc918"
 PARTS = ["create", "make", "add", "me", "a", "an", "new", "dashboard", "dashboards", "panel", "cpu", "x", ".", ",", " ", " ", " ", "  ",

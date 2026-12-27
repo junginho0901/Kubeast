@@ -36,7 +36,7 @@ export interface DashboardAbout {
   // the panels that are library panels (a panel kept once that other dashboards use too): the panel's name here, the library panel's name and how many dashboards use it, never a value; a change of one is saved to the library panel and reaches all of them
   libraryPanels?: Array<{ key: string; name: string; uses: number; missing: boolean }>
   // the variables that are library variables (a definition kept once that other dashboards use too), as libraryPanels
-  libraryVariables?: Array<{ name: string; library: string; uses: number; missing: boolean }>
+  libraryVariables?: Array<{ name: string; library: string; uses: number; missing: boolean; unread?: boolean }>
   // Grafana 13 layout and filters as the page stands (never a value): the tabs and the chosen one, the rows and panels a
   // show rule hides (their titles), the repeats with the copies drawn and the values left out, the ad hoc filters sent
   structure?: {
@@ -46,7 +46,7 @@ export interface DashboardAbout {
     // the key and the operator only: a value comes from the address and is never put in what the chat reads
     filters?: Array<{ key: string; operator: string; values?: number }>
     filters_refused?: number
-    // show rules on data whose one instant read was not sent (past the per-view cap): those stay shown
+    // show rules on data not read, or not read whole, for the per-view cap on reads: those stay shown
     data_checks_left_out?: number
     // the open sections' own variables: the section and the variables' names (never their values)
     section_variables?: Array<{ section: string; names: string[] }>
@@ -64,8 +64,8 @@ function viewWords(about: DashboardAbout): string {
     about.structure?.filters?.length ? ` · ${about.structure.filters.length} ad hoc filters sent` : '',
     about.changedElsewhere ? ' · saved by someone else since this page was read' : '',
     about.locked ? ' · locked against changes' : '',
-    about.libraryPanels?.length ? ` · ${about.libraryPanels.length} library panels (${about.libraryPanels.map((l) => `${l.name || l.key} used by ${l.uses}`).join(', ')}), a change to one reaches every dashboard using it` : '',
-    about.libraryVariables?.length ? ` · ${about.libraryVariables.length} library variables (${about.libraryVariables.map((l) => `$${l.name} used by ${l.uses}`).join(', ')}), a change to one reaches every dashboard using it` : '',
+    about.libraryPanels?.length ? ` · ${about.libraryPanels.length} library panels (${about.libraryPanels.map((l) => (l.missing ? `${l.name || l.key} cannot be read or is gone` : `${l.name || l.key} used by ${l.uses}`)).join(', ')}), a change to one reaches every dashboard using it` : '',
+    about.libraryVariables?.length ? ` · ${about.libraryVariables.length} library variables (${about.libraryVariables.map((l) => (l.unread ? `$${l.name} not read` : l.missing ? `$${l.name} cannot be read or is gone` : `$${l.name} used by ${l.uses}`)).join(', ')}), a change to one reaches every dashboard using it` : '',
   ].join('')
 }
 
@@ -131,8 +131,8 @@ export function dashboardLayer(about: DashboardAbout, panels: Record<string, Pan
     ...(about.layersOff?.length ? { annotation_layers_off: about.layersOff } : {}),
     ...(about.changedElsewhere ? { changed_elsewhere: true } : {}),
     ...(about.locked ? { locked: true } : {}),
-    ...(about.libraryPanels?.length ? { library_panels: about.libraryPanels.map((l) => ({ panel: l.key, library: l.name, used_by_dashboards: l.uses, ...(l.missing ? { missing: true } : {}) })) } : {}),
-    ...(about.libraryVariables?.length ? { library_variables: about.libraryVariables.map((l) => ({ variable: l.name, library: l.library, used_by_dashboards: l.uses, ...(l.missing ? { missing: true } : {}) })) } : {}),
+    ...(about.libraryPanels?.length ? { library_panels: about.libraryPanels.map((l) => ({ panel: l.key, library: l.name, ...(l.missing ? { missing: true } : { used_by_dashboards: l.uses }) })) } : {}),
+    ...(about.libraryVariables?.length ? { library_variables: about.libraryVariables.map((l) => ({ variable: l.name, library: l.library, ...(l.missing || l.unread ? {} : { used_by_dashboards: l.uses }), ...(l.missing ? { missing: true } : {}), ...(l.unread ? { unread: true } : {}) })) } : {}),
     ...(about.structure && Object.values(about.structure).some((v) => (Array.isArray(v) ? v.length > 0 : !!v)) ? { structure: about.structure } : {}),
   }
   const head = `Dashboard ${about.title} on ${about.cluster || 'no cluster'}${viewWords(about)}`

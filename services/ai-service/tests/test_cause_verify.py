@@ -736,7 +736,7 @@ async def test_off_the_chat_never_checks(monkeypatch):
     assert shown == "## Root cause\nDeployment app-2 is down." and len(sent) == 2
     assert "Before you answer" not in json.dumps(sent)
     (kept,) = [m for m in saved if m["role"] == "assistant"]
-    assert kept.get("usage") is None and asked == []
+    assert kept.get("usage") == {"cluster": "self"} and asked == []
 
 
 @pytest.mark.asyncio
@@ -761,7 +761,7 @@ async def test_on_another_question_never_checks(monkeypatch):
         [text_chunk("## Root cause\nDeployment app-2 is down.")],
     ], {"k8s_get_pod_logs": "ok"})
     (kept,) = [m for m in saved if m["role"] == "assistant"]
-    assert kept.get("usage") is None and asked == []
+    assert kept.get("usage") == {"cluster": "self"} and asked == []
 
 
 # --- a name that only begins like the cause's ----------------------------------------------------------------------

@@ -45,6 +45,8 @@ type LabelsResult struct {
 	// _SERVICE), so a caller that reads the values of those labels asks for the right ones; Loki only.
 	NamespaceLabel string `json:"namespaceLabel,omitempty"`
 	ServiceLabel   string `json:"serviceLabel,omitempty"`
+	// Levels is what the newest lines say about their level; only where it was asked for.
+	Levels *Levels `json:"levels,omitempty"`
 }
 
 // Pattern is one log pattern Loki's pattern ingester found: the line shape
@@ -248,6 +250,10 @@ func (l *loki) labels(ctx context.Context, store Store, name, selector string, s
 			continue // Loki's own (__stream_shard__ …), not a label anyone queries
 		}
 		res.Values = append(res.Values, v)
+	}
+	if name == "" {
+		res.Values, res.Truncated = keepNames(res.Values, l.cfg.Labels)
+		return res, nil
 	}
 	sort.Strings(res.Values)
 	if len(res.Values) > MaxLabelValues {

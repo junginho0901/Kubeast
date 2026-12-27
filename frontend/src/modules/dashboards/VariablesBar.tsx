@@ -57,18 +57,18 @@ const whyText = (t: TFunction, why: string) => (why === 'many'
   ? t('dashboards.variables.manyValues', { count: ADHOC_VALUES_MAX, defaultValue: 'At most {{count}} values in one filter.' })
   : t(`dashboards.variables.adhocWhy.${why}`, { defaultValue: why }))
 
-export type Suggest = (req: NonNullable<ReturnType<typeof suggestRequest>>, source?: string) => Promise<string[]>
+export type Suggest = (req: NonNullable<ReturnType<typeof suggestRequest>>, source?: string) => Promise<{ values: string[]; truncated?: boolean }>
 
 // The dashboard's variables above its panels, in their order: a choice for query, custom, interval and cluster
 // variables (hide 1 keeps only the choice, hide 2 and constants show nothing), a field for a textbox, which takes its
 // value on Enter or when the field is left. A variable whose options could not be read keeps its saved value and
 // says why.
-export default function VariablesBar({ variables, onChange, viewerFilters = [], viewerOver = 0, onViewerFilters, usage, onFocusVariable, chained = [], foldUnused = true, className = 'shrink-0', suggest, searchOf, labelsOf, onReset, maxClusters }: { suggest?: Suggest; searchOf?: (v: ResolvedVariable) => { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> } | undefined; labelsOf?: (source?: string) => { key: string; run: (signal: AbortSignal) => Promise<string[]> }; onReset?: () => void; maxClusters?: number; variables: ResolvedVariable[]; onChange: (name: string, values: string[]) => void; viewerFilters?: AdhocFilter[]; viewerOver?: number; onViewerFilters?: (next: AdhocFilter[]) => void; usage?: Record<string, string[]>; onFocusVariable?: (name: string | null) => void; chained?: string[]; foldUnused?: boolean; className?: string }) {
+export default function VariablesBar({ variables, onChange, viewerFilters = [], viewerOver = 0, onViewerFilters, usage, onFocusVariable, chained = [], foldUnused = true, className = 'shrink-0', suggest, searchOf, labelsOf, onReset, maxClusters }: { suggest?: Suggest; searchOf?: (v: ResolvedVariable) => { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> } | undefined; labelsOf?: (source?: string) => { key: string; run: (signal: AbortSignal) => Promise<{ names: string[]; truncated: boolean }> }; onReset?: () => void; maxClusters?: number; variables: ResolvedVariable[]; onChange: (name: string, values: string[]) => void; viewerFilters?: AdhocFilter[]; viewerOver?: number; onViewerFilters?: (next: AdhocFilter[]) => void; usage?: Record<string, string[]>; onFocusVariable?: (name: string | null) => void; chained?: string[]; foldUnused?: boolean; className?: string }) {
   const { t } = useTranslation()
   const shown = variables.filter((v) => v.hide !== 2 && v.kind !== 'constant')
   const notes = variables.flatMap((v) => (
     v.unreadParent !== undefined ? [t('dashboards.variables.parentUnread', { name: v.name, parent: v.unreadParent })]
-      : v.missing ? [t('dashboards.variables.failed', { name: v.name, reason: t('dashboards.libraryVariables.missing') })]
+      : v.missing ? [t('dashboards.variables.failed', { name: v.name, reason: t(v.unread ? 'dashboards.libraryVariables.unread' : 'dashboards.libraryVariables.missing') })]
       : v.error ? [t('dashboards.variables.failed', { name: v.name, reason: v.error })]
       : v.refused !== undefined ? [t('dashboards.variables.textboxRefused', { name: v.name, variable: v.refused })]
       : v.notRun ? [t('dashboards.variables.notRun', { name: v.name, kind: v.kind })]
@@ -297,16 +297,19 @@ function AdhocVariable({ variable, onChange, suggest }: { variable: ResolvedVari
   // the suggestions are read when a box is focused (once for each label), never while the dashboard loads
   const [keys, setKeys] = useState<string[]>([])
   const [values, setValues] = useState<string[]>([])
+  // how many of a list the store cut were given (0 while it gave all)
+  const [keysCut, setKeysCut] = useState(0)
+  const [valuesCut, setValuesCut] = useState(0)
   const readFor = useRef<string | null>(null)
   const readKeys = () => {
     const req = suggestRequest(null)
-    if (suggest && req && keys.length === 0) void suggest(req, variable.source).then((names) => setKeys(suggestedKeys(names)), () => {})
+    if (suggest && req && keys.length === 0) void suggest(req, variable.source).then((got) => { setKeys(suggestedKeys(got.values)); setKeysCut(got.truncated ? got.values.length : 0) }, () => {})
   }
   const readValues = () => {
     const req = suggestRequest(key.trim())
     if (!suggest || !req || readFor.current === key.trim()) return
     readFor.current = key.trim()
-    void suggest(req, variable.source).then(setValues, () => { readFor.current = null })
+    void suggest(req, variable.source).then((got) => { setValues(got.values); setValuesCut(got.truncated ? got.values.length : 0) }, () => { readFor.current = null })
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5 text-xs" data-testid={`dashboard-variable-${variable.name}`}>
@@ -324,7 +327,7 @@ function AdhocVariable({ variable, onChange, suggest }: { variable: ResolvedVari
           </LinkButton>
         </Chip>
       ))}
-      <SuggestInput aria-label={t('dashboards.variables.adhocKey')} value={key} suggestions={keys} onFocus={readKeys} onChange={(v) => { setKey(v); setValues([]); readFor.current = null }} size="xsmall" className="w-28" />
+      <SuggestInput aria-label={t('dashboards.variables.adhocKey')} value={key} suggestions={keys} onFocus={readKeys} onChange={(v) => { setKey(v); setValues([]); setValuesCut(0); readFor.current = null }} size="xsmall" className="w-28" />
       {more.map((m, i) => (
         <Chip key={`${m}-${i}`} data-testid="adhoc-pending-value" removeLabel={t('dashboards.variables.adhocRemove', { filter: m })} onRemove={() => setMore(more.filter((_, j) => j !== i))}>
           {m}
@@ -336,6 +339,8 @@ function AdhocVariable({ variable, onChange, suggest }: { variable: ResolvedVari
       {multiOk && <ActionButton size="xsmall" disabled={value === ''} onClick={addValue} data-testid="adhoc-add-value">{t('dashboards.variables.addValue', 'Add a value')}</ActionButton>}
       {tooMany && <span className="text-fg-warning-contrast" role="status" data-testid="adhoc-too-many">{t('dashboards.variables.manyValues', { count: ADHOC_VALUES_MAX, defaultValue: 'At most {{count}} values in one filter.' })}</span>}
       <ActionButton size="xsmall" onClick={add} data-testid="adhoc-add">{editing !== null ? t('dashboards.variables.adhocSave') : t('dashboards.variables.adhocAdd')}</ActionButton>
+      {keysCut > 0 && <span className="w-full text-fg-neutral-muted" data-testid="adhoc-keys-cut">{t('dashboards.variables.labelsCut', { count: keysCut })}</span>}
+      {valuesCut > 0 && <span className="w-full text-fg-neutral-muted" data-testid="adhoc-values-cut">{t('dashboards.variables.adhocValuesCut', { count: valuesCut })}</span>}
     </div>
   )
 }

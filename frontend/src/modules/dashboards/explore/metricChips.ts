@@ -55,7 +55,7 @@ export function pickMetricNames(question: string, names: string[], limit = 200):
 }
 
 /** One read of the metric names holding a word ('' is every name), as a source gives it. */
-export type ReadNames = (word: string) => Promise<{ names: string[]; truncated?: boolean; failed?: string; missing?: boolean; info?: MetricInfo[] }>
+export type ReadNames = (word: string) => Promise<{ names: string[]; truncated?: boolean; failed?: string; missing?: boolean; info?: MetricInfo[]; namespaces?: string[] }>
 
 export interface FoundNames {
   names: string[]
@@ -67,6 +67,8 @@ export interface FoundNames {
   missing?: boolean
   // the type, help and unit of the names in the list the store told them of
   info?: MetricInfo[]
+  // the namespaces the names were read in, for a person who reads only those
+  namespaces?: string[]
   // the words the store was asked for
   words: string[]
 }
@@ -157,10 +159,11 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   }
   const names = [...new Set([...found, ...known])]
   const picked = pickMetricNames([text, ...named].join(' '), names, limit)
-  const told = new Map([...(cached?.info ?? []), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
+  const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed
-  return { names: picked, cut: !whole || names.length > limit, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
+  const readIn = answers.find((a) => a.namespaces?.length)?.namespaces ?? cached?.namespaces
+  return { ...(readIn ? { namespaces: readIn } : {}), names: picked, cut: !whole || names.length > limit, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
 }
 
 // The metric names an Explore example question needs, as the cluster must hold them (logs and traces ones need none)

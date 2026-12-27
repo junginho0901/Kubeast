@@ -238,24 +238,54 @@ func (h *Handler) serveLogLabels(w http.ResponseWriter, r *http.Request, namespa
 	id, _ := cluster.FromContext(r.Context())
 	var window logsearch.Request
 	var scoped []string
+	label, levels, q := r.URL.Query().Get("label"), r.URL.Query().Get("levels"), ""
 	prepare := func() (err error) {
-		if window, err = h.logReadWindow(r, string(id), namespace); err == nil {
-			err = h.logSearch.ConfigOf(r.Context(), string(id)).CheckLabelName(r.URL.Query().Get("label"))
+		if window, err = h.logReadWindow(r, string(id), namespace); err != nil {
+			return err
 		}
+		cfg := h.logSearch.ConfigOf(r.Context(), string(id))
+		if levels != "only" {
+			return cfg.CheckLabelName(label)
+		}
+		if q = r.URL.Query().Get("q"); strings.TrimSpace(q) == "" {
+			return fmt.Errorf("q is required with levels=only")
+		}
+		_, err = cfg.SelectingPart(q)
 		return err
 	}
 	if !h.openLogDoorIn(w, r, namespace, "", prepare, nil, p.door(func(ns []string) { scoped = ns }, nil)) {
 		return
 	}
-	res, err := h.logSearch.Labels(r.Context(), logsearch.LabelsRequest{
-		Cluster: string(id), Namespace: namespace, Label: r.URL.Query().Get("label"), Start: window.Start, End: window.End, HiddenNamespace: h.hiddenLogNamespace(r, namespace), Namespaces: scoped,
-	})
-	if err != nil {
+	req := logsearch.LabelsRequest{
+		Cluster: string(id), Namespace: namespace, Label: label, Start: window.Start, End: window.End, HiddenNamespace: h.hiddenLogNamespace(r, namespace), Namespaces: scoped,
+	}
+	var res logsearch.LabelsResult
+	var err error
+	if levels == "only" {
+		res = logsearch.LabelsResult{Values: []string{}, Backend: h.logSearch.BackendOf(r.Context(), string(id))}
+	} else if res, err = h.logSearch.Labels(r.Context(), req); err != nil {
 		if errors.Is(err, logsearch.ErrNotServed) {
 			err = fmt.Errorf("label lists %w", err)
 		}
 		logStoreError(w, logReadStatus(err), err)
 		return
+	}
+	// the newest lines' level beside the names: names and counts, no line, so not audited either
+	if levels == "only" || (levels == "true" && label == "") {
+		out, selector, cut, lerr := h.logSearch.Levels(r.Context(), logsearch.LevelsRequest{LabelsRequest: req, Query: q})
+		switch {
+		case out == nil && levels == "only":
+			logStoreError(w, logReadStatus(lerr), lerr)
+			return
+		case out == nil: // the names are read: they stay, and the answer says the level is not
+			out = logsearch.UnreadLevels(!isLokiAnswer(res.Backend), response.Public(lerr))
+		case lerr != nil:
+			out.Failed = response.Public(lerr)
+		}
+		if levels == "only" {
+			res.Selector = selector
+		}
+		res.Levels, res.Truncated = out, res.Truncated || cut
 	}
 	if isLokiAnswer(res.Backend) { // a Loki store: the names this install gives the namespace and service labels
 		labels := h.logSearch.ConfigOf(r.Context(), string(id)).Labels

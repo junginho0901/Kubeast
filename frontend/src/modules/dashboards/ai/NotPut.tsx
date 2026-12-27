@@ -1,3 +1,4 @@
+import { useId } from 'react'
 // What the server held back, kept or points to: a query whose namespace the person cannot see (not put in), one put in
 // with a name kept from the query in the box, and what is in another store. The person chooses; nothing is asked or
 // changed until they press.
@@ -29,6 +30,7 @@ export function NotPut({ held, disabled, onQuery, onStore }: {
   // asks the same words again in the other store; none where the store cannot be changed
   onStore?: (signal: StoreSignal) => void
 }) {
+  const id = useId()
   const { t } = useTranslation()
   const { namespaces = [], fill = [], kept = [], store, put, labelled, shared } = held
   const of = (ref: string) => (labelled ? `${t('dashboards.ai.ofQuery', { ref })} ` : '')
@@ -61,12 +63,12 @@ export function NotPut({ held, disabled, onQuery, onStore }: {
       })}
       {fill.map((q) => (
         <div key={q.ref_id} className="flex flex-col items-start gap-2" data-testid="ai-fill-in">
-          <p role="status" className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
+          <p id={`${id}-${q.ref_id}`} role="status" className="text-sm text-fg-neutral [overflow-wrap:anywhere]">
             {of(q.ref_id)}
             {t('dashboards.ai.fillIn', { names: q.names.join(', '), interpolation: { escapeValue: false } })}
           </p>
           <code className="text-xs text-fg-neutral [overflow-wrap:anywhere]">{q.expr}</code>
-          <ActionButton size="xsmall" disabled={disabled} onClick={() => onQuery(q.ref_id, q.expr)} data-testid="ai-fill-in-put">{t('dashboards.ai.putAsIs')}</ActionButton>
+          <ActionButton size="xsmall" disabled={disabled} aria-describedby={`${id}-${q.ref_id}`} onClick={() => onQuery(q.ref_id, q.expr)} data-testid="ai-fill-in-put">{t('dashboards.ai.putAsIs')}</ActionButton>
         </div>
       ))}
       {kept.map((q) => (

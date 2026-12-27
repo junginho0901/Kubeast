@@ -6,6 +6,7 @@ vi.mock('../api', () => ({ queryApi: api, traceApi: traces, QUERY_BASE: '/obs', 
 
 import { builderSource } from '../edit/builder/source'
 import type { QueryStore } from './completion'
+import { attributeNamesFor } from './exploreAi'
 import { findMetricNames, pickAttributeNames, type ReadNames } from './metricChips'
 import { completionSource, metricNamesOfCache } from './source'
 
@@ -197,6 +198,14 @@ describe('the reads of a question', () => {
     expect(await source('tempo').attributeRead?.()).toMatchObject({ names: [], missing: true })
   })
 
+  it('say the list is a part when one of its two reads failed', async () => {
+    traces.tags.mockImplementation(async (_c: string, o: { scope?: string }) => {
+      if (o.scope === 'resource') throw new Error('timeout')
+      return { scopes: { span: ['http.route'] }, truncated: false }
+    })
+    expect(await attributeNamesFor(source('tempo'), 'route')).toMatchObject({ names: ['span.http.route'], failed: 'timeout', cut: true })
+  })
+
   it('say that a Jaeger store\'s fixed list is not every attribute', async () => {
     traces.tags.mockImplementation(async (_c: string, o: { fixed?: boolean }) => ({ scopes: { resource: ['service.name'] }, truncated: false, ...(o.fixed ? { fixed_list: true } : {}) }))
     expect(await source('tempo').attributeRead?.()).toMatchObject({ fixed: true, truncated: true })
@@ -244,5 +253,15 @@ describe('the names a cut always keeps', () => {
   it.each(['app', 'lvl', 'loglevel', 'k8s.app', 'service_name', 'log_level'])('keeps %s', (name) => {
     const names = [...Array.from({ length: 10 }, (_, i) => `other_${i}`), name]
     expect(pickAttributeNames('other', names, 3)).toContain(name)
+  })
+})
+
+describe('the names of a person who reads some namespaces only', () => {
+  it('are said to be of those namespaces also when they come from the cache and nothing is read', async () => {
+    const entry = [[['dashboards', 'explore', 'metrics', 'c', '', '', 'kept'], { value: { available: true, metrics: ['shop_orders_total'], truncated: false, namespaces: ['shop'] } }]] as const
+    const read = vi.fn(async () => ({ names: [], truncated: false }))
+    const found = await findMetricNames(read, 'kafka lag', { cached: metricNamesOfCache(entry) })
+    expect(read).not.toHaveBeenCalled()
+    expect(found.namespaces).toEqual(['shop'])
   })
 })

@@ -120,7 +120,7 @@ async def test_the_letters_that_came_before_a_model_call_failed_are_saved_and_ma
     events, saved = await one_turn(monkeypatch, [[text_chunk("Two pods are "), Refused("the provider went away")]])
     assert [m["role"] for m in saved] == ["user", "assistant"]
     assert answers(saved)[0]["content"] == "Two pods are"
-    assert answers(saved)[0]["usage"] == {"failed": True}
+    assert answers(saved)[0]["usage"] == {"failed": True, "cluster": "self"}
     assert len(error_events(events)) == 1
     assert events[-1] == "data: [DONE]\n\n"
 
@@ -131,7 +131,7 @@ async def test_a_tool_that_ran_stays_when_the_next_model_call_is_refused(monkeyp
     answer = answers(saved)[0]
     assert answer["content"].startswith("Looking.\n\n<details>\n<summary>🔧 <strong>get_cluster_overview</strong>")
     assert answer["tool_calls"][0]["function"] == "get_cluster_overview"
-    assert answer["usage"] == {"failed": True}
+    assert answer["usage"] == {"failed": True, "cluster": "self"}
     assert len(error_events(events)) == 1
 
 
@@ -162,7 +162,7 @@ async def test_the_tokens_the_provider_reported_stay_beside_the_mark(monkeypatch
 async def test_a_failed_continuation_keeps_what_came_before_it(monkeypatch):
     events, saved = await one_turn(monkeypatch, [[text_chunk("The first half", finish="length")], Refused("gone"), Refused("gone")])
     assert answers(saved)[0]["content"] == "The first half"
-    assert answers(saved)[0]["usage"] == {"failed": True}
+    assert answers(saved)[0]["usage"] == {"failed": True, "cluster": "self"}
     assert len(error_events(events)) == 1
 
 
@@ -195,5 +195,5 @@ async def test_a_failed_claude_code_turn_keeps_what_it_wrote(monkeypatch):
     events, saved = await one_turn(monkeypatch, [], client=client, provider="claude-code")
     answer = answers(saved)[0]
     assert answer["content"].startswith("<details>\n<summary>🔧") and answer["content"].endswith("Half of it")
-    assert answer["usage"] == {"failed": True}
+    assert answer["usage"] == {"failed": True, "cluster": "self"}
     assert len(error_events(events)) == 1

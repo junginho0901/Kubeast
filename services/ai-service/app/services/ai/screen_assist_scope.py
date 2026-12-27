@@ -25,7 +25,7 @@ _SIMILAR = 0.6
 # a quoted string of any of the query languages
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`[^`]*`')
 # what no namespace name holds: a variable or a template ($x, [[x]], {{.x}}, <x>), a wildcard, a call, a LogsQL negation
-_NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!]")
+_NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!/]")
 # a regular expression that only lists plain names
 _PLAIN_NAMES = re.compile(r"[A-Za-z0-9_-]+(?:\|[A-Za-z0-9_-]+)*")
 _BARE = r'[^\s,(){}|"\'`]+'
@@ -34,7 +34,23 @@ _ITEM = re.compile(rf"\s*(?:{_STRING.pattern}|{_BARE})\s*")
 # the LogQL stages whose name="value" is a JSON path, a template or a label to take off, up to the next stage
 _NO_MATCH_STAGE = re.compile(r"\|\s*(?:json|logfmt|label_format|drop|keep)\b[^|\[)]*")
 # a LogsQL negation written before a filter
-_NEGATED = re.compile(r"(?:!|(?<![\w.\-])not)\s*$", re.IGNORECASE)
+_NOT = re.compile(r"(?:^|[^\w.\-])not", re.IGNORECASE)
+
+
+def _negated(before: str) -> bool:
+    """Whether a LogsQL filter written after `before` is negated: by "!" or NOT before it, or before a group it is in."""
+    def at(end: int) -> bool:
+        while end and before[end - 1].isspace():
+            end -= 1
+        return before[end - 1:end] == "!" or _NOT.fullmatch(before[max(0, end - 4):end]) is not None
+
+    groups: List[int] = []
+    for i, c in enumerate(before):
+        if c == "(":
+            groups.append(i)
+        elif c == ")" and groups:
+            groups.pop()
+    return at(len(before)) or any(map(at, groups))
 
 Span = Tuple[int, int, str]
 
@@ -69,7 +85,8 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]]) -
             words += "No other kind of data can be asked from here: say what these queries can show. "
     words += (
         "Never say a store is not connected, and never suggest connecting or installing one. "
-        "A namespace the person names goes into the query with = exactly as they wrote it: the screen checks it against the cluster, so never say whether it exists."
+        "A namespace the person names goes into the query exactly as they wrote it, with = unless their words ask to leave it out or to match a part of a name: "
+        "the screen checks it against the cluster, so never say whether it exists."
     )
     if task == "write_query":
         words += (
@@ -124,6 +141,26 @@ def _in_list(expr: str, at: int) -> List[Tuple[int, int]]:
         at += 1
 
 
+def _any_of(expr: str, at: int) -> List[Tuple[int, int]]:
+    """The spans of the values of a LogsQL field:(a OR b) group that starts at `at`; none for anything else in it."""
+    out: List[Tuple[int, int]] = []
+    # each may be written as an exact one: (=a OR ="b")
+    item = re.compile(rf"\s*=?\s*(?P<value>{_STRING.pattern}|{_BARE})\s*")
+    while True:
+        found = item.match(expr, at)
+        if not found:
+            return []
+        text, start = found["value"], found.start("value")
+        out.append((start + 1, start + len(text) - 1) if _STRING.fullmatch(text) else (start, start + len(text)))
+        at = found.end()
+        if expr[at:at + 1] == ")":
+            return out
+        either = re.compile(r"or(?=[\s\"'`])", re.IGNORECASE).match(expr, at)
+        if not either:
+            return []
+        at = either.end()
+
+
 def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
     """(start, end, value) of each namespace a query asks for: by equality, by a LogsQL list, or by a PromQL, LogQL or
     TraceQL pattern that only lists plain names. Another pattern, a negation, a prefix, a variable, anything inside
@@ -144,14 +181,25 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
         if value and not _NOT_A_NAME.search(value):
             out.append((start, end, value))
 
+    if store == "victorialogs":
+        # a stream filter writes a list without ":" — {name in ("a","b")}
+        for m in re.finditer(rf'(?<![\w.$\-])(["\']?)(?:{name})\1\s+in\s*\(', expr):
+            if not (any(a < m.start() < b for a, b in strings) or _negated(bare[:m.start()])):
+                for start, end in _in_list(expr, m.end()):
+                    take(start, end)
+
     for m in matcher.finditer(expr):
         if any(a < m.start() < b for a, b in strings) or any(a < m.start() < b for a, b in skipped):
             continue
-        if store == "victorialogs" and _NEGATED.search(bare[:m.start()]):
+        if store == "victorialogs" and _negated(bare[:m.start()]):
             continue
         listed = re.compile(r"in\s*\(").match(expr, m.end()) if store == "victorialogs" else None
         if listed:
             for start, end in _in_list(expr, listed.end()):
+                take(start, end)
+            continue
+        if store == "victorialogs" and expr[m.end():m.end() + 1] == "(":
+            for start, end in _any_of(expr, m.end() + 1):
                 take(start, end)
             continue
         found = _value(store, expr, m.end())
@@ -189,6 +237,14 @@ def word_in(text: str, name: str) -> bool:
     return name.lower() in low and re.search(rf"(?<![a-z0-9_-])(?<![a-z0-9]\.){word}(?![a-z0-9_-]|\.[a-z0-9])", low) is not None
 
 
+def _used(expr: str, name: str, found: List[Span]) -> bool:
+    """Whether a query holds the name somewhere other than in the namespaces it reads (`found`): as a whole word, or as the
+    start of longer ones ("web-.*")."""
+    for start, end, _ in found:
+        expr = expr[:start] + " " * (end - start) + expr[end:]
+    return word_in(expr, name) or re.search(rf"(?<![a-z0-9_-]){re.escape(name.lower())}-", expr.lower()) is not None
+
+
 def named_in(words: str, listed: List[str]) -> List[str]:
     """The listed names the words hold as whole words."""
     return [n for n in listed if word_in(words, n)]
@@ -220,9 +276,12 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
     if task in TASKS and wanted in KINDS and wanted in (other_stores or []) and wanted not in kinds_of(panel):
         # with a query given all the same, the query goes in and the kind is only pointed to
         answer = {**answer, "store": wanted} if queries else {**answer, "store": wanted, "ask": []}
-    if namespaces is None:
-        return answer, []
     by_ref = {q.get("ref_id"): q for q in panel.get("queries") or []}
+    if namespaces is None:
+        # the names the queries read, which nothing here could check
+        names = [v for a in queries for *_, v in namespace_values(str((by_ref.get(a["args"]["ref_id"]) or {}).get("store") or "prometheus"),
+                                                                   a["args"]["expr"], log_label)]
+        return ({**answer, "namespace_unchecked": list(dict.fromkeys(names))} if names else answer), []
     named = named_in(words, namespaces)
     held: List[Dict[str, Any]] = []
     told: List[Dict[str, Any]] = []
@@ -253,7 +312,7 @@ def check(answer: Dict[str, Any], raw: Optional[Dict[str, Any]], *, task: str, p
         # the query reads only names the box had, and the words name another: not one taken out, nor one used elsewhere
         others = []
         if task != "fix_query" and (len(queries) == 1 or expr.strip() != box.strip()) and values and set(values) <= before and not set(values) & set(named):
-            others = [n for n in named if n not in before and not word_in(expr, n)]
+            others = [n for n in named if n not in before and not _used(expr, n, found)]
         if unseen or others:
             names = unseen or values
             offered = others[:MAX_CHOICES] or similar(names[0], [n for n in namespaces if n not in values])

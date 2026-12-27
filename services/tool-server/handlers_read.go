@@ -45,6 +45,14 @@ func kubectlType(t string) string {
 }
 
 func handleGetResources(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	out, err := handleGetResourcesOne(ctx, args, headers)
+	if err != nil {
+		return out, err
+	}
+	return withKindNote(ctx, headers, kubectlType(argString(args, "resource_type", "")), out), nil
+}
+
+func handleGetResourcesOne(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := kubectlType(argString(args, "resource_type", ""))
 	if resourceType == "" {
 		return "", wrapBadRequest("resource_type parameter is required")
@@ -138,6 +146,14 @@ func stripCutSecret(ctx context.Context, out, resourceType string) string {
 }
 
 func handleGetResourceYAML(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	out, err := handleGetResourceYAMLOne(ctx, args, headers)
+	if err != nil {
+		return out, err
+	}
+	return withKindNote(ctx, headers, kubectlType(argString(args, "resource_type", "")), out), nil
+}
+
+func handleGetResourceYAMLOne(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := argString(args, "resource_type", "")
 	resourceName := argString(args, "resource_name", "")
 	if resourceType == "" || resourceName == "" {
@@ -161,6 +177,14 @@ func handleGetResourceYAML(ctx context.Context, args map[string]interface{}, hea
 }
 
 func handleDescribeResource(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
+	out, err := handleDescribeResourceOne(ctx, args, headers)
+	if err != nil {
+		return out, err
+	}
+	return withKindNote(ctx, headers, kubectlType(argString(args, "resource_type", "")), out), nil
+}
+
+func handleDescribeResourceOne(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	resourceType := argString(args, "resource_type", "")
 	resourceName := argString(args, "resource_name", "")
 	if resourceType == "" || resourceName == "" {
@@ -325,9 +349,11 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 	}
 	if grep != "" {
 		// masked before lines are picked: a key's block is masked whole, and the pattern cannot ask what a value is
-		out = grepLines(maskReadText(ctx, out), grep, tailLines)
+		read := maskReadText(ctx, out)
+		out = grepLines(read, grep, tailLines)
 		// the header alone
 		if !strings.Contains(out, "\n") {
+			out += hiddenSearchNote(grep, redactOpts) + hiddenLinesNote(hiddenLines(read), false)
 			if resultDetails() {
 				out += logNoMatch(since, previous, allContainers)
 			}
@@ -345,6 +371,40 @@ func handleGetPodLogs(ctx context.Context, args map[string]interface{}, headers 
 		return fmt.Sprintf(logsCutNotice, outputMaxBytes) + out, nil
 	}
 	return out, nil
+}
+
+// hiddenSearchNote follows a search without a match when the text searched for is itself something the lines are masked
+// of before they are searched. It is read from the search text alone, never from the log.
+func hiddenSearchNote(needle string, opts redact.Options) string {
+	if masked, _ := redact.Text(needle, opts); masked == needle {
+		return ""
+	}
+	return "\n# The text searched for is a value Kubeast hides in logs, so this search cannot find it: no match says nothing about whether the log holds it."
+}
+
+// hiddenLines counts the lines of a masked text that hold a value Kubeast hides.
+func hiddenLines(masked string) (n int) {
+	for _, line := range strings.Split(masked, "\n") {
+		if strings.Contains(line, "<REDACTED:") {
+			n++
+		}
+	}
+	return n
+}
+
+// hiddenLinesNote follows a search without a match. It is the same whatever was searched for, so it tells nothing of a
+// hidden value. more: the count stopped at n.
+func hiddenLinesNote(n int, more bool) string {
+	count := strconv.Itoa(n)
+	switch {
+	case n == 0:
+		return ""
+	case n == 1:
+		return "\n# 1 of the lines read holds a value Kubeast hides (<REDACTED:…>). The rest of that line was searched; only a hidden value itself cannot be found."
+	case more:
+		count = "At least " + count
+	}
+	return fmt.Sprintf("\n# %s of the lines read hold a value Kubeast hides (<REDACTED:…>). The rest of those lines was searched; only a hidden value itself cannot be found.", count)
 }
 
 // grepLines keeps the last limit lines containing pattern (case-insensitive
@@ -554,6 +614,13 @@ func handleGetPodMetrics(ctx context.Context, args map[string]interface{}, heade
 		}
 		return marshalJSON(map[string]interface{}{"pods": []map[string]interface{}{}, "empty_reason": reason})
 	}
+	// a table over the output limit: the Pods after the cut are not in it, and its last line may be a part
+	if at := strings.Index(output, truncatedMarkerLead); at >= 0 {
+		return marshalJSON(map[string]interface{}{
+			"pods": parseTopPods(output[:strings.LastIndexByte(output[:at], '\n')+1], allNamespaces), "truncated": true,
+			"hint": "The usage table was cut at the output limit: do not total, rank or say a Pod is missing from it. Ask for one namespace.",
+		})
+	}
 	metrics := parseTopPods(output, allNamespaces)
 	return marshalJSON(metrics)
 }
@@ -603,10 +670,10 @@ func handleCheckServiceConnectivity(ctx context.Context, args map[string]interfa
 			result["status"] = "NotFound"
 			result["ports"] = []map[string]interface{}{}
 			result["endpoints"] = map[string]interface{}{"ready": 0, "not_ready": 0, "total": 0}
-			result["namespace_exists"] = namespaceExists(ctx, headers, namespace)
-			candidates, scope, _ := listNames(ctx, headers, "services", scopedNamespaces(ctx), "")
+			setNamespaceExists(ctx, headers, result, namespace)
+			candidates, scope, truncated, unread := listNames(ctx, headers, "services", scopedNamespaces(ctx), "")
 			result["similar"] = similarNames(serviceName, candidates)
-			result["searched"] = scope
+			setSearched(result, scope, truncated, unread)
 		case known && f.Status == "forbidden":
 			result["status"] = "Forbidden"
 		}

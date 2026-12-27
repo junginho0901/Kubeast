@@ -1,7 +1,7 @@
 """플로팅 AI 어시스턴트 시스템 프롬프트 빌더.
 
 화면 스냅샷(page_context) 을 읽고, RESOURCES IN CONTEXT / interpretations /
-⚠️ 이모지 힌트를 포함한 system 메시지를 조립한다.
+⚠️ 이모지 힌트를 포함한 블록(질문 끝에 붙는다)을 조립한다.
 
 사용자가 write 작업을 요청해도 이 프롬프트의 거절 규칙(D26 1차 방어선)이
 LLM 으로 하여금 tool_call 없이 자연어 거절을 출력하도록 한다.
@@ -146,7 +146,7 @@ def _append_layer_data(lines: List[str], layer: Any, numbers: Optional[Any]) -> 
 def build_context_prompt(
     ctx: PageContextPayload, cluster_name: Optional[str] = None, numbers: Optional[Any] = None
 ) -> str:
-    """page_context 를 사람이 읽을 수 있는 system 메시지 블록으로 변환.
+    """page_context 를 사람이 읽을 수 있는 블록으로 변환.
 
     JSON 직렬화는 compact(`separators`) 로 토큰 절약. numbers = the answer's personal-data table (redact.Numbers), so
     the page and the answer's tool results number one value alike; without it each string numbers from 1.

@@ -35,6 +35,7 @@ ALLOWED = {
     "services/ai/module_ai_tools.py: return json.dumps({\"error\": str(e)}": "ToolInputError: the model's own arguments",
     "services/ai/dashboard_panel_state.py: return json.dumps({\"error\": str(e)}": "ToolInputError: the model's own arguments",
     "services/ai/dashboard_builder.py: \"error\": str(e)}": "the draft's own validation text",
+    "services/ai/dashboard_builder.py: \"message\": f\"Nothing was saved and the user got no card: {e}.": "dashboard_base.Refused: Kubeast's own sentence about the model's operations",
     "services/ai/streaming.py: return {\"error\": str(err), \"error_key\"": "ClaudeCodeBusy: Kubeast's own sentence",
 }
 

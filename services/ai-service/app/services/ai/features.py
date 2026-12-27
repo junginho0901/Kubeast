@@ -306,6 +306,29 @@ def offer_victorialogs_store(tools: List[Dict], features: Optional[Dict[str, Any
     return vl_tools(tools)
 
 
+TRACE_TOOLS = ("traces_search", "traces_get", "traces_tags", "traces_metrics", "traces_compare")
+
+
+def offer_trace_sources(tools: List[Dict], features: Optional[Dict[str, Any]]) -> List[Dict]:
+    """tools as they are unless the cluster has two or more trace stores (features.traceStore.stores): then the trace
+    tools take which one to read, as the screens' pickers do."""
+    stores = ((features or {}).get("traceStore") or {}).get("stores") or []
+    names = [str(s["name"]) for s in stores if s.get("name")]
+    if len(names) < 2:
+        return tools
+    default = next((str(s["name"]) for s in stores if s.get("default") and s.get("name")), "")
+    source = {"type": "string", "enum": names, "description": "Trace store to read" + (f" (default {default})" if default else "")}
+    out: List[Dict] = []
+    for tool in tools:
+        fn = (tool or {}).get("function") or {}
+        if fn.get("name") in TRACE_TOOLS:
+            parameters = fn.get("parameters") or {}
+            properties = {**(parameters.get("properties") or {}), "source": source}
+            tool = {**tool, "function": {**fn, "parameters": {**parameters, "properties": properties}}}
+        out.append(tool)
+    return out
+
+
 async def gate_tools(tools: List[Dict], service) -> List[Dict]:
     """The chat's tool list for the service's active cluster and token, timeline's changes view and the words of
     AI_QUIET_CHANGES, AI_TOOL_RESULT_DETAILS, AI_TRACE_SPAN_TABLE, AI_YAML_SPEC_FIRST, AI_FAULT_ONSET,
@@ -324,4 +347,5 @@ async def gate_tools(tools: List[Dict], service) -> List[Dict]:
         features = await fetch_features(k8s, cluster) if k8s is not None else None
     from app.services.ai import trace_insights, window_values
 
-    return window_values.offer_window_values(trace_insights.offer_insights(offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features)))
+    offered = window_values.offer_window_values(trace_insights.offer_insights(offer_victorialogs_store(offer_jaeger_store(offer_edge_gap(offer_client_latency(filter_tools(tools, features, cluster, token))), features), features)))
+    return offer_trace_sources(offered, features)
