@@ -1988,7 +1988,9 @@
         "layout_item_removed": "the place of a removed panel was removed",
         "shared": "the same query as an earlier panel is read once",
         "threshold_removed": "removed a threshold nothing grounds ({{before}})",
-        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})"
+        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})",
+        "from_template": "from the template {{before}}",
+        "template_not_put": "not put: this cluster has no metric {{before}}"
       },
       "signals": {
         "requests": "Requests",

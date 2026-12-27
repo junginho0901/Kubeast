@@ -143,6 +143,8 @@ The document: apiVersion kubeast.io/dashboards/v1alpha1, kind Dashboard, metadat
 NOTE = NOTE_BASE
 NOTE_FULL = NOTE_BASE + DRAW_KEYS + LAYOUT_KEYS
 
+TEMPLATE_PROBLEMS = ("Nothing was saved and the user got no card: the template panels below could not be taken. Leave a panel "
+                     "out and say why in your answer, or write its queries yourself, and call the tool again.")
 INVALID = ("Nothing was saved and the user got no card: the check of this dashboard found the problems below. Fix each "
            "one and call {tool} again. Leave out a panel whose problem says tries {tries}, and say why in your answer.")
 # A change whose document names another cluster than the saved dashboard's: dashboards-service refuses it (a patch does
@@ -1390,6 +1392,17 @@ def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
+async def _template_list(client, cluster: str, deadline: float) -> Optional[Dict[str, Any]]:
+    """The templates list's answer, or None when it was not read."""
+    try:
+        response = await asyncio.wait_for(client.request("GET", TEMPLATES_PATH, params={"cluster": cluster}),
+                                          max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return None
+    data = _data(response) if 200 <= response.status_code < 300 else None
+    return data if isinstance(data, dict) and isinstance(data.get("items"), list) else None
+
+
 def _completed(doc: Dict[str, Any], ops: List[Dict[str, Any]]) -> Dict[str, Any]:
     return plans.apply_patch(doc, ops) if ops else doc
 
@@ -1465,12 +1478,15 @@ class _Completion:
         self.changed = None if marks is None else {p for p, m in marks.items() if m in ("added", "changed")}
         self.before = plans.panels_of(before) if before is not None else None
         self.slow: set = set()
+        self.templates: Dict[str, Any] = {}  # panel id -> the template panel it was made from
         self.rules: Sequence[str] = ()
 
     def __call__(self) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before)
+        # a template panel's own thresholds are grounded by the template
+        had = {**(self.before or {}), **self.templates}
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
-                                              before=self.before, rules=self.rules)
+                                              before=had or None, rules=self.rules)
         return ops + more, said + notes  # a threshold's note first: the plan shows MAX_NOTES_SHOWN of them
 
 
@@ -1601,6 +1617,32 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     # the query pool counts this check's reads apart from the screens' (kubeast_query_origin_reads_total, caller ai)
     headers["X-Kubeast-Query-Origin"] = "ai"
     client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
+    material = getattr(service, "dashboard_material", None)
+    material = material if material is not None and material.cluster == reads_on else None
+    names = _names_reader(client, reads_on, deadline, held=material.names if material else None)
+    templates = material.templates if material else None
+    taken: Dict[str, Dict[str, Any]] = {}
+    not_put: List[Dict[str, Any]] = []
+    expanded = False
+    if tool.name == "dashboards_create" and dashboard_fill.wants_templates(doc):
+        written = doc
+        if templates is None:
+            templates = await _template_list(client, reads_on, deadline)
+        if templates is None:
+            return Card(named, _answer({"status": "invalid", "error": "templates_unread",
+                                        "message": "Nothing was saved and the user got no card: the templates could not be read. "
+                                                   "Write the queries of those panels yourself."}, numbers), None)
+        _status, listed, cut = await names()
+        held = plans.panels_of(base if base is not None else getattr(service, "dashboard_base", None))
+        doc, taken, not_put, found = dashboard_fill.expand(
+            doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
+        if found or not plans.panels_of(doc):
+            # operations of the next call apply to the document as this one wrote it
+            service.dashboard_sent = written
+            found += [f"panel {r['panel']}: {r['from']} needs {', '.join(r['metrics'][:5])}, which this cluster has not" for r in not_put]
+            return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS, "problems": found}, numbers), None)
+        args, expanded = {**args, "dashboard": doc}, True
+        service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
     # person; the write still sends the link. A document without a link is left as it is and nothing is read.
     ids, too_many = plans.links_to_read(doc, before)
@@ -1624,6 +1666,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             words = ()
     doc_before, checked_before = doc, checked
     completion = _Completion(checked, before if base is None else base, words)
+    completion.templates = {pid: t["panel"] for pid, t in taken.items()}
     ops, notes = completion()
     if any(n["code"] in ("threshold_removed", "threshold_unsure") for n in notes):
         completion.rules = await _alert_rules(client, reads_on, deadline)
@@ -1683,11 +1726,12 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     plan = plans.plan_of(checked, tool=tool.name, cluster=named, rows=rows, values=values, schema=schema, tries=tries, before=was, variable_reads=variable_reads)
     plan.update(_settings(doc, before, args))
     plan.update(_shortened(shortened, range_s, log_range))
-    material = getattr(service, "dashboard_material", None)
-    material = material if material is not None and material.cluster == reads_on else None
-    names = _names_reader(client, reads_on, deadline, held=material.names if material else None)
     if before is None:
-        plan.update(await _templates_plan(client, doc, reads_on, deadline, names, held=material.templates if material else None))
+        plan.update(await _templates_plan(client, doc, reads_on, deadline, names, held=templates))
+        if used := {t["template"] for t in taken.values()}:  # its panels are on the board already
+            plan["templates"] = [h for h in plan.get("templates") or [] if h["id"] not in used]
+            if not plan["templates"]:
+                del plan["templates"]
     about = dashboard_signals.about_of(args.get("about") if isinstance(args, dict) else None)
     left_out = args.get("left_out") if isinstance(args, dict) else None
     if about["whole"] or left_out:
@@ -1696,17 +1740,22 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         checklist = dashboard_signals.checklist(checked, about, stores=stores, names=listed, truncated=cut, left_out=left_out)
         if checklist["rows"] or checklist["asked"]:
             plan["checklist"] = checklist
-    if notes:
-        plan["filled"] = notes[:MAX_NOTES_SHOWN]
+    from_templates = [{"code": "template_not_put", "why": "no_metric", "panel": r["title"][:80], "before": ", ".join(r["metrics"][:5])}
+                      for r in not_put]
+    from_templates += [{"code": "from_template", "panel": pid, "before": t["title"][:80]} for pid, t in taken.items()]
+    if from_templates or notes:
+        plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)
+    if expanded and completed is None:
+        completed = args  # the card holds the panels themselves, not the names of the templates'
     if tool.name == "dashboards_create":
         completed = _stored_args(tool, written_args, args, completed, cluster)
     if not failed and not schema:
         return Card(named, None, plan, completed)
     found = plans.problems(rows, schema, tries)
     return Card(named, _answer({"status": "invalid", "message": INVALID.format(tool=tool.name, tries=MAX_TRIES),
-                                "error": f"the check found {len(found)} problems", "problems": found}, numbers), plan)
+                                "error": f"the check found {len(found)} problems", "problems": found, **_not_put(plan)}, numbers), plan)
 
 
 def report_of(report: Any) -> Dict[str, Any]:
@@ -1816,6 +1865,13 @@ async def supersede(db, *, session_id: str, user_id: str, keep_id: str, tool: st
         return []
 
 
+def _not_put(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """The panels the code did not put, for the model's answer to say so."""
+    found = [{"panel": n.get("panel"), "why": n.get("why"), "missing": n.get("before")}
+             for n in plan.get("filled") or [] if n.get("code") == "template_not_put"]
+    return {"not_put": found} if found else {}
+
+
 def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """What the model reads of a passed check beside its write's pending_approval: how much was checked, and each
     variable whose read did not answer in full (the card says so, so the model does not say all is well), those past the
@@ -1825,4 +1881,5 @@ def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     short = [{k: row[k] for k in ("name", "check", "message", "values", "truncated") if k in row}
              for row in plan.get("variables") or [] if row.get("check", "ok") not in ("ok", "not_checked") or row.get("truncated")]
     unread = sum(1 for row in plan.get("variables") or [] if row.get("check") == "not_checked")
-    return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {})}
+    return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {}),
+            **_not_put(plan)}
