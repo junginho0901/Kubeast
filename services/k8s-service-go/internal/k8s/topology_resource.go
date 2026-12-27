@@ -2,6 +2,7 @@ package k8s
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 
@@ -45,16 +46,20 @@ func (s *Service) GetServiceTopology(ctx context.Context, namespace, serviceName
 	var deps []map[string]interface{}
 	var pods []map[string]interface{}
 	var wg sync.WaitGroup
+	var depsErr, podsErr error
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		deps, _ = s.GetDeployments(ctx, namespace)
+		deps, depsErr = s.GetDeployments(ctx, namespace)
 	}()
 	go func() {
 		defer wg.Done()
-		pods, _ = s.GetPods(ctx, namespace, "")
+		pods, podsErr = s.GetPods(ctx, namespace, "")
 	}()
 	wg.Wait()
+	if err := errors.Join(depsErr, podsErr); err != nil {
+		return nil, fmt.Errorf("topology of service %s/%s: %w", namespace, serviceName, err)
+	}
 
 	for _, dep := range deps {
 		depSelector := extractStringMap(dep, "selector")
@@ -137,7 +142,10 @@ func (s *Service) GetDeploymentTopology(ctx context.Context, namespace, deployme
 		}, nil
 	}
 
-	pods, _ := s.GetPods(ctx, namespace, "")
+	pods, err := s.GetPods(ctx, namespace, "")
+	if err != nil {
+		return nil, fmt.Errorf("topology of deployment %s/%s: %w", namespace, deploymentName, err)
+	}
 	selector := dep.Spec.Selector.MatchLabels
 
 	for _, pod := range pods {
