@@ -177,6 +177,12 @@ func (s *Service) loadStores(ctx context.Context, b *clientBundle, id cluster.ID
 	b.profileStores = profileStoresOf(id, stores)
 }
 
+// StoresUnlisted says cluster id's registered stores could not be read, so their names are not known.
+func (s *Service) StoresUnlisted(ctx context.Context, id string) bool {
+	b, err := s.For(ctx, cluster.ID(id))
+	return err == nil && b.storesUnlisted
+}
+
 // LogStores returns the log stores cluster id registered, nil for none or an unknown cluster. They live on the
 // cluster's bundle, so a change of them (which moves config_version) takes effect on the next read.
 func (s *Service) LogStores(ctx context.Context, id string) []logsearch.NamedStore {

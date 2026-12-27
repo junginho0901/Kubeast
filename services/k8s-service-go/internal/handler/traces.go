@@ -76,7 +76,7 @@ func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namesp
 				h.handleError(w, perr)
 				return false
 			}
-			response.Error(w, http.StatusNotFound, response.Public(err))
+			sourceProblemAnswer(w, err)
 			return false
 		}
 	}
@@ -132,7 +132,7 @@ func traceReadStatus(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, traces.ErrNotServed), errors.Is(err, traces.ErrNotFound), errors.Is(err, traces.ErrNotConfigured), errors.Is(err, traces.ErrMetricsNotServed):
 		return http.StatusNotFound
-	case errors.Is(err, traces.ErrNamesUnreadable):
+	case errors.Is(err, traces.ErrNamesUnreadable), errors.Is(err, traces.ErrStoresUnlisted):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, traces.ErrTimeout):
 		return http.StatusGatewayTimeout

@@ -69,7 +69,7 @@ func (h *Handler) openLogDoorIn(w http.ResponseWriter, r *http.Request, namespac
 				h.handleError(w, perr)
 				return false
 			}
-			response.Error(w, http.StatusNotFound, response.Public(err))
+			sourceProblemAnswer(w, err)
 			return false
 		}
 	}
@@ -221,7 +221,7 @@ func logReadStatus(err error) int {
 		return http.StatusBadRequest // the caller's to narrow
 	case errors.Is(err, logsearch.ErrNotServed):
 		return http.StatusNotFound
-	case errors.Is(err, logsearch.ErrNamesUnreadable):
+	case errors.Is(err, logsearch.ErrNamesUnreadable), errors.Is(err, logsearch.ErrStoresUnlisted):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, cluster.ErrSharedStoreNoValue):
 		return http.StatusConflict
