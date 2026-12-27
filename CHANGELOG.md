@@ -282,6 +282,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The AI no longer counts the pod of a sibling named like `cart-oauth2` or `cart-redis7` as a pod of the Deployment `cart`: a pod template hash is read by the same rule as in the rest of Kubeast.
 - A save with a new kubeconfig that is refused for another field no longer replaces the kubeconfig first. When the refusal comes only from a change made meanwhile, the answer says the new kubeconfig was saved (`kubeconfig_replaced`). Every replacement of a kubeconfig now has its own row in the audit log.
 - On a narrow screen a long time range no longer makes the dashboard pages scroll sideways; the range button cuts its words.
+- The two warnings about a metrics store's registration (several clusters in one store, a Service with a cluster value or tenant) are in the screen's language, not always English.
 
 ### Security
 

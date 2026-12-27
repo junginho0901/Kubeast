@@ -7216,5 +7216,9 @@
         "owner_grant": "The owner lost the permission"
       }
     }
+  },
+  "storeWarnings": {
+    "mixed": "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': set it in Admin → Clusters.",
+    "service": "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
   }
 }
