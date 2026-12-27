@@ -18,11 +18,13 @@ const upstreamTimedOut = "server did not answer in time"
 
 // failedCall matches the text of a failed outbound call as Go writes it, its quotes escaped or not (inside a JSON
 // answer): net/url's `Get "http://host/path": dial tcp 10.0.0.1:80: …`, the dial, read, write or lookup alone, a
-// kube-apiserver proxy error, an x509 name mismatch and pgx's connect failure. Also when an error on the way flattened it
-// to text with %v. The quoted URL and the backquoted name stop at a line end, so a start with no end costs one line, not
-// the rest of the text. It looks for Go's own words, never for the shape of an address, so a CIDR or a clusterIP in the
-// Kubernetes API server's validation text is not touched.
+// kube-apiserver proxy error, an x509 name mismatch and pgx's connect failure. A redirect that was not followed is
+// quoted as the store wrote it (//host/path, HTTP://host), so its words are looked for instead of a scheme. Also when an
+// error on the way flattened it to text with %v. The quoted URL and the backquoted name stop at a line end, so a start
+// with no end costs one line, not the rest of the text. It looks for Go's own words, never for the shape of an address,
+// so a CIDR or a clusterIP in the Kubernetes API server's validation text is not touched.
 var failedCall = regexp.MustCompile(`(?:Get|Post|Put|Patch|Delete|Head|Options|parse) \\*"[a-z][a-z0-9+.-]*://[^"\n]*":.*` +
+	`|(?:Get|Post|Put|Patch|Delete|Head|Options) \\*".*: the store redirected (?:to another|from https).*` +
 	`|(?:dial|read|write|readfrom|writeto) (?:tcp|udp)\S* .*` +
 	`|lookup \S+ on \S+: .*|lookup \S+: (?:no such host|server misbehaving|i/o timeout|.*name resolution).*` +
 	`|proxy error from \S+ while dialing .*` +
@@ -184,7 +186,11 @@ func WithAddress(err error) string {
 	return Logged(err.Error())
 }
 
-var queryString = regexp.MustCompile(`(://[^\s"?]*)\?[^\s"]*`)
+var queryString = regexp.MustCompile(`((?::|")//[^\s"?]*)\?[^\s"]*`)
+
+// userInfo is the user and password of an address written without its scheme ("//user:word@host/path"); redact.Text
+// removes those of a full URL.
+var userInfo = regexp.MustCompile(`("//)[^\s"/?@]*@`)
 
 // maxLogged is the most of a raw text the log keeps.
 const maxLogged = 2000
@@ -193,6 +199,7 @@ const maxLogged = 2000
 // credential rule on) and its length capped.
 func Logged(s string) string {
 	s = queryString.ReplaceAllString(s, "$1?…")
+	s = userInfo.ReplaceAllString(s, "$1")
 	s, _ = redact.Text(s, redact.Options{Enabled: true})
 	if len(s) > maxLogged {
 		s = strings.ToValidUTF8(s[:maxLogged], "") + "…"

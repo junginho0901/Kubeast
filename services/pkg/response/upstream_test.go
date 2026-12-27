@@ -163,11 +163,32 @@ func TestARefusedRedirectIsNamed(t *testing.T) {
 		"the store redirected to another port (store.example:9091), and its stored headers are for store.example:9090 only",
 		"the store redirected from https to http, which would send its stored headers unencrypted",
 	} {
-		err := &url.Error{Op: "Get", URL: "http://store.example:9090/a", Err: errors.New(say)}
-		for _, got := range []string{Public(err), Answer(err.Error())} {
-			if got != "server unreachable (the store's redirect was not followed)" {
-				t.Errorf("%q shown as %q", say, got)
+		for _, to := range []string{
+			"http://store.example:9090/a", "//store.example:9091/a?b=c", "//user:word@store.example:9091/a?b=c", "HTTP://store.example:9091/a", `http://store.example:9091/a"b`,
+		} {
+			for _, op := range []string{"Get", "Post", "Delete"} {
+				err := &url.Error{Op: op, URL: to, Err: errors.New(say)}
+				for _, got := range []string{Public(err), Answer(err.Error()), Public(fmt.Errorf("log query failed: %v", err))} {
+					if strings.TrimPrefix(got, "log query failed: ") != "server unreachable (the store's redirect was not followed)" {
+						t.Errorf("%s %q, %q shown as %q", op, to, say, got)
+					}
+				}
 			}
+		}
+	}
+}
+
+// What the log and the cluster's registrar read keeps the address, without its query and its user and password, whether or
+// not the address has a scheme.
+func TestLoggedAddressWithoutItsScheme(t *testing.T) {
+	for in, want := range map[string]string{
+		`Get "//user:word@store.example:9091/a?b=c": no`: `Get "//store.example:9091/a?…": no`,
+		`Get "//store.example:9091/a": no`:               `Get "//store.example:9091/a": no`,
+		`Get "http://store.example:9090/a?b=c": no`:      `Get "http://store.example:9090/a?…": no`,
+		`// a@b is a comment?`:                           `// a@b is a comment?`,
+	} {
+		if got := Logged(in); got != want {
+			t.Errorf("%q logged as %q, want %q", in, got, want)
 		}
 	}
 }
