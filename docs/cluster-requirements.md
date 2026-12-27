@@ -501,7 +501,7 @@ Kubeast runs only `ls` and `tail`, through `pods/exec` as the user's identity.
 The "Clients still calling deprecated APIs" item reads the API server's `/metrics` (`apiserver_requested_deprecated_apis`).
 This needs a non-resource URL permission (`nonResourceURLs: ["/metrics"]`, `get`), so the item is filled only when the check runs as cluster-admin (Kubeast Admin). Without the permission, only that item shows a collection failure.
 
-The kube-proxy settings check reads the ConfigMaps `kube-proxy` and `kube-proxy-config` in `kube-system`, and the `--proxy-mode` flag of the `kube-proxy` pods there. Where kube-proxy has neither (k3s runs it inside its own process), no finding does not mean ipvs is not in use.
+The kube-proxy settings check reads the ConfigMaps `kube-proxy` and `kube-proxy-config` in `kube-system`, and the `--proxy-mode` flag of the `kube-proxy` pods there. k3s runs kube-proxy inside its own process: there the check reads `--kube-proxy-arg proxy-mode=ipvs` from each Node's `k3s.io/node-args` annotation. Where none of the three can show the mode, no finding does not mean ipvs is not in use.
 
 ### Wider issue check and reliability checks (both off by default)
 

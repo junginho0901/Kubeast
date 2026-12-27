@@ -211,6 +211,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - For a CronJob cause with a name over 42 characters, the AI no longer counts another CronJob's indexed pod as its own when the name reads like a k9s "run now" Job.
 - The AI no longer counts a Deployment's pod as a pod of a DaemonSet of the same name.
 - The AI dashboard check reads a VictoriaLogs zero as a true zero when the query also has a `_time:` filter beside its level filter.
+- Cluster Hygiene finds kube-proxy in ipvs mode on k3s, from each Node's `k3s.io/node-args` annotation.
 
 ### Security
 
