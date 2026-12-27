@@ -16028,6 +16028,16 @@ dashboards module on:
             proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
             proxy_set_header X-Forwarded-Proto $forwarded_proto;
         }
+        location = /api/v1/obs/profiles/flamechart {
+            proxy_pass http://mod-k8s-service-query-8002/api/v1/profiles/flamechart;
+            gzip on;
+            proxy_http_version 1.1;
+            proxy_set_header Connection "";
+            proxy_set_header Host $host;
+            proxy_set_header X-Real-IP $remote_addr;
+            proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+            proxy_set_header X-Forwarded-Proto $forwarded_proto;
+        }
         location = /api/v1/obs/profiles/series {
             proxy_pass http://mod-k8s-service-query-8002/api/v1/profiles/series;
             gzip on;
@@ -16724,7 +16734,7 @@ dashboards module on:
       template:
         metadata:
           annotations:
-            checksum/nginx-config: 03a57c314867f09185530c8d4cfe608a0e3ea8e049ff75345e3543eeec08647e
+            checksum/nginx-config: c92ff302067c01230c4202c42d5caa68ab0a4dab1da9bd8349b4b3a2bbdc5a34
           labels:
             app: gateway
         spec:

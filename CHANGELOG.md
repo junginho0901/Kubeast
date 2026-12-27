@@ -27,6 +27,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: **Why is it empty?** also looks at the conditions written in the query, and is offered on empty log and trace panels too. It says which condition leaves nothing and which values the label has. It reads only when pressed, at most 8 times for a PromQL query, 5 for LogQL and LogsQL and 4 for TraceQL.
 - The new-dashboard screen's AI draft is drawn in the box with its panels' data, under a line that gives its time range; the queries and checks fold under it, and a turn that made no draft can be asked again with one press. A dashboard plan, on AI Chat's approval card too, shows the values its check read.
 - What Prometheus says of a query under `infos` shows as a grey mark in Explore and in the panel editor's preview, and under Show the queries on a dashboard's panel, apart from the store's warnings (those a store writes among its warnings, beginning `PromQL info: `, are moved there); a histogram's `_bucket`, `_count` and `_sum` series are listed with the histogram's type and help.
+- Profiles: a Parca server can be registered as a cluster's profiles store (Admin → Clusters → Stores, kind `parca`, a URL and the value of its cluster attribute, no tenant). A limit to namespaces is not served from it. Database migration 00067 adds the kind; rolling it back deletes the Parca store rows.
+- Profiles: the k8s-service side of a flame chart of one pod from a Parca store, `GET /api/v1/profiles/flamechart` (one lane per thread, at most 15 minutes), and its button on the Profiles screen. The button shows where the cluster has a registered Parca store.
 
 ### Changed
 
