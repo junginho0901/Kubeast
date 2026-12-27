@@ -6199,6 +6199,7 @@
     "Last state": "마지막 상태",
     "exit code {{n}}": "종료 코드 {{n}}",
     "Allocation": "할당",
+    "The claims are counted only in the namespaces you have access to: {{namespaces}}": "클레임은 접근할 수 있는 Namespace에서만 셌습니다: {{namespaces}}",
     "Allocation status": "할당 상태",
     "Attach error": "연결 오류",
     "Attached": "연결됨",

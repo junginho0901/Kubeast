@@ -116,6 +116,10 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 		}
 		result["usage_error"] = reason
 	}
+	// a limited grant's claims are those of its namespaces alone (callerPVCs): said, so that the count is not read as the cluster's
+	if scope := scopeFromCtx(ctx); len(scope) > 0 {
+		result["claims_counted_in"] = scope
+	}
 	if pvErr == nil && pvList != nil {
 		pvCount := 0
 		pvBoundCount := 0
