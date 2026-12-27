@@ -94,6 +94,8 @@
     "search": "Namespace, 이름, 내용, 종류, 컨테이너, 예외 사유 검색…",
     "truncated": "발견 {{total}}건 중 심각한 순으로 {{shown}}건만 목록에 넣었습니다. 카드와 점검 항목 탭은 전부 셉니다.",
     "collectors": "다음 목록을 읽지 못해 그 점검을 건너뛰었습니다:",
+    "collectorsAll": "목록 {{count}}개 모두 보기",
+    "collectorsFewer": "접기",
     "lastReview": "마지막 서명 {{when}} · {{who}}",
     "noReview": "아직 서명 없음",
     "nextDue": "다음 기한 {{when}}",

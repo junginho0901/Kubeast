@@ -95,6 +95,8 @@
     "search": "Search Namespace, name, message, kind, container, exemption reason…",
     "truncated": "Only the {{shown}} most severe of the {{total}} findings are listed; the cards and the Checks tab count all of them.",
     "collectors": "Could not read these lists, so their checks were skipped:",
+    "collectorsAll": "Show all {{count}} lists",
+    "collectorsFewer": "Show fewer",
     "lastReview": "Last sign-off {{when}} by {{who}}",
     "noReview": "Not signed off yet",
     "nextDue": "Next due {{when}}",

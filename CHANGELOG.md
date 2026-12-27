@@ -65,6 +65,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Cluster Hygiene: a long list of lists that could not be read names three and shows the rest on a press, so the findings table keeps its place.
 - English: many lines that count things, such as proposals not applied, series not drawn or bars in a chart, use the singular when the count is 1.
 - An AI request to write or change a query whose reply was cut off at its length says that the answer was too long, that nothing was changed, and to ask for less.
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
