@@ -335,6 +335,11 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
                   ? tr('cluster.edit.prometheus.serviceHint', 'namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus). It is read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.')
                   : tr('cluster.edit.prometheus.serviceInvalid', 'Use namespace/service:port[/path], for example monitoring/prometheus:9090.')}
               </p>
+              {promService.trim() === '' && promUrl.trim() === '' && promTenant.trim() !== '' && (
+                <p className="mt-1 text-t1 text-fg-warning-contrast" data-testid="edit-prometheus-tenant-unused">
+                  {tr('cluster.edit.prometheus.tenantNeedsUrl', 'A tenant is sent only with the URL below: set the URL, or leave the tenant empty.')}
+                </p>
+              )}
               {promService.trim() !== '' && promUrl.trim() === '' && (promLabel.trim() !== '' || promTenant.trim() !== '') && (
                 <p className="mt-1 text-t1 text-fg-warning-contrast" data-testid="edit-prometheus-service-value">
                   {tr('cluster.edit.prometheus.serviceValue', 'A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.')}

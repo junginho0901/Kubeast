@@ -40,6 +40,7 @@ func TestTheOldPrometheusServiceTakesNoClusterValueOrTenant(t *testing.T) {
 		{"", svc, "", "", ""},
 		{"https://m.example", svc, "alpha", "team-a", ""},
 		{"", "", "alpha", "", ""},
+		{"", "", "", "team-a", "prometheus_tenant: "},
 	} {
 		got := metricsServiceValueProblem(c.url, c.service, c.label, c.tenant)
 		if (c.want == "") != (got == "") || !strings.HasPrefix(got, c.want) {

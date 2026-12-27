@@ -5498,6 +5498,7 @@
         "resultProxyDown": "{{endpoint}}: 클러스터에서 찾았지만 답하지 않음",
         "resultProxyRefused": "{{endpoint}}: API 서버가 Kubeast의 상태 확인을 거절해 답하는지는 확인하지 못했습니다",
         "resultOthers": "Prometheus로 보이는 다른 Service: {{n}}개. 다른 것을 읽으려면 위에 Service를 적습니다.",
+        "tenantNeedsUrl": "Tenant는 아래 URL과 함께만 보냅니다. URL을 적거나 Tenant를 비우세요.",
         "resultNone": "Prometheus 없음: {{message}}",
         "ok": "정상",
         "fail": "실패: {{message}}",

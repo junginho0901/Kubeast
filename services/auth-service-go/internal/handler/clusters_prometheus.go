@@ -26,11 +26,19 @@ var lokiTenant = regexp.MustCompile(`^[A-Za-z0-9!\-_.*'()]{1,150}$`)
 // metricsServiceValueRefusal is why a metrics store named as a Service takes no cluster value and no tenant.
 const metricsServiceValueRefusal = "a metrics store named as a Service takes neither a cluster value nor a tenant, which queries through the cluster's API server do not apply: name the store by its URL, or leave both empty if it holds this cluster's series only"
 
+// metricsTenantNeedsURL is why a tenant is not saved without the cluster's own URL: it goes with that URL only.
+const metricsTenantNeedsURL = "a tenant is sent only with the cluster's own prometheus_url: set the URL, or leave the tenant empty"
+
 // metricsServiceValueProblem is the refusal of the old Prometheus fields as a change leaves them, "" for none: a Service
-// is read only with no URL, and then takes no cluster value and no tenant.
+// is read only with no URL, and then takes no cluster value and no tenant. With neither, a tenant goes nowhere.
 func metricsServiceValueProblem(url, service, label, tenant string) string {
 	switch {
-	case url != "" || service == "":
+	case url != "":
+		return ""
+	case service == "":
+		if tenant != "" {
+			return "prometheus_tenant: " + metricsTenantNeedsURL
+		}
 		return ""
 	case label != "":
 		return "prometheus_cluster_label: " + metricsServiceValueRefusal

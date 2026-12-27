@@ -5115,6 +5115,7 @@
         "resultProxyDown": "{{endpoint}} was found and does not answer",
         "resultProxyRefused": "{{endpoint}}: the API server refused Kubeast's health check, so whether it answers is not checked",
         "resultOthers": "Other Services that also look like a Prometheus: {{n}}. Name the Service above to read another.",
+        "tenantNeedsUrl": "A tenant is sent only with the URL below: set the URL, or leave the tenant empty.",
         "resultNone": "No Prometheus: {{message}}",
         "ok": "OK",
         "fail": "failed: {{message}}",
