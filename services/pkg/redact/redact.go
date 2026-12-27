@@ -983,6 +983,12 @@ func TextNumbered(s string, o Options, n *Numbers) (string, Stats) {
 	if o.on("key_name") || o.alertmanager {
 		s = maskAlertmanagerConfig(s, &st)
 	}
+	if o.on("authorization") {
+		s = maskHeaders(s, &st)
+	}
+	if o.on("key_name") {
+		s = maskWritten(s, &st)
+	}
 	return redactPII(s, o, &st, n), st
 }
 

@@ -1,0 +1,245 @@
+{
+ "masked": [
+  {
+   "name": "bold name",
+   "input": "**password**: Qz7demo-pw",
+   "want": "**password**: <REDACTED:password>"
+  },
+  {
+   "name": "bold name with the colon",
+   "input": "**password:** Qz7demo-pw",
+   "want": "**password:** <REDACTED:password>"
+  },
+  {
+   "name": "italic name",
+   "input": "*token*: Qz7demo-pw",
+   "want": "*token*: <REDACTED:token>"
+  },
+  {
+   "name": "code name and value",
+   "input": "`token`: `Qz7demo-pw`",
+   "want": "`token`: `<REDACTED:token>`"
+  },
+  {
+   "name": "name and value in one code span",
+   "input": "`password: Qz7demo-pw`",
+   "want": "`password: <REDACTED:password>`"
+  },
+  {
+   "name": "open code span",
+   "input": "`password: Qz7demo-pw",
+   "want": "`password: <REDACTED:password>"
+  },
+  {
+   "name": "bold name in a list",
+   "input": "- **API key**: Qz7demo-pw",
+   "want": "- **API key**: <REDACTED:API_key>"
+  },
+  {
+   "name": "two words",
+   "input": "API key: Qz7demo-pw",
+   "want": "API key: <REDACTED:API_key>"
+  },
+  {
+   "name": "table pair",
+   "input": "| password | Qz7demo-pw |",
+   "want": "| password | <REDACTED:password> |"
+  },
+  {
+   "name": "table pair, decorated",
+   "input": "| **password** | `Qz7demo-pw` |",
+   "want": "| **password** | `<REDACTED:password>` |"
+  },
+  {
+   "name": "table column",
+   "input": "| user | password |\n|---|---|\n| bob | Qz7demo-pw |",
+   "want": "| user | password |\n|---|---|\n| bob | <REDACTED:password> |"
+  },
+  {
+   "name": "korean password",
+   "input": "비밀번호: Qz7demo-pw",
+   "want": "비밀번호: <REDACTED:password>"
+  },
+  {
+   "name": "korean bold",
+   "input": "**비밀번호**: Qz7demo-pw",
+   "want": "**비밀번호**: <REDACTED:password>"
+  },
+  {
+   "name": "korean token",
+   "input": "토큰 = Qz7demo-pw",
+   "want": "토큰 = <REDACTED:token>"
+  },
+  {
+   "name": "korean api key",
+   "input": "API 키: Qz7demo-pw",
+   "want": "API 키: <REDACTED:api_key>"
+  },
+  {
+   "name": "korean with a note",
+   "input": "비밀번호: Qz7demo-pw (운영)",
+   "want": "비밀번호: <REDACTED:password> (운영)"
+  },
+  {
+   "name": "in a JSON string",
+   "input": "{\"note\":\"**password**: Qz7demo-pw\\nnext\"}",
+   "want": "{\"note\":\"**password**: <REDACTED:password>\\nnext\"}"
+  },
+  {
+   "name": "value on the next line",
+   "input": "password:\n  Qz7demo-pw",
+   "want": "password:\n  <REDACTED:password>"
+  },
+  {
+   "name": "curl -u",
+   "input": "curl -u admin:xxxxxxxx http://x",
+   "want": "curl -u admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl --user",
+   "input": "curl --user admin:xxxxxxxx http://x",
+   "want": "curl --user admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl --user=",
+   "input": "curl --user=admin:xxxxxxxx http://x",
+   "want": "curl --user=admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl -u joined",
+   "input": "curl -uadmin:xxxxxxxx http://x",
+   "want": "curl -uadmin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl joined flags",
+   "input": "curl -su admin:xxxxxxxx http://x",
+   "want": "curl -su admin:<REDACTED:password> http://x"
+  },
+  {
+   "name": "curl single quotes",
+   "input": "curl -u 'admin:xxxxxxxx x' http://x",
+   "want": "curl -u 'admin:<REDACTED:password>' http://x"
+  },
+  {
+   "name": "curl double quotes",
+   "input": "curl -s -u \"admin:xxxxxxxx\" http://x",
+   "want": "curl -s -u \"admin:<REDACTED:password>\" http://x"
+  },
+  {
+   "name": "curl continued line",
+   "input": "curl -s \\\n  -u admin:xxxxxxxx \\\n  http://x",
+   "want": "curl -s \\\n  -u admin:<REDACTED:password> \\\n  http://x"
+  },
+  {
+   "name": "password flag and value",
+   "input": "mysql --password Qz7demo-pw",
+   "want": "mysql --password <REDACTED:password>"
+  },
+  {
+   "name": "prefixed password flag",
+   "input": "app --db-password Qz7demo-pw",
+   "want": "app --db-password <REDACTED:db-password>"
+  },
+  {
+   "name": "token flag and value",
+   "input": "kubectl --token Qz7demo-pw get po",
+   "want": "kubectl --token <REDACTED:token> get po"
+  },
+  {
+   "name": "quoted flag value",
+   "input": "app --password \"Qz7demo-pw x\" run",
+   "want": "app --password \"<REDACTED:password>\" run"
+  },
+  {
+   "name": "mysql -p joined",
+   "input": "mysql -uroot -pQz7demo-pw db",
+   "want": "mysql -uroot -p<REDACTED:password> db"
+  },
+  {
+   "name": "sshpass",
+   "input": "sshpass -p Qz7demo-pw ssh a@b",
+   "want": "sshpass -p <REDACTED:password> ssh a@b"
+  },
+  {
+   "name": "redis-cli",
+   "input": "redis-cli -a Qz7demo-pw ping",
+   "want": "redis-cli -a <REDACTED:password> ping"
+  },
+  {
+   "name": "registry login",
+   "input": "docker login -u bob -p Qz7demo-pw registry.local",
+   "want": "docker login -u bob -p <REDACTED:password> registry.local"
+  },
+  {
+   "name": "short basic header",
+   "input": "curl -H 'Authorization: Basic aaaaAAAAaaaa' x",
+   "want": "curl -H 'Authorization: Basic <REDACTED:token>' x"
+  },
+  {
+   "name": "token scheme",
+   "input": "Authorization: token Qz7demo-pw",
+   "want": "Authorization: token <REDACTED:token>"
+  },
+  {
+   "name": "api key scheme",
+   "input": "Authorization: ApiKey Qz7demo-pw",
+   "want": "Authorization: ApiKey <REDACTED:token>"
+  },
+  {
+   "name": "header a command sends",
+   "input": "wget --header='Authorization: Qz7demo-pw' x",
+   "want": "wget --header='Authorization: <REDACTED:token>' x"
+  },
+  {
+   "name": "header in JSON",
+   "input": "{\"Authorization\":\"Token Qz7demo-pw\"}",
+   "want": "{\"Authorization\":\"Token <REDACTED:token>\"}"
+  }
+ ],
+ "kept": [
+  "**password**: required",
+  "**Password**: must be at least 8 characters",
+  "- **Secret**: a Kubernetes object that holds data",
+  "**Secret**: my-tls",
+  "`secret`: `default/my-tls`",
+  "**token**: `$API_TOKEN`",
+  "**password**: <your-password>",
+  "**max_tokens**: 4096",
+  "**token_count**: 12",
+  "`password`: string",
+  "| password | required |",
+  "| Secret | Type |\n|---|---|\n| my-tls | Opaque |",
+  "| name | type |\n|---|---|\n| password | string |",
+  "| password | token |\n|---|---|",
+  "비밀번호: 필수",
+  "비밀번호: 8자 이상",
+  "토큰: 만료됨",
+  "비밀번호를 바꾸려면 설정을 여세요",
+  "token_usage_total{model=\"a\"} 5",
+  "docker run -u 1000:1000 nginx",
+  "curl -s http://x | sort -u",
+  "curl -u $USER:$PASS http://x",
+  "curl -u admin http://x",
+  "mysql -uroot -p db",
+  "mysql -P 3306 -h db",
+  "ssh -p 2222 host",
+  "kubectl logs -p my-pod",
+  "      --password string   Password for basic authentication",
+  "      --token string      Bearer token",
+  "use --token to sign in",
+  "helm install x --tls-secret my-tls",
+  "app --password-file /etc/pw",
+  "app --token $TOKEN",
+  "app --token-ttl 1h30m",
+  "app --password /run/secrets/pw",
+  "Authorization: Bearer token required",
+  "authorization: fake-value-1",
+  "Authorization: fake-value-1",
+  "Authorization: Basic authentication is off",
+  "authorization: RBAC",
+  "Authorization: Bearer $TOKEN",
+  "E1227 authorization: kube-apiserver denied",
+  "password:\n  required",
+  "password:\n  type: string"
+ ]
+}
