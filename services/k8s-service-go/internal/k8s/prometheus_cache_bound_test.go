@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"os"
+	"os/exec"
 	"runtime"
 	"strconv"
 	"strings"
@@ -278,11 +280,34 @@ func TestPromQueryCacheConcurrentUseKeepsItsBounds(t *testing.T) {
 	}
 }
 
+// inOwnProcess is true in a process that runs t alone; anywhere else it runs t in one and reports its failure. A heap
+// difference taken beside the other tests also counts what they left behind and free meanwhile (a 33 MiB answer of a
+// stopped test server, freed late, read as -31 MiB held).
+func inOwnProcess(t *testing.T) bool {
+	t.Helper()
+	const env = "KUBEAST_TEST_ALONE"
+	if os.Getenv(env) == t.Name() {
+		return true
+	}
+	cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+	cmd.Env = append(os.Environ(), env+"="+t.Name())
+	out, err := cmd.CombinedOutput()
+	if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()) {
+		t.Errorf("in its own process: %v\n%s", err, out)
+	} else {
+		t.Logf("%s", out)
+	}
+	return false
+}
+
 // The bytes the cache counts are not less than the heap its answers hold, as encoding/json makes them, for the shapes
 // the screens and the AI read, and not more than twice it, so the bound is the memory it says.
 func TestPromQueryCacheBytesAreNotLessThanTheHeapTheyHold(t *testing.T) {
 	if testing.Short() {
 		t.Skip("allocates some 4 MiB per shape")
+	}
+	if !inOwnProcess(t) {
+		return
 	}
 	shapes := []struct {
 		name                   string
@@ -323,6 +348,9 @@ func TestPromQueryCacheBytesAreNotLessThanTheHeapTheyHold(t *testing.T) {
 func TestPromQueryCacheHeldBytesStayUnderTheBound(t *testing.T) {
 	if testing.Short() {
 		t.Skip("decodes some 40 MiB of answers")
+	}
+	if !inOwnProcess(t) {
+		return
 	}
 	bodies := [][]byte{promTestBody(1, 0, 0), promTestBody(50, 0, 1), promTestBody(1, 289, 4), promTestBody(10, 120, 12), promTestBody(300, 0, 15)}
 	c := newPromQueryCache(time.Hour)
