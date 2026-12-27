@@ -7,9 +7,6 @@ import (
 	"regexp"
 	"strings"
 
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-
 	"github.com/junginho0901/kubeast/services/pkg/redact"
 )
 
@@ -92,12 +89,19 @@ func PublicWith(err error, attrs ...any) string {
 	timedOut := typedTimeout(err)
 	public := failedCall.ReplaceAllStringFunc(msg, func(call string) string { return outcome(call, timedOut) })
 	// a body that was no Status is not the API server's own words: it reads as a store's answer does
-	if apierrors.HasStatusCause(err, metav1.CauseTypeUnexpectedServerResponse) {
+	if ForeignBody(err) {
 		public = answerText(msg)
 	}
 	logChanged(msg, public, attrs...)
 	return public
 }
+
+// ForeignBody says whether err holds a body that was no Kubernetes Status. A service that calls the Kubernetes API sets
+// it, so the others do not carry its modules.
+var ForeignBody = func(error) bool { return false }
+
+// quotedBreaks are the line ends and tabs of a quoted body: a letter before an address hides where it starts.
+var quotedBreaks = strings.NewReplacer(`\r`, " ", `\n`, " ", `\t`, " ")
 
 // address is an address inside a text a store wrote: a URL, an [IPv6]:port, an IPv6 address, an IPv4 address (with a port
 // or a prefix length), a host.name:port, a cluster DNS name.
@@ -153,7 +157,7 @@ func Answer(text string) string {
 func Hidden(text string) string { return answerText(text) }
 
 func answerText(text string) string {
-	shown := failedCall.ReplaceAllStringFunc(text, func(call string) string { return outcome(call, false) })
+	shown := failedCall.ReplaceAllStringFunc(quotedBreaks.Replace(text), func(call string) string { return outcome(call, false) })
 	var out strings.Builder
 	at := 0
 	for _, m := range address.FindAllStringIndex(shown, -1) {
