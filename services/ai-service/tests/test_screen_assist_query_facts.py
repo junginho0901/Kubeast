@@ -153,22 +153,26 @@ def _box(expr, task="write_query", **facts):
     return sa.build_messages(task, body, ["set_query"], None)[1]["content"]
 
 
-def test_words_the_box_was_written_from_make_it_a_change_of_that_query():
-    words = _box('up{job="a"}', made_from="up of a")
-    assert "carry none of its filters" not in words
-    assert "Change that query as the words now say, and keep every filter" in words
+@pytest.mark.parametrize("made_from", ["up of a", ""])
+def test_a_made_from_field_makes_it_a_change_of_that_query(made_from):
+    words = _box('up{job="a"}', made_from=made_from)
+    assert "carry none of its filters" not in words and "The person is changing the query already there" in words
+    assert ("the new words win" in words) is bool(made_from)
+    assert ("written from these words of the person: <<<" in words) is bool(made_from)
     new = _box('up{job="a"}', time_zone="UTC")
-    assert "carry none of its filters" in new and "written from these words" not in new
+    assert "carry none of its filters" in new and "is changing the query" not in new
 
 
-def test_an_empty_box_has_no_words_it_was_written_from():
+def test_an_empty_box_is_written_anew():
     words = _box("", made_from="up of a")
     assert "written from these words" not in words and "carry none of its filters" in words
 
 
-def test_words_with_queries_not_kept_correct_the_query():
-    words = _box("up", task="fix_query", made_from="w", tried=["up"])
-    assert "did not do what they asked. Correct it" in words and "Change that query as" not in words
+def test_queries_not_kept_correct_the_query_of_a_fix_only():
+    fix = _box("up", task="fix_query", made_from="w", tried=["up"])
+    assert "did not do what they asked. Correct it" in fix and "is changing the query" not in fix
+    rewrite = _box("up", made_from="w", tried=["up"])
+    assert "did not do what they asked" not in rewrite and "not kept: <<<up>>>" in rewrite
 
 
 def test_a_name_that_is_not_sent_takes_no_place_among_the_twenty():

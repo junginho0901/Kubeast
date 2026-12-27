@@ -62,9 +62,10 @@ def kinds_of(panel: Dict[str, Any]) -> List[str]:
     return [k for k in KINDS if k in read] or ["metrics"]
 
 
-def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], rewrite: bool = False) -> str:
+def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], made_from: Optional[str] = None) -> str:
     """The lines the two query tasks are told beside their own words. `other_stores` None: what else can be asked here is
-    not known, and nothing is said of it. `rewrite`: the query in the box is to be changed, so it is not left behind."""
+    not known, and nothing is said of it. `made_from` not None: the person is changing the query in the box ("" when the
+    words it was written from are not known), so it is not left behind."""
     if task not in TASKS:
         return ""
     read = kinds_of(panel)
@@ -88,7 +89,16 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], r
         "A namespace the person names goes into the query exactly as they wrote it, with = unless their words ask to leave it out or to match a part of a name: "
         "the screen checks it against the cluster, so never say whether it exists."
     )
-    if task == "write_query" and not rewrite:
+    if task == "write_query" and made_from is not None:
+        words += (
+            " The person is changing the query already there. Apply only what their words ask for and leave every other filter, "
+            "grouping, function, range window and metric name exactly as it is written. When their words replace a value (another "
+            "namespace, app or time), put the new value in place of the old one and do not add a second filter for the same label. "
+            "If the words cannot be met without changing something they did not mention, change only that and name it in say."
+        )
+        if made_from:
+            words += " Where the new words and the words the query was written from disagree, the new words win."
+    elif task == "write_query":
         words += (
             " The person's words come before the query already there: unless they ask to change that query, write a new one "
             "and carry none of its filters or names over."

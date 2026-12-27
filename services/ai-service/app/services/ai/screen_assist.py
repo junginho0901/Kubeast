@@ -983,7 +983,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
         sent = set(_names(body.get("metrics")))
         facts = {**facts, "metric_help": [d for d in facts["metric_help"] if d["name"] in sent]}
     # the words the box was written from say nothing of an empty box
-    if facts.get("made_from") and not any(str(q.get("expr") or "").strip() for q in panel.get("queries") or []):
+    if "made_from" in facts and not any(str(q.get("expr") or "").strip() for q in panel.get("queries") or []):
         facts = {k: v for k, v in facts.items() if k != "made_from"}
     listing = "\n".join(_listed(a, facts) for a in allowed) or "(none)"
     # Everything the screen sent, and what the reads made of the panel, goes through the redaction the tool results do
@@ -1015,7 +1015,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     stores = _stores(panel)
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
-    asks += scope.rules(task, panel, body.get("other_stores"), rewrite=bool(facts.get("made_from")))
+    asks += scope.rules(task, panel, body.get("other_stores"), made_from=facts.get("made_from"))
     # a screen that sends no facts is asked as it was
     if facts and task in scope.TASKS:
         asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))

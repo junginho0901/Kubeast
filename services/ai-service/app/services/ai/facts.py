@@ -219,8 +219,9 @@ def clean(raw: Any, sent: Optional[set] = None) -> Dict[str, Any]:
         out["metric_kinds"] = kinds
     if described := _metric_help(raw.get("metric_help"), sent):
         out["metric_help"] = described
-    if words := _one_line(raw.get("made_from"), MAX_WORDS):
-        out["made_from"] = words
+    # "" says the person is changing the query in the box, though the words it was written from are not known
+    if isinstance(raw.get("made_from"), str):
+        out["made_from"] = _one_line(raw["made_from"], MAX_WORDS)
     if isinstance(raw.get("tried"), list):
         if queries := [q for q in raw["tried"] if _str(q, MAX_TRIED_QUERY)][-2:]:
             out["tried"] = queries
@@ -329,8 +330,8 @@ _DRAWN_WORDS = {"series": "series", "log_lines": "log lines", "traces": "traces"
 
 
 def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
-    """The lines for facts, as clean() keeps them; only what facts holds is said. task names the screen asking; the
-    lines are the same whatever it is."""
+    """The lines for facts, as clean() keeps them; only what facts holds is said. task names the screen asking: only the
+    line of the words a query was written from differs with it."""
     lines = [_time_line(zone_of(facts.get("time_zone")), now)] if "time_zone" in facts else []
     if namespace := facts.get("namespace"):
         lines.append(f"- The screen has namespace {_fenced(namespace)} picked, and each read is narrowed to it again: do not "
@@ -355,10 +356,9 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
     lines += _help_lines(facts.get("metric_help") or [])
     if words := facts.get("made_from"):
         box = f"- The query in the box was written from these words of the person: {_fenced(words)}"
-        lines.append(box + (", and did not do what they asked. Correct it, and keep the conditions that neither those words nor "
-                            "the words now speak of." if facts.get("tried") else
-                            ". Change that query as the words now say, and keep every filter, name and grouping of it that they "
-                            "do not speak of."))
+        if task == "fix_query" and facts.get("tried"):
+            box += ", and did not do what they asked. Correct it, and keep the conditions that neither those words nor the words now speak of"
+        lines.append(box + ".")
     if tried := facts.get("tried"):
         lines.append("- For the same words these queries were given and not kept: " + ", ".join(map(_fenced, tried))
                      + ". Give a different one and say what differs.")
