@@ -463,3 +463,28 @@ def test_a_cut_graph_does_not_give_the_users_of_an_object_as_all_of_them():
                         no_pods_selected=False, entry=SimpleNamespace(owner=lambda: None, pods=lambda: [], data={}))
     cause_brief.relate(c, lambda ns: graph)
     assert c.context["used_by"] == ["Deployment/shop/api", cause_brief.MORE_MAY_USE]
+
+
+def _cut(nodes, edges, around=()):
+    named = [{"id": f"{k}/shop/{n}", "kind": k, "namespace": "shop", "name": n} for k, n in nodes]
+    lines = [{"type": t, "source": s, "target": d} for t, s, d in edges]
+    return cause_brief.Graph({"truncated": True, "nodes": named, "edges": lines}, around)
+
+
+def test_a_cut_graph_whose_pods_keep_only_the_asked_mounts_does_not_give_them_as_all():
+    graph = _cut([("Deployment", "api"), ("Pod", "p"), ("ConfigMap", "tail")],
+                 [("owns", "Deployment/shop/api", "Pod/shop/p"), ("mounts", "Pod/shop/p", "ConfigMap/shop/tail")],
+                 ["ConfigMap/tail"])
+    c = SimpleNamespace(key=("Deployment", "shop", "api"), graph_read=True)
+    out = cause_brief._context(graph, c, ["Pod/shop/p"], [], [])
+    assert out["config_maps"] == ["tail", cause_brief.MAY_BE_MORE]
+    assert out["secrets"] == "not read" == out["claims"]
+
+
+def test_a_cut_graph_names_the_owner_and_the_candidate_whose_nodes_were_cut():
+    graph = _cut([("Pod", "p")], [("owns", "StatefulSet/shop/db", "Pod/shop/p"),
+                                  ("mounts", "Pod/shop/p", "Secret/shop/settings")], ["Secret/settings"])
+    c = SimpleNamespace(key=("Secret", "shop", "settings"), context={}, related={}, graph_read=False,
+                        no_pods_selected=False, entry=SimpleNamespace(owner=lambda: None, pods=lambda: [], data={}))
+    cause_brief.relate(c, lambda ns: graph)
+    assert c.context["used_by"] == ["StatefulSet/shop/db", cause_brief.MORE_MAY_USE]
