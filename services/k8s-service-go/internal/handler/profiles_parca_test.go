@@ -68,6 +68,7 @@ func TestAParcaStoreRefusesAGrantLimitedToNamespaces(t *testing.T) {
 		{"render", "/api/v1/profiles/render" + typed, pool.ProfileRender, true},
 		{"top", "/api/v1/profiles/top" + typed + "&compare_before=1h", pool.ProfileTop, true},
 		{"series", "/api/v1/profiles/series" + typed + "&by=pod", pool.ProfileSeries, true},
+		{"flame chart", "/api/v1/profiles/flamechart?since=5m&pod=web&type=" + parcaFlameType, pool.ProfileFlameChart, true},
 		{"own namespace filter", "/api/v1/profiles/render" + typed + "&label=namespace=shop", pool.ProfileRender, true},
 	}
 	for _, read := range reads {
@@ -127,12 +128,13 @@ func TestANamedParcaStoreBesideAPyroscopeDefaultRefusesALimitedGrant(t *testing.
 		target string
 		h      http.HandlerFunc
 	}{
-		"types":  {"/api/v1/profiles/types?source=second", pool.ProfileTypes},
-		"labels": {"/api/v1/profiles/labels?source=second&type=" + parcaProfileType, pool.ProfileLabels},
-		"values": {"/api/v1/profiles/labels?source=second&label=pod&type=" + parcaProfileType, pool.ProfileLabels},
-		"render": {"/api/v1/profiles/render?source=second&type=" + parcaProfileType, pool.ProfileRender},
-		"top":    {"/api/v1/profiles/top?source=second&type=" + parcaProfileType, pool.ProfileTop},
-		"series": {"/api/v1/profiles/series?source=second&by=pod&type=" + parcaProfileType, pool.ProfileSeries},
+		"types":       {"/api/v1/profiles/types?source=second", pool.ProfileTypes},
+		"labels":      {"/api/v1/profiles/labels?source=second&type=" + parcaProfileType, pool.ProfileLabels},
+		"values":      {"/api/v1/profiles/labels?source=second&label=pod&type=" + parcaProfileType, pool.ProfileLabels},
+		"render":      {"/api/v1/profiles/render?source=second&type=" + parcaProfileType, pool.ProfileRender},
+		"top":         {"/api/v1/profiles/top?source=second&type=" + parcaProfileType, pool.ProfileTop},
+		"series":      {"/api/v1/profiles/series?source=second&by=pod&type=" + parcaProfileType, pool.ProfileSeries},
+		"flame chart": {"/api/v1/profiles/flamechart?source=second&since=5m&pod=web&type=" + parcaFlameType, pool.ProfileFlameChart},
 	} {
 		w := f.top(read.h, read.target, parcaLimited)
 		if w.Code != http.StatusForbidden || len(*asked) != 0 || pyroAsked != 0 {
@@ -214,6 +216,29 @@ func TestAParcaStatusSaysItsKindAndWhetherTheTypeListReads(t *testing.T) {
 			if w.Code != http.StatusOK || body["kind"] != want || body["available"] != (want == "pyroscope" || available) {
 				t.Errorf("%s answering %q: %d %s", source, answer, w.Code, w.Body)
 			}
+		}
+	}
+}
+
+const parcaFlameType = "parca_agent:cpu:nanoseconds:cpu:nanoseconds:delta"
+
+func TestAFlameChartIsAuditedAndAskedOfAParcaStoreOnly(t *testing.T) {
+	f, asked := parcaFixture(t, `{"flamegraphArrow":{}}`)
+	target := "/api/v1/profiles/flamechart?since=5m&pod=web&type=" + parcaFlameType
+	w := f.top(f.h.ProfileFlameChart, target, podReader)
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"bars":[]`) || len(*asked) != 1 || (*asked)[0] != "/api/profiles/query" {
+		t.Fatalf("%d %s %v", w.Code, w.Body, *asked)
+	}
+	if after := string(f.audit.rows[len(f.audit.rows)-1].After); !strings.Contains(after, `"kind":"flamechart"`) || !strings.Contains(after, `"lanes":0`) {
+		t.Fatalf("row %s", after)
+	}
+	for name, bad := range map[string]string{
+		"16 minutes": "/api/v1/profiles/flamechart?since=16m&pod=web&type=" + parcaFlameType,
+		"no pod":     "/api/v1/profiles/flamechart?since=5m&type=" + parcaFlameType,
+		"pyroscope":  target + "&source=pyro",
+	} {
+		if w := f.top(f.h.ProfileFlameChart, bad, podReader); w.Code != http.StatusBadRequest || len(*asked) != 1 {
+			t.Errorf("%s: %d %s", name, w.Code, w.Body)
 		}
 	}
 }

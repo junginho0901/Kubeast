@@ -7,6 +7,7 @@ import type { PrometheusRangeResponse, LogSearchResult, HistogramSample } from '
 import type { Dashboard, DashboardEnvelope, DashboardList, ExportAnswer, ExportFormat, GrafanaComStatus, ImportAnswer, ImportBody, ImportByNumberBody, ImportPreview, SaveBody, TeamChoices, TemporaryLimits, ValidateAnswer, VersionDocument, VersionRow } from './model'
 import type { TraceAnswer } from './traces/traceModel'
 import type { RenderAnswer } from './profiles/model'
+import type { FlameChartAnswer } from './profiles/flamechart'
 
 /**
  * Where the panels', variables' and Explore's queries go: the gateway's /api/v1/obs/, its thirteen paths of the module's
@@ -508,6 +509,10 @@ export const profileApi = {
   // one profile split by the values of a label, each with its share (one read of the store, two when it cut its answer at 51; asked on a press)
   series: async (cluster: string, f: ProfileFilter, by: string, range: { start: string; end: string }, signal?: AbortSignal): Promise<ProfileSeriesAnswer> => {
     const { data } = await client.get(`${QUERY_BASE}/profiles/series`, { ...storeQueryConfig(cluster, { ...profileParams(f, range), by } as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
+    return data
+  },
+  flamechart: async (cluster: string, f: ProfileFilter, range: { start: string; end: string }, signal?: AbortSignal): Promise<FlameChartAnswer> => {
+    const { data } = await client.get(`${QUERY_BASE}/profiles/flamechart`, { ...storeQueryConfig(cluster, profileParams(f, range) as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
     return data
   },
   render: async (cluster: string, f: ProfileFilter, range: { start: string; end: string }, signal?: AbortSignal): Promise<RenderAnswer> => {
