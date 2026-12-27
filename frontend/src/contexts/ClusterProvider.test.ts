@@ -776,6 +776,7 @@ describe('a link that names a cluster the person cannot view', () => {
   it.each([
     ['an address that names the cluster', '/app-map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
     ['a stored choice that is no longer viewable', '/app-map?namespace=shop&kind=Deployment&name=web', 'prod'],
+    ['an address in other letter case', '/App-Map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
   ])('drops the app the App Map names: %s', async (_, address, stored) => {
     registry = ['self']
     seen.length = 0
@@ -783,7 +784,8 @@ describe('a link that names a cluster the person cannot view', () => {
     await mount(body(), address)
     await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.search.includes('cluster=self') === true)
     await settle()
-    expect(seen.at(-1)).toMatchObject({ path: '/app-map', refused: true })
+    expect(seen.at(-1)?.path.toLowerCase()).toBe('/app-map')
+    expect(seen.at(-1)).toMatchObject({ refused: true })
     expect(Object.fromEntries(new URLSearchParams(seen.at(-1)?.search))).toEqual({ cluster: 'self', namespace: 'shop' })
     expect(seen.filter((c) => c.cluster === 'self' && c.search.includes('name=web'))).toEqual([])
   })

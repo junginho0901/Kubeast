@@ -36,7 +36,8 @@ function moveTo(queryClient: QueryClient, cluster: string) {
 
 // A screen whose path names an object of the cluster and can change it: the same path on another cluster is another
 // object. Every other object is named in the query (?detail=).
-const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/
+const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/i
+const APP_MAP_PAGE = /^\/app-map\/?$/i
 
 // Provider half of ClusterContext, in its own file so Fast Refresh treats it as
 // a component module. Design notes live in ClusterContext.tsx.
@@ -153,7 +154,7 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     // The address named the cluster left, or an object in it: the object of the same name elsewhere is another one.
     const onObjectPage = OBJECT_PAGE.test(pathname)
     // the App Map's app is in the query too
-    const namesApp = pathname === '/app-map' && searchParams.has('name')
+    const namesApp = APP_MAP_PAGE.test(pathname) && searchParams.has('name')
     const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage || namesApp)
     setRefusedFor(misdirected ? id : '')
     // a choice made is read by a render of its own, not only once the address change (a transition) lands; a
