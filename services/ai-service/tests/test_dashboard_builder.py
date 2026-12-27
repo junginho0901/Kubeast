@@ -5,6 +5,7 @@ panel's query through the query pool as the person, the plan goes on the approva
 not run or answers nothing keeps the dashboard from a card, at most three checks a panel; text people wrote in a
 dashboard reaches the model only as a tool result. Each on the API-key loop and on Claude Code (a subscription), and with
 the module off the model is sent what it was sent before, to the byte."""
+import asyncio
 import copy
 import json
 import time
@@ -14,7 +15,7 @@ import httpx
 import pytest
 
 from app.services import audit_writer, http_shared, k8s_client
-from app.services.ai import dashboard_builder, features
+from app.services.ai import dashboard_builder, dashboard_panel_query, features
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import module_ai_tools, permissions, streaming
 from app.services.ai import tools as catalog
@@ -523,8 +524,10 @@ OTHER_STORES = {"logSearch": {"enabled": True, "clusters": ["c2"], "backend": "l
 
 @pytest.fixture
 async def two_clusters(monkeypatch):
-    """k8s-service's features of the chat's cluster c1 and of c2; c3's cannot be read."""
+    """k8s-service's features of the chat's cluster c1 and of c2; c3's cannot be read. Only the person's token reads."""
     def handle(request):
+        if request.headers.get("Authorization") != AUTH:
+            return httpx.Response(401, json={"detail": "not signed in"})
         found = {"c1": CHAT_STORES, "c2": OTHER_STORES}.get(request.url.params["cluster"])
         return httpx.Response(200, json=found) if found else httpx.Response(403, json={"detail": "forbidden"})
 
@@ -578,6 +581,44 @@ async def test_a_change_takes_the_log_store_and_its_range_from_the_dashboards_cl
     (read,) = reads(gateway, dashboard_builder.LOGS_PATH)
     assert read.url.params["cluster"] == reads_on
     assert made.plan["shortened"] == [{"store": store, "read_seconds": {"c2": 172800, "c1": 3600}[reads_on], "time_seconds": 604800}]
+
+
+async def test_a_card_waits_only_so_long_for_another_clusters_features(modules_on, gateway, monkeypatch):
+    async def handle(request):
+        await asyncio.sleep(30)
+        return httpx.Response(200, json=OTHER_STORES)
+
+    client = httpx.AsyncClient(base_url=k8s_client.K8S_SERVICE_URL, transport=httpx.MockTransport(handle))
+    monkeypatch.setitem(http_shared._pools, (k8s_client.K8S_SERVICE_URL, 30.0), client)
+    monkeypatch.setattr(dashboard_panel_query, "FEATURES_SECONDS", 0.05)
+    features.clear_cache()
+    saved = _doc({"notes": {"kind": "text", "title": "Notes"}}, id=SAVED_ID, version=3, scope={"cluster": "c2"})
+    gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (200, {"dashboard": saved, "visibility": "shared"})
+    ops = [{"op": "add", "path": "/spec/panels/rate", "value": _panel("timeseries", "Requests", "sum(rate(x_total[$__rate_interval]))")},
+           {"op": "add", "path": "/spec/panels/logs", "value": _panel("logs", "Logs", '{app="web"}', store="loki")},
+           {"op": "add", "path": "/spec/layout/items/-", "value": {"panel": "rate", "x": 0, "y": 8, "w": 24, "h": 8}},
+           {"op": "add", "path": "/spec/layout/items/-", "value": {"panel": "logs", "x": 0, "y": 16, "w": 24, "h": 8}}]
+    person = _person(ADMIN)
+    person._authorization = AUTH
+    person.k8s_service = k8s_client.K8sServiceClient(authorization=AUTH, cluster_name="c1")
+    try:
+        made = await asyncio.wait_for(dashboard_builder.card(
+            person, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops}, authorization=AUTH, cluster="c1"), 10)
+        assert made.answer is None and made.plan is not None, made.answer
+    finally:
+        features.clear_cache()
+        await client.aclose()
+
+
+async def test_the_5m_step_is_read_with_the_panels_smallest_interval(modules_on, gateway):
+    first, second = "rate(x_total[31m0s]) / 60000", "rate(x_total[35m0s]) / 300000"
+    empty = (200, {"available": True, "results": []})
+    gateway.prom[first] = empty
+    panel = {**_panel("timeseries", "Requests", "rate(x_total[$__rate_interval]) / $__interval_ms"), "ext": {"interval": "30m"}}
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": _doc({"rate": panel})},
+                                        authorization=AUTH, cluster="c1")
+    asked = [r.url.params["query"] for r in reads(gateway, dashboard_builder.INSTANT_PATH) + reads(gateway, dashboard_builder.RANGE_PATH)]
+    assert first in asked and second in asked, (asked, made.answer)
 
 
 # --- AI Chat: plan, approve, create — the API-key loop and the subscription --------------------------------------------
