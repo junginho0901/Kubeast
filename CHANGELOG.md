@@ -68,7 +68,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A part of the sidebar's starred list, or the Go to window, that cannot be loaded says so in its place: the console no longer reloads over and over or goes blank
 - Templates tab: making a dashboard from one form of a template no longer removes its card while another form has data too; the card stays and says it is in use
 - Reloading a page with the dashboards module on no longer blanks the whole screen, sidebar included, while the sidebar's starred list is fetched
-- Alerts → Receivers & routes: a save or delete that reads the list first sends nothing where another person has signed in meanwhile, in this tab or another one
+- Alerts → Receivers & routes: a save or delete sends nothing where another person has signed in than the one the tab shows, in this tab or another one, however often it is pressed
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
 - The AI help of the panel editor names a query by the name it has in the panel, one with spaces or other characters too
 - The AI help and the range comparison take a query name of up to 64 characters; a query with a longer one is left out and the others are answered

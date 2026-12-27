@@ -61,17 +61,21 @@ export function lastTabPerson(): string {
   }
 }
 
-/** Taken before a read that a write follows: false once another person was read, in this tab or in another one. */
+/**
+ * Taken before a read that a write follows: false once another person was read in this tab, and while the browser's mark
+ * names another one than this tab shows (a sign-in in another tab), however often it is asked. No mark names nobody.
+ */
 export function samePerson(): () => boolean {
-  const now = (): string => {
+  const who = lastTabPerson()
+  return () => {
+    if (lastTabPerson() !== who) return false
     try {
-      return `${window.sessionStorage.getItem(TAB_PERSON_KEY)} ${window.localStorage.getItem(PERSON_KEY)}`
+      const mark = window.localStorage.getItem(PERSON_KEY)
+      return !mark || !who || mark === who
     } catch {
-      return ''
+      return true
     }
   }
-  const was = now()
-  return () => now() === was
 }
 
 function dropTabLists(person: string): void {

@@ -221,6 +221,26 @@ describe('the Receivers & routes tab', () => {
       expect(m.find('receiver-edit-failed')?.textContent).toContain('nothing was sent')
     })
 
+    it('a save pressed again after it, in another tab', async () => {
+      const m = await tab()
+      await press(m, 'alert-receivers-edit')
+      const then = held()
+      await press(m, 'receiver-edit-save')
+      await then(arrivals[1][1])
+      await press(m, 'receiver-edit-save')
+      expect(api.put).not.toHaveBeenCalled()
+    })
+
+    it('but sends when the same person signed in again in another tab meanwhile', async () => {
+      const m = await tab()
+      // that tab signed out (no mark), then in
+      marks.delete('kubeast:person')
+      await press(m, 'alert-receivers-delete')
+      marks.set('kubeast:person', 'a')
+      await press(m, 'confirm-dialog-ok')
+      expect(api.remove).toHaveBeenCalledTimes(1)
+    })
+
     it.each(arrivals)('a delete, %s', async (_, arrive) => {
       const m = await tab()
       await press(m, 'alert-receivers-delete')
