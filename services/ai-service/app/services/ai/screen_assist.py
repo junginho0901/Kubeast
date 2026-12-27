@@ -422,6 +422,15 @@ def _set_several(args: Dict[str, Any], *, view: Optional[Dict[str, Any]], facts:
     return {"id": "set_variable", "args": {"name": name, "values": values}}, ""
 
 
+def _unfenced(args: Dict[str, Any], queries: Dict[Any, Any]) -> Dict[str, Any]:
+    """A query's name written back with the marks the model read it in is that query's, when the rest is exactly its name."""
+    ref = args.get("ref_id")
+    if not isinstance(ref, str) or ref in queries or not (ref.startswith("<<<") and ref.endswith(">>>")):
+        return args
+    named = [name for name in queries if isinstance(name, str) and (ref[3:-3] == name or ref == facts_mod.ref_words(name))]
+    return {**args, "ref_id": named[0]} if len(named) == 1 else args
+
+
 def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], view: Optional[Dict[str, Any]] = None,
                  lists: Optional[Dict[str, List[str]]] = None, facts: Optional[Dict[str, Any]] = None) -> Tuple[Optional[Dict[str, Any]], str]:
     """(the action as it may reach the screen, ""), or (None, why it was dropped). Only registered ids pass (C3), no
@@ -442,6 +451,8 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
     queries = {q.get("ref_id"): q for q in panel.get("queries", []) if isinstance(q, dict)}
     facts = facts or {}
     out: Dict[str, Any]
+    if aid in ("set_query", "set_expression"):
+        args = _unfenced(args, queries)
     if aid == "remove_filter":
         n = args.get("n")
         found = next((f for f in facts.get("filters") or [] if f["n"] == n), None) if isinstance(n, int) and not isinstance(n, bool) else None
@@ -954,8 +965,9 @@ def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False, labels
         return TASK_WORDS[task]
     words = OTHER_WORDS[task] + (_CUT_NAMES if names_cut else "")
     # the screen says whose label_names are when they are not the first query's (that one is hidden)
-    if labels_of:
-        words = words.replace("the store of the first query holds", f"the store of query {labels_of} holds")
+    # only a query of this panel is named
+    if labels_of and any(q.get("ref_id") == labels_of for q in masked(panel.get("queries") or []) if isinstance(q, dict)):
+        words = words.replace("the store of the first query holds", f"the store of query {facts_mod.ref_words(labels_of)} holds")
     if all(s in OTHER_STORES for s in stores):
         return words
     return words + "For a query whose store is prometheus: " + TASK_WORDS[task]
@@ -1019,6 +1031,8 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
     asks += scope.rules(task, panel, body.get("other_stores"), made_from=facts.get("made_from"))
+    if panel and task != "adjust_view" and (left_out := body.get("left_out_queries")):
+        asks += f"Queries of this panel that are not shown, each with a name over {facts_mod.REF_MAX} characters: {left_out}. Do not answer for them.\n"
     # a screen that sends no facts is asked as it was
     if facts and task in scope.TASKS:
         asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))

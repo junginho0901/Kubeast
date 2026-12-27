@@ -65,6 +65,15 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
+- The AI help of the panel editor names a query by the name it has in the panel, one with spaces or other characters too
+- The AI help and the range comparison take a query name of up to 64 characters; a query with a longer one is left out and the others are answered
+- A fix or a new query pressed on a query whose name is over 64 characters says why and asks no model; a press on another query tells the model how many are not shown. A query name the model writes back inside `<<<` and `>>>` is taken when the rest is exactly the name, and a name that looks like a secret stays named, masked, in the words about label names
+- The panel editor's AI help forgets the rejected queries of a query that is taken away
+- The panel editor's AI help checks a level filter a metric card's fix writes into a log query, and keeps the rejected queries of one query from another query of the same store
+- The query builder's metric and label lists are read anew when the metrics store changes, and the values of a label are those of a metric with dots in its name
+- In Explore, a fix or a put of the AI's answer card no longer changes back a time range picked since the answer
+- A log search of a written query that keeps every line and finds nothing says there are no lines in the range
 - A log search for words or a written query that finds nothing says that no line matches the search, not that the range has no lines.
 - Dashboards, AI drafts on VictoriaLogs: a log query that words or a field filter leave empty says that lines of its selection are there.
 - The panel editor's AI help passes over a hidden query when another can be read, tells the model which query the log levels are of, and takes a filter notice's button away once that query is edited

@@ -18,7 +18,7 @@ import { api } from '@/services/api'
 import type { LogSearchLine } from '@/services/api/types'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
-import { formatBytes, highlightParts, keepsLines, logSearchRead, rangeOptions } from '@/utils/logSearch'
+import { formatBytes, highlightParts, keepsLines, logSearchRead, rangeOptions, filtersNothing } from '@/utils/logSearch'
 import { useLocation } from 'react-router-dom'
 import { moduleOn, traceStoreEnabledFor, traceTemplates } from '@/utils/features'
 import { useTraceReadsServed } from '@/hooks/useTraceReadsServed'
@@ -323,7 +323,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
           <ResultSection
             size="small"
             data-testid="logsearch-empty"
-            title={submitted && (submitted.q || submitted.logql !== undefined)
+            title={submitted && (submitted.q || (submitted.logql !== undefined && !filtersNothing(submitted.logql)))
               ? t('clusterView.logSearch.noMatch', 'No line matches this search in this range.')
               : t('clusterView.logSearch.noLines', 'No lines in this range.')}
           />
