@@ -25,10 +25,11 @@ export interface ConnEnd {
   node: string
   // the zone: NFM names it, Hubble's is added from the nodes' labels (withZones)
   az: string
-  // an address that is no pod of the cluster and is a world address (a world identity or a CIDR one, or an NFM end that names nothing)
+  // an address that is no pod of the cluster and is a world address (a world identity or a CIDR one)
   outside: boolean
   // pod: a pod or a namespace of the cluster; outside: the world; cluster: a node, the API server, a hostNetwork peer or a Service address;
-  // unknown: no namespace, pod or identity says what it is
+  // unknown: no namespace, pod or identity says what it is (also an NFM end with no name: a host network pod, a Service the
+  // reader may not be told of)
   where: 'pod' | 'outside' | 'cluster' | 'unknown'
 }
 
@@ -101,8 +102,9 @@ const nfmEnd = (e: NfmEnd, self: Self): ConnEnd => ({
   ip: e.ip ?? '',
   node: e.instance ?? '',
   az: e.az ?? '',
-  outside: !e.namespace && !e.pod && !e.service,
-  where: e.namespace || e.pod || e.service ? 'pod' : 'outside',
+  // the App map reads the traffic inside the cluster only, so an end with no name is not outside it
+  outside: false,
+  where: e.namespace || e.pod || e.service ? 'pod' : 'unknown',
 })
 
 /** The rows of a Network Flow Monitor answer that one end of is the app, the app's end first, by bytes. NFM does not say which way the bytes went. */

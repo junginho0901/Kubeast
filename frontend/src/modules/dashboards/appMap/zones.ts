@@ -31,9 +31,9 @@ export function withZones(conns: readonly Conn[], zones: ReadonlyMap<string, str
   return conns.map((c) => ({ ...c, own: fill(c.own), peer: fill(c.peer) }))
 }
 
-/** true: the two ends are in different zones, false: the same zone, null: a zone is not known (or the peer is outside the cluster). */
+/** true: the two ends are in different zones, false: the same zone, null: a zone is not known (or the peer is outside the cluster). A peer whose name is not known counts when its zone is. */
 export function crossed(c: Conn): boolean | null {
-  if (c.peer.where !== 'pod' || !c.own.az || !c.peer.az) return null
+  if (c.peer.where === 'outside' || !c.own.az || !c.peer.az) return null
   return c.own.az !== c.peer.az
 }
 
@@ -81,9 +81,9 @@ interface SideInfo { zone: string; node: string; pod: string; label: string }
 
 const sideOf = (e: ConnEnd, labels: PlaceLabels): SideInfo => (e.where === 'outside'
   ? { zone: labels.outside, node: '', pod: e.label, label: e.label }
-  : e.where === 'cluster' || e.where === 'unknown'
+  : (e.where === 'cluster' || e.where === 'unknown') && !e.az
     ? { zone: e.where === 'cluster' ? labels.cluster : labels.unknown, node: '', pod: e.label, label: e.label }
-    : { zone: e.az, node: e.node, pod: e.pod || e.label, label: e.pod || e.label })
+    : { zone: e.az, node: e.node, pod: e.pod || e.label, label: e.where === 'unknown' ? `${labels.unknown}: ${e.label}` : e.pod || e.label })
 const podKey = (s: SideInfo) => `${s.zone}|${s.node}|${s.pod}`
 
 /** The boxes of one side: zones in name order (unknown last), each its nodes (12 at most, the busiest) with their pods (10 at most). */

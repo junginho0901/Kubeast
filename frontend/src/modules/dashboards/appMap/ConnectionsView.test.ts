@@ -59,7 +59,7 @@ describe('the Zones and nodes tab', () => {
   const zoned = set([conn({ az: 'a', node: 'n1' }, { az: 'b', node: 'n2' }), conn({ pod: 'web-2', az: 'a', node: 'n1' }, { pod: 'api-2', az: 'a', node: 'n3' })])
   it('says how many connections crossed, marks the crossing one and lists both in words', () => {
     const html = draw(createElement(ZonesView, { conn: base({ set: zoned }), dir: 'out', setDir: () => undefined }))
-    expect(html).toContain('1 of the last 2 connections crossed zones')
+    expect(html).toContain('1 of the 2 connections with both zones known crossed zones')
     expect(html).toContain('data-crossed="true"')
     expect(html).toContain('data-crossed="false"')
     expect(html).toContain('web-1 → shop/api-1: crosses zones')
@@ -78,9 +78,18 @@ describe('the Zones and nodes tab', () => {
   it('says bytes for Network Flow Monitor and that it names no direction', () => {
     const nfm = set([conn({ az: 'a', node: 'i-1' }, { az: 'b', node: 'i-2' }, { weight: 380, dir: '' }), conn({ pod: 'web-2', az: 'a', node: 'i-1' }, { pod: 'api-2', az: 'a', node: 'i-3' }, { weight: 620, dir: '' })], { source: 'nfm', unit: 'bytes' })
     const html = draw(createElement(ZonesView, { conn: base({ set: nfm }), dir: 'out', setDir: () => undefined }))
-    expect(html).toContain('38% of the bytes crossed zones')
+    expect(html).toContain('38% of the bytes with both zones known crossed zones')
     expect(html).toContain('does not say which way the bytes went')
     expect(html).not.toContain('app-map-zones-dir-out')
+  })
+
+  it('says how much was read without both zones, beside the share of what has them', () => {
+    const rows = [conn({ az: 'a' }, { az: 'b' }, { weight: 1024, dir: '' }), conn({ pod: 'web-2', az: 'a' }, { pod: 'api-2' }, { weight: 3072, dir: '' })]
+    const nfm = draw(createElement(ZonesView, { conn: base({ set: set(rows, { source: 'nfm', unit: 'bytes' }) }), dir: 'out', setDir: () => undefined }))
+    expect(nfm).toContain('100% of the bytes with both zones known crossed zones')
+    expect(nfm).toContain('Zone not known, counted neither way: 3.0 KB of the 4.0 KB read.')
+    const hubble = draw(createElement(ZonesView, { conn: base({ set: set([conn({ az: 'a' }, { az: 'b' }), conn({}, {})]) }), dir: 'out', setDir: () => undefined }))
+    expect(hubble).toContain('Zone not known, counted neither way: 1 of the 2 connections read.')
   })
 
   it('is told to press the button before anything is read', () => {

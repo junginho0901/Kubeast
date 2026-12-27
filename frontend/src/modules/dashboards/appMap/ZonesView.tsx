@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { useTranslation } from 'react-i18next'
 
+import { formatValue } from '@/utils/netEnds'
 import { tokenColor } from '../format'
 import { SelfNote } from '../panels/selfRead'
 import type { Connections } from './useConnections'
@@ -31,7 +32,7 @@ export default function ZonesView({ conn, dir, setDir }: { conn: Connections; di
           <p className="text-sm text-fg-neutral" data-testid="app-map-zones-summary">
             {stats.percent === null ? t('dashboards.appMap.zones.noneKnown') : stats.unit === 'bytes' ? t('dashboards.appMap.zones.bytes', { percent: stats.percent }) : t('dashboards.appMap.zones.connections', { crossed: stats.crossed, known: stats.known })}
           </p>
-          {stats.unknown > 0 && stats.percent !== null && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-zones-unknown">{t('dashboards.appMap.zones.unknown')}</p>}
+          {stats.unknown > 0 && stats.percent !== null && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-zones-unknown">{stats.unit === 'bytes' ? t('dashboards.appMap.zones.unknownBytes', { unknown: formatValue(stats.unknown, 'Bytes'), total: formatValue(stats.total, 'Bytes') }) : t('dashboards.appMap.zones.unknownConnections', { unknown: stats.unknown, total: stats.total })}</p>}
           {hubble && <p className="text-xs text-fg-neutral-muted">{t('dashboards.appMap.conn.sample')}</p>}
         </div>
       )}

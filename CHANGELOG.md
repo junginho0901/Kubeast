@@ -56,6 +56,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- App map: a Network Flow Monitor end with no name is shown as not known, not as outside the cluster, and its zone is counted, so traffic to it across zones is no longer left out of the share. The share says it is of what has both zones known, with how much does not.
 - A list read while the live connection was not open yet keeps no row deleted before it opened: once a connection opens, the list is read once more. A connection that never opens reads nothing more.
 - Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.
