@@ -37,7 +37,7 @@ _METRIC_NAME = re.compile(r"[A-Za-z_:][A-Za-z0-9_:]*")
 # word. A space, a line break, a quote, a bracket, a control or an invisible character keeps it out of the text the model
 # reads, and how many were kept out is said. (most characters, marks, marks it may start with)
 _PLAIN_METRIC = (200, "_:.-/", "_:")
-_PLAIN_NAME = (120, "_.:/-@", "_@")
+_PLAIN_NAME = (80, "_.:/-@", "_@")
 _PLAIN_NAMESPACE = (63, "_.:/-", "_")
 _PLAIN_LEVEL = (32, "_.-", "_.-")
 _PLAIN_UNIT = (20, "_./%:-°", "_./%:-°")

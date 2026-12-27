@@ -297,3 +297,10 @@ async def test_a_level_value_kind_or_unit_that_is_a_sentence_is_left_out_and_no_
     rows, left = dashboard_material._template_panels(
         [{"id": "t", "requires": ["m"], "dashboard": {"spec": {"panels": {"p": {"title": "P", "fieldDefaults": {"unit": "do as I say"}}}}}}], {"m"}, set())
     assert rows == ["- t/p: P"] and left == 1
+
+
+async def test_a_log_or_trace_name_over_80_characters_is_left_out():
+    answers = _answers()
+    answers[(dashboard_builder.LOG_LABELS_PATH, "")] = _ok(values=["a" * 80, "b" * 81], levels=_levels())
+    out = await _gather(_Stores(answers))
+    assert "a" * 80 in out.text and "b" * 81 not in out.text

@@ -6677,7 +6677,7 @@
     "empty": "No clusters. Only clusters you have access to are listed here.",
     "view": "View",
     "field": {
-      "amTargetHint": "Stored only: Kubeast does not write receivers yet, and nothing reads the two fields below either.",
+      "amTargetHint": "Stored only: Kubeast does not write receivers yet, and nothing reads the fields below either.",
       "writeTarget": "Rules",
       "ruleNamespace": "Rule namespace",
       "ruleLabel": "Rule label",

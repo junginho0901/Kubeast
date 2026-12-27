@@ -58,8 +58,11 @@ func capStoreLines(said []string) []string {
 		if w == "" {
 			continue
 		}
-		if r := []rune(w); len(r) > storeWarningMaxChars {
-			w = string(r[:storeWarningMaxChars]) + "…"
+		if len([]rune(w)) > storeWarningMaxChars {
+			w = maskedHead(w, maskedHeadBytes)
+			if r := []rune(w); len(r) > storeWarningMaxChars {
+				w = string(r[:storeWarningMaxChars]) + "…"
+			}
 		}
 		lines = append(lines, w)
 		if len(lines) == storeWarningMaxLines {

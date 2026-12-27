@@ -178,3 +178,13 @@ def test_the_line_about_the_store_itself_is_no_partial_answer():
         both = dashboard_panel_query.store_said({"warnings": ["first", notice, "second"]})
         assert both["store_notice"] == notice and both["store_warnings"] == ["first", "second"] and both["store_warnings_note"]
     assert dashboard_panel_query.STORE_PARTIAL in (Path(__file__).resolve().parents[2] / "tool-server" / "store_warnings.go").read_text(encoding="utf-8")
+
+
+def test_a_text_is_masked_before_it_is_cut():
+    key = "AKIAIOSFODNN7EXAMPLE"
+    said = dashboard_panel_query.store_said({"warnings": ["a " * 93 + key + " b" * 40],
+                                             "infos": ["token " + "d " * 140 + "AKIAIOSF…"]})
+    assert "AKIA" not in str(said) and len(said["store_warnings"][0]) <= 201
+    labels = dashboard_panel_query.series_summary({"metric": {"url": "x " * 33 + key + " tail"}, "points": []})["labels"]
+    assert "AKIA" not in labels["url"] and len(labels["url"]) <= 80
+    assert dashboard_panel_query._label("y" * 100) == "y" * 80

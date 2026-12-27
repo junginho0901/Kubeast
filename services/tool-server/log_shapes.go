@@ -46,6 +46,17 @@ var spaces = regexp.MustCompile(`\s+`)
 
 // lineShape is a line with what varies between lines of one kind as <_>.
 func lineShape(line string) string {
+	out := shapeWhole(line)
+	if len([]rune(out)) > logShapeChars {
+		out = shapeWhole(maskedHead(line, maskedHeadBytes))
+	}
+	if r := []rune(out); len(r) > logShapeChars {
+		out = string(r[:logShapeChars]) + "…"
+	}
+	return out
+}
+
+func shapeWhole(line string) string {
 	out := line
 	for i, re := range shapeMasks {
 		if i == 2 {
@@ -59,11 +70,7 @@ func lineShape(line string) string {
 		}
 		out = re.ReplaceAllString(out, "<_>")
 	}
-	out = strings.TrimSpace(spaces.ReplaceAllString(out, " "))
-	if r := []rune(out); len(r) > logShapeChars {
-		out = string(r[:logShapeChars]) + "…"
-	}
-	return out
+	return strings.TrimSpace(spaces.ReplaceAllString(out, " "))
 }
 
 // logShape is the lines of one shape.

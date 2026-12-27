@@ -245,7 +245,10 @@ func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 				continue
 			}
 			if len(s) > auditDetailCap {
-				s = s[:auditDetailCap] + "…"
+				// masked whole, so that the keys beside the values are seen, then cut
+				if s, _ = redactToolOutput(s); len(s) > auditDetailCap {
+					s = s[:auditDetailCap] + "…"
+				}
 			}
 			e[k] = s
 		}

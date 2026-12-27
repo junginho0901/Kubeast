@@ -55,8 +55,27 @@ def _round(value: float) -> float:
     return float(f"{value:.6g}")
 
 
+MASKED_HEAD_CHARS = 8000  # what of one text is masked before it is cut
+
+
+def _masked_cut(text: str, limit: int) -> str:
+    """text cut to `limit` characters with the secrets in it masked first: a secret cut in two is no longer of the form it is
+    found by. Where the text was cut before, here or by who sent it (it ends in "…"), the word at the cut is left out."""
+    from app.services import redact
+
+    if len(text) <= limit:
+        return text
+    head = text[:MASKED_HEAD_CHARS]
+    cut = len(head) < len(text) or head.endswith("…")
+    if cut:
+        head = head.removesuffix("…")
+        head = head[:max(head.rfind(c) for c in " \t\r\n")] if any(c in head for c in " \t\r\n") else ""
+    masked = redact.redact_text(head, redact.from_env())[0]
+    return masked[:limit] + ("…" if cut or len(masked) > limit else "")
+
+
 def _label(value: Any) -> str:
-    return str(value)[:MAX_LABEL_CHARS]
+    return _masked_cut(str(value), MAX_LABEL_CHARS).removesuffix("…")
 
 
 def series_summary(item: Any) -> Dict[str, Any]:
@@ -229,7 +248,7 @@ STORE_NOTICES = (
 def _capped(said: Any) -> List[str]:
     """A store's own lines as they reach the model, bounded as tool-server's: blank ones dropped, two of 200 characters."""
     lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
-    return [i if len(i) <= 200 else i[:200] + "…" for i in lines[:2]]
+    return [_masked_cut(i, 200) for i in lines[:2]]
 
 
 def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
