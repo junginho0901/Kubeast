@@ -696,21 +696,10 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			h.failClusterChange(w, r, payload, id, nil, rotate, staged, err)
 			return
 		}
-		if notCompared {
-			// its own row: the rest of the request can still be refused
-			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
-		}
-		// What is refused from here on leaves the new kubeconfig in place: the answer says so, and the replacement
-		// gets its own row when it has none yet.
-		kept := &keptKubeconfig{ResponseWriter: w}
-		w = kept
-		if !notCompared {
-			defer func() {
-				if kept.refused {
-					h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
-				}
-			}()
-		}
+		// its own row: the row of the save does not name the kubeconfig, and the rest of the request can still be refused
+		h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
+		// What is refused from here on leaves the new kubeconfig in place: the answer says so.
+		w = &keptKubeconfig{ResponseWriter: w}
 		// Drop downstream caches so the new kubeconfig takes effect immediately:
 		// k8s-service's client bundle (UI) AND tool-server's kubeconfig cache (AI
 		// tool calls — otherwise it'd serve the old credentials for up to its TTL).

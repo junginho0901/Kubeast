@@ -35,6 +35,7 @@ func TestPostgresRefusedSaveWithANewKubeconfig(t *testing.T) {
 		status     int
 		replaced   bool
 	}{
+		{"saved", `"display_name":"x"`, nil, 200, true},
 		{"moved", `"prometheus_url":"http://other.example.com:9090"`, nil, 400, false},
 		{"bad-url", `"prometheus_url":"not a url"`, nil, 400, false},
 		{"bad-label", `"prometheus_cluster_label":"a b"`, nil, 400, false},
@@ -56,15 +57,41 @@ func TestPostgresRefusedSaveWithANewKubeconfig(t *testing.T) {
 		var body map[string]string
 		_ = json.Unmarshal(w.Body.Bytes(), &body)
 		said := body["kubeconfig_replaced"] == "true" && strings.Contains(body["detail"], "new kubeconfig was saved")
-		if said != c.replaced {
+		if said != (c.replaced && c.status != 200) {
 			t.Errorf("%s: the answer %s, want it to say replaced = %v", c.name, w.Body, c.replaced)
 		}
-		recorded := false
-		for _, r := range rows.written {
-			recorded = recorded || r.Result == audit.ResultSuccess && strings.Contains(string(r.After), `"kubeconfig":"replace"`)
+		want := 0
+		if c.replaced {
+			want = 1
 		}
-		if recorded != c.replaced {
-			t.Errorf("%s: a row of the replacement = %v, want %v: %+v", c.name, recorded, c.replaced, rows.written)
+		if got := replacementRows(rows); got != want {
+			t.Errorf("%s: %d rows of the replacement, want %d: %+v", c.name, got, want, rows.written)
 		}
+	}
+}
+
+func replacementRows(store *memAuditStore) (n int) {
+	for _, r := range store.written {
+		if r.Result == audit.ResultSuccess && strings.Contains(string(r.After), `"kubeconfig":"replace"`) {
+			n++
+		}
+	}
+	return n
+}
+
+// A replacement accepted without a comparison and then refused by the row change has its one row.
+func TestPostgresUncomparedKubeconfigOfARefusedSaveHasItsRow(t *testing.T) {
+	h, rows, _, id := labelNamesHandler(t)
+	p := &uidProbe{registered: "u-1", next: ""}
+	h.cfg.K8sServiceURL = p.serve(t)
+	wantStatus(t, "set", patchClusterAs(h, id, `{"prometheus_url":"http://prom.example.com:9090"}`), 200)
+	h.getMeta = func(context.Context, cluster.ID) (*cluster.Meta, error) {
+		return &cluster.Meta{PrometheusURL: "http://old.example.com:9090"}, nil
+	}
+	rows.written = nil
+	body := strings.Replace(compareBody(true), `{`, `{"prometheus_auth":{"type":"bearer","token":"u"},`, 1)
+	wantStatus(t, "refused by the row change", patchClusterAs(h, id, body), 409)
+	if replacementRows(rows) != 1 || notComparedRows(rows) != 1 {
+		t.Fatalf("rows %+v", rows.written)
 	}
 }
