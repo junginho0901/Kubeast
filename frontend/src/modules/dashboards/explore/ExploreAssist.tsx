@@ -92,7 +92,7 @@ export interface ExploreAssistHandle {
 // the answer was a query of another language: nothing went into the box
 const OTHER_LANGUAGE = 'other_language'
 
-// The AI under Explore's query box. "Write the query" and "Fix with AI" make one request each, when
+// The AI under Explore's query box. "Write the query", "Refine this query" and "Fix with AI" make one request each, when
 // pressed, put the query they get in the box and run it once where that is safe unasked (useAnswerRun.ts); nothing is
 // saved. An example question of the empty result asks the same way (`write`). Where the AI is off or not granted,
 // nothing of it is drawn.
@@ -138,7 +138,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const [card, setCard] = useState<Card | null>(null)
   // puts the screen's run and range back as they were before the AI's run
   const undoRun = useRef<(() => void) | null>(null)
-  // the queries each question was answered with
+  // the words that made the query the AI last put in, and the queries each question was answered with
+  const madeBy = useRef<{ query: string; words: string } | null>(null)
   const tried = useRef(new Map<string, string[]>())
   // the query the AI last put in: another one of its own on top of it leaves what Undo goes back to
   const ai = useRef<string | null>(null)
@@ -219,6 +220,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
         result: !fresh && empty ? { ref: 'A', rows: 0 } : undefined, drawn: fresh || empty ? undefined : drawn,
       }), {
         names, info: metricInfo,
+        madeFrom: !fresh && madeBy.current?.query === draft ? madeBy.current.words : undefined,
         tried: tried.current.get(key)?.filter((q) => q !== expr),
         why: !fresh && empty ? keptWhy(queryClient, cluster, draft.trim()) : undefined,
       })
@@ -274,7 +276,9 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             if (at.current.draft !== pressDraft) setCard({ query, before: base, notRun: 'edited', said: asked, meta })
             else {
               putAi(query)
+              madeBy.current = { query, words: asked }
               setTries((n) => applied(n, key))
+              if (asked === text) setText('')
               const block = unlisted ? 'held' : broken ? 'syntax' : fits.includes('unsure') ? 'language' : undefined
               const notRun = startRun(query, target, block)
               if (runAnswer) rangeNote()
@@ -353,6 +357,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   useEffect(() => {
     setCard(null)
     undoRun.current = null
+    madeBy.current = null
   }, [store, cluster, namespace, storeName])
 
   useEffect(() => {
@@ -381,21 +386,23 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     // the line may be hidden by the Builder mode until the page has put Code back
     setTimeout(() => input.current?.focus(), 0)
     if (!mayTry(tries, keyOf(asked))) return setHint(t('dashboards.explore.ai.tryLimit'))
-    void ask('write_query', asked)
+    void ask('write_query', asked, !!draft.trim())
   }
   useImperativeHandle(ref, () => ({ write }))
   if (!aiOn || !mayWrite) return null
 
-  // the query the card speaks of is still the box's, or waits to go in
+  // the query the card speaks of is still the box's, or waits to go in: Enter goes on from it
   const carded = card && (card.notRun === 'edited' || draft === card.query) ? card : null
-  const submit = () => {
+  const followUp = !!carded && carded.notRun !== 'edited'
+  const refinable = !!draft.trim()
+  const submit = (refine: boolean) => {
     if (!text.trim()) {
       setHint(t('dashboards.explore.ai.askEmpty'))
       input.current?.focus()
       return
     }
     if (!mayTry(tries, keyOf(text))) return setHint(t('dashboards.explore.ai.tryLimit'))
-    void ask('write_query')
+    void ask('write_query', text, !refine && refinable)
   }
   const limited = !mayTry(tries, keyOf(text))
   const fixShown = (!!error || empty) && !!draft.trim()
@@ -403,13 +410,21 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const status = carded || hint || failure || say || held || asks.length > 0 || notices.length > 0 || answer || fixShown || before !== null || rangeBefore !== null
   return (
     <section className="col-span-2 mt-1 grid grid-cols-subgrid gap-x-2 gap-y-1" aria-label={t('dashboards.explore.ai.title')} hidden={hidden} data-testid="explore-ai">
-      <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit(followUp) }}>
         <label htmlFor={inputId} className={LABEL} data-testid="explore-ai-label">{t('dashboards.explore.ai.askLabel')}</label>
         <span aria-hidden />
-        <TextField ref={input} id={inputId} size="small" value={text} maxLength={1000} onChange={(e) => { setText(e.target.value); setHint('') }} placeholder={t(`dashboards.explore.ai.askPlaceholder.${questionGroup(store)}`)} className="font-normal" data-testid="explore-ai-text" />
-        <ActionButton type="submit" size="small" className="w-full" disabled={busy} progressWords loading={busy} data-testid="explore-ai-write">
-          {busy ? t('dashboards.ai.working') : t('dashboards.ai.writeQuery')}
-        </ActionButton>
+        <TextField ref={input} id={inputId} size="small" value={text} maxLength={1000} onChange={(e) => { setText(e.target.value); setHint('') }} placeholder={followUp ? t('dashboards.explore.ai.followUp') : t(`dashboards.explore.ai.askPlaceholder.${questionGroup(store)}`)} className="font-normal" data-testid="explore-ai-text" />
+        {/* the one of the two that Enter means is the form's submit button */}
+        <div className="flex flex-col gap-1">
+          <ActionButton type={followUp ? 'button' : 'submit'} size="small" className="w-full" disabled={busy} progressWords loading={busy} onClick={followUp ? () => submit(false) : undefined} data-testid="explore-ai-write">
+            {busy ? t('dashboards.ai.working') : t(refinable ? 'dashboards.explore.ai.writeNew' : 'dashboards.ai.writeQuery')}
+          </ActionButton>
+          {refinable && (
+            <ActionButton type={followUp ? 'submit' : 'button'} size="small" className="w-full" disabled={busy} onClick={followUp ? undefined : () => submit(true)} data-testid="explore-ai-refine">
+              {t('dashboards.explore.ai.refine')}
+            </ActionButton>
+          )}
+        </div>
       </form>
       {status && (
         <div className="col-span-2 mt-1 flex flex-col gap-2" data-testid="explore-ai-status">
@@ -451,26 +466,29 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {failure && <p role="alert" className="text-xs text-fg-critical" data-testid="explore-ai-failure">{failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : failure === OTHER_LANGUAGE ? t('dashboards.ai.otherLanguage') : t('dashboards.ai.failed', { reason: failure })}</p>}
           {notices.map((n) => <p key={n} role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-notice">{n}</p>)}
           {carded && (
-            <AnswerCard
-              store={store}
-              query={carded.query}
-              before={carded.before}
-              read={read}
-              notRun={!read && carded.notRun ? t(`dashboards.aiCard.why.${carded.notRun}`) : undefined}
-              meta={carded.meta}
-              onFix={writeAndRun}
-              labels={async (parts) => (store === 'prometheus'
-                ? (await source.suggest({ kind: 'labelName', metric: parts?.what[0], prefix: '', from: 0, to: 0 })).items.map((x) => x.label)
-                : (await source.attributeRead?.())?.names ?? [])}
-              onAiFix={limited || busy ? undefined : () => void ask('fix_query')}
-              actions={(
-                <>
-                  {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
-                  {!read && carded.notRun && carded.notRun !== 'edited' && onRun && <ActionButton size="xsmall" onClick={onRun} data-testid="explore-ai-run">{t('dashboards.explore.run')}</ActionButton>}
-                  {read && onAdd && <ActionButton size="xsmall" onClick={onAdd} data-testid="explore-ai-add">{t('dashboards.explore.addToDashboard')}</ActionButton>}
-                </>
-              )}
-            />
+            <>
+              <p className="text-xs text-fg-neutral-muted wrap-anywhere" data-testid="explore-ai-said">{t('dashboards.explore.ai.youAsked', { words: carded.said, interpolation: { escapeValue: false } })}</p>
+              <AnswerCard
+                store={store}
+                query={carded.query}
+                before={carded.before}
+                read={read}
+                notRun={!read && carded.notRun ? t(`dashboards.aiCard.why.${carded.notRun}`) : undefined}
+                meta={carded.meta}
+                onFix={writeAndRun}
+                labels={async (parts) => (store === 'prometheus'
+                  ? (await source.suggest({ kind: 'labelName', metric: parts?.what[0], prefix: '', from: 0, to: 0 })).items.map((x) => x.label)
+                  : (await source.attributeRead?.())?.names ?? [])}
+                onAiFix={limited || busy ? undefined : () => void ask('fix_query')}
+                actions={(
+                  <>
+                    {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
+                    {!read && carded.notRun && carded.notRun !== 'edited' && onRun && <ActionButton size="xsmall" onClick={onRun} data-testid="explore-ai-run">{t('dashboards.explore.run')}</ActionButton>}
+                    {read && onAdd && <ActionButton size="xsmall" onClick={onAdd} data-testid="explore-ai-add">{t('dashboards.explore.addToDashboard')}</ActionButton>}
+                  </>
+                )}
+              />
+            </>
           )}
           {say && <p className="text-sm text-fg-neutral wrap-anywhere" data-testid="explore-ai-say">{say}</p>}
           <AskChoices asks={asks} answers={answers} onChoose={choose} load={loadNames} busy={busy} onSubmit={() => { input.current?.focus(); void ask(last.current.task, last.current.text, last.current.fresh, answers) }} />

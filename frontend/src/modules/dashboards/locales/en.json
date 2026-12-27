@@ -2247,6 +2247,10 @@
       "storeMissing": "{{store}} is not available on this cluster for you. Nothing was run.",
       "nothingHere": "This cluster has no data source you may read here.",
       "ai": {
+        "writeNew": "Write new",
+        "refine": "Refine this query",
+        "followUp": "What to change next",
+        "youAsked": "You asked: {{words}}",
         "rangeSet": "The time range was set to {{from}} – {{to}}.",
         "tryLimit": "This question has had a query proposed 3 times. Change the question, or write the query yourself.",
         "title": "AI help",

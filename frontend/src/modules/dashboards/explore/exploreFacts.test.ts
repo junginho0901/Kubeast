@@ -352,7 +352,10 @@ describe('what a press sends of the screen, and what is done with what comes bac
   it('writes with the found names from the box as it is at the press', async () => {
     post.mockResolvedValue(reply({ actions: [], say: '', look_for: [{ list: 'metrics', word: 'queue' }] }))
     const s = screen({ draft: 'up', source: reading(undefined, { metricNames: async (w: string) => (w === 'queue' ? { names: ['jobs_queue_depth'], truncated: false } : { names: ['up'], truncated: true }) }) })
-    await s.press('depth')
+    // "Refine this query": the box's query goes with the words
+    ;(s.find('explore-ai-text')[0].props as { onChange: (e: unknown) => void }).onChange({ target: { value: 'depth' } })
+    ;(s.find('explore-ai-refine')[0].props as { onClick: () => void }).onClick()
+    await vi.waitFor(() => { s.draw(); expect(told(s).some((n) => n.id === 'names_found')).toBe(true) })
     s.props.draft = 'up{job="mine"}'
     s.draw()
     post.mockResolvedValue(reply())
@@ -402,6 +405,7 @@ describe('what a press sends of the screen, and what is done with what comes bac
 })
 
 describe('the run, the card and the two ways of writing', () => {
+  const change = (s: ReturnType<typeof screen>, value: string) => (s.find('explore-ai-text')[0].props as { onChange: (e: unknown) => void }).onChange({ target: { value } })
   const click = (s: ReturnType<typeof screen>, id: string) => (s.find(id)[0].props as { onClick: () => void }).onClick()
   const card = (s: ReturnType<typeof screen>) => s.part(AnswerCard) as unknown as { query: string; before?: string; notRun?: string; onFix: (q: string) => void } | undefined
   const runs = () => {
@@ -409,6 +413,7 @@ describe('the run, the card and the two ways of writing', () => {
     const runAnswer = vi.fn((_q: string, _range?: unknown, block?: unknown) => ({ block: (block ?? null) as never, undo }))
     return { runAnswer, undo }
   }
+  const panelOf = (n = -1) => (post.mock.calls.at(n)?.[1] as { panel: { queries: { expr: string }[] }; facts: Record<string, unknown> })
 
   it('runs the query it put in once, with one request to the model, and Undo takes the run back', async () => {
     const { runAnswer, undo } = runs()
@@ -448,6 +453,37 @@ describe('the run, the card and the two ways of writing', () => {
     await running
     expect(s.onDraft).not.toHaveBeenCalled()
     expect(runAnswer).not.toHaveBeenCalled()
+  })
+
+  it('"Write new" leaves the box’s query out; "Refine this query" sends it with the words that made it', async () => {
+    const s = screen({ draft: 'old{a="1"}' })
+    change(s, 'new one')
+    click(s, 'explore-ai-refine')
+    await vi.waitFor(() => expect(card(s)).toBeDefined())
+    expect(panelOf().panel.queries[0].expr).toBe('old{a="1"}')
+    expect(card(s)?.before).toBe('old{a="1"}')
+    post.mockResolvedValue(reply({ actions: [set('up{job="b"}')] }))
+  })
+
+  it('after an answer Enter refines, and the other button writes anew without the query', async () => {
+    const s = screen()
+    await s.press('requests')
+    expect(card(s)?.query).toBe('up')
+    const write = s.find('explore-ai-write')[0].props as { type: string }
+    expect(write.type).toBe('button')
+    expect((s.find('explore-ai-refine')[0].props as { type: string }).type).toBe('submit')
+    post.mockResolvedValue(reply({ actions: [set('up{job="b"}')] }))
+    change(s, 'only b')
+    const form = elementsOf(s.draw(), (_, t) => t === 'form')[0].props as { onSubmit: (e: unknown) => void }
+    form.onSubmit({ preventDefault: () => undefined })
+    await vi.waitFor(() => { s.draw(); expect(card(s)?.query).toBe('up{job="b"}') })
+    expect(panelOf().panel.queries[0].expr).toBe('up')
+    expect(panelOf().facts.made_from).toBe('requests')
+    change(s, 'memory')
+    click(s, 'explore-ai-write')
+    await vi.waitFor(() => { s.draw(); expect(post).toHaveBeenCalledTimes(3) })
+    expect(panelOf().panel.queries[0].expr).toBe('')
+    expect(panelOf().facts.made_from).toBeUndefined()
   })
 
   it('writes and runs a fix of the card on the person’s press', async () => {
