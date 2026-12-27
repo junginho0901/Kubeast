@@ -163,6 +163,7 @@ export function useGPUNodesData({ searchQuery, sortKey, sortDir, currentPage }: 
     refreshFailure,
     metricsAvailable,
     metricsFailure,
+    metricsWarnings: metrics?.warnings,
     gpusByHost,
     summaryCards,
     modelDistribution,

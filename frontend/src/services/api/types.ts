@@ -698,6 +698,7 @@ export interface GPUDeviceMetric {
 
 export interface GPUMetricsData {
   available: boolean
+  warnings?: string[]
   // left out with available false (no Prometheus or no GPU series)
   gpu_count?: number
   // of the GPUs that have the value; null with none
@@ -824,6 +825,7 @@ export interface PrometheusRangeSeries {
 export interface PrometheusRangeResponse {
   available: boolean
   results: PrometheusRangeSeries[]
+  warnings?: string[]
 }
 
 // /api/v1/cluster/features — operator-opt-in toggles, read once at boot
@@ -2101,6 +2103,7 @@ export interface PVCInfo {
   usage_blocked?: boolean // the metrics store is not read for this person
   usage_unread?: 'refused' | 'failed' | 'off' // the usage was not read: refused, the read failed, or no Prometheus to read
   usage_trend_unread?: boolean // the growth trend behind "Full in" could not be read
+  usage_store_warning?: string // what the metrics store's registration leaves out of the usage
 }
 
 export interface PVInfo {

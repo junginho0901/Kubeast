@@ -24,6 +24,19 @@ type netdropsSource interface {
 	NetdropsTarget(ctx context.Context, namespace, kind, name string, wantPods bool) (*netdrops.Workload, []string, bool, error)
 }
 
+// storeWarnings is what the metrics store's registration leaves out, for an answer worked out from its reads: a
+// screen's query answers carry it as "warnings".
+func storeWarnings(ctx context.Context, src any) []string {
+	if s, ok := src.(interface {
+		PrometheusSharedWarning(context.Context) string
+	}); ok {
+		if why := s.PrometheusSharedWarning(ctx); why != "" {
+			return []string{why}
+		}
+	}
+	return nil
+}
+
 func (h *Handler) netdropsSource() netdropsSource {
 	if h.netdropsSrc != nil {
 		return h.netdropsSrc

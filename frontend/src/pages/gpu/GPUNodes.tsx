@@ -31,6 +31,7 @@ export default function GPUNodes() {
     refreshFailure,
     metricsAvailable,
     metricsFailure,
+    metricsWarnings,
     gpusByHost,
     summaryCards,
     modelDistribution,
@@ -111,7 +112,7 @@ export default function GPUNodes() {
       )}
 
       {showCharts && (metricsAvailable || !!metricsFailure) && (
-        <GPUNodesRealtimeMetrics gpusByHost={gpusByHost} metricsFailure={metricsFailure} />
+        <GPUNodesRealtimeMetrics gpusByHost={gpusByHost} metricsFailure={metricsFailure} warnings={metricsWarnings} />
       )}
 
       <GPUNodesTable

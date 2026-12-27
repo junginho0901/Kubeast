@@ -447,6 +447,8 @@ type Result struct {
 	// CallOrder: how the call graph ordered the findings of the namespace's failing workloads, present only when it was
 	// asked (features.callGraph on and findings on two workloads or more).
 	CallOrder *CallOrderNote `json:"call_order,omitempty"`
+	// Warnings: what the metrics store the metric checks read says about its registration.
+	Warnings []string `json:"warnings,omitempty"`
 	// NoBaseline: present only when the window before has no data for most of the values the checks compared, three or more.
 	NoBaseline *NoBaseline `json:"no_baseline,omitempty"`
 	// SymptomStart and BackgroundNote, with an Onset only: the symptom's start the findings were set against, and what
