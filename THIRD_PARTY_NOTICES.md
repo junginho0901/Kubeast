@@ -42,6 +42,21 @@ NOTICE of `@karrotmarket/react-monochrome-icon`:
 >
 > [당근마켓 브랜드 리소스 가이드라인]: https://app.notion.com/p/daangn/6fdd92981e4a42d8b29c89cbbba7a8b7
 
+## Go modules
+
+The k8s-service binary reads Parca's flame chart records with Apache Arrow Go. These modules are linked into it for that; their code is not changed or copied into this repository.
+
+| Module | Version | License | Copyright |
+|---|---|---|---|
+| `github.com/apache/arrow-go/v18` | 18.9.0 | Apache-2.0 | Copyright 2016-2025 The Apache Software Foundation; its NOTICE file: "Apache Arrow Go. This product includes software developed at The Apache Software Foundation (http://www.apache.org/)." |
+| `github.com/google/flatbuffers` | 25.12.19 | Apache-2.0 | Copyright Google Inc. |
+| `github.com/pierrec/lz4/v4` | 4.1.33 | BSD-3-Clause | Copyright (c) 2015, Pierre Curto |
+| `github.com/klauspost/compress` | 1.20.3 | BSD-3-Clause and others, see its LICENSE | Copyright (c) 2012 The Go Authors, 2019 Klaus Post |
+| `github.com/klauspost/cpuid/v2` | 2.4.2 | MIT | Copyright (c) 2015 Klaus Post |
+| `github.com/zeebo/xxh3` | 1.1.0 | BSD-2-Clause | Copyright (c) 2012-2014 Yann Collet, 2019 Jeff Wendling |
+| `github.com/goccy/go-json` | 0.12.0 | MIT | Copyright (c) 2020 Masaaki Goshima |
+| `golang.org/x/exp` | 0.0.0-20261014 | BSD-3-Clause | Copyright 2009 The Go Authors |
+
 ## Eclipse Public License 2.0
 
 The bundle includes `elkjs` 0.12.1 (the layout of the console's graphs), which is licensed `EPL-2.0 OR GPL-3.0-or-later` and is used here under the Eclipse Public License 2.0 (https://www.eclipse.org/legal/epl-2.0/). Its code is not changed. The source code is available under that license from https://github.com/kieler/elkjs (tag 0.12.1), and the source of the Eclipse Layout Kernel it is built from at https://github.com/eclipse-elk/elk.

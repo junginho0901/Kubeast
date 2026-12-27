@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -83,12 +84,26 @@ func gpuSortDesc(v interface{}, key string) {
 	sort.SliceStable(list, func(i, j int) bool { return value(i) > value(j) })
 }
 
+// What dra_publication says and does not: the drivers are any DRA driver, and a pool is unpublished for a while with its
+// driver running too (k8s-service gpu_dra_publication.go).
+const (
+	draUnpublishedNote   = "Claims hold devices from these driver/pool pairs, which no ResourceSlice publishes. The driver may not be running, its node may be gone, or the node's kubelet just restarted, which deletes the slices until the driver publishes them again (about 30 s). A DRA driver is not always a GPU's: see its name."
+	draSlicesNotReadNote = "Claims hold devices through DRA, but the ResourceSlices were not read: whether their drivers still publish them is unknown."
+)
+
 // gpuDashboardNumbers puts the dashboard's answer and the screens' counts of it into result. Free is what each node's
 // company has left: another company's GPUs on the node do not fill for it, and a pod held on a node that no longer
 // advertises its GPUs leaves nothing.
 func gpuDashboardNumbers(result, d map[string]interface{}) {
 	for _, key := range []string{"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_used", "total_gpu_waiting", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "dra_pods"} {
 		result[key] = d[key]
+	}
+	// the DRA pools no ResourceSlice publishes (or that the slices were not read), only when the dashboard says so
+	if said, ok := d["dra_publication"]; ok {
+		result["dra_publication"], result["dra_publication_note"] = said, draUnpublishedNote
+		if m, _ := said.(map[string]interface{}); m["not_read"] == true {
+			result["dra_publication_note"] = draSlicesNotReadNote
+		}
 	}
 
 	type modelCount struct {
@@ -383,7 +398,12 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r.status, r.header, r.body, r.err = k8sServiceGetWithHeader(ctx, headers, path, nil)
+			var q url.Values
+			if part == dashboardPart {
+				// only who shows it is read the DRA pools for
+				q = url.Values{"dra_publication": {"1"}}
+			}
+			r.status, r.header, r.body, r.err = k8sServiceGetWithHeader(ctx, headers, path, q)
 		}()
 	}
 	wg.Wait()
@@ -486,7 +506,7 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 	}
 	gpuCapRows(result)
 	return marshalOrdered(result,
-		[]string{"refused", "not_read", "not_served", "null_note", "hint", "truncated",
+		[]string{"refused", "not_read", "not_served", "null_note", "hint", "truncated", "dra_publication", "dra_publication_note",
 			"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_used", "total_gpu_free", "total_gpu_waiting", "allocation_rate",
 			"vendors", "node_counts", "pod_counts", "pod_vendors", "models", "device_plugins", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "utilization"},
 		[]string{"device_classes_total", "device_classes", "resource_claim_templates_total", "resource_claim_templates",

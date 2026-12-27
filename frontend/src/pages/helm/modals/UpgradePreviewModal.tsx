@@ -6,10 +6,12 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { Dialog } from '@/components/ui/Dialog'
 import { Box } from '@/components/ui/Box'
 import { Callout } from '@/components/ui/Callout'
+import { Checkbox } from '@/components/ui/Checkbox'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import DiffView from './DiffView'
 import { diffForChat } from './textForChat'
+import { helmWriteFailure } from './writeFailure'
 
 export default function UpgradePreviewModal({
   namespace,
@@ -31,11 +33,16 @@ export default function UpgradePreviewModal({
   const [error, setError] = useState<string | null>(null)
   // another revision arrived after this preview: it is not what would be written over
   const [moved, setMoved] = useState(false)
+  // resources the stored chart does not render that the save deletes: from the preview, or from a save refused for them
+  const [removes, setRemoves] = useState(preview.removes ?? [])
+  const [confirmed, setConfirmed] = useState(false)
+  // the write may still be going on: it is not sent again from here
+  const [open, setOpen] = useState(false)
 
   const applyMutation = useMutation({
     onMutate: () => clearDone(),
     mutationFn: () =>
-      api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision }),
+      api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision, ...(confirmed ? { confirmRemoved: removes } : {}) }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
@@ -46,6 +53,14 @@ export default function UpgradePreviewModal({
       onApplied()
     },
     onError: (err: any) => {
+      const failure = helmWriteFailure(err, 'upgrade', t)
+      if (failure) {
+        setOpen(failure.open)
+        setError(failure.text)
+        queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
+        queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
+        return
+      }
       if (err?.response?.data?.code === 'release_moved') {
         setMoved(true)
         setError(t('helmReleaseDetail.upgrade.releaseMoved', 'The release changed after this preview, so nothing was saved. Close this, preview again and check the difference.'))
@@ -53,6 +68,10 @@ export default function UpgradePreviewModal({
         queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
         queryClient.invalidateQueries({ queryKey: ['helm-section', namespace, name] })
         return
+      }
+      if (err?.response?.data?.code === 'removes_resources') {
+        setRemoves(err.response.data.removes ?? [])
+        setConfirmed(false)
       }
       setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the release history.'))
     },
@@ -73,8 +92,8 @@ export default function UpgradePreviewModal({
   } : {
     source: 'HelmUpgradePreview',
     summary: `Helm release ${namespace}/${name} upgrade preview — from revision ${preview.fromRevision}, ${whatChanges}`,
-    data: { release: name, namespace, from_revision: preview.fromRevision, chart_version: preview.chartVersion, ...diffForChat(diff), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
-  }, [namespace, name, preview, diff, whatChanges, error])
+    data: { release: name, namespace, from_revision: preview.fromRevision, deletes_unrendered: removes.length ? removes : undefined, chart_version: preview.chartVersion, ...diffForChat(diff), kept_masked: preview.kept_masked, changed_masked: preview.changed_masked, values_changed: preview.values_changed, error: error ?? undefined },
+  }, [namespace, name, preview, diff, whatChanges, error, removes])
 
   return (
     <Dialog
@@ -93,7 +112,7 @@ export default function UpgradePreviewModal({
           variant="brandSolid"
           data-testid="helm-upgrade-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={applying || noChange || moved || !!preview.failed}
+          disabled={applying || noChange || moved || open || !!preview.failed || (removes.length > 0 && !confirmed)}
           progressWords loading={applying}
         >
           {applying
@@ -111,6 +130,18 @@ export default function UpgradePreviewModal({
         <p className="text-sm text-fg-neutral-muted mb-4 break-words" data-testid="helm-upgrade-changed-masked">
           {t('helmReleaseDetail.upgrade.changedMasked', { names: changedMasked.join(', ') })}
         </p>
+      )}
+
+      {removes.length > 0 && (
+        <div className="mb-4 space-y-2" data-testid="helm-upgrade-removes">
+          <Callout tone="critical">
+            <p>{t('helmReleaseDetail.upgrade.removesIntro')}</p>
+            <ul className="mt-1 break-all">
+              {removes.map((r) => <li key={`${r.kind}/${r.namespace ?? ''}/${r.name}`}>{r.kind} {r.namespace ? `${r.namespace}/` : ''}{r.name}</li>)}
+            </ul>
+          </Callout>
+          <Checkbox checked={confirmed} disabled={applying} onCheckedChange={setConfirmed} label={t('helmReleaseDetail.upgrade.removesConfirm')} />
+        </div>
       )}
 
       {preview.failed ? (

@@ -8,9 +8,9 @@ const form = (o: Partial<ReturnType<typeof emptyStoreForm>> = {}) => ({ ...empty
 
 describe('the signals the stores screen lists', () => {
   it('follows the answer: a signal it brings is listed, in a fixed order, with no signal written in for it', () => {
-    expect(signalsOf([])).toEqual(['logs', 'traces'])
+    expect(signalsOf([])).toEqual(['logs', 'traces', 'profiles'])
     expect(signalsOf([row({ signal: 'profiles', kind: 'pyroscope' }), row({ signal: 'metrics', kind: 'prometheus' })])).toEqual(['metrics', 'logs', 'traces', 'profiles'])
-    expect(signalsOf([row({ signal: 'zzz' })])).toEqual(['logs', 'traces', 'zzz'])
+    expect(signalsOf([row({ signal: 'zzz' })])).toEqual(['logs', 'traces', 'profiles', 'zzz'])
   })
   it('takes the kinds of a signal it does not know from its own rows, and puts the default first', () => {
     expect(kindsOf('zzz', [row({ signal: 'zzz', kind: 'a' }), row({ signal: 'zzz', name: 'b', kind: 'a' })])).toEqual(['a'])
@@ -19,6 +19,14 @@ describe('the signals the stores screen lists', () => {
 })
 
 describe('what keeps a store from being saved', () => {
+  it('asks a profile store for a URL and a cluster value, and takes no tenant for Parca', () => {
+    const profiles = opts({ kinds: ['pyroscope', 'parca'] })
+    const parca = { kind: 'parca', clusterValue: 'c' }
+    expect(storeProblem('profiles', form(parca), profiles)).toBeNull()
+    expect(storeProblem('profiles', form({ ...parca, url: '' }), profiles)).toBe('addressUrl')
+    expect(storeProblem('profiles', form({ ...parca, clusterValue: '' }), profiles)).toBe('valueRequired')
+    expect(storeProblem('profiles', form({ ...parca, tenant: 'team' }), profiles)).toBe('tenantKind')
+  })
   it('passes a plain form', () => expect(storeProblem('logs', form(), opts())).toBeNull())
   it('refuses a metrics Service with a tenant or a cluster value', () => {
     const metrics = opts({ kinds: ['prometheus'] })

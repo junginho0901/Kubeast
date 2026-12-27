@@ -4937,6 +4937,11 @@
     "sameGroupRefused": "'{{role}}' 역할은 클러스터에 부여하지 않습니다. 이름이 '{{other}}' 역할과 대소문자·공백·기호만 다릅니다. 먼저 Role Management에서 이름을 바꾸세요."
   },
   "gpuDashboardPage": {
+    "dra": {
+      "unpublished": "DRA: 장치가 잡혀 있는 다음 pool을 게시하는 ResourceSlice가 없습니다: {{pools}}. 해당 driver가 실행 중이 아니거나 Node가 없어졌을 수 있습니다. Node의 kubelet이 재시작한 직후에도 잠시 없습니다.",
+      "more": "외 {{count}}개",
+      "notRead": "DRA로 잡은 장치가 있지만 ResourceSlice를 읽지 못해 driver가 아직 게시하는지 알 수 없습니다."
+    },
     "emptyDra": "DRA로 장치를 잡은 Pod가 있습니다. DRA로 준 장치는 이 화면에서 세지 않습니다.",
     "title": "GPU Dashboard",
     "subtitle": "클러스터 전체 GPU 리소스를 한눈에 봅니다.",
@@ -5187,6 +5192,13 @@
     }
   },
   "helmReleaseDetail": {
+    "hookTimeout": "hook이 제한 시간 안에 끝나지 않았습니다.",
+    "pendingRollback": "이 release는 pending-rollback 상태입니다. 지금 진행 중인 롤백이 없다면 롤백을 한 번 더 하면 풀립니다.",
+    "stillRunning": {
+      "history": "화면이 기다리기를 멈췄습니다. 작업이 아직 진행 중일 수 있습니다. 결과는 History 탭에서 확인하세요.",
+      "list": "화면이 기다리기를 멈췄습니다. 삭제가 아직 진행 중일 수 있습니다. 결과는 release 목록에서 확인하세요.",
+      "pods": "화면이 기다리기를 멈췄습니다. 시험이 아직 진행 중일 수 있습니다. 결과는 release의 Pod에서 확인하세요."
+    },
     "section": {
       "failed": "읽지 못했습니다({{section}}): {{reason}}",
       "refused": "{{section}} 읽기 권한이 없습니다: {{reason}}"
@@ -5266,6 +5278,9 @@
       "maskedNote": "<REDACTED:…>로 보이는 값은 그 줄을 그대로 두면 유지됩니다. 바꾸려면 그 자리에 새 값을 쓰고, 없애려면 줄을 지우세요.",
       "keptMasked": "숨겨진 값은 그대로 둡니다: {{names}}",
       "changedMasked": "새 값을 쓰거나 지운 숨겨진 값: {{names}}",
+      "removesIntro": "저장하면 아래 리소스가 삭제됩니다. 저장된 차트와 값으로는 만들어지지 않는 리소스입니다. post-renderer, lookup, 무작위 값이나 시각으로 지은 이름이 원인일 수 있습니다.",
+      "removesConfirm": "이 리소스를 삭제합니다",
+      "subcharts": "이 release의 값은 여기서 바꿀 수 없습니다. release는 하위 차트({{names}})를 저장하지 않습니다. 원래 차트로 helm upgrade를 실행하세요.",
       "noDiffValuesChange": "화면에 보이는 차이는 없지만 이 values는 지금 보이는 것과 달라 새로 저장됩니다. 바뀐 값이 여기서 가려졌거나, 훅에서만 쓰이거나, 차트가 쓰지 않는 값일 수 있습니다.",
       "done": "{{name}} 업그레이드했습니다."
     },
@@ -5280,6 +5295,7 @@
       "runFailed": "테스트를 실행하지 못했습니다. 다시 시도하세요."
     },
     "uninstall": {
+      "deletedWithErrors": "앱은 지워졌지만 삭제 뒤 작업이 실패했습니다.",
       "button": "삭제",
       "title": "Release '{{name}}' 삭제",
       "warning": "이 Release가 관리하는 {{count}}개의 Kubernetes 리소스가 삭제됩니다. 되돌릴 수 없습니다.",
@@ -5642,7 +5658,7 @@
       "findPick": "사용",
       "findFailed": "Service를 읽지 못했습니다: {{reason}}",
       "title": "{{name}}의 저장소",
-      "subtitle": "이 클러스터만 읽는 로그·트레이스 저장소입니다. 설치 전체의 저장소를 대신합니다. 여기서 추가한 저장소는 다른 클러스터가 읽지 않습니다. 화면이 저장소를 지정하지 않으면 신호별 기본 저장소를 읽습니다. 지표와 프로파일은 이 클러스터에 그 저장소가 생기면 여기에 나타납니다. 지표 저장소는 클러스터의 Prometheus(Admin > Clusters > Edit)입니다.",
+      "subtitle": "이 클러스터만 읽는 로그·트레이스·프로파일 저장소입니다. 설치 전체의 저장소를 대신합니다. 여기서 추가한 저장소는 다른 클러스터가 읽지 않습니다. 화면이 저장소를 지정하지 않으면 신호별 기본 저장소를 읽습니다. 지표는 이 클러스터에 그 저장소가 생기면 여기에 나타납니다. 지표 저장소는 클러스터의 Prometheus(Admin > Clusters > Edit)입니다.",
       "loading": "불러오는 중…",
       "signal": {
         "metrics": "지표",
@@ -5674,6 +5690,7 @@
       "displayName": "표시 이름",
       "kind": "종류",
       "kindPick": "종류 선택",
+      "parcaNote": "Parca 저장소의 cluster 레이블은 권한 경계가 아닙니다. 클러스터마다 Parca를 따로 두세요.",
       "url": "URL",
       "service": "또는 클러스터 안의 Service",
       "tenant": "테넌트",
@@ -5695,7 +5712,8 @@
         "tenantVt": "AccountID 또는 AccountID:ProjectID(숫자)입니다.",
         "serviceValue": "메트릭 Service는 테넌트와 클러스터 값을 받지 않습니다: 비우거나 저장소를 URL로 적으세요.",
         "value": "글자·숫자·_ . : / - 만 쓸 수 있습니다(128자까지).",
-        "valueRequired": "트레이스 저장소는 클러스터 속성의 값이 필요합니다.",
+        "valueRequired": "트레이스·프로파일 저장소는 클러스터 속성의 값이 필요합니다.",
+        "addressUrl": "URL을 적으세요.",
         "full": "이 신호는 클러스터가 가질 수 있는 저장소 수에 이르렀습니다."
       }
     },

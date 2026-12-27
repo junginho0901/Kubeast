@@ -39,6 +39,12 @@ var scopedReads = map[string][]scopedRead{
 		_, err := s.TopCompared(context.Background(), sc, f, start, end, 5, time.Hour)
 		return err
 	}},
+	// its own type, pod and range: the ones a flame chart takes
+	"FlameChart": {func(s *Store, sc Scope, f Filter, _, end time.Time) error {
+		f.Type, f.Pod = flameType, "web-0"
+		_, err := s.FlameChart(context.Background(), sc, f, end.Add(-time.Minute), end)
+		return err
+	}},
 	"Render": {func(s *Store, sc Scope, f Filter, start, end time.Time) error {
 		_, err := s.Render(context.Background(), sc, f, start, end)
 		return err
@@ -63,8 +69,8 @@ func TestEveryReadThatTakesAScopeIsListed(t *testing.T) {
 }
 
 // Every kind of store keeps a read inside its cluster and namespaces: each request carries the conditions, or the read
-// is refused and the store is not asked. The type list and the readiness check name no profile, and Pyroscope's label
-// list without a type is a read Parca cannot answer.
+// is refused and the store is not asked. The type list and the readiness check name no profile, Pyroscope's label list
+// without a type is a read Parca cannot answer, and a flame chart one Pyroscope cannot.
 func TestEveryKindKeepsTheScope(t *testing.T) {
 	end := time.UnixMilli(1_800_000_000_000)
 	start := end.Add(-10 * time.Minute)
@@ -72,6 +78,10 @@ func TestEveryKindKeepsTheScope(t *testing.T) {
 	for kind := range backends {
 		for name, list := range scopedReads {
 			if kind == KindParca && name == "Labels" {
+				continue
+			}
+			// only Parca answers a flame chart
+			if kind != KindParca && name == "FlameChart" {
 				continue
 			}
 			for _, read := range list {

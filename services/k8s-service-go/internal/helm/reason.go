@@ -329,13 +329,15 @@ func answeredTo(err error, ref releaseRef, stored, sent map[string]interface{}) 
 	for _, text := range own.texts {
 		wrote[text] = true
 	}
-	answer := reworded(both.error, hideStored(both.error.Error(), ref, wrote, stored))
-	return &recordedError{error: answer, recorded: both.recorded}
+	answer := reworded(both.error, hideStored(both.error.Error(), ref, wrote, stored, both.base))
+	return &recordedError{error: answer, base: both.base, recorded: both.recorded}
 }
 
 // recordedError is an error answered whole to whoever sent the values, with the text the audit row keeps.
 type recordedError struct {
 	error
+	// base is the values of the revision the SDK compared with: the deployed one, which a failed one may follow
+	base     map[string]interface{}
 	recorded error
 }
 
@@ -345,7 +347,7 @@ func (e *recordedError) Unwrap() error { return e.error }
 func (k *keptValues) scrubBoth(err error) error {
 	var both *recordedError
 	if errors.As(err, &both) {
-		return &recordedError{error: k.scrub(both.error), recorded: k.scrub(both.recorded)}
+		return &recordedError{error: k.scrub(both.error), base: both.base, recorded: k.scrub(both.recorded)}
 	}
 	return k.scrub(err)
 }
