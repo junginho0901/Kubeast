@@ -5092,6 +5092,17 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "notCompared": {
+        "title": "Replace the kubeconfig without comparing the clusters?",
+        "message": "Kubeast could not tell whether this kubeconfig points to the cluster registered as {{id}}.",
+        "registered": "The UID of the registered cluster's kube-system namespace is not known.",
+        "new": "The new kubeconfig cannot read the UID of the kube-system namespace.",
+        "servers": "Registered API server: {{registered}}. New kubeconfig: {{next}}.",
+        "registeredAs": "The new kubeconfig points to the cluster registered as {{other}}.",
+        "warning": "Everyone with access to {{id}} will have the same access on the cluster the new kubeconfig points to.",
+        "confirm": "Replace",
+        "cancelled": "The kubeconfig was not replaced and nothing was saved."
+      },
       "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"

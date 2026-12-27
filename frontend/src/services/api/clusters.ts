@@ -104,6 +104,8 @@ export interface RegisterClusterInput {
 export interface ClusterPatch {
   display_name?: string
   kubeconfig?: string
+  // sent only after the person accepted a 409 cluster_not_compared
+  accept_uncompared_kubeconfig?: boolean
   prometheus_url?: string
   prometheus_cluster_label?: string
   prometheus_auth?: { type: 'none' | 'bearer' | 'basic'; token?: string; username?: string; password?: string }
