@@ -74,7 +74,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "(sum (rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\",http_response_status_code=~\"5..\"}[$__rate_interval])) or sum (rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\",http_response_status_code!=\"\"}[$__rate_interval])) * 0) / sum (rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\"}[$__rate_interval]))",
+              "expr": "(sum (rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\",http_response_status_code=~\"5..\"}[$__rate_interval]) or rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\",http_response_status_code=\"\",error_type!=\"\"}[$__rate_interval])) or sum (rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\",http_response_status_code!=\"\"}[$__rate_interval])) * 0) / sum (rate(http_server_request_duration_seconds_count{job=\"$service\",exported_job=\"\"}[$__rate_interval]))",
               "minStep": "1m",
               "legend": "errors"
             }

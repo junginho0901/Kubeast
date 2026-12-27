@@ -66,7 +66,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
-- The AI's reads of a dashboard panel say when the panel's own relative time or time shift cannot be read and is not applied.
+- The AI's reads of a dashboard panel, and its check of a draft, say when the panel's own relative time or time shift cannot be read and is not applied.
 - With `ai.causeTraceFirst` on, cause investigation: a question in Korean such as `502가` or `timeout이 request에서` is seen as a symptom of failing or slow requests.
 - AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no interval set they ask as before. They write `$__interval` as 1 minute, or longer where a query's smallest step, a panel's smallest interval or the scrape interval holds the screen's longer. A guided check's restart count reads longer than 10 minutes where that does not hold four scrapes, and says the time it read.
 - Dashboards: **Why is it empty?** on a panel is asked again after its data source or namespace changes; a threshold inside a subquery is no longer said to be a metric with no series; a filter written as a regular expression is judged the way Go reads Unicode classes such as `\p{L}`, or not judged at all, and of the filters not judged only one is read alone.

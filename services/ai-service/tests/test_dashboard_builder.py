@@ -743,6 +743,22 @@ async def test_a_formula_that_reads_no_query_of_the_panel_keeps_the_card_back(mo
     assert json.loads(made.answer)["status"] == "invalid" and ("$Z" in said or "$C reads itself" in said)
 
 
+async def test_the_check_says_a_panels_own_time_that_does_not_read(modules_on, gateway):
+    panel = _panel("timeseries", "Own", "a_bytes")
+
+    async def message(ext):
+        doc = _doc({"u": {**panel, "ext": ext}})
+        made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": doc},
+                                            authorization=AUTH, cluster="c1", now=1_800_000_000)
+        (query,) = made.plan["panels"][0]["queries"]
+        assert query["check"] == "ok"
+        return query.get("message", "")
+
+    said = await message({"timeFrom": "abc", "timeShift": "1d/d"})
+    assert "relative time abc does not read" in said and "time shift 1d/d does not read" in said
+    assert "does not read" not in await message({"timeFrom": "1h", "timeShift": "1d"})
+
+
 async def test_what_the_check_says_of_a_time_that_is_over_ahead_or_not_ended(modules_on, gateway):
     at = 1796212800  # 2026-12-02 12:00 UTC
     panel = _panel("stat", "Now", "a_bytes")
