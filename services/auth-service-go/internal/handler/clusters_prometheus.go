@@ -48,6 +48,19 @@ func metricsServiceValueProblem(url, service, label, tenant string) string {
 	return ""
 }
 
+// metricsChangeProblem is metricsServiceValueProblem of the fields as a change leaves them. A tenant already saved
+// alone is refused only when the change sends a tenant.
+func metricsChangeProblem(before *cluster.Meta, url, service, label, tenant *string) string {
+	msg := metricsServiceValueProblem(patchedField(before.PrometheusURL, url), patchedField(before.PrometheusService, service),
+		patchedField(before.PrometheusClusterLabel, label), patchedField(before.PrometheusTenant, tenant))
+	alone := "prometheus_tenant: " + metricsTenantNeedsURL
+	if tenant == nil && msg == alone && metricsServiceValueProblem(before.PrometheusURL, before.PrometheusService,
+		before.PrometheusClusterLabel, before.PrometheusTenant) == alone {
+		return ""
+	}
+	return msg
+}
+
 // validatePrometheusURL accepts an absolute http(s) URL without credentials.
 func validatePrometheusURL(raw string) error {
 	return validateStoreURL("prometheus_url", "prometheus_auth", raw)

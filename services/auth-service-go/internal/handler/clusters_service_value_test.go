@@ -48,3 +48,27 @@ func TestTheOldPrometheusServiceTakesNoClusterValueOrTenant(t *testing.T) {
 		}
 	}
 }
+
+// A tenant already saved with no URL and no Service does not stop a change of the other fields; a change that makes
+// that state, or sends the tenant, is refused.
+func TestATenantSavedAloneDoesNotStopOtherChanges(t *testing.T) {
+	str := func(s string) *string { return &s }
+	orphan := &cluster.Meta{PrometheusTenant: "team-a"}
+	named := &cluster.Meta{PrometheusURL: "https://m.example", PrometheusTenant: "team-a"}
+	for i, c := range []struct {
+		before                      *cluster.Meta
+		url, service, label, tenant *string
+		refused                     bool
+	}{
+		{before: orphan, label: str("alpha")},
+		{before: orphan, service: str("")},
+		{before: orphan, tenant: str("team-a"), refused: true},
+		{before: orphan, service: str("monitoring/p:9090"), refused: true},
+		{before: named, url: str(""), refused: true},
+		{before: &cluster.Meta{}, tenant: str("team-a"), refused: true},
+	} {
+		if got := metricsChangeProblem(c.before, c.url, c.service, c.label, c.tenant); (got != "") != c.refused {
+			t.Errorf("%d: %q", i, got)
+		}
+	}
+}
