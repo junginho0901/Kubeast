@@ -145,44 +145,32 @@ export interface Reach {
 // they move is not told from such a tree, so no label under one is judged
 const MOVED = /^(OffsetExpr|StepInvariantExpr)$/
 
-// `offset` and `@` as written
-const MODIFIER = /\boffset\s+-?\s*\d[\w.]*|@\s*(?:(?:start|end)\s*\(\s*\)|[+-]?[\d.]+(?:e[+-]?\d+)?)/gi
+/**
+ * Where `offset` and `@` stand in a query: what each of their nodes holds past the expression under it. Taken from the
+ * tree and not looked for in the text, which may write them in many ways (`offset +1w`, a comment between).
+ */
+const modifiersOf = (tree: Node): { from: number; to: number }[] => all(tree, MOVED).map((n) => ({ from: n.kids[0].to, to: n.to })).sort((a, b) => a.from - b.from)
 
-/** Where `offset` and `@` stand in a query, those inside strings and comments aside. */
-function modifiersOf(query: string): { from: number; to: number }[] {
-  const code = query.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|#[^\n]*/g, (s) => '_'.repeat(s.length))
-  return [...code.matchAll(MODIFIER)].map((m) => ({ from: m.index, to: m.index + m[0].length }))
-}
-
-/** The first selector from `from` on (any, where none is named), with everything over it. */
-function chainTo(n: Node, from?: number, above: Node[] = []): Node[] | null {
-  if (n.name === 'VectorSelector' && (from === undefined || n.from === from)) return [...above, n]
-  for (const k of n.kids) {
-    const found = chainTo(k, from, [...above, n])
-    if (found) return found
+/**
+ * What each selector, by where it starts and in the order written, reads besides the panel's range: one pass of the
+ * tree, however many selectors it holds. Null where it cannot be told (`offset`, `@`, a duration that is not read).
+ */
+function reachesOf(query: string, n: Node, over: Reach | null = { window: 0 }, out = new Map<number, Reach | null>()): Map<number, Reach | null> {
+  let reach = over
+  if (MOVED.test(n.name)) reach = null
+  else if (reach && (n.name === 'MatrixSelector' || n.name === 'SubqueryExpr')) {
+    const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(query.slice(n.kids[0].to, n.to))?.[1] ?? '')
+    reach = s === null ? null : { window: reach.window + s }
   }
-  return null
-}
-
-/** What a selector reads besides the panel's range: `chain` is the selector and what stands over it. Null where it cannot be told (`offset`, `@`, a duration that is not read). */
-function selectorReach(query: string, chain: Node[]): Reach | null {
-  const reach = { window: 0 }
-  for (const n of chain) {
-    if (MOVED.test(n.name)) return null
-    if (n.name === 'MatrixSelector' || n.name === 'SubqueryExpr') {
-      const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(query.slice(n.kids[0].to, n.to))?.[1] ?? '')
-      if (s === null) return null
-      reach.window += s
-    }
-  }
-  return reach
+  if (n.name === 'VectorSelector') out.set(n.from, reach)
+  for (const k of n.kids) reachesOf(query, k, reach, out)
+  return out
 }
 
 /** The reach of the first selector as written, which the viewer's filters are checked against. */
 export function firstReach(query: string, parser: LRParser | null): Reach | null {
   const root = readTree('prometheus', query, parser)
-  const chain = root ? chainTo(root) : null
-  return chain ? selectorReach(query, chain) : null
+  return (root && reachesOf(query, root).values().next().value) ?? null
 }
 
 /** The window and offset of a LogQL query of one stream selector. */
@@ -256,17 +244,19 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
   const tree = readTree('prometheus', query, parser)
   // without `offset` and `@`, at the same places, the tree binds the operators as Prometheus does; they are put back
   // by where each ends (endOf)
-  const modifiers = modifiersOf(query)
+  if (!tree) return { kind: 'unknown' }
+  const modifiers = modifiersOf(tree)
   const plain = modifiers.reduce((q, m) => q.slice(0, m.from) + ' '.repeat(m.to - m.from) + q.slice(m.to), query)
   const root = readTree('prometheus', plain, parser)
-  if (!tree || !root) return { kind: 'unknown' }
+  if (!root) return { kind: 'unknown' }
+  const reaches = reachesOf(query, tree)
   // `@ start()` and `@ end()` are the ends of a range: an instant read gives them another meaning
-  if (modifiers.some((m) => /^@\s*(start|end)/i.test(query.slice(m.from, m.to)))) return { kind: 'unknown' }
+  if (modifiers.some((m) => /@\s*(start|end)\s*\(/i.test(query.slice(m.from, m.to)))) return { kind: 'unknown' }
   const selectors = required(plain, root)
   if (selectors.length === 0) return { kind: 'unknown' }
   const count = budget(WHY_READS.prometheus)
-  // an `offset` or `@` that follows a node's end is its last selector's: the node is read with it
-  const endOf = (n: Node) => modifiers.reduce((to, m) => (m.from >= to && !query.slice(to, m.from).trim() ? m.to : to), n.to)
+  // an `offset` or `@` that starts where a node ends is its last selector's: the node is read with it
+  const endOf = (n: Node) => modifiers.reduce((to, m) => (m.from === to ? m.to : to), n.to)
   const written = (n: Node) => query.slice(n.from, endOf(n))
   const sent = new Map<string, Promise<LabelRead>>()
   const labels = (reach: Reach) => (label: string, selector: string) => {
@@ -278,8 +268,7 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
   return capped(async () => {
     for (const s of selectors) {
       const id = kid(s.node, 'Identifier')
-      const chain = chainTo(tree, s.node.from)
-      const reach = chain && selectorReach(query, chain)
+      const reach = reaches.get(s.node.from) ?? null
       if (!id || reach === null || beyondRange(reach, reads.span)) continue
       const matchers = matchersOf(query, all(s.node, /LabelMatcher$/)).filter((m) => m.label !== '__name__')
       if (matchers.length === 0) continue
