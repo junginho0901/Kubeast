@@ -72,3 +72,23 @@ func TestATenantSavedAloneDoesNotStopOtherChanges(t *testing.T) {
 		}
 	}
 }
+
+// The update handler lets a change of another field past the rule when a tenant was saved alone. With no registry
+// behind the handler, the save itself is not reached.
+func TestUpdateClusterPassesATenantSavedAlone(t *testing.T) {
+	ch := &ClustersHandler{auditStore: &memAuditStore{}, getMeta: func(context.Context, cluster.ID) (*cluster.Meta, error) {
+		return &cluster.Meta{PrometheusTenant: "team-a"}, nil
+	}}
+	r := httptest.NewRequest(http.MethodPatch, "/api/v1/clusters/c1", strings.NewReader(`{"prometheus_cluster_label":"alpha"}`))
+	r = r.WithContext(auth.WithPayload(r.Context(), auth.TokenPayload{
+		UserID: "a1", Email: "a1@example.com", Perms: auth.PermissionMatrix{"*": {auth.PermClustersUpdate}},
+	}))
+	w := httptest.NewRecorder()
+	func() {
+		defer func() { _ = recover() }()
+		ch.UpdateCluster(w, r)
+	}()
+	if strings.Contains(w.Body.String(), "prometheus_tenant: ") {
+		t.Errorf("%d %s", w.Code, w.Body)
+	}
+}
