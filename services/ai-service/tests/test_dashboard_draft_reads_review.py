@@ -176,6 +176,14 @@ NOT_SEEN = {"lines": 100, "with_level": 100, "name": "level", "values": [{"value
     ('{app="web"} (level:=error or level:=fatal) | stats by (pod) count() n | sort by (n) desc | limit 5', NOT_SEEN, "ok"),
     ('{app="web"} level:~"(?i)^(error|fatal)$" | count() n', NOT_SEEN, "ok"),
     ('{app="web"} _time:5m level:error | count() n', NOT_SEEN, "ok"),
+    ('{app="web"} _time:1h30m level:error | count() n', NOT_SEEN, "ok"),
+    # a time filter that need not reach into what was read: the zero may be the filter's own
+    ('{app="web"} _time:2020-01-01 level:error | count() n', NOT_SEEN, "empty"),
+    ('{app="web"} _time:[2020-01-01, 2020-01-02] level:error | count() n', NOT_SEEN, "empty"),
+    ('{app="web"} _time:>1d level:error | count() n', NOT_SEEN, "empty"),
+    ('{app="web"} _time:5m offset 1d level:error | count() n', NOT_SEEN, "empty"),
+    ('{app="web"} NOT _time:1d level:error | count() n', NOT_SEEN, "empty"),
+    ('{app="web"} _time:0s level:error | count() n', NOT_SEEN, "empty"),
 ])
 def test_a_victorialogs_zero_is_the_levels_only_when_nothing_else_could_leave_no_line(expr, levels, check):
     verdict = dashboard_zero.log_verdict(expr, levels, "the last 1h", "victorialogs", '{app="web"}')
