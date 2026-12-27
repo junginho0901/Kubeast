@@ -105,6 +105,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - In a cut text, a list that has a flag among its items and is not closed, and an unclosed `$(` in the quoted value of a flag, are left out; the mark of the cut stands there.
 - In a cut text, a quote behind `=` or `:` with a value behind it is read as opening, also where a quote of its kind stands open before it.
 - A text that is cut is masked before its unfinished end is left out, and again after; an apostrophe between two letters is not read as a quote.
+- Where a large answer is one line, the part of it that is masked for a cut starts at the start of a character.
 - A Jaeger trace search says that spans outside the searched scope are not listed or counted.
 - An investigation no longer reads the service context of the Pod beside an alert about a claim, an ingress or another attached object.
 - Admin → Data sources says that the receiver setting is stored and not used yet.

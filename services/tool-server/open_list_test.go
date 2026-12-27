@@ -5,6 +5,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 const listValue = "Qz7demo-pw"
@@ -212,5 +213,20 @@ func TestAnOpenFlagListOrSubstitutionIsLeftOutWhereTextIsCut(t *testing.T) {
 	}
 	if got := capAnswer([]byte(strings.Repeat("e", outputMaxBytes-200) + "\n" + said)); strings.Contains(got, "Qz7demo") || !strings.Contains(got, "run \n… [output truncated") {
 		t.Errorf("answer %q", got[len(got)-200:])
+	}
+}
+
+func TestALongLineKeepsItsCharactersWhereItIsMaskedForACut(t *testing.T) {
+	limit := outputMaxBytes
+	defer func() { outputMaxBytes = limit }()
+	outputMaxBytes = 70000
+	for pad := range 4 {
+		line := []byte(strings.Repeat("a", pad) + strings.Repeat("한글 로그 ", 8000))
+		if got := capAnswer(line); !utf8.ValidString(got) {
+			t.Errorf("answer, pad %d", pad)
+		}
+		if got := maskOpenQuote(string(line) + `password="a `); !utf8.ValidString(got) {
+			t.Errorf("open quote, pad %d", pad)
+		}
 	}
 }
