@@ -67,6 +67,21 @@ describe('runBulk', () => {
     }
   })
 
+  it('sends nothing more when the cluster refuses the credentials, and says the row failed', async () => {
+    const { rows, onRow } = collect(12)
+    const sent: number[] = []
+    const stopped = await runBulk(Array.from({ length: 12 }, (_, i) => i), async (i) => {
+      sent.push(i)
+      await new Promise((r) => setTimeout(r, 1))
+      throw { response: { status: 502, data: { detail: 'refused credentials', code: 'cluster_credentials_refused' } } }
+    }, { onRow })
+    expect(stopped).toBe('refused credentials')
+    expect(rows[0].state).toBe('failed')
+    expect(sent.length).toBeLessThan(12)
+    expect(tally(rows).noAnswer).toBe(0)
+    expect(tally(rows).notSent).toBe(12 - sent.length)
+  })
+
   it('stops on Stop: what was sent finishes, the rest is not sent', async () => {
     const { rows, onRow } = collect(10)
     let stop: string | null = null

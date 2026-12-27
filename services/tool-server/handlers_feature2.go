@@ -854,7 +854,7 @@ func handleNetworkDrops(ctx context.Context, args map[string]interface{}, header
 		"to name the Kubernetes NetworkPolicy rule, and network_flows for the connections themselves when the cluster has flow reads (a Hubble Relay or Calico's Whisker). " +
 		"notes workload_level: the metric has no pod label, so a pod's numbers are its workload's. A peer without a namespace is outside the cluster or not named by the agent; " +
 		"redacted: peers outside the user's namespaces show their namespace only."
-	return marshalJSON(reply)
+	return marshalOrdered(reply, []string{"available", "warnings"}, nil)
 }
 
 // handleNetworkTopFlows reads the top contributors of the cluster's Network Flow Monitor monitor with a

@@ -17,7 +17,7 @@ import (
 const anomalyRankChars = 3000
 
 var (
-	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "findings_cut_by_check", "examples_note", "highest_note", "call_order", "not_run", "normal", "store_queries"}
+	anomalyFirstKeys = []string{"namespace", "workload", "window", "compared_with", "no_baseline", "symptom_start", "background_note", "wiring_note", "findings_total", "findings_note", "findings_cut_by_check", "examples_note", "highest_note", "call_order", "warnings", "not_run", "normal", "store_queries"}
 	anomalyLastKeys  = []string{"findings"}
 )
 

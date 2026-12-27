@@ -14,6 +14,7 @@ import { failedPreview } from './upgradePreview'
 vi.mock('@tanstack/react-query', async (original) => ({
   ...(await original<typeof import('@tanstack/react-query')>()),
   useMutation: () => ({ isPending: false, mutate: () => {} }),
+  useQuery: () => ({ data: undefined }),
   useQueryClient: () => ({ invalidateQueries: () => {} }),
 }))
 vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))

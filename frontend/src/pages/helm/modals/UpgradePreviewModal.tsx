@@ -11,13 +11,15 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import DiffView from './DiffView'
 import { diffForChat } from './textForChat'
+import { failedPreview } from './upgradePreview'
+import { useEndedFailed } from './useEndedFailed'
 import { helmWriteFailure } from './writeFailure'
 
 export default function UpgradePreviewModal({
   namespace,
   name,
   values,
-  preview,
+  preview: opened,
   onClose,
   onApplied,
 }: {
@@ -30,17 +32,22 @@ export default function UpgradePreviewModal({
 }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
+  const [preview, setPreview] = useState(opened)
   const [error, setError] = useState<string | null>(null)
   // another revision arrived after this preview: it is not what would be written over
   const [moved, setMoved] = useState(false)
   // resources the stored chart does not render that the save deletes: from the preview, or from a save refused for them
   const [removes, setRemoves] = useState(preview.removes ?? [])
   const [confirmed, setConfirmed] = useState(false)
-  // the write may still be going on: it is not sent again from here
-  const [open, setOpen] = useState(false)
+  // the write ran out of time or may still be going on: it is sent again only once it is known to have ended failed
+  const [ranOut, setRanOut] = useState(false)
+  const { sent, endedRevision } = useEndedFailed(namespace, name)
 
   const applyMutation = useMutation({
-    onMutate: () => clearDone(),
+    onMutate: () => {
+      clearDone()
+      sent(preview.fromRevision)
+    },
     mutationFn: () =>
       api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision, ...(confirmed ? { confirmRemoved: removes } : {}) }),
     onSuccess: () => {
@@ -55,7 +62,7 @@ export default function UpgradePreviewModal({
     onError: (err: any) => {
       const failure = helmWriteFailure(err, 'upgrade', t)
       if (failure) {
-        setOpen(failure.open)
+        setRanOut(true)
         setError(failure.text)
         queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
         queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
@@ -73,17 +80,35 @@ export default function UpgradePreviewModal({
         setRemoves(err.response.data.removes ?? [])
         setConfirmed(false)
       }
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the release history.'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the History tab.'))
     },
+  })
+
+  // the same values again, onto the revision the release is at now
+  const previewMutation = useMutation({
+    mutationFn: () => api.helm.upgradeValues(namespace, name, { values, dryRun: true }),
+    onSuccess: (data) => {
+      setPreview(data)
+      setRemoves(data.removes ?? [])
+      setConfirmed(false)
+      setMoved(false)
+      setRanOut(false)
+      setError(null)
+    },
+    onError: (err: any) => setPreview(failedPreview(err, t('helmReleaseDetail.upgrade.dryRunFailed', 'The preview (dry run) failed. Try again.'))),
   })
 
   const diff = preview.diff ?? ''
   const noDiff = diff.trim() === ''
   const changedMasked = preview.changed_masked ?? []
-  const noChange = noDiff && !preview.values_changed
+  // nothing differs from a revision that failed: it holds these values already, and applying them is the retry
+  const sameAsFailed = noDiff && !preview.values_changed && preview.fromStatus === 'failed'
+  const noChange = noDiff && !preview.values_changed && !sameAsFailed
   const applying = applyMutation.isPending
+  // the write ended as a failed revision, and a save from a preview of an older one is refused
+  const needsPreview = !applying && endedRevision !== undefined && preview.fromRevision < endedRevision
   const hiddenPart = changedMasked.length > 0 ? `, hidden values written or cleared: ${changedMasked.join(', ')}` : ''
-  const whatChanges = noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
+  const whatChanges = sameAsFailed ? `same values as failed revision ${preview.fromRevision}, applying sends them again` : noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
 
   useAIContext(preview.failed ? {
     source: 'HelmUpgradePreview',
@@ -107,18 +132,31 @@ export default function UpgradePreviewModal({
         <ActionButton size="small" className="hit-area-40" onClick={onClose} disabled={applying}>
           {t('helmReleaseDetail.upgrade.cancel')}
         </ActionButton>
-        <ActionButton
-          size="small"
-          variant="brandSolid"
-          data-testid="helm-upgrade-confirm"
-          onClick={() => applyMutation.mutate()}
-          disabled={applying || noChange || moved || open || !!preview.failed || (removes.length > 0 && !confirmed)}
-          progressWords loading={applying}
-        >
-          {applying
-            ? t('helmReleaseDetail.upgrade.applying')
-            : t('helmReleaseDetail.upgrade.apply')}
-        </ActionButton>
+        {needsPreview ? (
+          <ActionButton
+            size="small"
+            variant="brandSolid"
+            data-testid="helm-upgrade-preview-again"
+            onClick={() => previewMutation.mutate()}
+            disabled={previewMutation.isPending}
+            progressWords loading={previewMutation.isPending}
+          >
+            {t('helmReleaseDetail.upgrade.preview')}
+          </ActionButton>
+        ) : (
+          <ActionButton
+            size="small"
+            variant="brandSolid"
+            data-testid="helm-upgrade-confirm"
+            onClick={() => applyMutation.mutate()}
+            disabled={applying || noChange || moved || (ranOut && endedRevision === undefined) || !!preview.failed || (removes.length > 0 && !confirmed)}
+            progressWords loading={applying}
+          >
+            {applying
+              ? t('helmReleaseDetail.upgrade.applying')
+              : t('helmReleaseDetail.upgrade.apply')}
+          </ActionButton>
+        )}
       </>}
     >
       {!!preview.kept_masked?.length && (
@@ -148,12 +186,15 @@ export default function UpgradePreviewModal({
         <Callout tone="critical" className="whitespace-pre-wrap" data-testid="helm-upgrade-preview-failed">{preview.failed}</Callout>
       ) : noDiff ? (
         <Box padding="none" className="px-3 py-4 text-sm text-fg-neutral-muted">
-          {noChange ? t('helmReleaseDetail.upgrade.noChange') : t('helmReleaseDetail.upgrade.noDiffValuesChange')}
+          {sameAsFailed
+            ? t('helmReleaseDetail.upgrade.sameAsFailed', { revision: preview.fromRevision })
+            : noChange ? t('helmReleaseDetail.upgrade.noChange') : t('helmReleaseDetail.upgrade.noDiffValuesChange')}
         </Box>
       ) : (
         <DiffView diff={diff} />
       )}
 
+      {needsPreview && <p className="mt-3 text-sm text-fg-neutral-muted break-words">{t('helmReleaseDetail.upgrade.previewAgainNote')}</p>}
       {error && <p className="mt-3 text-sm text-fg-critical-contrast break-words">{error}</p>}
     </Dialog>
   )

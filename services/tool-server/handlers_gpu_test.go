@@ -711,3 +711,13 @@ func TestHandleGPU_AsksForDRAPublication(t *testing.T) {
 		t.Fatalf("the dashboard was not asked for dra_publication")
 	}
 }
+
+func TestGPU_TheUtilizationKeepsWhatTheStoreWarns(t *testing.T) {
+	answers := gpuFullAnswers(t)
+	answers[gpuMetricsPath] = gpuFake{body: `{"available":true,"gpus":[],"warnings":["this store holds several clusters"]}`}
+	fakeGPUService(t, answers)
+	u := subMap(t, askGPU(t, "c1"), "utilization")
+	if w, _ := u["warnings"].([]interface{}); len(w) != 1 || w[0] != "this store holds several clusters" {
+		t.Errorf("warnings = %v", u["warnings"])
+	}
+}

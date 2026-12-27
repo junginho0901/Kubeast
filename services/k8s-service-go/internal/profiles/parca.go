@@ -22,7 +22,7 @@ import (
 type parca struct{ rd reader }
 
 // errParcaShape is an answer that is not the shape this code was written for, which is named instead of read as "no
-// data": the shape was not confirmed against a running Parca.
+// data": the code was written from Parca v0.30.1's source, and parca_live_test.go reads a running one.
 var errParcaShape = errors.New("profile store: the answer is not in the expected shape")
 
 // errTypeAbsent is a read of a profile type the store holds none of in the range.
@@ -115,7 +115,8 @@ func (p parca) get(ctx context.Context, path string, params url.Values) (answer,
 	return a, err
 }
 
-// page says the answer is the screen's HTML, which Parca gives with 200 for "no data" and for a path it does not serve.
+// page says the answer is the screen's HTML, which Parca gives with 200 for a path it does not serve, and by its source
+// for "no data"; a running v0.30.1 answered a label read of an empty range with 200 JSON.
 func page(a answer) bool {
 	media, _, _ := mime.ParseMediaType(a.header.Get("Content-Type"))
 	return a.status == http.StatusOK && (media == "text/html" || bytes.HasPrefix(bytes.TrimSpace(a.body), []byte("<")))

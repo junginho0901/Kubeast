@@ -10,6 +10,7 @@ import { gpuHostAverages, gpuPercentText, hostsByName } from '../gpuNumbers'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Card } from '@/components/ui/Card'
 import { Divider } from '@/components/ui/Divider'
+import { StoreWarnings } from '@/components/StoreWarnings'
 
 // Hosts per page of the panel (two columns): it sits above the table, so a fixed count rather than a fit
 const NODES_METRICS_HOSTS_PER_PAGE = 4
@@ -21,9 +22,10 @@ interface Props {
   gpusByHost: Map<string, GPUDeviceMetric[]>
   // the metrics read's error when the cluster's Prometheus is set but did not answer
   metricsFailure?: unknown
+  warnings?: string[]
 }
 
-export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = null }: Props) {
+export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = null, warnings }: Props) {
   const { t } = useTranslation()
   const tr = (key: string, fallback: string, options?: Record<string, any>) =>
     t(key, { defaultValue: fallback, ...options })
@@ -50,6 +52,7 @@ export default function GPUNodesRealtimeMetrics({ gpusByHost, metricsFailure = n
           {tr('gpuNodes.realtimeMetrics', 'Real-time GPU utilization')}
         </h2>
       </div>
+      <StoreWarnings warnings={warnings} />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-4" data-list="GPU hosts">
         {pagedHosts.map(([hostname, gpus]) => {
           const averages = gpuHostAverages(gpus)

@@ -243,6 +243,7 @@ export default function GPUPods() {
         isLoading={isLoading}
         metricsAvailable={metricsAvailable}
         metricsFailure={metricsFailure}
+        storeWarnings={metrics?.warnings}
         podMetricsMap={podMetricsMap}
         showCharts={showCharts}
         sortKey={sortKey}

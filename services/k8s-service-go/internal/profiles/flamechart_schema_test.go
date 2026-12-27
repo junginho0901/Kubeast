@@ -153,7 +153,7 @@ func TestASchemaThatCostsMoreThanItsBytesIsRefusedBeforeItIsRead(t *testing.T) {
 			var before, after runtime.MemStats
 			runtime.ReadMemStats(&before)
 			began := time.Now()
-			_, err := readFlameRecord(raw, &cappedAllocator{mem: memory.NewGoAllocator(), limit: arrowMaxAlloc}, 0, "namespace")
+			err := readFlameRecord(raw, &cappedAllocator{mem: memory.NewGoAllocator(), limit: arrowMaxAlloc}, &FlameChart{}, time.Minute, "namespace")
 			took := time.Since(began)
 			runtime.ReadMemStats(&after)
 			if !errors.Is(err, want) {

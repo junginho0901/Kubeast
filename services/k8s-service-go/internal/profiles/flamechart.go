@@ -49,6 +49,9 @@ const (
 	// flameChartSlack is how far outside the range asked for a sample's time may be.
 	flameChartSlack = 5 * time.Second
 
+	// flameMaxPieces is the most parts the bars are split into at the edges of the steps.
+	flameMaxPieces = 4_000_000
+
 	// flameChartMaxBars is more bars than an answer of flameChartMaxBytes can hold: a bar is at least five digits,
 	// four commas, two brackets and the comma after.
 	flameChartMaxBars = flameChartMaxBytes / 12
@@ -66,6 +69,13 @@ var (
 	errNeedsLane   = fmt.Errorf("%w: a flame chart needs a cpu or thread_id label", ErrInvalidRequest)
 )
 
+// flameSteps are the steps a lane's time may be added up in, narrowest first. A range takes the ones that make 10 to
+// 180 of it, so a range under 10 seconds takes none.
+var flameSteps = []time.Duration{time.Second, 2 * time.Second, 5 * time.Second, 10 * time.Second, 15 * time.Second, 30 * time.Second, time.Minute}
+
+// errNoFlameBars is a record with no bar to draw.
+var errNoFlameBars = errors.New("no flame chart bars")
+
 // FlameLane is one row of the chart: the labels its samples share.
 type FlameLane struct {
 	Labels map[string]string `json:"labels"`
@@ -73,6 +83,9 @@ type FlameLane struct {
 
 // FlameChart is the stacks of a range on a time axis. A bar is [lane, depth, start in nanoseconds from From, length in
 // nanoseconds, index in Names]. From and Until are Unix milliseconds.
+//
+// With StepMs set, a bar is the time its call ran within one step of that length, counted from From: it starts inside
+// that step, where it says nothing of when the call ran.
 type FlameChart struct {
 	Type      string      `json:"type"`
 	Units     string      `json:"units"`
@@ -84,6 +97,9 @@ type FlameChart struct {
 	Truncated bool        `json:"truncated"`
 	BarsCut   int         `json:"barsCut"`
 	LanesCut  int         `json:"lanesCut"`
+	StepMs    int64       `json:"stepMs,omitempty"`
+	// LevelsCut counts the deepest levels left out of an answer in steps.
+	LevelsCut int `json:"levelsCut,omitempty"`
 	// Trimmed says the store itself cut samples away before answering.
 	Trimmed bool `json:"trimmed,omitempty"`
 	// BarsOutside counts the bars left out because their times are outside the range.
@@ -173,49 +189,23 @@ func (p parca) flameChart(ctx context.Context, matchers []string, namespace, typ
 	if in.Unit != "" && in.Unit != res.Units {
 		return res, errFlameUnit
 	}
+	var top struct {
+		Total *jsonInt `json:"total"`
+	}
+	// a range with no time counted has no samples, whatever its record holds
+	if json.Unmarshal(body, &top) == nil && top.Total != nil && *top.Total == 0 {
+		return res, nil
+	}
 	if len(in.Record) == 0 {
 		return res, noFlameRows(body)
 	}
 	alloc := &cappedAllocator{mem: memory.NewGoAllocator(), limit: arrowMaxAlloc,
 		room: func(n int) error { return readroom.Take(ctx, n) }}
-	chart, err := readFlameRecord(in.Record, alloc, res.From*int64(time.Millisecond), namespace)
-	if err != nil {
-		return res, err
-	}
-	if len(chart.bars) == 0 {
+	err = readFlameRecord(in.Record, alloc, &res, end.Sub(start), namespace)
+	if errors.Is(err, errNoFlameBars) {
 		return res, noFlameRows(body)
 	}
-	if res.BarsOutside = chart.withinRange(end.Sub(start)); len(chart.bars) == 0 {
-		return res, errFlameTime
-	}
-	if chart.sharesAMoment() {
-		return res, errFlameMoment
-	}
-	return res, chart.cut(&res)
-}
-
-// withinRange leaves out the bars whose time is outside a range of span, and counts them.
-func (c *flameBars) withinRange(span time.Duration) int {
-	n := len(c.bars)
-	c.bars = slices.DeleteFunc(c.bars, func(b [5]int64) bool {
-		at := time.Duration(b[2])
-		return at < -flameChartSlack || at > span+flameChartSlack
-	})
-	return n - len(c.bars)
-}
-
-// sharesAMoment says two stacks of one lane start at one time at one depth: the times are a profile's, not each
-// sample's, and drawn over each other the stacks would read as a part of their sum.
-func (c *flameBars) sharesAMoment() bool {
-	seen := make(map[[3]int64]bool, len(c.bars))
-	for _, b := range c.bars {
-		at := [3]int64{b[0], b[1], b[2]}
-		if seen[at] {
-			return true
-		}
-		seen[at] = true
-	}
-	return false
+	return res, err
 }
 
 // noFlameRows is nil where the answer, with no row to draw, counted no samples either.
@@ -280,9 +270,9 @@ type flameBars struct {
 	namespaceUnknown bool
 }
 
-// readFlameRecord reads an Arrow IPC stream of one record. Row 0 is the root; a label row under it holds the labels of
+// readFlameRecord reads an Arrow IPC stream of one record into res, whose range is span long. Row 0 is the root; a label row under it holds the labels of
 // what is below it, and every other row is a frame of its parent's stack.
-func readFlameRecord(raw []byte, alloc *cappedAllocator, fromNanos int64, namespace string) (res flameBars, err error) {
+func readFlameRecord(raw []byte, alloc *cappedAllocator, res *FlameChart, span time.Duration, namespace string) (err error) {
 	// the library turns a panic of its own reading into an error, so what went over is asked of the allocator
 	failed := func() error {
 		if alloc.over.Load() {
@@ -297,34 +287,34 @@ func readFlameRecord(raw []byte, alloc *cappedAllocator, fromNanos int64, namesp
 		if v := recover(); v != nil {
 			// the type only: the message may hold the store's values
 			slog.Warn("flame chart record read panicked", "type", fmt.Sprintf("%T", v))
-			res, err = flameBars{}, failed()
+			err = failed()
 		}
 	}()
 	if err := checkStream(raw); err != nil {
-		return res, err
+		return err
 	}
 	r, err := ipc.NewReader(bytes.NewReader(raw), ipc.WithAllocator(alloc),
 		ipc.WithBodySizeLimit(int64(len(raw))), ipc.WithMetadataSizeLimit(int64(len(raw))))
 	if err != nil {
-		return res, failed()
+		return failed()
 	}
 	defer r.Release()
 	if r.Schema().NumFields() > arrowMaxColumns {
-		return res, ErrTooLarge
+		return ErrTooLarge
 	}
 	if !r.Next() {
-		return res, failed()
+		return failed()
 	}
 	rec := r.RecordBatch()
 	rec.Retain()
 	defer rec.Release()
 	if rec.NumRows() > arrowMaxRows {
-		return res, ErrTooLarge
+		return ErrTooLarge
 	}
 	if r.Next() || r.Err() != nil {
-		return res, failed()
+		return failed()
 	}
-	return flameRows(rec, fromNanos, namespace)
+	return flameRows(rec, res, span, namespace)
 }
 
 // column is the record's column of this name, nil where it has none.
@@ -400,8 +390,9 @@ func (t texts) at(i int) (int, bool) {
 type laneKey [4]int32
 
 // flameRows reads the record twice: first what every lane holds, then only the bars and names that may be answered, so
-// that a record of many rows costs little more than itself.
-func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameBars, error) {
+// that a record of many rows costs little more than itself. Where not every bar can be answered, each lane's time is
+// added up in steps if that answers more levels.
+func flameRows(rec arrow.RecordBatch, out *FlameChart, span time.Duration, namespace string) error {
 	var res flameBars
 	n := int(rec.NumRows())
 	labelsOnly, ok := column(rec, "labels_only").(*array.Boolean)
@@ -411,7 +402,7 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 	address, okAddr := ints(column(rec, "location_address"))
 	function, okName := textsOf(column(rec, "function_name"))
 	if !ok || !okParent || !okCum || !okTime || !okAddr || !okName {
-		return res, errArrow
+		return errArrow
 	}
 	// a label the range's profiles do not carry has no column
 	labelNames := [4]string{"node", namespace, "thread_id", "cpu"}
@@ -420,7 +411,7 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 		if c := column(rec, "labels."+name); c != nil {
 			t, ok := textsOf(c)
 			if !ok {
-				return res, errArrow
+				return errArrow
 			}
 			labels[i] = t
 		}
@@ -435,7 +426,7 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 		p := int(parent(i))
 		// a parent is before its children, which also keeps a stack from going round
 		if p < 0 || p >= i {
-			return res, errArrow
+			return errArrow
 		}
 		if labelsOnly.IsValid(i) && labelsOnly.Value(i) {
 			key := laneKey{-1, -1, -1, -1}
@@ -445,7 +436,7 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 				}
 				k, ok := t.at(i)
 				if !ok {
-					return res, errArrow
+					return errArrow
 				}
 				if k >= 0 && t.value(k) != "" {
 					key[c] = int32(k)
@@ -455,12 +446,12 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 			if key[2] >= 0 {
 				key[3] = -1
 			} else if key[3] < 0 {
-				return res, errNeedsLane
+				return errNeedsLane
 			}
 			at, ok := lanes[key]
 			if !ok {
 				if len(keys) == flameChartMaxAllLanes {
-					return res, ErrTooLarge
+					return ErrTooLarge
 				}
 				at = int32(len(keys))
 				lanes[key] = at
@@ -472,7 +463,7 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 		}
 		// a frame right under the root is of a sample with none of the grouped labels
 		if p == 0 {
-			return res, errNeedsLane
+			return errNeedsLane
 		}
 		lane[i], depth[i] = lane[p], depth[p]+1
 	}
@@ -500,26 +491,50 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 		res.lanes = append(res.lanes, FlameLane{l})
 	}
 
-	// shown is the row's place as a bar: a frame with a length in a lane of the answer
-	shown := func(i int) bool { return depth[i] >= 0 && to[lane[i]] > 0 && cumulative(i) > 0 }
+	from := out.From * int64(time.Millisecond)
+	// framed says the row is a frame of a lane of the answer, shown that it is also a bar: with a length and a time of
+	// the range
+	framed := func(i int) bool { return depth[i] >= 0 && to[lane[i]] > 0 }
+	within := func(at int64) bool {
+		return time.Duration(at) >= -flameChartSlack && time.Duration(at) <= span+flameChartSlack
+	}
+	shown := func(i int) bool { return framed(i) && cumulative(i) > 0 && within(timestamp(i)-from) }
 	var perDepth []int
-	total := 0
+	total, outside := 0, 0
+	// two stacks of one lane at one time and depth say the times are a profile's, not each sample's, and drawn over
+	// each other the stacks would read as a part of their sum
+	moments, shared := map[[3]int64]bool{}, false
 	for i := 1; i < n; i++ {
-		if !shown(i) {
+		if !framed(i) || cumulative(i) <= 0 {
+			continue
+		}
+		at := timestamp(i) - from
+		if !within(at) {
+			outside++
 			continue
 		}
 		for len(perDepth) <= int(depth[i]) {
 			perDepth = append(perDepth, 0)
 		}
 		perDepth[depth[i]]++
-		total++
+		if total++; total <= flameChartMaxBars {
+			key := [3]int64{int64(lane[i]), int64(depth[i]), at}
+			shared = shared || moments[key]
+			moments[key] = true
+		}
 	}
+	switch {
+	case total == 0 && outside == 0:
+		return errNoFlameBars
+	case total == 0:
+		return errFlameTime
+	case shared:
+		return errFlameMoment
+	}
+	out.BarsOutside = outside
 	depths, kept := 0, 0
 	for ; depths < len(perDepth) && kept+perDepth[depths] <= flameChartMaxBars; depths++ {
 		kept += perDepth[depths]
-	}
-	if depths == 0 && total > 0 {
-		return res, errFlameWide
 	}
 	res.deeper = total - kept
 
@@ -533,27 +548,66 @@ func flameRows(rec arrow.RecordBatch, fromNanos int64, namespace string) (flameB
 		}
 		return i
 	}
-	res.bars = make([][5]int64, 0, kept)
-	for i := 1; i < n; i++ {
-		if !shown(i) || int(depth[i]) >= depths {
-			continue
-		}
+	nameAt := func(i int) (int64, error) {
 		k, ok := function.at(i)
 		if !ok {
-			return res, errArrow
+			return 0, errArrow
 		}
-		var name int64
 		if k < 0 {
-			name = nameOf("0x" + strconv.FormatUint(uint64(address(i)), 16))
-		} else if name, ok = named[k]; !ok {
+			return nameOf("0x" + strconv.FormatUint(uint64(address(i)), 16)), nil
+		}
+		name, ok := named[k]
+		if !ok {
 			// cut without a copy: a dictionary's offsets may overlap, so that copies of its values add up without end.
 			// The reader's memory is the collector's, so the string outlives the record.
 			name = nameOf(cutName(function.value(k)))
 			named[k] = name
 		}
-		res.bars = append(res.bars, [5]int64{int64(to[lane[i]] - 1), int64(depth[i]), timestamp(i) - fromNanos, cumulative(i), name})
+		return name, nil
 	}
-	return res, nil
+
+	// every bar of the depths that fit by their number
+	exact, levels := *out, 0
+	if depths > 0 {
+		res.bars = make([][5]int64, 0, kept)
+		for i := 1; i < n; i++ {
+			if !shown(i) || int(depth[i]) >= depths {
+				continue
+			}
+			name, err := nameAt(i)
+			if err != nil {
+				return err
+			}
+			res.bars = append(res.bars, [5]int64{int64(to[lane[i]] - 1), int64(depth[i]), timestamp(i) - from, cumulative(i), name})
+		}
+		var err error
+		if levels, err = res.cut(&exact); errors.Is(err, errFlameWide) {
+			levels = 0
+		} else if err != nil {
+			return err
+		} else if depths == len(perDepth) && exact.BarsCut == 0 {
+			*out = exact
+			return nil
+		}
+	}
+
+	stepped, ok, err := flameInSteps(n, func(i int) (flameFrame, bool) {
+		if !framed(i) {
+			return flameFrame{}, false
+		}
+		return flameFrame{parent: int(parent(i)), lane: to[lane[i]] - 1, depth: depth[i], start: timestamp(i) - from, length: cumulative(i)}, shown(i)
+	}, nameAt, span, *out, &res, perDepth)
+	switch {
+	case err != nil:
+		return err
+	case ok && len(perDepth)-stepped.LevelsCut > levels:
+		*out = stepped
+	case levels == 0:
+		return errFlameWide
+	default:
+		*out = exact
+	}
+	return nil
 }
 
 // cutName is v's first flameChartMaxName bytes, less the start of a character that the limit would split. A character
@@ -570,9 +624,9 @@ func cutName(v string) string {
 }
 
 // cut writes the chart into res within an answer's size: the bars from the top of the stacks, whole depths, until the
-// answer would pass flameChartMaxBytes. An answer that cannot hold the first depth is refused: part of it would read as
-// the whole.
-func (c flameBars) cut(res *FlameChart) error {
+// answer would pass flameChartMaxBytes, and says how many depths it wrote. An answer that cannot hold the first depth
+// is refused: part of it would read as the whole.
+func (c flameBars) cut(res *FlameChart) (int, error) {
 	res.Lanes = append(res.Lanes, c.lanes...)
 	res.LanesCut, res.NamespaceUnknown = c.lanesCut, c.namespaceUnknown && len(c.lanes) > 0
 	res.Truncated = c.lanesCut > 0 || res.Trimmed || res.BarsOutside > 0
@@ -608,7 +662,7 @@ func (c flameBars) cut(res *FlameChart) error {
 	if fit < len(bars) {
 		deepest := bars[fit][1]
 		if fit, _ = slices.BinarySearchFunc(bars, deepest, func(b [5]int64, d int64) int { return cmp.Compare(b[1], d) }); fit == 0 {
-			return errFlameWide
+			return 0, errFlameWide
 		}
 	}
 	if res.BarsCut = len(bars) - fit + c.deeper; res.BarsCut > 0 {
@@ -625,5 +679,8 @@ func (c flameBars) cut(res *FlameChart) error {
 		bars[i][4] = to
 	}
 	res.Bars = bars
-	return nil
+	if len(bars) == 0 {
+		return 0, nil
+	}
+	return int(bars[len(bars)-1][1]) + 1, nil
 }

@@ -21,6 +21,8 @@ export interface ExploreLink {
   namespace: string
   // a stored panel link's dashboard and panel titles
   title?: string
+  // the last stored panel link: the service said other panels may read the metric
+  more?: boolean
 }
 
 /** The store of a stored-panel link (ai-service console_links.PANEL_STORE) and its address: /dashboards/<id>?viewPanel=<name>&cluster=<id>
@@ -48,7 +50,7 @@ export function exploreLinksOf(call: unknown): ExploreLink[] {
       if (named || typeof panelCluster !== 'string' || !panelCluster || !opened) continue
       if (opened[1] !== undefined && new URLSearchParams(`c=${opened[1]}`).get('c') !== panelCluster) continue
       const title = typeof rawTitle === 'string' ? rawTitle.slice(0, 200) : ''
-      out.push({ store, query, path: opened[1] === undefined ? `${path}&cluster=${encodeURIComponent(panelCluster)}` : path, cluster: panelCluster, namespace: '', title })
+      out.push({ store, query, path: opened[1] === undefined ? `${path}&cluster=${encodeURIComponent(panelCluster)}` : path, cluster: panelCluster, namespace: '', title, ...((item as { more?: unknown }).more === true ? { more: true } : {}) })
       continue
     }
     // a relative path of this console, on the Explore page only

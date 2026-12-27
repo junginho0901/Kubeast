@@ -83,6 +83,8 @@ export interface HelmRemovedResource {
 export interface HelmUpgradeResponse {
   dryRun: boolean
   fromRevision: number
+  // that revision's status, on a preview
+  fromStatus?: string
   newRevision?: number
   status?: string
   diff?: string

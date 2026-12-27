@@ -75,16 +75,22 @@ _ALNUM = re.compile(r"[A-Za-z0-9]")
 _NOT_A_PASS = re.compile(r"[0-9]{1,4}+(?:ms|[smhd])?|[a-z][a-z0-9.\-]*+:[0-9]{1,5}|[\w\-]++\.(?:mp4|log|txt|json|ya?ml)")
 
 
+# What an example writes where a value goes: ... or %NAME%.
+_PLACEHOLDER = re.compile(r"\.{3,}+|%[A-Za-z_][A-Za-z0-9_]{0,64}+%")
+# A substitution that spells its value out: echo or printf with no variable in it holds the value, not a place for it.
+_SPELLED = re.compile(r"\$\([ \t]*+(?:echo|printf)(?:[ \t]|\\++[nrt])[^$`]*+")
+
+
 def _only_references(value: str) -> bool:
     """A value is kept elsewhere when nothing but marks stands beside its references."""
-    rest, count = _REFERENCE.subn("", value)
-    return count > 0 and not _ALNUM.search(rest)
+    rest = _REFERENCE.sub(lambda m: m.group() if _SPELLED.fullmatch(m.group()) else "", value)
+    return rest != value and not _ALNUM.search(rest)
 
 
 def _quotes_a_reference(text: str, at: int, quote: str) -> bool:
     """A reference fills the quotes that open before text[at]; it may hold quotes of the other kind."""
     reference = _REFERENCE.match(text, at)
-    return bool(reference) and text.startswith(quote[-1], reference.end())
+    return bool(reference) and not _SPELLED.fullmatch(reference.group()) and text.startswith(quote, reference.end())
 
 
 # A note or a placeholder that opens with a bracket: (the, [optional], [REDACTED
@@ -97,7 +103,7 @@ def _is_value(key: str, value: str, quoted: bool = False, composed: bool = True)
     """Whether what stands where a value would is one. In quotes a first character says nothing about it. A value composed
     around a named reference stays under a label; behind a flag only one that is all references does."""
     v = value.strip("*_`~\"'.,;:!()")
-    if not v or not v.isascii() or _only_references(value) or (composed and _NAMED_REFERENCE.search(value)) or (not quoted and value in ("{{", "{{-")) or (value.startswith("<") and ">" in value):
+    if not v or not v.isascii() or _PLACEHOLDER.fullmatch(value) or _only_references(value) or (composed and _NAMED_REFERENCE.search(value)) or (not quoted and value in ("{{", "{{-")) or (value.startswith("<") and ">" in value):
         return False
     if not quoted and (_BRACKETED.fullmatch(value) or v.startswith(("http://", "https://", "/", "./", "~/"))):
         return False
@@ -283,10 +289,13 @@ def _mask_next_line(text: str, stats: Stats) -> str:
 
 # --- command lines ---------------------------------------------------------------
 
+# What stands between quotes: a substitution that spells its value out, its own quotes included, or up to the next quote.
+_IN_QUOTES = r"""(?:\$\([ \t]{0,8}+(?:echo|printf)[ \t](?:[^$()\\\n]|\\++["'nrt]){1,256}+\)[^"'\\\n]{0,256}+|[^"'\\\n]{1,256}+)"""
+
 _FLAG = re.compile(
     r"(?<![A-Za-z0-9_.\-])(--(?!-*+(?:no|skip|disable|allow-empty)-)(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)"
     r"|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))(?![A-Za-z0-9_.\-])"
-    r"""((?:[ \t]|\\\r?\n){1,16}+)(?:(\\?["'])([^"'\\\n]{1,256}+)|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*+))""",
+    r"""((?:[ \t]|\\\r?\n){1,16}+)(?:(\\?["'])(""" + _IN_QUOTES + r""")|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*+))""",
     re.I | re.A,
 )
 
@@ -314,9 +323,9 @@ _BLANK = r"(?:[ \t=]|\\\r?\n)"
 # group 1 = through the colon after the user, 2 = an opening quote, 3 = the password
 _USER_FLAG = re.compile(
     r"""((?<=[ \t\n])(?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)""" + _BLANK + r"""{0,16}+(\\?["'])?[^ \t\r\n:"'=\\$\-`][^ \t\r\n:"'\\`]{0,127}+:)"""
-    r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"'\\`]++))"""
+    r"""((?(2)""" + _IN_QUOTES + r"""|[^ \t\r\n"'\\`]++))"""
 )
-_QUOTED_OR_BARE = r"""((?(2)[^"'\\\n]{1,256}+|[^ \t\r\n"';|&\\$\-`][^ \t\r\n"';|&\\`]*+))"""
+_QUOTED_OR_BARE = r"""((?(2)""" + _IN_QUOTES + r"""|[^ \t\r\n"';|&\\$\-`][^ \t\r\n"';|&\\`]*+))"""
 _PLACED = {
     "mysql": re.compile(r"""((?<=[ \t])-p(\\?["'])?)""" + _QUOTED_OR_BARE),
     # sshpass reads its own flags only before the command it runs
@@ -350,7 +359,8 @@ def _line_end(text: str, at: int) -> int:
 def _password(value: str, quoted: bool = False) -> bool:
     """Whether what a program's flag holds is a password, not the text that closes around the flag or a reference. In
     quotes it may begin with any character a closing quote is not read as."""
-    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _only_references(value):
+    if not value or value[0] in " \t,;:)]}" or value.startswith("//") or _INLINE_REFERENCE.match(value) or _PLACEHOLDER.fullmatch(value) \
+            or _only_references(value):
         return False
     if value.startswith("<") and ">" in value:
         return False
@@ -496,23 +506,31 @@ def mask_cookies(value: str, stats: Stats) -> str:
     return _COOKIE_PAIR.sub(_sub, value)
 
 
+def _mask_member(name: str, held: str, stats: Stats, authorization: bool, key_name: bool) -> str:
+    lower = name.lower()
+    if key_name and lower in ("cookie", "set-cookie"):
+        return mask_cookies(held, stats)
+    if authorization and lower in ("authorization", "proxy-authorization"):
+        prefix = "Authorization: "
+        return mask_headers(prefix + held, stats)[len(prefix):]
+    return held
+
+
 def mask_members(value: dict, stats: Stats, authorization: bool, key_name: bool) -> None:
     """What a decoded mapping says by where it stands: a Cookie or Authorization member, and a header written as a name
-    and a value."""
+    and a value. A header given as a list of strings is read item by item."""
     header = value.get("name")
     members = [(k, k) for k in value]
     if isinstance(header, str):
         members.append((header, "value"))
     for name, k in members:
-        held = value.get(k)
-        if not isinstance(held, str) or not isinstance(name, str):
+        if not isinstance(name, str):
             continue
-        lower = name.lower()
-        if key_name and lower in ("cookie", "set-cookie"):
-            value[k] = mask_cookies(held, stats)
-        elif authorization and lower in ("authorization", "proxy-authorization"):
-            prefix = "Authorization: "
-            value[k] = mask_headers(prefix + held, stats)[len(prefix):]
+        held = value.get(k)
+        if isinstance(held, str):
+            value[k] = _mask_member(name, held, stats, authorization, key_name)
+        elif isinstance(held, list) and k == name:
+            held[:] = [_mask_member(name, v, stats, authorization, key_name) if isinstance(v, str) else v for v in held]
 
 
 def mask_written(text: str, stats: Stats) -> str:

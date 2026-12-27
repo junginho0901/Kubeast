@@ -810,3 +810,22 @@ func TestOptimization_HintOnlyWhenEmpty(t *testing.T) {
 		}
 	}
 }
+
+// Many peers on both sides are past what the model is given: the store's warning is read before the rows.
+func TestNetworkDropsKeepsTheStoreWarningAheadOfTheCut(t *testing.T) {
+	peers := make([]string, 20)
+	for i := range peers {
+		peers[i] = fmt.Sprintf(`{"namespace":"shop","workload":"a-workload-with-a-rather-long-name-as-releases-give-them-%02d","kind":"Deployment","reason":"POLICY_DENIED","count":40}`, i)
+	}
+	side := `{"total":800,"reasons":[],"peers":[` + strings.Join(peers, ",") + `]}`
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		return 200, `{"available":true,"incoming":` + side + `,"outgoing":` + side + `,"warnings":["this store holds several clusters"]}`
+	})
+	out, err := handleNetworkDrops(ctxFor("c1"), map[string]interface{}{"namespace": "shop"}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if at := strings.Index(out, "this store holds several clusters"); at < 0 || at > 1000 || len(out) < 6000 {
+		t.Fatalf("warning at %d of %d", at, len(out))
+	}
+}

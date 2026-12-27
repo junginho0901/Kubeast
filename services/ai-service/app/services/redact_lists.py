@@ -85,9 +85,9 @@ def mask_arguments(items: list, programs: set, stats: Stats) -> list:
 
 _USER_ARGUMENT = re.compile(r"-[A-Za-z]{0,6}[uU]|--user|--proxy-user")
 _FLOW_LIST = re.compile(r"\[[^\[\]]{0,4000}+\]")
-# An item in quotes, or one bare word between the list's marks. A quote its line never closes is read past once: it gives
-# no item, and no quote inside it could close either.
-_FLOW_ITEM = re.compile(r""""((?:[^"\\\n]|\\.)*+)"|'([^'\n]*+)'|(?<=[\[,])[ \t]*+([^\[\],"' \t\r\n]++)(?=[ \t]*+[,\]])|"(?:[^"'\\\n]|\\[^'\n])*+(?![^\n])""")
+# An item in quotes, escaped or not, or one bare word between the list's marks. A quote its line never closes is read past
+# once: it gives no item, and no quote inside it could close either.
+_FLOW_ITEM = re.compile(r"""\\"((?:[^"\\\n]|\\\\\\"|\\[^"\n])*+)\\"|\\"(?:[^"\\\n]|\\\\\\"|\\[^"\n])*+|"((?:[^"\\\n]|\\.)*+)"|'([^'\n]*+)'|(?<=[\[,])[ \t]*+([^\[\],"' \t\r\n]++)(?=[ \t]*+[,\]])|"(?:[^"'\\\n]|\\[^'\n])*+(?![^\n])""")
 _ARGS_KEY = re.compile(r"""\bargs\\?["']?[ \t]*:[ \t\r\n]*$""")
 # What stands between an args list and the command list of the same container, written behind it.
 _THEN_COMMAND = re.compile(r"""[ \t]*+,?+[ \t\r\n]*+(?:-[ \t]++)?+\\?+["']?+command\\?+["']?+[ \t]*+:[ \t\r\n]*+""")
@@ -201,6 +201,12 @@ def mask_command_members(value: dict, stats: Stats) -> None:
         programs = set().union(*(programs_of(items) for items in lists.values()))
         for k, items in lists.items():
             value[k] = mask_arguments(items, programs, stats)
+
+
+def mask_list_items(items: list, stats: Stats) -> None:
+    """A decoded list of strings, read as arguments."""
+    if all(isinstance(a, str) for a in items) and any(a.startswith("-") for a in items):
+        items[:] = mask_arguments(items, programs_of(items), stats)
 
 
 def mask_lists(text: str, stats: Stats) -> str:

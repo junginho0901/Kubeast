@@ -43,6 +43,8 @@ type BackendUsage struct {
 	CPU      *float64 `json:"cpu_millicores"`
 	Memory   *float64 `json:"memory_bytes"`
 	PodCount *float64 `json:"pod_count"`
+	// Warnings is what the metrics store warns of the sums (several clusters in one).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // ServiceBackendPods lists the pods of a Service's ready endpoints, each once and sorted, as the drawer reads them from

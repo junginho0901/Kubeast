@@ -3,6 +3,7 @@ package redact
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -70,6 +71,9 @@ type jsonRewriter struct {
 	amHeaders bool
 	// inside its `tracing` section, where only an http_headers' secrets are read
 	amTracing bool
+	// what a command's arguments are replaced with, by where each stands, and the lists already read as arguments
+	masked map[int]string
+	read   map[int]bool
 }
 
 // maskHeaderSecrets masks a `secrets` value under an Alertmanager `http_headers` object: each item of the list.
@@ -108,7 +112,18 @@ func (w *jsonRewriter) value(start, end int, secret bool) {
 	case '{':
 		w.object(start, end, secret)
 	case '[':
-		for _, e := range w.elements(start, end) {
+		es := w.elements(start, end)
+		if w.opts.on("key_name") && !w.read[start] {
+			w.readList(start, es)
+		}
+		for _, e := range es {
+			if replacement, ok := w.masked[e[0]]; ok {
+				// the other rules still read the rest of the argument
+				out, st := Text(replacement, w.opts)
+				w.replace(e[0], e[1], jsonString(out))
+				w.st.merge(st)
+				continue
+			}
 			w.value(e[0], e[1], secret)
 		}
 	case '"':
@@ -163,7 +178,7 @@ func (w *jsonRewriter) stringOf(start, end int) (string, bool) {
 
 func (w *jsonRewriter) object(start, end int, secret bool) {
 	ms := w.members(start, end)
-	envSecret := ""
+	envSecret, name := "", ""
 	secretList := false
 	hasReceivers := false
 	for _, m := range ms {
@@ -177,12 +192,19 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 		if m.key == "kind" && isString && value == "SecretList" {
 			secretList = true
 		}
+		if m.key == "name" && isString {
+			name = value
+		}
 		if m.key == "name" && isString && w.opts.on("key_name") && keyIsSensitive(value) {
 			envSecret = value // a container env entry: the key is "value", so the name decides
 		}
 	}
+	if w.opts.on("key_name") {
+		w.readCommand(ms)
+	}
 	for _, m := range ms {
 		w.text(m.keyStart, m.keyEnd)
+		w.memberList(m)
 		value, isString := w.stringOf(m.valueStart, m.valEnd)
 		isNumber := startsNumber(w.src[m.valueStart])
 		if isNumber {
@@ -203,6 +225,7 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 		case secret && m.key == lastAppliedName && !isPlaceholderValue(value):
 			w.replace(m.valueStart, m.valEnd, `"`+secretPlaceholder+`"`)
 			w.st.add("secret", 1)
+		case isString && (w.member(m.key, m, value) || m.key == "value" && name != "" && w.member(name, m, value)):
 		case w.amHeaders && m.key == "secrets":
 			w.maskHeaderSecrets(m.valueStart, m.valEnd)
 		case w.amConfig && m.key == "proxy_connect_header" && w.src[m.valueStart] == '{':
@@ -247,6 +270,80 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 			w.amReceivers, w.amConfig, w.amHeaders, w.amTracing = prevReceivers, prevConfig, prevHeaders, prevTracing
 		}
 	}
+}
+
+// stringsOf is the elements of a list that holds only strings, as far as they have been masked.
+func (w *jsonRewriter) stringsOf(es [][2]int) ([]string, bool) {
+	items := make([]string, len(es))
+	for i, e := range es {
+		value, ok := w.stringOf(e[0], e[1])
+		if !ok {
+			return nil, false
+		}
+		if masked, ok := w.masked[e[0]]; ok {
+			value = masked
+		}
+		items[i] = value
+	}
+	return items, true
+}
+
+// readArguments records what the arguments of the list at start become.
+func (w *jsonRewriter) readArguments(start int, es [][2]int, items []string, programs map[string]bool) {
+	if w.read == nil {
+		w.read, w.masked = map[int]bool{}, map[int]string{}
+	}
+	w.read[start] = true
+	for i, value := range maskArguments(items, programs, w.st) {
+		if value != items[i] {
+			w.masked[es[i][0]] = value
+		}
+	}
+}
+
+// readList reads a list of strings with a flag in it as arguments.
+func (w *jsonRewriter) readList(start int, es [][2]int) {
+	items, ok := w.stringsOf(es)
+	if !ok || !slices.ContainsFunc(items, func(a string) bool { return strings.HasPrefix(a, "-") }) {
+		return
+	}
+	w.readArguments(start, es, items, programsOf(items, map[string]bool{}))
+}
+
+// readCommand reads the command and args of a container together.
+func (w *jsonRewriter) readCommand(ms []jsonMember) {
+	type list struct {
+		start int
+		es    [][2]int
+		items []string
+	}
+	var lists []list
+	programs := map[string]bool{}
+	for _, m := range ms {
+		if (m.key != "command" && m.key != "args") || w.src[m.valueStart] != '[' {
+			continue
+		}
+		es := w.elements(m.valueStart, m.valEnd)
+		if items, ok := w.stringsOf(es); ok {
+			lists = append(lists, list{m.valueStart, es, items})
+			programsOf(items, programs)
+		}
+	}
+	for _, l := range lists {
+		w.readArguments(l.start, l.es, l.items, programs)
+	}
+}
+
+// member masks what a string says by where it stands (maskMember), with the other rules over the rest of it.
+func (w *jsonRewriter) member(name string, m jsonMember, value string) bool {
+	masked := maskMember(name, value, w.opts, w.st)
+	if masked == value {
+		return false
+	}
+	out, st := Text(masked, w.opts)
+	w.replace(m.valueStart, m.valEnd, jsonString(out))
+	w.st.merge(st)
+	return true
 }
 
 // hasKind: an object of a typed list with a kind of its own; without one kubectl reads it as the list's (itemIsSecret).
@@ -325,4 +422,24 @@ func jsonString(s string) string {
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(s)
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// memberList reads a header given as a list of strings, item by item.
+func (w *jsonRewriter) memberList(m jsonMember) {
+	if !namesHeader(m.key) || w.src[m.valueStart] != '[' {
+		return
+	}
+	es := w.elements(m.valueStart, m.valEnd)
+	for _, e := range es {
+		held, ok := w.stringOf(e[0], e[1])
+		if !ok {
+			continue
+		}
+		if masked := maskMember(m.key, held, w.opts, w.st); masked != held {
+			if w.masked == nil {
+				w.read, w.masked = map[int]bool{}, map[int]string{}
+			}
+			w.masked[e[0]] = masked
+		}
+	}
 }

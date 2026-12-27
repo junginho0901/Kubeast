@@ -1,5 +1,5 @@
 import { mount, type Mounted } from '@/testing/renderTest'
-import { createElement, useState } from 'react'
+import { act, createElement, useState } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { useShownZone } from '../zoneTime'
@@ -113,5 +113,155 @@ describe('what a drawn flame chart keeps up with', () => {
     const m = await draw({ ...answer, truncated: true, barsOutside: 4 })
     expect(m.find('profiles-chart-lane')!.textContent).toContain('chartBarCount:2')
     expect(m.find('profiles-chart-bars-outside')!.textContent).toBe('dashboards.profiles.chartBarsOutside:4')
+  })
+})
+
+const DAY = Date.UTC(2026, 0, 1)
+// two lanes over 150 s in steps of 60 s, the last one 30 s long
+const stepped: FlameChartAnswer = {
+  ...answer, from: DAY, until: DAY + 150_000, stepMs: 60_000, lanes: [{ labels: { thread_id: '7' } }, { labels: { thread_id: '8' } }],
+  bars: [[0, 0, 0, 500_000_000, 0], [0, 0, 60e9, 250_000_000, 1], [1, 0, 120e9, 1_000_000, 1]],
+}
+
+describe('a flame chart drawn in steps', () => {
+  it('says so, draws a box for every step of every lane and names a bar by its step', async () => {
+    const m = await draw(stepped)
+    expect(m.find('profiles-chart-steps-note')!.textContent).toBe('dashboards.profiles.chartSteps:60')
+    const chart = m.find('profiles-chart') as unknown as Node
+    const boxes = all(chart, 'path')
+    expect(boxes).toHaveLength(2)
+    for (const box of boxes) expect(box.getAttribute!('d')!.match(/M/g)).toHaveLength(3)
+    const labels = all(chart, 'g').map((g) => g.getAttribute!('aria-label'))
+    expect(labels[0]).toContain('chartStepBar:main|500.0 ms|60|2026-01-01 ')
+    expect(labels[1]).toContain('chartStepBar:work|250.0 ms|60|')
+    expect(labels[2]).toContain('chartStepBar:work|1.0 ms|30|')
+    expect(m.find('profiles-chart-lane')!.textContent).not.toContain('chartBar:')
+  })
+
+  it('draws no box, notice or button on an answer of every bar', async () => {
+    const m = await draw(answer)
+    expect(all(m.find('profiles-chart') as unknown as Node, 'path')).toHaveLength(0)
+    expect(m.find('profiles-chart-steps-note')).toBeNull()
+    await act(async () => { (m.props(m.findAll((n) => n.attributes?.role === 'img')[0]).onFocus as () => void)() })
+    expect(m.find('profiles-chart-read-step')).toBeNull()
+  })
+
+  it('reads the step of the picked bar when its button is pressed, and not before', async () => {
+    const onStep = vi.fn()
+    mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't', pod: 'web-0' }, onStep }))
+    await mounted.settle()
+    const bar = mounted.findAll((n) => n.attributes?.role === 'img')[1]
+    await act(async () => { (mounted!.props(bar).onFocus as () => void)() })
+    expect(onStep).not.toHaveBeenCalled()
+    await mounted.click(mounted.find('profiles-chart-read-step'))
+    expect(onStep.mock.calls).toEqual([[{ fromMs: DAY + 60_000, toMs: DAY + 120_000 }, 1]])
+    // the button names the times alone, the day is in the line above it
+    expect(mounted.find('profiles-chart-read-step')!.textContent).toMatch(/^dashboards\.profiles\.chartReadStep:\d\d:\d\d:\d\d\|\d\d:\d\d:\d\d$/)
+  })
+
+  it('says a bar longer than its step is the sum of its samples, and nothing of it otherwise', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 90e9, 0]] })
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+    expect(all(m.find('profiles-chart') as unknown as Node, 'g')[0].getAttribute!('aria-label')).toContain('chartStepBarOver:main|90.00 s|60|')
+    await mounted!.unmount()
+    mounted = null
+    expect((await draw(stepped)).find('profiles-chart-step-over')).toBeNull()
+  })
+
+  it('tells of time past a step from a hundredth of it on', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 60e9, 0], [0, 0, 60e9 - 1, 0.7e9, 1]] })
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+    await mounted!.unmount()
+    mounted = null
+    expect((await draw({ ...stepped, bars: [[0, 0, 0, 60.5e9, 0]] })).find('profiles-chart-step-over')).toBeNull()
+  })
+
+  it('says how many levels were left out instead of bars', async () => {
+    const m = await draw({ ...stepped, truncated: true, levelsCut: 4, barsCut: 90 })
+    expect(m.find('profiles-chart-levels-cut')!.textContent).toBe('dashboards.profiles.chartLevelsCut:4')
+    expect(m.find('profiles-chart-bars-cut')).toBeNull()
+  })
+})
+
+describe('the picked bar of a flame chart', () => {
+  const bars = (m: Mounted) => m.findAll((n) => n.attributes?.role === 'img')
+  const focus = async (m: Mounted, i: number, scroll = vi.fn()) => {
+    await act(async () => { (m.props(bars(m)[i]).onFocus as (e: unknown) => void)({ currentTarget: { scrollIntoView: scroll } }) })
+    return scroll
+  }
+
+  it('is named on a line that stays at the foot of the screen, and is kept above it', async () => {
+    const m = await draw(stepped)
+    expect(m.find('profiles-chart-pick')).toBeNull()
+    const scroll = await focus(m, 0)
+    expect(String(m.props(m.find('profiles-chart-pick')).className)).toContain('sticky bottom-0')
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
+    expect((m.props(bars(m)[0]).style as { scrollMarginBottom: number }).scrollMarginBottom).toBeGreaterThan(80)
+  })
+
+  it('scrolls a long name in its own box, reachable by keyboard, with the button outside it', async () => {
+    const m = await draw(stepped)
+    await focus(m, 0)
+    const text = m.find('profiles-chart-picked-scroll')!
+    const props = m.props(text)
+    expect(String(props.className)).toContain('max-h-20 min-w-0 overflow-y-auto')
+    expect([props.tabIndex, props.role, props['aria-label']]).toEqual([0, 'region', 'dashboards.profiles.chartPicked'])
+    expect(text.textContent).toContain('chartStepBar:main|')
+    await mounted!.unmount()
+    mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't' }, onStep: vi.fn() }))
+    await mounted.settle()
+    await focus(mounted, 0)
+    expect(mounted.find('profiles-chart-picked-scroll')!.textContent).not.toContain('chartReadStep')
+    expect(String(mounted.props(mounted.find('profiles-chart-read-step')).className)).toContain('whitespace-normal!')
+    // the next bar's name is read from its start
+    const box = mounted.find('profiles-chart-picked-scroll') as unknown as { scrollTop: number }
+    box.scrollTop = 40
+    await focus(mounted, 1)
+    expect(box.scrollTop).toBe(0)
+  })
+
+  it('leaves alone a focus the person has moved since', async () => {
+    const first = await draw(stepped)
+    const spy = vi.spyOn(Object.getPrototypeOf(first.container) as { focus: () => void }, 'focus')
+    const elsewhere = first.container
+    await first.unmount()
+    Object.defineProperty(document, 'activeElement', { value: elsewhere, configurable: true })
+    try {
+      mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't' }, focusAt: 2 }))
+      await mounted.settle()
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      delete (document as unknown as { activeElement?: unknown }).activeElement
+      spy.mockRestore()
+    }
+  })
+
+  it('is focused again when the drawing is asked to', async () => {
+    const first = await draw(stepped)
+    const spy = vi.spyOn(Object.getPrototypeOf(first.container) as { focus: () => void }, 'focus')
+    await first.unmount()
+    mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't' }, focusAt: 2 }))
+    await mounted.settle()
+    expect(spy.mock.contexts).toEqual([bars(mounted)[2]])
+    spy.mockRestore()
+  })
+})
+
+describe('a bar longer than the box it is in', () => {
+  it('is drawn to the box’s end and no further', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 90e9, 0], [0, 0, 59e9, 30e9, 1]] })
+    const chart = m.find('profiles-chart') as unknown as Node
+    const width = Number(all(chart, 'svg')[0].getAttribute!('viewBox')!.split(' ')[2])
+    const drawn = all(chart, 'rect').map((r) => Number(r.getAttribute!('width')))
+    expect(drawn[0]).toBeCloseTo((60 / 150) * width, 6)
+    expect(drawn[1]).toBeCloseTo((1 / 150) * width, 6)
+    expect(all(chart, 'g')[0].getAttribute!('aria-label')).toContain('|90.00 s|')
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+  })
+
+  it('is told of too where bars shorter than a step reach past it together', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 50e9, 0], [0, 0, 50e9, 50e9, 1]] })
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+    expect(all(m.find('profiles-chart') as unknown as Node, 'g')[1].getAttribute!('aria-label')).toContain('chartStepBar:work|')
   })
 })

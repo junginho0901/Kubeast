@@ -29,6 +29,12 @@
 - 실패한 롤백의 리비전은 `pending-rollback`이 아니라 `failed`로 남습니다. 롤백 도중에 서버가 멈추면 `pending-rollback`으로 남으며, 롤백을 한 번 더 하면 풀립니다.
 - 저장된 차트와 값으로는 만들어지지 않는 리소스가 삭제되는 저장은 이제 `PUT .../values`가 409 `removes_resources`를 답합니다. 삭제하려면 답에 담긴 리소스 목록(또는 미리 보기의 `removes`)을 `confirmRemoved`로 보내세요. 목록에 없는 것이 삭제되는 저장은 다시 거절합니다. 업그레이드 동안 열어 둔 화면은 새로 고치세요.
 
+## 자기 밖을 가리키는 차트 스키마
+
+- **이런 release는 콘솔에서 값을 더는 바꿀 수 없습니다.** 차트의 `values.schema.json`에 `http`, `https`, `file` 주소나 `defs.json` 같은 다른 파일을 가리키는 `$ref`가 있으면 미리보기와 저장이 400입니다. 글은 `values don't meet the specifications of the schema(s)`로 시작하고 `external schema $ref resolution is not supported`를 담습니다. 값이 틀린 것은 아닙니다. 같은 파일 안의 `$ref`(`#/...`)는 전처럼 읽습니다. 하위 차트가 있는 release는 전처럼 다른 글(`the values of a release with subcharts cannot be changed here`)로 거절합니다.
+- 가리키는 내용을 파일 안에 담은 스키마(`#/$defs/...`)의 차트가 있으면 release를 그 차트로 올립니다. 하위 차트가 없는 release는 그 뒤 콘솔에서 다시 바꿀 수 있습니다.
+- 그런 차트가 없는 동안에는 `helm get values <release> -n <namespace> -o yaml > values.yaml`로 지금 값을 모두 받아 고친 뒤 `helm upgrade <release> <chart> --version <설치된 버전> -n <namespace> -f values.yaml`을 실행합니다. Helm도 같은 글로 거절하고 차트를 믿을 때만 그 한 번에 `--skip-schema-validation`을 붙입니다. 밖을 가리키는 곳만이 아니라 차트와 하위 차트의 스키마 검사가 모두 꺼지므로, `--dry-run=server`로 먼저 보세요.
+
 ## ConfigMap 값의 일부를 가립니다
 
 0.9.2부터 `resource.configmap.edit`와 `resource.secret.reveal`이 둘 다 없는 사용자는 ConfigMap 값의 일부가 가려진 채 읽습니다. Alertmanager 자격 증명, URL의 비밀번호와 웹 주소 사용자 이름 자리의 긴 토큰, Slack·Discord·Logic Apps 웹훅 주소, 값 안에 적힌 Secret의 값입니다([기능](features.md)). `DB_PASSWORD: …`처럼 ConfigMap에 적힌 다른 비밀은 계속 보입니다. 기본 역할에서는 Read입니다. 끄는 설정은 없습니다. 값 전체가 필요한 역할에는 `resource.secret.reveal`을 주세요.
@@ -56,6 +62,8 @@
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).
+
+`alerting.mode: c`를 켰으면 되돌리기 전에 [엔진 켜기 · 끄기](configuration.md#알림-모드-alertingmode)의 순서로 먼저 끕니다. 규칙을 끄고 해소 알림이 나갈 때까지 기다립니다. 엔진을 켠 채 되돌리면 울리던 알림이 알림함에 `firing`으로 남고 해소를 보낼 것이 없습니다.
 
 업그레이드는 데이터베이스를 스키마 61에서 68로 올립니다. 이주 00062~00066과 00068은 더하기만 하고(00068은 지표 저장소의 수집 간격이며 0.9.x는 건드리지도 쓰지도 않습니다. 15초보다 뜸하게 수집하는 저장소는 업그레이드 뒤 Admin → Clusters의 **수집 간격** 칸이나 `features.prometheus.scrapeInterval`에 적으세요), 00067은 프로파일 저장소 종류로 `parca`를 허용합니다. 0.9.x는 Parca 저장소를 읽지 않습니다. Parca 저장소가 클러스터의 기본 프로파일 저장소이면, 0.9.x에서 다른 저장소를 지정하지 않은 읽기는 프로파일이 설정되지 않았다고 답합니다.
 
@@ -93,3 +101,9 @@ SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exi
 ```
 
 대시보드를 채울 수 없었던 변수(남의 private, 다른 클러스터의 것)는 휴지통과 옛 버전에서도 연결 꼴로 남고, 0.9.x는 정의 없는 변수로 읽습니다. 대시보드는 받은 정의만큼(하나에 16 KiB까지) 커지므로, 저장 크기 상한에 가까운 것은 다음 저장이 거절될 수 있습니다.
+
+다시 올려도 변수는 다시 연결되지 않습니다. SQL이 만든 복사본으로 남으므로, 라이브러리의 정의를 쓸 대시보드에서 다시 연결합니다.
+
+## 클러스터의 자격 증명 거절은 502입니다
+
+- **상태 코드를 읽는 대본은 다른 값을 받습니다.** 등록한 클러스터의 API 서버가 Kubeast의 자격 증명을 거절하면, 전에는 `401`이던 답이 이제 `502`와 `code: cluster_credentials_refused`, 클러스터 id로 옵니다. `401`은 콘솔 자신의 로그인에만 씁니다.

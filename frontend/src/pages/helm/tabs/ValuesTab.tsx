@@ -12,8 +12,9 @@ import { usePermission } from '@/hooks/usePermission'
 import UpgradePreviewModal from '../modals/UpgradePreviewModal'
 import { failedPreview } from '../modals/upgradePreview'
 
-// subcharts come with the release the page has read: an edit that the server will refuse says so as it starts.
-export default function ValuesTab({ namespace, name, subcharts }: { namespace: string; name: string; subcharts?: string[] }) {
+// subcharts and status come with the release the page has read: an edit that the server will refuse says so as it starts,
+// and the values of a failed revision can be previewed and applied again unchanged.
+export default function ValuesTab({ namespace, name, subcharts, status }: { namespace: string; name: string; subcharts?: string[]; status?: string }) {
   const { t } = useTranslation()
   const { has } = usePermission()
   const canEdit = has('resource.helm.upgrade')
@@ -96,7 +97,7 @@ export default function ValuesTab({ namespace, name, subcharts }: { namespace: s
             size="small"
             variant="brandSolid"
             data-testid="helm-upgrade"
-            disabled={refused || draft === current || previewing}
+            disabled={refused || (draft === current && status !== 'failed') || previewing}
             loading={previewing}
             onClick={async () => {
               // the dry run takes seconds: the button waits, so it is not sent twice

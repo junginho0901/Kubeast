@@ -74,6 +74,11 @@ describe('what the screen tells the chat', () => {
     const c = calls([edge(end('a'), web), edge(web, end('b'), { errors: 2, error_ratio: 0.2 })], { sources: [{ source: 'traces', read: true }, { source: 'hubble', read: false, reason: 'permission' }] })
     expect(toldOf(appMapView(answer(c), ID))).toEqual({ state: 'shown', callers: 1, callees: 1, failing: 1, pods: 0, unread: ['hubble: permission'] })
   })
+  it('passes on what the metrics store warns of the calls', () => {
+    const v = appMapView(answer(calls([], { warnings: ['This store holds several clusters'] })), ID)
+    expect(toldOf(v).store_warnings).toEqual(['This store holds several clusters'])
+    expect(toldOf(appMapView(answer(calls([])), ID)).store_warnings).toBeUndefined()
+  })
   it('says an app not in the graph, and a call graph that is off, in those words', () => {
     expect(toldOf(appMapView(answer(calls([]), { nodes: [] }), ID))).toEqual({ state: 'not_in_graph' })
     expect(toldOf(appMapView(answer(null), ID)).state).toBe('calls_off: off')

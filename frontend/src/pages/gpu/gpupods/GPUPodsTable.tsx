@@ -23,6 +23,7 @@ import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } f
 import { TableEmptyRow } from '@/components/TableEmptyRow'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Card } from '@/components/ui/Card'
+import { StoreWarnings } from '@/components/StoreWarnings'
 
 interface OpenDetailArgs {
   kind: string
@@ -37,6 +38,7 @@ interface Props {
   metricsAvailable: boolean
   // the metrics read's error when the cluster's Prometheus is set but did not answer
   metricsFailure?: unknown
+  storeWarnings?: string[]
   podMetricsMap: Map<string, PodGpuUsage>
   showCharts: boolean
   sortKey: SortKey
@@ -62,6 +64,7 @@ export function GPUPodsTable({
   isLoading,
   metricsAvailable,
   metricsFailure = null,
+  storeWarnings,
   podMetricsMap,
   showCharts,
   sortKey,
@@ -101,6 +104,7 @@ export function GPUPodsTable({
 
   return (
     <Card ref={tableContainerRef} fill={!showCharts} className={showCharts ? 'flex min-h-[420px] flex-col' : undefined}>
+      <StoreWarnings warnings={storeWarnings} />
       <div ref={tableBodyRef} className="overflow-x-auto flex-1 min-h-0">
         <Table minWidth={1090} fixed>
           <TableHead ref={theadRef}>

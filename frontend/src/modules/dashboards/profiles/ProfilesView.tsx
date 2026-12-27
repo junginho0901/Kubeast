@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -24,11 +24,12 @@ import { classifyReadFailure } from '@/utils/aiContext/readFailure'
 import '../strings'
 import { profileApi, type ProfileFilter, type ProfileSeriesAnswer } from '../api'
 import { dashboardQueries } from '../queries'
-import { resolveRange } from '../timeRange'
+import { validZone, resolveRange } from '../timeRange'
 import FlameChartView from './FlameChartView'
 import FlameView from './FlameView'
 import { flameChartBlock, flameChartFault, flameChartTooLarge } from './flamechart'
 import RangeStrip from './RangeStrip'
+import TimeRangePicker from '../TimeRangePicker'
 import { readProfilesAddress, writeProfilesAddress } from './address'
 import { profileFailure } from './failure'
 import { profilesLayer } from './layer'
@@ -109,7 +110,7 @@ export default function ProfilesView() {
   const store = (sourceListed ? source : '') || choices.find((c) => c.default)?.name || choices[0]?.name || ''
   const sourceArg = choices.length > 1 ? store : undefined
   const range = { from: params.get('from') ?? DEFAULT_RANGE.from, to: params.get('to') ?? DEFAULT_RANGE.to }
-  const [nowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const resolved = resolveRange(range, nowMs, params.get('tz') ?? '')
   const typesRange = resolved ? rangeParams(resolved.fromMs, resolved.toMs) : null
 
@@ -170,7 +171,21 @@ export default function ProfilesView() {
   const [applied, setApplied] = useState<Applied | null>(null)
   const [sandwich, setSandwich] = useState('')
   // the flame chart read, made when its button is pressed
-  const [chartRun, setChartRun] = useState<{ filter: ProfileFilter; win: { fromMs: number; toMs: number }; range: string } | null>(null)
+  // `whole` is the range that was read before one step of it, `back` the bar picked there; `focusAt` the bar to focus once drawn
+  const [chartRun, setChartRun] = useState<{ filter: ProfileFilter; win: { fromMs: number; toMs: number }; range: string; whole?: { fromMs: number; toMs: number }; back?: number; focusAt?: number } | null>(null)
+  // a step's button goes away with its drawing, so the focus moves to the way back
+  const wholeRef = useRef<HTMLButtonElement>(null)
+  const focusWhole = useRef(false)
+  useEffect(() => {
+    if (!focusWhole.current || !chartRun?.whole) return
+    focusWhole.current = false
+    wholeRef.current?.focus()
+  }, [chartRun])
+  // kept the same across draws: the chart is memoized, and thousands of bars are not drawn again for a typed letter
+  const readStep = useCallback((win: { fromMs: number; toMs: number }, at: number) => {
+    focusWhole.current = true
+    setChartRun((run) => run && { filter: run.filter, range: run.range, win, whole: run.whole ?? run.win, back: run.whole ? run.back : at })
+  }, [])
   // the split: the label, the read made when Split is pressed, and the two values picked to compare (read nothing until pressed)
   const [splitBy, setSplitBy] = useState(fromAddress.splitBy)
   const [labelsWanted, setLabelsWanted] = useState(false)
@@ -291,6 +306,27 @@ export default function ProfilesView() {
   // a chart read with other choices than the ones on screen is not left to read as theirs
   const chartStale = !!chartRun && (chartRun.range !== rangeKey || JSON.stringify(filterNow()) !== JSON.stringify(chartRun.filter))
   const chartFault = flameChartFault(chartReason)
+  const setAddress = (values: Record<string, string>) => {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(values)) next.set(key, value)
+    setParams(next, { replace: true })
+  }
+  // as the other query screens do: the range goes to the address, and a profile and a split list on screen are read again
+  // over it (a flame chart stays its button's: it says its choices have changed)
+  const chooseRange = (next: { from: string; to: string }) => {
+    const now = Date.now()
+    // the router writes the address in a transition: in one with it, the old range is not read once more at the new moment
+    startTransition(() => {
+      setNowMs(now)
+      setAddress(next)
+    })
+    const win = runWindows({ range: next, tz: zone, compare: false, bFrom: '', bTo: '' }, now).a
+    if (!win) return
+    if (splitRun) setSplitRun({ ...splitRun, win })
+    if (!applied) return
+    setSandwich('')
+    setApplied({ ...applied, nowMs: now, a: win, b: applied.values ? win : applied.b })
+  }
   const run = () => {
     if (!chosenType) return
     const now = Date.now()
@@ -346,6 +382,8 @@ export default function ProfilesView() {
   const valueCompare = !!applied?.b && !!applied.bFilter
   const changed = useMemo(() => (applied?.b && rows && bRows && shownA && shownB ? changedFunctions(rows.rows, shownA.total, bRows.rows, shownB.total) : undefined), [applied?.b, rows, bRows, shownA, shownB])
   const splitItems = series.data?.items ?? []
+  // a picked value the list read does not hold
+  const splitGone = splitRun && series.data ? picked.filter((v) => !splitItems.some((it) => it.value === v)) : []
   const splitState = !splitRun ? undefined
     : series.isError ? 'failed' as const
       : !series.data ? 'reading' as const
@@ -374,6 +412,7 @@ export default function ProfilesView() {
           </>
         )}
         description={t('dashboards.signal.profilesSubtitle')}
+        actions={<TimeRangePicker range={range} timezone={validZone(zone) ? zone : ''} nowMs={nowMs} onRange={chooseRange} onTimezone={(tz) => setAddress({ tz })} />}
       />
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run() }}>
         {choices.length > 1 && (
@@ -464,6 +503,7 @@ export default function ProfilesView() {
         {splitRun && !series.data && !series.isError && <p className="text-fg-neutral-muted" data-testid="profiles-split-reading">{t('dashboards.profiles.reading')}</p>}
         {series.isError && <p role="alert" className="text-fg-critical" data-testid="profiles-split-failed">{t('dashboards.profiles.failed', { reason: splitFail?.reason ?? '' })}</p>}
         {splitRun && series.data && splitItems.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-split-empty">{t('dashboards.profiles.empty')}</p>}
+        {splitGone.length > 0 && <p role="status" className="text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="profiles-split-gone">{t('dashboards.profiles.splitGone', { values: splitGone.join(', ') })}</p>}
         {series.data?.noTotals && <p className="text-fg-neutral-muted" data-testid="profiles-split-no-totals">{t('dashboards.profiles.splitNoTotals')}</p>}
         {splitItems.length > 0 && (
           <ul className="flex flex-col gap-1" data-testid="profiles-split-list" data-list-bounded="at most 50 values of one read">
@@ -495,6 +535,7 @@ export default function ProfilesView() {
         <section className="flex flex-col gap-2 text-xs" aria-label={t('dashboards.profiles.chart')} data-testid="profiles-chart-section">
           <div className="flex flex-wrap items-center gap-2">
             <ActionButton size="small" disabled={!resolved || !!chartBlock} onClick={readChart} data-testid="profiles-chart-run">{t('dashboards.profiles.chart')}</ActionButton>
+            {chartRun?.whole && <ActionButton ref={wholeRef} size="small" onClick={() => setChartRun({ filter: chartRun.filter, range: chartRun.range, win: chartRun.whole!, focusAt: chartRun.back })} data-testid="profiles-chart-whole">{t('dashboards.profiles.chartWhole')}</ActionButton>}
             {chartBlock && <span className="text-fg-neutral-muted" data-testid="profiles-chart-blocked">{t(`dashboards.profiles.chartNeeds${chartBlock === 'type' ? 'Type' : chartBlock === 'pod' ? 'Pod' : 'Range'}`)}</span>}
           </div>
           {chart.isFetching && <p className="text-fg-neutral-muted">{t('dashboards.profiles.reading')}</p>}
@@ -502,7 +543,7 @@ export default function ProfilesView() {
           {chart.data && chartStale && <p role="status" className="text-fg-neutral-muted" data-testid="profiles-chart-stale">{t('dashboards.profiles.chartStale')}</p>}
           {chart.data?.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-trimmed">{t('dashboards.profiles.chartTrimmed')}</p>}
           {chart.data && !chart.data.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-empty">{t('dashboards.profiles.chartEmpty')}</p>}
-          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView key={JSON.stringify([chartRun!.filter, chartRun!.win])} answer={chart.data} of={chartRun!.filter} />}
+          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView key={JSON.stringify([chartRun!.filter, chartRun!.win])} answer={chart.data} of={chartRun!.filter} onStep={readStep} focusAt={chartRun!.focusAt} />}
         </section>
       )}
       {resolved && (

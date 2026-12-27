@@ -1,4 +1,5 @@
 import { isClusterGone } from '@/utils/clusterGone'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 import { failureText } from '@/utils/failureText'
 
 /** The most a bulk action takes at once. */
@@ -18,7 +19,7 @@ export interface BulkRow {
 export interface BulkFailure {
   state: 'failed' | 'gone' | 'noAnswer'
   message: string
-  /** 401 (signed out) and 503 (the audit store cannot take a row): nothing more is sent */
+  /** 401 (signed out), 503 (the audit store cannot take a row) and a cluster that refuses the credentials: nothing more is sent */
   stop: boolean
 }
 
@@ -29,7 +30,7 @@ function statusOf(err: unknown): number | undefined {
 
 /**
  * Reads a failed request: 403, 404, 409 and 422 are that row's alone (a pod's 404 is "Already gone", not a failure);
- * 401 and 503 stop the rows after it; an answer that never came (timeout, a cut connection) is not a failure either: the
+ * 401, 503 and a cluster's refusal of the credentials stop the rows after it; an answer that never came (timeout, a cut connection) is not a failure either: the
  * request may have been done.
  */
 export function classifyFailure(err: unknown, opts: { missingIsGone?: boolean } = {}): BulkFailure {
@@ -37,6 +38,8 @@ export function classifyFailure(err: unknown, opts: { missingIsGone?: boolean } 
   const message = failureText(err)
   if (status === undefined) return { state: 'noAnswer', message, stop: false }
   if (status === 404 && opts.missingIsGone && !isClusterGone(err)) return { state: 'gone', message, stop: false }
+  // a 502, but the cluster answered: nothing was done, and every row after it would get the same
+  if (isClusterCredentialsRefused(err)) return { state: 'failed', message, stop: true }
   // a gateway that gave up (502, 504) says nothing of whether the server did it: not a failure either
   if (status === 502 || status === 504) return { state: 'noAnswer', message, stop: false }
   return { state: 'failed', message, stop: status === 401 || status === 503 }

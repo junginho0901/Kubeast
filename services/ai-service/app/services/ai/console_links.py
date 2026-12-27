@@ -430,21 +430,23 @@ PANEL_CACHE_MAX = 256
 PANEL_READ_TIMEOUT = 5.0
 _UUID = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 _PANEL_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,99}$")
-_panel_cache: dict[tuple, tuple[float, list]] = {}
+_panel_cache: dict[tuple, tuple[float, list, bool]] = {}
 
 
-async def _read_panels(authorization: str, cluster: str, expr: str) -> list:
-    """The route's answer as the person (the gateway checks the module and the grant), or [] when it does not give one."""
+async def _read_panels(authorization: str, cluster: str, expr: str) -> tuple[list, bool]:
+    """The route's panels and its `more` as the person (the gateway checks the module and the grant), or ([], False)
+    when it does not give an answer."""
     from app.services.ai.module_ai_tools import GATEWAY_URL
     from app.services.http_shared import ScopedClient
 
     client = ScopedClient(GATEWAY_URL, timeout=PANEL_READ_TIMEOUT, headers={"Authorization": authorization.strip()})
     try:
         response = await client.request("GET", "/api/v1/dashboards/panels", params={"cluster": cluster, "expr": expr})
-        items = response.json().get("items") if response.status_code == 200 else None
+        body = response.json() if response.status_code == 200 else {}
+        items, more = body.get("items"), body.get("more") is True
     except Exception:  # the module did not answer: no panel link, never a failed turn
-        return []
-    return items if isinstance(items, list) else []
+        return [], False
+    return (items, more) if isinstance(items, list) else ([], False)
 
 
 def _panel_link(item: Any, expr: str, cluster: str) -> Optional[dict]:
@@ -470,17 +472,20 @@ async def panel_links(service: Any, expr: str, cluster: str, now: Optional[float
     key = (_text(getattr(token, "user_id", "")), cluster, expr)
     kept = _panel_cache.get(key)
     if kept is not None and kept[0] > now:
-        items = kept[1]
+        items, more = kept[1], kept[2]
     else:
         if getattr(service, "_panel_reads", 0) >= 1:
             return []
         service._panel_reads = 1
-        items = await _read_panels(authorization, cluster, expr)
+        items, more = await _read_panels(authorization, cluster, expr)
         if len(_panel_cache) >= PANEL_CACHE_MAX:
             for stale in [k for k, v in _panel_cache.items() if v[0] <= now] or list(_panel_cache)[:PANEL_CACHE_MAX // 2]:
                 _panel_cache.pop(stale, None)
-        _panel_cache[key] = (now + PANEL_CACHE_SECONDS, items)
-    links = [link for link in (_panel_link(i, expr, cluster) for i in items) if link][:left]
+        _panel_cache[key] = (now + PANEL_CACHE_SECONDS, items, more)
+    found = [link for link in (_panel_link(i, expr, cluster) for i in items) if link]
+    links = found[:left]
+    if links and (more or len(found) > left):
+        links[-1]["more"] = True
     service._panel_links_left = left - len(links)
     return links
 
