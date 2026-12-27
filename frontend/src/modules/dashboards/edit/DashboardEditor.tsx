@@ -308,7 +308,7 @@ export default function DashboardEditor({ envelope, latest, readFailed = '', gon
   // A draft that did not start from the editor's document takes its spec's place whole: what the person had put into it before asking counts too.
   const specOf = (d: Dashboard) => JSON.stringify(applySettings(d, settingsForm(d, 'private', [])).spec)
   const lostBy = (card: DraftCard) => !!card.since && (overwrites(docNow.current, card.since, card.envelope.dashboard, card.origin)
-    || (card.origin !== card.since && specOf(docNow.current) !== specOf(envelope ? copyOf(envelope.dashboard) : blankDoc())))
+    || (card.origin !== card.since && (!!envelope || specOf(docNow.current) !== specOf(blankDoc()))))
   const mayPutDraft = async (card: DraftCard) => !lostBy(card)
     || confirm({ title: t('dashboards.ai.draft.lostTitle'), message: t('dashboards.ai.draft.lostMessage'), confirmLabel: t('dashboards.ai.draft.lostConfirm'), danger: true })
 

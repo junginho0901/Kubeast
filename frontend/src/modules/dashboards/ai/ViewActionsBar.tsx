@@ -64,6 +64,7 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
         {a.refused > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-refused">{t('dashboards.ai.dropped', { count: a.refused })}</p>}
         {a.kept > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-kept">{t('dashboards.ai.viewKept', { count: a.kept })}</p>}
         {a.full > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-full">{t('dashboards.ai.viewFull', { count: a.full })}</p>}
+        {a.late && <p className="text-fg-warning-contrast" data-testid="view-actions-late">{t('dashboards.ai.viewLate')}</p>}
         {a.moved > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-moved">{t('dashboards.ai.viewMoved', { count: a.moved })}</p>}
       </div>
       <Notices items={a.notices} />

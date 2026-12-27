@@ -459,6 +459,7 @@
       "viewAskPlaceholder": "For example: only the web namespace",
       "viewApply": "Apply",
       "viewKept": "{{count}} of the AI's changes were changed by you since and were left as you set them.",
+      "viewLate": "Nothing was changed: the variables were still being read. Ask again.",
       "viewFull": "Some filters were not put back ({{count}}): the view already holds as many as it can.",
       "viewMoved": "Variables left as they are ({{count}}): another variable changed by the same answer decides their choices.",
       "viewMarkTitle": "Changed by the AI on this view. Nothing is saved; the filters and choices are in this page's address.",

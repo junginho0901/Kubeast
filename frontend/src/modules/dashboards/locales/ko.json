@@ -456,6 +456,7 @@
       "viewAskPlaceholder": "예: web Namespace만",
       "viewApply": "적용",
       "viewKept": "AI가 바꾼 것 가운데 {{count}}개는 그 뒤 직접 바꾸셨으므로 그대로 두었습니다.",
+      "viewLate": "아무것도 바꾸지 않았습니다. 변수를 아직 읽는 중이었습니다. 다시 눌러 주세요.",
       "viewFull": "필터 {{count}}개는 더 걸 자리가 없어 되돌리지 못했습니다.",
       "viewMoved": "변수 {{count}}개는 같은 답에서 바뀐 다른 변수가 선택지를 정하므로 그대로 두었습니다.",
       "viewMarkTitle": "이 화면에서 AI가 바꾼 칸입니다. 아무것도 저장되지 않고, 필터와 선택은 이 페이지 주소에 있습니다.",

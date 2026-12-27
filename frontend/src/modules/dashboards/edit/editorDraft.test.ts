@@ -249,4 +249,24 @@ describe('what an editor keeps of the card a document came from', () => {
     await may(typed)
     expect(ai.confirm).toHaveBeenCalledTimes(1)
   })
+
+  it('keeps naming the card after the person changes the document further', () => {
+    put(draw(), 'cccccccc-third', drafted)
+    openLayout(draw())
+    const layout = one(draw(), LayoutEditor)!
+    call(layout, 'onLayout', { items: [...drafted.dashboard.spec.layout.items!].reverse() })
+    expect(lineAndMessage()[0]).toBe(true)
+  })
+
+  it('asks before a draft made from no document takes the place of a stored one\'s', async () => {
+    // a stored dashboard holding nothing a new one does not
+    const blank = one(draw(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    fakeUnmount()
+    store.clear()
+    const empty = { ...drafted, dashboard: { ...blank, metadata: drafted.dashboard.metadata } }
+    const stored = () => fakeRender(() => DashboardEditor({ envelope: empty }))
+    const since = one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    await (call(one(stored(), DraftBox)!, 'mayUse', { since, envelope: drafted }) as Promise<boolean>)
+    expect(ai.confirm).toHaveBeenCalledTimes(1)
+  })
 })

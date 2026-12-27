@@ -29,7 +29,8 @@ export interface ViewActionsInput {
   // the variables' lists are being read: nothing is asked from the lists of before
   loading?: boolean
   // the names of a cut variable's list in its store that hold a word
-  search?: (name: string, word: string) => Promise<NameRead>
+  // (undefined: that variable's store cannot be searched)
+  search?: (name: string, word: string) => Promise<NameRead> | undefined
 }
 
 export interface ViewActions {
@@ -47,6 +48,8 @@ export interface ViewActions {
   // what the last undo left because the person changed it since, and the filters it had no room to put back
   kept: number
   full: number
+  // the last answer was not applied: the variables were still being read after the wait
+  late: boolean
   // the variables the last answer left alone, as another one it changed moves them
   moved: number
   // what the AI changed and is still as it left it
@@ -61,8 +64,15 @@ const detailOf = (err: unknown): string => {
   return typeof detail === 'string' && detail ? detail : e?.message || 'failed'
 }
 
+// how long an answer waits for the variables being read: 200 looks of 50 ms
+const WAITS = 200
+const WAIT_MS = 50
+
+const choicesOf = (screen: ViewScreen): string => JSON.stringify(screen.targets.map((t) => [t.name, t.options]))
+
 // the choices of a variable the request did not carry that hold the word: the screen's own first, then the store's when its list is a part
-const namesOf = (sent: { name: string; options: string[] }[], screen: ViewScreen, search: ViewActionsInput['search']) => async (w: Wanted): Promise<NameRead> => {
+// `unread` takes the words nothing was read for.
+const namesOf = (sent: { name: string; options: string[] }[], screen: ViewScreen, search: ViewActionsInput['search'], unread: Set<Wanted>) => async (w: Wanted): Promise<NameRead> => {
   const name = w.list.slice('variable:'.length)
   const target = screen.targets.find((t) => t.name === name)
   const had = new Set(sent.find((v) => v.name === name)?.options)
@@ -70,6 +80,10 @@ const namesOf = (sent: { name: string; options: string[] }[], screen: ViewScreen
   const held = (target?.options ?? []).filter((o) => !had.has(o) && o.toLowerCase().includes(word))
   if (!target?.cut || !search) return { names: held }
   const read = await search(name, w.word)
+  if (!read) {
+    if (held.length === 0) unread.add(w)
+    return { names: held }
+  }
   return { ...read, names: [...held, ...read.names.filter((n) => !had.has(n))] }
 }
 
@@ -86,6 +100,7 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   const [kept, setKept] = useState(0)
   const [full, setFull] = useState(0)
   const [moved, setMoved] = useState(0)
+  const [late, setLate] = useState(false)
   const [notices, setNotices] = useState<ShownNotice[]>([])
   const [record, setRecord] = useState<AiRecord>(NO_RECORD)
   const recordRef = useRef<AiRecord>(NO_RECORD)
@@ -93,7 +108,7 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   latest.current = input
   const running = useRef(false)
 
-  const again = useRef<(text: string, looked: Looked) => Promise<void>>(async () => {})
+  const again = useRef<(text: string, looked?: Looked) => Promise<void>>(async () => {})
   // `looked`: the names a look gave, which this press carries
   const run = useCallback(async (text: string, looked?: Looked) => {
     if (running.current || latest.current.loading) return
@@ -105,6 +120,7 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
     setKept(0)
     setFull(0)
     setMoved(0)
+    setLate(false)
     setUnreadable(false)
     setNotices([])
     try {
@@ -120,6 +136,13 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       const cutInStore = askedScreen.targets.some((t) => t.cut)
       const said: ShownNotice[] = serverNotices(data).map((n) => (n.id === 'list_cut' && !cutInStore ? { ...n, id: 'list_part' } : n))
       setNotices(said)
+      // while the variables are read again the screen holds the lists and values of before, a value the person just picked
+      // not among them: the answer is applied to what is read
+      for (let i = 0; latest.current.loading && i < WAITS; i++) await new Promise((r) => setTimeout(r, WAIT_MS))
+      if (latest.current.loading) {
+        setLate(true)
+        return
+      }
       const now = latest.current
       // a variable the person changed while the answer was awaited is theirs: no action of this answer overwrites it
       const edited = new Set(askedScreen.targets.filter((t) => valueOf(askedScreen, t.name) !== valueOf(now.screen, t.name)).map((t) => t.name))
@@ -129,9 +152,14 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       setRefused(r.refused.length - byParent + (data.dropped?.length ?? 0))
       // the model asks for more names of a cut list: they are read now, and asking again is the person's press
       const offer = async () => {
-        const found = await lookFor(data.look_for, (body.facts.lists ?? []) as FactList[], namesOf(body.view.variables, askedScreen, now.search))
+        const at = latest.current.screen
+        const unread = new Set<Wanted>()
+        const looks = await lookFor(data.look_for, (body.facts.lists ?? []) as FactList[], namesOf(body.view.variables, at, now.search, unread))
+        const found = { ...looks, wanted: looks.wanted.filter((w) => !unread.has(w)) }
+        // names found among other choices than the ones on the screen at the press are not sent with it
+        const choices = choicesOf(at)
         const offered = lookNotices(found).map((n): ShownNotice => (
-          n.id.startsWith('names_found') ? { ...n, action: { id: 'askNames', run: () => void again.current(text, found) } } : n
+          n.id.startsWith('names_found') ? { ...n, action: { id: 'askNames', run: () => void again.current(text, choicesOf(latest.current.screen) === choices ? found : undefined) } } : n
         ))
         setNotices([...said, ...offered.filter((n) => !said.some((s) => s.id === n.id))])
       }
@@ -169,5 +197,5 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
 
   // what is listed is what is still the AI's: an entry the person changed by hand is dropped from the list (read at each render)
   const changes = changesOf(stillAI(record, input.screen))
-  return { busy, failure, say, usage, model, refused, unreadable, notices, kept, full, moved, changes, run, undo }
+  return { busy, failure, say, usage, model, refused, unreadable, notices, kept, full, late, moved, changes, run, undo }
 }

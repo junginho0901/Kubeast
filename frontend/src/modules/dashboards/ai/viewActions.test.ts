@@ -524,3 +524,101 @@ describe('names the model asks for of a cut list', () => {
     expect(state.picked).toEqual(['canary-9'])
   })
 })
+
+describe('an answer that comes while the variables are read', () => {
+  const answer = { data: { say: 'ok', actions: [{ id: 'set_variable', args: { name: 'env', value: 'dev' } }], dropped: [] } }
+  const reading = () => {
+    const { state, input } = page()
+    const is = { loading: false }
+    const slow: ViewActionsInput = Object.create(input, { loading: { get: () => is.loading } })
+    post.mockImplementationOnce(async () => {
+      is.loading = true
+      state.picked.env = ['stage']
+      return answer
+    })
+    return { state, is, slow }
+  }
+
+  it('waits for them and leaves a value the person picked meanwhile', async () => {
+    vi.useFakeTimers()
+    const { state, is, slow } = reading()
+    const done = fakeRender(() => useViewActions(slow)).run('x')
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(state.writes).toBe(0)
+    is.loading = false
+    await vi.advanceTimersByTimeAsync(100)
+    await done
+    expect(state.picked.env).toEqual(['stage'])
+    expect(fakeRender(() => useViewActions(slow)).late).toBe(false)
+    vi.useRealTimers()
+  })
+
+  it('applies nothing after ten seconds of reading, and says so', async () => {
+    vi.useFakeTimers()
+    const { state, slow } = reading()
+    const done = fakeRender(() => useViewActions(slow)).run('x')
+    await vi.advanceTimersByTimeAsync(10_100)
+    await done
+    const after = fakeRender(() => useViewActions(slow))
+    expect([state.writes, after.late, after.busy, after.changes]).toEqual([0, true, false, []])
+    vi.useRealTimers()
+  })
+})
+
+describe('what a look reads and sends again', () => {
+  const hook = (input: ViewActionsInput) => fakeRender(() => useViewActions(input))
+  const look = (actions: unknown[] = []) => ({ data: { say: 'x', actions, dropped: [], look_for: [{ list: 'variable:pod', word: 'canary' }] } })
+  const pods = Array.from({ length: 201 }, (_, i) => `pod-${i}`)
+  const view = (target: VariableTarget, search: ViewActionsInput['search']) => {
+    const is = { options: target.options }
+    const input = {
+      cluster: 'c1', dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, search, apply: () => {},
+      get screen() { return screen({ targets: [{ ...target, options: is.options }] }) },
+    } as ViewActionsInput
+    return { is, input }
+  }
+  const press = (input: ViewActionsInput) => hook(input).notices.find((n) => n.action?.id === 'askNames')
+
+  it('says nothing of a word it could not read for', async () => {
+    const { input } = view({ name: 'pod', label: 'pod', value: [], options: pods, fallback: [], cut: true }, () => undefined)
+    post.mockResolvedValueOnce(look())
+    await hook(input).run('x')
+    expect(hook(input).notices).toEqual([])
+  })
+
+  it('offers what it found with an answer that changed something too', async () => {
+    const { input } = view({ name: 'pod', label: 'pod', value: [], options: pods, fallback: [], cut: true }, async () => ({ names: ['canary-1'] }))
+    post.mockResolvedValueOnce(look([{ id: 'set_variable', args: { name: 'pod', value: 'pod-1' } }]))
+    await hook(input).run('x')
+    expect(press(input)?.args).toEqual({ names: ['canary-1'] })
+  })
+
+  it('reads no store for a list the screen holds whole', async () => {
+    const search = vi.fn(async () => ({ names: [] as string[] }))
+    const { input } = view({ name: 'pod', label: 'pod', value: [], options: [...pods, 'canary-2'], fallback: [] }, search)
+    post.mockResolvedValueOnce(look())
+    await hook(input).run('x')
+    expect(search).not.toHaveBeenCalled()
+  })
+
+  it('sends no name found among choices that are no longer the screen\'s', async () => {
+    const { is, input } = view({ name: 'pod', label: 'pod', value: [], options: pods, fallback: [], cut: true }, async () => ({ names: ['canary-web'] }))
+    post.mockResolvedValueOnce(look())
+    await hook(input).run('x')
+    is.options = ['api-1']
+    post.mockResolvedValueOnce({ data: { say: 'x', actions: [{ id: 'set_variable', args: { name: 'pod', value: 'canary-web' } }], dropped: [] } })
+    press(input)!.action!.run()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(post.mock.calls[1][1].view.variables[0].options).toEqual(['api-1'])
+    expect(hook(input).changes).toEqual([])
+  })
+
+  it('counts as changed by the person a filter the view cannot take back', async () => {
+    const { state, input } = page()
+    state.filters = [{ key: 'a', operator: '=', value: '1' }]
+    post.mockResolvedValueOnce({ data: { say: 'x', actions: [{ id: 'remove_filter', args: { n: 1 } }], dropped: [] } })
+    await hook(input).run('x')
+    const rec = { added: [], removed: [{ key: 'a', operator: '=', value: '1' } as AdhocFilter], variables: [] }
+    expect(undoOf(rec, screen({ base: [{ key: 'a', operator: '!=', value: '1' }] }))).toEqual({ write: null, kept: 1 })
+  })
+})

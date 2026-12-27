@@ -1489,12 +1489,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
               cluster, dashboardId: d.metadata.id, time: range, apply: applyView,
               timeZone: timezone, clusters: clusterRows.map((c) => ({ id: c.id, display_name: c.name })),
               moves: movesOf, loading: !vars.data || vars.isPlaceholderData,
-              search: async (name, word) => {
+              search: (name, word) => {
                 const found = resolvedVars.find((v) => v.name === name)
-                const search = found && searchOf(found)
-                if (!search) return { names: [] }
-                const read = await search.run(word, new AbortController().signal)
-                return { names: read.values, truncated: read.truncated }
+                return found && searchOf(found)?.run(word, new AbortController().signal).then((read) => ({ names: read.values, truncated: read.truncated }))
               },
               screen: { filters: adhocVariable ? givenOf(adhocVariable) : viewerFilters, base: menuBase, targets: viewTargets },
             }} />
