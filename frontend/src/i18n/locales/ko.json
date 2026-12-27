@@ -1998,6 +1998,7 @@
       "time": "{{from}}부터 {{to}}까지",
       "passed": "확인함: 패널 {{count}}개, 질의 {{queries}}개를 본인 권한으로 실행했습니다. 저장하려면 카드에서 승인하세요.",
       "checkedOnly": "확인함: 패널 {{count}}개, 질의 {{queries}}개를 본인 권한으로 실행했습니다.",
+      "hiddenGone": "AI에게 가려서 보낸 값이 이 변경으로 빠집니다: {{panels}}",
       "convertedPassed": "Grafana에서 변환함: 패널 {{count}}개. 질의는 실행하지 않았습니다. 가져오려면 카드에서 승인하세요.",
       "report": {
         "title": "변환 보고서",

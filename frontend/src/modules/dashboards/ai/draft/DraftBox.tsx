@@ -94,6 +94,14 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
   const retry = shown && !draft.card && !draft.waiting && !draft.cardReadFailed && draft.request
     && ![sources.metrics, sources.logs, sources.traces].every((s) => s.state === 'off')
     ? draft.request : ''
+  // the same words would be refused again, at the model's cost
+  const resend = draft.hiddenRefused.length === 0 ? retry : ''
+  // a refused place by the title the screen's own document gives its panel, else by its id or the variable's name
+  const panels = (draft.card?.raw ?? doc)?.spec?.panels
+  const refusedNames = [...new Set(draft.hiddenRefused.map((path) => {
+    const [kind, name] = path.split('/')
+    return kind === 'panels' ? (panels?.[name]?.title || name) : kind === 'variables' ? name : path
+  }))].join(', ')
   const examples = EXAMPLES.filter((k) => chipShown(EXAMPLE_NEEDS[k], names))
   const fill = (k: string) => {
     setText(t(`dashboards.ai.draft.example.${k}`))
@@ -161,6 +169,9 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
 
       {shown && draft.card && (
         <div className="flex flex-col items-start gap-2">
+          {draft.hiddenGone.length > 0 && (
+            <p className="text-xs text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="ai-draft-hidden-gone">{t('aiChat.plan.hiddenGone', { panels: draft.hiddenGone.join(', ') })}</p>
+          )}
           {draft.kept === true && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-kept">{t('dashboards.ai.draft.kept')}</p>}
           <ActionButton size="small" onClick={put} data-testid="ai-draft-use">{t('dashboards.ai.draft.use')}</ActionButton>
         </div>
@@ -183,9 +194,12 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
             </Accordion>
           )}
           {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}
-          {retry && (
+          {draft.hiddenRefused.length > 0 && (
+            <p className="text-xs text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="ai-draft-hidden-refused">{t('dashboards.ai.draft.hiddenValue', { panels: refusedNames })}</p>
+          )}
+          {resend && (
             <div>
-              <ActionButton size="small" onClick={() => press(retry)} data-testid="ai-draft-retry">{fix ? t('dashboards.ai.draft.fixRetry') : t('dashboards.ai.draft.retry')}</ActionButton>
+              <ActionButton size="small" onClick={() => press(resend)} data-testid="ai-draft-retry">{fix ? t('dashboards.ai.draft.fixRetry') : t('dashboards.ai.draft.retry')}</ActionButton>
             </div>
           )}
           {failing.length > 0 && (

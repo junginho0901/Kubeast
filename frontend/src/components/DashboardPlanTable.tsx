@@ -252,6 +252,11 @@ export function DashboardPlanTable({ plan, cardless }: { plan: DashboardPlan; ca
           {plan.removed.map((r) => r.title || r.id).join(', ')}
         </p>
       )}
+      {plan.hidden_gone && plan.hidden_gone.length > 0 && (
+        <p className="text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="dashboard-plan-hidden-gone">
+          {t('aiChat.plan.hiddenGone', { panels: plan.hidden_gone.join(', '), defaultValue: 'Values the AI was given only hidden drop out with this change: {{panels}}' })}
+        </p>
+      )}
       {plan.more_panels ? <p className="text-fg-neutral-muted">{t('aiChat.plan.morePanels', { count: plan.more_panels, defaultValue: '{{count}} more panels are not shown' })}</p> : null}
     </Box>
   )

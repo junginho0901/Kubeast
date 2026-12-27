@@ -470,3 +470,29 @@ describe('a change of a document the screen holds', () => {
     expect(h.rejectToolCall).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('values the AI was given only hidden', () => {
+  const end = async (toolCalls: unknown[]) => {
+    h.manager.emit({ sessionId: 's1', content: '', status: 'completed', isStreaming: false, toolCalls })
+    hook(); await tick(); return hook()
+  }
+
+  it('the places of a refused last call are given, and none once a later call made a card', async () => {
+    await hook().start('change the link')
+    const refused = { function: 'dashboards_create', result: JSON.stringify({ status: 'invalid', error: 'hidden_value', problems: [{ path: 'panels/m/links/0/url' }] }) }
+    expect((await end([refused])).hiddenRefused).toEqual(['panels/m/links/0/url'])
+    expect((await end([refused, callWithCard])).hiddenRefused).toEqual([])
+  })
+
+  it('what a draft dropped stays said after a further change of it', async () => {
+    await hook().start('one')
+    const first = { ...callWithCard, plan: { ...callWithCard.plan, hidden_gone: ['Notes'] } }
+    const d = await end([first])
+    expect(d.hiddenGone).toEqual(['Notes'])
+    await d.start('two')
+    h.getToolApproval.mockResolvedValue({ ...approval, id: 'second' })
+    const after = await end([{ ...callWithCard, approval_id: 'second', plan: { ...callWithCard.plan, hidden_gone: ['M'] } }])
+    expect(after.card?.id).toBe('second')
+    expect(after.hiddenGone).toEqual(['Notes', 'M'])
+  })
+})

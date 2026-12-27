@@ -602,6 +602,7 @@
         "fixTitle": "Change with the AI",
         "fixLabel": "What to change",
         "fixRetry": "Send this request again",
+        "hiddenValue": "This text holds a value the AI was given only hidden, so the AI cannot change it. Change it yourself in the editor: {{panels}}",
         "fixRun": "Change it",
         "fixHint": "The AI is given the document in the editor, writes only what your words ask and checks the changed queries. It calls the model several times. The editor changes only when you put the result in, and only the editor's Save button saves it.",
         "tooBig": "This dashboard is too large to change here. After saving it, change it in AI Chat.",

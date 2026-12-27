@@ -29,6 +29,8 @@ export interface DraftCard {
   // the editor's document when the chain of changes was begun, and the document that chain began with (none: a new draft)
   since?: Dashboard
   origin?: Dashboard
+  // what the drafts before this one of the chain already dropped of the values the AI was given only hidden
+  gone?: string[]
 }
 
 export type DraftPhase = 'idle' | 'running' | 'done' | 'failed'
@@ -55,7 +57,7 @@ export function useDashboardDraft() {
   const [rereads, setRereads] = useState(0)
   const [tooBig, setTooBig] = useState(false)
   // what the card of the turn that runs keeps of the press
-  const turn = useRef<Pick<DraftCard, 'since' | 'origin'>>({})
+  const turn = useRef<Pick<DraftCard, 'since' | 'origin' | 'gone'>>({})
 
   const gone = useRef(false)
   useEffect(() => {
@@ -154,7 +156,7 @@ export function useDashboardDraft() {
       return
     }
     const base = full ? { document: document as Dashboard, from: prev ? 'card' : 'editor' } : undefined
-    turn.current = { since: prev ? prev.since : editor, origin }
+    turn.current = { since: prev ? prev.since : editor, origin, gone: prev ? goneOf(prev) : undefined }
     asked.current = message
     // a card that came before the effect replaced the held one leaves the held one behind
     const left = heldRef.current
@@ -261,6 +263,9 @@ export function useDashboardDraft() {
     plan,
     turnPlan,
     kept,
+    hiddenGone: shown ? goneOf(shown) : [],
+    // the places the turn's last create call was refused for: a value the AI was given only hidden would have left
+    hiddenRefused: finished ? refusedPlaces(toolCalls) : [],
     card: shown,
     // a card has come and its document is not read yet
     waiting: waiting !== null && fresh === null,
@@ -277,6 +282,18 @@ export function useDashboardDraft() {
     stop,
     use,
     discard,
+  }
+}
+
+const goneOf = (card: DraftCard): string[] => [...new Set([...(card.gone ?? []), ...(card.plan?.hidden_gone ?? [])])]
+
+function refusedPlaces(calls: DraftCall[]): string[] {
+  const last = [...calls].reverse().find((c) => c.function === DRAFT_TOOL)
+  try {
+    const answer = JSON.parse(String(last?.result ?? '')) as { error?: unknown; problems?: { path?: unknown }[] }
+    return answer.error === 'hidden_value' ? (answer.problems ?? []).map((p) => String(p.path ?? '')).filter(Boolean) : []
+  } catch {
+    return []
   }
 }
 

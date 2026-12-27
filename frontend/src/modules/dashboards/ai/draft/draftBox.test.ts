@@ -29,7 +29,7 @@ const events: string[] = []
 beforeEach(() => {
   fakeUnmount()
   h.start.mockReset(); h.navigate.mockReset(); h.use.mockReset()
-  h.state = { phase: 'idle', step: 'start', count: 0, queued: false, say: '', plan: null, card: null, usage: null, error: '', sessionId: null }
+  h.state = { phase: 'idle', step: 'start', count: 0, queued: false, say: '', plan: null, card: null, usage: null, error: '', sessionId: null, hiddenGone: [], hiddenRefused: [] }
   h.location.state = null
   h.sources = { metrics: { state: 'on' }, logs: { state: 'off' }, traces: { state: 'off' } }
   events.length = 0
@@ -263,5 +263,32 @@ describe('"Change with the AI" of a dashboard that has panels', () => {
   it('says a document is too large', () => {
     h.state = { ...h.state, tooBig: true }
     expect(find(fixRender(), 'ai-draft-too-big')).toHaveLength(1)
+  })
+})
+
+describe('a change that touches a value the AI was given only hidden', () => {
+  const card = { id: 'k', envelope: { dashboard: {} }, plan: { panels: [], hidden_gone: ['Notes'] }, raw: { spec: { panels: { m: { title: 'Wiki panel' } } } } }
+
+  it('says which panels lose one above the put button', () => {
+    h.state = { ...h.state, phase: 'done', card, plan: card.plan, hiddenGone: ['Notes'] }
+    const tree = render()
+    expect(String(find(tree, 'ai-draft-hidden-gone')[0].props.children)).toContain('Notes')
+    expect(find(tree, 'ai-draft-use')).toHaveLength(1)
+  })
+
+  it('on a refusal says to change it in the editor, names the panel and offers no second send', () => {
+    h.state = { ...h.state, phase: 'done', request: 'change the link', hiddenRefused: ['panels/m/fieldDefaults/links/0/url', 'variables/note/label'] }
+    const tree = render()
+    const said = String(find(tree, 'ai-draft-hidden-refused')[0].props.children)
+    expect(said).toContain('dashboards.ai.draft.hiddenValue')
+    expect(said).toContain('m, note')
+    expect(find(tree, 'ai-draft-retry')).toHaveLength(0)
+  })
+
+  it('without a refusal the second send is offered as before', () => {
+    h.state = { ...h.state, phase: 'done', request: 'change the link' }
+    const tree = render()
+    expect(find(tree, 'ai-draft-retry')).toHaveLength(1)
+    expect(find(tree, 'ai-draft-hidden-refused')).toHaveLength(0)
   })
 })

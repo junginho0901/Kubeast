@@ -120,6 +120,8 @@ export interface DashboardPlan {
   // the templates the cluster has every metric of and this dashboard's queries share names with (dashboard_builder.template_hints)
   templates: { id: string; title: string; shared: string[] }[]
   removed?: { id: string; title: string }[]
+  // the panels and variables that lose a value the AI was given only hidden, by name (dashboard_draft.hidden_change)
+  hidden_gone?: string[]
   // an import's plan: what the conversion did with each key of the Grafana document (the queries are not run)
   report?: PlanReport
 }
@@ -249,6 +251,7 @@ export function planOf(value: unknown): DashboardPlan | null {
       : [],
     more_panels: count(value.more_panels) || undefined,
     removed: Array.isArray(value.removed) ? value.removed.filter(isObject).map((p) => ({ id: text(p.id), title: text(p.title) })) : undefined,
+    hidden_gone: Array.isArray(value.hidden_gone) ? value.hidden_gone.filter((n): n is string => typeof n === 'string') : undefined,
     report: reportOf(value.report),
     filled: Array.isArray(value.filled) ? value.filled.map(filledOf).filter((f): f is PlanFilled => f !== null) : undefined,
     checklist: checklistOf(value.checklist),
