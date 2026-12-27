@@ -49,6 +49,12 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The AI investigation records a tool call whose arguments cannot be read in the report's calls, the audit log and the counter.
+- A chat answer stopped after its approval card was approved or rejected is kept.
+- A question carries the "Facts from the console" heading once, and `prometheus_query` passes on Prometheus's `infos`.
+- A log level count keeps the query's negated filters on pod, namespace and container, so a query that only excludes some of them is not reported as empty.
+- `alerts_list` gives back the matchers it asked with; an incident brief keeps who uses a candidate ConfigMap, Secret or claim when the resource graph is cut.
+- The Resource Graph and the AI say a pod uses the host network, where a NetworkPolicy may not apply.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
