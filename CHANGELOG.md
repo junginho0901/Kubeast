@@ -206,6 +206,12 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
 - A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
+- A workload drawer's usage sums and the AI's reading of names no longer take the pods of a sibling such as `web-v2`, `web-grpc` or `web-k8s` for a Deployment's `web`: a template hash is read as the ten characters Kubernetes makes it of.
+- A bulk delete, a drawer, a custom resource's view and a Helm release's page no longer read "cluster not found" as the object being gone.
+- A list whose own address answers 404 now says it could not be loaded, and a Fleet cell and a revision diff no longer read "cluster not found" as nothing there.
+- When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
+- A release page's address written in other letter case keeps its cluster like any other.
+- Helm: a values save is refused when another revision arrives while it is being made (409 `release_moved`), and so are values that turn on by `<name>.enabled` a subchart the release was made without, which were saved and created nothing.
 
 ### Security
 
