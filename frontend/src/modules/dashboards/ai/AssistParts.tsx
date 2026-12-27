@@ -20,7 +20,7 @@ import { NotPut } from './NotPut'
 import type { AiChangedByPanel } from './useAiChanged'
 import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
 
-const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namesBudget: 'dashboards.builder.budget', namespaceNotListed: 'dashboards.ai.namespaceNotListed', namespaceShared: 'dashboards.ai.namespaceShared', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage', clusterMoved: 'dashboards.ai.clusterMoved', storeMoved: 'dashboards.ai.storeMoved' } as const
+const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namesBudget: 'dashboards.ai.namesBudget', namespaceNotListed: 'dashboards.ai.namespaceNotListed', namespaceShared: 'dashboards.ai.namespaceShared', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage', clusterMoved: 'dashboards.ai.clusterMoved', storeMoved: 'dashboards.ai.storeMoved' } as const
 
 // The panel editor's AI parts. Buttons: the header's (fix with AI where the preview shows an error or nothing,
 // explain, undo). Panel: the sentence, the model's question as choices, the explanation and the difference list. A
@@ -100,7 +100,8 @@ export function ReadReport({ summary, open = false }: { summary: ReadSummary | u
   const facts = summary?.facts ?? []
   const shown = r.numbers.slice(0, READ_LINES_OPEN)
   const folded = r.numbers.slice(READ_LINES_OPEN)
-  const more = folded.length > 0 || (!open && r.notes.length > 0) || r.limit.length > 0 || r.other.length > 0
+  const flat = open && r.notes.length === 0
+  const more = folded.length > 0 || (!open && r.notes.length > 0) || (!flat && (r.limit.length > 0 || r.other.length > 0))
   return (
     <section className="flex flex-col gap-1 text-xs text-fg-neutral" aria-label={t('dashboards.ai.readTitle', { count: summary?.reads ?? 0 })} data-testid="ai-read-report">
       <h4 className="font-semibold text-fg-neutral">{t('dashboards.ai.readTitle', { count: summary?.reads ?? 0 })}</h4>
@@ -116,14 +117,17 @@ export function ReadReport({ summary, open = false }: { summary: ReadSummary | u
       )}
       {shown.length > 0 && <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]" data-testid="ai-read-numbers">{shown.map((n) => <li key={n}>{n}</li>)}</ul>}
       {open && r.notes.length > 0 && <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]" data-testid="ai-read-notes">{r.notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+      {/* with no note to show, the queries that were not read are the report: not folded away */}
+      {open && r.notes.length === 0 && r.limit.length > 0 && <p data-testid="ai-not-read-limit">{t('dashboards.ai.notReadLimit', { refs: r.limit.join(', ') })}</p>}
+      {open && r.notes.length === 0 && r.other.length > 0 && <p data-testid="ai-not-read-other">{t('dashboards.ai.notReadOther', { refs: r.other.join(', ') })}</p>}
       {more && (
         <Accordion title={t('dashboards.ai.readMore')} data-testid="ai-read-more">
           <ul className="flex flex-col gap-0.5 font-mono [overflow-wrap:anywhere]">
             {folded.map((n) => <li key={n}>{n}</li>)}
             {!open && r.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
-          {r.limit.length > 0 && <p className="mt-1" data-testid="ai-not-read-limit">{t('dashboards.ai.notReadLimit', { refs: r.limit.join(', ') })}</p>}
-          {r.other.length > 0 && <p className="mt-1" data-testid="ai-not-read-other">{t('dashboards.ai.notReadOther', { refs: r.other.join(', ') })}</p>}
+          {!flat && r.limit.length > 0 && <p className="mt-1" data-testid="ai-not-read-limit">{t('dashboards.ai.notReadLimit', { refs: r.limit.join(', ') })}</p>}
+          {!flat && r.other.length > 0 && <p className="mt-1" data-testid="ai-not-read-other">{t('dashboards.ai.notReadOther', { refs: r.other.join(', ') })}</p>}
         </Accordion>
       )}
     </section>

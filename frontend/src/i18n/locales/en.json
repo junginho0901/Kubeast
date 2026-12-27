@@ -2169,6 +2169,7 @@
     "context": {
       "meter": "Context {{pct}}% full",
       "meterTitle": "The last model call took {{used}} of {{limit}} tokens.",
+      "omitted": "This answer was written without some earlier messages of this conversation: they were not sent to the model or summarized.",
       "compacted": "Older messages were summarized to make room: {{count}} folded, {{notes}} notes kept.",
       "merged": "Older notes were merged.",
       "divider": "Messages above are summarized for the model."

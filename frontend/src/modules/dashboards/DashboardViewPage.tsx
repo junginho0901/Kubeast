@@ -1607,6 +1607,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
               dashboardId: d.metadata.id ?? '',
               panel: withoutSources(withSharedQueries(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), spec.panels), new Set(explainFromDefault.current)),
               title: write(spec.panels[explainOf].title ?? '') || explainOf,
+              timeZone: timezone,
+              // only where the panel drew something: one that was not read yet tells no count
+              ...((['series', 'log_lines', 'traces', 'spans'] as const).some((k) => !!panelsShown.snapshot()[explainOf]?.[k]) ? { shown: panelsShown.snapshot()[explainOf] } : {}),
               // a panel with a time of its own is explained over that time, the one its header says
               ...ownExplainTime(withPanelTime(spec.panels[explainOf], timeOver[explainOf]), { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc: adhocFor(spec.panels[explainOf], adhoc, !!adhocOff[explainOf]), logNames, ...explainRead.current, utcOffsetSec: offset, dashboard: d.metadata.id }, range, timezone),
             }}

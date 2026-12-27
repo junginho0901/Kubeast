@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { queryExample } from './queryExample'
-import { emptyRun } from './resultEmpty'
+import { drawnRun, emptyRun } from './resultEmpty'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -502,9 +502,13 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           kind={shownKind}
           draft={draft}
           onDraft={putQuery}
-          error={ran && !read.loading && !read.refreshing && read.error ? readReason(read.error) : ''}
-          empty={emptyRun(ran, read, draft)}
-          onRange={(from) => chooseRange({ from, to: 'now' })}
+          error={ran?.cluster === cluster && !read.loading && !read.refreshing && read.error ? readReason(read.error) : ''}
+          empty={emptyRun(ran, read, draft, cluster)}
+          onRange={(from, to = 'now') => chooseRange({ from, to })}
+          timeZone={timezone}
+          namespace={namespace}
+          clusters={clusters.data}
+          drawn={drawnRun(ran, read, draft, cluster)}
           range={range}
           source={source}
           obs={obs}

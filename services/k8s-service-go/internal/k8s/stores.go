@@ -91,6 +91,7 @@ func (s *Service) clustersWithStores(ctx context.Context, signal cluster.Signal)
 	ids, err := l.ClustersWithStores(ctx, signal)
 	if err != nil {
 		slog.Warn("clusters with stores unreadable, the old columns apply", "signal", signal, "err", err)
+		MarkListFailed(ctx)
 		return nil
 	}
 	out := make(map[cluster.ID]bool, len(ids))

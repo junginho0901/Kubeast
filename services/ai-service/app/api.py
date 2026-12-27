@@ -297,6 +297,12 @@ def _attachments_of(body):
     return {"attachments": turn} if turn.any else {}
 
 
+def _zone_of(header) -> dict:
+    """The screen's time zone as session_chat_stream's keyword, checked where it is used (app/services/ai/facts.py);
+    none without the header."""
+    return {"time_zone": header} if isinstance(header, str) else {}
+
+
 def _upstream_detail(response) -> str:
     try:
         return str(response.json().get("detail") or response.text)
@@ -311,6 +317,7 @@ async def session_chat(
     body: SessionChatRequest,
     authorization: str = Depends(bearer_or_cookie),
     x_cluster_name: Optional[str] = Header(None, alias="X-Cluster-Name"),
+    x_time_zone: Optional[str] = Header(None, alias="X-Time-Zone"),
 ):
     """
     세션 기반 AI 챗봇 (스트리밍)
@@ -337,6 +344,7 @@ async def session_chat(
                 message,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
+                **_zone_of(x_time_zone),
                 **files,
             )),
             media_type="text/event-stream",
@@ -356,6 +364,16 @@ async def session_chat(
 # and the tool runs with the arguments that were shown — never edited ones.
 
 APPROVAL_RESULT_MAX_CHARS = 4000
+
+
+def _kept_result(text: str) -> str:
+    """A run's result as the card and the conversation keep it. A longer one says it is cut and keeps both ends: an
+    error line at the end of a log is what the person and the next question's model need."""
+    if len(text) <= APPROVAL_RESULT_MAX_CHARS:
+        return text
+    keep = APPROVAL_RESULT_MAX_CHARS - 100  # room for the line that says it
+    head, tail = keep // 2, keep - keep // 2
+    return f"{text[:head]}\n\n[... cut: {len(text) - keep} of {len(text)} characters are not shown here ...]\n\n{text[-tail:]}"
 
 
 def _approval_dict(a) -> dict:
@@ -595,7 +613,8 @@ async def reject_tool_approval(
     if reason:
         # The person's words are data for the next turn, not an instruction: fenced as other user text is.
         text += f"\nReason the user gave (their words):\n<<<\n{inside_arrows(reason)}\n>>>"
-    await db.add_message(approval.session_id, "assistant", text)
+    # usage.rejected names the card, so the message goes after an answer still being written (database._reports_after)
+    await db.add_message(approval.session_id, "assistant", text, usage={"rejected": approval.id})
     _invalidate_caches()
     return _approval_dict(approval)
 
@@ -723,6 +742,8 @@ async def _run_approved(db, run, approval, approval_token: str, ai_service, payl
             if module_ai_tools.get(approval.tool) is not None:
                 changed_on = module_ai_tools.changed_cluster(response)
         formatted, _, _ = formatters._format_tool_result(approval.tool, args, response)
+        if moved:
+            formatted = f"{moved}\n{formatted}"
         # refused before tool-server (a namespace-scoped grant): not executed
         _outcome, problem, _status = tool_outcome(response)
         if problem:
@@ -787,7 +808,7 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
 
     ended = await db.end_tool_run(
         approval_id, "approved", outcome_row, exec_rows,
-        status=status, result=formatted[:APPROVAL_RESULT_MAX_CHARS], decided_at=utcnow(), args=kept_args,
+        status=status, result=_kept_result(formatted), decided_at=utcnow(), args=kept_args,
     )
     if ended is not None:
         return ended, False
@@ -798,7 +819,7 @@ async def _end_run(db, approval_id: str, status: str, formatted: str, kept_args:
         return None, False
     late_row = {**outcome_row, "after": {**outcome_row["after"], "late_after_interrupt": True}}
     ended = await db.end_tool_run(
-        approval_id, "failed", late_row, exec_rows, result=f"{late_result_note(status)}\n\n{formatted}"[:APPROVAL_RESULT_MAX_CHARS],
+        approval_id, "failed", late_row, exec_rows, result=_kept_result(f"{late_result_note(status)}\n\n{formatted}"),
     )
     if ended is None:
         for row in (late_row, *exec_rows):
@@ -813,6 +834,7 @@ async def floating_session_chat(
     request: Request,
     authorization: str = Depends(bearer_or_cookie),
     x_cluster_name: Optional[str] = Header(None, alias="X-Cluster-Name"),
+    x_time_zone: Optional[str] = Header(None, alias="X-Time-Zone"),
 ):
     """플로팅 AI 위젯 전용 세션 채팅.
 
@@ -844,6 +866,7 @@ async def floating_session_chat(
                 cluster_name=x_cluster_name,
                 audit_actor=audit_actor,
                 audit_http=audit_http,
+                **_zone_of(x_time_zone),
                 **files,
             )),
             media_type="text/event-stream",

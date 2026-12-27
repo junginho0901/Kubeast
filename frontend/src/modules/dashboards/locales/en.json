@@ -2,6 +2,8 @@
   "dashboards": {
     "aiFacts": {
       "notice": {
+        "no_store": "No store was found for this cluster to read the names from.",
+        "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
         "cut": "The end of the answer was cut off.",
         "other_namespace": "The query reads the namespace {{name}}, not {{chosen}}, which is chosen on this screen.",
         "cluster_name": "{{name}} is the name of a cluster, not of a namespace.",
@@ -444,6 +446,7 @@
       "failed": "The AI help did not answer: {{reason}}",
       "otherLanguage": "The AI wrote a query of another query language, so it was not used. Ask again.",
       "languageUnsure": "Check the query before you run it: it may not be in this store's query language.",
+      "namesBudget": "The AI help has read as many names as it reads for this panel, so some were not read. Open the editor again to read more.",
       "namesUnread": "The store's names could not be read, so the AI was not sent the whole list: {{reason}}",
       "unreadable": "The AI's answer could not be read, so nothing was changed. Ask again.",
       "dropped": "{{count}} proposals were not applied (refused by the checks, or in a field you changed meanwhile).",
@@ -2242,6 +2245,8 @@
       "storeMissing": "{{store}} is not available on this cluster for you. Nothing was run.",
       "nothingHere": "This cluster has no data source you may read here.",
       "ai": {
+        "rangeSet": "The time range was set to {{from}} – {{to}}.",
+        "tryLimit": "This question has had a query proposed 3 times. Change the question, or write the query yourself.",
         "title": "AI help",
         "askLabel": "Describe what to look for",
         "askPlaceholder": {

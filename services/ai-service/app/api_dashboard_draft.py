@@ -54,6 +54,7 @@ async def dashboard_draft(
     payload: TokenPayload = Depends(require_auth),
     authorization: str = Depends(bearer_or_cookie),
     x_cluster_name: Optional[str] = Header(None, alias="X-Cluster-Name"),
+    x_time_zone: Optional[str] = Header(None, alias="X-Time-Zone"),
 ):
     if "dashboards" not in module_ai_tools.modules_on():
         raise HTTPException(status_code=404, detail="the dashboards module is off")
@@ -91,6 +92,7 @@ async def dashboard_draft(
             title_prefix=draft.TITLE_PREFIX,
             audit_actor=audit_actor,
             audit_http=audit_http,
+            **({"time_zone": x_time_zone} if isinstance(x_time_zone, str) else {}),
         )),
         media_type="text/event-stream",
         headers={"X-Accel-Buffering": "no", "Cache-Control": "no-store, no-transform"},

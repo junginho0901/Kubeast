@@ -71,6 +71,11 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 
 // prometheusMetrics is PrometheusMetrics past its door (the query pool's has its own, QueryPool.PrometheusMetrics).
 func (h *Handler) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
+	h.prometheusMetricsOf(w, r, nil)
+}
+
+// prometheusMetricsOf is prometheusMetrics saying the namespaces the read is held to (none: the whole cluster).
+func (h *Handler) prometheusMetricsOf(w http.ResponseWriter, r *http.Request, namespaces []string) {
 	limit := boundedInt(r.URL.Query().Get("limit"), promNamesDefault, promNamesMax)
 	q := r.URL.Query()
 	var parts []string
@@ -95,6 +100,10 @@ func (h *Handler) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	if warnings := partial(); warnings != nil {
 		answer["warnings"] = warnings
+	}
+	// the names of a read held to namespaces are those namespaces' only, and the answer says which, as a query's does
+	if len(namespaces) > 0 {
+		answer["namespaces"] = namespaces
 	}
 	response.JSON(w, http.StatusOK, answer)
 }
