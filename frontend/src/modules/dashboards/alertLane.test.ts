@@ -157,6 +157,18 @@ describe('a read that stops short of the range', () => {
   })
 })
 
+describe('a lane read in part', () => {
+  it('says so on the screen, not to a screen reader alone, and counts no zero', () => {
+    granted = true; limited = null
+    const recent = { ...alert('a', 'resolved', '2026-12-11T20:00:00Z', '2026-12-11T20:00:00Z'), last_received_at: '2026-12-11T20:00:00Z' }
+    const out = html(true, { features: FEATURES_ON, items: ITEMS, total: 500 })
+    expect(out).toMatch(/<span class="(?!sr-only)[^"]*" data-testid="dashboard-alert-lane-partial"/)
+    expect(out).toMatch(/dashboard-alert-lane-number">1\+</)
+    const none = html(true, { features: FEATURES_ON, items: [{ ...recent, starts_at: '2027-01-01T00:00:00Z', resolved_at: '2027-01-01T00:00:00Z' }], total: 500 })
+    expect(none).toMatch(/dashboard-alert-lane-number">\?</)
+  })
+})
+
 describe('the reads of the lane', () => {
   const base = { on: true, permitted: true, settled: true, fromMs: FROM, toMs: TO, inbox: 'on' as const }
   it('reads nothing when it is not asked for, not permitted, not settled or without a range', () => {

@@ -487,6 +487,7 @@ export const histogram: Op = (tables, o) => {
   if (all.length === 0) return []
   const lo = all.reduce((a, b) => Math.min(a, b))
   const hi = all.reduce((a, b) => Math.max(a, b))
+  if (!Number.isFinite(hi - lo)) return []
   let size = Number(o.bucketSize)
   if (!(size > 0)) {
     const raw = (hi - lo) / 30 || 1
@@ -494,7 +495,22 @@ export const histogram: Op = (tables, o) => {
     size = [1, 2, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw
   }
   const offset = Number(o.bucketOffset) || 0
-  const first = Math.floor((lo - offset) / size) * size + offset
+  const asked = size
+  const start = () => Math.floor((lo - offset) / size) * size + offset
+  let first = start()
+  const fits = () => Math.floor((hi - first) / size) + 1 <= BUCKETS
+  const needed = Math.floor((hi - first) / size) + 1
+  if (!(needed <= BUCKETS)) {
+    // past the most buckets drawn they are widened by a whole factor, so that every value is still counted in its own. No
+    // loop: a factor past 2^53 cannot be counted up, and the second one holds any range.
+    // (a count past what a number holds has no whole factor)
+    size = Number.isFinite(needed) ? asked * Math.ceil(needed / BUCKETS) : (hi - lo) / (BUCKETS - 1)
+    first = start()
+    if (!fits()) {
+      size = asked * Math.ceil(needed / (BUCKETS - 1))
+      first = start()
+    }
+  }
   const count = Math.min(BUCKETS, Math.floor((hi - first) / size) + 1)
   const mins = Array.from({ length: count }, (_, i) => first + i * size)
   const bucket = (v: number) => Math.min(count - 1, Math.max(0, Math.floor((v - first) / size)))
@@ -504,7 +520,7 @@ export const histogram: Op = (tables, o) => {
     return c
   }
   const series = o.combine === true ? [{ name: 'Count', c: counts(fields) }] : fields.map((f) => ({ name: fieldName(f), c: counts([f]) }))
-  return [{ refId: 'histogram', fields: [fieldOf('xMin', mins, 'number'), fieldOf('xMax', mins.map((m) => m + size), 'number'), ...series.map((s) => fieldOf(s.name, s.c, 'number'))] }]
+  return [{ refId: 'histogram', ...(size !== asked && Number(o.bucketSize) > 0 ? { widened: { asked, size } } : {}), fields: [fieldOf('xMin', mins, 'number'), fieldOf('xMax', mins.map((m) => m + size), 'number'), ...series.map((s) => fieldOf(s.name, s.c, 'number'))] }]
 }
 
 export const transpose: Op = (tables, o) => tables.map((t) => {

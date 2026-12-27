@@ -7,6 +7,7 @@ import { tooltipOf } from './timeseries'
 import { extentOf, xyLookFor, xySeries } from './xy'
 import XYPlot from './XYPlot'
 import XYMarks from './XYMarks'
+import XYNotes from './XYNotes'
 import type { ProbePoint, ProbeText } from './plotProbe'
 import { place } from './plotMath'
 import { seriesLinkRow } from './dataLinks'
@@ -30,7 +31,8 @@ export default function XYChartPanel(props: PanelProps) {
 function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelProps & { itemsFor: ItemsFor }) {
   const { t } = useTranslation()
   const click = useClickMenu('xychart-plot-menu')
-  const { xName, series } = useMemo(() => xySeries(panel, result.frames), [panel, result.frames])
+  const pairs = useMemo(() => xySeries(panel, result.frames), [panel, result.frames])
+  const { xName, series, byTime } = pairs
   // each series' own draw options: the panel's custom field config with the overrides of that series on top
   const looks = series.map((s) => xyLookFor(panel, s.frame))
   const legendNames = series.map((s) => ({ name: fieldFor(panel, s.frame, result.frames.indexOf(s.frame)).name, labels: s.frame.labels }))
@@ -39,7 +41,8 @@ function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pa
   const layout = legendLayoutOf(panel)
   const seriesValues = useMemo(() => series.map((s) => ({ values: s.points.map((p) => p.y) })), [series])
   const legendNums = useLegendNums(seriesValues, layout.calcs)
-  if (result.frames.length < 2) {
+  // along time there is no x series: of several clusters each gave one series alone
+  if (result.frames.length < 2 || byTime) {
     return <p className="text-xs text-fg-neutral-muted" data-testid="xychart-needs-two">{t('dashboards.panel.xyNeedsTwo')}</p>
   }
   const xFrame = result.frames.find((f) => f.name === xName) ?? result.frames[0]
@@ -63,6 +66,8 @@ function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pa
   const describe = (p: ProbePoint): ProbeText => ({ label: t('dashboards.chart.pointRead', { name: fields[p.s].name, value: text(p.vy, fields[p.s].unit, fields[p.s].decimals), at: `${xName} ${text(p.vx, xField.unit, xField.decimals)}` }) })
   return (
     <>
+    <div className="flex h-full min-h-0 flex-col gap-1">
+    <div className="min-h-0 flex-1">
     <XYPlot
       testId="xychart-panel"
       pick={legend}
@@ -90,6 +95,9 @@ function XYChartBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pa
         )
       })}
     </XYPlot>
+    </div>
+    <XYNotes pairs={pairs} />
+    </div>
     {click.menu}
     </>
   )

@@ -88,8 +88,8 @@ describe('the variable bars of the view page', () => {
     await view(new QueryClient())
     const suggest = last(seen.bars).suggest as ((r: { fn: string; label?: string }) => Promise<string[]>) | undefined
     expect(typeof suggest).toBe('function')
-    expect(await suggest!({ fn: 'label_names' })).toEqual(['pod'])
-    expect(await suggest!({ fn: 'label_values', label: 'pod' })).toEqual(['a', 'b'])
+    expect(await suggest!({ fn: 'label_names' })).toEqual({ values: ['pod'], truncated: true })
+    expect(await suggest!({ fn: 'label_values', label: 'pod' })).toEqual({ values: ['a', 'b'], truncated: true })
     expect(seen.labelCalls.some((c) => c.label === 'pod')).toBe(true)
   })
 })
