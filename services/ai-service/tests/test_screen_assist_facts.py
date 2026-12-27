@@ -433,3 +433,13 @@ def test_a_change_of_the_view_that_needed_no_list_says_nothing_of_a_cut_one():
     facts = {"lists": [{"of": "variable:env", "state": "ok", "cut": True}]}
     answer = {"actions": [{"id": "set_time_range", "args": {"from": "now-6h", "to": "now"}}]}
     assert sa.notices_of(answer, task="adjust_view", panel={}, facts=facts, namespaces=None, log_label="namespace") == []
+
+
+@pytest.mark.parametrize("expr,left", [
+    ('up{ns="[[ns]]"}', True), ('up{ns=~"[[ns:regex]]"}', True), ("$x", True), ("${x:csv}", True),
+    ('{app=~"[a-z]+"}', False), ("rate(up[5m])", False), ("[[a:" * 50_000, False),
+])
+def test_a_variable_left_in_a_query_is_found_in_linear_time(expr, left):
+    started = time.perf_counter()
+    assert bool(sa._UNFILLED.search(expr)) is left
+    assert time.perf_counter() - started < 2  # time grows with the length, not with its square

@@ -759,7 +759,7 @@ def read_range(window: Any) -> Tuple[int, int, int]:
 
 
 # a variable still written in a query ($name, ${name}, [[name]]; frontend questionScope.ts UNFILLED): a store answers it with nothing
-_UNFILLED = re.compile(r"\$\{?[A-Za-z_]|\[\[[A-Za-z_]\w*(?::[^\]]*)?\]\]")
+_UNFILLED = re.compile(r"\$\{?[A-Za-z_]|\[\[[A-Za-z_]\w*(?::[^\[\]]*)?\]\]")
 
 
 def _counts(query: Dict[str, Any]) -> bool:
