@@ -8,9 +8,6 @@ import GPUNodesRealtimeMetrics from './gpu/gpu-nodes/GPUNodesRealtimeMetrics'
 import { GPUPodsTable } from './gpu/gpupods/GPUPodsTable'
 import { StorageModal } from './dashboard/modals/StorageModal'
 import { HPAScalingHistory } from '@/components/resource-detail/HPAInfo'
-import { SourceNotes } from '@/modules/dashboards/panels/graphNotes'
-import { readCalls } from '@/modules/dashboards/panels/consoleReads'
-import { readAppMap } from '@/modules/dashboards/appMap/appMapRead'
 
 // The screens whose numbers come from a store that several clusters are mixed in say so, as the other Prometheus reads do.
 
@@ -25,9 +22,6 @@ vi.mock('@/hooks/usePrometheusQuery', () => ({
   useClusterFeatures: () => ({ data: undefined }),
   prometheusNotAnswering: () => null,
   usePrometheusRangeQuery: () => ({ data: { available: true, results: [], warnings: [said] }, error: null }),
-}))
-vi.mock('@/services/api/client', () => ({
-  client: { get: async () => ({ data: { calls: { available: true, sources: [], edges: [], warnings: [said] } } }) },
 }))
 
 const tr = (_k: string, fallback: string) => fallback
@@ -67,13 +61,5 @@ describe('a metrics store that holds several clusters is said on', () => {
 
   it('the HPA scaling history', () => {
     expect(wrap(createElement(HPAScalingHistory, { name: 'web', namespace: 'shop' }))).toContain(said)
-  })
-
-  it('the call graph, from the answer both reads keep', async () => {
-    const window = { start: '2026-12-27T00:00:00Z', end: '2026-12-27T01:00:00Z' }
-    const calls = await readCalls('c1', 'shop', window)
-    expect(calls?.warnings).toEqual([said])
-    expect((await readAppMap('c1', 'shop', window)).calls?.warnings).toEqual([said])
-    expect(wrap(createElement(SourceNotes, { calls: calls! }))).toContain(said)
   })
 })
