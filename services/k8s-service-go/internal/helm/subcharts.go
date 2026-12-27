@@ -1,29 +1,19 @@
 package helm
 
 import (
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
 
-	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/release"
-	"helm.sh/helm/v3/pkg/storage/driver"
 )
 
 // refuseSubchartLoss refuses a release with subcharts: its stored chart has none of them (chart.Chart keeps
 // its dependencies unexported), so the SDK would render without them and delete what they had made.
-func refuseSubchartLoss(cfg *action.Configuration, current *release.Release) error {
+func refuseSubchartLoss(current, base *release.Release) error {
 	names := subchartsOf(current)
-	// The SDK deletes against the deployed revision, which is not the newest after a failed one.
-	if current.Info == nil || current.Info.Status != release.StatusDeployed {
-		deployed, err := cfg.Releases.Deployed(current.Name)
-		switch {
-		case err == nil:
-			names = append(names, subchartsOf(deployed)...)
-		case !errors.Is(err, driver.ErrNoDeployedReleases) && !errors.Is(err, driver.ErrReleaseNotFound):
-			return translateSDKError(err)
-		}
+	if base != current {
+		names = append(names, subchartsOf(base)...)
 	}
 	if len(names) == 0 {
 		return nil

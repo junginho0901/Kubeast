@@ -715,6 +715,8 @@ features:
                              # 롤백한 릴리스만 해당합니다 — helm이나 GitOps 도구로 올린 릴리스는 그 도구의 제한을 따릅니다
                              # 오래된 판을 지우려면 그 릴리스 Secret의 delete 권한이 필요합니다. 업그레이드는 되지만 delete가 없는
                              # 역할은 판이 한도를 넘으면 업그레이드가 실패합니다(0이면 지우지 않음)
+    hookTimeout: 5m          # (beta) 업그레이드, 롤백, 삭제(uninstall), 시험이 hook 실행 한 번과 hook 삭제 한 번마다 기다리는 시간.
+                             # helm --timeout과 같습니다. 작업 전체의 제한은 없습니다. 이보다 오래 걸리는 hook이 있으면 작업이 실패합니다
   sharedWatch:
     enabled: false           # (alpha) nodes와 함께 켜면 클러스터의 Nodes 화면 실시간 목록이 사람마다 watch를 여는 대신 개요의 노드 watch
     nodes: false             # 하나(kubeast:cache)를 읽습니다. 그 사람으로 물어 클러스터가 노드를 list와 watch 둘 다 해도 된다고 답한 동안만
@@ -1022,6 +1024,7 @@ postgresql:
 | `features.callGraph.enabled` | false | alpha | AI 평가에서 기능을 켠 결과와 끈 결과 비교. 돌려 봄: kind에서 전체 e2e의 `ai-call-graph.spec.ts`를 실행했습니다(2026-11-25). |
 | `features.callGraph.clientLatency` | false | alpha | 클라이언트 히스토그램이 있는 Prometheus에서는 아직 켜 보지 않았습니다. `features.callGraph.enabled`를 켜고 AI 평가의 `07_one_segment_slow`를 이 기능의 설정별로 비교하는 시험과, 기능을 켜고 입력에 지시를 심는 시험도 남아 있습니다. |
 | `features.helmReleases.maxHistory` | 10 | beta | kind 개발 환경에서 버전이 10개 넘는 릴리스를 화면에서 업그레이드 · 롤백 |
+| `features.helmReleases.hookTimeout` | 5m | beta | 클러스터에서 돌린 적이 없습니다. 가짜 클러스터를 쓰는 Go 단위 시험과 차트 시험만 돌렸습니다. |
 | `features.sharedWatch.enabled`, `features.sharedWatch.nodes`, `features.sharedWatch.excludeClusters` | false, false, [] | alpha | 0.8.2 코드로 모의 노드 1,000개 클러스터에서 기능을 켜고 시험했습니다. 아래 두 행의 시험도 이 설정을 켜야 실행할 수 있습니다. 700명이 노드와 클러스터 범위 리소스 목록을 열어 둔 상태에서 k8s-service를 다시 시작하자 690개 화면은 다시 연결됐고, 10개 화면은 새로 고친 뒤에야 첫 업데이트를 받았습니다. 아직 기능을 켠 상태에서 확인하지 않은 경우는 세 가지입니다. 권한이 다른 계정의 Nodes 화면을 e2e로 비교하는 경우, 여러 사용자가 동시에 Nodes 화면을 여는 경우, 화면을 열어 둔 채 바인딩을 삭제하는 경우입니다. |
 | `features.sharedWatch.clusterScoped`, `features.sharedWatch.excludeKinds` | false, [] | alpha | 0.8.2 코드로 모의 노드 1,000개 클러스터에 기능을 켜고 100명이 클러스터 범위 목록(PersistentVolume, StorageClass, CRD, ClusterRole, Namespace)을 동시에 열었습니다. API 서버는 429를 반환하지 않았습니다. API 서버 watch는 공유 목록마다 하나로 줄었고 초당 전송 이벤트 수도 줄었습니다. 최고 메모리 사용량은 기능을 껐을 때보다 30 MiB 높았으며, 이는 반복 시험 사이의 편차와 비슷했습니다. StorageClass · PersistentVolume 권한을 비교하니 각 사용자에게는 `kubectl auth can-i`가 허용한 데이터만 표시됐습니다. 목록을 열어 둔 채 ClusterRole 바인딩을 삭제하자 22초 안에 데이터 수신이 멈췄습니다. 700명이 목록을 연 상태에서 k8s-service를 재시작한 결과는 위 행에 있습니다. |
 | `features.sharedWatch.listReads` | false | alpha | 이번 릴리스에서 이 기능을 끄면 다른 공유 스위치를 끄든 켜든 46종의 목록 GET이 0.8.2와 바이트 단위로 동일한 응답을 반환합니다. 기능을 켠 시험에서는 권한이 서로 다른 아홉 계정(한 네임스페이스, 모든 네임스페이스, 네임스페이스 한정 포함)이 k8s-service 파드 하나와 둘에서 이 종류들의 목록 경로 170개를 조회했습니다. 모든 응답은 각 계정으로 직접 조회한 결과와 바이트 단위로 일치했고 다른 네임스페이스의 행은 0이었습니다. e2e `shared-list-reads.spec.ts`도 파드 하나와 둘에서 통과했습니다. 노드 1,000개를 모의한 클러스터에서 100명과 700명이 동시에 목록을 열었을 때, 각 사용자 신원으로 보내는 요청 수는 watch 공유만 켰을 때보다 22~61 % 적었습니다. 모든 목록이 열리기까지 걸린 시간은 늘지 않았고 최고 메모리는 700명에서 watch 공유만 켰을 때보다 3~8 MiB 낮았습니다. 목록을 읽는 중 바인딩을 지우면 7.5초 안에 해당 사용자의 조회가 거절됐고 이후 전달된 응답은 0건이었습니다. 실행 중 목록 읽기를 끄면 이후 공유 조회는 0건이었습니다. kubeast:cache가 list하지 못하는 종류는 사람마다 직접 읽었습니다. 보호 네임스페이스 규칙은 k8s-service 단위 시험으로만 확인했습니다. 현재 공유 대상인 종류에는 이 규칙이 적용되지 않습니다. |
@@ -1064,6 +1067,7 @@ postgresql:
   - 클러스터 연결: `multicluster.maxTerminalsPerAccount` · `maxFollowedLogsPerAccount` · `maxStreamsPerServer` · `clusterHeaderWaitSec`
   - 로그 검색: `features.logSearch.service` · `features.logSearch.proxy.concurrency` · `proxy.queueSeconds` · `features.logSearch.urlConcurrency`
   - 릴리스 이력: `features.helmReleases.maxHistory`
+  - Helm hook의 시간 제한: `features.helmReleases.hookTimeout`
 
 ## Redis 사용자
 

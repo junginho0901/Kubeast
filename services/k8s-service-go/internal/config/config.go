@@ -3,6 +3,7 @@ package config
 import (
 	"regexp"
 	"slices"
+	"time"
 
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
@@ -57,6 +58,8 @@ type Config struct {
 
 	// Revisions Kubeast's own Helm upgrade and rollback leave of a release (chart features.helmReleases.maxHistory); 0 = all.
 	HelmMaxHistory int
+	// Each wait of those and of uninstall and test for a hook (chart features.helmReleases.hookTimeout).
+	HelmHookTimeout time.Duration
 
 	// The modules turned on besides console (chart modules.<name>.enabled, MODULES_ON, written only while one is): the
 	// screens' registry reads ModulesEnabled from /cluster/features.
@@ -283,7 +286,8 @@ func Load() Config {
 
 		AdmissionPoliciesReadOnly: pkgconfig.GetEnvBool("ADMISSION_POLICIES_READ_ONLY", false),
 
-		HelmMaxHistory: pkgconfig.GetEnvInt("HELM_MAX_HISTORY", 10),
+		HelmMaxHistory:  pkgconfig.GetEnvInt("HELM_MAX_HISTORY", 10),
+		HelmHookTimeout: positiveDuration("HELM_HOOK_TIMEOUT", 5*time.Minute),
 
 		ModulesOn: pkgconfig.LookupEnvList("MODULES_ON", ""),
 
@@ -420,4 +424,12 @@ func (c Config) DatabaseURLForPgx() string {
 		}
 	}
 	return url
+}
+
+// positiveDuration is the variable as a duration above 0, or def.
+func positiveDuration(key string, def time.Duration) time.Duration {
+	if d, err := time.ParseDuration(pkgconfig.GetEnv(key, "")); err == nil && d > 0 {
+		return d
+	}
+	return def
 }
