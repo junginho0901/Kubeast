@@ -174,9 +174,9 @@ func TestAnomaliesErrorLinesAreNewOnlyWithALineOfTheWindowBefore(t *testing.T) {
 		isNew                bool
 		row                  string
 	}{
-		{"a line there", oneLine, "9 lines matching (?i)(error|exception|fatal|panic) in the window, 0 in the window before", true, audit.ResultSuccess},
-		{"none there", "", "9 lines matching (?i)(error|exception|fatal|panic) in the window, no earlier data", false, audit.ResultSuccess},
-		{"the read failed", "not json", "9 lines matching (?i)(error|exception|fatal|panic) in the window, 0 in the window before (whether the log store holds earlier lines was not checked)", false, audit.ResultFailure},
+		{"a line there", oneLine, "9 lines holding (?i)(error|exception|fatal|panic) (the words, whatever the level) in the window, 0 in the window before", true, audit.ResultSuccess},
+		{"none there", "", "9 lines holding (?i)(error|exception|fatal|panic) (the words, whatever the level) in the window, no earlier data", false, audit.ResultSuccess},
+		{"the read failed", "not json", "9 lines holding (?i)(error|exception|fatal|panic) (the words, whatever the level) in the window, 0 in the window before (whether the log store holds earlier lines was not checked)", false, audit.ResultFailure},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			f := newStoreFixture(t, config.Config{})
@@ -228,7 +228,7 @@ func TestAnomaliesAShapeOfTheWindowBeforeSaysThereAreLinesOfIt(t *testing.T) {
 	f.noErrorsBefore = true
 	f.lines = "not json"
 	res := f.get(t, "shop", podReader)
-	if got := logCountOf(t, res); !got.New || got.Before == nil || *got.Before != 0 || !strings.HasSuffix(got.Summary, "9 lines matching (?i)(error|exception|fatal|panic) in the window, 0 in the window before") {
+	if got := logCountOf(t, res); !got.New || got.Before == nil || *got.Before != 0 || !strings.HasSuffix(got.Summary, "9 lines holding (?i)(error|exception|fatal|panic) (the words, whatever the level) in the window, 0 in the window before") {
 		t.Fatalf("%+v", got)
 	}
 	if len(f.lokiReqs()) != 3 || res.StoreQueries != 6 {

@@ -4,6 +4,7 @@
       "notice": {
         "thresholds_far": "The thresholds {{from}} are far above the values drawn (up to {{max}}). As fractions they are {{to}}.",
         "nothing_changed": "Nothing was changed: what the answer proposed was not accepted.",
+        "nothing_done": "Nothing was changed: the answer proposed no change.",
         "no_store": "No store was found for this cluster to read the names from.",
         "own_namespaces": "The names are those of the namespaces you can see ({{names}}), from the last hour.",
         "cut": "The end of the answer was cut off.",
@@ -531,6 +532,8 @@
         "draftVariable": "Draft with AI",
         "variableAsk": "Describe the variable",
         "variablePlaceholder": "for example: pick a namespace",
+        "draftNothing": "Nothing was put in the form.",
+        "draftAgain": "Ask the AI again",
         "draftRefused": "The draft was not used: {{reason}}",
         "refused": {
           "not_registered": "that action is not one this form takes",

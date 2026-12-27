@@ -299,6 +299,12 @@ def test_each_read_tool_links_its_own_query_window_cluster_and_store():
         assert found == [{"store": store, "query": expr, "path": console_links.explore_path(store, expr, kind, start, end, CLUSTER)}], name
 
 
+def test_a_read_run_again_under_the_stores_own_label_links_what_was_run():
+    ran = '{k8s_namespace_name="depot"}'
+    said = json.dumps({"namespace_label_note": "run again", "logql": ran, "start": "2026-12-09T09:00:00Z", "end": "2026-12-09T11:00:00Z"})
+    assert [f["query"] for f in links(name="loki_query", args={"logql": '{namespace="depot"}'}, result=said)] == [ran]
+
+
 def test_a_fixed_window_keeps_its_two_times():
     found = links(name="loki_query", args={"logql": "{a=\"b\"}", "since_time": "2026-12-09T10:00:00Z", "until_time": "2026-12-09T10:05:00+00:00"})
     assert "from=1796810400000&to=1796810700000" in found[0]["path"]

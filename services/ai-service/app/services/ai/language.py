@@ -10,6 +10,10 @@
 #     사용자가 한국어로 의도했다는 강한 신호. K8s 환경은 영어 리소스 이름이
 #     항상 끼므로 ASCII 비율 비교는 무의미.
 
+import re
+import unicodedata
+from typing import Sequence
+
 
 def detect_response_language(text: str) -> str:
     """사용자 메시지에서 응답 언어 결정.
@@ -29,6 +33,85 @@ def detect_response_language(text: str) -> str:
     return "English"
 
 
+_CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
+# a line pasted from a terminal, a log or a table: a command, a time, a level, `key=value` or a brace at its start,
+# or columns
+_PASTED = re.compile(r"^\s*(?:\$ |(?:kubectl|helm) |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|Error|Warning)\b[^,]*[:=\]]"
+                     r"|[\w.-]+=\S|[{\[<])|\S {2,}\S+ {2,}\S|\t| \| ")
+# `what: why`, as errors and YAML write it; a request written so ("fix this: …") is the person's
+_WHAT_WHY = re.compile(r"\w: \S")
+_WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
+# words an English sentence is built of, whatever it is about (those a query uses too, by, from, and, or, on, are left
+# out), and the verbs a request starts with
+_SENTENCE = frozenset("a an the is are was were be it its this that these those there i you we they he she my your our me "
+                      "us them what why how when where who which whose can could do does did will would should may must has "
+                      "have had don doesn didn isn aren wasn won couldn shouldn let not but if then than of in at to for "
+                      "with about into tell show give english".split())
+_REQUEST = frozenset("check compare delete describe explain find fix get list look restart scale show tell".split())
+_BEFORE_A_REQUEST = frozenset("please ok okay yes and now then also".split())
+
+
+def _says_a_language(line: str) -> bool:
+    """A line of the person's own that is a sentence or a request, not a name or a reply of a word."""
+    tokens = [t.strip(",;:.!?()\"'\u201c\u201d") for t in line.split()]
+    tokens = [t for t in tokens if t]
+    words = [t.lower().split("'")[0] for t in tokens if _WORD.fullmatch(t)]
+    if "english" in words:
+        return True
+    if len(tokens) < 2:
+        return False
+    asked = [t.lower() for t in tokens]
+    while asked and asked[0] in _BEFORE_A_REQUEST:
+        asked = asked[1:]
+    if len(asked) > 1 and asked[0] in _REQUEST:  # a verb and what it is asked of
+        return True
+    if any(word in _SENTENCE for word in words):
+        return True
+    # by its length: a run of plain words, or a question of three
+    return len(words) >= (3 if line.rstrip().endswith("?") else 4) and "," not in line
+
+
+def _pasted(line: str) -> bool:
+    if line.rstrip().endswith("?"):  # a question is the person's own
+        return False
+    if _PASTED.search(line):
+        return True
+    words = [w for w in line.lower().split() if w not in _BEFORE_A_REQUEST]
+    # "Get" also starts the error a client prints for a failed request
+    return bool(_WHAT_WHY.search(line)) and not (words and words[0] in _REQUEST - {"get"})
+
+
+def only_names(text: str) -> bool:
+    """Whether a message says no language: names, numbers, code, pasted output or a reply of a word or two."""
+    if not (text or "").strip():
+        return False
+    rest = _CODE_SPAN.sub(" ", text)
+    if any(ch.isalpha() and not unicodedata.name(ch, "").startswith("LATIN") for ch in rest):
+        return False
+    return not any(_says_a_language(line) for line in rest.splitlines() if not _pasted(line))
+
+
+def spoken(message: str, earlier: Sequence[str]) -> str:
+    """The message whose language the answer is in: this one, or the person's last one that says a language when this
+    one says none (only_names)."""
+    if not only_names(message) or detect_response_language(message) == "Korean":
+        return message
+    return next((said for said in reversed(earlier) if said and not only_names(said)), message)
+
+
+# part of the line after the history, in every turn of AI Chat
+NAME_RULE = (
+    "Names: before you say that a name the user gives is not found, look for it as a namespace, as a workload and as "
+    "whatever else the question takes it for; where you cannot read where it could be, say that instead. When it is not found, say so first; do not put another name "
+    "in its place, or read it as every namespace, without saying so."
+)
+# and, in a conversation that has earlier messages of the person's
+EARLIER_TURNS_RULE = (
+    "Earlier turns: if you narrow a read to a namespace the current message does not name, say in the answer which "
+    "namespace you looked in."
+)
+
+
 def build_language_directive(user_message: str) -> str:
     """LLM 의 system message 마지막에 주입할 언어 강제 directive."""
     lang = detect_response_language(user_message)
@@ -37,6 +120,7 @@ def build_language_directive(user_message: str) -> str:
         f"You MUST write your entire response in {lang}, regardless of the language used "
         f"in earlier turns or the rest of this system prompt. Keep command names, code, "
         f"and Kubernetes resource identifiers verbatim."
+        + (f"\n{NAME_RULE}" if NAME_RULE else "")
     )
 
 

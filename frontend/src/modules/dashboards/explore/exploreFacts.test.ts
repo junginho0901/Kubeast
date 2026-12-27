@@ -176,6 +176,15 @@ describe('what Explore\'s AI line says and sends', () => {
     expect(await s.press('same')).toBe(true)
   })
 
+  it('says nothing was changed under a sentence that only says what it will do, or none', async () => {
+    for (const say of ['I will write the query.', '']) {
+      post.mockResolvedValue(reply({ say, actions: [] }))
+      const s = screen()
+      await s.press('restarts')
+      expect((s.part(Notices) as unknown as { items: { id: string }[] }).items).toEqual([{ id: 'nothing_done' }])
+    }
+  })
+
   it('E65: an empty result is sent as empty and has the fix button', async () => {
     const s = screen({ draft: 'up', empty: true })
     s.draw()

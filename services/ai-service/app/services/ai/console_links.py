@@ -387,7 +387,8 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     data = _parsed(result) if isinstance(result, str) else None
     if data is None or isinstance(data.get("status"), str) or data.get("error"):
         return []
-    expr = _text(args.get(arg))
+    # a log query run again under the store's own namespace label: the one whose result this is
+    expr = _text((data if data.get("namespace_label_note") and data.get(arg) else args).get(arg))
     if not expr or len(expr) > EXPLORE_EXPR_MAX:
         return []
     instant = function_name == "prometheus_query" and not _asks_for_range(args)

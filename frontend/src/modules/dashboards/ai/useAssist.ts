@@ -594,6 +594,8 @@ export function useAssist(i: AssistInput): AssistState {
         return
       }
       if (explain || task === 'explain_transform') {
+        // a model that was asked and wrote no text leaves no empty panel behind
+        if (!data.say && data.model) setFailure(UNREADABLE_ANSWER)
         setExplanation(data.say)
         setReadSummary(data.summary)
         return
@@ -704,6 +706,10 @@ export function useAssist(i: AssistInput): AssistState {
         n.id.startsWith('names_found') ? { ...n, action: { id: 'useNames', run: () => { lookedUp.current = found; void runNow.current(task, text, given, extra) } } } : n
       ))
       if (offered.length > 0) setTold((now) => [...now, ...offered.filter((n) => n.id !== 'list_cut' || !now.some((m) => m.id === 'list_cut'))])
+      // an answer that proposed nothing and asks nothing, whatever its sentence says it did or will do
+      else if (data.actions.length + data.dropped.length === 0 && !data.ask?.length && !data.namespace_held && !data.namespace_kept && !data.store) {
+        setTold((now) => [...now, { id: 'nothing_done' }])
+      }
       // thresholds far above what is drawn are offered as fractions, not changed; a threshold edited since stays
       const offer = scaled.from.length === 0 ? offeredFractions(scaled.actions, { unit: cur.draft.form.unit, range: cur.drawnValues }) : undefined
       if (offer && done?.changes.some((c) => c.key === 'thresholds')) {

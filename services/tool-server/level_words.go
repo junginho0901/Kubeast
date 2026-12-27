@@ -185,3 +185,84 @@ func emptyLevelCheck(ctx context.Context, headers http.Header, namespace, logql 
 func textFilterList(f map[string]string) string {
 	return "errors " + f["error"] + " ; warnings " + f["warning"]
 }
+
+// errorWordFilter is a LogQL line filter that keeps lines holding a word for a failure.
+var errorWordFilter = regexp.MustCompile("(?i)\\|[=~]\\s*(?:\"(?:[^\"\\\\]|\\\\.)*?(?:error|exception|fatal|panic|fail)|`[^`]*?(?:error|exception|fatal|panic|fail))")
+
+var (
+	logsQLSelector = regexp.MustCompile(`\{(?:"(?:[^"\\]|\\.)*"|[^{}"])*\}`)
+	// logsQLLeftOut is a term that takes lines out; logsQLOtherField a filter on a named field other than the line.
+	logsQLLeftOut    = regexp.MustCompile(`(?i)(?:\bNOT\s+|[-!])(?:i\()?~?(?:"(?:[^"\\]|\\.)*"|\w+)\)?`)
+	logsQLOtherField = regexp.MustCompile(`(?:^|[\s(])([\w.]+):[=~<>!]*(?:i\()?(?:"(?:[^"\\]|\\.)*"|[^\s()|]+)\)?`)
+	logsQLErrorWord  = regexp.MustCompile(`(?i)(?:^|[\s(:~="])(?:i\()?"?[^\s"]*(?:error|exception|fatal|panic|fail)`)
+)
+
+// levelWritten is a level as a line writes it in capitals (one of the forms k8s-service's text filters read).
+var levelWritten = regexp.MustCompile(`\b(?:ERROR|FATAL|PANIC|CRITICAL)\b`)
+
+// filtersByErrorWords is whether query picks lines by a word for a failure and not by their level.
+func filtersByErrorWords(query string, victoriaLogs bool) bool {
+	// "\"level\":\"error\"" is a level as a JSON line writes it, "\\bERROR\\b" one in capitals
+	plain := strings.NewReplacer(`\"`, `"`, `\\b`, ` `, `\b`, ` `).Replace(query)
+	anyCase := strings.Contains(query, "(?i)") || victoriaLogs && strings.Contains(query, "i(")
+	if levelInQuery.MatchString(plain) || strings.Contains(query, levelInText) || !anyCase && levelWritten.MatchString(plain) {
+		return false
+	}
+	if !victoriaLogs {
+		return errorWordFilter.MatchString(query)
+	}
+	terms, _, _ := strings.Cut(logsQLSelector.ReplaceAllString(query, " "), "| stats")
+	terms = logsQLOtherField.ReplaceAllStringFunc(logsQLLeftOut.ReplaceAllString(terms, " "), func(term string) string {
+		if logsQLOtherField.FindStringSubmatch(term)[1] == "_msg" {
+			return term
+		}
+		return " "
+	})
+	return logsQLErrorWord.MatchString(terms)
+}
+
+const unreadLevels = " The lines' level was not read: do not give this as a count of error-level lines."
+
+// wordCount says, of a query that picks error lines by their words, that it did, and how to pick them by level: one
+// read of the lines its selector picks, as emptyLevelCheck makes. "" = the query does not.
+func wordCount(ctx context.Context, headers http.Header, namespace, logql string, start, end time.Time, victoriaLogs, read bool) string {
+	if !filtersByErrorWords(logql, victoriaLogs) {
+		return ""
+	}
+	said := "Words in the line, not the log level: a line saying \"no error\" counts and an error-level line without the word does not. Say so with the number; keep it if the person asked for the words."
+	if !read {
+		return said
+	}
+	selecting := logql
+	if open, closeAt := lokiSelectorSpan(logql); !victoriaLogs && closeAt > 0 {
+		selecting = logql[open : closeAt+1] // one selector: a ratio has two, which k8s-service does not read together
+	}
+	q := url.Values{"levels": {"only"}, "q": {selecting}, "start": {start.UTC().Format(time.RFC3339)}, "end": {end.UTC().Format(time.RFC3339)}}
+	var reply struct {
+		Levels *lokiLevels `json:"levels"`
+	}
+	readCtx, cancel := context.WithTimeout(ctx, emptyLevelTimeout)
+	defer cancel()
+	_, done, err := lokiGet(readCtx, headers, namespace, "/logsearch/labels", q, "", &reply)
+	lv := reply.Levels
+	if done || err != nil || lv == nil {
+		return said + unreadLevels
+	}
+	byField, byText := lv.Filters["error"], lv.TextFilters["error"]
+	switch {
+	case lv.Failed != "" && byText != "":
+		return said + " The lines' level field was not read; for the level a line writes, use " + byText + " instead of the words. " + textOnly
+	case lv.Failed != "":
+		return said + unreadLevels
+	case lv.Lines == 0:
+	case lv.Name != "" && len(lv.Unclassified) > 0:
+		return said + " The lines keep their level in " + lv.Name + " with values that are not level words: judge from its values (loki_labels) which are errors."
+	case lv.Name != "" && lv.WithLevel < lv.Lines && byField != "" && byText != "":
+		return said + fmt.Sprintf(" %d of the %d newest lines keep a level in %s: for errors by level use %s, and for the other lines %s. %s", lv.WithLevel, lv.Lines, lv.Name, byField, byText, textOnly)
+	case lv.Name != "" && lv.WithLevel == lv.Lines && byField != "":
+		return said + " For errors by level use " + byField + " instead of the words."
+	case lv.Name == "" && byText != "":
+		return said + " None of the newest lines has a level field; for the level a line writes, use " + byText + " instead of the words. " + textOnly
+	}
+	return said
+}

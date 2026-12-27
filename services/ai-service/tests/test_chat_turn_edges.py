@@ -44,9 +44,9 @@ def tool_call_chunk(name, arguments):
     return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason="tool_calls")], usage=None)
 
 
-def text_chunk(text):
+def text_chunk(text, finish="stop"):
     delta = SimpleNamespace(content=text, tool_calls=None)
-    return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason="stop")], usage=None)
+    return SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason=finish)], usage=None)
 
 
 def parsed(events):
@@ -57,7 +57,8 @@ def parsed(events):
     return out
 
 
-async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
+async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
+                   said=("well?",), directed=None, reply=None, finish=None):
     """A turn whose model calls the tool once, gets `answer` and writes one sentence."""
     from app.services.ai import streaming
 
@@ -71,7 +72,7 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
             saved.append({"role": role, "content": content, **kw})
 
         async def get_messages(self, sid):
-            return [SimpleNamespace(role="user", content="well?")]
+            return [SimpleNamespace(role="user", content=text) for text in said]
 
         async def get_context(self, sid):
             return None
@@ -101,6 +102,8 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
     monkeypatch.setattr("app.services.ai.features.gate_tools", same_tools)
 
     replies = [stream([tool_call_chunk(name, json.dumps(args))]), stream([text_chunk("Read it.")])]
+    if reply is not None:  # the model writes this and calls nothing
+        replies = [stream([text_chunk(reply, finish or "stop")])]
 
     async def create(**kwargs):
         calls.append(json.loads(json.dumps(kwargs["messages"], default=str)))
@@ -115,12 +118,12 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
         client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))),
         tool_contexts={}, tool_server=SimpleNamespace(last_redacted=None),
         _sanitize_history_content=lambda role, content: content,
-        _build_language_directive=lambda message: "Answer in English.",
+        _build_language_directive=lambda message: (directed.append(message) if directed is not None else None) or "Answer in English.",
         _get_tools_definition=lambda: tools,
         _filter_tools_for_output_preference=lambda tools, message: tools,
         _execute_function_with_context=execute,
     )
-    events = parsed([e async for e in streaming.session_chat_stream(service, "s1", "well?")])
+    events = parsed([e async for e in streaming.session_chat_stream(service, "s1", said[-1])])
     return events, saved, calls
 
 
@@ -197,3 +200,56 @@ async def test_an_answer_a_table_can_be_drawn_from_keeps_its_table(monkeypatch, 
     assert result["display_format"] == "kubectl"
     assert saved[-1]["tool_calls"][0]["display"] == result["display"]
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING and "get_node_metrics" in r.getMessage()]
+
+
+@pytest.mark.asyncio
+async def test_a_bare_name_is_told_the_language_of_the_question_before(monkeypatch):
+    directed = []
+    await one_turn(monkeypatch, "k8s_get_resources", {"resource_type": "pods"}, {"items": []},
+                   said=("depot 파드 봐줘", "quartz"), directed=directed)
+    assert directed == ["depot 파드 봐줘"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said,told", [(("well?",), False), (("is anything wrong in depot?", "quartz"), True)])
+async def test_the_rule_about_earlier_turns_is_told_when_there_are_some(monkeypatch, said, told):
+    from app.services.ai.language import EARLIER_TURNS_RULE, NAME_RULE, build_language_directive
+
+    _, _, calls = await one_turn(monkeypatch, "k8s_get_resources", {"resource_type": "pods"}, {"items": []}, said=said)
+    asked = json.dumps(calls[0], ensure_ascii=False)
+    assert NAME_RULE in build_language_directive(said[-1])  # in the first question too
+    assert (EARLIER_TURNS_RULE in asked) is told
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("said,reply,noted", [
+    ("depot 파드 봐줘", "depot 파드를 확인하겠습니다.", "아무것도 읽지 않았습니다"),
+    ("look at depot", "Let me check the pods in depot.", "nothing was read"),
+    ("look at depot", "The depot namespace has two pods.", None),
+    # it waits for the person: nothing is said of what it has not read
+    ("파드 봐줘", "어느 네임스페이스인지 알려 주시면 확인하겠습니다.", None),
+    ("파드 봐줘", "이름이 비슷한 파드가 둘입니다. 하나를 고르시면 로그를 조회하겠습니다.", None),
+    ("look at the pod", "Which namespace is it in? Tell me and I'll check.", None),
+    ("look at the pod", "If you give me the pod name, I'll look at its logs.", None),
+    ("look at depot", "Let me check if the pods are running.", "nothing was read"),
+])
+async def test_an_answer_that_only_says_it_will_read_has_a_line_saying_nothing_was(monkeypatch, said, reply, noted):
+    events, saved, calls = await one_turn(monkeypatch, "k8s_get_resources", {}, {}, said=(said,), reply=reply)
+
+    shown = "".join(e.get("content", "") for e in events if isinstance(e, dict))
+    stored = [row["content"] for row in saved if row["role"] == "assistant"][-1]
+    assert len(calls) == 1  # no second model call
+    if noted:
+        assert noted in shown and noted in stored
+    else:
+        assert shown.strip() == reply
+
+
+@pytest.mark.asyncio
+async def test_the_line_is_under_a_subscriptions_answer_too(monkeypatch):
+    from tests.test_ask_once_more_subscription import ANNOUNCE, ClaudeCode, chat, kept, shown
+
+    turn = await chat(monkeypatch, mode="false", cc=ClaudeCode([(ANNOUNCE, [])]), env={}, limit=20)
+
+    assert "nothing was read" in shown(turn) and "nothing was read" in kept(turn)["content"]
+    assert len(turn.cc.requests) == 1
