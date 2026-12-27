@@ -157,14 +157,14 @@ describe('TableEmptyRow', () => {
     recordListStatus({ url: '/cluster/deployments/all', state: 'error' })
     const html = render(row({ colSpan: 4, resource: 'deployments' }))
     const layer = onlyLayer()
-    expect(layer.data).toEqual({ notice: 'list_failed', list: 'Deployment', code: null })
+    expect(layer.data).toEqual({ notice: 'list_failed', list: 'Deployment', code: null, counts: expect.stringContaining('earlier read') })
     expect(textOf(html)).toContain(layer.summary)
   })
 
   it('tells the chat a list whose own read failed, with the reason the row gives', () => {
     const html = render(row({ colSpan: 4, resource: 'admin-roles', error: FAILED }))
     const layer = onlyLayer()
-    expect(layer.data).toEqual({ notice: 'list_failed', list: 'admin-roles', reason: 'etcdserver: request timed out' })
+    expect(layer.data).toEqual({ notice: 'list_failed', list: 'admin-roles', reason: 'etcdserver: request timed out', counts: expect.stringContaining('earlier read') })
     expect(textOf(html)).toContain(layer.summary)
   })
 
@@ -270,5 +270,18 @@ describe('the notices among the windows the floating chat is told of', () => {
 
   it('cover every shared notice', () => {
     expect([...NOTICE_SOURCES].sort()).toEqual(['DescribeFailure', 'DescribeStale', 'ForbiddenBanner', 'ListReadFailure', 'MetricsNotRead', 'ModulesUnread', 'RefreshFailure', 'TableEmptyRow', 'WatchProblemNotice'])
+  })
+})
+
+describe('a failed list beside counts read before', () => {
+  it('tells the chat that a count beside it is not one of now, for either way the row learns of the failure', () => {
+    resetListStatus()
+    render(row({ colSpan: 2, resource: 'admin-roles', error: { response: { status: 500, data: { detail: 'down' } }, message: 'x' } }))
+    expect(onlyLayer().data).toMatchObject({ counts: expect.stringContaining('earlier read') })
+    expect(onlyLayer().data?.counts).toContain(String(onlyLayer().data?.list))
+    recordListStatus({ url: '/cluster/deployments/all', state: 'error', code: 500, reason: 'etcd timed out' })
+    render(row({ colSpan: 2, resource: 'deployments' }))
+    expect(onlyLayer().data).toMatchObject({ counts: expect.stringContaining('earlier read') })
+    resetListStatus()
   })
 })

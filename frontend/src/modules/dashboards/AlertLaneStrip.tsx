@@ -76,15 +76,15 @@ export default function AlertLaneStrip({ on, cluster, fromMs, toMs, defaultOpen 
         <ActionButton size="xsmall" aria-expanded={open} title={t('dashboards.alertLane.region')} onClick={() => setOpen((v) => !v)} data-testid="dashboard-alert-lane-toggle">
           <BellRing aria-hidden className="h-3.5 w-3.5" />
           {t('dashboards.alertLane.button')}
-          <span className={firing > 0 ? 'text-fg-critical' : 'text-fg-neutral-muted'} data-testid="dashboard-alert-lane-number">{firing > 0 ? firing : total}</span>
+          <span className={firing > 0 ? 'text-fg-critical' : 'text-fg-neutral-muted'} data-testid="dashboard-alert-lane-number">{covers ? (firing > 0 ? firing : total) : firing > 0 ? `${firing}+` : total > 0 ? `${total}+` : '?'}</span>
           <span className="sr-only" data-testid="dashboard-alert-lane-count">
             {total === 0
-              ? t(covers ? 'dashboards.alertLane.none' : 'dashboards.alertLane.partial', { count: shown.items.length })
+              ? covers ? t('dashboards.alertLane.none') : null
               : t('dashboards.alertLane.counts', { firing: lane.counts.firing, stale: lane.counts.stale, resolved: lane.counts.resolved })}
           </span>
-          {covers || total === 0 ? null : <span className="sr-only" data-testid="dashboard-alert-lane-partial">{t('dashboards.alertLane.partial', { count: shown.items.length })}</span>}
         </ActionButton>
       </span>
+      {covers ? null : <span className="text-xs text-fg-warning-contrast" data-testid="dashboard-alert-lane-partial">{t('dashboards.alertLane.partial', { count: shown.items.length })}</span>}
       {open && (
       <div className="order-last flex w-full flex-col gap-1 text-xs">
       {lane.rows.length > 0 && (

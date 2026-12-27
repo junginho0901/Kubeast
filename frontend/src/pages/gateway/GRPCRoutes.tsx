@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -235,6 +236,7 @@ spec:
         title={tr('grpcRoutesPage.title', 'GRPCRoutes')}
         description={tr('grpcRoutesPage.subtitle', 'Inspect and manage Gateway API GRPCRoute resources across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.grpcroute.create" group="gateway.networking.k8s.io" resource="grpcroutes" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

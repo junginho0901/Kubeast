@@ -5,7 +5,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
-import { recordWatchFrame, resetWatchProblems } from '@/services/watchProblemStore'
+import { recordWatchFrame, resetWatchProblems, setSocketDown } from '@/services/watchProblemStore'
 import { overlaysInOrder } from './PageContext'
 import WatchProblemNotice from './WatchProblemNotice'
 
@@ -229,5 +229,27 @@ describe('a grant limited to namespaces, on a list of the cluster\'s objects', (
     refused.labels = ['Node']
     refused.lists = ['nodes']
     expect(render()).toBe('')
+  })
+})
+
+describe('a watch socket that stays down', () => {
+  it('reads on the page and to the chat that the rows may be old', () => {
+    resetWatchProblems()
+    setSocketDown(true)
+    const html = render()
+    expect(html).toContain('data-problem="disconnected"')
+    expect(chat.current?.data).toMatchObject({ live_updates: 'stopped', reason: 'disconnected' })
+    setSocketDown(false)
+    expect(render()).toBe('')
+  })
+})
+
+describe('what a socket that stays down is put down to', () => {
+  it('no one reason: the browser is not told why it did not open', () => {
+    resetWatchProblems()
+    setSocketDown(true)
+    expect(render()).toContain('a cluster that does not answer')
+    expect(render('ko')).toContain('응답하지 않는 클러스터')
+    setSocketDown(false)
   })
 })

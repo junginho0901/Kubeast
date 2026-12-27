@@ -91,7 +91,7 @@ export default function AdminUsers() {
   const { has: hasPerm } = usePermission()
   const canEditUsers = hasPerm('admin.users.update')
 
-  const { teamOptions, roles, rolesError, readRolesAgain, me, users, isLoading, isError, error: usersError, readAgainFailed: usersReadAgainFailed } = useAdminUserData({ reauthModalOpen })
+  const { teamOptions, roles, rolesError, rolesReading, readRolesAgain, me, users, isLoading, isError, error: usersError, readAgainFailed: usersReadAgainFailed } = useAdminUserData({ reauthModalOpen })
 
   // A row action the server refuses says why: e.g. an account that holds more than this admin.
   const [actionError, setActionError] = useState<string | null>(null)
@@ -702,6 +702,7 @@ export default function AdminUsers() {
         rows={rows}
         roles={roles}
         rolesError={rolesError}
+        rolesReading={rolesReading}
         onReadRolesAgain={() => void readRolesAgain()}
         detailEditing={detailEditing}
         detailDraft={detailDraft}

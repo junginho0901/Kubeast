@@ -10,8 +10,8 @@ vi.mock('@/components/ui/Dialog', () => ({ Dialog: ({ children }: { children: un
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_: string, o?: { defaultValue?: string; reason?: string }) => (o?.defaultValue ?? _).replace('{{reason}}', o?.reason ?? '') }) }))
 
 const none = () => {}
-const draw = (rolesError: unknown) => renderToStaticMarkup(createElement(UserDetailModal, {
-  detailUserId: 'u', rows: [{ id: 'u', name: 'u', email: 'u@example.com', role: { id: 1, name: 'ops' } } as never], roles: [], rolesError,
+const draw = (rolesError: unknown, rolesReading = false) => renderToStaticMarkup(createElement(UserDetailModal, {
+  detailUserId: 'u', rows: [{ id: 'u', name: 'u', email: 'u@example.com', role: { id: 1, name: 'ops' } } as never], roles: [], rolesError, rolesReading,
   detailEditing: false, detailDraft: { name: 'u', team: '', role_id: 1 }, setDetailDraft: none, setDetailEditing: none, detailError: null, setDetailError: none,
   teamOptions: [], canEditUsers: false, closeDetail: none, updateUserMutation: { isPending: false } as never, tr: (_, fallback) => fallback,
 }))
@@ -22,6 +22,11 @@ describe('the user window and the roles', () => {
     expect(html).toContain('data-testid="user-permissions-failed"')
     expect(html).toContain('store down')
     expect(html).not.toContain('No permissions assigned.')
+  })
+  it('says they are being read, not that there are none', () => {
+    const html = draw(null, true)
+    expect(html).not.toContain('No permissions assigned.')
+    expect(html).toContain('data-testid="user-permissions-reading"')
   })
   it('says there are none when they were read', () => {
     expect(draw(null)).toContain('No permissions assigned.')

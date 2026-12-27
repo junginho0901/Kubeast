@@ -41,7 +41,9 @@
       "callersNone": "Nothing called this app in this window.",
       "calleesNone": "This app called nothing in this window.",
       "noneCut": "None in the lines shown. The answer was cut, so this app's lines may be left out. See below.",
+      "noneUnmatched": "None matched to this app. Some calls here could not be matched to one workload, and may be this app's.",
       "noneRead": "None in what was read. A source was not read, see below.",
+      "noneNoConnections": "None in what was read. Connections were not read, see below.",
       "notRead": "Not read: the calls are not available here.",
       "unnamed": "Peer the source did not name",
       "more": "{{count}} more",
@@ -142,6 +144,8 @@
       "openSlowest": "Open the trace with the longest span"
     },
     "alertEnrich": {
+      "notAllowed": "Nothing was read: you have no permission to read Pods here.",
+      "forbidden": "{{part}}: no permission to read it.",
       "title": "Context",
       "note": "Read when the window opens, with your own access. No model is asked.",
       "meaningTitle": "What it means",
@@ -214,6 +218,7 @@
       "memory": "Memory",
       "notSet": "not set",
       "noMetrics": "There is no usage reading for this Pod now.",
+      "noNodeMetrics": "There is no usage reading for this node now.",
       "nodeAllocation": "Node allocation",
       "nodeAllocationFor": "Node {{node}}",
       "nodeUse": "Node use now: CPU {{cpu}}, memory {{memory}}",
@@ -230,6 +235,7 @@
       },
       "unreadable": "{{part}} could not be read: {{reason}}",
       "parts": {
+        "nodeUsage": "The node's use",
         "pod": "The Pod",
         "logs": "The log",
         "usage": "The use",
@@ -723,7 +729,8 @@
       "listMore": "The screen read the first {{rows}} library variables and the service has more. Search to narrow the list.",
       "pickTitle": "Library variables",
       "none": "No library variable found.",
-      "pickMore": "Only the first variables are listed: search by name to narrow them."
+      "pickMore": "Only the first variables are listed: search by name to narrow them.",
+      "unread": "This library variable could not be read, so it is not filled in."
     },
     "stars": {
       "author": "Only my dashboards",
@@ -1084,7 +1091,11 @@
       "adhocEdit": "Edit filter {{filter}}",
       "adhocSave": "Save filter",
       "adhocCut": "{{name}}: only the first {{max}} filters are sent.",
-      "viewerFilters": "Filters"
+      "viewerFilters": "Filters",
+      "labelsCut": "Only the first {{count}} label names are listed. Type a name to use one that is not listed.",
+      "labelsCut_one": "Only the first {{count}} label name is listed. Type a name to use one that is not listed.",
+      "adhocValuesCut": "Only the first {{count}} values are listed. Type a value to use one that is not listed.",
+      "adhocValuesCut_one": "Only the first {{count}} value is listed. Type a value to use one that is not listed."
     },
     "valueMenu": {
       "filterFor": "Filter: {{key}} = {{value}}",
@@ -1321,7 +1332,8 @@
         "logs": "No log line matched in this range. Widen the range, remove a filter, or check that the pods send logs to the store.",
         "traceLogs": "No log line carries this trace. The service may not write the trace ID into its logs. The lines may be past the store's retention, or the trace's time outside this range.",
         "traces": "No trace matched in this range. Widen the range, loosen a filter, or check that the services send spans.",
-        "range": "Searched: {{from}} to {{to}}"
+        "range": "Searched: {{from}} to {{to}}",
+        "limited": "Your access is limited to namespaces, so only theirs were searched."
       },
       "tableFilter": "Filter {{column}}",
       "tableFilterShort": "Filter",
@@ -1341,7 +1353,17 @@
       "logCopyLink": "Copy the link to this line",
       "htmlAsText": "HTML is shown as text: text panels draw Markdown only.",
       "xyNeedsTwo": "An XY chart reads one series against another: this panel has fewer than two.",
-      "trendNotAscending": "The values of {{x}} do not rise. The lines are drawn in the order of {{x}}, not in the order they were read."
+      "trendNotAscending": "The values of {{x}} do not rise. The lines are drawn in the order of {{x}}, not in the order they were read.",
+      "seriesEnded": "{{count}} series have no value at the end of the range: what is shown is their last one, the oldest from {{time}}.",
+      "seriesEnded_one": "1 series has no value at the end of the range: what is shown is its last one, from {{time}}.",
+      "scoped": "Your namespaces only",
+      "scopedHint": "Your access is limited to namespaces, so these numbers are of their series only, not of the whole cluster.",
+      "xMissing": "No series is named {{name}}, so the x axis uses {{used}}.",
+      "xClustersLeft": "Not drawn, having no x series: {{clusters}}",
+      "candleOneSeries": "Only {{name}} is drawn as candles; {{count}} other series are not drawn.",
+      "candleOneSeries_one": "Only {{name}} is drawn as candles; 1 other series is not drawn.",
+      "xMissingTime": "No series is named {{name}}, so it is drawn along time.",
+      "bucketsWidened": "Buckets are {{size}} wide, not the {{asked}} set: more would not all be drawn."
     },
     "chart": {
       "legendAll": "All",
@@ -1620,7 +1642,8 @@
         "calls": "Calls",
         "inTraces": "Traces",
         "density": "Layout density",
-        "densities": { "compact": "Compact", "normal": "Normal", "wide": "Wide" }
+        "densities": { "compact": "Compact", "normal": "Normal", "wide": "Wide" },
+        "searchServiceIn": "Search traces of {{service}} in {{cluster}}"
       },
       "quality": {
         "title": "How far to trust these traces",
@@ -2507,7 +2530,10 @@
         "event": "Events",
         "query": "Queries",
         "note": "Notes"
-      }
+      },
+      "unread": "Marks not read, so some may be missing: {{layers}}",
+      "cut": "Only the latest {{count}} events were read, so marks before {{time}} may be missing.",
+      "cut_one": "Only the latest event was read, so marks before {{time}} may be missing."
     },
     "edit": {
       "json": {
@@ -3005,7 +3031,7 @@
         "shorterThan": "Shorter than",
         "durationHint": "A duration such as 30m, 6h or 7d.",
         "dataIs": "The panel",
-        "dataHint": "Read once, as one instant query, only while the thing is on an open tab or row. It shows until it is read.",
+        "dataHint": "Read once, as one instant query a panel, only while the thing is on an open tab or row. A row or tab asks its first 3 panels, and the others only when those hold no value, up to 12 reads for the view. It shows until it is read, and it is not hidden while a panel of it could not be asked (past that limit, or logs or traces).",
         "dataName": { "has": "has data", "none": "has no data" },
         "addCondition": "Add a condition",
         "removeCondition": "Remove this condition",
@@ -3082,9 +3108,10 @@
         "failed": "The dashboards could not be read: {{reason}}",
         "none": "No other dashboard you may change.",
         "noMatch": "No dashboard matches.",
-        "more": "Only the first {{rows}} dashboards are listed. Search narrows the list; the dashboards screen has the rest.",
+        "more": "Only the first {{rows}} dashboards are listed. Search also finds others by their title.",
         "go": "Copy and open",
-        "hint": "The panel waits in this browser. In the other dashboard, press Edit, then Paste panel, and save it yourself."
+        "hint": "The panel waits in this browser. In the other dashboard, press Edit, then Paste panel, and save it yourself.",
+        "cut": "Only {{rows}} of the dashboards that match are listed. Type more of a title to narrow them."
       },
       "clip": {
         "styleCopied": "Copied the style of {{title}}.",
@@ -3698,7 +3725,7 @@
       "none": "No series to draw cells from.",
       "summary": "Host map of {{count}} cells",
       "row": "{{name}}: {{value}}, {{state}}",
-      "state": { "ok": "normal", "warn": "warning", "crit": "critical" },
+      "state": { "ok": "normal", "warn": "warning", "crit": "critical", "none": "no data" },
       "more": "{{count}} more series are not drawn."
     },
     "profiles": {
@@ -3916,6 +3943,7 @@
         "namespaceUnset": "The namespace \"{{namespace}}\" is a variable with no value yet.",
         "none": "No calls between services in this window.",
         "noneRead": "No calls between services in what was read. A source was not read, see below.",
+        "noneNoConnections": "No calls between services in what was read. Connections were not read, see below.",
         "nothingRead": "The calls between services were not read, see below.",
         "noFailing": "No call failed in this window.",
         "summary": "Service map: {{nodes}} services, {{edges}} calls",
@@ -3951,6 +3979,18 @@
         "edgeRequests": "{{count}} requests",
         "edgeFailed": "{{percent}}% failed",
         "edgeFailedSome": "some calls failed (not all were read)",
+        "edgeUnread": "failed calls not read",
+        "edgeDropped": "{{count}} packets dropped by the network",
+        "edgeDropped_one": "{{count}} packet dropped by the network",
+        "edgeDropped_other": "{{count}} packets dropped by the network",
+        "unreadLeftOut": "Lines not drawn whose failed calls were not read: {{lines}}.",
+        "boxUnread": ", not read: {{unread}}",
+        "dropsUnread": "Dropped packets were not read: the cluster's Hubble drop metric is missing or has no workload labels.",
+        "connectionsUnread": "Connections were not read: the cluster's Hubble TCP metric is missing or has no workload labels.",
+        "namespaceUnknown": "Namespace unknown",
+        "unreadLines": "Dotted lines ({{lines}}): their failed calls were not read.",
+        "noFailingRead": "No call is known to have failed in this window: not all calls or failures were read.",
+        "moreUnknown": "The calls were cut at the limit: {{shown}} shown, and there may be more.",
         "edgeP90": "p90 {{ms}} ms",
         "grid": "Grid",
         "loose": "Not connected to any other box ({{count}})",
