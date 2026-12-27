@@ -31,6 +31,12 @@ export function searchWord(question: string): string {
 // the names most questions filter by, under whatever prefix a setup keeps them (k8s_namespace_name, kubernetes.pod_name, resource.service.name, detected_level)
 const COMMON_ATTRIBUTE = /(^|[._])(namespace|pod|container|service|app|level|severity|lvl|loglevel)([._](name|text))?$/i
 
+/** The names that hold a word of the question which is not a broad one, in the order given. */
+export function namedMetrics(question: string, names: readonly string[]): string[] {
+  const terms = questionTerms(question).filter((t) => !BROAD.has(t))
+  return names.filter((n) => terms.some((t) => n.toLowerCase().includes(t)))
+}
+
 /** At most `limit` label or attribute names: a word of the question weighs one over the number of names that hold it, so a word most names hold does not cut off the one name another word means. A cut keeps the common filter names, whatever the question says. */
 export function pickAttributeNames(question: string, names: string[], limit: number): string[] {
   const lower = names.map((n) => n.toLowerCase())

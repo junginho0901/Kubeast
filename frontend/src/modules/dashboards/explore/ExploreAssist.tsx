@@ -21,6 +21,8 @@ import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, typ
 import { levelFit, type Levels } from '../ai/levelFit'
 import { listsWith, lookFor, lookNotices, namesWith, type Looked } from '../ai/lookFor'
 import { findMetricNames } from './metricChips'
+import { metricOf } from '../ai/metricOf'
+import { metricLabelsFor } from '../ai/metricLabels'
 import { answerFit } from './answerLanguage'
 import { AnswerMarks, TokenLine } from '../ai/AnswerParts'
 import { useAnswerId } from '../ai/useAnswerId'
@@ -243,7 +245,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       // the query and why it failed rank the names then
       const scoping = queryScope(queryClient, cluster, obs, store)
       const prometheus = store === 'prometheus'
-      const [metric, read, scope, levels] = await Promise.all([
+      const [metric, attributes, scope, levels] = await Promise.all([
         prometheus && source.metricNames
           ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
           : null,
@@ -251,10 +253,15 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
         scoping,
         source.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' })),
       ])
+      // a metrics store's label names are read after its metric names: of the metrics the query will read
+      const read = attributes ?? (source.seriesLabels && !metric?.missing
+        ? await metricLabelsFor(source.seriesLabels, metricOf([{ expr }]), metric?.names ?? [], asked.trim() || `${draft} ${error}`)
+        : null)
       const state = (missing?: boolean, failed?: string, held?: number) => (missing ? 'none' as const : failed && !held ? 'failed' as const : 'ok' as const)
       let lists: FactList[] = []
       if (metric) lists.push({ of: 'metrics', ref: 'A', state: state(metric.missing, metric.failed, metric.names.length), cut: metric.cut, looked_for: metric.words })
-      if (read) lists.push({ of: 'labels', ref: 'A', state: state(read.missing, read.failed, read.names.length), cut: read.cut })
+      // as the panel editor does, a metrics store's whole list of label names needs no word: they are in the body
+      if (read && (!prometheus || read.failed || read.cut)) lists.push({ of: 'labels', ref: 'A', state: state(read.missing, read.failed, read.names.length), cut: read.cut })
       if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref: 'A', state: 'ok', names: levels.metadata_names })
       let names = metric?.names ?? []
       let labels = read?.names ?? []
@@ -365,7 +372,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           setAsks(r.asks)
           // the model asks for more names of a cut list: they are read now, and asking again is the person's press
           const found = await lookFor(r.lookFor, lists, async (w) => (
-            w.list === 'metrics' && source.metricNames ? source.metricNames(w.word) : w.list === 'labels' && source.attributeRead ? source.attributeRead() : { names: [] }
+            w.list === 'metrics' && source.metricNames ? source.metricNames(w.word) : w.list === 'labels' ? (source.attributeRead?.() ?? source.seriesLabels?.('') ?? { names: [] }) : { names: [] }
           ), { metrics: names, labels })
           if (left()) return
           const offered = lookNotices(found).map((n): ShownNotice => (

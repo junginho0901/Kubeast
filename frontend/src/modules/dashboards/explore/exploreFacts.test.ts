@@ -61,6 +61,24 @@ beforeEach(() => {
 })
 
 describe('what Explore\'s AI line says and sends', () => {
+  it('sends the label names of the metrics a Prometheus query will read, from one read', async () => {
+    const seriesLabels = vi.fn(async () => ({ names: ['__name__', 'kubernetes_namespace', 'kubernetes_pod_name'], truncated: false }))
+    const metricNames = async () => ({ names: ['app_restarts_total'], truncated: false })
+    const s = screen({ source: reading(undefined, { metricNames, seriesLabels }) })
+    await s.press('restarts of each pod')
+    expect(seriesLabels).toHaveBeenCalledTimes(1)
+    expect(seriesLabels).toHaveBeenCalledWith('app_restarts_total')
+    expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ labels: ['kubernetes_pod_name', 'kubernetes_namespace'] })
+  })
+
+  it('tells the model the label names of a Prometheus store were not received, not that there are none', async () => {
+    const seriesLabels = vi.fn(async () => ({ names: [], failed: '502' }))
+    const s = screen({ source: reading(undefined, { seriesLabels }) })
+    await s.press('restarts')
+    expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ labels: [], facts: { lists: expect.arrayContaining([expect.objectContaining({ of: 'labels', state: 'failed' })]) } })
+    expect(s.texts('explore-ai-notice')).toContain('dashboards.ai.namesUnread 502')
+  })
+
   it('E58: says the metric names could not be read', async () => {
     const s = screen({ source: reading('500') })
     await s.press('restarts of shop')

@@ -7,7 +7,7 @@
 import type { TFunction } from 'i18next'
 import { queryApi, type MetricInfo } from '../../api'
 import { dashboardQueries } from '../../queries'
-import { LABEL_NAME, METRIC_NAME } from '../../explore/completion'
+import { LABEL_NAME, METRIC_NAME, seriesSelector } from '../../explore/completion'
 import { METRIC_NAMES_MAX, type CachedRead } from '../../explore/source'
 import type { LabelFilter } from './model'
 import { selectorText } from './promql'
@@ -67,7 +67,8 @@ export interface BuilderSourceOptions {
 
 export interface BuilderSource {
   metrics(search: string): Promise<MetricsAnswer>
-  labelNames(metric: string): Promise<NamesAnswer>
+  // of one metric or of several; of every series when none is given
+  labelNames(metric: string | readonly string[]): Promise<NamesAnswer>
   labelValues(label: string, metric: string, others?: LabelFilter[]): Promise<NamesAnswer>
   /** One instant read of a query, only when asked for (the explain view's step button); it counts against the read budget. */
   preview?(query: string): Promise<PreviewAnswer>
@@ -123,8 +124,8 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
     }
   }
 
-  async function labelNames(metric: string): Promise<NamesAnswer> {
-    const selector = METRIC_NAME.test(metric) ? metric : undefined
+  async function labelNames(metric: string | readonly string[]): Promise<NamesAnswer> {
+    const selector = seriesSelector(metric)
     try {
       const answer = await counted(['dashboards', 'explore', 'labels', cluster, selector ?? '', `${since}`, ...named], () => api.labels(cluster, { selector, since, source: store }))
       return { items: (answer.names ?? []).filter((n) => n !== '__name__'), truncated: !!answer.truncated, warnings: answer.warnings }

@@ -41,6 +41,13 @@ export interface Suggestion {
 }
 
 export const METRIC_NAME = /^[A-Za-z_:][A-Za-z0-9_:]*$/
+
+/** The series selector a label read asks: one metric by its name, several by a pattern of their names; none for no usable name. */
+export function seriesSelector(metric: string | readonly string[] = ''): string | undefined {
+  // a metric name holds no character that a pattern reads as anything else
+  const names = (typeof metric === 'string' ? [metric] : metric).filter((n) => METRIC_NAME.test(n))
+  return names.length > 1 ? `{__name__=~"${names.join('|')}"}` : names[0]
+}
 export const LABEL_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
 
 // promql/parser v0.316.0 functions.go, the entries not marked Experimental

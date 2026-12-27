@@ -175,6 +175,16 @@ describe('the AI help hook', () => {
     expect(source.labelNames).toHaveBeenCalledWith('cpu_seconds_total')
   })
 
+  it('sends the label names of the metrics the words name when the box is empty', async () => {
+    post.mockResolvedValue(answer())
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: '' }] })
+    source.metrics.mockResolvedValueOnce({ items: [{ name: 'app_restarts_total' }], truncated: false })
+    await hook().run('write_query', 'restarts of each pod')
+    expect(source.labelNames).toHaveBeenCalledTimes(1)
+    expect(source.labelNames).toHaveBeenCalledWith('app_restarts_total')
+    expect(post.mock.calls[0][1]).toMatchObject({ labels: ['pod', 'namespace'] })
+  })
+
   describe('metric names past the first 200', () => {
     const RESTART = 'kube_pod_container_status_restarts_total'
     const cut = Array.from({ length: 200 }, (_, i) => ({ name: `apiserver_m${String(i).padStart(3, '0')}` }))
