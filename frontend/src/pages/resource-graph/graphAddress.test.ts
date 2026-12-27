@@ -83,3 +83,20 @@ describe('addressStep', () => {
     expect(addressStep([], 'q=web', 'q=db&detail=Pod%2Fa%2Fb').adopt).toBe(true)
   })
 })
+
+describe('more namespaces than the address holds', () => {
+  const many = Array.from({ length: 31 }, (_, i) => `ns${i}`)
+  it('keeps how many were chosen, so the link does not open `default` without saying it', () => {
+    const p = writeAddress(new URLSearchParams(), { ...base, namespaces: many })
+    expect(p.has('namespace')).toBe(false)
+    expect(readAddress(p).namespacesNotKept).toBe(31)
+  })
+  it('says the same of a link that names them all', () => {
+    expect(readAddress(new URLSearchParams(`namespace=${many.join(',')}`)).namespacesNotKept).toBe(31)
+  })
+  it('says nothing for a link that holds its namespaces', () => {
+    expect(readAddress(new URLSearchParams('namespace=a,b&namespaces_over=99')).namespacesNotKept).toBeUndefined()
+    expect(readAddress(new URLSearchParams('namespaces_over=3')).namespacesNotKept).toBeUndefined()
+    expect(writeAddress(new URLSearchParams('namespaces_over=31'), { ...base, namespaces: ['a'] }).has('namespaces_over')).toBe(false)
+  })
+})

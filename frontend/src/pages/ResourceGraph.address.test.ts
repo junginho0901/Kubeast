@@ -219,3 +219,17 @@ describe('Resource Graph groups opened one by one', () => {
     expect(header(page()).expandedGroups).toBe(0)
   })
 })
+
+describe('Resource Graph link with more namespaces than an address holds', () => {
+  const said = (tree: unknown) => elementsOf(tree, (p) => p['data-testid'] === 'resource-graph-namespaces-not-kept').length
+  it('says the link did not keep them, until the person picks', () => {
+    g.params = new URLSearchParams('namespaces_over=31')
+    const tree = page()
+    expect(said(tree)).toBe(1)
+    header(tree).setSelectedNamespaces(new Set(['shop']))
+    expect(said(page())).toBe(0)
+  })
+  it('says nothing for a plain link', () => {
+    expect(said(page())).toBe(0)
+  })
+})

@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
 - Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
 - Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.

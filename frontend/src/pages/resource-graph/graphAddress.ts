@@ -5,6 +5,8 @@ import { ALL_EDGE_TYPES, ALL_KINDS, DEFAULT_KINDS, type GroupBy } from './consta
 export interface GraphAddress {
   // null: not in the address (the page picks `default`); an empty list is a deliberate "none"
   namespaces: string[] | null
+  // how many were chosen where that is more than the address holds: `namespaces` is null then
+  namespacesNotKept?: number
   groupBy: GroupBy
   issues: boolean
   q: string
@@ -17,7 +19,7 @@ export const MAX_ADDRESS_NAMESPACES = 30
 export const MAX_ADDRESS_QUERY = 100
 
 const GROUPS = new Set<string>(['namespace', 'node', 'instance'])
-type Key = 'namespace' | 'group' | 'status' | 'q' | 'related' | 'kinds' | 'edges'
+type Key = 'namespace' | 'namespaces_over' | 'group' | 'status' | 'q' | 'related' | 'kinds' | 'edges'
 
 const listOf = (raw: string) => raw.split(',').map((s) => s.trim()).filter(Boolean)
 
@@ -34,8 +36,11 @@ export function readAddress(p: URLSearchParams): GraphAddress {
   const ns = p.get('namespace')
   const names = ns === null ? null : listOf(ns).filter((n) => n.length <= 253)
   const group = p.get('group') ?? ''
+  const tooMany = names !== null && names.length > MAX_ADDRESS_NAMESPACES
+  const over = names === null ? Number(p.get('namespaces_over') ?? 0) : tooMany ? names.length : 0
   return {
-    namespaces: names === null || names.length > MAX_ADDRESS_NAMESPACES ? null : [...new Set(names)],
+    namespaces: names === null || tooMany ? null : [...new Set(names)],
+    ...(Number.isInteger(over) && over > MAX_ADDRESS_NAMESPACES ? { namespacesNotKept: over } : {}),
     groupBy: GROUPS.has(group) ? (group as GroupBy) : 'none',
     issues: p.get('status') === 'issues',
     q: (p.get('q') ?? '').slice(0, MAX_ADDRESS_QUERY),
@@ -55,6 +60,7 @@ export function writeAddress(prev: URLSearchParams, a: GraphAddress): URLSearchP
   const put = (key: Key, value: string | null) => (value === null ? p.delete(key) : p.set(key, value))
   const namespaced = a.namespaces && a.namespaces.length <= MAX_ADDRESS_NAMESPACES && !(a.namespaces.length === 1 && a.namespaces[0] === 'default')
   put('namespace', namespaced ? a.namespaces!.join(',') : null)
+  put('namespaces_over', a.namespaces && a.namespaces.length > MAX_ADDRESS_NAMESPACES ? String(a.namespaces.length) : null)
   put('group', a.groupBy !== 'none' ? a.groupBy : null)
   put('status', a.issues ? 'issues' : null)
   put('q', a.q.trim() ? a.q.slice(0, MAX_ADDRESS_QUERY) : null)

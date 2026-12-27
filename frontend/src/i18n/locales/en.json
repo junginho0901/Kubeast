@@ -3872,6 +3872,7 @@
     "featureInteractionTitle": "Interaction",
     "featureInteractionDesc": "Hover to preview,\nclick for details",
     "selectNamespaceHint": "Select a namespace from the dropdown at the top left",
+    "namespacesNotKept": "This link's page had {{chosen}} Namespaces chosen, more than an address keeps ({{max}}). Choose them again.",
     "groupBy": {
       "none": "No grouping",
       "namespace": "Namespace",
