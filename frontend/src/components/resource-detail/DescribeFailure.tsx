@@ -62,9 +62,9 @@ export function ListReadFailure({ error, testId = 'list-read-failed', list, abou
 // A drawer that follows its object and whose read again failed: it keeps what it read, and says so with the reason and
 // when that was read — as a list's RefreshFailure does — instead of showing the old answer as the object now. The
 // floating chat is told the same, so the drawer's layer is not taken for the object now.
-export function DescribeStale({ error, readAt }: { error: unknown; readAt: number }) {
+export function DescribeStale({ error, readAt, about }: { error: unknown; readAt: number; about?: NoticeObject }) {
   const { t } = useTranslation()
-  const object = useNoticeObject()
+  const object = useNoticeObject(about)
   const shown = !!error && !!readAt
   const reason = shown ? failureText(error) : ''
   const text = shown

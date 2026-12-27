@@ -55,7 +55,7 @@ export function ClusterViewBody() {
 
   // Data queries
   const { namespaces, summary, nodes, isLoading, summaryReadError, nodesReadError, retry, readAgainFailed } = useClusterPodsQuery({ selectedNamespace, search })
-  const { manifest, describeData, describeError, podRead } = usePodDetailQueries({ selectedPod, showManifest, showDescribe })
+  const { manifest, manifestError, describeData, describeError, podRead } = usePodDetailQueries({ selectedPod, showManifest, showDescribe })
   // a window opened from a box's row reads the pod before it shows its containers
   usePodDetailRead({ selectedPod, read: podRead, choice: { activeTab, selectedContainer, execContainer }, setSelectedPod, setSelectedContainer, setExecContainer })
 
@@ -122,7 +122,7 @@ export function ClusterViewBody() {
         onDelete={openDeleteModal}
       />
 
-      <PodDetailModal canExec={canExec} manifest={manifest} describeData={describeData} describeError={describeError} podRead={podReadState(selectedPod, podRead)} />
+      <PodDetailModal canExec={canExec} manifest={manifest} manifestError={manifestError} describeData={describeData} describeError={describeError} podRead={podReadState(selectedPod, podRead)} />
 
       <PodDeleteModal
         pod={deleteTargetPod}

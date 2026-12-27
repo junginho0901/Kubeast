@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useWindowVirtualizer } from '@tanstack/react-virtual'
 import { Box, Server } from '@/components/ui/icons'
 import { api, isForbiddenError, type NodeBoxRow } from '@/services/api'
-import { ListReadFailure } from '@/components/resource-detail/DescribeFailure'
+import { DescribeStale, ListReadFailure } from '@/components/resource-detail/DescribeFailure'
 import { LIST_GATHER_MS, useKubeWatchList } from '@/services/useKubeWatchList'
 import { useWritesRefusedIn } from '@/hooks/useCanCreate'
 import { useAIContext } from '@/hooks/useAIContext'
@@ -273,7 +273,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate, unlisted = fals
   const namespace = selectedNamespace === 'all' ? undefined : selectedNamespace
   const queryKey = useMemo(() => ['cluster-view', 'node-pods', entry.node, namespace ?? 'all'], [entry.node, namespace])
   // the box's rows, which its live frames replace with the pods' full rows as they change
-  const { data: pods, error, refetch } = useQuery<NodeBoxRow[]>({
+  const { data: pods, error, refetch, dataUpdatedAt } = useQuery<NodeBoxRow[]>({
     queryKey,
     queryFn: () => api.getPodsOnNode(entry.node, namespace),
     enabled: active,
@@ -281,6 +281,13 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate, unlisted = fals
   })
   // a failed read with no rows held ends the placeholders: the reason and a read again stand where the cards would be
   const failed = !pods && !!error
+  // and one that fails over rows held keeps them and says so, with when they were read
+  const stale = pods && error ? (
+    <div className="mb-3 flex flex-wrap items-center gap-2">
+      <DescribeStale error={error} readAt={dataUpdatedAt} about={{ kind: 'Node', name: entry.label }} />
+      {!isForbiddenError(error) && <ActionButton size="xsmall" onClick={() => { void refetch() }} data-testid="cluster-view-node-pods-retry">{tr('common.retry', 'Retry')}</ActionButton>}
+    </div>
+  ) : null
   const unknownNode = unlisted && !!pods && pods.length === 0
   useKubeWatchList({
     enabled: active,
@@ -471,6 +478,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate, unlisted = fals
             </ActionButton>
           )}
         </div>
+        {stale}
         {failure || (
           <div className={grid} data-list-bounded={`at most ${BOX_PREVIEW_CARDS} pod cards; the node's own view pages the rest`}>
             {pods ? preview.map(card) : placeholders(Math.min(count, BOX_PREVIEW_CARDS))}
@@ -518,6 +526,7 @@ export function NodeBox({ entry, canDeletePod, mode, onNavigate, unlisted = fals
             label={tr('clusterView.nodeView.problemsOnly', 'Problem Pods only')}
           />
         </div>
+        {stale}
         {failure ? failure : unknownNode ? (
           <p className="text-sm text-fg-neutral-muted" data-testid="cluster-view-node-unknown">
             {tr('clusterView.nodeView.existenceUnknown', 'The node list has not been read, so whether Node {{node}} exists is not known.', { node: entry.label })}
