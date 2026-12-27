@@ -186,7 +186,11 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 		message := err.Error()
 		release, placed := bigAnswerPlace(r.Context(), writeBy, len(message))
 		if !placed {
-			answerWithoutPlace(w, r.Context(), len(message), &access, trailOf(rec))
+			said := "so it was not sent; ask again"
+			if changesCluster(req.Name, req.Arguments) {
+				said = "so the call failed and its message was not sent; check with a read before running it again"
+			}
+			answerWithoutPlace(w, r.Context(), len(message), said, &access, trailOf(rec))
 			return
 		}
 		defer release()
@@ -199,7 +203,12 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 	// (and Secret data) here, once, for every tool.
 	release, placed := bigAnswerPlace(r.Context(), writeBy, len(output))
 	if !placed {
-		answerWithoutPlace(w, r.Context(), len(output), &access, trailOf(rec))
+		if changesCluster(req.Name, req.Arguments) && r.Context().Err() == nil {
+			// the change was made: a short answer that is not a failure, so it is not made again
+			respondJSON(w, http.StatusOK, ToolCallResponse{Content: fmt.Sprintf(changeNotSent, len(output)), Redacted: addReadMasks(nil, masked), Masks: req.Masks.Copy(), Values: req.Masks.Values(), Held: req.Masks.Held(), Access: &access, Requests: trailOf(rec)})
+			return
+		}
+		answerWithoutPlace(w, r.Context(), len(output), "so it was not sent; ask again", &access, trailOf(rec))
 		return
 	}
 	defer release()
@@ -236,12 +245,23 @@ func bigAnswerPlace(req context.Context, writeBy time.Time, size int) (release f
 }
 
 // answerWithoutPlace answers a big answer that found no place: nothing to a caller that has gone, else a short error
-// that says why, which ai-service gives the model as the tool's failure so it can ask again.
-func answerWithoutPlace(w http.ResponseWriter, req context.Context, size int, access *auth.Access, requests *accesstrail.Trail) {
+// that says why, which ai-service gives the model as the tool's failure; said is what it says to do about it.
+func answerWithoutPlace(w http.ResponseWriter, req context.Context, size int, said string, access *auth.Access, requests *accesstrail.Trail) {
 	if req.Err() != nil {
 		return
 	}
-	respondToolError(w, http.StatusServiceUnavailable, fmt.Sprintf("tool-server is busy: this answer (%d bytes) waited for one of the %d places for big answers until it could no longer be sent in time, so it was not sent; ask again", size, bigAnswerSlots.Cap()), access, requests, nil)
+	respondToolError(w, http.StatusServiceUnavailable, fmt.Sprintf("tool-server is busy: this answer (%d bytes) waited for one of the %d places for big answers until it could no longer be sent in time, %s", size, bigAnswerSlots.Cap(), said), access, requests, nil)
+}
+
+// changeNotSent answers a call that changed the cluster and whose answer found no place.
+const changeNotSent = "The call ran and ended without an error. Its output (%d bytes) was not sent: tool-server was busy. Do not run it again for its output; check with a read."
+
+// changesCluster reports whether a call of tool with args changes the cluster.
+func changesCluster(tool string, args map[string]interface{}) bool {
+	if tool == "k8s_rollout" && rolloutReads(argString(args, "action", "")) {
+		return false
+	}
+	return requiresApproval(tool)
 }
 
 func trailOf(rec *accesstrail.Recorder) *accesstrail.Trail {
