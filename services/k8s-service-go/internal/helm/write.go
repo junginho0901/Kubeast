@@ -168,6 +168,31 @@ func notePrunes(cfg *action.Configuration) (*action.Configuration, *prunedRevisi
 	return &noted, pruned
 }
 
+// nextRevisionOnly stores a new revision only as the one after the release that was read. The SDK numbers it after
+// the latest it finds itself, so a later number means another save arrived since, and this one carries the older chart.
+type nextRevisionOnly struct {
+	driver.Driver
+	next int
+}
+
+func (d nextRevisionOnly) Create(key string, rel *release.Release) error {
+	if rel.Version != d.next {
+		return fmt.Errorf("%w: revision %d was saved while this change was prepared; preview again", ErrReleaseMoved, rel.Version-1)
+	}
+	return d.Driver.Create(key, rel)
+}
+
+func onlyNextRevision(cfg *action.Configuration, next int) *action.Configuration {
+	if cfg.Releases == nil || cfg.Releases.Driver == nil {
+		return cfg
+	}
+	store := *cfg.Releases
+	store.Driver = nextRevisionOnly{Driver: cfg.Releases.Driver, next: next}
+	guarded := *cfg
+	guarded.Releases = &store
+	return &guarded
+}
+
 // unifiedDiff is the shared myers-diff rendering used by both the
 // history diff endpoint and the rollback preview. Keeping it in one
 // helper means future diff-format changes (context lines, colour hints)
@@ -412,7 +437,11 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if err := refuseSubchartLoss(current, base); err != nil {
 		return nil, err
 	}
+	if err := refuseSubchartTurnOn(current, vals); err != nil {
+		return nil, err
+	}
 	cfg, pruned := notePrunes(cfg)
+	cfg = onlyNextRevision(cfg, current.Version+1)
 	guard := &removalGuard{base: base, refuse: !dryRun, confirmed: confirmedRemovals(ctx), render: func() (string, error) {
 		again := action.NewUpgrade(cfg)
 		// "server": lookups read the cluster as the save's render does; a client dry run finds nothing
@@ -446,6 +475,12 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	// Before the error check: a failed attempt has recorded a failed revision.
 	if !dryRun {
 		s.invalidateListCache(ctx)
+	}
+	if errors.Is(err, ErrReleaseMoved) {
+		if deleted := pruned.deleted(); len(deleted) > 0 {
+			return &UpgradeResult{DeletedRevisions: deleted}, err
+		}
+		return nil, err
 	}
 	if err != nil {
 		err = actionFailed(s.timedOut(translateSDKError(err), started, newRel))

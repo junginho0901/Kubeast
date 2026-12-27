@@ -138,3 +138,23 @@ func TestTheDetailNamesTheSubcharts(t *testing.T) {
 		t.Fatalf("%+v, %v", d, err)
 	}
 }
+
+// A subchart that is off leaves no trace in the stored chart but its lock: turning it on would save and create nothing.
+func TestUpgradeValuesRefusesToTurnOnASubchartThatIsNotStored(t *testing.T) {
+	c := declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), "child.enabled")
+	c.Values = map[string]interface{}{"child": map[string]interface{}{"enabled": false}}
+	c.Lock = &chart.Lock{Dependencies: []*chart.Dependency{{Name: "child", Version: "1.0.0"}}}
+	svc, store := installStored(t, c)
+	for _, dryRun := range []bool{true, false} {
+		_, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "child:\n  enabled: true\n", dryRun)
+		if !errors.Is(err, ErrSubcharts) || !strings.Contains(err.Error(), "(child)") {
+			t.Fatalf("dryRun %v: want ErrSubcharts naming child, got %v", dryRun, err)
+		}
+	}
+	if _, err := store.Get(testRelease, 2); err == nil {
+		t.Fatal("a refused save wrote a revision")
+	}
+	if _, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, "v: changed\nchild:\n  enabled: false\n", false); err != nil {
+		t.Fatalf("a change that leaves it off must save: %v", err)
+	}
+}

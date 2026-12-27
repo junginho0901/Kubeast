@@ -45,3 +45,22 @@ func TestUpgradeValuesRefusesARevisionTheReleaseLeft(t *testing.T) {
 		})
 	}
 }
+
+// A revision that arrives after the release was read is not written over either: the save would carry the chart read before it.
+func TestUpgradeValuesRefusesARevisionThatArrivedWhileSaving(t *testing.T) {
+	for name, previewed := range map[string][]int{"with the preview's revision": {2}, "without one": nil} {
+		t.Run(name, func(t *testing.T) {
+			f := newHelmFixture(t)
+			_, err := f.svc.upgradeValues(identity("u1"), testNS, testRelease, "a: 1\n", false, previewed, func(_ *release.Release, v map[string]interface{}) (map[string]interface{}, error) {
+				f.seed(t, testRelease, 3, release.StatusDeployed) // CI in between
+				return v, nil
+			})
+			if !errors.Is(err, ErrReleaseMoved) {
+				t.Fatalf("want ErrReleaseMoved, got %v", err)
+			}
+			if _, err := f.store.Get(testRelease, 4); err == nil {
+				t.Fatal("a refused save wrote a revision")
+			}
+		})
+	}
+}

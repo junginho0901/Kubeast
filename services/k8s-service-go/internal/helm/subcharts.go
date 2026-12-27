@@ -23,6 +23,39 @@ func refuseSubchartLoss(current, base *release.Release) error {
 		ErrSubcharts, strings.Join(slices.Compact(names), ", "))
 }
 
+// refuseSubchartTurnOn refuses values that turn on a subchart the stored release was rendered without: the save
+// would succeed and create nothing. Only the chart's lock still names such a subchart, so it is read for the usual
+// "<name>.enabled" condition; a subchart behind a tag or another key is not told apart.
+func refuseSubchartTurnOn(current *release.Release, vals map[string]interface{}) error {
+	if current.Chart == nil || current.Chart.Lock == nil {
+		return nil
+	}
+	for _, d := range current.Chart.Lock.Dependencies {
+		if d == nil {
+			continue
+		}
+		enabled := func(overrides map[string]interface{}) bool {
+			if v, ok := enabledIn(overrides, d.Name); ok {
+				return v
+			}
+			v, _ := enabledIn(current.Chart.Values, d.Name)
+			return v
+		}
+		if enabled(vals) && !enabled(current.Config) {
+			return fmt.Errorf("%w: a release does not store its subcharts, and this one was made without %s, so turning it on here would create nothing. Run helm upgrade with the original chart instead",
+				ErrSubcharts, "("+d.Name+")")
+		}
+	}
+	return nil
+}
+
+// enabledIn reads values[name].enabled, and whether it is there as a boolean (what a Helm condition reads).
+func enabledIn(values map[string]interface{}, name string) (bool, bool) {
+	sub, _ := values[name].(map[string]interface{})
+	v, ok := sub["enabled"].(bool)
+	return v, ok
+}
+
 // subchartsOf names the subcharts a release shows: those its Chart.yaml declares (the SDK drops the disabled
 // ones before storing) and those its manifest or hooks came from, which covers one put in charts/ undeclared.
 func subchartsOf(rel *release.Release) []string {
