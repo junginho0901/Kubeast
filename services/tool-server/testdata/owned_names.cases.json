@@ -33,6 +33,8 @@
 {"kind": "StatefulSet", "workload": "cart", "object_kind": "Pod", "name": "cart-8", "own": true},
 {"kind": "Deployment", "workload": "cart", "object_kind": "Pod", "name": "cart-9", "own": false},
 {"kind": "StatefulSet", "workload": "cart", "object_kind": "Pod", "name": "cart-9", "own": true},
+{"kind": "Deployment", "workload": "cart", "object_kind": "Pod", "name": "cart-4-x2x4k", "own": false},
+{"kind": "Deployment", "workload": "cart", "object_kind": "ReplicaSet", "name": "cart-4", "own": false},
 {"kind": "Deployment", "workload": "cart", "object_kind": "Pod", "name": "cart-s3-x2x4k", "own": false},
 {"kind": "Deployment", "workload": "cart", "object_kind": "Pod", "name": "cart-v2-7d9f8b6c5d-x2x4k", "own": false},
 {"kind": "Deployment", "workload": "cart", "object_kind": "ReplicaSet", "name": "cart-api-7d9f8b6c5d", "own": false},

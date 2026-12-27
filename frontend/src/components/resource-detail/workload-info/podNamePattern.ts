@@ -9,7 +9,7 @@ const LETTERS = '[bcdfghjklmnpqrstvwxz2456789]'
 // a pod template hash is a number written in decimal, each digit then made one of these
 const HASH_LETTER = '[456789bcdf]'
 // a short one without a digit is a sibling's name part (cart-db)
-const HASH = `(?:${HASH_LETTER}{4,10}|[bcdf]{0,2}[4-9]${HASH_LETTER}{0,2})`
+const HASH = `(?:${HASH_LETTER}{4,10}|[4-9]${HASH_LETTER}{1,2}|[bcdf][4-9]${HASH_LETTER}?|[bcdf]{2}[4-9])`
 // the longest generateName base the API server keeps before its 5 letters (63 in all)
 const BASE = 58
 
