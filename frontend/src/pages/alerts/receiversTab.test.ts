@@ -184,6 +184,72 @@ describe('the Receivers & routes tab', () => {
     expect(kept.get('kubeast.alerts.receivers.left') ?? '[]').not.toContain('team')
   })
 
+  // the sign-in of another person while the read before a write is on its way: the write would go with their session
+  describe('sends nothing when another person signed in while it read the list', () => {
+    const marks = new Map<string, string>()
+    let before: Storage
+    beforeEach(() => {
+      marks.clear()
+      before = window.localStorage
+      Object.assign(window, { localStorage: { getItem: (k: string) => marks.get(k) ?? null, setItem: (k: string, v: string) => void marks.set(k, v), removeItem: (k: string) => void marks.delete(k), key: () => null, length: 0 } })
+      holdPerson('a')
+    })
+    afterEach(() => { Object.assign(window, { localStorage: before }) })
+    const arrivals: [string, () => void][] = [
+      ['in this tab', () => { forgetPerson(true); holdPerson('b') }],
+      // another tab signed in; this one has not read the person again
+      ['in another tab', () => { marks.set('kubeast:person', 'b') }],
+    ]
+    // the next list read is answered only once the other person is there
+    const held = () => {
+      let answer: (v: object) => void = () => {}
+      api.list.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+      return async (arrive: () => void) => {
+        arrive()
+        await act(async () => { answer(list()) })
+        await mounted!.settle()
+      }
+    }
+
+    it.each(arrivals)('a save, %s', async (_, arrive) => {
+      const m = await tab()
+      await press(m, 'alert-receivers-edit')
+      const then = held()
+      await press(m, 'receiver-edit-save')
+      await then(arrive)
+      expect(api.put).not.toHaveBeenCalled()
+      expect(m.find('receiver-edit-failed')?.textContent).toContain('nothing was sent')
+    })
+
+    it.each(arrivals)('a delete, %s', async (_, arrive) => {
+      const m = await tab()
+      await press(m, 'alert-receivers-delete')
+      const then = held()
+      await press(m, 'confirm-dialog-ok')
+      await then(arrive)
+      expect(api.remove).not.toHaveBeenCalled()
+    })
+
+    it.each(arrivals)('a delete confirmed afterwards, %s', async (_, arrive) => {
+      const m = await tab()
+      await press(m, 'alert-receivers-delete')
+      arrive()
+      await press(m, 'confirm-dialog-ok')
+      expect(api.remove).not.toHaveBeenCalled()
+    })
+
+    it.each(arrivals)('a Delete again confirmed afterwards, %s', async (_, arrive) => {
+      api.remove.mockResolvedValueOnce({ warnings: ['secret_left'] })
+      const m = await tab()
+      await press(m, 'alert-receivers-delete')
+      await press(m, 'confirm-dialog-ok')
+      await press(m, 'alert-receivers-again')
+      arrive()
+      await press(m, 'confirm-dialog-ok')
+      expect(api.remove).toHaveBeenCalledTimes(1)
+    })
+  })
+
   it('names the role where the list itself is refused', async () => {
     api.list.mockRejectedValue(Object.assign(new Error('403'), { response: { status: 403, data: { detail: 'forbidden: you may not list AlertmanagerConfigs in this cluster' } } }))
     const m = await tab()

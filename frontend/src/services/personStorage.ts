@@ -61,6 +61,19 @@ export function lastTabPerson(): string {
   }
 }
 
+/** Taken before a read that a write follows: false once another person was read, in this tab or in another one. */
+export function samePerson(): () => boolean {
+  const now = (): string => {
+    try {
+      return `${window.sessionStorage.getItem(TAB_PERSON_KEY)} ${window.localStorage.getItem(PERSON_KEY)}`
+    } catch {
+      return ''
+    }
+  }
+  const was = now()
+  return () => now() === was
+}
+
 function dropTabLists(person: string): void {
   try {
     const tab = window.sessionStorage

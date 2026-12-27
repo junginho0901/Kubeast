@@ -6006,6 +6006,7 @@
     "discardMessage": "What you typed in this window will be lost.",
     "discardUnknown": "What you typed in this window will be lost. Check the list to see whether it was saved.",
     "discard": "Discard",
+    "personChanged": "Another person has signed in since this was started, so nothing was sent. Reload the page.",
     "saveUnchecked": "The object could not be read first, so nothing was saved: {{reason}}",
     "cutAway": "The list is cut and does not hold this object, so it could not be read again.",
     "readKeep": "Read again and keep my changes",
