@@ -1960,7 +1960,7 @@
       "codes": {
         "min_step": "최소 간격을 1m으로 적음: 1분마다 수집해도 그래프가 그려짐",
         "slow_series": "최소 간격을 5m로 적음: 이 지표는 5분마다 들어옴",
-        "window_widened": "창 {{before}}이(가) 이 지표의 수집 두 번보다 짧아 $__rate_interval로 적음",
+        "window_widened": "창 {{before}}이(가) 저장소의 수집 두 번보다 짧아 $__rate_interval로 적음",
         "placed": "자리가 없던 패널을 놓음",
         "laid_out_again": "겹치거나 격자를 벗어난 패널을 다시 놓음",
         "layout_item_removed": "뺀 패널의 자리를 뺌",

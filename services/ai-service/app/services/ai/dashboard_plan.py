@@ -968,25 +968,39 @@ def failing(rows: Sequence[Panel]) -> List[str]:
     return [row.id for row in rows if row.problem or any(q.check in PROBLEM_CHECKS and not q.stays for q in row.queries)]
 
 
-_NAMESPACE_MATCHER = re.compile(
-    r"""[\w.]*namespace[\w.]*["']?\s*(?:=~|!~|!=|:=|=|:)\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`|[\w$.*|-]+)""", re.I)
+# strings whole (closed or not), so no `{` or name inside one is read as the query's; `:` is part of a PromQL name and an
+# operator of LogsQL
+_STRINGS = r""""(?:\\.|[^"\\])*(?:"|\\?$)|'(?:\\.|[^'\\])*(?:'|\\?$)|`[^`]*(?:`|$)"""
+_TOKEN = re.compile(_STRINGS + r"|=~|!~|!=|[\w.$*:-]+|\S", re.S)
+_LOGSQL_TOKEN = re.compile(_STRINGS + r"|=~|!~|!=|:=|[\w.$*-]+|\S", re.S)
 
 
-def but_for_namespace(expr: str) -> str:
-    """A query without the conditions on a namespace."""
-    out = _NAMESPACE_MATCHER.sub("", expr)
-    out = re.sub(r"(?<=\{)\s*(?:,|&&)|(?:,|&&)\s*(?=\})", "", out)
-    out = re.sub(r"(,|&&)\s*(?:,|&&)", r"\1", out)
-    return re.sub(r"\s+", "", re.sub(r"\{\s*\}", "", out))
+def _namespace_apart(expr: str, logsql: bool) -> Tuple[list, list]:
+    """(the query's tokens with each value a namespace is matched against left out, those values)."""
+    tokens = (_LOGSQL_TOKEN if logsql else _TOKEN).findall(expr)
+    operators = ("=", "=~", "!~", "!=", ":", ":=") if logsql else ("=", "=~", "!~", "!=")
+    values = []
+    for n in range(2, len(tokens)):
+        if tokens[n - 1] in operators and "namespace" in tokens[n - 2].lower() and (logsql or tokens[n][0] in "\"'`"):
+            values.append(tokens[n])
+            tokens[n] = "?"
+    return tokens, values
 
 
 def moved_only(old: Any, new: Any) -> bool:
-    """Whether a panel the dashboard had reads what it read, its namespace aside."""
-    def read(panel: Any) -> list:
-        return [(str(q.get("refId")), str(q.get("store") or "prometheus"), str(q.get("source") or ""), but_for_namespace(str(q.get("expr") or "")))
-                for q in map(_obj, _list(_obj(panel).get("queries")))]
+    """Whether a panel's queries differ from the ones it had in the values its namespaces are matched against, and in
+    nothing else."""
+    def read(panel: Any) -> Tuple[list, list]:
+        kept, values = [], []
+        for q in map(_obj, _list(_obj(panel).get("queries"))):
+            store = str(q.get("store") or "prometheus")
+            tokens, found = _namespace_apart(str(q.get("expr") or ""), store == "victorialogs")
+            kept.append((str(q.get("refId")), store, str(q.get("source") or ""), tokens))
+            values.append(found)
+        return kept, values
 
-    return bool(old) and read(old) == read(new)
+    (had, was), (has, now) = read(old), read(new)
+    return had == has and was != now
 
 
 def plan_of(doc: Any, *, tool: str, cluster: str, rows: Sequence[Panel], values: Dict[str, Optional[Value]],

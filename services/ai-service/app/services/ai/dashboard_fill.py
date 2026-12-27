@@ -301,36 +301,42 @@ def _step_ops(panels, targets, slow, before=None) -> Tuple[list, list]:
 
 
 # a rate over one fixed window, `rate(x{...}[1m])`; a variable's or a subquery's window is left as written
-_RATE_WINDOW = re.compile(r'(\b(?:rate|irate|increase)\s*\((?:[^()\[\]"]|"(?:\\.|[^"\\])*")*)\[((?:\d+(?:ms|[smhd]))+)\]')
+_RATE_WINDOW = re.compile(r'(\b(?:rate|irate)\s*\((?:[^()\[\]"]|"(?:\\.|[^"\\])*")*)\[((?:\d+(?:ms|[smhd]))+)\]')
 
 
-def _window_ops(panels, targets, scrape, before=None) -> Tuple[list, list]:
-    """A window too short to hold two samples of its store answers nothing: it is written as $__rate_interval, which
-    the screen works out from how often the store is scraped (`scrape`, by source)."""
+def window_of(query: Any, saved: list, scrape: Optional[Dict[str, str]]) -> Optional[Tuple[str, str]]:
+    """(the query with $__rate_interval, the window it had) where a rate window of it is too short to hold two samples of
+    its store (`scrape`, by source); the screen works that variable out from how often the store is scraped. None for
+    a query the panel had (`saved`), another store's and one with no such window."""
+    q = _obj(query)
+    expr, ref = str(q.get("expr") or ""), str(q.get("refId") or "")
+    every = parse_interval(str((scrape or {}).get(str(q.get("source") or ""), "")))
+    if (q.get("store") or "prometheus") != "prometheus" or not every or (ref, expr) in saved:
+        return None
+    short: List[str] = []
+
+    def widen(m: "re.Match[str]") -> str:
+        window = parse_interval(m.group(2))
+        if window is None or window >= 2 * every:
+            return m.group(0)
+        short.append(m.group(2))
+        return m.group(1) + "[$__rate_interval]"
+
+    written = _RATE_WINDOW.sub(widen, expr)
+    return (written, short[0]) if short else None
+
+
+def _window_ops(panels, targets, scrape, wide: set, before=None) -> Tuple[list, list]:
+    """The queries the check found answering only with a wider window (`wide`: (panel, refId)), written that way."""
     ops, notes = [], []
     for pid in targets:
         saved = _saved(before, pid)
-        if plans.moved_only(_obj(before).get(pid), panels[pid]):
-            continue
         for n, q in enumerate(_list(panels[pid].get("queries"))):
-            q = _obj(q)
-            expr, ref = str(q.get("expr") or ""), str(q.get("refId") or "")
-            every = parse_interval(str((scrape or {}).get(str(q.get("source") or ""), "")))
-            if (q.get("store") or "prometheus") != "prometheus" or not every or (ref, expr) in saved:
-                continue
-            short: List[str] = []
-
-            def widen(m: "re.Match[str]") -> str:
-                window = parse_interval(m.group(2))
-                if window is None or window >= 2 * every:
-                    return m.group(0)
-                short.append(m.group(2))
-                return m.group(1) + "[$__rate_interval]"
-
-            written = _RATE_WINDOW.sub(widen, expr)
-            if short:
-                ops.append({"op": "replace", "path": _pointer("spec", "panels", pid, "queries", n, "expr"), "value": written})
-                notes.append({"code": "window_widened", "panel": pid, "ref": ref, "before": short[0]})
+            ref = str(_obj(q).get("refId") or "")
+            found = window_of(q, saved, scrape) if (pid, ref) in wide else None
+            if found:
+                ops.append({"op": "replace", "path": _pointer("spec", "panels", pid, "queries", n, "expr"), "value": found[0]})
+                notes.append({"code": "window_widened", "panel": pid, "ref": ref, "before": found[1]})
     return ops, notes
 
 
@@ -364,15 +370,17 @@ def _share_ops(doc, targets, before=None) -> Tuple[list, list]:
 
 
 def fill(doc: Any, *, changed: Optional[Iterable[str]] = None, slow: Iterable[Tuple[str, str]] = (),
-         keep_layout: bool = False, before: Any = None, scrape: Optional[Dict[str, str]] = None) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+         keep_layout: bool = False, before: Any = None, scrape: Optional[Dict[str, str]] = None,
+         wide: Iterable[Tuple[str, str]] = ()) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """(operations, notes) for a document. changed: the panels this write adds or changes, None for a new document.
-    slow: (panel, refId) of queries the check found only in the slow step's window. keep_layout: the person said where
+    slow: (panel, refId) of queries the check found only in the slow step's window; wide: of those it found only with a
+    wider rate window. keep_layout: the person said where
     the panels go, so their cells are not laid again. before: the saved panels by id, what they already had is left as it
     is. doc is not modified."""
     panels = plans.panels_of(doc)
     wanted = None if changed is None else set(changed)
     targets = [pid for pid in panels if wanted is None or pid in wanted]
-    ops, notes = _window_ops(panels, targets, scrape, before)
+    ops, notes = _window_ops(panels, targets, scrape, set(wide), before)
     widened = plans.panels_of(plans.apply_patch(doc, ops)) if ops else panels
     more, said = _step_ops(widened, targets, set(slow), before)
     ops, notes = ops + more, notes + said

@@ -1412,11 +1412,11 @@ def _when(query: plans.Query) -> str:
     return "now" if query.end is None else "at the end of the time"
 
 
-STAYS = "no data here: the change moved only the namespace, so the panel stays. Say that it is empty"
+STAYS = "no data here: its queries differ from before in the namespace alone, so the panel stays. Say that it is empty"
 
 
 def _keep_moved(rows: Sequence[plans.Panel], doc: Any, before: Any) -> None:
-    """A panel the dashboard had, whose queries differ by the namespace alone, is not dropped for answering nothing."""
+    """A panel the dashboard had, whose queries differ in the namespace values alone, is not dropped for answering nothing."""
     old, new = plans.panels_of(before) if before is not None else {}, plans.panels_of(doc)
     for row in rows:
         if plans.moved_only(old.get(row.id), new.get(row.id)):
@@ -1803,12 +1803,14 @@ class _Completion:
         self.changed = None if marks is None else {p for p, m in marks.items() if m in ("added", "changed")}
         self.before = plans.panels_of(before) if before is not None else None
         self.slow: set = set()
+        self.wide: set = set()
         self.templates: Dict[str, Any] = {}  # panel id -> the template panel it was made from
         self.rules: Sequence[str] = ()
         self.scrape: Dict[str, str] = {}
 
     def __call__(self) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-        ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before, scrape=self.scrape)
+        ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before, scrape=self.scrape,
+                                        wide=self.wide)
         # a template panel's own thresholds are grounded by the template
         had = {**(self.before or {}), **self.templates}
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
@@ -1868,6 +1870,43 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
             message = f"{message}; not read at the 5m step: {why}"
         query.check, query.series, query.message = "empty", 0, message
     return slow
+
+
+async def _read_wide(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], before: Any, values, range_s: int, cluster: str,
+                     at: float, deadline: float, made: int, scrape: Dict[str, str]) -> tuple[set, int]:
+    """Each query that answered nothing as written and has a rate window shorter than two collections of its store, read
+    once more with $__rate_interval: (those that answer then as (panel, refId), the reads made). One that still answers
+    nothing keeps what was written."""
+    title = plans._words(plans._obj(doc.get("metadata")).get("title"))
+    panels = plans.panels_of(doc)
+    again: List[tuple] = []
+    for row in rows:
+        for query in (q for q in row.queries if q.check == "empty"):
+            panel = panels.get(query.panel, {})
+            saved = next((q for q in map(plans._obj, plans._list(panel.get("queries"))) if str(q.get("refId") or "") == query.ref), {})
+            found = dashboard_fill.window_of(saved, dashboard_fill._saved(before, query.panel), scrape)
+            if not found or made + len(again) >= MAX_CHECKED_QUERIES:
+                continue
+            every = scrape.get(str(saved.get("source") or ""), "")
+            longest = plans._longest_scrape(panel, scrape)
+            try:
+                sent = plans.written(found[0], values, query.span or range_s, title, str(saved.get("minStep") or ""), every,
+                                     plans._interval(panel, {**saved, "expr": found[0]}, values, longest, every),
+                                     str(plans._obj(panel.get("ext")).get("interval") or ""), longest)
+            except (plans.Unchecked, plans.Undeclared):
+                continue
+            again.append((query, found[0], query.sent, query.message))
+            query.sent, query.check = sent, "pending"
+    if again:
+        await _read_all(client, [plans.Panel("", "", "", "", [q for q, *_ in again])], cluster, range_s, at, deadline)
+    wide: set = set()
+    for query, expr, sent, message in again:
+        if query.check == "ok":
+            wide.add((query.panel, query.ref))
+            query.expr = plans._words(expr, plans.MAX_EXPR_CHARS)
+            continue
+        query.sent, query.check, query.series, query.message = sent, "empty", 0, message
+    return wide, len(again)
 
 
 async def _stores(service, token, cluster: str, metrics: str, deadline: float) -> Dict[str, str]:
@@ -2041,7 +2080,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             words = await asyncio.wait_for(said(), max(0.0, deadline - time.monotonic()))
         except Exception:  # the conversation could not be read: no number of it grounds anything
             words = ()
-    # how often the metrics stores are scraped: a window too short for it is widened, and the check reads by it
+    # how often the metrics stores are scraped: the check reads by it, and widens a window too short for it
     from app.services.ai import features
 
     of_dashboard = K8sServiceClient(authorization=authorization, cluster_name=reads_on)
@@ -2102,8 +2141,11 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     log_range = await _log_range(service, reads_on, deadline) if logs else MAX_LOG_RANGE_SECONDS
     shortened = await _read_all(client, rows, reads_on, range_s, at, deadline, log_range)
     stepped = {(n["panel"], n["ref"]) for n in notes if n["code"] == "min_step"}
-    if slow := await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read), scrape):
-        completion.slow = slow
+    before_panels = None if was is None else plans.panels_of(was)
+    wide, widened = await _read_wide(client, rows, checked, before_panels, values, range_s, reads_on, at, deadline, len(read), scrape)
+    slow = await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read) + widened, scrape)
+    if slow or wide:
+        completion.slow, completion.wide = slow, wide
         again, said_again = completion()
         if before is None or len(given or []) + len(again) <= MAX_OPERATIONS:
             doc, checked = _completed(doc_before, again), _completed(checked_before, again)

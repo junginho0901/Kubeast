@@ -1,6 +1,6 @@
 """What a write of the dashboards builder keeps and refuses: a panel moved to another namespace stays though it answers
-nothing there, a unit the screens do not draw is refused with the close ones, and a rate window shorter than two
-collections of its store is written as $__rate_interval."""
+nothing there, a unit written by another name is refused with the screens' own, and a rate window that answers nothing
+because it is shorter than two collections of its store is written as $__rate_interval."""
 import json
 import re
 from pathlib import Path
@@ -45,6 +45,8 @@ async def test_a_panel_moved_to_a_namespace_with_no_data_stays_and_is_said_empty
 @pytest.mark.parametrize("new", [
     'sum(container_memory_rsz{namespace="ledger-batch"})',  # another metric too
     'sum(container_memory_rss{namespace="ledger-batch", pod="a"})',  # another condition too
+    'sum(container_memory_rss{k8s_ns_namespace="ledger-batch"})',  # another label
+    'sum(container_memory_rss{namespace=~"ledger-batch"})',  # another operator
 ])
 async def test_a_change_of_more_than_the_namespace_is_still_a_problem_when_empty(modules_on, gateway, new):
     _saved(gateway, {"mem": _panel("stat", "Memory", 'sum(container_memory_rss{namespace="quote-desk"})')})
@@ -53,29 +55,58 @@ async def test_a_change_of_more_than_the_namespace_is_still_a_problem_when_empty
     assert json.loads(made.answer)["status"] == "invalid"
 
 
-@pytest.mark.parametrize("old,new", [
-    ('{namespace="a"} |= "x"', '{namespace="b"} |= "x"'),
-    ('{ resource.k8s.namespace.name = "a" && status = error }', '{ resource.k8s.namespace.name = "b" && status = error }'),
-    ('up{job="j", namespace=~"a|b"}', 'up{job="j"}'),
-    ('namespace:shop AND error', 'namespace:="ledger" AND error'),
+async def test_a_change_of_the_title_alone_keeps_nothing(modules_on, gateway):
+    old = 'sum(container_memory_rss{namespace="quote-desk"})'
+    _saved(gateway, {"mem": _panel("stat", "Memory", old, unit="bytes")})
+    gateway.prom[old] = EMPTY
+    made = await _patch([{"op": "replace", "path": "/spec/panels/mem/title", "value": "Desk memory"}])
+    assert json.loads(made.answer)["status"] == "invalid"
+
+
+def _queries(expr, store="prometheus"):
+    return {"queries": [{"refId": "A", "store": store, "expr": expr}]}
+
+
+@pytest.mark.parametrize("old,new,store", [
+    ('sum(m{namespace="a"}) by (pod)', 'sum(m{namespace="b"})  by (pod)', "prometheus"),
+    ('up{job="j", exported_namespace=~"a|b"}', 'up{job="j", exported_namespace=~"$namespace"}', "prometheus"),
+    ('{"k8s.namespace.name"="a", __name__="up"}', '{"k8s.namespace.name"="b", __name__="up"}', "prometheus"),
+    ('{namespace="a"} |= "x"', '{namespace="b"} |= "x"', "loki"),
+    ('{ resource.k8s.namespace.name = "a" && status = error }', '{ resource.k8s.namespace.name = "b" && status = error }', "tempo"),
+    ('namespace:shop AND error', 'namespace:ledger AND error', "victorialogs"),
+    ('k8s.namespace.name:="a" error', 'k8s.namespace.name:="b" error', "victorialogs"),
 ])
-def test_the_languages_read_the_same_but_for_the_namespace(old, new):
-    assert plans.but_for_namespace(old) == plans.but_for_namespace(new)
-    assert plans.but_for_namespace(old) != plans.but_for_namespace(new + " AND y")
+def test_only_the_namespace_values_differ(old, new, store):
+    assert plans.moved_only(_queries(old, store), _queries(new, store))
+    assert not plans.moved_only(_queries(old, store), _queries(old, store))
+    assert not plans.moved_only(_queries(old, store), _queries(new + " or y", store))
 
 
-@pytest.mark.parametrize("unit,close", [("seconds", "s"), ("Milliseconds", "ms"), ("requests/s", "reqps"), ("percentage", "percent"),
-                                        ("byte", "bytes"), ("cores", None)])
-def test_a_unit_the_screens_do_not_draw_is_answered_with_the_close_ones(unit, close):
-    found = dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)}))
-    assert len(found) == 1 and found[0]["path"] == "/spec/panels/p/fieldDefaults/unit"
-    if close:
-        assert close in dashboard_units.nearest(unit)
+@pytest.mark.parametrize("old,new", [
+    ("sum(namespace_cpu:requests:sum{c=\"c\"})", "sum(namespace_memory:requests:sum{c=\"c\"})"),  # a rule's name
+    ('sum(m{pod="x"})', 'sum(m{pod="x", namespace="shop"})'),  # a condition it did not have
+    ('sum(m{destination_namespace="a"})', 'sum(m{source_namespace="a"})'),
+    ('up{namespace="a"}', 'up{namespace!="a"}'),
+    ('{app="a"} |= "namespace=foo"', '{app="a"} |= "namespace=bar"'),  # text of a line filter
+    ('up{namespace="a"}', 'up'),
+])
+def test_anything_else_is_a_change_of_its_own(old, new):
+    assert not plans.moved_only(_queries(old), _queries(new))
 
 
-def test_the_units_of_a_panel_that_had_them_and_words_of_ones_own_pass():
-    doc = _doc({"p": _panel("stat", "P", "up", unit="cores"), "q": _panel("stat", "Q", "up", unit="suffix: jobs")})
-    assert [f["path"] for f in dashboard_units.problems(doc)] == ["/spec/panels/p/fieldDefaults/unit"]
+@pytest.mark.parametrize("unit,same", [("seconds", "s"), ("Milliseconds", "ms"), ("requests/s", "reqps"), ("percentage", "percent"),
+                                       ("%", "percent"), ("B/s", "Bps"), ("bytes per second", "Bps"), ("MiB", "mbytes"),
+                                       ("Bytes", "bytes")])
+def test_another_name_of_a_drawn_unit_is_answered_with_that_unit(unit, same):
+    (found,) = dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)}))
+    assert found["path"] == "/spec/panels/p/fieldDefaults/unit" and f"write {same}." in found["message"]
+    assert len(found["message"]) <= plans.MAX_MESSAGE_CHARS
+
+
+def test_a_word_no_drawn_unit_means_is_left_as_written():
+    for unit in ("cores", "pods", "messages", "millicores", "errors/s", "Mb", "ratio", "suffix: jobs", "Bps"):
+        assert dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)})) == [], unit
+    doc = _doc({"p": _panel("stat", "P", "up", unit="seconds")})
     assert dashboard_units.problems(doc, before=doc) == []
 
 
@@ -89,27 +120,38 @@ async def test_a_unit_that_is_not_drawn_keeps_the_card_back(modules_on, gateway)
     made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"),
                                         {"dashboard": _doc({"p": _panel("stat", "P", "up", unit="seconds")})}, authorization=AUTH, cluster="c1")
     answer = json.loads(made.answer)
-    assert answer["status"] == "invalid" and "Closest: s" in answer["problems"][0]["message"]
+    assert answer["status"] == "invalid" and "write s." in answer["problems"][0]["message"]
 
 
 @pytest.mark.parametrize("every,window,widened", [("1m", "1m", True), ("60s", "90s", True), ("1m", "2m", False), ("15s", "1m", False)])
-def test_a_window_shorter_than_two_collections_is_widened(every, window, widened):
+def test_a_window_shorter_than_two_collections_can_be_widened(every, window, widened):
     doc = _doc({"p": _panel("timeseries", "P", f'sum(rate(jobs_done_total{{queue="[a]"}}[{window}]))')})
-    ops, notes = dashboard_fill.fill(doc, scrape={"": every})
+    ops, notes = dashboard_fill.fill(doc, scrape={"": every}, wide={("p", "A")})
     expr = plans.apply_patch(doc, ops)["spec"]["panels"]["p"]["queries"][0]["expr"]
     assert ("[$__rate_interval]" in expr) is widened
     assert any(n["code"] == "window_widened" for n in notes) is widened
+    # not without the check's say: only an empty answer asks for it
+    assert dashboard_fill.window_of({"expr": "sum(increase(jobs_done_total[1m]))", "refId": "A"}, [], {"": "1m"}) is None
+    assert not [n for n in dashboard_fill.fill(doc, scrape={"": every})[1] if n["code"] == "window_widened"]
 
 
-async def test_the_card_holds_and_reads_the_widened_window(modules_on, gateway, monkeypatch):
+@pytest.mark.parametrize("answers", [True, False])
+async def test_the_card_widens_a_window_only_where_the_one_written_answers_nothing(modules_on, gateway, monkeypatch, answers):
     async def found(_k8s, _cluster):
         return {"prometheus": {"enabled": True, "scrapeIntervals": {"": "1m"}}}
 
     monkeypatch.setattr(features, "fetch_features", found)
+    written = "sum(rate(jobs_done_total[1m]))"
+    if not answers:
+        gateway.prom[written] = EMPTY
     made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"),
-                                        {"dashboard": _doc({"p": _panel("stat", "P", "sum(rate(jobs_done_total[1m]))", unit="ops")})},
-                                        authorization=AUTH, cluster="c1")
+                                        {"dashboard": _doc({"p": _panel("stat", "P", written, unit="ops")})}, authorization=AUTH, cluster="c1")
     assert made.answer is None, made.answer
-    saved = made.args["dashboard"]["spec"]["panels"]["p"]["queries"][0]
-    assert saved["expr"] == "sum(rate(jobs_done_total[$__rate_interval]))"
-    assert "[4m0s]" in reads(gateway, dashboard_builder.INSTANT_PATH)[0].url.params["query"]
+    # the code's arguments are there only where it wrote something of its own
+    saved = made.args["dashboard"]["spec"]["panels"]["p"]["queries"][0]["expr"] if made.args else written
+    sent = [r.url.params["query"] for r in reads(gateway, dashboard_builder.INSTANT_PATH)]
+    assert sent[0] == written
+    if answers:
+        assert saved == written and len(sent) == 1
+    else:
+        assert saved == "sum(rate(jobs_done_total[$__rate_interval]))" and "[4m0s]" in sent[1]
