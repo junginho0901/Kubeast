@@ -130,12 +130,13 @@ describe('the RED table', () => {
 })
 
 describe('what a prepared query keeps', () => {
-  const address = new URLSearchParams('from=now-6h&to=now&tz=Asia%2FSeoul&cluster=c1&source=second&expr=old')
+  const address = new URLSearchParams('from=now-6h&to=now&tz=Asia%2FSeoul&cluster=c1&source=second&namespace=shop&expr=old')
   it('keeps the chosen store and the time zone on a tab and on a RED row', () => {
     for (const href of [traceTabHref(TRACE_TABS[0], address), redSearchHref({ service: 's', name: 'n' }, address)]) {
       const p = new URL(href, 'http://x').searchParams
       expect([p.get('source'), p.get('tz'), p.get('from'), p.get('cluster')]).toEqual(['second', 'Asia/Seoul', 'now-6h', 'c1'])
       expect(p.get('expr')).not.toBe('old')
+      expect(p.get('namespace')).toBe('shop')
     }
   })
 })

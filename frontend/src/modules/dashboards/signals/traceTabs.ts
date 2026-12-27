@@ -22,7 +22,7 @@ export const TRACE_TABS: readonly TraceTab[] = [
 /** The address of a tab: the Traces screen with its query and kind, which the open page runs as an address change. */
 export function traceTabHref(tab: TraceTab, current: URLSearchParams): string {
   const p = new URLSearchParams()
-  for (const k of ['from', 'to', 'tz', 'cluster', 'source']) {
+  for (const k of ['from', 'to', 'tz', 'cluster', 'source', 'namespace']) {
     const v = current.get(k)
     if (v) p.set(k, v)
   }

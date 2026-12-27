@@ -238,7 +238,7 @@ const quoted = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g,
 /** The Traces address of a row: the search for that service's and span's server spans, over the screen's range. */
 export function redSearchHref(row: Pick<RedRow, 'service' | 'name'>, params: URLSearchParams): string {
   const p = new URLSearchParams()
-  for (const k of ['from', 'to', 'tz', 'cluster', 'source']) {
+  for (const k of ['from', 'to', 'tz', 'cluster', 'source', 'namespace']) {
     const v = params.get(k)
     if (v) p.set(k, v)
   }

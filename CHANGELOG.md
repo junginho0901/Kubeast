@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The prepared Traces queries and the RED table's rows keep the namespace of the address.
 - A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, and Drill down says so and reads nothing.
 - Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
 - Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
