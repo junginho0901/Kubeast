@@ -2109,15 +2109,24 @@ def quiet_changes_on() -> bool:
 _BRIEF_READ: ContextVar[bool] = ContextVar("kubeast_incident_brief_read", default=False)
 
 
+# The objects the brief's resource_graph read is for (cause_brief.Plan.around_of).
+_BRIEF_AROUND: ContextVar[tuple] = ContextVar("kubeast_incident_brief_around", default=())
+
+
+def brief_around() -> list:
+    return list(_BRIEF_AROUND.get())
+
+
 @contextmanager
-def brief_reads() -> Iterator[None]:
+def brief_reads(around: Sequence[str] = ()) -> Iterator[None]:
     """Around one read of the incident brief (cause_brief), made by the server before the first model call: its timeline
     calls may keep the changes view with AI_CAUSE_MODE (changes_view_on)."""
-    token = _BRIEF_READ.set(True)
+    token, named = _BRIEF_READ.set(True), _BRIEF_AROUND.set(tuple(around))
     try:
         yield
     finally:
         _BRIEF_READ.reset(token)
+        _BRIEF_AROUND.reset(named)
 
 
 def brief_changes_view_on() -> bool:

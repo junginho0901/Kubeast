@@ -559,6 +559,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	}
 	capList(reply, "nodes", graphNodesCap)
 	keptFirst(reply)
+	aroundAhead(reply, namespace, argStringSlice(args, "around"))
 	capList(reply, "edges", graphEdgesCap)
 	reply["namespace"] = namespace
 	if calls, ok := reply["calls"].(map[string]interface{}); ok {
@@ -615,6 +616,61 @@ func keptFirst(reply map[string]interface{}) {
 		return 2 + nth[pod]
 	}
 	sort.SliceStable(edges, func(i, j int) bool { return rank(edges[i]) < rank(edges[j]) })
+}
+
+// graphAroundObjects and graphAroundOwners bound what aroundAhead moves: objects a read names, and owners of one object.
+const (
+	graphAroundObjects = 10
+	graphAroundOwners  = 20
+)
+
+// aroundAhead moves the mounts lines of the objects a read is for (`around`: Kind/name of its namespace, a ConfigMap,
+// Secret or PersistentVolumeClaim; the incident brief names its candidates) ahead of the other mounts and policy lines
+// keptFirst ordered, one pod's line of each owner. They stay behind what owns and selects.
+func aroundAhead(reply map[string]interface{}, namespace string, around []string) {
+	edges, _ := reply["edges"].([]interface{})
+	left := map[string]int{} // object id → the owners it may still take
+	for _, a := range around {
+		kind, name, ok := strings.Cut(a, "/")
+		if ok && (kind == "ConfigMap" || kind == "Secret" || kind == "PersistentVolumeClaim") && len(left) < graphAroundObjects {
+			left[kind+"/"+namespace+"/"+name] = graphAroundOwners
+		}
+	}
+	if len(left) == 0 {
+		return
+	}
+	field := func(e interface{}, key string) string {
+		m, _ := e.(map[string]interface{})
+		s, _ := m[key].(string)
+		return s
+	}
+	owner := map[string]string{}
+	for _, e := range edges {
+		if field(e, "type") == "owns" {
+			owner[field(e, "target")] = field(e, "source")
+		}
+	}
+	var front, moved, rest []interface{}
+	seen := map[[2]string]bool{}
+	for _, e := range edges {
+		kind, target := field(e, "type"), field(e, "target")
+		if kind != "mounts" && kind != "network_policy" && kind != "sa_used_by" && len(rest) == 0 {
+			front = append(front, e)
+			continue
+		}
+		of := owner[field(e, "source")]
+		if of == "" {
+			of = field(e, "source")
+		}
+		if kind == "mounts" && left[target] > 0 && !seen[[2]string{target, of}] {
+			seen[[2]string{target, of}] = true
+			left[target]--
+			moved = append(moved, e)
+			continue
+		}
+		rest = append(rest, e)
+	}
+	reply["edges"] = append(append(front, moved...), rest...)
 }
 
 // setCallsWindow sets the window of who calls whom: since_time (1h, 30m or an RFC3339 time) to until_time (RFC3339,

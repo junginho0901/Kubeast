@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"slices"
 	"testing"
 )
 
@@ -80,5 +81,70 @@ func TestResourceGraphCutKeepsConnections(t *testing.T) {
 		if len(config) != c.apps || selected != (c.apps-1)*c.pods || len(policed) != c.apps {
 			t.Errorf("%+v: ConfigMap %d/%d apps, selects %d/%d, policy %d/%d apps", c, len(config), c.apps, selected, (c.apps-1)*c.pods, len(policed), c.apps)
 		}
+	}
+}
+
+// A ConfigMap the read is for: its users' mounts lines, one pod of each ReplicaSet, outlive the cut of a large namespace,
+// behind every line of what owns and selects, and without `around` the order is keptFirst's.
+func TestResourceGraphCutKeepsTheNamedObjects(t *testing.T) {
+	edge := func(kind, source, target string) interface{} {
+		return map[string]interface{}{"type": kind, "source": source, "target": target}
+	}
+	var edges []interface{}
+	for a := 0; a < 45; a++ {
+		app := fmt.Sprint(a)
+		edges = append(edges, edge("owns", "Deployment/shop/"+app, "ReplicaSet/shop/"+app), edge("routes", "Ingress/shop/"+app, "Service/shop/"+app))
+		for i := 0; i < 3; i++ {
+			pod := fmt.Sprintf("Pod/shop/%d-%d", a, i)
+			edges = append(edges, edge("owns", "ReplicaSet/shop/"+app, pod), edge("selects", "Service/shop/"+app, pod), edge("mounts", pod, "ConfigMap/shop/"+app))
+		}
+	}
+	cut := func(around []string) (mounts []string, lastOther, firstMount int) {
+		reply := map[string]interface{}{"edges": slices.Clone(edges)}
+		keptFirst(reply)
+		aroundAhead(reply, "shop", around)
+		ordered := reply["edges"].([]interface{})
+		lastOther, firstMount = 0, len(ordered)
+		for i, e := range ordered {
+			switch e.(map[string]interface{})["type"] {
+			case "mounts":
+				firstMount = min(firstMount, i)
+			default:
+				lastOther = i
+			}
+		}
+		capList(reply, "edges", graphEdgesCap)
+		for _, e := range reply["edges"].([]interface{}) {
+			if m := e.(map[string]interface{}); m["type"] == "mounts" && m["target"] == "ConfigMap/shop/44" {
+				mounts = append(mounts, m["source"].(string))
+			}
+		}
+		return mounts, lastOther, firstMount
+	}
+	if got, _, _ := cut(nil); len(got) != 0 {
+		t.Fatalf("the shape does not cut the last app's lines: %v", got)
+	}
+	got, lastOther, firstMount := cut([]string{"ConfigMap/44", "Deployment/1", "nonsense"})
+	if !slices.Equal(got, []string{"Pod/shop/44-0"}) || lastOther > firstMount {
+		t.Errorf("kept %v; a line of what owns or selects at %d follows a mounts line at %d", got, lastOther, firstMount)
+	}
+	// a ConfigMap many owners use takes one line of each, twenty at most
+	var shared []interface{}
+	for a := 0; a < 30; a++ {
+		shared = append(shared, edge("owns", fmt.Sprint("ReplicaSet/shop/", a), fmt.Sprint("Pod/shop/", a)),
+			edge("mounts", fmt.Sprint("Pod/shop/", a), "ConfigMap/shop/own"), edge("mounts", fmt.Sprint("Pod/shop/", a), "Secret/shop/all"))
+	}
+	reply := map[string]interface{}{"edges": shared}
+	keptFirst(reply)
+	aroundAhead(reply, "shop", []string{"Secret/all"})
+	ahead := 0
+	for _, e := range reply["edges"].([]interface{})[30:] {
+		if e.(map[string]interface{})["target"] != "Secret/shop/all" {
+			break
+		}
+		ahead++
+	}
+	if ahead != graphAroundOwners {
+		t.Errorf("%d lines ahead, want %d", ahead, graphAroundOwners)
 	}
 }

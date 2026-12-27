@@ -813,6 +813,11 @@ def _counted(graph: Graph, found: Any) -> Any:
     return "not read" if not found and not graph.selects_whole else found
 
 
+# Said after the users of an object a cut graph gives: the cut may have dropped others (tool-server keeps one pod's line of
+# each owner of a candidate object, twenty owners at most).
+MORE_MAY_USE = "the graph was cut: others may use it"
+
+
 def _capped(items: list, most: int) -> list:
     """The first `most` of a list, and how many more there are."""
     return items if len(items) <= most else [*items[:most], f"and {len(items) - most} more"]
@@ -864,7 +869,7 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
     if c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim"):
         users = [_said(graph.key_of(u)) for p in pod_ids if (u := graph.owner_of(p))]
         if users:
-            out["used_by"] = _capped(list(dict.fromkeys(users)), NAMES_PER_LIST)
+            out["used_by"] = _capped(list(dict.fromkeys(users)), NAMES_PER_LIST) + ([MORE_MAY_USE] if graph.truncated else [])
         elif graph.truncated:
             out["used_by"] = "not read"
     if nodes:
@@ -1142,6 +1147,15 @@ class Plan:
                     self.queue.append(("timeline", {"namespace": ns, "view": "changes",
                                                     "since_time": _stamp(self.window_start)}, "changes", ns))
                 return
+
+    def around_of(self, tool: str, args: dict) -> list[str]:
+        """The candidate objects ("Kind/name") of a resource_graph read's namespace, whose mounts lines a cut answer is to
+        keep (tool-server aroundAhead); [] for another read."""
+        if tool != "resource_graph":
+            return []
+        pool = self.candidates[:K] + ([self._focus_candidate()] if self.focus is not None else [])
+        return list(dict.fromkeys(f"{c.key[0]}/{c.key[2]}" for c in pool if c is not None and c.key[1] == args.get("namespace")
+                                  and c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim")))
 
     def _plan_graphs(self) -> None:
         self._rank()

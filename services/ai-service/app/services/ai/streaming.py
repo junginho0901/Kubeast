@@ -921,7 +921,7 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
             name, args = step
             call_id = len(tool_calls_log)
             yield f"data: {json.dumps({'function': name, 'args': shown_tool_args(name, args), 'call_id': call_id}, ensure_ascii=False)}\n\n"
-            with brief_reads():  # around the call only: never across a yield of this generator
+            with brief_reads(plan.around_of(name, args)):  # around the call only: never across a yield of this generator
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
                     iteration=0, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id, timeout=plan.timeout(),
