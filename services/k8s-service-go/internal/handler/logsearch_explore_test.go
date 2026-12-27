@@ -280,7 +280,7 @@ func TestLogPatternsCountedAndAudited(t *testing.T) {
 	var res logsearch.PatternsResult
 	_ = json.Unmarshal(w.Body.Bytes(), &res)
 	want := `{k8s_cluster_name="kubeast", k8s_namespace_name="apps", app="web"}`
-	if w.Code != http.StatusOK || len(res.Patterns) != 2 || res.EffectiveQuery != want || f.queries[0] != want {
+	if w.Code != http.StatusOK || len(res.Patterns) != 2 || res.EffectiveQuery != want || res.NamespaceLabel != "k8s_namespace_name" || f.queries[0] != want {
 		t.Fatalf("status %d %s sent %v", w.Code, w.Body, f.queries)
 	}
 	top := res.Patterns[0]

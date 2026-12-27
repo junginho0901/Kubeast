@@ -340,14 +340,36 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 	if _, _, err := lokiWindow(args, q); err != nil {
 		return "", wrapBadRequest(err.Error())
 	}
-	var reply struct {
+	type patternsReply struct {
 		Patterns       []map[string]interface{} `json:"patterns"`
 		Total          int                      `json:"total"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
 		Backend        string                   `json:"backend"`
+		NamespaceLabel string                   `json:"namespaceLabel"`
 	}
+	var reply patternsReply
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", q, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &reply); done {
 		return out, err
+	}
+	// as loki_query: a selector with another store's namespace label that matched nothing is run again with this one's
+	labelNote := ""
+	if renamed, was, _ := asNamespaceLabel(selector, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); len(was) > 0 && reply.Total == 0 {
+		again := url.Values{}
+		for k, v := range q {
+			again[k] = v
+		}
+		again.Set("q", renamed)
+		var second patternsReply
+		_, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", again, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &second)
+		switch {
+		case done || err != nil:
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: write it so. The read with that name was not run.", reply.NamespaceLabel, strings.Join(was, ", "))
+		case second.Total == 0:
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. The read with that name matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "))
+		default:
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector as written was run again with that name, and these are its patterns.", reply.NamespaceLabel, strings.Join(was, ", "))
+			reply, selector = second, renamed
+		}
 	}
 	patterns := reply.Patterns
 	if len(patterns) > lokiPatternsCap {
@@ -370,6 +392,9 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		result["hint"] = fmt.Sprintf("The %d most frequent of %d patterns. To see the lines of one, loki_query with a line filter on its fixed text.", len(patterns), reply.Total)
 	case reply.Total == 0:
 		result["hint"] = logWordsFor(reply.Backend, "No patterns in the window: Loki lists a pattern only once 30 lines have it, keeps recent lines only (3h by default), or no line matched. Widen since, or count lines with loki_query.", victoriaLogsNoPatternsHint)
+	}
+	if labelNote != "" {
+		result["namespace_label_note"] = labelNote
 	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
 	return marshalJSON(result)

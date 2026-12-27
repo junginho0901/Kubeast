@@ -135,3 +135,21 @@ func TestACountByWordsSaysSoAndGivesTheLevelFilter(t *testing.T) {
 		})
 	}
 }
+
+func TestAPatternsReadWithAnotherNamespaceNameIsRunWithTheStoresOwn(t *testing.T) {
+	seen := fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.Contains(r.URL.Query().Get("q"), "k8s_namespace_name=") {
+			return 200, `{"patterns":[{"pattern":"<_> served","samples":3}],"total":1,"namespaceLabel":"k8s_namespace_name"}`
+		}
+		return 200, `{"patterns":[],"total":0,"namespaceLabel":"k8s_namespace_name"}`
+	})
+	out, err := handleLokiPatterns(ctxFor("c1"), map[string]interface{}{"selector": `{namespace="depot"}`}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := decode(t, out)
+	note, _ := m["namespace_label_note"].(string)
+	if len(*seen) != 2 || m["total"] != float64(1) || m["selector"] != `{k8s_namespace_name="depot"}` || !strings.Contains(note, "these are its patterns") {
+		t.Errorf("%d reads: %s", len(*seen), out)
+	}
+}
