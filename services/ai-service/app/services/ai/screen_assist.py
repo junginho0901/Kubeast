@@ -29,7 +29,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from app.services import redact
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import facts as facts_mod
-from app.services.ai import openai_compatible
+from app.services.ai import openai_compatible, query_rules
 from app.services.ai import screen_assist_scope as scope
 from app.services.ai.masked_writes import _placeholders
 from app.services.prompt_fence import inside_arrows
@@ -976,6 +976,12 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     panel = body.get("panel") or {}
     allowed = allowed_for(task, registered)
     facts = body.get("facts") or {}
+    if task not in scope.TASKS:
+        facts = {k: v for k, v in facts.items() if k not in facts_mod.QUERY_FIELDS}
+    elif facts.get("metric_help"):
+        # a description goes only beside a name that is sent
+        sent = set(_names(body.get("metrics")))
+        facts = {**facts, "metric_help": [d for d in facts["metric_help"] if d["name"] in sent]}
     listing = "\n".join(_listed(a, facts) for a in allowed) or "(none)"
     # Everything the screen sent, and what the reads made of the panel, goes through the redaction the tool results do
     # (REDACTION_*): a panel's title, a query, an error text or a label may hold a token or an address. The choices of the
@@ -998,7 +1004,7 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
         context = masked({
             "panel": {k: panel.get(k) for k in ("kind", "title", "unit", "queries", "thresholds", "suggested", "error", "empty", "shape")},
             **{k: panel[k] for k in ("transforms", "transform_input", "step", "targets") if panel.get(k) is not None},
-            "time": body.get("time"), "metric_names": _names(body.get("metrics")), "label_names": _names(body.get("labels"), 100),
+            "time": body.get("time"), "metric_names": query_rules.grouped(_names(body.get("metrics")), facts.get("metric_kinds") or {}), "label_names": _names(body.get("labels"), 100),
             "answers": body.get("answers") or {},
             **({"summary": summary} if summary is not None else {}),
         })
@@ -1007,6 +1013,9 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
     asks += scope.rules(task, panel, body.get("other_stores"))
+    # a screen that sends no facts is asked as it was
+    if facts and task in scope.TASKS:
+        asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))
     user = (
         f"TASK: {task_words(task, panel, len(body.get('labels') or []) >= MAX_STORE_NAMES)}\n{asks}ACTIONS:\n{listing}\n"
         f"Reply in the language of this interface: {body.get('lang') or 'en'}.\n"

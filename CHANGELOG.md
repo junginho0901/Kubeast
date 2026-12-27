@@ -33,6 +33,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- AI help for queries (`POST /api/v1/ai/screen-assist`): a request that carries `facts` is told the rules of its query languages (PromQL, LogQL, LogsQL, TraceQL), and the server takes metric kinds, metric descriptions, the words a query was written from, queries not kept and why a result was empty.
 - On a metrics store shared by several clusters, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again.
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
