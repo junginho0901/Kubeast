@@ -94,6 +94,9 @@ const (
 // costNamespaces are probed concurrently, in preference order.
 var costNamespaces = []string{"opencost", "kubecost", "monitoring", "cost"}
 
+// openCostLabel is on the OpenCost chart's Service, wherever it is installed.
+const openCostLabel = "app.kubernetes.io/name=opencost"
+
 // costWindows are the OpenCost windows the API accepts.
 var costWindows = []string{"1h", "6h", "12h", "24h", "48h", "7d", "14d", "30d"}
 
@@ -125,6 +128,16 @@ func CostFeatureEnabled() bool {
 		return true
 	}
 	return b
+}
+
+// costCurrency is the currency the install's OpenCost prices in (COST_CURRENCY, chart features.cost.currency): OpenCost's
+// answers do not name it. "USD" when unset or not three letters. The amounts are not converted.
+func costCurrency() string {
+	v := strings.ToUpper(strings.TrimSpace(os.Getenv("COST_CURRENCY")))
+	if len(v) != 3 || strings.Trim(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" {
+		return "USD"
+	}
+	return v
 }
 
 // costServiceInfo is the discovered OpenCost Service.
@@ -274,6 +287,8 @@ type CostUnitPrices struct {
 	RAMByteHourUSD float64 `json:"ram_byte_hour_usd"`
 	Window         string  `json:"window"`
 	Source         string  `json:"source"`
+	// Currency is set when it is not US dollars (the field names keep "usd").
+	Currency string `json:"currency,omitempty"`
 }
 
 // openCostAllocation is the part of one OpenCost allocation this service reads.
@@ -336,7 +351,7 @@ func (s *Service) CostStatus(ctx context.Context) map[string]interface{} {
 		return map[string]interface{}{
 			"available": false,
 			"source":    "none",
-			"message":   "OpenCost not found in this cluster (a Service named *opencost* on port 9003 answering /healthz)",
+			"message":   "OpenCost not found in this cluster (a Service named *opencost* or labelled app.kubernetes.io/name=opencost, on port 9003, answering /healthz)",
 		}
 	}
 	return map[string]interface{}{
@@ -390,7 +405,7 @@ func (s *Service) costAllocation(ctx context.Context, window, aggregate string, 
 	return &CostResult{
 		Window:      window,
 		Aggregate:   aggregate,
-		Currency:    "USD",
+		Currency:    costCurrency(),
 		Start:       entry.start,
 		End:         entry.end,
 		Source:      CostSource{Namespace: info.Namespace, Service: info.Name, Port: info.Port},
@@ -451,6 +466,9 @@ func costWindowForHours(hours int) string {
 func costUnitPrices(rows []CostRow, window string) *CostUnitPrices {
 	t := costTotals(rows)
 	p := &CostUnitPrices{Window: window, Source: "opencost"}
+	if c := costCurrency(); c != "USD" {
+		p.Currency = c
+	}
 	if t.CPUCoreHours > 0 {
 		p.CPUCoreHourUSD = t.CPUCost / t.CPUCoreHours
 	}
@@ -753,7 +771,7 @@ func (s *Service) discoverOpenCost(ctx context.Context) (*costServiceInfo, error
 		wg.Add(1)
 		go func(i int, ns string) {
 			defer wg.Done()
-			hits[i], fails[i] = probeOpenCostNamespace(ctx, cs, ns)
+			hits[i], fails[i] = probeOpenCost(ctx, cs, ns, metav1.ListOptions{}, true)
 		}(i, ns)
 	}
 	wg.Wait()
@@ -769,6 +787,16 @@ func (s *Service) discoverOpenCost(ctx context.Context) (*costServiceInfo, error
 		slog.Info("OpenCost discovered via K8s API proxy", "namespace", found.Namespace, "service", found.Name, "port", found.Port)
 		return found, nil
 	}
+	// none by name in those namespaces: the chart's label, in any namespace
+	labelled, err := probeOpenCost(ctx, cs, "", metav1.ListOptions{LabelSelector: openCostLabel}, false)
+	if labelled != nil {
+		slog.Info("OpenCost discovered by label via K8s API proxy", "namespace", labelled.Namespace, "service", labelled.Name, "port", labelled.Port)
+		return labelled, nil
+	}
+	// a grant without the cluster-wide list leaves the answer at the namespaces above
+	if err != nil && !apierrors.IsForbidden(err) {
+		return nil, fmt.Errorf("all namespaces: %w", err)
+	}
 	for i, err := range fails {
 		if err != nil {
 			slog.Info("OpenCost search could not tell", "namespace", costNamespaces[i], "err", err)
@@ -779,17 +807,18 @@ func (s *Service) discoverOpenCost(ctx context.Context) (*costServiceInfo, error
 	return nil, nil
 }
 
-// probeOpenCostNamespace returns the OpenCost Service of the namespace, or why it could not tell (a list that
-// failed, a /healthz that did not answer); neither means the namespace has none.
-func probeOpenCostNamespace(ctx context.Context, cs kubernetes.Interface, ns string) (*costServiceInfo, error) {
-	svcList, err := cs.CoreV1().Services(ns).List(ctx, metav1.ListOptions{})
+// probeOpenCost returns the OpenCost Service among those ns ("" = all) lists with opts, or why it could not tell (a
+// list that failed, a /healthz that did not answer); neither means there is none. byName keeps to Services whose name
+// holds "opencost".
+func probeOpenCost(ctx context.Context, cs kubernetes.Interface, ns string, opts metav1.ListOptions, byName bool) (*costServiceInfo, error) {
+	svcList, err := cs.CoreV1().Services(ns).List(ctx, opts)
 	if err != nil {
 		return nil, fmt.Errorf("list Services: %w", err)
 	}
 	var unanswered error
 	var refused *costServiceInfo
 	for _, svc := range svcList.Items {
-		if !strings.Contains(strings.ToLower(svc.Name), "opencost") {
+		if byName && !strings.Contains(strings.ToLower(svc.Name), "opencost") {
 			continue
 		}
 		for _, port := range svc.Spec.Ports {

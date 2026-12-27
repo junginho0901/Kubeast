@@ -1984,10 +1984,16 @@ features:
     windowHours: 24
   # Cost (OpenCost): the Cost page and the optimization table's cost columns
   # read OpenCost's allocation API through the API server proxy — a Service
-  # named *opencost* on port 9003 inside the cluster, found like Prometheus.
+  # named *opencost* (or labelled app.kubernetes.io/name=opencost) on port 9003
+  # inside the cluster, found like Prometheus.
   # Off = the routes answer 404 and the page is hidden.
   cost:
     enabled: true
+    # The currency your OpenCost prices in, as a three-letter code (KRW, EUR). OpenCost's answers do not name it, so
+    # set it when its pricing is not in US dollars. It only labels the amounts: nothing is converted. One value for
+    # every cluster's OpenCost. "" = USD.
+    # Stage: alpha, not run yet: any run with a value set (docs/configuration.md "Stages of new values").
+    currency: ""
   # Policy reports (wgpolicyk8s.io PolicyReport / ClusterPolicyReport, as
   # Kyverno, Trivy Operator and other producers write them): the Security →
   # Policy Reports page and the "Policy violations" drawer section. Read as the

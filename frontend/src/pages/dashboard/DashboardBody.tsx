@@ -522,6 +522,8 @@ export function DashboardBody() {
           disk={getClusterMetric('disk')}
           podCount={getClusterMetric('pod_count')}
           podCapacity={getClusterMetric('pod_capacity')}
+          failures={promCluster.failures}
+          read={promCluster.read}
         />
       ) : promCluster.failure ? (
         <PrometheusClusterMetricsFailure title={tr('dashboard.clusterMetrics', 'Cluster resource utilization')} failure={promCluster.failure} />

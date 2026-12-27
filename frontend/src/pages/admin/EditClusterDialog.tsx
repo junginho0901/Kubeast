@@ -221,6 +221,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
         state: s.available ? tr('cluster.edit.prometheus.ok', 'OK') : tr('cluster.edit.prometheus.fail', 'failed: {{message}}', { message: s.message ?? '' }),
       })
     }
+    if (s.source === 'proxy' && s.unverified && s.available && !s.unanswered) return tr('cluster.edit.prometheus.resultProxyRefused', "{{endpoint}}: the API server refused Kubeast's health check, so whether it answers is not checked", { endpoint: s.endpoint })
     if (s.source === 'proxy' && s.configured) {
       return tr('cluster.edit.prometheus.resultConfigured', 'Service {{endpoint}}: {{state}}', {
         endpoint: s.endpoint,
@@ -228,7 +229,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       })
     }
     if (s.source === 'proxy' && s.unanswered) return tr('cluster.edit.prometheus.resultProxyDown', '{{endpoint}} was found and does not answer', { endpoint: s.endpoint })
-    if (s.source === 'proxy') return tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
+    if (s.source === 'proxy') {
+      const found = tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
+      return s.others ? `${found}. ${tr('cluster.edit.prometheus.resultOthers', 'Other Services that also look like a Prometheus: {{n}}. Name the Service above to read another.', { n: s.others })}` : found
+    }
     const message = s.reason ? tr(`cluster.edit.prometheus.reason.${s.reason}`, s.message ?? '') : (s.message ?? '')
     return tr('cluster.edit.prometheus.resultNone', 'No Prometheus: {{message}}', { message })
   }
@@ -331,6 +335,11 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
                   ? tr('cluster.edit.prometheus.serviceHint', 'namespace/service:port, with the path the API sits under if it has one (a VictoriaMetrics cluster: monitoring/vmselect-main:8481/select/0/prometheus). It is read through the API server. Leave empty to find Prometheus (or a single-node VictoriaMetrics) by label, then by name. A URL below takes precedence.')
                   : tr('cluster.edit.prometheus.serviceInvalid', 'Use namespace/service:port[/path], for example monitoring/prometheus:9090.')}
               </p>
+              {promService.trim() === '' && promUrl.trim() === '' && promTenant.trim() !== '' && (
+                <p className="mt-1 text-t1 text-fg-warning-contrast" data-testid="edit-prometheus-tenant-unused">
+                  {tr('cluster.edit.prometheus.tenantNeedsUrl', 'A tenant is sent only with the URL below: set the URL, or leave the tenant empty.')}
+                </p>
+              )}
               {promService.trim() !== '' && promUrl.trim() === '' && (promLabel.trim() !== '' || promTenant.trim() !== '') && (
                 <p className="mt-1 text-t1 text-fg-warning-contrast" data-testid="edit-prometheus-service-value">
                   {tr('cluster.edit.prometheus.serviceValue', 'A Service takes no cluster value and no tenant: they are not applied. Clear them, or name the store by its URL.')}
