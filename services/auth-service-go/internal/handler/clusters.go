@@ -37,6 +37,8 @@ type ClustersHandler struct {
 	usesSource storeUsesSource
 	// getMeta is where an update reads the cluster as it is; nil = registry (tests set it).
 	getMeta func(context.Context, cluster.ID) (*cluster.Meta, error)
+	// getStore is where a store's update reads it as it is; nil = registry (tests set it).
+	getStore func(context.Context, cluster.ID, cluster.Signal, string) (*cluster.Store, error)
 	// listMeta is where the list reads the clusters; nil = registry (tests set it).
 	listMeta func(context.Context) ([]cluster.Meta, error)
 	// alerting is where the write targets are kept; nil = registry (tests set it).
@@ -416,6 +418,24 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		getMeta = h.registry.GetMeta
 	}
 	before, _ := getMeta(r.Context(), id)
+	// ahead of the kubeconfig rotation, so that nothing changes; the row change holds the columns to it again
+	if before != nil {
+		for _, c := range []struct {
+			field string
+			seen  *string
+			now   string
+		}{
+			{"prometheus_url", req.PrometheusURLSeen, before.PrometheusURL},
+			{"log_search_url", req.LogSearchURLSeen, before.LogSearchURL},
+			{"trace_store_url", req.TraceStoreURLSeen, before.TraceStoreURL},
+		} {
+			if c.seen != nil && *c.seen != c.now {
+				h.audit(r, "admin.cluster.update", payload, string(id), nil, map[string]string{c.field: "refused"}, cluster.ErrAddressChanged)
+				answerAddressChanged(w)
+				return
+			}
+		}
+	}
 
 	// Kubeconfig rotation (credential renewal). The id + RBAC grants are kept;
 	// only the stored secret is replaced. Guarded so it can't be re-pointed at a
@@ -470,6 +490,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 
 	patch := cluster.MetaPatch{
 		DisplayName: req.DisplayName, APIServerURL: req.APIServerURL,
+		Seen:          &cluster.SeenAddresses{Prometheus: req.PrometheusURLSeen, LogSearch: req.LogSearchURLSeen, TraceStore: req.TraceStoreURLSeen},
 		PrometheusURL: req.PrometheusURL, PrometheusClusterLabel: req.PrometheusClusterLabel, PrometheusService: req.PrometheusService,
 		PrometheusTenant: req.PrometheusTenant, LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
 		LogSearchService: req.LogSearchService,

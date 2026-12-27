@@ -155,6 +155,8 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 		response.Error(w, http.StatusConflict, "A store of this signal already has that name")
 	case errors.Is(err, cluster.ErrStoreSecretInUse):
 		response.Error(w, http.StatusConflict, "That Secret name is already used by a store")
+	case errors.Is(err, cluster.ErrAddressChanged):
+		answerAddressChanged(w)
 	case errors.Is(err, cluster.ErrStoreChanged):
 		response.Error(w, http.StatusConflict, "The store changed while you were editing it; read it again and retry")
 	case errors.Is(err, cluster.ErrTooManyStores):
@@ -165,4 +167,10 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 	default:
 		response.InternalError(w, r, err)
 	}
+}
+
+// answerAddressChanged is the answer to cluster.ErrAddressChanged; the screen tells it by its code.
+func answerAddressChanged(w http.ResponseWriter) {
+	response.JSON(w, http.StatusConflict, map[string]string{"code": "store_address_changed",
+		"detail": "The store's address changed meanwhile and nothing was saved; read it again and check the address before sending the credentials."})
 }

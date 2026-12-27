@@ -90,3 +90,12 @@ func TestUpdateCluster_AuthAloneIsForTheAddressItRead(t *testing.T) {
 	}
 	wantStatus(t, "auth alone", patchClusterAs(h, id, `{"prometheus_auth":{"type":"bearer","token":"t"}}`), 409)
 }
+
+// The address the caller showed is held to the row and to the store, and a right one saves.
+func TestUpdateCluster_SeenAddress(t *testing.T) {
+	h, _, _, id := labelNamesHandler(t)
+	wantStatus(t, "address", patchClusterAs(h, id, `{"prometheus_url":"http://prom.example.com:9090"}`), 200)
+	wantStatus(t, "old seen", patchClusterAs(h, id, `{"prometheus_url_seen":"http://old.example.com:9090","prometheus_auth":{"type":"bearer","token":"t"}}`), 409)
+	wantStatus(t, "old seen, store", patchStoreAs(h, id, "metrics", "default", `{"url_seen":"http://old.example.com:9090","auth":{"type":"bearer","token":"t"}}`), 409)
+	wantStatus(t, "seen as held", patchClusterAs(h, id, `{"prometheus_url_seen":"http://prom.example.com:9090","prometheus_auth":{"type":"bearer","token":"t"}}`), 200)
+}

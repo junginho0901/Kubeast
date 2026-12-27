@@ -5522,6 +5522,8 @@
       "removed": "{{user}} 접근을 뺐습니다."
     },
     "edit": {
+      "addressChanged": "주소가 그 사이 바뀌어 아무것도 저장하지 않았습니다. 다시 읽고 창을 다시 열어 주소를 확인한 뒤 인증 정보를 넣으세요.",
+      "readAgain": "다시 읽기",
       "authMoved": "주소의 scheme, host, port가 달라졌습니다. 저장된 인증 정보는 새 주소로 보내지 않습니다. 다시 입력하거나 삭제하세요.",
       "rbac": {
         "title": "RBAC for this cluster"

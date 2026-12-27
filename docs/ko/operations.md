@@ -184,6 +184,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
     - 찾는 기준: VM operator `vmsingle`·`victoria-metrics-single` 차트 레이블, 이름이 `*vmsingle*`·`*victoria-metrics*`인 8428 Service
     - VictoriaMetrics에서 달라지는 점(규칙은 `-vmalert.proxyURL`, 대상은 `up`, 메타데이터는 v1.137+)은 [docs/ko/cluster-requirements.md](cluster-requirements.md) §3 VictoriaMetrics를 보세요.
   - 중앙 저장소(Thanos·Mimir·VictoriaMetrics 등 Prometheus 호환 API)를 사용하면 Admin → Clusters → 편집에서 아래 네 항목을 지정하세요. API로는 `PATCH /api/v1/clusters/{id}`의 `prometheus_url`·`prometheus_auth`·`prometheus_cluster_label`·`prometheus_tenant`에 해당합니다.
+  - **인증 정보와 그 주소**: 새 인증 정보를 보낼 때 읽었던 URL을 함께 보냅니다. `PATCH /api/v1/clusters/{id}`는 `prometheus_url_seen`, `log_search_url_seen`, `trace_store_url_seen`이고, `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`은 `url_seen`입니다. 없었으면 `""`입니다. 저장된 URL이 다르면 아무것도 바꾸지 않고 409와 `"code": "store_address_changed"`로 답합니다. 클러스터 창과 저장소 창은 profile 저장소까지 모든 저장소에 이렇게 보냅니다. 이 칸이 없는 요청에는 적용하지 않습니다.
     - 주소
     - 인증(bearer/basic, `cluster-prometheus-<id>` Secret에 보관)
     - 클러스터 레이블 값

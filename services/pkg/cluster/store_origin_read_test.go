@@ -54,3 +54,26 @@ func TestAuthGivenAloneIsHeldToTheAddressRead(t *testing.T) {
 		}
 	}
 }
+
+// A caller that says which address it showed: another one in the locked row refuses the whole change.
+func TestSeenAddressIsHeldToTheRow(t *testing.T) {
+	a, b, name, empty := "http://a.example.com", "http://b.example.com", "s", ""
+	row := lockedRow{columns: [6]string{a, "", "loki+" + a, "", "", ""}}
+	for _, c := range []struct {
+		what    string
+		patch   MetaPatch
+		refused bool
+	}{
+		{"metrics, seen another", MetaPatch{Seen: &SeenAddresses{Prometheus: &b}, PrometheusAuthSecretName: &name}, true},
+		{"metrics, a new address too", MetaPatch{Seen: &SeenAddresses{Prometheus: &b}, PrometheusURL: &b, PrometheusAuthSecretName: &name}, true},
+		{"logs, seen none", MetaPatch{Seen: &SeenAddresses{LogSearch: &empty}}, true},
+		{"traces, seen one that is gone", MetaPatch{Seen: &SeenAddresses{TraceStore: &b}}, true},
+		{"seen as held", MetaPatch{Seen: &SeenAddresses{Prometheus: &a, TraceStore: &empty}, PrometheusAuthSecretName: &name}, false},
+		{"not said", MetaPatch{PrometheusURL: &a}, false},
+	} {
+		err := c.patch.refuseMovedAuth(context.Background(), row, "c1")
+		if c.refused != errors.Is(err, ErrAddressChanged) || !c.refused && err != nil {
+			t.Errorf("%s: %v", c.what, err)
+		}
+	}
+}

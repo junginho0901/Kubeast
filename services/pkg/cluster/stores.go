@@ -59,6 +59,8 @@ var (
 	ErrStoreSecretInUse = errors.New("cluster: the Secret name is already used by a store")
 	// ErrStoreChanged is returned by ReplaceStore when the store is no longer the one the caller read (its version moved).
 	ErrStoreChanged = errors.New("cluster: the store changed since it was read")
+	// ErrAddressChanged is returned when a store's address is no longer the one the caller showed.
+	ErrAddressChanged = errors.New("cluster: the address changed since it was shown")
 )
 
 // storeSecretIndex is the unique index of cluster_stores.auth_secret_name (00041).

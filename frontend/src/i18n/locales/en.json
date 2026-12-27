@@ -5143,6 +5143,8 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "addressChanged": "The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.",
+      "readAgain": "Read again",
       "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"

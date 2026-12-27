@@ -276,13 +276,23 @@ func (h *ClustersHandler) UpdateClusterStore(w http.ResponseWriter, r *http.Requ
 		response.Error(w, http.StatusBadRequest, jsonbody.Detail("Invalid request body", err))
 		return
 	}
-	before, err := h.registry.GetStore(r.Context(), id, signal, name)
+	getStore := h.getStore
+	if getStore == nil {
+		getStore = h.registry.GetStore
+	}
+	before, err := getStore(r.Context(), id, signal, name)
 	if errors.Is(err, cluster.ErrStoreNotFound) {
 		h.refuseStore(w, r, auditStoreUpdate, payload, id, nil, map[string]string{"signal": string(signal), "name": name}, http.StatusNotFound, errors.New("Store not found"))
 		return
 	}
 	if err != nil {
 		response.InternalError(w, r, err)
+		return
+	}
+	// ReplaceStore refuses a row changed since before was read, so this holds for what it writes.
+	if req.URLSeen != nil && *req.URLSeen != before.URL {
+		h.audit(r, auditStoreUpdate, payload, string(id), auditOfStore(*before, ""), map[string]string{"url": "refused"}, cluster.ErrAddressChanged)
+		answerAddressChanged(w)
 		return
 	}
 	s := *before

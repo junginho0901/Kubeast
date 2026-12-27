@@ -178,6 +178,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
   - With a central store (a Prometheus-compatible API such as Thanos, Mimir or VictoriaMetrics), enter these in Admin → Clusters → Edit (fields of `PATCH /api/v1/clusters/{id}`):
     - **URL**: `prometheus_url`
     - **authentication**: bearer/basic, kept in the `cluster-prometheus-<id>` Secret (`prometheus_auth`)
+  - **Credentials and the address they are for**: send the URL you read with new credentials, as `prometheus_url_seen`, `log_search_url_seen` or `trace_store_url_seen` (`PATCH /api/v1/clusters/{id}`), or `url_seen` (`PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`), `""` for none. When the stored URL is another one, nothing changes and the answer is 409 with `"code": "store_address_changed"`. The cluster and store windows do this for every store, profile stores too. A request without the field is not held to it.
     - **cluster label value**: `prometheus_cluster_label`
     - **tenant**: Kubeast sends `prometheus_tenant` in `X-Scope-OrgID` to the cluster's Prometheus URL for Grafana Mimir. Mimir uses multi-tenancy by default. With tenant federation enabled, join tenant IDs with `|`. If you leave the field empty, Kubeast sends no tenant header. The deployment-wide setting `features.prometheus.tenant` applies only to the deployment-wide store.
   - With a label value, a parser injects `cluster="<value>"` (the name from `features.prometheus.clusterLabel`) into the vector selectors of every PromQL query, so only that cluster's series are seen.
