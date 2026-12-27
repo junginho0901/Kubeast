@@ -185,7 +185,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
           {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}
           {retry && (
             <div>
-              <ActionButton size="small" onClick={() => press(retry)} data-testid="ai-draft-retry">{t('dashboards.ai.draft.retry')}</ActionButton>
+              <ActionButton size="small" onClick={() => press(retry)} data-testid="ai-draft-retry">{fix ? t('dashboards.ai.draft.fixRetry') : t('dashboards.ai.draft.retry')}</ActionButton>
             </div>
           )}
           {failing.length > 0 && (
