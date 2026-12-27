@@ -7,6 +7,8 @@ vi.mock('@/services/api/clusters', async (original) => {
   return { ...real, clustersApi: { ...real.clustersApi, updateCluster: update } }
 })
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
+// asked only for a kubeconfig that cannot be compared (kubeconfigNotCompared.test.ts)
+vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => false }))
 // the window's own frame (focus, portal) is not what this test holds: the fake page has no focus search
 vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: (p: { children?: unknown }) => p.children }))
 
