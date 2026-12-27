@@ -61,9 +61,9 @@ A metrics, log, trace, profile or alert store that has authentication or a tenan
 
 ## Rolling back to 0.9.x
 
-0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
-
 With `alerting.mode: c`, turn the engine off before you roll back, in the order of [Turning the engine on and off](configuration.md#alerting-mode-alertingmode): disable the rules and wait until their resolutions have gone out. Rolled back with the engine on, its firing alerts stay `firing` in the alert inbox, with nothing left to resolve them.
+
+0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
 
 The upgrade moves the database from schema 61 to 68; migrations 00062 to 00066 and 00068 only add (00068 is a metrics store's scrape interval, which 0.9.x leaves alone and does not use; for a store scraped less often than every 15 seconds, set **Scrape interval** after the upgrade, in Admin → Clusters, or `features.prometheus.scrapeInterval`), and 00067 lets a profiles store be of kind `parca`. 0.9.x does not read a Parca store: while one is a cluster's default profiles store, a read there on 0.9.x that names no other store answers that profiles are not set up.
 
