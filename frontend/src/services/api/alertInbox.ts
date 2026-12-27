@@ -378,7 +378,8 @@ export const alertInboxApi = {
 
   // Incidents: alerts grouped as one problem by a fixed rule (same group key: grouped; close in time, same workload:
   // suggested until a person accepts). A change is audited server-side as alert.incident.update.
-  listAlertIncidents: async (cluster: string, state = ''): Promise<AlertIncidentSummary[]> => {
+  // the most recently updated first, up to 200; `total` counts all that match
+  listAlertIncidents: async (cluster: string, state = ''): Promise<{ items: AlertIncidentSummary[]; total: number }> => {
     const { data } = await client.get('/alerts/incidents', { params: { cluster, ...(state ? { state } : {}), limit: 200 } })
     return Array.isArray(data?.items) ? data.items : []
   },

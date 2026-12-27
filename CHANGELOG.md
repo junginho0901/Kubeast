@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
 - Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
 - Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
 - Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.

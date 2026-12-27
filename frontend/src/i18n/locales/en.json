@@ -5739,6 +5739,8 @@
     }
   },
   "alertIncidents": {
+    "emptyOpen": "No open incidents.",
+    "listCut": "Only the {{listed}} most recently updated of {{total}} incidents are listed.",
     "tab": "Incidents",
     "subtitle": "Alerts that belong to one problem, grouped by the same Alertmanager group, or suggested when they start close together on the same workload.",
     "showClosed": "Show closed",
