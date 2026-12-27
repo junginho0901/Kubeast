@@ -765,6 +765,7 @@ export interface PrometheusQueryResponse {
 // GET /cluster/namespaces/{ns}/services/{name}/backend-usage — the Service drawer's three sums, added up on the server
 // over as many queries as the pods behind it take; a sum with no series is null.
 export interface ServiceBackendUsage {
+  warnings?: string[]
   available: boolean
   pods: number
   queries: number
@@ -1155,6 +1156,7 @@ export interface NetdropSide {
 }
 
 export interface NetdropResult {
+  warnings?: string[]
   available: boolean
   reason?: 'no_prometheus' | 'no_metrics' | 'no_context_labels'
   source?: string
@@ -1197,6 +1199,7 @@ export interface TrafficLine {
 }
 
 export interface TrafficResult {
+  warnings?: string[]
   available: boolean
   reason?: 'no_prometheus' | 'no_metrics' | 'no_context_labels'
   source: 'relay' | 'metrics'

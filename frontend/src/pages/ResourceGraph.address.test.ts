@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Node } from '@xyflow/react'
 import { elementsOf, fakeRender, fakeUnmount } from '@/testing/fakeHooks'
@@ -11,6 +13,8 @@ const g = vi.hoisted(() => ({
   target: null as unknown,
   related: undefined as unknown,
   nodes: [] as unknown[],
+  traffic: undefined as unknown,
+  layers: [] as unknown[],
 }))
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('react-router-dom', () => ({
@@ -32,13 +36,13 @@ const graph = {
 vi.mock('@tanstack/react-query', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-query')>()),
   useQuery: ({ queryKey }: { queryKey: unknown[] }) => ({
-    data: queryKey[0] === 'namespaces' ? [{ name: 'default' }, { name: 'shop' }] : queryKey[0] === 'resource-graph' ? graph : undefined,
+    data: queryKey[0] === 'namespaces' ? [{ name: 'default' }, { name: 'shop' }] : queryKey[0] === 'resource-graph' ? graph : queryKey[0] === 'network-traffic' ? g.traffic : queryKey[0] === 'prometheus-status' && g.traffic ? { available: true } : undefined,
     isLoading: false, isFetching: false, error: null, refetch: async () => ({}),
   }),
 }))
-vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
-vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: {} }), prometheusNotAnswering: () => null }))
-vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => false }) }))
+vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: unknown) => { g.layers.push(input) } }))
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: g.traffic ? { prometheus: { enabled: true } } : {} }), prometheusNotAnswering: () => null }))
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => !!g.traffic }) }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'self' }) }))
 vi.mock('@/services/confirm', () => ({ useConfirm: () => async () => true }))
 vi.mock('@/components/ResourceDetailContext', () => ({ useResourceDetail: () => ({ open: () => {}, target: g.target }) }))
@@ -65,6 +69,8 @@ beforeEach(() => {
   g.target = null
   g.related = undefined
   g.nodes = []
+  g.traffic = undefined
+  g.layers = []
 })
 afterEach(() => { fakeUnmount() })
 
@@ -72,6 +78,20 @@ type Props = Record<string, ReturnType<typeof JSON.parse>>
 const page = () => fakeRender(() => ResourceGraph())
 const header = (tree: unknown) => elementsOf(tree, (_p, type) => type === ResourceGraphHeader)[0].props as Props
 const flow = (tree: unknown) => elementsOf(tree, (_p, type) => typeof type === 'function' && type.name === 'ReactFlow')[0].props as Props
+
+describe('traffic lines from a store that holds several clusters', () => {
+  it('say so beside the lines and to the chat', () => {
+    g.params = new URLSearchParams('namespace=shop')
+    g.traffic = { available: true, source: 'metrics', namespaces: ['shop'], range: '1h0m0s', lines: [], warnings: ['This store holds several clusters'] }
+    const controls = elementsOf(header(page()).extra, (_p, type) => typeof type === 'function' && type.name === 'TrafficControls')[0]
+    ;(controls.props as Props).setView('both')
+    const status = elementsOf(page(), (_p, type) => typeof type === 'function' && type.name === 'TrafficStatus')[0]
+    expect((status.props as Props).result.warnings).toBeDefined()
+    fakeUnmount()
+    expect(renderToStaticMarkup(createElement(status.type as never, status.props as never))).toContain('This store holds several clusters')
+    expect(JSON.stringify(g.layers.at(-1))).toContain('This store holds several clusters')
+  })
+})
 
 describe('Resource Graph address', () => {
   it('opens as the address says and writes nothing for it', () => {

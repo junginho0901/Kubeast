@@ -109,6 +109,7 @@ export default function GPUDashboard() {
           vendors: data.vendors ?? [],
           mig_enabled: data.mig_enabled,
           time_slicing_enabled: data.time_slicing_enabled,
+          ...(metrics?.warnings?.length ? { store_warnings: metrics.warnings } : {}),
           // devices given through DRA are not in the GPU counts
           ...((data.dra_pods?.length ?? 0) > 0 ? { pods_holding_devices_through_dra_not_counted: data.dra_pods?.length } : {}),
           device_plugins: plugins.map((p) => ({

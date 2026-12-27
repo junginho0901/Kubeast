@@ -114,5 +114,7 @@ func (h *Handler) NetworkDrops(w http.ResponseWriter, r *http.Request) {
 			answers[query.Side] = append(answers[query.Side], netdrops.Sample{Labels: labels, Value: row.Value})
 		}
 	}
-	response.JSON(w, http.StatusOK, netdrops.Assemble(shape, req, notes, answers))
+	res := netdrops.Assemble(shape, req, notes, answers)
+	res.Warnings = storeWarnings(ctx, src)
+	response.JSON(w, http.StatusOK, res)
 }

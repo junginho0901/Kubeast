@@ -8,6 +8,7 @@ import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import { usePermission } from '@/hooks/usePermission'
 import Select from '@/components/ui/Select'
 import { RefreshFailure } from '@/components/RefreshFailure'
+import { StoreWarnings } from '@/components/StoreWarnings'
 import { failureOf } from '@/hooks/useRefresh'
 import { failureText } from '@/utils/failureText'
 import { InfoSection, SectionFailed, SectionEmpty } from './DetailCommon'
@@ -71,6 +72,7 @@ export default function NetworkDrops({ kind, namespace, name }: { kind: string; 
     >
       <div className="space-y-2 text-xs overflow-x-auto" data-testid="netdrop-section">
         <RefreshFailure failure={failureOf(drops.error, drops.errorUpdatedAt)} className="text-xs" />
+        <StoreWarnings warnings={res.warnings} />
         {!res.available ? (
           <p className="text-fg-neutral-muted" data-testid="netdrop-no-labels">{tr('netdrops.noLabels', "The cluster's Hubble drop metric has no pod or workload labels, so drops cannot be shown per workload. See the cluster requirements (Hubble metrics).")}</p>
         ) : (

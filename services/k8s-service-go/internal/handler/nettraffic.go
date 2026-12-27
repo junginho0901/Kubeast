@@ -85,10 +85,14 @@ func (h *Handler) networkTrafficMetrics(w http.ResponseWriter, r *http.Request, 
 		response.Error(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	res, err := h.trafficFromMetrics(r.Context(), h.netdropsSource(), namespaces, scope, promWindow{Range: rng})
+	src := h.netdropsSource()
+	res, err := h.trafficFromMetrics(r.Context(), src, namespaces, scope, promWindow{Range: rng})
 	if err != nil {
 		h.handleError(w, err)
 		return
+	}
+	if res.Available {
+		res.Warnings = storeWarnings(r.Context(), src)
 	}
 	response.JSON(w, http.StatusOK, res)
 }
