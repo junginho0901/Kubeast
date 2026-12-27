@@ -177,6 +177,25 @@ func TestPodPanelsAreOfOneNamespaceAndServicePanelsCountServerSpansOnly(t *testi
 			}
 		}
 	}
+	// seconds, the percentiles the panels name, and as failures a 5xx or a request that failed before it got a status
+	quantiles := map[string][]string{"latency": {"0.5", "0.95", "0.99"}, "route-p95": {"0.95"}}
+	for pid, want := range quantiles {
+		p := sdk.Dashboard.Spec.Panels[pid]
+		if p.FieldDefaults.Unit != "s" || len(p.Queries) != len(want) {
+			t.Fatalf("service-detail-http: %s is in %q with %d queries", pid, p.FieldDefaults.Unit, len(p.Queries))
+		}
+		for i, q := range p.Queries {
+			if !strings.Contains(q.Expr, "histogram_quantile("+want[i]+",") {
+				t.Errorf("service-detail-http: %s: not the %s quantile: %s", pid, want[i], q.Expr)
+			}
+		}
+	}
+	failed := sdk.Dashboard.Spec.Panels["errors"].Queries[0].Expr
+	for _, sel := range []string{`http_response_status_code=~"5.."}`, `http_response_status_code="",error_type!=""}`} {
+		if strings.Count(failed, sel) != 1 {
+			t.Errorf("service-detail-http: errors do not count %s once: %s", sel, failed)
+		}
+	}
 	if want := []string{"http_server_request_duration_seconds_bucket", "http_server_request_duration_seconds_count"}; !slices.Equal(sdk.Requires, want) {
 		t.Errorf("service-detail-http requires %v", sdk.Requires)
 	}

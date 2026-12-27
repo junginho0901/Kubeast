@@ -427,3 +427,14 @@ async def test_a_time_shift_that_does_not_read_is_said_alone_and_beside_the_rela
         assert "relative time abc does not read" in note and "time shift 1d/d does not read" in note
     for shift in ("1h", "", 5):
         assert "does not read" not in (await asked("dashboards_panel_query", {"timeShift": shift}, panel="rate")).get("range_note", "")
+
+
+async def test_an_unread_relative_time_says_nothing_of_the_time_that_was_read(modules_on, gateway):
+    doc = json.loads(json.dumps(DASHBOARD))
+    doc["spec"]["panels"]["rate"]["ext"] = {"timeFrom": "abc/d"}
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": doc})
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    answer = json.loads(await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate", "from": "now-1h"}))
+    note = answer["range_note"]
+    assert answer["window_seconds"] == 3600 and "abc/d does not read and is not applied" in note
+    assert "dashboard's time was read" not in note and "rounded" not in note

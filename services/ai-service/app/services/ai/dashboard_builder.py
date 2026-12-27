@@ -1371,6 +1371,17 @@ def _ahead(doc: Dict[str, Any], rows: Sequence[plans.Panel], range_s: int, now: 
     return ahead
 
 
+def _say_unread_times(doc: Dict[str, Any], rows: Sequence[plans.Panel], range_s: int, now: float) -> None:
+    """Each query of a panel whose own relative time or time shift does not read says so: it was read without it."""
+    at_ms = int(now) * 1000
+    rng = dashboard_time.resolve(plans.spec_of(doc), now) or dashboard_time.Range(at_ms - range_s * 1000, at_ms)
+    panels = plans.panels_of(doc)
+    for row in rows:
+        if said := dashboard_time.unread_notes(panels.get(row.id), rng):
+            for query in row.queries:
+                query.message = "; ".join([query.message, *said] if query.message else said)
+
+
 def _when(query: plans.Query) -> str:
     return "now" if query.end is None else "at the end of the time"
 
@@ -2041,6 +2052,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     await _label_reasons(client, rows, reads_on, range_s, deadline)
     for query in (q for row in rows if row.id in ahead for q in row.queries if q.instant and q.check == "ok" and not q.message):
         query.message = ENDS_LATER
+    _say_unread_times(doc, rows, range_s, at)
     variable_reads = plans.variable_checks(checked, values, range_s, before=was)
     await _read_variables(client, variable_reads, reads_on, range_s, deadline)
     failed = plans.failing(rows)

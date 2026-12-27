@@ -39,11 +39,12 @@ TRACE_TOOLS = frozenset({"traces_search", "traces_get", "traces_compare"})
 # requests or a mount that timed out are not on the requests' way.
 # Their \b, \w and \s are ASCII's (re.ASCII): a Korean particle written onto a number or an English word ("502가",
 # "timeout이") is then past the word's end, where a Unicode \b finds none. A count word written onto the number
-# ("503개", "503초") makes it a quantity.
+# ("503개", "503초") makes it a quantity. _NOT_REQUESTS stays Unicode: it takes out a phrase up to the end of its
+# sentence, and one written with a particle was not taken out before.
 _STRONG = re.compile(
-    r"\b5\d\d(?:s|['’]s)?\b(?!개|건|회|초|명|번째|퍼센트|밀리|바이트|메가|기가|코어)(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
+    r"\b5\d\d(?:s|['’]s)?\b(?!개|건|회|초|명|번째|퍼센트|밀리|바이트|메가|기가|코어|줄|분|시간|킬로|마이크로|만(?:건|개|명|회)|만\s(?:건|개|명|회)(?:$|[^가-힣]|[이가을를은는의도씩](?:$|[^가-힣]))|[µμ]s|件|秒|個)(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
     r"5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|latenc\w*|\bp9\d\b|error[ _-]?rate|"
-    r"\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect\w* (?:refused|reset)\b|"
+    r"\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect(?u:\w)* (?:refused|reset)\b|"
     r"\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|\bno healthy upstream\b|\beconn(?:refused|reset)\b|"
     r"\bdeadline[ _]exceeded\b|"
     r"연결\s?(?:거부|오류|실패|끊)|(?:응답|요청|호출)\s?(?:이\s?|가\s?)?(?:실패|오류|없|거부)|접속\s?(?:불가|실패|오류)|"
@@ -52,11 +53,18 @@ _SYMPTOM = re.compile(r"time[sd]?[ -]?out\w*|\btiming out\b|\bslow\w*|\brefus\w*
                       r"타임\s?아웃|시간\s?초과|지연|느려|느리|느린|느림|에러|오류", re.ASCII)
 _WAY = re.compile(r"\brequests?\b|\brespon\w*|\bcalls?\b|\bcalled\b|\bcalling\b|\bconnections?\b|\bendpoints?\b|\bupstream\b|\bhttps?\b|\bgrpc\b|\bpages?\b|"
                   r"\bapi\b|\bingress\b|\bgateway\b|요청|응답|호출|접속|연결", re.ASCII)
-_RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b", re.ASCII)
+_RESOURCE_REQUESTS = re.compile(r"\b(?:cpu|memory|resource|storage)\s+requests?\b|\brequests?\s+and\s+limits?\b")
+# With a particle written onto it ("cpu request가") the phrase above does not see the word, and the ASCII rules would:
+# only the word of the requests' way is taken out, as it counted for nothing before.
+_RESOURCE_PARTICLE = re.compile(r"\b((?:cpu|memory|resource|storage)\s+)requests?(?=[^\x00-\x7f])")
 # Text that holds a word of the requests' way without being one: an address, the cluster's own API server or etcd, an
 # admission webhook, an image pull and its registry.
 _NOT_REQUESTS = re.compile(r"https?://\S+|\bapi[ -]?server\b(?:\s+latenc\w*)?|\betcd\b(?:(?!\band\b|\bbut\b)[^.,;\n])*|\bingress[ -]controller\b[^.\n]*|노드\s?접속|\badmission webhooks?\b[^.\n]*|"
-                           r"\bpull\w*\s+(?:the\s+)?image\b[^\n]*|\bfailed to do request\b|\bregistry\b", re.ASCII)
+                           r"\bpull\w*\s+(?:the\s+)?image\b[^\n]*|\bfailed to do request\b|\bregistry\b|"
+                           # likewise where a particle is written onto it
+                           r"(?<=\bfailed to do )request(?=[^\x00-\x7f])")
+# a no-break or full-width space: \s of the ASCII rules does not see one
+_WIDE_SPACE = re.compile(r"(?![\x00-\x7f])\s")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 
 
@@ -64,7 +72,7 @@ def request_symptom(text: str) -> bool:
     """Whether the text (a question, an alert's name and summary) names a symptom on the requests' way."""
     if not text:
         return False
-    for part in _SENTENCE.split(_NOT_REQUESTS.sub(" ", _RESOURCE_REQUESTS.sub(" ", text.lower()))):
+    for part in _SENTENCE.split(_NOT_REQUESTS.sub(" ", _RESOURCE_PARTICLE.sub(r"\1 ", _RESOURCE_REQUESTS.sub(" ", _WIDE_SPACE.sub(" ", text.lower()))))):
         if _STRONG.search(part) or (_SYMPTOM.search(part) and _WAY.search(part)):
             return True
     return False
