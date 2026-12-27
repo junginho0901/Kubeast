@@ -508,3 +508,18 @@ def test_a_graph_cut_of_objects_alone_gives_the_asked_mounts_as_they_are():
 def test_a_line_that_only_points_at_an_object_does_not_say_it_is_there(kind, source):
     graph = cause_brief.Graph({"nodes": [], "edges": [{"type": kind, "source": source, "target": "Service/shop/api"}]})
     assert graph.id_of(("Service", "shop", "api")) is None
+
+
+# each row's object is named by that end of one line alone, its node cut
+@pytest.mark.parametrize("line,key", [
+    (("owns", "Deployment/shop/api", "Pod/shop/p"), ("Deployment", "shop", "api")),
+    (("owns", "ReplicaSet/shop/r", "Pod/shop/p"), ("Pod", "shop", "p")),
+    (("selects", "Service/shop/web", "Pod/shop/bare"), ("Service", "shop", "web")),
+    (("selects", "Service/shop/web", "Pod/shop/bare"), ("Pod", "shop", "bare")),
+    (("mounts", "Pod/shop/bare", "ConfigMap/shop/cfg"), ("ConfigMap", "shop", "cfg")),
+    (("mounts", "Pod/shop/bare", "ConfigMap/shop/cfg"), ("Pod", "shop", "bare")),
+], ids=["owns source", "owns target", "selects source", "selects target", "mounts target", "mounts source"])
+def test_a_line_that_says_its_object_is_there_finds_it_though_its_node_was_cut(line, key):
+    kind, source, target = line
+    graph = cause_brief.Graph({"truncated": True, "nodes": [], "edges": [{"type": kind, "source": source, "target": target}]})
+    assert graph.id_of(key) == "/".join(key)

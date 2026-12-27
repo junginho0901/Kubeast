@@ -396,7 +396,7 @@ class Graph:
         self.ends = {i for index in (self.out, self.into) for _kind, i in index
                      if i not in self.nodes and i.count("/") >= 2 and not i.startswith("group:")}
         # of those, the lines that say the object is there: a route, a scale target or a slice may name one that is not
-        proven = {("owns", True), ("owns", False), ("selects", True), ("mounts", False)}
+        proven = {("owns", True), ("owns", False), ("selects", True), ("selects", False), ("mounts", False), ("mounts", True)}
         self.proven = {i for index, as_source in ((self.out, True), (self.into, False)) for kind, i in index
                        if (kind, as_source) in proven and i in self.ends}
         self.truncated = bool(data.get("truncated"))
