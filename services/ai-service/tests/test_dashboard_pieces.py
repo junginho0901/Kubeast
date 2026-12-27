@@ -44,8 +44,8 @@ def test_the_queries_use_the_level_the_store_has():
     assert exprs(out) == {
         "logs-levels": 'sum by (detected_level) (count_over_time({namespace="shop"} [5m]))',
         "logs-errors": '{namespace="shop"} | detected_level=~"(?i)(error|fatal)"',
-        "traces-slow": '{ resource.service.name="api" && kind = server && duration > 1s }',
-        "traces-errors": '{ resource.service.name="api" && kind = server && status = error }'}
+        "traces-slow": '{ resource.service.name="api" && duration > 1s }',
+        "traces-errors": '{ resource.service.name="api" && status = error }'}
     for pid, panel in out["spec"]["panels"].items():
         row = plans.panels(out | {"spec": out["spec"]}, {}, 3600, check={pid})
         assert panel["queries"][0]["store"] == ("loki" if pid.startswith("logs") else "tempo")

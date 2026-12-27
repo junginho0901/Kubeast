@@ -2111,6 +2111,14 @@ def _not_put(plan: Dict[str, Any]) -> Dict[str, Any]:
             **({"open_at_the_first_of_the_list": opened[0]} if opened else {})}
 
 
+# why a signal is not on the board, as the screen words it (dashboardPlan reasons); a row left out has no reason code
+_ABSENT_WHY = {"left_out": "it can be read, but no panel of this board shows it", "no_store": "this cluster has no store for it",
+               "forbidden": "you do not have permission to read it", "unread": "the store could not be read",
+               "names_unread": "the metric names could not be read", "no_metric_name": "no metric name here reads as this",
+               "not_checked": "not checked", "names_truncated": "the metric name list was cut",
+               "label_only": "it may be a label of another metric"}
+
+
 def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """What the model reads of a passed check beside its write's pending_approval: how much was checked, and each
     variable whose read did not answer in full (the card says so, so the model does not say all is well), those past the
@@ -2120,7 +2128,8 @@ def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     short = [{k: row[k] for k in ("name", "check", "message", "values", "truncated") if k in row}
              for row in plan.get("variables") or [] if row.get("check", "ok") not in ("ok", "not_checked") or row.get("truncated")]
     unread = sum(1 for row in plan.get("variables") or [] if row.get("check") == "not_checked")
-    absent = [{k: row[k] for k in ("signal", "state", "why") if k in row}
+    absent = [{"signal": row.get("signal"), "state": row.get("state"),
+               "why": _ABSENT_WHY.get(row.get("why") or row.get("state"), "not checked")}
               for row in (plan.get("checklist") or {}).get("rows") or [] if row.get("state") != "present"]
     return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {}),
             **({"not_on_the_board": absent} if absent else {}), **_not_put(plan)}

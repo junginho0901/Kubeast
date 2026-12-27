@@ -1,0 +1,24 @@
+{
+  "loki": [
+    "{namespace=\"shop\"} | detected_level=~\"(?i)(error|fatal)\"",
+    "sum by (detected_level) (count_over_time({namespace=\"shop\", app=\"web\"} [5m]))",
+    "{namespace=\"shop\"} |~ \"level=error\"",
+    "{namespace=~\"$namespace\"} | detected_level=~\"(?i)(error|fatal)\"",
+    "sum by (detected_level) (count_over_time({namespace=~\"$namespace\", app=\"web\"} [5m]))"
+  ],
+  "victorialogs": [
+    "namespace:=\"shop\" log.level:~\"(?i)^(error|fatal)$\"",
+    "namespace:=\"shop\" app:=\"web\" | stats by (\"log.level\") count() lines",
+    "namespace:=\"shop\" _msg:~\"(?i)level=(error|fatal)\"",
+    "namespace:~\"^$namespace$\" log.level:~\"(?i)^(error|fatal)$\""
+  ],
+  "traces": [
+    "{ resource.service.name=\"api\" && status = error }",
+    "{ resource.service.name=\"api\" && span.http.route=\"/a\" && duration > 500ms }",
+    "{ resource.service.name=\"api\" && duration > 1s }"
+  ],
+  "prometheus": [
+    "histogram_quantile(0.95, sum by (le, outcome) (label_replace(label_replace(rate(traces_spanmetrics_latency_bucket{service=\"api\"}[$__rate_interval]), \"outcome\", \"success\", \"status_code\", \".*\"), \"outcome\", \"error\", \"status_code\", \"STATUS_CODE_ERROR\")))",
+    "histogram_quantile(0.95, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"api\", span_kind=\"SPAN_KIND_SERVER\"}[$__rate_interval])))"
+  ]
+}

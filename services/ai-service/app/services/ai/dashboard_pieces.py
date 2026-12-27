@@ -225,13 +225,13 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
                 match = " && ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound)
                 sources.selections[pid] = f"{{ {match} }}"
                 if ref == "traces/errors":
-                    panel = _panel("Failed requests", "table", "tempo", f"{{ {match} && kind = server && status = error }}")
+                    panel = _panel("Traces with a failed span", "table", "tempo", f"{{ {match} && status = error }}")
                 else:
                     over = mine.get("over", SLOWER_THAN)
                     if not isinstance(over, str) or not _DURATION.fullmatch(over):
                         problems.append(f'panel {pid}: {ref} "over" is a duration such as 500ms or 2s')
                         continue
-                    panel = _panel(f"Requests slower than {over}", "table", "tempo", f"{{ {match} && kind = server && duration > {over} }}")
+                    panel = _panel(f"Traces with a span over {over}", "table", "tempo", f"{{ {match} && duration > {over} }}")
         if panel is None:
             not_put.append({"panel": pid, "title": str(mine.get("title") or ref), "why": why})
             if keep and pid in keep:

@@ -142,7 +142,7 @@ def test_a_where_that_is_a_variable_s_first_value_follows_the_variable():
     error = out["spec"]["panels"]["e"]
     assert error["queries"][0]["expr"].startswith('{namespace="$namespace", app="web"}')
     assert error["title"] == "Error log lines (web)" and error["description"] == 'Only app="web".'
-    assert out["spec"]["panels"]["s"]["queries"][0]["expr"] == '{ resource.k8s.namespace.name="$namespace" && kind = server && duration > 1s }'
+    assert out["spec"]["panels"]["s"]["queries"][0]["expr"] == '{ resource.k8s.namespace.name="$namespace" && duration > 1s }'
     several = {**namespace, "multi": True, "current": {"text": "shop", "value": ["shop"]}}
     doc = with_variables({"e": piece("logs/errors"), "s": piece("traces/slow", where={"resource.k8s.namespace.name": "shop"})}, [several])
     out, *_ = dashboard_pieces.expand(doc, src)
@@ -197,7 +197,7 @@ async def test_a_trace_panel_of_an_app_that_is_not_there_is_empty(modules_on, ga
     made = await card(board({"x": piece("traces/errors", where=where)}))
     assert answer(made)["status"] == "invalid"
     seen = [r.url.params["q"] for r in reads(gateway, SEARCH)]
-    assert seen == ['{ span.app="shpo" && kind = server && status = error }', '{ span.app="shpo" }']
+    assert seen == ['{ span.app="shpo" && status = error }', '{ span.app="shpo" }']
     assert "none of its resource conditions" in json.dumps(answer(made))
 
 
@@ -417,13 +417,16 @@ def test_a_multi_variable_stands_in_victorialogs_between_anchors():
 
 
 async def test_a_whole_look_tells_the_model_which_signals_are_not_on_the_board(modules_on, gateway):
-    serve(gateway, names=("up",))
-    up = {"kind": "timeseries", "title": "Up", "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}
-    made = await card(board({"u": up}), about={"kind": "service", "whole": True})
+    serve(gateway, names=("http_requests_total", "http_request_duration_seconds_bucket"))
+    requests = {"kind": "timeseries", "title": "Requests", "queries": [{"refId": "A", "store": "prometheus",
+                                                                        "expr": "sum(rate(http_requests_total[5m]))"}]}
+    made = await card(board({"r": requests}), about={"kind": "service", "whole": True})
     absent = dashboard_builder.pending_fields(made.plan)["not_on_the_board"]
     rows = made.plan["checklist"]["rows"]
     assert [r["signal"] for r in absent] == [r["signal"] for r in rows if r["state"] != "present"] and absent
-    assert all(set(r) <= {"signal", "state", "why"} and r["state"] != "present" for r in absent)
+    assert all(set(r) == {"signal", "state", "why"} and r["state"] != "present" and r["why"] for r in absent)
+    assert any(r["state"] == "present" for r in rows)  # so the line above can fail
+    assert {r["why"] for r in absent if r["state"] == "left_out"} == {dashboard_builder._ABSENT_WHY["left_out"]}
     assert "name everything the result says was not put" in dashboard_draft.SYSTEM
 
 
@@ -510,3 +513,20 @@ async def test_the_latency_metric_past_a_cut_name_list_is_looked_up(modules_on, 
     monkeypatch.setattr(dashboard_material, "_names_among", among)
     made = await card(board({"l": piece("traces/latency", where={"service": "api"})}))
     assert made.answer is None, made.answer
+
+
+def test_a_latency_metric_without_span_kind_is_not_filtered_by_it():
+    doc = board({"l": piece("traces/latency", where={"service": "api"})})
+    out = dashboard_pieces.expand(doc, sources())[0]
+    assert "span_kind" not in out["spec"]["panels"]["l"]["queries"][0]["expr"]
+
+
+def test_a_negated_anchored_match_of_a_variable_without_a_value_is_not_checked():
+    for value, expected in ((None, None), ("shop", 'up{namespace!~"^shop$"}')):
+        values = {"ns": plans.Value(text=value or ".*", regex=True, known=value is not None)}
+        if expected:
+            assert plans.written('up{namespace!~"^$ns$"}', values, 3600) == expected
+        else:
+            with pytest.raises(plans.Unchecked):
+                plans.written('up{namespace!~"^$ns$"}', values, 3600)
+    assert plans.written('up{namespace=~"^$ns$"}', {"ns": plans.Value(text=".*", regex=True, known=False)}, 3600) == 'up{namespace=~"^.*$"}'

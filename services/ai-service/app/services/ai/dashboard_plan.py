@@ -387,6 +387,8 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
         value = values[name]
         if value is None:
             raise Unchecked(f"${name} has no value the check can use")
+        if not value.known and m.string[:m.start()].endswith("!"):  # "not anything" would leave nothing
+            raise Unchecked(f"${name} has no value the check can use")
         return f'~{m.group("sp")}"^{value.text}$"'
 
     def other(m: "re.Match[str]") -> str:
