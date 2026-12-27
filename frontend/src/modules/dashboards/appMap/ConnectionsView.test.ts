@@ -5,7 +5,9 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 
 import en from '@/i18n/locales/en.json'
+import ko from '@/i18n/locales/ko.json'
 import dashboardsEn from '../locales/en.json'
+import dashboardsKo from '../locales/ko.json'
 import ConnectionsBar from './ConnectionsBar'
 import ZonesView from './ZonesView'
 import type { Conn, ConnEnd, ConnSet } from './connections'
@@ -90,6 +92,13 @@ describe('the Zones and nodes tab', () => {
     expect(nfm).toContain('Zone not known, counted neither way: 3.0 KB of the 4.0 KB read.')
     const hubble = draw(createElement(ZonesView, { conn: base({ set: set([conn({ az: 'a' }, { az: 'b' }), conn({}, {})]) }), dir: 'out', setDir: () => undefined }))
     expect(hubble).toContain('Zone not known, counted neither way: 1 of the 2 connections in this direction.')
+  })
+
+  it('says in Korean too that the unknown-zone count is of the direction shown', async () => {
+    const korean = i18next.createInstance()
+    await korean.use(initReactI18next).init({ lng: 'ko', resources: { ko: { translation: { ...ko, dashboards: (dashboardsKo as { dashboards: unknown }).dashboards } } }, interpolation: { escapeValue: false } })
+    const view = createElement(ZonesView, { conn: base({ set: set([conn({ az: 'a' }, { az: 'b' }), conn({}, {}), conn({}, {}, { dir: 'in' })]) }), dir: 'out', setDir: () => undefined })
+    expect(renderToStaticMarkup(createElement(I18nextProvider, { i18n: korean }, view))).toContain('영역을 알 수 없어 어느 쪽으로도 세지 않음: 이 방향의 연결 2개 가운데 1개.')
   })
 
   it('is told to press the button before anything is read', () => {
