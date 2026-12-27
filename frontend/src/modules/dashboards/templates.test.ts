@@ -84,6 +84,13 @@ describe('the variants of a template', () => {
     expect(shownTemplates(items, by([])).map((t) => t.id)).toEqual(['a', 'b', 'c'])
     expect(shownTemplates(items, by(['a', 'b'])).map((t) => t.id)).toEqual(['a', 'b', 'c'])
   })
+  it('keeps a variant in use, beside another with data and beside one without', () => {
+    const inUseA = (have: string[]) => (t: { id: string }) => (t.id === 'a' ? 'inUse' as const : by(have)(t))
+    expect(shownTemplates(items, inUseA(['a', 'b']), by(['a', 'b'])).map((t) => t.id)).toEqual(['a', 'b', 'c'])
+    expect(shownTemplates(items, inUseA(['a']), by(['a'])).map((t) => t.id)).toEqual(['a', 'c'])
+    // made from one whose data is gone: it stays, beside the one the cluster has
+    expect(shownTemplates(items, inUseA(['b']), by(['b'])).map((t) => t.id)).toEqual(['a', 'b', 'c'])
+  })
 })
 
 describe('optional metrics and the read of names', () => {

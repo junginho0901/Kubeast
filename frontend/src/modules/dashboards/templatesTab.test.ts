@@ -29,12 +29,12 @@ const LIST = { items: [tpl('have', ['up']), tpl('none', ['up', 'm1', 'm2', 'm3',
 const WRITE = { id: 'u', permissions_matrix: { '*': ['resource.dashboard.read', 'resource.dashboard.write'] } }
 const READ = { id: 'u', permissions_matrix: { '*': ['resource.dashboard.read'] } }
 
-function draw(me: unknown, names: unknown, cluster = 'c1'): string {
+function draw(me: unknown, names: unknown, cluster = 'c1', list: unknown = LIST, usedTag = 'template:used'): string {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['dashboards', 'templates'], LIST)
+  qc.setQueryData(['dashboards', 'templates'], list)
   qc.setQueryData(['me'], me)
   if (names) qc.setQueryData(['dashboards', 'templates', 'names', cluster], names)
-  qc.setQueryData(['dashboards', 'list', '', []], { items: [{ id: 'd1', name: 'mine', title: 'My used', tags: ['template:used'], folder: '', scope: { cluster: '*' }, visibility: 'private', owner_user_id: 'u', version: 1, updated_at: '' }], total: 1, more: false })
+  qc.setQueryData(['dashboards', 'list', '', []], { items: [{ id: 'd1', name: 'mine', title: 'My used', tags: [usedTag], folder: '', scope: { cluster: '*' }, visibility: 'private', owner_user_id: 'u', version: 1, updated_at: '' }], total: 1, more: false })
   return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(QueryClientProvider, { client: qc }, createElement(I18nextProvider, { i18n },
     createElement(ClusterContext.Provider, { value: { currentCluster: cluster, setCurrentCluster: () => {}, forgetCluster: () => {}, isSwitching: false } }, createElement(TemplatesTab))))))
 }
@@ -65,6 +65,15 @@ describe('the Templates tab', () => {
   it('treats a cluster with no metrics store as no data for all but the ones in use', () => {
     const h = draw(WRITE, { available: false, metrics: [] })
     expect(card(h, 'have')).toContain('No data')
+  })
+  it('keeps the card of a variant in use beside the other that has data, and still leaves out one without', () => {
+    const list = { items: [{ ...tpl('a', ['up']), variant: 'svc' }, { ...tpl('b', ['other']), variant: 'svc' }], tag_prefix: 'template:' }
+    const both = draw(WRITE, { available: true, values: ['up', 'other'] }, 'c1', list, 'template:a')
+    expect(card(both, 'a')).toContain('data-state="inUse"')
+    expect(card(both, 'b')).toContain('data-state="have"')
+    const one = draw(WRITE, { available: true, values: ['up'] }, 'c1', list, 'template:a')
+    expect(card(one, 'a')).toContain('data-state="inUse"')
+    expect(one).not.toContain('data-template="b"')
   })
   it('tells the floating chat each card\'s state as the screen shows it', () => {
     told.layers.length = 0

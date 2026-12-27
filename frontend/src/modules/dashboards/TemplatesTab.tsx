@@ -73,13 +73,16 @@ export default function TemplatesTab() {
   }
 
   const stateFor = (tpl: Template) => stateOf(tpl, have, used, names.data?.truncated === true)
+  // by its data alone: a template in use still says which variant of its group the cluster has
+  const dataFor = (tpl: Template) => stateOf(tpl, have, new Set(), names.data?.truncated === true)
+  const shown = shownTemplates(list.data?.items ?? [], stateFor, dataFor)
   // without the dashboards no card can say it is in use, so the tab says that they were not read
   const mineUnread = !mine.data && mine.error ? mine.error : null
   // a list the store cut says nothing of a name that is not in it
   const notSeen = (tpl: Template) => (have && names.data?.truncated !== true && stateFor(tpl) !== 'none' ? missingOptional(tpl, have) : [])
   const listed = (values: string[]) => `${values.slice(0, MISSING_SHOWN).join(', ')}${values.length > MISSING_SHOWN ? ` ${t('dashboards.templates.moreMissing', { count: values.length - MISSING_SHOWN })}` : ''}`
   // what the tab says, as it says it: the templates could not be read, the install has no Prometheus, or each card's state
-  const cards = list.data ? shownTemplates(list.data.items ?? [], stateFor).map((tpl) => ({ id: tpl.id, title: tpl.title, state: stateFor(tpl), ...(notSeen(tpl).length ? { notSeen: notSeen(tpl) } : {}) })) : []
+  const cards = list.data ? shown.map((tpl) => ({ id: tpl.id, title: tpl.title, state: stateFor(tpl), ...(notSeen(tpl).length ? { notSeen: notSeen(tpl) } : {}) })) : []
   const told = list.error
     ? { source: 'TemplatesTab', part: true, summary: `dashboard templates: could not be read (${errorText(list.error)})`, data: { tab: 'templates', ...failureFields('', list.error) } }
     : noPrometheus && list.isSuccess
@@ -99,7 +102,7 @@ export default function TemplatesTab() {
       <p className="text-sm text-fg-neutral-muted">{cluster ? t('dashboards.templates.intro', { cluster }) : t('dashboards.templates.noCluster')}</p>
       {!!mineUnread && <p className="text-xs text-fg-neutral-muted" data-testid="templates-mine-unread">{t('dashboards.templates.mineUnread', { reason: errorText(mineUnread) })}</p>}
       <ul className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-        {shownTemplates(list.data?.items ?? [], stateFor).map((tpl) => {
+        {shown.map((tpl) => {
           const state = stateFor(tpl)
           const missing = have ? missingMetrics(tpl, have) : []
           const absent = notSeen(tpl)
