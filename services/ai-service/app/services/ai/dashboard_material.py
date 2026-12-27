@@ -32,6 +32,13 @@ TAGS_TOOL = "traces_tags"
 # the tool whose reading each part is, when the turn offers it
 METRICS_TOOL, LABELS_TOOL, LOGS_TOOL = "prometheus_metrics", "prometheus_labels", "loki_labels"
 _METRIC_NAME = re.compile(r"[A-Za-z_:][A-Za-z0-9_:]*")
+# What a name, a level value or a unit from a store is shaped as: anything else stays out of the text the model reads.
+_PLAIN_METRIC = re.compile(r"[A-Za-z_:][A-Za-z0-9_:.\-]{0,199}")
+_PLAIN_NAME = re.compile(r"[A-Za-z_@][A-Za-z0-9_.:/\-]{0,119}")
+_PLAIN_NAMESPACE = re.compile(r"[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?")
+_PLAIN_LEVEL = re.compile(r"[A-Za-z0-9_.\-]{1,32}")
+_PLAIN_UNIT = re.compile(r"[A-Za-z0-9_./%:\-]{1,20}")
+_LEVEL_KINDS = ("label", "metadata", "field")
 _WHY = {"no_store": "Kubeast reads no such store for this cluster", "forbidden": "this user may not read them",
         "unread": "could not be read this time"}
 
@@ -48,6 +55,10 @@ class Material:
 
 def _line(value: Any, limit: int = 100) -> str:
     return " ".join(str(value).split())[:limit]
+
+
+def _plain(shape: re.Pattern, values: Any) -> List[str]:
+    return [v for v in values if isinstance(v, str) and shape.fullmatch(v)]
 
 
 async def _get(client, path: str, params: Dict[str, str], deadline: float) -> tuple:
@@ -68,7 +79,7 @@ def _by_signal(names: Sequence[str], words: set, used: set) -> List[str]:
     """PER_SIGNAL names of each signal: those a template reads first, then those the person's words are in."""
     ordered = sorted(names, key=lambda n: (n not in used, not any(w in n.lower() for w in words), n))
     found: Dict[str, List[str]] = {}
-    for name in ordered:
+    for name in _plain(_PLAIN_METRIC, ordered):
         for signal in dashboard_signals._of_query("prometheus", name, ""):
             row = found.setdefault(signal, [])
             if len(row) < PER_SIGNAL:
@@ -90,7 +101,7 @@ def _template_panels(templates: Any, names: set, words: set) -> List[str]:
             unit = (panel.get("fieldDefaults") or {}).get("unit")
             row = f'- {_line(t.get("id"), 60)}/{_line(pid, 40)}: {_line(panel.get("title"), 60)}'
             near = f'{row} {t.get("title") or ""}'.lower()
-            out.append((-sum(w in near for w in words), row + (f" ({_line(unit, 20)})" if unit else "")))
+            out.append((-sum(w in near for w in words), row + (f" ({unit})" if _plain(_PLAIN_UNIT, [unit]) else "")))
     return [row for _score, row in sorted(out, key=lambda pair: pair[0])]
 
 
@@ -108,11 +119,14 @@ def _level(levels: Any) -> str:
         return "the level of the newest lines could not be read"
     if not levels.get("lines"):
         return "no line in the newest read, so no level was seen"
-    name = _line(levels.get("name") or "")
+    name = str(levels.get("name") or "")
+    if name and not _PLAIN_NAME.fullmatch(name):  # its filters hold it too
+        return "the name the newest lines give their level is not a plain name"
     if not name:
         return f"none of the newest {levels.get('lines')} lines has a level name{_filters(levels.get('text_filters'))}"
-    values = [_line(v.get("value"), 32) for v in levels.get("values") or [] if isinstance(v, dict)][:8]
-    return f"level is the {_line(levels.get('kind'), 20)} {name}, values seen: {', '.join(values)}{_filters(levels.get('filters'))}"
+    values = _plain(_PLAIN_LEVEL, [v.get("value") for v in levels.get("values") or [] if isinstance(v, dict)])[:8]
+    kind = levels.get("kind") if levels.get("kind") in _LEVEL_KINDS else "name"
+    return f"level is the {kind} {name}, values seen: {', '.join(values)}{_filters(levels.get('filters'))}"
 
 
 async def _names_among(client, cluster: str, wanted: Sequence[str], deadline: float) -> Optional[List[str]]:
@@ -203,7 +217,7 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
             more = f" (the first {MAX_TEMPLATE_PANELS} of {len(panels)})" if len(panels) > MAX_TEMPLATE_PANELS else ""
             parts += [f"Template panels whose metrics are all here{more}:", *panels[:MAX_TEMPLATE_PANELS]]
     if spaces[0] == "ok" and isinstance(spaces[1].get("values"), list):
-        values = [_line(v, 63) for v in spaces[1]["values"] if isinstance(v, str)]
+        values = _plain(_PLAIN_NAMESPACE, spaces[1]["values"])
         named = [v for v in values if v.lower() in words]
         shown = list(dict.fromkeys(named + values))[:MAX_NAMESPACES]
         while len(", ".join(shown)) > MAX_NAMESPACE_CHARS:
@@ -214,14 +228,14 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
     elif spaces[0] != "not_offered":
         out.unread.append(f"namespaces: {_WHY.get(spaces[0], _WHY['unread'])}")
     if logs[0] == "ok" and isinstance(logs[1].get("values"), list):
-        values = [_line(v, 63) for v in logs[1]["values"] if isinstance(v, str)]
+        values = _plain(_PLAIN_NAME, logs[1]["values"])
         out.read["log_labels"] = len(values)
         more = " and more" if len(values) > MAX_LABELS or logs[1].get("truncated") else ""
         parts.append(f"Log label names: {', '.join(values[:MAX_LABELS])}{more}; {_level(logs[1].get('levels'))}")
     elif logs[0] != "not_offered":
         out.unread.append(f"log labels: {_WHY.get(logs[0], _WHY['unread'])}")
     if tags[0] == "ok":
-        values = [_line(v, 80) for v in tags[1]]
+        values = _plain(_PLAIN_NAME, tags[1])
         out.read["trace_attributes"] = len(values)
         more = " and more" if len(values) > MAX_TRACE_NAMES else ""
         parts.append(f"Trace attribute names: {', '.join(values[:MAX_TRACE_NAMES])}{more}")
