@@ -14,7 +14,7 @@ vi.mock('@/components/ui/LoadingSection', () => ({ LoadingSection: () => null })
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true }) }))
 vi.mock('@/services/createdNoticeStore', () => ({ announceDone: () => {}, clearDone: () => {} }))
-vi.mock('./DiffView', () => ({ default: () => null }))
+vi.mock('./DiffView', () => ({ default: () => createElement('pre', { 'data-testid': 'diff' }) }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 
 const key = ['helm-release', 'a', 'b']
@@ -83,6 +83,25 @@ describe.each(windows)('$name after a write that ran out of time', (w) => {
     const { box } = await failedWrite(w, screenTimeout, { revision: 3, status: 'failed' })
     expect(offered(box, w.button)).toBe('nothing')
   })
+
+  // ours would be revision 4: a failed revision 5 is someone else's, after ours ended some other way
+  it('is not offered when the failed revision is a later one than its own', async () => {
+    const { box } = await failedWrite(w, screenTimeout, { revision: 5, status: 'failed' })
+    expect(offered(box, w.button)).toBe('nothing')
+  })
+})
+
+describe('the rollback window offered again', () => {
+  const rollback = windows[1]
+
+  it('shows the preview under the reason, and drops the reason once it is sent again', async () => {
+    const { box } = await failedWrite(rollback, hookTimeout, { revision: 4, status: 'failed' })
+    expect(box.textContent).toContain('helmReleaseDetail.hookTimeout')
+    expect(byTestId(box, 'diff')).toBeTruthy()
+    helm.rollback.mockImplementationOnce(() => new Promise(() => {}))
+    await click(byTestId(box, rollback.button)!)
+    expect(box.textContent).not.toContain('helmReleaseDetail.hookTimeout')
+  })
 })
 
 describe('the values change window after its write ended failed', () => {
@@ -99,6 +118,35 @@ describe('the values change window after its write ended failed', () => {
     helm.upgradeValues.mockImplementationOnce(async () => { release = { revision: 5, status: 'pending-upgrade' }; throw screenTimeout })
     await click(byTestId(box, upgrade.button)!)
     expect(sent().at(-1)).toMatchObject({ values: 'x', dryRun: false, fromRevision: 4 })
+    expect(offered(box, upgrade.button)).toBe('nothing')
+  })
+
+  it('leaves apply on after an ordinary refusal of the send from the new preview', async () => {
+    const { box } = await failedWrite(upgrade, hookTimeout, { revision: 4, status: 'failed' })
+    helm.upgradeValues.mockResolvedValueOnce({ dryRun: true, fromRevision: 4, chartVersion: '1', diff: '-a' })
+    await click(byTestId(box, 'helm-upgrade-preview-again')!)
+    helm.upgradeValues.mockRejectedValueOnce({ response: { status: 500, data: { detail: 'refused' } } })
+    await click(byTestId(box, upgrade.button)!)
+    expect(offered(box, upgrade.button)).toBe('apply')
+  })
+
+  // what the service answers for the same values again: the failed revision holds them, so nothing differs from it
+  it('applies the same values again when the revision that holds them failed, and says so', async () => {
+    const { box } = await failedWrite(upgrade, hookTimeout, { revision: 4, status: 'failed' })
+    helm.upgradeValues.mockResolvedValueOnce({ dryRun: true, fromRevision: 4, fromStatus: 'failed', chartVersion: '1' })
+    await click(byTestId(box, 'helm-upgrade-preview-again')!)
+    expect(box.textContent).toContain('helmReleaseDetail.upgrade.sameAsFailed')
+    expect(box.textContent).not.toContain('helmReleaseDetail.upgrade.noChange')
+    expect(offered(box, upgrade.button)).toBe('apply')
+    helm.upgradeValues.mockImplementationOnce(() => new Promise(() => {}))
+    await click(byTestId(box, upgrade.button)!)
+    expect(sent().at(-1)).toMatchObject({ values: 'x', dryRun: false, fromRevision: 4 })
+  })
+
+  it('keeps apply off when the same values are those of a deployed revision', async () => {
+    const { box } = await mount(createElement(UpgradePreviewModal, { namespace: 'a', name: 'b', values: 'x', preview: { dryRun: true, fromRevision: 3, fromStatus: 'deployed', chartVersion: '1' }, onClose: () => {}, onApplied: () => {} }))
+    expect(box.textContent).toContain('helmReleaseDetail.upgrade.noChange')
+    expect(box.textContent).not.toContain('helmReleaseDetail.upgrade.sameAsFailed')
     expect(offered(box, upgrade.button)).toBe('nothing')
   })
 

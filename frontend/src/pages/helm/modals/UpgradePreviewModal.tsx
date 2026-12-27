@@ -46,7 +46,7 @@ export default function UpgradePreviewModal({
   const applyMutation = useMutation({
     onMutate: () => {
       clearDone()
-      sent()
+      sent(preview.fromRevision)
     },
     mutationFn: () =>
       api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision, ...(confirmed ? { confirmRemoved: removes } : {}) }),
@@ -101,12 +101,14 @@ export default function UpgradePreviewModal({
   const diff = preview.diff ?? ''
   const noDiff = diff.trim() === ''
   const changedMasked = preview.changed_masked ?? []
-  const noChange = noDiff && !preview.values_changed
+  // nothing differs from a revision that failed: it holds these values already, and applying them is the retry
+  const sameAsFailed = noDiff && !preview.values_changed && preview.fromStatus === 'failed'
+  const noChange = noDiff && !preview.values_changed && !sameAsFailed
   const applying = applyMutation.isPending
   // the write ended as a failed revision, and a save from a preview of an older one is refused
   const needsPreview = !applying && endedRevision !== undefined && preview.fromRevision < endedRevision
   const hiddenPart = changedMasked.length > 0 ? `, hidden values written or cleared: ${changedMasked.join(', ')}` : ''
-  const whatChanges = noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
+  const whatChanges = sameAsFailed ? `same values as failed revision ${preview.fromRevision}, applying sends them again` : noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
 
   useAIContext(preview.failed ? {
     source: 'HelmUpgradePreview',
@@ -184,7 +186,9 @@ export default function UpgradePreviewModal({
         <Callout tone="critical" className="whitespace-pre-wrap" data-testid="helm-upgrade-preview-failed">{preview.failed}</Callout>
       ) : noDiff ? (
         <Box padding="none" className="px-3 py-4 text-sm text-fg-neutral-muted">
-          {noChange ? t('helmReleaseDetail.upgrade.noChange') : t('helmReleaseDetail.upgrade.noDiffValuesChange')}
+          {sameAsFailed
+            ? t('helmReleaseDetail.upgrade.sameAsFailed', { revision: preview.fromRevision })
+            : noChange ? t('helmReleaseDetail.upgrade.noChange') : t('helmReleaseDetail.upgrade.noDiffValuesChange')}
         </Box>
       ) : (
         <DiffView diff={diff} />

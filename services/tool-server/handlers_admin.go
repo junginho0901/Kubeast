@@ -200,7 +200,8 @@ func handleAuditSearch(ctx context.Context, args map[string]interface{}, headers
 }
 
 // condenseAuditEntry reads auth-service's entry (Go field names) into the
-// fields an answer needs; before/after are cut, user agent and request id dropped.
+// fields an answer needs; before/after are cut, user agent and request id dropped. A row with a phase (one write's
+// started and finished rows) keeps both the phase and the request id that pairs them.
 func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 	pick := func(keys ...string) interface{} {
 		for _, k := range keys {
@@ -234,6 +235,12 @@ func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 				v = response.Public(errors.New(text))
 			}
 			e[k] = v
+		}
+	}
+	if after, ok := pick("After", "after").(map[string]interface{}); ok && after["phase"] != nil {
+		e["phase"] = after["phase"]
+		if id := pick("RequestID", "request_id"); id != nil {
+			e["request_id"] = id
 		}
 	}
 	for k, keys := range map[string][]string{"before": {"Before", "before"}, "after": {"After", "after"}} {

@@ -339,7 +339,7 @@ func TestHelmWritesLeaveARowBeforeTheyStart(t *testing.T) {
 		call   func(r *helmValuesRig, w *httptest.ResponseRecorder)
 	}{
 		{"helm.release.upgrade", func(r *helmValuesRig, w *httptest.ResponseRecorder) {
-			body := []byte(`{"values":"replicaCount: 2\n","fromRevision":2}`)
+			body := []byte(`{"values":"adminPassword: fake-start-row-password\n","fromRevision":2}`)
 			r.h.UpgradeHelmValues(w, r.request(http.MethodPut, base+"/values", body, params))
 		}},
 		{"helm.release.rollback", func(r *helmValuesRig, w *httptest.ResponseRecorder) {
@@ -369,6 +369,11 @@ func TestHelmWritesLeaveARowBeforeTheyStart(t *testing.T) {
 			if len(r.store.rows) != 2 || r.lastRow().Result == audit.ResultUnknown {
 				t.Fatalf("rows: %+v", r.store.rows)
 			}
+			for _, row := range r.store.rows {
+				if strings.Contains(rowText(row), "fake-start-row-password") {
+					t.Fatalf("a row holds the values text: %s", rowText(row))
+				}
+			}
 			// The two rows are told to be one write: the same Request-ID, though the request came with none.
 			start, end := r.store.rows[0], r.store.rows[1]
 			if start.RequestID == "" || start.RequestID != end.RequestID || !strings.Contains(string(end.After), `"phase":"finished"`) {
@@ -378,11 +383,28 @@ func TestHelmWritesLeaveARowBeforeTheyStart(t *testing.T) {
 	}
 }
 
-// A dry run changes nothing and writes no row of a start either.
+// A dry run changes nothing and a refused request starts nothing: neither leaves a row of a start.
 func TestHelmDryRunsLeaveNoStartedRow(t *testing.T) {
+	const base = "/api/v1/helm/releases/team-a/app"
+	params := map[string]string{"namespace": "team-a", "name": "app"}
 	r := newHelmValuesRig(t, helmValuesChart(), append(helmReaderPerms(), "resource.secret.reveal")...)
-	r.h.UninstallHelmRelease(httptest.NewRecorder(), r.request(http.MethodDelete, "/api/v1/helm/releases/team-a/app?dryRun=true", nil, map[string]string{"namespace": "team-a", "name": "app"}))
-	if len(r.store.rows) != 0 {
-		t.Fatalf("rows: %+v", r.store.rows)
+	r.h.UninstallHelmRelease(httptest.NewRecorder(), r.request(http.MethodDelete, base+"?dryRun=true", nil, params))
+	r.h.RollbackHelmRelease(httptest.NewRecorder(), r.request(http.MethodPost, base+"/rollback", []byte(`{"revision":1,"dryRun":true}`), params))
+	r.h.UpgradeHelmValues(httptest.NewRecorder(), r.request(http.MethodPut, base+"/values", []byte(`{"values":"replicaCount: 2\n","dryRun":true}`), params))
+	r.h.RollbackHelmRelease(httptest.NewRecorder(), r.request(http.MethodPost, base+"/rollback", []byte(`{"revision":0}`), params))
+	for _, row := range r.store.rows {
+		if row.Action != "helm.release.reveal" {
+			t.Fatalf("rows: %+v", r.store.rows)
+		}
+	}
+}
+
+// A write that ended with no result still says which revision it was sent from.
+func TestHelmRefusedUpgradeRowKeepsTheRevisionItWasSentFrom(t *testing.T) {
+	r := newHelmValuesRig(t, helmValuesChart(), append(helmReaderPerms(), "resource.secret.reveal")...)
+	r.h.UpgradeHelmValues(httptest.NewRecorder(), r.request(http.MethodPut, "/api/v1/helm/releases/team-a/app/values",
+		[]byte(`{"values":"replicaCount: 2\n","fromRevision":9}`), map[string]string{"namespace": "team-a", "name": "app"}))
+	if row := r.lastRow(); row.Result != audit.ResultFailure || !strings.Contains(string(row.Before), `"fromRevision":9`) {
+		t.Fatalf("row %s %s %q", row.Result, row.Before, row.Error)
 	}
 }

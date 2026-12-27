@@ -5358,6 +5358,7 @@
       "subcharts": "이 release의 값은 여기서 바꿀 수 없습니다. release는 하위 차트({{names}})를 저장하지 않습니다. 원래 차트로 helm upgrade를 실행하세요.",
       "noDiffValuesChange": "화면에 보이는 차이는 없지만 이 values는 지금 보이는 것과 달라 새로 저장됩니다. 바뀐 값이 여기서 가려졌거나, 훅에서만 쓰이거나, 차트가 쓰지 않는 값일 수 있습니다.",
       "done": "{{name}} 업그레이드했습니다.",
+      "sameAsFailed": "이 값은 실패한 리비전 {{revision}}에 이미 들어 있습니다. 실행하면 다시 적용합니다.",
       "previewAgainNote": "release에 실패한 새 리비전이 생겼습니다. 다시 미리보기 한 뒤 실행하세요."
     },
     "test": {
