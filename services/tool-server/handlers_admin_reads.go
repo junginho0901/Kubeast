@@ -75,11 +75,27 @@ func countsOf(v interface{}) map[string]interface{} {
 	return out
 }
 
-// blankNotRead: a count marked 2 in <name>_not_read had none of its lists read, so it is told as null. One marked
-// 1 keeps its number, which says at least.
+// hygieneNotReadNote is what an answer with a <name>_not_read mark says of it.
+const hygieneNotReadNote = "A count with <name>_not_read 1 is at least that number: some checks that give it could not read their lists. With 2 none of them read all its lists: a 0 is then null, not counted and not zero, and a number is at least that."
+
+// addHygieneNotReadNote adds the note to an answer one of whose counts carries a mark.
+func addHygieneNotReadNote(answer map[string]interface{}, counts ...interface{}) {
+	for _, c := range counts {
+		m, _ := c.(map[string]interface{})
+		for name := range m {
+			if strings.HasSuffix(name, "_not_read") {
+				answer["null_note"] = hygieneNotReadNote
+				return
+			}
+		}
+	}
+}
+
+// blankNotRead: a 0 marked 2 in <name>_not_read is of checks none of which read all its lists, so it is told as null.
+// A number found stays.
 func blankNotRead(counts map[string]interface{}) {
 	for _, key := range []string{"critical", "warning", "info", "exempt"} {
-		if counts[key+"_not_read"] == float64(2) {
+		if counts[key+"_not_read"] == float64(2) && counts[key] == float64(0) {
 			counts[key] = nil
 		}
 	}
@@ -565,6 +581,9 @@ func handleHygieneHistory(ctx context.Context, args map[string]interface{}, head
 		"rows":    signOffRows(rows, []string{"id", "cluster", "reviewed_by_email", "reviewed_at", "note", "counts"}),
 	}
 	placeOf(answer, total, len(rows), offset)
+	for _, row := range answer["rows"].([]interface{}) {
+		addHygieneNotReadNote(answer, row.(map[string]interface{})["counts"])
+	}
 	addHygieneSettings(ctx, answer, headers)
 	if total == 0 {
 		answer["hint"] = "This cluster has not been signed off yet."
@@ -622,7 +641,9 @@ func hygieneSignedOff(ctx context.Context, reviewID string, args map[string]inte
 		if report, ok := snapshot["report"].(map[string]interface{}); ok {
 			cutHygieneReport(report, args)
 			answer["report"] = report
+			addHygieneNotReadNote(answer, report["counts"])
 		}
 	}
-	return marshalOrdered(answer, []string{"cluster", "signed_off"}, []string{"report"})
+	addHygieneNotReadNote(answer, signedOff["counts"])
+	return marshalOrdered(answer, []string{"cluster", "null_note", "signed_off"}, []string{"report"})
 }

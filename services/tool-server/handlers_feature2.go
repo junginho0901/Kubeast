@@ -124,6 +124,7 @@ func handleHygiene(ctx context.Context, args map[string]interface{}, headers htt
 	}
 	if report, ok := reply["report"].(map[string]interface{}); ok {
 		cutHygieneReport(report, args)
+		addHygieneNotReadNote(reply, report["counts"])
 	}
 	return marshalJSON(reply)
 }
