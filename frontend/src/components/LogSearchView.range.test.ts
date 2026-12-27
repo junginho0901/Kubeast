@@ -33,3 +33,21 @@ describe('LogSearchView range', () => {
     expect(summary()).not.toContain('24 h')
   })
 })
+
+describe('LogSearchView with nothing found', () => {
+  const draw = async () => {
+    mounted = await mount(createElement(MemoryRouter, null, createElement(QueryClientProvider, { client: new QueryClient() }, createElement(LogSearchView, { namespace: 'ns' }))))
+    await mounted.settle()
+    return mounted
+  }
+
+  it('says there are no lines in the range only for a search of no words', async () => {
+    const m = await draw()
+    expect(m.find('logsearch-empty')?.textContent).toBe('No lines in this range.')
+    await m.change(m.find('logsearch-text')!, 'timeout')
+    const form = m.findAll((n) => n.nodeName === 'FORM')[0]
+    await act(async () => { (m.props(form) as { onSubmit: (e: unknown) => void }).onSubmit({ preventDefault() {} }) })
+    await m.settle()
+    expect(m.find('logsearch-empty')?.textContent).toBe('No line matches this search in this range.')
+  })
+})

@@ -3286,6 +3286,7 @@
       "notice": "Lines come from the log store, including pods that are gone. Each search is recorded in the audit log.",
       "searching": "Searching…",
       "noLines": "No lines in this range.",
+      "noMatch": "No line matches this search in this range.",
       "warnings": "The store warned about this read:\n{{warnings}}",
       "older": "Load older",
       "hide": "Hide",
