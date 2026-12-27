@@ -198,3 +198,55 @@ describe('a change of a dashboard that has panels', () => {
     expect(one(fakeRender(() => DashboardEditor({ envelope: other })), DraftBox)).toBeUndefined()
   })
 })
+
+describe('what an editor keeps of the card a document came from', () => {
+  const put = (tree: unknown, id: string, draft: DashboardEnvelope, card: object = {}) => call(one(tree, DraftBox)!, 'onUse', draft, id, card)
+  const named = (title: string): DashboardEnvelope => ({ ...drafted, dashboard: { ...drafted.dashboard, metadata: { ...drafted.dashboard.metadata, title } } })
+  const lineAndMessage = () => {
+    call(byId(draw(), 'editor-save')!, 'onClick')
+    const tree = draw()
+    return [byId(tree, 'save-ai-draft') !== undefined, messageBox(tree).props.value]
+  }
+
+  it('brings the line back after a Redo', () => {
+    put(draw(), '00000000-e2e-draft-0001', drafted)
+    call(byId(draw(), 'editor-undo')!, 'onClick')
+    call(byId(draw(), 'editor-redo')!, 'onClick')
+    expect(lineAndMessage()[0]).toBe(true)
+  })
+
+  it('names the first card once the second is undone', () => {
+    put(draw(), 'aaaaaaaa-first', drafted)
+    put(draw(), 'bbbbbbbb-second', named('Nodes two'))
+    call(byId(draw(), 'editor-undo')!, 'onClick')
+    draw()
+    const kept = [...store.entries()].find(([k]) => k.startsWith('kubeast.dashboards.draft.'))!
+    expect(JSON.parse(kept[1]).ai).toBe('aaaaaaaa-first')
+  })
+
+  it('takes the title a change made, against the document it was asked of', () => {
+    const stored = () => fakeRender(() => DashboardEditor({ envelope: drafted }))
+    const before = one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    put(stored(), '00000000-e2e-draft-0003', named('Renamed'), { origin: before, since: before })
+    expect((one(stored(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']).metadata.title).toBe('Renamed')
+  })
+
+  it('offers no change of a locked dashboard', () => {
+    const locked = { ...drafted, dashboard: { ...drafted.dashboard, spec: { ...drafted.dashboard.spec, ext: { editable: false } } } }
+    expect(one(fakeRender(() => DashboardEditor({ envelope: locked })), DraftBox)).toBeUndefined()
+  })
+
+  it('asks before a draft made from no document writes over what was put into the new one, and not over a title alone', async () => {
+    const since = one(draw(), DraftBox)!.props.doc as DashboardEnvelope['dashboard']
+    const typed = { ...since, spec: { ...since.spec, variables: [{ name: 'env', kind: 'custom' as const, options: [] }] } }
+    const may = (doc: DashboardEnvelope['dashboard']) => {
+      fakeUnmount()
+      store.set('kubeast.dashboards.draft.new', JSON.stringify({ v: 1, base: 0, doc, visibility: 'private', owner: 'u1' }))
+      return call(one(draw(), DraftBox)!, 'mayUse', { since: doc, envelope: drafted }) as Promise<boolean>
+    }
+    await may({ ...since, metadata: { ...since.metadata, title: 'Mine' } })
+    expect(ai.confirm).not.toHaveBeenCalled()
+    await may(typed)
+    expect(ai.confirm).toHaveBeenCalledTimes(1)
+  })
+})

@@ -145,13 +145,15 @@ export function useDashboardDraft() {
     // left to the server, which holds it
     const unread = waiting !== null && fresh === null
     const origin = prev ? (prev.origin ?? prev.raw) : hasPanels(editor) ? editor : undefined
-    const document = unread ? undefined : prev ? prev.raw : origin
+    const full = unread ? undefined : prev ? prev.raw : origin
+    // an imported dashboard's source is not what the words change: it stays in the editor and is not sent
+    const { source: _source, ...document } = full ?? ({} as Partial<Dashboard>)
     setTooBig(false)
-    if (document && JSON.stringify(document).length > MAX_BASE_CHARS) {
+    if (full && JSON.stringify(document).length > MAX_BASE_CHARS) {
       setTooBig(true)
       return
     }
-    const base = document ? { document, from: prev ? 'card' : 'editor' } : undefined
+    const base = full ? { document: document as Dashboard, from: prev ? 'card' : 'editor' } : undefined
     turn.current = { since: prev ? prev.since : editor, origin }
     asked.current = message
     // a card that came before the effect replaced the held one leaves the held one behind

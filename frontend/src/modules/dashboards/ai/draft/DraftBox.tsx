@@ -179,7 +179,7 @@ export default function DraftBox({ cluster, scopeCluster, names, onUse, mayUse, 
           {draft.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-draft-say">{draft.say}</p>}
           {draft.plan && (
             <Accordion title={t('dashboards.ai.draft.plan')} open={!draft.card} data-testid="ai-draft-plan">
-              <DashboardPlanTable plan={draft.plan} />
+              <DashboardPlanTable plan={draft.plan} cardless />
             </Accordion>
           )}
           {!draft.card && <p className="text-xs text-fg-neutral-muted" data-testid="ai-draft-nocard">{t('dashboards.ai.draft.noCard')}</p>}

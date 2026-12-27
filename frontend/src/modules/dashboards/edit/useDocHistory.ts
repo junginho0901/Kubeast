@@ -17,15 +17,17 @@ export interface DocHistory<T> {
 }
 
 /** A document with an undo line: person's edits and the AI help's go on one stack (docHistory.ts). */
-export function useDocHistory<T>(initial: () => T): DocHistory<T> {
+export function useDocHistory<T>(initial: () => T, onCommit?: (from: T, to: T) => void): DocHistory<T> {
   const [h, setH] = useState<History<T>>(() => startHistory(initial()))
   const apply = useCallback((update: Update<T>, by: ChangeBy = 'person', run?: string) => {
     setH((cur) => {
       const next = typeof update === 'function' ? (update as (c: T) => T)(cur.present) : update
       if (Object.is(next, cur.present)) return cur
       if (next === null || cur.present === null) return startHistory(next)
+      onCommit?.(cur.present, next)
       return commit(cur, next, by, run)
     })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the caller's note of a commit, the same for its life
   }, [])
   // the document an Undo or Redo gives is computed from this render's line, so the caller can sync what it keeps beside
   const stepUndo = () => {

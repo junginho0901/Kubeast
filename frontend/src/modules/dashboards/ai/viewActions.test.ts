@@ -402,3 +402,80 @@ describe('taking filters off, several values and the first value', () => {
     expect(JSON.stringify(body)).not.toContain('hidden')
   })
 })
+
+describe('a press on the view, past the answer\'s actions', () => {
+  const eq = (key: string, value: string): AdhocFilter => ({ key, operator: '=', value })
+  const off = (n: number) => ({ id: 'remove_filter', args: { n } })
+  const answer = (actions: unknown[], more: object = {}) => ({ data: { say: 'x', actions, dropped: [], ...more } })
+  const hook = (input: ViewActionsInput) => fakeRender(() => useViewActions(input))
+
+  it('takes off the filter the press numbered, though the list moved while it was awaited, and keeps the notices', async () => {
+    const { state, input } = page()
+    state.filters = [eq('a', '1'), eq('b', '2')]
+    post.mockImplementationOnce(async () => {
+      state.filters = [eq('b', '2')]
+      return answer([off(2)], { notices: [{ id: 'list_unread' }] })
+    })
+    await hook(input).run('x')
+    expect(state.filters).toEqual([])
+    expect(hook(input).notices).toEqual([{ id: 'list_unread' }])
+  })
+
+  it('goes back to the value the person put since the last press', async () => {
+    const { state, input } = page()
+    post.mockResolvedValueOnce(answer([{ id: 'set_variable', args: { name: 'env', value: 'dev' } }]))
+    await hook(input).run('x')
+    state.picked.env = ['stage']
+    const env = targets.find((t) => t.name === 'env')!
+    env.options.push('stage')
+    post.mockResolvedValueOnce(answer([{ id: 'set_variable', args: { name: 'env', value: 'dev' } }]))
+    await hook(input).run('y')
+    env.options.pop()
+    hook(input).undo()
+    expect(state.picked.env).toEqual(['stage'])
+  })
+
+  it('counts apart a filter there was no room to put back', async () => {
+    const { state, input } = page()
+    state.filters = [eq('gone', '1')]
+    post.mockResolvedValueOnce(answer([off(1)]))
+    await hook(input).run('x')
+    state.filters = Array.from({ length: ADHOC_MAX }, (_, i) => eq(`k${i}`, 'v'))
+    hook(input).undo()
+    expect([hook(input).full, hook(input).kept]).toEqual([1, 0])
+  })
+
+  it('sets no variable another one changed by the same answer moves', async () => {
+    const { state, input } = page()
+    const moving: ViewActionsInput = Object.create(input, { moves: { value: (name: string) => (name === 'env' ? ['ns'] : []) } })
+    post.mockResolvedValueOnce(answer([{ id: 'set_variable', args: { name: 'ns', value: targets[0].options[1] } }, { id: 'set_variable', args: { name: 'env', value: 'dev' } }]))
+    await hook(moving).run('x')
+    expect(state.picked.ns).toEqual(['web'])
+    expect(state.picked.env).toEqual(['dev'])
+    expect([hook(moving).moved, hook(moving).refused]).toEqual([1, 0])
+  })
+
+  it('drops a change that was set back to what it was', () => {
+    const one = { added: [], removed: [], variables: [{ name: 'env', before: ['prod'], after: ['dev'] }] }
+    expect(mergeRecord(one, { added: [], removed: [], variables: [{ name: 'env', before: ['dev'], after: ['prod'] }] })).toEqual(NO_RECORD)
+  })
+
+  it('sends the zone and the named clusters, and asks nothing while the lists are read', async () => {
+    const { input } = page()
+    post.mockResolvedValue(answer([]))
+    const busy: ViewActionsInput = Object.create(input, { loading: { value: true } })
+    await hook(busy).run('x')
+    expect(post).not.toHaveBeenCalled()
+    fakeUnmount()
+    const zoned: ViewActionsInput = Object.create(input, { timeZone: { value: 'utc' }, clusters: { value: [{ id: 'c2', display_name: 'blue' }] } })
+    await hook(zoned).run('only blue')
+    expect(post.mock.calls[0][1].facts).toMatchObject({ time_zone: 'UTC', clusters_named: [{ name: 'blue', is: 'other' }] })
+  })
+
+  it('puts a choice that holds a word of the person\'s before the rest of a long list', () => {
+    const many = Array.from({ length: 300 }, (_, i) => `svc-${String(i).padStart(3, '0')}`).concat('checkout-canary-v2')
+    const list: VariableTarget[] = [{ name: 'app', label: 'app', value: [], options: many, fallback: [] }]
+    const body = viewBody({ text: 'only the canary one', screen: screen({ targets: list }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
+    expect(body.view.variables[0].options[0]).toBe('checkout-canary-v2')
+  })
+})

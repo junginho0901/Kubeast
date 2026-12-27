@@ -142,6 +142,14 @@ describe('a change put into an editor', () => {
     expect(overwrites(dash('Old', ['mine']), was, dash('Old', ['y']), was)).toBe(true)
   })
 
+  it('takes a description the change made or emptied, and asks before writing over a typed one', () => {
+    const told = (description?: string) => ({ ...was, metadata: { ...was.metadata, ...(description ? { description } : {}) } })
+    expect(mergeDraft(told('old'), told('new'), told('old')).metadata.description).toBe('new')
+    expect(mergeDraft(told('old'), told(), told('old')).metadata.description).toBeUndefined()
+    expect(mergeDraft(told('typed'), told('old'), told('old')).metadata.description).toBe('typed')
+    expect(overwrites(told('typed'), told('old'), told('new'), told('old'))).toBe(true)
+  })
+
   it('is offered on a dashboard with panels of the console\'s cluster or of every cluster', () => {
     const offer = { ai: 'on' as const, modulesOn: ['dashboards'], matrix: ok.matrix, me: ok.me, cluster: 'c1', panels: 2 }
     const yes = fixOffered({ ...offer, dashboardCluster: '*' })

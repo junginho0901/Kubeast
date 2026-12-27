@@ -11,6 +11,7 @@ const seen = vi.hoisted(() => ({
   post: null as null | ((...a: unknown[]) => unknown),
 }))
 const post = vi.hoisted(() => vi.fn())
+const on = vi.hoisted(() => ({ modules: [] as string[], grants: [] as string[] }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('./../strings', () => ({}))
@@ -36,7 +37,7 @@ vi.mock('./../ViewMenu', () => ({ default: () => null }))
 vi.mock('@/components/ui/Dialog', () => ({ Dialog: (props: { children?: unknown }) => props.children ?? null }))
 vi.mock('./../ExportDialog', () => ({ default: () => null }))
 vi.mock('./../AlertLaneStrip', () => ({ default: () => null }))
-vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: [], known: true }) }))
+vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: on.modules, known: true }) }))
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, namespacesOn: () => true, permissions: {} }) }))
 vi.mock('./../api', () => ({
   dashboardsApi: { get: async () => ({ dashboard: dashboard(), visibility: 'shared', owner_user_id: 'u', created_at: '', updated_at: '' }) },
@@ -44,7 +45,7 @@ vi.mock('./../api', () => ({
   QUERY_BASE: '/obs',
 }))
 vi.mock('@/services/api', () => ({
-  api: { me: async () => ({ email: 'a@b.c', permissions_matrix: { 'kind-a': ['ai.tool.dashboards_assist', 'resource.dashboard.read', 'resource.dashboard.write'] } }) },
+  api: { me: async () => ({ email: 'a@b.c', permissions_matrix: { 'kind-a': ['ai.tool.dashboards_assist', 'resource.dashboard.read', 'resource.dashboard.write', ...on.grants] } }) },
 }))
 vi.mock('@/services/api/client', () => ({ FORBIDDEN_EVENT: 'api:forbidden', LIST_STATUS_EVENT: 'api:list-status', READ_ANSWERED_EVENT: 'api:read-answered', client: { post } }))
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
@@ -81,6 +82,8 @@ afterEach(async () => {
   mounted = null
   seen.searches = []
   seen.bar = null
+  on.modules = []
+  on.grants = []
   post.mockReset()
   vi.restoreAllMocks()
 })
@@ -88,8 +91,8 @@ afterEach(async () => {
 // the address after each render of the page's route: what the router holds, as the writes made it
 const Probe = () => { const { search } = useLocation(); if (seen.searches[seen.searches.length - 1] !== search) seen.searches.push(search); return null }
 
-async function view() {
-  mounted = await mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(MemoryRouter, { initialEntries: ['/dashboards/d-1'] }, createElement(Probe), createElement(Routes, null, createElement(Route, { path: '/dashboards/:id', element: createElement(DashboardViewPage) })))))
+async function view(address = '/dashboards/d-1') {
+  mounted = await mount(createElement(QueryClientProvider, { client: new QueryClient() }, createElement(MemoryRouter, { initialEntries: [address] }, createElement(Probe), createElement(Routes, null, createElement(Route, { path: '/dashboards/:id', element: createElement(DashboardViewPage) })))))
   // the page and the lazily loaded bar draw after their reads
   for (let i = 0; i < 40 && !mounted.find('view-actions-open'); i++) await mounted.settle()
   return mounted
@@ -131,6 +134,26 @@ describe('the AI help on the real view page', () => {
     await m.click(m.find('view-actions-undo'))
     await m.settle()
     expect([valueOf('env'), valueOf('namespace')]).toEqual([['prod'], ['web']])
+  })
+})
+
+describe('the real view page, further', () => {
+  it('an answer that only takes a filter off reaches the address, one undo puts it back, and the zone goes with the press', async () => {
+    const m = await view('/dashboards/d-1?filter=namespace%7C%3D%7Capi')
+    await asked(m, [{ id: 'remove_filter', args: { n: 1 } }])
+    expect(seen.bar?.viewerFilters ?? []).toEqual([])
+    expect((post.mock.calls[0][1] as { facts: { time_zone?: string } }).facts.time_zone).toBeTruthy()
+    await m.click(m.find('view-actions-undo'))
+    await m.settle()
+    expect(seen.bar?.viewerFilters).toEqual([{ key: 'namespace', operator: '=', value: 'api' }])
+  })
+
+  it.each([['the page', '/dashboards/d-1', true], ['a kiosk', '/dashboards/d-1?kiosk=1', false]])('the button that opens the change with the AI is on %s: %s', async (_name, address, there) => {
+    on.modules = ['dashboards']
+    on.grants = ['ai.tool.dashboards_create']
+    const m = await view(address)
+    for (let i = 0; i < 10; i++) await m.settle()
+    expect(!!m.find('view-ai-fix-link')).toBe(there)
   })
 })
 

@@ -22,7 +22,7 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
   const a = useViewActions(input)
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
-  const ask = () => { if (text.trim() !== '' && !a.busy) void a.run(text.trim()) }
+  const ask = () => { if (text.trim() !== '' && !a.busy && !input.loading) void a.run(text.trim()) }
   // the tokens this press would send, counted before it is pressed (the request body is what the screen would send)
   // kept for the words and the view's lists, and asked about the words a moment behind the typing, so a key press does not count a large view again
   const words = useDeferredValue(text.trim())
@@ -38,6 +38,8 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
   )
   // All is the bar's word, not the value it is written as
   const said = (values: string[]) => values.map((v) => (v === ALL ? t('dashboards.variables.all') : v)).join(', ')
+  // a filter of several values is said in words, as the bar's chips say it
+  const operator = (op: string) => (op === '=|' ? t('dashboards.variables.oneOf') : op === '!=|' ? t('dashboards.variables.noneOf') : op)
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="view-actions">
       <div className="flex flex-wrap items-center gap-2">
@@ -49,7 +51,7 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
               onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !isImeKey(e)) ask() }}
               className="w-64" data-testid="view-actions-text"
             />
-            <ActionButton size="small" loading={a.busy} disabled={a.busy || text.trim() === ''} onClick={ask} data-testid="view-actions-apply">{t('dashboards.ai.viewApply')}</ActionButton>
+            <ActionButton size="small" loading={a.busy} disabled={a.busy || !!input.loading || text.trim() === ''} onClick={ask} data-testid="view-actions-apply">{t('dashboards.ai.viewApply')}</ActionButton>
             <TokenLine estimate={estimate} usage={a.usage} model={a.model} />
           </>
         )}
@@ -61,6 +63,8 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
         {a.unreadable && <p className="text-fg-warning-contrast">{t('dashboards.ai.unreadable')}</p>}
         {a.refused > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-refused">{t('dashboards.ai.dropped', { count: a.refused })}</p>}
         {a.kept > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-kept">{t('dashboards.ai.viewKept', { count: a.kept })}</p>}
+        {a.full > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-full">{t('dashboards.ai.viewFull', { count: a.full })}</p>}
+        {a.moved > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-moved">{t('dashboards.ai.viewMoved', { count: a.moved })}</p>}
       </div>
       <Notices items={a.notices} />
       {a.changes.length > 0 && (
@@ -73,7 +77,7 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
                 {c.kind === 'filter'
                   ? t('dashboards.ai.viewFilter', { key: c.key, op: c.operator, value: c.value, interpolation: { escapeValue: false } })
                   : c.kind === 'unfilter'
-                    ? t('dashboards.ai.viewUnfilter', { key: c.key, op: c.operator, value: c.value, interpolation: { escapeValue: false } })
+                    ? t('dashboards.ai.viewUnfilter', { key: c.key, op: operator(c.operator), value: c.value, interpolation: { escapeValue: false } })
                     : t('dashboards.ai.viewVariable', { name: c.name, before: said(c.before), after: said(c.after), interpolation: { escapeValue: false } })}
                 </Box>
               </li>

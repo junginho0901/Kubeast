@@ -6,7 +6,7 @@
 // at once and without a card: they change the address of this view only, which saves nothing. One undo puts the whole
 // batch back. A value is taken from the choices of the variables on the bar and from nowhere else.
 
-import { ADHOC_VALUE_MAX, formatUrlFilter, isMulti, sameFilter, setFilter, valuesOf, type AdhocFilter } from '../adhoc'
+import { ADHOC_MAX, ADHOC_VALUE_MAX, formatUrlFilter, isMulti, sameFilter, setFilter, valuesOf, type AdhocFilter } from '../adhoc'
 import type { VariableTarget } from '../panels/valueFilters'
 import { PLACEHOLDER, VIEW_ACTIONS, type ScreenAction } from './assist'
 import { factsOf, type ClusterName, type FactList } from './facts'
@@ -58,8 +58,9 @@ export function numberedFilters(screen: Pick<ViewScreen, 'filters' | 'base'>): {
 
 /** The actions of an answer applied to the view's state, in order; each is checked again, and one that fails leaves the state as it was.
  *  `skip`: variables the person changed while the answer was awaited, which no action overwrites. `asked`: the screen as the
- *  press sent it, whose filters the numbers of `remove_filter` are of and whose filters the person has since changed. */
-export function applyViewActions(screen: ViewScreen, actions: ScreenAction[], opts: { skip?: ReadonlySet<string>; asked?: ViewScreen } = {}): ViewApplied {
+ *  press sent it, whose filters the numbers of `remove_filter` are of and whose filters the person has since changed.
+ *  `moves`: the variables a change of one moves (movedBy): one of those is not set by the same answer, as its value is read again. */
+export function applyViewActions(screen: ViewScreen, actions: ScreenAction[], opts: { skip?: ReadonlySet<string>; asked?: ViewScreen; moves?: (name: string) => string[] } = {}): ViewApplied {
   const asked = opts.asked ?? screen
   const numbered = numberedFilters(asked)
   let filters = screen.filters
@@ -105,7 +106,10 @@ export function applyViewActions(screen: ViewScreen, actions: ScreenAction[], op
       picked.set(name, { before: first ? first.before : target.value, after: reset ? target.fallback : (several as string[]) })
     }
   }
-  const variables = [...picked].map(([name, v]) => ({ name, ...v })).filter((v) => v.before.join('\n') !== v.after.join('\n'))
+  const set = [...picked].map(([name, v]) => ({ name, ...v })).filter((v) => !same(v.before, v.after))
+  const moved = new Set(set.flatMap((v) => opts.moves?.(v.name) ?? []))
+  for (const v of set) if (moved.has(v.name)) refused.push({ id: 'set_variable', reason: 'moved_by_parent' })
+  const variables = set.filter((v) => !moved.has(v.name))
   const added = filters.filter((f) => !screen.filters.some((s) => sameFilter(s, f)))
   const removed = screen.filters.filter((s) => !filters.some((f) => sameFilter(s, f)))
   for (const f of added) changes.push({ kind: 'filter', key: f.key, operator: String(f.operator), value: f.value })
@@ -140,7 +144,8 @@ export function mergeRecord(prior: AiRecord, r: Pick<ViewApplied, 'added' | 'rem
     if (at >= 0) variables[at] = { name: v.name, before: variables[at].before, after: v.after }
     else variables.push(v)
   }
-  return { added, removed, variables }
+  // one set back to what it was before the AI is no change of the AI's
+  return { added, removed, variables: variables.filter((v) => !same(v.before, v.after)) }
 }
 
 const same = (a: string[], b: string[]) => a.join('\n') === b.join('\n')
@@ -166,8 +171,10 @@ export function changesOf(rec: AiRecord): ViewChange[] {
   ]
 }
 
-/** What one undo writes: only the entries still as the AI left them go back, and `kept` counts those the person changed since (left as they are). `write` is null when there is nothing to put back. */
-export function undoOf(rec: AiRecord, screen: ViewScreen): { write: ViewWrite | null; kept: number } {
+/** What one undo writes: only the entries still as the AI left them go back, `kept` counts those the person changed since (left as
+ *  they are) and `full` the filters there was no room to put back. `write` is null when there is nothing to put back. */
+export function undoOf(rec: AiRecord, screen: ViewScreen): { write: ViewWrite | null; kept: number; full?: number } {
+  let full = 0
   const live = stillAI(rec, screen)
   const pure = (of: AiRecord) => of.removed.filter((f) => !rec.added.some((x) => opposes(x, f))).length
   let kept = (rec.added.length - live.added.length) + (pure(rec) - pure(live)) + (rec.variables.length - live.variables.length)
@@ -179,19 +186,25 @@ export function undoOf(rec: AiRecord, screen: ViewScreen): { write: ViewWrite | 
       if (has(next, f)) continue
       const put = setFilter(next, f, true, screen.base)
       if (put) next = put
+      else if (next.length >= ADHOC_MAX) full++
       else kept++
     }
     if (!same(next.map(formatUrlFilter), screen.filters.map(formatUrlFilter))) filters = next
   }
   const variables = Object.fromEntries(live.variables.map((v) => [v.name, v.before]))
   const write: ViewWrite = { ...(filters ? { filters } : {}), ...(live.variables.length > 0 ? { variables } : {}) }
-  return { write: filters || live.variables.length > 0 ? write : null, kept }
+  return { write: filters || live.variables.length > 0 ? write : null, kept, ...(full > 0 ? { full } : {}) }
 }
 
-// the choices the person's words hold come first, so a cut list keeps them
+// the choices the person's words hold come first, then the ones that hold a word of theirs, so a cut list keeps them
 function namedFirst(options: string[], words: string): string[] {
-  const named = (o: string) => o.length > 1 && words.includes(o.toLowerCase())
-  return [...options.filter(named), ...options.filter((o) => !named(o))]
+  const parts = words.split(/[^\p{L}\p{N}_.-]+/u).filter((w) => w.length >= 3)
+  const rank = (o: string) => {
+    const low = o.toLowerCase()
+    return o.length > 1 && words.includes(low) ? 0 : parts.some((w) => low.includes(w)) ? 1 : 2
+  }
+  const ranked = options.map((o) => ({ o, r: rank(o) }))
+  return [0, 1, 2].flatMap((r) => ranked.filter((x) => x.r === r).map((x) => x.o))
 }
 
 /** The request body of a press: names, the choices the bar lists and what the screen knows (`facts`), never a value read from a store. The cluster is the header's. */

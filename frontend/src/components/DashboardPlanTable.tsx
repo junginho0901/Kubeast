@@ -133,7 +133,8 @@ function TemplatesNote({ templates }: { templates: DashboardPlan['templates'] })
   )
 }
 
-export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
+// `cardless`: the screen takes the draft itself, so the verdict does not ask for the card to be approved.
+export function DashboardPlanTable({ plan, cardless }: { plan: DashboardPlan; cardless?: boolean }) {
   const { t } = useTranslation()
   useAIContext(planLayer(plan), [plan])
   const name = plan.title || plan.name
@@ -154,7 +155,9 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
           ? t('aiChat.plan.held', { count: plan.problems, defaultValue: 'Not saved: the check found {{count}} problems, so no card was made. The AI is told what to fix.' })
           : plan.report
             ? t('aiChat.plan.convertedPassed', { count: plan.report.panels, defaultValue: 'Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.' })
-            : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
+            : cardless
+              ? t('aiChat.plan.checkedOnly', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you.' })
+              : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
       </p>
       {plan.report && <ImportReportBlock report={plan.report} />}
       {plan.shortened.map((s) => (

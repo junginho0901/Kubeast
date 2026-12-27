@@ -22,6 +22,10 @@ export interface ViewActionsInput {
   // the zone the view draws times in, and the clusters' names (only those the words hold are sent)
   timeZone?: string
   clusters?: readonly ClusterName[]
+  // the variables a change of one moves
+  moves?: (name: string) => string[]
+  // the variables' lists are being read: nothing is asked from the lists of before
+  loading?: boolean
 }
 
 export interface ViewActions {
@@ -36,8 +40,11 @@ export interface ViewActions {
   unreadable: boolean
   // what the server's code saw of the last answer (a list it was given only a part of, an answer cut)
   notices: Notice[]
-  // what the last undo left because the person changed it since
+  // what the last undo left because the person changed it since, and the filters it had no room to put back
   kept: number
+  full: number
+  // the variables the last answer left alone, as another one it changed moves them
+  moved: number
   // what the AI changed and is still as it left it
   changes: ViewChange[]
   run: (text: string) => Promise<void>
@@ -61,6 +68,8 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   const [refused, setRefused] = useState(0)
   const [unreadable, setUnreadable] = useState(false)
   const [kept, setKept] = useState(0)
+  const [full, setFull] = useState(0)
+  const [moved, setMoved] = useState(0)
   const [notices, setNotices] = useState<Notice[]>([])
   const [record, setRecord] = useState<AiRecord>(NO_RECORD)
   const recordRef = useRef<AiRecord>(NO_RECORD)
@@ -69,13 +78,15 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   const running = useRef(false)
 
   const run = useCallback(async (text: string) => {
-    if (running.current) return
+    if (running.current || latest.current.loading) return
     running.current = true
     setBusy(true)
     setFailure('')
     setSay('')
     setRefused(0)
     setKept(0)
+    setFull(0)
+    setMoved(0)
     setUnreadable(false)
     setNotices([])
     try {
@@ -91,12 +102,16 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       const now = latest.current
       // a variable the person changed while the answer was awaited is theirs: no action of this answer overwrites it
       const edited = new Set(askedScreen.targets.filter((t) => valueOf(askedScreen, t.name) !== valueOf(now.screen, t.name)).map((t) => t.name))
-      const r = applyViewActions(now.screen, (data.actions ?? []) as ScreenAction[], { skip: edited, asked: askedScreen })
-      setRefused(r.refused.length + (data.dropped?.length ?? 0))
+      const r = applyViewActions(now.screen, (data.actions ?? []) as ScreenAction[], { skip: edited, asked: askedScreen, moves: now.moves })
+      const byParent = r.refused.filter((x) => x.reason === 'moved_by_parent').length
+      setMoved(byParent)
+      setRefused(r.refused.length - byParent + (data.dropped?.length ?? 0))
       if (r.changes.length === 0) return
+      // what is still the AI's before this answer: a value the person put since is what an undo goes back to
+      const prior = stillAI(recordRef.current, now.screen)
       // one write for the whole answer
       now.apply({ ...(r.added.length > 0 || r.removed.length > 0 ? { filters: r.filters } : {}), ...(r.variables.length > 0 ? { variables: Object.fromEntries(r.variables.map((v) => [v.name, v.after])) } : {}) })
-      recordRef.current = mergeRecord(recordRef.current, r)
+      recordRef.current = mergeRecord(prior, r)
       setRecord(recordRef.current)
     } catch (err) {
       setFailure(detailOf(err))
@@ -112,11 +127,12 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
     const u = undoOf(recordRef.current, now.screen)
     if (u.write) now.apply(u.write)
     setKept(u.kept)
+    setFull(u.full ?? 0)
     recordRef.current = NO_RECORD
     setRecord(NO_RECORD)
   }, [])
 
   // what is listed is what is still the AI's: an entry the person changed by hand is dropped from the list (read at each render)
   const changes = changesOf(stillAI(record, input.screen))
-  return { busy, failure, say, usage, model, refused, unreadable, notices, kept, changes, run, undo }
+  return { busy, failure, say, usage, model, refused, unreadable, notices, kept, full, moved, changes, run, undo }
 }

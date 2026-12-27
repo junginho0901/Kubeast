@@ -426,6 +426,11 @@ describe('a change of a document the screen holds', () => {
     expect(after.card?.origin).toBe(editor)
   })
 
+  it('sends the editor document without an imported dashboard\'s source', async () => {
+    await hook().start('drop b', { ...(panels(['a', 'b']) as object), source: { raw: 'x'.repeat(70_000) } } as never)
+    expect(bodies()[0]).toEqual({ base: { document: panels(['a', 'b']), from: 'editor' } })
+  })
+
   it('sends no base while a card that came is not read: the server holds it', async () => {
     h.getToolApproval.mockRejectedValue(new Error('x'))
     await hook().start('add one', panels(['a']))

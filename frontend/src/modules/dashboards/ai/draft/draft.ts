@@ -87,8 +87,8 @@ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
 
 /**
  * The editor's document with the draft's spec whole (panels, layout, variables, time). The draft's title, name and tags
- * come only where the editor has none; what the person chose (scope, folder, description) stays. `origin` is the document
- * a change was asked of: a title or tags the change made differ from it, and those are taken.
+ * come only where the editor has none; what the person chose (scope, folder) stays. `origin` is the document
+ * a change was asked of: a title, tags or description the change made differ from it, and those are taken.
  */
 export function mergeDraft(editor: Dashboard, draft: Dashboard, origin?: Dashboard): Dashboard {
   const metadata = { ...editor.metadata }
@@ -101,6 +101,10 @@ export function mergeDraft(editor: Dashboard, draft: Dashboard, origin?: Dashboa
       if (draft.metadata.tags?.length) metadata.tags = draft.metadata.tags
       else delete metadata.tags
     }
+    if ((draft.metadata.description ?? '') !== (origin.metadata.description ?? '')) {
+      if (draft.metadata.description) metadata.description = draft.metadata.description
+      else delete metadata.description
+    }
   }
   return { ...editor, metadata, spec: draft.spec }
 }
@@ -110,7 +114,7 @@ export function overwrites(editor: Dashboard, since: Dashboard, draft: Dashboard
   if (!same(editor.spec, since.spec)) return true
   const merged = mergeDraft(editor, draft, origin)
   const lost = (of: (d: Dashboard) => unknown) => !same(of(editor), of(since)) && !same(of(merged), of(editor))
-  return lost((d) => d.metadata.title ?? '') || lost((d) => d.metadata.tags ?? [])
+  return lost((d) => d.metadata.title ?? '') || lost((d) => d.metadata.tags ?? []) || lost((d) => d.metadata.description ?? '')
 }
 
 /** The save message's default: which card the document came from (the version history keeps it next to the audit rows). */
