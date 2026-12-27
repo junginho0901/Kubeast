@@ -57,3 +57,15 @@ func TestUpdateRefusesCredentialsForAnAddressThatChanged(t *testing.T) {
 		}
 	}
 }
+
+// A kubeconfig rotated by the same request is already saved: the answer says so instead of "nothing was saved".
+func TestAddressChangedAnswerSaysAReplacedKubeconfig(t *testing.T) {
+	for replaced, want := range map[bool]string{false: "nothing was saved", true: "new kubeconfig was saved"} {
+		w := httptest.NewRecorder()
+		answerAddressChanged(w, replaced)
+		if w.Code != http.StatusConflict || !strings.Contains(w.Body.String(), want) ||
+			strings.Contains(w.Body.String(), `"kubeconfig_replaced":"true"`) != replaced {
+			t.Errorf("replaced %v: %d %s", replaced, w.Code, w.Body)
+		}
+	}
+}

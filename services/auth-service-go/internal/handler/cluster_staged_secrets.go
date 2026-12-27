@@ -156,7 +156,7 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 	case errors.Is(err, cluster.ErrStoreSecretInUse):
 		response.Error(w, http.StatusConflict, "That Secret name is already used by a store")
 	case errors.Is(err, cluster.ErrAddressChanged):
-		answerAddressChanged(w)
+		answerAddressChanged(w, false)
 	case errors.Is(err, cluster.ErrStoreChanged):
 		response.Error(w, http.StatusConflict, "The store changed while you were editing it; read it again and retry")
 	case errors.Is(err, cluster.ErrTooManyStores):
@@ -170,7 +170,12 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 }
 
 // answerAddressChanged is the answer to cluster.ErrAddressChanged; the screen tells it by its code.
-func answerAddressChanged(w http.ResponseWriter) {
-	response.JSON(w, http.StatusConflict, map[string]string{"code": "store_address_changed",
-		"detail": "The store's address changed meanwhile and nothing was saved; read it again and check the address before sending the credentials."})
+func answerAddressChanged(w http.ResponseWriter, kubeconfigReplaced bool) {
+	body := map[string]string{"code": "store_address_changed",
+		"detail": "The store's address changed meanwhile and nothing was saved; read it again and check the address before sending the credentials."}
+	if kubeconfigReplaced {
+		body["kubeconfig_replaced"] = "true"
+		body["detail"] = "The store's address changed meanwhile: the new kubeconfig was saved, the rest of the change was not. Read the cluster again and check the address before sending the credentials."
+	}
+	response.JSON(w, http.StatusConflict, body)
 }

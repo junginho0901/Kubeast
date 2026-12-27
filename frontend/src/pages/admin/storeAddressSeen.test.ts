@@ -86,6 +86,15 @@ describe('new credentials and the address they are for', () => {
     expect(onReread).toHaveBeenCalled()
   })
 
+  it('says a kubeconfig of the same save was replaced', async () => {
+    update.mockRejectedValueOnce({ response: { status: 409, data: { code: 'store_address_changed', kubeconfig_replaced: 'true', detail: 'x' } } })
+    const { m } = await open()
+    await bearer(m, 'prometheus')
+    await save(m)
+    expect(m.text()).toContain('The new kubeconfig was saved')
+    expect(m.text()).not.toContain('nothing was saved')
+  })
+
   it('a store form sends the shown address with new credentials only', () => {
     const store: ClusterStore = { signal: 'metrics', name: 'default', kind: 'prometheus', url: 'http://prom.example.com:9090', is_default: true, auth: true, created_at: '', updated_at: '' }
     expect(updateBody(store, { ...formOfStore(store), authType: 'bearer', token: 't' })).toEqual({ auth: { type: 'bearer', token: 't' }, url_seen: store.url })
@@ -95,5 +104,7 @@ describe('new credentials and the address they are for', () => {
   it('the store form and the cluster list offer the read again', () => {
     expect(storesSource).toContain('cluster-store-reread')
     expect(clustersSource).toContain('onReread=')
+    // a changed store address is in the cluster list too, which the cluster window reads
+    expect(storesSource).toContain("queryKey: ['clusters-all']")
   })
 })

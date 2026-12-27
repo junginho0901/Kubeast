@@ -51,6 +51,7 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
     void queryClient.invalidateQueries({ queryKey: key })
     // the features (which signals are on, store names, log label names) are read again: this window and the menu use them
     void queryClient.invalidateQueries({ queryKey: ['cluster-features', cluster.id] })
+    void queryClient.invalidateQueries({ queryKey: ['clusters-all'] })
   }
 
   const remove = useMutation({

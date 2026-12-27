@@ -176,7 +176,9 @@ export default function EditClusterDialog({ cluster, onClose, onSaved, onReread 
     } catch (e: unknown) {
       const changed = addressChanged(e)
       setMoved(changed)
-      setError(changed ? tr('cluster.edit.addressChanged', 'The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.') : failureText(e))
+      const replaced = changed && (e as { response?: { data?: { kubeconfig_replaced?: string } } }).response?.data?.kubeconfig_replaced === 'true'
+      setError(replaced ? tr('cluster.edit.addressChangedKubeconfigSaved', 'The new kubeconfig was saved, but the address changed meanwhile and the rest was not. Read the cluster again, then check the address before entering the credentials.')
+        : changed ? tr('cluster.edit.addressChanged', 'The address changed meanwhile and nothing was saved. Read the cluster again, then check the address before entering the credentials.') : failureText(e))
     } finally {
       setSaving(false)
     }

@@ -292,7 +292,7 @@ func (h *ClustersHandler) UpdateClusterStore(w http.ResponseWriter, r *http.Requ
 	// ReplaceStore refuses a row changed since before was read, so this holds for what it writes.
 	if req.URLSeen != nil && *req.URLSeen != before.URL {
 		h.audit(r, auditStoreUpdate, payload, string(id), auditOfStore(*before, ""), map[string]string{"url": "refused"}, cluster.ErrAddressChanged)
-		answerAddressChanged(w)
+		answerAddressChanged(w, false)
 		return
 	}
 	s := *before

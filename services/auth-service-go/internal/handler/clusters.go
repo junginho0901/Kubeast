@@ -431,7 +431,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		} {
 			if c.seen != nil && *c.seen != c.now {
 				h.audit(r, "admin.cluster.update", payload, string(id), nil, map[string]string{c.field: "refused"}, cluster.ErrAddressChanged)
-				answerAddressChanged(w)
+				answerAddressChanged(w, false)
 				return
 			}
 		}
@@ -739,6 +739,12 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	}
 	if err != nil {
 		asked := failedPatchAsked(promAuthChange, logSearchAuthChange, traceStoreAuthChange, labelNames != nil)
+		// the kubeconfig of this save was replaced ahead of the row change, which the answer has to say
+		if errors.Is(err, cluster.ErrAddressChanged) && req.Kubeconfig != nil && *req.Kubeconfig != "" {
+			h.audit(r, "admin.cluster.update", payload, string(id), before, asked, err)
+			answerAddressChanged(w, true)
+			return
+		}
 		h.failClusterChange(w, r, payload, id, before, asked, staged, err)
 		return
 	}
