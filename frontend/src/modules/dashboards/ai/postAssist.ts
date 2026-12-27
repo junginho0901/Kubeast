@@ -19,6 +19,8 @@ export type AssistReply = AssistAnswer & {
   look_for?: { list: string; word: string }[]
   // the answer was cut at its length
   cut?: boolean
+  // added here: the fields left out so an older server would take the request
+  without?: readonly string[]
 }
 
 export type Send = (body: object, options: { cluster: string; timeout: number }) => Promise<AssistReply>
@@ -34,7 +36,7 @@ export async function postAssist(body: object, { cluster, timeout = 90_000, via 
     const had = NEWER_FIELDS.filter((k) => k in older)
     if ((err as { response?: { status?: number } }).response?.status !== 422 || had.length === 0) throw err
     for (const k of had) delete older[k]
-    return await via(older, { cluster, timeout })
+    return Object.assign(await via(older, { cluster, timeout }), { without: had })
   }
 }
 

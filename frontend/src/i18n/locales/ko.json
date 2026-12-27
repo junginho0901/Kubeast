@@ -1923,6 +1923,7 @@
       "hint": "위에 보이는 인자 그대로, 본인 권한으로 실행됩니다.",
       "reasonLabel": "거절하는 이유(선택, AI가 다음 턴에 읽습니다)",
       "reasonPlaceholder": "거절하는 이유(선택)",
+      "noNamespace": "Namespace를 적지 않았습니다. 클러스터 범위 객체만 바뀔 수 있습니다.",
       "rejectConfirm": "거절",
       "rejectBack": "뒤로",
       "requestFailed": "요청을 처리하지 못했습니다. 새로고침해서 상태를 확인하세요.",
@@ -1942,6 +1943,50 @@
         "late_executed": "이 승인이 중단으로 끝난 뒤에 실행됐습니다. 실행이 10분을 넘겼습니다.",
         "late_failed": "이 승인이 중단으로 끝난 뒤에 실패했습니다. 실행이 10분을 넘겼습니다.",
         "superseded": "더 새 계획이 이 카드를 대신했습니다. 이 카드는 더 이상 승인할 수 없습니다."
+      }
+    },
+    "planNotes": {
+      "filled": "Kubeast가 채운 것",
+      "asked": "요청했지만 넣지 않은 것",
+      "codes": {
+        "min_step": "최소 간격을 1m으로 적음: 1분마다 수집해도 그래프가 그려짐",
+        "slow_series": "최소 간격을 5m로 적음: 이 지표는 5분마다 들어옴",
+        "placed": "자리가 없던 패널을 놓음",
+        "laid_out_again": "겹치거나 격자를 벗어난 패널을 다시 놓음",
+        "layout_item_removed": "뺀 패널의 자리를 뺌",
+        "shared": "앞 패널과 같은 질의라 한 번만 읽음",
+        "threshold_removed": "근거가 없는 기준선을 뺌 ({{before}})",
+        "threshold_unsure": "확인할 값: 말씀하신 기준선인지 확실하지 않음 ({{before}})"
+      },
+      "signals": {
+        "requests": "요청",
+        "errors": "오류",
+        "latency": "지연",
+        "saturation": "자원",
+        "logs": "로그",
+        "traces": "트레이스",
+        "cpu": "CPU",
+        "memory": "메모리",
+        "disk": "디스크",
+        "network": "네트워크",
+        "restarts": "재시작",
+        "not_ready": "준비 안 됨"
+      },
+      "states": {
+        "present": "있음",
+        "unavailable": "볼 수 없음",
+        "left_out": "이 판에 넣지 않음",
+        "unknown": "확인 못 함"
+      },
+      "reasons": {
+        "no_store": "이 클러스터에 저장소가 없음",
+        "forbidden": "읽을 권한이 없음",
+        "unread": "저장소를 읽지 못함",
+        "names_unread": "지표 이름을 읽지 못함",
+        "no_metric_name": "그 신호로 보이는 지표 이름이 없음",
+        "not_checked": "확인하지 않음",
+        "names_truncated": "지표 이름 목록이 잘림",
+        "label_only": "다른 지표의 레이블일 수 있음"
       }
     },
     "plan": {
@@ -2128,6 +2173,7 @@
     "context": {
       "meter": "문맥 {{pct}}% 사용",
       "meterTitle": "마지막 모델 호출에 {{limit}} 토큰 중 {{used}} 토큰을 썼습니다.",
+      "omitted": "이 답은 이 대화의 앞 메시지 일부 없이 썼습니다. 모델에게 보내지 못했고 요약도 없습니다.",
       "compacted": "자리를 만들려고 이전 메시지를 요약했습니다. {{count}}개를 접었고 메모는 {{notes}}개입니다.",
       "merged": "오래된 메모는 하나로 합쳤습니다.",
       "divider": "이 위의 메시지는 모델에게 요약으로 전달됩니다."

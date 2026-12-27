@@ -579,6 +579,16 @@ var operatorKinds = []operatorKind{
 					return r, m
 				}
 			}
+			// only where nothing is False: the route stands and some of its rules are invalid
+			for _, p := range parents {
+				pm, _ := p.(map[string]interface{})
+				conds, _ := pm["conditions"].([]interface{})
+				for _, c := range conds {
+					if m, _ := c.(map[string]interface{}); mapStr(m, "type") == "PartiallyInvalid" && mapStr(m, "status") == "True" {
+						return "PartiallyInvalid", mapStr(m, "message")
+					}
+				}
+			}
 			return "", ""
 		}},
 	{schema.GroupVersionResource{Group: "keda.sh", Version: "v1alpha1", Resource: "scaledobjects"}, "ScaledObject",

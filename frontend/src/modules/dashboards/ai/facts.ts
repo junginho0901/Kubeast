@@ -2,6 +2,7 @@
 // screen passes what it has and nothing else is built twice. Names and counts only, never a value read from a store, and
 // no clock: the server says what time it is.
 
+import type { ObsSources } from '@/utils/obsSources'
 import type { Levels } from './levelFit'
 
 export interface StoreFact {
@@ -37,6 +38,28 @@ export interface Facts {
   variables?: { name: string; multi: boolean }[]
 }
 
+/** The kinds of the stores the cluster has connected: a trace store that answers no metrics query is told as that. */
+export function storeFacts(obs: ObsSources | undefined): StoreFact[] {
+  if (!obs) return []
+  const out: StoreFact[] = []
+  if (obs.metrics.state === 'on') out.push({ signal: 'metrics', kind: 'prometheus' })
+  if (obs.logs.state === 'on' && obs.logs.stores[0]) out.push({ signal: 'logs', kind: obs.logs.stores[0] })
+  if (obs.traces.state === 'on' && obs.traces.stores[0]) out.push({ signal: 'traces', kind: obs.traces.stores[0], metrics_query: obs.traces.metricsQuery })
+  return out
+}
+
+/** A cluster as the console lists it: its id and the name people read. */
+export type ClusterName = string | { id: string; display_name?: string }
+
+/** Every name of the clusters, for what only asks whether a word is one of them. */
+export const clusterWords = (clusters: readonly ClusterName[] = []): string[] => clusters.flatMap((c) => (typeof c === 'string' ? [c] : [c.id, c.display_name ?? ''])).filter((n) => n !== '')
+
+/** The counts of what a panel drew: a count of nothing is left out, and with none of them nothing is said. */
+export function drawnOf(shown: Facts['drawn'] | null | undefined): Facts['drawn'] {
+  const counts = (['series', 'log_lines', 'traces', 'spans'] as const).flatMap((k) => (shown?.[k] ? [[k, shown[k]] as const] : []))
+  return counts.length > 0 ? Object.fromEntries(counts) : undefined
+}
+
 export interface FactsInput {
   // the zone the screen draws times in ('' or 'browser' is the browser's own); left out by a screen that says no time
   timeZone?: string
@@ -44,7 +67,7 @@ export interface FactsInput {
   // the person's words, the screen's cluster and every cluster's name: only the names the words hold are sent
   text?: string
   cluster?: string
-  clusters?: readonly string[]
+  clusters?: readonly ClusterName[]
   stores?: readonly StoreFact[]
   lists?: readonly FactList[]
   levels?: Levels
@@ -91,8 +114,10 @@ export function factsOf(i: FactsInput): Facts {
   if (i.timeZone !== undefined) out.time_zone = zoneOf(i.timeZone)
   if (i.namespace) out.namespace = i.namespace
   const text = i.text ?? ''
-  const named = [...new Set(i.clusters ?? [])].filter((name) => name && holdsName(text, name))
-  if (named.length > 0) out.clusters_named = named.map((name) => ({ name, is: name === i.cluster ? 'this' : 'other' }))
+  // the screen's cluster has two names, its id and the one people read: a word that is either is this cluster
+  const own = new Set(clusterWords((i.clusters ?? []).filter((c) => (typeof c === 'string' ? c : c.id) === i.cluster)))
+  const named = [...new Set(clusterWords(i.clusters))].filter((name) => holdsName(text, name))
+  if (named.length > 0) out.clusters_named = named.map((name) => ({ name, is: own.has(name) ? 'this' : 'other' }))
   if (i.stores?.length) out.stores = i.stores.map((s) => ({ ...s }))
   if (i.lists?.length) {
     out.lists = i.lists.map((l) => {

@@ -2,10 +2,12 @@
   "dashboards": {
     "aiFacts": {
       "notice": {
+        "no_store": "이 클러스터에서 이름을 읽을 저장소를 찾지 못했습니다.",
+        "own_namespaces": "볼 수 있는 Namespace({{names}})의 최근 1시간에 있던 이름입니다.",
         "cut": "답의 뒤가 잘렸습니다.",
-        "other_namespace": "쿼리가 읽는 Namespace는 {{name}}이고, 이 화면에서 고른 Namespace는 {{chosen}}입니다.",
+        "other_namespace": "질의가 읽는 Namespace는 {{name}}이고, 이 화면에서 고른 Namespace는 {{chosen}}입니다.",
         "cluster_name": "Namespace가 아니라 Cluster의 이름입니다: {{name}}",
-        "no_metrics_query": "이 트레이스 저장소({{kind}})는 수를 세는 쿼리를 돌리지 못해 쿼리를 넣지 않았습니다.",
+        "no_metrics_query": "이 트레이스 저장소({{kind}})는 수를 세는 질의를 돌리지 못해 질의를 넣지 않았습니다.",
         "list_cut": "저장소의 이름 가운데 일부만 읽었습니다. 목록에 없는 이름도 있을 수 있습니다.",
         "list_unread": "이름을 읽지 못해 어떤 이름이 있는지 모릅니다.",
         "names_found": "저장소에서 이름을 더 찾았습니다: {{names}}",
@@ -15,8 +17,8 @@
         "no_lines": "이 시간 범위에서 이 이름으로는 줄이 없습니다.",
         "text_search": "본 줄 {{lines}}개에 등급 정보가 없어 줄의 글자로 찾았습니다.",
         "level_unchecked": "이 줄들에 등급이 있는지 확인하지 못했습니다: {{reason}}",
-        "level_not_swapped": "본 줄 {{lines}}개에 등급 정보가 없어 이 등급 거르기는 아무것도 못 찾을 수 있습니다. 쿼리는 쓰인 그대로 두었습니다.",
-        "words_search": "이 쿼리는 줄의 낱말로 찾습니다."
+        "level_not_swapped": "본 줄 {{lines}}개에 등급 정보가 없어 이 등급 거르기는 아무것도 못 찾을 수 있습니다. 질의는 쓰인 그대로 두었습니다.",
+        "words_search": "이 질의는 줄의 낱말로 찾습니다."
       },
       "action": {
         "useNames": "이 이름으로 다시 쓰기",
@@ -267,6 +269,7 @@
             "no-hostnames": "HTTPRoute {{name}}에 hostnames가 없어서 Gateway 리스너의 모든 호스트와 맞습니다.",
             "backend-missing": "HTTPRoute {{name}}의 대상 Service가 이 Namespace에 없습니다: {{detail}}.",
             "not-accepted": "HTTPRoute {{name}}: 부모가 받아들이지 않았습니다({{detail}}).",
+            "partially-invalid": "HTTPRoute {{name}}에 컨트롤러가 유효하지 않다고 본 규칙이 있습니다({{detail}}).",
             "refs-unresolved": "HTTPRoute {{name}}에 컨트롤러가 해석하지 못한 참조가 있습니다({{detail}}).",
             "no-status": "HTTPRoute {{name}}에 컨트롤러가 쓴 상태가 아직 없습니다."
           },
@@ -447,6 +450,7 @@
       "failed": "AI 도움이 답하지 못했습니다: {{reason}}",
       "otherLanguage": "AI가 다른 질의 언어로 질의를 써서 넣지 않았습니다. 다시 요청하세요.",
       "languageUnsure": "실행하기 전에 질의를 확인하세요. 이 저장소의 질의 언어가 아닐 수 있습니다.",
+      "namesBudget": "이 패널에서 AI 도움이 읽을 수 있는 이름을 다 읽어, 일부는 읽지 못했습니다. 편집기를 다시 열면 더 읽습니다.",
       "namesUnread": "저장소의 이름을 읽지 못해 AI에 목록을 다 보내지 못했습니다: {{reason}}",
       "unreadable": "AI의 답을 읽지 못해 아무것도 바꾸지 않았습니다. 다시 요청하세요.",
       "dropped": "제안 {{count}}개는 적용하지 않았습니다(검사에서 거절됐거나, 기다리는 동안 직접 고친 칸입니다).",
@@ -2206,6 +2210,8 @@
       "storeMissing": "이 클러스터에서 쓸 수 없는 저장소입니다: {{store}}. 아무것도 실행하지 않았습니다.",
       "nothingHere": "이 클러스터에서 읽을 수 있는 데이터 원천이 없습니다.",
       "ai": {
+        "rangeSet": "시간 범위를 {{from}} – {{to}}(으)로 바꿨습니다.",
+        "tryLimit": "이 질문으로 3번 제안했습니다. 질문을 바꾸거나 직접 쓰세요.",
         "title": "AI 도움",
         "askLabel": "찾고 싶은 것을 적으세요.",
         "askPlaceholder": {

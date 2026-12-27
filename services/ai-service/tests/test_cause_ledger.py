@@ -464,7 +464,7 @@ async def test_off_a_block_is_text_as_before_and_no_result_is_numbered(monkeypat
     (result,) = [m["content"] for m in sent[-1]["messages"] if m["role"] == "tool"]
     assert "OOMKilled" in result and not result.startswith("[call")
     (kept,) = [m for m in saved if m["role"] == "assistant"]
-    assert kept.get("usage") is None and kept["content"].endswith(CLOSED)
+    assert kept.get("usage") == {"cluster": "self"} and kept["content"].endswith(CLOSED)
     assert cause_ledger.CHAT_RULES not in sent[0]["messages"][0]["content"]
 
 
@@ -476,7 +476,7 @@ async def test_another_question_is_as_before(monkeypatch):
     (result,) = [m["content"] for m in sent[-1]["messages"] if m["role"] == "tool"]
     assert "OOMKilled" in result and not result.startswith("[call")
     (kept,) = [m for m in saved if m["role"] == "assistant"]
-    assert kept.get("usage") is None
+    assert kept.get("usage") == {"cluster": "self"}
 
 
 def test_the_shapes_the_prompt_asks_for_are_the_ones_read():

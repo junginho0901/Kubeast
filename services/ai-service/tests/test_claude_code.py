@@ -1054,7 +1054,8 @@ async def test_a_session_turn_through_claude_code_is_saved_and_audited_like_any_
     assert answer["role"] == "assistant" and answer["content"].endswith("You can use 2 clusters.")
     assert answer["content"].startswith("Checking.\n\n<details>\n<summary>🔧 <strong>list_clusters</strong>")  # in order
     assert answer["tool_calls"][0]["function"] == "list_clusters"
-    assert answer["usage"] == {"prompt_tokens": 2099, "completion_tokens": 57, "cached_tokens": 998, "model_calls": 2, "model": "claude-haiku-5-5"}
+    assert answer["usage"] == {"prompt_tokens": 2099, "completion_tokens": 57, "cached_tokens": 998, "model_calls": 2, "model": "claude-haiku-5-5",
+                               "cluster": "self"}
     actions = [a["action"] for a in audits]
     assert actions == ["ai.chat.send", "ai.tool.call", "ai.chat.complete"]
     complete = audits[-1]["after"]

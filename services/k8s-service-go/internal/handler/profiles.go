@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -30,7 +31,11 @@ func (h *Handler) profileStoreFeature(ctx context.Context) map[string]interface{
 	if h.profileStore == nil || !h.ModuleOn("dashboards") {
 		return nil
 	}
-	out := map[string]interface{}{"enabled": true, "clusters": h.profileStore.ClusterIDs(ctx)}
+	listCtx, unread := k8s.WithListMark(ctx)
+	out := map[string]interface{}{"enabled": true, "clusters": h.profileStore.ClusterIDs(listCtx)}
+	if unread() {
+		out["clustersUnread"] = true
+	}
 	id, _ := cluster.FromContext(ctx)
 	if stores := h.profileStore.Stores(ctx, string(id)); len(stores) > 0 {
 		list := make([]map[string]interface{}, 0, len(stores))

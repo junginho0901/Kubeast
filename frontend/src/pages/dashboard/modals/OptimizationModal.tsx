@@ -202,6 +202,7 @@ export function OptimizationModal({
       ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout, except for a StatefulSet, whose Pods keep their names' } : {}),
       totals: table.totals,
       resize_kinds: table.resize_kinds,
+      ...(table.rows.length > 30 ? { rows_given: 30, rows_total: table.rows.length } : {}),
       rows: table.rows.slice(0, 30).map((r) => ({
         kind: r.kind, api_version: r.api_version, name: r.name, container: r.container, pods: r.pods, flags: r.flags,
         apply: optimizationApply(r, canResize && !writesRefused(r.namespace), table.resize_kinds),
@@ -210,8 +211,9 @@ export function OptimizationModal({
         saving_month_usd: r.saving_month_usd,
       })),
       ai_suggestion: answerContent ? answerContent.slice(0, 2000) : undefined,
+      ...(answerContent && (answerContent.length > 2000 || isStreaming || meta?.finish_reason !== 'stop') ? { ai_suggestion_incomplete: true } : {}),
     },
-  } : null, [open, table, tableError, answerContent])
+  } : null, [open, table, tableError, answerContent, isStreaming, meta])
 
   // edge fade and chevron while the table is wider than the dialog
   const { bodyRef } = useAdaptiveTable({ recalculationKey: `${open}:${table?.rows.length ?? 0}` })

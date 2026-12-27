@@ -33,21 +33,15 @@ const (
 		"the checked scope right now. What ended earlier is not here: the logs and metrics of that time have it."
 )
 
-// pastReads names the reads that reach further back than the events of namespace ("" for every namespace).
+// pastReads names the reads that reach further back than the events of namespace ("" for every namespace). The log
+// read is worded for any store: loki_labels gives its label names, and a level filter where it has one.
 func pastReads(namespace string) string {
-	logs, series := `{k8s_namespace_name=~".+"}`, ""
+	logs, series := `{<namespace label>=~".+"}`, ""
 	if dns1123LabelRe.MatchString(namespace) {
-		logs, series = `{k8s_namespace_name="`+namespace+`"}`, `{namespace="`+namespace+`"}`
-	}
-	filter := ` |~ "(?i)error|refused|timeout" (loki_labels has the label names)`
-	if logStoreIsVictoriaLogs() {
-		logs, filter = `{k8s.namespace.name=~".+"}`, victoriaLogsPastReadsFilter
-		if dns1123LabelRe.MatchString(namespace) {
-			logs = `{k8s.namespace.name="` + namespace + `"}`
-		}
+		logs, series = `{<namespace label>="`+namespace+`"}`, `{namespace="`+namespace+`"}`
 	}
 	return " What reaches further back, over a window that holds that time: loki_query (where offered) " + logs +
-		filter + `; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas` +
+		" <level filter>, with the names loki_labels gives and its level filter where it gives one; prometheus_query (where offered) with range=true, kube_deployment_spec_replicas" +
 		series + " and kube_statefulset_replicas" + series + ", whose fall to 0 is a scale down that leaves no failing object, and kube_pod_container_status_restarts_total" +
 		series + "."
 }

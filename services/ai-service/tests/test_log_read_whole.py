@@ -144,7 +144,7 @@ async def test_on_around_line_and_around_go_as_whole_numbers_within_their_bounds
             "k8s_get_pod_logs", {"namespace": "shop", "pod_name": "web-1", "container": "app", **sent, "result_chars": 6000})
 
 
-@pytest.mark.parametrize("name", ["lines", "summary", "search"])
+@pytest.mark.parametrize("name", ["lines", "summary", "search", "search no line, one hidden"])
 def test_on_a_whole_log_answer_is_cut_keeping_what_was_read(monkeypatch, name):
     answer = ANSWERS[name]
     monkeypatch.setenv(SWITCH, "true")
@@ -172,6 +172,7 @@ def test_off_and_for_another_answer_the_cut_keeps_the_end(monkeypatch):
 
 def test_an_investigation_reads_a_whole_log_answer_as_it_reads_a_tail():
     assert answers.empty("k8s_get_pod_logs", ANSWERS["search no line"])
+    assert answers.empty("k8s_get_pod_logs", ANSWERS["search no line, one hidden"])
     assert answers.empty("k8s_get_pod_logs", ANSWERS["window no line"])
     assert answers.log_text("k8s_get_pod_logs", ANSWERS["window no line"]) == ""
     for name in ("lines", "summary", "search"):

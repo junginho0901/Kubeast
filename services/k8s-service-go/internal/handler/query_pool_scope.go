@@ -346,11 +346,11 @@ func (p *QueryPool) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 		response.JSON(w, http.StatusOK, map[string]interface{}{"available": false})
 		return
 	}
-	ctx, _, ok := p.promRead(w, r)
+	ctx, names, ok := p.promRead(w, r)
 	if !ok {
 		return
 	}
-	p.h.prometheusMetrics(w, r.WithContext(ctx))
+	p.h.prometheusMetricsOf(w, r.WithContext(ctx), names)
 }
 
 // PrometheusLabels backs the pool's GET /api/v1/prometheus/labels: the console's answer, of the grant's namespaces'
