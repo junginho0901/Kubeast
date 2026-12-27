@@ -366,16 +366,28 @@ def _window(span: int, range_s: int) -> str:
     return "the dashboard's time" if span >= range_s else f"the last {span_words(span)} of the dashboard's {span_words(range_s)}"
 
 
+def _features_of(service, cluster: str) -> tuple:
+    """The k8s-service client and the cache name that read `cluster`'s features ("" is the chat's cluster): the chat's
+    client is bound to the chat's cluster, so another cluster is read by its own."""
+    own = getattr(service, "cluster_name", None) or ""
+    k8s = getattr(service, "k8s_service", None)
+    if k8s is None or cluster in ("", own):
+        return k8s, own or cluster
+    from app.services.k8s_client import K8sServiceClient
+
+    return K8sServiceClient(authorization=getattr(service, "_authorization", None), cluster_name=cluster), cluster
+
+
 async def _log_range(service, cluster: str, deadline: float) -> int:
     """The longest range a log query is read over: the log search's own (logSearch.maxRangeMinutes of the cluster's
     features, read as the chat reads them, within the check's time), else MAX_LOG_RANGE_SECONDS."""
     from app.services.ai import features
 
-    k8s = getattr(service, "k8s_service", None)
+    k8s, of = _features_of(service, cluster)
     if k8s is None:
         return MAX_LOG_RANGE_SECONDS
     try:
-        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+        found = await asyncio.wait_for(features.fetch_features(k8s, of),
                                        max(0.0, deadline - time.monotonic()))
     except Exception:  # not within the check's time: the default
         return MAX_LOG_RANGE_SECONDS
@@ -397,11 +409,11 @@ async def _log_backend(service, cluster: str, deadline: float) -> str:
     store's kind; unread (plans.LogBackend) when the features cannot be read."""
     from app.services.ai import features
 
-    k8s = getattr(service, "k8s_service", None)
+    k8s, of = _features_of(service, cluster)
     if k8s is None:
         return "loki"
     try:
-        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+        found = await asyncio.wait_for(features.fetch_features(k8s, of),
                                        max(0.0, deadline - time.monotonic()))
     except Exception:
         found = None
@@ -418,11 +430,11 @@ async def _trace_backend(service, cluster: str, deadline: float) -> str:
     """The default trace store's kind (features.traceStore.backend, cached); "" for Tempo and when it was not read."""
     from app.services.ai import features
 
-    k8s = getattr(service, "k8s_service", None)
+    k8s, of = _features_of(service, cluster)
     if k8s is None:
         return ""
     try:
-        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+        found = await asyncio.wait_for(features.fetch_features(k8s, of),
                                        max(0.0, deadline - time.monotonic()))
     except Exception:
         return ""
@@ -1525,9 +1537,9 @@ async def _store_offered(service, tool: str, cluster: str, deadline: float) -> s
     or "" when the store is there."""
     from app.services.ai import features
 
-    k8s = getattr(service, "k8s_service", None)
+    k8s, of = _features_of(service, cluster)
     try:
-        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+        found = await asyncio.wait_for(features.fetch_features(k8s, of),
                                        max(0.0, deadline - time.monotonic())) if k8s is not None else None
     except Exception:
         found = None
@@ -1804,11 +1816,11 @@ async def _stores(service, token, cluster: str, metrics: str, deadline: float) -
     """What the checklist knows of each family's store: "ok", "no_store", "forbidden" or "unread"."""
     from app.services.ai import features
 
-    k8s = getattr(service, "k8s_service", None)
+    k8s, of = _features_of(service, cluster)
     found = None
     if k8s is not None:
         try:
-            found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+            found = await asyncio.wait_for(features.fetch_features(k8s, of),
                                            max(0.0, deadline - time.monotonic()))
         except Exception:
             found = None
@@ -2015,7 +2027,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     at_limit = _limit(rows, checks)
     read = {id(q) for row in rows for q in row.queries if q.check == "pending"}
     logs = any(q.check == "pending" and q.store in plans.LOG_STORES for row in rows for q in row.queries)
-    log_range = await _log_range(service, cluster, deadline) if logs else MAX_LOG_RANGE_SECONDS
+    log_range = await _log_range(service, reads_on, deadline) if logs else MAX_LOG_RANGE_SECONDS
     shortened = await _read_all(client, rows, reads_on, range_s, at, deadline, log_range)
     stepped = {(n["panel"], n["ref"]) for n in notes if n["code"] == "min_step"}
     if slow := await _read_slow(client, rows, checked, stepped, values, range_s, reads_on, at, deadline, len(read), scrape):

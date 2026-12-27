@@ -305,6 +305,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Resource Graph no longer freezes when one TLS Secret is named by many Ingresses: the layout is given the first 10 lines to each Secret, and all are drawn.
 - The AI no longer counts the pod of a sibling named like `cart-oauth2` or `cart-redis7` as a pod of the Deployment `cart`: a pod template hash is read by the same rule as in the rest of Kubeast.
 - A save with a new kubeconfig that is refused for another field no longer replaces the kubeconfig first. When the refusal comes only from a change made meanwhile, the answer says the new kubeconfig was saved (`kubeconfig_replaced`). Every replacement of a kubeconfig now has its own row in the audit log.
+- The AI's change of another cluster's dashboard checks its log queries and its checklist against that cluster's stores, not the chat's cluster's.
 
 ### Security
 
