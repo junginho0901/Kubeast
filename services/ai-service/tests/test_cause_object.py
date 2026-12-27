@@ -517,3 +517,10 @@ def test_the_chats_calls_are_read_as_the_model_read_them():
     assert (tool, args) == ("k8s_get_resource_yaml", {"a": 1}) and len(text) < len(long)
     assert cause_check.results(service, [{"function": "x", "args": None, "result": None}]) == [("x", {}, "")]
     assert cause_object._time("2026-10-13T11:55:10.25+09:00") == datetime(2026, 10, 13, 2, 55, 10)
+
+
+
+def test_a_secret_of_a_projected_volume_is_read():
+    text = ("kind: Deployment\nmetadata:\n  name: web\nspec:\n  template:\n    spec:\n      volumes:\n      - name: v\n"
+            "        projected:\n          sources:\n          - secret:\n              name: sec-projected\n")
+    assert ("Secret", "sec-projected") in cause_object.refs_of("k8s_get_resource_yaml", {}, text)

@@ -11,13 +11,17 @@ export type MetricKind = 'counter' | 'gauge' | 'histogramBucket' | 'histogram' |
 export function metricKind(name: string, type?: string): MetricKind {
   const t = (type ?? '').toLowerCase()
   if (name.endsWith('_bucket')) return 'histogramBucket'
+  // the server gives a histogram's _count and _sum series the histogram's type; they count up
+  if (t === 'histogram' && /_(count|sum)$/.test(name)) return 'counter'
+  // a gauge histogram's go up and down
+  if (t === 'gaugehistogram' && /_(count|sum)$/.test(name)) return 'gauge'
   if (t === 'counter') return 'counter'
   if (t === 'histogram' || t === 'gaugehistogram') return 'histogram'
   if (t === 'summary') return 'summary'
   if (t === 'gauge') return 'gauge'
   if (/_(total|count|sum)$/.test(name)) return 'counter'
-  if (!name) return 'unknown'
-  return t ? 'gauge' : 'unknown'
+  // the store may answer `unknown` or `untyped`: that is no gauge
+  return 'unknown'
 }
 
 export interface OperationHint {

@@ -198,7 +198,7 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
             maxLength={4096}
             rows={sm ? 2 : 3}
             spellCheck={false}
-            placeholder={vl ? t('clusterView.logSearch.logsqlPlaceholder', '{k8s.container.name="api"} error') : t('clusterView.logSearch.logqlPlaceholder', '{} |= "error" | json | level="error"')}
+            placeholder={vl ? t('clusterView.logSearch.logsqlPlaceholder', 'timeout') : t('clusterView.logSearch.logqlPlaceholder', '{} |= "timeout" | json')}
             aria-label={vl ? t('clusterView.logSearch.logsqlLabel', 'LogsQL query') : t('clusterView.logSearch.logqlLabel', 'LogQL query')}
             className={`${sm ? 'min-w-[140px]' : 'min-w-[260px]'} flex-1`}
           />

@@ -16,12 +16,19 @@ describe('the kind of a metric', () => {
     ['http_requests_total', 'gauge', 'gauge'],
     ['x', 'counter', 'counter'],
     ['x_bucket', 'histogram', 'histogramBucket'],
+    ['x_count', 'histogram', 'counter'],
+    ['x_sum', 'histogram', 'counter'],
+    ['x_count', 'gaugehistogram', 'gauge'],
+    ['x_sum', 'gaugehistogram', 'gauge'],
     ['x_duration_seconds_bucket', undefined, 'histogramBucket'],
     ['x_duration_seconds', 'histogram', 'histogram'],
     ['x', 'summary', 'summary'],
     ['node_load1', 'gauge', 'gauge'],
     ['node_load1', undefined, 'unknown'],
     ['', undefined, 'unknown'],
+    // a store that answers `unknown` or `untyped` has not said gauge
+    ['foo_requests', 'unknown', 'unknown'],
+    ['foo_requests', 'untyped', 'unknown'],
   ])('%s of type %s is %s', (name, type, kind) => {
     expect(metricKind(name, type)).toBe(kind)
   })
@@ -58,6 +65,10 @@ describe('the operations that suit a metric', () => {
 })
 
 describe('the warnings of a chain', () => {
+  it('says nothing of a rate of a metric whose kind the store does not know', () => {
+    expect(warnings(state('rate(foo_requests[5m])'), metricKind('foo_requests', 'unknown'))).toEqual([])
+  })
+
   const codes = (s: BuilderState, kind: Parameters<typeof warnings>[1]) => warnings(s, kind).map((w) => w.code)
 
   it('says a rate of a gauge and a counter read raw', () => {

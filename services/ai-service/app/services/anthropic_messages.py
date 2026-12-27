@@ -191,6 +191,10 @@ class AnthropicMessagesClient:
         self._thinking: "OrderedDict[str, list[dict]]" = OrderedDict()
         self.chat = NS(completions=_Completions(self))
 
+    @property
+    def headers(self) -> dict:
+        return dict(self._headers)
+
     # --- thinking kept between the calls of one tool loop ---
 
     def _remember(self, tool_use_id: Optional[str], blocks: list[dict]) -> None:

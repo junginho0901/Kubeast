@@ -315,7 +315,7 @@ func handleNodesStatsSummary(ctx context.Context, args map[string]interface{}, h
 // fetchStatsSummary returns the decoded summary, or a failure result (not
 // found, forbidden, kubelet unreachable) as JSON text.
 func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (map[string]interface{}, string, error) {
-	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+node+"/proxy/stats/summary")
+	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+url.PathEscape(node)+"/proxy/stats/summary")
 	if err != nil {
 		if res, ok := failureResult(ctx, headers, err, "Node", node, ""); ok {
 			return nil, res, nil
@@ -520,10 +520,12 @@ func nodeSummary(name string, summary map[string]interface{}) map[string]interfa
 }
 
 // topPods ranks the pods of a Summary API reply by memory working set, cpu
-// or ephemeral storage and keeps the first n.
+// or ephemeral storage and keeps the first n. A figure the reply leaves out is
+// left out of the row, and a pod without the ranked one comes last.
 func topPods(pods []interface{}, rank string, n int) []map[string]interface{} {
 	type ranked struct {
 		key float64
+		has bool
 		pod map[string]interface{}
 	}
 	list := make([]ranked, 0, len(pods))
@@ -534,28 +536,39 @@ func topPods(pods []interface{}, rank string, n int) []map[string]interface{} {
 		}
 		ref := mapAt(m, "podRef")
 		row := map[string]interface{}{"namespace": ref["namespace"], "name": ref["name"]}
-		cpu, _ := numAt(m, "cpu", "usageNanoCores")
-		memWS, _ := numAt(m, "memory", "workingSetBytes")
-		eph, _ := numAt(m, "ephemeral-storage", "usedBytes")
-		row["cpu_cores"] = round2(cpu / 1e9)
-		row["memory_working_set_mib"] = round2(memWS / mib)
-		row["ephemeral_storage_mib"] = round2(eph / mib)
+		cpu, hasCPU := numAt(m, "cpu", "usageNanoCores")
+		memWS, hasMem := numAt(m, "memory", "workingSetBytes")
+		eph, hasEph := numAt(m, "ephemeral-storage", "usedBytes")
+		if hasCPU {
+			row["cpu_cores"] = round2(cpu / 1e9)
+		}
+		if hasMem {
+			row["memory_working_set_mib"] = round2(memWS / mib)
+		}
+		if hasEph {
+			row["ephemeral_storage_mib"] = round2(eph / mib)
+		}
 		if cs, ok := m["containers"].([]interface{}); ok {
 			row["containers"] = len(cs)
 		}
 		if v, ok := numAt(m, "process_stats", "process_count"); ok {
 			row["processes"] = int64(v)
 		}
-		key := memWS
+		key, has := memWS, hasMem
 		switch rank {
 		case "cpu":
-			key = cpu
+			key, has = cpu, hasCPU
 		case "ephemeral_storage":
-			key = eph
+			key, has = eph, hasEph
 		}
-		list = append(list, ranked{key, row})
+		list = append(list, ranked{key, has, row})
 	}
-	sort.SliceStable(list, func(i, j int) bool { return list[i].key > list[j].key })
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].has != list[j].has {
+			return list[i].has
+		}
+		return list[i].key > list[j].key
+	})
 	if len(list) > n {
 		list = list[:n]
 	}
@@ -603,7 +616,7 @@ func handleNodesLog(ctx context.Context, args map[string]interface{}, headers ht
 	if b := argInt(args, "boot", 0); b != 0 {
 		q.Set("boot", strconv.Itoa(b))
 	}
-	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+node+"/proxy/logs/?"+q.Encode())
+	out, err := runKubectl(ctx, headers, "get", "--raw", "/api/v1/nodes/"+url.PathEscape(node)+"/proxy/logs/?"+q.Encode())
 	if err != nil {
 		if res, ok := failureResult(ctx, headers, err, "Node", node, ""); ok {
 			return res, nil

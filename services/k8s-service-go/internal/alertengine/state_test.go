@@ -667,3 +667,12 @@ func TestFingerprint(t *testing.T) {
 		t.Fatal("separator")
 	}
 }
+
+// A rule's condition is in its expression: a rule whose condition is not met reads no series, and that is an evaluation
+// that went well.
+func TestAMetricRuleWhoseConditionIsNotMetIsOK(t *testing.T) {
+	s, c := Step(rule(), State{}, ok(), t0)
+	if s.Health.Health != HealthOK || len(s.Instances) != 0 || len(c) != 0 {
+		t.Fatalf("no series: %+v %s %s", s.Health, show(s.Instances), notes(c))
+	}
+}

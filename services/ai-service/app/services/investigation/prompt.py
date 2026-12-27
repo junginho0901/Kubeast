@@ -310,6 +310,17 @@ def narrowing_note(reason: str, language: str) -> str:
     return "\n\n---\n\n" + _NARROWING_NOTE.get(language, _NARROWING_NOTE["en"]).format(reason=reason)
 
 
+_CUT_NOTE = {
+    "en": "This report was cut off at the model's answer length: it is not complete.",
+    "ko": "이 보고서는 모델의 답 길이 한도에서 잘렸습니다. 끝까지 쓴 보고서가 아닙니다.",
+}
+
+
+def cut_note(language: str) -> str:
+    """Under a report that stopped at its answer length before it was whole."""
+    return "\n\n---\n\n" + _CUT_NOTE.get(language, _CUT_NOTE["en"])
+
+
 def final_step_message(rules: bool = False) -> str:
     count = _COUNT[len(report_headings(rules))]
     return f"Tool calls are over for this investigation. Write the report now from what you found, under the {count} headings."

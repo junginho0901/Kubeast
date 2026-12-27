@@ -2,7 +2,7 @@
 Database models and session management
 """
 from datetime import UTC, datetime
-from typing import Optional, List, Dict, Any, Sequence
+from typing import Any, Callable, Dict, List, Optional, Sequence
 from sqlalchemy import func
 from sqlalchemy import Column, String, DateTime, Text, JSON, Integer, ForeignKey, Boolean, UniqueConstraint
 from sqlalchemy.orm import declarative_base, relationship
@@ -966,15 +966,24 @@ class DatabaseService:
             await db.refresh(config)
             return config
 
-    async def update_model_config(self, config_id: int, data: Dict[str, Any]) -> Optional[ModelConfig]:
+    async def update_model_config(
+        self, config_id: int, data: Dict[str, Any],
+        settle: Optional[Callable[[ModelConfig, Dict[str, Any]], Dict[str, Any]]] = None,
+    ) -> Optional[ModelConfig]:
+        """`settle` turns `data` into what is stored, from the row as it is while no other update can change it."""
         async with self.async_session() as db:
             from sqlalchemy import select, update
+            if self.engine.dialect.name == "sqlite":
+                # sqlite ignores FOR UPDATE; a write first holds other writers off until this one ends
+                await db.execute(update(ModelConfig).where(ModelConfig.id == config_id).values(id=ModelConfig.id))
             result = await db.execute(
-                select(ModelConfig).where(ModelConfig.id == config_id)
+                select(ModelConfig).where(ModelConfig.id == config_id).with_for_update(key_share=True)
             )
             config = result.scalar_one_or_none()
             if not config:
                 return None
+            if settle:
+                data = settle(config, data)
             # the name is unique: another config's name is refused as on create, not left to the database's constraint
             if data.get("name") and data["name"] != config.name:
                 taken = await db.execute(

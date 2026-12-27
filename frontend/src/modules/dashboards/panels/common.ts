@@ -36,12 +36,16 @@ export interface PanelResult {
   traces?: FoundTrace[]
   // the search those traces came from (the table's "Load more" asks it again with a higher limit)
   search?: TraceSearchRead
+  // the matched spans its searches left out as outside the person's scope (only when any were)
+  hiddenSpans?: number
   // which read of the panel this answer is (the reads' times); a table of traces tells a new read from a new draw by it
   readKey?: string
   // the one trace a traces panel names, its spans in the reader's scope
   trace?: TraceAnswer
   // what the metrics store said about the panel's reads (Prometheus' warnings, at most 5), for the header's mark
   warnings?: string[]
+  // what it remarked about the queries (Prometheus' infos, at most 5), a mark of its own
+  infos?: string[]
   // what each of the panel's reads cost, kept only when a read measured one (the heavy query mark)
   costs?: ReadCost[]
   // the tables the panel's transformations gave (a table panel draws them in place of a row a series)

@@ -146,6 +146,8 @@ export default function NetworkFlows({ kind, namespace, name }: { kind: string; 
         {res && res.truncated && <p className="text-fg-neutral-subtle">{tr('netflows.truncated', 'The Relay had more flows than were read ({{n}}); a shorter window shows the most recent ones.', { n: res.flows.length })}</p>}
         {res?.redacted && <p className="text-fg-neutral-subtle">{tr('netflows.redacted', 'Peers outside your namespaces show their namespace and address only.')}</p>}
         {res && (res.lost_events ?? 0) > 0 && <p className="text-fg-warning-contrast">{tr('netflows.lost', 'Hubble reported {{n}} lost events: some flows may be missing.', { n: res.lost_events, count: res.lost_events })}</p>}
+        {res?.pods_unread && <p className="text-fg-warning-contrast" data-testid="netflow-pods-unread">{tr('netflows.podsUnread', 'The Pods of this {{kind}} could not be listed: flows that name no workload may be missing.', { kind })}</p>}
+        {(res?.pods_left_out ?? 0) > 0 && <p className="text-fg-warning-contrast" data-testid="netflow-pods-left-out">{tr('netflows.podsLeftOut', '{{n}} Pods of this {{kind}} were not asked for by name: flows that name no workload may be missing.', { n: res?.pods_left_out, count: res?.pods_left_out, kind })}</p>}
       </div>
       {why && <NetworkPolicyCheckModal self={`${kind.toLowerCase()}/${namespace}/${name}`} selfName={name} namespace={namespace} initial={why} onClose={() => setWhy(null)} />}
     </InfoSection>

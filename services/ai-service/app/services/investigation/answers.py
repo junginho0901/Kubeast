@@ -85,7 +85,7 @@ def raw_outcome(tool: str, raw: Any) -> tuple[Optional[str], Optional[str]]:
         return None, None
     error = data.get("error")
     if isinstance(error, str) and raw == json.dumps({"error": error}, ensure_ascii=False) and error.startswith(
-            (f"Error in {tool}: ", f"권한 없음: '{tool}'")):
+            (f"Error in {tool}: ", f"forbidden: '{tool}'")):
         return error[:300], None
     message = data.get("message")
     if isinstance(message, str) and raw == json.dumps({"status": "forbidden", "message": message}, ensure_ascii=False) and _GRANT.match(message):

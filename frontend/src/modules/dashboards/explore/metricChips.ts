@@ -1,5 +1,6 @@
-// Which metric names the AI is told of and which example questions are shown. Nothing here reads from a cluster: the
-// names come from the reads the screen already made.
+// Which metric names the AI is told of and which example questions are shown. Nothing here reads from a cluster by
+// itself: the names come from the reads the screen made, or from the read a caller passes in.
+import type { MetricInfo } from '../api'
 import type { CachedNames } from './source'
 
 // the store sorts the names it finds and cuts at METRIC_NAMES_MAX, so a cluster's kube_* names can fall past the cut of
@@ -28,7 +29,7 @@ export function searchWord(question: string): string {
 }
 
 // the names most questions filter by, under whatever prefix a setup keeps them (k8s_namespace_name, kubernetes.pod_name, resource.service.name, detected_level)
-const COMMON_ATTRIBUTE = /(^|[._])(namespace|pod|container|service|level|severity)([._](name|text))?$/i
+const COMMON_ATTRIBUTE = /(^|[._])(namespace|pod|container|service|app|level|severity|lvl|loglevel)([._](name|text))?$/i
 
 /** At most `limit` label or attribute names: a word of the question weighs one over the number of names that hold it, so a word most names hold does not cut off the one name another word means. A cut keeps the common filter names, whatever the question says. */
 export function pickAttributeNames(question: string, names: string[], limit: number): string[] {
@@ -51,6 +52,115 @@ export function pickMetricNames(question: string, names: string[], limit = 200):
   const scored = names.map((n, i) => ({ n, i, s: score(n) }))
   scored.sort((a, b) => b.s - a.s || a.i - b.i)
   return scored.slice(0, limit).map((x) => x.n)
+}
+
+/** One read of the metric names holding a word ('' is every name), as a source gives it. */
+export type ReadNames = (word: string) => Promise<{ names: string[]; truncated?: boolean; failed?: string; missing?: boolean; info?: MetricInfo[] }>
+
+export interface FoundNames {
+  names: string[]
+  // the store may hold names that are not in the list
+  cut: boolean
+  // why a read failed, also when another one gave names
+  failed?: string
+  // the cluster has no metric store
+  missing?: boolean
+  // the type, help and unit of the names in the list the store told them of
+  info?: MetricInfo[]
+  // the words the store was asked for
+  words: string[]
+}
+
+// the most reads of names one question makes, the read of every name included
+const NAME_READS_MAX = 5
+
+// the question without the namespace and cluster names it holds as whole words, so no part of one is searched for
+function withoutNames(question: string, names: string[]): { text: string; held: string[] } {
+  let text = question.toLowerCase()
+  const held: string[] = []
+  // the plain search first: a cluster may hold thousands of names, and few are in a question
+  for (const name of names.filter((n) => n && text.includes(n.toLowerCase())).sort((a, b) => b.length - a.length)) {
+    const escaped = name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const next = text.replace(new RegExp(`(?<![a-z0-9_.-])${escaped}(?![a-z0-9_-]|\\.[a-z0-9])`, 'g'), ' ')
+    if (next !== text) held.push(name.toLowerCase())
+    text = next
+  }
+  return { text, held }
+}
+
+// the words a metric name is written of: what `_`, `:` and a capital after a small letter part
+const partsOf = (name: string) => name.split(/[_:]|(?<=[a-z0-9])(?=[A-Z])/).map((p) => p.toLowerCase())
+// a term is a word of metric names, not only letters inside one (`see` in `seen`); one of several words is looked for whole
+const isWordOf = (term: string, parts: ReadonlySet<string>) => parts.has(term) || parts.has(`${term}s`) || parts.has(`${term}es`)
+const namesWord = (term: string, name: string) => (term.includes('_') ? name.toLowerCase().includes(term) : isWordOf(term, new Set(partsOf(name))))
+
+// one of each list in turn, so a cut takes no list's names out for another's
+function inTurn(lists: string[][]): string[] {
+  const out: string[] = []
+  for (let i = 0; lists.some((l) => i < l.length); i++) for (const l of lists) if (i < l.length) out.push(l[i])
+  return out
+}
+
+/**
+ * The metric names for a question, in at most NAME_READS_MAX reads. Its words are read two at a time until two of them
+ * are words of metric names (which words those are is asked of the store, never listed here); a namespace name the
+ * person wrote is read after the other words. Every name is read when none was such a word, and then one broad word too
+ * if it is all there is and that list came back cut. namespaces and clusters are the names those lists were read with,
+ * never guessed. Made only for a press of an AI button.
+ */
+export async function findMetricNames(read: ReadNames, question: string, { namespaces = [], clusters = [], cached = null, limit = 200 }: { namespaces?: string[]; clusters?: string[]; cached?: CachedNames | null; limit?: number } = {}): Promise<FoundNames> {
+  const { text, held } = withoutNames(question, [...namespaces, ...clusters])
+  const terms = questionTerms(text)
+  const spaces = new Set(namespaces.map((n) => n.toLowerCase()))
+  // a namespace's name is searched whole (user-service as user_service), and words no name can hold are left out
+  const named = held.filter((n) => spaces.has(n)).map((n) => n.replace(/[-.]/g, '_')).filter((n) => n.length >= 3 && !STOP.has(n) && !terms.includes(n))
+  const own = [...terms.filter((t) => !BROAD.has(t)), ...named]
+  // the names already held say which words are there without a read: all of them when the list is whole
+  const known = cached?.names ?? []
+  const vocabulary = new Set(known.flatMap(partsOf))
+  const inCache = (w: string) => known.some((n) => n.toLowerCase().includes(w))
+  const queue = cached?.complete ? own.filter(inCache) : [...own.filter((w) => isWordOf(w, vocabulary)), ...own.filter((w) => !isWordOf(w, vocabulary))]
+
+  const words: string[] = []
+  const lists: { real: boolean; names: string[] }[] = []
+  const answers: Awaited<ReturnType<ReadNames>>[] = []
+  let real = 0
+  let dead = false
+  while (real < 2 && !dead && words.length < queue.length) {
+    // while no word was found, one read is kept for every name
+    const room = NAME_READS_MAX - words.length - (real === 0 ? 1 : 0)
+    const batch = queue.slice(words.length, words.length + Math.max(0, Math.min(2, room)))
+    if (batch.length === 0) break
+    const got = await Promise.all(batch.map(read))
+    batch.forEach((word, i) => {
+      const isReal = got[i].names.some((n) => namesWord(word, n))
+      if (isReal) real++
+      lists.push({ real: isReal, names: got[i].names })
+    })
+    words.push(...batch)
+    answers.push(...got)
+    dead = got.every((a) => a.missing || a.failed)
+  }
+  let found = inTurn([...lists.filter((l) => l.real), ...lists.filter((l) => !l.real)].map((l) => l.names))
+  let whole = !!cached?.complete
+  if (real === 0 && !dead && !cached?.complete) {
+    const all = await read('')
+    answers.push(all)
+    found = [...found, ...all.names]
+    whole = !all.truncated && !all.failed && !all.missing
+    if (all.truncated && own.length === 0 && terms.length > 0) {
+      words.push(terms[0])
+      const broad = await read(terms[0])
+      answers.push(broad)
+      found = [...broad.names, ...found]
+    }
+  }
+  const names = [...new Set([...found, ...known])]
+  const picked = pickMetricNames([text, ...named].join(' '), names, limit)
+  const told = new Map([...(cached?.info ?? []), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
+  const info = picked.flatMap((n) => told.get(n) ?? [])
+  const failed = answers.find((a) => a.failed)?.failed
+  return { names: picked, cut: !whole || names.length > limit, ...(failed ? { failed } : {}), ...(answers.some((a) => a.missing) ? { missing: true } : {}), ...(info.length ? { info } : {}), words }
 }
 
 // The metric names an Explore example question needs, as the cluster must hold them (logs and traces ones need none)

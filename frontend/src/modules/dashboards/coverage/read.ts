@@ -4,10 +4,12 @@ import { prometheusNotAnswering } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { dashboardsApi } from '../api'
 import type { DashboardEnvelope, DashboardList } from '../model'
+import { enginePages, readEngineRules, type EnginePage } from './engineRules'
 import type { PanelFacts, RuleFacts, Workload } from './model'
 
 // What opening the coverage map reads. Outside the dashboards' own store it is two reads and no more: the cluster's
-// Deployments (k8s-service's cached list) and its alerting rules (one /prometheus/rules). Nothing is read on a timer, and
+// Deployments (k8s-service's cached list) and its alerting rules (one /prometheus/rules; with alerting.mode c the engine's
+// rules too, a page per 200). Nothing is read on a timer, and
 // a screen that is not open reads nothing. The dashboards come from the store: one list page and at most DASHBOARDS_MAX
 // documents, four at a time; past that the map says it read the newest ones only.
 
@@ -45,9 +47,12 @@ export interface CoverageReads {
   get: (id: string) => Promise<DashboardEnvelope>
   deployments: () => Promise<{ namespace: string; name: string }[]>
   rules: (signal?: AbortSignal) => Promise<RulesAnswer>
+  // set with alerting.mode c
+  engineRules?: EnginePage
 }
 
-export const liveReads = (cluster: string): CoverageReads => ({
+export const liveReads = (cluster: string, engine = false): CoverageReads => ({
+  ...(engine ? { engineRules: enginePages(cluster) } : {}),
   list: (signal) => dashboardsApi.list({}, signal),
   get: (id) => dashboardsApi.get(id),
   deployments: () => workloadsApi.getAllDeployments(false),
@@ -103,7 +108,12 @@ export function factsOf(env: DashboardEnvelope, id: string): PanelFacts[] {
  * not be read is counted.
  */
 export async function readCoverage(cluster: string, reads: CoverageReads, signal?: AbortSignal, withRules = true): Promise<CoverageData> {
-  const [deployments, list, rules] = await Promise.allSettled([reads.deployments(), reads.list(signal), withRules ? reads.rules(signal) : Promise.reject(new Error('rules not asked'))])
+  const [deployments, list, rules, engine] = await Promise.allSettled([
+    reads.deployments(),
+    reads.list(signal),
+    withRules ? reads.rules(signal) : Promise.reject(new Error('rules not asked')),
+    withRules && reads.engineRules ? readEngineRules(reads.engineRules, signal) : Promise.resolve([]),
+  ])
   if (deployments.status === 'rejected') throw deployments.reason
   const workloads = deployments.value.map((d) => ({ namespace: d.namespace, name: d.name }))
   const mine = list.status === 'fulfilled' ? list.value.items.filter((x) => x.scope.cluster === cluster || x.scope.cluster === '*') : []
@@ -119,9 +129,14 @@ export async function readCoverage(cluster: string, reads: CoverageReads, signal
   return {
     workloads,
     panels,
-    rules: (answer?.rules ?? []).filter((r) => r.type === 'alerting' && !r.hidden).map((r) => ({ name: r.name, query: r.query, labels: r.labels ?? {} })),
-    rulesRead: answer !== null,
-    rulesWhy: !withRules || answer !== null ? null : rules.status === 'rejected' ? rulesWhyOf(rules.reason) : { kind: 'noStore', reason: '' },
+    rules: [
+      ...(answer?.rules ?? []).filter((r) => r.type === 'alerting' && !r.hidden).map((r) => ({ name: r.name, query: r.query, labels: r.labels ?? {} })),
+      ...(engine.status === 'fulfilled' ? engine.value.map((r) => ({ name: r.name, query: r.expr, labels: r.labels ?? {} })) : []),
+    ],
+    rulesRead: answer !== null && engine.status === 'fulfilled',
+    rulesWhy: !withRules || (answer !== null && engine.status === 'fulfilled') ? null
+      : engine.status === 'rejected' ? rulesWhyOf(engine.reason)
+      : rules.status === 'rejected' ? rulesWhyOf(rules.reason) : { kind: 'noStore', reason: '' },
     rulesAsked: withRules,
     listRead: list.status === 'fulfilled',
     rulesShared: answer?.shared === true,

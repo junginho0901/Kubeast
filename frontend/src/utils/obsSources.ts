@@ -47,7 +47,7 @@ export interface ObsSources {
   // names: the label names a log query is written with (logNames.ts)
   logs: { state: Presence; stores: LogStoreKind[]; readable: boolean; choices: StoreFeature[]; names: LogNames }
   // nodeGraph: a node graph can be drawn from the cluster's traces (features.callGraph)
-  traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[] }
+  traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[]; namespaceAttribute?: string }
   profiles: { state: Presence; stores: ProfileStoreKind[]; readable: boolean; choices: StoreFeature[] }
   // features.callGraph: unknown until the features came in
   callGraph: Presence
@@ -92,7 +92,7 @@ function tracesOf(i: ObsInput): ObsSources['traces'] {
   if (!here) return { state: 'off', stores: [], readable, metricsQuery: false, nodeGraph: false, choices: [] }
   const b = f.traceStore?.backend
   const store: TraceStoreKind = b === 'jaeger' || b === 'victoriatraces' ? b : 'tempo'
-  return { state: 'on', stores: [store], readable, metricsQuery: store === 'tempo', nodeGraph: f.callGraph?.enabled === true, choices: f.traceStore?.stores ?? [] }
+  return { state: 'on', stores: [store], readable, metricsQuery: store === 'tempo', nodeGraph: f.callGraph?.enabled === true, choices: f.traceStore?.stores ?? [], ...(f.traceStore?.namespaceAttribute ? { namespaceAttribute: f.traceStore.namespaceAttribute } : {}) }
 }
 
 function profilesOf(i: ObsInput): ObsSources['profiles'] {

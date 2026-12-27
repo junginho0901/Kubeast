@@ -6,7 +6,7 @@
 import { ALL, interpolate, interpolateLogQL, interpolateLogsQL, interpolatePromQL, unchosenVariable, unreadVariable, type Scope } from './variables'
 import { isLogsQLStats } from './logsql'
 import { mergeSources, tagSources } from './logview/drawer'
-import { injectFilters, type AdhocFilter } from './adhoc'
+import { injectFilters, type AdhocFilter, type FilterLabels } from './adhoc'
 import type { LogNames } from '@/utils/logNames'
 import type { LogStore } from './useLogStore'
 import type { TraceStore } from './useTraceStore'
@@ -163,6 +163,8 @@ export interface PanelContext {
   adhoc?: AdhocFilter[]
   // the label names a Loki query takes the filters in (logNames.ts); absent = the plain ones
   logNames?: LogNames
+  // what the stores answered about the filters' names (useFilterLabels); absent = the filters go in as chosen
+  filterLabels?: FilterLabels
   utcOffsetSec?: number
   // the log store of the cluster the panel is drawn on, ctx.cluster (useLogStore); unset reads as Loki
   logStore?: LogStore | 'unreadable'
@@ -258,7 +260,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
     if (store === 'loki' || store === 'victorialogs') {
       const vl = store === 'victorialogs'
       const plain = vl ? interpolateLogsQL(q.expr, scope) : interpolateLogQL(q.expr, scope)
-      const written = { ...plain, text: injectFilters(store, plain.text, ctx.adhoc, ctx.logNames) }
+      const written = { ...plain, text: injectFilters(store, plain.text, ctx.adhoc, ctx.logNames, ctx.filterLabels?.stream.get(q.source ?? '')) }
       const metric = vl ? isLogsQLStats(written.text) : isLogQLMetric(written.text)
       if (panel.kind === 'logs' ? metric : !NUMERIC_KINDS.includes(panel.kind)) {
         out.push({ kind: 'skipped', refId: q.refId, reason: panel.kind === 'logs' ? (vl ? 'logsqlStats' : 'logqlMetric') : 'store', store })
@@ -290,7 +292,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
         const sent = wholeSeconds(step)
         const stepped = atStep(scope, sent)
         const again = vl ? interpolateLogsQL(q.expr, stepped) : interpolateLogQL(q.expr, stepped)
-        const text = injectFilters(store, again.text, ctx.adhoc, ctx.logNames)
+        const text = injectFilters(store, again.text, ctx.adhoc, ctx.logNames, ctx.filterLabels?.stream.get(q.source ?? ''))
         const { start, end } = promRange(lq, sent)
         const endSec = Number(end / SEC)
         const startSec = Math.min(Number(start / SEC), endSec - 1)
@@ -367,7 +369,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
       continue
     }
     const plainQuery = interpolatePromQL(q.expr, scope)
-    const query = { ...plainQuery, text: injectFilters('prometheus', plainQuery.text, ctx.adhoc) }
+    const query = { ...plainQuery, text: injectFilters('prometheus', plainQuery.text, ctx.adhoc, ctx.logNames, ctx.filterLabels?.metricsLack.get(q.source ?? '')) }
     if (query.refused !== undefined) {
       out.push({ kind: 'skipped', refId: q.refId, reason: 'textboxValue', store, variable: query.refused })
       continue
@@ -409,14 +411,14 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
  * before on screen while it reads; another variable value, cluster or range is another view, which draws nothing of
  * the one before.
  */
-export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'clusters' | 'range' | 'scope' | 'adhoc' | 'logNames'>): string {
+export function panelView(panel: Panel, ctx: Pick<PanelContext, 'cluster' | 'clusters' | 'range' | 'scope' | 'adhoc' | 'logNames' | 'filterLabels'>): string {
   // the time's own variables ($__from, $__interval, …) written the same for every refresh
   const scope: Scope = { ...ctx.scope, fromMs: 0, toMs: 0, interval: '', intervalMs: 0 }
   const feeds = feedsOf(panel.queries)
   const queries = (panel.queries ?? []).filter((q) => !q.hide || feeds.has(q.refId)).map((q) => {
     const store = q.store || 'prometheus'
     const expr = isExpression(q) ? JSON.stringify(q.ext) : q.expr ?? ''
-    return [q.refId, store, store === 'prometheus' ? injectFilters(store, interpolatePromQL(expr, scope).text, ctx.adhoc) : store === 'loki' ? injectFilters(store, interpolateLogQL(expr, scope).text, ctx.adhoc, ctx.logNames) : store === 'tempo' ? interpolateLogQL(expr, scope).text : store === 'victorialogs' ? interpolateLogsQL(expr, scope).text : expr]
+    return [q.refId, store, store === 'prometheus' ? injectFilters(store, interpolatePromQL(expr, scope).text, ctx.adhoc, ctx.logNames, ctx.filterLabels?.metricsLack.get(q.source ?? '')) : store === 'loki' ? injectFilters(store, interpolateLogQL(expr, scope).text, ctx.adhoc, ctx.logNames, ctx.filterLabels?.stream.get(q.source ?? '')) : store === 'tempo' ? interpolateLogQL(expr, scope).text : store === 'victorialogs' ? interpolateLogsQL(expr, scope).text : expr]
   })
   return JSON.stringify([ctx.clusters && ctx.clusters.length > 1 ? ctx.clusters.map((c) => c.id) : ctx.cluster, ctx.range ?? '', queries])
 }
@@ -586,10 +588,14 @@ export interface RequestResult {
   traces?: FoundTrace[]
   // the search those traces came from
   search?: TraceSearchRead
+  // the matched spans the search left out as outside the person's scope (only when any were)
+  hiddenSpans?: number
   // a traces panel's trace
   trace?: TraceAnswer
   // what the metrics store said about the read (Prometheus' warnings), shown on the panel header
   warnings?: string[]
+  // what the store remarked about the query (Prometheus' infos), apart from the warnings
+  infos?: string[]
   // what the read cost (the heavy query mark)
   cost?: ReadCost
   // how long the read took, from the send to the answer, in ms (measured around the request, not by the store)
@@ -680,7 +686,7 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   }
   if (r.kind === 'traceSearch') {
     const { value: answer, ms } = await dashboardQueries.runMeasured(() => traceApi.search(r.cluster, r.expr, { start: r.start, end: r.end, limit: r.limit, spss: r.spss }, signal, r.dashboard, r.namespace, r.origin, r.source))
-    return costOf(ms, { frames: [], moreSeries: 0, traces: answer.traces ?? [], search: { cluster: r.cluster, expr: r.expr, start: r.start, end: r.end, limit: r.limit, spss: r.spss, dashboard: r.dashboard, namespace: r.namespace, origin: r.origin, source: r.source } })
+    return costOf(ms, { frames: [], moreSeries: 0, traces: answer.traces ?? [], ...(answer.hidden ? { hiddenSpans: answer.hidden } : {}), search: { cluster: r.cluster, expr: r.expr, start: r.start, end: r.end, limit: r.limit, spss: r.spss, dashboard: r.dashboard, namespace: r.namespace, origin: r.origin, source: r.source } })
   }
   if (r.kind === 'trace') {
     const { value: trace, ms } = await dashboardQueries.runMeasured(() => queryApi.trace(r.cluster, r.traceId, signal, r.dashboard, r.namespace, r.origin, r.source))
@@ -701,11 +707,13 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   let unknown = false
   // what the store said about the read
   const said: string[] = []
+  const remarked: string[] = []
   if (r.instant) {
     const read = await dashboardQueries.runMeasured(() => queryApi.instant(r.cluster, r.expr, r.end, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
     answer = read.value
     ms = read.ms
     said.push(...(answer.warnings ?? []))
+    remarked.push(...(answer.infos ?? []))
   } else {
     const read = await readRangeIncrementally({ cluster: r.cluster, source: r.source, expr: r.expr, step: r.step, start: r.start, end: r.end, namespaces: r.namespaces }, async (from) => {
       const one = await dashboardQueries.runMeasured(() => queryApi.range(r.cluster, r.expr, from, r.end, r.step, signal, r.origin, r.source, r.namespaces), true, r.clusterName === undefined ? undefined : r.cluster)
@@ -718,6 +726,7 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
     answer = read.answer
     // a read through what is held also says what the store said about the held part still in range (incremental.ts)
     said.push(...(answer.warnings ?? []))
+    remarked.push(...(answer.infos ?? []))
     extra = { askedPoints: read.askedPoints, wholePoints: read.wholePoints, samples: unknown ? null : samples }
   }
   if (!answer.available) return { frames: [], moreSeries: 0, unavailable: true }
@@ -727,6 +736,8 @@ async function readRequest(r: PanelRequest, signal?: AbortSignal): Promise<Reque
   if (results.length === 0 && outOfScope.length > 0) out.outOfScope = outOfScope
   const warnings = warningsOf(said)
   if (warnings.length > 0) out.warnings = warnings
+  const infos = warningsOf(remarked)
+  if (infos.length > 0) out.infos = infos
   return costOf(ms, out, extra)
 }
 
@@ -775,6 +786,13 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
 
 // ---- the options of a query variable ----
 
+// The range a label read asks about, for a variable, a query box or the Drilldown: the one on screen. A range that ends now is asked as its length back
+// from now (one path for every screen of that length); one that ended earlier by its start and end, on whole minutes.
+export function labelRange(fromMs: number, toMs: number): { since: string } | { start: number; end: number } {
+  if (toMs >= Date.now() - 60_000) return { since: `${Math.max(60, Math.round((toMs - fromMs) / 1000))}s` }
+  return { start: Math.floor(fromMs / 60_000) * 60, end: Math.ceil(toMs / 60_000) * 60 }
+}
+
 /**
  * A query variable's options from its store (Grafana's Prometheus variable functions): label_values and label_names
  * through /prometheus/labels within the dashboard's range, metrics through /prometheus/metrics, and query_result or a
@@ -783,15 +801,15 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
 export function makeVariableFetcher(cached: <T>(key: unknown[], read: () => Promise<T>) => Promise<T>): VariableFetcher {
   return async (req) => {
     if (req.store !== 'prometheus') throw new Error(`variables of the ${req.store} store are not read yet`)
-    const since = `${Math.max(60, Math.round((req.toMs - req.fromMs) / 1000))}s`
-    const key = ['dashboards', 'variable', req.cluster, req.source ?? '', req.fn, req.expr, req.label ?? '', since]
+    const range = labelRange(req.fromMs, req.toMs)
+    const key = ['dashboards', 'variable', req.cluster, req.source ?? '', req.fn, req.expr, req.label ?? '', Object.values(range).join('-')]
     switch (req.fn) {
       case 'label_values': {
-        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { label: req.label, selector: req.expr || undefined, since, ...sourceOf(req) }), true))
+        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { label: req.label, selector: req.expr || undefined, ...range, ...sourceOf(req) }), true))
         return { values: answer.values ?? [], truncated: answer.truncated === true }
       }
       case 'label_names': {
-        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { selector: req.expr || undefined, since, ...sourceOf(req) }), true))
+        const answer = await cached(key, () => dashboardQueries.run(() => queryApi.labels(req.cluster, { selector: req.expr || undefined, ...range, ...sourceOf(req) }), true))
         return { values: answer.names ?? [], truncated: answer.truncated === true }
       }
       case 'metrics': {
@@ -833,8 +851,7 @@ export async function searchVariableStore(search: NonNullable<ResolvedVariable['
   } else {
     const selector = searchSelector(search.label ?? '', search.expr, words)
     if (selector === null) throw new Error('this variable cannot be searched')
-    const since = `${Math.max(60, Math.round((range.toMs - range.fromMs) / 1000))}s`
-    const answer = await dashboardQueries.run(() => queryApi.labels(search.cluster, { label: search.label, selector, since, ...sourceOf(search) }, signal))
+    const answer = await dashboardQueries.run(() => queryApi.labels(search.cluster, { label: search.label, selector, ...labelRange(range.fromMs, range.toMs), ...sourceOf(search) }, signal))
     texts = answer.values ?? []
     truncated = answer.truncated === true
   }
@@ -844,8 +861,7 @@ export async function searchVariableStore(search: NonNullable<ResolvedVariable['
 
 /** The label names of the cluster's store, for a group-by variable's picker (read when the picker opens; at most FOUND_MAX, `__name__` left out). */
 export async function readLabelNames(cluster: string, range: { fromMs: number; toMs: number }, signal: AbortSignal, source?: string): Promise<string[]> {
-  const since = `${Math.max(60, Math.round((range.toMs - range.fromMs) / 1000))}s`
-  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { since, ...sourceOf({ source }) }, signal))
+  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { ...labelRange(range.fromMs, range.toMs), ...sourceOf({ source }) }, signal))
   return (answer.names ?? []).filter((n) => n !== '__name__' && /^[a-zA-Z_][a-zA-Z0-9_]{0,127}$/.test(n)).slice(0, FOUND_MAX)
 }
 

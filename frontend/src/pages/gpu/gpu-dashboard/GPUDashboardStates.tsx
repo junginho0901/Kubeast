@@ -75,7 +75,7 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
 }
 
 // `failure`: a Refresh that failed after the empty answer was read (the answer stays, the line says the Refresh did not come)
-export function GPUDashboardEmpty({ tr, onRefetch, failure = null }: ErrorEmptyProps & { failure?: RefreshFailed | null }) {
+export function GPUDashboardEmpty({ tr, onRefetch, failure = null, draPods = 0 }: ErrorEmptyProps & { failure?: RefreshFailed | null; draPods?: number }) {
   return (
     <div className="space-y-4">
       <PageHead className="items-center"
@@ -90,7 +90,8 @@ export function GPUDashboardEmpty({ tr, onRefetch, failure = null }: ErrorEmptyP
       />
       <RefreshFailure failure={failure} />
       <Card padding="none">
-        <ResultSection className="py-12" icon={<Monitor />} title={tr('gpuDashboardPage.empty', 'No GPU resources detected in this cluster.')} />
+        <ResultSection className="py-12" icon={<Monitor />} title={tr('gpuDashboardPage.empty', 'No GPU resources detected in this cluster.')}
+          description={draPods > 0 ? <span data-testid="gpu-empty-dra">{tr('gpuDashboardPage.emptyDra', 'Pods hold devices through DRA. Devices given through DRA are not counted on this screen.')}</span> : undefined} />
       </Card>
     </div>
   )

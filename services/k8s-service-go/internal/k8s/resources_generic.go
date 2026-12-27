@@ -163,6 +163,9 @@ func (s *Service) tablePage(ctx context.Context, gvr schema.GroupVersionResource
 	if cs == nil {
 		return rawPage{}, errNotLoaded
 	}
+	if err := pathSegments(gvr.Group, gvr.Version, gvr.Resource, namespace); err != nil {
+		return rawPage{}, err
+	}
 	path := []string{"/apis", gvr.Group, gvr.Version}
 	if gvr.Group == "" {
 		path = []string{"/api", gvr.Version}

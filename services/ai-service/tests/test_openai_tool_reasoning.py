@@ -343,7 +343,7 @@ async def test_the_connection_test_sends_a_tool_and_passes_a_model_that_takes_it
     assert out["success"] is True and len(bodies) == 1
     body = bodies[0]
     assert [t["function"]["name"] for t in body["tools"]] == ["noop"] and "tool_choice" not in body
-    assert body["reasoning_effort"] == "none" and body["max_completion_tokens"] == 5
+    assert body["reasoning_effort"] == "none" and body["max_completion_tokens"] == 4096
 
 
 @pytest.mark.asyncio
@@ -376,8 +376,9 @@ async def test_the_connection_test_sends_the_configs_options_as_the_chat_does(mo
     assert out["success"] is True and len(bodies) == 1
     body = bodies[0]
     assert body["reasoning_effort"] == "none" and body["temperature"] == 0.2 and body["tools"]
-    # the test's own length stays; the Kubeast limit never goes to the provider
-    assert (body.get("max_completion_tokens") or body.get("max_tokens")) == 5 and "tool_result_chars" not in body
+    # the answer length too, else the chat's own; the Kubeast limit never goes to the provider
+    length = request_body["options"].get("max_tokens", 4096)
+    assert (body.get("max_completion_tokens") or body.get("max_tokens")) == length and "tool_result_chars" not in body
 
 
 @pytest.mark.asyncio

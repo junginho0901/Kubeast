@@ -166,9 +166,18 @@ function NetworkPathScreen() {
               </div>
             </Card>
           ))}
-          {q.data.unevaluated && q.data.unevaluated.length > 0 && (
-            <p className="text-xs text-fg-neutral-muted">{tr('networkPath.unevaluated', 'Policies of other kinds exist here and are not read: {{kinds}}.', { kinds: q.data.unevaluated.map((u) => `${u.kind}`).join(', ') })}</p>
-          )}
+          {/* kinds with objects, and apart from them the kinds that could not be read (count -1) */}
+          {[false, true].map((unread) => {
+            const kinds = (q.data.unevaluated ?? []).filter((u) => (u.count < 0) === unread).map((u) => u.kind).join(', ')
+            if (!kinds) return null
+            return (
+              <p key={String(unread)} className="text-xs text-fg-neutral-muted">
+                {unread
+                  ? tr('networkPath.unevaluatedUnread', 'Policies of these kinds could not be read: {{kinds}}.', { kinds })
+                  : tr('networkPath.unevaluated', 'Policies of other kinds exist here and are not read: {{kinds}}.', { kinds })}
+              </p>
+            )
+          })}
         </div>
       )}
     </PageShell>

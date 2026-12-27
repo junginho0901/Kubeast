@@ -1,6 +1,6 @@
 import { useState, useId } from 'react'
 import { useTranslation } from 'react-i18next'
-import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Pencil, Plus, Trash2 } from '@/components/ui/icons'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { Badge } from '@/components/ui/Badge'
@@ -21,6 +21,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useObsSources } from '@/hooks/useObsSources'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
+import { authWouldMove } from '@/utils/storeAddress'
 import StoreFinder from './StoreFinder'
 import { FINDER_SIGNALS } from './storeCandidates'
 import { createBody, emptyStoreForm, formOfStore, kindsOf, signalsOf, storeProblem, storesOf, updateBody, type StoreAuthType, type StoreFormValue, type StoreProblem, canEditStores, installStoreOf, noStoreText } from './clusterStoresService'
@@ -34,8 +35,8 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const queryClient = useQueryClient()
   const canEdit = canEditStores(usePermission().has)
   const obs = useObsSources(cluster.id, { metrics: false })
-  // the features answer useObsSources reads (same key, never fetched here), for the install-wide switch of a signal
-  const features = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', cluster.id], queryFn: skipToken, enabled: false })
+  // the features answer useObsSources reads (same key, not fetched by this line), for the install-wide switch of a signal
+  const features = useQuery<ClusterFeatures>({ queryKey: ['cluster-features', cluster.id], queryFn: () => api.getClusterFeatures(cluster.id), enabled: false })
   const key = ['cluster-stores', cluster.id]
   const list = useQuery({ queryKey: key, queryFn: () => clusterStoresApi.list(cluster.id), staleTime: 0 })
   const items = list.data?.items ?? []
@@ -45,7 +46,11 @@ export default function ClusterStores({ cluster, onClose }: { cluster: ClusterMe
   const questionId = useId()
   const [error, setError] = useState<string | null>(null)
   const [checks, setChecks] = useState<Record<string, LogSearchStatus | 'busy' | 'failed'>>({})
-  const refresh = () => queryClient.invalidateQueries({ queryKey: key })
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: key })
+    // the features (which signals are on, store names, log label names) are read again: this window and the menu use them
+    void queryClient.invalidateQueries({ queryKey: ['cluster-features', cluster.id] })
+  }
 
   const remove = useMutation({
     mutationFn: (s: ClusterStore) => clusterStoresApi.remove(cluster.id, s.signal, s.name),
@@ -201,6 +206,7 @@ const PROBLEM_TEXT: Record<Exclude<StoreProblem, null>, [string, string]> = {
   url: ['url', 'The URL is not valid (see below it).'],
   withAuth: ['withAuth', "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."],
   authIncomplete: ['authIncomplete', 'Fill in the credentials.'],
+  authMoved: ['authMoved', 'The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.'],
   tenantKind: ['tenantKind', 'This kind takes no tenant: leave it empty.'],
   tenantVt: ['tenantVt', 'AccountID, or AccountID:ProjectID (numbers).'],
   value: ['value', 'Letters, digits, _ . : / - only (max 128).'],
@@ -226,7 +232,8 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
   const [f, setF] = useState<StoreFormValue>(() => (store ? formOfStore(store) : { ...emptyStoreForm(kinds.length === 1 ? kinds[0] : ''), isDefault: rows.length === 0 }))
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof StoreFormValue>(k: K, v: StoreFormValue[K]) => setF((p) => ({ ...p, [k]: v }))
-  const problem = storeProblem(signal, f, { creating: !store, taken: rows.map((r) => r.name), kinds, count: rows.length, max })
+  const problem = storeProblem(signal, f, { creating: !store, taken: rows.map((r) => r.name), kinds, count: rows.length, max, before: store ?? undefined })
+  const authMoved = authWouldMove(store?.url ?? '', f.url, !!store?.auth)
   const body = store ? updateBody(store, f) : null
   const dirty = !store || Object.keys(body ?? {}).length > 0
   const save = useMutation({
@@ -311,7 +318,7 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
             value={f.authType}
             onChange={(v) => set('authType', v as StoreAuthType)}
             options={[
-              ...(store?.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed') }] : []),
+              ...(store?.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed'), disabled: authMoved }] : []),
               { value: 'none', label: store?.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
               { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
               { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },

@@ -47,4 +47,13 @@ describe('the Logs tab', () => {
     const views = elementsOf(fakeRender(() => PodLogsTab(props)), (_, type) => type === PodLogView)
     expect(views[0].props.container).toBe('sidecar')
   })
+
+  it('offers the init containers in the picker, marked', () => {
+    const props = { pod: { ...pod, init_containers: [{ name: 'migrate' }] }, selectedContainer: 'app', onSelectContainer: () => {}, containerSearchQuery: '', onContainerSearchChange: () => {}, tr }
+    const picker = () => elementsOf(fakeRender(() => PodLogsTab(props)), (_, type) => type === PodLogView)[0].props.leading
+    const open = elementsOf(picker(), (p) => typeof p.onClick === 'function' && 'open' in p)[0].props.onClick as () => void
+    open()
+    const items = elementsOf(picker(), (p) => typeof p.onPress === 'function')
+    expect(items.map((i) => elementsOf(i, (p) => typeof p.children === 'string').map((e) => e.props.children).join(' '))).toEqual(['migrate Init container', 'app'])
+  })
 })

@@ -13,7 +13,7 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 from main import app
 from app import api, security
 from app.database import DatabaseService
-from app.services import audit_writer, model_config_service as mcs
+from app.services import audit_writer, claude_code, model_config_service as mcs
 from app.services.ai import model_errors, model_fallback
 from app.services.ai import usage as usage_acct
 from app.services.model_config_policy import AddressRefused
@@ -391,3 +391,48 @@ async def test_the_context_window_is_set_and_taken_away_on_the_config(call, db, 
         assert (await patch({"context_tokens": bad})).status_code == 400
     assert (await patch({"context_tokens": None})).json()["context_tokens"] is None
     assert (await db.get_model_config(a.id)).context_tokens is None
+
+
+def _subscription():
+    """A Claude subscription's client as ProviderAdapter gives it: its create refuses a call with tools, nothing sent."""
+    return SimpleNamespace(chat=SimpleNamespace(completions=claude_code._Completions("s-model", "setup-token")))
+
+
+def _listed(monkeypatch, primary, *fallbacks):
+    """for_resolved's client over (name, provider, client) fallbacks."""
+    clients = {name: client for name, _provider, client in fallbacks}
+    monkeypatch.setattr(model_fallback, "_adapter", lambda r: clients[r.name])
+    resolved = SimpleNamespace(name="a", provider="openai", model="a-model", fallbacks=tuple(
+        SimpleNamespace(name=name, provider=provider, model=f"{name}-model") for name, provider, _client in fallbacks))
+    return model_fallback.for_resolved(primary, resolved)
+
+
+TOOLS = [{"type": "function", "function": {"name": "t", "parameters": {"type": "object", "properties": {}}}}]
+
+
+async def test_a_call_with_tools_passes_over_a_subscription_to_the_next_config(fresh, monkeypatch):
+    a, c = FakeClient(refusal(429)), FakeClient("from c")
+    client = _listed(monkeypatch, a, ("b", "claude-code", _subscription()), ("c", "openai", c))
+    assert await client.chat.completions.create(model="a-model", messages=[], tools=TOOLS) == "from c"
+    assert c.calls == [{"model": "c-model", "messages": [], "tools": TOOLS}]
+    assert usage_acct.turn_fallbacks() == [{"from": "a", "to": "c", "kind": "rate"}]
+    # a config that rests is passed on to the next config this call can use
+    usage_acct._turn_fallbacks.set([])
+    assert await client.chat.completions.create(model="a-model", messages=[], tools=TOOLS) == "from c"
+    assert usage_acct.turn_fallbacks() == [{"from": "a", "to": "c", "kind": "rate"}]
+
+
+async def test_with_only_a_subscription_listed_a_call_with_tools_raises_the_first_configs_refusal(monkeypatch):
+    err = refusal(429)
+    client = _listed(monkeypatch, FakeClient(err), ("b", "claude-code", _subscription()))
+    for _ in range(2):  # the second time the first config rests: still it that is asked
+        with pytest.raises(openai.RateLimitError):
+            await client.chat.completions.create(model="a-model", messages=[], tools=TOOLS)
+    assert usage_acct.turn_fallbacks() == []
+
+
+async def test_a_call_without_tools_still_goes_to_a_listed_subscription(monkeypatch):
+    sub = FakeClient("from the subscription")
+    client = _listed(monkeypatch, FakeClient(refusal(429)), ("b", "claude-code", sub))
+    assert await client.chat.completions.create(model="a-model", messages=[]) == "from the subscription"
+    assert sub.calls == [{"model": "b-model", "messages": []}]

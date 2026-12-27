@@ -2,6 +2,7 @@ import type { ClusterFeatures, StoreFeature } from '@/services/api/types'
 import type { ObsSources } from '@/utils/obsSources'
 import type { ClusterStore, ClusterStoreCreate, ClusterStoreUpdate, StoreAuthRequest } from '@/services/api/clusterStores'
 import { urlProblem } from '@/utils/urlField'
+import { authWouldMove } from '@/utils/storeAddress'
 import { LOG_STORE_SERVICE_RE } from './logStoreService'
 
 // The kinds each signal's stores may have, as services/pkg/cluster StoreKinds names them. A signal the list answer
@@ -63,10 +64,10 @@ export function formOfStore(s: ClusterStore): StoreFormValue {
   return { name: s.name, displayName: s.display_name ?? '', kind: s.kind ?? '', url: s.url ?? '', service: s.service ?? '', tenant: s.tenant ?? '', clusterValue: s.cluster_value ?? '', authType: s.auth ? 'keep' : 'none', token: '', username: '', password: '', isDefault: s.is_default }
 }
 
-export type StoreProblem = 'name' | 'nameTaken' | 'kind' | 'address' | 'both' | 'service' | 'url' | 'withAuth' | 'authIncomplete' | 'tenantKind' | 'tenantVt' | 'value' | 'valueRequired' | 'addressUrl' | 'serviceValue' | 'full' | null
+export type StoreProblem = 'name' | 'nameTaken' | 'kind' | 'address' | 'both' | 'service' | 'url' | 'withAuth' | 'authIncomplete' | 'authMoved' | 'tenantKind' | 'tenantVt' | 'value' | 'valueRequired' | 'addressUrl' | 'serviceValue' | 'full' | null
 
 // What keeps the form from being saved, in the order the server checks it; null when it can be.
-export function storeProblem(signal: string, f: StoreFormValue, o: { creating: boolean; taken: string[]; kinds: string[]; count: number; max: number }): StoreProblem {
+export function storeProblem(signal: string, f: StoreFormValue, o: { creating: boolean; taken: string[]; kinds: string[]; count: number; max: number; before?: ClusterStore }): StoreProblem {
   if (o.creating) {
     if (!NAME_RE.test(f.name) || f.name.includes('--')) return 'name'
     if (o.taken.includes(f.name)) return 'nameTaken'
@@ -82,6 +83,7 @@ export function storeProblem(signal: string, f: StoreFormValue, o: { creating: b
   if (service !== '' && !LOG_STORE_SERVICE_RE.test(service)) return 'service'
   if (f.authType === 'bearer' ? f.token.trim() === '' : f.authType === 'basic' ? f.username === '' || f.password === '' : false) return 'authIncomplete'
   if (service !== '' && (f.authType === 'bearer' || f.authType === 'basic' || f.authType === 'keep')) return 'withAuth'
+  if (f.authType === 'keep' && authWouldMove(o.before?.url ?? '', url, !!o.before?.auth)) return 'authMoved'
   const tenant = f.tenant.trim()
   if (tenant !== '' && (f.kind === 'jaeger' || f.kind === 'parca')) return 'tenantKind'
   if (tenant !== '' && (f.kind === 'victoriatraces' || f.kind === 'victorialogs')) {
