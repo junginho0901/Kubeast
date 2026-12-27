@@ -41,6 +41,12 @@ func (h *Handler) requireCustomResourcePermission(r *http.Request, verb string) 
 	group, plural := chi.URLParam(r, "group"), chi.URLParam(r, "plural")
 	kind, err := h.svc.CustomResourceKind(r.Context(), group, chi.URLParam(r, "version"), plural)
 	if err != nil {
+		// a delete with no kind to name asks the custom resource permission before it says why there is none
+		if verb == "delete" {
+			if denied := h.requirePermissionForCluster(r, "resource.customresource.delete"); denied != nil {
+				return denied
+			}
+		}
 		return err
 	}
 	name := customResourceName(group, plural, kind)
