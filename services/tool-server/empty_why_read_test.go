@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -297,11 +298,11 @@ func TestEmptyWhyRead_ASlowReadIsCut(t *testing.T) {
 	whyReadTimeout = 30 * time.Millisecond
 	t.Cleanup(func() { whyReadTimeout = was })
 	sel := `kube_x{pod="a"}`
-	var slow bool
+	var slow atomic.Bool
 	fakeK8sService(t, func(r *http.Request) (int, string) {
 		q := r.URL.Query().Get("query")
 		if strings.HasPrefix(q, "count(kube_x") {
-			slow = true
+			slow.Store(true)
 			time.Sleep(200 * time.Millisecond)
 			return 200, countBody(2)
 		}
@@ -311,8 +312,8 @@ func TestEmptyWhyRead_ASlowReadIsCut(t *testing.T) {
 		return 200, `{"available":true,"results":[]}`
 	})
 	why := emptyWhyOf(t, sel+` > 100`, false)
-	if !slow || !strings.Contains(why, whyReadFailed) {
-		t.Fatalf("slow %v: %s", slow, why)
+	if !slow.Load() || !strings.Contains(why, whyReadFailed) {
+		t.Fatalf("slow %v: %s", slow.Load(), why)
 	}
 }
 

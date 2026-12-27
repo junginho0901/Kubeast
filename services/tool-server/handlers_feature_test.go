@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/junginho0901/kubeast/services/pkg/auth"
@@ -19,8 +20,11 @@ import (
 func fakeK8sService(t *testing.T, respond func(r *http.Request) (int, string)) *[]*http.Request {
 	t.Helper()
 	var seen []*http.Request
+	var mu sync.Mutex
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		seen = append(seen, r)
+		mu.Unlock()
 		status, body := respond(r)
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
