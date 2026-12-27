@@ -436,7 +436,7 @@ func maskNextLine(s string, st *Stats) string {
 // --- command lines ---
 
 // What stands between quotes: a substitution that spells its value out, its own quotes included, or up to the next quote.
-const inQuotes = `(?:\$\([ \t]{0,8}(?:echo|printf)[ \t](?:[^$()\\\n]|\\+["']){1,256}\)[^"'\\\n]{0,256}|[^"'\\\n]{1,256})`
+const inQuotes = `(?:\$\([ \t]{0,8}(?:echo|printf)[ \t](?:[^$()\\\n]|\\+["'nrt]){1,256}\)[^"'\\\n]{0,256}|[^"'\\\n]{1,256})`
 
 var spacedFlag = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_.\-])(--(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)` +
 	`|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))` +
@@ -811,6 +811,15 @@ func maskCookies(value string, st *Stats) string {
 	}
 	out.WriteString(value[written:])
 	return out.String()
+}
+
+// namesHeader reports a member maskMember reads by its name.
+func namesHeader(name string) bool {
+	switch strings.ToLower(name) {
+	case "cookie", "set-cookie", "authorization", "proxy-authorization":
+		return true
+	}
+	return false
 }
 
 // maskMember masks what a decoded mapping says by where it stands: a Cookie or Authorization member, and a header written

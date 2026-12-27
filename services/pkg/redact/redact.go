@@ -1811,6 +1811,13 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				t[k] = maskMember(k, held, o, st)
 				val = t[k]
 			}
+			if list, ok := val.([]any); ok && namesHeader(k) {
+				for i, item := range list {
+					if held, ok := item.(string); ok {
+						list[i] = maskMember(k, held, o, st)
+					}
+				}
+			}
 		}
 		if held, ok := t["value"].(string); ok && envName != "" {
 			t["value"] = maskMember(envName, held, o, st)

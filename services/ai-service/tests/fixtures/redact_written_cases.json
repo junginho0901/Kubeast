@@ -444,6 +444,16 @@
    "name": "escaped quotes around a printf",
    "input": "app --password \\\"$(printf 'Qz7demo-pw')\\\"",
    "want": "app --password \\\"<REDACTED:password>\\\""
+  },
+  {
+   "name": "a written line break inside a quoted printf",
+   "input": "app --password \"$(printf 'Qz7demo-pw12345\\n')\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "a written tab inside a quoted printf",
+   "input": "mysql -uroot -p\"$(printf 'Qz7demo-pw12345\\t')\"",
+   "want": "mysql -uroot -p\"<REDACTED:password>\""
   }
  ],
  "kept": [
@@ -667,6 +677,61 @@
    "want": {
     "content": "# login\n| password | <REDACTED:password> |\nkeep",
     "mode": "markdown"
+   }
+  },
+  {
+   "name": "an authorization header as a list",
+   "input": {
+    "headers": {
+     "Authorization": [
+      "Bearer Qz7demo-pw12345"
+     ]
+    }
+   },
+   "want": {
+    "headers": {
+     "Authorization": [
+      "Bearer <REDACTED:token>"
+     ]
+    }
+   }
+  },
+  {
+   "name": "a cookie header as a list",
+   "input": {
+    "headers": {
+     "Cookie": [
+      "session=Qz7demo-pw12345"
+     ]
+    }
+   },
+   "want": {
+    "headers": {
+     "Cookie": [
+      "session=<REDACTED:cookie>"
+     ]
+    }
+   }
+  },
+  {
+   "name": "words under a header name stay",
+   "input": {
+    "authorization": [
+     "read",
+     "write"
+    ],
+    "cookie": [
+     "RBAC"
+    ]
+   },
+   "want": {
+    "authorization": [
+     "read",
+     "write"
+    ],
+    "cookie": [
+     "RBAC"
+    ]
    }
   }
  ]

@@ -118,7 +118,10 @@ func (w *jsonRewriter) value(start, end int, secret bool) {
 		}
 		for _, e := range es {
 			if replacement, ok := w.masked[e[0]]; ok {
-				w.replace(e[0], e[1], jsonString(replacement))
+				// the other rules still read the rest of the argument
+				out, st := Text(replacement, w.opts)
+				w.replace(e[0], e[1], jsonString(out))
+				w.st.merge(st)
 				continue
 			}
 			w.value(e[0], e[1], secret)
@@ -201,6 +204,7 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 	}
 	for _, m := range ms {
 		w.text(m.keyStart, m.keyEnd)
+		w.memberList(m)
 		value, isString := w.stringOf(m.valueStart, m.valEnd)
 		isNumber := startsNumber(w.src[m.valueStart])
 		if isNumber {
@@ -268,14 +272,18 @@ func (w *jsonRewriter) object(start, end int, secret bool) {
 	}
 }
 
-// stringsOf is the elements of a list that holds only strings.
+// stringsOf is the elements of a list that holds only strings, as far as they have been masked.
 func (w *jsonRewriter) stringsOf(es [][2]int) ([]string, bool) {
 	items := make([]string, len(es))
 	for i, e := range es {
-		var ok bool
-		if items[i], ok = w.stringOf(e[0], e[1]); !ok {
+		value, ok := w.stringOf(e[0], e[1])
+		if !ok {
 			return nil, false
 		}
+		if masked, ok := w.masked[e[0]]; ok {
+			value = masked
+		}
+		items[i] = value
 	}
 	return items, true
 }
@@ -414,4 +422,24 @@ func jsonString(s string) string {
 	enc.SetEscapeHTML(false)
 	_ = enc.Encode(s)
 	return strings.TrimSuffix(b.String(), "\n")
+}
+
+// memberList reads a header given as a list of strings, item by item.
+func (w *jsonRewriter) memberList(m jsonMember) {
+	if !namesHeader(m.key) || w.src[m.valueStart] != '[' {
+		return
+	}
+	es := w.elements(m.valueStart, m.valEnd)
+	for _, e := range es {
+		held, ok := w.stringOf(e[0], e[1])
+		if !ok {
+			continue
+		}
+		if masked := maskMember(m.key, held, w.opts, w.st); masked != held {
+			if w.masked == nil {
+				w.read, w.masked = map[int]bool{}, map[int]string{}
+			}
+			w.masked[e[0]] = masked
+		}
+	}
 }

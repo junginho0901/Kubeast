@@ -98,3 +98,28 @@ func TestListFormsInJSONAnswers(t *testing.T) {
 		}
 	}
 }
+
+// An argument of a JSON answer goes through every rule, and a header given as a list is read item by item.
+func TestListFormsInJSONAnswersWholeArguments(t *testing.T) {
+	const v = "Qz7demo-pw12345"
+	o := Options{Enabled: true}
+	for _, input := range []string{
+		`["curl","-H","Authorization: Bearer @ password=@","https://svc/x"]`,
+		`{"command":["curl"],"args":["-H","Authorization: Bearer @\nX-Api-Key: @"]}`,
+		`{"headers":{"Authorization":["Bearer @"]}}`,
+		`{"headers":{"Cookie":["session=@"],"Set-Cookie":["sid=@; Path=/"]}}`,
+		`{"Cookie":["session=@","-a",["x"]]}`,
+		`{"authorization":["--password","x","Bearer @"]}`,
+	} {
+		in := strings.ReplaceAll(input, "@", v)
+		got, _, ok := JSONNumbered(in, o, nil)
+		if !ok || strings.Contains(got, v) || !json.Valid([]byte(got)) {
+			t.Errorf("%s: got %q", input, got)
+		}
+	}
+	for _, text := range []string{`{"authorization":["read","write"],"cookie":["RBAC"]}`, `{"headers":{"Authorization":["Bearer $(TOKEN)"]}}`} {
+		if got, st, ok := JSONNumbered(text, o, nil); !ok || got != text || st.Count != 0 {
+			t.Errorf("kept %q: got %q", text, got)
+		}
+	}
+}

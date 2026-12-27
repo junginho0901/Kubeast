@@ -290,7 +290,7 @@ def _mask_next_line(text: str, stats: Stats) -> str:
 # --- command lines ---------------------------------------------------------------
 
 # What stands between quotes: a substitution that spells its value out, its own quotes included, or up to the next quote.
-_IN_QUOTES = r"""(?:\$\([ \t]{0,8}+(?:echo|printf)[ \t](?:[^$()\\\n]|\\++["']){1,256}+\)[^"'\\\n]{0,256}+|[^"'\\\n]{1,256}+)"""
+_IN_QUOTES = r"""(?:\$\([ \t]{0,8}+(?:echo|printf)[ \t](?:[^$()\\\n]|\\++["'nrt]){1,256}+\)[^"'\\\n]{0,256}+|[^"'\\\n]{1,256}+)"""
 
 _FLAG = re.compile(
     r"(?<![A-Za-z0-9_.\-])(--(?!-*+(?:no|skip|disable|allow-empty)-)(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)"
@@ -506,23 +506,31 @@ def mask_cookies(value: str, stats: Stats) -> str:
     return _COOKIE_PAIR.sub(_sub, value)
 
 
+def _mask_member(name: str, held: str, stats: Stats, authorization: bool, key_name: bool) -> str:
+    lower = name.lower()
+    if key_name and lower in ("cookie", "set-cookie"):
+        return mask_cookies(held, stats)
+    if authorization and lower in ("authorization", "proxy-authorization"):
+        prefix = "Authorization: "
+        return mask_headers(prefix + held, stats)[len(prefix):]
+    return held
+
+
 def mask_members(value: dict, stats: Stats, authorization: bool, key_name: bool) -> None:
     """What a decoded mapping says by where it stands: a Cookie or Authorization member, and a header written as a name
-    and a value."""
+    and a value. A header given as a list of strings is read item by item."""
     header = value.get("name")
     members = [(k, k) for k in value]
     if isinstance(header, str):
         members.append((header, "value"))
     for name, k in members:
-        held = value.get(k)
-        if not isinstance(held, str) or not isinstance(name, str):
+        if not isinstance(name, str):
             continue
-        lower = name.lower()
-        if key_name and lower in ("cookie", "set-cookie"):
-            value[k] = mask_cookies(held, stats)
-        elif authorization and lower in ("authorization", "proxy-authorization"):
-            prefix = "Authorization: "
-            value[k] = mask_headers(prefix + held, stats)[len(prefix):]
+        held = value.get(k)
+        if isinstance(held, str):
+            value[k] = _mask_member(name, held, stats, authorization, key_name)
+        elif isinstance(held, list) and k == name:
+            held[:] = [_mask_member(name, v, stats, authorization, key_name) if isinstance(v, str) else v for v in held]
 
 
 def mask_written(text: str, stats: Stats) -> str:
