@@ -16,7 +16,7 @@ import { unitText } from './model'
 const W = 1000
 const ROW = 18
 // more than the line of the picked bar takes at the foot of a narrow screen, so that a focused bar is not left under it
-const PICK_ROOM = 120
+const PICK_ROOM = 160
 
 const clip = (s: string, max: number): string => (s.length <= max ? s : max > 1 ? `${s.slice(0, max - 1)}…` : '')
 
@@ -36,18 +36,19 @@ function FlameChartView({ answer, of, onStep, focusAt }: { answer: FlameChartAns
   // one Tab stop for all the lanes, the arrows move among their bars
   const listed = useMemo(() => lanes.flatMap((l) => l.bars.map(() => true)), [lanes])
   const roving = useRoving(listed)
-  // samples that overlap in time, or run past the range, add up to more than their step holds; a twentieth over is let be
+  // samples that overlap in time, or run past the range, add up to more than their step holds; a hundredth over is let be
   const over = (start: number, length: number) => {
     const step = flameChartStep(answer, start)
-    return length > (step.toMs - step.fromMs) * 1.05e6
+    return length > (step.toMs - step.fromMs) * 1.01e6
   }
   // a bar reaching past its box, alone or after the ones beside it, is cut in the drawing only
   const room = (start: number) => (flameChartStep(answer, start).toMs - answer.from) * 1e6 - start
   const anyOver = !!answer.stepMs && answer.bars.some((b) => {
     const step = flameChartStep(answer, b[2])
-    return b[3] - room(b[2]) > (step.toMs - step.fromMs) * 0.05e6
+    return b[3] - room(b[2]) > (step.toMs - step.fromMs) * 0.01e6
   })
   const focused = useRef(false)
+  const pickedText = useRef<HTMLDivElement>(null)
   // the day is in the lines above a button, so it names the clock alone
   const clock = (ms: number) => formatTime(ms, zone).split(' ').at(-1)
   const [picked, setPicked] = useState<{ at: number; label: string; step?: { fromMs: number; toMs: number } } | null>(null)
@@ -85,7 +86,10 @@ function FlameChartView({ answer, of, onStep, focusAt }: { answer: FlameChartAns
             {lane.bars.map((b, i) => {
               const at = next++
               const w = ((answer.stepMs ? Math.min(b.length, room(b.start)) : b.length) / span) * width
-              const pick = () => setPicked({ at, label, step })
+              const pick = () => {
+                setPicked({ at, label, step })
+                if (pickedText.current) pickedText.current.scrollTop = 0
+              }
               const step = answer.stepMs ? flameChartStep(answer, b.start) : undefined
               const label = step
                 ? t(over(b.start, b.length) ? 'dashboards.profiles.chartStepBarOver' : 'dashboards.profiles.chartStepBar', { name: b.name, length: unitText(b.length, answer.units), seconds: (step.toMs - step.fromMs) / 1000, from: stepTimes.get(step.fromMs) })
@@ -116,7 +120,10 @@ function FlameChartView({ answer, of, onStep, focusAt }: { answer: FlameChartAns
       </div>
       {picked && (
         <div className="sticky bottom-0 z-10 flex flex-wrap items-center gap-2 border-t border-stroke-neutral-muted bg-bg-layer-default py-2" data-testid="profiles-chart-pick">
-          <p role="status" className="min-w-0 text-fg-neutral [overflow-wrap:anywhere]" data-testid="profiles-chart-picked">{picked.label}</p>
+          {/* a name may be 4 KiB long: it scrolls here, so that the line stays low and the button in sight */}
+          <div ref={pickedText} tabIndex={0} role="region" aria-label={t('dashboards.profiles.chartPicked')} className="max-h-20 min-w-0 overflow-y-auto" data-testid="profiles-chart-picked-scroll">
+            <p role="status" className="text-fg-neutral [overflow-wrap:anywhere]" data-testid="profiles-chart-picked">{picked.label}</p>
+          </div>
           {picked.step && onStep && (
             <ActionButton size="small" className="h-auto! min-h-9 whitespace-normal!" onClick={() => onStep(picked.step!, picked.at)} data-testid="profiles-chart-read-step">
               {t('dashboards.profiles.chartReadStep', { from: clock(picked.step.fromMs), until: clock(picked.step.toMs) })}

@@ -168,6 +168,14 @@ describe('a flame chart drawn in steps', () => {
     expect((await draw(stepped)).find('profiles-chart-step-over')).toBeNull()
   })
 
+  it('tells of time past a step from a hundredth of it on', async () => {
+    const m = await draw({ ...stepped, bars: [[0, 0, 0, 60e9, 0], [0, 0, 60e9 - 1, 0.7e9, 1]] })
+    expect(m.find('profiles-chart-step-over')).not.toBeNull()
+    await mounted!.unmount()
+    mounted = null
+    expect((await draw({ ...stepped, bars: [[0, 0, 0, 60.5e9, 0]] })).find('profiles-chart-step-over')).toBeNull()
+  })
+
   it('says how many levels were left out instead of bars', async () => {
     const m = await draw({ ...stepped, truncated: true, levelsCut: 4, barsCut: 90 })
     expect(m.find('profiles-chart-levels-cut')!.textContent).toBe('dashboards.profiles.chartLevelsCut:4')
@@ -189,6 +197,43 @@ describe('the picked bar of a flame chart', () => {
     expect(String(m.props(m.find('profiles-chart-pick')).className)).toContain('sticky bottom-0')
     expect(scroll).toHaveBeenCalledWith({ block: 'nearest' })
     expect((m.props(bars(m)[0]).style as { scrollMarginBottom: number }).scrollMarginBottom).toBeGreaterThan(80)
+  })
+
+  it('scrolls a long name in its own box, reachable by keyboard, with the button outside it', async () => {
+    const m = await draw(stepped)
+    await focus(m, 0)
+    const text = m.find('profiles-chart-picked-scroll')!
+    const props = m.props(text)
+    expect(String(props.className)).toContain('max-h-20 min-w-0 overflow-y-auto')
+    expect([props.tabIndex, props.role, props['aria-label']]).toEqual([0, 'region', 'dashboards.profiles.chartPicked'])
+    expect(text.textContent).toContain('chartStepBar:main|')
+    await mounted!.unmount()
+    mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't' }, onStep: vi.fn() }))
+    await mounted.settle()
+    await focus(mounted, 0)
+    expect(mounted.find('profiles-chart-picked-scroll')!.textContent).not.toContain('chartReadStep')
+    expect(String(mounted.props(mounted.find('profiles-chart-read-step')).className)).toContain('whitespace-normal!')
+    // the next bar's name is read from its start
+    const box = mounted.find('profiles-chart-picked-scroll') as unknown as { scrollTop: number }
+    box.scrollTop = 40
+    await focus(mounted, 1)
+    expect(box.scrollTop).toBe(0)
+  })
+
+  it('leaves alone a focus the person has moved since', async () => {
+    const first = await draw(stepped)
+    const spy = vi.spyOn(Object.getPrototypeOf(first.container) as { focus: () => void }, 'focus')
+    const elsewhere = first.container
+    await first.unmount()
+    Object.defineProperty(document, 'activeElement', { value: elsewhere, configurable: true })
+    try {
+      mounted = await mount(createElement(FlameChartView, { answer: stepped, of: { type: 't' }, focusAt: 2 }))
+      await mounted.settle()
+      expect(spy).not.toHaveBeenCalled()
+    } finally {
+      delete (document as unknown as { activeElement?: unknown }).activeElement
+      spy.mockRestore()
+    }
   })
 
   it('is focused again when the drawing is asked to', async () => {

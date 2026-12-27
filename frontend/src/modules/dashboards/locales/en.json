@@ -3771,6 +3771,7 @@
       "chartTrimmed": "The store cut some samples away before answering, so this is not all of them.",
       "chartSteps": "There are too many samples to draw one by one, so each lane adds up its time every {{seconds}} s. A gray box is {{seconds}} s, and a bar fills as much of it as its call ran. Where a bar sits in the box is not when it ran. An empty box has no samples: the lane was idle, or nothing was collected.",
       "chartStepBarOver": "{{name}}, {{length}} in samples added to the {{seconds}} s from {{from}}, more than those {{seconds}} s",
+      "chartPicked": "Picked bar",
       "chartStepOver": "Some boxes hold more time than they are long: their samples overlap in time or run past the end of the range. Bars are drawn only to the end of their box; a bar's time still counts all of its samples.",
       "chartStepBar": "{{name}}, {{length}} of the {{seconds}} s from {{from}}",
       "chartReadStep": "Read {{from}} to {{until}} only",
