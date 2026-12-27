@@ -66,6 +66,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- "Write the query" and "Fix with AI" on a Prometheus query are told the label names on its metrics, under Explore's query box and in a panel whose query box is empty, so a cluster that names its namespace or pod label otherwise is not answered with a label it has not.
 - The AI's reads of a dashboard panel, and its check of a draft, say when the panel's own relative time or time shift cannot be read and is not applied.
 - With `ai.causeTraceFirst` on, cause investigation: a question in Korean such as `502가` or `timeout이 request에서` is seen as a symptom of failing or slow requests.
 - The AI service holds its reads to one upstream to 80 at once; many reads cancelled together could leave the connection pool full and every later read timing out until a restart

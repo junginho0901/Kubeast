@@ -239,3 +239,12 @@ def test_the_words_of_a_change_are_these():
 
 def test_a_query_that_came_back_empty_may_be_given_a_longer_window():
     assert "(a longer one when the window is why it came back empty)" in query_rules.rules(["prometheus"])
+
+
+def test_a_promql_press_is_told_the_label_names_the_screen_read_and_when_they_are_not_whole():
+    words = _build({"lists": [{"of": "labels", "ref": "A", "state": "ok", "cut": True}]}, labels=["kubernetes_namespace", "kubernetes_pod_name"])
+    assert '"label_names": ["kubernetes_namespace", "kubernetes_pod_name"]' in words
+    assert "The list of labels names of query A is cut: a name that is not in it is no proof that the store lacks it." in words
+    words = _build({"lists": [{"of": "labels", "ref": "A", "state": "failed", "cut": True}]}, labels=[])
+    assert '"label_names": []' in words
+    assert "The labels names of query A were not received: never say that the store has none." in words

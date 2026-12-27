@@ -14,6 +14,7 @@ import { CHECK_LANG, checkLoaded, type QueryProblem } from '../explore/queryChec
 import { findMetricNames } from '../explore/metricChips'
 import { jobsOf, type Target } from '../diagnose'
 import { metricOf } from './metricOf'
+import { metricLabelsFor } from './metricLabels'
 import { ATTRIBUTE_NAMES_MAX, attributeNamesFor, isMasked, unfilledOf } from '../explore/exploreAi'
 import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
 import { levelFit, type Levels } from './levelFit'
@@ -397,13 +398,15 @@ export function useAssist(i: AssistInput): AssistState {
           levels = await levelStore.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' }))
           if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref, state: 'ok', names: levels.metadata_names })
         }
-      } else if (metric && lead === 'prometheus') {
-        const read = await reader(asked[0]).labelNames(metric)
+      } else if (!explain && !onTables && lead === 'prometheus' && !metricsMissing) {
+        const read = await metricLabelsFor(async (m) => {
+          const r = await reader(asked[0]).labelNames(m)
+          return { names: r.items, truncated: r.truncated || !!r.warnings?.length, failed: r.failed }
+        }, metric, names, text.trim() || `${asked[0]?.expr ?? ''} ${cur.error}`)
         unread(read.failed)
-        labels = read.items.slice(0, ATTRIBUTE_NAMES_MAX)
-        const cut = read.truncated || !!read.warnings?.length || read.items.length > labels.length
+        labels = read.names
         // a whole list needs no word: its names are in the body
-        if (read.failed || cut) lists.push({ of: 'labels', ref, state: state(false, read.failed, labels.length), cut })
+        if (read.failed || read.cut) lists.push({ of: 'labels', ref, state: state(false, read.failed, labels.length), cut: read.cut })
       }
       // the names of the panel's other queries that read another store, at most three of them
       if (writes) {
@@ -611,7 +614,8 @@ export function useAssist(i: AssistInput): AssistState {
         const q = asked.find((x) => x.refId === w.ref)
         if (w.list === 'metrics') return namesOf(q)(w.word)
         if (q && storeOf(q) === 'prometheus') {
-          const read = await reader(q).labelNames(metric)
+          // the names sent are those of a few metrics: the word is looked for among every one
+          const read = await reader(q).labelNames('')
           return { names: read.items, truncated: read.truncated, failed: read.failed }
         }
         return q ? await storeFor(q).attributeRead?.() ?? { names: [] } : { names: [] }
