@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AssistButtons, AssistPanel } from '../ai/AssistParts'
 import type { CardRead } from '../ai/answer/AnswerCard'
+import { partialOf } from '../ai/answer/resultLine'
 import { changedKeys as fieldsThatDiffer, type Change, type EditorDraft } from '../ai/assist'
 import { resolveQueries as resolveQueriesOf } from '../ai/resolveQueries'
 import { AskNoteScope } from '../ai/AskNote'
@@ -281,6 +282,8 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     const frames = result.frames.filter((f) => f.refId === ref)
     return {
       ...at, loading: false, stepSeconds: own && 'step' in own ? own.step : undefined,
+      // what the panel as a whole is missing may be this query's
+      ...(several && (result.outOfScope?.length || partialOf(result.warnings)) ? { gap: true } : {}),
       result: several ? {
         frames, moreSeries: status?.series !== undefined ? Math.max(0, status.series - frames.length) : 0,
         logs: status?.lines !== undefined ? result.logs : [], logsTruncated: false,

@@ -100,3 +100,42 @@ describe('what of the facts goes when they are too long', () => {
     expect([{ source: '' }, { namespace: 'other' }, { fromMs: 86_400_000, toMs: 90_000_000 }].map((o) => keptWhy(client, 'c1', 'up', { ...of, ...o }))).toEqual(['', '', ''])
   })
 })
+
+describe('a verdict too long to send loses whole items, never a part of one', () => {
+  const long = 'x'.repeat(1200)
+  const noValue = (values: string[], condition = 'token="a"') => whyText({ kind: 'noValue', condition, label: 'token', values, fixes: [] })
+
+  it('leaves a value that does not fit, and the sentence about values when none does', () => {
+    expect(noValue([long])).toBe('token="a" matches nothing')
+    expect(noValue(['web', long])).toBe('token="a" matches nothing. Values of token there are: web and 1 more')
+    expect(noValue([long, 'web'])).toBe('token="a" matches nothing')
+  })
+
+  it('names a long condition by its label, and sends no verdict it cannot name', () => {
+    expect(noValue(['web'], `token="${long}"`)).toBe('a condition on token matches nothing. Values of token there are: web')
+    expect(whyText({ kind: 'noSeries', selector: long } as never)).toBe('')
+    expect(whyText({ kind: 'filters', filters: ['| a', long] } as never)).toBe('lines exist, none is left after | a and 1 more')
+  })
+
+  it('sends no why longer than a thousand letters', () => {
+    const facts = { result: { ref: 'A', rows: 0 } }
+    expect(moreFacts(facts, { names: [], why: long }).result).not.toHaveProperty('why')
+    expect(moreFacts(facts, { names: [], why: 'x'.repeat(1000) }).result?.why).toHaveLength(1000)
+  })
+})
+
+describe('a warning, and an answer with a part missing', () => {
+  const read = (over: Record<string, unknown>) => ({ frames: [], moreSeries: 0, logs: [], logsTruncated: false, ...over }) as never
+  const zero = { refId: 'A', name: 'a', labels: {}, times: [0], values: [0] }
+
+  it('says in part only where the store says so', () => {
+    const facts = resultFacts({ result: read({ frames: [zero], warnings: ['this metrics store is a Service: the setting is not applied'] }) }, '')
+    expect(facts).toMatchObject({ warned: true })
+    expect(facts).not.toHaveProperty('partial')
+  })
+
+  it('says neither nothing nor zeros of a query whose rows may be what is missing', () => {
+    expect(resultFacts({ result: read({}), gap: true }, '')).toBeNull()
+    expect(resultFacts({ result: read({ frames: [zero] }), gap: true }, '')).toBeNull()
+  })
+})

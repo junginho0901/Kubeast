@@ -76,7 +76,7 @@ export function moreFacts(facts: Facts, i: MoreInput): MoreFacts {
   if (i.madeFrom !== undefined) out.made_from = i.madeFrom.trim().slice(0, SENT_CHARS)
   const tried = (i.tried ?? []).filter((q) => q.length <= TRIED_CHARS).slice(-2)
   if (tried.length > 0) out.tried = tried
-  if (i.why && out.result && out.result.rows === 0) out.result = { ...out.result, why: i.why.slice(0, SENT_CHARS) }
+  if (i.why && i.why.length <= SENT_CHARS && out.result && out.result.rows === 0) out.result = { ...out.result, why: i.why }
   // over the limit of the facts: helps from the last name, then kinds from the last name, then the older queries tried
   const over = () => bytes(out) > FACTS_MAX
   while (over() && help.length > 0) {
@@ -95,16 +95,35 @@ export function moreFacts(facts: Facts, i: MoreInput): MoreFacts {
   return out
 }
 
+// Nothing here is cut: the server masks a secret whole, which a part of one would pass. What does not fit is left out.
+const fits = (text: string) => (text.length <= SENT_CHARS ? text : '')
+
+// `head` with as many of the items as fit, the rest counted; none where not even the first does
+function listed(head: string, items: readonly string[], sep: string): string {
+  let out = ''
+  for (let n = 1; n <= items.length; n++) {
+    const next = `${head}${items.slice(0, n).join(sep)}${n < items.length ? ` and ${items.length - n} more` : ''}`
+    if (next.length > SENT_CHARS) break
+    out = next
+  }
+  return out
+}
+
 /** The verdict of "Why is it empty?" as one line for the model. */
 export function whyText(why: ConditionWhy): string {
+  // a condition too long to send is named by its label
+  const of = (condition: string, label?: string) => (condition.length <= SENT_CHARS / 2 ? condition : label ? `a condition on ${label}` : '')
   switch (why.kind) {
-    case 'noValue': return `${why.condition} matches nothing. Values of ${why.label} there are: ${why.values.join(', ')}`
-    case 'labelMissing': return `there is no label ${why.label}, so ${why.condition} matches nothing`
-    case 'noLabel': return `no line has the label ${why.label}, so ${why.condition} matches nothing`
-    case 'noSeries': return `${why.selector} reads no series`
-    case 'step': return `the conditions match, nothing is left after ${why.step}`
-    case 'filters': return `lines exist, none is left after ${why.filters.join(' ')}`
-    case 'condition': return `without ${why.condition} a trace is found`
+    case 'noValue': {
+      const said = `${of(why.condition, why.label)} matches nothing`
+      return fits(listed(`${said}. Values of ${why.label} there are: `, why.values, ', ') || said)
+    }
+    case 'labelMissing': return fits(`there is no label ${why.label}, so ${of(why.condition, why.label)} matches nothing`)
+    case 'noLabel': return fits(`no line has the label ${why.label}, so ${of(why.condition, why.label)} matches nothing`)
+    case 'noSeries': return fits(`${why.selector} reads no series`)
+    case 'step': return fits(`the conditions match, nothing is left after ${why.step}`)
+    case 'filters': return listed('lines exist, none is left after ', why.filters, ' ')
+    case 'condition': return of(why.condition) ? fits(`without ${why.condition} a trace is found`) : ''
     case 'calculation': return 'spans match the conditions, what follows them leaves nothing'
     case 'together': return 'each condition matches alone, none match together'
     case 'noLines': return 'no line matches in this time range'

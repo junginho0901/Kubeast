@@ -24,6 +24,7 @@ export interface CardRead {
   refused?: boolean
   unavailable?: boolean
   cancelled?: boolean
+  gap?: boolean
   fromMs: number
   toMs: number
   // seconds between the points that were asked for
@@ -83,11 +84,13 @@ export function AnswerCard({ store, query, before, read, notRun, meta, onFix, la
   if (read?.loading) line = t('dashboards.aiCard.running')
   else if (facts) {
     const span = spanText(read!.toMs - read!.fromMs)
+    if (facts.kind === 'unavailable') line = t('dashboards.panel.noPrometheus')
     const key = facts.atLimit ? 'tracesAtLimit' : facts.kind === 'empty' && facts.partial ? 'partialEmpty' : facts.kind
-    line = t(`dashboards.aiCard.${key}`, { count: facts.count, span, reason: facts.error, names: facts.names, interpolation: { escapeValue: false } })
+    line ||= t(`dashboards.aiCard.${key}`, { count: facts.count, span, reason: facts.error, names: facts.names, interpolation: { escapeValue: false } })
     if (facts.top) line += ` · ${t('dashboards.aiCard.top', { value: facts.top.value, name: facts.top.name, interpolation: { escapeValue: false } })}`
     if (facts.more > 0) line += ` · ${t('dashboards.aiCard.more', { count: facts.more })}`
     if (facts.partial && facts.kind !== 'empty') line += ` · ${t('dashboards.aiCard.partial')}`
+    if (facts.warned) line += ` · ${t('dashboards.aiCard.warned')}`
   } else if (notRun) line = t('dashboards.aiCard.notRun', { reason: notRun })
 
   const press = async (finding: Finding, fix: Fix) => {
@@ -110,8 +113,7 @@ export function AnswerCard({ store, query, before, read, notRun, meta, onFix, la
   return (
     <section className="flex min-w-0 flex-col gap-1 rounded-md border border-stroke-neutral-weak p-2" aria-labelledby={headId} data-testid="ai-card" onClickCapture={keepFocus}>
       <h3 id={headId} className="sr-only">{t('dashboards.aiCard.title')}</h3>
-      <p ref={lineRef} tabIndex={-1} className="text-sm text-fg-neutral wrap-anywhere" data-testid="ai-card-result">{line}</p>
-      <p role="status" className="sr-only">{said}</p>
+      <p ref={lineRef} tabIndex={-1} role="status" className="text-sm text-fg-neutral wrap-anywhere" data-testid="ai-card-result">{said}</p>
       {findings.map((f) => (
         <div key={f.code} className="flex flex-wrap items-center gap-2" data-testid={`ai-card-check-${f.code}`}>
           <p role="status" className="text-xs text-fg-neutral-muted wrap-anywhere">{t(`dashboards.aiChecks.${f.code}`, { ...f.params, interpolation: { escapeValue: false } })}</p>

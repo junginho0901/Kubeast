@@ -19,6 +19,8 @@ export interface ResultFacts {
   names?: string
   // the store answered only in part
   partial?: boolean
+  // the store sent a warning of another kind
+  warned?: boolean
   // the search gave as many traces as it was asked for
   atLimit?: boolean
 }
@@ -30,10 +32,14 @@ export interface ResultRead {
   refused?: boolean
   unavailable?: boolean
   cancelled?: boolean
+  // part of the panel's answer is missing, which this query's rows may be
+  gap?: boolean
 }
 
+/** Whether a store's warning says the answer is in part. */
+export const partialOf = (warnings?: string[]) => (warnings ?? []).some((w) => /partial/i.test(w))
 // PromQL's own remarks are on the query, not on the data
-const partialOf = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
+const warnedOf = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
 
 const lastNumber = (values: (number | null)[]): number | null => {
   for (let i = values.length - 1; i >= 0; i--) {
@@ -50,7 +56,7 @@ export function resultFacts(read: ResultRead, unit: string): ResultFacts | null 
   if (read.unavailable) return none('unavailable')
   const r = read.result
   if (!r) return null
-  const partial = partialOf(r.warnings) ? { partial: true } : {}
+  const partial = partialOf(r.warnings) ? { partial: true } : warnedOf(r.warnings) ? { warned: true } : {}
   const traces = r.traces?.length ?? (r.trace ? 1 : 0)
   if (r.frames.length === 0 && r.logs.length === 0 && traces === 0) {
     if (r.outOfScope?.length) return none('outOfScope', { names: r.outOfScope.join(', ') })
@@ -59,12 +65,12 @@ export function resultFacts(read: ResultRead, unit: string): ResultFacts | null 
   const finite = r.frames.flatMap((f) => f.values.filter((v): v is number => v !== null && Number.isFinite(v)))
   // series whose points are all NaN or infinite (read as none) are there, without a number
   if (r.frames.length > 0 && finite.length === 0 && r.frames.some((f) => f.values.length > 0)) return { kind: 'nonumber', count: r.frames.length, more: r.moreSeries, ...partial }
-  if (resultIsEmpty(r)) return none('empty', partial)
+  if (resultIsEmpty(r)) return read.gap ? null : none('empty', partial)
   if (r.frames.length === 0) {
     if (r.logs.length > 0) return { kind: 'lines', count: r.logs.length, more: 0, ...partial }
     return { kind: 'traces', count: traces, more: 0, ...partial, ...(r.search && traces >= r.search.limit ? { atLimit: true } : {}) }
   }
-  if (finite.length > 0 && finite.every((v) => v === 0)) return { kind: 'zeros', count: r.frames.length, more: r.moreSeries, ...partial }
+  if (finite.length > 0 && finite.every((v) => v === 0)) return read.gap ? null : { kind: 'zeros', count: r.frames.length, more: r.moreSeries, ...partial }
   let top: { name: string; value: number } | undefined
   for (const f of r.frames) {
     const value = lastNumber(f.values)

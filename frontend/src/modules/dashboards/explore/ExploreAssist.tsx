@@ -29,7 +29,7 @@ import { AnswerCard, type CardRead } from '../ai/answer/AnswerCard'
 import { keptWhy, moreFacts } from '../ai/answer/moreFacts'
 import type { MetricMeta } from '../ai/answer/tree'
 import { problemsOfRun } from './queryCheck'
-import type { AnswerRan, NotRun, Range } from './useAnswerRun'
+import { widerRange, type AnswerRan, type NotRun, type Range } from './useAnswerRun'
 import { chipShown, QUESTION_NEEDS } from './metricChips'
 import { METRIC_NAMES_MAX, type CachedNames, type CompletionSource } from './source'
 
@@ -66,8 +66,8 @@ interface Props {
   ref?: Ref<ExploreAssistHandle>
   // runs a query the AI put in, once, where that is safe to do unasked; with `block` nothing is run
   runAnswer?: (query: string, range?: Range, block?: NotRun) => AnswerRan
-  // keeps the run and range on screen now, and gives back the way to them
-  holdScreen?: () => () => void
+  // keeps the run on screen now, and gives back the way to it
+  holdScreen?: () => (range: Range, left: Range) => void
   // the run on screen
   shown?: (CardRead & { expr: string; store: QueryStore; cluster: string; namespace: string }) | null
   // the person's own press of Run, with the range a held answer set
@@ -124,7 +124,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const [answers, setAnswers] = useState<Record<string, string>>({})
   const last = useRef<{ task: ExploreAiTask; text: string; fresh: boolean }>({ task: 'write_query', text: '', fresh: false })
   const [told, setTold] = useState<ShownNotice[]>([])
-  const [rangeBefore, setRangeBefore] = useState<{ from: string; to: string } | null>(null)
+  // a longer range an answer set with no query to run it with: it waits for the person's press
+  const [pending, setPending] = useState<Range | null>(null)
   const [round, setRound] = useState(0)
   const [before, setBeforeState] = useState<string | null>(null)
   // read where the next answer is put in, before the state above has reached a render
@@ -143,29 +144,44 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const at = useRef({ store, cluster, namespace, storeName, draft, range, onRange })
   at.current = { store, cluster, namespace, storeName, draft, range, onRange }
   const [card, setCard] = useState<Card | null>(null)
-  // the screen as it was before the first query of the AI's that Undo takes back, and whether one has been run since
-  const screen = useRef<{ back?: () => void; ran: boolean } | null>(null)
+  // the run and range as they were before the first change of the AI's that Undo takes back, and the range it left
+  const back = useRef<{ run?: (range: Range, left: Range) => void; range: Range; left: Range } | null>(null)
   // the words that made the query the AI last put in, and the queries each question was answered with
   const madeBy = useRef<{ query: string; words: string } | null>(null)
   const tried = useRef(new Map<string, string[]>())
   // the query the AI last put in: another one of its own on top of it leaves what Undo goes back to
   const ai = useRef<string | null>(null)
-  const putAi = (query: string) => {
-    const now = at.current.draft
-    if (beforeRef.current === null || now !== ai.current) {
-      setBefore(now)
-      screen.current = null
+  // Called just before the AI changes the box or the range: the one place what Undo goes back to is taken.
+  const hold = () => {
+    const box = at.current.draft
+    const range = at.current.range
+    if (!back.current || beforeRef.current === null || box !== ai.current) {
+      setBefore(box)
+      back.current = { run: holdScreen?.(), range, left: range }
+    } else if (moved(back.current.left)) {
+      // the person chose a range between two answers: that is the one to go back to
+      back.current.range = back.current.left = range
     }
+    ai.current = box
+    wrote.current = box
+  }
+  const leaves = (range: Range) => { if (back.current) back.current.left = range }
+  const putAi = (query: string) => {
+    hold()
     ai.current = query
     put(query)
   }
+  // a range with no query: the run on screen is read again on it, as the person's own change of range reads it
+  const applyRange = (range: Range) => {
+    hold()
+    leaves(range)
+    at.current.onRange?.(range.from, range.to)
+  }
   const left = () => at.current.store !== store || at.current.cluster !== cluster || at.current.namespace !== namespace || at.current.storeName !== storeName
-  const holdNow = () => (screen.current ??= { back: holdScreen?.(), ran: false })
   const startRun = (query: string, target?: Range, block?: NotRun): NotRun | undefined => {
     if (!runAnswer) return block
-    const held = holdNow()
     const ran = runAnswer(query, target, block)
-    if (!ran.block) held.ran = true
+    if (!ran.block && target) leaves(target)
     return ran.block ?? undefined
   }
   const moved = (target?: Range) => (!!target && (target.from !== at.current.range.from || target.to !== at.current.range.to) ? target : undefined)
@@ -182,7 +198,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   }
   // the card's Run: the person's press, which also applies the range held with the query
   const runCard = (range?: Range) => {
-    holdNow().ran = true
+    if (range) leaves(range)
     setCard((now) => (now ? { ...now, range: undefined } : now))
     onRun?.(range)
   }
@@ -204,7 +220,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setAnswers(given)
     setAnswer(null)
     setHeld(null)
-    setRangeBefore(null)
+    setPending(null)
     setCard(null)
     const pressDraft = draft
     const pressRange = range
@@ -313,10 +329,13 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
               if (fits.includes('unsure')) notes.push(t('dashboards.ai.languageUnsure'))
             }
           }
-          if (target && at.current.onRange && !(query && runAnswer)) {
-            setRangeBefore(at.current.range)
-            at.current.onRange(target.from, target.to)
-            rangeNote()
+          // an answer with no query to run: a longer range waits for the person, another is set at once
+          if (target && !(query && runAnswer)) {
+            if (widerRange(target, at.current.range, Date.now(), timeZone)) setPending(target)
+            else if (at.current.onRange) {
+              if (moved(target)) applyRange(target)
+              rangeNote()
+            }
           }
           if (r.unfilled.length > 0 && !r.fill) notes.push(t('dashboards.ai.unfilled', { names: r.unfilled.join(', '), interpolation: { escapeValue: false } }))
           if (r.dropped > 0) notes.push(t('dashboards.ai.dropped', { count: r.dropped }))
@@ -384,7 +403,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   // what was held back was of the store and cluster it was asked in
   useEffect(() => {
     setCard(null)
-    screen.current = null
+    back.current = null
+    setPending(null)
     madeBy.current = null
   }, [store, cluster, namespace, storeName])
 
@@ -393,7 +413,6 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
     setAsks([])
     // what Undo would go back to was of the other store
     setBefore(null)
-    setRangeBefore(null)
     setTold([])
     const next = again.current
     again.current = null
@@ -435,7 +454,9 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const limited = !mayTry(tries, keyOf(text))
   const fixShown = (!!error || empty) && !!draft.trim()
   const read = carded && shown && shown.expr === carded.query.trim() && shown.store === store && shown.cluster === cluster && shown.namespace === namespace ? shown : null
-  const status = carded || hint || failure || say || held || asks.length > 0 || notices.length > 0 || answer || fixShown || before !== null || rangeBefore !== null
+  // the range held for the person: of the card once its query has a read on screen (the card's own Run is gone then), else of an answer with no query
+  const heldRange = carded ? (read ? carded.range : undefined) : pending
+  const status = carded || pending || hint || failure || say || held || asks.length > 0 || notices.length > 0 || answer || fixShown || before !== null
   return (
     <section className="col-span-2 mt-1 grid grid-cols-subgrid gap-x-2 gap-y-1" aria-label={t('dashboards.explore.ai.title')} hidden={hidden} data-testid="explore-ai">
       <form className="col-span-2 grid grid-cols-subgrid items-start gap-y-1" onSubmit={(e) => { e.preventDefault(); submit(followUp) }}>
@@ -456,26 +477,23 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       </form>
       {status && (
         <div className="col-span-2 mt-1 flex flex-col gap-2" data-testid="explore-ai-status">
-          {(fixShown || before !== null || rangeBefore !== null) && (
+          {(fixShown || before !== null) && (
             <div className="flex flex-wrap items-center gap-2">
               {fixShown && (
                 <ActionButton size="xsmall" disabled={busy || limited} title={limited ? t('dashboards.explore.ai.tryLimit') : undefined} onClick={() => void ask('fix_query')} data-testid="explore-ai-fix">
                   {t('dashboards.ai.fix')}
                 </ActionButton>
               )}
-              {(before !== null || rangeBefore !== null) && (
+              {before !== null && (
                 <ActionButton
                   size="xsmall"
                   onClick={() => {
-                    if (before !== null) {
-                      const changed = draft !== wrote.current
-                      put(before)
-                      setBefore(changed ? draft : null)
-                    }
-                    if (rangeBefore) onRange?.(rangeBefore.from, rangeBefore.to)
-                    setRangeBefore(null)
-                    if (screen.current?.ran) screen.current.back?.()
-                    screen.current = null
+                    const changed = draft !== wrote.current
+                    put(before)
+                    setBefore(changed ? draft : null)
+                    back.current?.run?.(back.current.range, back.current.left)
+                    back.current = null
+                    setPending(null)
                     setCard(null)
                     // what was said of the answer's query goes with it
                     setSay('')
@@ -488,6 +506,12 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                   {t('dashboards.ai.undo')}
                 </ActionButton>
               )}
+            </div>
+          )}
+          {heldRange && (
+            <div className="flex flex-wrap items-center gap-2">
+              <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-held-range">{t('dashboards.aiCard.heldRange', { from: heldRange.from, to: heldRange.to, interpolation: { escapeValue: false } })}</p>
+              <ActionButton size="xsmall" onClick={() => { applyRange(heldRange); setPending(null); setCard((now) => (now ? { ...now, range: undefined } : now)) }} data-testid="explore-ai-apply-range">{t('dashboards.explore.ai.applyRange')}</ActionButton>
             </div>
           )}
           {hint && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-hint">{hint}</p>}
@@ -536,7 +560,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 }
                 putAi(q)
                 madeBy.current = last.current.text ? { query: q, words: last.current.text } : null
-                setCard({ query: q, said: last.current.text, meta: {}, notRun: 'picked' })
+                setCard({ query: q, said: last.current.text, meta: {}, notRun: 'picked', range: pending ?? undefined })
+                setPending(null)
                 const { count } = held
                 if (count) setTries((n) => applied(n, count))
                 // what was said of another store stays

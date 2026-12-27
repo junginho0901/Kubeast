@@ -87,9 +87,30 @@ describe('the answer card in the panel editor', () => {
     await told({ state: 'shown' }, answer([frame('A', 3)]))
     expect(line()).toContain('1 series')
     await told({ state: 'no_prometheus' }, answer([]))
-    expect(line()).toContain('did not answer')
+    expect(line()).toContain('no Prometheus')
     await told({ state: 'refused', reason: 'you may not read it' }, null)
     expect(line()).toBe('The read was refused: you may not read it')
+  })
+
+  it('keeps the words that made a query after the AI corrects it', async () => {
+    await open([A('')])
+    await ask('requests', 'ai-write-query')
+    await told({ state: 'no_data' }, answer([]))
+    net.post.mockResolvedValue({ data: { ...reply().data, actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(rate(http_requests_total[5m]))' } }] } })
+    await m!.click(m!.find('ai-fix')!)
+    await settle()
+    expect(facts().made_from).toBe('requests')
+    expect(m!.find('ai-said')!.textContent).toContain('requests')
+  })
+
+  it('says nothing of no rows where the panel is missing a part of its answer', async () => {
+    await open([A(''), { refId: 'B', store: 'prometheus', expr: '' }])
+    await ask('requests', 'ai-write-query')
+    preview.status = { A: { refId: 'A', reading: false, series: 0 }, B: { refId: 'B', reading: false, series: 1 } }
+    await told({ state: 'shown' }, answer([frame('B', 9)], { outOfScope: ['http_requests_total'] }))
+    expect(line()).toBe('')
+    await told({ state: 'shown' }, answer([frame('B', 9)]))
+    expect(line()).toContain('Nothing matched')
   })
 
   it('keeps the words typed while the answer was awaited', async () => {

@@ -320,15 +320,17 @@ describe('what a press sends of the screen, and what is done with what comes bac
   })
 
   it('sets the time range an answer asks for, and Undo brings the old one back', async () => {
-    post.mockResolvedValue(reply({ say: 'last day', actions: [{ id: 'set_time_range', args: { from: 'now-24h', to: 'now' } }] }))
+    post.mockResolvedValue(reply({ say: 'last day', actions: [{ id: 'set_time_range', args: { from: 'now-15m', to: 'now' } }] }))
     const onRange = vi.fn()
-    const s = screen({ draft: 'up', onRange })
-    await s.press('show a day')
-    expect(onRange).toHaveBeenLastCalledWith('now-24h', 'now')
+    const restore = vi.fn()
+    const s = screen({ draft: 'up', onRange, holdScreen: () => restore } as never)
+    await s.press('show a quarter')
+    expect(onRange).toHaveBeenLastCalledWith('now-15m', 'now')
     expect(s.onDraft).not.toHaveBeenCalled()
     expect(s.texts('explore-ai-say')).toEqual(['last day'])
     ;(s.find('explore-ai-undo')[0].props as { onClick: () => void }).onClick()
-    expect(onRange).toHaveBeenLastCalledWith('now-1h', 'now')
+    expect(onRange).toHaveBeenCalledTimes(1)
+    expect(restore.mock.calls).toEqual([[{ from: 'now-1h', to: 'now' }, { from: 'now-15m', to: 'now' }]])
     expect(s.find('explore-ai-undo')).toHaveLength(0)
   })
 
@@ -338,15 +340,15 @@ describe('what a press sends of the screen, and what is done with what comes bac
     const old = vi.fn()
     const now = vi.fn()
     const s = screen({ draft: 'up', onRange: old })
-    const pressed = s.press('show a day')
+    const pressed = s.press('show a quarter')
     await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1))
     // the person ran another query meanwhile: the page's setter is a new one
     s.props.onRange = now
     s.draw()
-    answerIt(reply({ say: 'last day', actions: [{ id: 'set_time_range', args: { from: 'now-24h', to: 'now' } }] }))
+    answerIt(reply({ say: 'last day', actions: [{ id: 'set_time_range', args: { from: 'now-15m', to: 'now' } }] }))
     await pressed
     expect(old).not.toHaveBeenCalled()
-    expect(now).toHaveBeenCalledWith('now-24h', 'now')
+    expect(now).toHaveBeenCalledWith('now-15m', 'now')
   })
 
   it('writes with the found names from the box as it is at the press', async () => {

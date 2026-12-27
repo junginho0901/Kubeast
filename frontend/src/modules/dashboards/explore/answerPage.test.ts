@@ -176,6 +176,18 @@ describe('an answer of the AI on the Explore page', () => {
     expect(page!.m.find('explore-ai-undo')).toBeFalsy()
   })
 
+  it('keeps the words that made a query after "Fix with AI"', async () => {
+    api.range.mockResolvedValue({ available: true, results: [] })
+    // a query no other test reads: a read already kept would not be empty
+    net.post.mockResolvedValue(reply({ actions: [q('count(nothing_here)')] }))
+    await open('/explore?store=prometheus')
+    await ask('how many')
+    net.post.mockResolvedValue(reply({ actions: [q('avg(up)')] }))
+    await press('explore-ai-fix')
+    expect(net.post.mock.calls.at(-1)![1].facts.made_from).toBe('how many')
+    expect(text('explore-ai-said')).toContain('how many')
+  })
+
   it('goes back past two answers at once', async () => {
     await open('/explore?store=prometheus&expr=up')
     await ask('one')
@@ -223,4 +235,80 @@ describe('an answer of the AI on the Explore page', () => {
     expect(seen.box).toBe('')
     expect(text('explore-ai-status')).toContain('cluster changed')
   })
+})
+
+// Every way an answer can reach the screen, by the range it sets, the panes on screen and what the person does next: what
+// is read without a press, and where Undo leaves the screen.
+const KINDS = ['query', 'asked again', 'to fill in', 'range only'] as const
+const RANGES = { shorter: 'now-15m', same: 'now-1h', longer: 'now-30d' } as const
+const ACTIONS = ['nothing', 'the card’s Run', 'the page’s Run', 'another range', 'typing in the box'] as const
+const CELLS = KINDS.flatMap((kind) => Object.keys(RANGES).flatMap((range) => [1, 2].flatMap((panes) => ACTIONS.map((action) => ({ kind, range: range as keyof typeof RANGES, panes, action })))))
+
+const AI_QUERY = { query: 'sum(up)', 'asked again': 'up{namespace="shop-api"}', 'to fill in': 'up{pod="<pod>"}', 'range only': 'up' }
+const answerOf = (kind: (typeof KINDS)[number], from: string) => {
+  const range = { id: 'set_time_range', args: { from, to: 'now' } }
+  if (kind === 'query') return reply({ actions: [q(AI_QUERY.query), range] })
+  if (kind === 'to fill in') return reply({ actions: [q(AI_QUERY[kind]), range] })
+  if (kind === 'range only') return reply({ actions: [range] })
+  return reply({
+    actions: [range], dropped: [{ id: 'set_query', reason: 'namespace_not_listed' }],
+    namespace_held: [{ ref_id: 'A', names: ['shop'], expr: 'up{namespace="shop"}', choices: [{ name: 'shop-api', expr: AI_QUERY[kind] }] }],
+  })
+}
+// the reads since the last call, by the pane: the linked second one reads `heavy_metric`
+const taken = () => {
+  const calls = api.range.mock.calls.map((c) => ({ expr: c[1] as string, span: (c[3] as number) - (c[2] as number) }))
+  api.range.mockClear()
+  return { main: calls.filter((c) => c.expr !== 'heavy_metric'), second: calls.filter((c) => c.expr === 'heavy_metric') }
+}
+const exprs = (of: { expr: string }[]) => of.map((c) => c.expr)
+const has = (id: string) => !!page!.m.find(id)
+const from = () => params().from ?? 'now-1h'
+
+describe('an answer, what the person does next, and Undo', () => {
+  it.each(CELLS)('$kind, $range range, $panes pane(s), then $action', async ({ kind, range, panes, action }) => {
+    net.post.mockResolvedValue(answerOf(kind, RANGES[range]))
+    await open(`/explore?store=prometheus&expr=up${panes === 2 ? '&split=1&split_store=prometheus&split_expr=heavy_metric' : ''}`)
+    taken()
+
+    await ask('x')
+    const answered = taken()
+    const unasked = kind === 'query' ? (range === 'longer' ? [] : [AI_QUERY.query]) : range === 'shorter' ? ['up'] : []
+    expect(exprs(answered.main)).toEqual(unasked)
+    expect(exprs(answered.second)).toEqual(panes === 2 && range === 'shorter' ? ['heavy_metric'] : [])
+    expect(from()).toBe(range === 'shorter' ? RANGES.shorter : 'now-1h')
+
+    const held = kind === 'asked again' || kind === 'to fill in'
+    if (held && (action === 'the card’s Run' || action === 'the page’s Run')) await press(kind === 'asked again' ? 'ai-namespace-choice' : 'ai-fill-in-put')
+    let applied = false
+    if (action === 'the card’s Run') {
+      const button = has('explore-ai-run') ? 'explore-ai-run' : has('explore-ai-apply-range') ? 'explore-ai-apply-range' : ''
+      expect(!!button).toBe(held || range === 'longer')
+      if (button) {
+        await press(button)
+        applied = range === 'longer'
+        expect(from()).toBe(RANGES[range])
+      }
+    } else if (action === 'the page’s Run') await press('explore-run')
+    else if (action === 'another range') await press('explore-range-zoom-out')
+    else if (action === 'typing in the box') await type('mine')
+    const acted = taken()
+    // a longer range is read by the card's press and by nothing else (a read already kept asks only for its newest part)
+    if (applied) expect(exprs(acted.main)).toContain(kind === 'range only' ? 'up' : AI_QUERY[kind])
+    else expect([...answered.main, ...answered.second, ...acted.main, ...acted.second].filter((c) => c.span > 86_400)).toEqual([])
+
+    const chose = held && (action === 'the card’s Run' || action === 'the page’s Run')
+    const changed = kind === 'query' || chose || (range === 'shorter') || applied
+    expect(has('explore-ai-undo')).toBe(changed)
+    if (!changed) return
+    const chosen = from()
+    await press('explore-ai-undo')
+    const undone = taken()
+    expect(seen.box).toBe('up')
+    expect(params().expr).toBe('up')
+    expect(from()).toBe(action === 'another range' ? chosen : 'now-1h')
+    expect(params().split).toBe(panes === 2 ? '1' : undefined)
+    expect(undone.main.filter((c) => c.expr !== 'up')).toEqual([])
+    expect(undone.main.length).toBeLessThanOrEqual(1)
+  }, 60_000)
 })

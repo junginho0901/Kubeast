@@ -47,8 +47,8 @@ export interface AnswerRunPage<R extends Ran> {
   requests: readonly PanelRequest[]
   resultWidth: number
   run: (query: string, over: { from?: string; to?: string }) => void
-  // the run, the range and the address as they were before
-  restore: (ran: R | null, range: Range) => void
+  // the run as it was before, on `range`; a range on screen that is not `left` is the person's and stays
+  restore: (ran: R | null, range: Range, left: Range) => void
 }
 
 export interface AnswerRan {
@@ -76,14 +76,14 @@ export function runAnswer<R extends Ran>(p: AnswerRunPage<R>, query: string, ans
   return { block }
 }
 
-/** runAnswer on the page as it is when the answer arrives, not as it was at the press; `hold` keeps what the screen shows now and gives back the way to it, on the page as it is then. */
+/** runAnswer on the page as it is when the answer arrives, not as it was at the press; `hold` keeps the run on screen now and gives back the way to it, on the page as it is then. */
 export function useAnswerRun<R extends Ran>(page: AnswerRunPage<R>) {
   const now = useRef(page)
   now.current = page
   const run = useCallback((query: string, answered?: Range, asked?: NotRun) => runAnswer(now.current, query, answered, asked), [])
   const hold = useCallback(() => {
-    const { ran, range } = now.current
-    return () => now.current.restore(ran, range)
+    const { ran } = now.current
+    return (range: Range, left: Range) => now.current.restore(ran, range, left)
   }, [])
   return { run, hold }
 }

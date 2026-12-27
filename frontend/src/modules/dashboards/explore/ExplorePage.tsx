@@ -355,11 +355,17 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
     refuses: (q) => (!cluster || storeMissing || sourceMissing || namespaceRefused || otherLogStore || storeWaited || storeUnreadableFor(q) ? 'store' : jaegerMetrics(q) ? 'jaeger' : null),
     ran, read, requests, resultWidth,
     run: (q, over) => run(q, over),
-    restore: (before, at) => {
+    restore: (before, back, left) => {
+      const to = range.from === left.from && range.to === left.to ? back : range
+      // of a range the person has chosen since, the query of before is read on it, as their own change of range reads it
+      if (before && (before.from !== to.from || before.to !== to.to)) {
+        run(before.expr, { store: before.store, source: before.source, kind: before.kind, namespace: before.namespace, from: to.from, to: to.to })
+        return
+      }
       setRan(before)
       setParam((p) => {
-        p.set('from', at.from)
-        p.set('to', at.to)
+        p.set('from', to.from)
+        p.set('to', to.to)
         if (before) {
           p.set('expr', before.expr)
           p.set('kind', before.kind)
