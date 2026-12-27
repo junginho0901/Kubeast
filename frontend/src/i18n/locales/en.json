@@ -2412,6 +2412,7 @@
     }
   },
   "netpolCheck": {
+    "namesUnread": "The names could not be read",
     "open": "Check a connection",
     "title": "Check a connection",
     "subtitle": "Whether NetworkPolicy allows it, and which policy and rule decide.",
@@ -2730,6 +2731,7 @@
   },
   "dashboard": {
     "optimization": {
+      "pricingUnread": "OpenCost prices could not be read: no cost shown",
       "missingMeta": "Server did not send meta (finish reason). ai-service may not be rebuilt/restarted.",
       "title": "Optimization suggestions",
       "subtitle": "Requests and limits of each workload container against its usage; recommendation = CPU 95th percentile, memory peak + 15%.",

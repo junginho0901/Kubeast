@@ -1545,6 +1545,8 @@ export interface OptimizationResponse {
   }
   // Set when the cluster has an OpenCost: the rows then carry cost_month_usd / saving_month_usd.
   pricing?: CostUnitPrices
+  // an OpenCost is there but its prices could not be read
+  pricing_unread?: boolean
   // The row kinds "Apply without restart" takes (k8s ResizeKindAllowed).
   resize_kinds?: string[]
 }

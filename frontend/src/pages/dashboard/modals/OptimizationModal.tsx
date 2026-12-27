@@ -438,6 +438,11 @@ export function OptimizationModal({
                 )}
               </span>
             )}
+            {table?.pricing_unread && (
+              <Badge tone="warning" data-testid="optimization-pricing-unread">
+                {tr('dashboard.optimization.pricingUnread', 'OpenCost prices could not be read: no cost shown')}
+              </Badge>
+            )}
             {table?.pricing && (
               <Badge data-testid="optimization-pricing">
                 {tr('dashboard.optimization.pricing', 'OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h', {
