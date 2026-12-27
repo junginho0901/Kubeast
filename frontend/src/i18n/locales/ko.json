@@ -1914,6 +1914,7 @@
     "copyMessage": "복사",
     "openInExplore": "Explore에서 열기",
     "openDashboardPanel": "대시보드 패널 열기",
+    "morePanels": "이 지표를 읽는 패널이 더 있을 수 있습니다",
     "chart": {
       "viewLarger": "크게 보기",
       "moreSeries": "시리즈 +{{count}}개",

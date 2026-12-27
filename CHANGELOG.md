@@ -252,6 +252,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 - Dashboards: a save that would leave a panel empty because its library panel was not read for its size (`tooLarge`) is refused, as a patch already was.
 - Dashboards: "Dashboards using this metric" says when there may be more panels than the three it lists, and that library panels' queries are not checked.
+- The panel links under an AI answer say when more panels may read the metric than those linked.
 - Dashboards: the list, the trash and the recent views say when your teams could not be read, so dashboards shared with your teams are not in them.
 - Gateway → Policies says when CustomResourceDefinitions could not be listed, so kinds registered by label may be missing.
 - A NetworkPolicy check says other policy kinds were not read when API discovery fails, the optimization table says when OpenCost prices could not be read, and the check's name list says when the names could not be read.

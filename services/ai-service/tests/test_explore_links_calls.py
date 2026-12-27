@@ -111,12 +111,12 @@ class PanelService(Service):
 
 @pytest.fixture
 def panels(monkeypatch):
-    seen = {"reads": [], "items": [panel(0)]}
+    seen = {"reads": [], "items": [panel(0)], "more": False}
     console_links._panel_cache.clear()
 
     async def read(authorization, cluster, expr):
         seen["reads"].append((authorization, cluster, expr))
-        return seen["items"]
+        return seen["items"], seen["more"]
 
     monkeypatch.setattr(console_links, "_read_panels", read)
     return seen
@@ -162,6 +162,13 @@ async def test_at_most_three_panels_and_one_read_for_an_answer(features, panels)
     _, second, _ = await call(service, args={"promql": "rate(up[5m])", "since": "2h"})
     assert len(only_panels(first)) == 3 and only_panels(second) == []
     assert len(panels["reads"]) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_last_panel_link_says_that_more_panels_may_read_the_metric(features, panels):
+    panels["items"], panels["more"] = [panel(0), panel(1)], True
+    _, entry, _ = await call(PanelService(Token("resource.dashboard.read")))
+    assert [l.get("more") for l in only_panels(entry)] == [None, True]
 
 
 @pytest.mark.asyncio
