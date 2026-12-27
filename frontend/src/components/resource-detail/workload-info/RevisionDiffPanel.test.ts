@@ -19,9 +19,9 @@ beforeAll(async () => {
 })
 
 const key = ['workload-revision-diff', 'deployments', 'app', 'web', 0, 0]
-const failed = (status: number) => {
+const failed = (status: number, detail?: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } } })
-  const error = Object.assign(new Error(`status ${status}`), { response: { status } })
+  const error = Object.assign(new Error(`status ${status}`), { response: { status, data: { detail } } })
   qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: 'error', error, fetchStatus: 'idle', data: undefined, errorUpdateCount: 1, errorUpdatedAt: Date.now() })
   return renderToStaticMarkup(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(RevisionDiffPanel, { namespace: 'app', name: 'web', kind: 'deployments' }))))
 }
@@ -31,6 +31,11 @@ describe('RevisionDiffPanel when the read fails', () => {
     const out = failed(404)
     expect(out).toContain('data-testid="revision-diff-none-kept"')
     expect(out).not.toContain('revision-diff-error')
+  })
+  it('gives the failed-compare alert when the cluster is gone, not that no revision is kept', () => {
+    const out = failed(404, 'cluster not found')
+    expect(out).toContain('data-testid="revision-diff-error"')
+    expect(out).not.toContain('revision-diff-none-kept')
   })
   for (const status of [403, 500]) {
     it(`gives the failed-compare alert on a ${status}`, () => {

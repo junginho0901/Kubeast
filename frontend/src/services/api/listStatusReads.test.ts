@@ -148,6 +148,22 @@ describe('a list turned away without a server error', () => {
     expect(await statusAfter(404, 'cluster not found')).toMatchObject({ state: 'error', code: 404 })
   })
 
+  it.each([
+    '/cluster/pods/all', '/cluster/nodes', '/cluster/namespaces/shop/pods', '/cluster/custom-resources/g.example/v1/widgets', '/cluster/gpu/dashboard',
+  ])('says it could not load a list whose address answered 404: %s', async (url) => {
+    answering({ [url]: { status: 404, data: { detail: 'the server could not find the requested resource' } } })
+    await settled(m.client.get(url))
+    const { listSegmentFromUrl } = await import('@/utils/forbiddenResource')
+    expect(m.store.getListStatus(listSegmentFromUrl(url))).toMatchObject({ state: 'error', code: 404 })
+  })
+
+  it.each(['/cluster/pvs/data', '/cluster/namespaces/shop/describe', '/cluster/storageclasses/fast'])('keeps a 404 of an object address out of the list: %s', async (url) => {
+    answering({ [url]: { status: 404, data: { detail: 'not found' } } })
+    await settled(m.client.get(url))
+    const { listSegmentFromUrl } = await import('@/utils/forbiddenResource')
+    expect(m.store.getListStatus(listSegmentFromUrl(url))).toBeUndefined()
+  })
+
   it('takes a 404 about one object as before: it says nothing about the list', async () => {
     answering({ '/cluster/namespaces/shop/pods/web-1': { status: 404, data: { detail: 'pods "web-1" not found' } } })
     await settled(m.client.get('/cluster/namespaces/shop/pods/web-1'))

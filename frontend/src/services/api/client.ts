@@ -3,6 +3,7 @@
 // original services/api.ts so each domain can import a single
 // `client` rather than duplicating the axios setup.
 
+import { isClusterGone } from '@/utils/clusterGone'
 import { onlineManager } from '@tanstack/react-query'
 import axios from 'axios'
 import { CSRF_HEADER, handleUnauthorized } from '../auth'
@@ -97,6 +98,10 @@ export const ofSelectedCluster = (detail: { cluster?: string } | null | undefine
 const isListRead = (config: { method?: string; url?: string; listStatus?: false } | undefined): boolean =>
   config?.listStatus !== false && String(config?.method || 'get').toLowerCase() === 'get' && String(config?.url || '').startsWith('/cluster/')
 
+// An address that names a list, not one object: `…/all`, a kind, a namespace's kind, a custom resource, the GPU and
+// Pod table reads.
+const LIST_ADDRESS = /^\/cluster\/(?:[^/?]+|[^?]+\/all|namespaces\/[^/?]+\/(?!(?:yaml|describe)$)[^/?]+|custom-resources(?:\/[^/?]+){3}|gpu\/dashboard|pods\/page)$/
+
 const dispatchListStatus = (detail: ListStatusDetail) => {
   try {
     window.dispatchEvent(new CustomEvent(LIST_STATUS_EVENT, { detail }))
@@ -150,13 +155,15 @@ client.interceptors.response.use(
       } catch { /* non-browser */ }
     }
     // A cluster read that failed on the server or on the way (5xx, timeout), was
-    // turned away by the rate limit (429) or named a cluster that is gone (404
-    // "cluster not found"; any other 404 is an answer about one object): the table
+    // turned away by the rate limit (429), named a cluster that is gone (404
+    // "cluster not found") or got a 404 at a list's address (any other 404 is an
+    // answer about one object): the table
     // says "could not load" instead of "no … found". metrics-server missing is a
     // known state with its own notices, not a failure.
-    const clusterGone = status === 404 && error?.response?.data?.detail === 'cluster not found'
-    if (isListRead(error?.config) && (status === undefined || status >= 500 || status === 429 || clusterGone) && !axios.isCancel(error) &&
-        !isMetricsUnavailableResponse(error)) {
+    const listGone = status === 404 && (isClusterGone(error) || LIST_ADDRESS.test(url.split('?')[0]))
+    if (isListRead(error?.config) && (status === undefined || status >= 500 || status === 429 || listGone) && !axios.isCancel(error) &&
+        // a 404 here is a list's or a gone cluster's (no metrics address is a list's), whatever its words
+        (status === 404 || !isMetricsUnavailableResponse(error))) {
       // the server's own reason when it wrote one (a 5xx of k8s-service carries `detail`), not the client's "status code"
       const detail = error?.response?.data?.detail
       dispatchListStatus({ url, state: 'error', code: status, reason: typeof detail === 'string' && detail.trim() ? detail.trim() : undefined, cluster })
@@ -170,7 +177,7 @@ export const FORBIDDEN_EVENT = 'kubeast:forbidden'
 /** `list` is false for a read saying `listStatus: false`: its refusal is not the list's. `cluster`: the one selected when the request went out. */
 export type ForbiddenDetail = { url: string; detail?: unknown; list: boolean; cluster?: string; params?: Record<string, unknown> }
 
-/** Dispatched on window for every GET /cluster/... outcome other than 403 (a read saying `listStatus: false` aside): ok, not installed, failed (5xx / network / 429 / cluster not found). */
+/** Dispatched on window for every GET /cluster/... outcome other than 403 (a read saying `listStatus: false` aside): ok, not installed, failed (5xx / network / 429 / cluster not found / 404 of a list address). */
 export const LIST_STATUS_EVENT = 'kubeast:list-status'
 export type ListStatusDetail = { url: string; state: 'ok' | 'notInstalled' | 'error'; code?: number; reason?: string; cluster?: string; params?: Record<string, unknown> }
 
