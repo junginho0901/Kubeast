@@ -1211,6 +1211,7 @@
       "timeLast": "최근 {{span}}",
       "timeSince": "{{span}}부터",
       "timeShifted": "{{span}} 전",
+      "timeShiftNotApplied": "시간 이동 {{span}} 적용 안 함",
       "ownTime": "이 패널은 대시보드 시간이 아니라 자기 시간을 씁니다: {{time}}",
       "noDataLimited": "Namespace로 한정된 권한은 그 Namespace 레이블이 붙은 시리즈만 읽습니다. 다른 Namespace의 값이 붙었거나 레이블이 없는 지표는 데이터 없음으로 그립니다.",
       "noDataSent": "데이터 없음: 질의 {{count}}개를 보냈고 이 시간 범위에서 빈 답이 왔습니다. 질의 보기에서 보낸 질의를 확인할 수 있습니다.",
