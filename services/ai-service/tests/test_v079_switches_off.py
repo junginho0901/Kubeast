@@ -77,15 +77,15 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # optimization the StatefulSet exception and an unread metrics store; in tests/fixtures/log_store_golden/ only all_sha256.
 # Taken anew again where that change met origin/main, with the StatefulSet exception reworded.
 V078 = {
-    "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
-    "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
-    "chat messages fr": "3ac4b8a19e9d2c5e5b3ec24d519395f12fead8e0871487c9de94eaa599687608",
-    "chat tools": "1c390bdb49dd94524925d9d971ff6bd9d7b722394e5e4ba2e2e1941c4c359e8b",
-    "floating messages ko": "53fa0b9de7d1f0ac2413dcce49e016028dd23efaf35971ab0809b981e4374e78",
-    "floating messages en": "5a33fe77c40289a08ed4c0a1097d7ab72202b10465e9576afdb332fb66e3a85d",
-    "floating messages fr": "c2f48b9cd581a2a215cfed7c637c0fa70bb918eb74f86580256c855784ac3988",
-    "floating tools": "928d470b6a70cc816e08ec14f2b7adabf64b8a93236b3a1c4bdc21093f7c7f88",
-    "chat second call": "109f86d3914d2bcf916602c28f9b0d4ab45f5718aba066ffe60d9c383a07c621",
+    "chat messages ko": "dc177a6fb5ff2aba1addb8eac1ace60f133aa78669d1d299a045cf7375a2160e",
+    "chat messages en": "9799f953d32157ab23dcab2875e1a60189dcfdaf05434d668493870bd60cb624",
+    "chat messages fr": "48889e830480eafde477a7d72ad8e82f43ac3e966249b5ecc446134c72caf744",
+    "chat tools": "f6db9fca5585dfc314930bb69497f5c523a8e8e6147db133b2890357a46ba2c5",
+    "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
+    "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
+    "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
+    "floating tools": "7142d3b9881c75613a7edcfda1cf1ec95cb1bff39aea3d0a8ef55f91b8170728",
+    "chat second call": "49ca12901c12f37687a88861bbb22f24671f57aaf16798d479e4393afdc7f2a2",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert

@@ -5,6 +5,7 @@
 import { client } from '@/services/api/client'
 import type { PrometheusRangeResponse, LogSearchResult, HistogramSample } from '@/services/api/types'
 import type { Dashboard, DashboardEnvelope, DashboardList, ExportAnswer, ExportFormat, GrafanaComStatus, ImportAnswer, ImportBody, ImportByNumberBody, ImportPreview, SaveBody, TeamChoices, TemporaryLimits, ValidateAnswer, VersionDocument, VersionRow } from './model'
+import type { Levels } from './ai/levelFit'
 import type { TraceAnswer } from './traces/traceModel'
 import type { RenderAnswer } from './profiles/model'
 
@@ -354,7 +355,7 @@ export const queryApi = {
   },
 
   // the names holding pattern (any case), each with its metadata; at most limit (the service's default 50, at most 200)
-  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[] }> => {
+  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[]; namespaces?: string[] }> => {
     const params: Record<string, string | number> = {}
     if (pattern) params.pattern = pattern
     if (limit) params.limit = limit
@@ -364,9 +365,11 @@ export const queryApi = {
 
   // the log store's label names (no label) or one label's values on the streams of the range (start and end RFC 3339)
   // counts[i] is the line count of values[i] where the store's own answer gave one for every value (VictoriaLogs)
-  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean; warnings?: string[] }> => {
+  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string; levels?: 'true' | 'only'; q?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean; levels?: Levels; warnings?: string[] }> => {
     const params: Record<string, string> = { start: opts.start, end: opts.end }
     if (opts.label) params.label = opts.label
+    if (opts.levels) params.levels = opts.levels
+    if (opts.q) params.q = opts.q
     const { data } = await client.get(readPath('/logsearch/labels', opts.namespace), { ...storeQueryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },

@@ -27,6 +27,9 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from app.services import redact
+from app.services.ai import dashboard_plan as plans
+from app.services.ai import facts as facts_mod
+from app.services.ai import openai_compatible
 from app.services.ai import screen_assist_scope as scope
 from app.services.ai.masked_writes import _placeholders
 from app.services.prompt_fence import inside_arrows
@@ -45,6 +48,8 @@ CHANGING_TASKS = ("fix_query", "write_query", "adjust", "write_transform", "draf
 # The tasks that answer one piece of text (a sentence, a title, a rule draft) and take no action: each is one press of a
 # button, over a small `note` of names and counts the screen holds, never a value a store holds.
 NOTE_TASKS = ("explain_more", "suggest_title", "explain_log_line", "summarize_patterns", "compare_traces", "suggest_annotation", "suggest_cost", "draft_recording_rule")
+# The tasks whose answer is words alone
+WORDS_ONLY = ("explain_panel", "explain_transform", *NOTE_TASKS)
 # The tasks that need a panel in the request
 PANEL_TASKS = ("fix_query", "write_query", "adjust", "explain_panel", "write_transform", "explain_transform")
 # The actions of the dashboard's view (the task `adjust_view`): never offered to the panel editor's tasks.
@@ -264,6 +269,25 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
     },
 }
 
+# An action only a newer screen registers: beside ACTIONS, which the console's REGISTERED list is held equal to.
+LATER_ACTIONS: Dict[str, Dict[str, Any]] = {
+    "remove_filter": {
+        "description": "Take off one filter that is on now, by its number in FACTS; a fixed filter cannot be taken off. Several take several actions.",
+        "input": {"n": "the filter's number"},
+    },
+}
+_MORE_VALUES = {"values": "instead of value, for a variable that takes several: listed choices", "reset": "instead of value: true to go back to the first value"}
+
+
+def _known(aid: str) -> Optional[Dict[str, Any]]:
+    return ACTIONS.get(aid) or LATER_ACTIONS.get(aid)
+
+
+def _listed(aid: str, facts: Dict[str, Any]) -> str:
+    one = _known(aid)
+    args = {**one["input"], **_MORE_VALUES} if aid == "set_variable" and facts.get("variables") else one["input"]
+    return f"- {aid}: {one['description']} args {json.dumps(args)}"
+
 
 class Refused(Exception):
     """A request the help does not answer (a status, and the words)."""
@@ -323,7 +347,7 @@ def offered(registered: Any, *, task: str = "", tries: int = 0) -> List[str]:
     A panel whose queries were tried MAX_QUERY_TRIES times is offered no set_query, whatever the task."""
     ids = set(registered) if isinstance(registered, list) else set()
     spent = task in CHANGING_TASKS and tries >= MAX_QUERY_TRIES
-    return [a for a in ACTIONS if a in ids and not (spent and a == "set_query")]
+    return [a for a in (*ACTIONS, *LATER_ACTIONS) if a in ids and not (spent and a == "set_query")]
 
 
 _REL_UNIT = {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 7 * 86400, "M": 30 * 86400, "y": 365 * 86400}
@@ -376,8 +400,30 @@ def view_lists(view: Any) -> Tuple[Dict[str, List[str]], Dict[str, List[str]]]:
     return by_label, by_name
 
 
+def _set_several(args: Dict[str, Any], *, view: Optional[Dict[str, Any]], facts: Dict[str, Any]) -> Tuple[Optional[Dict[str, Any]], str]:
+    """set_variable with several values, or back to the first: only for a screen that sent its variables in facts."""
+    _, by_name = view_lists(view)
+    multi = {v["name"]: v["multi"] for v in facts.get("variables") or []}
+    name = args.get("name")
+    if not isinstance(name, str) or name not in by_name:
+        return None, "unknown_variable"
+    if args.get("reset") is True and name in multi and not args.get("values"):
+        return {"id": "set_variable", "args": {"name": name, "reset": True}}, ""
+    values = args.get("values")
+    if not (isinstance(values, list) and values and name in multi and all(isinstance(v, str) for v in values)):
+        return None, "bad_args"
+    values = list(dict.fromkeys(values))
+    if any(v not in by_name[name] for v in values):
+        return None, "value_not_listed"
+    if len(values) == 1:
+        return {"id": "set_variable", "args": {"name": name, "value": values[0]}}, ""
+    if not multi[name]:
+        return None, "not_multi"
+    return {"id": "set_variable", "args": {"name": name, "values": values}}, ""
+
+
 def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], view: Optional[Dict[str, Any]] = None,
-                 lists: Optional[Dict[str, List[str]]] = None) -> Tuple[Optional[Dict[str, Any]], str]:
+                 lists: Optional[Dict[str, List[str]]] = None, facts: Optional[Dict[str, Any]] = None) -> Tuple[Optional[Dict[str, Any]], str]:
     """(the action as it may reach the screen, ""), or (None, why it was dropped). Only registered ids pass (C3), no
     argument names a cluster (C5), none holds a placeholder the model reads in place of a value (C4), and each
     argument has its shape. A view's action (`add_filter`, `set_variable`) takes its value from the lists of `view`
@@ -385,7 +431,7 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
     if not isinstance(action, dict) or not isinstance(action.get("id"), str):
         return None, "not_an_action"
     aid, args = action["id"], action.get("args")
-    if aid not in ACTIONS or aid not in registered:
+    if _known(aid) is None or aid not in registered:
         return None, "not_registered"
     if not isinstance(args, dict):
         return None, "bad_args"
@@ -394,7 +440,16 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
     if _placeholders(args):
         return None, "holds_a_placeholder"
     queries = {q.get("ref_id"): q for q in panel.get("queries", []) if isinstance(q, dict)}
+    facts = facts or {}
     out: Dict[str, Any]
+    if aid == "remove_filter":
+        n = args.get("n")
+        found = next((f for f in facts.get("filters") or [] if f["n"] == n), None) if isinstance(n, int) and not isinstance(n, bool) else None
+        if found is None:
+            return None, "unknown_filter"
+        return (None, "fixed_filter") if found["fixed"] else ({"id": aid, "args": {"n": n}}, "")
+    if aid == "set_variable" and (args.get("values") or args.get("reset") is True):
+        return _set_several(args, view=view, facts=facts)
     if aid == "set_query":
         ref, expr = args.get("ref_id"), args.get("expr")
         if not (isinstance(ref, str) and ref in queries):
@@ -703,18 +758,44 @@ def read_range(window: Any) -> Tuple[int, int, int]:
     return start, end, step
 
 
-async def read_panel(queries: List[Dict[str, Any]], window: Tuple[int, int, int], cluster: str, fetch, slo: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """The summary of the panel's Prometheus queries: at most MAX_READS reads (the others are named, not read), each
+# a variable still written in a query ($name, ${name}, [[name]]; frontend questionScope.ts UNFILLED): a store answers it with nothing
+_UNFILLED = re.compile(r"\$\{?[A-Za-z_]|\[\[[A-Za-z_]\w*(?::[^\[\]]*)?\]\]")
+
+
+def _counts(query: Dict[str, Any]) -> bool:
+    """Whether a query answers numbers over a range. A log query of lines, a trace search and a log or trace query with a
+    variable the screen did not write in are not read."""
+    store, expr = query.get("store", "prometheus"), str(query.get("expr", ""))
+    if store == "prometheus":
+        return True
+    if _UNFILLED.search(expr):
+        return False
+    if store == "loki":
+        return plans.is_logql_metric(expr)
+    if store == "victorialogs":
+        return plans.is_logsql_stats(expr)
+    return store == "tempo" and plans.is_traceql_metrics(expr)
+
+
+def read_nothing(summary: Dict[str, Any], facts: Dict[str, Any]) -> bool:
+    """No query of the panel was read and the screen drew no line, trace or series: there is nothing to explain."""
+    return not summary["queries"] and not any((facts.get("drawn") or {}).values())
+
+
+async def read_panel(queries: List[Dict[str, Any]], window: Tuple[int, int, int], cluster: str, fetch, slo: Optional[Dict[str, Any]] = None, dashboard: str = "") -> Dict[str, Any]:
+    """The summary of the panel's queries that count (PromQL, and a log or trace store's metrics query): at most MAX_READS reads (the others are named, not read), each
     through `fetch(query, start, end, step, cluster)` which answers (status, body bytes). An answer past
     MAX_ANSWER_BYTES, a refusal or a failure is named in `notes` and costs nothing more."""
     start, end, step = window
-    readable = [q for q in queries if q.get("store", "prometheus") == "prometheus" and not q.get("hidden") and str(q.get("expr", "")).strip()]
+    readable = [q for q in queries if not q.get("hidden") and str(q.get("expr", "")).strip() and _counts(q)]
     skipped = [q["ref_id"] for q in queries if q not in readable]
     chosen, left_out = readable[:MAX_READS], [q["ref_id"] for q in readable[MAX_READS:]]
     notes: List[str] = []
     out: List[Dict[str, Any]] = []
     raw: Dict[str, List[Dict[str, Any]]] = {}
-    answers = await asyncio.gather(*(fetch(q["expr"], start, end, step, cluster, *([q["source"]] if q.get("source") else [])) for q in chosen), return_exceptions=True)
+    answers = await asyncio.gather(*(fetch(q["expr"], start, end, step, cluster, *([q["source"]] if q.get("source") else []),
+                                         **({"store": q["store"], **({"dashboard": dashboard} if dashboard else {})} if q.get("store", "prometheus") != "prometheus" else {}))
+                                     for q in chosen), return_exceptions=True)
     for q, answer in zip(chosen, answers):
         ref = q["ref_id"]
         if isinstance(answer, BaseException):
@@ -734,13 +815,20 @@ async def read_panel(queries: List[Dict[str, Any]], window: Tuple[int, int, int]
             if not data.get("available", True):
                 notes.append(f"{ref}: the store is not available")
             else:
-                one = summarize(data.get("results"))
-                more = data.get("more") if isinstance(data.get("more"), int) else 0
+                if q.get("store", "prometheus") == "prometheus":
+                    results, more = data.get("results"), data.get("more")
+                else:  # a log or trace store's metrics answer: `series`, with how many the store had
+                    results, total = data.get("series"), data.get("seriesTotal")
+                    more = total - len(results) if isinstance(results, list) and isinstance(total, int) and total > len(results) else 0
+                    if data.get("warnings"):
+                        notes.append(f"{ref}: the store says that its answer may not hold all of the data")
+                one = summarize(results)
+                more = more if isinstance(more, int) else 0
                 if more:  # the series the pool cut are counted, though none of them is told
                     one["series_total"] += more
                     one["series_not_told"] += more
                 out.append({"ref_id": ref, **one})
-                raw[ref] = [s for s in (data.get("results") or []) if isinstance(s, dict)] if isinstance(data.get("results"), list) else []
+                raw[ref] = [s for s in results if isinstance(s, dict)] if isinstance(results, list) else []
     return {
         "reads": len(chosen), "queries": out, "notes": notes,
         **({"facts": slo_facts(raw, slo)} if slo is not None else {}),
@@ -760,6 +848,7 @@ def evidence_links(queries: List[Dict[str, Any]], summary: Optional[Dict[str, An
         return []
     start, end, _ = window
     read = {q.get("ref_id") for q in summary.get("queries", [])}
+    queries = [q for q in queries if q.get("store", "prometheus") == "prometheus"]
     out: List[Dict[str, Any]] = []
     for q in queries:
         expr = str(q.get("expr", "")).strip()
@@ -877,16 +966,17 @@ def allowed_for(task: str, registered: List[str]) -> List[str]:
     if task == "write_transform":
         return [a for a in registered if a == "set_transforms"]
     if task == "adjust_view":
-        return [a for a in registered if a in VIEW_ACTIONS]
+        return [a for a in registered if a in VIEW_ACTIONS or a in LATER_ACTIONS]
     if task == "draft_variable":
         return [a for a in registered if a in VARIABLE_ACTIONS]
-    return [a for a in registered if a != "set_transforms" and a not in VIEW_ACTIONS and a not in VARIABLE_ACTIONS]
+    return [a for a in registered if a != "set_transforms" and a not in VIEW_ACTIONS and a not in VARIABLE_ACTIONS and a not in LATER_ACTIONS]
 
 
 def build_messages(task: str, body: Dict[str, Any], registered: List[str], summary: Optional[Dict[str, Any]]) -> List[Dict[str, str]]:
     panel = body.get("panel") or {}
     allowed = allowed_for(task, registered)
-    listing = "\n".join(f"- {a}: {ACTIONS[a]['description']} args {json.dumps(ACTIONS[a]['input'])}" for a in allowed) or "(none)"
+    facts = body.get("facts") or {}
+    listing = "\n".join(_listed(a, facts) for a in allowed) or "(none)"
     # Everything the screen sent, and what the reads made of the panel, goes through the redaction the tool results do
     # (REDACTION_*): a panel's title, a query, an error text or a label may hold a token or an address. The choices of the
     # dashboard's variables are label values a cluster wrote: they pass the same redaction and the same fence.
@@ -923,6 +1013,9 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
         f"PERSON'S WORDS: <<<\n{_text(body.get('text'), MAX_TEXT)}\n>>>\n"
         f"SCREEN: <<<\n{inside_arrows(json.dumps(context, ensure_ascii=False, default=str))}\n>>>"
     )
+    # at the end: what comes before stays the same from press to press, and the time is the part that does not
+    if said := facts_mod.render(facts, task, datetime.now(timezone.utc)):
+        user += f"\nFACTS (of the screen and this server):\n{said}"
     system = VIEW_SYSTEM if task == "adjust_view" else NOTE_SYSTEM if task in NOTE_TASKS else SYSTEM
     return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
@@ -945,17 +1038,134 @@ def parse_answer(text: str) -> Optional[Dict[str, Any]]:
 
 async def ask_model(service: Any, messages: List[Dict[str, str]]) -> Tuple[str, Any]:
     """One model call (the economy tier when one is enabled): the text of its answer and its usage."""
+    text, usage, _ = await ask_model_cut(service, messages)
+    return text, usage
+
+
+async def ask_model_cut(service: Any, messages: List[Dict[str, str]]) -> Tuple[str, Any, bool]:
+    """ask_model, and whether the answer ended at its length."""
     client = getattr(service, "summary_client", None) or service.client
     response = await client.chat.completions.create(
         model=getattr(service, "summary_model", None) or service.model, messages=messages, temperature=0.2, max_tokens=900, timeout=60.0)
+    usage = getattr(response, "usage", None)
     try:
-        return (response.choices[0].message.content or "").strip(), getattr(response, "usage", None)
+        choice = response.choices[0]
+        return openai_compatible.text(choice.message.content).strip(), usage, getattr(choice, "finish_reason", None) == "length"
     except (AttributeError, IndexError, TypeError):
-        return "", getattr(response, "usage", None)
+        return "", usage, False
+
+
+_CUT_SAY = re.compile(r'"say"\s*:\s*"((?:[^"\\]|\\.)*)', re.DOTALL)
+
+
+def cut_say(text: str) -> str:
+    """The sentence of an answer that ended at its length, as far as it got."""
+    found = _CUT_SAY.search(text or "")
+    if not found:
+        return ""
+    body = found.group(1)
+    # an escape cut in half is left off
+    for end in range(len(body), max(-1, len(body) - 6), -1):
+        try:
+            return _text(json.loads(f'"{body[:end]}"'), 1500)
+        except ValueError:
+            continue
+    return ""
+
+
+# what comes with a query and means nothing without it
+WITH_QUERY = ("set_unit", "set_kind", "apply_suggestion", "set_thresholds")
+
+
+def hold_with(answer: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """When every query of an answer is held back, what came with it goes on the held query (`with`), for the screen to
+    apply once the person picks a name, and leaves `actions`. Returns what moved."""
+    held = answer.get("namespace_held")
+    if not held or any(a["id"] == "set_query" for a in answer["actions"]):
+        return []
+    moved = [a for a in answer["actions"] if a["id"] in WITH_QUERY]
+    if moved:
+        answer["actions"] = [a for a in answer["actions"] if a["id"] not in WITH_QUERY]
+        for one in held:
+            one["with"] = moved
+    return moved
+
+
+def drop_unanswerable(answer: Dict[str, Any], panel: Dict[str, Any], facts: Dict[str, Any]) -> Optional[str]:
+    """Takes a TraceQL metrics query out when the trace store answers none, with what came with it; the store's kind, or
+    None when nothing was taken out."""
+    traces = [s for s in facts.get("stores") or [] if s.get("signal") == "traces"]
+    # the request does not say which trace store a query reads, so it is taken out only when none of them answers one
+    store = traces[0] if traces and all(s.get("metrics_query") is False for s in traces) else None
+    if store is None or answer.get("invalid"):
+        return None
+    tempo = {q.get("ref_id") for q in panel.get("queries") or [] if q.get("store") == "tempo"}
+    out = [a for a in answer["actions"] if a["id"] == "set_query" and a["args"]["ref_id"] in tempo and plans.is_traceql_metrics(a["args"]["expr"])]
+    if not out:
+        return None
+    rest = [a for a in answer["actions"] if a not in out]
+    if not any(a["id"] == "set_query" for a in rest):
+        out += [a for a in rest if a["id"] in WITH_QUERY]
+    answer["actions"] = [a for a in answer["actions"] if a not in out]
+    answer["dropped"] += [{"id": a["id"], "reason": "no_metrics_query"} for a in out]
+    return store["kind"]
+
+
+def notices_of(answer: Dict[str, Any], *, task: str, panel: Dict[str, Any], facts: Dict[str, Any], namespaces: Optional[List[str]],
+               log_label: str, truncated: bool = False) -> List[Dict[str, Any]]:
+    """What the server's code saw of an answer and its facts, for the screen to put in words (`notices`)."""
+    out: List[Dict[str, Any]] = []
+    stores = {q.get("ref_id"): str(q.get("store") or "prometheus") for q in panel.get("queries") or []}
+    queries = [a["args"] for a in answer.get("actions") or [] if a["id"] == "set_query"]
+    asked: List[str] = []
+    for args in queries:
+        values = [v for *_, v in scope.namespace_values(stores.get(args["ref_id"], "prometheus"), args["expr"], log_label)]
+        asked += values
+        chosen = facts.get("namespace")
+        if chosen and values and chosen not in values and not any(n["id"] == "other_namespace" for n in out):
+            out.append({"id": "other_namespace", "args": {"name": values[0], "chosen": chosen}})
+    held = [name for one in answer.get("namespace_held") or [] for name in one["names"]]
+    # only a name looked for in the whole list is said to be no namespace
+    missing = held + ([v for v in asked if v not in namespaces] if namespaces is not None and not truncated else [])
+    clusters = {c["name"].lower() for c in facts.get("clusters_named") or []}
+    for name in dict.fromkeys(missing):
+        if name.lower() in clusters:
+            out.append({"id": "cluster_name", "args": {"name": name}})
+    if task in scope.TASKS or task == "draft_variable":
+        lists = facts.get("lists") or []
+        put = queries or any(a["id"] == "draft_variable" for a in answer.get("actions") or [])
+        if not put and any(entry["cut"] for entry in lists):
+            out.append({"id": "list_cut"})
+        if any(entry["state"] in ("failed", "loading") for entry in lists):
+            out.append({"id": "list_unread"})
+    # a cut list of values is why nothing was changed, never a remark on a change that needed none of it
+    elif task == "adjust_view" and not answer.get("actions"):
+        if any(entry["cut"] and entry["of"].startswith("variable:") for entry in facts.get("lists") or []):
+            out.append({"id": "list_cut"})
+    return out
+
+
+_LOOK_WORD = re.compile(r"[\w.:]{1,100}")
+
+
+def look_for_of(raw: Optional[Dict[str, Any]], facts: Dict[str, Any]) -> List[Dict[str, str]]:
+    """The words the model wants more names for: of a list that was cut, not searched before, three at most."""
+    cut = {entry["of"] for entry in facts.get("lists") or [] if entry["state"] == "ok" and entry["cut"]}
+    searched = {(entry["of"], w) for entry in facts.get("lists") or [] for w in entry.get("looked_for") or []}
+    asked = (raw or {}).get("look_for")
+    out: List[Dict[str, str]] = []
+    for item in asked if isinstance(asked, list) else []:
+        if not isinstance(item, dict):
+            continue
+        of, word = item.get("list"), item.get("word")
+        if isinstance(of, str) and of in cut and isinstance(word, str) and _LOOK_WORD.fullmatch(word) and (of, word) not in searched:
+            if {"list": of, "word": word} not in out:
+                out.append({"list": of, "word": word})
+    return out[:3]
 
 
 def answer_of(task: str, raw: Optional[Dict[str, Any]], *, registered: List[str], panel: Dict[str, Any], view: Optional[Dict[str, Any]] = None,
-              lists: Optional[Dict[str, List[str]]] = None) -> Dict[str, Any]:
+              lists: Optional[Dict[str, List[str]]] = None, facts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """What the screen gets: the sentence, the checked actions, the questions and the actions dropped with their reasons
     (the audit rows' failures). An explanation takes no action."""
     if raw is None:
@@ -969,7 +1179,7 @@ def answer_of(task: str, raw: Optional[Dict[str, Any]], *, registered: List[str]
         if isinstance(item, dict) and item.get("id") in registered and item["id"] not in allowed_for(task, registered):
             dropped.append({"id": str(item["id"])[:40], "reason": "not_offered"})
             continue
-        checked, why = check_action(item, registered=registered, panel=panel, view=view, lists=lists)
+        checked, why = check_action(item, registered=registered, panel=panel, view=view, lists=lists, facts=facts)
         if checked is None:
             dropped.append({"id": str(item.get("id", ""))[:40] if isinstance(item, dict) else "", "reason": why})
         else:

@@ -18,7 +18,8 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from app.security import TokenPayload, bearer_or_cookie, require_auth
 from app.services.ai import budget as budget_mod
-from app.services.ai import dashboard_plan
+from app.services.ai import dashboard_builder, dashboard_plan
+from app.services.ai import facts as facts_mod
 from app.services.ai import module_ai_tools, screen_assist as sa
 from app.services.ai import screen_assist_scope as scope
 from app.services.ai import usage as usage_acct
@@ -181,6 +182,8 @@ class AssistBody(BaseModel):
     # how many answers for this panel's queries gave a query already, put in or held back (the screen counts; a third is the last)
     tries: int = Field(0, ge=0, le=100)
     lang: str = Field("en", max_length=8)
+    # what the screen knows beside the above (app/services/ai/facts.py clean): any shape is taken, what is not known is left out
+    facts: Any = None
 
     @field_validator("note")
     @classmethod
@@ -228,17 +231,25 @@ async def build_service(authorization: str, cluster: str):
 
 
 async def fetch_range(authorization: str):
-    """The panel's reads: the query pool's range read through the gateway, as the person."""
+    """The panel's reads: the query pool's range read through the gateway, as the person. A log or trace store's metrics
+    query goes to that store's route, with the dashboard it is on."""
     from app.services.http_shared import ScopedClient
 
     client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=20.0, headers={"Authorization": authorization.strip()})
 
-    async def fetch(query: str, start: int, end: int, step: int, cluster: str, source: str = ""):
+    async def fetch(query: str, start: int, end: int, step: int, cluster: str, source: str = "", store: str = "prometheus", dashboard: str = ""):
         # streamed: the read stops at the limit (one byte past it says it was past), so a long answer is never held whole
         # source is sent only when set, so a read of the default store is the request it always was; the gateway route checks it as it does for a panel's own read
-        params = {"query": query, "start": start, "end": end, "step": step, "cluster": cluster, **dashboard_plan.source_params(source)}
+        if store == "prometheus":
+            path = "/api/v1/obs/prometheus/query_range"
+            params = {"query": query, "start": start, "end": end, "step": step, "cluster": cluster, **dashboard_plan.source_params(source)}
+        else:
+            path = dashboard_builder.TRACE_METRICS_PATH if store == "tempo" else dashboard_builder.LOG_METRIC_PATH
+            params = {"q": query, "start": dashboard_builder._rfc3339(start), "end": dashboard_builder._rfc3339(end),
+                      "step": max(15, step) if store == "tempo" else step, "cluster": cluster, **dashboard_plan.source_params(source),
+                      **({"dashboard": dashboard} if dashboard else {})}
         kwargs = client._merge({"params": params})
-        async with client.pool.stream("GET", "/api/v1/obs/prometheus/query_range", **kwargs) as response:
+        async with client.pool.stream("GET", path, **kwargs) as response:
             if response.status_code != 200:
                 return response.status_code, b""
             body = bytearray()
@@ -309,6 +320,7 @@ async def screen_assist(
     started = time.monotonic()
     registered = sa.offered(body.actions, task=body.task, tries=body.tries)
     panel = body.panel.model_dump() if body.panel is not None else {}
+    facts = facts_mod.clean(sa.masked(body.facts) if isinstance(body.facts, dict) else None)
     summary: Optional[Dict[str, Any]] = None
     evidence: List[Dict[str, Any]] = []
     if body.task == "explain_panel":
@@ -316,19 +328,24 @@ async def screen_assist(
             window = sa.read_range(body.window.model_dump() if body.window else None)
         except sa.Refused as e:
             raise HTTPException(status_code=e.status, detail=e.reason) from None
-        summary = await sa.read_panel(panel["queries"], window, cluster, await fetch_range(authorization), slo=panel.get("slo") if panel.get("kind") == "slo" else None)
+        summary = await sa.read_panel(panel["queries"], window, cluster, await fetch_range(authorization), dashboard=body.dashboard_id, slo=panel.get("slo") if panel.get("kind") == "slo" else None)
         # the lines under the explanation: where each number was read, from the reads' own queries and window
         evidence = sa.evidence_links(panel["queries"], summary, window, cluster, payload)
         await write_audit(action="ai.tool.call", actor_user_id=payload.user_id, actor_email=payload.email, target_type="dashboard",
                           target_id=body.dashboard_id or None, cluster=cluster,
                           after={"tool": "dashboards_panel_analysis", "reads": summary["reads"], "notes": len(summary["notes"])}, **http)
 
+    tries = body.tries
+    if body.task == "explain_panel" and sa.read_nothing(summary, facts):
+        # nothing was read or drawn: no model is asked, and the screen says from the summary what was not read
+        return {"say": "", "actions": [], "ask": [], "dropped": [], "invalid": False, "summary": summary, "model": "",
+                "usage": usage_acct.usage_event(None, prompt_chars=0), "tries": tries}
     view = body.view.model_dump() if body.view is not None else None
-    messages = sa.build_messages(body.task, {**body.model_dump(), "panel": panel, "view": view, "note": body.note}, registered, summary)
+    messages = sa.build_messages(body.task, {**body.model_dump(), "panel": panel, "view": view, "note": body.note, "facts": facts}, registered, summary)
     service = await build_service(authorization, cluster)
     chars = usage_acct.prompt_chars(messages)
 
-    async def complete(usage: Any, *, text: str = "", failed: bool = False) -> None:
+    async def complete(usage: Any, *, text: str = "", failed: bool = False, cut: bool = False) -> None:
         # one ai.chat.complete row per press: what the admin AI usage view and the daily budget add up
         spent = usage_acct.add_usage(usage_acct.new_turn_usage(), usage, prompt_chars=chars)
         await write_audit(
@@ -338,7 +355,7 @@ async def screen_assist(
                 **usage_acct.chat_complete_payload(
                     session_id=None, provider=getattr(service, "provider", None), model=getattr(service, "model", None), cluster=cluster,
                     usage=spent, tool_calls=summary["reads"] if summary else 0, iterations=1,
-                    duration_ms=int((time.monotonic() - started) * 1000), finish_reason="error" if failed else "stop",
+                    duration_ms=int((time.monotonic() - started) * 1000), finish_reason="error" if failed else "length" if cut else "stop",
                     message_length=len(text), phase=PHASE),
                 # a one-button press leaves no screen_action row: this row says which button it was and how big its note was (no content)
                 **({"task": body.task, "note_chars": len(json.dumps(body.note, ensure_ascii=False, default=str))} if body.task in sa.NOTE_TASKS else {}),
@@ -346,25 +363,36 @@ async def screen_assist(
             **({"result": "failure", "error": "model_failed"} if failed else {}), **http)
 
     try:
-        text, usage = await sa.ask_model(service, messages)
+        text, usage, cut = await sa.ask_model_cut(service, messages)
     except Exception as e:  # the model's own failure: nothing was changed
         await write_audit(action=sa.AUDIT_ACTION, actor_user_id=payload.user_id, actor_email=payload.email, target_type="dashboard",
                           target_id=body.dashboard_id or None, cluster=cluster, result="failure", error="model_failed",
                           after={"task": body.task}, **http)
         await complete(None, failed=True)
         raise HTTPException(status_code=502, detail="the model did not answer") from e
-    await complete(usage, text=text)
+    await complete(usage, text=text, cut=cut)
     parsed = sa.parse_answer(text)
-    answer = sa.answer_of(body.task, parsed, registered=registered, panel=panel, view=view, lists={"labels": body.labels, "metrics": body.metrics})
+    answer = sa.answer_of(body.task, parsed, registered=registered, panel=panel, view=view, lists={"labels": body.labels, "metrics": body.metrics},
+                          facts=facts)
+    # a sentence about a change is not kept without the change
+    if cut and answer["invalid"] and body.task in sa.WORDS_ONLY and (said := sa.cut_say(text)):
+        answer = {**answer, "say": said, "invalid": False}
+    unanswerable = sa.drop_unanswerable(answer, panel, facts)
     answer, held = scope.check(answer, parsed, task=body.task, panel=panel, other_stores=body.other_stores, namespaces=body.namespaces,
                                truncated=body.namespaces_truncated, log_label=body.namespace_label, words=" ".join([body.text, *body.answers.values()]))
     answer["dropped"] += [{"id": "set_query", "reason": why} for why in held]
+    moved = sa.hold_with(answer)
+    notices = [{"id": "no_metrics_query", "args": {"kind": unanswerable}}] if unanswerable else []
+    notices += sa.notices_of(answer, task=body.task, panel=panel, facts=facts, namespaces=body.namespaces, log_label=body.namespace_label,
+                              truncated=body.namespaces_truncated)
+    extra = {**({"notices": notices} if notices else {}), **({"look_for": words} if (words := sa.look_for_of(parsed, facts)) else {}),
+             **({"cut": True} if cut else {})}
     if answer["invalid"]:
         # the model was called and its answer was no JSON object: one failure row, so the call leaves a trace
         await write_audit(action=sa.AUDIT_ACTION, actor_user_id=payload.user_id, actor_email=payload.email, target_type="dashboard",
                           target_id=body.dashboard_id or None, cluster=cluster, result="failure", error="not_json",
                           after={"task": body.task}, **http)
-    for action in answer["actions"]:
+    for action in [*answer["actions"], *moved]:
         await write_audit(action=sa.AUDIT_ACTION, actor_user_id=payload.user_id, actor_email=payload.email, target_type="dashboard",
                           target_id=body.dashboard_id or None, cluster=cluster,
                           after={"task": body.task, "action": action["id"], "args": sa.audit_args(action["args"])}, **http)
@@ -372,7 +400,7 @@ async def screen_assist(
         await write_audit(action=sa.AUDIT_ACTION, actor_user_id=payload.user_id, actor_email=payload.email, target_type="dashboard",
                           target_id=body.dashboard_id or None, cluster=cluster, result="failure", error=dropped["reason"],
                           after={"task": body.task, "action": dropped["id"]}, **http)
-    return {**answer, **({"summary": summary} if summary is not None else {}), **({"evidence": evidence} if evidence else {}),
+    return {**answer, **extra, **({"summary": summary} if summary is not None else {}), **({"evidence": evidence} if evidence else {}),
             "model": getattr(service, "model", None) or "",
             "usage": usage_acct.usage_event(usage, prompt_chars=usage_acct.prompt_chars(messages)),
             "tries": body.tries + (1 if changes and (bool(held) or any(a["id"] == "set_query" for a in answer["actions"])) else 0)}

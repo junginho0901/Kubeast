@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import logging
 import os
 import re
@@ -23,6 +24,7 @@ from zoneinfo import ZoneInfo
 from app.services.ai import features as feature_gate
 from app.services.ai import module_ai_tools, permissions, screen_permissions
 from app.services.ai.dashboard_time import known_zone
+from app.services.prompt_fence import inside_arrows
 from app.security import hop_headers
 from app.services.http_shared import ScopedClient
 
@@ -60,16 +62,229 @@ def _plain(name: Any) -> bool:
     return isinstance(name, str) and 1 < len(name) <= 64 and all(c.isalnum() or c in _NAME_CHARS for c in name)
 
 
+FACTS_MAX = 16 * 1024
+_SIGNAL_NAMES = ("metrics", "logs", "traces", "profiles")
+_STATES = ("ok", "failed", "loading", "none")
+_FILTER_OPS = ("=", "!=", "=~", "!~", "=|", "!=|")
+_LIST_OF = re.compile(r"metrics|labels|metadata|variable:[\w.:-]{1,100}")
+MAX_LIST_NAMES = 200
+MAX_FILTER_TEXT = 300
+# the fields that can pass FACTS_MAX, and what a line calls one that was left out for it
+_LONG = {"levels": "log levels", "filters": "filters now on", "variables": "variables", "lists": "lists of names"}
+
+
+def _str(value: Any, limit: int) -> bool:
+    return isinstance(value, str) and 0 < len(value) <= limit
+
+
+def _count(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and 0 <= value < 10**12
+
+
+def _plain_names(value: Any, limit: int = MAX_LIST_NAMES) -> List[str]:
+    return [n for n in value if _plain(n)][:limit] if isinstance(value, list) else []
+
+
+def _rows(value: Any, limit: int) -> List[Dict[str, Any]]:
+    return [v for v in value if isinstance(v, dict)][:limit] if isinstance(value, list) else []
+
+
+def _list_entry(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    of, state = raw.get("of"), raw.get("state")
+    if not (isinstance(of, str) and _LIST_OF.fullmatch(of) and state in _STATES):
+        return None
+    out: Dict[str, Any] = {"of": of, "state": state, "cut": raw.get("cut") is True}
+    if _plain(raw.get("ref")) or (_str(raw.get("ref"), 16) and raw["ref"].isalnum()):
+        out["ref"] = raw["ref"]
+    for key in ("names", "looked_for"):
+        if names := _plain_names(raw.get(key)):
+            out[key] = names
+    # a name left out here (past the most, or of another shape) is one the model is not told of
+    if isinstance(raw.get("names"), list) and len(out.get("names", [])) < len(raw["names"]):
+        out["cut"] = True
+    return out
+
+
+def _level_text(value: Any) -> str:
+    """A filter the server's log read wrote: one line, fenced by the caller."""
+    return value if _str(value, MAX_FILTER_TEXT) and "\n" not in value and "\r" not in value else ""
+
+
+def _levels(raw: Any) -> Dict[str, Any]:
+    if not isinstance(raw, dict):
+        return {}
+    out: Dict[str, Any] = {}
+    for key in ("lines", "with_level"):
+        if _count(raw.get(key)):
+            out[key] = raw[key]
+    if _plain(raw.get("name")):
+        out["name"] = raw["name"]
+    values = [{"value": v["value"], "lines": v["lines"]} for v in _rows(raw.get("values"), 20)
+              if _plain(v.get("value")) and _count(v.get("lines"))]
+    if values:
+        out["values"] = values
+    for key in ("metadata_names", "unclassified"):
+        if names := _plain_names(raw.get(key), 30):
+            out[key] = names
+    for key in ("filters", "text_filters"):
+        found = raw.get(key) if isinstance(raw.get(key), dict) else {}
+        if kept := {k: _level_text(found.get(k)) for k in ("error", "warning", "warning_or_worse") if _level_text(found.get(k))}:
+            out[key] = kept
+    if _str(raw.get("failed"), 600):
+        out["failed"] = True
+    return out
+
+
+def clean(raw: Any) -> Dict[str, Any]:
+    """The request's facts as far as they have their shape: a field this server does not know, or one of another shape,
+    is left out and never refused. Past FACTS_MAX bytes the names of the longest list are cut, then whole fields."""
+    if not isinstance(raw, dict):
+        return {}
+    out: Dict[str, Any] = {}
+    if _str(raw.get("time_zone"), 64):
+        out["time_zone"] = raw["time_zone"]
+    if _plain(raw.get("namespace")):
+        out["namespace"] = raw["namespace"]
+    if named := [{"name": c["name"], "is": "this" if c.get("is") == "this" else "other"}
+                 for c in _rows(raw.get("clusters_named"), 5) if _plain(c.get("name"))]:
+        out["clusters_named"] = named
+    if stores := [{"signal": s["signal"], "kind": s["kind"], **({"metrics_query": s["metrics_query"]} if isinstance(s.get("metrics_query"), bool) else {})}
+                  for s in _rows(raw.get("stores"), 8) if s.get("signal") in _SIGNAL_NAMES and _plain(s.get("kind"))]:
+        out["stores"] = stores
+    if lists := [entry for entry in map(_list_entry, _rows(raw.get("lists"), 16)) if entry]:
+        out["lists"] = lists
+    if levels := _levels(raw.get("levels")):
+        out["levels"] = levels
+    result = raw.get("result")
+    if isinstance(result, dict) and _str(result.get("ref"), 16) and result["ref"].isalnum() and _count(result.get("rows")):
+        out["result"] = {"ref": result["ref"], "rows": result["rows"]}
+    drawn = raw.get("drawn")
+    if isinstance(drawn, dict):
+        if counts := {k: drawn[k] for k in ("series", "log_lines", "traces", "spans") if _count(drawn.get(k))}:
+            out["drawn"] = counts
+    if filters := [{"n": f["n"], "key": f["key"], "op": f["op"], "fixed": f.get("fixed") is True,
+                    **({"value": v} if (v := _level_text(f.get("value"))) and len(v) <= 256 else {})}
+                   for f in _rows(raw.get("filters"), 16) if _count(f.get("n")) and _str(f.get("key"), 128) and f.get("op") in _FILTER_OPS]:
+        out["filters"] = filters
+    if variables := [{"name": v["name"], "multi": v.get("multi") is True}
+                     for v in _rows(raw.get("variables"), 20) if _str(v.get("name"), 200)]:
+        out["variables"] = variables
+
+    def size() -> int:
+        return len(json.dumps(out, ensure_ascii=False).encode())
+
+    while size() > FACTS_MAX:
+        longest = max(out.get("lists") or [], key=lambda entry: len(entry.get("names") or []), default=None)
+        if not longest or not longest.get("names"):
+            break
+        longest["names"] = longest["names"][:len(longest["names"]) // 2]
+        longest["cut"] = True
+    while size() > FACTS_MAX and (held := [key for key in _LONG if key in out]):
+        longest_key = max(held, key=lambda key: len(json.dumps(out[key], ensure_ascii=False).encode()))
+        del out[longest_key]
+        out.setdefault("left_out", []).append(longest_key)
+    return out
+
+
+def _fenced(text: Any) -> str:
+    return f"<<<{inside_arrows(str(text))}>>>"
+
+
+def _named(names: List[str]) -> str:
+    return _fenced(", ".join(names))
+
+
+def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
+    lines: List[str] = []
+    for entry in entries:
+        of = entry["of"]
+        # a variable's name is the dashboard's text, so it is fenced
+        head, _, variable = of.partition(":")
+        what = (f"values of variable {_fenced(variable)}" if variable else f"{head} names") + (f" of query {entry['ref']}" if entry.get("ref") else "")
+        if entry["state"] == "none":
+            lines.append(f"- The store the {what} are read from was not found: say that it was not found, never say that a name does not exist.")
+        elif entry["state"] in ("failed", "loading"):
+            lines.append(f"- The {what} were not received: never say that the store has none.")
+        elif entry["state"] == "ok":
+            if of == "metadata" and entry.get("names"):
+                lines.append(f"- Structured metadata names: {_named(entry['names'])}. Never write one inside the stream selector "
+                             '{}; write it after the selector as | name="value".')
+            elif entry.get("names"):
+                lines.append(f"- The {what}: {_named(entry['names'])}.")
+            if entry["cut"]:
+                lines.append(f"- The list of {what} is cut: a name that is not in it is no proof that the store lacks it. When none "
+                             f'of the listed names fits, add "look_for": [{{"list": "{of}", "word": "<one word to search for>"}}] '
+                             "to the object, at most 3.")
+        if entry.get("looked_for"):
+            lines.append(f"- Already searched for: {_named(entry['looked_for'])}; do not ask for these again.")
+    return lines
+
+
+def _level_lines(levels: Dict[str, Any]) -> List[str]:
+    if levels.get("failed"):
+        return ["- The log levels could not be read."]
+    if levels.get("lines") == 0:
+        return ["- No log line was read for the levels, so nothing is known of them: never say that the lines have none."]
+    lines: List[str] = []
+    seen, carried = levels.get("lines"), levels.get("with_level")
+    filters = levels.get("filters") or {}
+    if carried and filters and levels.get("name"):
+        counts = ", ".join(f"{v['value']} {v['lines']}" for v in levels.get("values") or [])
+        lines.append(f"- Log levels: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
+                     + (f" ({_fenced(counts)})" if counts else "") + ". When the person asks for errors or warnings, copy one of "
+                     "these filters exactly after the stream selector and never search the line for the word: "
+                     + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
+    elif carried == 0 and (text := levels.get("text_filters")):
+        lines.append(f"- None of the newest {seen} lines carries a level. For errors or warnings copy one of these exactly: "
+                     + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
+    # lines beside the ones that carry a level are found by their words only
+    if carried and filters and isinstance(seen, int) and carried < seen and (text := levels.get("text_filters")):
+        lines.append(f"- The other {seen - carried} lines carry none. When those matter too, a text search finds them: "
+                     + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
+    if levels.get("unclassified"):
+        lines.append(f"- Level values of unknown meaning: {_named(levels['unclassified'])}.")
+    if levels.get("metadata_names"):
+        lines.append(f"- Structured metadata names: {_named(levels['metadata_names'])}. Never write one inside the stream "
+                     'selector {}; write it after the selector as | name="value".')
+    return lines
+
+
+_DRAWN_WORDS = {"series": "series", "log_lines": "log lines", "traces": "traces", "spans": "spans"}
+
+
 def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
-    """The lines for facts (the request's facts: time_zone, clusters_named). task names the screen asking; the chats
-    give the same lines whatever it is."""
-    lines = [_time_line(zone_of(facts.get("time_zone")), now)]
+    """The lines for facts, as clean() keeps them; only what facts holds is said. task names the screen asking; the
+    lines are the same whatever it is."""
+    lines = [_time_line(zone_of(facts.get("time_zone")), now)] if "time_zone" in facts else []
+    if namespace := facts.get("namespace"):
+        lines.append(f"- The screen has namespace {_fenced(namespace)} picked, and each read is narrowed to it again: do not "
+                     "ask for a namespace. When the person's words name another one, write the query with that one.")
     for named in facts.get("clusters_named") or []:
         if not isinstance(named, dict) or not _plain(named.get("name")):
             continue
         whose = "the cluster this chat reads" if named.get("is") == "this" else "another cluster, not the one this chat reads"
         lines.append(f"- <<<{named['name']}>>> in the question is also the name of {whose}. A namespace can have the same "
                      "name: read the word as the question means it, and check the namespaces when that decides the answer.")
+    for store in facts.get("stores") or []:
+        if store.get("signal") == "traces" and store.get("metrics_query") is False:
+            lines.append(f"- This trace store ({_fenced(store['kind'])}) answers no metrics query (no rate() or "
+                         "count_over_time()): write a search query and say so.")
+    lines += _list_lines(facts.get("lists") or [])
+    if levels := facts.get("levels"):
+        lines += _level_lines(levels)
+    if (result := facts.get("result")) and result["rows"] == 0:
+        lines.append(f"- Query {result['ref']} ran and returned 0 rows. That is not an error.")
+    if drawn := facts.get("drawn"):
+        counts = ", ".join(f"{drawn[k]} {word}" for k, word in _DRAWN_WORDS.items() if k in drawn)
+        lines.append(f"- The panel drew: {counts}. These are the only counts of it you may say.")
+    for one in facts.get("filters") or []:
+        value = f" {_fenced(one['value'])}" if "value" in one else ""
+        fixed = " (fixed: it cannot be taken off)" if one["fixed"] else ""
+        lines.append(f"- Filter {one['n']} now on: {_fenced(one['key'])} {one['op']}{value}{fixed}.")
+    if several := [v["name"] for v in facts.get("variables") or [] if v["multi"]]:
+        lines.append(f"- These variables take several values: {_named(several)}. Every other variable takes one.")
+    if left := facts.get("left_out"):
+        lines.append(f"- Too long, so not given here: the {', the '.join(_LONG[key] for key in left)}. Never say that there are none.")
     return "\n".join(lines)
 
 
