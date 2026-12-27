@@ -37,7 +37,7 @@ const WHERE: Record<string, string> = {
   '/workloads/vpas': 'number-check-lists', '/security/policyreports': 'number-check-lists', '/gateway/policies': 'number-check-lists',
   // summary screens
   '/': 'number-check-dashboard', '/cluster-view': 'number-check-cluster-view', '/infra-map': 'number-check-infra-map', '/helm/releases': 'number-check-lists', '/timeline': 'number-check-timeline', '/monitoring': 'number-check-monitoring', '/cluster/search': 'number-check-search',
-  '/cluster/hygiene': 'number-check-hygiene', '/cluster/resource-graph': 'number-check-graph', '/cost': 'number-check-cost',
+  '/fleet': 'number-check-fleet', '/cluster/hygiene': 'number-check-hygiene', '/cluster/resource-graph': 'number-check-graph', '/cost': 'number-check-cost',
   // the device plugin's GPUs and DCGM metrics, on test2 with fake GPUs (scripts/kind-gpu.sh)
   '/gpu/dashboard': 'number-check-gpu', '/gpu/nodes': 'number-check-gpu', '/gpu/pods': 'number-check-gpu',
   // the DRA lists, on test2 with the DRA example driver
