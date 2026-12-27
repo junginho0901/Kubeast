@@ -250,6 +250,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
 - The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 - The AI no longer counts the pod of a sibling named like `cart-oauth2` or `cart-redis7` as a pod of the Deployment `cart`: a pod template hash is read by the same rule as in the rest of Kubeast.
+- A save with a new kubeconfig that is refused for another field no longer replaces the kubeconfig first. When the refusal comes only from a change made meanwhile, the answer says the new kubeconfig was saved (`kubeconfig_replaced`) and the audit log has a row for it.
 
 ### Security
 

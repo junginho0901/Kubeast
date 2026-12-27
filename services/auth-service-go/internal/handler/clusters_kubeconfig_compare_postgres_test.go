@@ -52,11 +52,15 @@ func TestPostgresKubeconfigAcceptedWithoutComparingStoresTheUID(t *testing.T) {
 	p.next = "u-2"
 	wantStatus(t, "another", patchClusterAs(h, id, compareBody(true)), http.StatusConflict)
 
-	// a new kubeconfig that reads no UID, accepted: the stored one stays; the row of the replacement is there though a
-	// later field is refused
+	// a new kubeconfig that reads no UID, accepted: the stored one stays. A field that is refused is refused before the
+	// person is asked, and nothing is replaced
 	p.next = ""
-	wantStatus(t, "accepted then refused", patchClusterAs(h, id, strings.Replace(compareBody(true), `{`, `{"prometheus_cluster_label":"a b",`, 1)), http.StatusBadRequest)
-	if uid() != "u-1" || notComparedRows(store) != 2 {
+	refused := func(accept bool) string {
+		return strings.Replace(compareBody(accept), `{`, `{"prometheus_cluster_label":"a b",`, 1)
+	}
+	wantStatus(t, "refused, not asked", patchClusterAs(h, id, refused(false)), http.StatusBadRequest)
+	wantStatus(t, "accepted then refused", patchClusterAs(h, id, refused(true)), http.StatusBadRequest)
+	if uid() != "u-1" || notComparedRows(store) != 1 {
 		t.Fatalf("uid %q, rows %+v", uid(), store.written)
 	}
 }

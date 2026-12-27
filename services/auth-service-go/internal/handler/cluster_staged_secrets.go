@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -167,6 +168,35 @@ func (h *ClustersHandler) failClusterChangeAs(action string, w http.ResponseWrit
 	default:
 		response.InternalError(w, r, err)
 	}
+}
+
+// keptKubeconfig is the answer of a save whose kubeconfig is already replaced: a refusal written through it says so.
+type keptKubeconfig struct {
+	http.ResponseWriter
+	refused bool
+}
+
+func (k *keptKubeconfig) WriteHeader(status int) {
+	k.refused = status >= http.StatusBadRequest
+	k.ResponseWriter.WriteHeader(status)
+}
+
+func (k *keptKubeconfig) Write(b []byte) (int, error) {
+	var body map[string]string
+	// an answer that says it already, and the newline after a body, go out as they are
+	if !k.refused || json.Unmarshal(b, &body) != nil || body["kubeconfig_replaced"] != "" {
+		return k.ResponseWriter.Write(b)
+	}
+	body["kubeconfig_replaced"] = "true"
+	body["detail"] = "The new kubeconfig was saved, the rest of the change was not: " + body["detail"]
+	said, err := json.Marshal(body)
+	if err != nil {
+		return 0, err
+	}
+	if _, err := k.ResponseWriter.Write(said); err != nil {
+		return 0, err
+	}
+	return len(b), nil
 }
 
 // answerAddressChanged is the answer to cluster.ErrAddressChanged; the screen tells it by its code.

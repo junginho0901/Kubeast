@@ -188,7 +188,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
     - 인증(bearer/basic, `cluster-prometheus-<id>` Secret에 보관)
     - 클러스터 레이블 값
     - 테넌트: 멀티테넌트를 켠 Grafana Mimir(기본값)의 클러스터별 주소로 요청할 때 `X-Scope-OrgID` 헤더에 테넌트를 지정합니다(테넌트 페더레이션을 켰다면 `|`로 연결한 여러 테넌트). 비워 두면 헤더를 보내지 않습니다. 배포 전체 저장소의 테넌트는 `features.prometheus.tenant`이고, 클러스터별 주소에는 적용되지 않습니다.
-  - **인증 정보와 그 주소**: 새 인증 정보를 보낼 때 읽었던 URL을 함께 보냅니다. `PATCH /api/v1/clusters/{id}`는 `prometheus_url_seen`, `log_search_url_seen`, `trace_store_url_seen`이고, `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`은 `url_seen`입니다. 없었으면 `""`입니다. 저장된 URL이 다르면 아무것도 바꾸지 않고 409와 `"code": "store_address_changed"`로 답합니다. 같은 저장에서 교체한 kubeconfig는 저장된 채로 남고, 그때는 답에 `"kubeconfig_replaced": "true"`가 있습니다. 클러스터 창과 저장소 창은 profile 저장소까지 모든 저장소에 이렇게 보냅니다. 이 칸이 없는 요청에는 적용하지 않습니다.
+  - **인증 정보와 그 주소**: 새 인증 정보를 보낼 때 읽었던 URL을 함께 보냅니다. `PATCH /api/v1/clusters/{id}`는 `prometheus_url_seen`, `log_search_url_seen`, `trace_store_url_seen`이고, `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`은 `url_seen`입니다. 없었으면 `""`입니다. 저장된 URL이 다르면 아무것도 바꾸지 않고 409와 `"code": "store_address_changed"`로 답합니다. 새 kubeconfig를 함께 보낸 저장은 kubeconfig를 바꾸기 전에 검사합니다. 그 뒤에 거절되면(그 사이 생긴 변경) kubeconfig는 저장된 채로 남고 답에 `"kubeconfig_replaced": "true"`가 있습니다. 클러스터 창과 저장소 창은 profile 저장소까지 모든 저장소에 이렇게 보냅니다. 이 칸이 없는 요청에는 적용하지 않습니다.
   - 레이블 값이 있으면 모든 PromQL의 벡터 셀렉터에 `cluster="<값>"`(이름은 `features.prometheus.clusterLabel`)을 파서로 주입해 그 클러스터 시리즈만 봅니다.
   - Grafana 데이터소스를 거쳐야만 저장소에 접근할 수 있다면 아래 주소와 인증 방식을 지정하세요. 로그 저장소에도 같은 설정을 적용할 수 있습니다([docs/ko/cluster-requirements.md](cluster-requirements.md) §3·§14, dev `scripts/kind-grafana.sh`).
     - 주소: Grafana 데이터소스 프록시(`https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`)

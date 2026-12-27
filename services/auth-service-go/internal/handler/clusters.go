@@ -462,119 +462,8 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
-	// Kubeconfig rotation (credential renewal). The id + RBAC grants are kept;
-	// only the stored secret is replaced. Guarded so it can't be re-pointed at a
-	// different physical cluster: the kube-system UID must match the registered
-	// one, and where the two cannot be compared the person is asked first.
-	if req.Kubeconfig != nil && *req.Kubeconfig != "" {
-		if before == nil {
-			response.Error(w, http.StatusNotFound, "Cluster not found")
-			return
-		}
-		if before.IsSelfCluster || before.Mode == cluster.ModeInCluster {
-			response.Error(w, http.StatusBadRequest, "self cluster has no kubeconfig to rotate")
-			return
-		}
-		rotate := map[string]string{"kubeconfig": "replace"}
-		if verr := validateKubeconfigStatic(*req.Kubeconfig, h.cfg.KubeconfigExecCommands); verr != nil {
-			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("kubeconfig refused: %w", verr))
-			response.Error(w, http.StatusBadRequest, verr.Error())
-			return
-		}
-		clusterUID := h.clusterUID
-		if clusterUID == nil {
-			clusterUID = h.registry.ClusterUID
-		}
-		storedUID, uerr := clusterUID(r.Context(), id)
-		if uerr != nil {
-			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("read the registered cluster's UID: %w", uerr))
-			response.InternalError(w, r, uerr)
-			return
-		}
-		// A row without a UID is read with the kubeconfig it has, beside the new one: one after the other could
-		// outlast the time the screen waits. A read that fails leaves the UID unknown.
-		var read chan string
-		if storedUID == "" {
-			read = make(chan string, 1)
-			go func() {
-				p, err := probeCluster(r, h.cfg, id)
-				if err != nil {
-					p = probeResult{}
-				}
-				read <- p.UID
-			}()
-		}
-		probe, verr := probeKubeconfig(r, h.cfg, *req.Kubeconfig)
-		if read != nil {
-			storedUID = <-read
-		}
-		if verr != nil {
-			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("connection test failed: %w", verr))
-			response.Error(w, http.StatusBadRequest, "Connection test failed: "+shownProbeError(verr))
-			return
-		}
-		newUID := probe.UID
-		if storedUID != "" && newUID != "" && storedUID != newUID {
-			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the kubeconfig points to a different cluster"))
-			response.Error(w, http.StatusConflict,
-				"This kubeconfig points to a different cluster than the one registered. Delete and re-register instead.")
-			return
-		}
-		notCompared := storedUID == "" || newUID == ""
-		if notCompared {
-			// A cluster already registered under another name is told and recorded, not refused: an entry may have been
-			// registered twice while its UID could not be read.
-			if newUID != "" {
-				byUID := h.clusterIDByUID
-				if byUID == nil {
-					byUID = h.registry.ClusterIDByUID
-				}
-				if other, err := byUID(r.Context(), newUID); err == nil && other != id {
-					rotate["registered_as"] = string(other)
-				}
-			}
-			if !req.AcceptUncomparedKubeconfig {
-				h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the cluster of the kubeconfig could not be compared with the registered one"))
-				h.askUncompared(w, before, probe, storedUID, rotate["registered_as"])
-				return
-			}
-			rotate["same_cluster"] = "not_compared"
-		}
-		// The Secret is written inside the row change that sets a new
-		// config_version (and the UID, when the probe read one), which commits
-		// only when the write went through. Every k8s-service process reads the
-		// versions and drops a connection built from an older one, also when the
-		// call below reaches none of them. A failure puts the Secret back, gives
-		// the cluster one more new version once it had been written, and answers
-		// it, naming a Secret that could not be put back.
-		staged := []*stagedSecret{h.stageKubeconfig(id, *req.Kubeconfig)}
-		if err := h.registry.ReplaceKubeconfig(r.Context(), id, newUID, secretWrites(staged)); err != nil {
-			h.failClusterChange(w, r, payload, id, nil, rotate, staged, err)
-			return
-		}
-		if notCompared {
-			// its own row: the rest of the request can still be refused
-			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
-		}
-		// Drop downstream caches so the new kubeconfig takes effect immediately:
-		// k8s-service's client bundle (UI) AND tool-server's kubeconfig cache (AI
-		// tool calls — otherwise it'd serve the old credentials for up to its TTL).
-		h.invalidateK8sBundle(r, id)
-		h.invalidateToolServer(r, id)
-	}
-
-	patch := cluster.MetaPatch{
-		DisplayName: req.DisplayName, APIServerURL: req.APIServerURL,
-		Seen:          &cluster.SeenAddresses{Prometheus: req.PrometheusURLSeen, LogSearch: req.LogSearchURLSeen, TraceStore: req.TraceStoreURLSeen},
-		PrometheusURL: req.PrometheusURL, PrometheusClusterLabel: req.PrometheusClusterLabel, PrometheusService: req.PrometheusService,
-		PrometheusTenant: req.PrometheusTenant, LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
-		LogSearchService: req.LogSearchService,
-		TraceStoreURL:    req.TraceStoreURL, TraceStoreService: req.TraceStoreService, TraceStoreTenant: req.TraceStoreTenant,
-		TraceStoreClusterValue: req.TraceStoreClusterValue,
-		LabelNames:             labelNames,
-		DisplayMark:            displayMark,
-		ClearDisplayMark:       req.DisplayMark.Set && req.DisplayMark.Value == nil,
-	}
+	// What the request and the cluster as read decide is refused here, ahead of the kubeconfig rotation and of the question
+	// whether to replace it uncompared, so that a refused save replaces nothing.
 	if verr := checkTraceStoreAfter(req, before); verr != nil {
 		response.Error(w, http.StatusBadRequest, verr.Error())
 		return
@@ -680,6 +569,167 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			}
 		}
 	}
+	var promHeader string
+	if req.PrometheusAuth != nil {
+		header, verr := prometheusAuthHeader(*req.PrometheusAuth)
+		if verr == nil && header != "" && h.secrets == nil {
+			verr = errors.New("no secret store configured for this deployment mode")
+		}
+		if verr != nil {
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		promHeader = header
+	}
+	var logHeader string
+	if req.LogSearchAuth != nil {
+		header, verr := logSearchAuthHeader(*req.LogSearchAuth)
+		if verr == nil && header != "" && h.secrets == nil {
+			verr = errors.New("no secret store configured for this deployment mode")
+		}
+		if verr != nil {
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		logHeader = header
+	}
+	var traceHeader string
+	if req.TraceStoreAuth != nil {
+		header, verr := traceStoreAuthHeader(*req.TraceStoreAuth)
+		if verr == nil && header != "" && h.secrets == nil {
+			verr = errors.New("no secret store configured for this deployment mode")
+		}
+		if verr != nil {
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		traceHeader = header
+	}
+
+	// Kubeconfig rotation (credential renewal). The id + RBAC grants are kept;
+	// only the stored secret is replaced. Guarded so it can't be re-pointed at a
+	// different physical cluster: the kube-system UID must match the registered
+	// one, and where the two cannot be compared the person is asked first.
+	if req.Kubeconfig != nil && *req.Kubeconfig != "" {
+		if before == nil {
+			response.Error(w, http.StatusNotFound, "Cluster not found")
+			return
+		}
+		if before.IsSelfCluster || before.Mode == cluster.ModeInCluster {
+			response.Error(w, http.StatusBadRequest, "self cluster has no kubeconfig to rotate")
+			return
+		}
+		rotate := map[string]string{"kubeconfig": "replace"}
+		if verr := validateKubeconfigStatic(*req.Kubeconfig, h.cfg.KubeconfigExecCommands); verr != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("kubeconfig refused: %w", verr))
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+		clusterUID := h.clusterUID
+		if clusterUID == nil {
+			clusterUID = h.registry.ClusterUID
+		}
+		storedUID, uerr := clusterUID(r.Context(), id)
+		if uerr != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("read the registered cluster's UID: %w", uerr))
+			response.InternalError(w, r, uerr)
+			return
+		}
+		// A row without a UID is read with the kubeconfig it has, beside the new one: one after the other could
+		// outlast the time the screen waits. A read that fails leaves the UID unknown.
+		var read chan string
+		if storedUID == "" {
+			read = make(chan string, 1)
+			go func() {
+				p, err := probeCluster(r, h.cfg, id)
+				if err != nil {
+					p = probeResult{}
+				}
+				read <- p.UID
+			}()
+		}
+		probe, verr := probeKubeconfig(r, h.cfg, *req.Kubeconfig)
+		if read != nil {
+			storedUID = <-read
+		}
+		if verr != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, fmt.Errorf("connection test failed: %w", verr))
+			response.Error(w, http.StatusBadRequest, "Connection test failed: "+shownProbeError(verr))
+			return
+		}
+		newUID := probe.UID
+		if storedUID != "" && newUID != "" && storedUID != newUID {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the kubeconfig points to a different cluster"))
+			response.Error(w, http.StatusConflict,
+				"This kubeconfig points to a different cluster than the one registered. Delete and re-register instead.")
+			return
+		}
+		notCompared := storedUID == "" || newUID == ""
+		if notCompared {
+			// A cluster already registered under another name is told and recorded, not refused: an entry may have been
+			// registered twice while its UID could not be read.
+			if newUID != "" {
+				byUID := h.clusterIDByUID
+				if byUID == nil {
+					byUID = h.registry.ClusterIDByUID
+				}
+				if other, err := byUID(r.Context(), newUID); err == nil && other != id {
+					rotate["registered_as"] = string(other)
+				}
+			}
+			if !req.AcceptUncomparedKubeconfig {
+				h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the cluster of the kubeconfig could not be compared with the registered one"))
+				h.askUncompared(w, before, probe, storedUID, rotate["registered_as"])
+				return
+			}
+			rotate["same_cluster"] = "not_compared"
+		}
+		// The Secret is written inside the row change that sets a new
+		// config_version (and the UID, when the probe read one), which commits
+		// only when the write went through. Every k8s-service process reads the
+		// versions and drops a connection built from an older one, also when the
+		// call below reaches none of them. A failure puts the Secret back, gives
+		// the cluster one more new version once it had been written, and answers
+		// it, naming a Secret that could not be put back.
+		staged := []*stagedSecret{h.stageKubeconfig(id, *req.Kubeconfig)}
+		if err := h.registry.ReplaceKubeconfig(r.Context(), id, newUID, secretWrites(staged)); err != nil {
+			h.failClusterChange(w, r, payload, id, nil, rotate, staged, err)
+			return
+		}
+		if notCompared {
+			// its own row: the rest of the request can still be refused
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
+		}
+		// What is refused from here on leaves the new kubeconfig in place: the answer says so, and the replacement
+		// gets its own row when it has none yet.
+		kept := &keptKubeconfig{ResponseWriter: w}
+		w = kept
+		if !notCompared {
+			defer func() {
+				if kept.refused {
+					h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, nil)
+				}
+			}()
+		}
+		// Drop downstream caches so the new kubeconfig takes effect immediately:
+		// k8s-service's client bundle (UI) AND tool-server's kubeconfig cache (AI
+		// tool calls — otherwise it'd serve the old credentials for up to its TTL).
+		h.invalidateK8sBundle(r, id)
+		h.invalidateToolServer(r, id)
+	}
+
+	patch := cluster.MetaPatch{
+		DisplayName: req.DisplayName, APIServerURL: req.APIServerURL,
+		Seen:          &cluster.SeenAddresses{Prometheus: req.PrometheusURLSeen, LogSearch: req.LogSearchURLSeen, TraceStore: req.TraceStoreURLSeen},
+		PrometheusURL: req.PrometheusURL, PrometheusClusterLabel: req.PrometheusClusterLabel, PrometheusService: req.PrometheusService,
+		PrometheusTenant: req.PrometheusTenant, LogSearchURL: req.LogSearchURL, LogSearchTenant: req.LogSearchTenant, LogSearchClusterLabel: req.LogSearchClusterLabel,
+		LogSearchService: req.LogSearchService,
+		TraceStoreURL:    req.TraceStoreURL, TraceStoreService: req.TraceStoreService, TraceStoreTenant: req.TraceStoreTenant,
+		TraceStoreClusterValue: req.TraceStoreClusterValue,
+		LabelNames:             labelNames,
+		DisplayMark:            displayMark,
+		ClearDisplayMark:       req.DisplayMark.Set && req.DisplayMark.Value == nil,
+	}
 	// The Authorization header goes to the cluster-prometheus-<id> Secret; the
 	// row only keeps the Secret's name, and "none" removes both. The Secret is
 	// written inside the row change (UpdateMetaStoring) and removed after it.
@@ -687,11 +737,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	var unnamed []string // header Secrets the row stops naming
 	promAuthChange := ""
 	if req.PrometheusAuth != nil {
-		header, verr := prometheusAuthHeader(*req.PrometheusAuth)
-		if verr != nil {
-			response.Error(w, http.StatusBadRequest, verr.Error())
-			return
-		}
+		header := promHeader
 		if header == "" {
 			name, _ := h.registry.PrometheusAuthSecretName(r.Context(), id)
 			if name != "" && h.secrets != nil {
@@ -702,10 +748,6 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			patch.PrometheusAuthSecretName = &cleared
 			promAuthChange = "cleared"
 		} else {
-			if h.secrets == nil {
-				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
-				return
-			}
 			// As the log store's: the Secret the columns name now, else one no store holds already.
 			name, _ := h.registry.PrometheusAuthSecretName(r.Context(), id)
 			if name == "" {
@@ -724,11 +766,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// The log store's header goes to cluster-logsearch-<id> the same way.
 	logSearchAuthChange := ""
 	if req.LogSearchAuth != nil {
-		header, verr := logSearchAuthHeader(*req.LogSearchAuth)
-		if verr != nil {
-			response.Error(w, http.StatusBadRequest, verr.Error())
-			return
-		}
+		header := logHeader
 		if header == "" {
 			name, _ := h.registry.LogSearchAuthSecretName(r.Context(), id)
 			if name != "" && h.secrets != nil {
@@ -739,10 +777,6 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			patch.LogSearchAuthSecretName = &cleared
 			logSearchAuthChange = "cleared"
 		} else {
-			if h.secrets == nil {
-				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
-				return
-			}
 			// The default store of the signal (cluster_stores) may name another Secret than the cluster's own old one:
 			// the header goes to the one the columns name, so the store and the columns keep one Secret.
 			name, _ := h.registry.LogSearchAuthSecretName(r.Context(), id)
@@ -763,11 +797,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// The trace store's header goes to cluster-tracestore-<id> the same way.
 	traceStoreAuthChange := ""
 	if req.TraceStoreAuth != nil {
-		header, verr := traceStoreAuthHeader(*req.TraceStoreAuth)
-		if verr != nil {
-			response.Error(w, http.StatusBadRequest, verr.Error())
-			return
-		}
+		header := traceHeader
 		if header == "" {
 			name, _ := h.registry.TraceStoreAuthSecretName(r.Context(), id)
 			if name != "" && h.secrets != nil {
@@ -778,10 +808,6 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			patch.TraceStoreAuthSecretName = &cleared
 			traceStoreAuthChange = "cleared"
 		} else {
-			if h.secrets == nil {
-				response.Error(w, http.StatusBadRequest, "no secret store configured for this deployment mode")
-				return
-			}
 			name, _ := h.registry.TraceStoreAuthSecretName(r.Context(), id)
 			if name == "" {
 				free, ferr := h.registry.FreeLegacySecretName(r.Context(), cluster.SignalTraces, id)
