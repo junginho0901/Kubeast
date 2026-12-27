@@ -536,3 +536,69 @@ describe('where `offset` and `@` stand, however they are written', () => {
     expect(performance.now() - from).toBeLessThan(2000)
   }, 90_000)
 })
+
+describe('a `#` comment is no part of the query', () => {
+  const lines = () => {
+    const shifts: number[] = []
+    return { shifts, line: async (_: string, shift: number) => { shifts.push(shift); return false }, values: async (_: string, shift: number) => { shifts.push(shift); return { available: true, values: ['cart'] } } }
+  }
+  const count = 'count_over_time({app="shop"}[5m])'
+
+  it.each([
+    `${count} # was offset 1w`,
+    `# compare with offset 1d\n${count}`,
+    'count_over_time({app="shop"} != "# offset 1w" [5m]) # offset 1d [30d]',
+    'count_over_time({app="shop"} # [30d]\n [5m])',
+  ])('moves no log read for %j', async (q) => {
+    const reads = lines()
+    const out = await whyLogs('loki', q, true, await parserFor('loki'), { ...reads, span: 3600 })
+    expect(out).toMatchObject({ kind: 'noValue', condition: 'app="shop"' })
+    expect(out).not.toHaveProperty('offset')
+    expect(new Set(reads.shifts)).toEqual(new Set([0]))
+  })
+
+  it.each([
+    'count_over_time({app="shop"}[5m] offset # c\n 1w)',
+    'count_over_time({app="shop"} |= "# offset 1d" [5m] # offset 1d\n offset 1w)',
+  ])('reads the offset written in %j', async (q) => {
+    const reads = lines()
+    expect(await whyLogs('loki', q, true, await parserFor('loki'), reads)).toMatchObject({ kind: 'noValue', offset: '1w' })
+    expect(new Set(reads.shifts)).toEqual(new Set([604800]))
+  })
+
+  it('claims nothing of a log query whose offset is not read', async () => {
+    const reads = lines()
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m] offset 1.5h)', true, await parserFor('loki'), reads)).toEqual({ kind: 'unknown' })
+    expect(reads.shifts).toEqual([])
+  })
+
+  it('reads a matcher with a comment inside it', async () => {
+    const out = await whyLogs('loki', '{app="cart", code= # offset 1d\n "404"}', false, await parserFor('loki'), { line: async () => false, values: async (label) => ({ available: true, values: [label === 'app' ? 'cart' : '500'] }) })
+    expect(out).toMatchObject({ kind: 'noValue', label: 'code' })
+    expect(await metric('x_total{app="cart", code= # c\n "404"}')).toMatchObject({ kind: 'noValue', label: 'code' })
+  })
+
+  it.each(['unless', 'or', 'and on ()'])('binds `%s` the same with comments around it', async (op) => {
+    const bare = `x_total{app="cart"} ${op} x_total{app="shop"}`
+    const noted = `# head\nx_total{app="cart"} # note\n ${op} # more\n x_total{app="shop"}`
+    expect((await metric(noted)).kind).toBe((await metric(bare)).kind)
+  })
+
+  it('names the step after a comparison and not the comment before it', async () => {
+    expect(await metric('x_total{app="cart"} # note\n > 0.5', metricStore(SERIES, ['> 0.5']))).toEqual({ kind: 'step', step: '> 0.5' })
+  })
+
+  it('knows `@ start()` and `@ end()` with a comment between', async () => {
+    for (const q of ['x_total @ # c\n start() > 5', 'x_total @ # c\n end # d\n () > 5']) {
+      const store = metricStore()
+      expect(await metric(q, store), q).toEqual({ kind: 'unknown' })
+      expect(store.reads).toEqual([])
+    }
+  })
+
+  it('takes a range window from the brackets and not from a comment before them', async () => {
+    const store = metricStore(SERIES, ['increase'])
+    await metric('increase(x_total{app="shop"} # [1m]\n [30d])', { ...store, span: 3600 } as typeof store)
+    expect(store.reads.filter((r) => r.startsWith('labels'))).toEqual([])
+  })
+})

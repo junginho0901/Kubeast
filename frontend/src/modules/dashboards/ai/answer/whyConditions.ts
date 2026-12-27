@@ -111,10 +111,13 @@ function stringValue(written: string): string | null {
   try { return new TextDecoder('utf-8', { fatal: true }).decode(new Uint8Array(bytes)) } catch { return null }
 }
 
+/** The text without its `#` comments; a `#` inside a string is not one. */
+const uncommented = (text: string) => text.replace(/("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|#[^\n]*/g, (_, string?: string) => string ?? '')
+
 /** The label matchers among the nodes, their strings' escapes read; one whose string cannot be read is left out. */
 function matchersOf(query: string, nodes: Node[]): Matcher[] {
   return nodes.flatMap((n) => {
-    const m = MATCHER.exec(query.slice(n.from, n.to))
+    const m = MATCHER.exec(uncommented(query.slice(n.from, n.to)))
     if (!m) return []
     const value = stringValue(m[3])
     if (value === null) return []
@@ -159,7 +162,7 @@ function reachesOf(query: string, n: Node, over: Reach | null = { window: 0 }, o
   let reach = over
   if (MOVED.test(n.name)) reach = null
   else if (reach && (n.name === 'MatrixSelector' || n.name === 'SubqueryExpr')) {
-    const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(query.slice(n.kids[0].to, n.to))?.[1] ?? '')
+    const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(uncommented(query.slice(n.kids[0].to, n.to)))?.[1] ?? '')
     reach = s === null ? null : { window: reach.window + s }
   }
   if (n.name === 'VectorSelector') out.set(n.from, reach)
@@ -173,15 +176,25 @@ export function firstReach(query: string, parser: LRParser | null): Reach | null
   return (root && reachesOf(query, root).values().next().value) ?? null
 }
 
-/** The window and offset of a LogQL query of one stream selector. */
-function logReach(query: string): (Reach & { offset: number; written?: string }) | null {
-  const code = query.replace(/"(?:[^"\\]|\\.)*"|`[^`]*`/g, '""')
-  const ranges = [...code.matchAll(/\[([^\]]*)\]/g)].map((m) => seconds(m[1].trim()))
-  const moved = /\boffset\s+(-)?\s*([\w.]+)/i.exec(code)
-  const offset = moved ? seconds(moved[2]) : 0
-  if (offset === null || ranges.some((s) => s === null)) return null
+/**
+ * The window and offset of a LogQL query of one stream selector, taken from the tree: a string or a comment may hold the
+ * same words. 'moved' where it has an offset that is not read, so the time it reads at cannot be told.
+ */
+function logReach(query: string, parser: LRParser | null): (Reach & { offset: number; written?: string }) | 'moved' | null {
+  const root = readTree('loki', query, parser)
+  if (!root) return null
+  const duration = (n: Node) => {
+    const d = kid(n, 'Duration')
+    return d ? query.slice(d.from, d.to) : ''
+  }
+  const at = all(root, 'OffsetExpr')[0]
+  const moved = at ? /^(-?)\s*([\w.]+)$/.exec(duration(at)) : null
+  const by = moved ? seconds(moved[2]) : null
+  if (at && (!moved || by === null)) return 'moved'
+  const ranges = all(root, 'Range').map((n) => seconds(duration(n)))
+  if (ranges.some((s) => s === null)) return null
   const window = Math.max(0, ...(ranges as number[]))
-  return moved ? { window, offset: moved[1] ? -offset : offset, written: `${moved[1] ?? ''}${moved[2]}` } : { window, offset }
+  return moved ? { window, offset: moved[1] ? -(by as number) : (by as number), written: `${moved[1]}${moved[2]}` } : { window, offset: 0 }
 }
 
 /** A window longer than the panel's range holds series and lines the range itself does not show: no condition is blamed by it. */
@@ -251,7 +264,7 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
   if (!root) return { kind: 'unknown' }
   const reaches = reachesOf(query, tree)
   // `@ start()` and `@ end()` are the ends of a range: an instant read gives them another meaning
-  if (modifiers.some((m) => /@\s*(start|end)\s*\(/i.test(query.slice(m.from, m.to)))) return { kind: 'unknown' }
+  if (all(tree, 'AtModifierPreprocessors').length > 0) return { kind: 'unknown' }
   const selectors = required(plain, root)
   if (selectors.length === 0) return { kind: 'unknown' }
   const count = budget(WHY_READS.prometheus)
@@ -418,7 +431,8 @@ export async function whyLogs(store: 'loki' | 'victorialogs', query: string, met
   if (!q) return { kind: 'unknown' }
   const count = budget(WHY_READS.logs)
   // LogsQL names no window: its time filters are cut to the range the reads are made over
-  const reach: ReturnType<typeof logReach> = store === 'loki' ? logReach(query) : { window: 0, offset: 0 }
+  const reach = store === 'loki' ? logReach(query, parser) : { window: 0, offset: 0, written: undefined }
+  if (reach === 'moved') return { kind: 'unknown' }
   const shift = reach?.offset ?? 0
   const sent = new Map<string, Promise<unknown>>()
   const once = <T>(key: unknown[], read: () => Promise<T>): Promise<T> => {

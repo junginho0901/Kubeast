@@ -32,6 +32,8 @@ export function readTree(store: QueryStore, query: string, parser: LRParser | nu
   const end = (to: number) => variables.find(([from, after]) => to > from && to < after)?.[1] ?? to
   parser.parse(maskVariables(query, lang)).iterate({
     enter(n) {
+      // a `#` comment is no part of the query: left in, it would stand where an operator or an operand is looked for
+      if (n.name === 'LineComment') return false
       const node: Node = { name: n.name, from: n.from, to: end(n.to), kids: [] }
       stack[stack.length - 1].kids.push(node)
       stack.push(node)
