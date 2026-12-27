@@ -209,6 +209,12 @@ _TIME = re.compile(r"now(?:[-+]\d{1,4}[smhdwMy])?(?:/[dwMy])?|\d{4}-\d\d-\d\dT[\
 _COLOR = re.compile(r"[a-z][a-z0-9-]{0,31}|#[0-9a-fA-F]{6}")
 _UNIT = re.compile(r"[A-Za-z0-9%/ _.:()-]{1,40}")
 
+# The units the console's picker lists (frontend edit/unit/units.ts UNITS, held equal by its units.test.ts, which reads this tuple)
+UNIT_IDS = (
+    "none", "short", "percent", "percentunit", "ns", "µs", "ms", "s", "m", "h", "d", "bytes", "decbytes", "kbytes", "mbytes", "bits", "decbits",
+    "binBps", "Bps", "binbps", "bps", "reqps", "ops", "rps", "wps", "iops", "cps", "pps", "eps", "locale", "hertz", "celsius",
+)
+
 # The draw settings an action may set, as the editor's option table holds them (frontend optionTable.ts draw.*)
 DRAW_STYLES = ("line", "bars", "points")
 LINE_INTERPOLATIONS = ("linear", "smooth", "stepBefore", "stepAfter")
@@ -229,16 +235,19 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
     },
     "set_kind": {"description": "Change the panel's kind.", "input": {"kind": f"one of {', '.join(KINDS)}"}},
     "apply_suggestion": {
-        "description": "Take one of the kinds the editor suggests for the answer.",
+        "description": "Take a kind the editor suggests.",
         "input": {"kind": "one of the suggested kinds, as listed"},
     },
-    "set_unit": {"description": "Set the panel's unit (an id the unit picker knows, such as bytes, percent, s).", "input": {"unit": "the unit id"}},
-    "set_thresholds": {
-        "description": "Set the panel's threshold steps, lowest first; the first has no value.",
-        "input": {"steps": "[{value (number, none for the first), color (a state colour such as state-ok, state-warn, state-crit)}], at most 8"},
+    "set_unit": {
+        "description": f"Set the unit, one of (bytes and rates scale; percentunit is 0-1): {' '.join(UNIT_IDS)}.",
+        "input": {"unit": "the unit id"},
     },
-    "set_time_range": {"description": "Change the time range the preview reads.", "input": {"from": "such as now-6h", "to": "such as now"}},
-    "set_size": {"description": "Change the panel's size on the grid (24 columns wide).", "input": {"w": "1 to 24", "h": "1 to 40"}},
+    "set_thresholds": {
+        "description": "Set the threshold steps, lowest first.",
+        "input": {"steps": "[{value (none for the first), color (state-ok, state-warn or state-crit)}], at most 8"},
+    },
+    "set_time_range": {"description": "Change the time range.", "input": {"from": "such as now-6h", "to": "such as now"}},
+    "set_size": {"description": "Change the panel's size (grid 24 wide).", "input": {"w": "1 to 24", "h": "1 to 40"}},
     "set_transforms": {
         "description": "Replace the panel's transformations, in order, with ids from the list",
         "input": {"transforms": "[{id, options (object), disabled (bool, optional), apply_to (a query letter, optional)}], at most 8"},
@@ -252,18 +261,18 @@ ACTIONS: Dict[str, Dict[str, Any]] = {
         "input": {"name": "the variable's name, as listed", "value": "one of its listed choices"},
     },
     "set_series_axis": {
-        "description": "Put one series of the time series on the right y axis (or back on the left), by the series' name.",
-        "input": {"series": "the series' name as the legend shows it", "side": "right or left"},
+        "description": "Move one time series to the right y axis, or back.",
+        "input": {"series": "its legend name", "side": "right or left"},
     },
     "set_draw_options": {
-        "description": "Change how a time series is drawn; give only the keys to change.",
+        "description": "Change how a time series is drawn: only the keys to change.",
         "input": {
             "draw_style": f"one of {', '.join(DRAW_STYLES)}", "line_interpolation": f"one of {', '.join(LINE_INTERPOLATIONS)}",
             "line_width": "1.5 to 2", "fill_opacity": "0 to 100", "show_points": f"one of {', '.join(SHOW_POINTS)}", "stacking": f"one of {', '.join(STACKING)}",
         },
     },
     "set_expression": {
-        "description": "Add a Math expression to the panel, or change one the panel has (its query is listed with the store __expr_math and its text in expr; a query with another store, __expr_reduce included, is never changed). It works on the series of other queries, named $A, $B as the queries' letters.",
+        "description": "Add a Math expression, or change one the panel has (listed with the store __expr_math, its text in expr; a query of another store is never changed). It works on other queries' series, named $A, $B by their letters.",
         "input": {"ref_id": "a new letter, or the letter of a listed __expr_math expression", "expression": "such as $A / $B * 100; every $name is a listed query's letter"},
     },
     "draft_variable": {
@@ -1034,6 +1043,11 @@ def allowed_for(task: str, registered: List[str]) -> List[str]:
     return [a for a in registered if a != "set_transforms" and a not in VIEW_ACTIONS and a not in VARIABLE_ACTIONS and a not in LATER_ACTIONS]
 
 
+def _said_only(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """An entry without what says nothing: an empty text or list, no value, a false flag."""
+    return {k: v for k, v in entry.items() if not (v is None or v is False or v == "" or v == [] or v == {})}
+
+
 def build_messages(task: str, body: Dict[str, Any], registered: List[str], summary: Optional[Dict[str, Any]]) -> List[Dict[str, str]]:
     panel = body.get("panel") or {}
     allowed = allowed_for(task, registered)
@@ -1073,6 +1087,11 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
             "answers": body.get("answers") or {},
             **({"summary": summary} if summary is not None else {}),
         })
+    # a screen that sends facts is told no empty field of the panel
+    facts_sent = bool(body.get("facts"))
+    if facts_sent and isinstance(context.get("panel"), dict):
+        context["panel"] = _said_only({**context["panel"], "queries": [_said_only(q) for q in context["panel"].get("queries") or []]})
+        context = {k: v for k, v in context.items() if not (k == "answers" and not v)}
     # a metric and a namespace are chosen from a metric store's lists: a panel of log or trace queries alone asks for neither
     stores = _stores(panel)
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { formatValue } from '../../format'
@@ -81,5 +83,13 @@ describe('the unit a metric suggests', () => {
         if (s) expect(unitInfo(s.unit), `${m} ${o.length}`).toBeDefined()
       }
     }
+  })
+})
+
+describe('the units the AI help is told', () => {
+  it('are the picker’s own', () => {
+    const python = readFileSync(resolve(__dirname, '../../../../../../services/ai-service/app/services/ai/screen_assist.py'), 'utf8')
+    const block = /^UNIT_IDS = \(([\s\S]*?)^\)/m.exec(python)![1]
+    expect([...block.matchAll(/"([^"]+)"/g)].map((m) => m[1]).sort()).toEqual(UNITS.map((u) => u.id).sort())
   })
 })
