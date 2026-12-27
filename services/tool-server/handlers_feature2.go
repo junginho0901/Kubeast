@@ -529,6 +529,9 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	if err != nil || out != "" {
 		return out, err
 	}
+	if len(scopedNamespaces(ctx)) > 0 {
+		ownVolumesOnly(reply)
+	}
 	if nodes, ok := reply["nodes"].([]interface{}); ok {
 		counts := map[string]int{}
 		grouped := false

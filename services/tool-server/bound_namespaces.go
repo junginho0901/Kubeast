@@ -78,6 +78,10 @@ func insideScope(scope []string, method, path string) bool {
 	if len(rest) < 2 || rest[0] != "namespaces" || !slices.Contains(scope, rest[1]) {
 		return false
 	}
+	// a Namespace's own status and finalize are of the Namespace object
+	if parts[0] == "api" && len(rest) == 3 && (rest[2] == "status" || rest[2] == "finalize") {
+		return read
+	}
 	// /api/v1/namespaces/<name> is the Namespace object: read, never changed
 	return len(rest) > 2 || (read && parts[0] == "api")
 }
@@ -85,3 +89,52 @@ func insideScope(scope []string, method, path string) bool {
 // clusterLists are the k8s-service routes a tool reads that list objects of no namespace and leave them to the
 // cluster's RBAC.
 var clusterLists = []string{"/pvs", "/deviceclasses"}
+
+// ownVolumesOnly keeps of a resource graph's PersistentVolumes those a bound claim of the graph is bound to, and of its
+// StorageClasses those that provision one of them; the edges of the others go with them.
+func ownVolumesOnly(reply map[string]interface{}) {
+	nodes, _ := reply["nodes"].([]interface{})
+	edges, _ := reply["edges"].([]interface{})
+	field := func(v interface{}, key string) string {
+		m, _ := v.(map[string]interface{})
+		s, _ := m[key].(string)
+		return s
+	}
+	bound := map[string]bool{}
+	for _, n := range nodes {
+		if field(n, "kind") == "PersistentVolumeClaim" && field(n, "status") == "Bound" {
+			bound[field(n, "id")] = true
+		}
+	}
+	kept := map[string]bool{}
+	for _, e := range edges {
+		if field(e, "type") == "bound_to" && bound[field(e, "source")] {
+			kept[field(e, "target")] = true
+		}
+	}
+	for _, e := range edges {
+		if field(e, "type") == "provisions" && kept[field(e, "target")] {
+			kept[field(e, "source")] = true
+		}
+	}
+	gone := map[string]bool{}
+	keptNodes := []interface{}{}
+	for _, n := range nodes {
+		if kind := field(n, "kind"); (kind == "PersistentVolume" || kind == "StorageClass") && !kept[field(n, "id")] {
+			gone[field(n, "id")] = true
+			continue
+		}
+		keptNodes = append(keptNodes, n)
+	}
+	keptEdges := []interface{}{}
+	for _, e := range edges {
+		if !gone[field(e, "source")] && !gone[field(e, "target")] {
+			keptEdges = append(keptEdges, e)
+		}
+	}
+	reply["nodes"], reply["edges"] = keptNodes, keptEdges
+}
+
+// nodesNotSeen are the numbers and lists of the gpu tool that come from the cluster's nodes and DRA claims.
+var nodesNotSeen = []string{"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_free", "allocation_rate", "vendors", "node_counts",
+	"models", "device_plugins", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "gpu_nodes", "dra_pods"}

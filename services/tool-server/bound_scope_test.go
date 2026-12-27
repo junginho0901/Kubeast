@@ -119,8 +119,12 @@ func boundCluster(t *testing.T) (call func(who auth.TokenPayload, tool, args str
 			_, _ = w.Write([]byte(`{"nodes":[{},{},{}],"edges":[],"metadata":{"pv_count":2,"pvc_count":1}}`))
 		case "/api/v1/deviceclasses":
 			_, _ = w.Write([]byte(`[{"name":"some-device-class"}]`))
-		case "/api/v1/gpu/dashboard", "/api/v1/gpu/metrics":
+		case "/api/v1/gpu/dashboard":
+			_, _ = w.Write([]byte(gpuAnswer(r.URL.Query().Get("pods_only") == "1")))
+		case "/api/v1/gpu/metrics":
 			_, _ = w.Write([]byte(`{}`))
+		case "/api/v1/namespaces/shop/resource-graph":
+			_, _ = w.Write([]byte(volumeGraph))
 		case "/api/v1/resourceclaimtemplates/all":
 			_, _ = w.Write([]byte(`[]`))
 		default:
@@ -165,7 +169,7 @@ func scopeCallers() (limited map[string]auth.TokenPayload, whole auth.TokenPaylo
 	return limited, auth.TokenPayload{UserID: "u2", Email: "w@example.com", Perms: perms, Roles: map[string]string{"prod": "Read"}}
 }
 
-// What a call reaches outside the namespaces: each case's arguments, and the words that name something there.
+// Reads refused to a limited grant: the arguments, and words the whole cluster's answer holds.
 var outsideTheScope = []struct {
 	tool, args string
 	words      []string
@@ -269,6 +273,9 @@ func TestWhatALimitedGrantMayAskTheAPIServer(t *testing.T) {
 		{"DELETE", "/apis/apps/v1/namespaces/web/deployments/a", true},
 		{"POST", "/api/v1/namespaces/shop/pods/a/exec", true},
 		{"GET", "/api/v1/namespaces/shop/pods/a/proxy/", true},
+		{"PUT", "/api/v1/namespaces/shop/finalize", false},
+		{"PATCH", "/api/v1/namespaces/shop/status", false},
+		{"GET", "/api/v1/namespaces/shop/status", true},
 		{"GET", "/api/v1/namespaces", false},
 		{"POST", "/api/v1/namespaces", false},
 		{"GET", "/api/v1/namespaces/finance/pods", false},

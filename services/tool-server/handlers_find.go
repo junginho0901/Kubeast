@@ -41,6 +41,7 @@ const (
 
 	findListCutHint         = "No match in the part of the list that was read; notes say which list was cut. Do not say the object does not exist: search one namespace to read the rest."
 	findOneNamespaceCutHint = "No match in the part of the list that was read, and this was one namespace already, so searching again reads the same. Do not say the object does not exist: read it by its exact name, or ask the user."
+	findUnseenHint          = "Some kinds cannot be seen in this scope (not_searched). Do not say that nothing of them exists."
 	findStopHint            = "Nothing matched in the searched kinds and namespaces. Stop searching: tell the user what was searched and ask for the exact name, the namespace, or whether it lives in another cluster."
 	// With AI_TOOL_RESULT_DETAILS on: nothing found ends this search, not the work it was part of.
 	findNothingHint = "Nothing matched in the searched kinds and namespaces (notes: what could not be read). Do not repeat this search with the same words: " +
@@ -91,7 +92,7 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 	matches := make([]map[string]string, 0, limit)
 	notes := []string{}
 	truncated, listCut := false, false
-	var notSearched []string
+	var notSearched, unseen []string // unseen: the kinds that cannot be seen in this scope
 	for k, kind := range kinds {
 		if truncated {
 			notSearched, kinds = kinds[k:], kinds[:k]
@@ -114,6 +115,21 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 				continue
 			}
 		}
+		// a limited grant may not list namespaces: its own are read by name
+		if len(grant) > 0 && isNamespaceKind(kind) && !byLabel {
+			names, note := namespacesNamed(ctx, headers, needle, namespaces, limit-len(matches)+1)
+			if note != "" {
+				notes = append(notes, note)
+			}
+			for _, name := range names {
+				if len(matches) >= limit {
+					truncated = true
+					break
+				}
+				matches = append(matches, map[string]string{"kind": kind, "name": name})
+			}
+			continue
+		}
 		var refused []string // the namespaces of a grant the cluster refused the kind in
 		var refusal, failure string
 		var cut []string // the namespaces whose list was cut
@@ -129,8 +145,11 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 				case ok && f.Status == "unknown_kind":
 					failure = fmt.Sprintf("kind %q is not served by this cluster", kind)
 				// one place, or a kind without namespaces, which the next namespace would answer the same
-				case len(namespaces) < 2 || strings.Contains(why, "at the cluster scope"):
+				case len(namespaces) < 2 || strings.Contains(why, "at the cluster scope") || strings.Contains(why, cannotBeSeen):
 					failure = fmt.Sprintf("%s: %s", kind, why)
+					if strings.Contains(why, cannotBeSeen) {
+						unseen = append(unseen, kind)
+					}
 				case ok && f.Status == "forbidden":
 					refused = append(refused, namespaces[i])
 					if refusal == "" {
@@ -214,6 +233,9 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 	} else if notStop {
 		hint = findNothingHint
 	}
+	if len(unseen) > 0 {
+		kinds = slices.DeleteFunc(slices.Clone(kinds), func(kind string) bool { return slices.Contains(unseen, kind) })
+	}
 	// A namespace is found by its name: with the details beside the default kinds, and for kinds given when they matched
 	// nothing; with AI_FIND_NAMESPACES alone only when nothing matched. Not for one namespace or a label.
 	if namespace == "" && !byLabel && !truncated && !slices.ContainsFunc(kinds, isNamespaceKind) &&
@@ -248,6 +270,9 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		notes = append(notes, "stopped at the limit of matches: the kinds in not_searched were not looked at")
 		result["notes"] = notes
 	}
+	if len(unseen) > 0 {
+		result["not_searched"] = append(slices.Clone(notSearched), unseen...)
+	}
 	for _, kind := range kinds {
 		if !slices.ContainsFunc(matches, func(m map[string]string) bool { return m["kind"] == kind }) {
 			continue
@@ -267,6 +292,9 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 			if namespace != "" {
 				hint = findOneNamespaceCutHint
 			}
+		}
+		if len(unseen) > 0 {
+			hint = findUnseenHint
 		}
 		result["hint"] = hint
 	}
