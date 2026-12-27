@@ -1,4 +1,5 @@
 """The draft route with a base: what reaches the turn."""
+import json
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -81,3 +82,29 @@ def test_who_sees_a_sent_card_is_the_waiting_cards_only_for_its_own_document_and
     assert all(stream["system_prompt_override"] == draft.SYSTEM for stream in client.stream)
     assert [fix for _s, fix in turns] == [False, True, False]  # a document with no panel is read for as a new one
     assert [getattr(s, "dashboard_visibility", None) for s, _fix in turns] == ["shared", None, None]
+
+
+WRITTEN = {"metadata": {"title": "T"}, "source": {"raw": "imported-json-only"},
+           "spec": {"panels": {"p": {"type": "text", "description": "password: hunter2-d",
+                                     "options": {"content": "# notes\ntoken: hunter2-t\napi_key: hunter2-k\nkeep this"}}}}}
+
+
+def test_the_base_block_masks_member_by_member_leaves_out_the_source_and_keeps_the_document():
+    held = json.loads(json.dumps(WRITTEN))
+    block = draft.base_block(held)
+    assert "keep this" in block and "hunter2" not in block and "imported-json-only" not in block and held == WRITTEN
+
+
+def test_the_draft_route_masks_the_base_and_marks_it_as_the_screens(client, monkeypatch):  # noqa: F811
+    _db(monkeypatch)
+    c, services, build = client.make(), [], api.build_service
+
+    async def held(authorization, cluster):
+        services.append(await build(authorization, cluster))
+        return services[-1]
+
+    monkeypatch.setattr(api, "build_service", held)
+    assert _post(c, {"message": "drop the panel", "base": {"document": WRITTEN, "from": "editor"}}).status_code == 200
+    block = client.stream[0]["extra_context_block"](None)
+    assert "keep this" in block and "hunter2" not in block and "imported-json-only" not in block
+    assert services[0].dashboard_base_from_screen is True and services[0].dashboard_base == WRITTEN

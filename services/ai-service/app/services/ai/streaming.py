@@ -1269,7 +1269,7 @@ async def _session_chat_turn(
                 if held is not None:
                     service.dashboard_base, service.dashboard_visibility = held, visibility
                     change_line = dashboard_draft.CHANGE_LINE
-                    masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
+                    masked = dashboard_draft.base_block(held, getattr(getattr(service, "tool_server", None), "numbers", None))
                     base_block = wrap_untrusted_context(masked)
 
         if attachments:

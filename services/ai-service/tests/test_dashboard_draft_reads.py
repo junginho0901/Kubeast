@@ -247,3 +247,51 @@ _SELECTS = {"lines": 100, "with_level": 100, "name": "level", "values": [{"value
 def test_a_victorialogs_zero_is_true_only_where_every_other_filter_was_selected(expr, selector, check):
     verdict = dashboard_zero.log_verdict(expr, _SELECTS, "the last 1h", "victorialogs", selector)
     assert (verdict[0] if verdict else "empty") == check
+
+
+async def test_a_change_of_the_screens_document_is_taken_as_operations_only(modules_on, gateway):
+    service = _person(ADMIN)
+    service.dashboard_base, service.dashboard_base_from_screen = _base(), True
+    whole = await _card(service, {"dashboard": _doc({"cpu": _panel("timeseries", "CPU", "up", unit="ops")})})
+    assert whole.plan is None and json.loads(whole.answer)["error"] == "operations_needed"
+    refused = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels", "value": {}}]})
+    assert "whole document" not in json.loads(refused.answer)["message"].split(". Send")[1]
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}]})
+    assert made.answer is None and set(made.args["dashboard"]["spec"]["panels"]) == {"cpu", "mem"}
+
+
+@pytest.mark.parametrize("operations, refused", [
+    ([{"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}], True),
+    ([{"op": "add", "path": "/spec/panels/cpu/description", "value": "x"}], True),
+    ([{"op": "add", "path": "/spec/panels/cpu/repeat", "value": {"variable": "namespace"}}], False),
+    ([{"op": "remove", "path": "/spec/panels/cpu/libraryPanel"},
+      {"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}], False),
+])
+async def test_the_content_of_a_linked_panel_is_not_changed_here(operations, refused):
+    base = _base()
+    base["spec"]["panels"]["cpu"]["libraryPanel"] = {"id": "l1", "version": 1}
+    _held, _args, answer = dashboard_builder._from_base(
+        SimpleNamespace(dashboard_base=base), SimpleNamespace(name="dashboards_create"), {"operations": operations})
+    assert (answer is not None and answer["error"] == "library_panel") is refused
+
+
+async def test_what_the_document_already_held_does_not_keep_a_change_from_its_card(modules_on, gateway):
+    base = _base()
+    base["spec"]["links"] = [{"title": "old", "url": "javascript:x"}]
+    base["spec"]["variables"] = [{"name": "gone", "kind": "query",
+                                  "libraryVariable": {"id": "11111111-1111-1111-1111-111111111111", "missing": True}}]
+    service = _person(ADMIN)
+    service.dashboard_base = base
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/title", "value": "x"}]})
+    assert made.answer is None, made.answer
+    service = _person(ADMIN)
+    service.dashboard_base = _base()
+    added = await _card(service, {"operations": [{"op": "add", "path": "/spec/links", "value": [{"title": "n", "url": "javascript:x"}]}]})
+    assert "spec.links[0].url" in added.answer
+
+
+def test_a_bare_link_of_a_cards_document_is_not_a_link_it_already_has():
+    linked = {"name": "n", "kind": "query", "libraryVariable": {"id": "11111111-1111-1111-1111-111111111111"}}
+    doc = {"spec": {"variables": [linked]}}
+    ids, problem = dashboard_builder.plans.links_to_read(doc, dashboard_builder.plans.defined_links(doc))
+    assert ids == [linked["libraryVariable"]["id"]] and problem is None

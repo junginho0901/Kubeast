@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from app.database import utcnow
 from app.services.ai import dashboard_base, dashboard_signals
+from app.services.redact import redact_object, redact_text
 
 TOOL_NAME = "dashboards_create"
 PERMISSION = f"ai.tool.{TOOL_NAME}"
@@ -67,8 +68,12 @@ CHANGE_LINE = ("The person has a dashboard document on the screen, given with th
                "call dashboards_create with operations on it, only what the request asks; everything else stays as it is.")
 
 
-def base_block(document: Dict[str, Any]) -> str:
-    return "The dashboard document on the person's screen:\n" + json.dumps(document, ensure_ascii=False, separators=(",", ":"))
+def base_block(document: Dict[str, Any], numbers: Any = None) -> str:
+    """The document as the model reads it: without an imported dashboard's source, hidden values masked member by
+    member and then as text. document is not changed: operations apply to it as it is."""
+    shown = redact_object(copy.deepcopy({k: v for k, v in document.items() if k != "source"}), numbers=numbers)[0]
+    text = "The dashboard document on the person's screen:\n" + json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
+    return redact_text(text, None, numbers)[0]
 
 
 NO_DRAFT_BEFORE = "The previous answer of this conversation made no draft."

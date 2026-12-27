@@ -1139,9 +1139,13 @@ def notices_of(answer: Dict[str, Any], *, task: str, panel: Dict[str, Any], fact
         if any(entry["state"] in ("failed", "loading") for entry in lists):
             out.append({"id": "list_unread"})
     # a cut list of values is why nothing was changed, never a remark on a change that needed none of it
-    elif task == "adjust_view" and not answer.get("actions"):
-        if any(entry["cut"] and entry["of"].startswith("variable:") for entry in facts.get("lists") or []):
+    elif task == "adjust_view":
+        lists = [entry for entry in facts.get("lists") or [] if entry["of"].startswith("variable:")]
+        if not answer.get("actions") and any(entry["cut"] for entry in lists):
             out.append({"id": "list_cut"})
+        # a list that was not read is said with the answer too: what was picked was picked without it
+        if any(entry["state"] == "failed" for entry in lists):
+            out.append({"id": "list_unread"})
     return out
 
 

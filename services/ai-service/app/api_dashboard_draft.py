@@ -159,16 +159,17 @@ async def dashboard_draft(
             )
         if document is not None:
             service.dashboard_base, service.dashboard_visibility = document, visibility
-        block = "\n\n".join(part for part in (
-            note, material.text if material is not None else "", draft.base_block(document) if document is not None else "") if part)
+            service.dashboard_base_from_screen = body.base is not None
+        parts = [part for part in (note, material.text if material is not None else "") if part]
         def tool_filter(tools):
             return draft.with_fields(draft.tool_filter(tools))
 
         def context(numbers):
-            return redact_text(block, None, numbers)[0]
+            said = [redact_text(part, None, numbers)[0] for part in parts]
+            return "\n\n".join(said + ([draft.base_block(document, numbers)] if document is not None else []))
 
         async for event in service.session_chat_stream(session_id, body.message, tool_filter=tool_filter, system_prompt_override=draft.SYSTEM,
-                                                        **({"extra_context_block": context} if block else {}), **stream_args):
+                                                        **({"extra_context_block": context} if parts or document is not None else {}), **stream_args):
             yield event
 
     return StreamingResponse(

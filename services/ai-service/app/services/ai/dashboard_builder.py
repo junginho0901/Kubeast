@@ -1032,9 +1032,8 @@ def link_ok(url: Any) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.hostname)
 
 
-def link_problems(doc: Any) -> List[Dict[str, Any]]:
-    """The problems of the links a new dashboard holds that the screens would not draw: the dashboard's, each panel's
-    fieldDefaults, its overrides' and its ext's."""
+def _links_of(doc: Any) -> List[tuple]:
+    """(place, its links) of the dashboard, of each panel's fieldDefaults, its overrides and its ext."""
     spec = doc.get("spec") if isinstance(doc, dict) else None
     if not isinstance(spec, dict):
         return []
@@ -1050,11 +1049,21 @@ def link_problems(doc: Any) -> List[Dict[str, Any]]:
         for i, over in enumerate(panel.get("overrides") or []):
             put = over.get("set") if isinstance(over, dict) else None
             places.append((f"{base}.overrides[{i}].set.links", put.get("links") if isinstance(put, dict) else None))
+    return places
+
+
+def link_problems(doc: Any, base: Any = None) -> List[Dict[str, Any]]:
+    """The problems of the links a new dashboard holds that the screens would not draw. A link base already holds in the
+    same place is not this change's."""
+    had = [(path, link.get("url")) for path, links in _links_of(base) for link in (links if isinstance(links, list) else [])
+           if isinstance(link, dict)]
     found: List[Dict[str, Any]] = []
-    for path, links in places:
+    for path, links in _links_of(doc):
         for i, link in enumerate(links if isinstance(links, list) else []):
             if isinstance(link, dict) and link.get("type") == "dashboards":
                 continue  # a link to the dashboards that carry tags has no address
+            if isinstance(link, dict) and (path, link.get("url")) in had:
+                continue
             if not link_ok(link.get("url") if isinstance(link, dict) else None):
                 found.append({"path": f"{path}[{i}].url", "message": LINK_PROBLEM})
     return found
@@ -1394,11 +1403,29 @@ def _completed(doc: Dict[str, Any], ops: List[Dict[str, Any]]) -> Dict[str, Any]
     return plans.apply_patch(doc, ops) if ops else doc
 
 
+# What a dashboard keeps of a panel linked to the library (the screen's asLinks); the rest is the library's.
+_LINKED_OWN = ("kind", "libraryPanel", "repeat", "show")
+
+
+def _linked_panels_changed(base: Any, document: Any) -> List[str]:
+    """The panels linked to the library before and after, whose content differs."""
+    old, new = plans.panels_of(base), plans.panels_of(document)
+    content = lambda panel: {k: v for k, v in panel.items() if k not in _LINKED_OWN}
+    return sorted(pid for pid, panel in new.items() if panel.get("libraryPanel") and (old.get(pid) or {}).get("libraryPanel")
+                  and not plans._equal(content(old[pid]), content(panel)))
+
+
 def _from_base(service, tool, args: Any) -> tuple:
     """A dashboards_create that sends operations in place of a document: applied to the document this answer sent last,
     else to the one the turn holds (the draft's or the editor's: service.dashboard_base). (the held base, to check only
     what differs from it; the arguments with the whole document; the answer when there is nothing to check)."""
     base, sent = getattr(service, "dashboard_base", None), getattr(service, "dashboard_sent", None)
+    # the screen sent the document it shows: a whole document written again would lose what the model did not copy
+    from_screen = base is not None and getattr(service, "dashboard_base_from_screen", False) is True
+    if from_screen and tool.name == "dashboards_create" and isinstance(args, dict) and args.get("dashboard"):
+        return None, args, {"status": "invalid", "error": "operations_needed",
+                            "message": "Nothing was saved and the user got no card: a document is on the person's screen. Call "
+                                       "dashboards_create again with operations on it, only what the request changes, and no dashboard."}
     if (tool.name != "dashboards_create" or not isinstance(args, dict) or not isinstance(args.get("operations"), list)
             or (isinstance(args.get("dashboard"), dict) and args["dashboard"])):  # {} beside operations is no document
         return None, args, None
@@ -1412,10 +1439,15 @@ def _from_base(service, tool, args: Any) -> tuple:
         on = ("the document you were given" if sent is None else
               "the document as your last call left it: what that call changed is in it already, so leave it out")
         return None, args, {"status": "invalid", "error": e.code,
-                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to {on}, "
-                                       "or the whole document in dashboard."}
+                            "message": f"Nothing was saved and the user got no card: {e}. Send operations that apply to {on}"
+                                       f"{'' if from_screen else ', or the whole document in dashboard'}."}
     if edited.unchanged:
         return None, args, {"status": "unchanged", "message": "No card was made: the operations change nothing in the document. Tell the user so."}
+    if linked := _linked_panels_changed(base, edited.document):
+        return None, args, {"status": "invalid", "error": "library_panel",
+                            "message": f"Nothing was saved and the user got no card: {', '.join(linked[:5])} is linked to a library panel, "
+                                       "whose content this dashboard does not keep. Leave its content as it is and tell the user to "
+                                       "change it in the library or unlink it first."}
     return base, {**{k: v for k, v in args.items() if k != "operations"}, "dashboard": edited.document}, None
 
 
@@ -1603,7 +1635,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
     # person; the write still sends the link. A document without a link is left as it is and nothing is read.
-    ids, too_many = plans.links_to_read(doc, before)
+    # the links the document already held before this change: a base's only where it holds the definition or says missing
+    held = before if before is not None else plans.defined_links(base)
+    ids, too_many = plans.links_to_read(doc, held)
     found, unread = await _library_variables(client, ids, deadline) if ids else ({}, None)
     if unread is not None:
         return Card(named, json.dumps({"error": f"could not check the dashboard's library variables ({unread})"}), None)
@@ -1613,7 +1647,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         visibility = (read.get("visibility") if isinstance(read, dict) else None) if before is not None else (
             (args or {}).get("visibility") or "private")
         owner = (read.get("owner_user_id") if isinstance(read, dict) else None) if before is not None else None
-        checked, link_refusals = plans.fill_links(doc, found, before=before, cluster=_cluster_of(doc) or "*",
+        checked, link_refusals = plans.fill_links(doc, found, before=held, cluster=_cluster_of(doc) or "*",
                                                   visibility=visibility or "", owner=owner or "")
     # The code completes the document before it is checked: the steps, units, places, shared reads and thresholds.
     words: Sequence[str] = ()
@@ -1655,7 +1689,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     if refused is not None:
         return Card(named, module_ai_tools.answer_of(tool, refused.status_code, refused.text, numbers)[0], None)
     if before is None and schema is not None:
-        schema = schema + link_problems(doc)
+        schema = schema + link_problems(doc, base)
     if link_refusals:
         schema = (schema or []) + link_refusals
     answered, checks = _kept(service, "_dashboard_builder_answered"), _kept(service, "_dashboard_builder_checks")
