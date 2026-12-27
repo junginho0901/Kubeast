@@ -185,6 +185,22 @@ describe('a data condition on a row with more panels than it first asks', () => 
     expect(more.requests.size).toBe(PROBE_MAX)
     expect(dataOf(more.byId['row:0'], answer(more.requests.keys()), more.partial.has('row:0'))).toBeUndefined()
   })
+  it('gives back the share of a row that has a value, so that a later empty row is read whole', () => {
+    const plan = planProbes(rows([named(9, 'v'), named(5, 'e')]), ctx)
+    const first = { ...answer(plan.requests.keys()), [plan.byId['row:0'][0]]: true }
+    const more = extendProbes(plan, first)
+    expect(more.requests.size).toBe(8)
+    expect(dataOf(more.byId['row:1'], answer(more.requests.keys()), more.partial.has('row:1'))).toBe(false)
+    expect(more.left).toBe(0)
+    // while the first row is not known yet its share is kept for it
+    const unknown = extendProbes(plan, answer(plan.byId['row:1']))
+    expect(unknown.requests.size).toBeLessThanOrEqual(PROBE_MAX)
+    expect(unknown.partial.has('row:1')).toBe(true)
+  })
+  it('counts the rows the limit kept from being read whole', () => {
+    const plan = planProbes(rows([named(9, 'a'), named(9, 'b')]), ctx)
+    expect(extendProbes(plan, answer(plan.requests.keys())).left).toBe(1)
+  })
   it('does not hide a row with a logs panel among its first three', () => {
     const plan = planProbes(rows([[panel('up'), logs]]), ctx)
     expect(dataOf(plan.byId['row:0'], answer(plan.requests.keys()), plan.partial.has('row:0'))).toBeUndefined()
@@ -251,6 +267,14 @@ describe('an ad hoc filter box says its suggestions were cut', () => {
     await (mounted.props(boxes()[1]).onFocus as () => void)()
     await mounted.settle()
     expect(mounted.text()).toContain('dashboards.variables.adhocValuesCut')
+  })
+})
+
+describe('the chat is told a library panel cannot be read', () => {
+  it('with no count of dashboards', () => {
+    const got = dashboardLayer({ id: 'd', title: 't', cluster: 'c', state: 'variables_loading', from: 'a', to: 'b', panels: 1, libraryPanels: [{ key: 'a', name: '', uses: 0, missing: true }] } as never, {})
+    expect(got.summary).toContain('a cannot be read or is gone')
+    expect(JSON.stringify(got.data)).not.toContain('used_by_dashboards')
   })
 })
 

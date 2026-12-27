@@ -791,8 +791,8 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     // the viewer's own filters of the address count too: the chat is told their keys and operators, as the variable's
     const all = [...resolvedVars.flatMap((v) => v.filters ?? []), ...viewerFilters]
     const { ok, refused } = sendable(all)
-    return { tabs, hidden, repeats, filters: layerFilters(ok), filters_refused: refused.length, data_checks_left_out: probePlan.left, section_variables: sectionsWithVariables.map((s) => ({ section: title(s.row?.title, 'section'), names: (s.row?.variables ?? []).map((v) => v.name) })) }
-  }, [sectionsWithVariables, probePlan.left, sections, verdict, tabVerdict, tabAt, spec.panels, valuesOf, resolvedVars, viewerFilters, write])
+    return { tabs, hidden, repeats, filters: layerFilters(ok), filters_refused: refused.length, data_checks_left_out: wholePlan.left, section_variables: sectionsWithVariables.map((s) => ({ section: title(s.row?.title, 'section'), names: (s.row?.variables ?? []).map((v) => v.name) })) }
+  }, [sectionsWithVariables, wholePlan.left, sections, verdict, tabVerdict, tabAt, spec.panels, valuesOf, resolvedVars, viewerFilters, write])
   const libraryPanels = useMemo(() => linkedPanels({ spec }), [spec])
   const libraryVariables = useMemo(() => (spec.variables ?? []).flatMap((v) => (v.libraryVariable ? [{ name: v.name, library: v.libraryVariable.name ?? '', uses: v.libraryVariable.uses ?? 0, missing: !!v.libraryVariable.missing && !v.libraryVariable.unread, ...(v.libraryVariable.unread ? { unread: true } : {}) }] : [])), [spec])
   const about = useMemo<DashboardAbout>(() => ({
