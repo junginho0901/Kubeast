@@ -29,6 +29,12 @@
 - 실패한 롤백의 리비전은 `pending-rollback`이 아니라 `failed`로 남습니다. 롤백 도중에 서버가 멈추면 `pending-rollback`으로 남으며, 롤백을 한 번 더 하면 풀립니다.
 - 저장된 차트와 값으로는 만들어지지 않는 리소스가 삭제되는 저장은 이제 `PUT .../values`가 409 `removes_resources`를 답합니다. 삭제하려면 답에 담긴 리소스 목록(또는 미리 보기의 `removes`)을 `confirmRemoved`로 보내세요. 목록에 없는 것이 삭제되는 저장은 다시 거절합니다. 업그레이드 동안 열어 둔 화면은 새로 고치세요.
 
+## 자기 밖을 가리키는 차트 스키마
+
+- **이런 release는 콘솔에서 값을 바꿀 수 없습니다.** 차트나 하위 차트의 `values.schema.json`에 `http`, `https`, `file` 주소나 `defs.json` 같은 다른 파일을 가리키는 `$ref`가 있으면, 미리보기와 저장이 400이 됩니다. 글은 `values don't meet the specifications of the schema(s)`로 시작하고 `external schema $ref resolution is not supported`가 들어 있습니다. 값이 틀린 것이 아닙니다. 같은 파일 안을 가리키는 `$ref`(`#/...`)는 전처럼 읽습니다.
+- 값을 바꾸려면 `helm upgrade <release> <chart> --version <설치된 버전> -n <namespace> -f values.yaml --skip-schema-validation`을 실행합니다. `values.yaml`에는 release의 값을 모두 담습니다. 이때 Helm은 값을 스키마와 대조하지 않습니다.
+- 콘솔에서 다시 바꾸려면 가리키는 내용을 파일 안에 담은 스키마(`#/$defs/...`)의 차트로 release를 올립니다.
+
 ## ConfigMap 값의 일부를 가립니다
 
 0.9.2부터 `resource.configmap.edit`와 `resource.secret.reveal`이 둘 다 없는 사용자는 ConfigMap 값의 일부가 가려진 채 읽습니다. Alertmanager 자격 증명, URL의 비밀번호와 웹 주소 사용자 이름 자리의 긴 토큰, Slack·Discord·Logic Apps 웹훅 주소, 값 안에 적힌 Secret의 값입니다([기능](features.md)). `DB_PASSWORD: …`처럼 ConfigMap에 적힌 다른 비밀은 계속 보입니다. 기본 역할에서는 Read입니다. 끄는 설정은 없습니다. 값 전체가 필요한 역할에는 `resource.secret.reveal`을 주세요.

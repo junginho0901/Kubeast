@@ -29,6 +29,12 @@ On a metrics store that several clusters share, a rule without the cluster label
 - A rollback that fails leaves its revision `failed` instead of `pending-rollback`. If the server stops in the middle of a rollback, the release stays `pending-rollback`; roll back once more.
 - `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` with the list of resources it answered (or that the preview's `removes` holds) to delete them. A save that would delete one that is not in the list is refused again. Reload a screen left open over the upgrade.
 
+## A chart schema that refers outside itself
+
+- **The values of such a release can no longer be changed from the console.** When the chart's `values.schema.json`, or a subchart's, has a `$ref` to an `http`, `https` or `file` address, or to another file such as `defs.json`, the preview and the save are a 400 that starts `values don't meet the specifications of the schema(s)` and names `external schema $ref resolution is not supported`. Your values are not what is wrong. A `$ref` within the same file (`#/...`) is read as before.
+- To change the values, run `helm upgrade <release> <chart> --version <installed version> -n <namespace> -f values.yaml --skip-schema-validation`, with `values.yaml` holding all the values of the release. Helm then does not check the values against the schema.
+- To use the console again, upgrade the release to a chart whose schema holds what it refers to (`#/$defs/...`).
+
 ## ConfigMap values are partly hidden
 
 From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secret.reveal` reads ConfigMaps with some values hidden: Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside ([Features](features.md)). Other secrets in a ConfigMap, such as `DB_PASSWORD: …`, are still shown. With the built-in roles this is Read. There is no switch: give a role that needs the whole value `resource.secret.reveal`.
