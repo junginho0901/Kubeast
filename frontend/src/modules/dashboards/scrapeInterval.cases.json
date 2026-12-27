@@ -1,0 +1,14 @@
+[
+  {"every": "", "minStep": "", "panel": "", "screen": "15s", "ai": "1m"},
+  {"every": "", "minStep": "5m", "panel": "", "screen": "5m", "ai": "5m"},
+  {"every": "", "minStep": "", "panel": "10m", "screen": "10m", "ai": "10m"},
+  {"every": "5m", "minStep": "", "panel": "", "screen": "5m", "ai": "5m"},
+  {"every": "90s", "minStep": "", "panel": "", "screen": "90s", "ai": "90s"},
+  {"every": "5m", "minStep": "1m", "panel": "", "screen": "1m", "ai": "1m"},
+  {"every": "5m", "minStep": "15s", "panel": "", "screen": "15s", "ai": "1m"},
+  {"every": "5m", "minStep": "", "panel": "30s", "screen": "30s", "ai": "1m"},
+  {"every": "1m", "minStep": "", "panel": ">10m", "screen": "10m", "ai": "10m"},
+  {"every": "5m", "minStep": "$__rate_interval", "panel": "", "screen": "20m", "ai": "20m"},
+  {"every": "", "minStep": "$__rate_interval", "panel": "", "screen": "1m", "ai": "1m"},
+  {"every": "2m", "minStep": "$__interval", "panel": "", "screen": "2m", "ai": "2m"}
+]

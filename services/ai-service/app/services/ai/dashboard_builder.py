@@ -1780,7 +1780,7 @@ async def _read_slow(client, rows: Sequence[plans.Panel], doc: Dict[str, Any], f
                           if str(q.get("refId") or "") == query.ref), {})
             try:
                 sent = plans.written(str(saved.get("expr") or ""), values, query.span or range_s, title, SLOW_WINDOW_STEP,
-                                     (scrape or {}).get(str(saved.get("source") or ""), ""))
+                                     (scrape or {}).get(str(saved.get("source") or ""), ""), SLOW_WINDOW_STEP)
             except (plans.Unchecked, plans.Undeclared):
                 continue
             again.append((query, query.sent, query.message))

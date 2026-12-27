@@ -340,12 +340,16 @@ _MATCHER_REF = re.compile(
     rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"', re.A)
 
 
-def _builtin(name: str, range_s: int, title: str, min_step: str = "", every: str = "") -> Optional[str]:
+def _builtin(name: str, range_s: int, title: str, min_step: str = "", every: str = "", interval: str = "") -> Optional[str]:
     if name == "__rate_interval":
         from app.services.ai import dashboard_fill  # it imports this module
 
         window = dashboard_fill.rate_window(dashboard_fill.rate_min_step(min_step, every))
         return dashboard_fill.go_duration(window) if window else None
+    if interval and name in ("__interval", "__interval_ms"):
+        from app.services.ai import dashboard_fill
+
+        return interval if name == "__interval" else str(dashboard_fill.parse_interval(interval) // 1_000_000)
     if name in _BUILTINS_FIXED:
         return _BUILTINS_FIXED[name]
     return {"__range": f"{range_s}s", "__range_s": str(range_s), "__range_ms": str(range_s * 1000),
@@ -363,7 +367,8 @@ def _logsql_exact(m: "re.Match[str]") -> bool:
     return m.group("op") == "=" and m.string[max(0, m.start() - 1):m.start()] == ":"
 
 
-def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "", every: str = "") -> str:
+def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "", every: str = "",
+            interval: str = "") -> str:
     """expr as the check sends it: each variable given its value, a value of several or of all as a regular expression
     with its matcher made one (= to =~, != to !~), a query variable with no value as any value, and the built-in
     $__rate_interval, $__interval and $__range a value of the dashboard's time. Undeclared for a variable the dashboard
@@ -396,7 +401,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
     def other(m: "re.Match[str]") -> str:
         name = m.group("a") or m.group("b") or m.group("c")
         if name.startswith("__"):
-            text = _builtin(name, range_s, title, min_step, every)
+            text = _builtin(name, range_s, title, min_step, every, interval)
             if text is None:
                 raise Unchecked(f"${name} is a built-in variable the check does not give a value")
             return text
@@ -722,6 +727,29 @@ def _panel_problem(pid: str, panel: Dict[str, Any], placed_ids: set) -> str:
     return ""
 
 
+def _longest_scrape(panel: Dict[str, Any], fed: set, scrape: Optional[Dict[str, str]]) -> str:
+    """The longest scrape interval among the stores the panel's sent Prometheus queries read (storeScrape.ts panelScrape)."""
+    from app.services.ai import dashboard_fill
+
+    found = [(scrape or {}).get(str(q.get("source") or ""), "") for q in map(_obj, _list(panel.get("queries")))
+             if str(q.get("store") or "prometheus") == "prometheus" and str(q.get("expr") or "").strip() and not is_formula(q)
+             and (not q.get("hide") or str(q.get("refId")) in fed)]
+    return max((every for every in found if every), key=lambda every: dashboard_fill.parse_interval(every) or 0, default="")
+
+
+def _interval(panel: Dict[str, Any], q: Dict[str, Any], values: Dict[str, Optional[Value]], scraped: str, every: str) -> str:
+    """dashboard_fill.least_step of a query, a min step that is a variable read as the value chosen."""
+    from app.services.ai import dashboard_fill
+
+    min_step = str(q.get("minStep") or "")
+    if (m := _REF.fullmatch(min_step)) and not (name := m.group("a") or m.group("b") or m.group("c")).startswith("__"):
+        value = values.get(name)
+        min_step = value.text if value and dashboard_fill.parse_interval(value.text) else ""
+    elif min_step and not min_step.startswith("$") and dashboard_fill.parse_interval(min_step) is None:
+        min_step = ""
+    return dashboard_fill.least_step(min_step, str(_obj(panel.get("ext")).get("interval") or ""), scraped, every)
+
+
 def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check: Optional[set] = None,
            backend: str = "loki", counters: bool = False, before: Any = None, feeds: bool = False,
            times: Optional[Callable[[Dict[str, Any]], Tuple[Optional[int], int]]] = None,
@@ -750,6 +778,7 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
         if cycle and looked and not row.problem:
             row.problem = f"the formula {', '.join('$' + _words(r, 20) for r in cycle[:5])} reads itself, so it has no value"
         end, span = times(panel) if times else (None, range_s)
+        scraped = _longest_scrape(panel, fed, scrape)
         for q in _list(panel.get("queries")):
             q = _obj(q)
             expr = str(q.get("expr") or "")
@@ -773,7 +802,9 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
             else:
                 try:
                     every = (scrape or {}).get(str(q.get("source") or ""), "") if query.store == "prometheus" else ""
-                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")), every)
+                    interval = _interval(panel, q, values, scraped, every) if query.store == "prometheus" else ""
+                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")), every,
+                                         interval)
                 except Undeclared as e:
                     query.check, query.message = "error", str(e)
                 except Unchecked as e:

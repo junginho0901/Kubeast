@@ -29,6 +29,32 @@ def test_the_rate_window_of_a_scraped_store_is_the_screens(case):
     assert sent == f"rate(x_total[{case['window']}])"
 
 
+# scrapeInterval.test.ts holds the screens' requests to the same file
+STEPPED = json.loads((SCREENS / "scrapeInterval.cases.json").read_text())
+
+
+@pytest.mark.parametrize("case", STEPPED, ids=[f"{c['every']}-{c['minStep']}-{c['panel']}" for c in STEPPED])
+def test_the_interval_of_a_query_is_not_shorter_than_the_screens(case):
+    queries = [{"refId": "A", "expr": "avg_over_time(x[$__interval]) / $__interval_ms", "minStep": case["minStep"]}]
+    panel_ = {"kind": "timeseries", "queries": queries, **({"ext": {"interval": case["panel"]}} if case["panel"] else {})}
+    (row,) = plans.panels(doc({"a": panel_}), {}, 3600, scrape={"": case["every"]} if case["every"] else {})
+    ms = filling.parse_interval(case["ai"]) // 1_000_000
+    assert row.queries[0].sent == f"avg_over_time(x[{case['ai']}]) / {ms}"
+
+
+def test_the_interval_takes_the_longest_scrape_of_the_stores_a_panel_reads():
+    queries = [{"refId": "A", "expr": "max_over_time(x[$__interval])"}, {"refId": "B", "source": "slow", "expr": "up"}]
+    (row,) = plans.panels(doc({"a": {"kind": "timeseries", "queries": queries}}), {}, 3600, scrape={"slow": "10m"})
+    assert row.queries[0].sent == "max_over_time(x[10m])"
+
+
+@pytest.mark.parametrize("value, sent", [("1h", "1h"), ("often", "5m")])
+def test_a_min_step_variable_is_read_as_its_value(value, sent):
+    queries = [{"refId": "A", "expr": "max_over_time(x[$__interval])", "minStep": "$iv"}]
+    (row,) = plans.panels(doc({"a": {"kind": "timeseries", "queries": queries}}), {"iv": plans.Value(value)}, 3600, scrape={"": "5m"})
+    assert row.queries[0].sent == f"max_over_time(x[{sent}])"
+
+
 def test_a_query_takes_the_interval_of_the_store_it_names():
     queries = [{"refId": "A", "expr": "rate(x_total[$__rate_interval])"}, {"refId": "B", "source": "slow", "expr": "rate(x_total[$__rate_interval])"}]
     (row,) = plans.panels(doc({"a": {"kind": "timeseries", "queries": queries}}), {}, 3600, scrape={"slow": "2m"})
