@@ -1,4 +1,8 @@
 {
+  "configMapInfo": {
+    "hiddenNote": "Some values of this ConfigMap are hidden (notification receiver addresses and tokens, passwords in URLs). This does not mean the rest holds no secret. Keep secrets in a Secret and have them read through the *_file fields.",
+    "partlyHidden": "Partly hidden"
+  },
   "oauth": {
     "consent": {
       "title": "Let {{name}} use Kubeast as you?",
@@ -3974,6 +3978,7 @@
     }
   },
   "advancedSearch": {
+    "hiddenConfigMaps": "ConfigMaps searched with some values hidden: {{total}}",
     "downloadCsv": "Download CSV",
     "csvPartial": "Only the first {{limit}} of {{types}} are in the file.",
     "csvFailed": "Not all of {{types}} is in the file: the read failed.",
@@ -5079,6 +5084,7 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"
       },
@@ -5177,6 +5183,8 @@
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
       },
       "blocked": {
+        "lsAuthMoved": "Not saved yet: the log search credentials are not sent to the new address (see Authentication).",
+        "promAuthMoved": "Not saved yet: the Prometheus credentials are not sent to the new address (see Authentication).",
         "name": "Not saved yet: the display name is empty.",
         "promAuth": "Not saved yet: the Prometheus authentication has no credentials.",
         "promService": "Not saved yet: the Prometheus Service is not in namespace/service:port form.",
@@ -5226,6 +5234,8 @@
       "removed": "Removed access to {{cluster}}."
     },
     "aiModels": {
+      "movedHeaders": "Extra headers (JSON)",
+      "movedHeadersHint": "The stored headers ({{names}}) were given for the old provider or address. Enter them again with their values, or {} to remove them.",
       "add": "Add model",
       "azureDeploymentHint": "Azure OpenAI: the deployment name, not the model name (Azure AI Foundry → Deployments).",
       "azureEndpointHint": "The v1 endpoint, ending in /openai/v1/. Deployment URLs and api-version are not supported.",

@@ -76,6 +76,9 @@ func (h *Handler) GetGenericResourceJSON(w http.ResponseWriter, r *http.Request)
 			maskSecretValues(data)
 		}
 	}
+	if h.hidesConfigMapValues(r) {
+		k8s.HideConfigMapObject(data)
+	}
 	response.JSON(w, http.StatusOK, data)
 }
 
@@ -95,9 +98,14 @@ func (h *Handler) GetGenericResourceYAML(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
+	resource, err := h.coreResource(r, resourceType)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
 	// Secrets take the dedicated path: values only with resource.secret.reveal
 	// (audited), masked otherwise, and never through the YAML cache.
-	if h.isSecretResourceType(r, resourceType) {
+	if resource == "secrets" {
 		canReveal := h.canForCluster(r, "resource.secret.reveal")
 		if canReveal {
 			if rerr := h.auditReady(r); rerr != nil {
@@ -121,12 +129,18 @@ func (h *Handler) GetGenericResourceYAML(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	data, err := h.svc.GetGenericResourceYAML(ctx, resourceType, namespace, name, force)
+	var data string
+	var hidden []string
+	if resource == "configmaps" && h.hidesConfigMapValues(r) {
+		data, hidden, err = h.svc.HiddenResourceConfigMapYAML(ctx, namespace, name)
+	} else {
+		data, err = h.svc.GetGenericResourceYAML(ctx, resourceType, namespace, name, force)
+	}
 	if err != nil {
 		h.handleError(w, err)
 		return
 	}
-	response.JSON(w, http.StatusOK, map[string]interface{}{"yaml": data})
+	response.JSON(w, http.StatusOK, yamlAnswer(data, hidden))
 }
 
 // applyYAMLBody is the body of a YAML apply, read the same way by the namespace scope check.
@@ -194,7 +208,12 @@ func (h *Handler) ApplyResourceYAML(w http.ResponseWriter, r *http.Request) {
 
 	var data map[string]interface{}
 	var keptMasked []string
-	if !h.canForCluster(r, "resource.secret.reveal") && h.isSecretResourceType(r, body.ResourceType) {
+	resource, err := h.coreResource(r, body.ResourceType)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	if resource == "secrets" && !h.canForCluster(r, "resource.secret.reveal") {
 		data, keptMasked, err = h.svc.ApplySecretYAMLWithoutReveal(ctx, body.ResourceType, body.Namespace, body.Name, body.Opened.text(body.YAML), body.YAML)
 	} else {
 		data, err = h.svc.ApplyEditedYAML(ctx, body.ResourceType, body.Namespace, body.Name, body.Opened.text(body.YAML), body.YAML)
@@ -301,8 +320,13 @@ func (h *Handler) DescribeGenericResource(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	resource, err := h.coreResource(r, resourceType)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
 	// Secrets take the dedicated describe (values masked without reveal).
-	if h.isSecretResourceType(r, resourceType) {
+	if resource == "secrets" {
 		canReveal := h.canForCluster(r, "resource.secret.reveal")
 		if canReveal {
 			if rerr := h.auditReady(r); rerr != nil {
@@ -330,6 +354,9 @@ func (h *Handler) DescribeGenericResource(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		h.handleError(w, err)
 		return
+	}
+	if resource == "configmaps" && h.hidesConfigMapValues(r) {
+		k8s.HideConfigMapAnswer(data)
 	}
 	response.JSON(w, http.StatusOK, data)
 }

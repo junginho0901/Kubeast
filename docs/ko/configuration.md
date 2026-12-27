@@ -290,7 +290,7 @@ ai:
   model: "gpt-6-luna"
   baseUrlAllowedHosts: []  # 모델 설정의 base_url이 사설 주소(클러스터 안 Ollama, 사내 LLM 게이트웨이)면 여기에 등록하세요
   redaction:
-    enabled: true          # 모델로 나가는 글(도구 결과, 로그 분석, 리소스 설명, 플로팅 채팅의 화면)에서 자격 증명을 가립니다.
+    enabled: true          # 모델로 나가는 글(도구 결과, 로그 분석, 리소스 설명, 플로팅 채팅의 화면)에서 키 이름이나 모양으로 찾은 자격 증명을 가립니다.
                            # Secret의 데이터는 이 값과 상관없이 뺍니다. 화면에는 영향이 없습니다
     pii: false             # true면 이메일 주소와 전화·주민등록·카드 번호도 가립니다
     numbered: false        # (alpha) redaction.pii와 함께: 개인 값 네 종류를 채팅 답·조사마다 종류와 번호로(<PHONE_1>), 그 글자를 담은 쓰기는 거절.

@@ -140,6 +140,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: an ad hoc filter named as the log store names a namespace, pod or container no longer empties metrics panels where the metrics store has no label of that name; it is written as `namespace`, `pod` or `container` there.
 - Dashboards: an ad hoc filter on a name that is not a Loki stream label (structured metadata) is written after the stream selector, in panels and in the links from their values, so the logs are no longer empty. Only a dashboard with a filter reads label names for these two.
 - AI help: "Draft with AI" of a variable now waits for the label and metric names, and says when they could not be read or were sent only in part, and how many proposals were left out. "Explain this panel" says when its answer was cut off or could not be read instead of showing an empty window, and does not ask the model when nothing was read or drawn.
+- Credential masking, for Helm release views without `resource.secret.reveal` and for text sent to the AI, covers more forms of quoted values, values written over several lines and credentials in URLs. It finds a credential by its key's name or by its form; one with neither is not masked.
+- Helm: a Secret's template inside a value, with no key under `data` or `stringData`, is shown as `<REDACTED:secret>`, and saving the values keeps it.
+- ai-service: the time to mask a long text grows with the text's length.
+- Helm: in a failed revision's description and in the errors and audit rows of a rollback, test, uninstall or values change, values of the release are replaced or the message is cut. Secrets in a chart's own default values are not found.
+- A user who can neither save a ConfigMap nor reveal Secrets now reads it with Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside hidden, and the console says so. Other secrets in a ConfigMap are still shown. A save that would write a hidden-value mark over a value is refused.
+- Reads and custom resource routes answer 400 to a name Kubernetes cannot have, and answer the error when the cluster's API list cannot be read.
+- A new scheme, host or port for a cluster's metrics, log, trace or profile store, or for a model, asks for the stored credentials or extra headers again, or removes them ([Upgrading from 0.9.x](docs/upgrade-0.9.2.md#a-new-store-or-model-address-asks-for-the-credentials-again)).
+- Emptying a model's Base URL in AI Models removes the stored address.
 - Log search: the line under the form says the range of the search on screen, not one picked after it.
 - Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty.
 - Go to window: when no pod matches, it says it looked among the pods you may view.

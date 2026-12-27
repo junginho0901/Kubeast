@@ -121,7 +121,7 @@ export const clusterApi = {
   // Generic resource (yaml / json / apply / multi-create) — shared
   // pathway used by ResourceDetailDrawer / yaml editors. Stays here
   // because the URL surface is /cluster/resources/*.
-  getResourceYaml: async (resourceType: string, name: string, namespace?: string): Promise<{ yaml: string }> => {
+  getResourceYaml: async (resourceType: string, name: string, namespace?: string): Promise<{ yaml: string; hidden_keys?: string[] }> => {
     const { data } = await client.get('/cluster/resources/yaml', {
       ...OF_WINDOW,
       params: {

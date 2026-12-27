@@ -21,6 +21,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { useObsSources } from '@/hooks/useObsSources'
 import { failureText } from '@/utils/failureText'
 import { urlProblem } from '@/utils/urlField'
+import { authWouldMove } from '@/utils/storeAddress'
 import StoreFinder from './StoreFinder'
 import { FINDER_SIGNALS } from './storeCandidates'
 import { createBody, emptyStoreForm, formOfStore, kindsOf, signalsOf, storeProblem, storesOf, updateBody, type StoreAuthType, type StoreFormValue, type StoreProblem, canEditStores, installStoreOf, noStoreText } from './clusterStoresService'
@@ -205,6 +206,7 @@ const PROBLEM_TEXT: Record<Exclude<StoreProblem, null>, [string, string]> = {
   url: ['url', 'The URL is not valid (see below it).'],
   withAuth: ['withAuth', "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."],
   authIncomplete: ['authIncomplete', 'Fill in the credentials.'],
+  authMoved: ['authMoved', 'The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.'],
   tenantKind: ['tenantKind', 'This kind takes no tenant: leave it empty.'],
   tenantVt: ['tenantVt', 'AccountID, or AccountID:ProjectID (numbers).'],
   value: ['value', 'Letters, digits, _ . : / - only (max 128).'],
@@ -229,7 +231,8 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
   const [f, setF] = useState<StoreFormValue>(() => (store ? formOfStore(store) : { ...emptyStoreForm(kinds.length === 1 ? kinds[0] : ''), isDefault: rows.length === 0 }))
   const [error, setError] = useState<string | null>(null)
   const set = <K extends keyof StoreFormValue>(k: K, v: StoreFormValue[K]) => setF((p) => ({ ...p, [k]: v }))
-  const problem = storeProblem(signal, f, { creating: !store, taken: rows.map((r) => r.name), kinds, count: rows.length, max })
+  const problem = storeProblem(signal, f, { creating: !store, taken: rows.map((r) => r.name), kinds, count: rows.length, max, before: store ?? undefined })
+  const authMoved = authWouldMove(store?.url ?? '', f.url, !!store?.auth)
   const body = store ? updateBody(store, f) : null
   const dirty = !store || Object.keys(body ?? {}).length > 0
   const save = useMutation({
@@ -307,7 +310,7 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
             value={f.authType}
             onChange={(v) => set('authType', v as StoreAuthType)}
             options={[
-              ...(store?.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed') }] : []),
+              ...(store?.auth ? [{ value: 'keep', label: tr('cluster.edit.prometheus.authKeep', 'Set: kept unless changed'), disabled: authMoved }] : []),
               { value: 'none', label: store?.auth ? tr('cluster.edit.prometheus.authClear', 'Remove the stored credentials') : tr('cluster.edit.prometheus.authNone', 'None') },
               { value: 'bearer', label: tr('cluster.edit.prometheus.authBearer', 'Bearer token') },
               { value: 'basic', label: tr('cluster.edit.prometheus.authBasic', 'Basic (username / password)') },
