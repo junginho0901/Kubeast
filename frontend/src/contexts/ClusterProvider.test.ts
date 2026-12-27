@@ -751,6 +751,7 @@ describe('a link that names a cluster the person cannot view', () => {
   it.each([
     ['an address that names the cluster', '/helm/releases/shop/web?cluster=prod', ''],
     ['a stored choice that is no longer viewable', '/helm/releases/shop/web', 'prod'],
+    ['an address in other letter case', '/Helm/Releases/shop/web?cluster=prod', ''],
   ])('leaves a release page for the list: %s', async (_, address, stored) => {
     registry = ['self']
     seen.length = 0

@@ -36,7 +36,7 @@ function moveTo(queryClient: QueryClient, cluster: string) {
 
 // A screen whose path names an object of the cluster and can change it: the same path on another cluster is another
 // object. Every other object is named in the query (?detail=).
-const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/
+const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/i
 
 // Provider half of ClusterContext, in its own file so Fast Refresh treats it as
 // a component module. Design notes live in ClusterContext.tsx.
