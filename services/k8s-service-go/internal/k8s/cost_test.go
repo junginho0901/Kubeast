@@ -643,3 +643,20 @@ func TestCostDiscovery_FindsALabelledOpenCostInAnotherNamespace(t *testing.T) {
 		t.Errorf("status: %v", status)
 	}
 }
+
+// The amounts are said in the currency the install names for its OpenCost, US dollars when it names none or not a code.
+func TestCostCurrency(t *testing.T) {
+	t.Setenv("COST_ENABLED", "")
+	for set, want := range map[string]string{"": "USD", "krw": "KRW", "EUR": "EUR", "won": "WON", "$": "USD"} {
+		t.Setenv("COST_CURRENCY", set)
+		s, _ := newCostServer(t, true)
+		res, err := s.CostAllocation(context.Background(), "24h", CostAggregateNamespace)
+		if err != nil || res.Currency != want {
+			t.Errorf("%q: currency %v %v", set, res, err)
+		}
+	}
+	t.Setenv("COST_CURRENCY", "KRW")
+	if p := costUnitPrices([]CostRow{{CPUCost: 1, CPUCoreHours: 1}}, "24h"); p == nil || p.Currency != "KRW" {
+		t.Errorf("unit prices: %+v", p)
+	}
+}

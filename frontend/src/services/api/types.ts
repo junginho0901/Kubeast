@@ -1462,6 +1462,8 @@ export interface CostUnitPrices {
   ram_byte_hour_usd: number
   window: string
   source: 'opencost'
+  // absent = US dollars; the *_usd amounts are in this currency
+  currency?: string
 }
 
 // GET /api/v1/cluster/cost/status

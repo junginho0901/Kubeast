@@ -1121,7 +1121,8 @@
         "cost": {
           "type": ["object", "null"],
           "properties": {
-            "enabled": {"$ref": "#/definitions/switch"}
+            "enabled": {"$ref": "#/definitions/switch"},
+            "currency": {"type": ["string", "null"], "pattern": "^([A-Za-z]{3})?$"}
           }
         },
         "policyReports": {

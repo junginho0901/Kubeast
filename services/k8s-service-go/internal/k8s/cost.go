@@ -130,6 +130,16 @@ func CostFeatureEnabled() bool {
 	return b
 }
 
+// costCurrency is the currency the install's OpenCost prices in (COST_CURRENCY, chart features.cost.currency): OpenCost's
+// answers do not name it. "USD" when unset or not three letters. The amounts are not converted.
+func costCurrency() string {
+	v := strings.ToUpper(strings.TrimSpace(os.Getenv("COST_CURRENCY")))
+	if len(v) != 3 || strings.Trim(v, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" {
+		return "USD"
+	}
+	return v
+}
+
 // costServiceInfo is the discovered OpenCost Service.
 type costServiceInfo struct {
 	Namespace string
@@ -277,6 +287,8 @@ type CostUnitPrices struct {
 	RAMByteHourUSD float64 `json:"ram_byte_hour_usd"`
 	Window         string  `json:"window"`
 	Source         string  `json:"source"`
+	// Currency is set when it is not US dollars (the field names keep "usd").
+	Currency string `json:"currency,omitempty"`
 }
 
 // openCostAllocation is the part of one OpenCost allocation this service reads.
@@ -393,7 +405,7 @@ func (s *Service) costAllocation(ctx context.Context, window, aggregate string, 
 	return &CostResult{
 		Window:      window,
 		Aggregate:   aggregate,
-		Currency:    "USD",
+		Currency:    costCurrency(),
 		Start:       entry.start,
 		End:         entry.end,
 		Source:      CostSource{Namespace: info.Namespace, Service: info.Name, Port: info.Port},
@@ -454,6 +466,9 @@ func costWindowForHours(hours int) string {
 func costUnitPrices(rows []CostRow, window string) *CostUnitPrices {
 	t := costTotals(rows)
 	p := &CostUnitPrices{Window: window, Source: "opencost"}
+	if c := costCurrency(); c != "USD" {
+		p.Currency = c
+	}
 	if t.CPUCoreHours > 0 {
 		p.CPUCoreHourUSD = t.CPUCost / t.CPUCoreHours
 	}

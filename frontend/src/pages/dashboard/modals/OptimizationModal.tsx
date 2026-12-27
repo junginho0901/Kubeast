@@ -247,8 +247,8 @@ export function OptimizationModal({
       <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap">{reqLim(row.mem_request_bytes, row.mem_limit_bytes, formatBytes)}</td>
       <td className="px-2 py-1.5 text-right text-fg-neutral">{row.mem_usage_bytes != null ? formatBytes(row.mem_usage_bytes) : '-'}</td>
       <td className="px-2 py-1.5 text-right text-fg-neutral">{row.mem_recommend_bytes != null ? formatBytes(row.mem_recommend_bytes) : '-'}</td>
-      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-cost">{formatMoney(row.cost_month_usd)}</td>}
-      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-saving">{formatMoney(row.saving_month_usd)}</td>}
+      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-cost">{formatMoney(row.cost_month_usd, table?.pricing?.currency)}</td>}
+      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-saving">{formatMoney(row.saving_month_usd, table?.pricing?.currency)}</td>}
       {canResize && (
         <td className="px-2 py-1.5 max-w-[260px]">
           {writesRefused(row.namespace) && optimizationApply(row, true, table?.resize_kinds) === 'apply' && (
@@ -432,8 +432,8 @@ export function OptimizationModal({
                 )}
                 {priced && table.totals.cost_month_usd != null && (
                   <> {tr('dashboard.optimization.totalsCost', '→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo', {
-                    cost: formatMoney(table.totals.cost_month_usd),
-                    saving: formatMoney(table.totals.saving_month_usd ?? 0),
+                    cost: formatMoney(table.totals.cost_month_usd, table.pricing?.currency),
+                    saving: formatMoney(table.totals.saving_month_usd ?? 0, table.pricing?.currency),
                   })}</>
                 )}
               </span>
@@ -441,8 +441,8 @@ export function OptimizationModal({
             {table?.pricing && (
               <Badge data-testid="optimization-pricing">
                 {tr('dashboard.optimization.pricing', 'OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h', {
-                  cpu: formatMoney(table.pricing.cpu_core_hour_usd),
-                  ram: formatMoney(table.pricing.ram_byte_hour_usd * 1024 ** 3),
+                  cpu: formatMoney(table.pricing.cpu_core_hour_usd, table.pricing.currency),
+                  ram: formatMoney(table.pricing.ram_byte_hour_usd * 1024 ** 3, table.pricing.currency),
                 })}
               </Badge>
             )}
