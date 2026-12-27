@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
+import { useMatch, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient, useIsFetching, type QueryClient } from '@tanstack/react-query'
 
 import { clustersApi } from '@/services/api/clusters'
@@ -36,21 +36,26 @@ function moveTo(queryClient: QueryClient, cluster: string) {
 
 // A screen whose path names an object of the cluster and can change it: the same path on another cluster is another
 // object. Every other object is named in the query (?detail=).
-const OBJECT_PAGE = /^\/helm\/releases\/[^/]+\/[^/]+/
+const OBJECT_PAGE = '/helm/releases/:namespace/:name'
 
 // Provider half of ClusterContext, in its own file so Fast Refresh treats it as
 // a component module. Design notes live in ClusterContext.tsx.
 export function ClusterProvider({ children }: { children: ReactNode }) {
   const [searchParams, setSearchParams] = useSearchParams()
-  const { pathname } = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  // asked of the router, which reads an address as it does to draw the page
+  const onObjectPage = !!useMatch(OBJECT_PAGE)
+  const onAppMap = !!useMatch('/app-map')
 
   const fromUrl = searchParams.get('cluster') || ''
   // This tab's own choice: the stored one when the tab starts, then only what this tab picks or its address names.
   // Another tab picking, or a sign-in there clearing the stored one, does not move it.
   const [tabChoice, setTabChoice] = useState(readStoredCluster)
   const chosen = fromUrl || tabChoice
+  // read by the effect below without running it again: a pick would run it with the old address
+  const choice = useRef(tabChoice)
+  useLayoutEffect(() => { choice.current = tabChoice })
 
   // The cluster the screen shows: it takes the chosen one in the same step as the cache and the stores (moveTo), so
   // no render names a cluster beside what the one before answered. React Router applies a URL change in a
@@ -66,7 +71,9 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     // choice like one chosen in the picker, so an in-app navigation that drops
     // the query (release detail, drawers, the sidebar) stays on that cluster
     // instead of falling back to the stored or default one. It is stored too.
-    if (!fromUrl) return
+    // An address that names this tab's own choice is no pick (the cluster added to a release page's address): the
+    // stored one, which another tab may have set since, stays.
+    if (!fromUrl || fromUrl === choice.current) return
     setTabChoice(fromUrl)
     if (readStoredCluster() !== fromUrl) storeCluster(fromUrl)
   }, [fromUrl])
@@ -119,16 +126,26 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     return () => clearTimeout(t)
   }, [isSwitching, clusterFetching])
 
+  // An object page's address keeps its cluster: Back to it opens that cluster's object or, refused, none.
+  useEffect(() => {
+    if (fromUrl || !currentCluster || !onObjectPage) return
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev)
+      next.set('cluster', currentCluster)
+      return next
+    }, { replace: true })
+  }, [fromUrl, currentCluster, onObjectPage, setSearchParams])
+
   // The URL changes here; the screen follows in the layout effect above. The address is read through a ref, so the
   // context value changes with the cluster or the indicator, not with every navigation.
-  const latest = useRef({ searchParams, setSearchParams, currentCluster, pathname, navigate })
+  const latest = useRef({ searchParams, setSearchParams, currentCluster, onObjectPage, onAppMap, navigate })
   useLayoutEffect(() => {
-    latest.current = { searchParams, setSearchParams, currentCluster, pathname, navigate }
+    latest.current = { searchParams, setSearchParams, currentCluster, onObjectPage, onAppMap, navigate }
   })
   const refusedAddress = !!refusedFor && refusedFor === currentCluster
   const dismissRefusedAddress = useCallback(() => setRefusedFor(''), [])
   const setCurrentCluster = useCallback((id: string, opts?: { unviewable?: boolean }) => {
-    const { searchParams, setSearchParams, currentCluster, pathname, navigate } = latest.current
+    const { searchParams, setSearchParams, currentCluster, onObjectPage, onAppMap, navigate } = latest.current
     // A user-driven change from one cluster to another leaves an audit row.
     // The picker's first auto-select ('' → cluster) is not a switch.
     if (id && currentCluster && id !== currentCluster) {
@@ -136,8 +153,9 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     }
     storeCluster(id)
     // The address named the cluster left, or an object in it: the object of the same name elsewhere is another one.
-    const onObjectPage = OBJECT_PAGE.test(pathname)
-    const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage)
+    // the App Map's app is in the query too
+    const namesApp = onAppMap && searchParams.has('name')
+    const misdirected = !!opts?.unviewable && (searchParams.get('cluster') === currentCluster || searchParams.has('detail') || onObjectPage || namesApp)
     setRefusedFor(misdirected ? id : '')
     // a choice made is read by a render of its own, not only once the address change (a transition) lands; a
     // misdirected one waits for it, so the drawer is never read on the new cluster with the old address
@@ -147,6 +165,10 @@ export function ClusterProvider({ children }: { children: ReactNode }) {
     if (misdirected) {
       next.delete('detail')
       next.delete('detailApi')
+      if (namesApp) {
+        next.delete('kind')
+        next.delete('name')
+      }
     }
     if (misdirected && onObjectPage) navigate(id ? `/helm/releases?cluster=${encodeURIComponent(id)}` : '/helm/releases', { replace: true })
     else setSearchParams(next, { replace: true })

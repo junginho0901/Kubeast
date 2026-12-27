@@ -19,9 +19,9 @@ const items = [{ signal: 'logs', name: 'loki-a', kind: 'loki', url: 'http://x', 
 let mounted: Mounted | null = null
 afterEach(async () => { await mounted?.unmount(); mounted = null })
 
-async function draw(perms: string[]) {
+async function draw(perms: string[], rows: object[] = items) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['cluster-stores', 'c1'], { items, maxPerSignal: 5 })
+  qc.setQueryData(['cluster-stores', 'c1'], { items: rows, maxPerSignal: 5 })
   qc.setQueryData(['me'], { permissions_matrix: { '*': perms } })
   mounted = await mount(createElement(MemoryRouter, null,
     createElement(QueryClientProvider, { client: qc }, createElement(ClusterProvider, null, createElement(ClusterStores, { cluster, onClose: () => undefined })))))
@@ -30,6 +30,20 @@ async function draw(perms: string[]) {
 }
 
 const BUTTONS = ['cluster-stores-add-logs', 'cluster-stores-add-traces', 'cluster-store-edit-logs/loki-a', 'cluster-store-delete-logs/loki-a', 'cluster-store-default-logs/loki-a']
+
+const parca = { signal: 'profiles', name: 'p', kind: 'parca', url: 'http://parca:7070', cluster_value: 'c', is_default: true, auth: false }
+
+describe('a Parca profile store in the Stores window', () => {
+  it('names its kind on its line, and its form warns about the cluster label and asks for no Service', async () => {
+    const m = await draw(['*'], [parca])
+    expect(m.find('cluster-store-profiles/p')!.textContent).toContain('p · parca · http://parca:7070')
+    expect(m.find('cluster-store-parca-note')).toBeNull()
+    await m.click(m.find('cluster-store-edit-profiles/p'))
+    expect(m.find('cluster-store-parca-note')).not.toBeNull()
+    expect(m.find('cluster-store-url')).not.toBeNull()
+    expect(m.find('cluster-store-service')).toBeNull()
+  })
+})
 
 describe('the Stores window by permission', () => {
   it('shows the list alone without a button that changes anything', async () => {

@@ -1,4 +1,8 @@
 {
+  "configMapInfo": {
+    "hiddenNote": "Some values of this ConfigMap are hidden (notification receiver addresses and tokens, passwords in URLs). This does not mean the rest holds no secret. Keep secrets in a Secret and have them read through the *_file fields.",
+    "partlyHidden": "Partly hidden"
+  },
   "oauth": {
     "consent": {
       "title": "Let {{name}} use Kubeast as you?",
@@ -74,6 +78,7 @@
     }
   },
   "clusterHygiene": {
+    "reviewUnread": "Past sign-offs could not be read",
     "title": "Cluster Hygiene",
     "subtitle": "Configuration risks read from the cluster as you. It covers Pod Security Standards, image tags, resources and Namespace policy. It also covers ServiceAccount tokens, RBAC, TLS expiry and readiness for the next Kubernetes minor. Review, export, sign off.",
     "cluster": "Cluster",
@@ -176,7 +181,7 @@
           "crd": "CRD storedVersions no longer served"
         },
         "deprecated-api": {
-          "requests": "Clients still calling deprecated APIs"
+          "requests": "Clients still calling deprecated APIs (as one API server counted them)"
         },
         "webhook": {
           "fail-closed": "Fail-closed webhooks without a backend or matching everything"
@@ -214,6 +219,11 @@
       "saved": "Signed off at {{when}}."
     },
     "message": {
+      "networkPolicyCRDsPodsUnread": "no Kubernetes NetworkPolicy (pods and CRDs not read)",
+      "networkPolicyCRDsUnread": "no Kubernetes NetworkPolicy ({{pods}} pods); CRDs were not read, so other plugins' policy kinds are unknown",
+      "networkPolicyOtherPodsUnread": "no Kubernetes NetworkPolicy (pods not read); policies of {{kinds}} are not read",
+      "networkPolicyOther": "no Kubernetes NetworkPolicy ({{pods}} pods); policies of {{kinds}} are not read",
+      "networkPolicyPodsUnread": "no NetworkPolicy (pods not read)",
       "privileged": "privileged: {{containers}}",
       "hostNamespaces": "{{fields}}",
       "hostPath": "hostPath: {{paths}}",
@@ -622,6 +632,7 @@
       "unreachable": "The cluster cannot be reached, so live updates are paused. They come back by themselves.",
       "failed": "Live updates are paused because the cluster answered with an error. They come back by themselves.",
       "scope": "Your access is limited to namespaces, so objects of the whole cluster on this page do not update live. Rows may be out of date; refresh to read them again.",
+      "disconnected": "No live updates have arrived for a while: the live connection is not working. The network, the Kubeast server, a proxy that blocks WebSocket or a cluster that does not answer can be the reason. Rows may be out of date; refresh to read them again. Live updates come back by themselves once the connection does.",
       "serverOpening": "Many live lists are opening, a few at a time, so live updates for this page wait for their turn. They start by themselves shortly and read the rows again then."
     },
     "clusterChecking": "Checking connection…",
@@ -694,6 +705,7 @@
       "outcome": {
         "resized": "Applied.",
         "pending": "Pending at the kubelet.",
+        "unconfirmed": "The request was sent, but the pod could not be read back, so the result is not confirmed.",
         "skipped": "Skipped.",
         "error": "Could not change the resources. Check the pod's events."
       }
@@ -1945,6 +1957,7 @@
       "hint": "Runs as you, with the arguments shown above.",
       "reasonLabel": "Why reject? (optional, the AI reads it on the next turn)",
       "reasonPlaceholder": "Why reject? (optional)",
+      "noNamespace": "No namespace is named: only cluster-wide objects can change.",
       "rejectConfirm": "Reject",
       "rejectBack": "Back",
       "requestFailed": "The request failed. Reload to check its state.",
@@ -1966,8 +1979,54 @@
         "superseded": "Replaced by a newer plan: this card can no longer be approved."
       }
     },
+    "planNotes": {
+      "filled": "Completed by Kubeast",
+      "asked": "Asked for and not put",
+      "codes": {
+        "min_step": "minimum step set to 1m, so the query draws where data comes once a minute",
+        "slow_series": "minimum step set to 5m: this metric comes in every 5 minutes",
+        "placed": "panels without a place were placed",
+        "laid_out_again": "panels that overlapped or left the grid were placed again",
+        "layout_item_removed": "the place of a removed panel was removed",
+        "shared": "the same query as an earlier panel is read once",
+        "threshold_removed": "removed a threshold nothing grounds ({{before}})",
+        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})"
+      },
+      "signals": {
+        "requests": "Requests",
+        "errors": "Errors",
+        "latency": "Latency",
+        "saturation": "Resources",
+        "logs": "Logs",
+        "traces": "Traces",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "network": "Network",
+        "restarts": "Restarts",
+        "not_ready": "Not ready"
+      },
+      "states": {
+        "present": "on the board",
+        "unavailable": "not available",
+        "left_out": "not on this board",
+        "unknown": "not checked"
+      },
+      "reasons": {
+        "no_store": "this cluster has no store for it",
+        "forbidden": "you do not have permission to read it",
+        "unread": "the store could not be read",
+        "names_unread": "the metric names could not be read",
+        "no_metric_name": "no metric name here reads as this",
+        "not_checked": "not checked",
+        "names_truncated": "the metric name list was cut",
+        "label_only": "it may be a label of another metric"
+      }
+    },
     "plan": {
       "title": "Dashboard plan",
+      "now": "The check read: {{values}}",
+      "nowLargest": "The check read (the largest {{shown}}): {{values}}",
       "libraryVariable": "library variable",
       "label": "Dashboard plan: {{title}}",
       "cluster": "cluster",
@@ -2161,6 +2220,7 @@
     "context": {
       "meter": "Context {{pct}}% full",
       "meterTitle": "The last model call took {{used}} of {{limit}} tokens.",
+      "omitted": "This answer was written without some earlier messages of this conversation: they were not sent to the model or summarized.",
       "compacted": "Older messages were summarized to make room: {{count}} folded, {{notes}} notes kept.",
       "merged": "Older notes were merged.",
       "divider": "Messages above are summarized for the model."
@@ -2221,6 +2281,7 @@
     "noController": "No controller",
     "checking": "Looking for OpenCost in this cluster…",
     "notInstalled": "OpenCost was not found on this cluster: Kubeast looks for a Service named *opencost* on port 9003 in the namespaces opencost, kubecost, monitoring and cost. If it is not installed, install it next to the cluster's Prometheus (opencost.io/docs/installation) and have that Prometheus scrape OpenCost itself. This page then fills in.",
+    "disabled": "Cost is turned off on this install (features.cost.enabled=false), so OpenCost was not looked for.",
     "statusRefused": "You may not check for OpenCost in this cluster: {{reason}}",
     "statusConsoleRefused": "Could not check whether OpenCost is installed. The cluster refused the console's read account the Services list: {{reason}}",
     "statusFailed": "Could not check for OpenCost in this cluster: {{reason}}",
@@ -2260,6 +2321,9 @@
     "truncated": "The Relay had more flows than were read ({{n}}); a shorter window shows the most recent ones.",
     "redacted": "Peers outside your namespaces show their namespace and address only.",
     "lost": "Hubble reported {{n}} lost events: some flows may be missing.",
+    "podsUnread": "The Pods of this {{kind}} could not be listed: flows that name no workload may be missing.",
+    "podsLeftOut": "{{n}} Pods of this {{kind}} were not asked for by name: flows that name no workload may be missing.",
+    "podsLeftOut_one": "{{n}} Pod of this {{kind}} was not asked for by name: flows that name no workload may be missing.",
     "lost_one": "Hubble reported {{n}} lost event: some flows may be missing."
   },
   "netdrops": {
@@ -2310,6 +2374,7 @@
     "source": "Measured by the Network Flow Monitor agent on each node over the last {{w}}, monitor {{monitor}}. A connection measured at both ends is listed once. The value is from the end that opened it."
   },
   "networkPath": {
+    "unevaluatedUnread": "Policies of these kinds could not be read: {{kinds}}.",
     "featuresError": "Could not read which features are on: {{reason}}",
     "intro": "Follows the objects from an Ingress, a Gateway, a route or a Service to the pods, and checks NetworkPolicy. It reads objects only: no packet is sent.",
     "kind": "Start from",
@@ -2366,6 +2431,11 @@
       "parent_kind_unsupported": "A parent that is not a Gateway is not followed.",
       "reference_not_permitted": "No ReferenceGrant in this namespace lets routes of {{route_namespace}} reach it.",
       "netpol_not_isolated": "No policy isolates these pods: every sender is allowed.",
+      "netpol_isolated_some": "Isolated by {{policies}}: {{isolated}} of the {{checked}} pods looked at ({{total}} ready). Name the sender (From) to decide.",
+      "netpol_other_policies": "{{kinds}} objects are there and are not evaluated, so this cannot be decided.",
+      "netpol_other_policies_unread": "Policies of {{kinds}} could not be read, so this cannot be decided.",
+      "netpol_denied_other_policies": "NetworkPolicy denies {{from}}, but {{kinds}} policies are not evaluated and may allow it.",
+      "netpol_pods_unchecked": "Only some of the backend pods were looked at, so this cannot say every one is reached.",
       "netpol_isolated_name_sender": "Isolated by {{policies}}. Name the sender (From) to decide.",
       "netpol_denied": "NetworkPolicy denies {{from}} to reach this Service.",
       "netpol_denied_some": "NetworkPolicy denies {{from}} on some ports or pods.",
@@ -2448,7 +2518,7 @@
       "samePod": "A pod can always reach itself.",
       "hostNetwork": "A host-network pod: the network plugin decides.",
       "targetPortMissing": "These pods do not declare the target port of the Service.",
-      "dnsEgressDenied": "The source may not reach cluster DNS (kube-dns in kube-system, UDP 53), so the Service name will not resolve; its IP still works."
+      "dnsEgressDenied": "The source may not reach cluster DNS (taken to be the k8s-app=kube-dns pods of kube-system, UDP 53), so the Service name may not resolve; its IP still works. This does not apply where the DNS pods carry other labels."
     },
     "sideNotIsolated": "not isolated: allowed",
     "sideAllowedBy": "allowed by {{rules}}",
@@ -2582,6 +2652,7 @@
     }
   },
   "common": {
+    "createNeedsNamespace": "You may not create this in every namespace. Choose one Namespace to see whether you may create there.",
     "inProgress": "In progress",
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
     "linkClusterUnknown": "cluster not known: open it from its list",
@@ -2716,13 +2787,15 @@
       "running": "Explaining…",
       "run": "Explain with AI",
       "source": {
-        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less",
+        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names",
         "metricsServer": "metrics-server · one instant sample",
-        "none": "No usage data (no Prometheus or metrics-server in this cluster)"
+        "none": "No usage data (no Prometheus or metrics-server in this cluster)",
+        "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"
       },
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "({{count}} rows without usage kept at their requests)",
       "totalsUnmeasured_one": "({{count}} row without usage kept at its requests)",
+      "storeFailed": "The metrics store could not be read, so its history is not used here: {{reason}}",
       "totalsCost": "→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo",
       "pricing": "OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h",
       "table": {
@@ -2779,6 +2852,7 @@
         "confirm": "Apply",
         "result": "{{resized}}/{{total}} resized",
         "pending": "pending {{count}}",
+        "unconfirmed": "sent but not confirmed {{count}}",
         "skipped": "skipped {{count}}",
         "failed": "failed {{count}}",
         "error": "Not applied: {{error}}",
@@ -2794,7 +2868,8 @@
       "deployments": "Deployments",
       "pvcs": "PVCs",
       "nodes": "Nodes",
-      "refused": "Your identity in this cluster may not list {{kind}}, so they are not counted."
+      "refused": "Your identity in this cluster may not list {{kind}}, so they are not counted.",
+      "scoped": "These counts cover only the namespaces you have access to."
     },
     "issues": {
       "kind": {
@@ -2865,7 +2940,7 @@
       "subtitle": "Click to view nodes in each status"
     },
     "topPods": {
-      "title": "Top 5 pods by resource usage",
+      "title": "Top 5 pods by CPU usage",
       "metricsError": "Could not fetch pod metrics. Try again in a moment."
     },
     "autoRefresh": "Auto refresh every 5 seconds",
@@ -3197,11 +3272,11 @@
       "logql": "LogQL",
       "logqlTitle": "Write the query yourself. The cluster and namespace matchers are added to every selector.",
       "logqlLabel": "LogQL query",
-      "logqlPlaceholder": "{} |= \"error\" | json | level=\"error\"",
+      "logqlPlaceholder": "{} |= \"timeout\" | json",
       "logsql": "LogsQL",
       "logsqlTitle": "Write the query yourself in LogsQL (VictoriaLogs). The cluster and namespace filter is added to the query and its subqueries.",
       "logsqlLabel": "LogsQL query",
-      "logsqlPlaceholder": "{k8s.container.name=\"api\"} error",
+      "logsqlPlaceholder": "timeout",
       "effective": "Sent: {{query}}",
       "errors": {
         "tooMany": "Too many searches in a minute. Try again shortly.",
@@ -3241,6 +3316,7 @@
       "gone": "Pod {{pod}} is no longer on this Node; a search finds it if it runs on another.",
       "filtered": "Pod {{pod}} is outside the namespace filter ({{namespace}}).",
       "missing": "Node {{node}} is not in this cluster.",
+      "existenceUnknown": "The node list has not been read, so whether Node {{node}} exists is not known.",
       "matches": "Pods matching \"{{query}}\" are outlined: {{count}} on this Node."
     },
     "tabs": {
@@ -3271,6 +3347,7 @@
         "unknownReason": "Unknown",
         "terminated": "Terminated: {{reason}} (exit code: {{code}})"
       },
+      "initLabel": "Init container",
       "imageLabel": "Image",
       "restartsLabel": "Restarts",
       "none": "No containers."
@@ -3287,6 +3364,7 @@
       "createdAt": "Created at",
       "podIp": "Pod IP",
       "labels": "Labels",
+      "initContainers": "Init containers",
       "containers": "Containers",
       "containerReady": "Ready",
       "containerNotReady": "Not ready",
@@ -3584,6 +3662,7 @@
       "saving": "Saving…",
       "close": "Close",
       "permissions": "Permissions",
+      "permsReading": "Reading the roles…",
       "noPerms": "No permissions assigned."
     },
     "searchPlaceholder": "Search by name, email or team…",
@@ -3739,6 +3818,7 @@
       "lockoutHint": "Repeated failures lock the account for a while. Check the password, then wait a few minutes before trying again.",
       "registerFailed": "Could not create the account. Try again in a moment.",
       "ssoFailed": "Single sign-on failed. Try again.",
+      "ssoUnread": "Could not check whether single sign-on is available.",
       "ssoAccountConflict": "An account with this name already exists and signs in with its password. Ask an administrator.",
       "ssoDenied": "The identity provider cancelled or refused the sign-in. Try again.",
       "ssoDomain": "This email domain is not allowed to sign in.",
@@ -3815,8 +3895,9 @@
     },
     "errors": {
       "failed": "Could not apply the setup. Try again.",
-      "timeout": "The cluster connection timed out. Check the kubeconfig and try again.",
-      "timeoutInCluster": "Connecting to this cluster timed out. Check that the Kubeast pods are running, then try again."
+      "timeout": "The cluster was registered, but connecting to it timed out. Press Continue to check again. To change the kubeconfig, reload this page and use Admin > Clusters.",
+      "timeoutInCluster": "The cluster was registered, but connecting to it timed out. Check that the Kubeast pods are running, then press Continue to check again.",
+      "alreadyRegistered": "A cluster is already registered, perhaps by an earlier try. This try saved nothing. Reload this page to go on, then check the cluster under Admin > Clusters."
     },
     "wizard": {
       "cluster": "Cluster",
@@ -3875,7 +3956,8 @@
       "hpa_targets": "targets",
       "network_policy": "policy",
       "endpoint_of": "endpoint",
-      "sa_used_by": "uses SA"
+      "sa_used_by": "uses SA",
+      "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {
@@ -3898,6 +3980,7 @@
     "featureInteractionTitle": "Interaction",
     "featureInteractionDesc": "Hover to preview,\nclick for details",
     "selectNamespaceHint": "Select a namespace from the dropdown at the top left",
+    "namespacesNotKept": "This link's page had {{chosen}} Namespaces chosen, more than an address keeps ({{max}}). Choose them again.",
     "groupBy": {
       "none": "No grouping",
       "namespace": "Namespace",
@@ -4002,6 +4085,7 @@
     }
   },
   "advancedSearch": {
+    "hiddenConfigMaps": "ConfigMaps searched with some values hidden: {{total}}",
     "downloadCsv": "Download CSV",
     "csvPartial": "Only the first {{limit}} of {{types}} are in the file.",
     "csvFailed": "Not all of {{types}} is in the file: the read failed.",
@@ -4798,6 +4882,13 @@
     }
   },
   "helmReleaseDetail": {
+    "hookTimeout": "A hook did not finish in time.",
+    "pendingRollback": "This release is in pending-rollback. If no rollback is running now, roll back once more to free it.",
+    "stillRunning": {
+      "history": "The screen stopped waiting; the action may still be running. See the History tab for the result.",
+      "list": "The screen stopped waiting; the uninstall may still be running. See the release list for the result.",
+      "pods": "The screen stopped waiting; the test may still be running. See the Pods of the release for the result."
+    },
     "section": {
       "failed": "Could not read the {{section}}: {{reason}}",
       "refused": "You may not read the {{section}}: {{reason}}"
@@ -4864,6 +4955,9 @@
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",
+      "removesIntro": "Saving deletes these resources, although the stored chart and values do not create them. A post-renderer, a lookup, or a random or time-based name can cause this.",
+      "removesConfirm": "Delete these resources",
+      "subcharts": "The values of this release cannot be changed here: a release does not store its subcharts ({{names}}). Run helm upgrade with the original chart.",
       "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart.",
       "done": "Upgraded {{name}}."
     },
@@ -4878,6 +4972,7 @@
       "runFailed": "Could not run the test. Try again."
     },
     "uninstall": {
+      "deletedWithErrors": "The app was deleted, but what runs after the delete failed.",
       "button": "Uninstall",
       "title": "Uninstall release \"{{name}}\"",
       "warning": "This will delete {{count}} Kubernetes resources owned by this release. This cannot be undone.",
@@ -5012,7 +5107,7 @@
         "unhealthy": "Unreachable",
         "unreachable": "Unreachable",
         "disconnected": "Unreachable",
-        "unknown": "Not checked"
+        "unknown": "Unknown"
       },
       "prometheusExternal": "Prometheus: external",
       "prometheusService": "Prometheus: Service set",
@@ -5107,6 +5202,7 @@
       "removed": "Removed {{user}}."
     },
     "edit": {
+      "authMoved": "The address is at another scheme, host or port, where the stored credentials are not sent: enter them again or remove them.",
       "rbac": {
         "title": "RBAC for this cluster"
       },
@@ -5205,6 +5301,8 @@
         "serviceWithAuth": "A Service is read through the cluster's API server, which sends no credentials on: set Authentication to none."
       },
       "blocked": {
+        "lsAuthMoved": "Not saved yet: the log search credentials are not sent to the new address (see Authentication).",
+        "promAuthMoved": "Not saved yet: the Prometheus credentials are not sent to the new address (see Authentication).",
         "name": "Not saved yet: the display name is empty.",
         "promAuth": "Not saved yet: the Prometheus authentication has no credentials.",
         "promService": "Not saved yet: the Prometheus Service is not in namespace/service:port form.",
@@ -5248,12 +5346,15 @@
       "self": "This is your own account: your cluster access is changed by another admin or through an access request.",
       "readError": "Could not read this user's cluster access: {{reason}}",
       "rolesError": "Could not read the roles, so none can be chosen: {{reason}}",
+      "adminUnknown": "Could not read the roles, so whether this user reaches every cluster is not known: {{reason}}",
       "changeError": "Not changed: {{reason}}",
       "chartBound": "a global admin or this cluster's Admin grants it",
       "roleSet": "Set {{cluster}}: {{role}}",
       "removed": "Removed access to {{cluster}}."
     },
     "aiModels": {
+      "movedHeaders": "Extra headers (JSON)",
+      "movedHeadersHint": "The stored headers ({{names}}) were given for the old provider or address. Enter them again with their values, or {} to remove them.",
       "add": "Add model",
       "azureDeploymentHint": "Azure OpenAI: the deployment name, not the model name (Azure AI Foundry → Deployments).",
       "azureEndpointHint": "The v1 endpoint, ending in /openai/v1/. Deployment URLs and api-version are not supported.",
@@ -5282,7 +5383,8 @@
         "confirmTitle": "Add a next model",
         "confirmAdd": "When \"{{name}}\" refuses a call, send it to \"{{next}}\"? What the call holds then goes to that model, at that model's price.",
         "confirm": "Add",
-        "saved": "{{model}}: next models updated."
+        "saved": "{{model}}: next models updated.",
+        "textOnly": "Skipped for calls with tools, AI Chat's among them."
       },
       "limitsError": {
         "max_tokens": "Enter the answer length as a whole number from 1 to 1,000,000.",
@@ -5461,6 +5563,12 @@
     "title": "DeviceClasses"
   },
   "gpuDashboardPage": {
+    "dra": {
+      "unpublished": "DRA: no ResourceSlice publishes these pools, which devices are held from: {{pools}}. Their driver may not be running or their Node may be gone. The slices are also missing briefly after the Node's kubelet restarts.",
+      "more": "{{count}} more",
+      "notRead": "DRA devices are held, but the ResourceSlices were not read, so whether their drivers still publish them is unknown."
+    },
+    "emptyDra": "Pods hold devices through DRA. Devices given through DRA are not counted on this screen.",
     "empty": "No GPU resources detected in this cluster.",
     "error": "Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.",
     "modelDist": {
@@ -5478,6 +5586,7 @@
       "title": "Pod status"
     },
     "realtime": {
+      "noSeries": "Prometheus has no DCGM series, so GPU use is not read. Check that dcgm-exporter is scraped.",
       "avgMemUtil": "Avg memory utilization",
       "avgUtil": "Avg GPU utilization",
       "avgUtilOf": "The {{n}} of {{total}} GPUs that report utilization",
@@ -5497,6 +5606,8 @@
     },
     "retry": "Retry",
     "status": {
+      "timeSlicingUnread": "Time-slicing not read",
+      "pluginNotRead": "Device plugin not read",
       "migDisabled": "MIG disabled",
       "migEnabled": "MIG enabled",
       "pluginDetail": "Plugin",
@@ -5647,6 +5758,7 @@
   },
   "adminAIUsage": {
     "feedback": "Marks on answers by model (good +, bad −)",
+    "feedbackFailed": "The marks on answers could not be read.",
     "title": "AI Usage",
     "subtitle": "The audit records written per chat turn, per Optimization AI explanation and per alert investigation, added up. It shows requests, tokens and tool calls. Alert investigations are rows of their own, never added into a chat row. No quota; see who used how much.",
     "since": "From",
@@ -5747,6 +5859,8 @@
     }
   },
   "alertIncidents": {
+    "emptyOpen": "No open incidents.",
+    "listCut": "Only the {{listed}} most recently updated of {{total}} incidents are listed.",
     "tab": "Incidents",
     "subtitle": "Alerts that belong to one problem, grouped by the same Alertmanager group, or suggested when they start close together on the same workload.",
     "showClosed": "Show closed",
@@ -5767,6 +5881,7 @@
     "investigate": "Investigate incident",
     "investigateAgain": "Investigate again",
     "investigation": "Investigation: {{status}}",
+    "alertsSince": "Not covered: {{count}} of these alerts came after this investigation started ({{when}}).",
     "close": "Close incident",
     "reopen": "Reopen",
     "mergeInto": "Merge into",
@@ -5910,6 +6025,7 @@
     },
     "liveLabel": "Alertmanager now",
     "liveUnknown": {
+      "filtered": "Unknown: the alert store was asked only for alerts with {{condition}}, and this alert does not carry that label value",
       "cut": "Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one",
       "loading": "Asking the alert store…",
       "failed": "Unknown: the alert store did not answer",
@@ -5969,6 +6085,7 @@
       "remove": "Remove condition",
       "add": "Add a condition",
       "clusterNote": "The condition for this cluster is added when it is made.",
+      "exporterPod": "`pod` is the exporter's own: when that Pod is replaced, this silence no longer matches.",
       "duration": "Duration",
       "hours": "{{n}} h",
       "days": "{{n}} d",
@@ -6014,6 +6131,12 @@
     "otherCluster": "This alert is of cluster {{cluster}} and the console is on {{selected}}. Switch to silence it or open its object.",
     "switchCluster": "Switch to {{cluster}}",
     "goneCluster": "This alert is of cluster {{cluster}}, which is not among your clusters, so it cannot be silenced and its object cannot be opened here.",
+    "noObject": "No object is offered: the labels name only the exporter that collected the metric, or do not say which object it is about.",
+    "earlierFiring": {
+      "since": "Investigation of an earlier firing (began {{began}}, queued {{when}}), not of this one.",
+      "queued": "Investigation of an earlier firing (queued {{when}}), not of this one.",
+      "short": "Earlier firing"
+    },
     "investigateNow": {
       "button": "Investigate now",
       "requestedBy": "Asked for by {{who}} · {{when}}",
@@ -6123,7 +6246,7 @@
       "title": "Result and hypotheses",
       "titleCauses": "Result",
       "missing": "The report did not end with a result block the server could read, so it has no causes or hypotheses to show.",
-      "cut": "The answer reached its length limit inside its result block, so the report has no causes or hypotheses to show.",
+      "cut": "The answer reached its length limit before its result block ended, so the report has no causes or hypotheses to show.",
       "askedAgain": "The model was asked once more without tools, because a cause or a hypothesis was not shown by the calls or the block was missing.",
       "askFailed": "The model was asked once more without tools and that call failed: this is the first report.",
       "noFault": "The report finds no fault.",
@@ -6371,7 +6494,7 @@
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",
     "noPodRead": "You may not read pods here.",
-    "noPod": "No pod has this name.",
+    "noPod": "No pod with this name among those you may view.",
     "nothing": "Nothing to go to."
   },
   "yamlFile": {
@@ -6690,15 +6813,19 @@
       "failed": "Could not read the engine's status: {{reason}}",
       "never": "never",
       "stale": "The alert engine has not judged any rule for over 5 minutes (last: {{time}}). Alerts may not be sent. Check the alert engine pods.",
+      "failing_one": "The last send of {{count}} contact point failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
+      "failing": "The last send of {{count}} contact points failed, so alerts may not be arriving. An administrator sees which and why in Contact points.",
       "line": "Engine: last run {{time}} · rules {{rules}} · skipped checks {{missed}}"
     },
     "rules": {
-      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager.",
+      "about": "Rules that Kubeast checks itself. The Rules and Silences tabs belong to the cluster's Prometheus and Alertmanager. Quiet means the last check returned nothing; Preview says whether the metrics are there.",
       "readOnly": "You can look but not change these rules (needs {{permission}} on this cluster).",
       "off": "Off",
       "firing": "Firing {{count}}",
       "pending": "Pending {{count}}",
       "quiet": "Quiet",
+      "noSeries": "The last check returned no series. A condition that is not met does that, and so does a wrong metric name.",
+      "noReceiver": "No contact point takes this cluster: these alerts are sent nowhere.",
       "turnOff": "Turn off",
       "turnOn": "Turn on",
       "deleteTitle": "Delete the rule",
@@ -6785,9 +6912,13 @@
     "warning": {
       "sameNameInbox": "An alert with this name already came in from outside (last {{time}}). You may get it twice.",
       "sameNameCluster": "The cluster's Prometheus already has a rule with this name. You may get it twice.",
+      "sameNameUnchecked": "Could not check for an alert of the same name, so there may already be one.",
       "engineAccess": "Could not ask whether the engine may read the metrics store. Check the rule for an error after its first run.",
       "seriesEvents": "Some of these events are updated only about every half hour. Use a window of 40 minutes or more and a threshold of 1 or 2.",
-      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low."
+      "eventsIncomplete": "The cluster holds more events than could be read, so the count may be low.",
+      "noMatch": "Nothing matches {{selector}} now, so this rule may never fire. Check the metric name and the labels. A metric that appears only when something is wrong is fine.",
+      "noSeries": "The expression returns no series now, and the store did not say whether its metrics are there.",
+      "noReceiver": "No contact point in Policies takes this cluster, so this rule's alerts are sent nowhere. An administrator changes it in Contact points or Policies."
     },
     "noData": {
       "ok": "Treat as fine",
@@ -6812,6 +6943,7 @@
       "windowS": "Count over (seconds)",
       "threshold": "Fire at this many",
       "groupBy": "One alert per",
+      "groupByNone": "Nothing chosen: one alert per namespace and reason, as if both were chosen.",
       "warningOnly": "Only Warning events are counted."
     },
     "contacts": {

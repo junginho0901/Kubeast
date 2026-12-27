@@ -134,7 +134,8 @@ export function libraryVersions(variables: Variable[]): string {
 
 /**
  * A document that came as links (an AI draft's) with each linked variable's definition read, as the person, so that it
- * draws as the saved dashboard will. One that cannot be read says missing: nothing is asked for it.
+ * draws as the saved dashboard will. One that cannot be read says missing: nothing is asked for it. Missing with `unread`
+ * is a read that failed, so that it is not said to be gone or refused.
  */
 export async function fillLinkedVariables<D extends Pick<Dashboard, 'spec'>>(doc: D, get: (id: string) => Promise<LibraryVariableEnvelope> = libraryVariablesApi.get): Promise<D> {
   const variables = doc.spec.variables
@@ -143,8 +144,9 @@ export async function fillLinkedVariables<D extends Pick<Dashboard, 'spec'>>(doc
     if (!v?.libraryVariable) return v
     try {
       return variableFromLibrary(await get(v.libraryVariable.id), v.name, v)
-    } catch {
-      return { ...variableAsLink(v), libraryVariable: { id: v.libraryVariable.id, missing: true } }
+    } catch (err) {
+      const status = (err as { response?: { status?: number } } | null)?.response?.status
+      return { ...variableAsLink(v), libraryVariable: { id: v.libraryVariable.id, missing: true, ...(status === 403 || status === 404 ? {} : { unread: true }) } }
     }
   }))
   return { ...doc, spec: { ...doc.spec, variables: filled } }

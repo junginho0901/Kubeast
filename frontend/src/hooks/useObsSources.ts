@@ -11,10 +11,10 @@ import { obsSourcesOf, type ObsSources } from '@/utils/obsSources'
  * holds, and the cluster's Prometheus status once a minute, only when the features do not say there is none. A read
  * that has not come in, or failed, leaves that source unknown.
  */
-export function useObsSources(cluster?: string, opts: { metrics?: boolean; enabled?: boolean } = {}): ObsSources {
+export function useObsSources(cluster?: string, opts: { metrics?: boolean; enabled?: boolean } = {}): ObsSources & { grantLimited?: boolean } {
   const { currentCluster } = useCluster()
   const settled = useClusterSettled()
-  const { has, permissions } = usePermission()
+  const { has, permissions, namespacesOn } = usePermission()
   const target = cluster || currentCluster
   const other = target && target !== currentCluster ? target : undefined
   const features = useQuery<ClusterFeatures>({
@@ -33,7 +33,7 @@ export function useObsSources(cluster?: string, opts: { metrics?: boolean; enabl
     staleTime: 60 * 1000,
     retry: retryUnlessRefused(1),
   })
-  return obsSourcesOf({
+  const sources = obsSourcesOf({
     cluster: target ?? '',
     features: features.data,
     featuresFailed: features.isError,
@@ -43,4 +43,6 @@ export function useObsSources(cluster?: string, opts: { metrics?: boolean; enabl
     permissionsReady: Object.keys(permissions).length > 0,
     can: (p) => has(p, target || undefined),
   })
+  // the grant on this cluster is held to namespaces: every store's reads are narrowed to them
+  return { ...sources, grantLimited: (namespacesOn?.(target ?? '') ?? []).length > 0 }
 }

@@ -341,7 +341,7 @@ func (v *vlogs) labels(ctx context.Context, store Store, req LabelsRequest, valu
 	if err := json.Unmarshal(body, &lr); err != nil {
 		return LabelsResult{}, fmt.Errorf("log store: unreadable answer: %w", err)
 	}
-	res := LabelsResult{Label: req.Label, Values: []string{}, Selector: selector}
+	res := LabelsResult{Label: req.Label, Values: []string{}, Selector: selector, Warnings: vlPartial(resp)}
 	hits := map[string]int64{}
 	for _, x := range lr.Values {
 		if req.Label == "" && strings.HasPrefix(x.Value, "_") {
@@ -350,9 +350,13 @@ func (v *vlogs) labels(ctx context.Context, store Store, req LabelsRequest, valu
 		res.Values = append(res.Values, x.Value)
 		hits[x.Value] = x.Hits
 	}
-	sort.Strings(res.Values)
-	if len(res.Values) > MaxLabelValues {
-		res.Values, res.Truncated = res.Values[:MaxLabelValues], true
+	if req.Label == "" {
+		res.Values, res.Truncated = keepNames(res.Values, v.cfg.Labels)
+	} else {
+		sort.Strings(res.Values)
+		if len(res.Values) > MaxLabelValues {
+			res.Values, res.Truncated = res.Values[:MaxLabelValues], true
+		}
 	}
 	// field_values zeroes every hits once its limit is reached, so counts are given only for a whole list in which
 	// each value has at least one hit; field names (no label) are not counted.

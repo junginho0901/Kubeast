@@ -10,7 +10,7 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('./api', () => ({ queryApi: api, QUERY_BASE: '/obs', dashboardsApi: {} }))
 
-import { CONCURRENT_QUERIES, SERIES_MAX, alignFrames, limiter, makeVariableFetcher, panelRequests, requestKey, runRequest, warningsOf, type PanelContext } from './queries'
+import { CONCURRENT_QUERIES, SERIES_MAX, alignFrames, limiter, makeVariableFetcher, readLabelNames, panelRequests, requestKey, runRequest, warningsOf, type PanelContext } from './queries'
 import type { Panel } from './model'
 import { clearHeldReads } from './incremental'
 import type { ScopeVariable } from './variables'
@@ -147,7 +147,7 @@ describe('running them', () => {
     })
     const r = panelRequests(panel([{ refId: 'A', expr: 'up', legend: '{{pod}}' }]), ctx())[0]
     const out = await runRequest(r)
-    expect([out.frames.length, out.moreSeries, out.frames[1]]).toEqual([SERIES_MAX, 3, { refId: 'A', name: 'p1', labels: { __name__: 'up', pod: 'p1' }, times: [10, 20], values: [1, 2], step: 30 }])
+    expect([out.frames.length, out.moreSeries, out.frames[1]]).toEqual([SERIES_MAX, 3, { refId: 'A', name: 'p1', labels: { __name__: 'up', pod: 'p1' }, times: [10, 20], values: [1, 2], step: 30, end: 1796277600 }])
     expect(api.range.mock.calls[0].slice(0, 5)).toEqual(['kind-a', 'up', r.kind === 'prometheus' ? r.start : 0, r.kind === 'prometheus' ? r.end : 0, 30])
     api.range.mockResolvedValue({ available: false, results: [] })
     expect((await runRequest(r)).unavailable).toBe(true)
@@ -182,6 +182,21 @@ describe('running them', () => {
     api.range.mockResolvedValue({ available: true, results: series })
     expect((await runRequest(r)).warnings).toBeUndefined()
     expect(warningsOf(['x', 3, null, 'x'])).toEqual(['x'])
+  })
+
+  it("keeps the store's infos apart from its warnings, once each and at most five, of a range and an instant read", async () => {
+    const series = [{ metric: { pod: 'p' }, points: [{ t: 10, v: 1 }] }]
+    for (const instant of [false, true]) {
+      clearHeldReads()
+      const r = panelRequests(panel([{ refId: 'A', expr: 'up', instant }]), ctx())[0]
+      const read = instant ? api.instant : api.range
+      read.mockResolvedValue({ available: true, results: series, infos: ['a', 'a', 'b', '', 'c', 'd', 'e', 'f'] })
+      const said = await runRequest(r)
+      expect([said.infos, said.warnings]).toEqual([['a', 'b', 'c', 'd', 'e'], undefined])
+      clearHeldReads()
+      read.mockResolvedValue({ available: true, results: series })
+      expect(await runRequest(r)).not.toHaveProperty('infos')
+    }
   })
 
   it('keeps what a log store says of its answer, for lines and for numbers', async () => {
@@ -222,6 +237,8 @@ describe('the options of a query variable', () => {
     api.range.mockResolvedValue({ available: true, results: [{ metric: { __name__: 'kube_pod_info', pod: 'a' }, points: [{ t: 100, v: 1 }] }] })
     const fetch = makeVariableFetcher((_key, read) => read())
     const req = { cluster: 'kind-a', store: 'prometheus', fromMs: 0, toMs: 3_600_000 }
+    // a range that ends now
+    vi.spyOn(Date, 'now').mockReturnValue(3_600_000)
     expect(await fetch({ ...req, fn: 'label_values', expr: 'up', label: 'namespace' })).toEqual({ values: ['web', 'db'], truncated: false })
     expect(api.labels.mock.calls[0].slice(0, 2)).toEqual(['kind-a', { label: 'namespace', selector: 'up', since: '3600s' }])
     expect(await fetch({ ...req, fn: 'label_names', expr: '' })).toEqual({ values: ['job', 'pod'], truncated: false })
@@ -237,5 +254,22 @@ describe('the options of a query variable', () => {
     api.metrics.mockResolvedValue({ available: true, metrics: [{ name: 'node_load1', type: 'gauge', help: 'load' }, { name: 'up' }] })
     const fetch = makeVariableFetcher((_key, read) => read())
     expect(await fetch({ cluster: 'kind-a', store: 'prometheus', fromMs: 0, toMs: 3_600_000, fn: 'metrics', expr: 'n' })).toEqual({ values: ['node_load1', 'up'], truncated: false })
+  })
+})
+
+describe('the range a variable is read over', () => {
+  it('is the range on screen when it ended before now, and back from now when it ends now', async () => {
+    vi.restoreAllMocks()
+    api.labels.mockReset()
+    api.labels.mockResolvedValue({ available: true, values: ['a'], names: ['job'] })
+    const fetch = makeVariableFetcher((_key, read) => read())
+    const req = { cluster: 'kind-a', store: 'prometheus', fn: 'label_values' as const, expr: 'up', label: 'pod' }
+    const now = Date.now()
+    await fetch({ ...req, fromMs: now - 3_600_000, toMs: now })
+    expect(api.labels.mock.calls[0][1]).toEqual({ label: 'pod', selector: 'up', since: '3600s' })
+    await fetch({ ...req, fromMs: 1_764_140_000_000, toMs: 1_764_143_600_000 })
+    expect(api.labels.mock.calls[1][1]).toEqual({ label: 'pod', selector: 'up', start: 1_764_139_980, end: 1_764_143_640 })
+    await readLabelNames('kind-a', { fromMs: 1_764_140_000_000, toMs: 1_764_143_600_000 }, new AbortController().signal)
+    expect(api.labels.mock.calls[2][1]).toEqual({ start: 1_764_139_980, end: 1_764_143_640 })
   })
 })

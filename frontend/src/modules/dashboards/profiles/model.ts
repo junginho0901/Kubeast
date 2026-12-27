@@ -20,8 +20,8 @@ export const FUNCTION_ROWS_MAX = 500
 /** The most nodes a tree read from one answer holds; a deeper or wider answer keeps its first levels. */
 export const TREE_NODES_MAX = 200_000
 
-/** The tree of an answer; null when it holds no bar. A bar whose range falls under no bar of the level above is left out. */
-export function treeOfRender(a: Pick<RenderAnswer, 'names' | 'levels'>): FlameNode | null {
+/** The tree of an answer; null when it holds no bar. A bar whose range falls under no bar of the level above is left out. onCut is called when the tree stops at TREE_NODES_MAX nodes. */
+export function treeOfRender(a: Pick<RenderAnswer, 'names' | 'levels'>, onCut?: () => void): FlameNode | null {
   const levels = a.levels
   if (!Array.isArray(levels) || levels.length === 0) return null
   let above: { x: number; end: number; node: FlameNode }[] = []
@@ -48,7 +48,11 @@ export function treeOfRender(a: Pick<RenderAnswer, 'names' | 'levels'>): FlameNo
         parent.node.children.push(node)
       }
       row.push({ x, end: x + total, node })
-      if (++count >= TREE_NODES_MAX) return root
+      if (++count > TREE_NODES_MAX) {
+        above[at].node.children.pop()
+        onCut?.()
+        return root
+      }
     }
     above = row
     if (above.length === 0) break

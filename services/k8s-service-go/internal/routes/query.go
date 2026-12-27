@@ -63,6 +63,7 @@ func RegisterQuery(r chi.Router, h *handler.Handler) *handler.QueryPool {
 	profiles.Get("/api/v1/profiles/labels", pool.Gated(pool.ProfileLabels))
 	profiles.Get("/api/v1/profiles/render", pool.SharedLog(pool.Gated(pool.ProfileRender)))
 	profiles.Get("/api/v1/profiles/top", pool.SharedLog(pool.Gated(pool.ProfileTop)))
+	profiles.Get("/api/v1/profiles/flamechart", pool.SharedLog(pool.Gated(pool.ProfileFlameChart)))
 	profiles.Get("/api/v1/profiles/series", pool.Gated(pool.ProfileSeries))
 	return pool
 }

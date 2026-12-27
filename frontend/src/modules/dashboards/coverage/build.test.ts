@@ -39,6 +39,13 @@ describe('the table of workloads and signals', () => {
     expect(of(web).cells.saturation.rules).toEqual([])
   })
 
+  it('leaves latency a gap when only the requests are counted with a duration histogram', () => {
+    const count = panel('n', 'timeseries', 'prometheus', 'sum(rate(http_server_request_duration_seconds_count{namespace="shop", app="web"}[5m]))')
+    const c = buildCoverage({ workloads: [web], panels: [count], rules: [], rulesRead: true, columns: all })[0].cells
+    expect(c.requests.panels.map((p) => p.panel)).toEqual(['n'])
+    expect(c.latency.state).toBe('gap')
+  })
+
   it('shows a workload nothing looks at as six gaps, first', () => {
     const other = { namespace: 'shop', name: 'cart' }
     const sorted = sortRows(buildCoverage({ workloads: [web, other], panels, rules: [], rulesRead: true, columns: all }))

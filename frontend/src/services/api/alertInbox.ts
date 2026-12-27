@@ -33,8 +33,10 @@ export interface AlertInboxItem {
   done_by: string
   done_at: string | null
   // the alert's investigation; skip_reason (with its catalog key) when it was skipped; requested_by is who asked for it
-  // here ("" when the webhook queued it), received_at when it was queued
-  investigation: ({ id: string; status: string; requested_by?: string; received_at?: string | null } & SkipReason) | null
+  // here ("" when the webhook queued it), received_at when it was queued; starts_at the start of the firing it was queued
+  // for, earlier_firing when that is an earlier one than this alert's
+  investigation: ({ id: string; status: string; requested_by?: string; received_at?: string | null
+    starts_at?: string | null; earlier_firing?: boolean } & SkipReason) | null
 }
 
 // The alert window's "Investigate now" for the signed-in user, as the server decides it: allowed, or why not and when
@@ -283,7 +285,8 @@ export interface AlertIncidentSummary {
 export interface AlertIncidentDetail extends AlertIncidentSummary {
   alerts: AlertInboxItem[]
   suggested: AlertInboxItem[]
-  investigation: AlertInboxItem['investigation'] | null
+  // alerts_since: how many of its alerts came after the investigation started (started_at), so it did not read them
+  investigation: (NonNullable<AlertInboxItem['investigation']> & { started_at?: string | null; alerts_since?: number }) | null
   investigate_now: InvestigateNowState
 }
 
@@ -366,18 +369,20 @@ export const alertInboxApi = {
     await client.delete(`/alertstore/silences/${encodeURIComponent(id)}`)
   },
 
-  listAlertStoreAlerts: async (): Promise<{ alerts: AlertStoreAlert[]; total: number; truncated: boolean }> => {
+  listAlertStoreAlerts: async (): Promise<{ alerts: AlertStoreAlert[]; total: number; truncated: boolean; filter?: string[] }> => {
     const { data } = await client.get('/alertstore/alerts', { params: { state: 'all' } })
     // anything but the store's answer (an older gateway serving the page) says nothing about the alerts
     if (!data || typeof data !== 'object' || !Array.isArray(data.alerts)) throw new Error('not an alert store answer')
-    return { alerts: data.alerts, total: Number(data.total ?? data.alerts.length), truncated: !!data.truncated }
+    return { alerts: data.alerts, total: Number(data.total ?? data.alerts.length), truncated: !!data.truncated, ...(Array.isArray(data.filter) ? { filter: data.filter } : {}) }
   },
 
   // Incidents: alerts grouped as one problem by a fixed rule (same group key: grouped; close in time, same workload:
   // suggested until a person accepts). A change is audited server-side as alert.incident.update.
-  listAlertIncidents: async (cluster: string, state = ''): Promise<AlertIncidentSummary[]> => {
+  // the most recently updated first, up to 200; `total` counts all that match
+  listAlertIncidents: async (cluster: string, state = ''): Promise<{ items: AlertIncidentSummary[]; total: number }> => {
     const { data } = await client.get('/alerts/incidents', { params: { cluster, ...(state ? { state } : {}), limit: 200 } })
-    return Array.isArray(data?.items) ? data.items : []
+    const items: AlertIncidentSummary[] = Array.isArray(data?.items) ? data.items : []
+    return { items, total: Number(data?.total ?? items.length) }
   },
 
   getAlertIncident: async (id: string): Promise<AlertIncidentDetail> => {

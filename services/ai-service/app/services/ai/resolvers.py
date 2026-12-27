@@ -169,10 +169,14 @@ async def _locate_resource_for_yaml(
 
     # Only an object of exactly this name is read: one whose name merely holds it is another object.
     similar: List[str] = []
+    unread: List[str] = []
+    why = ""
     for rtype in search_types:
         try:
             matches = await _find_resource_matches(service, rtype, resource_name, namespace=namespace, limit=sys.maxsize)
-        except Exception:
+        except Exception as e:
+            unread.append(rtype)
+            why = why or str(e)[:200]
             continue
         exact = [m for m in matches if m["name"] == resource_name]
         if not exact:
@@ -188,6 +192,11 @@ async def _locate_resource_for_yaml(
     if preferred:  # tool-server answers that there is none
         return {"resource_type": preferred, "resource_name": resource_name, "namespace": namespace}
     hint = f" Similar names, not this object: {'; '.join(similar[:10])}." if similar else ""
+    if unread:  # what was not listed may hold it
+        read = [t for t in search_types if t not in unread]
+        found = f"No {', '.join(read)} is named '{resource_name}'. " if read else ""
+        raise Exception(f"Could not tell whether '{resource_name}' exists: {', '.join(unread)} could not be listed ({why}). "
+                        f"{found}{hint.strip()} Provide the namespace and resource type.")
     raise Exception(f"No resource is named '{resource_name}'.{hint} Provide the exact name, namespace and resource type.")
 
 def _query_in_mapping(service, query: str, mapping: object) -> bool:

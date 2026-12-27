@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -24,6 +25,7 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
@@ -174,21 +176,20 @@ export default function Gateways() {
     if (!Array.isArray(gateways)) return null
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = gateways.length
-    const notProgrammed = gateways.filter((g) => g.programmed === false).length
-    const prefix = notProgrammed > 0 ? '⚠️ ' : ''
+    const broken = brokenRows(gateways)
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} Gateway: ${total}${notProgrammed ? ` (Not Programmed ${notProgrammed})` : ''}`,
+      summary: `${broken.mark}${nsLabel} Gateway: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, not_programmed: notProgrammed },
+        stats: { total, programmed: gateways.filter((g) => g.programmed).length, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGateways as unknown as Record<string, unknown>[], {
           total: sortedGateways.length,
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'gateway_class_name', 'listeners_count', 'attached_routes', 'addresses_count', 'programmed', 'accepted', 'status'],
-          filterProblematic: (g) => (g as unknown as GatewayInfo).programmed === false,
+          filterProblematic: (g) => statusBroken((g as unknown as GatewayInfo).status),
           linkBuilder: (g) => {
             const gw = g as unknown as GatewayInfo
             return buildResourceLink('Gateway', gw.namespace, gw.name)
@@ -230,6 +231,7 @@ spec:
         title={tr('gatewaysPage.title', 'Gateways')}
         description={tr('gatewaysPage.subtitle', 'Inspect and manage Gateway API Gateways across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.gateway.create" group="gateway.networking.k8s.io" resource="gateways" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

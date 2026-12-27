@@ -1,8 +1,7 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
-import { metricNamesFor } from './exploreAi'
-import { chipGridClass, chipShown, pickMetricNames, questionTerms, searchWord } from './metricChips'
-import { metricNamesOfCache, type CompletionSource } from './source'
+import { chipGridClass, chipShown, findMetricNames, pickMetricNames, questionTerms, searchWord, type ReadNames } from './metricChips'
+import { metricNamesOfCache } from './source'
 
 // 200 names in alphabetical order that stop before kube_*: what the store's cut gave on a cluster with many families
 const CUT = Array.from({ length: 200 }, (_, i) => `apiserver_metric_${String(i).padStart(3, '0')}`)
@@ -10,18 +9,15 @@ const RESTARTS = 'kube_pod_container_status_restarts_total'
 const ALL = [...CUT, RESTARTS, 'kube_pod_info', 'node_cpu_seconds_total']
 const ASKED = '최근 1시간동안 재시작한 default 파드 메트릭'
 
-// a source whose store answers like the server: names holding the word, sorted, cut at 200
-function storeSource(cached: string[] | null = null) {
+// a store that answers like the server: names holding the word, sorted, cut at 200
+function storeRead() {
   const reads: string[] = []
-  const source = {
-    suggest: vi.fn(async (ctx: { prefix: string }) => {
-      reads.push(ctx.prefix)
-      const items = ALL.filter((n) => n.includes(ctx.prefix)).sort().slice(0, 200).map((label) => ({ kind: 'metric' as const, label, insert: label }))
-      return { items }
-    }),
-    cachedMetrics: () => (cached ? { names: cached, complete: false } : null),
-  } as unknown as CompletionSource
-  return { source, reads }
+  const read: ReadNames = async (word) => {
+    reads.push(word)
+    const hit = ALL.filter((n) => n.includes(word)).sort()
+    return { names: hit.slice(0, 200), truncated: hit.length > 200 }
+  }
+  return { read, reads }
 }
 
 describe('the words of a question', () => {
@@ -42,21 +38,20 @@ describe('the names the AI is told of', () => {
     expect(ALL.slice(0, 200).some((n) => n.includes('restart'))).toBe(false)
   })
 
-  it('reads the question’s one word once, so the restart question gets the restart name from a list that was cut', async () => {
-    const { source, reads } = storeSource()
-    const names = await metricNamesFor(source, ASKED)
-    expect(reads).toEqual(['restart'])
-    expect(names).toContain(RESTARTS)
-    expect(names.length).toBeLessThanOrEqual(200)
+  it('reads the question’s word, so the restart question gets the restart name from a list that was cut', async () => {
+    const { read, reads } = storeRead()
+    const got = await findMetricNames(read, ASKED)
+    expect(reads).toContain('restart')
+    expect(got.names).toContain(RESTARTS)
+    expect(got.names.length).toBeLessThanOrEqual(200)
   })
 
-  it('reads every name only when the word read gave none or the question has no such word: two reads at most', async () => {
-    const none = storeSource()
-    expect(await metricNamesFor(none.source, 'zzzz')).toHaveLength(200)
+  it('reads every name only when no word was found', async () => {
+    const none = storeRead()
+    const got = await findMetricNames(none.read, 'zzzz')
+    expect(got.names).toHaveLength(200)
+    expect(got.cut).toBe(true)
     expect(none.reads).toEqual(['zzzz', ''])
-    const noWord = storeSource()
-    await metricNamesFor(noWord.source, '파드')
-    expect(noWord.reads).toEqual([''])
   })
 
   it('ranks by how many words a name holds, a broad word weighing little: the restart name is not pushed out by pod names', () => {

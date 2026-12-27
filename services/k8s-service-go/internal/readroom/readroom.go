@@ -25,6 +25,22 @@ func With(ctx context.Context, room Room) context.Context {
 	return context.WithValue(ctx, key{}, room)
 }
 
+// Take tells the room of ctx, where it holds one, of n more bytes a reader of a store's answer makes of it.
+func Take(ctx context.Context, n int) error {
+	if room, _ := ctx.Value(key{}).(Room); room != nil {
+		return late(room, room.Bytes(ctx, n))
+	}
+	return nil
+}
+
+// late tells a room that can be late of a read that ran out of time: whose fault that was is the room's to say.
+func late(room Room, err error) error {
+	if r, ok := room.(interface{ Late() bool }); ok && response.TimedOut(err) {
+		r.Late()
+	}
+	return err
+}
+
 // Body is a store's answer body that tells the room of ctx what is read of it; r itself where ctx holds none.
 func Body(ctx context.Context, r io.Reader) io.Reader {
 	room, _ := ctx.Value(key{}).(Room)
@@ -50,10 +66,4 @@ func (b *body) Read(p []byte) (int, error) {
 	return n, b.ended(err)
 }
 
-// ended tells a room that can be late of a read that ran out of time: whose fault that was is the room's to say.
-func (b *body) ended(err error) error {
-	if room, ok := b.room.(interface{ Late() bool }); ok && response.TimedOut(err) {
-		room.Late()
-	}
-	return err
-}
+func (b *body) ended(err error) error { return late(b.room, err) }

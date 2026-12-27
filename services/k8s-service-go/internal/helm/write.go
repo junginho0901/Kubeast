@@ -2,8 +2,10 @@ package helm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"helm.sh/helm/v3/pkg/action"
 	"helm.sh/helm/v3/pkg/release"
@@ -64,17 +66,27 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	r := action.NewRollback(cfg)
 	r.Version = revision
 	r.MaxHistory = s.maxHistory
+	r.Timeout = s.hookTimeout
 	// Wait is deliberately left false: we return as soon as Helm has
 	// committed the new revision and let the client poll the History
 	// tab for rollout progress, same as kubectl rollout.
+	started := time.Now()
 	err = wholeHistory(ctx, func() error { return r.Run(name) })
+	if err != nil {
+		var ours *release.Release
+		if pruned.created > 0 {
+			ours, _ = cfg.Releases.Get(name, pruned.created)
+		}
+		err = s.timedOut(err, started, ours)
+		s.settleRollback(ctx, cfg, namespace, name, pruned.created, err)
+	}
 	// Before the error check: a failed attempt has recorded a failed revision.
 	s.invalidateListCache(ctx)
 	if err != nil {
 		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &RollbackResult{DeletedRevisions: deleted}, translateSDKError(err)
+			return &RollbackResult{DeletedRevisions: deleted}, maskedError(actionFailed(translateSDKError(err)), releaseRef{name, namespace}, current.Config, target.Config)
 		}
-		return nil, translateSDKError(err)
+		return nil, maskedError(actionFailed(translateSDKError(err)), releaseRef{name, namespace}, current.Config, target.Config)
 	}
 
 	// Helm rollback bumps the revision (it records a new revision that
@@ -113,6 +125,16 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 type prunedRevisions struct {
 	driver.Driver
 	versions []int
+	// created is the revision the action wrote last with Create: a rollback's own.
+	created int
+}
+
+func (p *prunedRevisions) Create(key string, rel *release.Release) error {
+	err := p.Driver.Create(key, rel)
+	if err == nil {
+		p.created = rel.Version
+	}
+	return err
 }
 
 func (p *prunedRevisions) Delete(key string) (*release.Release, error) {
@@ -144,6 +166,51 @@ func notePrunes(cfg *action.Configuration) (*action.Configuration, *prunedRevisi
 	noted := *cfg
 	noted.Releases = &store
 	return &noted, pruned
+}
+
+// nextRevisionOnly stores a new revision only as the one after the release that was read. The SDK numbers it after
+// the latest it finds itself, so a later number means another save arrived since, and this one carries the older chart.
+type nextRevisionOnly struct {
+	driver.Driver
+	next int
+}
+
+func (d nextRevisionOnly) moved(to int) error {
+	return fmt.Errorf("%w: revision %d was saved while this change was prepared; preview again", ErrReleaseMoved, to)
+}
+
+// Query is how the SDK reads the history, also just before it deletes the revisions past MaxHistory, which it does
+// before Create: a revision already there stops the save while nothing is deleted.
+func (d nextRevisionOnly) Query(labels map[string]string) ([]*release.Release, error) {
+	rels, err := d.Driver.Query(labels)
+	for _, rel := range rels {
+		if rel.Version >= d.next {
+			return nil, d.moved(rel.Version)
+		}
+	}
+	return rels, err
+}
+
+func (d nextRevisionOnly) Create(key string, rel *release.Release) error {
+	if rel.Version != d.next {
+		return d.moved(rel.Version - 1)
+	}
+	err := d.Driver.Create(key, rel)
+	if errors.Is(err, driver.ErrReleaseExists) {
+		return d.moved(rel.Version)
+	}
+	return err
+}
+
+func onlyNextRevision(cfg *action.Configuration, next int) *action.Configuration {
+	if cfg.Releases == nil || cfg.Releases.Driver == nil {
+		return cfg
+	}
+	store := *cfg.Releases
+	store.Driver = nextRevisionOnly{Driver: cfg.Releases.Driver, next: next}
+	guarded := *cfg
+	guarded.Releases = &store
+	return &guarded
 }
 
 // unifiedDiff is the shared myers-diff rendering used by both the
@@ -182,14 +249,17 @@ func (s *Service) Test(ctx context.Context, namespace, name string) (*TestResult
 
 	tester := action.NewReleaseTesting(cfg)
 	tester.Namespace = namespace
+	tester.Timeout = s.hookTimeout
 
+	started := time.Now()
 	rel, err := tester.Run(name)
+	err = s.timedOut(err, started, rel)
 	// Helm returns an error when any hook fails but the release object
 	// still contains the hook results, so we don't early-return here.
 	result := &TestResult{Success: err == nil}
 	if rel == nil {
 		if err != nil {
-			return nil, translateSDKError(err)
+			return nil, maskedError(translateSDKError(err), releaseRef{name, namespace})
 		}
 		return result, nil
 	}
@@ -215,7 +285,7 @@ func (s *Service) Test(ctx context.Context, namespace, name string) (*TestResult
 	if err != nil {
 		// Surface Helm's error message; the per-hook breakdown above
 		// already tells the UI which hook failed.
-		return result, translateSDKError(err)
+		return result, maskedError(translateSDKError(err), releaseRef{name, namespace}, rel.Config)
 	}
 	return result, nil
 }
@@ -263,12 +333,19 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 	if err != nil {
 		return nil, err
 	}
+	// The values the errors may quote, read before the release is gone; a failed read is Run's to report.
+	var values map[string]interface{}
+	if current, ferr := s.fetchRelease(ctx, namespace, name, 0); ferr == nil {
+		values = current.Config
+	}
 	u := action.NewUninstall(cfg)
 	u.KeepHistory = keepHistory
+	u.Timeout = s.hookTimeout
 	// Wait=false: return once Helm has issued the deletions, let the
 	// UI refresh to show the result rather than block the request
 	// for potentially minutes while finalizers drain.
 	var resp *release.UninstallReleaseResponse
+	started := time.Now()
 	err = wholeHistory(ctx, func() (err error) {
 		resp, err = u.Run(name)
 		return err
@@ -276,12 +353,20 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 	// Before the error check: a failed attempt has left the release uninstalling.
 	s.invalidateListCache(ctx)
 	if err != nil {
-		return nil, translateSDKError(err)
+		var rel *release.Release
+		if resp != nil {
+			rel = resp.Release
+		}
+		if rel != nil {
+			values = rel.Config
+		}
+		err = actionFailed(deletedWithErrors(err, s.timedOut(translateSDKError(err), started, rel)))
+		return nil, maskedError(err, releaseRef{name, namespace}, values)
 	}
 
 	info := ""
 	if resp != nil && resp.Release != nil && resp.Release.Info != nil {
-		info = resp.Release.Info.Description
+		info = MaskReason(resp.Release.Info.Description, name, namespace, resp.Release.Config)
 	}
 	return &UninstallResult{
 		DryRun:      false,
@@ -318,13 +403,17 @@ func (s *Service) UpgradeValues(ctx context.Context, namespace, name, valuesYAML
 // where a hidden value stayed and where one was written over or removed, and no value comes back in its error.
 func (s *Service) UpgradeValuesWithoutReveal(ctx context.Context, namespace, name, valuesYAML string, dryRun bool, previewed ...int) (*UpgradeResult, error) {
 	kept := &keptValues{}
+	var stored, sent map[string]interface{}
+	ref := releaseRef{name, namespace}
 	result, err := s.upgradeValues(ctx, namespace, name, valuesYAML, dryRun, previewed, func(current *release.Release, vals map[string]interface{}) (map[string]interface{}, error) {
 		var restored map[string]interface{}
+		stored, sent = current.Config, vals
 		restored, kept = keepMaskedValues(vals, current.Config)
 		return restored, kept.refusal()
 	})
 	if err != nil {
-		return result, kept.scrub(err) // as UpgradeValues
+		kept.texts = slices.DeleteFunc(kept.texts, ref.holds)
+		return result, kept.scrubBoth(answeredTo(err, ref, stored, sent)) // as UpgradeValues
 	}
 	result.KeptMasked = kept.places
 	result.ChangedMasked = kept.changed
@@ -361,11 +450,32 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if err != nil {
 		return nil, err
 	}
-	if err := refuseSubchartLoss(cfg, current); err != nil {
+	base, err := deployedRevision(cfg, current)
+	if err != nil {
+		return nil, err
+	}
+	if err := refuseSubchartLoss(current, base); err != nil {
+		return nil, err
+	}
+	if err := refuseSubchartTurnOn(current, vals); err != nil {
 		return nil, err
 	}
 	cfg, pruned := notePrunes(cfg)
+	if !dryRun {
+		cfg = onlyNextRevision(cfg, current.Version+1)
+	}
+	guard := &removalGuard{base: base, refuse: !dryRun, confirmed: confirmedRemovals(ctx), render: func() (string, error) {
+		again := action.NewUpgrade(cfg)
+		// "server": lookups read the cluster as the save's render does; a client dry run finds nothing
+		again.Namespace, again.DryRun, again.DryRunOption, again.ResetValues = namespace, true, "server", true
+		rel, err := again.Run(name, current.Chart, base.Config)
+		if err != nil {
+			return "", err
+		}
+		return rel.Manifest, nil
+	}}
 	up := action.NewUpgrade(cfg)
+	up.PostRenderer = guard
 	up.Namespace = namespace
 	up.DryRun = dryRun
 	// ReuseValues=false + ResetValues=true: replace the stored values
@@ -374,10 +484,12 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	up.ReuseValues = false
 	up.ResetValues = true
 	up.MaxHistory = s.maxHistory
+	up.Timeout = s.hookTimeout
 	// Wait=false for the same reason as rollback/uninstall: the UI
 	// refreshes history/status, not the HTTP request.
 
 	var newRel *release.Release
+	started := time.Now()
 	err = wholeHistory(ctx, func() (err error) {
 		newRel, err = up.Run(name, current.Chart, vals)
 		return err
@@ -386,11 +498,21 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if !dryRun {
 		s.invalidateListCache(ctx)
 	}
-	if err != nil {
+	if errors.Is(err, ErrReleaseMoved) {
 		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &UpgradeResult{DeletedRevisions: deleted}, translateSDKError(err)
+			return &UpgradeResult{DeletedRevisions: deleted}, err
 		}
-		return nil, translateSDKError(err)
+		return nil, err
+	}
+	if err != nil {
+		err = actionFailed(s.timedOut(translateSDKError(err), started, newRel))
+		if !errors.Is(err, ErrNotFound) {
+			err = &recordedError{error: err, base: base.Config, recorded: maskedError(err, releaseRef{name, namespace}, current.Config, base.Config, vals)}
+		}
+		if deleted := pruned.deleted(); len(deleted) > 0 {
+			return &UpgradeResult{DeletedRevisions: deleted}, err
+		}
+		return nil, err
 	}
 
 	chartVersion := ""
@@ -407,6 +529,7 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 			ChartVersion: chartVersion,
 			Diff:         unifiedDiff(fromLabel, toLabel, current.Manifest, newRel.Manifest),
 			MaskedDiff:   maskedDiff(fromLabel, toLabel, current.Manifest, newRel.Manifest),
+			Removes:      guard.removes,
 		}, nil
 	}
 

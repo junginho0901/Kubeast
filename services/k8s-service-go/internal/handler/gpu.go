@@ -35,6 +35,9 @@ func isDRAAPINotAvailable(err error) bool {
 func (h *Handler) GetGPUDashboard(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	read := h.svc.GetGPUDashboard
+	if queryParam(r, "dra_publication", "") == "1" {
+		read = h.svc.GetGPUDashboardAndDRAPublication
+	}
 	if queryParam(r, "pods_only", "") == "1" {
 		read = h.svc.GetGPUPods
 	}
@@ -152,6 +155,7 @@ func (h *Handler) PrometheusQuery(w http.ResponseWriter, r *http.Request) {
 		answer["more"] = cut.More
 	}
 	withWarnings(answer, cut.Warnings)
+	withInfos(answer, cut.Infos)
 	response.JSON(w, http.StatusOK, answer)
 }
 
@@ -328,6 +332,7 @@ func (h *Handler) PrometheusQueryRange(w http.ResponseWriter, r *http.Request) {
 		answer["more"] = cut.More
 	}
 	withWarnings(answer, cut.Warnings)
+	withInfos(answer, cut.Infos)
 	response.JSON(w, http.StatusOK, answer)
 }
 

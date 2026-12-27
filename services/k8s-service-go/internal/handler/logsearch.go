@@ -13,6 +13,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -272,13 +273,18 @@ func (h *Handler) logSearchFeature(ctx context.Context) map[string]interface{} {
 		return map[string]interface{}{"enabled": false, "clusters": []string{}}
 	}
 	c := h.logSearch.Config()
+	listCtx, unread := k8s.WithListMark(ctx)
 	out := map[string]interface{}{
 		"enabled":             true,
-		"clusters":            h.logSearch.ClusterIDs(ctx),
+		"clusters":            h.logSearch.ClusterIDs(listCtx),
 		"logql":               c.LogQLEnabled,
 		"defaultRangeMinutes": int(c.DefaultRange.Minutes()),
 		"maxRangeMinutes":     int(c.MaxRange.Minutes()),
 		"maxLines":            c.MaxLines,
+	}
+	// only when the registry was not read: "clusters" may then leave out clusters that have a store
+	if unread() {
+		out["clustersUnread"] = true
 	}
 	id, _ := cluster.FromContext(ctx)
 	if kind := h.logSearch.BackendOf(ctx, string(id)); kind != "" {
@@ -316,6 +322,9 @@ func (h *Handler) logLabelNames(ctx context.Context, id string) map[string]strin
 	names["container"] = l.Container
 	if !l.PodInMetadata {
 		names["pod"] = l.Pod
+	} else {
+		// no selector may use it: a screen writes it as a label filter after the selector
+		names["pod_metadata"] = l.Pod
 	}
 	return names
 }

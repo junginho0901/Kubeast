@@ -92,6 +92,38 @@ func typeScope(resourceType string) kindScope {
 	return scope
 }
 
+// clusterWideType is the first type of a resource_type argument that lives in no namespace, or "". A namespace
+// beside one is refused.
+func clusterWideType(resourceType string) string {
+	for _, one := range strings.Split(resourceType, ",") {
+		if typeScope(one) == scopeCluster {
+			return strings.TrimSpace(one)
+		}
+	}
+	return ""
+}
+
+// everyOfNamespace refuses "every object of a type in a namespace" for a custom type the cluster serves cluster-wide, or
+// whose scope cannot be read.
+func everyOfNamespace(ctx context.Context, headers http.Header, resourceType, namespace string) error {
+	for _, one := range strings.Split(resourceType, ",") {
+		if typeScope(one) != scopeUnknown {
+			continue
+		}
+		resources, err := apiResources(ctx, headers)
+		if err != nil {
+			return fmt.Errorf("nothing was deleted: whether %s lives in a namespace could not be read: %w", one, err)
+		}
+		word, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(one)), ".")
+		for _, r := range resources {
+			if resourceNamed(r, word) && r["namespaced"] == false {
+				return wrapBadRequest(fmt.Sprintf("%s is cluster-wide, so namespace %s would not limit the call to it; nothing was run", one, namespace))
+			}
+		}
+	}
+	return nil
+}
+
 // objectScope is the scope of one object of a manifest, whose group is exact ("" is the core group).
 func objectScope(o gitops.Object) kindScope {
 	if kind, ok := builtinKinds[strings.ToLower(o.Kind)]; ok && kind.group == o.Group {
@@ -106,18 +138,31 @@ func namespaceNeeded(what string) error {
 		"then call again with it. If the user said default, give default")
 }
 
-// noNamespaceFailure is a failed run under noNamespace: kubectl's own words, and what a custom kind of a namespace
-// needs. It may have changed the cluster-wide objects of the call before it failed, so nothing here says it did not.
-func noNamespaceFailure(err error, what string) error {
-	if !strings.HasPrefix(err.Error(), "kubectl failed: ") {
+// noNamespaceFailure is a failed run under noNamespace: kubectl's own words, what may already be changed when the call
+// held more than one object, and the question a custom kind of a namespace needs where those words leave it open (it
+// finds nothing there, is refused there or is told there is no such namespace; "already exists" or no answer is neither).
+func noNamespaceFailure(err error, what string, one bool) error {
+	said, ran := strings.CutPrefix(err.Error(), "kubectl failed: ")
+	if !ran {
 		return err // refused before kubectl ran
 	}
-	return fmt.Errorf("%w. What is reported as changed above was changed, and more of this call may have been. "+
-		"If %s is not cluster-wide, ask the user which namespace it is in, without choosing one yourself, then call again with it", err, what)
+	var more []string
+	if !one {
+		more = append(more, "What is reported as changed above was changed, and more of this call may have been")
+	}
+	if slices.ContainsFunc([]string{"not found", "NotFound", "orbidden", noNamespace}, func(s string) bool { return strings.Contains(said, s) }) {
+		more = append(more, "If "+what+" is not cluster-wide, ask the user which namespace it is in, without choosing one yourself, then call again with it")
+	}
+	if len(more) == 0 {
+		return err
+	}
+	return fmt.Errorf("%w. %s", err, strings.Join(more, ". "))
 }
 
-// inNamespace runs a write by name or of every object of a type. write gets the namespace to give kubectl.
-func inNamespace(resourceType, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
+// inNamespace runs a write by name or of every object of a type. write gets the namespace to give kubectl, and reads the
+// type from word, which names the one kind by then (writeNamesOneKind).
+func inNamespace(ctx context.Context, headers http.Header, word *string, resourceName, namespace string, write func(namespace string) (string, error)) (string, error) {
+	resourceType := *word
 	scope := typeScope(resourceType)
 	what := strings.TrimSpace(resourceType + " " + resourceName)
 	if resourceName == "" {
@@ -126,10 +171,21 @@ func inNamespace(resourceType, resourceName, namespace string, write func(namesp
 	switch {
 	case namespace == "" && scope == scopeNamespaced:
 		return "", namespaceNeeded(what)
-	case namespace == "" && scope == scopeUnknown:
+	case namespace == "" && scope == scopeUnknown && strings.Contains(resourceType, ","):
+		return "", wrapBadRequest("no namespace was given, so nothing was changed: one run over " + resourceType +
+			" could change some of these types and leave the others without saying so. Call one type at a time, or give the namespace the user named")
+	}
+	if scope == scopeUnknown {
+		one, err := writeNamesOneKind(ctx, headers, resourceType, namespace)
+		if err != nil {
+			return "", err
+		}
+		*word = one
+	}
+	if namespace == "" && scope == scopeUnknown {
 		out, err := write(noNamespace)
 		if err != nil {
-			return "", noNamespaceFailure(err, what)
+			return "", noNamespaceFailure(err, what, resourceName != "" && !strings.Contains(resourceType, ","))
 		}
 		if out = strings.TrimSpace(out); out == "" || (strings.HasPrefix(out, "No resources found") && !strings.Contains(out, "\n")) {
 			return "", namespaceNeeded(what)
@@ -153,25 +209,66 @@ func withNamespaceLine(out, line string) string {
 	return strings.TrimRight(out, "\n") + "\n(" + line + ")"
 }
 
-// notClusterWide is the custom objects whose kind the cluster's discovery (kubectl api-resources, kept
-// apiResourcesTTL) does not call cluster-wide. A discovery that cannot be read calls none so.
-func notClusterWide(ctx context.Context, headers http.Header, objects []gitops.Object) []string {
-	resources, _ := apiResources(ctx, headers)
-	var out []string
+// notClusterWide is the custom objects the cluster's discovery (kubectl api-resources, read anew: a kind may have been
+// made again with another scope) calls namespaced, and those whose kind it does not list. A discovery that cannot be
+// read says neither.
+func notClusterWide(ctx context.Context, headers http.Header, objects []gitops.Object) (namespaced, unlisted []string, err error) {
+	resources, err := readAPIResources(ctx, headers)
+	if err != nil {
+		return nil, nil, err
+	}
 	for _, o := range objects {
-		if !slices.ContainsFunc(resources, func(r map[string]interface{}) bool {
+		i := slices.IndexFunc(resources, func(r map[string]interface{}) bool {
 			apiVersion, _ := r["apiVersion"].(string)
 			group, _, grouped := strings.Cut(apiVersion, "/")
 			if !grouped {
 				group = ""
 			}
-			namespaced, known := r["namespaced"].(bool)
-			return known && !namespaced && r["kind"] == o.Kind && group == o.Group
-		}) {
-			out = append(out, objectName(o))
+			return r["kind"] == o.Kind && group == o.Group
+		})
+		if i < 0 {
+			unlisted = append(unlisted, objectName(o))
+		} else if in, known := resources[i]["namespaced"].(bool); !known || in {
+			namespaced = append(namespaced, objectName(o))
 		}
 	}
-	return out
+	return namespaced, unlisted, nil
+}
+
+// ownCall is the way out of a refused manifest that names a namespace beside a custom object without one.
+const ownCall = ". A cluster-wide custom object, or one of a kind this manifest defines, can be applied in a call of its own"
+
+// lastSaid is why a kubectl call failed: what follows its last "error: ", as a table may come before it.
+func lastSaid(err error) string {
+	said := strings.TrimPrefix(err.Error(), "kubectl failed: ")
+	if at := strings.LastIndex(said, "error: "); at >= 0 {
+		said = said[at+len("error: "):]
+	}
+	return strings.TrimSpace(said)
+}
+
+// besideNamespace says why custom objects without a namespace do not run beside a document that names one, or nil.
+func besideNamespace(ctx context.Context, headers http.Header, objects []gitops.Object) error {
+	namespaced, unlisted, err := notClusterWide(ctx, headers, objects)
+	switch {
+	case err != nil:
+		names := make([]string, len(objects))
+		for i, o := range objects {
+			names[i] = objectName(o)
+		}
+		return wrapBadRequest("no namespace was given, so nothing was changed: the cluster's list of kinds could not be read (" +
+			lastSaid(err) + "), so it is not known whether " + strings.Join(names, ", ") + " is cluster-wide" + ownCall)
+	case len(namespaced) > 0:
+		also := ""
+		if len(unlisted) > 0 {
+			also = ". The cluster does not list the kind of " + strings.Join(unlisted, ", ")
+		}
+		return fmt.Errorf("%w%s%s", namespaceNeeded("metadata.namespace of "+strings.Join(namespaced, ", ")), also, ownCall)
+	case len(unlisted) > 0:
+		return wrapBadRequest("no namespace was given, so nothing was changed: the cluster does not list the kind of " +
+			strings.Join(unlisted, ", ") + " (one this manifest defines, or one not installed), so its scope is not known" + ownCall)
+	}
+	return nil
 }
 
 func objectName(o gitops.Object) string { return strings.TrimSpace(o.Kind + " " + o.Name) }
@@ -195,15 +292,14 @@ func inManifestNamespaces(ctx context.Context, headers http.Header, manifest str
 		}
 	}
 	// beside a named namespace -n would refuse that document, so a custom object cannot be held apart there
-	hint := ""
 	if len(missing) == 0 && named && len(unknown) > 0 {
-		if missing = notClusterWide(ctx, headers, unknown); len(missing) > 0 {
-			hint = ". A cluster-wide custom object, or one of a kind this manifest defines, can be applied in a call of its own"
+		if err := besideNamespace(ctx, headers, unknown); err != nil {
+			return "", err
 		}
 		unknown = nil
 	}
 	if len(missing) > 0 {
-		return "", fmt.Errorf("%w%s", namespaceNeeded("metadata.namespace of "+strings.Join(missing, ", ")), hint)
+		return "", namespaceNeeded("metadata.namespace of " + strings.Join(missing, ", "))
 	}
 	if len(unknown) > 0 {
 		out, err := write("-n", noNamespace)
@@ -212,7 +308,7 @@ func inManifestNamespaces(ctx context.Context, headers http.Header, manifest str
 			for i, o := range unknown {
 				names[i] = objectName(o)
 			}
-			return "", noNamespaceFailure(err, strings.Join(names, ", "))
+			return "", noNamespaceFailure(err, strings.Join(names, ", "), len(manifestObjects(manifest)) == 1)
 		}
 		return out, nil
 	}

@@ -106,3 +106,40 @@ def test_protected_resource_metadata_names_the_mcp_address_and_one_server():
 def test_protected_resource_metadata_offers_write_only_with_the_write_tools(monkeypatch):
     monkeypatch.setenv("MCP_WRITE_TOOLS", "true")
     assert mcp_flags.protected_resource_metadata(ISSUER)["scopes_supported"] == ["mcp:read", "mcp:write"]
+
+
+def _exchange(monkeypatch, outcome):
+    """A verifier whose key exchange at auth-service answers `outcome`: a status, a 200 with that body, or an error raised."""
+    verifier = mcp_server.KubeastTokenVerifier("http://auth.test")
+
+    async def post(url, **kwargs):
+        if isinstance(outcome, Exception):
+            raise outcome
+        if isinstance(outcome, str):
+            return httpx.Response(200, text=outcome)
+        return httpx.Response(outcome, json={"detail": "x"}, headers={"Retry-After": "7"} if outcome == 503 else {})
+
+    monkeypatch.setattr(verifier._exchange, "post", post)
+    return verifier
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome, retry_after", [
+    (httpx.ConnectError("refused"), "5"), (httpx.ReadTimeout("slow"), "5"), (500, "5"), (502, "5"), (503, "7"),
+    (429, "5"), ("", "5"), ("<html>a proxy's page</html>", "5"), ("[]", "5"), ("{}", "5"),
+    ('{"access_token": "t", "expires_in": "soon"}', "5"), ('{"access_token": "t", "expires_in": Infinity}', "5")],
+    ids=["unreachable", "timeout", "500", "502", "503", "429", "200 empty", "200 page", "200 list", "200 no token", "200 no time", "200 endless"])
+async def test_an_api_key_that_cannot_be_checked_now_gets_503_not_invalid_token(monkeypatch, outcome, retry_after):
+    res = await post_with(monkeypatch, _exchange(monkeypatch, outcome), token="Bearer kbk_key")
+    assert res.status_code == 503
+    assert res.headers["retry-after"] == retry_after
+    assert res.json()["error"] == "temporarily_unavailable"
+    assert "www-authenticate" not in res.headers
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("status", [400, 401, 403, 404])
+async def test_an_api_key_that_auth_service_refuses_still_gets_401(monkeypatch, status):
+    res = await post_with(monkeypatch, _exchange(monkeypatch, status), token="Bearer kbk_key")
+    assert res.status_code == 401
+    assert 'error="invalid_token"' in res.headers["www-authenticate"]

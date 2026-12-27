@@ -16,7 +16,7 @@ vi.mock('@/hooks/useObsSources', async () => {
 vi.mock('../PanelFrame', () => ({ default: 'PanelFrame' }))
 // the AI help has its own tests (ai/assist.test.ts, ai/useAssist.test.ts); here it is off
 const assistHeld = vi.hoisted(() => ({ value: [] as { key: string; before: string; after: string }[] }))
-const assistInput = vi.hoisted(() => ({ value: null as null | { written?: Panel; resolveQueries?: (q: Query[]) => Query[] } }))
+const assistInput = vi.hoisted(() => ({ value: null as null | { written?: Panel; resolveQueries?: (q: Query[]) => Query[]; drawn?: unknown; empty?: boolean } }))
 const previewCtx = vi.hoisted(() => ({ value: null as unknown }))
 vi.mock('../ai/useAssist', () => ({ useAssist: (i: { resolveQueries?: (q: Query[]) => Query[] }) => (assistInput.value = i, { available: false, changes: false, busy: false, held: assistHeld.value, asks: [], answers: {}, say: '', explanation: '', failure: '', tries: 0, dropped: 0 }) }))
 vi.mock('./panel/usePreview', () => ({ usePreview: () => ({ ctx: previewCtx.value, cluster: 'c1', refresh }) }))
@@ -179,5 +179,26 @@ describe('closing', () => {
     await settle()
     expect(confirm).not.toHaveBeenCalled()
     expect(onClose).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('what the AI help is told the preview drew', () => {
+  it('is what the preview says of itself, and nothing once its queries are not the ones in the form', () => {
+    previewCtx.value = { cluster: 'c1', fromMs: 0, toMs: 3_600_000, utcOffsetSec: 0, scope: { variables: [], fromMs: 0, toMs: 3_600_000 } }
+    const frame = () => elementsOf(draw(saved, 'a'), (_p, type) => type === 'PanelFrame')[0] as El
+    const tell = (shown: object) => { call(frame(), 'tell', 'a', { title: '', kind: 'traces', ...shown }); draw(saved, 'a') }
+    tell({ state: 'shown', spans: 12 })
+    expect(assistInput.value?.drawn).toEqual({ spans: 12 })
+    // a refresh that failed leaves the drawing before it on screen
+    tell({ state: 'refresh_failed' })
+    expect(assistInput.value?.drawn).toBeUndefined()
+    tell({ state: 'no_data' })
+    expect(assistInput.value).toMatchObject({ empty: true, drawn: undefined })
+    tell({ state: 'shown', series: 2 })
+    call(cards(saved, 'a'), 'onChange', queriesOf('up'))
+    draw(saved, 'a')
+    expect(assistInput.value?.drawn).toBeUndefined()
+    tell({ state: 'no_data' })
+    expect(assistInput.value?.empty).toBe(false)
   })
 })

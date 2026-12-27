@@ -143,7 +143,7 @@ func handleClustersList(ctx context.Context, _ map[string]interface{}, headers h
 	return marshalJSON(map[string]interface{}{
 		"total":    len(clusters),
 		"clusters": clusters,
-		"note":     "health_status is the last connection check, at last_healthcheck_at: k8s-service probes each cluster every 60 seconds unless multicluster.healthcheckIntervalSec changes or stops it (healthy, disconnected), and a person's Test in Admin → Clusters also writes it (unreachable when it fails); unknown = never checked.",
+		"note":     "health_status is the last connection check, at last_healthcheck_at: k8s-service probes each cluster every 60 seconds unless multicluster.healthcheckIntervalSec changes or stops it (healthy, disconnected), and a person's Test in Admin → Clusters also writes it (unreachable when it fails); unknown = never checked, or health checks are off.",
 	})
 }
 
@@ -276,10 +276,20 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 	}
 	switch len(found) {
 	case 0:
-		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": inboxNotFoundHint})
+		hint := inboxNotFoundHint
+		if cut {
+			hint = "Only the first part of the inbox was read, so the alert may still be in it: do not say it is not. Ask the user for its alert_id or namespace, or look with alerts_inbox."
+		}
+		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": hint})
 		return "", out, err
 	case 1:
-		return fmt.Sprint(found[0]["id"]), "", nil
+		if !cut {
+			return fmt.Sprint(found[0]["id"]), "", nil
+		}
+	}
+	several := "Several alerts match, so nothing was started. Ask the user which one, or call again with its alert_id."
+	if len(found) == 1 {
+		several = "Only the first part of the inbox was read and others may match, so nothing was started. Ask the user whether this one is meant, then call again with its alert_id."
 	}
 	candidates := make([]map[string]interface{}, 0, inboxCandidatesCap)
 	for _, row := range found {
@@ -289,7 +299,7 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 		candidates = append(candidates, pick(row, inboxCandidateFields))
 	}
 	out, err := marshalJSON(map[string]interface{}{"status": "ambiguous", "total": len(found), "alerts": candidates, "truncated": cut || len(found) > len(candidates),
-		"hint": "Several alerts match, so nothing was started. Ask the user which one, or call again with its alert_id."})
+		"hint": several})
 	return "", out, err
 }
 
@@ -335,17 +345,27 @@ type investigationAnswer struct {
 }
 
 const (
-	noteStarted  = "Queued: it runs in the background as kubeast:investigator and stores its report at report_link. Say so and give the link. The summary comes from a later call with status_only=true."
-	noteBusy     = "This firing's investigation is already %s, so nothing new was started. Give report_link. The summary comes from a later call with status_only=true."
-	noteDone     = "The report of this firing's investigation; nothing new was started. Summarize report and give report_link."
-	noteEnded    = "The last investigation ended %s (see error or investigation.skip_reason) and nothing new was started. A call without status_only starts a new one, which costs tokens: only if the user asks."
-	noteNotAsked = "This alert has no investigation yet and none was started. A call without status_only starts one, which costs tokens: only if the user asks."
+	noteStarted = "Queued: it runs in the background as kubeast:investigator and stores its report at report_link. Say so and give the link. The summary comes from a later call with status_only=true."
+	noteBusy    = "This firing's investigation is already %s, so nothing new was started. Give report_link. The summary comes from a later call with status_only=true."
+	noteDone    = "The report of this firing's investigation; nothing new was started. Summarize report and give report_link."
+	noteEnded   = "The last investigation ended %s (see error or investigation.skip_reason) and nothing new was started. A call without status_only starts a new one, which costs tokens: only if the user asks."
+	// the investigation shown is of an earlier firing of the alert (investigation.earlier_firing)
+	noteEarlierDone = "The report is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one, which has not been investigated. Nothing new was started. Say so with the time when giving report or report_link. A call without status_only starts this firing's, which costs tokens: only if the user asks."
+	noteEarlierBusy = "The investigation of an EARLIER firing of this alert (it began at investigation.starts_at) is still %s, so nothing new was started: this firing's can be started once it ends. Say so with the time and give report_link. Its summary comes from a later call with status_only=true."
+	noteEarlier     = "The investigation shown ended %s and is of an EARLIER firing of this alert (it began at investigation.starts_at), not of this one, which has not been investigated. Nothing new was started. Say so with the time. A call without status_only starts this firing's, which costs tokens: only if the user asks."
+	noteNotAsked    = "This alert has no investigation yet and none was started. A call without status_only starts one, which costs tokens: only if the user asks."
 )
 
-func noteFor(started bool, status string) string {
+func noteFor(started bool, status string, earlier bool) string {
 	switch {
 	case started:
 		return noteStarted
+	case earlier && status == "done":
+		return noteEarlierDone
+	case earlier && (status == "queued" || status == "running"):
+		return fmt.Sprintf(noteEarlierBusy, status)
+	case earlier:
+		return fmt.Sprintf(noteEarlier, status)
 	case status == "done":
 		return noteDone
 	case status == "queued" || status == "running":
@@ -421,8 +441,9 @@ func handleAlertInvestigate(ctx context.Context, args map[string]interface{}, he
 		investigationStatus, investigationID = fmt.Sprint(investigation["status"]), fmt.Sprint(investigation["id"])
 	}
 	alertLink := consoleURL + "/alerts?" + url.Values{"alert": {id}, "cluster": {clusterIDFromCtx(ctx)}}.Encode()
+	earlier, _ := investigation["earlier_firing"].(bool)
 	answer := investigationAnswer{
-		Started: started, Note: noteFor(started, investigationStatus), Investigation: window["investigation"],
+		Started: started, Note: noteFor(started, investigationStatus, earlier), Investigation: window["investigation"],
 		AlertLink: alertLink, InvestigateNow: window["investigate_now"], Alert: pick(window, inboxAlertFields),
 	}
 	if investigation != nil {

@@ -129,6 +129,8 @@ export default function AdvancedSearch() {
       // loaded: the objects the list gave before it failed on a later page
       const errors: { type: string; error: string; loaded?: number; kept?: number }[] = []
       const cut: { type: string; limit: number; remaining?: number }[] = []
+      // ConfigMaps answered with parts of their values hidden: the search does not find what was hidden
+      let hiddenConfigMaps = 0
 
       // every selected type on every read, so a type that failed once is tried and reported again
       const CONCURRENCY = 4
@@ -157,6 +159,7 @@ export default function AdvancedSearch() {
               return []
             }
             const got = extractItems(resp)
+            hiddenConfigMaps += resp?.hidden_configmaps ?? 0
             // the server ends a list that fails on a later page with truncated and error: a failure, not the limit
             if (resp?.error) {
               const was = earlierItems(earlier, type, String(resp.error))
@@ -195,7 +198,7 @@ export default function AdvancedSearch() {
       // notices list the types in the order chosen, not in the order the answers came
       const order = (a: { type: string }, b: { type: string }) => resourceTypes.indexOf(a.type) - resourceTypes.indexOf(b.type)
       // what the read listed goes with it, so a search over it says which namespace and types its results come from
-      return { items, byType, errors: errors.sort(order), cut: cut.sort(order), namespace, types: [...resourceTypes] }
+      return { items, byType, errors: errors.sort(order), cut: cut.sort(order), hiddenConfigMaps, namespace, types: [...resourceTypes] }
     },
     enabled: resourceTypes.length > 0,
     staleTime: 30_000,
@@ -205,6 +208,7 @@ export default function AdvancedSearch() {
   const items = useMemo(() => fetchResult?.items ?? [], [fetchResult])
   const fetchErrors = fetchResult?.errors ?? []
   const cutTypes = fetchResult?.cut ?? []
+  const hiddenConfigMaps = fetchResult?.hiddenConfigMaps ?? 0
 
   // Strip managedFields for autocomplete perf
   const jsonItems = useMemo(() => {
@@ -344,6 +348,11 @@ export default function AdvancedSearch() {
                 types: cutTypes.map(c => c.type).join(', '),
                 limit: cutTypes[0].limit.toLocaleString('en-US'),
               })}
+            </span>
+          )}
+          {hiddenConfigMaps > 0 && (
+            <span className="text-fg-neutral-subtle" data-testid="search-hidden">
+              {t('advancedSearch.hiddenConfigMaps', { total: hiddenConfigMaps })}
             </span>
           )}
           {fetchErrors.length > 0 && (

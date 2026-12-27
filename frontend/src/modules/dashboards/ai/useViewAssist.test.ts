@@ -14,7 +14,7 @@ vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 
 import type { Panel } from '../model'
 import { TOOL_PERMISSION } from './useAssist'
-import { explainBody, useViewAssistAccess, useViewExplain, type ExplainInput } from './useViewAssist'
+import { explainBody, nothingToExplain, useViewAssistAccess, useViewExplain, type ExplainInput } from './useViewAssist'
 
 // The AI help on the dashboard's view: the menu item and the fix button are there only with ai on and the grants, and the
 // explanation is one request, made when it is run, with the queries as the view reads them and no value.
@@ -109,5 +109,89 @@ describe('the explanation of a panel on the view', () => {
     post.mockRejectedValue({ response: { data: { detail: 'budget used' } } })
     await fakeRender(() => useViewExplain(input)).run()
     expect(fakeRender(() => useViewExplain(input)).failure).toBe('budget used')
+  })
+})
+
+describe('an explanation with nothing to say, or an answer that is no text', () => {
+  const run = async (i: ExplainInput) => {
+    await fakeRender(() => useViewExplain(i)).run()
+    return fakeRender(() => useViewExplain(i))
+  }
+  const logs: Panel = { kind: 'logs', title: 'L', queries: [{ refId: 'A', store: 'loki', expr: '{app="x"}' }] }
+
+  it('asks nothing when no query is read and nothing was drawn, and names the queries', async () => {
+    const done = await run({ ...input, panel: logs, shown: { log_lines: 0 } })
+    expect(post).not.toHaveBeenCalled()
+    expect(done.notAsked).toEqual(['A'])
+  })
+
+  it('asks when lines were drawn, when the screen does not know what was drawn, and for a query that counts', () => {
+    expect(nothingToExplain({ ...input, panel: logs, shown: { log_lines: 3 } })).toBeNull()
+    expect(nothingToExplain({ ...input, panel: logs })).toBeNull()
+    expect(nothingToExplain({ ...input, shown: { series: 0 } })).toBeNull()
+    const count: Panel = { kind: 'timeseries', title: 'C', queries: [{ refId: 'A', store: 'loki', expr: 'sum(count_over_time({app="x"}[5m]))' }] }
+    expect(nothingToExplain({ ...input, panel: count, shown: {} })).toBeNull()
+  })
+
+  it('asks nothing for a panel that sends no query', () => {
+    expect(nothingToExplain({ ...input, panel: { kind: 'timeseries', title: 'E', queries: [{ refId: 'A', expr: '' }] } })).toEqual(['A'])
+  })
+
+  it('says an answer could not be read instead of showing nothing', async () => {
+    post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [], invalid: true } })
+    const done = await run(input)
+    expect(done.unreadable).toBe(true)
+    expect(done.explanation).toBe('')
+  })
+
+  it('takes an empty answer of a server without `cut` as unreadable', async () => {
+    post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [] } })
+    expect((await run(input)).unreadable).toBe(true)
+  })
+
+  it('keeps the start of a cut answer and says it was cut', async () => {
+    post.mockResolvedValue({ data: { say: 'CPU is', actions: [], ask: [], dropped: [], invalid: false, cut: true } })
+    const done = await run(input)
+    expect(done).toMatchObject({ explanation: 'CPU is', cut: true, unreadable: false })
+  })
+})
+
+describe('an answer for which nothing was read, and panels that have no query', () => {
+  const run = async (i: ExplainInput) => {
+    await fakeRender(() => useViewExplain(i)).run()
+    return fakeRender(() => useViewExplain(i))
+  }
+  const none = { say: '', actions: [], ask: [], dropped: [], invalid: false, model: '', summary: { reads: 1, queries: [], notes: ['A: the read was refused or failed (503)'] } }
+
+  it('keeps the reasons of a server that asked no model, and does not call it unreadable', async () => {
+    post.mockResolvedValue({ data: none })
+    const done = await run(input)
+    expect(done).toMatchObject({ unreadable: false, serverNotRead: true, explanation: '' })
+    expect(done.readSummary?.notes).toEqual(['A: the read was refused or failed (503)'])
+    expect(done.estimate).toBeNull()
+  })
+
+  it('takes an empty text of a model that was asked, or a cut answer with no text, as unreadable', async () => {
+    post.mockResolvedValue({ data: { ...none, model: 'm' } })
+    expect((await run(input)).unreadable).toBe(true)
+    fakeUnmount()
+    post.mockResolvedValue({ data: { say: '', actions: [], ask: [], dropped: [], cut: true } })
+    expect((await run(input)).unreadable).toBe(true)
+    fakeUnmount()
+    post.mockResolvedValue({ data: null })
+    expect((await run(input)).unreadable).toBe(true)
+  })
+
+  it('asks for a kind that reads for itself, a text and a panel with no query', () => {
+    for (const kind of ['alertlist', 'dashlist', 'annolist', 'nodeGraph', 'issues', 'text']) {
+      expect(nothingToExplain({ ...input, panel: { kind, title: 'T' } as Panel }), kind).toBeNull()
+    }
+    expect(nothingToExplain({ ...input, panel: { kind: 'canvas', title: 'P', queries: [] } as Panel })).toBeNull()
+  })
+
+  it('asks for a VictoriaLogs query of a screen that was not told the log store', () => {
+    for (const expr of ['app:x | stats count()', 'app:x']) {
+      expect(nothingToExplain({ ...input, panel: { kind: expr === 'app:x' ? 'logs' : 'timeseries', title: 'V', queries: [{ refId: 'A', store: 'victorialogs', expr }] } }), expr).toBeNull()
+    }
   })
 })

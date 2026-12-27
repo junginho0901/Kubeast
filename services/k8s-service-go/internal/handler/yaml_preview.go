@@ -38,9 +38,13 @@ func (h *Handler) PreviewResourceYAML(w http.ResponseWriter, r *http.Request) {
 		body.Name = body.ResourceName
 	}
 	reveal := false
-	isSecret := h.isSecretResourceType(r, body.ResourceType)
+	resource, err := h.coreResource(r, body.ResourceType)
+	if err != nil {
+		h.handleError(w, err)
+		return
+	}
+	isSecret := resource == "secrets"
 	if isSecret {
-		var err error
 		if reveal, err = h.secretRevealAllowed(r, body.Namespace, body.Name, "yaml-preview", nil); err != nil {
 			h.refuseUnaudited(w, r, err)
 			return

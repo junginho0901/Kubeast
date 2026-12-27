@@ -55,6 +55,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
     formToolResultChars, setFormToolResultChars,
     formContextTokens, setFormContextTokens, formContextError,
     formLimitsError,
+    storedHeaders, headersMoved, headersProblem, formHeaders, setFormHeaders,
     testing,
     testResult,
     currentProviderDef,
@@ -323,6 +324,30 @@ export default function ModelConfigForm({ form, inModal }: Props) {
         )}
       </Field>
 
+      {headersMoved && (
+        <Field
+          label={tr('admin.aiModels.movedHeaders', 'Extra headers (JSON)')}
+          hint={t('admin.aiModels.movedHeadersHint', {
+            names: storedHeaders.join(', '),
+            defaultValue: 'The stored headers ({{names}}) were given for the old provider or address. Enter them again with their values, or {} to remove them.',
+          })}
+        >
+          {(ids) => (
+            <Textarea
+              {...ids}
+              mono
+              value={formHeaders}
+              invalid={headersProblem && formHeaders.trim() !== ''}
+              onChange={(e) => setFormHeaders(e.target.value)}
+              rows={3}
+              spellCheck={false}
+              data-testid="model-moved-headers"
+              className="w-full"
+            />
+          )}
+        </Field>
+      )}
+
       {/* Advanced — local / self-hosted models (options + CA cert) */}
       {(currentProviderDef.needsApiKey === false ||
         currentProviderDef.id === 'custom' ||
@@ -435,7 +460,7 @@ export default function ModelConfigForm({ form, inModal }: Props) {
             variant="brandSolid"
             onClick={handleSubmit}
             loading={isSaving}
-            disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}
+            disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused || headersProblem}
             title={unavailableReason ?? undefined}
           >
             {editingId ? tr('admin.aiModels.update', 'Update') : tr('admin.aiModels.create', 'Create')}

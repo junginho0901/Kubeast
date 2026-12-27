@@ -88,11 +88,12 @@ func TestSmallProfileListsPassAFullGate(t *testing.T) {
 
 func TestTheGateCountsAProfileListAndASplitAlike(t *testing.T) {
 	for path, want := range map[string][2]int64{
-		"/api/v1/profiles/labels": {queryPoolHeapPerProfileListByte, queryPoolSmallBytes},
-		"/api/v1/profiles/types":  {queryPoolHeapPerProfileListByte, queryPoolSmallBytes},
-		"/api/v1/profiles/series": {queryPoolHeapPerProfileListByte, 0},
-		"/api/v1/profiles/render": {queryPoolHeapPerFlameByte, 0},
-		"/api/v1/profiles/top":    {queryPoolHeapPerTopByte, 0},
+		"/api/v1/profiles/labels":     {queryPoolHeapPerProfileListByte, queryPoolSmallBytes},
+		"/api/v1/profiles/types":      {queryPoolHeapPerProfileListByte, queryPoolSmallBytes},
+		"/api/v1/profiles/series":     {queryPoolHeapPerProfileListByte, 0},
+		"/api/v1/profiles/render":     {queryPoolHeapPerFlameByte, 0},
+		"/api/v1/profiles/flamechart": {queryPoolHeapPerChartByte, 0},
+		"/api/v1/profiles/top":        {queryPoolHeapPerTopByte, 0},
 	} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		if got := [2]int64{poolHeapPerByte(r), poolFreeBytes(r)}; got != want {

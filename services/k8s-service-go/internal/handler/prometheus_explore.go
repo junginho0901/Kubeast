@@ -2,6 +2,7 @@ package handler
 
 import (
 	"net/http"
+	"net/url"
 	"regexp"
 	"strconv"
 	"strings"
@@ -70,6 +71,11 @@ func (h *Handler) PrometheusMetrics(w http.ResponseWriter, r *http.Request) {
 
 // prometheusMetrics is PrometheusMetrics past its door (the query pool's has its own, QueryPool.PrometheusMetrics).
 func (h *Handler) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
+	h.prometheusMetricsOf(w, r, nil)
+}
+
+// prometheusMetricsOf is prometheusMetrics saying the namespaces the read is held to (none: the whole cluster).
+func (h *Handler) prometheusMetricsOf(w http.ResponseWriter, r *http.Request, namespaces []string) {
 	limit := boundedInt(r.URL.Query().Get("limit"), promNamesDefault, promNamesMax)
 	q := r.URL.Query()
 	var parts []string
@@ -94,6 +100,10 @@ func (h *Handler) prometheusMetrics(w http.ResponseWriter, r *http.Request) {
 	}
 	if warnings := partial(); warnings != nil {
 		answer["warnings"] = warnings
+	}
+	// the names of a read held to namespaces are those namespaces' only, and the answer says which, as a query's does
+	if len(namespaces) > 0 {
+		answer["namespaces"] = namespaces
 	}
 	response.JSON(w, http.StatusOK, answer)
 }
@@ -125,9 +135,21 @@ func (h *Handler) prometheusLabels(w http.ResponseWriter, r *http.Request) {
 		}
 		since = min(d, promMaxWindow)
 	}
+	start, end, ok := labelsRange(q)
+	if !ok {
+		response.Error(w, http.StatusBadRequest, "start and end must both be Unix seconds, end after start")
+		return
+	}
 	limit := boundedInt(q.Get("limit"), promValuesMax, promValuesMax)
 	ctx, partial := k8s.WithPartialNote(r.Context())
-	vals, err := h.svc.PrometheusLabels(ctx, label, q.Get("selector"), since, limit)
+	var vals []string
+	var err error
+	if end.IsZero() {
+		vals, err = h.svc.PrometheusLabels(ctx, label, q.Get("selector"), since, limit)
+	} else {
+		since = end.Sub(start)
+		vals, err = h.svc.PrometheusLabelsBetween(ctx, label, q.Get("selector"), start, end, limit)
+	}
 	if err != nil {
 		h.handleError(w, err)
 		return
@@ -147,6 +169,22 @@ func (h *Handler) prometheusLabels(w http.ResponseWriter, r *http.Request) {
 		answer["warnings"] = warnings
 	}
 	response.JSON(w, http.StatusOK, answer)
+}
+
+// labelsRange is the start and end of a label read over a range that is not "since back from now": both zero when
+// neither was sent, not ok for one alone or a range that is none. A range past promMaxWindow keeps its end.
+func labelsRange(q url.Values) (start, end time.Time, ok bool) {
+	from, to := q.Get("start"), q.Get("end")
+	if from == "" && to == "" {
+		return start, end, true
+	}
+	a, errA := strconv.ParseInt(from, 10, 64)
+	b, errB := strconv.ParseInt(to, 10, 64)
+	if errA != nil || errB != nil || a < 0 || b <= a {
+		return start, end, false
+	}
+	a = max(a, b-int64(promMaxWindow/time.Second))
+	return time.Unix(a, 0), time.Unix(b, 0), true
 }
 
 // PrometheusRules — alerting and recording rules (?type=alert|record, ?rule=

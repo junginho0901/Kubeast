@@ -73,11 +73,11 @@ export default function VariablesEditor({ variables, onChange, cluster, doc, row
                 <td className="px-4 py-2 font-mono text-xs">
                   {v.name}
                   {v.libraryVariable && (
-                    <Badge className="ml-2 font-sans" title={v.libraryVariable.missing ? t('dashboards.libraryVariables.missing') : t('dashboards.libraryVariables.badge', { name: v.libraryVariable.name ?? v.name, count: v.libraryVariable.uses ?? 0 })} data-testid="variable-library-mark">
+                    <Badge className="ml-2 font-sans" title={v.libraryVariable.missing ? t(v.libraryVariable.unread ? 'dashboards.libraryVariables.unread' : 'dashboards.libraryVariables.missing') : t('dashboards.libraryVariables.badge', { name: v.libraryVariable.name ?? v.name, count: v.libraryVariable.uses ?? 0 })} data-testid="variable-library-mark">
                       {t('dashboards.libraryVariables.mark')}
                     </Badge>
                   )}
-                  {v.libraryVariable?.missing && <p className="mt-1 font-sans text-fg-warning-contrast" data-testid="variable-library-missing">{t('dashboards.libraryVariables.missing')}</p>}
+                  {v.libraryVariable?.missing && <p className="mt-1 font-sans text-fg-warning-contrast" data-testid="variable-library-missing">{t(v.libraryVariable.unread ? 'dashboards.libraryVariables.unread' : 'dashboards.libraryVariables.missing')}</p>}
                 </td>
                 <td className="px-4 py-2 text-fg-neutral">{v.kind}</td>
                 <td className="px-4 py-2 text-fg-neutral">{v.label || '-'}</td>

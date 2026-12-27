@@ -340,10 +340,21 @@ export function injectPromQL(expr: string, filters: AdhocFilter[]): Injected {
   return { expr: out, selectors }
 }
 
-/** A LogQL query with the filters in each of its stream selectors ({app="x"}): the ones outside strings and comments. */
-export function injectLogQL(expr: string, filters: AdhocFilter[]): Injected {
-  const add = matchers(filters)
-  if (!add) return { expr, selectors: 0 }
+/**
+ * A LogQL query with the filters in each of its stream selectors ({app="x"}): the ones outside strings and comments.
+ * With the store's stream labels told, a filter on another name (structured metadata) is a label filter after the
+ * selector, since a selector matches stream labels only.
+ */
+export function injectLogQL(expr: string, filters: AdhocFilter[], streams?: ReadonlySet<string>, names: LogNames = PLAIN_LOG_NAMES): Injected {
+  const ok = sendable(filters).ok
+  if (ok.length === 0) return { expr, selectors: 0 }
+  // a pod label that is structured metadata is no stream label, whether or not the store's were read
+  const metadata = names.pod ? undefined : names.podMetadata
+  const after = ok.filter((f) => f.key === metadata || (!!streams && !streams.has(f.key)))
+  const inside = ok.filter((f) => !after.includes(f))
+  // a namespace, pod or container is kept with the line; another name may be one a parser of the query takes out of it
+  const kept = (f: AdhocFilter) => [...FIELDS, names.namespace, names.pod, names.container, names.podMetadata].includes(f.key)
+  const stageOf = (of: AdhocFilter[]) => of.map((f) => ` | ${matcherOf(f)}`).join('')
   let out = ''
   let selectors = 0
   let i = 0
@@ -358,21 +369,81 @@ export function injectLogQL(expr: string, filters: AdhocFilter[]): Injected {
       const stop = end < 0 ? expr.length : end
       out += expr.slice(i, stop)
       i = stop
-    } else if (c === '{') {
+    } else if (c === '{' && expr[i - 1] !== '$') { // ${var} is no selector
       const end = braceEnd(expr, i)
       if (end < 0) {
         out += expr.slice(i)
         break
       }
-      out += withMatchers(expr.slice(i, end + 1), add)
+      const block = expr.slice(i, end + 1)
+      // {} needs a matcher inside to be a selector at all
+      const at = after.length > 0 && (block.slice(1, -1).trim() !== '' || inside.length > 0) ? stageAt(expr, end + 1) : null
+      const add = (at === null ? ok : inside).map(matcherOf).join(',')
+      const written = add === '' ? block : withMatchers(block, add)
       selectors += 1
-      i = end + 1
+      if (at === null) {
+        out += written
+        i = end + 1
+        continue
+      }
+      const parsed = afterParsers(expr, at)
+      out += written + expr.slice(end + 1, at) + stageOf(after.filter(kept)) + expr.slice(at, parsed) + stageOf(after.filter((f) => !kept(f)))
+      i = parsed
     } else {
       out += c
       i += 1
     }
   }
   return { expr: out, selectors }
+}
+
+/** The end of the spaces and comments that start at i. */
+function pastBlank(s: string, i: number): number {
+  return i + (/^(?:\s|#[^\n]*)*/.exec(s.slice(i))?.[0].length ?? 0)
+}
+
+/**
+ * Where a label filter goes for the selector that ends at i: right after it (also before the parenthesis around it),
+ * or after its range and offset when a pipeline or an unwrap follows the range, since LogQL takes a pipeline on one
+ * side of the range only.
+ */
+function stageAt(expr: string, i: number): number {
+  const next = pastBlank(expr, i)
+  if (expr[next] !== '[') return i
+  const close = expr.indexOf(']', next)
+  if (close < 0) return i
+  let end = close + 1
+  const offset = /^offset\s+-?[\w.${}]+/.exec(expr.slice(pastBlank(expr, end)))
+  if (offset) end = pastBlank(expr, end) + offset[0].length
+  const piped = pastBlank(expr, end)
+  return expr[piped] === '|' || expr[piped] === '!' ? end : i
+}
+
+/** The end of the last parser stage (json, logfmt, pattern, regexp, unpack) of the pipeline that starts at i; i without one. */
+function afterParsers(expr: string, i: number): number {
+  let at = i
+  let j = pastBlank(expr, i)
+  while (expr[j] === '|' || expr[j] === '!') {
+    const parser = /^\|\s*(?:json|logfmt|pattern|regexp|unpack)\b/.test(expr.slice(j, j + 40))
+    let depth = 0
+    let last = j + 1
+    j += /[=~>]/.test(expr[j + 1] ?? '') ? 2 : 1
+    while (j < expr.length) {
+      const c = expr[j]
+      if (c === '"' || c === "'" || c === '`') j = stringEnd(expr, j)
+      else if (/\s|#/.test(c)) {
+        j = pastBlank(expr, j)
+        continue
+      } else if (depth === 0 && /[|![\])]/.test(c)) break
+      else {
+        depth += c === '(' ? 1 : c === ')' ? -1 : 0
+        j += 1
+      }
+      last = j
+    }
+    if (parser) at = last
+  }
+  return at
 }
 
 /** The key of a panel's ext that leaves it out of the dashboard's ad hoc filters (the panel then reads as it was written). */
@@ -389,11 +460,39 @@ export function adhocReaches(panel: { queries?: Array<{ store?: string; hide?: b
 /** The filters a panel reads with: none when the dashboard or the viewer left it out. */
 export const adhocFor = (panel: { ext?: Record<string, unknown>; queries?: unknown } | undefined, filters: AdhocFilter[] | undefined, viewerOff: boolean): AdhocFilter[] | undefined => (viewerOff || adhocExcluded(panel) ? [] : filters)
 
-/** The query as the store takes it: filters written in for a Prometheus or Loki one, the others left as they are. */
-export function injectFilters(store: string, expr: string, filters: AdhocFilter[] | undefined, names: LogNames = PLAIN_LOG_NAMES): string {
+/** What the two stores answered about label names, by the store a query names ('' = the cluster's default one). A store not in a map was not asked, or its whole list could not be read. */
+export interface FilterLabels {
+  // the log names among the filter keys that the metrics store has no label for
+  metricsLack: ReadonlyMap<string, ReadonlySet<string>>
+  // the log store's stream labels
+  stream: ReadonlyMap<string, ReadonlySet<string>>
+}
+
+const FIELDS = ['namespace', 'pod', 'container'] as const
+
+/** The log store's name for namespace, pod or container; the pod's may be structured metadata. */
+const logNameOf = (field: (typeof FIELDS)[number], names: LogNames): string => (field === 'pod' ? names.pod || names.podMetadata || '' : names[field])
+
+/** The metrics name (namespace, pod, container) of a filter key that is the log store's own name for one, else null. */
+const metricsNameOf = (key: string, names: LogNames): string | null => FIELDS.find((field) => logNameOf(field, names) === key && field !== key) ?? null
+
+/** The filter keys that are log names other than the metrics ones: the only ones the metrics store is asked about. */
+export const logNamesAmong = (filters: AdhocFilter[], names: LogNames): string[] => [...new Set(filters.map((f) => f.key).filter((k) => metricsNameOf(k, names) !== null))]
+
+/** The filters as a Prometheus query takes them: a log name the metrics store has no label for reads as the metrics name. */
+export function inMetricNames(filters: AdhocFilter[], names: LogNames, lacking: ReadonlySet<string> | undefined): AdhocFilter[] {
+  if (!lacking || lacking.size === 0) return filters
+  return filters.map((f) => {
+    const name = lacking.has(f.key) ? metricsNameOf(f.key, names) : null
+    return name ? { ...f, key: name } : f
+  })
+}
+
+/** The query as the store takes it: filters written in for a Prometheus or Loki one, the others left as they are. known is what that store answered (FilterLabels). */
+export function injectFilters(store: string, expr: string, filters: AdhocFilter[] | undefined, names: LogNames = PLAIN_LOG_NAMES, known?: ReadonlySet<string>): string {
   if (!filters || filters.length === 0) return expr
-  if (store === 'prometheus') return injectPromQL(expr, filters).expr
-  if (store === 'loki') return injectLogQL(expr, inLogNames(filters, names)).expr
+  if (store === 'prometheus') return injectPromQL(expr, inMetricNames(filters, names, known)).expr
+  if (store === 'loki') return injectLogQL(expr, inLogNames(filters, names), known, names).expr
   return expr
 }
 
@@ -401,7 +500,7 @@ export function injectFilters(store: string, expr: string, filters: AdhocFilter[
 // key, the store's own name included, stays; with no name told the key stays too (dropping it would widen the read).
 function inLogNames(filters: AdhocFilter[], names: LogNames): AdhocFilter[] {
   return filters.map((f) => {
-    const name = f.key === 'namespace' || f.key === 'pod' || f.key === 'container' ? names[f.key] : ''
+    const name = f.key === 'namespace' || f.key === 'pod' || f.key === 'container' ? logNameOf(f.key, names) : ''
     return name ? { ...f, key: name } : f
   })
 }

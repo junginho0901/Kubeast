@@ -65,6 +65,9 @@ func (s *Service) PreviewEditedYAML(ctx context.Context, resourceType, namespace
 	if err != nil {
 		return nil, safeFor(hideSecret, err)
 	}
+	if err := s.refuseSavedMarks(ctx, plan, name); err != nil {
+		return nil, err
+	}
 	live, err := s.getPlanned(ctx, plan, name)
 	if err != nil {
 		return nil, safeFor(hideSecret, fmt.Errorf("get %s %s: %w", resourceType, name, err))

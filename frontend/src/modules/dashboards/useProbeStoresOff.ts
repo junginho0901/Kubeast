@@ -8,10 +8,11 @@ import type { LogNames } from '@/utils/logNames'
  * stays unknown, which shows the panel, until the answer is in.
  * With it, the label names a log query of this cluster is written with: the same read of the features says both.
  */
-export function useProbeStoresOff(cluster: string): { logs: boolean; traces: boolean; logNames: LogNames } {
+export function useProbeStoresOff(cluster: string): { logs: boolean; traces: boolean; loki: boolean; logNames: LogNames } {
   const sources = useObsSources(cluster, { metrics: false })
   const logs = sources.logs.state !== 'on'
   const traces = sources.traces.state !== 'on'
-  const { namespace, pod, container } = sources.logs.names
-  return useMemo(() => ({ logs, traces, logNames: { namespace, pod, container } }), [logs, traces, namespace, pod, container])
+  const loki = !logs && sources.logs.stores?.includes('loki') === true
+  const { namespace, pod, container, podMetadata } = sources.logs.names
+  return useMemo(() => ({ logs, traces, loki, logNames: { namespace, pod, container, ...(podMetadata ? { podMetadata } : {}) } }), [logs, traces, loki, namespace, pod, container, podMetadata])
 }

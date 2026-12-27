@@ -308,6 +308,7 @@ GET /api/v1/policyreports/summary query
 GET /api/v1/priorityclasses cluster-object
 GET /api/v1/priorityclasses/{name}/describe cluster-object
 GET /api/v1/priorityclasses/{name}/yaml cluster-object
+GET /api/v1/profiles/flamechart self-checked
 GET /api/v1/profiles/labels self-checked
 GET /api/v1/profiles/render self-checked
 GET /api/v1/profiles/series self-checked

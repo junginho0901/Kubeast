@@ -25,7 +25,9 @@ import '../strings'
 import { profileApi, type ProfileFilter, type ProfileSeriesAnswer } from '../api'
 import { dashboardQueries } from '../queries'
 import { resolveRange } from '../timeRange'
+import FlameChartView from './FlameChartView'
 import FlameView from './FlameView'
+import { flameChartBlock, flameChartFault, flameChartTooLarge } from './flamechart'
 import RangeStrip from './RangeStrip'
 import { readProfilesAddress, writeProfilesAddress } from './address'
 import { profileFailure } from './failure'
@@ -36,7 +38,7 @@ import { withLabelValue } from './split'
 import { FieldSelect, Toggle } from '../edit/controls'
 import { deleteFilterPreset, FILTER_PRESET_NAME_MAX, readFilterPresets, saveFilterPreset, type FilterPreset } from './filterPresets'
 import {
-  changedFunctions, diffTrees, functionRows, groupTree, invertTree, labelDraft, labelPairs, labelsWith, priorRange, rangeParams, sandwichOf, treeOfRender, typeParts, unitText, percent,
+  changedFunctions, diffTrees, functionRows, groupTree, invertTree, labelDraft, labelPairs, labelsWith, priorRange, rangeParams, sandwichOf, treeOfRender, TREE_NODES_MAX, typeParts, unitText, percent,
   type RenderAnswer,
 } from './model'
 import { personStorage } from '@/services/personStorage'
@@ -167,6 +169,8 @@ export default function ProfilesView() {
   const bToSkipped = compare && isSkippedTime(bTo, zone)
   const [applied, setApplied] = useState<Applied | null>(null)
   const [sandwich, setSandwich] = useState('')
+  // the flame chart read, made when its button is pressed
+  const [chartRun, setChartRun] = useState<{ filter: ProfileFilter; win: { fromMs: number; toMs: number }; range: string } | null>(null)
   // the split: the label, the read made when Split is pressed, and the two values picked to compare (read nothing until pressed)
   const [splitBy, setSplitBy] = useState(fromAddress.splitBy)
   const [labelsWanted, setLabelsWanted] = useState(false)
@@ -220,6 +224,22 @@ export default function ProfilesView() {
     staleTime: READ_STALE_MS,
     retry: false,
   })
+  // only a Parca store answers a flame chart
+  const hasChart = choices.find((c) => c.name === store)?.kind === 'parca'
+  const chartBlock = resolved ? flameChartBlock(chosenType, resolved.fromMs, resolved.toMs, pod) : 'range'
+  const chart = useQuery({
+    queryKey: ['dashboards', 'profiles', 'flamechart', cluster, chartRun?.filter, chartRun?.win],
+    queryFn: ({ signal }) => dashboardQueries.run(() => profileApi.flamechart(cluster as string, chartRun!.filter, rangeParams(chartRun!.win.fromMs, chartRun!.win.toMs), signal)),
+    enabled: !!cluster && !!chartRun && hasChart,
+    staleTime: READ_STALE_MS,
+    retry: false,
+  })
+  const rangeKey = `${range.from} ${range.to} ${zone}`
+  const chartReason = chart.isError ? (profileFailure([chart.error]) ?? '') : ''
+  const readChart = () => {
+    const win = runWindows({ range, tz: zone, compare: false, bFrom: '', bTo: '' }, Date.now()).a
+    if (win) setChartRun({ filter: filterNow(), win, range: rangeKey })
+  }
   // the completion list in use, when its read failed
   const completion = completionOn ? (completingValue ? values : names) : null
   const suggestions = useMemo(() => {
@@ -242,8 +262,14 @@ export default function ProfilesView() {
     retry: false,
   })
 
-  const treeA = useMemo(() => (aRead.data ? treeOfRender(aRead.data) : null), [aRead.data])
-  const treeB = useMemo(() => (bRead.data ? treeOfRender(bRead.data) : null), [bRead.data])
+  const [treeA, fullA] = useMemo(() => {
+    let full = false
+    return [aRead.data ? treeOfRender(aRead.data, () => { full = true }) : null, full] as const
+  }, [aRead.data])
+  const [treeB, fullB] = useMemo(() => {
+    let full = false
+    return [bRead.data ? treeOfRender(bRead.data, () => { full = true }) : null, full] as const
+  }, [bRead.data])
   const shaped = (tree: typeof treeA) => (tree ? (grouped ? groupTree(tree) : tree) : null)
   const shownA = useMemo(() => shaped(treeA), [treeA, grouped]) // eslint-disable-line react-hooks/exhaustive-deps
   const shownB = useMemo(() => shaped(treeB), [treeB, grouped]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,6 +288,9 @@ export default function ProfilesView() {
     const pairs = labelPairs(labelsWith(labels, labelText).join('\n')).ok
     return { type: chosenType, ...(service.trim() ? { service: service.trim() } : {}), ...(pod.trim() ? { pod: pod.trim() } : {}), ...(pairs.length ? { labels: pairs } : {}), ...(sourceArg ? { source: sourceArg } : {}) }
   }
+  // a chart read with other choices than the ones on screen is not left to read as theirs
+  const chartStale = !!chartRun && (chartRun.range !== rangeKey || JSON.stringify(filterNow()) !== JSON.stringify(chartRun.filter))
+  const chartFault = flameChartFault(chartReason)
   const run = () => {
     if (!chosenType) return
     const now = Date.now()
@@ -325,7 +354,7 @@ export default function ProfilesView() {
   const splitFail = series.isError ? { status: classifiedStatus(series.error), reason: profileFailure([series.error]) ?? '' } : undefined
   const layerState = profilesLayer({
     applied: !!applied, cluster, type: applied?.filter.type ?? '', typeName: typeParts(applied?.filter.type ?? '').name, compare: !!applied?.b,
-    reading, failed, failure: runFail, rangeBad: !resolved, compareBad: bCompareBad, hasData: !!aRead.data, hasTree: !!shownA, cut: !!aRead.data?.cut, functions: rows?.all ?? 0, top,
+    reading, failed, failure: runFail, rangeBad: !resolved, compareBad: bCompareBad, hasData: !!aRead.data, hasTree: !!shownA, cut: !!aRead.data?.cut || fullA, functions: rows?.all ?? 0, top,
     types: typesFail ? { failed: typesFail } : types.data && typeList.length === 0 ? { none: true } : undefined,
     compareBy: valueCompare ? 'value' : 'range', compareValues: valueCompare ? applied?.values : undefined, changed,
     split: splitState && splitRun ? { by: splitRun.by, state: splitState, failed: splitFail, count: splitItems.length, more: splitItems.length > 0 && (series.data?.more ?? 0) > 0, picked } : undefined,
@@ -462,6 +491,20 @@ export default function ProfilesView() {
         <Toggle on={compare} onChange={toggleCompare} testId="profiles-compare">{t('dashboards.profiles.compare')}</Toggle>
         <SearchInput size="small" className="w-full" value={search} onValueChange={setSearch} aria-label={t('dashboards.profiles.search')} placeholder={t('dashboards.profiles.search')} data-testid="profiles-search" />
       </div>
+      {hasChart && (
+        <section className="flex flex-col gap-2 text-xs" aria-label={t('dashboards.profiles.chart')} data-testid="profiles-chart-section">
+          <div className="flex flex-wrap items-center gap-2">
+            <ActionButton size="small" disabled={!resolved || !!chartBlock} onClick={readChart} data-testid="profiles-chart-run">{t('dashboards.profiles.chart')}</ActionButton>
+            {chartBlock && <span className="text-fg-neutral-muted" data-testid="profiles-chart-blocked">{t(`dashboards.profiles.chartNeeds${chartBlock === 'type' ? 'Type' : chartBlock === 'pod' ? 'Pod' : 'Range'}`)}</span>}
+          </div>
+          {chart.isFetching && <p className="text-fg-neutral-muted">{t('dashboards.profiles.reading')}</p>}
+          {chart.isError && <p role="alert" className="text-fg-critical" data-testid="profiles-chart-failed">{flameChartTooLarge(chartReason) ? t('dashboards.profiles.chartTooLarge') : chartFault ? t(`dashboards.profiles.chart${chartFault}`) : t('dashboards.profiles.failed', { reason: chartReason })}</p>}
+          {chart.data && chartStale && <p role="status" className="text-fg-neutral-muted" data-testid="profiles-chart-stale">{t('dashboards.profiles.chartStale')}</p>}
+          {chart.data?.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-trimmed">{t('dashboards.profiles.chartTrimmed')}</p>}
+          {chart.data && !chart.data.trimmed && chart.data.lanes.length === 0 && <p className="text-fg-neutral-muted" data-testid="profiles-chart-empty">{t('dashboards.profiles.chartEmpty')}</p>}
+          {chart.data && !chart.isError && chart.data.lanes.length > 0 && <FlameChartView key={JSON.stringify([chartRun!.filter, chartRun!.win])} answer={chart.data} of={chartRun!.filter} />}
+        </section>
+      )}
       {resolved && (
         <RangeStrip
           fromMs={resolved.fromMs}
@@ -486,6 +529,7 @@ export default function ProfilesView() {
       {reading && <LoadingSection size={24} label={t('dashboards.profiles.reading')} testId="profiles-reading" />}
       {applied && !reading && !failed && aRead.data && !shownA && <ResultSection size="small" title={t('dashboards.profiles.empty')} data-testid="profiles-empty" />}
       {answer?.cut && <p className="text-xs text-fg-neutral-muted" data-testid="profiles-cut">{t('dashboards.profiles.cut', { count: answer.levelsCut ?? 0 })}</p>}
+      {(fullA || (!!applied?.b && fullB)) && <p className="text-xs text-fg-neutral-muted" data-testid="profiles-nodes-cut">{t('dashboards.profiles.nodesCut', { count: TREE_NODES_MAX })}</p>}
       {shownA && flameTree && !failed && (
         <div className="flex flex-col gap-3">
           {(view === 'flame' || view === 'both') && (

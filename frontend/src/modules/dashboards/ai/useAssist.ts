@@ -1,28 +1,41 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { useAIState } from '@/hooks/usePrometheusQuery'
 import { api } from '@/services/api'
 import { client } from '@/services/api/client'
 import { hasPermission, parsePermissions } from '@/utils/permissions'
+import { clustersApi } from '@/services/api/clusters'
 import { uiLang } from '@/utils/uiLang'
 import { changesOn } from '../access'
 import type { BuilderSource } from '../edit/builder/source'
+import { moveToStore } from '../edit/draft'
 import { CHECK_LANG, checkLoaded, type QueryProblem } from '../explore/queryCheck'
-import { pickMetricNames, searchWord } from '../explore/metricChips'
+import { findMetricNames } from '../explore/metricChips'
 import { jobsOf, type Target } from '../diagnose'
 import { metricOf } from './metricOf'
-import { attributeNamesFor } from '../explore/exploreAi'
+import { ATTRIBUTE_NAMES_MAX, attributeNamesFor, isMasked, unfilledOf } from '../explore/exploreAi'
+import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
+import { levelFit, type Levels } from './levelFit'
+import { listsWith, lookFor, lookNotices, namesWith, type Looked } from './lookFor'
 import { answerFit } from '../explore/answerLanguage'
 import type { QueryStore } from '../explore/completion'
+import type { CompletionSource } from '../explore/source'
 import { DEFAULT_SUGGESTION_RANGE, SUGGESTION_CACHE_MS, completionSourceFor } from '../explore/useCompletionSource'
 import { isExpressionTarget } from '../expressions'
 import type { Panel, Query } from '../model'
+import type { ObsSources } from '@/utils/obsSources'
+import type { Held } from './NotPut'
+import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, type StoreSignal } from './queryScope'
+import type { LoadNames } from './AskChoices'
+import { postAssist, serverNotices } from './postAssist'
+import type { ShownNotice } from './Notices'
 import { targetExprs, targetsNote, type TargetsNote } from './targetsNote'
 import { estimateInputTokens } from './tokens'
 import {
   applyActions, changedKeys, mayProposeQueries, requestBody, withKeys,
   type AssistAnswer, type Change, type ReadSummary, type EditorDraft, type RequestInput, type Task, type TransformInfo,
+  type ScreenAction,
 } from './assist'
 import { appliesTo, optionsOf } from '../edit/transforms/transformEdit'
 import { explainedUnits } from './analysis/units'
@@ -51,6 +64,14 @@ export async function readTargets(queryClient: Pick<QueryClient, 'fetchQuery'>, 
   }
 }
 
+// what comes with a query and means nothing without it (WITH_QUERY of screen_assist.py)
+const WITH_QUERY = ['set_unit', 'set_kind', 'apply_suggestion', 'set_thresholds']
+
+/** What came with a held query, as far as it is of the shape an action has; a query among it is not taken. */
+function actionsBeside(list: unknown): ScreenAction[] {
+  return (Array.isArray(list) ? list : []).filter((x): x is ScreenAction => !!x && typeof x.id === 'string' && x.id !== 'set_query' && !!x.args && typeof x.args === 'object')
+}
+
 export const TOOL_PERMISSION = 'ai.tool.dashboards_assist'
 export const READ_PERMISSION ='resource.dashboard.read'
 
@@ -68,6 +89,8 @@ export interface AssistInput {
   empty: boolean
   shape?: Record<string, unknown>
   source: BuilderSource
+  // what the cluster has connected; none: the query tasks are held to nothing
+  obs?: ObsSources
   // the source of a metrics store a query names
   sourceFor?: (name: string) => { source: BuilderSource }
   window: { start: number; end: number; step: number } | null
@@ -80,9 +103,12 @@ export interface AssistInput {
   // the names and types of the tables the transformations work on (and, given a step, that step's counts and output): asked
   // only when a transformation task is pressed, from the answer the panel already read
   transformInfo?: (step?: number) => TransformInfo
+  // the zone the dashboard draws times in, and what the preview drew
+  timeZone?: string
+  drawn?: Facts['drawn']
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'languageUnsure' | 'otherLanguage'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved'; params: Record<string, string> }
 
 export interface AssistState {
   // the buttons are shown: ai on, the grants held
@@ -111,6 +137,11 @@ export interface AssistState {
   // while the AI has changed nothing that is still its own
   original: EditorDraft | null
   asks: AssistAnswer['ask']
+  // why the last answer put no query in, and the person's two ways on
+  notPut: Held | null
+  putQuery: (ref: string, expr: string) => Promise<void>
+  // none where the panel's store cannot be changed for the person (more than one query, or no words to ask again)
+  searchIn?: (signal: StoreSignal) => void
   answers: Record<string, string>
   tries: number
   dropped: number
@@ -118,7 +149,12 @@ export interface AssistState {
   syntaxRefused: QueryProblem | null
   // what the person should check of the last answer (`dashboards.ai.<key>`)
   notices: AssistNotice[]
-  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number }) => Promise<void>
+  // what the server's code saw of the last answer (Notices.tsx)
+  told?: ShownNotice[]
+  // the names a question of the model is answered from
+  loadNames?: LoadNames
+  // `fresh`: asked in a store the panel's query is not of, which is left out with why it failed
+  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean }) => Promise<void>
   choose: (field: string, value: string) => void
   // asks again with the choices made (the model's question answered)
   answer: () => Promise<void>
@@ -130,6 +166,15 @@ const detailOf = (err: unknown): string => {
   const e = err as { response?: { data?: { detail?: unknown }; status?: number }; message?: string }
   const detail = e?.response?.data?.detail
   return typeof detail === 'string' && detail ? detail : e?.message || 'failed'
+}
+
+const storeKey = (q: Query): string => `${q.store || 'prometheus'}:${q.source ?? ''}`
+const storesOf = (d: EditorDraft): string => d.form.queries.map((q) => `${q.refId}:${storeKey(q)}`).join()
+
+/** The queries of `sent` that now read another store, or are gone. */
+const movedRefs = (sent: EditorDraft, now: EditorDraft): Set<string> => {
+  const stores = new Map(now.form.queries.map((q) => [q.refId, storeKey(q)]))
+  return new Set(sent.form.queries.filter((q) => stores.get(q.refId) !== storeKey(q)).map((q) => q.refId))
 }
 
 const reads = (keys: Iterable<string>): boolean => [...keys].some((k) => k.startsWith('query:') || k === 'time')
@@ -170,6 +215,19 @@ export function useAssist(i: AssistInput): AssistState {
   const [dropped, setDropped] = useState(0)
   const [syntaxRefused, setSyntaxRefused] = useState<QueryProblem | null>(null)
   const [notices, setNotices] = useState<AssistNotice[]>([])
+  // `putAs`: the queries the answer put in; a kept name is spoken of only while the query is as it was put in
+  const [notPut, setNotPut] = useState<(Held & { putAs?: Record<string, string> }) | null>(null)
+  const [told, setTold] = useState<ShownNotice[]>([])
+  // every cluster's name: a name in the person's words may be a cluster's and not a namespace's
+  const clusters = useQuery({ queryKey: ['clusters-accessible'], queryFn: () => clustersApi.listClusters(true), enabled: available, retry: false, staleTime: 30_000 })
+  const clusterNames = useRef<readonly ClusterName[]>([])
+  clusterNames.current = Array.isArray(clusters.data) ? clusters.data : []
+  // the names a word of the model's found, waiting for the press that asks with them
+  const lookedUp = useRef<Looked | null>(null)
+  // the count the last answer makes, once a query of it that was held back is put in
+  const heldTries = useRef(0)
+  // the words to ask again once the panel's query reads another store
+  const again = useRef<{ store: string; text: string } | null>(null)
   // a press is one at a time, and this says so at once (the state above reaches a click only after the next render)
   const working = useRef(false)
   const triesNow = useRef(0)
@@ -180,21 +238,50 @@ export function useAssist(i: AssistInput): AssistState {
   const latest = useRef(i)
   latest.current = i
   // the last press, so the answer to a question of the model asks the same thing again with the choices
-  const last = useRef<{ task: Task; text: string }>({ task: 'adjust', text: '' })
+  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean } }>({ task: 'adjust', text: '' })
 
   const live = stillAI(held, after.current, i.draft)
 
-  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number }) => {
+  // an answer's actions on the draft as it is now; `sent` is the draft they were asked of
+  const apply = useCallback((data: Pick<AssistAnswer, 'actions' | 'dropped'>, sent: EditorDraft, otherLanguage: ReadonlySet<string>) => {
+    if (data.actions.length === 0) return undefined
+    // the draft as it is now: the person went on while the answer was awaited
+    const now = latest.current
+    const meanwhile = changedKeys(sent, now.draft)
+    const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile, otherLanguage })
+    if (done.changes.length > 0) {
+      const kept = stillAI(heldNow.current, after.current, now.draft)
+      const fresh = done.changes.map((c) => c.key).filter((k) => !kept.some((c) => c.key === k))
+      before.current = withKeys(before.current ?? now.draft, now.draft, fresh)
+      after.current = withKeys(after.current ?? done.draft, done.draft, done.changes.map((c) => c.key))
+      const merged = new Map(kept.map((c) => [c.key, c]))
+      for (const c of done.changes) merged.set(c.key, { ...c, before: merged.get(c.key)?.before ?? c.before })
+      heldNow.current = [...merged.values()]
+      setHeld(heldNow.current)
+      now.setDraft(done.draft, reads(done.changes.map((c) => c.key)))
+    }
+    const skipped = done.refused.filter((r) => r.reason === 'edited_meanwhile').length
+    if (skipped > 0) setDropped(data.dropped.length + skipped)
+    setSyntaxRefused(done.refused.find((r) => r.reason === 'query_syntax')?.detail ?? null)
+    return done
+  }, [])
+
+  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean }) => {
     if (working.current) return
+    const looked = lookedUp.current
+    lookedUp.current = null
     if ((task === 'fix_query' || task === 'write_query') && !mayProposeQueries(triesNow.current)) return
     working.current = true
     const cur = latest.current
-    last.current = { task, text }
+    last.current = { task, text, extra }
     setBusy(true)
     setFailure('')
     setSay('')
     setNotices([])
+    setTold([])
     setAsks([])
+    setAnswers(given)
+    setNotPut(null)
     setExplanation('')
     setReadSummary(undefined)
     setEvidence(undefined)
@@ -214,37 +301,102 @@ export function useAssist(i: AssistInput): AssistState {
       const hasMetrics = asked.length === 0 || asked.some((q) => storeOf(q) === 'prometheus')
       const lead = explain || onTables ? 'prometheus' : storeOf(asked[0])
       const metric = explain || onTables ? '' : metricOf(cur.draft.form.queries)
-      // the list is cut at 200 names in alphabetical order, so a metric of the question can lie past it: only when the
-      // plain list came back cut, the one word of the question (or of the query's metric) is read too (at most two reads
-      // for a press), its names put first
       let names: string[] = []
-      // a query that reads a metrics store registered by name gets that store's names
-      const named = asked[0]?.source
-      const metricSource = lead === 'prometheus' && named && !named.includes('$') && cur.sourceFor ? cur.sourceFor(named).source : cur.source
-      if (!explain && !onTables && hasMetrics) {
-        const all = await metricSource.metrics('')
-        const word = all.truncated ? searchWord(text) || searchWord(metric.replace(/[_:]/g, ' ')) : ''
-        const found = word ? (await metricSource.metrics(word)).items : []
-        names = pickMetricNames(text || metric.replace(/[_:]/g, ' '), [...new Set([...found, ...all.items].map((m) => m.name))], 200)
-      }
-      const info = onTables ? cur.transformInfo?.(extra?.step) : undefined
-      let labels: string[] = []
+      let namesCut = false
       const notes: AssistNotice[] = []
-      if (lead === 'loki' || lead === 'victorialogs' || lead === 'tempo') {
-        // a store named by a variable is read as the preview reads it
-        const named = (cur.resolveQueries ? cur.resolveQueries([asked[0]])[0] : asked[0]).source
-        const store = completionSourceFor({
-          store: lead, cluster: cur.cluster, source: named && !named.includes('$') ? named : undefined, ...DEFAULT_SUGGESTION_RANGE,
+      // a list that was not read is said, once for each reason
+      const unread = (failed: string | undefined) => {
+        const key = failed === 'budget' ? 'namesBudget' : 'namesUnread'
+        if (failed && !notes.some((n) => n.key === key)) notes.push({ key, params: { reason: failed } })
+      }
+      const writes = task === 'fix_query' || task === 'write_query' || task === 'adjust'
+      // the namespace list is read beside the names
+      const scoped = writes && cur.obs ? queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore) : undefined
+      // a query that reads a metrics store registered by name gets that store's names (one named by a variable: the
+      // default store's); what the AI reads is counted apart from the builder's budget
+      const reader = (q?: Query) => {
+        const from = q?.source && !q.source.includes('$') && cur.sourceFor ? cur.sourceFor(q.source).source : cur.source
+        return from.forAI?.() ?? from
+      }
+      // the query the metric names go with
+      const measured = asked.find((q) => storeOf(q) === 'prometheus')
+      const namesOf = (q?: Query) => async (word: string) => {
+        const r = await reader(q).metrics(word)
+        return {
+          names: r.items.map((m) => m.name), truncated: r.truncated || !!r.warnings?.length, failed: r.failed, missing: r.missing, namespaces: r.namespaces,
+          info: r.items.filter((m) => m.type || m.unit || m.help),
+        }
+      }
+      const storeFor = (q: Query, range = DEFAULT_SUGGESTION_RANGE) => {
+        return completionSourceFor({
+          store: storeOf(q) as QueryStore, cluster: cur.cluster, source: q.source && !q.source.includes('$') ? q.source : undefined, ...range,
           // presses within a minute ask the same names, so they are read once
           now: Math.floor(Date.now() / SUGGESTION_CACHE_MS) * SUGGESTION_CACHE_MS,
           read: (key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: SUGGESTION_CACHE_MS }),
         })
+      }
+      const state = (missing?: boolean, failed?: string, held?: number) => (missing ? 'none' as const : failed && !held ? 'failed' as const : 'ok' as const)
+      let lists: FactList[] = []
+      let metricsMissing = false
+      let ownNamespaces: string[] | undefined
+      const ref = asked[0]?.refId
+      if (!explain && !onTables && hasMetrics) {
+        const found = await findMetricNames(namesOf(measured), text || metric.replace(/[_:]/g, ' '), { namespaces: (await scoped)?.namespaces, clusters: clusterWords(clusterNames.current) })
+        unread(found.missing ? undefined : found.failed)
+        namesCut = found.cut
+        names = found.names
+        metricsMissing = !!found.missing
+        ownNamespaces = found.namespaces
+        lists.push({ of: 'metrics', ref: measured?.refId, state: state(found.missing, found.failed, found.names.length), cut: found.cut, looked_for: found.words })
+      }
+      const info = onTables ? cur.transformInfo?.(extra?.step) : undefined
+      let labels: string[] = []
+      const logs = lead === 'loki' || lead === 'victorialogs'
+      const leadStore = logs || lead === 'tempo' ? storeFor(asked[0]) : undefined
+      let levels: Levels | undefined
+      let levelStore: CompletionSource | undefined
+      if (leadStore) {
         // a fix is often pressed with no words: the query and why it failed rank the names then
-        const read = await attributeNamesFor(store, text.trim() || `${asked[0].expr ?? ''} ${cur.error}`)
+        const read = await attributeNamesFor(leadStore, text.trim() || `${asked[0].expr ?? ''} ${cur.error}`)
         labels = read.names
-        if (read.failed) notes.push({ key: 'namesUnread', params: { reason: read.failed } })
-      } else if (metric && lead === 'prometheus') labels = (await metricSource.labelNames(metric)).items.slice(0, 100)
-      const queries = explain && cur.resolveQueries ? cur.resolveQueries(cur.draft.form.queries) : cur.draft.form.queries
+        unread(read.missing ? undefined : read.failed)
+        lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.names.length), cut: read.cut })
+        if (writes && logs) {
+          // the lines of the range the panel shows, not of the last hour
+          levelStore = storeFor(asked[0], cur.draft.time)
+          levels = await levelStore.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' }))
+          if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref, state: 'ok', names: levels.metadata_names })
+        }
+      } else if (metric && lead === 'prometheus') {
+        const read = await reader(asked[0]).labelNames(metric)
+        unread(read.failed)
+        labels = read.items.slice(0, ATTRIBUTE_NAMES_MAX)
+        const cut = read.truncated || !!read.warnings?.length || read.items.length > labels.length
+        // a whole list needs no word: its names are in the body
+        if (read.failed || cut) lists.push({ of: 'labels', ref, state: state(false, read.failed, labels.length), cut })
+      }
+      // the names of the panel's other queries that read another store, at most three of them
+      if (writes) {
+        const seen = new Set([...asked.slice(0, 1), ...(measured ? [measured] : [])].map(storeKey))
+        const others = asked.filter((q) => !seen.has(storeKey(q)) && !!seen.add(storeKey(q))).slice(0, 3)
+        lists.push(...await Promise.all(others.map(async (q): Promise<FactList> => {
+          const words = text.trim() || q.expr || ''
+          if (storeOf(q) === 'prometheus') {
+            const found = await findMetricNames(namesOf(q), words, { clusters: clusterWords(clusterNames.current), limit: ATTRIBUTE_NAMES_MAX })
+            return { of: 'metrics', ref: q.refId, state: state(found.missing, found.failed, found.names.length), cut: found.cut, names: found.names }
+          }
+          const read = await attributeNamesFor(storeFor(q), words)
+          return { of: 'labels', ref: q.refId, state: state(read.missing, read.failed, read.names.length), cut: read.cut, names: read.names }
+        })))
+      }
+      if (looked) {
+        // the body's names are of one query each; what was found for another stays in its own list
+        names = namesWith(names, looked, 'metrics', 200, measured?.refId)
+        labels = namesWith(labels, looked, 'labels', ATTRIBUTE_NAMES_MAX, ref)
+        lists = listsWith(lists, looked)
+      }
+      const shownQueries = explain && cur.resolveQueries ? cur.resolveQueries(cur.draft.form.queries) : cur.draft.form.queries
+      const queries = extra?.fresh ? shownQueries.map((q) => (isExpressionTarget(q) ? q : { ...q, expr: '' })) : shownQueries
       // a fix reads the scrape targets of the jobs the queries name once (the check of "Why is this empty"), so a down target is told first
       // the queries as the panel sends them (variables written in), as the "Why is this empty" check reads them
       const targets = task === 'fix_query' ? await readTargets(queryClient, cur.cluster, targetExprs(cur.draft.form.queries, cur.resolveQueries)) : []
@@ -257,7 +409,7 @@ export function useAssist(i: AssistInput): AssistState {
         time: cur.draft.time,
         panel: {
           kind: cur.draft.form.kind, title: told.title, unit: told.unit, queries,
-          thresholds: cur.draft.form.thresholds ? cur.draft.form.steps : [], suggested: cur.suggested, error: cur.error, empty: cur.empty, shape: cur.shape, options: cur.draft.form.options, targets,
+          thresholds: cur.draft.form.thresholds ? cur.draft.form.steps : [], suggested: cur.suggested, error: extra?.fresh ? '' : cur.error, empty: !extra?.fresh && cur.empty, shape: cur.shape, options: cur.draft.form.options, targets,
           ...(onTables ? {
             transforms: cur.draft.form.transforms.map((t) => ({ id: t.id, options: optionsOf(t) ?? {}, disabled: t.disabled, applyTo: appliesTo(t) })),
             transformInput: info?.input ?? [],
@@ -265,61 +417,162 @@ export function useAssist(i: AssistInput): AssistState {
           } : {}),
         },
       }
-      const body = requestBody(input)
-      setEstimate(estimateInputTokens(body))
-      const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cur.cluster }, timeout: 90_000 })
+      const scope = await scoped
+      const facts = onTables ? undefined : factsOf({
+        timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists, levels,
+        result: writes && !extra?.fresh && cur.empty && ref ? { ref, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
+      })
+      const body = { ...requestBody(input), ...scope, ...(facts ? { facts } : {}) }
+      // the namespace names are checked by the server and are no input of the model
+      setEstimate(estimateInputTokens({ ...body, namespaces: undefined }))
+      const data = await postAssist(body, { cluster: cur.cluster })
+      // an answer asked of another cluster is dropped: it speaks of what is no longer shown
+      if (latest.current.cluster !== cur.cluster) {
+        setNotices([{ key: 'clusterMoved', params: {} }])
+        return
+      }
+      // of a query that reads another store by now, nothing the answer says is used
+      const moved = movedRefs(cur.draft, latest.current.draft)
+      const still = <T,>(list: T[] | undefined, ref: (item: T) => unknown): T[] => (list ?? []).filter((x) => !moved.has(String(ref(x))))
+      const actions = data.actions.filter((x) => x.id !== 'set_query' || !moved.has(String(x.args.ref_id)))
+      let heldQueries = still(data.namespace_held, (q) => q.ref_id)
+      const keptQueries = still(data.namespace_kept, (q) => q.ref_id)
+      const otherStore = moved.size === 0 ? data.store : undefined
+      if (actions.length < data.actions.length || heldQueries.length < (data.namespace_held?.length ?? 0) || otherStore !== data.store) notes.push({ key: 'storeMoved', params: {} })
       setEvidence(data.evidence)
       setUsage(data.usage)
       setModel(data.model ?? '')
       setAnswered(task)
-      triesNow.current = data.tries
-      setTries(data.tries)
-      setDropped(data.dropped.length)
+      // a query held back says so on its own, not as a dropped change
+      const dropped = data.dropped.filter((d) => d.reason !== 'namespace_not_listed')
+      setDropped(dropped.length)
       setSyntaxRefused(null)
       // the queries the answer writes, judged in their stores' languages before any reaches the draft
       const otherLanguage = new Set<string>()
-      for (const action of data.actions) {
+      const storeAt = (ref: unknown) => {
+        const target = cur.draft.form.queries.find((q) => q.refId === ref)
+        return target && !isExpressionTarget(target) ? storeOf(target) : ''
+      }
+      for (const action of actions) {
         if (action.id !== 'set_query' || typeof action.args.expr !== 'string') continue
-        const target = cur.draft.form.queries.find((q) => q.refId === action.args.ref_id)
-        const store = target && !isExpressionTarget(target) ? storeOf(target) : ''
+        const store = storeAt(action.args.ref_id)
         if (!(store in CHECK_LANG)) continue
         const fit = await answerFit(store as QueryStore, action.args.expr)
         if (fit === 'other') otherLanguage.add(String(action.args.ref_id))
         // a query the draft refuses for its syntax is not there to check
         else if (fit === 'unsure' && !checkLoaded(store as QueryStore, action.args.expr.trim())?.length) notes.push({ key: 'languageUnsure', params: {} })
       }
-      if (otherLanguage.size > 0) notes.push({ key: 'otherLanguage', params: {} })
+      // a held query of another language is not offered either
+      const fits = await Promise.all(heldQueries.map(async (q) => {
+        const store = storeAt(q.ref_id)
+        return store in CHECK_LANG ? answerFit(store as QueryStore, q.expr) : 'ok'
+      }))
+      const otherHeld = fits.includes('other')
+      heldQueries = heldQueries.filter((_, n) => fits[n] !== 'other')
+      if (otherLanguage.size > 0 || otherHeld) notes.push({ key: 'otherLanguage', params: {} })
+      // a query with a name in angle brackets is not put in unasked; unless the name is a masked value the person may put it in
+      const known = `${cur.draft.form.queries.map((q) => (isExpressionTarget(q) ? '' : q.expr ?? '')).join('\n')}\n${text}`
+      const fill: NonNullable<Held['fill']> = []
+      const ready = actions.filter((x) => {
+        if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || otherLanguage.has(String(x.args.ref_id))) return true
+        const names = unfilledOf({ ...data, actions: [x] }, known)
+        if (names.length === 0 || names.some(isMasked)) return true
+        fill.push({ ref_id: String(x.args.ref_id), names, expr: x.args.expr.trim() })
+        return false
+      })
+      // where no query goes in now, what came with the waiting one waits for the press too
+      const waits = fill.length > 0 && !ready.some((x) => x.id === 'set_query')
+      const putIn = waits ? ready.filter((x) => !WITH_QUERY.includes(x.id)) : ready
+      if (waits) for (const q of fill) q.with = ready.filter((x) => WITH_QUERY.includes(x.id))
       setNotices(notes)
+      setTold([
+        ...serverNotices(data),
+        ...(metricsMissing ? [{ id: 'no_store' }] : []),
+        ...(ownNamespaces ? [{ id: 'own_namespaces', args: { names: ownNamespaces } }] : []),
+      ])
+      if (data.invalid) {
+        setFailure(UNREADABLE_ANSWER)
+        return
+      }
       if (explain || task === 'explain_transform') {
         setExplanation(data.say)
         setReadSummary(data.summary)
         return
       }
-      if (data.invalid) {
-        setFailure(UNREADABLE_ANSWER)
-        return
+      // the level filter of the first query is held to what the lines of its selector carry
+      const levelNotices: ShownNotice[] = []
+      let fitted = putIn
+      if (levels && levelStore?.levels && logs) {
+        const readLevels = levelStore.levels
+        // the lines of the query as the panel sends it; of one that is not sent nothing is known
+        const read = async (expr: string) => {
+          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...asked[0], expr }])[0].expr ?? '' : expr
+          return sent.trim() && !/\$\{?\w/.test(sent) ? readLevels(sent) : undefined
+        }
+        fitted = await Promise.all(putIn.map(async (x) => {
+          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== ref) return x
+          const fit = await levelFit({ levels, query: x.args.expr, store: lead as 'loki' | 'victorialogs', read })
+          levelNotices.push(...fit.notices.map((n): ShownNotice => ({
+            id: n.id, args: n.args,
+            ...(n.action ? { action: { id: n.action.id, run: () => { void putQueryNow.current(String(x.args.ref_id), n.action!.query); setTold((now) => now.filter((m) => m.id !== n.id)) } } } : {}),
+          })))
+          return { ...x, args: { ...x.args, expr: fit.query } }
+        }))
+        if (latest.current.cluster !== cur.cluster) return
       }
       setSay(data.say)
       setAsks(data.ask)
-      if (data.actions.length > 0) {
-        // the draft as it is now: the person went on while the answer was awaited
-        const now = latest.current
-        const meanwhile = changedKeys(cur.draft, now.draft)
-        const done = applyActions(now.draft, data.actions, { suggested: now.suggested, skip: meanwhile, otherLanguage })
-        if (done.changes.length > 0) {
-          const kept = stillAI(heldNow.current, after.current, now.draft)
-          const fresh = done.changes.map((c) => c.key).filter((k) => !kept.some((c) => c.key === k))
-          before.current = withKeys(before.current ?? now.draft, now.draft, fresh)
-          after.current = withKeys(after.current ?? done.draft, done.draft, done.changes.map((c) => c.key))
-          const merged = new Map(kept.map((c) => [c.key, c]))
-          for (const c of done.changes) merged.set(c.key, { ...c, before: merged.get(c.key)?.before ?? c.before })
-          heldNow.current = [...merged.values()]
-          setHeld(heldNow.current)
-          now.setDraft(done.draft, reads(done.changes.map((c) => c.key)))
+      const put = actions.some((x) => x.id === 'set_query')
+      // the sentence of an answer that was held back speaks of a query that is not there
+      if (data.namespace_held || (data.store && !put)) setSay('')
+      const shared = !!cur.obs?.metrics.shared && lead === 'prometheus'
+      if (data.namespace_unchecked) {
+        const { missing, unknown } = await checkUnchecked(queryClient, cur.cluster, data.namespace_unchecked)
+        if (unknown.length > 0) notes.push(scope?.namespaces ? { key: 'namespaceUnchecked', params: { name: unknown.join(', ') } } : { key: 'namespaceUnread', params: {} })
+        if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
+        if (missing.length > 0 && shared) notes.push({ key: 'namespaceShared', params: {} })
+      } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
+      setNotices([...notes])
+      const done = apply({ actions: fitted, dropped }, cur.draft, otherLanguage)
+      const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
+      // a query counts once it is in the panel: one held back counts when the person puts it in
+      heldTries.current = data.tries
+      if (wrote) {
+        triesNow.current = data.tries
+        setTries(data.tries)
+      }
+      // the sentence of an answer whose query was not put in speaks of a query that is not there
+      const queried = data.actions.some((x) => x.id === 'set_query') || data.dropped.some((d) => d.id === 'set_query')
+      if ((!wrote && queried) || (!done?.changes.length && data.actions.length + data.dropped.length > 0)) setSay('')
+      if (levelNotices.length > 0) setTold((now) => [...now, ...levelNotices])
+      // the model asks for more names of a cut list: they are read now, and asking again is the person's press
+      const found = await lookFor(data.look_for, lists, async (w) => {
+        const q = asked.find((x) => x.refId === w.ref)
+        if (w.list === 'metrics') return namesOf(q)(w.word)
+        if (q && storeOf(q) === 'prometheus') {
+          const read = await reader(q).labelNames(metric)
+          return { names: read.items, truncated: read.truncated, failed: read.failed }
         }
-        const skipped = done.refused.filter((r) => r.reason === 'edited_meanwhile').length
-        if (skipped > 0) setDropped(data.dropped.length + skipped)
-        setSyntaxRefused(done.refused.find((r) => r.reason === 'query_syntax')?.detail ?? null)
+        return q ? await storeFor(q).attributeRead?.() ?? { names: [] } : { names: [] }
+      }, { metrics: names, labels })
+      if (latest.current.cluster !== cur.cluster) return
+      const offered = lookNotices(found).map((n): ShownNotice => (
+        n.id.startsWith('names_found') ? { ...n, action: { id: 'useNames', run: () => { lookedUp.current = found; void runNow.current(task, text, given, extra) } } } : n
+      ))
+      if (offered.length > 0) setTold((now) => [...now, ...offered.filter((n) => n.id !== 'list_cut' || !now.some((m) => m.id === 'list_cut'))])
+      // a change of the panel that proposes no query read no names to speak of
+      if (namesCut && !wrote && (task !== 'adjust' || queried)) setTold((now) => (now.some((n) => n.id === 'list_cut') ? now : [...now, { id: 'list_cut' }]))
+      // a name is said to be kept only of a query the draft now holds
+      const putAs: Record<string, string> = {}
+      const inBox = keptQueries.filter((k) => actions.some((x) => {
+        if (x.id !== 'set_query' || x.args.ref_id !== k.ref_id) return false
+        const expr = done?.draft.form.queries.find((q) => q.refId === k.ref_id)?.expr
+        if (expr?.trim() !== String(x.args.expr).trim()) return false
+        putAs[k.ref_id] = expr
+        return true
+      }))
+      if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0) {
+        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1 })
       }
     } catch (err) {
       setFailure(detailOf(err))
@@ -327,10 +580,92 @@ export function useAssist(i: AssistInput): AssistState {
       working.current = false
       setBusy(false)
     }
-  }, [queryClient])
+  }, [queryClient, apply])
+  const runNow = useRef(run)
+  runNow.current = run
 
   const choose = useCallback((field: string, value: string) => setAnswers((a) => ({ ...a, [field]: value })), [])
-  const answer = useCallback(() => run(last.current.task, last.current.text, answers), [run, answers])
+  const answer = useCallback(() => run(last.current.task, last.current.text, answers, last.current.extra), [run, answers])
+  // the query the person picked after all, put in as the answer's would have been (its syntax checked, one undo)
+  const putQuery = useCallback(async (ref: string, expr: string) => {
+    const rest = notPut?.namespaces?.filter((q) => q.ref_id !== ref) ?? []
+    const fill = notPut?.fill?.filter((q) => q.ref_id !== ref) ?? []
+    const kept = notPut?.kept?.filter((q) => q.ref_id !== ref) ?? []
+    const came = actionsBeside((notPut?.namespaces?.find((q) => q.ref_id === ref) ?? notPut?.fill?.find((q) => q.ref_id === ref))?.with)
+    const done = apply({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }, ...came], dropped: [] }, latest.current.draft, new Set())
+    if (came.length > 0 && done?.changes.length) for (const q of [...rest, ...fill]) delete q.with
+    const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
+    // a query the draft refused stays offered
+    if (wrote || !done?.refused.length) setNotPut(rest.length > 0 || fill.length > 0 || kept.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, put: true } : null)
+    if (wrote) {
+      triesNow.current = heldTries.current
+      setTries(heldTries.current)
+    }
+  }, [notPut, apply])
+
+  const putQueryNow = useRef(putQuery)
+  putQueryNow.current = putQuery
+
+  const loadNames = useCallback<LoadNames>(async (field, typed) => {
+    const now = latest.current
+    if (field === 'metric') {
+      // the names are those of the store the first query reads, as the press's are
+      const store = now.draft.form.queries.find((q) => !isExpressionTarget(q))?.source
+      const from = store && !store.includes('$') && now.sourceFor ? now.sourceFor(store).source : now.source
+      const found = await (from.forAI?.() ?? from).metrics(typed)
+      return { items: found.items.map((m) => m.name), truncated: found.truncated, failed: found.failed }
+    }
+    const all = await readNamespaceList(queryClient, now.cluster)
+    const found = all.filter((n) => n.includes(typed))
+    return { items: found.slice(0, 200), truncated: found.length > 200 }
+  }, [queryClient])
+
+  const only = i.draft.form.queries.length === 1 ? i.draft.form.queries[0] : undefined
+  const searchIn = only && !isExpressionTarget(only) && i.obs && last.current.text.trim() && mayProposeQueries(tries)
+    ? (signal: StoreSignal) => {
+      const next = storeOfSignal(latest.current.obs as ObsSources, signal)
+      const now = latest.current
+      if (!next || next === (now.draft.form.queries[0]?.store || 'prometheus')) return
+      again.current = { store: next, text: last.current.text }
+      setNotPut(null)
+      now.setDraft({ ...now.draft, form: { ...now.draft.form, queries: now.draft.form.queries.map((q) => moveToStore(q, next).query) } }, true)
+    }
+    : undefined
+  // asked once the draft reads the new store
+  const reads0 = i.draft.form.queries[0]?.store || 'prometheus'
+  useEffect(() => {
+    const next = again.current
+    if (!next || next.store !== reads0) return
+    again.current = null
+    void run('write_query', next.text, {}, { fresh: true })
+  }, [reads0, run])
+
+  // what was held or kept goes with the cluster, or with its own query's store: a query added leaves it
+  const askedOf = `${i.cluster} ${storesOf(i.draft)}`
+  const was = useRef({ cluster: i.cluster, draft: i.draft })
+  useEffect(() => {
+    const before = was.current
+    const now = latest.current
+    was.current = { cluster: now.cluster, draft: now.draft }
+    if (before.cluster !== now.cluster) {
+      // what was found and said was of the cluster before
+      setTold([])
+      return setNotPut(null)
+    }
+    const moved = movedRefs(before.draft, now.draft)
+    if (moved.size === 0) return
+    setNotPut((held) => {
+      if (!held) return held
+      const namespaces = held.namespaces?.filter((q) => !moved.has(q.ref_id)) ?? []
+      const fill = held.fill?.filter((q) => !moved.has(q.ref_id)) ?? []
+      const kept = held.kept?.filter((q) => !moved.has(q.ref_id)) ?? []
+      return namespaces.length > 0 || fill.length > 0 || kept.length > 0 ? { ...held, namespaces, fill, kept, store: undefined } : null
+    })
+  }, [askedOf])
+  // of a query the person has edited since, nothing is said to be kept
+  const keptNow = notPut?.kept?.filter((k) => i.draft.form.queries.find((q) => q.refId === k.ref_id)?.expr === notPut.putAs?.[k.ref_id])
+  const shownNotPut = !notPut ? null : keptNow?.length === notPut.kept?.length ? notPut : notPut.namespaces?.length || notPut.fill?.length || keptNow?.length || notPut.store ? { ...notPut, kept: keptNow } : null
+
   const forget = useCallback(() => { before.current = null; after.current = null; heldNow.current = []; setHeld([]) }, [])
   const undo = useCallback(() => {
     const was = before.current
@@ -341,11 +676,15 @@ export function useAssist(i: AssistInput): AssistState {
     after.current = null
     heldNow.current = []
     setHeld([])
+    // what was said of the answer's query goes with it
     setSay('')
+    setNotices([])
+    setTold([])
+    setNotPut(null)
     if (mine.length > 0) now.setDraft(withKeys(now.draft, was, mine), reads(mine))
   }, [])
 
   const original = live.length > 0 && before.current ? withKeys(i.draft, before.current, live.map((c) => c.key)) : null
 
-  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
+  return { available, changes, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }

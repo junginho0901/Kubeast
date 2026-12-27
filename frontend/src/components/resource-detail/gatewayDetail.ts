@@ -22,18 +22,40 @@ export function conditionHolds(conditions: Condition[] | undefined, type: string
 }
 
 // The list pages' Status column (gatewayrow.summary): "<type>(False)" of the first of MUST_HOLD that does not hold,
-// else the first of `first` that holds, else the first condition that
+// else PartiallyInvalid when it holds (some of a route's rules were dropped), else the first of `first` that holds, else the first condition that
 // holds, else the first that does not as "<type>(False)", else Unknown.
 export function conditionSummary(conditions: Condition[] | undefined, ...first: string[]): string {
   const list = (Array.isArray(conditions) ? conditions : []).filter((c) => String(c?.type ?? '') !== '')
   const broken = MUST_HOLD.find((type) => list.some((c) => String(c.type) === type && holds(c, 'false')))
   if (broken) return `${broken}(False)`
+  if (list.some((c) => String(c.type) === 'PartiallyInvalid' && holds(c, 'true'))) return 'PartiallyInvalid'
+  // an Accepted not yet True or False: the controller has not decided
+  if (list.some((c) => String(c.type) === 'Accepted') && !list.some((c) => String(c.type) === 'Accepted' && holds(c, 'true'))) return 'Unknown'
   const named = first.find((type) => list.some((c) => String(c.type) === type && holds(c, 'true')))
   if (named) return named
   const yes = list.find((c) => holds(c, 'true'))
   if (yes) return String(yes.type)
   const no = list.find((c) => holds(c, 'false'))
   return no ? `${String(no.type)}(False)` : 'Unknown'
+}
+
+// Whether the Status column says a condition does not hold, or that some of a route's rules were dropped.
+export function statusBroken(status: unknown): boolean {
+  return status === 'PartiallyInvalid' || MUST_HOLD.some((type) => status === `${type}(False)`)
+}
+
+// The broken rows counted by the word their column shows and, apart from them, the rows it calls Unknown: no controller
+// has judged those, which is no fault and not fine either (a Gateway whose class no controller serves stays so). said:
+// both in words ('' none).
+export function brokenRows(rows: ReadonlyArray<{ status?: string | null }>): { counts: Record<string, number>; unknown: number; mark: string; said: string } {
+  const counts: Record<string, number> = {}
+  let unknown = 0
+  for (const { status } of rows) {
+    if (status === 'Unknown') unknown += 1
+    else if (status && statusBroken(status)) counts[status] = (counts[status] ?? 0) + 1
+  }
+  const words = Object.entries(counts).map(([status, n]) => `${status} ${n}`)
+  return { counts, unknown, mark: words.length ? '⚠️ ' : '', said: [...words, ...(unknown ? [`Unknown ${unknown}`] : [])].join(', ') }
 }
 
 function text(value: unknown): string {

@@ -49,9 +49,9 @@ export function DescribeFailure({ error, showingRow = false, className = '', abo
 
 // A list the drawer reads beside its object (the pods of a namespace, the Ingresses of a class) that failed: the reason
 // where the rows would be, never "None" or a count of 0 — on screen and to the floating chat, with the section's name.
-export function ListReadFailure({ error, testId = 'list-read-failed', list }: { error: unknown; testId?: string; list?: string }) {
+export function ListReadFailure({ error, testId = 'list-read-failed', list, about }: { error: unknown; testId?: string; list?: string; about?: NoticeObject }) {
   const { t } = useTranslation()
-  const object = useNoticeObject()
+  const object = useNoticeObject(about)
   const reason = error ? failureText(error) : ''
   const text = error ? t('common.readFailed', { defaultValue: 'Could not read the list: {{reason}}', reason }) : null
   useNoticeLayer('ListReadFailure', text, { notice: 'beside_list_failed', ...(list ? { list } : {}), reason }, object)
@@ -62,9 +62,9 @@ export function ListReadFailure({ error, testId = 'list-read-failed', list }: { 
 // A drawer that follows its object and whose read again failed: it keeps what it read, and says so with the reason and
 // when that was read — as a list's RefreshFailure does — instead of showing the old answer as the object now. The
 // floating chat is told the same, so the drawer's layer is not taken for the object now.
-export function DescribeStale({ error, readAt }: { error: unknown; readAt: number }) {
+export function DescribeStale({ error, readAt, about }: { error: unknown; readAt: number; about?: NoticeObject }) {
   const { t } = useTranslation()
-  const object = useNoticeObject()
+  const object = useNoticeObject(about)
   const shown = !!error && !!readAt
   const reason = shown ? failureText(error) : ''
   const text = shown

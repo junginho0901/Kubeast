@@ -111,8 +111,9 @@ export function fieldsOf(f: RuleForm): EngineRuleFields {
 /** A warning of a save or a preview, as a catalog key; words the store itself sent stay as they are. */
 export function warningOf(code: string): { key: string; values: Record<string, string> } | { text: string } {
   if (code.startsWith('same_name_inbox:')) return { key: 'alertEngine.warning.sameNameInbox', values: { time: code.slice('same_name_inbox:'.length) } }
+  if (code.startsWith('no_match:')) return { key: 'alertEngine.warning.noMatch', values: { selector: code.slice('no_match:'.length) } }
   if (code === 'same_name_cluster_rule') return { key: 'alertEngine.warning.sameNameCluster', values: {} }
-  const known: Record<string, string> = { engine_access_unchecked: 'engineAccess', series_events: 'seriesEvents', events_incomplete: 'eventsIncomplete' }
+  const known: Record<string, string> = { same_name_unchecked: 'sameNameUnchecked', engine_access_unchecked: 'engineAccess', series_events: 'seriesEvents', events_incomplete: 'eventsIncomplete', no_series: 'noSeries', no_receiver: 'noReceiver' }
   return known[code] ? { key: `alertEngine.warning.${known[code]}`, values: {} } : { text: code }
 }
 

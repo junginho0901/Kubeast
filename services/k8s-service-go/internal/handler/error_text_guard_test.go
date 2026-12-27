@@ -51,6 +51,7 @@ var allowedErrorText = map[string]string{
 	"handler/alerting_rules.go: return &alertrules.ValidationError{Field: field":           "the template the person typed did not expand",
 	"handler/prom_source.go: response.Error(w, http.StatusNotFound, err.Error())":          "names the stores Kubeast has (PromSourceMissingError)",
 	"handler/log_source.go: response.Error(w, http.StatusNotFound, err.Error())":           "names the stores Kubeast has",
+	"handler/traces.go: response.Error(w, http.StatusNotFound, err.Error())":               "names the stores Kubeast has (traces.SourceMissingError)",
 	"handler/cost.go: response.Error(w, http.StatusNotFound, err.Error())":                 "ErrCostNotFound: a fixed sentence",
 	"handler/helm.go: response.Error(w, http.StatusNotFound, err.Error())":                 "helm.ErrNotFound: a fixed sentence",
 	"handler/helm.go: response.Error(w, http.StatusServiceUnavailable, err.Error())":       "helm.ErrBusy: a fixed sentence",

@@ -75,6 +75,29 @@ func (c ContactPoint) Takes(clusterID string) bool {
 	return c.AllClusters || slices.Contains(c.Clusters, clusterID)
 }
 
+// Unreached says for a cluster whether the policy hands its alerts to nobody: it names contact points, none of them
+// takes the cluster, and no Alertmanager is handed the cluster's alerts beside it. With no policy, or one that names no
+// contact point that is there, nothing is sent for any cluster, which the engine's status says.
+func Unreached(tree *Route, contacts []ContactPoint) func(clusterID string) bool {
+	var named, handed []ContactPoint
+	if tree != nil {
+		names := tree.ContactPoints()
+		for _, c := range contacts {
+			switch {
+			case c.Watchdog:
+			case c.Kind == KindAlertmanager:
+				handed = append(handed, c)
+			case slices.Contains(names, c.ID):
+				named = append(named, c)
+			}
+		}
+	}
+	return func(clusterID string) bool {
+		takes := func(c ContactPoint) bool { return c.Takes(clusterID) }
+		return len(named) > 0 && !slices.ContainsFunc(named, takes) && !slices.ContainsFunc(handed, takes)
+	}
+}
+
 // Validate checks a contact point before it is saved. The secret's name is checked against the chart's list by the
 // caller, which knows it.
 func (c ContactPoint) Validate() error {

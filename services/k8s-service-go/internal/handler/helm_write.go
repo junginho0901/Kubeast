@@ -144,10 +144,14 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 
 	var result *helm.UpgradeResult
 	var err error
+	ctx := r.Context()
+	if len(req.ConfirmRemoved) > 0 {
+		ctx = helm.ConfirmRemovals(ctx, req.ConfirmRemoved...)
+	}
 	if h.canForCluster(r, "resource.secret.reveal") {
-		result, err = h.helmSvc.UpgradeValues(r.Context(), ns, name, req.Values, req.DryRun, req.FromRevision)
+		result, err = h.helmSvc.UpgradeValues(ctx, ns, name, req.Values, req.DryRun, req.FromRevision)
 	} else {
-		result, err = h.helmSvc.UpgradeValuesWithoutReveal(r.Context(), ns, name, req.Values, req.DryRun, req.FromRevision)
+		result, err = h.helmSvc.UpgradeValuesWithoutReveal(ctx, ns, name, req.Values, req.DryRun, req.FromRevision)
 	}
 
 	if !req.DryRun {
@@ -166,7 +170,7 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 		}
 		before := audit.MustJSON(map[string]any{"fromRevision": fromRev})
 		after := helmValuesAudit(newRev, req.Values, kept, changed, deleted)
-		h.recordHelmAudit(r, "helm.release.upgrade", "release", name, ns, helmValuesAuditError(err, req.Values), before, after)
+		h.recordHelmAudit(r, "helm.release.upgrade", "release", name, ns, helmValuesAuditError(helm.Recorded(err), req.Values), before, after)
 	}
 
 	if err != nil {

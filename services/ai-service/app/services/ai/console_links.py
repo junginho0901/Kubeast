@@ -411,8 +411,10 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
     # the person who asks may open this very link (an investigation's are checked when a report is opened)
     if viewer and not may_open_explore(token, cluster, store, namespace):
         return []
+    # the trace store the answer was read from (tool-server names it on a cluster with two or more): Explore opens that one
+    source = _text(data.get("trace_store")) if store == "tempo" else ""
     try:
-        path = explore_path(store, expr, kind, window[0], window[1], cluster, namespace)
+        path = explore_path(store, expr, kind, window[0], window[1], cluster, namespace, source)
     except UnicodeEncodeError:
         return []
     return [{"store": store, "query": expr, "path": path, **({"namespace": namespace} if namespace else {})}]
@@ -453,7 +455,7 @@ def _panel_link(item: Any, expr: str, cluster: str) -> Optional[dict]:
         return None
     title = " / ".join(t for t in (_text(item.get("dashboard_title"))[:100], _text(item.get("panel_title"))[:100]) if t)
     return {"store": PANEL_STORE, "query": expr, "cluster": cluster, "title": title,
-            "path": f"/dashboards/{dashboard.lower()}?{urlencode({'viewPanel': panel})}"}
+            "path": f"/dashboards/{dashboard.lower()}?{urlencode({'viewPanel': panel, 'cluster': cluster})}"}
 
 
 async def panel_links(service: Any, expr: str, cluster: str, now: Optional[float] = None) -> list[dict]:

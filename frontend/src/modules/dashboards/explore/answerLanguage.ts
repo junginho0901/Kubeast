@@ -6,6 +6,7 @@ import type { LRParser } from '@lezer/lr'
 
 import { CHECK_LANG, checkQuery, loadParser, pairProblems, type CheckLang } from './queryCheck'
 import type { QueryStore } from './completion'
+import { isLogsQLStats } from '../logsql'
 
 export type AnswerFit = 'ok' | 'unsure' | 'other'
 
@@ -19,18 +20,47 @@ const LOGSQL_MARK = /(?:^|[\s(])(?:_time|_msg|_stream):|\|\s*stats\s/
 const PROMQL_CALL = /^\s*(?:sum|avg|min|max|count|topk|bottomk|rate|irate|increase|histogram_quantile|quantile|(?:count|sum|avg|rate|bytes)_over_time|bytes_rate)\s*(?:(?:by|without)\s*\([^)]*\)\s*)?\(/
 // LogsQL writes `!=` and `!~` after a stream selector too, so only LogQL's own two filters tell the languages apart
 const LOGQL_PIPE = /\}\s*(?:\|=|\|~)/
+// what LogsQL has no form of: a range in brackets after a selector or a metric, LogQL's own stages, TraceQL's joins
+const RANGE = /(?<!:)\[\s*(?:\d+(?:ms|[smhdwy])(?:\d+(?:ms|[smhd]))*|\$\{?\w+\}?)\s*(?::[^\]]*)?\]/
+const LOGQL_STAGE = /\}[^}]*\|\s*(?:json|logfmt|line_format|label_format|unwrap)\b/
+const TRACEQL_ONLY = /\{[^{}]*(?:&&|[<>])|\}\s*(?:>>|<<|&&|\|\|)\s*\{/
+// a function against its parenthesis, or with its grouping: `sum (a OR b)` alone is also two LogsQL filters
+const PROMQL_CALL_CLOSE = /^\s*[a-z_]+(?:\(|\s*(?:by|without)\s*\()/
+// What only the other language writes, so a text its parser reads with it is not taken silently as LogsQL:
+// TraceQL: a value without quotes, an empty or `true` filter, a scoped intrinsic (LogsQL's stream filter quotes every value)
+const TRACEQL_WRITES = /\{\s*(?:true\s*)?\}|\{[^{}]*?[\w.:]+\s*(?:=~|!~|!=|=(?!~))\s*[^"\s{}]|\{\s*(?:span|trace):/
+// LogQL: a stage after a stream selector that parses lines or compares a label with a number
+const LOGQL_WRITES = /\}[^}]*\|\s*(?:(?:pattern|regexp)\s+""|unpack\s*(?:\||$)|[A-Za-z_][\w.]*\s*[<>]=?\s*[\d"])/
+// PromQL: spaced operators, a function against its parenthesis (its parser knows which names are functions), `offset` with a duration
+const PROMQL_WRITES = /==|\s(?:[-+*/%^]|[<>]=?)\s|^\s*[a-z][a-z0-9_]*(?:\(|\s+(?:by|without)\s*\()|\boffset\s+\d+[a-z]/
+// a stage that keeps lines by a label, as LogQL writes it and LogsQL does not
+const LOGQL_LABEL_STAGE = /\}\s*\|\s*[A-Za-z_][\w.]*\s*(?:=|!=|!~)/
 const TRACE_ID = /^(?:[0-9a-f]{16}|[0-9a-f]{32})$/i
 
 const parses = (text: string, parser: LRParser | null, lang: CheckLang): boolean => !!parser && checkQuery(text, parser, lang).length === 0
+
+// LogsQL has no parser here, so a text is another language's only on a mark LogsQL cannot hold
+async function logsqlFit(text: string, bare: string): Promise<AnswerFit> {
+  if (LOGQL_PIPE.test(bare)) return 'other'
+  const marked = LOGSQL_MARK.test(bare) || isLogsQLStats(text)
+  const call = PROMQL_CALL.test(bare)
+  if (!marked && (RANGE.test(bare) || (call && bare.includes('{')))) return 'other'
+  const [promql, logql, traceql] = await Promise.all([loadParser('promql'), loadParser('logql'), loadParser('traceql')])
+  if (LOGQL_STAGE.test(bare) && parses(text, logql, 'logql')) return 'other'
+  if ((TRACEQL_MARK.test(bare) || TRACEQL_ONLY.test(bare)) && !LOGSQL_MARK.test(bare) && parses(text, traceql, 'traceql')) return 'other'
+  if (!marked && (METRIC_SELECTOR.test(bare) || (call && PROMQL_CALL_CLOSE.test(bare))) && parses(text, promql, 'promql')) return 'other'
+  if ((!marked && call && parses(text, promql, 'promql')) || LOGQL_LABEL_STAGE.test(bare)) return 'unsure'
+  // a comment's words are of no language
+  const code = bare.replace(/#.*/g, '')
+  if (!LOGSQL_MARK.test(bare) && ((TRACEQL_WRITES.test(code) && parses(text, traceql, 'traceql')) || (LOGQL_WRITES.test(code) && parses(text, logql, 'logql')) || (PROMQL_WRITES.test(code) && parses(text, promql, 'promql')))) return 'unsure'
+  return pairProblems(text, CHECK_LANG.victorialogs).length === 0 ? 'ok' : 'unsure'
+}
 
 export async function answerFit(store: QueryStore, expr: string): Promise<AnswerFit> {
   const lang = CHECK_LANG[store]
   const text = expr.trim()
   const bare = text.replace(STRINGS, '""')
-  if (store === 'victorialogs') {
-    if (PROMQL_CALL.test(bare) || LOGQL_PIPE.test(bare) || TRACEQL_MARK.test(bare) || METRIC_SELECTOR.test(bare)) return 'other'
-    return pairProblems(text, lang).length === 0 ? 'ok' : 'unsure'
-  }
+  if (store === 'victorialogs') return logsqlFit(text, bare)
   // a trace store also takes a trace's id alone
   if (store === 'tempo' && TRACE_ID.test(text)) return 'ok'
   const own = await loadParser(lang)

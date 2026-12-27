@@ -15,8 +15,8 @@ const REGEX_MAX = 200
 
 export const NAMESPACE_LABELS = ['namespace', 'kubernetes_namespace', 'k8s_namespace_name', 'exported_namespace', 'destination_workload_namespace']
 // a label whose value is the workload's name, or a name its pods begin with
-const NAME_LABELS = ['deployment', 'statefulset', 'daemonset', 'workload', 'app', 'app_kubernetes_io_name', 'k8s_app', 'container', 'service', 'service_name', 'service.name', 'resource.service.name', 'destination_workload', 'destination_service_name', 'job']
-const POD_LABELS = ['pod', 'pod_name', 'kubernetes_pod_name']
+const NAME_LABELS = ['deployment', 'statefulset', 'daemonset', 'workload', 'app', 'app_kubernetes_io_name', 'k8s_app', 'container', 'service', 'service_name', 'service.name', 'resource.service.name', 'destination_workload', 'destination_service_name', 'job', 'k8s_deployment_name', 'k8s_statefulset_name', 'k8s_daemonset_name', 'k8s_container_name']
+const POD_LABELS = ['pod', 'pod_name', 'kubernetes_pod_name', 'k8s_pod_name']
 const WORKLOAD_LABELS = [...NAME_LABELS, ...POD_LABELS]
 
 export interface Matcher {
@@ -140,7 +140,8 @@ export function signalsOf(store: string, expr: string, kind = ''): Signal[] {
     for (const n of metricNamesOf(expr)) {
       const error = ERROR_NAME.test(n) || errorMatcher
       if (error) out.add('errors')
-      if (LATENCY_NAME.test(n) || /histogram_quantile\s*\(/.test(expr)) out.add('latency')
+      // the _count of a duration histogram counts requests: it times nothing
+      if ((LATENCY_NAME.test(n) && !n.endsWith('_count')) || /histogram_quantile\s*\(/.test(expr)) out.add('latency')
       if (REQUEST_NAME.test(n) && !NOT_REQUEST.test(n) && !errorMatcher) out.add('requests')
       if (SATURATION_NAME.test(n) && !/oom/i.test(n)) out.add('saturation')
       if (DEPENDENCY_NAME.test(n)) out.add('dependencies')

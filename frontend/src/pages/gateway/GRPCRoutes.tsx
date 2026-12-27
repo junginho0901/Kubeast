@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -25,6 +26,7 @@ import { namespaceSelect, useNamespaceParam } from '@/hooks/useNamespaceParam'
 import { refreshList, useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
 import { countsOf } from '@/utils/listCounts'
+import { brokenRows, statusBroken } from '@/components/resource-detail/gatewayDetail'
 import { ActionButton } from '@/components/ui/ActionButton'
 import { PageHead } from '@/components/ui/PageHead'
 import PageShell from '@/components/ui/PageShell'
@@ -174,21 +176,20 @@ export default function GRPCRoutes() {
     if (!Array.isArray(grpcRoutes)) return null
     const nsLabel = selectedNamespaces.length > 1 ? selectedNamespaces.join(', ') : selectedNamespace === 'all' ? 'all namespaces' : selectedNamespace
     const total = grpcRoutes.length
-    const unresolved = grpcRoutes.filter((r) => r.resolved_refs === false).length
-    const prefix = unresolved > 0 ? '⚠️ ' : ''
+    const broken = brokenRows(grpcRoutes)
     return {
       source: 'base' as const,
-      summary: `${prefix}${nsLabel} GRPCRoute: ${total}${unresolved ? ` (unresolved references ${unresolved})` : ''}`,
+      summary: `${broken.mark}${nsLabel} GRPCRoute: ${total}${broken.said ? ` (${broken.said})` : ''}`,
       data: {
         filters: { namespace: selectedNamespaces.length > 1 ? selectedNamespaces.join(',') : selectedNamespace, search: searchQuery || undefined },
-        stats: { total, unresolved_refs: unresolved },
+        stats: { total, broken: broken.counts, unknown: broken.unknown },
         ...summarizeList(pagedGRPCRoutes as unknown as Record<string, unknown>[], {
           total: sortedGRPCRoutes.length,
           currentPage,
           pageSize: rowsPerPage,
           topN: rowsPerPage,
           pickFields: ['name', 'namespace', 'hostnames', 'parent_refs_count', 'rule_count', 'backend_refs_count', 'accepted', 'resolved_refs', 'status'],
-          filterProblematic: (r) => (r as unknown as GRPCRouteInfo).resolved_refs === false,
+          filterProblematic: (r) => statusBroken((r as unknown as GRPCRouteInfo).status),
           linkBuilder: (r) => {
             const gr = r as unknown as GRPCRouteInfo
             return buildResourceLink('GRPCRoute', gr.namespace, gr.name)
@@ -235,6 +236,7 @@ spec:
         title={tr('grpcRoutesPage.title', 'GRPCRoutes')}
         description={tr('grpcRoutesPage.subtitle', 'Inspect and manage Gateway API GRPCRoute resources across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.grpcroute.create" group="gateway.networking.k8s.io" resource="grpcroutes" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

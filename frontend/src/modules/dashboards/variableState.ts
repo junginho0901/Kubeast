@@ -5,7 +5,7 @@
 
 import { filterText, formatUrlFilter, parseUrlFilters, savedFilters, type AdhocFilter } from './adhoc'
 import { ALL, interpolate, interpolateLogQL, interpolateLogsQL, interpolatePromQL, unreadVariable, type QueryText, type Scope, type ScopeVariable } from './variables'
-import { screenInterval } from './interval'
+import { screenInterval, isScreenStep } from './interval'
 import { formatDay, isDay, todayIn, validZone } from './dateVariable'
 import type { Variable, VariableOption } from './model'
 import { MAX_CLUSTERS_PER_PANEL, savedClusters } from './multiCluster'
@@ -60,6 +60,8 @@ export interface ResolvedVariable {
   // the library variable this one is, and one the viewer may not read or that is gone: nothing is asked for it
   library?: { name: string; uses: number }
   missing?: boolean
+  // missing because its read failed
+  unread?: boolean
   // a kind not run yet (switch, adhoc), kept at its saved value
   notRun?: boolean
   // an ad hoc variable's filters (base filters first)
@@ -273,7 +275,7 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
     // a library variable that was not filled in has no definition, so its kind says nothing: it has no value, and the
     // error keeps a panel that names it from being asked with an empty one
     if (v.libraryVariable?.missing) {
-      out.push({ ...base, error: 'the library variable cannot be read', missing: true })
+      out.push({ ...base, error: 'the library variable cannot be read', missing: true, ...(v.libraryVariable.unread ? { unread: true } : {}) })
       continue
     }
     const saved = savedCurrent(v.current)
@@ -333,11 +335,15 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
           const steps = typeof ext.auto_count === 'number' ? ext.auto_count : 30
           const min = typeof ext.auto_min === 'string' ? ext.auto_min : '10s'
           let auto = '1m'
+          // the minimum where it is an interval
+          let floor = min
           try {
             auto = screenInterval(ctx.toMs - ctx.fromMs, steps, min).interval
-          } catch { /* a min that is no interval keeps 1m */ }
-          // nothing is said of the address's value: a link carries the step auto was at its own range (${__all_variables})
-          out.push({ ...base, options: withAll, value: [auto], text: ['auto'] })
+          } catch { floor = '' /* a min that is no interval keeps 1m */ }
+          // nothing is said of a step auto can give: a link carries the step auto was at its own range (${__all_variables}).
+          // A value no range makes auto give was written by hand, and is said.
+          const odd = (dropped(withAll).dropped?.values ?? []).filter((x) => !INTERVAL_AUTO.test(x) && !isScreenStep(x, floor))
+          out.push({ ...base, options: withAll, value: [auto], text: ['auto'], ...(odd.length > 0 ? { dropped: { from: 'address' as const, values: odd } } : {}) })
           continue
         }
         out.push({ ...base, options: withAll, ...picked, ...dropped(withAll, base.allowCustom) })

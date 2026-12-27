@@ -3,6 +3,7 @@ import { Badge } from '@/components/ui/Badge'
 import { TagGroup } from '@/components/ui/TagGroup'
 import { useDetailLabel } from './useDetailLabel'
 import { extractHelmRelease } from './utils'
+import { useCluster } from '@/contexts/ClusterContext'
 
 // HelmReleaseBadge surfaces the owning Helm release on any resource
 // that was installed via Helm. Placed in the drawer header so users
@@ -10,9 +11,10 @@ import { extractHelmRelease } from './utils'
 // one click.
 export function HelmReleaseBadge({ rawJson }: { rawJson: Record<string, unknown> | null | undefined }) {
   const dl = useDetailLabel()
+  const { currentCluster } = useCluster()
   const rel = extractHelmRelease(rawJson)
   if (!rel) return null
-  const to = `/helm/releases/${encodeURIComponent(rel.namespace)}/${encodeURIComponent(rel.name)}`
+  const to = `/helm/releases/${encodeURIComponent(rel.namespace)}/${encodeURIComponent(rel.name)}${currentCluster ? `?cluster=${encodeURIComponent(currentCluster)}` : ''}`
   return (
     <Badge
       to={to}

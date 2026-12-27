@@ -169,6 +169,7 @@ var namespaceRoutes = map[string]scopeRule{
 	"GET /api/v1/profiles/labels":                       scopeSelfChecked,
 	"GET /api/v1/profiles/render":                       scopeSelfChecked,
 	"GET /api/v1/profiles/top":                          scopeSelfChecked,
+	"GET /api/v1/profiles/flamechart":                   scopeSelfChecked,
 	"GET /api/v1/profiles/series":                       scopeSelfChecked,
 	"GET /api/v1/networkpolicies/check":                 scopeSelfChecked,
 	"GET /api/v1/networkpath":                           scopeSelfChecked,

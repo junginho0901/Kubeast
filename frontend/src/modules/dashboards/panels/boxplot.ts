@@ -32,6 +32,19 @@ export function quantileOf(sorted: number[], q: number): number {
   return sorted[lo] + (sorted[hi] - sorted[lo]) * (at - lo)
 }
 
+/** At most `max` of the values past the whiskers (ascending): the furthest of each side in turn, so neither side is dropped. */
+function outliersOf(outside: number[], q1: number, max: number): number[] {
+  if (outside.length <= max) return outside
+  const low = outside.filter((v) => v < q1)
+  const high = outside.filter((v) => v >= q1).reverse()
+  const kept: number[] = []
+  for (let i = 0; kept.length < max; i++) {
+    if (i < low.length) kept.push(low[i])
+    if (i < high.length && kept.length < max) kept.push(high[i])
+  }
+  return kept.sort((a, b) => a - b)
+}
+
 /** One series' box, or none when it has no value. */
 export function boxStats(name: string, values: (number | null)[]): BoxStats | null {
   const real = values.filter((v): v is number => v !== null && Number.isFinite(v)).sort((a, b) => a - b)
@@ -45,7 +58,7 @@ export function boxStats(name: string, values: (number | null)[]): BoxStats | nu
   return {
     name, count: real.length, min: real[0], q1, median, q3, max: real[real.length - 1],
     whiskerLow: inside[0], whiskerHigh: inside[inside.length - 1],
-    outliers: outside.slice(0, OUTLIERS_MAX),
+    outliers: outliersOf(outside, q1, OUTLIERS_MAX),
   }
 }
 

@@ -3,6 +3,7 @@ import { AssistButtons, AssistPanel } from '../ai/AssistParts'
 import { changedKeys as fieldsThatDiffer, type Change, type EditorDraft } from '../ai/assist'
 import { resolveQueries as resolveQueriesOf } from '../ai/resolveQueries'
 import { AskNoteScope } from '../ai/AskNote'
+import { drawnOf } from '../ai/facts'
 import { useAssist } from '../ai/useAssist'
 import type { PanelShown } from '../panelState'
 import { useTranslation } from 'react-i18next'
@@ -236,9 +237,11 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
   const broken = isBrokenPreview(told)
   const assist = useAssist({
     cluster: preview.cluster, scopeCluster: context.scopeCluster, dashboardId: context.dashboardId ?? '', draft, setDraft, suggested,
-    error: brokenPreviewError(told), empty: told?.state === 'no_data',
+    error: brokenPreviewError(told), empty: !stale && told?.state === 'no_data',
     shape: answerShape ? shapeLayer(answerShape) : undefined,
-    source, sourceFor, window: readWindow, panel: { title: form.title, unit: form.unit }, written, resolveQueries, transformInfo,
+    source, sourceFor, obs: sources, window: readWindow, timeZone: context.timezone,
+    // what the preview says it drew: nothing while its queries are not the form's
+    drawn: stale ? undefined : drawnOf(told), panel: { title: form.title, unit: form.unit }, written, resolveQueries, transformInfo,
   })
   // what the AI changed is gone (undone, or the person changed it): the preview is the draft again
   if (beforeSnap && !assist.original) setBeforeSnap(null)
@@ -350,7 +353,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     >
         <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto md:auto-rows-auto md:overflow-hidden md:grid-cols-[minmax(0,1fr)_20rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="editor-column flex min-h-0 flex-col gap-4 pr-1 md:overflow-y-auto">
-            <AssistPanel a={assist} source={source} seeBefore={!!beforeSnap} onSeeBefore={(on) => setBeforeSnap(on ? assist.original : null)} />
+            <AssistPanel a={assist} seeBefore={!!beforeSnap} onSeeBefore={(on) => setBeforeSnap(on ? assist.original : null)} />
             <section ref={previewRef} className="h-[min(42vh,380px)] min-h-56 shrink-0" aria-label={t('dashboards.edit.wb.preview')} data-testid="panel-preview">
               {preview.ctx ? (
                 <PanelFrame
@@ -363,6 +366,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
                   onRead={beforeSnap ? undefined : setResult}
                   onRequests={beforeSnap ? undefined : setSent}
                   tell={beforeSnap ? undefined : onTell}
+                  marksInfos
                 />
               ) : <LoadingSection size={24} label={t('dashboards.variables.loading')} />}
             </section>

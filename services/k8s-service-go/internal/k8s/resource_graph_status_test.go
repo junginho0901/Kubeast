@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	appsv1 "k8s.io/api/apps/v1"
+	autoscalingv2 "k8s.io/api/autoscaling/v2"
 	batchv1 "k8s.io/api/batch/v1"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -133,6 +134,46 @@ func TestBuildWorkloadGraph_StatusesAreTheLists(t *testing.T) {
 	for id, w := range want {
 		if sent[id] != w {
 			t.Errorf("%s: answer %q, want %q", id, sent[id], w)
+		}
+	}
+}
+
+// A suspended CronJob and an HPA that cannot scale are not drawn as working.
+func TestBuildResourceGraph_StoppedCronJobAndHPA(t *testing.T) {
+	meta := func(name string) metav1.ObjectMeta { return metav1.ObjectMeta{Namespace: "ns", Name: name} }
+	yes, no := true, false
+	cond := func(kind autoscalingv2.HorizontalPodAutoscalerConditionType, status corev1.ConditionStatus, reason string) autoscalingv2.HorizontalPodAutoscalerCondition {
+		return autoscalingv2.HorizontalPodAutoscalerCondition{Type: kind, Status: status, Reason: reason}
+	}
+	hpa := func(name string, conds ...autoscalingv2.HorizontalPodAutoscalerCondition) autoscalingv2.HorizontalPodAutoscaler {
+		return autoscalingv2.HorizontalPodAutoscaler{ObjectMeta: meta(name), Status: autoscalingv2.HorizontalPodAutoscalerStatus{Conditions: conds}}
+	}
+	res := &rgResources{
+		cronJobs: []batchv1.CronJob{
+			{ObjectMeta: meta("cj-on"), Spec: batchv1.CronJobSpec{Suspend: &no}},
+			{ObjectMeta: meta("cj-held"), Spec: batchv1.CronJobSpec{Suspend: &yes}},
+		},
+		hpas: []autoscalingv2.HorizontalPodAutoscaler{
+			hpa("hpa-ok", cond(autoscalingv2.AbleToScale, corev1.ConditionTrue, ""), cond(autoscalingv2.ScalingActive, corev1.ConditionTrue, "")),
+			hpa("hpa-blind", cond(autoscalingv2.AbleToScale, corev1.ConditionTrue, ""), cond(autoscalingv2.ScalingActive, corev1.ConditionFalse, "FailedGetResourceMetric")),
+			hpa("hpa-stuck", cond(autoscalingv2.ScalingActive, corev1.ConditionFalse, "FailedGetScale"), cond(autoscalingv2.AbleToScale, corev1.ConditionFalse, "FailedGetScale")),
+			hpa("hpa-off", cond(autoscalingv2.AbleToScale, corev1.ConditionTrue, ""), cond(autoscalingv2.ScalingActive, corev1.ConditionFalse, "ScalingDisabled")),
+		},
+	}
+	nodes := map[string]rgNode{}
+	add := func(n rgNode) { nodes[n.ID] = n }
+	buildWorkloadGraph(res, nodes, add, nil, func(string) bool { return true })
+	buildNetworkConfigGraph(res, nodes, add, nil, func(string) bool { return true })
+	for id, want := range map[string]string{ // the box's status and health
+		"CronJob/ns/cj-on":                     "Active ",
+		"CronJob/ns/cj-held":                   "Suspended warn",
+		"HorizontalPodAutoscaler/ns/hpa-ok":    "Active ",
+		"HorizontalPodAutoscaler/ns/hpa-blind": "ScalingActive(False) error",
+		"HorizontalPodAutoscaler/ns/hpa-stuck": "AbleToScale(False) error",
+		"HorizontalPodAutoscaler/ns/hpa-off":   "ScalingDisabled ",
+	} {
+		if got := nodes[id].Status + " " + nodes[id].Health; got != want {
+			t.Errorf("%s: box %q, want %q", id, got, want)
 		}
 	}
 }

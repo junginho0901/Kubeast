@@ -24,7 +24,7 @@ const KUBELET = { job: 'kubelet', endpoint: 'https-metrics', metrics_path: '/met
 // a series about a Pod carries the Pod's own labels and its uid
 const REAL = { job: 'kube-state-metrics', endpoint: 'http', instance: '10.0.1.5:8080', service: 'kps-kube-state-metrics', uid: '6f1c' }
 
-type Case = [string, Record<string, string>, { kind: string; name: string; namespace?: string }, Record<string, string>]
+type Case = [string, Record<string, string>, { kind: string; name: string; namespace?: string } | null, Record<string, string>]
 const CASES: Case[] = [
   ['KubePodCrashLooping', { ...REAL, namespace: 'shop', pod: 'cart-7d9f8b6c5-xk2lp', container: 'app', reason: 'CrashLoopBackOff' },
     { kind: 'Pod', namespace: 'shop', name: 'cart-7d9f8b6c5-xk2lp' }, { namespace: 'shop', pod: 'cart-7d9f8b6c5-xk2lp' }],
@@ -53,7 +53,7 @@ const CASES: Case[] = [
   ['NodeClockNotSynchronising', { ...EXPORTER, namespace: 'monitoring', node: 'n1' },
     { kind: 'Node', name: 'n1' }, { namespace: 'monitoring', pod: EXPORTER.pod, node: 'n1' }],
   ['NodeFilesystemAlmostOutOfSpace', { ...EXPORTER, namespace: 'monitoring', device: '/dev/nvme0n1p1' },
-    { kind: 'Pod', namespace: 'monitoring', name: EXPORTER.pod }, { namespace: 'monitoring', pod: EXPORTER.pod }],
+    null, { namespace: 'monitoring', pod: EXPORTER.pod }],
   ['KubePersistentVolumeFillingUp', { ...KUBELET, metrics_path: '/metrics', namespace: 'shop', persistentvolumeclaim: 'data-db-0' },
     { kind: 'PersistentVolumeClaim', namespace: 'shop', name: 'data-db-0' }, { namespace: 'shop', persistentvolumeclaim: 'data-db-0' }],
 ]
@@ -188,6 +188,19 @@ describe('what the alert store says now', () => {
     expect(liveStateOf(firing, undefined)).toBeNull()
     expect(liveStateOf({ ...firing, status: 'resolved' }, store([]))).toBeNull()
     expect(liveStateOf(firing, store([{ fingerprint: 'b', state: 'firing' }], true))).toBeNull()
+  })
+})
+
+describe('an alert the store was not asked about', () => {
+  const answer = { alerts: [], total: 0, truncated: false, filter: ['cluster="pr\\"od"'] }
+  const item = { status: 'firing' as const, fingerprint: 'a', cluster: 'c1' }
+
+  it('is not told as absent when it does not carry the label value the read was limited to', () => {
+    expect(liveStateOf({ ...item, labels: {} }, answer)).toBeNull()
+    expect(liveStateOf({ ...item, labels: { cluster: 'dev' } }, answer)).toBeNull()
+    expect(liveStateOf({ ...item, labels: { cluster: 'pr"od' } }, answer)).toBe('absent')
+    expect(liveStateOf({ ...item, labels: {} }, { ...answer, filter: [] })).toBe('absent')
+    expect(liveLineOf({ ...item, labels: {} }, { on: true, answer, failed: false })).toEqual({ unknown: 'filtered', condition: 'cluster="pr\\"od"' })
   })
 })
 

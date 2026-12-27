@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"sync"
@@ -83,12 +84,26 @@ func gpuSortDesc(v interface{}, key string) {
 	sort.SliceStable(list, func(i, j int) bool { return value(i) > value(j) })
 }
 
+// What dra_publication says and does not: the drivers are any DRA driver, and a pool is unpublished for a while with its
+// driver running too (k8s-service gpu_dra_publication.go).
+const (
+	draUnpublishedNote   = "Claims hold devices from these driver/pool pairs, which no ResourceSlice publishes. The driver may not be running, its node may be gone, or the node's kubelet just restarted, which deletes the slices until the driver publishes them again (about 30 s). A DRA driver is not always a GPU's: see its name."
+	draSlicesNotReadNote = "Claims hold devices through DRA, but the ResourceSlices were not read: whether their drivers still publish them is unknown."
+)
+
 // gpuDashboardNumbers puts the dashboard's answer and the screens' counts of it into result. Free is what each node's
 // company has left: another company's GPUs on the node do not fill for it, and a pod held on a node that no longer
 // advertises its GPUs leaves nothing.
 func gpuDashboardNumbers(result, d map[string]interface{}) {
 	for _, key := range []string{"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_used", "total_gpu_waiting", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "dra_pods"} {
 		result[key] = d[key]
+	}
+	// the DRA pools no ResourceSlice publishes (or that the slices were not read), only when the dashboard says so
+	if said, ok := d["dra_publication"]; ok {
+		result["dra_publication"], result["dra_publication_note"] = said, draUnpublishedNote
+		if m, _ := said.(map[string]interface{}); m["not_read"] == true {
+			result["dra_publication_note"] = draSlicesNotReadNote
+		}
 	}
 
 	type modelCount struct {
@@ -152,6 +167,8 @@ func gpuDashboardNumbers(result, d map[string]interface{}) {
 	plugins := gpuRows(d["device_plugins"])
 	for _, p := range plugins {
 		switch found, _ := p["found"].(bool); {
+		case p["unread"] == true:
+			p["state"] = "not_read"
 		case !found:
 			p["state"] = "missing"
 		case gpuInt(p, "ready") >= gpuInt(p, "desired"):
@@ -206,6 +223,9 @@ func gpuDashboardNumbers(result, d map[string]interface{}) {
 
 	if gpuInt(d, "total_gpu_capacity") == 0 && len(pods) == 0 {
 		result["hint"] = "No GPU resources detected in this cluster: no node advertises a GPU (NVIDIA, AMD or Intel device plugin) and no pod asks for one."
+		if len(gpuRows(d["dra_pods"])) > 0 {
+			result["hint"] = "No node advertises a GPU and no pod asks for one as a resource. Pods hold devices through DRA, which these counts leave out (dra_pods)."
+		}
 	}
 }
 
@@ -255,7 +275,12 @@ func gpuUtilization(metrics map[string]interface{}, read bool) map[string]interf
 // gpuUnreadNote says what the averages leave out, as the screens' cards do: a GPU missing a series is not counted, not
 // counted as zero. Empty when every GPU reports.
 func gpuUnreadNote(rows []map[string]interface{}) string {
-	noUtil, noMemory := 0, 0
+	noUtil, noMemory, noun := 0, 0, "GPUs"
+	for _, g := range rows {
+		if g["mig_instance_id"] != nil {
+			noun = "GPUs or MIG instances"
+		}
+	}
 	for _, g := range rows {
 		if g["gpu_util"] == nil {
 			noUtil++
@@ -270,14 +295,14 @@ func gpuUnreadNote(rows []map[string]interface{}) string {
 	case noUtil == len(rows):
 		notes = append(notes, "No GPU reports a utilization series, so it is not counted, not zero.")
 	default:
-		notes = append(notes, fmt.Sprintf("%d of the %d GPUs report no utilization series: avg_gpu_util is the average of the others, and their gpu_util is null, not zero.", noUtil, len(rows)))
+		notes = append(notes, fmt.Sprintf("%d of the %d %s report no utilization series: avg_gpu_util is the average of the others, and their gpu_util is null, not zero.", noUtil, len(rows), noun))
 	}
 	switch {
 	case noMemory == 0:
 	case noMemory == len(rows):
 		notes = append(notes, "No GPU reports both memory series, so memory is not counted, not zero.")
 	default:
-		notes = append(notes, fmt.Sprintf("%d of the %d GPUs do not report both memory series: the memory numbers are of the others.", noMemory, len(rows)))
+		notes = append(notes, fmt.Sprintf("%d of the %d %s do not report both memory series: the memory numbers are of the others.", noMemory, len(rows), noun))
 	}
 	return strings.Join(notes, " ")
 }
@@ -296,6 +321,11 @@ func gpuSeriesRows(metrics, dashboard map[string]interface{}) []map[string]inter
 		row := map[string]interface{}{}
 		for _, key := range []string{"uuid", "gpu", "hostname", "model_name", "gpu_util", "memory_used_mb", "memory_free_mb", "memory_total_mb", "memory_util_percent", "memory_temp"} {
 			row[key] = g[key]
+		}
+		for _, key := range []string{"mig_instance_id", "mig_profile"} {
+			if g[key] != nil {
+				row[key] = g[key]
+			}
 		}
 		total, _ := g["memory_total_mb"].(float64)
 		if total == 0 {
@@ -368,7 +398,12 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			r.status, r.header, r.body, r.err = k8sServiceGetWithHeader(ctx, headers, path, nil)
+			var q url.Values
+			if part == dashboardPart {
+				// only who shows it is read the DRA pools for
+				q = url.Values{"dra_publication": {"1"}}
+			}
+			r.status, r.header, r.body, r.err = k8sServiceGetWithHeader(ctx, headers, path, q)
 		}()
 	}
 	wg.Wait()
@@ -422,6 +457,9 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 			return "", err
 		}
 		gpuDashboardNumbers(result, dashboard)
+		if on, has := dashboard["time_slicing_enabled"]; has && on == nil {
+			notRead["time_slicing"] = "a time-slicing ConfigMap could not be read and no node label says"
+		}
 	}
 
 	metrics := map[string]interface{}{}
@@ -468,7 +506,7 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 	}
 	gpuCapRows(result)
 	return marshalOrdered(result,
-		[]string{"refused", "not_read", "not_served", "null_note", "hint", "truncated",
+		[]string{"refused", "not_read", "not_served", "null_note", "hint", "truncated", "dra_publication", "dra_publication_note",
 			"total_gpu_capacity", "total_gpu_allocatable", "total_gpu_used", "total_gpu_free", "total_gpu_waiting", "allocation_rate",
 			"vendors", "node_counts", "pod_counts", "pod_vendors", "models", "device_plugins", "mig_enabled", "time_slicing_enabled", "time_slicing_config", "utilization"},
 		[]string{"device_classes_total", "device_classes", "resource_claim_templates_total", "resource_claim_templates",

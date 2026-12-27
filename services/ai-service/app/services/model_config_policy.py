@@ -27,6 +27,7 @@ import ipaddress
 import os
 import re
 import socket
+import string
 from typing import Callable, Dict, Iterable, List, Optional
 from urllib.parse import urlsplit
 
@@ -157,6 +158,48 @@ def _check_azure_base_url(base_url: Optional[str]) -> None:
 def provider_id(provider: Optional[str]) -> str:
     """A config's provider as every path reads it; none is openai, the column's default."""
     return (provider or "").strip().lower() or "openai"
+
+
+def _origin(address: str) -> Optional[tuple]:
+    try:
+        parts = urlsplit(address.strip())
+        netloc = parts.netloc
+        if not parts.scheme or "@" in netloc:
+            return None
+        if netloc.startswith("["):
+            host, _, rest = netloc[1:].partition("]")
+            port = rest.removeprefix(":")
+        else:
+            host, _, port = netloc.partition(":")
+        number = int(port) if port else {"http": 80, "https": 443}.get(parts.scheme)
+    except ValueError:
+        return None
+    # ASCII only: a letter outside it that folds to an ASCII one names another host
+    host = host.rstrip(".").translate(str.maketrans(string.ascii_uppercase, string.ascii_lowercase))
+    return (parts.scheme, host, number) if host else None
+
+
+def same_origin(a: str, b: str) -> bool:
+    """Whether two addresses are the same scheme, host and port, as auth-service and the screen answer it
+    (frontend/src/utils/storeAddress.cases.json). An empty or unreadable address is another one."""
+    first = _origin(a or "")
+    return first is not None and first == _origin(b or "")
+
+
+def check_headers_stay(provider: Optional[str], base_url: Optional[str], stored: Optional[Dict[str, str]], data: dict) -> None:
+    """An update that changes the provider, or the address's scheme, host or port, sends every stored header again or
+    removes them: `data` holds what the update names, `stored` the config's headers."""
+    if not stored:
+        return
+    old = (base_url or "").strip()
+    new = (data["base_url"] or "").strip() if "base_url" in data else old
+    moved = provider_id(data.get("provider", provider)) != provider_id(provider) or (new != old and not same_origin(old, new))
+    sent = data.get("extra_headers")
+    if moved and (sent is None or MASK in sent.values()):
+        raise PolicyError(
+            "extra_headers: the stored headers were given for another provider or address; send their values again with "
+            "this change, or extra_headers {} to remove them"
+        )
 
 
 def check_provider(provider: Optional[str], base_url: Optional[str]) -> None:

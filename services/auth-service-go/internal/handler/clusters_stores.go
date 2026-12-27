@@ -104,6 +104,8 @@ func checkStore(s cluster.Store, creating bool, n storeNeeds) error {
 			err = validateLogSearchTenantFor(s.Kind, s.Tenant)
 		case s.Signal == cluster.SignalMetrics:
 			err = validatePrometheusTenant(s.Tenant)
+		case s.Signal == cluster.SignalProfiles && s.Kind == cluster.StoreKindParca:
+			err = errors.New("tenant: Parca takes no tenant; clear it")
 		default:
 			err = validateTraceStoreTenantFor(s.Kind, s.Tenant)
 		}
@@ -332,6 +334,12 @@ func (h *ClustersHandler) UpdateClusterStore(w http.ResponseWriter, r *http.Requ
 	}
 	if err := checkStore(s, false, storeNeeds{hasAuth: s.AuthSecretName != "", allowNoKind: before.Kind == "" && s.Kind == ""}); err != nil {
 		h.refuseStore(w, r, auditStoreUpdate, payload, id, beforeAudit, asAudit(auditOfStore(s, authChange)), http.StatusBadRequest, err)
+		return
+	}
+	// ReplaceStore refuses a row changed since before was read, so this holds for what it writes.
+	if cluster.AuthWouldMove(before.URL, s.URL, before.AuthSecretName != "", req.Auth != nil) {
+		h.refuseStore(w, r, auditStoreUpdate, payload, id, beforeAudit, asAudit(auditOfStore(s, "")), http.StatusBadRequest,
+			&cluster.AuthWouldMoveError{Field: "url", AuthField: "auth"})
 		return
 	}
 	if err := h.checkStoreShared(r, s); err != nil {

@@ -11,6 +11,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { ageSeconds as parseAgeSeconds, formatAge } from '@/utils/time'
 import { ListPager } from '@/components/ui/TablePagination'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -205,6 +206,7 @@ rules:
         title={tr('rolesPage.title', 'Roles')}
         description={tr('rolesPage.subtitle', 'Manage Roles across namespaces.')}
         actions={<>
+          <CreateNeedsNamespace permission="resource.role.create" group="rbac.authorization.k8s.io" resource="roles" namespace={selectedNamespace} />
           {canCreate && (
             <ActionButton
               variant="brandSolid"

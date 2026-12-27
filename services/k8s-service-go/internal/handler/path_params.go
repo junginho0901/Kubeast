@@ -19,6 +19,10 @@ var objectNameParams = map[string]string{
 	"pod_name":        "resource name",
 	"deployment_name": "resource name",
 	"service_name":    "resource name",
+	// the custom resource routes: one word of the API server's path each
+	"group":   "API group",
+	"version": "API version",
+	"plural":  "resource",
 }
 
 // PathParams gives every handler and middleware after it the route's parameters as the path's words. chi matches a
