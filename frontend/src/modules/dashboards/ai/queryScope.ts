@@ -6,8 +6,10 @@ import type { QueryClient } from '@tanstack/react-query'
 import { client } from '@/services/api/client'
 import { toCluster } from '@/services/api/toCluster'
 import { signalOfStore, type ObsSources } from '@/utils/obsSources'
+import { PLAIN_ATTRIBUTE, traceNamespaceKey } from '@/utils/traceNames'
 import type { QueryStore } from '../explore/completion'
 import { storesOffered } from '../explore/explorePanel'
+import { namesIn } from '../explore/metricChips'
 
 /** The most namespace names one press sends; past it the list is said to be cut. */
 export const NAMESPACES_MAX = 500
@@ -93,13 +95,26 @@ export function otherSignals(obs: ObsSources, store: QueryStore): StoreSignal[] 
 /** The store of a kind on this cluster, as storesOffered names it. */
 export const storeOfSignal = (obs: ObsSources, signal: StoreSignal): QueryStore | undefined => storesOffered(obs).find((s) => signalOfStore(s) === signal)
 
-export async function queryScope(queryClient: Reader, cluster: string, obs: ObsSources, store: QueryStore): Promise<QueryScope> {
+/** The attribute a trace query filters a namespace by here, as the server says it; undefined where it says none. */
+export function traceNamespaceAttribute(obs: ObsSources, store: QueryStore): string | undefined {
+  const said = obs.traces.namespaceAttribute
+  return store === 'tempo' && said && PLAIN_ATTRIBUTE.test(said) ? traceNamespaceKey(said) : undefined
+}
+
+/** The namespaces the words name, where a trace query written for them picks no namespace. */
+export function traceNamespaceLeft(words: string, namespaces: readonly string[] | undefined, expr: string, attribute?: string): string[] {
+  if (!namespaces || readsNamespace(expr, attribute)) return []
+  return namesIn(words, namespaces)
+}
+
+/** `labelStore` is the store whose namespace label is sent, where it is not the one the press is led by. */
+export async function queryScope(queryClient: Reader, cluster: string, obs: ObsSources, store: QueryStore, labelStore: QueryStore = store): Promise<QueryScope> {
   const names = await readNamespaces(queryClient, cluster)
   const others = otherSignals(obs, store)
   const sent = names && sentOf(names)
   return {
     ...(names && sent ? { namespaces: sent, namespaces_truncated: names.length > sent.length } : {}),
-    namespace_label: obs.logs.names.namespace,
+    namespace_label: labelStore === 'tempo' ? traceNamespaceKey(obs.traces.namespaceAttribute) : obs.logs.names.namespace,
     ...(others ? { other_stores: others } : {}),
   }
 }

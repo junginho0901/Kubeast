@@ -146,6 +146,9 @@ function saidAsPlace(question: string, name: string): boolean {
   return new RegExp(`${before}|${after}`, 'i').test(question)
 }
 
+/** The names, of those given, that the words hold as whole words (lower case). */
+export const namesIn = (words: string, names: readonly string[]): string[] => withoutNames(words, [...names]).held
+
 // the words a metric name is written of: what `_`, `:` and a capital after a small letter part
 const partsOf = (name: string) => name.split(/[_:]|(?<=[a-z0-9])(?=[A-Z])/).map((p) => p.toLowerCase())
 // a term is a word of metric names, not only letters inside one (`see` in `seen`); one of several words is looked for whole

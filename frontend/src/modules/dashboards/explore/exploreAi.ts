@@ -13,15 +13,31 @@ import type { CompletionSource } from './source'
 /** The most label or attribute names a press sends (the request body's own cut). */
 export const ATTRIBUTE_NAMES_MAX = 100
 
+export interface AttributeNames {
+  names: string[]
+  // how many of `names` the store answered with, where the screen put one of its own among them
+  held?: number
+  failed: string
+  cut: boolean
+  missing?: boolean
+}
+
 /** The label or attribute names of a log or trace store, ranked by the question's words; `failed` says why some or all
- *  could not be read, `missing` that there is no store, `cut` that the store may hold names that are not in the list. */
-export async function attributeNamesFor(source: CompletionSource, question: string): Promise<{ names: string[]; failed: string; cut: boolean; missing?: boolean }> {
+ *  could not be read, `missing` that there is no store, `cut` that the store may hold names that are not in the list.
+ *  `known` is a name the screen has from the server (a trace store's namespace attribute): it stands first where the list
+ *  is a part or was not read. */
+export async function attributeNamesFor(source: CompletionSource, question: string, known?: string): Promise<AttributeNames> {
+  const withKnown = (read: AttributeNames): AttributeNames => {
+    if (!known || !read.cut || read.missing || read.names.includes(known)) return read
+    const names = [known, ...read.names].slice(0, ATTRIBUTE_NAMES_MAX)
+    return { ...read, names, held: names.length - 1 }
+  }
   try {
     const read = source.attributeRead ? await source.attributeRead() : { names: (await source.attributeNames?.()) ?? [] }
     const names = pickAttributeNames(question, read.names, ATTRIBUTE_NAMES_MAX)
-    return { names, failed: read.failed ?? '', cut: !!read.truncated || !!read.failed || read.names.length > names.length, ...(read.missing ? { missing: true } : {}) }
+    return withKnown({ names, failed: read.failed ?? '', cut: !!read.truncated || !!read.failed || read.names.length > names.length, ...(read.missing ? { missing: true } : {}) })
   } catch (err) {
-    return { names: [], failed: readReason(err), cut: true }
+    return withKnown({ names: [], failed: readReason(err), cut: true })
   }
 }
 

@@ -28,7 +28,7 @@ import { isExpressionTarget } from '../expressions'
 import type { Panel, Query } from '../model'
 import type { ObsSources } from '@/utils/obsSources'
 import type { Held } from './NotPut'
-import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, type StoreSignal } from './queryScope'
+import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, traceNamespaceAttribute, traceNamespaceLeft, type StoreSignal } from './queryScope'
 import type { LoadNames } from './AskChoices'
 import { postAssist, serverNotices } from './postAssist'
 import type { ShownNotice } from './Notices'
@@ -112,7 +112,7 @@ export interface AssistInput {
   drawn?: Facts['drawn']
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong' | 'traceNamespaceLeft'; params: Record<string, string> }
 
 // The query the answer card speaks of: the one query of the panel the AI last wrote, as long as the draft holds it
 export interface AnswerCardState {
@@ -362,7 +362,10 @@ export function useAssist(i: AssistInput): AssistState {
       }
       const writes = task === 'fix_query' || task === 'write_query' || task === 'adjust'
       // the namespace list is read beside the names
-      const scoped = writes && cur.obs ? queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore) : undefined
+      // the namespace label sent is a log store's where the panel reads one: a trace store's is another name
+      const labelStore = (asked.find((q) => ['loki', 'victorialogs'].includes(storeOf(q)))?.store ?? lead) as QueryStore
+      const scoped = writes && cur.obs ? queryScope(queryClient, cur.cluster, cur.obs, lead as QueryStore, labelStore) : undefined
+      const traceAttribute = (store: string) => (cur.obs ? traceNamespaceAttribute(cur.obs, store as QueryStore) : undefined)
       // a query that reads a metrics store registered by name gets that store's names (one named by a variable: the
       // default store's); what the AI reads is counted apart from the builder's budget
       const reader = (q?: Query) => {
@@ -424,10 +427,10 @@ export function useAssist(i: AssistInput): AssistState {
       const leadStore = logs || lead === 'tempo' ? storeFor(head!) : undefined
       if (leadStore) {
         // a fix is often pressed with no words: the query and why it failed rank the names then
-        const read = await attributeNamesFor(leadStore, text.trim() || `${head!.expr ?? ''} ${cur.error}`)
+        const read = await attributeNamesFor(leadStore, text.trim() || `${head!.expr ?? ''} ${cur.error}`, traceAttribute(lead))
         labels = read.names
         unread(read.missing ? undefined : read.failed)
-        lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.names.length), cut: read.cut })
+        lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.held ?? read.names.length), cut: read.cut })
       }
       const metricRead = await metricLabels
       if (metricRead) {
@@ -452,8 +455,8 @@ export function useAssist(i: AssistInput): AssistState {
             const found = await findMetricNames(namesOf(q), words, { clusters: clusterWords(clusterNames.current), limit: ATTRIBUTE_NAMES_MAX })
             return { of: 'metrics', ref: q.refId, state: state(found.missing, found.failed, found.names.length), cut: found.cut, names: found.names }
           }
-          const read = await attributeNamesFor(storeFor(q), words)
-          return { of: 'labels', ref: q.refId, state: state(read.missing, read.failed, read.names.length), cut: read.cut, names: read.names }
+          const read = await attributeNamesFor(storeFor(q), words, traceAttribute(storeOf(q)))
+          return { of: 'labels', ref: q.refId, state: state(read.missing, read.failed, read.held ?? read.names.length), cut: read.cut, names: read.names }
         })))
       }
       const levels = await levelsRead
@@ -636,6 +639,11 @@ export function useAssist(i: AssistInput): AssistState {
         if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
         if (missing.length > 0 && actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
+      // a trace query without the namespace the words name is said, never left for the person to find
+      const left = putIn.flatMap((x) => (x.id === 'set_query' && storeAt(x.args.ref_id) === 'tempo'
+        ? traceNamespaceLeft([text, ...Object.values(given)].join(' '), scope?.namespaces, String(x.args.expr), traceAttribute('tempo'))
+        : []))
+      if (left.length > 0) notes.push({ key: 'traceNamespaceLeft', params: { name: [...new Set(left)].join(', ') } })
       setNotices([...notes])
       // what the person changed while the answer was awaited: a query picked later leaves it too
       const movedWaiting = changedKeys(cur.draft, latest.current.draft)

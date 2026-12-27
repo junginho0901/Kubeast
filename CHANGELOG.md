@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- AI help, traces: the namespace attribute the cluster's trace store uses is sent to the model, also where the store lists no attribute names (Jaeger) or they could not be read, and a query that does not filter by the namespace you named says so.
 - AI help, metric names: the first read now searches for what a request is about and not for what it leaves out, its time window, a label value or a namespace written as a place (`in shop`); where a list comes back cut, two words of the request are also read joined, such as `container_memory`.
 - AI help for queries (`POST /api/v1/ai/screen-assist`): a request that carries `facts` is told the rules of its query languages (PromQL, LogQL, LogsQL, TraceQL), and the server takes metric kinds, metric descriptions, the words a query was written from, queries not kept and why a result was empty.
 - Metric names come with `types_differ` and `help_differs` when the two metadata entries read for a metric disagree (`limit_per_metric=2`; an entry that says no type or has no help is not compared), and an OpenMetrics counter's `_total` and a summary's `_count` and `_sum` now have a type.
