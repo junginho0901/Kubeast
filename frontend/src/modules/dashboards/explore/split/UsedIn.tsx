@@ -56,6 +56,7 @@ export default function UsedIn({ store, expr, cluster, mayRead }: Props) {
           ))}
         </ul>
       )}
+      {state.kind === 'done' && state.items.length > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="explore-used-in-library">{t('dashboards.explore.usedIn.library')}</p>}
       {state.kind === 'done' && state.items.length > 0 && state.more && <p className="text-xs text-fg-neutral-muted" role="status" data-testid="explore-used-in-more">{t('dashboards.explore.usedIn.more')}</p>}
     </div>
   )

@@ -102,7 +102,7 @@ func (a *API) panels(w http.ResponseWriter, r *http.Request) {
 		}
 		return items[i].Panel < items[j].Panel
 	})
-	more := len(items) > panelMax || next != ""
+	more := len(items) > panelMax || next != "" || teamsUnread(r.Context())
 	if len(items) > panelMax {
 		items = items[:panelMax]
 	}

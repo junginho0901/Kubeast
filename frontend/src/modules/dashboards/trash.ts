@@ -28,6 +28,7 @@ export interface TrashList {
   total: number
   more: boolean
   keep_days: number
+  teams_unread?: boolean
 }
 
 export const trashApi = {
