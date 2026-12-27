@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Undo2 } from '@/components/ui/icons'
 
@@ -144,7 +144,9 @@ export function AssistPanel({ a, seeBefore = false, onSeeBefore, read = null, qu
   const answerId = useAnswerId(JSON.stringify([a.say, a.explanation, a.tries, a.usage?.prompt_tokens ?? 0, a.usage?.completion_tokens ?? 0]))
   // the words that made a query move above the card, and the line is for what to change next
   const cardNumber = a.card?.n
-  useEffect(() => { if (cardNumber) setText('') }, [cardNumber])
+  // only the words that were sent: what was typed since is for the next press
+  const sent = useRef('')
+  useEffect(() => { if (cardNumber) setText((now) => (now === sent.current ? '' : now)) }, [cardNumber])
   if (!a.available) return null
   const mayAsk = a.changes && !a.busy
   // one query with something in it: a new one is written without it, or it is refined; of several, the model is told them all
@@ -152,24 +154,29 @@ export function AssistPanel({ a, seeBefore = false, onSeeBefore, read = null, qu
   const refinable = own.length === 1 && !!own[0].expr?.trim()
   const followUp = refinable && !!a.card && !seeBefore
   const tried = a.tries >= MAX_QUERY_TRIES
+  const send = (task: 'write_query' | 'adjust', extra?: { fresh?: boolean; refine?: boolean }) => {
+    sent.current = text
+    void a.run(task, text, {}, extra)
+  }
+  const refine = () => send('write_query', { refine: true })
   return (
     <Callout tone="magic" role="region" aria-label={t('dashboards.ai.title')} data-testid="ai-panel">
     <div className="flex flex-col gap-2">
       {a.changes && (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (mayAsk && text.trim() && !(followUp && tried)) void a.run(followUp ? 'write_query' : 'adjust', text) }}>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (mayAsk && text.trim() && !(followUp && tried)) { if (followUp) refine(); else send('adjust') } }}>
           <Field className="min-w-64 flex-1" label={t('dashboards.ai.askLabel')}>
             {(ids) => <TextField {...ids} size="small" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={followUp ? t('dashboards.explore.ai.followUp') : t('dashboards.ai.askPlaceholder')} data-testid="ai-text" />}
           </Field>
-          <ActionButton size="small" disabled={!mayAsk || !text.trim() || tried} onClick={() => void (refinable ? a.run('write_query', text, {}, { fresh: true }) : a.run('write_query', text))} data-testid="ai-write-query">{t(refinable ? 'dashboards.explore.ai.writeNew' : 'dashboards.ai.writeQuery')}</ActionButton>
-          {refinable && <ActionButton size="small" type={followUp ? 'submit' : 'button'} disabled={!mayAsk || !text.trim() || tried} onClick={followUp ? undefined : () => void a.run('write_query', text)} data-testid="ai-refine">{t('dashboards.explore.ai.refine')}</ActionButton>}
-          <ActionButton size="small" type={followUp ? 'button' : 'submit'} disabled={!mayAsk || !text.trim()} onClick={followUp ? () => void a.run('adjust', text) : undefined} data-testid="ai-adjust">{t('dashboards.ai.adjust')}</ActionButton>
+          <ActionButton size="small" disabled={!mayAsk || !text.trim() || tried} onClick={() => send('write_query', refinable ? { fresh: true } : undefined)} data-testid="ai-write-query">{t(refinable ? 'dashboards.explore.ai.writeNew' : 'dashboards.ai.writeQuery')}</ActionButton>
+          {refinable && <ActionButton size="small" type={followUp ? 'submit' : 'button'} disabled={!mayAsk || !text.trim() || tried} onClick={followUp ? undefined : refine} data-testid="ai-refine">{t('dashboards.explore.ai.refine')}</ActionButton>}
+          <ActionButton size="small" type={followUp ? 'button' : 'submit'} disabled={!mayAsk || !text.trim()} onClick={followUp ? () => send('adjust') : undefined} data-testid="ai-adjust">{t('dashboards.ai.adjust')}</ActionButton>
         </form>
       )}
       {a.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
       {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: a.failure })}</p>}
       {a.card && !seeBefore && !a.busy && (
         <>
-          {a.card.said && <p className="text-xs text-fg-neutral-muted wrap-anywhere" data-testid="ai-said">{t('dashboards.explore.ai.youAsked', { words: a.card.said, interpolation: { escapeValue: false } })}</p>}
+          <p className="text-xs text-fg-neutral-muted wrap-anywhere" data-testid="ai-said">{a.card.said ? t('dashboards.explore.ai.youAsked', { words: a.card.said, interpolation: { escapeValue: false } }) : t('dashboards.aiCard.fixed')}</p>
           <AnswerCard
             key={a.card.ref}
             store={a.card.store}

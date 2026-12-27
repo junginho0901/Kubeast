@@ -1,0 +1,226 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, createElement } from 'react'
+
+import { mount, type Mounted } from '@/testing/renderTest'
+
+// The real Explore page, pressed as a person presses it: what an answer of the AI reads, shows and gives back.
+
+const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(), metrics: vi.fn(), logql: vi.fn(), logLabels: vi.fn(), logMetric: vi.fn() }))
+const net = vi.hoisted(() => ({ post: vi.fn(), get: vi.fn() }))
+const seen = vi.hoisted(() => ({ box: '', type: (_: string) => {}, visible: true, panel: null as null | { fieldDefaults?: { unit?: string } } }))
+vi.mock('@/modules/dashboards/api', () => ({ queryApi: api, traceApi: { tags: vi.fn(async () => ({ scopes: {} })), search: vi.fn(), metrics: vi.fn() }, QUERY_BASE: '/obs', dashboardsApi: { list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn() } }))
+vi.mock('@/services/api/client', async (orig) => ({ ...(await orig<object>()), client: net, default: net }))
+vi.mock('@/modules/dashboards/PanelFrame', () => ({ default: (p: { panel: typeof seen.panel }) => { seen.panel = p.panel; return createElement('div', { 'data-testid': 'result-panel' }) } }))
+vi.mock('@/modules/dashboards/explore/QueryEditor', () => ({ default: (p: { value: string; onChange: (v: string) => void }) => { seen.box = p.value; seen.type = p.onChange; return null } }))
+vi.mock('@/modules/dashboards/explore/QueryBox', () => ({ default: () => null }))
+vi.mock('@/modules/dashboards/screenHooks', async (o) => ({ ...(await o<object>()), usePageVisible: () => seen.visible, useWidth: () => [{ current: null }, 800], useAfter: () => false }))
+
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import i18next from 'i18next'
+import { I18nextProvider, initReactI18next } from 'react-i18next'
+import en from '@/i18n/locales/en.json'
+import { addDashboardsStrings } from '@/modules/dashboards/strings'
+import { ClusterContext } from '@/contexts/ClusterContext'
+import { PageContextCtx } from '@/components/PageContext'
+import ExplorePage from './ExplorePage'
+
+const pageContext = {
+  pageType: 'other', pageTitle: '', path: '/explore', registerLayer: () => {}, unregisterLayer: () => {}, consumeContextChanged: () => false,
+  getSnapshot: () => ({ pageType: 'other', pageTitle: '', path: '/explore', snapshotAt: '', contextChanged: false, overlays: [] }),
+}
+const series = (...values: number[]) => ({ metric: { pod: 'a' }, points: values.map((v, i) => ({ t: Math.floor(Date.now() / 60_000) * 60 - 600 + i * 60, v })) })
+const q = (expr: string) => ({ id: 'set_query', args: { ref_id: 'A', expr } })
+const reply = (over: Record<string, unknown> = {}) => ({ data: { say: 'I set it.', actions: [q('sum(up)')], ask: [], dropped: [], tries: 1, model: 'm', ...over } })
+
+let page: { m: Mounted; at: { search: string } } | undefined
+
+async function open(address: string, logs = 'loki') {
+  const i18n = i18next.createInstance()
+  await i18n.use(initReactI18next).init({ lng: 'en', resources: { en: { translation: en } }, interpolation: { escapeValue: false } })
+  addDashboardsStrings(i18n)
+  const perms = ['resource.dashboard.read', 'resource.dashboard.write', 'resource.prometheus.read', 'resource.pod.read', 'ai.tool.dashboards_assist']
+  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  qc.setQueryData(['me'], { permissions_matrix: { 'kind-a': perms, 'kind-b': perms }, cluster_namespaces: {} })
+  qc.setQueryData(['clusters-accessible'], [{ id: 'kind-a', display_name: 'Kind A' }, { id: 'kind-b', display_name: 'Kind B' }])
+  for (const c of ['kind-a', 'kind-b']) {
+    qc.setQueryData(['cluster-features', c], { ai: { enabled: true }, logSearch: { enabled: true, clusters: ['kind-a', 'kind-b'], backend: logs }, traceStore: { enabled: true, clusters: ['kind-a', 'kind-b'], backend: 'jaeger' } })
+    qc.setQueryData(['obs-prometheus-status', c], { available: true })
+  }
+  const at = { search: '' }
+  const Where = () => { at.search = useLocation().search; return null }
+  const tree = (cluster: string) => createElement(MemoryRouter, { initialEntries: [address] },
+    createElement(QueryClientProvider, { client: qc },
+      createElement(I18nextProvider, { i18n },
+        createElement(ClusterContext.Provider, { value: { currentCluster: cluster, setCurrentCluster: () => {}, forgetCluster: () => {}, isSwitching: false } as never },
+          createElement(PageContextCtx.Provider, { value: pageContext as never }, createElement(ExplorePage), createElement(Where))))))
+  const m = await mount(tree('kind-a'))
+  page = { m, at }
+  await settle()
+  return { m, tree }
+}
+const settle = async () => { for (let i = 0; i < 4; i++) await page!.m.settle() }
+const press = async (id: string) => { await page!.m.click(page!.m.find(id)!); await settle() }
+const text = (id: string) => page!.m.find(id)?.textContent ?? null
+const params = () => Object.fromEntries(new URLSearchParams(page!.at.search))
+const words = (v: string) => page!.m.change(page!.m.find('explore-ai-text')!, v)
+// Enter in the AI line: the form's own submit
+const ask = async (v: string) => {
+  await words(v)
+  const form = page!.m.findAll((n) => n.nodeName === 'FORM').find((f) => page!.m.props(f).onSubmit && f.textContent.includes('Ask AI'))
+    ?? page!.m.findAll((n) => n.nodeName === 'FORM')[0]
+  await act(async () => { (page!.m.props(form) as { onSubmit: (e: unknown) => void }).onSubmit({ preventDefault() {} }) })
+  await settle()
+}
+const type = async (v: string) => { await act(async () => { seen.type(v) }); await settle() }
+const reads = () => api.range.mock.calls.map((c) => c[1] as string)
+const later = () => { let done: (v: unknown) => void = () => undefined; const p = new Promise((r) => { done = r }); return { p, done } }
+
+beforeEach(() => {
+  for (const f of [...Object.values(api), net.post, net.get]) f.mockReset()
+  api.range.mockImplementation(async () => ({ available: true, results: [series(1, 2)] }))
+  api.instant.mockResolvedValue({ available: true, results: [] })
+  api.metrics.mockResolvedValue({ available: true, metrics: [{ name: 'http_requests_total', type: 'counter', help: 'H.' }], truncated: false })
+  api.labels.mockResolvedValue({ names: ['pod', 'job'] })
+  net.get.mockResolvedValue({ data: [{ name: 'web' }] })
+  net.post.mockResolvedValue(reply())
+  seen.visible = true
+  seen.box = ''
+  seen.panel = null
+})
+afterEach(async () => { await page?.m.unmount(); page = undefined })
+
+describe('an answer of the AI on the Explore page', () => {
+  it('is read once, said on its card, and Undo puts the box and the result back', async () => {
+    await open('/explore?store=prometheus&expr=up')
+    api.range.mockClear()
+    await ask('how many')
+    expect(reads()).toEqual(['sum(up)'])
+    expect(text('ai-card-result')).toContain('1 series')
+    await press('explore-ai-undo')
+    expect(seen.box).toBe('up')
+    expect(params().expr).toBe('up')
+  })
+
+  it('takes its result off the screen at Undo where none was there before', async () => {
+    await open('/explore?store=prometheus')
+    await ask('how many')
+    expect(page!.m.find('result-panel')).toBeTruthy()
+    await press('explore-ai-undo')
+    expect(page!.m.find('result-panel')).toBeFalsy()
+    expect(seen.box).toBe('')
+  })
+
+  it('gives the panel the unit of what the query counts', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('sum(process_resident_memory_bytes)')] }))
+    await open('/explore?store=prometheus')
+    await ask('memory')
+    expect(seen.panel?.fieldDefaults?.unit).toBe('bytes')
+  })
+
+  it.each([
+    ['a Namespace that is not listed', reply({ actions: [q('up{namespace="gone"}')], namespace_unchecked: ['gone'] }), 'namespace that is not listed'],
+    ['a query that does not parse', reply({ actions: [q('sum(rate(up[5m])')] }), 'does not parse'],
+    ['a query that may be of another language', reply({ actions: [q('{app="web"} | level="error"')] }), 'query language'],
+    ['a longer range', reply({ actions: [q('sum(up)'), { id: 'set_time_range', args: { from: 'now-30d', to: 'now' } }] }), 'now-30d'],
+  ])('is not read for %s', async (name, answer, said) => {
+    net.post.mockResolvedValue(answer)
+    await (name.includes('language') ? open('/explore?store=victorialogs', 'victorialogs') : open('/explore?store=prometheus'))
+    await ask('x')
+    expect(reads()).toEqual([])
+    expect(api.logql).not.toHaveBeenCalled()
+    expect(text('ai-card-result')).toContain(said)
+    expect(page!.m.find('explore-ai-run')).toBeTruthy()
+  })
+
+  it('is not read in a hidden tab', async () => {
+    seen.visible = false
+    await open('/explore?store=prometheus')
+    await ask('x')
+    expect(reads()).toEqual([])
+    expect(text('ai-card-result')).toContain('not visible')
+  })
+
+  it('says the page’s own reason where a press of Run would read nothing', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('{} | rate()')] }))
+    await open('/explore?store=tempo')
+    await ask('rate of spans')
+    expect(text('ai-card-result')).toContain('Jaeger')
+  })
+
+  it('leaves a longer range and the result on screen until Run applies both, and Undo gives them back', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('sum(up)'), { id: 'set_time_range', args: { from: 'now-30d', to: 'now' } }] }))
+    await open('/explore?store=prometheus&expr=up')
+    api.range.mockClear()
+    await ask('x')
+    expect(reads()).toEqual([])
+    expect([seen.box, params().expr, params().from ?? 'now-1h']).toEqual(['sum(up)', 'up', 'now-1h'])
+    expect(page!.m.find('ai-card')).toBeTruthy()
+    await press('explore-ai-run')
+    expect(reads()).toEqual(['sum(up)'])
+    expect(params()).toMatchObject({ expr: 'sum(up)', from: 'now-30d' })
+    await press('explore-ai-undo')
+    expect([seen.box, params().expr, params().from]).toEqual(['up', 'up', 'now-1h'])
+  })
+
+  it('goes back to where the first answer started, after a fix of the card too, and keeps a split made since', async () => {
+    net.post.mockResolvedValue(reply({ actions: [q('sum(http_requests_total)')] }))
+    await open('/explore?store=prometheus&expr=up')
+    await ask('requests')
+    await press('ai-card-fix-rate')
+    expect(seen.box).toContain('rate(')
+    expect(text('explore-ai-said')).toContain('requests')
+    await press('explore-split-open')
+    await press('explore-ai-undo')
+    expect([seen.box, params().expr, params().split]).toEqual(['up', 'up', '1'])
+    expect(page!.m.find('explore-ai-undo')).toBeFalsy()
+  })
+
+  it('goes back past two answers at once', async () => {
+    await open('/explore?store=prometheus&expr=up')
+    await ask('one')
+    net.post.mockResolvedValue(reply({ actions: [q('avg(up)')] }))
+    await ask('two')
+    await press('explore-ai-undo')
+    expect([seen.box, params().expr]).toEqual(['up', 'up'])
+  })
+
+  it('keeps a box typed in while awaiting, and putting the answer in after all applies its range', async () => {
+    const wait = later()
+    net.post.mockReturnValue(wait.p)
+    await open('/explore?store=prometheus&expr=up')
+    await ask('x')
+    await type('mine')
+    api.range.mockClear()
+    wait.done(reply({ actions: [q('sum(up)'), { id: 'set_time_range', args: { from: 'now-15m', to: 'now' } }] }))
+    await settle()
+    expect(seen.box).toBe('mine')
+    expect(reads()).toEqual([])
+    await press('explore-ai-put')
+    expect(seen.box).toBe('sum(up)')
+    expect(params()).toMatchObject({ expr: 'sum(up)', from: 'now-15m' })
+  })
+
+  it('keeps the words typed while the answer was awaited', async () => {
+    const wait = later()
+    net.post.mockReturnValue(wait.p)
+    await open('/explore?store=prometheus')
+    await ask('first words')
+    await words('the next words')
+    wait.done(reply())
+    await settle()
+    expect(page!.m.props(page!.m.find('explore-ai-text')!).value).toBe('the next words')
+  })
+
+  it('says an answer was dropped because the cluster changed', async () => {
+    const wait = later()
+    net.post.mockReturnValue(wait.p)
+    const { m, tree } = await open('/explore?store=prometheus')
+    await ask('x')
+    await m.render(tree('kind-b'))
+    wait.done(reply())
+    await settle()
+    expect(seen.box).toBe('')
+    expect(text('explore-ai-status')).toContain('cluster changed')
+  })
+})

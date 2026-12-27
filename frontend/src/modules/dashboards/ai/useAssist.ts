@@ -174,7 +174,7 @@ export interface AssistState {
   // the names a question of the model is answered from
   loadNames?: LoadNames
   // `fresh`: asked in a store the panel's query is not of, which is left out with why it failed
-  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean }) => Promise<void>
+  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean; refine?: boolean }) => Promise<void>
   choose: (field: string, value: string) => void
   // asks again with the choices made (the model's question answered)
   answer: () => Promise<void>
@@ -264,7 +264,7 @@ export function useAssist(i: AssistInput): AssistState {
   const latest = useRef(i)
   latest.current = i
   // the last press, so the answer to a question of the model asks the same thing again with the choices
-  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean } }>({ task: 'adjust', text: '' })
+  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean; refine?: boolean } }>({ task: 'adjust', text: '' })
 
   const live = stillAI(held, after.current, i.draft)
 
@@ -292,7 +292,7 @@ export function useAssist(i: AssistInput): AssistState {
     return done
   }, [])
 
-  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean }) => {
+  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean; refine?: boolean }) => {
     if (working.current) return
     const looked = lookedUp.current
     lookedUp.current = null
@@ -454,11 +454,14 @@ export function useAssist(i: AssistInput): AssistState {
       // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
       const first = asked[0]?.expr ?? ''
       const sentExpr = asked[0] && cur.resolveQueries ? cur.resolveQueries([asked[0]])[0]?.expr ?? first : first
+      // the queries turned down are of one cluster and store: the same words elsewhere ask for another query
+      const triedKey = JSON.stringify([cur.cluster, lead, asked[0]?.source ?? '', text])
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
-        madeFrom: !extra?.fresh && madeBy.current?.query === first ? madeBy.current.words : undefined,
-        tried: tried.current.get(text)?.filter((q) => extra?.fresh || q !== first),
-        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim()) : undefined,
+        // a refinement and a fix always say it, empty when the words are not known; a new query does not
+        madeFrom: task === 'fix_query' || extra?.refine ? (madeBy.current?.query === first ? madeBy.current.words : '') : undefined,
+        tried: tried.current.get(triedKey)?.filter((q) => extra?.fresh || q !== first),
+        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: asked[0]?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
       }) : screenFacts
       const body = { ...requestBody(input), ...scope, ...(facts ? { facts } : {}) }
       // the namespace names are checked by the server and are no input of the model
@@ -580,10 +583,12 @@ export function useAssist(i: AssistInput): AssistState {
         if (written?.expr) {
           const store = (written.store || 'prometheus') as QueryStore
           const before = extra?.fresh ? undefined : cur.draft.form.queries.find((q) => q.refId === at)?.expr
-          tried.current.set(text, [...(tried.current.get(text) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
-          madeBy.current = text ? { query: written.expr, words: text } : madeBy.current
+          tried.current.set(triedKey, [...(tried.current.get(triedKey) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
+          // a fix asked without words keeps those that made the query it corrects
+          const words = text || (madeBy.current?.query === cur.draft.form.queries.find((q) => q.refId === at)?.expr ? madeBy.current?.words ?? '' : '')
+          madeBy.current = words ? { query: written.expr, words } : null
           cardCount.current += 1
-          setCard({ ref: at, store, query: written.expr, said: text, n: cardCount.current, meta: Object.fromEntries(metricInfo.map((m) => [m.name, { type: m.type }])), ...(before?.trim() ? { before } : {}) })
+          setCard({ ref: at, store, query: written.expr, said: words, n: cardCount.current, meta: Object.fromEntries(metricInfo.map((m) => [m.name, { type: m.type }])), ...(before?.trim() ? { before } : {}) })
         }
       }
       // a query counts once it is in the panel: one held back counts when the person puts it in
@@ -647,14 +652,18 @@ export function useAssist(i: AssistInput): AssistState {
     if (came.length > 0 && done?.changes.length) for (const q of [...rest, ...fill]) delete q.with
     const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
     // the card speaks of the query as it is now in the draft
-    if (wrote) setCard((c) => (c && c.ref === ref ? { ...c, query: expr, before: undefined } : c))
+    if (wrote) {
+      // a correction of the card's query keeps the words that made it
+      if (card?.ref === ref) madeBy.current = card.said ? { query: expr, words: card.said } : null
+      setCard((c) => (c && c.ref === ref ? { ...c, query: expr, before: undefined } : c))
+    }
     // a query the draft refused stays offered
     if (wrote || !done?.refused.length) setNotPut(rest.length > 0 || fill.length > 0 || kept.length > 0 || notPut?.store ? { ...notPut, namespaces: rest, fill, kept, put: true } : null)
     if (wrote) {
       triesNow.current = heldTries.current
       setTries(heldTries.current)
     }
-  }, [notPut, apply])
+  }, [notPut, apply, card])
 
   const putQueryNow = useRef(putQuery)
   putQueryNow.current = putQuery

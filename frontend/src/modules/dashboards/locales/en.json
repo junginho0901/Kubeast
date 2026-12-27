@@ -2250,7 +2250,7 @@
         "writeNew": "Write new",
         "refine": "Refine this query",
         "followUp": "What to change next",
-        "youAsked": "You asked: {{words}}",
+        "moved": "The store or Namespace changed while the AI was working, so its answer was not used.", "youAsked": "You asked: {{words}}",
         "rangeSet": "The time range was set to {{from}} – {{to}}.",
         "tryLimit": "This question has had a query proposed 3 times. Change the question, or write the query yourself.",
         "title": "AI help",
@@ -4300,8 +4300,8 @@
       "more": "{{count}} more series not drawn",
       "notRun": "Not run: {{reason}}",
       "noLabels": "No other label names were found.",
-      "why": {
-        "held": "it names a namespace that is not listed.",
+      "refused": "The read was refused: {{reason}}", "unavailable": "The metrics store did not answer.", "cancelled": "The read was cancelled.", "nonumber": "{{count}} series over {{span}}, with no numeric value.", "hidden": "There are matches you may not see.", "outOfScope": "These metrics are not visible to you: {{names}}", "partial": "The answer is partial.", "partialEmpty": "The store answered only in part, and nothing came back.", "tracesAtLimit": "Only the first {{count}} traces over {{span}} were read.", "fixed": "The AI corrected the query in the box.", "heldRange": "The answer set the time range {{from}} – {{to}}: Run applies it.", "why": {
+        "picked": "Press Run to read it.", "held": "it names a namespace that is not listed.",
         "language": "it may not be in this store’s query language.",
         "syntax": "it does not parse.",
         "edited": "you changed the box while the AI was working, so it was not put in.",

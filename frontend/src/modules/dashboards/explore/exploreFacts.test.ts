@@ -410,14 +410,15 @@ describe('the run, the card and the two ways of writing', () => {
   const card = (s: ReturnType<typeof screen>) => s.part(AnswerCard) as unknown as { query: string; before?: string; notRun?: string; onFix: (q: string) => void } | undefined
   const runs = () => {
     const undo = vi.fn()
-    const runAnswer = vi.fn((_q: string, _range?: unknown, block?: unknown) => ({ block: (block ?? null) as never, undo }))
-    return { runAnswer, undo }
+    const holdScreen = vi.fn(() => undo)
+    const runAnswer = vi.fn((_q: string, _range?: unknown, block?: unknown) => ({ block: (block ?? null) as never }))
+    return { runAnswer, holdScreen, undo }
   }
   const panelOf = (n = -1) => (post.mock.calls.at(n)?.[1] as { panel: { queries: { expr: string }[] }; facts: Record<string, unknown> })
 
   it('runs the query it put in once, with one request to the model, and Undo takes the run back', async () => {
-    const { runAnswer, undo } = runs()
-    const s = screen({ runAnswer } as never)
+    const { runAnswer, holdScreen, undo } = runs()
+    const s = screen({ runAnswer, holdScreen } as never)
     await s.press('x')
     expect(post).toHaveBeenCalledTimes(1)
     expect(runAnswer.mock.calls).toEqual([['up', undefined, undefined]])
@@ -453,6 +454,21 @@ describe('the run, the card and the two ways of writing', () => {
     await running
     expect(s.onDraft).not.toHaveBeenCalled()
     expect(runAnswer).not.toHaveBeenCalled()
+  })
+
+  it('drops an answer asked of a store name that is not the one any more, and says so', async () => {
+    let done: (v: unknown) => void = () => undefined
+    post.mockReturnValue(new Promise((r) => { done = r }))
+    const s = screen({ draft: 'q0' } as never)
+    const running = s.press('x')
+    await vi.waitFor(() => expect(post).toHaveBeenCalled())
+    s.props.source = { ...s.props.source, scope: { cluster: 'c1', source: 'other' } } as never
+    s.draw()
+    done(reply())
+    await running
+    s.draw()
+    expect(s.onDraft).not.toHaveBeenCalled()
+    expect(s.find('explore-ai-notice')).toHaveLength(1)
   })
 
   it('"Write new" leaves the box’s query out; "Refine this query" sends it with the words that made it', async () => {

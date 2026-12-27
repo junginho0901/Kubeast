@@ -267,12 +267,25 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     if (!ref || stale || beforeSnap || !preview.ctx || !told) return null
     const at = { fromMs: preview.ctx.fromMs, toMs: preview.ctx.toMs }
     if (told.state === 'loading') return { ...at, result: null, loading: true }
-    if (told.state === 'failed' || told.state === 'refused' || told.state === 'limited' || told.state === 'too_heavy') return { ...at, result: null, loading: false, error: told.reason ?? told.state }
+    // the preview tells of all its queries at once: with several, only what is known of the card's own is said
+    const several = form.queries.length > 1
+    const status = previewReads.status?.[ref]
+    if (told.state === 'cancelled') return several ? null : { ...at, result: null, loading: false, cancelled: true }
+    if (told.state === 'no_prometheus') return { ...at, result: null, loading: false, unavailable: true }
+    if (told.state === 'failed' || told.state === 'refresh_failed' || told.state === 'refused' || told.state === 'limited' || told.state === 'too_heavy') {
+      const error = several ? status?.error : told.reason ?? told.state
+      return error ? { ...at, result: null, loading: false, error, refused: told.state === 'refused' || told.state === 'limited' || told.state === 'too_heavy' } : null
+    }
     if (!result || readOf !== readingRef.current) return null
     const own = sent.find((r) => r.refId === ref)
+    const frames = result.frames.filter((f) => f.refId === ref)
     return {
       ...at, loading: false, stepSeconds: own && 'step' in own ? own.step : undefined,
-      result: { ...result, frames: result.frames.filter((f) => f.refId === ref) },
+      result: several ? {
+        frames, moreSeries: status?.series !== undefined ? Math.max(0, status.series - frames.length) : 0,
+        logs: status?.lines !== undefined ? result.logs : [], logsTruncated: false,
+        ...(assist.card?.store === 'tempo' ? { traces: result.traces } : {}),
+      } : { ...result, frames },
     }
   })()
   const changedKeys = useMemo(() => new Set(assist.held.map((c) => c.key)), [assist.held])

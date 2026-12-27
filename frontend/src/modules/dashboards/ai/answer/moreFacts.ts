@@ -11,13 +11,16 @@ export interface MetricSaid {
   name: string
   type?: string
   help?: string
+  // what k8s-service says of a name that reads differently from target to target
+  types_differ?: boolean
+  help_differs?: boolean
 }
 
 export type KindGroup = 'counter' | 'gauge' | 'histogram' | 'summary' | 'mixed'
 const GROUPS: readonly string[] = ['counter', 'gauge', 'histogram', 'summary']
 const HELP_NAMES = 20
-const HELP_CHARS = 80
-const MADE_FROM_CHARS = 300
+// more than the server keeps (80 of a help, 300 of the others): it masks a secret whole before it cuts, which half a token would pass
+const SENT_CHARS = 1000
 const TRIED_CHARS = 1000
 
 export type MoreFacts = Facts & {
@@ -45,27 +48,50 @@ export function moreFacts(facts: Facts, i: MoreInput): MoreFacts {
   const sent = new Set(i.names)
   const types = new Map<string, Set<string>>()
   const helps = new Map<string, Set<string>>()
+  const helpDiffers = new Set<string>()
   for (const m of i.info ?? []) {
     if (!sent.has(m.name)) continue
     const type = (m.type ?? '').toLowerCase()
     if (GROUPS.includes(type)) types.set(m.name, (types.get(m.name) ?? new Set()).add(type))
-    if (m.help) helps.set(m.name, (helps.get(m.name) ?? new Set()).add(m.help.slice(0, HELP_CHARS)))
+    if (m.types_differ) types.set(m.name, (types.get(m.name) ?? new Set()).add('mixed'))
+    if (m.help_differs) helpDiffers.add(m.name)
+    // a longer one is not cut here: half a secret would pass the server's mask
+    if (m.help && m.help.length <= SENT_CHARS) helps.set(m.name, (helps.get(m.name) ?? new Set()).add(m.help))
   }
-  const kinds: Partial<Record<KindGroup, string[]>> = {}
-  for (const [name, set] of types) {
-    const group = (set.size > 1 ? 'mixed' : [...set][0]) as KindGroup
-    ;(kinds[group] ??= []).push(name)
+  // in the order of the names, the best first: what has to go goes from the end
+  const ranked = [...new Set(i.names)].filter((n) => types.has(n)).map((name) => {
+    const set = types.get(name)!
+    return { name, group: (set.size > 1 || set.has('mixed') ? 'mixed' : [...set][0]) as KindGroup }
+  })
+  const kindsOf = () => {
+    const kinds: Partial<Record<KindGroup, string[]>> = {}
+    for (const { name, group } of ranked) (kinds[group] ??= []).push(name)
+    return kinds
   }
-  if (types.size > 0) out.metric_kinds = kinds
+  if (ranked.length > 0) out.metric_kinds = kindsOf()
   // two texts for one name go as two entries, which the server says disagree
-  const help = i.names.filter((n) => helps.has(n)).slice(0, HELP_NAMES).flatMap((name) => [...helps.get(name)!].map((text) => ({ name, help: text })))
+  const help = i.names.filter((n) => helps.has(n) && !helpDiffers.has(n)).slice(0, HELP_NAMES).flatMap((name) => [...helps.get(name)!].map((text) => ({ name, help: text })))
   if (help.length > 0) out.metric_help = help
-  if (i.madeFrom?.trim()) out.made_from = i.madeFrom.trim().slice(0, MADE_FROM_CHARS)
+  // an empty one says the words are not known
+  if (i.madeFrom !== undefined) out.made_from = i.madeFrom.trim().slice(0, SENT_CHARS)
   const tried = (i.tried ?? []).filter((q) => q.length <= TRIED_CHARS).slice(-2)
   if (tried.length > 0) out.tried = tried
-  if (i.why && out.result && out.result.rows === 0) out.result = { ...out.result, why: i.why.slice(0, MADE_FROM_CHARS) }
-  // over the limit of the facts, what is only a help goes first
-  for (const key of ['metric_help', 'metric_kinds', 'tried'] as const) if (bytes(out) > FACTS_MAX) delete out[key]
+  if (i.why && out.result && out.result.rows === 0) out.result = { ...out.result, why: i.why.slice(0, SENT_CHARS) }
+  // over the limit of the facts: helps from the last name, then kinds from the last name, then the older queries tried
+  const over = () => bytes(out) > FACTS_MAX
+  while (over() && help.length > 0) {
+    help.pop()
+    if (help.length === 0) delete out.metric_help
+  }
+  while (over() && ranked.length > 0) {
+    ranked.pop()
+    if (ranked.length === 0) delete out.metric_kinds
+    else out.metric_kinds = kindsOf()
+  }
+  while (over() && out.tried) {
+    if (out.tried.length > 1) out.tried = out.tried.slice(1)
+    else delete out.tried
+  }
   return out
 }
 
@@ -86,9 +112,25 @@ export function whyText(why: ConditionWhy): string {
   }
 }
 
+// what the person read the query in: a verdict of another store, Namespace or time says nothing of this one
+export interface WhyOf {
+  source?: string
+  namespace?: string
+  fromMs?: number
+  toMs?: number
+}
+
+// the read's ends are aligned to its step
+const sameTime = (of: WhyOf, start: unknown, end: unknown) => {
+  if (of.fromMs === undefined || of.toMs === undefined) return true
+  const slack = Math.max(120_000, (of.toMs - of.fromMs) / 20)
+  return Math.abs(Date.parse(String(start)) - of.fromMs) <= slack && Math.abs(Date.parse(String(end)) - of.toMs) <= slack
+}
+
 /** Why this query was found empty, if the person pressed "Why is it empty?" for it: read from what that press kept. */
-export function keptWhy(queryClient: Pick<QueryClient, 'getQueriesData'>, cluster: string, query: string): string {
+export function keptWhy(queryClient: Pick<QueryClient, 'getQueriesData'>, cluster: string, query: string, of: WhyOf = {}): string {
   const found = queryClient.getQueriesData?.<ConditionWhy>({ queryKey: ['dashboards', 'why-conditions', cluster] }) ?? []
-  const hit = found.find(([key, data]) => !!data && key[7] === query)
+  const hit = found.find(([key, data]) => !!data && key[7] === query
+    && (of.source === undefined || key[3] === of.source) && (of.namespace === undefined || key[4] === of.namespace) && sameTime(of, key[8], key[9]))
   return hit?.[1] ? whyText(hit[1]) : ''
 }

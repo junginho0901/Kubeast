@@ -9,26 +9,28 @@ const RAN: Ran = { expr: 'up', store: 'prometheus', source: '', cluster: 'c1', n
 
 function page(over: Partial<AnswerRunPage<Ran>> = {}) {
   const run = vi.fn()
-  const setRange = vi.fn()
   const restore = vi.fn()
   const p: AnswerRunPage<Ran> = {
     store: 'prometheus', source: '', cluster: 'c1', namespace: '', range: { from: 'now-1h', to: 'now' }, zone: '', visible: true,
     refuses: () => null, ran: RAN, read: { result: null }, requests: [{ kind: 'prometheus', refId: 'A', step: 15, instant: false } as never], resultWidth: 1000,
-    run, setRange, restore, ...over,
+    run, restore, ...over,
   }
-  return { p, run, setRange, restore }
+  return { p, run, restore }
 }
 
 const axios = (status: number) => ({ response: { status } })
 
 describe('the run of a query the AI wrote', () => {
-  it('reads once when nothing stops it, and Undo puts the run before back', () => {
+  it('reads once when nothing stops it', () => {
     const s = page()
-    const ran = runAnswer(s.p, 'sum(up)')
-    expect(ran.block).toBeNull()
+    expect(runAnswer(s.p, 'sum(up)').block).toBeNull()
     expect(s.run.mock.calls).toEqual([['sum(up)', {}]])
-    ran.undo()
-    expect(s.restore).toHaveBeenCalledWith(RAN, { from: 'now-1h', to: 'now' })
+  })
+
+  it.each(['held', 'syntax', 'language'] as const)('reads nothing where the caller says the query is %s', (asked) => {
+    const s = page()
+    expect(runAnswer(s.p, 'sum(up)', undefined, asked).block).toBe(asked)
+    expect(s.run).not.toHaveBeenCalled()
   })
 
   it.each([
@@ -51,20 +53,15 @@ describe('the run of a query the AI wrote', () => {
     expect(s.run).not.toHaveBeenCalled()
   })
 
-  it('sets a longer range the answer asks for and reads nothing; Undo sets the one before', () => {
+  it('reads nothing with a longer range the answer asks for', () => {
     const s = page()
-    const ran = runAnswer(s.p, 'sum(up)', { from: 'now-7d', to: 'now' })
-    expect(ran.block).toBe('wider')
+    expect(runAnswer(s.p, 'sum(up)', { from: 'now-7d', to: 'now' }).block).toBe('wider')
     expect(s.run).not.toHaveBeenCalled()
-    expect(s.setRange).toHaveBeenCalledWith({ from: 'now-7d', to: 'now' })
-    ran.undo()
-    expect(s.setRange).toHaveBeenLastCalledWith({ from: 'now-1h', to: 'now' })
   })
 
   it('reads a shorter range the answer asks for, once, with that range', () => {
     const s = page()
     expect(runAnswer(s.p, 'sum(up)', { from: 'now-15m', to: 'now' }).block).toBeNull()
     expect(s.run.mock.calls).toEqual([['sum(up)', { from: 'now-15m', to: 'now' }]])
-    expect(s.setRange).not.toHaveBeenCalled()
   })
 })

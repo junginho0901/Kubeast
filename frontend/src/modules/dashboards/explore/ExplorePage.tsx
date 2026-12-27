@@ -42,6 +42,7 @@ import TempoBuilderPanel from './builders/TempoBuilderPanel'
 import { HELP, QUERY_GRID } from './controls'
 import { readReason } from './exploreAi'
 import { useAnswerRun } from './useAnswerRun'
+import { statusOf } from '../panelState'
 import { readUnit } from '../ai/answer/unitOf'
 import AddToDashboardDialog from './AddToDashboardDialog'
 import { useCompletionSource } from './useCompletionSource'
@@ -349,16 +350,11 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   useAIContext(layer, [layer])
 
   // the one run of a query the AI wrote, under the rules of a press of Run and the ones that keep it cheap (useAnswerRun.ts)
-  const setRange = (next: { from: string; to: string }) => setParam((p) => {
-    p.set('from', next.from)
-    p.set('to', next.to)
-  })
   const answerRun = useAnswerRun<Ran>({
     store, source: storeSource, cluster, namespace, range, zone: timezone, visible: shown,
     refuses: (q) => (!cluster || storeMissing || sourceMissing || namespaceRefused || otherLogStore || storeWaited || storeUnreadableFor(q) ? 'store' : jaegerMetrics(q) ? 'jaeger' : null),
     ran, read, requests, resultWidth,
     run: (q, over) => run(q, over),
-    setRange,
     restore: (before, at) => {
       setRan(before)
       setParam((p) => {
@@ -553,13 +549,15 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           obs={obs}
           onStore={signal ? undefined : chooseStore}
           hidden={shownMode === 'builder'}
-          runAnswer={answerRun}
+          runAnswer={answerRun.run}
+          holdScreen={answerRun.hold}
           shown={ran && requests.length > 0 ? {
             expr: ran.expr, store: ran.store, cluster: ran.cluster, namespace: ran.namespace, fromMs: ran.fromMs, toMs: ran.toMs,
             stepSeconds: requests.find((r) => r.kind === 'prometheus' || r.kind === 'logMetric' || r.kind === 'traceMetric')?.step,
             result: read.result, loading: read.loading || read.refreshing, error: read.error ? readReason(read.error) : undefined,
+            refused: [403, 422, 429].includes(statusOf(read.error) ?? 0), unavailable: read.unavailable, cancelled: read.cancelled,
           } : null}
-          onRun={() => pressRun(source, store, draft, run)}
+          onRun={(over) => pressRun(source, store, draft, () => run(draft, over))}
           onAdd={canAdd ? () => setAdding(true) : undefined}
         />
         {shownMode === 'builder' && builder === 'log' && (

@@ -5,7 +5,7 @@ import { displayValue } from '../../format'
 import { resultIsEmpty } from '../../explore/resultEmpty'
 import type { PanelResult } from '../../panels/common'
 
-export type ResultKind = 'series' | 'lines' | 'traces' | 'zeros' | 'empty' | 'error'
+export type ResultKind = 'series' | 'lines' | 'traces' | 'zeros' | 'nonumber' | 'empty' | 'outOfScope' | 'hidden' | 'error' | 'refused' | 'unavailable' | 'cancelled'
 
 export interface ResultFacts {
   kind: ResultKind
@@ -15,7 +15,25 @@ export interface ResultFacts {
   // series past the most a panel draws
   more: number
   error?: string
+  // metric names outside the person's Namespaces
+  names?: string
+  // the store answered only in part
+  partial?: boolean
+  // the search gave as many traces as it was asked for
+  atLimit?: boolean
 }
+
+export interface ResultRead {
+  result?: PanelResult | null
+  error?: string
+  // the error is the console's own refusal (permission, limit), not the store's words
+  refused?: boolean
+  unavailable?: boolean
+  cancelled?: boolean
+}
+
+// PromQL's own remarks are on the query, not on the data
+const partialOf = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
 
 const lastNumber = (values: (number | null)[]): number | null => {
   for (let i = values.length - 1; i >= 0; i--) {
@@ -25,29 +43,50 @@ const lastNumber = (values: (number | null)[]): number | null => {
   return null
 }
 
-export function resultFacts(read: { result?: PanelResult | null; error?: string }, unit: string): ResultFacts | null {
-  if (read.error) return { kind: 'error', count: 0, more: 0, error: read.error }
+export function resultFacts(read: ResultRead, unit: string): ResultFacts | null {
+  const none = (kind: ResultKind, more: Partial<ResultFacts> = {}): ResultFacts => ({ kind, count: 0, more: 0, ...more })
+  if (read.cancelled) return none('cancelled')
+  if (read.error) return none(read.refused ? 'refused' : 'error', { error: read.error })
+  if (read.unavailable) return none('unavailable')
   const r = read.result
   if (!r) return null
-  if (resultIsEmpty(r)) return { kind: 'empty', count: 0, more: 0 }
+  const partial = partialOf(r.warnings) ? { partial: true } : {}
   const traces = r.traces?.length ?? (r.trace ? 1 : 0)
-  if (r.frames.length === 0) return r.logs.length > 0 ? { kind: 'lines', count: r.logs.length, more: 0 } : { kind: 'traces', count: traces, more: 0 }
+  if (r.frames.length === 0 && r.logs.length === 0 && traces === 0) {
+    if (r.outOfScope?.length) return none('outOfScope', { names: r.outOfScope.join(', ') })
+    if (r.hiddenSpans) return none('hidden')
+  }
   const finite = r.frames.flatMap((f) => f.values.filter((v): v is number => v !== null && Number.isFinite(v)))
-  if (finite.length > 0 && finite.every((v) => v === 0)) return { kind: 'zeros', count: r.frames.length, more: r.moreSeries }
+  // series whose points are all NaN or infinite (read as none) are there, without a number
+  if (r.frames.length > 0 && finite.length === 0 && r.frames.some((f) => f.values.length > 0)) return { kind: 'nonumber', count: r.frames.length, more: r.moreSeries, ...partial }
+  if (resultIsEmpty(r)) return none('empty', partial)
+  if (r.frames.length === 0) {
+    if (r.logs.length > 0) return { kind: 'lines', count: r.logs.length, more: 0, ...partial }
+    return { kind: 'traces', count: traces, more: 0, ...partial, ...(r.search && traces >= r.search.limit ? { atLimit: true } : {}) }
+  }
+  if (finite.length > 0 && finite.every((v) => v === 0)) return { kind: 'zeros', count: r.frames.length, more: r.moreSeries, ...partial }
   let top: { name: string; value: number } | undefined
   for (const f of r.frames) {
     const value = lastNumber(f.values)
     if (value !== null && (!top || value > top.value)) top = { name: f.name, value }
   }
   return {
-    kind: 'series', count: r.frames.length, more: r.moreSeries,
+    kind: 'series', count: r.frames.length, more: r.moreSeries, ...partial,
     ...(top ? { top: { name: top.name, value: displayValue(top.value, unit ? { unit } : undefined).text } } : {}),
   }
 }
 
-/** A span of time in its largest whole unit: 90m, 1h, 7d. */
+/** A span of time: in its largest whole unit (90m, 1h, 7d), else in its two largest (7h 13m). */
 export function spanText(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000))
-  for (const [size, unit] of [[86400, 'd'], [3600, 'h'], [60, 'm']] as const) if (s >= size && s % size === 0) return `${s / size}${unit}`
-  return `${s}s`
+  const units = [[86400, 'd'], [3600, 'h'], [60, 'm'], [1, 's']] as const
+  const i = units.findIndex(([size]) => s >= size)
+  if (i < 0) return '0s'
+  // a whole number of a unit, when it is not too many of them to read at once
+  const whole = units.slice(i).find(([size]) => s % size === 0)!
+  if (s / whole[0] < 100) return `${s / whole[0]}${whole[1]}`
+  const [size, unit] = units[i]
+  const next = units[i + 1]
+  const rest = next ? Math.floor((s % size) / next[0]) : 0
+  return rest > 0 ? `${Math.floor(s / size)}${unit} ${rest}${next[1]}` : `${Math.floor(s / size)}${unit}`
 }

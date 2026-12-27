@@ -2190,7 +2190,7 @@
         "writeNew": "새로 쓰기",
         "refine": "이 질의 고쳐 쓰기",
         "followUp": "이어서 고칠 말",
-        "youAsked": "방금 한 말: {{words}}",
+        "moved": "AI가 답하는 동안 저장소나 Namespace가 바뀌어 답을 쓰지 않았습니다.", "youAsked": "방금 한 말: {{words}}",
         "rangeSet": "시간 범위를 {{from}} – {{to}}(으)로 바꿨습니다.",
         "tryLimit": "이 질문으로 3번 제안했습니다. 질문을 바꾸거나 직접 쓰세요.",
         "title": "AI 도움",
@@ -4215,9 +4215,9 @@
       "top": "가장 큰 마지막 값 {{value}} ({{name}})",
       "more": "그리지 않은 시리즈 {{count}}개",
       "notRun": "실행하지 않았습니다: {{reason}}",
-      "noLabels": "다른 label 이름을 찾지 못했습니다.",
-      "why": {
-        "held": "목록에 없는 Namespace를 씁니다.",
+      "noLabels": "다른 레이블 이름을 찾지 못했습니다.",
+      "refused": "읽기가 거절됐습니다: {{reason}}", "unavailable": "지표 저장소가 답하지 않았습니다.", "cancelled": "읽기를 취소했습니다.", "nonumber": "{{span}} 동안 시리즈 {{count}}개가 있지만 숫자인 값이 없습니다.", "hidden": "맞는 것은 있지만 볼 수 없습니다.", "outOfScope": "볼 수 없는 지표입니다: {{names}}", "partial": "답이 일부만 왔습니다.", "partialEmpty": "저장소가 일부만 답했고 돌아온 것이 없습니다.", "tracesAtLimit": "{{span}} 동안의 트레이스 중 앞의 {{count}}개만 읽었습니다.", "fixed": "AI가 칸의 질의를 고쳤습니다.", "heldRange": "답이 정한 시간 범위는 {{from}} – {{to}}이고, 실행하면 적용합니다.", "why": {
+        "picked": "실행을 누르면 읽습니다.", "held": "목록에 없는 Namespace를 씁니다.",
         "language": "이 저장소의 질의 언어가 아닐 수 있습니다.",
         "syntax": "문법이 맞지 않습니다.",
         "edited": "AI가 답하는 동안 칸을 고쳐서 넣지 않았습니다.",

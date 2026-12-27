@@ -1,7 +1,7 @@
 // What the code can say of a query the AI put in, without asking the model: what came back, what it counts, what was
 // changed, and what looks wrong with the answer. It never says the answer is right.
 
-import { useEffect, useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { ActionButton } from '@/components/ui/ActionButton'
@@ -21,6 +21,9 @@ export interface CardRead {
   loading: boolean
   // the store's words, when the read failed
   error?: string
+  refused?: boolean
+  unavailable?: boolean
+  cancelled?: boolean
   fromMs: number
   toMs: number
   // seconds between the points that were asked for
@@ -80,12 +83,11 @@ export function AnswerCard({ store, query, before, read, notRun, meta, onFix, la
   if (read?.loading) line = t('dashboards.aiCard.running')
   else if (facts) {
     const span = spanText(read!.toMs - read!.fromMs)
-    if (facts.kind === 'error') line = t('dashboards.aiCard.error', { reason: facts.error })
-    else if (facts.kind === 'empty') line = t('dashboards.aiCard.empty')
-    else if (facts.kind === 'zeros') line = t('dashboards.aiCard.zeros', { count: facts.count, span })
-    else line = t(`dashboards.aiCard.${facts.kind}`, { count: facts.count, span })
+    const key = facts.atLimit ? 'tracesAtLimit' : facts.kind === 'empty' && facts.partial ? 'partialEmpty' : facts.kind
+    line = t(`dashboards.aiCard.${key}`, { count: facts.count, span, reason: facts.error, names: facts.names, interpolation: { escapeValue: false } })
     if (facts.top) line += ` · ${t('dashboards.aiCard.top', { value: facts.top.value, name: facts.top.name, interpolation: { escapeValue: false } })}`
     if (facts.more > 0) line += ` · ${t('dashboards.aiCard.more', { count: facts.more })}`
+    if (facts.partial && facts.kind !== 'empty') line += ` · ${t('dashboards.aiCard.partial')}`
   } else if (notRun) line = t('dashboards.aiCard.notRun', { reason: notRun })
 
   const press = async (finding: Finding, fix: Fix) => {
@@ -94,13 +96,22 @@ export function AnswerCard({ store, query, before, read, notRun, meta, onFix, la
     const names = await labels?.(seen?.parts ?? null).catch(() => [])
     setPicking({ of: `${query} ${finding.code}`, fix, names: (names ?? []).filter((n) => n !== finding.params.label && !n.startsWith('__')).slice(0, LABELS_SHOWN) })
   }
+  // the region is there empty first: text that comes with it is not read out
+  const [said, setSaid] = useState('')
+  useEffect(() => { setSaid(line) }, [line])
+  const lineRef = useRef<HTMLParagraphElement>(null)
+  // a pressed button that goes away takes the focus with it: it goes to the line that says what happened
+  const keepFocus = (e: MouseEvent) => {
+    const button = (e.target as HTMLElement).closest?.('button')
+    if (button) setTimeout(() => { if (button.isConnected === false) lineRef.current?.focus() }, 0)
+  }
   const offered = (fix: Fix) => (fix.id === 'aiFix' ? !!onAiFix : fix.id === 'pickLabel' ? !!onFix && !!labels : !!onFix)
 
   return (
-    <section className="flex min-w-0 flex-col gap-1 rounded-md border border-stroke-neutral-weak p-2" aria-labelledby={headId} data-testid="ai-card">
+    <section className="flex min-w-0 flex-col gap-1 rounded-md border border-stroke-neutral-weak p-2" aria-labelledby={headId} data-testid="ai-card" onClickCapture={keepFocus}>
       <h3 id={headId} className="sr-only">{t('dashboards.aiCard.title')}</h3>
-      {/* the region is there before the answer comes, so what appears in it is read out */}
-      <p role="status" className="text-sm text-fg-neutral wrap-anywhere" data-testid="ai-card-result">{line}</p>
+      <p ref={lineRef} tabIndex={-1} className="text-sm text-fg-neutral wrap-anywhere" data-testid="ai-card-result">{line}</p>
+      <p role="status" className="sr-only">{said}</p>
       {findings.map((f) => (
         <div key={f.code} className="flex flex-wrap items-center gap-2" data-testid={`ai-card-check-${f.code}`}>
           <p role="status" className="text-xs text-fg-neutral-muted wrap-anywhere">{t(`dashboards.aiChecks.${f.code}`, { ...f.params, interpolation: { escapeValue: false } })}</p>

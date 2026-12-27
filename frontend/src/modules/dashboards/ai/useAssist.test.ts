@@ -786,7 +786,7 @@ describe('the answer card and the two ways of writing', () => {
     expect(sent().panel.queries[0].expr).toBe('')
     expect(hook().card?.before).toBeUndefined()
     post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(rate(cpu[5m]))' } }] }))
-    await hook({ error: '' }).run('write_query', 'add them up')
+    await hook({ error: '' }).run('write_query', 'add them up', {}, { refine: true })
     expect(sent().panel.queries[0].expr).toBe('rate(cpu[5m])')
     expect(sent().facts.made_from).toBe('cpu rate')
     expect(hook().card).toMatchObject({ before: 'rate(cpu[5m])', query: 'sum(rate(cpu[5m]))' })
