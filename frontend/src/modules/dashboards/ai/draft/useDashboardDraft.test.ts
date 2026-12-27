@@ -496,6 +496,20 @@ describe('values the AI was given only hidden', () => {
     expect(after.hiddenGone).toEqual(['Notes', 'M'])
   })
 
+  it('counts another panel of the same title the next card names alone', async () => {
+    await hook().start('one')
+    const had = (id: string) => ({ ...callWithCard.plan, hidden_gone: ['CPU'], hidden_had: [{ of: ['panel', id], name: 'CPU', had: 1 }] })
+    const d = await end([{ ...callWithCard, plan: had('a') }])
+    await d.start('two')
+    h.getToolApproval.mockResolvedValue({ ...approval, id: 'second' })
+    const after = await end([{ ...callWithCard, approval_id: 'second', plan: had('b') }])
+    expect(after.hiddenGone).toEqual(['CPU', 'CPU'])
+    await after.start('three')
+    h.getToolApproval.mockResolvedValue({ ...approval, id: 'third' })
+    const again = await end([{ ...callWithCard, approval_id: 'third', plan: had('a') }])
+    expect(again.hiddenGone).toEqual(['CPU', 'CPU'])
+  })
+
   it('counts two panels of one title as two, also across a further change', async () => {
     await hook().start('one')
     const d = await end([{ ...callWithCard, plan: { ...callWithCard.plan, hidden_gone: ['CPU', 'CPU'] } }])

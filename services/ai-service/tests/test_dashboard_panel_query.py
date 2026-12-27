@@ -314,8 +314,9 @@ def test_a_cut_inside_a_command_list_leaves_the_list_out():
     assert masked_cut._before_open_list(words) == words
 
 
-@pytest.mark.parametrize("every, window", [({}, "[1m0s]"), ({"": "2m"}, "[8m0s]")])
-async def test_a_panel_is_read_with_the_window_the_screen_draws_it_with(modules_on, gateway, monkeypatch, every, window):
+@pytest.mark.parametrize("expr, every, window", [("rate(up[$__rate_interval])", {}, "[1m0s]"), ("rate(up[$__rate_interval])", {"": "2m"}, "[8m0s]"),
+                                                 ("avg_over_time(up[$__interval])", {}, "[1m]"), ("avg_over_time(up[$__interval])", {"": "5m"}, "[5m]")])
+async def test_a_panel_is_read_with_the_window_the_screen_draws_it_with(modules_on, gateway, monkeypatch, expr, every, window):
     async def found(_k8s, _cluster):
         return {"prometheus": {"enabled": True, "scrapeIntervals": every}}
     monkeypatch.setattr(features, "fetch_features", found)
@@ -328,7 +329,7 @@ async def test_a_panel_is_read_with_the_window_the_screen_draws_it_with(modules_
         return fetch
     monkeypatch.setattr(api_screen_assist, "fetch_range", ranges)
     dashboard = copy.deepcopy(DASHBOARD)
-    dashboard["spec"]["panels"]["rate"]["queries"] = [{"refId": "A", "expr": "rate(up[$__rate_interval])"}]
+    dashboard["spec"]["panels"]["rate"]["queries"] = [{"refId": "A", "expr": expr}]
     gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": dashboard})
     gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
     for name, args in (("dashboards_panel_query", {"id": D1, "panel": "rate"}), ("dashboards_panel_state", {"id": D1, "panels": ["rate"]}),

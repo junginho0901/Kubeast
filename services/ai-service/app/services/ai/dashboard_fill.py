@@ -71,6 +71,41 @@ def rate_min_step(min_step: str, every: str) -> str:
     return every if step < scraped else min_step
 
 
+def least_step(min_step: str, panel_least: str, scraped: str, every: str) -> str:
+    """$__interval of a Prometheus query where the screen's is at least a minute (queries.ts, interval.ts promStep): the
+    query's min step, else the panel's smallest interval, else `scraped`, the longest scrape interval of the panel's
+    stores; `every` is the query's own store's. "1m" where that is shorter: the screen's width is not known here."""
+    floor = None
+    if not re.fullmatch(r"\$\{?__(rate_interval|interval)(_ms)?\}?", min_step or "") and min_step != "0s":
+        floor = parse_interval(min_step) if min_step else None
+    if not floor:
+        written = re.sub(r"^\s*>=?\s*", "", panel_least) or scraped or "15s"
+        floor = parse_interval(written) or 15 * _SECOND
+    if re.fullmatch(r"\$\{?__rate_interval(_ms)?\}?", min_step or ""):
+        d = parse_interval(every or "15s") or 0
+        floor = max(floor + d, 4 * d)
+    seconds = -(-floor // _SECOND)
+    if seconds <= 60:
+        return "1m"
+    for unit, size in (("y", 31536000), ("d", 86400), ("h", 3600), ("m", 60)):
+        if seconds >= size and seconds % size == 0:
+            return f"{seconds // size}{unit}"
+    return f"{seconds}s"
+
+
+def panel_rate_window(min_step: str, every: str, panel_least: str) -> int:
+    """rate_window of a query on a store scraped `every` in a panel whose smallest interval is `panel_least`: the screen
+    adds that interval to the min step (interval.ts rateInterval); one it cannot read it takes as 15 s."""
+    step = rate_min_step(min_step, every)
+    written = re.sub(r"^\s*>=?\s*", "", panel_least)
+    if not written:
+        return rate_window(step)
+    least = parse_interval(written)
+    if re.fullmatch(r"\$\{?__interval(_ms)?\}?", min_step or "") and least and least > (parse_interval(every) or 0):
+        step = written  # a min step of $__interval is the screen's own step, which the panel holds this long
+    return rate_window(step, (15 * _SECOND if least is None else least) // 1_000_000)
+
+
 def go_duration(ns: int) -> str:
     """A whole number of seconds as Go writes it (4m0s), as the screen writes $__rate_interval."""
     seconds = ns // _SECOND

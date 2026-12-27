@@ -105,6 +105,7 @@ PLAYBOOKS: Dict[str, List[str]] = {p: list(steps) for p, steps in _Q.items()}
 
 
 RATE_WINDOW_NS = 5 * 60 * 1_000_000_000  # the [5m] the queries above are written with
+RESTART_WINDOW_NS = 2 * RATE_WINDOW_NS  # and the [10m] of the restarts, "the last 10 minutes" in their words
 
 
 class Refused(Exception):
@@ -115,8 +116,8 @@ class Refused(Exception):
 
 def queries_of(playbook: str, step: str, namespace: str, workload: str, every: str = "") -> List[Dict[str, Any]]:
     """The step's queries with the namespace and the workload written in; Refused when the step is not one or a name is
-    not a Kubernetes name. `every`: how often the default metrics store is scraped, "" when it is not set; the 5 minute
-    rate window is made longer where it does not hold four scrapes."""
+    not a Kubernetes name. `every`: how often the default metrics store is scraped, "" when it is not set; a window
+    that does not hold four scrapes is made longer."""
     rows = _Q.get(playbook, {}).get(step)
     if rows is None:
         raise Refused(422, "no such step")
@@ -126,14 +127,24 @@ def queries_of(playbook: str, step: str, namespace: str, workload: str, every: s
     # workload whose name begins like another's ("api" and "api-gateway") is not mixed with it; the screen's podWorkload
     # (ai/guided/playbooks.ts) holds the same shapes
     sel = f"{workload}(-{SAFE}{{6,10}}-{SAFE}{{5}}|-[0-9]+|-{SAFE}{{5}})"
-    four = 4 * (dashboard_fill.parse_interval(every) or 0) if every else 0
-    window = f"[{dashboard_fill.go_duration(four)}]" if four > RATE_WINDOW_NS else "[5m]"
+    rate, restarts = _window(every, RATE_WINDOW_NS, "[5m]"), _window(every, RESTART_WINDOW_NS, "[10m]")
     return [{"ref_id": ref, "store": "prometheus", "hidden": False,
-             "expr": expr.replace("[5m]", window).replace("@NS@", namespace).replace("@SEL@", sel).replace("@WL@", workload)} for ref, _, expr in rows]
+             "expr": expr.replace("[5m]", rate).replace("[10m]", restarts).replace("@NS@", namespace).replace("@SEL@", sel).replace("@WL@", workload)}
+            for ref, _, expr in rows]
 
 
-def what_of(playbook: str, step: str) -> Dict[str, str]:
-    return {ref: what for ref, what, _ in _Q[playbook][step]}
+def _window(every: str, base: int, written: str) -> str:
+    """The range a query written with `written` (`base` long) reads on a store scraped `every`: four scrapes at least."""
+    four = 4 * (dashboard_fill.parse_interval(every) or 0) if every else 0
+    return f"[{dashboard_fill.go_duration(four)}]" if four > base else written
+
+
+def what_of(playbook: str, step: str, every: str = "") -> Dict[str, str]:
+    """What each reading of the step is, the restarts' with the time queries_of reads them over."""
+    window = _window(every, RESTART_WINDOW_NS, "")[1:-1]
+    seconds = dashboard_fill.parse_interval(window) // 1_000_000_000 if window else 600
+    span = f"{seconds // 60} minutes" if seconds % 60 == 0 else window
+    return {ref: what.replace("10 minutes", span) for ref, what, _ in _Q[playbook][step]}
 
 
 def has_series(summary: Dict[str, Any]) -> bool:
@@ -157,8 +168,8 @@ STEP_WORDS = {
 }
 
 
-def build_messages(playbook: str, step: str, namespace: str, workload: str, summary: Dict[str, Any], lang: str) -> List[Dict[str, str]]:
-    context = sa.masked({"namespace": namespace, "workload": workload, "readings": what_of(playbook, step), "summary": summary})
+def build_messages(playbook: str, step: str, namespace: str, workload: str, summary: Dict[str, Any], lang: str, every: str = "") -> List[Dict[str, str]]:
+    context = sa.masked({"namespace": namespace, "workload": workload, "readings": what_of(playbook, step, every), "summary": summary})
     user = (
         f"{STEP_WORDS[playbook]} The step is \"{step}\".\n"
         f"Reply in the language of this interface: {lang or 'en'}.\n"

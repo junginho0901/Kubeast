@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
 import { obsSourcesOf } from '@/utils/obsSources'
+import least from './rateWindowPanel.cases.json'
+import stepped from './scrapeInterval.cases.json'
 import scraped from './scrapeRateWindow.cases.json'
 
 // A metrics store that scrapes a counter once a minute: a rate() draws a point only where its window holds two samples.
@@ -92,6 +94,24 @@ describe('the rate window the AI reads with', () => {
   it.each(scraped)('is the screen\'s over an hour: every $every, min step $minStep', ({ every, minStep, window }) => {
     const [, m, s] = /^(\d+)m(\d+)s$/.exec(window)!
     expect(drawn(panel({ minStep }), ctx(every ? { '': every } : undefined), 15).window).toBe(Number(m) * 60 + Number(s))
+  })
+})
+
+// the same table holds ai-service's $__interval (test_dashboard_fill.py): at least 1 m there, the screen's width not known to it
+describe('$__interval of a query', () => {
+  it.each(stepped)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: least, screen }) => {
+    const [request] = panelRequests(panel({ minStep, expr: 'avg_over_time(x[$__interval])' }, least ? { interval: least } : undefined), ctx(every ? { '': every } : undefined))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`avg_over_time(x[${screen}])`)
+  })
+})
+
+// the same table holds ai-service's window (test_dashboard_fill.py)
+describe('the rate window of a panel with a smallest interval', () => {
+  it.each(least)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: interval, window }) => {
+    const [request] = panelRequests(panel({ minStep }, { interval }), ctx(every ? { '': every } : undefined))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`rate(x_total[${window}])`)
   })
 })
 

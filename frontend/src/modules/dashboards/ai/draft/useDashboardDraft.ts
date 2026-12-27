@@ -30,8 +30,11 @@ export interface DraftCard {
   since?: Dashboard
   origin?: Dashboard
   // what the drafts before this one of the chain already dropped of the values the AI was given only hidden
-  gone?: string[]
+  gone?: Gone[]
 }
+
+// one panel or variable that lost such a value: `of` says which (absent where the plan gave names only)
+type Gone = { of?: string; name: string }
 
 export type DraftPhase = 'idle' | 'running' | 'done' | 'failed'
 
@@ -263,7 +266,7 @@ export function useDashboardDraft() {
     plan,
     turnPlan,
     kept,
-    hiddenGone: shown ? goneOf(shown) : [],
+    hiddenGone: shown ? goneOf(shown).map((e) => e.name) : [],
     // the places the turn's last create call was refused for: a value the AI was given only hidden would have left
     hiddenRefused: finished ? refusedPlaces(toolCalls) : [],
     card: shown,
@@ -285,13 +288,13 @@ export function useDashboardDraft() {
   }
 }
 
-// a name a panel: two panels of one title are two, and a name both lists hold is not counted twice
-const goneOf = (card: DraftCard): string[] => {
+// an entry a panel: two panels of one title are two, and one that both cards name is not counted twice
+const goneOf = (card: DraftCard): Gone[] => {
   const out = [...(card.gone ?? [])]
   const left = [...out]
-  for (const name of card.plan?.hidden_gone ?? []) {
-    const at = left.indexOf(name)
-    if (at < 0) out.push(name)
+  for (const next of card.plan?.hidden_had ?? (card.plan?.hidden_gone ?? []).map((name): Gone => ({ name }))) {
+    const at = left.findIndex((e) => (e.of && next.of ? e.of === next.of : e.name === next.name))
+    if (at < 0) out.push(next)
     else left.splice(at, 1)
   }
   return out

@@ -7,13 +7,14 @@ dashboard reaches the model only as a tool result. Each on the API-key loop and 
 the module off the model is sent what it was sent before, to the byte."""
 import copy
 import json
+import time
 from types import SimpleNamespace
 
 import httpx
 import pytest
 
-from app.services import audit_writer, http_shared
-from app.services.ai import dashboard_builder
+from app.services import audit_writer, http_shared, k8s_client
+from app.services.ai import dashboard_builder, features
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import module_ai_tools, permissions, streaming
 from app.services.ai import tools as catalog
@@ -483,6 +484,100 @@ async def test_a_change_reads_only_what_it_changes_on_its_dashboards_cluster(mod
     bad = await dashboard_builder.card(_person(ADMIN), module_ai_tools.get("dashboards_patch"),
                                        {"id": SAVED_ID, "version": 3, "operations": [{"op": "remove", "path": "/spec/panels/nope"}]}, authorization=AUTH, cluster="c1")
     assert json.loads(bad.answer)["status"] == "invalid" and "operation 1 (remove /spec/panels/nope)" in json.loads(bad.answer)["error"] and bad.plan is None
+
+
+async def test_a_change_of_another_clusters_dashboard_reads_that_clusters_features(modules_on, gateway, monkeypatch):
+    def handle(request):
+        every = {"": "5m"} if request.url.params["cluster"] == "c1" else {}
+        return httpx.Response(200, json={"prometheus": {"enabled": True, "scrapeIntervals": every}, "of": request.url.params["cluster"]})
+
+    client = httpx.AsyncClient(base_url=k8s_client.K8S_SERVICE_URL, transport=httpx.MockTransport(handle))
+    monkeypatch.setitem(http_shared._pools, (k8s_client.K8S_SERVICE_URL, 30.0), client)
+    features.clear_cache()
+    saved = _doc({"notes": {"kind": "text", "title": "Notes"}}, id=SAVED_ID, version=3, scope={"cluster": "c2"})
+    gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (200, {"dashboard": saved, "visibility": "shared"})
+    expr = "sum(rate(http_requests_total[$__rate_interval]))"
+    ops = [{"op": "add", "path": "/spec/panels/rate", "value": _panel("timeseries", "Requests", expr)},
+           {"op": "add", "path": "/spec/layout/items/-", "value": {"panel": "rate", "x": 0, "y": 8, "w": 24, "h": 8}}]
+    person = _person(ADMIN)
+    person.k8s_service = k8s_client.K8sServiceClient(authorization=AUTH, cluster_name="c1")
+    try:
+        made = await dashboard_builder.card(person, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops},
+                                            authorization=AUTH, cluster="c1")
+        assert made.answer is None and made.cluster == "c2"
+        sent = reads(gateway, dashboard_builder.INSTANT_PATH) + reads(gateway, dashboard_builder.RANGE_PATH)
+        assert sent and {r.url.params["cluster"] for r in sent} == {"c2"}
+        assert not any("[20m0s]" in r.url.params["query"] for r in sent), "c1's scrape interval is not c2's"
+        assert {key: found["of"] for key, (_, found) in features._cache.items()} == {key: key for key in features._cache}
+        assert "c2" in features._cache
+    finally:
+        features.clear_cache()
+        await client.aclose()
+
+
+CHAT_STORES = {"logSearch": {"enabled": True, "clusters": ["c1"], "backend": "victorialogs", "maxRangeMinutes": 60, "stores": []},
+               "traceStore": {"enabled": True, "clusters": ["c1"], "backend": "jaeger"}}
+OTHER_STORES = {"logSearch": {"enabled": True, "clusters": ["c2"], "backend": "loki", "maxRangeMinutes": 2880, "stores": []},
+                "traceStore": {"enabled": False}}
+
+
+@pytest.fixture
+async def two_clusters(monkeypatch):
+    """k8s-service's features of the chat's cluster c1 and of c2; c3's cannot be read."""
+    def handle(request):
+        found = {"c1": CHAT_STORES, "c2": OTHER_STORES}.get(request.url.params["cluster"])
+        return httpx.Response(200, json=found) if found else httpx.Response(403, json={"detail": "forbidden"})
+
+    client = httpx.AsyncClient(base_url=k8s_client.K8S_SERVICE_URL, transport=httpx.MockTransport(handle))
+    monkeypatch.setitem(http_shared._pools, (k8s_client.K8S_SERVICE_URL, 30.0), client)
+    features.clear_cache()
+    person = _person(ADMIN)
+    person._authorization = AUTH
+    person.k8s_service = k8s_client.K8sServiceClient(authorization=AUTH, cluster_name="c1")
+    yield person
+    features.clear_cache()
+    await client.aclose()
+
+
+async def _known_of(person, cluster, token=None):
+    deadline = time.monotonic() + 5
+    backend = await dashboard_builder._log_backend(person, cluster, deadline)
+    return ("unread" if backend.unread else str(backend), await dashboard_builder._log_range(person, cluster, deadline),
+            await dashboard_builder._trace_backend(person, cluster, deadline),
+            await dashboard_builder._store_offered(person, "traces_search", cluster, deadline),
+            await dashboard_builder._stores(person, token or person.token, cluster, "ok", deadline))
+
+
+@pytest.mark.parametrize("cluster, known", [
+    ("c2", ("loki", 2880 * 60, "", "no_store", {"metrics": "ok", "logs": "ok", "traces": "no_store"})),
+    ("c3", ("unread", dashboard_builder.MAX_LOG_RANGE_SECONDS, "", "unread", {"metrics": "ok", "logs": "unread", "traces": "unread"})),
+    ("", ("victorialogs", 3600, "jaeger", "", {"metrics": "ok", "logs": "ok", "traces": "ok"})),
+])
+async def test_the_stores_known_of_a_cluster_are_that_clusters(two_clusters, cluster, known):
+    await _known_of(two_clusters, "c1")  # the chat's own are read and kept first
+    assert await _known_of(two_clusters, cluster) == known
+    assert await _known_of(two_clusters, "c1") == ("victorialogs", 3600, "jaeger", "", {"metrics": "ok", "logs": "ok", "traces": "ok"})
+
+
+async def test_what_may_be_read_of_another_clusters_stores_is_asked_of_its_grant(two_clusters):
+    token = SimpleNamespace(has_permission=lambda _p: False, has_permission_for_cluster=lambda _p, cluster: cluster == "c1")
+    *_, stores = await _known_of(two_clusters, "c2", token)
+    assert stores == {"metrics": "ok", "logs": "forbidden", "traces": "forbidden"}
+
+
+@pytest.mark.parametrize("scope, reads_on, store", [("c2", "c2", "loki"), ("*", "c1", "victorialogs")])
+async def test_a_change_takes_the_log_store_and_its_range_from_the_dashboards_cluster(two_clusters, modules_on, gateway, scope, reads_on, store):
+    saved = _doc({"notes": {"kind": "text", "title": "Notes"}}, id=SAVED_ID, version=3, scope={"cluster": scope})
+    saved["spec"]["time"] = {"from": "now-7d", "to": "now"}
+    gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (200, {"dashboard": saved, "visibility": "shared"})
+    ops = [{"op": "add", "path": "/spec/panels/logs", "value": _panel("logs", "Logs", '{app="web"}', store=store)},
+           {"op": "add", "path": "/spec/layout/items/-", "value": {"panel": "logs", "x": 0, "y": 8, "w": 24, "h": 8}}]
+    made = await dashboard_builder.card(two_clusters, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops},
+                                        authorization=AUTH, cluster="c1", now=1_800_000_000)
+    assert made.answer is None, made.answer
+    (read,) = reads(gateway, dashboard_builder.LOGS_PATH)
+    assert read.url.params["cluster"] == reads_on
+    assert made.plan["shortened"] == [{"store": store, "read_seconds": {"c2": 172800, "c1": 3600}[reads_on], "time_seconds": 604800}]
 
 
 # --- AI Chat: plan, approve, create — the API-key loop and the subscription --------------------------------------------
