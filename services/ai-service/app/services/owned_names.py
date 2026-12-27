@@ -19,6 +19,8 @@ _CRON_RUN = re.compile(r"(?:manual-(?:[0-9]{10}|[bcdfghjklmnpqrstvwxz2456789]{3}
 # what a long Job name's cut leaves of the minute or the second ("manual-" cut short too). A second starts with 1 until
 # 2033; the minute of a sibling CronJob "<name>-manual" does not, so that sibling's pods are not taken
 _CUT_RUN = re.compile(r"manual-1[0-9]{0,9}|[0-9]{1,8}")
+# k9s cuts a CronJob's name at 42 in its Job's, so after a longer one "manual-298" is another CronJob's minute
+_K9S_RUN = re.compile(r"manual-[bcdfghjklmnpqrstvwxz2456789]{3}(?![0-9a-z])")
 
 
 def _generated(part: str, least: int, most: int) -> bool:
@@ -55,7 +57,7 @@ def owned(name: str, owner: str, kind: str) -> bool:
         if not cut or len(owner) <= 45 and "manual-".startswith(cut) or _CUT_RUN.fullmatch(cut):
             return True
     run = _CRON_RUN.fullmatch(name[len(head):]) if kind in ("cronjob", "any") else None
-    if run and (run[1] is None or _suffix(run[1])):
+    if run and (run[1] is None or _suffix(run[1])) and (len(owner) <= 42 or not _K9S_RUN.match(name, len(head))):
         return True
     parts = name[len(head):].split("-")
     ordinal = len(parts) == 1 and parts[0].isdigit()

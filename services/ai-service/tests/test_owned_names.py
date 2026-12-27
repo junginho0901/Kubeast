@@ -211,3 +211,12 @@ def test_another_workloads_pod_is_not_a_cronjobs_by_what_a_cut_leaves():
         w = "n" * length
         for minute in ("29859360", "30239999"):
             assert not owned(pod(f"{w}-manual-{minute}"), w, "cronjob"), (length, minute)
+
+
+def test_k9s_run_now_is_not_read_from_a_name_longer_than_k9s_keeps():
+    """k9s cuts a name at 42 in its Job's, so past that "manual-298" is the minute of a CronJob "<name>-manual"."""
+    for length, index in ((43, 17), (44, 7)):
+        w = "n" * length
+        app = f"-{index}-"
+        name = f"{w}-manual-29859360"[:58 - len(app)] + app + "x2x4z"
+        assert not owned(name, w, "cronjob"), (length, name)
