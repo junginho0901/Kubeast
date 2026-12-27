@@ -46,18 +46,26 @@ _OPERATIONS = {"type": "array", "maxItems": dashboard_base.MAX_OPERATIONS, "item
                "description": "JSON Patch (RFC 6902) in place of dashboard, with only what changes: on the document given, or "
                               "on it as your last call left it when that answer was invalid. The code holds that document; with "
                               "neither, send dashboard. Never replace /spec, /spec/panels or /spec/layout whole."}
+# for a turn with the screen's document: a whole document is not taken (dashboard_builder), so none is offered
+_OPERATIONS_ONLY = {**_OPERATIONS, "description": "JSON Patch (RFC 6902) with only what changes: on the document given, or on it as your "
+                                                  "last call left it when that answer was invalid. The code holds that document. Never "
+                                                  "replace /spec, /spec/panels or /spec/layout whole."}
 
 
-def with_fields(tools: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def with_fields(tools: List[Dict[str, Any]], *, from_screen: bool = False) -> List[Dict[str, Any]]:
     """A copy of the list whose dashboards_create also takes about and left_out, and operations in place of dashboard,
-    so a small fix does not write the whole document again. The module's contract is not changed."""
+    so a small fix does not write the whole document again; from_screen: dashboard is not offered. The module's contract
+    is not changed."""
     out = []
     for tool in tools:
         function = tool.get("function") or {}
         if function.get("name") == TOOL_NAME:
             tool = copy.deepcopy(tool)
             schema = tool["function"].setdefault("parameters", {"type": "object"})
-            schema.setdefault("properties", {}).update(about=_ABOUT, left_out=_LEFT_OUT, operations=_OPERATIONS)
+            schema.setdefault("properties", {}).update(about=_ABOUT, left_out=_LEFT_OUT,
+                                                         operations=_OPERATIONS_ONLY if from_screen else _OPERATIONS)
+            if from_screen:
+                schema["properties"].pop("dashboard", None)
             schema["required"] = [r for r in schema.get("required") or [] if r != "dashboard"]
         out.append(tool)
     return out
@@ -68,12 +76,28 @@ CHANGE_LINE = ("The person has a dashboard document on the screen, given with th
                "call dashboards_create with operations on it, only what the request asks; everything else stays as it is.")
 
 
+# The colour names a dashboard may name (dashboards-service ColorTokens): a color's `token` holding one is no credential.
+_COLOURS = frozenset([f"series-{n}" for n in range(1, 11)] + ["state-ok", "state-warn", "state-crit", "state-info", "neutral"])
+_COLOUR_MEMBER = "__colour_name__"  # what `token` is called while the document is masked
+
+
+def _hold_colours(value: Any) -> None:
+    if isinstance(value, dict):
+        color = value.get("color")
+        if isinstance(color, dict) and isinstance(color.get("token"), str) and color["token"] in _COLOURS:
+            color[_COLOUR_MEMBER] = color.pop("token")
+    for item in value.values() if isinstance(value, dict) else value if isinstance(value, list) else []:
+        _hold_colours(item)
+
+
 def base_block(document: Dict[str, Any], numbers: Any = None) -> str:
     """The document as the model reads it: without an imported dashboard's source, hidden values masked member by
     member and then as text. document is not changed: operations apply to it as it is."""
-    shown = redact_object(copy.deepcopy({k: v for k, v in document.items() if k != "source"}), numbers=numbers)[0]
+    shown = copy.deepcopy({k: v for k, v in document.items() if k != "source"})
+    _hold_colours(shown)
+    shown = redact_object(shown, numbers=numbers)[0]
     text = "The dashboard document on the person's screen:\n" + json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
-    return redact_text(text, None, numbers)[0]
+    return redact_text(text, None, numbers)[0].replace(f'"{_COLOUR_MEMBER}":', '"token":')
 
 
 NO_DRAFT_BEFORE = "The previous answer of this conversation made no draft."

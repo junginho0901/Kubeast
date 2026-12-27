@@ -162,7 +162,7 @@ async def dashboard_draft(
             service.dashboard_base_from_screen = body.base is not None
         parts = [part for part in (note, material.text if material is not None else "") if part]
         def tool_filter(tools):
-            return draft.with_fields(draft.tool_filter(tools))
+            return draft.with_fields(draft.tool_filter(tools), from_screen=body.base is not None)
 
         def context(numbers):
             said = [redact_text(part, None, numbers)[0] for part in parts]

@@ -108,3 +108,25 @@ def test_the_draft_route_masks_the_base_and_marks_it_as_the_screens(client, monk
     block = client.stream[0]["extra_context_block"](None)
     assert "keep this" in block and "hunter2" not in block and "imported-json-only" not in block
     assert services[0].dashboard_base_from_screen is True and services[0].dashboard_base == WRITTEN
+
+
+def test_a_turn_with_the_screens_document_offers_no_whole_dashboard(client, monkeypatch):  # noqa: F811
+    _db(monkeypatch)
+    c = client.make()
+    for body, offered in (({"message": "m", "base": {"document": DOC, "from": "editor"}}, False), ({"message": "m"}, True)):
+        assert _post(c, body).status_code == 200
+        (tool,) = client.stream[-1]["tool_filter"]([{"type": "function", "function": {"name": "dashboards_create", "parameters": {
+            "type": "object", "properties": {"dashboard": {"type": "object"}}, "required": ["dashboard"]}}}])
+        properties = tool["function"]["parameters"]["properties"]
+        assert ("dashboard" in properties) is offered and "operations" in properties
+        assert ("send dashboard" in properties["operations"]["description"]) is offered
+
+
+def test_a_colour_name_reaches_the_model_and_a_value_that_is_none_does_not():
+    held = {"spec": {"panels": {"a": {"fieldDefaults": {"color": {"mode": "fixed", "token": "series-4"}},
+                                      "overrides": [{"set": {"color": {"mode": "fixed", "token": "state-crit"}}}]},
+                                "b": {"fieldDefaults": {"color": {"mode": "fixed", "token": "hunter2"}}, "options": {"token": "series-4"}}}}}
+    written = json.loads(json.dumps(held))
+    block = draft.base_block(held)
+    assert '"token":"series-4"' in block and '"token":"state-crit"' in block and "hunter2" not in block
+    assert block.count('"token":"series-4"') == 1 and "__colour_name__" not in block and held == written
