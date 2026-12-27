@@ -870,6 +870,20 @@ describe('the answer card and the two ways of writing', () => {
     expect(sent().facts.tried).toBeUndefined()
   })
 
+  it('says the metrics store is shared when a name is missing from a metric query, whichever query stands first, and of no other', async () => {
+    const obs = { write: 'on', metrics: { state: 'on', shared: true }, logs: { state: 'on', stores: ['loki'], names: { namespace: 'k8s_ns' } }, traces: { state: 'off' } } as never
+    other.mockImplementation(async (path: string) => (String(path).includes('/cluster/namespaces') ? { data: [{ name: 'a' }] } : { data: { values: [] } }))
+    const queries = [{ refId: 'A', store: 'loki', expr: '' }, { refId: 'B', store: 'prometheus', expr: '' }]
+    const written = async (ref: string, expr: string) => {
+      current = { ...first, form: { ...first.form, queries } }
+      post.mockResolvedValueOnce(answer({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }], namespace_unchecked: ['zz'] } as never))
+      await hook({ obs }).run('write_query', 'pods of zz')
+      return hook({ obs }).notices.map((n) => n.key)
+    }
+    expect(await written('B', 'up{namespace="zz"}')).toContain('namespaceShared')
+    expect(await written('A', '{k8s_ns="zz"}')).not.toContain('namespaceShared')
+  })
+
   it('writes a new query without the one there, and refines it with the words that made it', async () => {
     current = good
     post.mockResolvedValue(answer())
