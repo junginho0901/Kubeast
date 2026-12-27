@@ -27,6 +27,11 @@ _MASK_JSON = re.compile(r'"[A-Za-z0-9._/\-]+"\s*:\s*"\*\*\*"')
 _MASK_ENCODED = re.compile(r"""(?:^|[\s"':,{\[])(?:Kioq|JyoqKic=|IioqKiI=)(?:$|[\s"',}\]])""")
 
 
+def holds_placeholder(text: str) -> bool:
+    """The text holds a placeholder where a masked value was, numbered or not."""
+    return _NUMBERED_PLACEHOLDER.search(text) is not None
+
+
 def _names_secrets(resource_type: Any) -> bool:
     """A kubectl resource argument listing core Secrets, as tool-server's namesSecrets reads it."""
     if not isinstance(resource_type, str):

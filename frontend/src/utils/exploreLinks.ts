@@ -34,6 +34,10 @@ const NAMESPACE =/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
 
 const QUERY_MAX = 4000
 
+/** A query holding this has a placeholder where a masked value was: run or opened as it is, it asks for something else
+ * (ai-service masked_writes.holds_placeholder). */
+export const MASKED_PLACEHOLDER = /<REDACTED:[^<>]*>|<(EMAIL|PHONE|RRN|CARD)_\d+>/
+
 /** The links of one tool call as the saved call or the stream's event holds them; an entry that is not Explore's address on this console is left out. */
 export function exploreLinksOf(call: unknown): ExploreLink[] {
   const raw = (call as { explore_links?: unknown } | null | undefined)?.explore_links
@@ -42,7 +46,7 @@ export function exploreLinksOf(call: unknown): ExploreLink[] {
   for (const item of raw) {
     const { store, query, path, namespace: named, cluster: panelCluster, title: rawTitle } = (item ?? {}) as Record<string, unknown>
     if (named !== undefined && typeof named !== 'string') continue
-    if (typeof store !== 'string' || typeof query !== 'string' || typeof path !== 'string' || query.length > QUERY_MAX) continue
+    if (typeof store !== 'string' || typeof query !== 'string' || typeof path !== 'string' || query.length > QUERY_MAX || MASKED_PLACEHOLDER.test(query)) continue
     // a stored panel that reads the same metric: this console's dashboard page with that panel opened
     if (store === PANEL_STORE) {
       const opened = PANEL_PATH.exec(path)

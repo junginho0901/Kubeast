@@ -1,4 +1,4 @@
-import { PANEL_STORE, exploreLinksOf } from '@/utils/exploreLinks'
+import { MASKED_PLACEHOLDER, PANEL_STORE, exploreLinksOf } from '@/utils/exploreLinks'
 
 // A graph the AI asked to show under its answer (prometheus_query or a loki_query metric query with chart=true,
 // ai-service app/services/ai/charts.py; `promql` holds the query either way):
@@ -76,7 +76,7 @@ export function chartQueryOf(call: unknown): ChatChartQuery | null {
   if (tool !== 'prometheus_query') return null
   const given = (args && typeof args === 'object' ? args : {}) as Record<string, unknown>
   const expr = typeof chart.promql === 'string' ? chart.promql.trim() : ''
-  if (!expr || typeof given.promql !== 'string' || given.promql.trim() !== expr) return null
+  if (!expr || MASKED_PLACEHOLDER.test(expr) || typeof given.promql !== 'string' || given.promql.trim() !== expr) return null
   const from = typeof chart.start === 'string' ? chart.start : ''
   const to = typeof chart.end === 'string' ? chart.end : ''
   const fromMs = Date.parse(from)

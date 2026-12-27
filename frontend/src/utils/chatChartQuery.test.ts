@@ -38,6 +38,12 @@ describe('the query of a prometheus_query graph', () => {
     })
   })
 
+  it('is none when it holds a placeholder for a masked value: that is not the query that ran', () => {
+    for (const held of ['<REDACTED:password>', '<EMAIL_1>']) {
+      expect(chartQueryOf(promCall({ since: '6h' }, chart({ promql: `up{owner="${held}"}` })))).toBeNull()
+    }
+  })
+
   it('writes the window back from now in its largest whole unit, the default hour too', () => {
     const span = (hours: number, args: Record<string, unknown> = {}) => chartQueryOf(promCall(args, chart({ end: at(hours) })))?.range
     expect(span(1)).toEqual({ from: 'now-1h', to: 'now' })

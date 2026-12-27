@@ -18,6 +18,7 @@ from typing import Any, Iterable, Optional
 from urllib.parse import urlencode
 
 from app.services import switch
+from app.services.ai.masked_writes import holds_placeholder
 
 ENV = "AI_TOOL_RESULT_DETAILS"
 MAX_LINKS = 8
@@ -389,7 +390,8 @@ def explore_links_of(features: Any, token: Any, cluster: str, function_name: str
         return []
     # a log query run again under the store's own namespace label: the one whose result this is
     expr = _text((data if data.get("namespace_label_note") and data.get(arg) else args).get(arg))
-    if not expr or len(expr) > EXPLORE_EXPR_MAX:
+    # a query holding a placeholder for a masked value is not the query that was run: no address is made of it
+    if not expr or len(expr) > EXPLORE_EXPR_MAX or holds_placeholder(expr):
         return []
     instant = function_name == "prometheus_query" and not _asks_for_range(args)
     # a range read: the window its answer names, else the one its arguments give
