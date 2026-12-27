@@ -18,6 +18,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/logsearch"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 // joined is n items of item, comma separated.
@@ -66,7 +67,8 @@ type answerKind struct {
 
 const profileQuery = "type=process_cpu%3Acpu%3Ananoseconds%3Acpu%3Ananoseconds&service=api"
 
-func answerKinds() []answerKind {
+func answerKinds(t *testing.T) []answerKind {
+	t.Helper()
 	stamp := func(i int) string { return strconv.Itoa(1764140000000000000 + i) }
 	line := strings.Repeat("x", 170)
 	render := `{"flamebearer":{"names":[` + joinedItems(40000, func(i int) string { return fmt.Sprintf(`"pkg/path/to.function%06d"`, i) }) +
@@ -133,7 +135,11 @@ func answerKinds() []answerKind {
 		answerKind{"log lines, VictoriaLogs", vlogs, logs + url.QueryEscape(`{pod="p"}`) + span,
 			func(p *QueryPool) http.HandlerFunc { return p.LogQLSearch }},
 		answerKind{"one trace, Jaeger", jaegerTrace, "/api/v1/traces/trace?id=0bf92f3577b34da6a3ce929d0e0e4736",
-			func(p *QueryPool) http.HandlerFunc { return p.TraceByID }})
+			func(p *QueryPool) http.HandlerFunc { return p.TraceByID }},
+		answerKind{"flame chart, Parca", parcaFlameAnswer(t, 530_000, false), flameChartTarget,
+			func(p *QueryPool) http.HandlerFunc { return p.ProfileFlameChart }},
+		answerKind{"flame chart lanes, Parca", parcaFlameAnswer(t, 99_000, true), flameChartTarget,
+			func(p *QueryPool) http.HandlerFunc { return p.ProfileFlameChart }})
 }
 
 // answerHandler is a handler whose every store is one fake server answering body.
@@ -191,6 +197,12 @@ func answerHandler(t *testing.T, name, body string, ttl time.Duration) *Handler 
 		t.Fatal(err)
 	}
 	h.SetProfileStore(profileStore)
+	if strings.HasSuffix(name, "Parca") {
+		t.Setenv(storeurl.AllowedHostsEnv, "127.0.0.1") // a registered URL is read under storeurl's address rule
+		profileStore.OwnStores = func(context.Context, string) []profiles.NamedPlace {
+			return []profiles.NamedPlace{{Name: "parca", Default: true, Place: profiles.Place{Kind: profiles.KindParca, URL: api.URL, ClusterValue: "c1"}}}
+		}
+	}
 	return h
 }
 
@@ -233,7 +245,7 @@ func TestWhatEachAnswerCostsAgainstWhatTheGateCounts(t *testing.T) {
 		t.Skip("allocates tens of MiB")
 	}
 	const n = 8
-	for _, kind := range answerKinds() {
+	for _, kind := range answerKinds(t) {
 		ttls := []time.Duration{0}
 		if strings.HasPrefix(kind.url, "/api/v1/prometheus/") {
 			ttls = append(ttls, time.Minute)
