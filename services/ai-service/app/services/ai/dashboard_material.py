@@ -12,12 +12,11 @@ import asyncio
 import json
 import re
 import time
-import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 
 from app.services.ai import dashboard_builder as builder
-from app.services.ai import dashboard_signals, module_ai_tools
+from app.services.ai import dashboard_signals, module_ai_tools, plain_names
 
 SECONDS = 4.0
 MAX_CHARS = 6000
@@ -33,17 +32,6 @@ TAGS_TOOL = "traces_tags"
 # the tool whose reading each part is, when the turn offers it
 METRICS_TOOL, LABELS_TOOL, LOGS_TOOL = "prometheus_metrics", "prometheus_labels", "loki_labels"
 _METRIC_NAME = re.compile(r"[A-Za-z_:][A-Za-z0-9_:]*")
-# What a name, a level value or a unit from a store is shaped as: letters and digits of any script and a few marks, in one
-# word. A space, a line break, a quote, a bracket, a control or an invisible character keeps it out of the text the model
-# reads, and how many were kept out is said. (most characters, marks, marks it may start with)
-_PLAIN_METRIC = (200, "_:.-/", "_:")
-_PLAIN_NAME = (80, "_.:/-@", "_@")
-_PLAIN_NAMESPACE = (63, "_.:/-", "_")
-_PLAIN_LEVEL = (32, "_.-", "_.-")
-_PLAIN_UNIT = (20, "_./%:-°", "_./%:-°")
-# characters that show as nothing though Unicode counts them as letters or marks
-_INVISIBLE = frozenset(map(chr, (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(0x180B, 0x1810), 0x3164,
-                                 *range(0xFE00, 0xFE10), 0xFFA0, *range(0xE0100, 0xE01F0))))
 _LEVEL_KINDS = ("label", "metadata", "field")
 _WHY = {"no_store": "Kubeast reads no such store for this cluster", "forbidden": "this user may not read them",
         "unread": "could not be read this time"}
@@ -72,19 +60,6 @@ def _line(value: Any, limit: int = 100) -> str:
     return " ".join(str(value).split())[:limit]
 
 
-def _shaped(shape: tuple, value: str) -> bool:
-    limit, marks, first = shape
-    return 0 < len(value) <= limit and (value[0] in first or unicodedata.category(value[0])[0] in "LN") and all(
-        c in marks or (unicodedata.category(c)[0] in "LMN" and c not in _INVISIBLE) for c in value)
-
-
-def _plain(shape: tuple, values: Any) -> tuple:
-    """(those shaped as `shape`, how many of the rest were left out); what is no text or an empty one is not counted."""
-    said = [v for v in values if isinstance(v, str) and v]
-    kept = [v for v in said if _shaped(shape, v)]
-    return kept, len(said) - len(kept)
-
-
 def _left(count: int) -> str:
     return f" (left out as not plain names: {count})" if count else ""
 
@@ -107,7 +82,7 @@ def _by_signal(names: Sequence[str], words: set, used: set) -> List[str]:
     """PER_SIGNAL names of each signal: those a template reads first, then those the person's words are in."""
     ordered = sorted(names, key=lambda n: (n not in used, not any(w in n.lower() for w in words), n))
     found: Dict[str, List[str]] = {}
-    for name in _plain(_PLAIN_METRIC, ordered)[0]:
+    for name in plain_names.plain(plain_names.METRIC, ordered)[0]:
         for signal in dashboard_signals._of_query("prometheus", name, ""):
             row = found.setdefault(signal, [])
             if len(row) < PER_SIGNAL:
@@ -130,7 +105,7 @@ def _template_panels(templates: Any, names: set, words: set) -> tuple:
             unit = (panel.get("fieldDefaults") or {}).get("unit")
             row = f'- {_line(t.get("id"), 60)}/{_line(pid, 40)}: {_line(panel.get("title"), 60)}'
             near = f'{row} {t.get("title") or ""}'.lower()
-            units, dropped = _plain(_PLAIN_UNIT, [unit])
+            units, dropped = plain_names.plain(plain_names.UNIT, [unit])
             left += dropped
             out.append((-sum(w in near for w in words), row + (f" ({units[0]})" if units else "")))
     return [row for _score, row in sorted(out, key=lambda pair: pair[0])], left
@@ -151,11 +126,11 @@ def _level(levels: Any) -> str:
     if not levels.get("lines"):
         return "no line in the newest read, so no level was seen"
     name = str(levels.get("name") or "")
-    if name and not _shaped(_PLAIN_NAME, name):  # its filters hold it too
+    if name and not plain_names.shaped(plain_names.NAME, name):  # its filters hold it too
         return "the name the newest lines give their level is not a plain name"
     if not name:
         return f"none of the newest {levels.get('lines')} lines has a level name{_filters(levels.get('text_filters'))}"
-    values, left = _plain(_PLAIN_LEVEL, [v.get("value") for v in levels.get("values") or [] if isinstance(v, dict)])
+    values, left = plain_names.plain(plain_names.LEVEL, [v.get("value") for v in levels.get("values") or [] if isinstance(v, dict)])
     seen = f", values seen: {', '.join(values[:8]) or 'none shown'}{_left(left)}" if values or left else ""
     kind = levels.get("kind") if levels.get("kind") in _LEVEL_KINDS else "name"
     return f"level is the {kind} {name}{seen}{_filters(levels.get('filters'))}"
@@ -264,7 +239,7 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         out.names = (names_state, names, cut)
         out.read["metric_names"] = len(names)
         total = f"{len(names)} read, the list was cut, so more are there" if cut else f"{len(names)} in all"
-        left = _left(_plain(_PLAIN_METRIC, names)[1])
+        left = _left(plain_names.plain(plain_names.METRIC, names)[1])
         parts += [f"Metric names ({total}){left}, some of each signal:", *_by_signal(names, words, used)]
     elif names_state != "not_offered":
         out.unread.append(f"metric names: {_WHY.get(names_state, _WHY['unread'])}")
@@ -279,7 +254,7 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
             more = f" (the first {MAX_TEMPLATE_PANELS} of {len(panels)})" if len(panels) > MAX_TEMPLATE_PANELS else ""
             parts += [f"Template panels whose metrics are all here{more}{_left(odd_units)}:", *panels[:MAX_TEMPLATE_PANELS]]
     if spaces[0] == "ok" and isinstance(spaces[1].get("values"), list):
-        values, left = _plain(_PLAIN_NAMESPACE, spaces[1]["values"])
+        values, left = plain_names.plain(plain_names.NAMESPACE, spaces[1]["values"])
         named = [v for v in values if v.lower() in words]
         shown = list(dict.fromkeys(named + values))[:MAX_NAMESPACES]
         while len(", ".join(shown)) > MAX_NAMESPACE_CHARS:
@@ -290,14 +265,14 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
     elif spaces[0] != "not_offered":
         out.unread.append(f"namespaces: {_WHY.get(spaces[0], _WHY['unread'])}")
     if logs[0] == "ok" and isinstance(logs[1].get("values"), list):
-        values, left = _plain(_PLAIN_NAME, logs[1]["values"])
+        values, left = plain_names.plain(plain_names.NAME, logs[1]["values"])
         out.read["log_labels"] = len(values) + left
         more = " and more" if len(values) > MAX_LABELS or logs[1].get("truncated") else ""
         parts.append(f"Log label names: {', '.join(values[:MAX_LABELS]) or 'none shown'}{more}{_left(left)}; {_level(logs[1].get('levels'))}")
     elif logs[0] != "not_offered":
         out.unread.append(f"log labels: {_WHY.get(logs[0], _WHY['unread'])}")
     if tags[0] == "ok":
-        values, left = _plain(_PLAIN_NAME, tags[1])
+        values, left = plain_names.plain(plain_names.NAME, tags[1])
         out.read["trace_attributes"] = len(values) + left
         more = " and more" if len(values) > MAX_TRACE_NAMES else ""
         parts.append(f"Trace attribute names: {', '.join(values[:MAX_TRACE_NAMES]) or 'none shown'}{more}{_left(left)}")

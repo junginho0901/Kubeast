@@ -65,6 +65,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Dashboards AI: a change sent with a number as text (or a listed number as a number) is applied, not dropped; a dropped change is written to the server log, and when every change was dropped the screen says nothing was changed.
+- AI chat: an answer resting on a store read that returned part of the data is asked to say so.
+- Dashboards AI: after a refused draft the assistant is told its document is held and the next operations start from it; a change that moved the dashboard or that only its owner may make is not held.
+- Dashboards AI: names read from a store appear in check messages only where they are shaped as plain names.
+- AI chat: the count of queries a change left as they were is named so, not as `kept`.
 - A log search for words or a written query that finds nothing says that no line matches the search, not that the range has no lines.
 - Dashboards, AI drafts on VictoriaLogs: a log query that words or a field filter leave empty says that lines of its selection are there.
 - The panel editor's AI help passes over a hidden query when another can be read, tells the model which query the log levels are of, and takes a filter notice's button away once that query is edited

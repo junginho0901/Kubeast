@@ -5,6 +5,7 @@ import json
 import re
 from typing import Any, List, Optional, Tuple
 
+from app.services.ai import plain_names
 from app.services.ai.masked_cut import clipped
 from app.services.ai.screen_assist_scope import blank_comments
 
@@ -222,7 +223,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
         return other  # lines of that level are there with every other filter held: the zero is not the level's
     for asked_name, op, found, in_selector in asked:
         if name and not in_selector and asked_name not in known:  # a selector's own name has just matched lines
-            return "empty", f"no log line in {where}; these lines carry their level as {name}, not {asked_name}"
+            return "empty", f"no log line in {where}; these lines carry their level as {_said(plain_names.NAME, [name])}, not {asked_name}"
         for value in found:
             if any(_matches(op, value, v, False) for v in seen):
                 continue
@@ -230,8 +231,14 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
             if any(_matches(op, value, v, True) for v in seen) or not any(
                     _matches(op, value, w, True) for w in ERROR_LEVELS + WARN_LEVELS):
                 return "empty", (f"no log line in {where}; none of the newest {levels['lines']} lines it selects has the level "
-                                 f"{value!r}, seen: {', '.join(clipped(' '.join(v.split()), 32) for v in seen[:8])}")
+                                 f"{value!r}, seen: {_said(plain_names.LEVEL, seen)}")
     return zero
+
+
+def _said(shape: tuple, values: List[str]) -> str:
+    """Up to eight of the values read from log lines, those of a plain name's shape."""
+    kept, left = plain_names.plain(shape, values)
+    return ", ".join(clipped(v, 32) for v in kept[:8]) or ("none shown" if not left else "a value that is not a plain name")
 
 
 _RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*(?:=~|!~|!=|=)\s*(?:' + _STRING + r'|-?[\w.]+)')

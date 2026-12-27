@@ -79,7 +79,7 @@ def test_an_expression_reads_only_the_queries_the_panel_has_and_a_draw_option_on
     assert ok[0]["args"] == {"ref_id": "C", "expression": "$A / $B"}
     draw = sa.check_action({"id": "set_draw_options", "args": {"fill_opacity": 20, "stacking": "percent"}}, registered=ALL, panel=PANEL)
     assert draw[0]["args"] == {"stacking": "percent", "fill_opacity": 20}
-    for bad in ({"fill_opacity": True}, {"fill_opacity": 20.5}, {"show_points": "sometimes"}, {"line_width": "2"}):
+    for bad in ({"fill_opacity": True}, {"fill_opacity": 20.5}, {"show_points": "sometimes"}, {"line_width": "3"}):
         assert sa.check_action({"id": "set_draw_options", "args": bad}, registered=ALL, panel=PANEL)[1] == "bad_args", bad
 
 

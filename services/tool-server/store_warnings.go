@@ -21,7 +21,7 @@ const (
 	storeWarningMaxChars = 200
 
 	// storeWarningsPartial is said once beside the lines, never with a conclusion about the cluster.
-	storeWarningsPartial = "The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that."
+	storeWarningsPartial = "The store answered with part of the data: these series may be a part of what exists, so a missing series or a low value may come from that. If your answer rests on them, for a number or for saying something is not there, tell the person once that the data was partial."
 )
 
 // splitStoreNotice takes k8s-service's line about the store's registration out of warnings: it is not a partial answer,
