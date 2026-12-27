@@ -164,3 +164,10 @@ describe('the editor, with reads that did not answer', () => {
     expect(layer.summary.slice(0, 300)).toContain('not read: teams, temporary dashboard limits')
   })
 })
+
+describe('the editor, with a read that failed only on reading again', () => {
+  it('does not say it was not read', () => {
+    const layer = editLayer({ isNew: false, id: ID, title: 'Web', cluster: 'c1', version: 3, dirty: false, tab: 'layout', panels: [], variables: 0, unread: { teamsRefresh: new Error('boom'), temporary: new Error('boom') } })
+    expect(layer.summary).toContain(' · not read: temporary dashboard limits · not read again: teams')
+  })
+})
