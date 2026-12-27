@@ -43,6 +43,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- AI dashboards: where a change touches only the namespace values of a panel's queries, the panel stays when it has no data there and the plan says it is empty; a unit written by another name (`seconds`) is refused with the one the screens draw (`s`); a `rate` window shorter than two collections of its store that answers nothing is written as `$__rate_interval` when that answers; the model is told to take requests, errors and latency from the services' own metrics before span metrics.
+- AI help, traces: the namespace attribute the cluster's trace store uses is sent to the model, also where the store lists no attribute names (Jaeger) or they could not be read, and a query that does not filter by the namespace you named says so.
+- AI help, metric names: the first read skips more words of grammar and of asking, searches a namespace written as a place (`in shop`) only when the other words are not enough, and where a list comes back cut, two words of the request are also read joined, such as `container_memory`.
 - AI help for queries (`POST /api/v1/ai/screen-assist`): a request that carries `facts` is told the rules of its query languages (PromQL, LogQL, LogsQL, TraceQL), and the server takes metric kinds, metric descriptions, the words a query was written from, queries not kept and why a result was empty.
 - Metric names come with `types_differ` and `help_differs` when the two metadata entries read for a metric disagree (`limit_per_metric=2`; an entry that says no type or has no help is not compared), and an OpenMetrics counter's `_total` and a summary's `_count` and `_sum` now have a type.
 - Admin > Clusters: replacing a kubeconfig asks first when Kubeast cannot compare the new cluster with the registered one. `PATCH /api/v1/clusters/{id}` answers 409 `cluster_not_compared` until the request has `accept_uncompared_kubeconfig: true`.

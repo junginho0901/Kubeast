@@ -629,6 +629,7 @@ class Query:
     now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
     drawn: bool = True  # its values are drawn in the panel's unit: no formula's hidden input, transform or override unit
     selection: Optional[str] = None  # a panel the code wrote: its "where" alone, read when it answers nothing ("": not read)
+    stays: bool = False  # empty, and said to be, but no problem: the change did not write what leaves it empty
 
 
 @dataclass
@@ -957,14 +958,50 @@ def problems(rows: Sequence[Panel], schema: Sequence[Dict[str, Any]], tries: Dic
         if row.problem:
             out.append({"panel": row.id, "problem": row.problem, "tries": tries.get(row.id, 0)})
         for q in row.queries:
-            if q.check in PROBLEM_CHECKS:
+            if q.check in PROBLEM_CHECKS and not q.stays:
                 out.append({"panel": row.id, "refId": q.ref, "expr": q.expr, "check": q.check,
                             "message": _words(q.message, MAX_MESSAGE_CHARS), "tries": tries.get(row.id, 0)})
     return out
 
 
 def failing(rows: Sequence[Panel]) -> List[str]:
-    return [row.id for row in rows if row.problem or any(q.check in PROBLEM_CHECKS for q in row.queries)]
+    return [row.id for row in rows if row.problem or any(q.check in PROBLEM_CHECKS and not q.stays for q in row.queries)]
+
+
+# strings whole (closed or not), so no `{` or name inside one is read as the query's; `:` is part of a PromQL name and an
+# operator of LogsQL
+_STRINGS = r""""(?:\\.|[^"\\])*(?:"|\\?$)|'(?:\\.|[^'\\])*(?:'|\\?$)|`[^`]*(?:`|$)"""
+_TOKEN = re.compile(_STRINGS + r"|=~|!~|!=|[\w.$*:-]+|\S", re.S)
+_LOGSQL_TOKEN = re.compile(_STRINGS + r"|=~|!~|!=|:=|[\w.$*-]+|\S", re.S)
+
+
+def _namespace_apart(expr: str, logsql: bool) -> Tuple[list, list]:
+    """(the query's tokens with each value a namespace is matched against left out, those values)."""
+    tokens = (_LOGSQL_TOKEN if logsql else _TOKEN).findall(expr)
+    operators = ("=", "=~", "!~", "!=", ":", ":=") if logsql else ("=", "=~", "!~", "!=")
+    values = []
+    for n in range(2, len(tokens)):
+        if tokens[n - 1] in operators and "namespace" in tokens[n - 2].lower() and (logsql or tokens[n][0] in "\"'`"):
+            values.append(tokens[n])
+            tokens[n] = "?"
+    return tokens, values
+
+
+def moved_only(old: Any, new: Any, had_values: Any = None, has_values: Any = None) -> bool:
+    """Whether a panel's queries differ from the ones it had in the values its namespaces are matched against, and in
+    nothing else."""
+    def read(panel: Any, variables: Any) -> Tuple[list, list]:
+        kept, values = [], []
+        fill = lambda m: getattr((variables or {}).get(m["a"] or m["b"] or m["c"]), "text", m.group(0))
+        for q in map(_obj, _list(_obj(panel).get("queries"))):
+            store = str(q.get("store") or "prometheus")
+            tokens, found = _namespace_apart(_REF.sub(fill, str(q.get("expr") or "")), store == "victorialogs")
+            kept.append((str(q.get("refId")), store, str(q.get("source") or ""), tokens))
+            values.append(found)
+        return kept, values
+
+    (had, was), (has, now) = read(old, had_values), read(new, has_values)
+    return had == has and was != now
 
 
 def plan_of(doc: Any, *, tool: str, cluster: str, rows: Sequence[Panel], values: Dict[str, Optional[Value]],

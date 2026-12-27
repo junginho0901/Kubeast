@@ -6,7 +6,7 @@ import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
 import { UNREADABLE_ANSWER } from '../ai/useAssist'
 import { NotPut, type Held } from '../ai/NotPut'
-import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, type StoreSignal } from '../ai/queryScope'
+import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, traceNamespaceAttribute, traceNamespaceLeft, type StoreSignal } from '../ai/queryScope'
 import { AskChoices, type LoadNames } from '../ai/AskChoices'
 import { Notices, type ShownNotice } from '../ai/Notices'
 import { postAssist } from '../ai/postAssist'
@@ -251,7 +251,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
         prometheus && source.metricNames
           ? scoping.then((s) => findMetricNames(source.metricNames!, asked.trim() || draft, { namespaces: s.namespaces, clusters: clusterWords(clusters), cached: source.cachedMetrics?.() ?? null, limit: METRIC_NAMES_MAX }))
           : null,
-        prometheus ? null : attributeNamesFor(source, asked.trim() || `${draft} ${error}`),
+        prometheus ? null : attributeNamesFor(source, asked.trim() || `${draft} ${error}`, traceNamespaceAttribute(obs, store)),
         scoping,
         source.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' })),
       ])
@@ -263,7 +263,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       let lists: FactList[] = []
       if (metric) lists.push({ of: 'metrics', ref: 'A', state: state(metric.missing, metric.failed, metric.names.length), cut: metric.cut, looked_for: metric.words })
       // as the panel editor does, a metrics store's whole list of label names needs no word: they are in the body
-      if (read && (!prometheus || read.failed || read.cut)) lists.push({ of: 'labels', ref: 'A', state: state(read.missing, read.failed, read.names.length), cut: read.cut })
+      if (read && (!prometheus || read.failed || read.cut)) lists.push({ of: 'labels', ref: 'A', state: state(read.missing, read.failed, (read as { held?: number }).held ?? read.names.length), cut: read.cut })
       if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref: 'A', state: 'ok', names: levels.metadata_names })
       let names = metric?.names ?? []
       let labels = read?.names ?? []
@@ -324,6 +324,11 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             if (missing.length > 0) notes.push(t('dashboards.ai.namespaceNotListed', { name: missing.join(', ') }))
             if (missing.length > 0 && shared) notes.push(t('dashboards.ai.namespaceShared'))
           } else if (checked && (!scope.namespaces || r.without?.includes('namespaces')) && readsNamespace(checked, obs.logs.names.namespace)) notes.push(t('dashboards.ai.namespaceUnread'))
+          // a trace query without the namespace the words name is said
+          if (checked && store === 'tempo') {
+            const unfiltered = traceNamespaceLeft([asked, ...Object.values(given)].join(' '), scope.namespaces, checked, traceNamespaceAttribute(obs, store))
+            if (unfiltered.length > 0) notes.push(t('dashboards.ai.traceNamespaceLeft', { name: unfiltered.join(', ') }))
+          }
           const broken = query ? (await problemsOfRun(store, query)).length > 0 : false
           if (left()) return
           // the range the answer sets, unless the person chose another while it was awaited

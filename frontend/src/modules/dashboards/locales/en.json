@@ -427,6 +427,7 @@
       "clusterMoved": "The cluster changed while the AI was working, so its answer was not used.",
       "storeMoved": "A query changed its data source or was removed while the AI was working, so what the answer said for it was not used.",
       "nameTooLong": "The name of this query is over 64 characters, so it was not sent to the AI. AI help takes names of up to 64 characters.",
+      "traceNamespaceLeft": "The query is not limited to the namespace {{name}}. Add the filter, or check the result covers only what you meant.",
       "otherStoreAlso": {
         "logs": "If you are after log lines, they are in the log store.",
         "metrics": "If you are after metrics, they are in the metrics store.",
