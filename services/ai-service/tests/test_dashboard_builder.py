@@ -584,7 +584,10 @@ async def test_a_change_takes_the_log_store_and_its_range_from_the_dashboards_cl
 
 
 async def test_a_card_waits_only_so_long_for_another_clusters_features(modules_on, gateway, monkeypatch):
+    asked = []
+
     async def handle(request):
+        asked.append(request)
         await asyncio.sleep(30)
         return httpx.Response(200, json=OTHER_STORES)
 
@@ -605,6 +608,7 @@ async def test_a_card_waits_only_so_long_for_another_clusters_features(modules_o
         made = await asyncio.wait_for(dashboard_builder.card(
             person, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops}, authorization=AUTH, cluster="c1"), 10)
         assert made.answer is None and made.plan is not None, made.answer
+        assert len(asked) == 1, "the card's one wait is used up: its other reads ask nothing"
     finally:
         features.clear_cache()
         await client.aclose()
@@ -615,6 +619,22 @@ async def test_the_5m_step_is_read_with_the_panels_smallest_interval(modules_on,
     empty = (200, {"available": True, "results": []})
     gateway.prom[first] = empty
     panel = {**_panel("timeseries", "Requests", "rate(x_total[$__rate_interval]) / $__interval_ms"), "ext": {"interval": "30m"}}
+    made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": _doc({"rate": panel})},
+                                        authorization=AUTH, cluster="c1")
+    asked = [r.url.params["query"] for r in reads(gateway, dashboard_builder.INSTANT_PATH) + reads(gateway, dashboard_builder.RANGE_PATH)]
+    assert first in asked and second in asked, (asked, made.answer)
+
+
+async def test_the_5m_step_is_read_with_the_longest_scrape_of_the_panels_stores(modules_on, gateway, monkeypatch):
+    async def found(_k8s, _cluster):
+        return {"prometheus": {"enabled": True, "scrapeIntervals": {"slow": "30m"}}}
+
+    monkeypatch.setattr(features, "fetch_features", found)
+    first, second = "rate(x_total[31m0s]) / 60000", "rate(x_total[35m0s]) / 300000"
+    gateway.prom[first] = (200, {"available": True, "results": []})
+    panel = {"kind": "timeseries", "title": "Requests", "queries": [
+        {"refId": "A", "store": "prometheus", "expr": "rate(x_total[$__rate_interval]) / $__interval_ms"},
+        {"refId": "B", "store": "prometheus", "source": "slow", "expr": "up"}]}
     made = await dashboard_builder.card(_person(), module_ai_tools.get("dashboards_create"), {"dashboard": _doc({"rate": panel})},
                                         authorization=AUTH, cluster="c1")
     asked = [r.url.params["query"] for r in reads(gateway, dashboard_builder.INSTANT_PATH) + reads(gateway, dashboard_builder.RANGE_PATH)]
