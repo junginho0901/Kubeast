@@ -83,9 +83,9 @@ func (a *crAPI) serve(w http.ResponseWriter, r *http.Request) {
 
 // crDiscovery is what the API server says it serves here.
 var crDiscovery = map[string]string{
-	"/api":    `{"kind":"APIVersions","versions":["v1"]}`,
-	"/api/v1": `{"kind":"APIResourceList","groupVersion":"v1","resources":[]}`,
-	"/apis":   `{"kind":"APIGroupList","apiVersion":"v1","groups":[{"name":"numbers.kubeast.io","versions":[{"groupVersion":"numbers.kubeast.io/v1","version":"v1"}],"preferredVersion":{"groupVersion":"numbers.kubeast.io/v1","version":"v1"}}]}`,
+	"/api":                        `{"kind":"APIVersions","versions":["v1"]}`,
+	"/api/v1":                     `{"kind":"APIResourceList","groupVersion":"v1","resources":[]}`,
+	"/apis":                       `{"kind":"APIGroupList","apiVersion":"v1","groups":[{"name":"numbers.kubeast.io","versions":[{"groupVersion":"numbers.kubeast.io/v1","version":"v1"}],"preferredVersion":{"groupVersion":"numbers.kubeast.io/v1","version":"v1"}}]}`,
 	"/apis/numbers.kubeast.io/v1": `{"kind":"APIResourceList","groupVersion":"numbers.kubeast.io/v1","resources":[{"name":"widgets","kind":"Widget","namespaced":true,"verbs":["get","list"]},{"name":"gadgets","kind":"Gadget","namespaced":false,"verbs":["get","list"]}]}`,
 }
 
