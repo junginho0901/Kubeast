@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -39,7 +40,7 @@ func TestACutAnswerIsMaskedHoldingABigAnswerPlace(t *testing.T) {
 		"run":        func() (string, error) { return runKubectl(gone, bearer(), "get", "pods") },
 		"with input": func() (string, error) { return runKubectlWithInput(gone, bearer(), "x", "diff", "pods") },
 	} {
-		if out, err := run(); err == nil || !strings.Contains(err.Error(), "busy") {
+		if out, err := run(); !errors.Is(err, errBusy) {
 			t.Errorf("%s with every place taken: %q, %v", name, out, err)
 		}
 	}
