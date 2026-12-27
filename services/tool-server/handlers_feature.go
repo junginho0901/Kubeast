@@ -275,6 +275,8 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		More int `json:"more"`
 		// Warnings: what the store said of data it left out (k8s-service keeps five, each cut at 300 characters, and puts its registration line first)
 		Warnings []string `json:"warnings"`
+		// Infos: the store's remarks on the query (a metric that may not be a counter), not failures
+		Infos []string `json:"infos"`
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("prometheus: unreadable reply: %w", err)
@@ -343,6 +345,10 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		}
 	} else if len(reply.Warnings) > 0 {
 		result["warnings"] = reply.Warnings
+	}
+	// apart from the warnings, as the screen keeps them, and in a data field alone: the text is the store's
+	if said := capStoreLines(reply.Infos); len(said) > 0 {
+		result["store_infos"] = said
 	}
 	if resultDetails() {
 		window, emptyReason := "", ""

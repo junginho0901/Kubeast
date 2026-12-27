@@ -42,8 +42,18 @@ func addStoreWarnings(result map[string]interface{}, warnings []string) {
 	if !storeWarningsOn() {
 		return
 	}
+	lines := capStoreLines(warnings)
+	if len(lines) == 0 {
+		return
+	}
+	result["store_warnings"] = lines
+	result["store_warnings_note"] = storeWarningsPartial
+}
+
+// capStoreLines is what of a store's own lines reaches the model: blank ones dropped, two lines of 200 characters.
+func capStoreLines(said []string) []string {
 	var lines []string
-	for _, w := range warnings {
+	for _, w := range said {
 		w = strings.TrimSpace(w)
 		if w == "" {
 			continue
@@ -56,9 +66,5 @@ func addStoreWarnings(result map[string]interface{}, warnings []string) {
 			break
 		}
 	}
-	if len(lines) == 0 {
-		return
-	}
-	result["store_warnings"] = lines
-	result["store_warnings_note"] = storeWarningsPartial
+	return lines
 }

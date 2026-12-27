@@ -133,3 +133,17 @@ async def test_a_summary_read_sends_its_view_and_panels(modules_on, gateway):
 def test_the_tools_are_not_there_while_the_module_is_off(modules_off):
     assert [_get(n) for n in ("dashboards_versions", "dashboards_version_get", "dashboards_restore", "dashboards_panel_query")] == [None] * 4
     assert dashboard_panel_query.TOOL == "dashboards_panel_query"
+
+
+async def test_a_panel_query_and_a_panels_state_carry_the_stores_remarks_bounded_and_masked(modules_on, gateway):
+    infos = ["PromQL info: metric might not be a counter, password=hunter2secret", "x" * 400, "a third"]
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    gateway.answers[("GET", RANGE_PATH)] = (200, {**RANGE, "infos": infos})
+    text = await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})
+    said = json.loads(text)["queries"][0]["store_infos"]
+    assert len(said) == 2 and said[0].startswith("PromQL info: ") and len(said[1]) == 201 and "hunter2secret" not in text
+    state = await _service(WRITER)._call_tool_server("dashboards_panel_state", {"id": D1, "panels": ["rate"]})
+    entry = json.loads(state)["panels"][0]["queries"][0]
+    assert len(entry["store_infos"]) == 2 and "hunter2secret" not in state
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    assert "store_infos" not in await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})

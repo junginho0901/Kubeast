@@ -102,3 +102,23 @@ func TestStoreWarnings_TheRegistrationLineIsNotAPartialAnswer(t *testing.T) {
 		t.Fatalf("with a partial answer: %v", m)
 	}
 }
+
+// The store's remarks on a query (infos) reach the result apart from the warnings, as the screen keeps them: at most two
+// lines of 200 characters, with no sentence of ours, and nothing when there are none.
+func TestStoreInfos_ApartFromTheWarningsAndCut(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	base := storeQuery(t, storeAnswerNoWarnings)
+	long := strings.Repeat("é", 300)
+	out := storeQuery(t, strings.TrimSuffix(storeAnswerNoWarnings, "}")+`,"infos":["PromQL info: metric might not be a counter","`+long+`","a third line"]}`)
+	m := decode(t, out)
+	lines, _ := m["store_infos"].([]interface{})
+	if len(lines) != 2 || lines[0] != "PromQL info: metric might not be a counter" || utf8.RuneCountInString(lines[1].(string)) != 201 {
+		t.Fatalf("store_infos: %s", out)
+	}
+	if m["warnings"] != nil || m["store_warnings"] != nil || strings.Contains(out, "a third line") {
+		t.Fatalf("an info is not a warning: %s", out)
+	}
+	if same := storeQuery(t, strings.TrimSuffix(storeAnswerNoWarnings, "}")+`,"infos":["  "]}`); same != base {
+		t.Fatalf("blank infos:\n%s\nwant\n%s", same, base)
+	}
+}

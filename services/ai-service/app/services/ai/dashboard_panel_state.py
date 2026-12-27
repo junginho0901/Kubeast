@@ -162,7 +162,8 @@ async def _read(client, sent: str, cluster: str, span: int, now: float, source: 
         if data.get("outOfScope"):
             return {"state": "out_of_scope", "reason": "its series carry no namespace label, so they are outside the namespaces this person may read", "series": []}
         return {"state": "no_data", "series": []}
-    return {"state": "shown", "series": series, **({"more": more} if more else {})}
+    said = pq.store_infos(data)
+    return {"state": "shown", "series": series, **({"more": more} if more else {}), **({"store_infos": said} if said else {})}
 
 
 def _worst(states: List[str]) -> str:
@@ -368,6 +369,8 @@ async def run_state(tool: module_ai_tools.ModuleTool, args: Any, *, authorizatio
                 if answer["state"] == "shown":
                     entry["series"] = len(answer["series"])
                     series += answer["series"]
+                    if answer.get("store_infos"):
+                        entry["store_infos"] = answer["store_infos"]
                     if answer.get("more"):
                         entry["series_more"] = answer["more"]
                         more += answer["more"]

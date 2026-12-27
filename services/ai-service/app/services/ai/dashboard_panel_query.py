@@ -206,9 +206,18 @@ async def _run(client, sent: str, cluster: str, span: int, now: float, source: s
                            "series": [series_summary(r) for r in results[:MAX_SERIES]]}
     if len(results) > MAX_SERIES:
         out["series_cut"] = len(results) - MAX_SERIES
+    if said := store_infos(data):
+        out["store_infos"] = said
     if data.get("outOfScope"):
         out["note"] = "its series carry no namespace label, so they are outside the namespaces this person may read"
     return out
+
+
+def store_infos(data: Dict[str, Any]) -> List[str]:
+    """The store's remarks on a query ("infos": not failures), bounded as tool-server's: they stay a data field."""
+    said = data.get("infos")
+    lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
+    return [i if len(i) <= 200 else i[:200] + "…" for i in lines[:2]]
 
 
 async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,
