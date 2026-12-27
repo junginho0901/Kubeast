@@ -44,6 +44,15 @@ class Material:
     unread: List[str] = field(default_factory=list)
     names: Optional[tuple] = None  # _names_reader's answer, when it was read
     templates: Any = None  # the template list's answer, when it was read
+    # what the log and trace pieces are written from (dashboard_pieces): a state is None where the read was not made
+    log_state: Optional[str] = None
+    log_names: List[str] = field(default_factory=list)
+    log_cut: bool = False
+    levels: Optional[Dict[str, Any]] = None
+    trace_state: Optional[str] = None
+    trace_names: List[str] = field(default_factory=list)
+    trace_cut: bool = False
+    log_backend: str = ""  # as the labels read answered it, "" when it did not say
 
 
 def _line(value: Any, limit: int = 100) -> str:
@@ -126,8 +135,32 @@ async def _names_among(client, cluster: str, wanted: Sequence[str], deadline: fl
     return [v for v in values if isinstance(v, str)] if isinstance(values, list) else None
 
 
+async def read_log_labels(client, cluster: str, deadline: float) -> tuple:
+    """(status, data) of the log label names with the level of the newest lines of the last hour."""
+    now = int(time.time())
+    return await _get(client, builder.LOG_LABELS_PATH, {"levels": "true", "cluster": cluster, "start": builder._rfc3339(now - 3600),
+                                                        "end": builder._rfc3339(now)}, deadline)
+
+
+async def read_trace_names(traces: Callable[[], Awaitable[str]], deadline: float) -> tuple:
+    """(status, names as scope.name, whether the list was cut) of the trace attribute names."""
+    try:
+        data = json.loads(await asyncio.wait_for(traces(), max(0.0, deadline - time.monotonic())))
+    except Exception:
+        return "unread", None, False
+    # the tool says why it read nothing instead of answering names
+    status = data.get("status") if isinstance(data, dict) else None
+    if status in ("unavailable", "forbidden"):
+        return "no_store" if status == "unavailable" else "forbidden", None, False
+    scopes = data.get("scopes") if isinstance(data, dict) else None
+    if not isinstance(scopes, dict):
+        return "unread", None, False
+    names = [f"{scope}.{n}" for scope, row in scopes.items() if scope in ("resource", "span") and isinstance(row, list) for n in row]
+    return "ok", names, bool(data.get("truncated"))
+
+
 async def _not_offered() -> tuple:
-    return "not_offered", None
+    return "not_offered", None, False
 
 
 async def gather(service, client, cluster: str, message: str, traces: Optional[Callable[[], Awaitable[str]]],
@@ -160,23 +193,24 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
 
     async def trace_names() -> tuple:
         if traces is None:
-            return "not_offered", None
-        try:
-            data = json.loads(await asyncio.wait_for(traces(), max(0.0, deadline - time.monotonic())))
-        except Exception:
-            return "unread", None
-        scopes = data.get("scopes") if isinstance(data, dict) else None
-        if not isinstance(scopes, dict):
-            return "unread", None
-        return "ok", [f"{scope}.{n}" for scope, row in scopes.items() if scope in ("resource", "span") and isinstance(row, list) for n in row]
+            return "not_offered", None, False
+        return await read_trace_names(traces, deadline)
 
-    now = int(time.time())
     (names_state, names, cut, templates, items, used, more_names), spaces, logs, tags = await asyncio.gather(
         names_and_templates(),
         _get(client, builder.METRIC_NAMES_PATH, {"label": "namespace", "cluster": cluster}, deadline) if may(LABELS_TOOL) and not fix else _not_offered(),
-        _get(client, builder.LOG_LABELS_PATH, {"levels": "true", "cluster": cluster, "start": builder._rfc3339(now - 3600),
-                                               "end": builder._rfc3339(now)}, deadline) if may(LOGS_TOOL) and not fix else _not_offered(),
+        read_log_labels(client, cluster, deadline) if may(LOGS_TOOL) and not fix else _not_offered(),
         trace_names() if not fix else _not_offered())
+
+    if not fix:
+        out.log_state, out.trace_state = logs[0], tags[0]
+        if logs[0] == "ok":
+            out.log_names = [v for v in logs[1].get("values") or [] if isinstance(v, str)]
+            out.log_cut, out.levels = bool(logs[1].get("truncated")), logs[1].get("levels")
+        if logs[0] == "ok":
+            out.log_backend = str(logs[1].get("backend") or "")
+        if tags[0] == "ok":
+            out.trace_names, out.trace_cut = [str(v) for v in tags[1]], tags[2]
 
     words = {w for w in re.findall(r"[a-z0-9][a-z0-9_.-]{2,}", message.lower())}
     parts: List[str] = []

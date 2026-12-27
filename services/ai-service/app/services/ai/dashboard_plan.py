@@ -332,11 +332,12 @@ def values_of(doc: Any) -> Dict[str, Optional[Value]]:
 
 
 _NAME = r"[A-Za-z_]\w*"
-_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})")
+# ASCII, as the screens' and the save's reference: in "$namespace에서" the name ends before the Korean letters
+_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})", re.A)
 # A matcher whose whole value is one variable (namespace="$namespace"); not LogQL's line filter |= "…", whose = is not a
 # matcher's.
 _MATCHER_REF = re.compile(
-    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"')
+    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"', re.A)
 
 
 def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optional[str]:
@@ -349,6 +350,17 @@ def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optiona
         return _BUILTINS_FIXED[name]
     return {"__range": f"{range_s}s", "__range_s": str(range_s), "__range_ms": str(range_s * 1000),
             "__dashboard": title}.get(name)
+
+
+# field:~"^$name$", the LogsQL match of a variable of several values held to the whole field
+_ANCHORED_REF = re.compile(rf'~(?P<sp>\s*)"\^\$(?P<c>{_NAME})\$"', re.A)
+# what stands before the ~ of a negated match: !~, or LogsQL's -field:, !field: and not field:
+_NEGATED = re.compile(r'(!|(?:^|[\s({|])(?:-|!|not\s+)\s*(?:"[^"]*"|\w[\w./-]*):)$', re.I)
+
+
+def _logsql_exact(m: "re.Match[str]") -> bool:
+    """Whether a matcher's = is LogsQL's field:= ."""
+    return m.group("op") == "=" and m.string[max(0, m.start() - 1):m.start()] == ":"
 
 
 def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "") -> str:
@@ -367,8 +379,19 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
         if value.regex:
             if not value.known and op in ("!=", "!~"):
                 raise Unchecked(f"${name} has no value the check can use")
-            op = {"=": "=~", "!=": "!~"}.get(op, op)
+            op = "~" if _logsql_exact(m) else {"=": "=~", "!=": "!~"}.get(op, op)  # field:="…" is matched by field:~"…"
         return f'{op}{m.group("sp")}"{value.text}"'
+
+    def anchored(m: "re.Match[str]") -> str:
+        name = m.group("c")
+        if name not in values:
+            return m.group(0)
+        value = values[name]
+        if value is None:
+            raise Unchecked(f"${name} has no value the check can use")
+        if not value.known and _NEGATED.search(m.string[:m.start()]):  # "not anything" would leave nothing
+            raise Unchecked(f"${name} has no value the check can use")
+        return f'~{m.group("sp")}"^{value.text}$"'
 
     def other(m: "re.Match[str]") -> str:
         name = m.group("a") or m.group("b") or m.group("c")
@@ -385,7 +408,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
             raise Unchecked(f"${name} has no value the check can use where it stands")
         return value.text
 
-    return _REF.sub(other, _MATCHER_REF.sub(matcher, expr))
+    return _REF.sub(other, _ANCHORED_REF.sub(anchored, _MATCHER_REF.sub(matcher, expr)))
 
 
 # --- what to check ------------------------------------------------------------------------------------------------------
@@ -509,11 +532,11 @@ _LABEL_CLAUSES = frozenset(("by", "without", "on", "ignoring", "group_left", "gr
 RAW_COUNTER = "a counter drawn raw: use rate() or increase() of it"
 
 
-def raw_counter(expr: str) -> str:
+def raw_counter(expr: str, gauges: Sequence[str] = ()) -> str:
     """The first metric named `...total` that a PromQL query reads outside rate(), irate(), increase(), delta(),
     changes(), resets(), deriv(), the `..._over_time` functions and the ones that only count it (count, group, absent,
     timestamp), else "". A name inside braces, quotes, a comment or a by/on clause, a recording rule (its name holds a
-    colon) and a function are not one."""
+    colon), a function and a name of `gauges` (the store says it is none) are not one."""
     stack: List[bool] = []  # one per open parenthesis: whether it is a call that reads a counter right
     depth_skip = 0  # inside braces: names are labels
     i, n = 0, len(expr or "")
@@ -559,7 +582,7 @@ def raw_counter(expr: str) -> str:
                 carried = True  # carried by the "(" read next
             else:
                 carried = False
-                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total")
+                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total") and name not in gauges
                         and not any(stack) and not rest.startswith(("=", "!="))):
                     return name
         else:
@@ -599,6 +622,7 @@ class Query:
     end: Optional[int] = None  # where its panel's range ends (seconds), None for now
     now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
     drawn: bool = True  # its values are drawn in the panel's unit: no formula's hidden input, transform or override unit
+    selection: Optional[str] = None  # a panel the code wrote: its "where" alone, read when it answers nothing ("": not read)
 
 
 @dataclass
@@ -1182,7 +1206,7 @@ def removed_variables_in_kept(rows: Sequence[Panel], before: Any, after: Any) ->
             if query.check != "kept":
                 continue
             expr = next((text for ref, shown, text in whole if ref == query.ref and shown == query.expr), query.expr)
-            named = ["$" + n for n in variables_named(expr) if n in removed]
+            named = ["$" + n for n in _read_names(expr) if n in removed]
             if named:
                 query.check = "error"
                 query.message = (f"{named[0]} is not a variable of this dashboard any more: this change removes it from spec.variables"

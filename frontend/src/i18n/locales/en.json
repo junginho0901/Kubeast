@@ -1989,7 +1989,19 @@
         "layout_item_removed": "the place of a removed panel was removed",
         "shared": "the same query as an earlier panel is read once",
         "threshold_removed": "removed a threshold nothing grounds ({{before}})",
-        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})"
+        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})",
+        "from_template": "from the template {{before}}",
+        "template_not_put": "not put: the metric names read have no {{before}}",
+        "level_by_words": "error lines found by their words: the lines read have no level field",
+        "not_put_no_store": "not put: Kubeast reads no such store for this cluster",
+        "not_put_forbidden": "not put: you do not have permission to read it",
+        "not_put_unread": "not put: the store could not be read this time",
+        "not_put_level_unread": "not put: the level of the log lines could not be read",
+        "not_put_no_level": "not put: no level was found in the log lines read, so lines cannot be counted by level",
+        "not_put_no_lines": "not put: no log line was read, so its levels are not known",
+        "not_put_no_trace_metric": "not put: no duration metric made of traces was found",
+        "first_value_unset": "no first value for {{before}}: it opens at the first of its list",
+        "from_ignored": "not taken from the draft, the panel is as written by Kubeast: {{before}}"
       },
       "signals": {
         "requests": "Requests",

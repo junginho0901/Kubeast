@@ -76,6 +76,28 @@ def filled(doc):
 
 # --- the gateway: the module's routes and the query pool's -------------------------------------------------------------
 
+# The dashboards service's own validator (internal/model/validate.go) refuses these whatever else a test makes it say.
+PANEL_MEMBERS = {"kind", "title", "description", "queries", "fieldDefaults", "overrides", "options", "transformations", "links",
+                 "libraryPanel", "repeat", "repeatDirection", "maxPerRow", "show", "ext", "source", "interval", "timeFrom",
+                 "timeShift", "hideTimeOverride", "maxDataPoints", "transparent", "pluginVersion", "span", "conditions"}
+VARIABLE_KINDS = {"query", "custom", "interval", "textbox", "constant", "switch", "adhoc", "groupby", "cluster", "date"}
+
+
+def go_problems(doc):
+    spec = (doc.get("spec") or {}) if isinstance(doc, dict) else {}
+    out = [{"path": f"spec.panels.{pid}.{name}", "message": "is not a known field"}
+           for pid, panel in (spec.get("panels") or {}).items() if isinstance(panel, dict)
+           for name in ("from", "where", "over") if name in panel]
+    seen = set()
+    for i, variable in enumerate(spec.get("variables") or []):
+        at, variable = f"spec.variables[{i}]", variable if isinstance(variable, dict) else {}
+        if variable.get("name") in seen:
+            out.append({"path": f"{at}.name", "message": "is used by another variable"})
+        seen.add(variable.get("name"))
+        if variable.get("kind") not in VARIABLE_KINDS:
+            out.append({"path": f"{at}.kind", "message": "is not a known variable kind"})
+    return out
+
 @pytest.fixture
 async def gateway(monkeypatch):
     """The gateway as dashboards-service and the query pool answer: each request kept; an instant query answers one
@@ -91,7 +113,8 @@ async def gateway(monkeypatch):
         if (request.method, path) in state.answers:
             status, body = state.answers[(request.method, path)]
         elif path == dashboard_builder.VALIDATE_PATH:
-            status, body = 200, {"valid": not state.schema, "problems": state.schema}
+            found = state.schema + go_problems(json.loads(request.content or b"{}"))
+            status, body = 200, {"valid": not found, "problems": found}
         elif path == dashboard_builder.INSTANT_PATH:
             status, body = state.prom.get(params["query"], (200, {"available": True, "results": [{"metric": {"pod": "web-1"}, "value": 4.5}]}))
         elif path == dashboard_builder.RANGE_PATH:

@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_signals
+from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_pieces, dashboard_signals
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
@@ -71,6 +71,15 @@ MAX_CHECKED_QUERIES = 40
 # dashboard's card: a template whose metrics the cluster has and the dashboard's queries share is offered on the card.
 TEMPLATES_PATH = "/api/v1/dashboards/templates"
 METRIC_NAMES_PATH = "/api/v1/obs/prometheus/labels"
+# Metric names with the type the store keeps for each: read only for a counter drawn raw by its name.
+METRIC_INFO_PATH = "/api/v1/obs/prometheus/metrics"
+# At most this many of each extra read of one check: a metric's type, a metric's label names.
+MAX_TYPE_READS = 3
+MAX_LABEL_READS = 3
+MAX_LABELS_SAID = 15
+# Re-reads of a written panel's "where" alone in one check, each within the check's own time.
+MAX_WHERE_READS = 6
+UNCONFIRMED = "whether anything matches its where alone was not confirmed"
 RULES_PATH = "/api/v1/prometheus/rules"  # read once, only for a threshold nothing else grounds
 # A series that answers nothing in the window of the filled 1m step and something in the 5m one comes every 5 minutes.
 SLOW_WINDOW_STEP = dashboard_fill.SLOW_MIN_STEP
@@ -143,6 +152,8 @@ The document: apiVersion kubeast.io/dashboards/v1alpha1, kind Dashboard, metadat
 NOTE = NOTE_BASE
 NOTE_FULL = NOTE_BASE + DRAW_KEYS + LAYOUT_KEYS
 
+TEMPLATE_PROBLEMS = ("Nothing was saved and the user got no card: the template panels below could not be taken. Leave a panel "
+                     "out and say why in your answer, or write its queries yourself, and call the tool again.")
 INVALID = ("Nothing was saved and the user got no card: the check of this dashboard found the problems below. Fix each "
            "one and call {tool} again. Leave out a panel whose problem says tries {tries}, and say why in your answer.")
 # A change whose document names another cluster than the saved dashboard's: dashboards-service refuses it (a patch does
@@ -401,6 +412,22 @@ async def _log_backend(service, cluster: str, deadline: float) -> str:
                             kinds={s.get("name"): s.get("kind") for s in stores if isinstance(s, dict)})
 
 
+async def _trace_backend(service, cluster: str, deadline: float) -> str:
+    """The default trace store's kind (features.traceStore.backend, cached); "" for Tempo and when it was not read."""
+    from app.services.ai import features
+
+    k8s = getattr(service, "k8s_service", None)
+    if k8s is None:
+        return ""
+    try:
+        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+                                       max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return ""
+    store = found.get("traceStore") if isinstance(found, dict) else None
+    return str(store.get("backend") or "") if isinstance(store, dict) else ""
+
+
 async def _read_log_metric(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:
     """A LogQL metric query read as a panel of numbers reads it: its series now (Loki's instant query), else over the
     dashboard's time (at most the log search's longest range) at a step of RANGE_POINTS points (its range query).
@@ -436,10 +463,38 @@ def _second_refused(query: plans.Query, response, first: str) -> Optional[float]
     return wait
 
 
+async def _where_lines(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:
+    """A written error-lines query that answered nothing: whether the lines its "where" names are there (with the level's
+    field, when the filter reads it), by one line read."""
+    first = query.message
+    if not query.selection:
+        query.message = f"{first}; {UNCONFIRMED}"
+        return None
+    try:
+        response = await client.request("GET", LOGS_PATH, params={
+            "q": query.selection, "start": _rfc3339(int(now) - span), "end": _rfc3339(int(now)), "limit": 1, "cluster": cluster,
+            **plans.source_params(query.source)})
+        if response.status_code == 429:
+            return _second_refused(query, response, first)
+        data = _data(response) if 200 <= response.status_code < 300 else None
+    except Exception:
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("lines"), list):
+        query.message = f"{first}; {UNCONFIRMED}"
+    elif data["lines"]:
+        query.check, query.series = "ok", 0
+        query.message = f"0 in {_window(span, range_s)}: lines of {query.selection} are there, the error filter leaves none"
+    else:
+        query.message = f"{first}; no line matches {query.selection} either, so check the names and values"
+    return None
+
+
 async def _log_zero(client, query: plans.Query, cluster: str, span: int, now: float, range_s: int) -> Optional[float]:
     """A log query that answered nothing, told apart by one read of what it selects (the labels read's levels=only, which
     drops the query's filters): a true zero is "ok" with no series. A store or a server without that answer leaves it
     empty. Returns the wait the query pool advised when it refused the read for the person's minute, else None."""
+    if query.selection is not None:
+        return await _where_lines(client, query, cluster, span, now, range_s)
     try:
         response = await client.request("GET", LOG_LABELS_PATH, params={
             "levels": "only", "q": query.sent, "start": _rfc3339(int(now) - span), "end": _rfc3339(int(now)), "cluster": cluster,
@@ -461,8 +516,11 @@ async def _trace_zero(client, query: plans.Query, window: Dict[str, Any], messag
     """A TraceQL query that answered nothing, searched once more with its resource conditions alone: a trace of those
     makes it a true zero ("ok" with no series); none keeps it empty."""
     query.check, query.message = "empty", message
-    selected = dashboard_zero.trace_selection(query.sent)
-    if selected is None:
+    # a written panel's query is re-read with its whole "where", span attributes too
+    selected = dashboard_zero.trace_selection(query.sent) if query.selection is None else query.selection
+    if not selected:
+        if query.selection == "":
+            query.message = f"{message}; {UNCONFIRMED}"
         return None
     try:
         response = await client.request("GET", TRACE_SEARCH_PATH, params={**window, "q": selected, "limit": 1, "spss": 1})
@@ -929,6 +987,67 @@ async def _read_all(client, rows: Sequence[plans.Panel], cluster: str, range_s: 
     return shortened
 
 
+async def _ask(client, path: str, params: Dict[str, Any], deadline: float) -> Dict[str, Any]:
+    """A read's answer, empty when it was not made or did not answer in full."""
+    try:
+        response = await asyncio.wait_for(client.request("GET", path, params=params), max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return {}
+    data = _data(response) if 200 <= response.status_code < 300 else None
+    return data if isinstance(data, dict) and not data.get("warnings") else {}
+
+
+async def _gauges_by_type(client, rows: Sequence[plans.Panel], cluster: str, deadline: float) -> None:
+    """A query refused as a counter drawn raw, which is by the name's ending alone, is read after all when the store
+    says each such metric is a gauge. A store that keeps no type leaves the refusal."""
+    types: Dict[tuple, str] = {}
+    for query in (q for row in rows for q in row.queries):
+        if query.check != "error" or not query.message.endswith(plans.RAW_COUNTER):
+            continue
+        gauges: List[str] = []
+        while name := plans.raw_counter(query.sent, gauges):
+            key = (name, query.source)
+            if key not in types:
+                if len(types) >= MAX_TYPE_READS:
+                    break
+                data = await _ask(client, METRIC_INFO_PATH, {"pattern": name, "cluster": cluster, "limit": 200,
+                                                             **plans.source_params(query.source)}, deadline)
+                types[key] = next((str(m.get("type") or "") for m in data.get("metrics") or []
+                                   if isinstance(m, dict) and m.get("name") == name), "")
+            if types[key] != "gauge":
+                break
+            gauges.append(name)
+        if not name:
+            query.check, query.message = "pending", ""
+
+
+async def _label_reasons(client, rows: Sequence[plans.Panel], cluster: str, range_s: int, deadline: float) -> None:
+    """A Prometheus query that answers nothing says which label its selector needs that no series of the metric has
+    (the store's own label names for it), or that the metric has no series: one read a metric."""
+    since = f"{max(60, min(range_s, VARIABLE_READ_MAX_SECONDS))}s"
+    held: Dict[tuple, Dict[str, Any]] = {}
+    for query in (q for row in rows for q in row.queries):
+        if query.check != "empty" or query.store != "prometheus":
+            continue
+        for metric, needed in sorted(_required_labels(query.sent).items()):
+            key = (metric, query.source)
+            if key not in held:
+                if len(held) >= MAX_LABEL_READS:
+                    continue
+                held[key] = await _ask(client, METRIC_NAMES_PATH, {"selector": metric, "since": since, "cluster": cluster,
+                                                                   **plans.source_params(query.source)}, deadline)
+            names = held[key].get("names")
+            if not isinstance(names, list):
+                continue
+            missing = sorted(needed - set(names))
+            if not names:
+                query.message += f"; {metric} has no series in the last {since}"
+            elif missing and not held[key].get("truncated"):
+                have = sorted(str(n) for n in names if n != "__name__")
+                query.message += (f"; {metric} has series but none with the label {', '.join(missing)}"
+                                  f" (its labels: {', '.join(have[:MAX_LABELS_SAID])})")
+
+
 async def _read_variables(client, reads: Sequence[plans.VarCheck], cluster: str, range_s: int, deadline: float) -> None:
     """Each pending query variable read once (Prometheus' labels route, as the screens read a label_values or label_names
     variable, over the dashboard's time up to a day): at most plans.MAX_VARIABLE_CHECKS of them, one read
@@ -1390,6 +1509,111 @@ def _settings(doc: Dict[str, Any], before: Any, args: Any) -> Dict[str, Any]:
     return {"fields": fields, **({"more_fields": more} if more else {})}
 
 
+async def _store_offered(service, tool: str, cluster: str, deadline: float) -> str:
+    """Why the turn did not offer a store's read: "no_store", "unread" when the cluster's features could not be read,
+    or "" when the store is there."""
+    from app.services.ai import features
+
+    k8s = getattr(service, "k8s_service", None)
+    try:
+        found = await asyncio.wait_for(features.fetch_features(k8s, getattr(service, "cluster_name", None) or cluster),
+                                       max(0.0, deadline - time.monotonic())) if k8s is not None else None
+    except Exception:
+        found = None
+    if found is None:
+        return "unread"
+    return "" if features.gated_names([tool], found, cluster, getattr(service, "token", None)) else "no_store"
+
+
+async def _latency_source(service, client, cluster: str, deadline: float, names, out: dashboard_pieces.Sources) -> None:
+    """The duration histogram made of traces the cluster has, and its label names."""
+    from app.services.ai import dashboard_material, permissions  # the material imports this module
+
+    if permissions.tool_refusal(service, dashboard_material.LABELS_TOOL, {}):
+        out.latency_state = "forbidden"
+        return
+    state, listed, cut = await names()
+    if listed is None:
+        out.latency_state = state if state in ("no_store", "forbidden") else "unread"
+        return
+    have = [m for m in dashboard_pieces.LATENCY_METRICS if m in listed]
+    if not have and cut:
+        have = await dashboard_material._names_among(client, cluster, list(dashboard_pieces.LATENCY_METRICS), deadline)
+        if have is None:
+            return
+    found = [m for m in dashboard_pieces.LATENCY_METRICS if m in have]
+    if not found:
+        out.latency_state = "no_trace_metric"
+        return
+    data = await _ask(client, METRIC_NAMES_PATH, {"selector": found[0], "since": "24h", "cluster": cluster}, deadline)
+    labels = data.get("names")
+    if isinstance(labels, list):
+        out.latency_state, out.latency_metric = ("ok" if labels else "no_trace_metric"), found[0]
+        out.latency_labels = [str(n) for n in labels if n != "__name__"]
+
+
+async def _sources(service, material, client, cluster: str, wanted: set, deadline: float, names) -> dashboard_pieces.Sources:
+    """What the pieces are written from: the turn's material, and one read of a store the material did not read (a
+    change of a held document reads neither), kept on the material for the answer's next check. A read the person's role
+    does not allow is not made."""
+    from app.services.ai import dashboard_material, permissions  # the material imports this module
+
+    out = dashboard_pieces.Sources()
+    if wanted & set(dashboard_pieces.LOG_REFS):
+        state = material.log_state if material else None
+        backend = material.log_backend if material else ""
+        if permissions.tool_refusal(service, dashboard_material.LOGS_TOOL, {}):
+            state = "forbidden"
+        elif state == "not_offered":
+            state = await _store_offered(service, dashboard_material.LOGS_TOOL, cluster, deadline) or None
+        if state is None:
+            state, data = await dashboard_material.read_log_labels(client, cluster, deadline)
+            if state == "ok":
+                out.log_names = [v for v in data.get("values") or [] if isinstance(v, str)]
+                out.log_cut, out.levels = bool(data.get("truncated")), data.get("levels")
+                backend = str(data.get("backend") or "")
+                if material:
+                    material.log_state, material.log_names, material.log_backend = state, out.log_names, backend
+                    material.log_cut, material.levels = out.log_cut, out.levels
+        elif material and state == "ok":
+            out.log_names, out.log_cut, out.levels = material.log_names, material.log_cut, material.levels
+        out.log_state = state
+        out.backend = backend or str(await _log_backend(service, cluster, deadline))
+    if wanted & set(dashboard_pieces.TRACE_REFS):
+        state = material.trace_state if material else None
+        if permissions.tool_refusal(service, dashboard_material.TAGS_TOOL, {}):
+            state = "forbidden"
+        elif state == "not_offered":
+            state = await _store_offered(service, dashboard_material.TAGS_TOOL, cluster, deadline) or None
+        if state is None:
+            async def traces() -> str:
+                return await service._call_tool_server(dashboard_material.TAGS_TOOL, {})
+
+            state, found, out.trace_cut = await dashboard_material.read_trace_names(traces, deadline)
+            out.trace_names = found or []
+            if material and state == "ok":
+                material.trace_state, material.trace_names, material.trace_cut = state, out.trace_names, out.trace_cut
+        elif material and state == "ok":
+            out.trace_names, out.trace_cut = material.trace_names, material.trace_cut
+        out.trace_state = state
+        if state == "ok":
+            out.trace_backend = await _trace_backend(service, cluster, deadline)
+    if dashboard_pieces.LATENCY_REF in wanted:
+        await _latency_source(service, client, cluster, deadline, names, out)
+    return out
+
+
+async def _template_list(client, cluster: str, deadline: float) -> Optional[Dict[str, Any]]:
+    """The templates list's answer, or None when it was not read."""
+    try:
+        response = await asyncio.wait_for(client.request("GET", TEMPLATES_PATH, params={"cluster": cluster}),
+                                          max(0.0, deadline - time.monotonic()))
+    except Exception:
+        return None
+    data = _data(response) if 200 <= response.status_code < 300 else None
+    return data if isinstance(data, dict) and isinstance(data.get("items"), list) else None
+
+
 def _completed(doc: Dict[str, Any], ops: List[Dict[str, Any]]) -> Dict[str, Any]:
     return plans.apply_patch(doc, ops) if ops else doc
 
@@ -1465,12 +1689,15 @@ class _Completion:
         self.changed = None if marks is None else {p for p, m in marks.items() if m in ("added", "changed")}
         self.before = plans.panels_of(before) if before is not None else None
         self.slow: set = set()
+        self.templates: Dict[str, Any] = {}  # panel id -> the template panel it was made from
         self.rules: Sequence[str] = ()
 
     def __call__(self) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
         ops, notes = dashboard_fill.fill(self.checked, changed=self.changed, slow=self.slow, before=self.before)
+        # a template panel's own thresholds are grounded by the template
+        had = {**(self.before or {}), **self.templates}
         more, said = dashboard_grounds.ground(plans.apply_patch(self.checked, ops), changed=self.changed, said=self.said,
-                                              before=self.before, rules=self.rules)
+                                              before=had or None, rules=self.rules)
         return ops + more, said + notes  # a threshold's note first: the plan shows MAX_NOTES_SHOWN of them
 
 
@@ -1601,6 +1828,51 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     # the query pool counts this check's reads apart from the screens' (kubeast_query_origin_reads_total, caller ai)
     headers["X-Kubeast-Query-Origin"] = "ai"
     client = ScopedClient(module_ai_tools.GATEWAY_URL, timeout=module_ai_tools.TIMEOUT_SECONDS, headers=headers)
+    material = getattr(service, "dashboard_material", None)
+    material = material if material is not None and material.cluster == reads_on else None
+    names = _names_reader(client, reads_on, deadline, held=material.names if material else None)
+    templates = material.templates if material else None
+    taken: Dict[str, Dict[str, Any]] = {}
+    not_put: List[Dict[str, Any]] = []
+    by_words: List[str] = []
+    sources = dashboard_pieces.Sources()
+    open_at_first: List[str] = []
+    expanded = False
+    wanted_templates = dashboard_fill.wants_templates(doc)
+    wanted_pieces = dashboard_pieces.refs_of(doc)
+    if tool.name == "dashboards_create" and (wanted_templates or wanted_pieces):
+        written = doc
+        held = plans.panels_of(base if base is not None else getattr(service, "dashboard_base", None))
+        found: List[str] = []
+        if wanted_templates:  # first: a piece's "where" is written with the variables the templates bring
+            if templates is None:
+                templates = await _template_list(client, reads_on, deadline)
+            if templates is None:
+                return Card(named, _answer({"status": "invalid", "error": "templates_unread",
+                                            "message": "Nothing was saved and the user got no card: the templates could not be read. "
+                                                       "Write the queries of those panels yourself."}, numbers), None)
+            _status, listed, cut = await names()
+            doc, taken, not_put, found = dashboard_fill.expand(
+                doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
+            required, open_at_first = dashboard_fill.unset_values(written, doc)
+            if required:
+                found.append("a template variable the person must choose has no first value: give " + ", ".join(
+                    f'{{"name": "{n}", "current": "…"}}' for n in required) + " in spec.variables")
+        if wanted_pieces:
+            sources = await _sources(service, material, client, reads_on, wanted_pieces, deadline, names)
+            doc, by_words, lost, more, _taken = dashboard_pieces.expand(doc, sources, keep=held)
+            not_put, found = not_put + lost, found + more
+        doc, undefined = dashboard_fill.drop_unread_values(doc)
+        found += [f"${n} is read and has no definition: write the variable whole, or write no query that reads it" for n in undefined]
+        if found or not plans.panels_of(doc):
+            # operations of the next call apply to the document as this one wrote it
+            service.dashboard_sent = written
+            found += [f"panel {r['panel']}: {r['from']} needs {', '.join(r['metrics'][:5])}, which this cluster has not"
+                      if "metrics" in r else f"panel {r['panel']}: not put ({r['why']})" for r in not_put]
+            found = [f.replace("which this cluster has not", "which is not among the metric names read") for f in found]
+            return Card(named, _answer({"status": "invalid", "message": TEMPLATE_PROBLEMS, "problems": found}, numbers), None)
+        args, expanded = {**args, "dashboard": doc}, True
+        service.dashboard_sent, service.dashboard_visibility = doc, args.get("visibility")
     # A variable linked to the library holds no definition: the check and the plan take the library's, read as the
     # person; the write still sends the link. A document without a link is left as it is and nothing is read.
     ids, too_many = plans.links_to_read(doc, before)
@@ -1624,6 +1896,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             words = ()
     doc_before, checked_before = doc, checked
     completion = _Completion(checked, before if base is None else base, words)
+    completion.templates = {pid: t["panel"] for pid, t in taken.items()}
     ops, notes = completion()
     if any(n["code"] in ("threshold_removed", "threshold_unsure") for n in notes):
         completion.rules = await _alert_rules(client, reads_on, deadline)
@@ -1647,7 +1920,9 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times)
     if was is not None:
         plans.removed_variables_in_kept(rows, was, doc)
+    _set_selections(rows, sources.selections, values, range_s)
     ahead = _ahead(doc, rows, range_s, at)
+    await _gauges_by_type(client, rows, reads_on, deadline)
     try:
         schema, refused = await asyncio.wait_for(_schema(client, doc), max(0.0, deadline - time.monotonic()))
     except Exception as e:  # dashboards-service did not answer, or not within the check's time: the write would not either
@@ -1673,6 +1948,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             doc, checked = _completed(doc_before, again), _completed(checked_before, again)
             ops, notes = again, said_again
     _note_checks(rows, read, at_limit, checks, answered, reads_on, range_s)
+    await _label_reasons(client, rows, reads_on, range_s, deadline)
     for query in (q for row in rows if row.id in ahead for q in row.queries if q.instant and q.check == "ok" and not q.message):
         query.message = ENDS_LATER
     variable_reads = plans.variable_checks(checked, values, range_s, before=was)
@@ -1683,11 +1959,12 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     plan = plans.plan_of(checked, tool=tool.name, cluster=named, rows=rows, values=values, schema=schema, tries=tries, before=was, variable_reads=variable_reads)
     plan.update(_settings(doc, before, args))
     plan.update(_shortened(shortened, range_s, log_range))
-    material = getattr(service, "dashboard_material", None)
-    material = material if material is not None and material.cluster == reads_on else None
-    names = _names_reader(client, reads_on, deadline, held=material.names if material else None)
     if before is None:
-        plan.update(await _templates_plan(client, doc, reads_on, deadline, names, held=material.templates if material else None))
+        plan.update(await _templates_plan(client, doc, reads_on, deadline, names, held=templates))
+        if used := {t["template"] for t in taken.values()}:  # its panels are on the board already
+            plan["templates"] = [h for h in plan.get("templates") or [] if h["id"] not in used]
+            if not plan["templates"]:
+                del plan["templates"]
     about = dashboard_signals.about_of(args.get("about") if isinstance(args, dict) else None)
     left_out = args.get("left_out") if isinstance(args, dict) else None
     if about["whole"] or left_out:
@@ -1696,17 +1973,27 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         checklist = dashboard_signals.checklist(checked, about, stores=stores, names=listed, truncated=cut, left_out=left_out)
         if checklist["rows"] or checklist["asked"]:
             plan["checklist"] = checklist
-    if notes:
-        plan["filled"] = notes[:MAX_NOTES_SHOWN]
+    from_templates = [{"code": "template_not_put", "why": "no_metric", "panel": r["title"][:80], "before": ", ".join(r["metrics"][:5])}
+                      if "metrics" in r else {"code": f"not_put_{r['why']}", "why": r["why"], "panel": r["title"][:80]} for r in not_put]
+    from_templates += [{"code": "level_by_words", "panel": pid} for pid in by_words]
+    from_templates += [{"code": "from_template", "panel": pid, "before": t["title"][:80]} for pid, t in taken.items()]
+    ignored = {**{pid: t["ignored"] for pid, t in taken.items() if t["ignored"]}, **sources.ignored}
+    from_templates += [{"code": "from_ignored", "panel": pid, "before": ", ".join(members)} for pid, members in ignored.items()]
+    if open_at_first:
+        from_templates.append({"code": "first_value_unset", "before": ", ".join("$" + n for n in open_at_first)})
+    if from_templates or notes:
+        plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)
+    if expanded and completed is None:
+        completed = args  # the card holds the panels themselves, not the names of the templates'
     if tool.name == "dashboards_create":
         completed = _stored_args(tool, written_args, args, completed, cluster)
     if not failed and not schema:
         return Card(named, None, plan, completed)
     found = plans.problems(rows, schema, tries)
     return Card(named, _answer({"status": "invalid", "message": INVALID.format(tool=tool.name, tries=MAX_TRIES),
-                                "error": f"the check found {len(found)} problems", "problems": found}, numbers), plan)
+                                "error": f"the check found {len(found)} problems", "problems": found, **_not_put(plan)}, numbers), plan)
 
 
 def report_of(report: Any) -> Dict[str, Any]:
@@ -1816,6 +2103,40 @@ async def supersede(db, *, session_id: str, user_id: str, keep_id: str, tool: st
         return []
 
 
+def _set_selections(rows: Sequence[plans.Panel], selections: Dict[str, str], values: Dict[str, Any], range_s: int) -> None:
+    """Each written panel's "where" alone, as the check writes its query; past MAX_WHERE_READS none is read."""
+    left = MAX_WHERE_READS
+    for row in rows:
+        if row.id not in selections:
+            continue
+        for query in row.queries:
+            query.selection = ""
+            if left:
+                try:
+                    query.selection = plans.written(selections[row.id], values, range_s)
+                    left -= 1
+                except (plans.Unchecked, plans.Undeclared):
+                    pass
+
+
+def _not_put(plan: Dict[str, Any]) -> Dict[str, Any]:
+    """The panels the code did not put and what it changed of what the model wrote, for the model's answer to say so."""
+    found = [{"panel": n.get("panel"), "why": n.get("why"), **({"missing": n["before"]} if n.get("before") else {})}
+             for n in plan.get("filled") or [] if n.get("code") == "template_not_put" or str(n.get("code")).startswith("not_put_")]
+    dropped = [{"panel": n.get("panel"), "members": n.get("before")} for n in plan.get("filled") or [] if n.get("code") == "from_ignored"]
+    opened = [n.get("before") for n in plan.get("filled") or [] if n.get("code") == "first_value_unset"]
+    return {**({"not_put": found} if found else {}), **({"ignored_beside_from": dropped} if dropped else {}),
+            **({"open_at_the_first_of_the_list": opened[0]} if opened else {})}
+
+
+# why a signal is not on the board, as the screen words it (dashboardPlan reasons); a row left out has no reason code
+_ABSENT_WHY = {"left_out": "it can be read, but no panel of this board shows it", "no_store": "this cluster has no store for it",
+               "forbidden": "you do not have permission to read it", "unread": "the store could not be read",
+               "names_unread": "the metric names could not be read", "no_metric_name": "no metric name here reads as this",
+               "not_checked": "not checked", "names_truncated": "the metric name list was cut",
+               "label_only": "it may be a label of another metric"}
+
+
 def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     """What the model reads of a passed check beside its write's pending_approval: how much was checked, and each
     variable whose read did not answer in full (the card says so, so the model does not say all is well), those past the
@@ -1825,4 +2146,8 @@ def pending_fields(plan: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     short = [{k: row[k] for k in ("name", "check", "message", "values", "truncated") if k in row}
              for row in plan.get("variables") or [] if row.get("check", "ok") not in ("ok", "not_checked") or row.get("truncated")]
     unread = sum(1 for row in plan.get("variables") or [] if row.get("check") == "not_checked")
-    return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {})}
+    absent = [{"signal": row.get("signal"), "state": row.get("state"),
+               "why": _ABSENT_WHY.get(row.get("why") or row.get("state"), "not checked")}
+              for row in (plan.get("checklist") or {}).get("rows") or [] if row.get("state") != "present"]
+    return {"checked": plan["checked"], **({"variables": short} if short else {}), **({"variables_not_read": unread} if unread else {}),
+            **({"not_on_the_board": absent} if absent else {}), **_not_put(plan)}

@@ -7,11 +7,13 @@ kept: running fill on its own result changes nothing.
 """
 from __future__ import annotations
 
+import copy
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from app.services.ai import dashboard_base, dashboard_pieces
 from app.services.ai import dashboard_plan as plans
-from app.services.ai.dashboard_signals import panel_signals
+from app.services.ai.dashboard_signals import metric_names_of, panel_signals
 
 MIN_STEP = "1m"  # the built-in templates' value
 SLOW_MIN_STEP = "5m"  # a series that answered only in the window of this step
@@ -262,3 +264,152 @@ def fill(doc: Any, *, changed: Optional[Iterable[str]] = None, slow: Iterable[Tu
     # the shared reads are found on the document as filled: the step is part of what makes two reads one
     more, said = _share_ops(plans.apply_patch(doc, ops), set(targets), before)
     return ops + more, notes + said
+
+
+# --- a template's panel ("from": "<template>/<panel>") -------------------------------------------------------------------
+
+_OWN_MEMBERS = ("title", "description")  # what the model may write beside "from"
+
+
+def wants_templates(doc: Any) -> bool:
+    return any(isinstance(p.get("from"), str) and p["from"] not in dashboard_pieces.REFS for p in plans.panels_of(doc).values())
+
+
+def _value(current: Any) -> Any:
+    """A first value as the model wrote it, in the shape a saved variable holds."""
+    return current if isinstance(current, dict) else {"text": current, "value": current}
+
+
+def _meaning(variable: Dict[str, Any]) -> Dict[str, Any]:
+    """What makes two variables of one name the same one: everything but the value picked and the words shown."""
+    return {k: v for k, v in variable.items() if k not in ("current", "label")}
+
+
+def _read_by(panel: Dict[str, Any], variables: Dict[str, Any]) -> set:
+    """The template's variables a panel reads, those they read among them."""
+    found = dashboard_base._reads(panel) & set(variables)
+    while more := {n for f in found for n in dashboard_base._reads(variables[f]) if n in variables} - found:
+        found |= more
+    return found
+
+
+def expand(doc: Any, templates: Any, *, names: Optional[Iterable[str]] = None,
+           keep: Optional[Dict[str, Any]] = None) -> Tuple[Any, Dict[str, Dict[str, Any]], List[Dict[str, Any]], List[str]]:
+    """Each panel that names a template panel ("from") made that panel, with the variables it reads.
+
+    Answers (the document, {panel id: {template, title, panel}} of the panels taken, the panels not put, the problems
+    that stop the write). A panel is not put when a metric it needs is not among `names` (every metric of the cluster;
+    None when that is not known, and then the check's reads decide): a panel of `keep` (the document being changed) stays
+    as it was, any other leaves with its place. A name no template has, or a variable of the same name with another
+    meaning, is a problem. doc is not modified."""
+    by_ref = {}
+    for t in templates if isinstance(templates, list) else []:
+        spec = _obj(_obj(_obj(t).get("dashboard")).get("spec"))
+        for pid, panel in _obj(spec.get("panels")).items():
+            by_ref[f'{t.get("id")}/{pid}'] = (t, spec, _obj(panel))
+    out = copy.deepcopy(doc)
+    panels = _obj(plans.spec_of(out).get("panels"))  # written in place: panels_of answers a copy
+    have = None if names is None else set(names)
+    taken: Dict[str, Dict[str, Any]] = {}
+    not_put: List[Dict[str, Any]] = []
+    problems: List[str] = []
+    declared = {str(v.get("name")): v for v in map(_obj, _list(plans.spec_of(out).get("variables")))}
+    added: Dict[str, Dict[str, Any]] = {}  # template variables this write brings, by name
+    for pid, mine in list(panels.items()):
+        ref = mine.get("from") if isinstance(mine, dict) else None
+        if not isinstance(ref, str) or ref in dashboard_pieces.REFS:
+            continue
+        if ref not in by_ref:
+            problems.append(f"panel {pid}: no template panel is called {ref[:100]!r}: use one of the listed `template/panel` names, or write the queries")
+            continue
+        template, spec, panel = by_ref[ref]
+        optional = set(_list(template.get("optional")))
+        needed = {n for q in map(_obj, _list(panel.get("queries"))) for n in metric_names_of(str(q.get("expr") or ""))}
+        missing = sorted(needed - optional - have) if have is not None else []
+        if missing:
+            not_put.append({"panel": pid, "from": ref, "title": str(mine.get("title") or panel.get("title") or pid), "metrics": missing})
+            if keep and pid in keep:
+                panels[pid] = copy.deepcopy(keep[pid])
+            else:
+                del panels[pid]
+            continue
+        theirs = {v["name"]: v for v in map(_obj, _list(spec.get("variables"))) if isinstance(v.get("name"), str)}
+        wanted = _read_by(panel, theirs)
+        clash = []
+        for name, definition in theirs.items():
+            if name not in wanted:
+                continue
+            written = declared.get(name)
+            first_value_only = written is not None and "kind" not in written and set(written) <= {"name", "current", "label"}
+            other = added.get(name)
+            if other is None and written is not None and not first_value_only:
+                other = written
+            if other is not None and not plans._equal(_meaning(other), _meaning(definition)):
+                clash.append(name)
+        if clash:
+            problems.append(f"panel {pid}: {ref} reads the variable {', '.join('$' + n for n in clash)}, and the dashboard already "
+                            "has one of that name that means something else: write this panel's queries yourself")
+            continue
+        for name, definition in theirs.items():
+            if name not in wanted or name in added:
+                continue
+            written = declared.get(name)
+            if written is None:
+                added[name] = copy.deepcopy(definition)
+            elif "kind" not in written:
+                value = copy.deepcopy(definition)
+                if "current" in written:
+                    value["current"] = _value(written["current"])
+                if "label" in written:
+                    value["label"] = written["label"]
+                added[name] = value
+        panels[pid] = {**copy.deepcopy(panel), **{k: mine[k] for k in _OWN_MEMBERS if isinstance(mine.get(k), str) and mine[k]}}
+        taken[pid] = {"template": str(template.get("id")), "title": str(template.get("title") or template.get("id")), "panel": panel,
+                      "ignored": sorted(str(k)[:40] for k in mine if k not in ("from", *_OWN_MEMBERS))[:8]}
+    spec = out.get("spec") if isinstance(out, dict) else None
+    if isinstance(spec, dict):
+        if added:
+            # a template's variable reads only those before it: theirs keep the template's order, after the document's own
+            own = [v for v in _list(spec.get("variables")) if str(_obj(v).get("name")) not in added]
+            spec["variables"] = own + list(added.values())
+        gone = {r["panel"] for r in not_put if r["panel"] not in panels}
+        layout = _obj(spec.get("layout"))
+        for holder in [layout, *map(_obj, _list(layout.get("rows")))]:
+            if gone and isinstance(holder.get("items"), list):
+                holder["items"] = [i for i in holder["items"] if _obj(i).get("panel") not in gone]
+    return out, taken, not_put, problems
+
+
+def unset_values(written: Any, doc: Any) -> Tuple[List[str], List[str]]:
+    """The query variables the templates brought that have no first value and no All, so the screen opens on the first of
+    their list: (those the template requires the person to choose, the others). written: the document before."""
+    own = {str(_obj(v).get("name")) for v in _list(plans.spec_of(written).get("variables")) if "kind" in _obj(v)}
+    required, other = [], []
+    for variable in map(_obj, _list(plans.spec_of(doc).get("variables"))):
+        name = str(variable.get("name"))
+        if name in own or variable.get("kind") != "query" or variable.get("includeAll"):
+            continue
+        # null, an empty list, and All where the variable has none: the screen opens on the first of the list
+        values = [v for v in plans._plain_values(variable.get("current")) if v and plans._usable(v)]
+        if values and "$__all" not in values:
+            continue
+        (required if _obj(variable.get("ext")).get("required") else other).append(name)
+    return required, other
+
+
+def drop_unread_values(doc: Any) -> Tuple[Any, List[str]]:
+    """A variable written as a first value alone (no kind) is one a template panel was to bring. One nothing reads leaves,
+    as its panel was not put; one that is read has no definition: (the document, those names). doc is not modified."""
+    out = copy.deepcopy(doc)
+    spec = _obj(plans.spec_of(out))
+    variables = _list(spec.get("variables"))
+    bare = {str(_obj(v).get("name")) for v in variables if "kind" not in _obj(v)}
+    if not bare:
+        return doc, []
+    layout = _obj(spec.get("layout"))
+    repeated = {_obj(_obj(x).get("repeat")).get("variable")
+                for x in [*_obj(spec.get("panels")).values(), *_list(layout.get("rows"))]}
+    read = dashboard_base._reads([spec.get("panels"), layout, [v for v in variables if "kind" in _obj(v)]]) | repeated
+    missing = sorted(bare & read)
+    spec["variables"] = [v for v in variables if str(_obj(v).get("name")) not in bare - read]
+    return out, missing
