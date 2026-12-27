@@ -11,7 +11,7 @@ import { pageScroll, pagerRange, readEveryPage } from './list-pages'
 const FLEET = { path: '/fleet' }
 const EN = JSON.parse(fs.readFileSync(path.join(__dirname, '../../frontend/src/i18n/locales/en.json'), 'utf8'))
 
-type Counts = { cluster_version?: string; node_count: number | null; pod_count: number | null; estimated?: string[] }
+type Counts = { cluster_version?: string; node_count: number | null; pod_count: number | null; estimated?: string[]; partial?: string[] }
 type Metric = { available: boolean; results: Array<{ value: number | null }> }
 type Line = { id: string; version: string; nodes: string; pods: string; cpu: string; memory: string; alerts: string | null }
 
@@ -75,7 +75,7 @@ test.describe('number check: Fleet', () => {
       expect(line.version, `${line.id} version`).toBe(counts?.cluster_version || '-')
       for (const [kind, key] of [['nodes', 'node_count'], ['pods', 'pod_count']] as const) {
         const n = counts?.[key]
-        if (typeof n === 'number') expect(line[kind], `${line.id} ${kind}`).toBe(`${counts!.estimated?.includes(kind) ? '≈' : ''}${n}`)
+        if (typeof n === 'number') expect(line[kind], `${line.id} ${kind}`).toBe(`${counts!.partial?.includes(kind) ? '≥' : ''}${counts!.estimated?.includes(kind) ? '≈' : ''}${n}`)
         else expect(line[kind], `${line.id} ${kind}: no count was answered`).not.toMatch(/\d/)
       }
       for (const kind of ['cpu', 'memory'] as const) {

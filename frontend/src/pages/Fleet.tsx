@@ -78,8 +78,9 @@ export default function Fleet() {
     loading: tr('fleet.loading', 'Loading…'),
     none: '-',
   }
-  const said = (cell: Cell) => ('text' in cell ? `${cell.estimated ? '≈' : ''}${cell.text}` : words[cell.state])
+  const said = (cell: Cell) => ('text' in cell ? `${cell.partial ? '≥' : ''}${cell.estimated ? '≈' : ''}${cell.text}` : words[cell.state])
   const noteOf = (cell: Cell) => {
+    if ('text' in cell && cell.partial) return tr('fleet.partial', 'At least this many: some of your namespaces could not be listed')
     if ('text' in cell) return cell.estimated ? tr('fleet.estimated', 'About this many') : undefined
     return cell.state === 'notRead' ? tr('fleet.notReadNote', 'Alert counts are read for {{shown}} clusters at once.', { shown: INBOX_CLUSTERS_MAX }) : undefined
   }

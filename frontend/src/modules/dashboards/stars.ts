@@ -17,7 +17,7 @@ export const starsApi = {
   unstar: async (id: string): Promise<void> => {
     await client.delete(`/dashboards/${encodeURIComponent(id)}/star`)
   },
-  recent: async (signal?: AbortSignal): Promise<{ items: RecentView[]; total: number }> => {
+  recent: async (signal?: AbortSignal): Promise<{ items: RecentView[]; total: number; teams_unread?: boolean }> => {
     const { data } = await client.get('/dashboards/recent', { signal })
     return data
   },

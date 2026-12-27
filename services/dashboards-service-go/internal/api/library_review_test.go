@@ -170,6 +170,14 @@ func TestAPanelTooLargeToReadIsReplacedByAPanelThatNeedsNoQuery(t *testing.T) {
 			t.Fatalf("%s = %d %.300s", empty, rec.Code, rec.Body.String())
 		}
 	}
+	// a whole save holds the same line
+	for _, kind := range []string{"stat", "text"} {
+		doc := hs.get(writer, id).Dashboard
+		doc.Spec.Panels[large] = model.Panel{Kind: kind, Title: "x"}
+		if rec := hs.do(writer, http.MethodPut, "/"+id, map[string]any{"dashboard": doc, "visibility": "private"}); rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "tooLarge") {
+			t.Fatalf("save as empty %s = %d %.300s", kind, rec.Code, rec.Body.String())
+		}
+	}
 	if rec := replace(`{"kind":"alertlist","title":"Alerts"}`); rec.Code != http.StatusOK {
 		t.Fatalf("patch into an alert list = %d %.300s", rec.Code, rec.Body.String())
 	}

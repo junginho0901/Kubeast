@@ -141,7 +141,7 @@ func watchFailure(err error) (message, reason string) {
 	var status apierrors.APIStatus
 	switch {
 	case apierrors.IsForbidden(err), apierrors.IsUnauthorized(err):
-		return err.Error(), reasonForbidden
+		return response.Public(err), reasonForbidden
 	case apierrors.IsNotFound(err):
 		return err.Error(), reasonNotServed
 	case errors.As(err, &status):
@@ -1539,6 +1539,12 @@ var watchKinds = map[string]schema.GroupVersionResource{
 	"resourcequotas":                  {Group: "", Version: "v1", Resource: "resourcequotas"},
 	"poddisruptionbudgets":            {Group: "policy", Version: "v1", Resource: "poddisruptionbudgets"},
 	"customresourcedefinitions":       {Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"},
+}
+
+// ResourceGroup is the API group of a resource the console has screens for, by its plural.
+func ResourceGroup(plural string) (string, bool) {
+	gvr, ok := resourceToGVR(plural)
+	return gvr.Group, ok
 }
 
 func resourceToGVR(resource string) (schema.GroupVersionResource, bool) {

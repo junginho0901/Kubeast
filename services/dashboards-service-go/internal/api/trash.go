@@ -126,7 +126,11 @@ func (a *API) trashList(w http.ResponseWriter, r *http.Request) {
 			Provisioned: a.provisionedOf(d.Provision)},
 			DeletedAt: d.DeletedAt, PurgeAt: d.DeletedAt.AddDate(0, 0, days)})
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"items": items, "total": len(items), "more": more, "keep_days": days})
+	answer := map[string]any{"items": items, "total": len(items), "more": more, "keep_days": days}
+	if teamsUnread(r.Context()) {
+		answer["teams_unread"] = true
+	}
+	writeJSON(w, http.StatusOK, answer)
 }
 
 const (

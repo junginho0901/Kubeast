@@ -11,7 +11,8 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (s: any) => { if (s) ai.l
 vi.mock('@/services/useKubeWatchList', async (o) => ({ ...(await o() as any), useKubeWatchList: () => undefined }))
 vi.mock('@/components/resource-detail/useDrawerFollowsObject', () => ({ useDrawerFollowsObject: () => {} }))
 vi.mock('@/components/resource-detail/useDrawerFollowsEvents', () => ({ useDrawerFollowsEvents: () => {} }))
-import '@/i18n'
+import i18n from '@/i18n'
+import PVDetail from '@/components/resource-detail/config-storage-info/PVDetail'
 import { PageContextProvider } from '@/components/PageContextProvider'
 import { appQueryClient } from '@/services/refusedDown'
 import WorkloadInfo from '@/components/resource-detail/WorkloadInfo'
@@ -90,6 +91,21 @@ describe('other windows', () => {
     expect(notes().map((n) => n.reason)).toContain('pods is forbidden: cannot list')
   })
 
+  it('PersistentVolume: why its claim and pods were not read is said in the screen\'s language', async () => {
+    const qc = client()
+    const outside = 'the claim is in a namespace outside yours'
+    await put(qc, ['pv-describe', 'pv1'], { name: 'pv1', events: [], bound_claim_error: outside, used_by_pods_error: outside })
+    await i18n.changeLanguage('ko')
+    try {
+      const t = draw(qc, createElement(PVDetail, { name: 'pv1' }))
+      expect(t).not.toContain(outside)
+      expect(t).toContain('권한 밖의 Namespace')
+    } finally {
+      await i18n.changeLanguage('en')
+    }
+    expect(draw(qc, createElement(PVDetail, { name: 'pv1' }))).toContain(outside)
+  })
+
   it('CronJob: a failed read of its Jobs says why where the Jobs would be, to the screen and the chat', async () => {
     const qc = client()
     await put(qc, ['workload-describe', 'CronJob', 'ns', 'nightly'], { name: 'nightly', namespace: 'ns', conditions: [], events: [], owned_pods: [] })
@@ -153,6 +169,8 @@ describe('other windows', () => {
     expect(ai.layers.filter((l) => l.source === 'StorageClassInfo').pop().data.usage_error).toBe('persistentvolumes is forbidden')
     expect(await draw1({ usage_error: 'persistentvolumes is forbidden' })).toContain('Bound PVs / Total PVs —')
     expect(await draw1({ usage: { pv_count: 0, pv_bound_count: 0, pvc_count: 0, pvc_bound_count: 0 } })).toContain('Bound PVs / Total PVs -')
+    // the volumes were counted and there are none: not the dash of a failed read
+    expect(await draw1({ usage_error: 'persistentvolumeclaims is forbidden', usage: { pv_count: 0, pv_bound_count: 0, pvc_count: 0, pvc_bound_count: 0 } })).toContain('Bound PVs / Total PVs -')
     // an answer without the field (an older server) stays as it was
     expect(await draw1({})).not.toContain('Could not count')
   })

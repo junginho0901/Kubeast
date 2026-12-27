@@ -31,6 +31,11 @@ type crAPI struct {
 }
 
 func (a *crAPI) serve(w http.ResponseWriter, r *http.Request) {
+	if document, ok := crDiscovery[r.URL.Path]; ok {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(document))
+		return
+	}
 	asked := r.URL.Path + "?" + r.URL.RawQuery
 	ns, isEvents := strings.CutSuffix(r.URL.Path, "/events")
 	if !isEvents {
@@ -74,6 +79,14 @@ func (a *crAPI) serve(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_ = json.NewEncoder(w).Encode(table)
+}
+
+// crDiscovery is what the API server says it serves here.
+var crDiscovery = map[string]string{
+	"/api":                        `{"kind":"APIVersions","versions":["v1"]}`,
+	"/api/v1":                     `{"kind":"APIResourceList","groupVersion":"v1","resources":[]}`,
+	"/apis":                       `{"kind":"APIGroupList","apiVersion":"v1","groups":[{"name":"numbers.kubeast.io","versions":[{"groupVersion":"numbers.kubeast.io/v1","version":"v1"}],"preferredVersion":{"groupVersion":"numbers.kubeast.io/v1","version":"v1"}}]}`,
+	"/apis/numbers.kubeast.io/v1": `{"kind":"APIResourceList","groupVersion":"numbers.kubeast.io/v1","resources":[{"name":"widgets","kind":"Widget","namespaced":true,"verbs":["get","list"]},{"name":"gadgets","kind":"Gadget","namespaced":false,"verbs":["get","list"]}]}`,
 }
 
 // listPath is the path listing an object over every namespace: /apis/<group>/<version>/<plural>
@@ -142,7 +155,7 @@ func newCRDescribeService(t *testing.T) (*Service, *crAPI) {
 		t.Fatal(err)
 	}
 	s := &Service{}
-	s.defaultBundle.Store(&clientBundle{clientset: cs})
+	s.defaultBundle.Store(&clientBundle{clientset: cs, discovery: cs.Discovery()})
 	return s, api
 }
 

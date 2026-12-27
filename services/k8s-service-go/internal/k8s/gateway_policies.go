@@ -73,7 +73,7 @@ type resolvedPolicyKind struct {
 // GetGatewayPolicies lists the policies of every known kind. namespace ""
 // means all namespaces; cluster-scoped kinds are listed either way.
 func (s *Service) GetGatewayPolicies(ctx context.Context, namespace string, extra []string) (map[string]interface{}, error) {
-	kinds := s.gatewayPolicyKinds(ctx, extra)
+	kinds, labelledErr := s.gatewayPolicyKinds(ctx, extra)
 
 	type result struct {
 		kind  resolvedPolicyKind
@@ -155,17 +155,25 @@ func (s *Service) GetGatewayPolicies(ctx context.Context, namespace string, extr
 		}
 		return items[i]["name"].(string) < items[j]["name"].(string)
 	})
-	return map[string]interface{}{
+	out := map[string]interface{}{
 		"namespace": namespace,
 		"kinds":     kindRows,
 		"items":     items,
-	}, nil
+	}
+	switch {
+	case apierrors.IsForbidden(labelledErr):
+		out["labelled_error"] = "forbidden"
+	case labelledErr != nil && !apierrors.IsNotFound(labelledErr):
+		out["labelled_error"] = response.Public(labelledErr)
+	}
+	return out, nil
 }
 
 // gatewayPolicyKinds resolves the kinds to scan: labelled CRDs, then the
 // built-in table, then the configured extras — first occurrence of a
-// group/plural wins. Kinds the cluster does not serve are dropped.
-func (s *Service) gatewayPolicyKinds(ctx context.Context, extra []string) []resolvedPolicyKind {
+// group/plural wins. Kinds the cluster does not serve are dropped. The error is the labelled CRDs' list, which the
+// kinds are short of.
+func (s *Service) gatewayPolicyKinds(ctx context.Context, extra []string) ([]resolvedPolicyKind, error) {
 	seen := map[string]bool{}
 	out := make([]resolvedPolicyKind, 0)
 	add := func(k resolvedPolicyKind) {
@@ -177,7 +185,8 @@ func (s *Service) gatewayPolicyKinds(ctx context.Context, extra []string) []reso
 		out = append(out, k)
 	}
 
-	for _, k := range s.labelledPolicyCRDs(ctx) {
+	labelled, labelledErr := s.labelledPolicyCRDs(ctx)
+	for _, k := range labelled {
 		add(k)
 	}
 	candidates := append([]policyKind{}, builtinPolicyKinds...)
@@ -199,22 +208,22 @@ func (s *Service) gatewayPolicyKinds(ctx context.Context, extra []string) []reso
 		}
 		add(resolvedPolicyKind{policyKind: c, GVR: res.GVR, Kind: res.Kind, Namespaced: res.Namespaced})
 	}
-	return out
+	return out, labelledErr
 }
 
 // labelledPolicyCRDs lists the CRDs carrying the GEP-713 policy label. A
-// caller who may not list CRDs gets none (the built-in table still applies).
-func (s *Service) labelledPolicyCRDs(ctx context.Context) []resolvedPolicyKind {
+// caller who may not list CRDs gets none and the error (the built-in table still applies).
+func (s *Service) labelledPolicyCRDs(ctx context.Context) ([]resolvedPolicyKind, error) {
 	dyn := s.dynamicCtx(ctx)
 	if dyn == nil {
-		return nil
+		return nil, nil
 	}
 	list, err := dyn.Resource(crdGVR).List(ctx, metav1.ListOptions{LabelSelector: gatewayPolicyLabel})
 	if err != nil {
 		if !apierrors.IsForbidden(err) {
 			slog.Warn("gateway policies: list labelled CRDs", "cluster", ctxClusterID(ctx), "err", err)
 		}
-		return nil
+		return nil, err
 	}
 	out := make([]resolvedPolicyKind, 0, len(list.Items))
 	for i := range list.Items {
@@ -235,7 +244,7 @@ func (s *Service) labelledPolicyCRDs(ctx context.Context) []resolvedPolicyKind {
 			Namespaced: mapStr(spec, "scope") != "Cluster",
 		})
 	}
-	return out
+	return out, nil
 }
 
 // crdStorageVersion is the CRD's storage version (the one every object is

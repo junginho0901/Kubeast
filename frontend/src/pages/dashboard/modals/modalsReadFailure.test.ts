@@ -124,6 +124,16 @@ describe('a metrics store that did not answer', () => {
   })
 })
 
+describe('OpenCost prices that could not be read', () => {
+  const table = { namespace: 'shop', window_hours: 24, source: 'metrics-server', generated_at: '', rows: [], totals: {}, resize_kinds: [], pricing_unread: true }
+
+  it('are said to the floating chat with the table', () => {
+    render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
+    expect(layers.at(-1)?.summary).toContain('OpenCost prices could not be read')
+    expect(layers.at(-1)?.data).toMatchObject({ pricing_unread: true })
+  })
+})
+
 describe('a metrics store refused to this person', () => {
   // the line holds for both reasons: a grant limited to namespaces, and a shared store with no value for the cluster
   const line = 'This metrics store is not read here until an admin fixes this cluster'
