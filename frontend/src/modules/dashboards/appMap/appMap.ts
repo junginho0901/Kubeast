@@ -2,7 +2,7 @@ import type { ResourceGraphEdge, ResourceGraphNode } from '@/services/api/types'
 import type { TFunction } from 'i18next'
 import type { AIContextInput } from '@/hooks/useAIContext'
 import type { CallEdge, CallEnd, CallsAnswer } from '../panels/consoleReads'
-import { edgeFailure, edgeLook, endId, failuresUnread, mergedByName, sharedNames, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
+import { edgeFailure, edgeLook, endId, failuresUnread, mergedByName, onlyNamespace, sharedNames, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
 import { isAppKind } from './appMapShown'
 import { rangeOf, rangeWindow, SERVICE_MAP_RANGES, type ServiceMapRange } from '../serviceMap/serviceMap'
 
@@ -66,7 +66,7 @@ export interface AppSide {
   unmatched: number
 }
 
-const labelOf = (e: CallEnd): string => e.name || e.service || e.outside || ''
+const labelOf = (e: CallEnd): string => e.name || e.service || e.outside || e.namespace || ''
 
 function peerOf(end: CallEnd, edge: CallEdge): AppPeer {
   const look = edgeLook(edge)
@@ -75,7 +75,7 @@ function peerOf(end: CallEnd, edge: CallEdge): AppPeer {
   return {
     id: endId(end),
     label,
-    kind: end.outside ? 'outside' : end.kind || (end.service ? 'service' : ''),
+    kind: end.outside ? 'outside' : end.kind || (end.service ? 'service' : onlyNamespace(end) ? 'namespace' : ''),
     namespace: end.namespace ?? '',
     unnamed: label === '',
     outside: !!end.outside,

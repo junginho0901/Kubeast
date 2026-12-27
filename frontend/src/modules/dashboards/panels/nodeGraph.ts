@@ -91,7 +91,9 @@ export function endLabels(e: CallEnd): Record<string, string> {
   if (e.name && kind === 'node') out.node = e.name
   return out
 }
-const endSub = (e: CallEnd): string => (e.outside ? 'outside' : e.kind || (e.service ? 'service' : ''))
+/** An end of which only the Namespace is told: a peer outside the reader's grant, or a pod the source did not name. */
+export const onlyNamespace = (e: CallEnd): boolean => !e.name && !e.service && !e.outside && !e.kind && !!e.namespace
+const endSub = (e: CallEnd): string => (e.outside ? 'outside' : e.kind || (e.service ? 'service' : onlyNamespace(e) ? 'namespace' : ''))
 
 export interface GraphOpts {
   errorsOnly: boolean
@@ -286,7 +288,7 @@ export function layoutOf(calls: CallsAnswer, opts: GraphOpts): GraphLayout {
     const end = ends.get(id) as CallEnd
     const at = placed.get(id) as { x: number; y: number; layer: number }
     const h = nodeHealth(id, end, suspects, signals, kept, opts)
-    return { id, label: end.name || end.service || end.outside || '', sub: endSub(end), health: h, layer: at.layer, x: at.x, y: at.y, labels: endLabels(end), loose: !joined.has(id) }
+    return { id, label: end.name || end.service || end.outside || end.namespace || '', sub: endSub(end), health: h, layer: at.layer, x: at.x, y: at.y, labels: endLabels(end), loose: !joined.has(id) }
   })
   const apart = sharedNames(nodes.filter((n) => !ends.get(n.id)?.outside).map((n) => ({ name: n.label, namespace: n.labels.namespace ?? '' })))
   for (const n of nodes) if (apart.has(n.label) && !ends.get(n.id)?.outside) n.apart = n.labels.namespace ?? ''
@@ -411,9 +413,12 @@ export function edgePath(from: GraphNode, to: GraphNode): string {
 /** The sources of the calls that were not read, each with why: an answer without a line then does not mean "no calls". */
 export const unreadSources = (calls: CallsAnswer): CallsAnswer['sources'] => calls.sources.filter((s) => !s.read && s.reason)
 /** The same as words for the floating chat: "traces: no_prometheus". */
-export const unreadWords = (calls: CallsAnswer): string[] => [...unreadSources(calls).map((s) => `${s.source}: ${s.reason}`), ...(dropsUnread(calls) ? ['network: no_drop_metric (dropped packets not read)'] : [])]
+export const unreadWords = (calls: CallsAnswer): string[] => [...unreadSources(calls).map((s) => `${s.source}: ${s.reason}`), ...(connectionsUnread(calls) ? ['network: no_tcp_metric (connections not read)'] : []), ...(dropsUnread(calls) ? ['network: no_drop_metric (dropped packets not read)'] : [])]
+const readWithout = (calls: CallsAnswer, note: string): boolean => calls.sources.some((s) => s.read && !!s.notes?.includes(note))
+/** Whether the network source was read without its TCP metric: a call only a connection would show is then not "no call". */
+export const connectionsUnread = (calls: CallsAnswer): boolean => readWithout(calls, 'no_tcp_metric')
 /** Whether the network source was read without its drop metric: no dropped packet is then not "nothing dropped". */
-export const dropsUnread = (calls: CallsAnswer): boolean => calls.sources.some((s) => s.read && !!s.notes?.includes('no_drop_metric'))
+export const dropsUnread = (calls: CallsAnswer): boolean => readWithout(calls, 'no_drop_metric')
 
 /** Whether calls of same-named services of other namespaces may be counted here: the metric has no namespace dimension, or named none for an end. */
 export const mergedByName = (calls: CallsAnswer): boolean => calls.available && calls.edges.length > 0 && (calls.sources.some((s) => s.read && !!s.detail?.includes('_unscoped'))

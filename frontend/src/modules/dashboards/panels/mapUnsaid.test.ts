@@ -12,6 +12,7 @@ import type { Panel } from '../model'
 import { addDashboardsStrings } from '../strings'
 import type { CallEdge, CallsAnswer } from './consoleReads'
 import { graphWindow } from './listKinds'
+import { NoCalls } from './graphNotes'
 import NodeGraphPanel, { GraphDrawing } from './NodeGraphPanel'
 import { edgeLook, edgeNumbers, graphShown, layoutOf, nodeStats, pickedName, rankNodes, regroup } from './nodeGraph'
 
@@ -207,5 +208,40 @@ describe('boxes with no name, and long namespaces', () => {
     const html = drawing(calls([call({ to: { namespace: 'payments-production-eu', service: 'pay' } }), call({ to: { namespace: 'payments-production-us', service: 'pay' } })]))
     expect(html).toMatch(/>payments-[^<]*-eu</)
     expect(html).toMatch(/>payments-[^<]*-us</)
+  })
+})
+
+describe('a peer the grant leaves only the Namespace of', () => {
+  const only = { namespace: 'payments' }
+  const c = calls([call({ to: only })])
+  it('is named by its Namespace in the node graph', () => {
+    const html = drawing(c)
+    expect(html).not.toContain('Peer the source did not name')
+    expect(html).toContain('<title>web calls payments, 10 requests</title>')
+    expect(html).toContain('>payments</text>')
+    expect(html).toContain('>namespace</text>')
+  })
+  it('is named by its Namespace on the App map', () => {
+    const html = appHtml(c)
+    expect(html).not.toContain('Peer the source did not name')
+    expect(html).toContain('title="payments">payments</span>')
+    expect(html).toContain('namespace, 10 requests')
+  })
+})
+
+describe('the no_tcp_metric note of the network source', () => {
+  const c = calls([call({ from: api, to: end('shop', 'Deployment', 'db') })], { sources: [{ source: 'traces', read: true }, { source: 'network', read: true, notes: ['no_tcp_metric'] }] })
+  it('keeps "nothing called this app" unsaid and is shown and told', () => {
+    const html = appHtml(c)
+    expect(html).not.toContain('Nothing called this app in this window.')
+    expect(html).toContain('None in what was read. Connections were not read, see below.')
+    expect(html).toContain('Connections were not read:')
+    expect(drawing(c)).toContain('Connections were not read:')
+    expect(toldOf(appMapView(app(c), web.id)).unread).toEqual(['network: no_tcp_metric (connections not read)'])
+  })
+  it('keeps a service map with no line from saying there are no calls', () => {
+    const empty = { ...c, edges: [], edges_total: 0 }
+    const html = wrap(createElement(NoCalls, { calls: empty, testId: 'x' }))
+    expect(html).toContain('No calls between services in what was read. Connections were not read, see below.')
   })
 })

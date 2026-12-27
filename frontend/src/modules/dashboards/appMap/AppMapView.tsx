@@ -14,7 +14,7 @@ import { ValueMenu, type Anchor } from '../panels/ValueMenu'
 import type { MenuEntry } from '../panels/valueItems'
 import { peersOfBox, relatedOf, unplacedCount, type Conn, type Pick } from './connections'
 import type { Connections } from './useConnections'
-import { dropsUnread, mergedByName } from '../panels/nodeGraph'
+import { connectionsUnread, dropsUnread, mergedByName } from '../panels/nodeGraph'
 import { CutNote } from '../panels/graphNotes'
 import { APP_SIDE_MAX, appId, appMapAddress, appMapView, drawerAddress, peerText, serviceMapAddress, type AppMapAnswer, type AppMapView as View, type AppPeer, type AppPod, type AppSide } from './appMap'
 
@@ -58,13 +58,14 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
     <div className="flex flex-col gap-3" data-testid="app-map" onKeyDown={(e) => { if (e.key === 'Escape' && (hover || conn?.pick)) { setHover(null); conn?.setPick(null) } }}>
       {!calls.available && <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="app-map-unavailable" />}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_minmax(0,1fr)]" data-testid="app-map-columns">
-        <Side kind="callers" side={view.callers} readable={calls.available} partial={view.unread.length > 0} cut={!!calls.truncated} cluster={cluster} range={range} held={held} />
+        <Side kind="callers" side={view.callers} readable={calls.available} partial={view.unread.length > 0} noConnections={connectionsUnread(calls)} cut={!!calls.truncated} cluster={cluster} range={range} held={held} />
         <Middle view={view} namespace={namespace} held={held} />
-        <Side kind="callees" side={view.callees} readable={calls.available} partial={view.unread.length > 0} cut={!!calls.truncated} cluster={cluster} range={range} held={held} />
+        <Side kind="callees" side={view.callees} readable={calls.available} partial={view.unread.length > 0} noConnections={connectionsUnread(calls)} cut={!!calls.truncated} cluster={cluster} range={range} held={held} />
       </div>
       {set && set.conns.length > 0 && unplacedCount(set.conns, boxIds) > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-unplaced">{t('dashboards.appMap.conn.unplaced', { count: unplacedCount(set.conns, boxIds) })}</p>}
       {view.self > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-self">{t('dashboards.appMap.self', { count: view.self })}</p>}
       {view.unread.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="app-map-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
+      {connectionsUnread(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-connections-note">{t('dashboards.lists.graph.connectionsUnread')}</p>}
       {dropsUnread(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-drops-note">{t('dashboards.lists.graph.dropsUnread')}</p>}
       {mergedByName(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-merged-note">{t('dashboards.lists.graph.mergedByName')}</p>}
       {calls.available && calls.truncated && <CutNote shown={calls.edges.length} total={calls.edges_total} more={calls.edges_total > calls.edges.length} testId="app-map-cut" />}
@@ -72,7 +73,7 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
   )
 }
 
-function Side({ kind, side, readable, partial, cut, cluster, range, held }: { kind: 'callers' | 'callees'; side: AppSide; readable: boolean; partial: boolean; cut: boolean; cluster: string; range: string; held: Held | null }) {
+function Side({ kind, side, readable, partial, noConnections, cut, cluster, range, held }: { kind: 'callers' | 'callees'; side: AppSide; readable: boolean; partial: boolean; noConnections: boolean; cut: boolean; cluster: string; range: string; held: Held | null }) {
   const { t } = useTranslation()
   const [all, setAll] = useState(false)
   const shown = all ? side.peers : side.peers.slice(0, APP_SIDE_MAX)
@@ -82,7 +83,7 @@ function Side({ kind, side, readable, partial, cut, cluster, range, held }: { ki
       <h2 className="text-subsection-title text-fg-neutral-muted">{t(`dashboards.appMap.${kind}`)}</h2>
       {side.peers.length === 0 && (
         <p className="text-xs text-fg-neutral-muted" data-testid={`app-map-${kind}-none`}>
-          {!readable ? t('dashboards.appMap.notRead') : cut ? t('dashboards.appMap.noneCut') : partial ? t('dashboards.appMap.noneRead') : side.unmatched > 0 ? t('dashboards.appMap.noneUnmatched') : t(`dashboards.appMap.${kind}None`)}
+          {!readable ? t('dashboards.appMap.notRead') : cut ? t('dashboards.appMap.noneCut') : partial ? t('dashboards.appMap.noneRead') : noConnections ? t('dashboards.appMap.noneNoConnections') : side.unmatched > 0 ? t('dashboards.appMap.noneUnmatched') : t(`dashboards.appMap.${kind}None`)}
         </p>
       )}
       {shown.map((p) => <PeerBox key={p.id} peer={p} cluster={cluster} range={range} kind={kind} held={held} />)}

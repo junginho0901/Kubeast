@@ -1170,7 +1170,8 @@ type SourceState struct {
 	Reason string `json:"reason,omitempty"`
 	// Detail: why the read failed, or beside a read what limits it (DetailUnscoped).
 	Detail string `json:"detail,omitempty"`
-	// Notes: what a read source left out (nettraffic.NoteNoDropMetric: no dropped packet was read).
+	// Notes: what a read source left out (nettraffic.NoteNoTCPMetric: no connection was read; NoteNoDropMetric: no
+	// dropped packet was read).
 	Notes []string `json:"notes,omitempty"`
 	// Series: the trace queries' series, or the traffic lines, read.
 	Series int `json:"series,omitempty"`

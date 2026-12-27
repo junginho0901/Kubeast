@@ -8,7 +8,7 @@ import { putValues } from '../variables'
 import type { PanelProps } from './common'
 import { readCalls, type CallsAnswer } from './consoleReads'
 import { GRAPH_EVERY_MS, graphWindow, nodeGraphOptions } from './listKinds'
-import { boxName, dropsUnread, edgePath, failuresUnread, findNodes, graphShown, gridOf, layoutOf, LOOSE_GAP, pathPoint, pickedName, placeNumbers, edgeNumbers, findOffered, findPlace, rankNodes, rankOffered, NUMBER_CHAR_W, NUMBER_H, NUMBER_PAD, nodeStats, NODE_H, NODE_W, replayAt, relatedTo, replaySteps, serviceMapAddress, straightPath, unreadSources, trafficAvailable, trafficPeriod, TRAFFIC_MAX_NODES, zoomStep, ZOOM_MAX, ZOOM_MIN, type GraphArrangement, type GraphEdge, type GraphLayout, type GraphNode } from './nodeGraph'
+import { boxName, connectionsUnread, dropsUnread, edgePath, failuresUnread, findNodes, graphShown, gridOf, layoutOf, LOOSE_GAP, pathPoint, pickedName, placeNumbers, edgeNumbers, findOffered, findPlace, rankNodes, rankOffered, NUMBER_CHAR_W, NUMBER_H, NUMBER_PAD, nodeStats, NODE_H, NODE_W, replayAt, relatedTo, replaySteps, serviceMapAddress, straightPath, unreadSources, trafficAvailable, trafficPeriod, TRAFFIC_MAX_NODES, zoomStep, ZOOM_MAX, ZOOM_MIN, type GraphArrangement, type GraphEdge, type GraphLayout, type GraphNode } from './nodeGraph'
 import { useRoving } from './roving'
 import { CutNote, NoCalls, SourceNotes } from './graphNotes'
 import { SelfNote } from './selfRead'
@@ -74,7 +74,7 @@ export default function NodeGraphPanel({ panel, cluster, fromMs, toMs, writeText
 }
 
 // whether "no call failed" can be said: every source, every call, every call's failures and the drops were read
-const allRead = (calls: CallsAnswer): boolean => unreadSources(calls).length === 0 && !dropsUnread(calls) && !calls.truncated && !calls.edges.some(failuresUnread)
+const allRead = (calls: CallsAnswer): boolean => unreadSources(calls).length === 0 && !connectionsUnread(calls) && !dropsUnread(calls) && !calls.truncated && !calls.edges.some(failuresUnread)
 
 const offAnswer: CallsAnswer = { available: false, reason: 'off', sources: [], paths: [], suspects: [], edges: [], edges_total: 0 }
 
@@ -392,7 +392,7 @@ const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 
 // the second line of a box told apart by its Namespace: both where they fit, else the Namespace alone, cut in the
 // middle so that two that start alike still differ
 function placeAndKind(namespace: string, kind: string): string {
-  const both = `${namespace} · ${kind}`
+  const both = kind ? `${namespace} · ${kind}` : namespace
   if (both.length <= 20) return both
   return namespace.length <= 20 ? namespace : `${namespace.slice(0, 10)}…${namespace.slice(-9)}`
 }

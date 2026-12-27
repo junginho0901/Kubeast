@@ -305,3 +305,15 @@ func TestResourceGraphCallsSayTheDropMetricIsMissing(t *testing.T) {
 		t.Fatalf("with the drop metric: %+v %v", res.Sources, err)
 	}
 }
+
+// With the drop metric and no TCP metric the network source is read but holds no connection: it says so.
+func TestResourceGraphCallsSayTheTCPMetricIsMissing(t *testing.T) {
+	src := callsSource()
+	delete(src.labels, nettraffic.TCPMetric)
+	src.labels[netdrops.Metric] = dropsShape
+	h := &Handler{netdropsSrc: src, cfg: config.Config{CallGraphEnabled: true}}
+	res, err := h.resourceGraphCalls(logSearchRequestAs("/api/v1/namespaces/shop/resource-graph?include=calls", "self", "shop", flowReader), "shop", callsGraph, "")
+	if err != nil || !res.Sources[1].Read || len(res.Sources[1].Notes) != 1 || res.Sources[1].Notes[0] != nettraffic.NoteNoTCPMetric {
+		t.Fatalf("without the TCP metric: %+v %v", res.Sources, err)
+	}
+}

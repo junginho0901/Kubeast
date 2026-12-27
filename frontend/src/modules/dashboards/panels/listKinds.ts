@@ -233,7 +233,7 @@ export interface SelfShown {
   graph_unread?: string[]
   // calls of same-named services of other namespaces are counted together
   graph_merged_by_name?: boolean
-  // the calls were cut at the limit, and the lines drawn whose failed calls were not read
+  // the calls were cut at the limit, and the lines, drawn or not, whose failed calls were not read
   graph_cut?: boolean
   graph_lines_unread?: number
   // the lists a checks panel's read could not read, with why, so that they are not counted as issues
