@@ -73,7 +73,7 @@ def owned(name: str, owner: str, kind: str) -> bool:
         return hashed
     indexed = len(parts) == 2 and parts[0].isdigit() and _suffix(parts[1])
     if kind == "daemonset":
-        return one or hashed
+        return one  # "<hash>-<5 letters>" after a DaemonSet's name is a Deployment's pod
     if kind == "job":
         return one or hashed or indexed
     return ordinal or one or hashed or indexed

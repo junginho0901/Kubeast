@@ -209,6 +209,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A mail (audit email sink, alert email) with a line over 998 bytes, such as a long audit row, is sent quoted-printable, so no line passes the SMTP limit.
 - A cluster change that sends new store credentials without the address is answered 409 when the address changed while it was being saved.
 - For a CronJob cause with a name over 42 characters, the AI no longer counts another CronJob's indexed pod as its own when the name reads like a k9s "run now" Job.
+- The AI no longer counts a Deployment's pod as a pod of a DaemonSet of the same name.
 
 ### Security
 

@@ -18,6 +18,7 @@
 {"kind": "DaemonSet", "workload": "cart", "object_kind": "Pod", "name": "cart-x2x4k", "own": true},
 {"kind": "DaemonSet", "workload": "cart-db", "object_kind": "Pod", "name": "cart-db-x2x4k", "own": true},
 {"kind": "DaemonSet", "workload": "cart", "object_kind": "Pod", "name": "cart-api-x2x4k", "own": false},
+{"kind": "DaemonSet", "workload": "cart", "object_kind": "Pod", "name": "cart-7d9f8b6c5d-x2x4k", "own": false},
 {"kind": "DaemonSet", "workload": "cart", "object_kind": "Pod", "name": "cart-mysql-0", "own": false},
 {"kind": "DaemonSet", "workload": "cart", "object_kind": "Pod", "name": "cart-v2-0", "own": false},
 {"kind": "StatefulSet", "workload": "cart", "object_kind": "Pod", "name": "cart-0", "own": true},
