@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
 import { obsSourcesOf } from '@/utils/obsSources'
+import least from './rateWindowPanel.cases.json'
 import stepped from './scrapeInterval.cases.json'
 import scraped from './scrapeRateWindow.cases.json'
 
@@ -102,6 +103,15 @@ describe('$__interval of a query', () => {
     const [request] = panelRequests(panel({ minStep, expr: 'avg_over_time(x[$__interval])' }, least ? { interval: least } : undefined), ctx(every ? { '': every } : undefined))
     if (request.kind !== 'prometheus') throw new Error(request.kind)
     expect(request.expr).toBe(`avg_over_time(x[${screen}])`)
+  })
+})
+
+// the same table holds ai-service's window (test_dashboard_fill.py), four times the longer of the panel's interval and the store's
+describe('the rate window of a panel with a smallest interval', () => {
+  it.each(least)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: interval, screen }) => {
+    const [request] = panelRequests(panel({ minStep }, { interval }), ctx(every ? { '': every } : undefined))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`rate(x_total[${screen}])`)
   })
 })
 

@@ -737,6 +737,13 @@ def _longest_scrape(panel: Dict[str, Any], fed: set, scrape: Optional[Dict[str, 
     return max((every for every in found if every), key=lambda every: dashboard_fill.parse_interval(every) or 0, default="")
 
 
+def _rate_every(panel: Dict[str, Any], every: str) -> str:
+    """dashboard_fill.rate_every of a panel."""
+    from app.services.ai import dashboard_fill
+
+    return dashboard_fill.rate_every(every, str(_obj(panel.get("ext")).get("interval") or ""))
+
+
 def _interval(panel: Dict[str, Any], q: Dict[str, Any], values: Dict[str, Optional[Value]], scraped: str, every: str) -> str:
     """dashboard_fill.least_step of a query, a min step that is a variable read as the value chosen."""
     from app.services.ai import dashboard_fill
@@ -803,8 +810,8 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 try:
                     every = (scrape or {}).get(str(q.get("source") or ""), "") if query.store == "prometheus" else ""
                     interval = _interval(panel, q, values, scraped, every) if query.store == "prometheus" else ""
-                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")), every,
-                                         interval)
+                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")),
+                                         _rate_every(panel, every), interval)
                 except Undeclared as e:
                     query.check, query.message = "error", str(e)
                 except Unchecked as e:

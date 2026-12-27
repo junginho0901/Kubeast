@@ -93,6 +93,13 @@ def least_step(min_step: str, panel_least: str, scraped: str, every: str) -> str
     return f"{seconds}s"
 
 
+def rate_every(every: str, panel_least: str) -> str:
+    """The scrape interval $__rate_interval is worked out from: the store's `every`, or the panel's smallest interval
+    where that is longer. "" stays "": with no interval set the panel's is not looked at."""
+    written = re.sub(r"^\s*>=?\s*", "", panel_least)
+    return written if every and (parse_interval(written) or 0) > (parse_interval(every) or 0) else every
+
+
 def go_duration(ns: int) -> str:
     """A whole number of seconds as Go writes it (4m0s), as the screen writes $__rate_interval."""
     seconds = ns // _SECOND
