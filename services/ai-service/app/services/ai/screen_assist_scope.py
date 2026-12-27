@@ -313,12 +313,15 @@ def elsewhere(store: str, expr: str, named: List[str], log_label: str, labels: L
     if not found:
         return []
     label, name = found[0]["label"], found[0]["value"]
+    # given to two labels: rewriting one would leave the other asking for it
+    if len({m["label"] for m in found if m["value"] == name}) > 1:
+        return []
     to, rewritten = _namespace_label(store, log_label, labels), expr
     # every place that asks for it, a ratio's divisor among them
     for m in reversed([m for m in found if (m["label"], m["value"]) == (label, name)]):
         rewritten = rewritten[:m.start("label")] + to + rewritten[m.end("label"):]
     # one written another way (a pattern, other quotes) would be left behind: a half-changed query is not offered
-    left = rf"""(?<![\w.$\-/]){re.escape(label)}["']?\s*(?::=|=~|=|:)\s*["'`]?[^"'`,}}\s)]*(?<![\w\-]){re.escape(name)}(?![\w\-])"""
+    left = rf"""(?<![\w.$\-/]){re.escape(label)}["']?\s*(?::=|!=|!~|=~|=|:)\s*["'`]?[^"'`,}}\s)]*(?<![\w\-]){re.escape(name)}(?![\w\-])"""
     if re.search(left, rewritten if store == "tempo" else blank_comments(rewritten)):
         return []
     return [{"name": name, "label": label, "was": expr, "expr": rewritten}]

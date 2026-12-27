@@ -38,7 +38,7 @@ export async function offerValues(source: Pick<CompletionSource, 'suggest'>, ref
     }
     if (!shared?.length) continue
     // written another way somewhere (a pattern, other quotes), a swap would leave that one behind
-    const other = new RegExp(`(?<![A-Za-z0-9_])${label}\\s*(?:=~\\s*["'\`][^"'\`]*|=\\s*['\`])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_-])`)
+    const other = new RegExp(`(?<![A-Za-z0-9_])${label}\\s*(?:[=!]~\\s*["'\`][^"'\`]*|!=\\s*["'\`]|=\\s*['\`])${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![A-Za-z0-9_-])`)
     if (other.test(expr)) continue
     const low = value.toLowerCase()
     const near = (name: string) => name.toLowerCase().includes(low) || low.includes(name.toLowerCase())

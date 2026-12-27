@@ -67,7 +67,7 @@ def test_every_place_that_asks_for_the_name_is_rewritten(store, expr, rewritten)
     assert [o["expr"] for o in scope.elsewhere(store, expr, ["quillfish"], "", [])] == [rewritten]
 
 
-@pytest.mark.parametrize("expr", ['x{app="quillfish"} / x{app=~"quillfish|kelp"}', "x{app=\"quillfish\"} / x{app='quillfish'}"])
+@pytest.mark.parametrize("expr", ['x{app="quillfish"} / x{app=~"quillfish|kelp"}', 'x{app="quillfish"} / x{app!="quillfish"}', 'x{app="quillfish"} / x{app!~"quillfish"}', 'x{app="quillfish"} / x{service="quillfish"}', "x{app=\"quillfish\"} / x{app='quillfish'}"])
 def test_no_half_changed_query_is_offered(expr):
     assert scope.elsewhere("prometheus", expr, ["quillfish"], "", []) == []
 
@@ -81,14 +81,9 @@ def test_every_unit_of_the_list_is_said_and_taken():
         assert sa.check_action({"id": "set_unit", "args": {"unit": unit}}, registered=["set_unit"], panel={}) == ({"id": "set_unit", "args": {"unit": unit}}, "")
 
 
-def test_a_unit_no_panel_draws_is_not_set_and_the_closest_are_named():
-    for unit in ("bytez/sec", "millis"):
-        got = sa.answer_of("adjust", {"actions": [{"id": "set_unit", "args": {"unit": unit}}]}, registered=["set_unit"], panel={})
-        assert not got["actions"] and got["dropped"] == [{"id": "set_unit", "reason": "unknown_unit"}]
-        notice = sa.notices_of(got, task="adjust", panel={}, facts={}, namespaces=None, log_label="")
-        assert notice[0]["id"] == "unknown_unit" and notice[0]["args"]["unit"] == unit and notice[0]["args"]["close"]
-    for unit in ("gbytes", "suffix:req", "kWh"):
-        assert sa.check_action({"id": "set_unit", "args": {"unit": unit}}, registered=["set_unit"], panel={"unit": "kWh"})[0]
+def test_another_name_of_a_unit_is_written_as_the_screens_and_any_other_word_is_kept():
+    for unit, put in (("req/s", "reqps"), ("minutes", "m"), ("us", "µs"), ("gbytes", "gbytes"), ("suffix:req", "suffix:req"), ("volt", "volt")):
+        assert sa.check_action({"id": "set_unit", "args": {"unit": unit}}, registered=["set_unit"], panel={})[0] == {"id": "set_unit", "args": {"unit": put}}
 
 
 def test_a_log_label_that_is_no_labels_shape_is_not_written_into_the_prompt():

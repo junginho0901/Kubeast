@@ -39,6 +39,8 @@ describe('the values offered for a filter the store does not have', () => {
     expect(await offerValues(own, 'A', 'errors_total{job="reef"} / requests_total{job="kelp"}')).toEqual([])
     // one written another way would be left behind
     expect(await offerValues(own, 'A', 'x_total{app="reef"} / x_total{app=~"reef|kelp"}')).toEqual([])
+    expect(await offerValues(own, 'A', 'x_total{app="reef"} / x_total{app!="reef"}')).toEqual([])
+    expect(await offerValues(own, 'A', 'x_total{app="reef"} / x_total{app!~"reef"}')).toEqual([])
   })
 
   it('says nothing over a list the server cut, as the console\'s own reader gets it', async () => {
