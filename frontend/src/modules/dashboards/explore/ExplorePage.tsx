@@ -390,7 +390,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
           </>
         )}
         actions={!blocked && (
-          <div className="flex flex-wrap items-center justify-end gap-2" data-testid="explore-toolbar">
+          <div className="flex min-w-0 flex-wrap items-center justify-end gap-2" data-testid="explore-toolbar">
             {!signal && offered.length > 1 && (
               <ChoicePicker
                 label={t('dashboards.explore.store')}

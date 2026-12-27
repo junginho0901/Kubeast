@@ -439,6 +439,7 @@
     "mine": {
       "title": "Cluster access",
       "subtitle": "Your role on each cluster. Ask for a higher role for a limited time when you need it; an admin approves.",
+      "configReadFailed": "Could not read the Cluster access settings: {{reason}}",
       "globalAdmin": "Global admin: you reach every cluster already; nothing to request.",
       "noClusters": "You have no cluster access yet. Ask an admin for a grant first.",
       "noRole": "No role",

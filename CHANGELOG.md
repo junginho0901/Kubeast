@@ -55,6 +55,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Settings → Cluster access: a setting that could not be read is said as the setting, not as a list.
+- At narrow widths a long time range no longer starts the range button of Explore, Metrics, Logs and Traces left of the page margin.
 - Resource optimization: a table with no usage data no longer says the cluster has no Prometheus when its Prometheus may only have no series for the namespace, or when the metrics store is not read. The AI's table no longer says Prometheus did not answer when it gave none.
 - App map: a Network Flow Monitor end with no name is shown as not known, not as outside the cluster, and its zone is counted, so traffic to it across zones is no longer left out of the share. The share says it is of what was counted, with how much was not. A row counts by its category (within or across zones), also where a peer's zone is not shown.
 - A list read while the live connection was down, its tries to open failing, is read once more when a connection opens, so it keeps no row deleted in between. A connection that never opens reads nothing more.
