@@ -361,7 +361,7 @@ func (h *ClustersHandler) DeleteCluster(w http.ResponseWriter, r *http.Request) 
 
 // askUncompared answers a kubeconfig replacement whose cluster could not be compared with the registered one: what was
 // not read and the two API server addresses, for the person to judge.
-func (h *ClustersHandler) askUncompared(w http.ResponseWriter, r *http.Request, id cluster.ID, before *cluster.Meta, probe probeResult, storedUID string) {
+func (h *ClustersHandler) askUncompared(w http.ResponseWriter, before *cluster.Meta, probe probeResult, storedUID, registeredAs string) {
 	unread := []string{}
 	if storedUID == "" {
 		unread = append(unread, "registered")
@@ -374,14 +374,8 @@ func (h *ClustersHandler) askUncompared(w http.ResponseWriter, r *http.Request, 
 		"detail": "Kubeast could not compare the cluster of this kubeconfig with the registered one. Check that they are the same cluster, then send the request again with accept_uncompared_kubeconfig: true.",
 		"unread": unread, "registered_server": before.APIServerURL, "new_server": probe.Server,
 	}
-	if probe.UID != "" {
-		byUID := h.clusterIDByUID
-		if byUID == nil {
-			byUID = h.registry.ClusterIDByUID
-		}
-		if other, err := byUID(r.Context(), probe.UID); err == nil && other != id {
-			body["registered_as"] = other
-		}
+	if registeredAs != "" {
+		body["registered_as"] = registeredAs
 	}
 	response.JSON(w, http.StatusConflict, body)
 }
@@ -508,9 +502,20 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		}
 		notCompared := storedUID == "" || newUID == ""
 		if notCompared {
+			// A cluster already registered under another name is told and recorded, not refused: an entry may have been
+			// registered twice while its UID could not be read.
+			if newUID != "" {
+				byUID := h.clusterIDByUID
+				if byUID == nil {
+					byUID = h.registry.ClusterIDByUID
+				}
+				if other, err := byUID(r.Context(), newUID); err == nil && other != id {
+					rotate["registered_as"] = string(other)
+				}
+			}
 			if !req.AcceptUncomparedKubeconfig {
 				h.audit(r, "admin.cluster.update", payload, string(id), nil, rotate, errors.New("the cluster of the kubeconfig could not be compared with the registered one"))
-				h.askUncompared(w, r, id, before, probe, storedUID)
+				h.askUncompared(w, before, probe, storedUID, rotate["registered_as"])
 				return
 			}
 			rotate["same_cluster"] = "not_compared"

@@ -41,7 +41,7 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 
 ## Replacing a kubeconfig can ask first
 
-- **A script that replaces a kubeconfig can now get a 409.** When Kubeast cannot compare the new cluster with the registered one, `PATCH /api/v1/clusters/{id}` answers 409 with `code: cluster_not_compared`. Check that it is the same cluster and send the request again with `accept_uncompared_kubeconfig: true`.
+- **A script that replaces a kubeconfig can now get a 409.** When Kubeast cannot compare the new cluster with the registered one, `PATCH /api/v1/clusters/{id}` answers 409 with `code: cluster_not_compared`. Check that it is the same cluster and send the request again with `accept_uncompared_kubeconfig: true`. A scheduled replacement is not asked about when the new credential may get the `kube-system` Namespace (the ClusterRole `kubeast-impersonator` grants it) and the registered cluster's UID is known; one accepted replacement by such a credential records it. Give that permission rather than always sending the field.
 
 ## Rolling back to 0.9.x
 

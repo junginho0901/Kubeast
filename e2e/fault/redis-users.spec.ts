@@ -124,7 +124,7 @@ async function changeAndCall(request: APIRequestContext, headers: Record<string,
   const asked: Call[] = []
   const sentAt = Date.now()
   let answeredAt = 0
-  const answered = request.patch(`/api/v1/clusters/${id}`, { headers, data: { kubeconfig, accept_uncompared_kubeconfig: true }, timeout: 60_000 })
+  const answered = request.patch(`/api/v1/clusters/${id}`, { headers, data: { kubeconfig }, timeout: 60_000 })
     .finally(() => { answeredAt = Date.now() })
   const [patch] = await Promise.all([answered, ...Object.entries(targets).map(async ([target, call]) => {
     while (!answeredAt || Date.now() - answeredAt < 15_000) {

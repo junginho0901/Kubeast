@@ -178,7 +178,7 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
           message: [
             t('cluster.edit.notCompared.message', { id }),
             ...unsure.unread.map((which) => t(`cluster.edit.notCompared.${which}`)),
-            t('cluster.edit.notCompared.servers', { registered: unsure.registeredServer, next: unsure.newServer }),
+            t('cluster.edit.notCompared.servers', { registered: unsure.registeredServer || '—', next: unsure.newServer || '—' }),
             ...(unsure.registeredAs ? [t('cluster.edit.notCompared.registeredAs', { other: unsure.registeredAs })] : []),
           ].join(' '),
           warning: t('cluster.edit.notCompared.warning', { id }),

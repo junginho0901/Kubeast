@@ -67,7 +67,7 @@ async function changeAndFollow(request: APIRequestContext, during?: (follow: () 
     let patchedAt = 0
     const follow = async () => {
       patchSentAt = Date.now()
-      const answered = request.patch(`/api/v1/clusters/${id}`, { headers: admin, data: { kubeconfig: rotation!.limited, accept_uncompared_kubeconfig: true }, timeout: 60_000 })
+      const answered = request.patch(`/api/v1/clusters/${id}`, { headers: admin, data: { kubeconfig: rotation!.limited }, timeout: 60_000 })
         .finally(() => { patchedAt = Date.now() })
       const [patch] = await Promise.all([answered, ...[...apis].map(async ([pod, api]) => {
         while (!patchedAt || Date.now() < patchedAt + WITHIN_MS + 5_000) {

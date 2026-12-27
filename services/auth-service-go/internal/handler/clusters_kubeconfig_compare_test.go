@@ -121,6 +121,9 @@ func TestUpdateCluster_KubeconfigNotComparedAsks(t *testing.T) {
 		if len(store.written) != 1 || store.written[0].Result != audit.ResultFailure {
 			t.Errorf("%s: rows %+v", c.name, store.written)
 		}
+		if len(store.written) == 1 && strings.Contains(string(store.written[0].After), `"registered_as":"other"`) != (c.as != "") {
+			t.Errorf("%s: row %s", c.name, store.written[0].After)
+		}
 		for _, row := range store.written {
 			if strings.Contains(w.Body.String()+string(row.After)+row.Error, "kubeconfig-secret-value") {
 				t.Errorf("%s: kubeconfig content shown", c.name)

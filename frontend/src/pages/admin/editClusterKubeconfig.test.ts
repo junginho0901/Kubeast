@@ -69,6 +69,12 @@ describe('replacing a kubeconfig that could not be compared', () => {
     expect(onSaved).toHaveBeenCalledTimes(1)
   })
 
+  it('shows a dash for a server address that is empty', async () => {
+    update.mockRejectedValueOnce({ response: { status: 409, data: { ...notCompared.response.data, registered_server: '' } } })
+    await save()
+    expect(asked[0].message).toContain('Registered API server: —.')
+  })
+
   it('asks nothing about another refusal', async () => {
     update.mockRejectedValueOnce({ response: { status: 409, data: { detail: 'a different cluster' } } })
     const { onSaved } = await save()

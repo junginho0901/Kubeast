@@ -27,7 +27,11 @@ type SourceMissingError struct {
 }
 
 func (e *SourceMissingError) Error() string {
-	return fmt.Sprintf("log store %q is not registered on this cluster (it has: %s)", e.Source, strings.Join(e.Have, ", "))
+	msg := fmt.Sprintf("log store %q is not registered on this cluster", e.Source)
+	if len(e.Have) > 0 {
+		msg += " (it has: " + strings.Join(e.Have, ", ") + ")"
+	}
+	return msg
 }
 
 type sourceKey struct{}

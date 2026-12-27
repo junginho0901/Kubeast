@@ -71,3 +71,17 @@ func TestPostgresKubeconfigOfARowWithoutUIDFillsItWhenTheStoredOneAnswers(t *tes
 		t.Fatalf("uid %q %v, rows %+v", got, err, store.written)
 	}
 }
+
+func TestPostgresKubeconfigAcceptedNamesTheOtherRegistration(t *testing.T) {
+	h, store, _, id := labelNamesHandler(t)
+	p := &uidProbe{registered: "fail", next: "u-other"}
+	h.cfg.K8sServiceURL = p.serve(t)
+	h.clusterIDByUID = func(context.Context, string) (cluster.ID, error) { return "other", nil }
+	wantStatus(t, "accepted", patchClusterAs(h, id, compareBody(true)), http.StatusOK)
+	for _, r := range store.written {
+		if r.Result == audit.ResultSuccess && strings.Contains(string(r.After), `"registered_as":"other"`) {
+			return
+		}
+	}
+	t.Fatalf("rows %+v", store.written)
+}
