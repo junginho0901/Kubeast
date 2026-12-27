@@ -39,7 +39,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Sequence
 from urllib.parse import parse_qs, urlsplit
 
-from app.services.ai import dashboard_base, dashboard_fill, dashboard_grounds, dashboard_signals
+from app.services.ai import dashboard_base, dashboard_draft, dashboard_fill, dashboard_grounds, dashboard_signals
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_zero
 from app.services.ai import dashboard_time
@@ -1415,6 +1415,15 @@ def _linked_panels_changed(base: Any, document: Any) -> List[str]:
                   and not plans._equal(content(old[pid]), content(panel)))
 
 
+def _same_dashboard(service, doc: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The document the turn holds, when a whole document sent in its place is of the same name and folder."""
+    held = getattr(service, "dashboard_base", None)
+    if not isinstance(held, dict):
+        return None
+    of = lambda d: ((d.get("metadata") or {}).get("name") or (d.get("metadata") or {}).get("title"), (d.get("metadata") or {}).get("folder") or "")
+    return held if of(held) == of(doc) else None
+
+
 def _from_base(service, tool, args: Any) -> tuple:
     """A dashboards_create that sends operations in place of a document: applied to the document this answer sent last,
     else to the one the turn holds (the draft's or the editor's: service.dashboard_base). (the held base, to check only
@@ -1617,6 +1626,16 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
             return Card(named, _answer({"status": "invalid", "message": message, "error": str(e)}, numbers), None)
     if not isinstance(doc, dict):
         return Card(named, json.dumps({"error": "dashboard is not an object"}), None)
+    # what the model was given of this document hid some of it: a text written again must still hold those pieces
+    changed_from = before if before is not None else base if base is not None else _same_dashboard(service, doc)
+    if changed_from is not None and (lost := dashboard_draft.lost_hidden(changed_from, doc)):
+        places = ", ".join(lost[:5])
+        return Card(named, _answer({"status": "invalid", "error": "hidden_value",
+                                    "message": f"Nothing was saved and the user got no card: {places} holds a value you were not given, "
+                                               "and what you sent leaves it out. Leave that text as it is and tell the user to change "
+                                               "it there on the screen.",
+                                    "problems": [{"path": path, "message": "holds a value you were not given"} for path in lost[:5]]},
+                                   numbers), None)
     if tool.name == "dashboards_create" and isinstance(doc.get("spec"), dict):
         # operations of a later call of this answer apply to it, and who sees it goes with it, not with another document
         service.dashboard_sent, service.dashboard_visibility = doc, (args or {}).get("visibility")

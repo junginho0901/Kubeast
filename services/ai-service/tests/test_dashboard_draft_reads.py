@@ -9,6 +9,7 @@ import pytest
 from app.database import utcnow
 from app.services.ai import dashboard_base, dashboard_builder, dashboard_draft as draft, dashboard_material, dashboard_zero
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_writes import masked_write_refusal
 from tests.module_tools_on import modules_on  # noqa: F401
 from tests.test_dashboard_builder import AUTH, _doc, _panel, _person, gateway, reads  # noqa: F401
 from tests.test_dashboard_builder_zero import _levels
@@ -194,6 +195,15 @@ async def test_operations_with_no_document_to_change_are_answered_with_why(modul
     made = await _card(_person(ADMIN), {"operations": [{"op": "replace", "path": "/metadata/title", "value": "x"}]})
     answer = json.loads(made.answer)
     assert made.plan is None and answer["error"] == "no_document" and "in dashboard" in answer["message"]
+
+
+@pytest.mark.parametrize("value", ["<REDACTED:password>", "x <REDACTED:token>"])
+async def test_a_placeholder_written_back_is_answered_with_what_to_do_inside_a_longer_text(modules_on, gateway, value):
+    service = _person(ADMIN)
+    service.dashboard_base = _base()
+    made = await _card(service, {"operations": [{"op": "replace", "path": "/spec/panels/cpu/title", "value": value}]})
+    assert "do not write that text again" in json.loads(made.answer)["message"]
+    assert "do not write that text again" in masked_write_refusal("dashboards_patch", {"title": value})
 
 
 async def test_a_turns_material_is_five_reads_where_the_names_fit_one_answer():

@@ -443,3 +443,9 @@ def test_a_variable_left_in_a_query_is_found_in_linear_time(expr, left):
     started = time.perf_counter()
     assert bool(sa._UNFILLED.search(expr)) is left
     assert time.perf_counter() - started < 2  # time grows with the length, not with its square
+
+
+def test_a_variable_list_that_was_not_read_is_said_with_a_view_answer_too():
+    facts = {"lists": [{"of": "variable:env", "state": "failed", "cut": False}]}
+    answer = {"actions": [{"id": "set_variable", "args": {"name": "env", "value": "qa"}}]}
+    assert sa.notices_of(answer, task="adjust_view", panel={}, facts=facts, namespaces=None, log_label="namespace") == [{"id": "list_unread"}]

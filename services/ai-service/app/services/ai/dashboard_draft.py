@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import copy
 import json
-from typing import Any, Dict, List, Optional, Sequence
+import re
+from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from app.database import utcnow
 from app.services.ai import dashboard_base, dashboard_signals
+from app.services.ai.masked_writes import _NUMBERED_PLACEHOLDER
 from app.services.redact import redact_object, redact_text
 
 TOOL_NAME = "dashboards_create"
@@ -90,14 +92,89 @@ def _hold_colours(value: Any) -> None:
         _hold_colours(item)
 
 
+_HEAD = "The dashboard document on the person's screen:\n"
+
+
 def base_block(document: Dict[str, Any], numbers: Any = None) -> str:
     """The document as the model reads it: without an imported dashboard's source, hidden values masked member by
     member and then as text. document is not changed: operations apply to it as it is."""
     shown = copy.deepcopy({k: v for k, v in document.items() if k != "source"})
     _hold_colours(shown)
     shown = redact_object(shown, numbers=numbers)[0]
-    text = "The dashboard document on the person's screen:\n" + json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
+    text = _HEAD + json.dumps(shown, ensure_ascii=False, separators=(",", ":"))
     return redact_text(text, None, numbers)[0].replace(f'"{_COLOUR_MEMBER}":', '"token":')
+
+
+def _read_as(document: Dict[str, Any]) -> Any:
+    """base_block's document read back: the same places, each holding what the model was given of it."""
+    try:
+        return json.loads(base_block(document)[len(_HEAD):])
+    except ValueError:  # the text masking cut through the JSON: each value on its own
+        def each(value: Any) -> Any:
+            if isinstance(value, dict):
+                return {k: each(v) for k, v in value.items()}
+            if isinstance(value, list):
+                return [each(v) for v in value]
+            return redact_text(value)[0] if isinstance(value, str) else value
+        return each(redact_object(copy.deepcopy(document))[0])
+
+
+def _values(value: Any, path: tuple) -> Iterator[Tuple[tuple, str]]:
+    if isinstance(value, dict):
+        for key, item in value.items():
+            yield from _values(item, path + (str(key),))
+    elif isinstance(value, list):
+        for i, item in enumerate(value):
+            yield from _values(item, path + (str(i),))
+    elif isinstance(value, (str, int, float)) and not isinstance(value, bool):
+        yield path, str(value)
+
+
+def _places(document: Any) -> Dict[tuple, str]:
+    """(owner, path in it) -> each text and number of a document: a panel by its id, a variable by its name wherever it
+    is listed, the rest by its path."""
+    doc = copy.deepcopy(document) if isinstance(document, dict) else {}
+    doc.pop("source", None)
+    spec = doc.get("spec") if isinstance(doc.get("spec"), dict) else {}
+    out: Dict[tuple, str] = {}
+    panels = spec.pop("panels", None)
+    for pid, panel in (panels.items() if isinstance(panels, dict) else []):
+        out.update({(("panels", pid), path): text for path, text in _values(panel, ())})
+    layout = spec.get("layout") if isinstance(spec.get("layout"), dict) else {}
+    rows = layout.get("rows") if isinstance(layout.get("rows"), list) else []
+    for holder in [spec, *[row for row in rows if isinstance(row, dict)]]:
+        for i, variable in enumerate(holder.pop("variables", None) or []):
+            name = variable.get("name") if isinstance(variable, dict) else None
+            out.update({(("variables", str(name or i)), path): text for path, text in _values(variable, ())})
+    out.update({(("", ""), path): text for path, text in _values(doc, ())})
+    return out
+
+
+def _hidden(text: str, read: str) -> List[str]:
+    """The pieces of text that stand behind the placeholders of what was read; all of it where the two do not line up."""
+    if text == read:
+        return []
+    literals = _NUMBERED_PLACEHOLDER.split(read)[::2]
+    found = re.fullmatch("(.*?)".join(map(re.escape, literals)), text, re.DOTALL) if len(literals) > 1 else None
+    return [piece for piece in found.groups() if piece] if found else [text]
+
+
+def lost_hidden(before: Dict[str, Any], after: Dict[str, Any]) -> List[str]:
+    """The places of before whose text after writes anew without a piece the model was never given. A place, panel or
+    variable taken out, and a text moved within its panel or variable, are not ones."""
+    was, now, read = _places(before), _places(after), _places(_read_as(before))
+    lost = []
+    for place, text in was.items():
+        owner, path = place
+        new = now.get(place)
+        if new is None or new == text:
+            continue
+        held = {t for (o, _), t in was.items() if o == owner}
+        if new in held or text in {t for (o, _), t in now.items() if o == owner}:
+            continue
+        if any(piece not in new for piece in _hidden(text, read.get(place, ""))):
+            lost.append("/".join([*(p for p in owner if p), *path]))
+    return lost
 
 
 NO_DRAFT_BEFORE = "The previous answer of this conversation made no draft."
