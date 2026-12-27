@@ -164,6 +164,13 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Fleet: a cluster list that could not be read is told to the AI chat too.
 - AI chat: a list that could not be read is told with the note that a count beside it is from an earlier read.
 - Users: while the roles are being read, the user window says so instead of "No permissions assigned."
+- AI chat: on Custom Resources, Gateway Policies and the dashboard editor, a long list of names could push what was not read past the 300 characters a screen summary keeps; it is now said first.
+- Alerts, an alert window: reads you have no permission for (the Pod, the node, the Job) were left out with nothing said; each now says so.
+- Alerts: a firing alert that does not carry the cluster label value the alert store read is limited to showed **Not in Alertmanager**; it now shows **Unknown** with the condition, and the AI is not told it is absent.
+- Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
+- Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
+- Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
+- Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
 
 ### Security
 
