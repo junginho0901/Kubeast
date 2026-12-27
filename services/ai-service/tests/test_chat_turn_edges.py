@@ -57,7 +57,8 @@ def parsed(events):
     return out
 
 
-async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
+async def one_turn(monkeypatch, name, args, answer, session=True, titles=None,
+                   said=("well?",), directed=None):
     """A turn whose model calls the tool once, gets `answer` and writes one sentence."""
     from app.services.ai import streaming
 
@@ -71,7 +72,7 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
             saved.append({"role": role, "content": content, **kw})
 
         async def get_messages(self, sid):
-            return [SimpleNamespace(role="user", content="well?")]
+            return [SimpleNamespace(role="user", content=text) for text in said]
 
         async def get_context(self, sid):
             return None
@@ -115,12 +116,12 @@ async def one_turn(monkeypatch, name, args, answer, session=True, titles=None):
         client=SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))),
         tool_contexts={}, tool_server=SimpleNamespace(last_redacted=None),
         _sanitize_history_content=lambda role, content: content,
-        _build_language_directive=lambda message: "Answer in English.",
+        _build_language_directive=lambda message: (directed.append(message) if directed is not None else None) or "Answer in English.",
         _get_tools_definition=lambda: tools,
         _filter_tools_for_output_preference=lambda tools, message: tools,
         _execute_function_with_context=execute,
     )
-    events = parsed([e async for e in streaming.session_chat_stream(service, "s1", "well?")])
+    events = parsed([e async for e in streaming.session_chat_stream(service, "s1", said[-1])])
     return events, saved, calls
 
 
@@ -197,3 +198,11 @@ async def test_an_answer_a_table_can_be_drawn_from_keeps_its_table(monkeypatch, 
     assert result["display_format"] == "kubectl"
     assert saved[-1]["tool_calls"][0]["display"] == result["display"]
     assert not [r for r in caplog.records if r.levelno >= logging.WARNING and "get_node_metrics" in r.getMessage()]
+
+
+@pytest.mark.asyncio
+async def test_a_bare_name_is_told_the_language_of_the_question_before(monkeypatch):
+    directed = []
+    await one_turn(monkeypatch, "k8s_get_resources", {"resource_type": "pods"}, {"items": []},
+                   said=("depot 파드 봐줘", "quartz"), directed=directed)
+    assert directed == ["depot 파드 봐줘"]

@@ -10,6 +10,9 @@
 #     사용자가 한국어로 의도했다는 강한 신호. K8s 환경은 영어 리소스 이름이
 #     항상 끼므로 ASCII 비율 비교는 무의미.
 
+import re
+from typing import Sequence
+
 
 def detect_response_language(text: str) -> str:
     """사용자 메시지에서 응답 언어 결정.
@@ -27,6 +30,38 @@ def detect_response_language(text: str) -> str:
         if 0xAC00 <= code <= 0xD7A3 or 0x1100 <= code <= 0x11FF or 0x3130 <= code <= 0x318F:
             return "Korean"
     return "English"
+
+
+# single words that are a reply or a request of their own, so a message of one of them is in the language it is written in
+_SPOKEN = frozenset("yes no ok okay sure why how what when where who which more again continue go stop thanks thank please "
+                    "english korean next retry help done hi hello yep nope right wrong explain show fix delete restart logs "
+                    "events pods status details summary all".split())
+_CODE_SPAN = re.compile(r"`[^`]*`")
+_NAME_LIKE = re.compile(r"[\d\-_./:=*{}\[\]\"'$|]")
+
+
+def only_names(text: str) -> bool:
+    """Whether a message is nothing but names, numbers and code, which say nothing of the language spoken."""
+    rest = _CODE_SPAN.sub(" ", text or "").strip()
+    if not (text or "").strip():
+        return False
+    if not rest:
+        return True
+    if not rest.isascii():
+        return False
+    words = [w.strip(",;") for w in rest.split()]
+    if all(_NAME_LIKE.search(w.rstrip(".!?")) for w in words):
+        return True
+    word = words[0].rstrip(".!")
+    return len(words) == 1 and word.isalpha() and word.lower() not in _SPOKEN
+
+
+def spoken(message: str, earlier: Sequence[str]) -> str:
+    """The message whose language the answer is in: this one, or the person's last one that says a language when this
+    one is only names, numbers or code."""
+    if not only_names(message) or detect_response_language(message) == "Korean":
+        return message
+    return next((said for said in reversed(earlier) if said and not only_names(said)), message)
 
 
 def build_language_directive(user_message: str) -> str:

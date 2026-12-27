@@ -65,6 +65,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- AI chat: a message that is only a name, a number or code is answered in the conversation's language.
 - AI `loki_query` that picks error lines by their words says these are not log levels and gives the level filter; the anomaly ranking says its error-line count is a count of words.
 - AI `loki_query`: a query that names the namespace by another store's label (`namespace`, `k8s_namespace_name`) and finds nothing, or groups by it, is run once more with the cluster's own label, and the answer says so.
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
