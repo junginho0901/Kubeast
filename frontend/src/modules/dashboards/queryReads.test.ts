@@ -20,7 +20,7 @@ import type { Panel } from './model'
 import { addDashboardsStrings } from './strings'
 
 // What a panel's reads send through the API client, as the gateway gets them: the module's query routes under
-// /api/v1/obs/ (the twenty paths of its chart contract, which the gateway sends to the query pool, or to k8s-service with
+// /api/v1/obs/ (the twenty-one paths of its chart contract, which the gateway sends to the query pool, or to k8s-service with
 // the pool off); the dashboard a log read is made for, which the pool asks dashboards-service about before it takes
 // the read from its own log minute and folds its audit rows (no other read names it, and a panel outside a dashboard,
 // Explore, names none); and what the panel says of a read past the limit or outside the person's namespaces.
@@ -71,8 +71,8 @@ afterEach(() => {
 })
 
 describe('where the reads go', () => {
-  it("reads every store route under /obs/, each one of the module contract's twenty paths", async () => {
-    expect(ROUTES).toHaveLength(20)
+  it("reads every store route under /obs/, each one of the module contract's twenty-one paths", async () => {
+    expect(ROUTES).toHaveLength(21)
     const sent = answering(storeAnswer)
     await queryApi.range('kind-a', 'up', 100, 160, 15)
     await queryApi.exemplars('kind-a', 'up', 100, 160, 15)

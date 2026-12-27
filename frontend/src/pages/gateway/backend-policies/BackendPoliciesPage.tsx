@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus, RefreshCw } from '@/components/ui/icons'
 import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { ListPager } from '@/components/ui/TablePagination'
 import { Table, TableBody, TableFillerRows, TableHead, TableSkeletonRows, Th } from '@/components/ui/Table'
 import { TableEmptyRow } from '@/components/TableEmptyRow'
@@ -77,6 +78,7 @@ export default function BackendPoliciesPage<T extends BackendPolicyLike>({
   const {
     namespaces,
     canCreate,
+    served,
     isLoading,
     isRefreshing,
     handleRefresh,
@@ -130,6 +132,7 @@ ${yamlBodyTemplate}`
         title={strings.title}
         description={strings.subtitle}
         actions={<>
+          {served && <CreateNeedsNamespace permission={config.permissionCreate} group="gateway.networking.k8s.io" resource={config.queryKeyPrefix[1]} namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

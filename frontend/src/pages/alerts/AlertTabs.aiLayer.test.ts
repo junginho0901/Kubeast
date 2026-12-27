@@ -62,7 +62,7 @@ describe('the Silences and Incidents tabs read again after they were read', () =
   const INCIDENT = { id: 'i1', cluster: 'c1', title: 'payments down', state: 'open', created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z', resolved_at: null, alert_count: 2, suggested_count: 0, top_severity: 'critical', first_at: null, last_at: null }
   const SILENCE = { id: 's1', state: 'active', scope: 'cluster', matchers: ['alertname=Down'], createdBy: 'a', comment: '', endsAt: '2026-12-31T00:00:00Z' }
   it('says the Incidents refresh failed beside the rows held', () => {
-    const { html } = render(['alert-inbox', 'incidents', 'c1'], 502, 'the store did not answer', createElement(IncidentList, { cluster: 'c1', onOpenAlert: () => {} }), [INCIDENT])
+    const { html } = render(['alert-inbox', 'incidents', 'c1'], 502, 'the store did not answer', createElement(IncidentList, { cluster: 'c1', onOpenAlert: () => {} }), { items: [INCIDENT], total: 1 })
     expect(html).toContain('payments down')
     expect(html).toContain('data-testid="incident-refresh-failed"')
   })

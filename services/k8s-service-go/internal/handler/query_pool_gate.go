@@ -49,6 +49,9 @@ const (
 	queryPoolHeapPerFlameByte  = 6
 	queryPoolHeapPerMetricByte = 7
 	queryPoolHeapPerTopByte    = 8
+	// A byte of a flame chart's read, the body and what the Arrow reader makes of it (measured: 0.3 to 1.3, under
+	// TestWhatEachAnswerCostsAgainstWhatTheGateCounts), rounded up with room.
+	queryPoolHeapPerChartByte = 3
 	// A byte of a profile store's label or type list, and of a split, which decodes such a list (measured 5.6 on a
 	// Parca store's label values).
 	queryPoolHeapPerProfileListByte = 6
@@ -540,6 +543,8 @@ func poolHeapPerByte(r *http.Request) int64 {
 	switch path := r.URL.Path; {
 	case strings.HasSuffix(path, "/profiles/render"):
 		return queryPoolHeapPerFlameByte
+	case strings.HasSuffix(path, "/profiles/flamechart"):
+		return queryPoolHeapPerChartByte
 	case strings.HasSuffix(path, "/profiles/top"):
 		return queryPoolHeapPerTopByte
 	case isProfileList(path), strings.HasSuffix(path, "/profiles/series"):

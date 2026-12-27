@@ -102,14 +102,23 @@ export function silenceStart(labels: Record<string, string>, clusterLabel = 'clu
 // it is told by the name the engine gave it there, and one that is not found is null, never "absent".
 export type LiveState = 'firing' | 'silenced' | 'inhibited' | 'absent'
 
+// The condition of the store's read that the alert does not meet ("" when it meets them all): a read limited by the
+// cluster's label says nothing about an alert that does not carry that value.
+export function outsideStoreRead(labels: Record<string, string> | undefined, filter: string[] | undefined): string {
+  return filter?.find((matcher) => {
+    const m = /^([^=]+)="(.*)"$/s.exec(matcher)
+    return !!m && (labels?.[m[1]] ?? '') !== m[2].replace(/\\(["\\])/g, '$1')
+  }) ?? ''
+}
+
 export function liveStateOf(
-  item: Pick<AlertInboxItem, 'status' | 'fingerprint' | 'source' | 'cluster'>,
-  store: { alerts: AlertStoreAlert[]; truncated: boolean } | undefined,
+  item: Pick<AlertInboxItem, 'status' | 'fingerprint' | 'source' | 'cluster'> & { labels?: Record<string, string> },
+  store: { alerts: AlertStoreAlert[]; truncated: boolean; filter?: string[] } | undefined,
 ): LiveState | null {
   if (!store || item.status === 'resolved') return null
   const engine = item.source === 'engine'
   const found = store.alerts.find((a) => (engine ? a.engineAlert === `${item.cluster}/${item.fingerprint}` : a.fingerprint === item.fingerprint))
-  if (!found) return engine || store.truncated ? null : 'absent'
+  if (!found) return engine || store.truncated || outsideStoreRead(item.labels, store.filter) ? null : 'absent'
   if (found.state === 'silenced' || found.state === 'inhibited') return found.state
   return 'firing'
 }
@@ -121,6 +130,7 @@ export function liveStateOf(
 export type LiveLine =
   | { state: LiveState }
   | { unknown: 'cut'; listed: number; total: number }
+  | { unknown: 'filtered'; condition: string }
   | { unknown: 'limited'; seconds: number }
   | { unknown: 'loading' | 'failed' | 'none' }
 
@@ -147,8 +157,8 @@ export function storeLimitedSeconds(until: number | null, now: number): number |
 }
 
 export function liveLineOf(
-  item: Pick<AlertInboxItem, 'status' | 'fingerprint' | 'source' | 'cluster'>,
-  store: { on: boolean; answer?: { alerts: AlertStoreAlert[]; total: number; truncated: boolean }; failed: boolean; limited?: number | null },
+  item: Pick<AlertInboxItem, 'status' | 'fingerprint' | 'source' | 'cluster'> & { labels?: Record<string, string> },
+  store: { on: boolean; answer?: { alerts: AlertStoreAlert[]; total: number; truncated: boolean; filter?: string[] }; failed: boolean; limited?: number | null },
 ): LiveLine | null {
   if (item.status === 'resolved') return null
   if (item.source === 'engine') {
@@ -160,6 +170,8 @@ export function liveLineOf(
   if (!store.answer) return { unknown: store.failed ? 'failed' : 'loading' }
   const state = liveStateOf(item, store.answer)
   if (state) return { state }
+  const condition = outsideStoreRead(item.labels, store.answer.filter)
+  if (condition) return { unknown: 'filtered', condition }
   return { unknown: 'cut', listed: store.answer.alerts.length, total: store.answer.total }
 }
 

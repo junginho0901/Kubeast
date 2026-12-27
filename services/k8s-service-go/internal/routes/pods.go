@@ -66,6 +66,7 @@ func RegisterPods(r chi.Router, h *handler.Handler) {
 		ai.Get("/api/v1/profiles/render", h.ProfileRender)
 		ai.Get("/api/v1/profiles/top", h.ProfileTop)
 		stores.Get("/api/v1/profiles/series", h.ProfileSeries)
+		stores.Get("/api/v1/profiles/flamechart", h.ProfileFlameChart)
 	}
 	r.Delete("/api/v1/namespaces/{namespace}/pods/{pod_name}", h.DeletePod)
 	r.Post("/api/v1/namespaces/{namespace}/pods/{name}/evict", h.EvictPod)

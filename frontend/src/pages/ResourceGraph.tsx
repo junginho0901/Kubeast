@@ -48,7 +48,7 @@ import { TrafficPanel } from './resource-graph/TrafficPanel'
 import { FlowFilterBar } from './resource-graph/FlowFilterBar'
 import { filterLines, flowFilterContext, parseChips } from './resource-graph/flowFilter'
 import { RoutedEdge } from './resource-graph/RoutedEdge'
-import { addressStep, readAddress, writeAddress } from './resource-graph/graphAddress'
+import { addressStep, MAX_ADDRESS_NAMESPACES, readAddress, writeAddress } from './resource-graph/graphAddress'
 import { PathBar } from './resource-graph/PathBar'
 import { pathTo, type PathStep } from './resource-graph/graphPath'
 import { TimingsPanel } from './resource-graph/TimingsPanel'
@@ -143,6 +143,9 @@ export default function ResourceGraph() {
   }, [patchAddress])
   // null until the user picks: then the namespaces in ?namespace= (also the old topology links), else `default`.
   const [pickedNamespaces, setPickedNamespaces] = useState<Set<string> | null>(() => (initial.namespaces ? new Set(initial.namespaces) : null))
+  // the address says more namespaces were chosen than it holds: said until the person picks
+  const [namespacesNotKept, setNamespacesNotKept] = useState(initial.namespacesNotKept)
+  const notKept = pickedNamespaces === null ? namespacesNotKept : undefined
   // closed on a narrow screen, where it would cover the graph
   const [legendOpen, setLegendOpen] = useState(() => typeof window === 'undefined' || window.innerWidth >= 768)
   const [isNsDropdownOpen, setIsNsDropdownOpen] = useState(false)
@@ -159,6 +162,7 @@ export default function ResourceGraph() {
   useEffect(() => {
     patchAddress((prev) => writeAddress(prev, {
       namespaces: pickedNamespaces ? [...pickedNamespaces] : null,
+      namespacesNotKept: notKept,
       groupBy,
       issues: statusFilter === 'issues',
       q: searchQuery,
@@ -166,7 +170,7 @@ export default function ResourceGraph() {
       kinds: kindFilters,
       edges: edgeTypeFilters,
     }))
-  }, [patchAddress, pickedNamespaces, groupBy, statusFilter, searchQuery, related, kindFilters, edgeTypeFilters])
+  }, [patchAddress, pickedNamespaces, notKept, groupBy, statusFilter, searchQuery, related, kindFilters, edgeTypeFilters])
   // An address from outside while the page is open (a link in the drawer, the chat, the command window, Back or
   // Forward, a bookmark) is taken into the page's choices. The address this page wrote itself comes back once and is
   // let by, so the two never chase each other.
@@ -179,6 +183,7 @@ export default function ResourceGraph() {
     const a = readAddress(new URLSearchParams(addressNow))
     const sameSet = (x: Set<string> | null, y: Set<string> | null) => (x === null || y === null ? x === y : x.size === y.size && [...x].every((v) => y.has(v)))
     setPickedNamespaces((prev) => { const next = a.namespaces ? new Set(a.namespaces) : null; return sameSet(prev, next) ? prev : next })
+    setNamespacesNotKept(a.namespacesNotKept)
     setGroupBy(a.groupBy)
     setStatusFilter(a.issues ? 'issues' : 'all')
     setSearchQuery(a.q)
@@ -396,9 +401,10 @@ export default function ResourceGraph() {
 
     return {
       source: 'base' as const,
-      summary: `resource graph · ${nsSaid} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${drawnRelated ? `, matched ${drawnRelated.counts.matched}, shown with related ${drawnRelated.counts.shown}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
+      summary: `resource graph · ${nsSaid}${notKept ? ` · the link had ${notKept} namespaces chosen, which it does not keep` : ''} · nodes: ${shown.nodes} of ${totalNodes}, edges: ${shown.edges} of ${totalEdges} shown${problematicCount > 0 ? `, problem ${problematicCount}` : ''}${drawnRelated ? `, matched ${drawnRelated.counts.matched}, shown with related ${drawnRelated.counts.shown}` : ''}${refusedKinds.length ? ` · kinds without permission to view: ${refusedKinds.join(', ')}` : ''}`,
       data: {
         forbidden_kinds: refusedKinds.length ? refusedKinds : undefined,
+        link_namespaces_not_kept: notKept,
         filters: {
           namespaces: nsArray,
           kind_filters: Array.from(kindFilters),
@@ -417,7 +423,7 @@ export default function ResourceGraph() {
         prometheus_not_answering: metricsDown ?? undefined,
       },
     }
-  }, [graphData, graphError, graphErrorText, namespacesFailed, namespacesError, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, relatedOn, relatedDrawn, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown])
+  }, [graphData, graphError, graphErrorText, namespacesFailed, namespacesError, nsArray, kindFilters, edgeTypeFilters, searchQuery, groupBy, statusFilter, relatedOn, relatedDrawn, traffic, flowChips, view, source, podCounts, totals, shown, metricsDown, notKept])
 
   useAIContext(aiSnapshot, [aiSnapshot])
   // the box whose drawer is open: in the Traffic view it keeps its lines lit (a stand-in by the end it stands for), in
@@ -604,6 +610,12 @@ export default function ResourceGraph() {
           />
         ) : undefined}
       />
+
+      {notKept !== undefined && (
+        <p role="status" className="px-4 py-1 text-sm text-fg-warning-contrast" data-testid="resource-graph-namespaces-not-kept">
+          {t('resourceGraph.namespacesNotKept', { chosen: notKept, max: MAX_ADDRESS_NAMESPACES })}
+        </p>
+      )}
 
       {hasSelection && view !== 'structure' && source && (
         <FlowFilterBar chips={flowChips.map((c) => c.text)} setChips={setFlowChips} />

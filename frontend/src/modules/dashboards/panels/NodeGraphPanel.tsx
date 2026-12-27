@@ -8,9 +8,9 @@ import { putValues } from '../variables'
 import type { PanelProps } from './common'
 import { readCalls, type CallsAnswer } from './consoleReads'
 import { GRAPH_EVERY_MS, graphWindow, nodeGraphOptions } from './listKinds'
-import { edgePath, findNodes, graphShown, gridOf, layoutOf, LOOSE_GAP, pathPoint, pickedName, placeNumbers, edgeNumbers, findOffered, findPlace, rankNodes, rankOffered, NUMBER_CHAR_W, NUMBER_H, NUMBER_PAD, nodeStats, NODE_H, NODE_W, replayAt, relatedTo, replaySteps, serviceMapAddress, straightPath, trafficAvailable, trafficPeriod, TRAFFIC_MAX_NODES, zoomStep, ZOOM_MAX, ZOOM_MIN, type GraphArrangement, type GraphEdge, type GraphLayout, type GraphNode } from './nodeGraph'
+import { boxName, connectionsUnread, dropsUnread, edgePath, failuresUnread, findNodes, graphShown, gridOf, layoutOf, LOOSE_GAP, pathPoint, pickedName, placeNumbers, edgeNumbers, findOffered, findPlace, rankNodes, rankOffered, NUMBER_CHAR_W, NUMBER_H, NUMBER_PAD, nodeStats, NODE_H, NODE_W, replayAt, relatedTo, replaySteps, serviceMapAddress, straightPath, unreadSources, trafficAvailable, trafficPeriod, TRAFFIC_MAX_NODES, zoomStep, ZOOM_MAX, ZOOM_MIN, type GraphArrangement, type GraphEdge, type GraphLayout, type GraphNode } from './nodeGraph'
 import { useRoving } from './roving'
-import { NoCalls, SourceNotes } from './graphNotes'
+import { CutNote, NoCalls, SourceNotes } from './graphNotes'
 import { SelfNote } from './selfRead'
 import { dragScroll, startsDrag, tipPlace, wheelZoomDir } from './pointerMath'
 import { useTell } from './selfState'
@@ -66,12 +66,15 @@ export default function NodeGraphPanel({ panel, cluster, fromMs, toMs, writeText
   }
   if (!calls) return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{active ? t('dashboards.panel.loading') : ''}</p>
   if (!calls.available) return <SelfNote tone="quiet" text={t(`dashboards.lists.graph.reason.${calls.reason || 'off'}`, { defaultValue: t('dashboards.lists.graph.reason.failed') })} testId="nodegraph-unavailable" />
-  if (!layout || layout.nodes.length === 0) return <NoCalls calls={calls} text={panel.fieldDefaults?.noValue || (opts.errorsOnly && calls.edges.length > 0 ? t('dashboards.lists.graph.noFailing') : undefined)} testId="nodegraph-none" />
+  if (!layout || layout.nodes.length === 0) return <NoCalls calls={calls} text={panel.fieldDefaults?.noValue || (opts.errorsOnly && calls.edges.length > 0 ? t(allRead(calls) ? 'dashboards.lists.graph.noFailing' : 'dashboards.lists.graph.noFailingRead') : undefined)} testId="nodegraph-none" />
   const hidden = showHidden ? undefined : () => setShowHidden(true)
   // the grants the box menus need are read only where the dashboard gave the panel its environment
   if (!rowEnv || !cluster) return <GraphDrawing layout={layout} calls={calls} onShowHidden={hidden} cluster={cluster} onViewer={onViewer} />
   return <WithValueLinks rowEnv={rowEnv} cluster={cluster}>{(itemsFor) => <GraphDrawing layout={layout} calls={calls} itemsFor={itemsFor} onShowHidden={hidden} cluster={cluster} onViewer={onViewer} />}</WithValueLinks>
 }
+
+// whether "no call failed" can be said: every source, every call, every call's failures and the drops were read
+const allRead = (calls: CallsAnswer): boolean => unreadSources(calls).length === 0 && !connectionsUnread(calls) && !dropsUnread(calls) && !calls.truncated && !calls.edges.some(failuresUnread)
 
 const offAnswer: CallsAnswer = { available: false, reason: 'off', sources: [], paths: [], suspects: [], edges: [], edges_total: 0 }
 
@@ -79,8 +82,11 @@ type Picked = { kind: 'node'; id: string } | { kind: 'edge'; key: string }
 interface OpenMenu { items: ValueItems; entries: MenuEntry[]; anchor: Anchor; header: string; opener: { focus?: () => void } | null }
 
 /** The picture: boxes and curves in the theme's tokens, the state also in words (a mark in the box, a dash on a failing call, a list for a screen reader). */
-export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS, onShowHidden, cluster, onViewer }: { layout: GraphLayout; calls: CallsAnswer; itemsFor?: ItemsFor; onShowHidden?: () => void; cluster?: string; onViewer?: (v: PanelViewer | undefined) => void }) {
+export function GraphDrawing({ layout: answered, calls, itemsFor = NO_VALUE_LINKS, onShowHidden, cluster, onViewer }: { layout: GraphLayout; calls: CallsAnswer; itemsFor?: ItemsFor; onShowHidden?: () => void; cluster?: string; onViewer?: (v: PanelViewer | undefined) => void }) {
   const { t } = useTranslation()
+  // an end with no name is said in words, everywhere a box's name is
+  const unnamed = t('dashboards.appMap.unnamed')
+  const layered = useMemo(() => ({ ...answered, nodes: answered.nodes.map((n) => (n.label ? n : { ...n, label: unnamed })) }), [answered, unnamed])
   const [scale, setScale] = useState(1)
   const [traffic, setTraffic] = useState(false)
   const [arrange, setArrange] = useState<GraphArrangement>('layered')
@@ -143,6 +149,13 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
   }
   const onPointerUp = () => { drag.current = null }
   const byId = new Map(layout.nodes.map((n) => [n.id, n]))
+  const unknownNamespace = t('dashboards.lists.graph.namespaceUnknown')
+  // a box's name in words: with its Namespace (or that it is unknown) when another box has the same name
+  const shownName = (n: GraphNode): string => (n.apart === '' ? `${n.label} (${unknownNamespace})` : boxName(n))
+  const nameOf = (id: string): string => { const n = byId.get(id); return n ? shownName(n) : id }
+  const unreadLines = layout.edges.filter((e) => e.unread && !e.failing).length
+  const notRead = (unread: number): string => (unread > 0 ? t('dashboards.lists.graph.boxUnread', { unread }) : '')
+  const unreadLeftOut = layout.unread - layout.edges.filter((e) => e.unread).length
   const finding = findText.trim() !== ''
   const matches = useMemo(() => findNodes(layout.nodes, findText), [layout, findText])
   const ranked = useMemo(() => (ranking ? rankNodes(layout) : []), [ranking, layout])
@@ -213,7 +226,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
       const n = byId.get(what.id)
       if (!n) return []
       const s = calls.suspects.find((x) => x.id === n.id)
-      const out = [`${n.label} (${n.sub})`]
+      const out = [`${boxName(n)} (${n.sub})`]
       if (n.labels.namespace) out.push(t('dashboards.lists.graph.tip.namespace', { namespace: n.labels.namespace }))
       out.push(t(`dashboards.lists.graph.tip.health.${n.health}`) + (s && s.signals.length > 0 ? `: ${s.signals.join(', ')}` : ''))
       out.push(nodeHeader(n))
@@ -221,11 +234,11 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
     }
     const e = layout.edges.find((x) => x.key === what.key)
     if (!e) return []
-    return edgeText(t, e, byId.get(e.from)?.label ?? e.from, byId.get(e.to)?.label ?? e.to).split(', ')
+    return edgeText(t, e, nameOf(e.from), nameOf(e.to)).split(', ')
   }
-  const nodeHeader =(n: GraphNode) => { const s = nodeStats(layout, n.id); return t('dashboards.lists.graph.menu.node', { name: n.label, sub: n.sub, out: s.out, into: s.in, failing: s.failing }) }
+  const nodeHeader =(n: GraphNode) => { const s = nodeStats(layout, n.id); return t('dashboards.lists.graph.menu.node', { name: shownName(n), sub: n.sub, out: s.out, into: s.in, failing: s.failing }) + notRead(s.unread) }
   const openNode = (n: GraphNode, e: { clientX: number; clientY: number; currentTarget?: unknown }) => open(e, { kind: 'node', id: n.id }, [n.id], nodeHeader(n), n)
-  const openEdge = (e: GraphEdge, at: { clientX: number; clientY: number; currentTarget?: unknown }) => open(at, { kind: 'edge', key: e.key }, [e.from, e.to], edgeText(t, e, byId.get(e.from)?.label ?? e.from, byId.get(e.to)?.label ?? e.to))
+  const openEdge = (e: GraphEdge, at: { clientX: number; clientY: number; currentTarget?: unknown }) => open(at, { kind: 'edge', key: e.key }, [e.from, e.to], edgeText(t, e, nameOf(e.from), nameOf(e.to)))
   const byKey = (act: (e: { clientX: number; clientY: number; currentTarget?: unknown }) => void) => (k: ReactKeyboardEvent<Element>) => {
     if (k.key !== 'Enter' && k.key !== ' ') return
     k.preventDefault()
@@ -303,7 +316,7 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
                 <span className="flex items-center gap-2">
                 <span className="w-8 shrink-0 text-right tabular-nums text-fg-neutral-muted">{r.rank}</span>
                 <span className="min-w-0 flex-1 truncate text-fg-neutral" title={r.label}>{r.label}</span>
-                <span className="shrink-0 tabular-nums text-fg-neutral-muted">{t('dashboards.lists.graph.rank.numbers', { requests: r.requests, failing: r.failing })}</span>
+                <span className="shrink-0 tabular-nums text-fg-neutral-muted">{t('dashboards.lists.graph.rank.numbers', { requests: r.requests, failing: r.failing }) + notRead(r.unread)}</span>
                 </span>
               </ListItem>
             </li>
@@ -322,25 +335,25 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
             const d = lines(e)
             return (
               <g key={e.key} opacity={related('edge', e.key) ? 1 : 0.2}>
-                <path d={d} stroke={tokenColor(e.token)} strokeWidth={e.width} strokeDasharray={e.failing ? '5 3' : undefined} data-testid="nodegraph-edge" data-token={e.token}>
-                  <title>{edgeText(t, e, a.label, b.label)}</title>
+                <path d={d} stroke={tokenColor(e.token)} strokeWidth={e.width} strokeDasharray={e.failing ? '5 3' : e.unread ? '1 4' : undefined} data-testid="nodegraph-edge" data-token={e.token}>
+                  <title>{edgeText(t, e, shownName(a), shownName(b))}</title>
                 </path>
                 {traffic && canTraffic && e.requests > 0 && (
                   <path d={d} stroke="currentColor" className="text-fg-neutral" strokeWidth={e.width + 1} strokeDasharray="1 11" data-testid="nodegraph-traffic-dash" data-period={trafficPeriod(e.requests, busiest)}>
                     {!still && <animate attributeName="stroke-dashoffset" from="12" to="0" dur={`${trafficPeriod(e.requests, busiest)}s`} repeatCount="indefinite" />}
                   </path>
                 )}
-                <path d={d} stroke="transparent" strokeWidth={Math.max(10, e.width + 8)} pointerEvents="stroke" role="button" tabIndex={roving.tabIndex(mark)} ref={roving.ref(mark)} aria-haspopup="menu" aria-label={t('dashboards.links.menuFor', { name: edgeText(t, e, a.label, b.label) })} style={{ cursor: 'pointer' }} onPointerEnter={(ev) => { setHover({ kind: 'edge', key: e.key }); tipAt({ kind: 'edge', key: e.key })(ev) }} onPointerMove={tipAt({ kind: 'edge', key: e.key })} onPointerLeave={() => { setHover(null); setTip(null) }} onFocus={() => { roving.onFocus(mark)(); setHover({ kind: 'edge', key: e.key }) }} onBlur={() => setHover(null)} onClick={(ev) => openEdge(e, ev)} onKeyDown={roving.onKey(mark, byKey((at) => openEdge(e, at)))} data-testid="nodegraph-edge-hit" />
+                <path d={d} stroke="transparent" strokeWidth={Math.max(10, e.width + 8)} pointerEvents="stroke" role="button" tabIndex={roving.tabIndex(mark)} ref={roving.ref(mark)} aria-haspopup="menu" aria-label={t('dashboards.links.menuFor', { name: edgeText(t, e, shownName(a), shownName(b)) })} style={{ cursor: 'pointer' }} onPointerEnter={(ev) => { setHover({ kind: 'edge', key: e.key }); tipAt({ kind: 'edge', key: e.key })(ev) }} onPointerMove={tipAt({ kind: 'edge', key: e.key })} onPointerLeave={() => { setHover(null); setTip(null) }} onFocus={() => { roving.onFocus(mark)(); setHover({ kind: 'edge', key: e.key }) }} onBlur={() => setHover(null)} onClick={(ev) => openEdge(e, ev)} onKeyDown={roving.onKey(mark, byKey((at) => openEdge(e, at)))} data-testid="nodegraph-edge-hit" />
               </g>
             )
           })}
         </g>
         {looseTop !== null && <text x={0} y={looseTop - LOOSE_GAP / 2 + 4} fontSize={11} className="fill-fg-neutral-muted" data-testid="nodegraph-loose-title">{t('dashboards.lists.graph.loose', { count: loose.length })}</text>}
         {layout.nodes.filter((n) => !shownNow || shownNow.nodes.has(n.id)).map((n) => (
-          <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={finding ? (matched.has(n.id) ? 1 : 0.2) : related('node', n.id) ? 1 : 0.35} role="button" tabIndex={roving.tabIndex(boxAt.get(n.id) ?? 0)} ref={roving.ref(boxAt.get(n.id) ?? 0)} aria-haspopup="menu" aria-label={t('dashboards.links.menuFor', { name: n.label })} style={{ cursor: 'pointer' }} onPointerEnter={(e) => { setHover({ kind: 'node', id: n.id }); tipAt({ kind: 'node', id: n.id })(e) }} onPointerMove={tipAt({ kind: 'node', id: n.id })} onPointerLeave={() => { setHover(null); setTip(null) }} onFocus={() => { roving.onFocus(boxAt.get(n.id) ?? 0)(); setHover({ kind: 'node', id: n.id }) }} onBlur={() => setHover(null)} onClick={(e) => openNode(n, e)} onKeyDown={roving.onKey(boxAt.get(n.id) ?? 0, byKey((at) => openNode(n, at)))} data-testid="nodegraph-node" data-health={n.health} data-found={finding && matched.has(n.id) ? 'true' : undefined} data-loose={n.loose ? 'true' : undefined}>
+          <g key={n.id} transform={`translate(${n.x},${n.y})`} opacity={finding ? (matched.has(n.id) ? 1 : 0.2) : related('node', n.id) ? 1 : 0.35} role="button" tabIndex={roving.tabIndex(boxAt.get(n.id) ?? 0)} ref={roving.ref(boxAt.get(n.id) ?? 0)} aria-haspopup="menu" aria-label={t('dashboards.links.menuFor', { name: shownName(n) })} style={{ cursor: 'pointer' }} onPointerEnter={(e) => { setHover({ kind: 'node', id: n.id }); tipAt({ kind: 'node', id: n.id })(e) }} onPointerMove={tipAt({ kind: 'node', id: n.id })} onPointerLeave={() => { setHover(null); setTip(null) }} onFocus={() => { roving.onFocus(boxAt.get(n.id) ?? 0)(); setHover({ kind: 'node', id: n.id }) }} onBlur={() => setHover(null)} onClick={(e) => openNode(n, e)} onKeyDown={roving.onKey(boxAt.get(n.id) ?? 0, byKey((at) => openNode(n, at)))} data-testid="nodegraph-node" data-health={n.health} data-found={finding && matched.has(n.id) ? 'true' : undefined} data-loose={n.loose ? 'true' : undefined}>
             <rect width={NODE_W} height={NODE_H} rx={8} className="fill-bg-neutral-weak" stroke={tokenColor(n.health === 'error' ? 'state-crit' : n.health === 'warn' ? 'state-warn' : 'neutral')} strokeWidth={finding && matched.has(n.id) ? 3 : n.health === 'ok' ? 1 : 2.5} strokeDasharray={n.health === 'warn' ? '4 2' : undefined} />
             <text x={8} y={15} fontSize={11} className="fill-fg-neutral">{`${finding && matched.has(n.id) ? '✓ ' : ''}${n.health === 'ok' ? '' : '! '}${cut(n.label, 20)}`}</text>
-            <text x={8} y={28} fontSize={11} className="fill-fg-neutral-muted">{cut(n.sub, 20)}</text>
+            <text x={8} y={28} fontSize={11} className="fill-fg-neutral-muted">{n.apart === undefined ? cut(n.sub, 20) : placeAndKind(n.apart || unknownNamespace, n.sub)}</text>
           </g>
         ))}
         {numbers && (
@@ -356,9 +369,11 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
       </svg>
       </div>
       <ul className="sr-only" data-testid="nodegraph-edges">
-        {layout.edges.map((e) => <li key={e.key}>{edgeText(t, e, byId.get(e.from)?.label ?? e.from, byId.get(e.to)?.label ?? e.to)}</li>)}
+        {layout.edges.map((e) => <li key={e.key}>{edgeText(t, e, nameOf(e.from), nameOf(e.to))}</li>)}
       </ul>
-      {(layout.left > 0 || calls.truncated) && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-more">{t('dashboards.lists.graph.more', { shown: layout.edges.length, total: calls.edges_total })}</p>}
+      {(layout.left > 0 || calls.truncated) && <CutNote shown={layout.edges.length} total={calls.edges_total} more={!calls.truncated || calls.edges_total > calls.edges.length} testId="nodegraph-more" />}
+      {unreadLines > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-unread-note">{t('dashboards.lists.graph.unreadLines', { lines: unreadLines })}</p>}
+      {unreadLeftOut > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-unread-left-out">{t('dashboards.lists.graph.unreadLeftOut', { lines: unreadLeftOut })}</p>}
       {numbers && left > 0 && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-numbers-hidden">{t('dashboards.lists.graph.numbersHidden', { count: left })}</p>}
       {layout.hiddenNodes > 0 && onShowHidden && (
         <p className="flex items-center gap-2 text-xs text-fg-neutral-muted" data-testid="nodegraph-hidden">
@@ -374,12 +389,22 @@ export function GraphDrawing({ layout: layered, calls, itemsFor = NO_VALUE_LINKS
 
 const cut = (s: string, n: number): string => (s.length > n ? `${s.slice(0, n - 1)}…` : s)
 
-function edgeText(t: TFunction, e: { requests: number; errors: number | null; ratio: number | null; p90Ms: number | null; failing: boolean }, from: string, to: string): string {
+// the second line of a box told apart by its Namespace: both where they fit, else the Namespace alone, cut in the
+// middle so that two that start alike still differ
+function placeAndKind(namespace: string, kind: string): string {
+  const both = kind ? `${namespace} · ${kind}` : namespace
+  if (both.length <= 20) return both
+  return namespace.length <= 20 ? namespace : `${namespace.slice(0, 10)}…${namespace.slice(-9)}`
+}
+
+function edgeText(t: TFunction, e: Pick<GraphEdge, 'requests' | 'errors' | 'ratio' | 'p90Ms' | 'failing' | 'dropped' | 'unread' | 'errorsAtLeast'>, from: string, to: string): string {
   const parts = [t('dashboards.lists.graph.edgeCalls', { from, to })]
   if (e.requests > 0) parts.push(t('dashboards.lists.graph.edgeRequests', { count: e.requests }))
   if (e.ratio !== null) parts.push(t('dashboards.lists.graph.edgeFailed', { percent: Math.round(e.ratio * 1000) / 10 }))
   // a line can be failing with no share to say: the colour is not the only place that says so
-  else if (e.failing) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
+  else if (e.failing && (!e.dropped || e.errorsAtLeast)) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
+  else if (e.unread) parts.push(t('dashboards.lists.graph.edgeUnread'))
+  if (e.dropped) parts.push(t('dashboards.lists.graph.edgeDropped', { count: e.dropped }))
   if (e.p90Ms !== null) parts.push(t('dashboards.lists.graph.edgeP90', { ms: Math.round(e.p90Ms) }))
   return parts.join(', ')
 }

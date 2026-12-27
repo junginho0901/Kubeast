@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/callgraph"
@@ -152,6 +153,12 @@ func (h *Handler) callsIn(r *http.Request, namespace string, graph map[string]in
 			netState.Reason = t.Reason
 		default:
 			netState.Read, netState.Series, lines = true, len(t.Lines), t.Lines
+			// a metric the source lacks: its counts are not zero, they were not read
+			for _, note := range []string{nettraffic.NoteNoTCPMetric, nettraffic.NoteNoDropMetric} {
+				if slices.Contains(t.Notes, note) {
+					netState.Notes = append(netState.Notes, note)
+				}
+			}
 		}
 	}
 	res.Sources = append(res.Sources, netState)

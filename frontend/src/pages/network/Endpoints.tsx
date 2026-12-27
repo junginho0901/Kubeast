@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -236,6 +237,7 @@ subsets:
         badge={<Badge variant="outline" data-testid="endpoints-deprecated">{tr('endpointsPage.deprecated', 'API deprecated since Kubernetes 1.33')}</Badge>}
         description={tr('endpointsPage.subtitle', 'Inspect and manage Endpoints across namespaces. Service details and the resource graph read EndpointSlices.')}
         actions={<>
+          <CreateNeedsNamespace permission="resource.endpoints.create" group="" resource="endpoints" namespace={selectedNamespace} />
           {canCreate && (
             <ActionButton
               variant="brandSolid"

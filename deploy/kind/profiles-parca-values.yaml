@@ -1,0 +1,16 @@
+# Kubeast values for deploy/kind/profiles-parca.yaml, on top of the dashboards module's values: the profile store switch
+# with no install store, so the Parca server is registered for a cluster under Admin → Clusters → Stores
+# (kind parca, URL http://kubeast-v091-control-plane:31700, cluster value kubeast-v091).
+modules:
+  dashboards:
+    enabled: true
+    queryPool:
+      # so that a grant limited to namespaces reaches the store, which is what refuses it
+      namespaceScope: true
+features:
+  clusterStoreAllowedHosts:
+    - kubeast-v091-control-plane
+  profileStore:
+    enabled: true
+    egressCIDRs:
+      - {cidr: 172.18.0.0/16, port: 31700}

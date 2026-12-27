@@ -31,6 +31,7 @@ const (
 	RGEdgeNetworkPolicy = "network_policy"
 	RGEdgeEndpointOf    = "endpoint_of"
 	RGEdgeSAUsedBy      = "sa_used_by"
+	RGEdgeTLS           = "tls"
 )
 
 // rgNode represents a node in the resource graph.
@@ -81,6 +82,7 @@ type rgPod struct {
 	status, ready   string // the Pods list's Status and READY (podListView)
 	health          uint8
 	restarts        int32
+	serviceAccount  string
 	// what the pod mounts or reads env from, in the order the graph adds its edges
 	refs []rgPodRef
 }
@@ -89,6 +91,8 @@ type rgPod struct {
 type rgPodRef struct {
 	kind, name string
 	optional   bool
+	// the volume of a generic ephemeral claim, which is named <pod>-<volume>
+	ephemeral string
 }
 
 func isTrue(b *bool) bool { return b != nil && *b }
@@ -98,7 +102,7 @@ func toRGPod(p *corev1.Pod) rgPod {
 	status, ready, total, _ := podListView(p)
 	out := rgPod{
 		name: p.Name, namespace: p.Namespace, labels: p.Labels, node: p.Spec.NodeName,
-		status: status, ready: fmt.Sprintf("%d/%d", ready, total), health: health,
+		status: status, ready: fmt.Sprintf("%d/%d", ready, total), health: health, serviceAccount: p.Spec.ServiceAccountName,
 	}
 	for _, ref := range p.OwnerReferences {
 		out.owners = append(out.owners, metav1.OwnerReference{Kind: ref.Kind, Name: ref.Name})
@@ -114,7 +118,7 @@ func toRGPod(p *corev1.Pod) rgPod {
 				return
 			}
 		}
-		out.refs = append(out.refs, rgPodRef{kind, name, isTrue(optional)})
+		out.refs = append(out.refs, rgPodRef{kind: kind, name: name, optional: isTrue(optional)})
 	}
 	required := false
 	for _, vol := range p.Spec.Volumes {
@@ -137,6 +141,10 @@ func toRGPod(p *corev1.Pod) rgPod {
 		}
 		if vol.PersistentVolumeClaim != nil {
 			add("PersistentVolumeClaim", vol.PersistentVolumeClaim.ClaimName, &required)
+		}
+		if vol.Ephemeral != nil {
+			add("PersistentVolumeClaim", p.Name+"-"+vol.Name, &required)
+			out.refs[len(out.refs)-1].ephemeral = vol.Name
 		}
 	}
 	for _, containers := range [][]corev1.Container{p.Spec.InitContainers, p.Spec.Containers} {
