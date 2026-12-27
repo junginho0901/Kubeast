@@ -88,6 +88,36 @@ describe('the AI help hook', () => {
     expect(other.mock.calls.every((c) => String(c[0]).includes('/logsearch/labels'))).toBe(true)
   })
 
+  it('tells the levels of the panel\'s log query when its first query is a metric one, and holds a level filter to it', async () => {
+    const levels = (lines: number) => ({ lines, with_level: lines, name: 'level', kind: 'label', values: [], metadata_names: ['trace_id'], filters: { error: '| level="error"' }, text_filters: { error: '|= "error"' }, unclassified: [], failed: '' })
+    other.mockImplementation(async (_p: string, c?: { params?: { levels?: string; q?: string } }) => ({ data: { values: ['app'], ...(c?.params?.levels ? { levels: levels(c.params.levels === 'only' ? 0 : 9) } : {}) } }))
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="a"} | level="error"' } }] }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }, { refId: 'B', store: 'loki', expr: '{app="a"}' }] } }
+    await hook().run('write_query', 'errors of a')
+    const facts = (post.mock.calls[0][1] as { facts: { levels?: { name: string }; lists?: { of: string; ref?: string }[] } }).facts
+    expect(facts.levels?.name).toBe('level')
+    expect(facts.lists).toContainEqual(expect.objectContaining({ of: 'metadata', ref: 'B' }))
+    // no line of the written filter's selector was read, so the answer's filter was checked
+    expect(other.mock.calls.some((c) => c[1]?.params?.levels === 'only')).toBe(true)
+  })
+
+  it('tells the levels of the log query the answer card asks the fix of, not of the first log query', async () => {
+    post.mockResolvedValue(answer())
+    other.mockResolvedValue({ data: { values: ['app'] } })
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', source: 'one', expr: '{app="a"}' }, { refId: 'B', store: 'victorialogs', source: 'two', expr: 'app:="b"' }] } }
+    await hook().run('fix_query', '', {}, { ref: 'B' })
+    const read = other.mock.calls.filter((c) => (c[1]?.params as { levels?: string } | undefined)?.levels)
+    expect(read.map((c) => (c[1]!.params as { source?: string }).source)).toEqual(['two'])
+  })
+
+  it('looks a metric name up in the metric query\'s store when a log query stands first', async () => {
+    const named = { ...source, metrics: vi.fn(async () => ({ items: [{ name: 'other_up' }], truncated: false })) }
+    const sourceFor = vi.fn(() => ({ source: named as never }))
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'loki', expr: '' }, { refId: 'B', store: 'prometheus', source: 'second', expr: '' }] } }
+    expect(await hook({ sourceFor }).loadNames!('metric', 'oth')).toMatchObject({ items: ['other_up'] })
+    expect(sourceFor).toHaveBeenCalledWith('second')
+  })
+
   it('keeps a query of another language out of a log panel, and says the label names could not be read', async () => {
     post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }] }))
     other.mockRejectedValue(new Error('refused'))
@@ -743,8 +773,10 @@ describe('a panel whose queries read more than one store', () => {
   it('looks for a word in the store of the query the list was of, and says none was found only when that store was read', async () => {
     post.mockResolvedValue(answer({ actions: [], look_for: [{ list: 'labels', word: 'tenant' }] } as never))
     let words = 0
-    other.mockImplementation(async (path: string) => {
+    other.mockImplementation(async (path: string, c?: { params?: { levels?: string } }) => {
       if (!String(path).includes('/logsearch/labels')) return { data: {} }
+      // the read of the log query's levels is no read of its label names
+      if (c?.params?.levels) return { data: { values: [] } }
       words += 1
       return { data: { values: words > 1 ? ['app', 'tenant_id'] : ['app'], truncated: true } }
     })

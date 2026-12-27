@@ -174,7 +174,7 @@ export interface AssistState {
   // the names a question of the model is answered from
   loadNames?: LoadNames
   // `fresh`: asked in a store the panel's query is not of, which is left out with why it failed
-  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean; refine?: boolean }) => Promise<void>
+  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean; refine?: boolean; ref?: string }) => Promise<void>
   choose: (field: string, value: string) => void
   // asks again with the choices made (the model's question answered)
   answer: () => Promise<void>
@@ -264,7 +264,7 @@ export function useAssist(i: AssistInput): AssistState {
   const latest = useRef(i)
   latest.current = i
   // the last press, so the answer to a question of the model asks the same thing again with the choices
-  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean; refine?: boolean } }>({ task: 'adjust', text: '' })
+  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean; refine?: boolean; ref?: string } }>({ task: 'adjust', text: '' })
 
   const live = stillAI(held, after.current, i.draft)
 
@@ -293,7 +293,7 @@ export function useAssist(i: AssistInput): AssistState {
     return done
   }, [])
 
-  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean; refine?: boolean }) => {
+  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean; refine?: boolean; ref?: string }) => {
     if (working.current) return
     const looked = lookedUp.current
     lookedUp.current = null
@@ -385,18 +385,14 @@ export function useAssist(i: AssistInput): AssistState {
       const leadStore = logs || lead === 'tempo' ? storeFor(asked[0]) : undefined
       let levels: Levels | undefined
       let levelStore: CompletionSource | undefined
+      // the levels are a log store's: of the query the press names, else the panel's first log query, wherever it stands
+      const logQ = writes ? [asked.find((q) => q.refId === extra?.ref), ...asked].find((q) => q && ['loki', 'victorialogs'].includes(storeOf(q))) : undefined
       if (leadStore) {
         // a fix is often pressed with no words: the query and why it failed rank the names then
         const read = await attributeNamesFor(leadStore, text.trim() || `${asked[0].expr ?? ''} ${cur.error}`)
         labels = read.names
         unread(read.missing ? undefined : read.failed)
         lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.names.length), cut: read.cut })
-        if (writes && logs) {
-          // the lines of the range the panel shows, not of the last hour
-          levelStore = storeFor(asked[0], cur.draft.time)
-          levels = await levelStore.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' }))
-          if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref, state: 'ok', names: levels.metadata_names })
-        }
       } else if (metric && lead === 'prometheus') {
         const read = await reader(asked[0]).labelNames(metric)
         unread(read.failed)
@@ -404,6 +400,12 @@ export function useAssist(i: AssistInput): AssistState {
         const cut = read.truncated || !!read.warnings?.length || read.items.length > labels.length
         // a whole list needs no word: its names are in the body
         if (read.failed || cut) lists.push({ of: 'labels', ref, state: state(false, read.failed, labels.length), cut })
+      }
+      if (logQ) {
+        // the lines of the range the panel shows, not of the last hour
+        levelStore = storeFor(logQ, cur.draft.time)
+        levels = await levelStore.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' }))
+        if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref: logQ.refId, state: 'ok', names: levels.metadata_names })
       }
       // the names of the panel's other queries that read another store, at most three of them
       if (writes) {
@@ -541,19 +543,19 @@ export function useAssist(i: AssistInput): AssistState {
         setReadSummary(data.summary)
         return
       }
-      // the level filter of the first query is held to what the lines of its selector carry
+      // the level filter of that log query is held to what the lines of its selector carry
       const levelNotices: ShownNotice[] = []
       let fitted = putIn
-      if (levels && levelStore?.levels && logs) {
+      if (levels && levelStore?.levels && logQ) {
         const readLevels = levelStore.levels
         // the lines of the query as the panel sends it; of one that is not sent nothing is known
         const read = async (expr: string) => {
-          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...asked[0], expr }])[0].expr ?? '' : expr
+          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...logQ, expr }])[0].expr ?? '' : expr
           return sent.trim() && !/\$\{?\w/.test(sent) ? readLevels(sent) : undefined
         }
         fitted = await Promise.all(putIn.map(async (x) => {
-          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== ref) return x
-          const fit = await levelFit({ levels, query: x.args.expr, store: lead as 'loki' | 'victorialogs', read })
+          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== logQ.refId) return x
+          const fit = await levelFit({ levels, query: x.args.expr, store: storeOf(logQ) as 'loki' | 'victorialogs', read })
           levelNotices.push(...fit.notices.map((n): ShownNotice => ({
             id: n.id, args: n.args,
             ...(n.action ? { action: { id: n.action.id, run: () => { void putQueryNow.current(String(x.args.ref_id), n.action!.query); setTold((now) => now.filter((m) => m.id !== n.id)) } } } : {}),
@@ -680,8 +682,8 @@ export function useAssist(i: AssistInput): AssistState {
   const loadNames = useCallback<LoadNames>(async (field, typed) => {
     const now = latest.current
     if (field === 'metric') {
-      // the names are those of the store the first query reads, as the press's are
-      const store = now.draft.form.queries.find((q) => !isExpressionTarget(q))?.source
+      // the names are those of the store the first metric query reads, as the press's are
+      const store = now.draft.form.queries.find((q) => !isExpressionTarget(q) && (q.store || 'prometheus') === 'prometheus')?.source
       const from = store && !store.includes('$') && now.sourceFor ? now.sourceFor(store).source : now.source
       const found = await (from.forAI?.() ?? from).metrics(typed)
       return { items: found.items.map((m) => m.name), truncated: found.truncated, failed: found.failed }
