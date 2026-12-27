@@ -6436,8 +6436,8 @@
     }
   },
   "alertIncidents": {
-    "emptyOpen": "열린 incident가 없습니다.",
-    "listCut": "incidents {{total}}개 중 가장 최근에 바뀐 {{listed}}개만 보입니다.",
+    "emptyOpen": "열린 인시던트가 없습니다.",
+    "listCut": "인시던트 {{total}}개 중 가장 최근에 바뀐 {{listed}}개만 보입니다.",
     "tab": "인시던트",
     "subtitle": "하나의 문제에 속한 알림을 묶어 보여 줍니다. 같은 Alertmanager 그룹이면 묶고, 같은 워크로드에서 가까운 시각에 시작했으면 묶자고 제안합니다.",
     "showClosed": "닫은 것도 보기",
