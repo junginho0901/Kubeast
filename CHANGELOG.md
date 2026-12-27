@@ -122,7 +122,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Admin → Data sources says that the receiver setting is stored and not used yet.
 - The AI investigation records a tool call whose arguments cannot be read in the report's calls, the audit log and the counter.
 - A chat answer stopped after its approval card was approved or rejected is kept.
-- A question carries the "Facts from the console" heading once, and `prometheus_query` passes on Prometheus's `infos`.
+- A question carries the "Facts from the console" heading once.
 - A log level count of a VictoriaLogs query keeps the query's negated filters on pod, namespace and container, so a query that only excludes some of them is not reported as empty.
 - `alerts_list` gives back the matchers it asked with; an incident brief keeps who uses a candidate ConfigMap, Secret or claim when the resource graph is cut.
 - A NetworkPolicy line to a host network pod is drawn and worded apart, and the AI is told the policy may not apply there.
