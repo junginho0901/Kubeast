@@ -194,3 +194,30 @@ describe('a regex the browser would read another way than the store', () => {
     expect(reads).toHaveLength(4)
   })
 })
+
+describe('punctuation escapes and empty brackets', () => {
+  const re = (value: string) => ({ key: 'app', operator: '=~', value })
+  it('judges a backslash before punctuation as the store reads it', () => {
+    for (const [value, name] of [['shop\\-api|shop\\-web', 'shop-api'], ['a\\_b', 'a_b'], ['a\\:b\\@c\\ d', 'a:b@c d'], ['[a\\-z]+', 'a-z'], ['a\\\\-b', 'a\\-b']]) {
+      expect(judged(re(value)), value).toBe(true)
+      expect(keeps(re(value), name), value).toBe(true)
+    }
+    expect(keeps(re('shop\\-api'), 'pay')).toBe(false)
+  })
+
+  it('does not judge a bracket that starts with `]`, which this browser reads as an empty class', () => {
+    for (const value of ['[^][]+', '.*[][].*', '[]a-z[]+']) expect(judged(re(value)), value).toBe(false)
+    expect(judged(re('[\\d]+'))).toBe(true)
+  })
+})
+
+describe('a filter whose own read is not answered', () => {
+  it('is never followed by "together"', async () => {
+    const read = async (label: string, selector: string) => {
+      if (selector === 'up') return { available: true, values: ['x'], truncated: true }
+      if (selector.includes('a="1"') && !selector.includes('b="2"')) return { available: false }
+      return { available: true, values: selector.includes('a="1"') ? [] : [label] }
+    }
+    expect(await whyFilters('up', [{ key: 'a', operator: '=', value: '1' }, { key: 'b', operator: '=', value: '2' }], read)).toEqual({ kind: 'none' })
+  })
+})

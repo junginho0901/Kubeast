@@ -89,12 +89,19 @@ export function firstSelector(injected: string, filters: AdhocFilter[]): string 
   return null
 }
 
+// punctuation JavaScript's u mode lets a backslash stand before; before any other, RE2 reads the mark itself and u mode refuses
+const JS_SYNTAX = /[\^$\\.*+?()[\]{}|/]/
+
 function reOf(source: string): RegExp | null {
-  try { return new RegExp(`^(?:${source})$`, 'u') } catch { return null }
+  const plain = source.replace(/\\([\s\S])/g, (all, c: string) => (c.charCodeAt(0) < 128 && !/[A-Za-z0-9]/.test(c) && !JS_SYNTAX.test(c) ? `\\x${c.charCodeAt(0).toString(16).padStart(2, '0')}` : all))
+  try { return new RegExp(`^(?:${plain})$`, 'u') } catch { return null }
 }
 
-/** Whether this browser reads the filter as the store does: a POSIX class such as [[:alpha:]] is something else to it, and (?i) nothing. */
-export const judged = (f: AdhocFilter): boolean => !/^(=~|!~)$/.test(f.operator) || (!f.value.includes('[[:') && reOf(f.value) !== null)
+// `[[:alpha:]]`, and a `]` first in a class (`[]a]`, `[^][]`), which JavaScript reads as an empty class
+const OTHER_CLASS = /\[\[:|\[\^?\]/
+
+/** Whether this browser reads the filter as the store does: (?i) it cannot read, and some classes it reads another way. */
+export const judged = (f: AdhocFilter): boolean => !/^(=~|!~)$/.test(f.operator) || (!OTHER_CLASS.test(f.value.replace(/\\[\s\S]/g, '_')) && reOf(f.value) !== null)
 
 /** Whether a filter keeps a series whose label has this value (a label a series lacks reads as the empty text, as the store reads it). A regex this browser does not read as the store does (judged) keeps it. */
 export function keeps(f: AdhocFilter, value: string): boolean {
@@ -113,14 +120,15 @@ export function keeps(f: AdhocFilter, value: string): boolean {
  * Why the filters leave a panel empty, from at most ADHOC_MAX reads (one label key each, in order), one of the metric itself when the first key
  * answers nothing, and one more of the selector with a filter alone for each filter whose label has more values than one read lists and none
  * of the listed is the filter's, or whose empty text none of the listed values covers; of the filters this browser cannot judge, only the first
- * is asked that way, and with another of them left unasked "together" is never said. With two filters or more, one last read of the selector with every filter, whose answer decides "together". `selector` is the first selector of the panel's query without the filters.
+ * is asked that way, and with a filter left unasked or its own read unanswered "together" is never said. With two filters or more, one last read of the selector with every filter, whose answer decides "together". `selector` is the first selector of the panel's query without the filters.
  */
 export async function whyFilters(selector: string, filters: AdhocFilter[], read: ReadLabel): Promise<FilterWhy> {
   const sent = sendable(filters).ok
   if (sent.length === 0) return { kind: 'none' }
   const keys = [...new Set(sent.map((f) => f.key))].slice(0, ADHOC_MAX)
   let unjudgedAsked = false
-  let unjudgedLeft = false
+  // a filter not known to keep something by itself: "together" would claim it does
+  let left = false
   for (let k = 0; k < keys.length; k++) {
     const key = keys[k]
     const answer = await read(key, selector)
@@ -136,20 +144,21 @@ export async function whyFilters(selector: string, filters: AdhocFilter[], read:
       if (told && (values.length === 0 ? [''] : values).some((v) => keeps(f, v))) continue
       if (!told) {
         // one read for each such filter would have no limit of its own
-        if (unjudgedAsked) { unjudgedLeft = true; continue }
+        if (unjudgedAsked) { left = true; continue }
         unjudgedAsked = true
       }
       // a filter that keeps the empty text also keeps series without the label, which the values do not list
       if (!told || ((answer.truncated === true || keeps(f, '')) && values.length > 0)) {
         // the read lists only some of the values, or this browser cannot tell: the selector with this filter alone does
         const alone = await read(keeps(f, '') ? '__name__' : key, injectPromQL(selector, [f]).expr)
+        if (!alone.available) left = true
         if (!alone.available || (alone.values ?? []).length > 0) continue
       }
       return values.length === 0 ? { kind: 'labelMissing', key } : { kind: 'noMatch', key, filter: f, values: values.slice(0, WHY_VALUES_SHOWN) }
     }
   }
-  // a filter left unasked may be the one that keeps nothing by itself
-  if (sent.length < 2 || unjudgedLeft) return { kind: 'none' }
+  // a filter left unasked, or unanswered, may be the one that keeps nothing by itself
+  if (sent.length < 2 || left) return { kind: 'none' }
   // each filter keeps something alone: say "together" only when the selector with all of them keeps nothing (a panel such as up == 0 can be empty for its own reason)
   const all = await read('__name__', injectPromQL(selector, sent).expr)
   if (!all.available) return { kind: 'none' }
