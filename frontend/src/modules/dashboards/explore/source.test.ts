@@ -4,6 +4,7 @@ const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(
 const traces = vi.hoisted(() => ({ tags: vi.fn() }))
 vi.mock('../api', () => ({ queryApi: api, traceApi: traces, QUERY_BASE: '/obs', dashboardsApi: {} }))
 
+import '../strings'
 import { contextAt, type CompletionContext, type QueryStore } from './completion'
 import { METRIC_NAMES_MAX, completionSource } from './source'
 
@@ -53,6 +54,12 @@ describe('the suggestions of a word', () => {
       ['metric', 'http_requests_total', 'counter'],
       ['metric', 'go_http_requests', undefined],
     ])
+  })
+
+  it('says a metric whose targets report different types differs, and names no one type', async () => {
+    api.metrics.mockResolvedValue({ available: true, metrics: [{ name: 'http_requests_total', type: 'counter', types_differ: true }], truncated: false })
+    const out = await source().suggest(ctxOf('prometheus', 'sum(rate(http|'))
+    expect(out.items.map((s) => s.detail)).toEqual(['Type differs between targets'])
   })
 
   it('filters a longer word from a shorter one whole answer, and asks again only past a cut one', async () => {

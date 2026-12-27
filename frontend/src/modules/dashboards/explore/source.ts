@@ -4,6 +4,7 @@
 // is sent is only ever a name: the metric name the selector starts with, a label name, the letters of a word — each
 // checked against Prometheus's name rules first — never a selector the person wrote.
 
+import i18n from 'i18next'
 import type { Levels } from '../ai/levelFit'
 import { queryApi, traceApi, type MetricInfo } from '../api'
 import { dashboardQueries, labelRange } from '../queries'
@@ -264,7 +265,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
           case 'metric': {
             if (store !== 'prometheus' || !/^[A-Za-z0-9_:]*$/.test(ctx.prefix)) return { items: rank(words, ctx.prefix) }
             const { names, truncated } = await metrics(ctx.prefix)
-            const found = names.map((n): Suggestion => ({ kind: 'metric', label: n.name, insert: n.name, detail: n.type || undefined }))
+            const found = names.map((n): Suggestion => ({ kind: 'metric', label: n.name, insert: n.name, detail: n.types_differ ? i18n.t('dashboards.builder.typesDiffer') : n.type || undefined }))
             return { items: rank([...words, ...found], ctx.prefix), truncated }
           }
           case 'labelName':

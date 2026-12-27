@@ -150,3 +150,37 @@ describe('a metric whose targets report different types', () => {
     expect(await told({ types_differ: true })).toBe('dashboards.builder.typesDiffer · h')
   })
 })
+
+describe('the kind the builder goes by', () => {
+  // a part of the builder, found among what a draw hands React and drawn as React would, twice: the second sees what was read
+  const part = async (tree: unknown, match: (p: Record<string, unknown>) => boolean) => {
+    const [found] = elementsOf(tree, (p, type) => typeof type === 'function' && match(p))
+    const one = found as unknown as { type: (p: unknown) => unknown; props: unknown }
+    fakeUnmount()
+    const run = () => one.type(one.props)
+    fakeRender(run)
+    await new Promise((done) => setTimeout(done, 0))
+    return fakeRender(run)
+  }
+  const holding = (info: Record<string, unknown> & { name: string }): BuilderSource => ({ ...source, metrics: async () => ({ items: [info], truncated: false }) })
+
+  it('is the ending of the name when the targets report different types', async () => {
+    fakeUnmount()
+    const form = await part(draw('lat_count', { source: holding({ name: 'lat_count', type: 'summary', types_differ: true }) }), (p) => 'state' in p && 'depth' in p)
+    const [operations] = elementsOf(form, (p) => String(p.testId).endsWith('-add-operation'))
+    const items = operations.props.items as { value: string; recommended?: boolean }[]
+    expect(items.filter((i) => i.recommended).map((i) => i.value)).toContain('rate')
+  })
+
+  it('in the note of the AI explanation is the store type, not what the name ends with', async () => {
+    fakeUnmount()
+    const run = () => PromQueryBuilder({ value: 'sum(pool_threads_count)', onChange: vi.fn(), onRun: vi.fn(), source: holding({ name: 'pool_threads_count', type: 'gauge' }), completion, mode: 'code' })
+    const [toggle] = byId(fakeRender(run), 'prom-builder-explain-toggle')
+    ;(toggle.props.onCheckedChange as (on: boolean) => void)(true)
+    const explanation = await part(fakeRender(run), (p) => 'state' in p && !('depth' in p))
+    const [ask] = elementsOf(explanation, (p) => p.testId === 'prom-builder-explain-ai')
+    const { note } = (ask.props.request as () => { note: Record<string, unknown> })()
+    expect(note.metric_kind).toBe('gauge')
+    expect(note.warnings).toBeUndefined()
+  })
+})

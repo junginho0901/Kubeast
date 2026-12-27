@@ -223,7 +223,7 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.metric])
   const info = [...list.answer.items, ...own.answer.items].find((m) => m.name === state.metric) ?? null
-  const kind: MetricKind = info?.types_differ ? 'unknown' : metricKind(state.metric, info?.type)
+  const kind: MetricKind = metricKind(state.metric, info?.types_differ ? undefined : info?.type)
   useEffect(() => {
     onMetric?.(state.metric ? info ?? { name: state.metric } : null)
     // told again when the metric or what the store keeps of it changes
@@ -327,6 +327,15 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
   const { t } = useTranslation()
   // each answer is of the query text it was asked for, asked only by the step's button; a query that changes asks nothing
   const [answers, setAnswers] = useState<Record<string, PreviewAnswer | 'loading'>>({})
+  // the store's type of the metric, for the note to the AI: read here, as the code box has no form beside it
+  const own = useRead(`metric:${state.metric}`, () => (source ? source.metrics(state.metric) : Promise.resolve(NO_METRICS)), NO_METRICS)
+  useEffect(() => {
+    if (state.metric) own.request()
+    // the read is of the metric named, asked again when another is picked
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.metric])
+  const info = own.answer.items.find((m) => m.name === state.metric)
+  const kind = metricKind(state.metric, info?.types_differ ? undefined : info?.type)
   const steps = explain(state)
   if (!steps.length) return <p className="text-xs text-fg-neutral-muted">{t('dashboards.builder.explainEmpty')}</p>
   const sends = stepQueries(state, resolve)
@@ -362,7 +371,7 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
     </ol>
     <div className="mt-1">
       <AskNote
-        request={() => ({ task: 'explain_more', note: explainMoreNote({ query: isComplete(state) ? render(state) : '', steps, metricKind: metricKind(state.metric), warnings: warnings(state, metricKind(state.metric)).map((w) => w.code) }) })}
+        request={() => ({ task: 'explain_more', note: explainMoreNote({ query: isComplete(state) ? render(state) : '', steps, metricKind: kind, warnings: warnings(state, kind).map((w) => w.code) }) })}
         label={t('dashboards.ai.cells.explainMore')} testId="prom-builder-explain-ai"
       />
     </div>
