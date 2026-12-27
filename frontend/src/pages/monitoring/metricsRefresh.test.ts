@@ -149,4 +149,12 @@ describe('the Nodes and Pods tabs of a cluster that refuses the credentials', ()
     expect(retry(0, httpError(502, { code: 'cluster_error' }))).toBe(true)
     expect(retry(0, httpError(502, { code: 'cluster_credentials_refused' }))).toBe(false)
   })
+
+  it('asks it again after a minute, and another 502 or a 504 after the 5 s', () => {
+    const { refetchInterval } = metricsReadPace()
+    const every = (error: unknown) => refetchInterval({ state: { error } })
+    expect(every(httpError(502, { code: 'cluster_credentials_refused' }))).toBe(METRICS_NOT_SERVED_MS)
+    expect(every(httpError(502, { code: 'cluster_error' }))).toBe(5000)
+    expect(every(httpError(504))).toBe(5000)
+  })
 })
