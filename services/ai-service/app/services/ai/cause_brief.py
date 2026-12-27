@@ -395,7 +395,13 @@ class Graph:
         # a cut answer drops nodes apart from lines: an object only a line's end names is read from its id
         self.ends = {i for index in (self.out, self.into) for _kind, i in index
                      if i not in self.nodes and i.count("/") >= 2 and not i.startswith("group:")}
+        # of those, the lines that say the object is there: a route, a scale target or a slice may name one that is not
+        proven = {("owns", True), ("owns", False), ("selects", True), ("mounts", False)}
+        self.proven = {i for index, as_source in ((self.out, True), (self.into, False)) for kind, i in index
+                       if (kind, as_source) in proven and i in self.ends}
         self.truncated = bool(data.get("truncated"))
+        total = data.get("edges_total")  # tool-server cuts objects and lines apart
+        self.lines_cut = isinstance(total, int) and total > len(data.get("edges") or [])
         self.forbidden = [k for k in data.get("forbidden_kinds") or [] if isinstance(k, str)]
         self._listed = data.get("counts_by_kind") if isinstance(data.get("counts_by_kind"), dict) else None  # before the cut
         # a cut answer drops mounts and policy lines after what a Service selects: one of them left, the selects are whole
@@ -416,14 +422,14 @@ class Graph:
         return {"id": node_id, "kind": kind, "namespace": ns, "name": name}
 
     def only_asked(self, mounted: Sequence[str]) -> bool:
-        """Whether every object the pods of a cut answer mount is one the read named: their other lines may be cut."""
+        """Whether every object the pods of an answer with lines cut mount is one the read named: the others may be cut."""
         said = [self.node(i) for i in mounted]
-        return self.truncated and bool(said) and all(f"{n.get('kind')}/{n.get('name')}" in self.asked for n in said)
+        return self.lines_cut and bool(said) and all(f"{n.get('kind')}/{n.get('name')}" in self.asked for n in said)
 
     def id_of(self, key: tuple[str, str, str]) -> Optional[str]:
         kind, ns, name = key
         for candidate in (f"{kind}/{ns}/{name}", f"{kind}//{name}"):
-            if candidate in self.nodes or candidate in self.ends:
+            if candidate in self.nodes or candidate in self.proven:
                 return candidate
         return None
 

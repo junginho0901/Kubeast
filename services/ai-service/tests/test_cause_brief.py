@@ -468,7 +468,7 @@ def test_a_cut_graph_does_not_give_the_users_of_an_object_as_all_of_them():
 def _cut(nodes, edges, around=()):
     named = [{"id": f"{k}/shop/{n}", "kind": k, "namespace": "shop", "name": n} for k, n in nodes]
     lines = [{"type": t, "source": s, "target": d} for t, s, d in edges]
-    return cause_brief.Graph({"truncated": True, "nodes": named, "edges": lines}, around)
+    return cause_brief.Graph({"truncated": True, "nodes": named, "edges": lines, "edges_total": len(lines) + 1}, around)
 
 
 def test_a_cut_graph_whose_pods_keep_only_the_asked_mounts_does_not_give_them_as_all():
@@ -488,3 +488,23 @@ def test_a_cut_graph_names_the_owner_and_the_candidate_whose_nodes_were_cut():
                         no_pods_selected=False, entry=SimpleNamespace(owner=lambda: None, pods=lambda: [], data={}))
     cause_brief.relate(c, lambda ns: graph)
     assert c.context["used_by"] == ["StatefulSet/shop/db", cause_brief.MORE_MAY_USE]
+
+
+def test_a_graph_cut_of_objects_alone_gives_the_asked_mounts_as_they_are():
+    graph = cause_brief.Graph({
+        "truncated": True, "edges_total": 2,
+        "nodes": [{"id": i, "kind": k, "namespace": "shop", "name": n} for i, k, n in (
+            ("Deployment/shop/api", "Deployment", "api"), ("Pod/shop/p", "Pod", "p"), ("ConfigMap/shop/tail", "ConfigMap", "tail"))],
+        "edges": [{"type": "owns", "source": "Deployment/shop/api", "target": "Pod/shop/p"},
+                  {"type": "mounts", "source": "Pod/shop/p", "target": "ConfigMap/shop/tail"}],
+    }, ["ConfigMap/tail"])
+    c = SimpleNamespace(key=("Deployment", "shop", "api"), graph_read=True)
+    out = cause_brief._context(graph, c, ["Pod/shop/p"], [], [])
+    assert out["config_maps"] == ["tail"] and "secrets" not in out and "claims" not in out
+
+
+@pytest.mark.parametrize("kind,source", [("routes", "Ingress/shop/web"), ("hpa_targets", "HorizontalPodAutoscaler/shop/web"),
+                                         ("endpoint_of", "EndpointSlice/shop/web")])
+def test_a_line_that_only_points_at_an_object_does_not_say_it_is_there(kind, source):
+    graph = cause_brief.Graph({"nodes": [], "edges": [{"type": kind, "source": source, "target": "Service/shop/api"}]})
+    assert graph.id_of(("Service", "shop", "api")) is None
