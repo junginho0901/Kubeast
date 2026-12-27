@@ -5694,6 +5694,7 @@
         "warn": "경고",
         "missing": "없음",
         "off": "꺼짐",
+        "unanswered": "응답 없음",
         "unchecked": "확인 못 함",
         "manual": "직접 확인"
       },
