@@ -187,6 +187,8 @@ def _levels(raw: Any) -> Dict[str, Any]:
             out[key] = kept
     if _str(raw.get("failed"), 600):
         out["failed"] = True
+    if _str(raw.get("ref"), 16) and raw["ref"].isalnum():
+        out["ref"] = raw["ref"]
     return out
 
 
@@ -288,21 +290,22 @@ def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
 
 
 def _level_lines(levels: Dict[str, Any]) -> List[str]:
+    of = f" of query {levels['ref']}" if levels.get("ref") else ""
     if levels.get("failed"):
-        return ["- The log levels could not be read."]
+        return [f"- The log levels{of} could not be read."]
     if levels.get("lines") == 0:
-        return ["- No log line was read for the levels, so nothing is known of them: never say that the lines have none."]
+        return [f"- No log line{of} was read for the levels, so nothing is known of them: never say that the lines have none."]
     lines: List[str] = []
     seen, carried = levels.get("lines"), levels.get("with_level")
     filters = levels.get("filters") or {}
     if carried and filters and levels.get("name"):
         counts = ", ".join(f"{v['value']} {v['lines']}" for v in levels.get("values") or [])
-        lines.append(f"- Log levels: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
+        lines.append(f"- Log levels{of}: {carried} of the newest {seen} lines carry a level in {_fenced(levels['name'])}"
                      + (f" ({_fenced(counts)})" if counts else "") + ". When the person asks for errors or warnings, copy one of "
                      "these filters exactly after the stream selector and never search the line for the word: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in filters.items()) + ".")
     elif carried == 0 and (text := levels.get("text_filters")):
-        lines.append(f"- None of the newest {seen} lines carries a level. For errors or warnings copy one of these exactly: "
+        lines.append(f"- None of the newest {seen} lines{of} carries a level. For errors or warnings copy one of these exactly: "
                      + "; ".join(f"{k.replace('_', ' ')}: {_fenced(v)}" for k, v in text.items()) + ".")
     # lines beside the ones that carry a level are found by their words only
     if carried and filters and isinstance(seen, int) and carried < seen and (text := levels.get("text_filters")):
@@ -311,7 +314,7 @@ def _level_lines(levels: Dict[str, Any]) -> List[str]:
     if levels.get("unclassified"):
         lines.append(f"- Level values of unknown meaning: {_named(levels['unclassified'])}.")
     if levels.get("metadata_names"):
-        lines.append(f"- Structured metadata names: {_named(levels['metadata_names'])}. Never write one inside the stream "
+        lines.append(f"- Structured metadata names{of}: {_named(levels['metadata_names'])}. Never write one inside the stream "
                      'selector {}; write it after the selector as | name="value".')
     return lines
 

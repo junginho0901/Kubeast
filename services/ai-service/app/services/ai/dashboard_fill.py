@@ -27,8 +27,35 @@ _DAY = 86400 * _SECOND
 _DATE_UNITS = {"d": _DAY, "w": 7 * _DAY, "M": int(365.25 * _DAY) // 12, "y": int(365.25 * _DAY)}
 
 
+# longer than any duration a screen can hold: a longer one is not read, so no number of hundreds of digits is worked out
+_MAX_INTERVAL_CHARS = 32
+# the screen's own interval (interval.ts screenMs): a number is seconds, else the first number and unit, the rest not read
+_SCREEN_NUMBER = re.compile(r"\s*[-+]?[0-9]+(?:\.[0-9]*)?\s*")
+_SCREEN_UNIT = re.compile(r"(-?[0-9]+(?:\.[0-9]+)?)(ms|[Mwdhmsy])")
+_SCREEN_UNITS = {"y": 31536000 * _SECOND, "M": 2592000 * _SECOND, "w": 604800 * _SECOND, "d": 86400 * _SECOND,
+                 "h": 3600 * _SECOND, "m": 60 * _SECOND, "s": _SECOND, "ms": _SECOND // 1000}
+
+
+def screen_least(panel_interval: str, scraped: str) -> str:
+    """The screen's lower limit of a panel's interval as written (queries.ts): the panel's smallest interval, else
+    `scraped`, the longest scrape interval of its stores; "" where neither is set."""
+    return re.sub(r"^\s*>=?\s*", "", panel_interval) or scraped
+
+
+def screen_ns(written: str) -> int:
+    """screen_least's text as the screen reads it: 15 s where it cannot, and never under 0."""
+    if len(written) <= _MAX_INTERVAL_CHARS:
+        if _SCREEN_NUMBER.fullmatch(written) and (number := float(written)):
+            return max(0, int(number)) * _SECOND
+        if m := _SCREEN_UNIT.match(written):
+            return max(0, int(m.group(1).split(".")[0])) * _SCREEN_UNITS[m.group(2)]
+    return 15 * _SECOND
+
+
 def parse_interval(raw: str) -> Optional[int]:
     """Nanoseconds of <10m>, 10m, a bare number of seconds or a duration with d, w, M, y; None for anything else."""
+    if len(raw) > _MAX_INTERVAL_CHARS:
+        return None
     text = raw[1:] if raw.startswith("<") else raw
     text = text[:-1] if text.endswith(">") else text
     if re.fullmatch(r"[0-9]+", text):
@@ -76,12 +103,13 @@ def least_step(min_step: str, panel_least: str, scraped: str, every: str) -> str
     query's min step, else the panel's smallest interval, else `scraped`, the longest scrape interval of the panel's
     stores; `every` is the query's own store's. "1m" where that is shorter: the screen's width is not known here."""
     floor = None
-    if not re.fullmatch(r"\$\{?__(rate_interval|interval)(_ms)?\}?", min_step or "") and min_step != "0s":
+    if min_step.startswith("-"):
+        floor = 0  # the screen's step is then the range over the width alone
+    elif not re.fullmatch(r"\$\{?__(rate_interval|interval)(_ms)?\}?", min_step) and min_step != "0s":
         floor = parse_interval(min_step) if min_step else None
-    if not floor:
-        written = re.sub(r"^\s*>=?\s*", "", panel_least) or scraped or "15s"
-        floor = parse_interval(written) or 15 * _SECOND
-    if re.fullmatch(r"\$\{?__rate_interval(_ms)?\}?", min_step or ""):
+    if floor is None:
+        floor = screen_ns(screen_least(panel_least, scraped) or "15s")
+    if re.fullmatch(r"\$\{?__rate_interval\}?", min_step):
         d = parse_interval(every or "15s") or 0
         floor = max(floor + d, 4 * d)
     seconds = -(-floor // _SECOND)
@@ -93,17 +121,20 @@ def least_step(min_step: str, panel_least: str, scraped: str, every: str) -> str
     return f"{seconds}s"
 
 
-def panel_rate_window(min_step: str, every: str, panel_least: str) -> int:
-    """rate_window of a query on a store scraped `every` in a panel whose smallest interval is `panel_least`: the screen
-    adds that interval to the min step (interval.ts rateInterval); one it cannot read it takes as 15 s."""
-    step = rate_min_step(min_step, every)
-    written = re.sub(r"^\s*>=?\s*", "", panel_least)
+def panel_rate_window(min_step: str, every: str, panel_least: str, scraped: str = "") -> int:
+    """rate_window of a query on a store scraped `every`, in a panel whose smallest interval is `panel_least` and whose
+    stores are scraped `scraped` at the longest: the screen adds its lower limit (screen_least) to the min step
+    (interval.ts rateInterval)."""
+    written = screen_least(panel_least, scraped)
     if not written:
-        return rate_window(step)
-    least = parse_interval(written)
-    if re.fullmatch(r"\$\{?__interval(_ms)?\}?", min_step or "") and least and least > (parse_interval(every) or 0):
-        step = written  # a min step of $__interval is the screen's own step, which the panel holds this long
-    return rate_window(step, (15 * _SECOND if least is None else least) // 1_000_000)
+        return rate_window(rate_min_step(min_step, every))
+    least = screen_ns(written)
+    step = rate_min_step("" if parse_interval(min_step or "") == 0 else min_step, every)
+    # under 15 s with no scrape interval set, the screen's step is its width's, which is not known here
+    if (re.fullmatch(r"\$\{?__interval\}?", min_step or "") and least > (parse_interval(every) or 0)
+            and (every or least >= 15 * _SECOND)):
+        step = f"{least // _SECOND}s"  # a min step of $__interval is the screen's own step, which the limit holds this long
+    return rate_window(step, least // 1_000_000)
 
 
 def go_duration(ns: int) -> str:

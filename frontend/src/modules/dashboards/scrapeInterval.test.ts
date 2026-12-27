@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
 import { obsSourcesOf } from '@/utils/obsSources'
+import stores from './panelStores.cases.json'
 import least from './rateWindowPanel.cases.json'
 import stepped from './scrapeInterval.cases.json'
 import scraped from './scrapeRateWindow.cases.json'
@@ -106,12 +107,25 @@ describe('$__interval of a query', () => {
   })
 })
 
-// the same table holds ai-service's window (test_dashboard_fill.py)
+// the same table holds ai-service's window (test_dashboard_fill.py); under 15 s the screen's width decides it, and `ai` is what is written then
 describe('the rate window of a panel with a smallest interval', () => {
   it.each(least)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: interval, window }) => {
     const [request] = panelRequests(panel({ minStep }, { interval }), ctx(every ? { '': every } : undefined))
     if (request.kind !== 'prometheus') throw new Error(request.kind)
     expect(request.expr).toBe(`rate(x_total[${window}])`)
+  })
+})
+
+// the same table holds ai-service's (test_dashboard_fill.py): a panel's queries on two stores, the second shown, fed to a formula or neither
+describe('a panel that reads two stores', () => {
+  it.each(stores)('over an hour: $name', ({ shape, scrape, panel: interval, minStep, window, step }) => {
+    const second = { refId: 'B', source: 'slow', expr: 'up', hide: shape !== 'mixed' }
+    const formula = { refId: 'X', expr: '', ext: { datasource: '__expr__', type: 'math', expression: '$B*2' }, hide: shape === 'fed-hidden' }
+    const queries = [{ refId: 'A', expr: 'rate(x_total[$__rate_interval]) / $__interval', minStep }, second, ...(shape.startsWith('fed') ? [formula] : [])]
+    const drawnPanel = { kind: 'timeseries', queries, ...(interval ? { ext: { interval } } : {}) } as unknown as Panel
+    const [request] = panelRequests(drawnPanel, ctx(scrape as unknown as Record<string, string>))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`rate(x_total[${window}]) / ${step}`)
   })
 })
 

@@ -1,0 +1,9 @@
+[
+  {"name": "one query on another store", "shape": "mixed", "scrape": {"slow": "5m"}, "panel": "", "minStep": "", "window": "5m15s", "step": "5m", "ai": "5m"},
+  {"name": "the longest of two stores", "shape": "mixed", "scrape": {"": "2m", "slow": "10m"}, "panel": "", "minStep": "", "window": "12m0s", "step": "10m", "ai": "10m"},
+  {"name": "a min step of $__interval", "shape": "mixed", "scrape": {"slow": "5m"}, "panel": "", "minStep": "$__interval", "window": "20m0s", "step": "5m", "ai": "5m"},
+  {"name": "the panel's interval over the other store's", "shape": "mixed", "scrape": {"slow": "5m"}, "panel": "1m", "minStep": "", "window": "1m15s", "step": "1m", "ai": "1m"},
+  {"name": "a hidden query a formula reads", "shape": "fed", "scrape": {"slow": "10m"}, "panel": "", "minStep": "", "window": "10m15s", "step": "10m", "ai": "10m"},
+  {"name": "a hidden query nothing reads", "shape": "hidden", "scrape": {"slow": "10m"}, "panel": "", "minStep": "", "window": "1m0s", "step": "15s", "ai": "1m"},
+  {"name": "a hidden query a hidden formula reads", "shape": "fed-hidden", "scrape": {"slow": "5m"}, "panel": "", "minStep": "", "window": "5m15s", "step": "5m", "ai": "5m"}
+]
