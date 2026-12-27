@@ -77,6 +77,8 @@ UNREAD_TIME = "the dashboard's time does not read: the six hours up to now were 
 ROUNDED_IN_UTC = "rounded in UTC; the screen rounds in the viewer's time zone"
 UNKNOWN_ZONE = "the dashboard's time zone {zone} is not known here: its time is read in UTC"
 NO_OFFSET = "a time written without an offset is read in {zone}; the screen reads it in the viewer's time zone"
+UNREAD_FROM = ("the panel's own relative time {span} does not read and is not applied: the dashboard's time was read, "
+               "as the screen reads it")
 CUT = "only {days} days of this longer time are read; the screen reads all of it"
 ENDED_EARLY = ("this time ends ahead and is read up to now: a value that uses $__range, and a panel read at one moment (the "
                "screen asks at the end of the time), may differ from the screen")
@@ -122,6 +124,8 @@ def panel_note(doc: Any, panel: Any, own: dashboard_time.Range, said: str) -> st
     if zone in ("", "browser") and "/" in time_from and ROUNDED_IN_UTC not in said:
         note.append(ROUNDED_IN_UTC)
     start, end = own.seconds
+    if unread := dashboard_time.unread_from(panel, own):
+        note.append(UNREAD_FROM.format(span=plans._words(unread, 60)))
     if own.ended_early:
         note.append(ENDED_EARLY)
     if end - start > MAX_SPAN:

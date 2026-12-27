@@ -384,3 +384,24 @@ def test_a_quoted_text_cut_in_two_keeps_its_words():
                    'Loki answered 400: {"status":"error","error":"', "job failed in the '90s style runner: ", '{"said":"{\\"msg\\":\\"'):
         said = masked_cut.masked_cut(before + "disk is full" + " more" * 40 + "…", 200)
         assert said.startswith(before + "disk is full more") and not said.rstrip("…").endswith(('"', "'")), said
+
+
+async def test_a_relative_time_that_does_not_read_is_said_as_the_screen_says_it(modules_on, gateway):
+    doc = json.loads(json.dumps(DASHBOARD))
+    gateway.answers[("GET", RANGE_PATH)] = (200, RANGE)
+    service = _service(WRITER)
+
+    async def asked(tool, time_from, **args):
+        doc["spec"]["panels"]["rate"]["ext"] = {"timeFrom": time_from}
+        gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": doc})
+        return json.loads(await service._call_tool_server(tool, {"id": D1, **args}))
+
+    one = await asked("dashboards_panel_query", "abc", panel="rate")
+    assert one["window_seconds"] == 6 * 3600 and "abc does not read and is not applied" in one["range_note"]
+    analysed = await asked("dashboards_analysis", "abc", panel="rate")
+    assert "abc does not read and is not applied" in analysed["range_note"]
+    state = await asked("dashboards_panel_state", "abc", panels=["rate"])
+    assert "abc does not read and is not applied" in state["panels"][0]["range_note"]
+    assert "range_note" not in state
+    for read in ("1h", "now/d", "6h/h", "", 5):
+        assert "does not read" not in (await asked("dashboards_panel_query", read, panel="rate")).get("range_note", "")
