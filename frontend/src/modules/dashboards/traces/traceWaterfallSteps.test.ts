@@ -125,6 +125,7 @@ describe('which 404 is a trace that is not there', () => {
     expect(isTraceNotFound(404, 'trace not found')).toBe(true)
     expect(isTraceNotFound(404, 'trace store "gone" is not registered on this cluster (it has: main)')).toBe(false)
     expect(isTraceNotFound(404, 'trace store is not configured for this cluster')).toBe(false)
+    expect(isTraceNotFound(404, "the trace store's Service tempo/tempo was not found")).toBe(false)
     expect(isTraceNotFound(502, 'trace not found')).toBe(false)
   })
 })

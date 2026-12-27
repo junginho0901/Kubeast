@@ -266,7 +266,7 @@ func handleStorageSummary(ctx context.Context, args map[string]interface{}, head
 		case "failed":
 			note = "usage could not be read from Prometheus just now. It is not a driver or scrape gap."
 		case "off":
-			note = "usage is not read: no Prometheus is set up or found for this cluster. It is not a driver or scrape gap."
+			note = "usage is not read: no Prometheus is set up or found for this cluster (or Prometheus reads are turned off). It is not a driver or scrape gap."
 		}
 	}
 	if slices.ContainsFunc(kept, func(claim interface{}) bool {

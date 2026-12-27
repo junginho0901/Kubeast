@@ -36,8 +36,15 @@ export default function AnnoListPanel({ panel, cluster, fromMs, toMs, active = f
     staleTime: ANNO_LIST_EVERY_MS / 2,
   })
   const rows = read.data ? annoRows(read.data, opts, fromMs, toMs) : undefined
-  const unread = timelineUnread(read.data, { rollouts: !!opts.showRollouts && !opts.type, events: 'all' })
-  const unreadText = unread.length > 0 ? t('timeline.notReadIn', { parts: unread.join('; '), defaultValue: 'Some namespaces are not counted here: {{parts}}' }) : ''
+  const show = { rollouts: !!opts.showRollouts && !opts.type, events: 'all' }
+  const unread = timelineUnread(read.data, show)
+  // a rollout list that failed whole is not a namespace left out: said in the timeline's words, without the server's text
+  const whole = show.rollouts && !read.data?.summary?.not_read_in?.rollouts && !!read.data?.summary?.rollouts_error
+  const parts = whole && read.data ? timelineUnread({ ...read.data, summary: { ...read.data.summary, rollouts_error: undefined } }, show) : unread
+  const unreadText = [
+    parts.length > 0 ? t('timeline.notReadIn', { parts: parts.join('; '), defaultValue: 'Some namespaces are not counted here: {{parts}}' }) : '',
+    whole ? t('timeline.rolloutsError', 'The rollouts could not be read, so none are listed.') : '',
+  ].filter(Boolean).join(' ')
   const state = readState({ active, loading: read.isLoading, error: read.error, items: rows?.length })
   const shown: SelfShown = unread.length > 0 && !read.error ? { ...state, not_read_in: unread } : state
   useTell(onSelf, shown)

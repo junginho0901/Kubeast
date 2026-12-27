@@ -15,6 +15,7 @@ const seen = vi.hoisted(() => ({
   entry: '/dashboards/d-1',
   refresh: '10s',
   time: { from: 'now-1h', to: 'now' },
+  ext: {} as Record<string, unknown>,
 }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
@@ -33,7 +34,7 @@ vi.mock('./ExportDialog', () => ({ default: () => null }))
 vi.mock('./AlertLaneStrip', () => ({ default: () => null }))
 vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: [], known: true }) }))
 vi.mock('./api', () => ({ dashboardsApi: { get: async () => ({ dashboard: dashboard(), visibility: 'shared', owner_user_id: 'u', created_at: '', updated_at: '' }) } }))
-vi.mock('@/services/api', () => ({ api: { me: async () => ({ email: 'a@b.c' }) } }))
+vi.mock('@/services/api', () => ({ api: { me: async () => ({ email: 'a@b.c' }), getClusterTimeline: async () => { throw Object.assign(new Error('x'), { response: { status: 403, data: { detail: 'events is forbidden' } } }) } } }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'kind-a' }) }))
 vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [], isFetched: true }) }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: undefined }), useAIState: () => 'off' }))
@@ -47,6 +48,7 @@ function dashboard() {
     apiVersion: 'v1', kind: 'Dashboard',
     metadata: { id: 'd-1', title: 'Ops', version: 1, scope: { cluster: 'kind-a' } },
     spec: {
+      ext: seen.ext,
       time: seen.time, refresh: seen.refresh, variables: seen.variables,
       panels: {
         p1: { kind: 'table', title: 'Fit', ext: { [AUTO_HEIGHT_KEY]: true }, queries: [{ refId: 'A', expr: 'up', source: 'other' }, { refId: 'B', expr: 'up', source: 'kept' }] },
@@ -69,7 +71,7 @@ let mounted: Mounted | null = null
 afterEach(async () => {
   await mounted?.unmount()
   mounted = null
-  Object.assign(seen, { frames: [], layers: [], explained: null, below: {}, variables: [], bar: null, fit: [], entry: '/dashboards/d-1', refresh: '10s', time: { from: 'now-1h', to: 'now' } })
+  Object.assign(seen, { frames: [], layers: [], explained: null, below: {}, variables: [], bar: null, fit: [], entry: '/dashboards/d-1', refresh: '10s', time: { from: 'now-1h', to: 'now' }, ext: {} })
 })
 
 async function view() {
@@ -81,6 +83,12 @@ const toldRefresh = () => [...seen.layers].reverse().find((l) => l?.data && 'ref
 const rowsOf = (m: Mounted) => m.findAll((n: FakeNode) => !!n.style['--dash-row']).map((n) => n.style['--dash-row'])
 
 describe('the view page wiring', () => {
+  it('says the annotations could not be read when the timeline read failed', async () => {
+    seen.ext = { 'kubeast.annotations': { events: 'warning' } }
+    const m = await view()
+    expect(m.find('dashboard-marks-unread')).not.toBeNull()
+  })
+
   it('tells the chat the refresh a kiosk runs, not the faster one the dashboard asks for', async () => {
     seen.entry = '/dashboards/d-1?kiosk=1'
     const m = await view()

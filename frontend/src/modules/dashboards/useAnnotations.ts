@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { errorText } from './variableState'
 
 import { api } from '@/services/api'
 import { retryUnlessTimedOut } from '@/services/queryDefaults'
@@ -104,6 +105,11 @@ export function useAnnotationRead(cfg: AnnotationConfig | null, on: boolean, fro
     all.sort((a, b) => a.t - b.t)
     return all
   }, [cfg, on, read.data, asked.data, notes.data, fromMs, toMs])
-  const unread = useMemo(() => (on && cfg && read.data ? timelineUnread(read.data, cfg) : NONE), [cfg, on, read.data])
+  // a timeline read that failed with nothing held draws no marks: that is said too, not left looking like a quiet range
+  const unread = useMemo(() => {
+    if (!on || !cfg) return NONE
+    if (read.data) return timelineUnread(read.data, cfg)
+    return read.error && readsTimeline(cfg) ? [`timeline ${errorText(read.error)}`] : NONE
+  }, [cfg, on, read.data, read.error])
   return { marks, unread }
 }

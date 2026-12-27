@@ -2951,7 +2951,7 @@
       "usageBlocked": "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).",
       "usageRefused": "You are not allowed to read this cluster's Prometheus, so usage is not shown.",
       "usageFailed": "The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).",
-      "usageOff": "No Prometheus is set up or found for this cluster, so usage is not shown.",
+      "usageOff": "No Prometheus is set up or found for this cluster (or Prometheus reads are turned off), so usage is not shown.",
       "trendUnread": "The growth trend could not be read from Prometheus, so no \"Full in\" estimate is shown.",
       "pvcCount": "PVC {{count}}",
       "pvCount": "PV {{count}}",

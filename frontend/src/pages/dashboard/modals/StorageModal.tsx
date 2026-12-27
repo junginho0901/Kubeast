@@ -93,7 +93,7 @@ export function StorageModal({
   const unreadUsageText = unread === 'refused'
     ? tr('dashboard.storage.usageRefused', "You are not allowed to read this cluster's Prometheus, so usage is not shown.")
     : unread === 'off'
-      ? tr('dashboard.storage.usageOff', 'No Prometheus is set up or found for this cluster, so usage is not shown.')
+      ? tr('dashboard.storage.usageOff', 'No Prometheus is set up or found for this cluster (or Prometheus reads are turned off), so usage is not shown.')
       : unread ? tr('dashboard.storage.usageFailed', 'The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).') : null
   const trendUnread = sortedPVCs.some((p: any) => p.usage_trend_unread)
   const empty = tr('common.empty', '-')

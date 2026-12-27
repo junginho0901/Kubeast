@@ -61,6 +61,7 @@ interface StorageClassDescribeResponse {
   // the volumes or claims could not be listed: there is no usage to show
   usage_error?: string
   claims_counted_in?: string[]
+  claims_not_read_in?: string[]
 }
 
 export default function StorageClassDetail({ name, rawJson }: { name: string; rawJson?: Record<string, unknown> }) {
@@ -131,6 +132,9 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
           <InfoRow label="Bound PVCs / Total PVCs" value={pvcRatio} />
           {describe?.claims_counted_in?.length ? (
             <p className="text-xs text-fg-neutral-muted" data-testid="storageclass-claims-scope"><Tx text="The claims are counted only in the namespaces you have access to: {{namespaces}}" values={{ namespaces: describe.claims_counted_in.join(', ') }} /></p>
+          ) : null}
+          {describe?.claims_not_read_in?.length ? (
+            <p className="text-xs text-fg-warning" data-testid="storageclass-claims-refused"><Tx text="The claims of these namespaces are not counted, as the cluster refused the read: {{namespaces}}" values={{ namespaces: describe.claims_not_read_in.join(', ') }} /></p>
           ) : null}
           {describe?.usage_error && (
             <SectionFailed><Tx text="Could not count the volumes and claims of this StorageClass: {{error}}" values={{ error: describe.usage_error }} /></SectionFailed>

@@ -164,3 +164,24 @@ describe('the Optimization window\'s usage from Prometheus', () => {
     expect(html).toMatch(/class="[^"]*badge-wrap[^"]*" data-testid="optimization-source"|data-testid="optimization-source"[^>]*class="[^"]*badge-wrap/)
   })
 })
+
+describe('Storage window PVC usage', () => {
+  const usage = (claim: Record<string, unknown>) => createElement(StorageModal, {
+    open: true, onClose: noop, sortedPVCs: [{ name: 'data', namespace: 'shop', status: 'Bound', ...claim }], sortedPVs: [], pvcStatusCounts: {}, pvStatusCounts: {}, activeTab: 'pvcs', setActiveTab: noop, namespaceFilter: 'all',
+    setNamespaceFilter: noop, namespaces: [], isDropdownOpen: false, setIsDropdownOpen: noop, searchQuery: '', setSearchQuery: noop, isLoading: false,
+    storageTopology: undefined, isLoadingStorageTopology: false, isStorageTopologyError: false, storageTopologyError: null, listErrors: { pvcs: null, pvs: null },
+  } as never)
+
+  it('says no Prometheus is read, not that the read failed', () => {
+    const html = render(usage({ usage_unread: 'off' }))
+    expect(html).toContain('No Prometheus is set up or found for this cluster')
+    expect(html).not.toContain('could not be read from Prometheus')
+    expect(layers.at(-1)?.data).toMatchObject({ usage_unread: 'off' })
+  })
+
+  it('says the growth trend was not read', () => {
+    const html = render(usage({ usage_trend_unread: true }))
+    expect(html).toContain('data-testid="pvc-usage-trend-unread"')
+    expect(layers.at(-1)?.data).toMatchObject({ usage_trend_unread: true })
+  })
+})

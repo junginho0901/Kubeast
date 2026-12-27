@@ -49,7 +49,7 @@ import WhyEmpty, { type WhyProps } from './WhyEmpty'
 import { whySince } from './whyFilters'
 import { pinnedRequests, pinsOf } from './pins'
 import { askedRequests, assembleRead, readTitle } from './panelRead'
-import { compareSpan, earlierRequests, ownContext, ownTimeWritten, unreadShift } from './timeCompare'
+import { compareSpan, earlierRequests, ownContext, ownTimeWritten, unreadFrom, unreadShift } from './timeCompare'
 import { inspectOf, panelJsonOf } from './inspect'
 import { topSeriesOf } from './drilldown/model'
 import { resultToDraw, runsTransform, transformResult, type TransformRun } from './transforms'
@@ -143,6 +143,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   ].filter(Boolean).join(', ') : ''
   // a shift that cannot be read moves nothing: said, so the number is not read as the earlier one
   const shiftUnread = unreadShift(panel)
+  const fromUnread = unreadFrom(panel, dashCtx.toMs, zone)
   const compare = compareSpan(panel, ctx.fromMs, ctx.toMs)
   // a panel that has been near keeps its last drawing while it is away; only reads (below) follow `near` as it is now
   const seenRef = useRef(false)
@@ -327,7 +328,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // a panel with no title and no description draws no header line: its menu and marks show over its corner while the pointer or focus is on the panel (the editor's preview and a panel that failed keep the header)
   const headless = !title.trim() && !description && !statusIcon && !onRead
   // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
-  const marked = !!ownTimeText || !!shiftUnread || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
+  const marked = !!ownTimeText || !!shiftUnread || !!fromUnread || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
@@ -340,7 +341,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const fixedCanvas = panel.kind === 'canvas' && !(panel.queries ?? []).some((q) => isExpression(q) || (!q.hide && q.expr?.trim()))
   // the answer of the cluster's features is not in: nothing is asked yet, which is no "No data"
   const waitingStores = logStoreWaited || traceStoreWaited || filterNames.waiting
-  const ownTimeTold = { ...(shiftUnread ? { time_shift_not_applied: shiftUnread } : {}), ...(ownTime ? { own_time: { ...(ownTime.from ? { relative: ownTime.from } : {}), ...(ownTime.shift ? { shift: ownTime.shift } : {}), from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } } : {}) }
+  const ownTimeTold = { ...(shiftUnread ? { time_shift_not_applied: shiftUnread } : {}), ...(fromUnread ? { relative_time_not_applied: fromUnread } : {}), ...(ownTime ? { own_time: { ...(ownTime.from ? { relative: ownTime.from } : {}), ...(ownTime.shift ? { shift: ownTime.shift } : {}), from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } } : {}) }
   // what it tells, as JSON so that an equal state of a new render tells nothing again
   const told = !tell ? '' : JSON.stringify(
     !drawn ? { title, kind: panel.kind, state: 'not_drawn' }
@@ -420,6 +421,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
         {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
         <span className="flex-1" />
         {ownTimeText && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-neutral-muted" title={t('dashboards.panel.ownTime', { time: ownTimeText })} data-testid="panel-own-time">{ownTimeText}</span>}
+        {fromUnread && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-warning" title={t('dashboards.panel.timeFromNotApplied', { span: fromUnread })} data-testid="panel-from-unread">{t('dashboards.panel.timeFromNotApplied', { span: fromUnread })}</span>}
         {shiftUnread && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-warning" title={t('dashboards.panel.timeShiftNotApplied', { span: shiftUnread })} data-testid="panel-shift-unread">{t('dashboards.panel.timeShiftNotApplied', { span: shiftUnread })}</span>}
         {panel.libraryPanel && (
           <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.library.badge', { name: panel.libraryPanel.name ?? '', count: panel.libraryPanel.uses ?? 0 })} data-testid="panel-library-icon"><Library aria-hidden className="h-3.5 w-3.5" /></span>
