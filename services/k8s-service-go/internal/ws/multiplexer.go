@@ -1541,6 +1541,12 @@ var watchKinds = map[string]schema.GroupVersionResource{
 	"customresourcedefinitions":       {Group: "apiextensions.k8s.io", Version: "v1", Resource: "customresourcedefinitions"},
 }
 
+// ResourceGroup is the API group of a resource the console has screens for, by its plural.
+func ResourceGroup(plural string) (string, bool) {
+	gvr, ok := resourceToGVR(plural)
+	return gvr.Group, ok
+}
+
 func resourceToGVR(resource string) (schema.GroupVersionResource, bool) {
 	gvr, ok := watchKinds[resource]
 	return gvr, ok

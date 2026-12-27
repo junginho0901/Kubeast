@@ -61,6 +61,7 @@ func (h *Handler) GetAllCustomResourceInstances(w http.ResponseWriter, r *http.R
 		h.handleError(w, err)
 		return
 	}
+	h.leaveOutUnreadableKinds(r, data)
 	response.JSON(w, http.StatusOK, customResourceInstancesBody(r, data))
 }
 
@@ -79,6 +80,10 @@ func (h *Handler) GetCustomResourceInstances(w http.ResponseWriter, r *http.Requ
 	group := chi.URLParam(r, "group")
 	version := chi.URLParam(r, "version")
 	plural := chi.URLParam(r, "plural")
+	if err := h.requireCustomResourcePermission(r, "read"); err != nil {
+		h.handleError(w, err)
+		return
+	}
 	data, err := h.svc.GetCustomResourceInstances(ctx, group, version, plural)
 	if err != nil {
 		h.handleError(w, err)
@@ -95,6 +100,10 @@ func (h *Handler) DescribeCustomResourceInstance(w http.ResponseWriter, r *http.
 	plural := chi.URLParam(r, "plural")
 	namespace := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
+	if err := h.requireCustomResourcePermission(r, "read"); err != nil {
+		h.handleError(w, err)
+		return
+	}
 	data, err := h.svc.DescribeCustomResourceInstance(ctx, group, version, plural, namespace, name)
 	if err != nil {
 		h.handleError(w, err)
@@ -105,7 +114,7 @@ func (h *Handler) DescribeCustomResourceInstance(w http.ResponseWriter, r *http.
 
 // DeleteCustomResourceInstance handles DELETE /api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}.
 func (h *Handler) DeleteCustomResourceInstance(w http.ResponseWriter, r *http.Request) {
-	if err := h.requirePermissionForCluster(r, "resource.customresource.delete"); err != nil {
+	if err := h.requireCustomResourcePermission(r, "delete"); err != nil {
 		h.handleError(w, err)
 		return
 	}
