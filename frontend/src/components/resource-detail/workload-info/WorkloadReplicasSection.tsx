@@ -127,6 +127,7 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
   return (
     <div className="space-y-2" data-testid="per-pod-cpu">
       <div className="text-xs text-fg-neutral-muted font-medium"><Tx>Per-Pod CPU (millicores)</Tx></div>
+      <div className="text-xs text-fg-neutral-subtle"><Tx>Bars compare with the busiest pod.</Tx></div>
       {results.length >= PER_POD_LIMIT && <div className="text-xs text-fg-neutral-subtle" data-testid="per-pod-cpu-limit"><Tx text="At most the busiest {{n}} pods are listed." values={{ n: PER_POD_LIMIT }} /></div>}
       {paged.map((r) => {
         // null: Prometheus answered NaN or ±Inf, shown as "-" with an empty bar
@@ -139,6 +140,7 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
               className="flex-1 min-w-[80px]"
               value={cpu}
               max={most}
+              aria-valuetext={r.value === null ? '-' : `${r.value.toFixed(0)}m`}
               tone="brand"
             />
             <span className="text-xs font-mono text-fg-neutral w-14 text-right">{r.value === null ? '-' : `${r.value.toFixed(0)}m`}</span>

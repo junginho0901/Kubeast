@@ -122,6 +122,8 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 				return
 			}
 			w.WriteHeader(http.StatusOK)
+		case strings.Contains(p, "/namespaces/opt/"):
+			_, _ = w.Write([]byte(`{"metadata":{},"items":[]}`))
 		case p == "/api/v1/namespaces/opencost/services/opencost:9003/proxy/allocation/compute":
 			cs.mu.Lock()
 			cs.allocs++
@@ -623,5 +625,22 @@ func TestCostAllocation_A404ForgetsTheServiceFound(t *testing.T) {
 	}
 	if _, err := s.CostAllocationNow(ctx, "1h", CostAggregateNamespace); !errors.Is(err, ErrCostNotFound) {
 		t.Fatalf("the read after the 404 = %v, want a new search that finds none (ErrCostNotFound)", err)
+	}
+}
+
+// The optimization table says so when OpenCost is there and its prices could not be read.
+func TestOptimizationSaysWhenPricesWereNotRead(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	s, srv := newCostServer(t, true)
+	ctx := context.Background()
+	srv.mu.Lock()
+	srv.allocGone = true
+	srv.mu.Unlock()
+	res, err := s.CollectOptimization(ctx, "opt", 24)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.PricingUnread {
+		t.Errorf("%+v", res)
 	}
 }

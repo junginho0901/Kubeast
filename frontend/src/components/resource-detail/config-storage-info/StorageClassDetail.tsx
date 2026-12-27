@@ -107,7 +107,8 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
   const pvcBoundCount = Number(usage.pvc_bound_count || 0)
   // no count because a read failed is "—", not the "-" of a class nothing uses
   const noCount = describe?.usage_error ? '—' : '-'
-  const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : noCount
+  // the volumes may be counted where only the claims were not
+  const pvRatio = pvCount > 0 ? `${pvBoundCount}/${pvCount}` : describe?.usage ? '-' : noCount
   const pvcRatio = pvcCount > 0 ? `${pvcBoundCount}/${pvcCount}` : noCount
   const successRate = pvCount > 0 ? Math.round((pvBoundCount / pvCount) * 100) : null
   const successTone = successRate == null

@@ -6219,6 +6219,7 @@
     "Receive": "수신",
     "Transmit": "송신",
     "Per-Pod CPU (millicores)": "Pod당 CPU (밀리코어)",
+    "Bars compare with the busiest pod.": "막대는 가장 바쁜 Pod를 기준으로 비교합니다.",
     "At most the busiest {{n}} pods are listed.": "가장 바쁜 Pod는 최대 {{n}}개까지만 표시합니다.",
     "Period (s)": "기간(초)",
     "Metric name": "메트릭 이름",
