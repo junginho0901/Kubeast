@@ -10,11 +10,16 @@ import UpgradePreviewModal from './UpgradePreviewModal'
 import { diffForChat, sectionForChat } from './textForChat'
 import { enforceTokenBudget } from '@/utils/aiContext/tokenBudget'
 
-vi.mock('@tanstack/react-query', async (original) => ({
-  ...(await original<typeof import('@tanstack/react-query')>()),
-  useMutation: () => ({ isPending: false, mutate: () => {} }),
-  useQueryClient: () => ({ invalidateQueries: () => {} }),
-}))
+vi.mock('@tanstack/react-query', async (original) => {
+  const real = await original<typeof import('@tanstack/react-query')>()
+  return {
+    ...real,
+    useMutation: () => ({ isPending: false, mutate: () => {} }),
+    // the upgrade window's read of the release; the revision window reads through the client it is rendered with
+    useQuery: (options: Parameters<typeof real.useQuery>[0]) => (options.queryKey[0] === 'helm-release' ? { data: undefined } : real.useQuery(options)),
+    useQueryClient: () => ({ invalidateQueries: () => {} }),
+  }
+})
 vi.mock('@/components/ui/DialogOverlay', () => ({ DialogOverlay: ({ children }: { children: ReactNode }) => children }))
 const aiContext = vi.fn()
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (snapshot: unknown) => aiContext(snapshot) }))

@@ -4951,7 +4951,7 @@
       "apply": "Apply rollback",
       "applying": "Rolling back…",
       "dryRunFailed": "The preview (dry run) failed. Try again.",
-      "rollbackFailed": "The rollback failed. Check the release history.",
+      "rollbackFailed": "The rollback failed. Check the History tab.",
       "done": "Rolled back {{name}} to revision {{revision}}"
     },
     "upgrade": {
@@ -4965,7 +4965,7 @@
       "apply": "Apply upgrade",
       "applying": "Upgrading…",
       "dryRunFailed": "The preview (dry run) failed. Try again.",
-      "upgradeFailed": "The upgrade failed. Check the release history.",
+      "upgradeFailed": "The upgrade failed. Check the History tab.",
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",

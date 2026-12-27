@@ -11,6 +11,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUpgradeResponse } from '@/services/api'
 import DiffView from './DiffView'
 import { diffForChat } from './textForChat'
+import { useEndedFailed } from './useEndedFailed'
 import { helmWriteFailure } from './writeFailure'
 
 export default function UpgradePreviewModal({
@@ -36,11 +37,15 @@ export default function UpgradePreviewModal({
   // resources the stored chart does not render that the save deletes: from the preview, or from a save refused for them
   const [removes, setRemoves] = useState(preview.removes ?? [])
   const [confirmed, setConfirmed] = useState(false)
-  // the write may still be going on: it is not sent again from here
-  const [open, setOpen] = useState(false)
+  // the write ran out of time or may still be going on: it is sent again only once it is known to have ended failed
+  const [ranOut, setRanOut] = useState(false)
+  const { sent, endedFailed } = useEndedFailed(namespace, name)
 
   const applyMutation = useMutation({
-    onMutate: () => clearDone(),
+    onMutate: () => {
+      clearDone()
+      sent()
+    },
     mutationFn: () =>
       api.helm.upgradeValues(namespace, name, { values, dryRun: false, fromRevision: preview.fromRevision, ...(confirmed ? { confirmRemoved: removes } : {}) }),
     onSuccess: () => {
@@ -55,7 +60,7 @@ export default function UpgradePreviewModal({
     onError: (err: any) => {
       const failure = helmWriteFailure(err, 'upgrade', t)
       if (failure) {
-        setOpen(failure.open)
+        setRanOut(true)
         setError(failure.text)
         queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
         queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
@@ -73,7 +78,7 @@ export default function UpgradePreviewModal({
         setRemoves(err.response.data.removes ?? [])
         setConfirmed(false)
       }
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the release history.'))
+      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.upgrade.upgradeFailed', 'The upgrade failed. Check the History tab.'))
     },
   })
 
@@ -112,7 +117,7 @@ export default function UpgradePreviewModal({
           variant="brandSolid"
           data-testid="helm-upgrade-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={applying || noChange || moved || open || !!preview.failed || (removes.length > 0 && !confirmed)}
+          disabled={applying || noChange || moved || (ranOut && !endedFailed) || !!preview.failed || (removes.length > 0 && !confirmed)}
           progressWords loading={applying}
         >
           {applying

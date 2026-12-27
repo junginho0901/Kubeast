@@ -26,6 +26,13 @@ describe('a Helm write the screen stopped waiting for', () => {
     }
   })
 
+  it('names the History tab as the screen does', () => {
+    for (const words of [en, ko]) {
+      const { stillRunning, rollback, upgrade, tabs } = words.helmReleaseDetail
+      for (const text of [stillRunning.history, rollback.rollbackFailed, upgrade.upgradeFailed]) expect(text).toContain(tabs.history)
+    }
+  })
+
   it('waits 55 seconds for each of the four writes, under the 60 of the gateway', async () => {
     const seen: (number | undefined)[] = []
     const spies = (['put', 'post', 'delete'] as const).map((verb) =>
