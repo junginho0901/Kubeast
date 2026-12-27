@@ -2229,7 +2229,7 @@ def _not_put(plan: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # why a signal is not on the board, as the screen words it (dashboardPlan reasons); a row left out has no reason code
-_ABSENT_WHY = {"left_out": "it can be read, but no panel of this board shows it", "no_store": "this cluster has no store for it",
+_ABSENT_WHY = {"left_out": "it can be read, but no panel of this board shows it", "no_store": "Kubeast reads no such store for this cluster",
                "forbidden": "you do not have permission to read it", "unread": "the store could not be read",
                "names_unread": "the metric names could not be read", "no_metric_name": "no metric name here reads as this",
                "not_checked": "not checked", "names_truncated": "the metric name list was cut",

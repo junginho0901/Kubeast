@@ -302,7 +302,9 @@ async def gather(service, client, cluster: str, message: str, traces: Optional[C
         more = " and more" if len(values) > MAX_TRACE_NAMES else ""
         parts.append(f"Trace attribute names: {', '.join(values[:MAX_TRACE_NAMES]) or 'none shown'}{more}{_left(left)}")
     elif tags[0] != "not_offered":  # why a tool is not offered is said by the turn's own note (facts.missing_tools)
-        out.unread.append(f"trace attributes: {_WHY['unread']}")
+        # the names are read for the whole cluster; a person held to namespaces still has the tool for theirs
+        why = "this user may not read them for the whole cluster; traces_tags with a namespace may still answer" if tags[0] == "forbidden" else _WHY.get(tags[0], _WHY["unread"])
+        out.unread.append(f"trace attributes: {why}")
 
     head = (f"Read from cluster {_line(cluster, 63)} before this turn: names and counts, to write queries with. A name not "
             "listed here may still be there: look it up with the tools.")

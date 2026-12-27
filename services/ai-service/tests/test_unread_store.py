@@ -75,3 +75,62 @@ async def test_a_run_whose_features_did_not_answer_tells_the_model_so(monkeypatc
     monkeypatch.setattr(runner, "fetch_token", token)
     await runner.investigate(cfg(max_steps=2), row())
     assert "do not write that it has no such feature" in service.completions.calls[0]["messages"][0]["content"]
+
+
+@pytest.mark.parametrize("fails", [1, 0])
+async def test_a_run_reads_the_features_once_and_offers_the_tools_its_words_speak_of(monkeypatch, fails):
+    calls = []
+
+    async def get_features():
+        calls.append(1)
+        if len(calls) <= fails:
+            raise RuntimeError("k8s-service did not answer")
+        return {"prometheus": {"enabled": True}, "logSearch": {"enabled": True, "clusters": ["self"]}}
+
+    service = FakeService([completion(content="## Summary\nok")])
+    service.k8s_service, service.cluster_name = SimpleNamespace(get_features=get_features), "self"
+    install_loop(monkeypatch, service, [])
+    seen = []
+    real = features.gate_tools
+
+    async def gate(tools, svc):
+        out = await real(tools, svc)
+        seen.append(svc.read_features)
+        return out
+
+    async def token(c, cluster, ns):
+        return "investigator-token"
+
+    monkeypatch.setattr(features, "gate_tools", gate)
+    monkeypatch.setattr(runner, "fetch_token", token)
+    await runner.investigate(cfg(max_steps=2), row())
+    assert len(calls) == 1
+    said = None if fails else await features.fetch_features(service.k8s_service, "self")
+    assert seen == [said]
+
+
+async def test_tags_refused_for_the_whole_cluster_leave_the_namespace_read_named(monkeypatch):
+    async def ok(*a, **k):
+        return "not_offered", None, False
+
+    async def refused(*a, **k):
+        return "forbidden", None, False
+
+    async def nothing(*a, **k):
+        return "not_offered", None
+
+    monkeypatch.setattr(material, "read_trace_names", refused)
+    monkeypatch.setattr(material, "_get", nothing)
+    monkeypatch.setattr(builder, "_names_reader", lambda *a: ok)
+
+    async def traces():
+        return "{}"
+
+    out = await material.gather(None, None, "prod", "", traces, offered={material.TAGS_TOOL})
+    assert "trace attributes: this user may not read them for the whole cluster; traces_tags with a namespace may still answer" in out.text
+    assert "trace attributes: could not be read this time" not in out.text
+
+
+def test_a_store_kubeast_does_not_read_is_not_said_to_be_missing_from_the_cluster():
+    plan = {"checked": {"queries": 1}, "checklist": {"rows": [{"signal": "logs", "state": "no_store"}]}}
+    assert builder.pending_fields(plan)["not_on_the_board"][0]["why"] == "Kubeast reads no such store for this cluster"

@@ -330,13 +330,14 @@ async def investigate(cfg: inv_settings.InvestigationSettings, row, progress: Op
         progress["service_context"] = reading
     progress.update(provider=service.provider or "", model=service.model or "")
     from app.services.ai import features as feature_gate
+    # read once: the tools offered and what is said of those left out come from one answer
+    said, stores_unread = None, False
+    if (k8s := getattr(service, "k8s_service", None)) is not None:
+        said = service.read_features = await feature_gate.fetch_features(k8s, getattr(service, "cluster_name", None) or row.cluster)
+        # a store's tool left out because /features did not say is not a store the cluster lacks
+        stores_unread = said is None or any((said.get(k) or {}).get("clustersUnread") for k in ("logSearch", "traceStore"))
     # no graph is drawn under a report
     tools = charts.without_graphs(await feature_gate.gate_tools(readonly_tool_filter(service._get_tools_definition()), service))
-    # a store's tool left out because /features did not say is not a store the cluster lacks
-    stores_unread = False
-    if (k8s := getattr(service, "k8s_service", None)) is not None:
-        said = await feature_gate.fetch_features(k8s, getattr(service, "cluster_name", None) or row.cluster)
-        stores_unread = said is None or any((said.get(k) or {}).get("clustersUnread") for k in ("logSearch", "traceStore"))
     # ai.causeMode: at most cause_mode.TOOL_LIMIT of them, the axes the run's calls read and the checks of the report
     # against them (app/services/ai/cause_mode.py)
     cause = cause_mode.investigation_turn(tools, start=row.starts_at, naming_after=cfg.cause_naming and rca.on(cfg),
