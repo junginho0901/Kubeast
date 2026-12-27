@@ -81,7 +81,7 @@ func placedAnswer(ctx context.Context, output []byte, size int) (string, error) 
 	}
 	release, err := bigAnswerSlots.Take(ctx)
 	if err != nil {
-		return "", fmt.Errorf("tool-server is busy: this answer (%d bytes) waited for one of the %d places for big answers until the call ended, so it was not read; ask again", size, bigAnswerSlots.Cap())
+		return "", fmt.Errorf("%w: this answer (%d bytes) waited for one of the %d places for big answers until the call ended, so it was not read; ask again", errBusy, size, bigAnswerSlots.Cap())
 	}
 	defer release()
 	return capAnswer(output), nil
@@ -230,6 +230,13 @@ func writtenAnswer(ctx context.Context, output []byte, size int) string {
 	return answer
 }
 
+// cutFailure is a failed run whose text was cut: how kubectl ended was said at the end that was cut off, so it is
+// added to the text once that is masked.
+type cutFailure struct {
+	error
+	status string
+}
+
 // kubectlPrinted is what one kubectl run printed; a run that failed is its error.
 func kubectlPrinted(ctx context.Context, input *string, args []string) ([]byte, error) {
 	argv, done, err := kubectlCommand(ctx, args)
@@ -242,6 +249,9 @@ func kubectlPrinted(ctx context.Context, input *string, args []string) ([]byte, 
 		errText := strings.TrimSpace(capOutput(output))
 		if errText == "" {
 			errText = err.Error()
+		}
+		if len(output) > outputMaxBytes {
+			return nil, cutFailure{error: kubectlFailed(errText), status: err.Error()}
 		}
 		return nil, kubectlFailed(errText)
 	}

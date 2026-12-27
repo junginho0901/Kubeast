@@ -87,6 +87,12 @@ func TestAChangeWithNoPlaceForItsOutputIsAnsweredAsRun(t *testing.T) {
 		{"k8s_create_resource", "create", map[string]interface{}{"manifest": configMap}},
 		{"k8s_apply_manifest", "apply", map[string]interface{}{"manifest": configMap}},
 		{"k8s_scale", "scale", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "replicas": 2}},
+		{"k8s_delete_resource", "delete", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop"}},
+		{"k8s_patch_resource", "patch", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "patch": map[string]interface{}{"spec": map[string]interface{}{"replicas": 2}}}},
+		{"k8s_annotate_resource", "annotate", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "annotations": map[string]interface{}{"a": "b"}}},
+		{"k8s_remove_annotation", "annotate", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "keys": []interface{}{"a"}}},
+		{"k8s_label_resource", "label", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "labels": map[string]interface{}{"a": "b"}}},
+		{"k8s_remove_label", "label", map[string]interface{}{"resource_type": "deployment", "resource_name": "web", "namespace": "shop", "keys": []interface{}{"a"}}},
 		{"k8s_rollout", "restart", map[string]interface{}{"action": "restart", "resource_type": "deployment", "resource_name": "web", "namespace": "shop"}},
 	} {
 		t.Run(c.tool, func(t *testing.T) {
@@ -124,7 +130,7 @@ func TestWithNoPlaceAFailureAndAReadStayErrors(t *testing.T) {
 		bigPrintingRig(t, nil)
 		takeBigAnswerPlaces(t)
 		rec := callMaskedWrite(t, "k8s_rollout", map[string]interface{}{"action": "history", "resource_type": "deployment", "resource_name": "web", "namespace": "shop"})
-		if resp := answerOf(t, rec); rec.Code == http.StatusOK || !strings.Contains(resp.Error, "ask again") {
+		if resp := answerOf(t, rec); rec.Code != http.StatusServiceUnavailable || !strings.Contains(resp.Error, "ask again") {
 			t.Errorf("status %d: %+v", rec.Code, resp)
 		}
 	})
@@ -142,6 +148,37 @@ func TestWithNoPlaceAFailureAndAReadStayErrors(t *testing.T) {
 			t.Errorf("kubectl ran: %+v", *calls)
 		}
 	})
+}
+
+// A failed run whose text is cut says how kubectl ended, after whatever of the text the masking takes; one under the
+// cap says it as before.
+func TestAFailedRunPastTheCapSaysHowItEnded(t *testing.T) {
+	for _, c := range []struct {
+		name, printed string
+		says          bool
+	}{
+		{"past the cap", strings.Repeat("word ", 40) + "command terminated with exit code 3", true},
+		{"a quoted value open at the cut", `{"password": "` + strings.Repeat("v", 200), true},
+		{"a secret open at the cut", "apiVersion: v1\nkind: Secret\ndata:\n  token: " + strings.Repeat("v", 200), true},
+		{"under the cap", "no such container", false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			calls := bigPrintingRig(t, nil)
+			record := kubectlExec
+			kubectlExec = func(ctx context.Context, args []string, stdin *string) ([]byte, error) {
+				_, _ = record(ctx, args, stdin)
+				return []byte(c.printed), errors.New("exit status 3")
+			}
+			rec := callMaskedWrite(t, "k8s_execute_command", execArgs)
+			resp := answerOf(t, rec)
+			if rec.Code != http.StatusInternalServerError || strings.HasSuffix(resp.Error, "\nkubectl ended with exit status 3") != c.says {
+				t.Errorf("status %d: %s", rec.Code, resp.Error)
+			}
+			if n := ran(*calls, "exec"); n != 1 {
+				t.Errorf("exec ran %d times, want 1", n)
+			}
+		})
+	}
 }
 
 // The last place, taken for masking and writing an answer: a change is answered as run, a failed one and a read as

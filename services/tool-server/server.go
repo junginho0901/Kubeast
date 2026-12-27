@@ -195,6 +195,10 @@ func handleCall(w http.ResponseWriter, r *http.Request, tools map[string]ToolDef
 		}
 		defer release()
 		text, stats := maskToolOutput(message, masks)
+		var cut cutFailure
+		if errors.As(err, &cut) {
+			text += "\nkubectl ended with " + cut.status
+		}
 		respondJSON(w, status, ToolCallResponse{Error: text, Redacted: addReadMasks(stats, masked), Masks: req.Masks.Copy(), Values: req.Masks.Values(), Held: req.Masks.Held(), Access: &access, Requests: trailOf(rec)})
 		return
 	}
