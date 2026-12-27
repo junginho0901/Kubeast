@@ -206,6 +206,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
 - A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
+- A mail (audit email sink, alert email) with a line over 998 bytes, such as a long audit row, is sent quoted-printable, so no line passes the SMTP limit.
 
 ### Security
 
