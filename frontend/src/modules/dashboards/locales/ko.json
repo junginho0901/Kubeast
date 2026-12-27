@@ -761,6 +761,7 @@
       "missing": "없는 지표: {{names}}",
       "moreMissing": "외 {{count}}개",
       "notSeen": "최근 1시간에 없음: {{names}}. 데이터가 생길 때까지 이 지표의 패널은 비어 있습니다.",
+      "mineUnread": "Dashboard 목록을 읽지 못해, 이미 사용 중인 템플릿이 표시되지 않습니다: {{reason}}",
       "madeFrom": "이 템플릿으로 만든 것:",
       "use": "이 템플릿 쓰기",
       "useNamed": "템플릿 {{title}} 쓰기",
