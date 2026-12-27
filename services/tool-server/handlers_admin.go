@@ -16,6 +16,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -196,11 +197,17 @@ func handleAuditSearch(ctx context.Context, args map[string]interface{}, headers
 	if len(entries) == 0 && cluster != "all" {
 		result["hint"] = "No entries for cluster " + cluster + " in this window. Kubeast-wide actions (auth.*, admin.*, user and role changes) carry no cluster — pass all_clusters=true for those."
 	}
+	// The result filter runs before the answer: a started entry's finished one, with the outcome, is not in it.
+	if filter["result"] != nil && slices.ContainsFunc(entries, func(e map[string]interface{}) bool { return e["phase"] == "started" }) {
+		more, _ := result["hint"].(string)
+		result["hint"] = strings.TrimSpace(more + " The result filter left out the finished entries of the started ones here: search again without the result filter before saying how any of them ended.")
+	}
 	return marshalJSON(result)
 }
 
 // condenseAuditEntry reads auth-service's entry (Go field names) into the
-// fields an answer needs; before/after are cut, user agent and request id dropped.
+// fields an answer needs; before/after are cut, user agent and request id dropped. A started or finished row (one write's
+// two) keeps both the phase and the request id that pairs them.
 func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 	pick := func(keys ...string) interface{} {
 		for _, k := range keys {
@@ -234,6 +241,12 @@ func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 				v = response.Public(errors.New(text))
 			}
 			e[k] = v
+		}
+	}
+	if after, ok := pick("After", "after").(map[string]interface{}); ok && (after["phase"] == "started" || after["phase"] == "finished") {
+		e["phase"] = after["phase"]
+		if id := pick("RequestID", "request_id"); id != nil {
+			e["request_id"] = id
 		}
 	}
 	for k, keys := range map[string][]string{"before": {"Before", "before"}, "after": {"After", "after"}} {

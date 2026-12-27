@@ -122,10 +122,20 @@ func pvcUsageFromSeries(used, capacity, trend []PrometheusQueryResult) map[strin
 }
 
 // addPVCUsage puts "usage" on every claim, and where it was not read "usage_blocked" (the store is not read for this
-// person) or "usage_unread" (off, refused or failed), and "usage_trend_unread" on usage without its trend.
+// person) or "usage_unread" (off, refused or failed), "usage_trend_unread" on usage without its trend, and
+// "usage_store_warning" on usage of a store that may hold other clusters' claims.
 func (s *Service) addPVCUsage(ctx context.Context, items []map[string]interface{}) {
 	usage, unread, trendUnread := s.pvcUsage(ctx)
 	attachPVCUsage(items, usage)
+	if len(usage) > 0 {
+		if why := s.PrometheusSharedWarning(ctx); why != "" {
+			for _, it := range items {
+				if it["usage"] != nil {
+					it["usage_store_warning"] = why
+				}
+			}
+		}
+	}
 	for _, it := range items {
 		switch unread {
 		case usageBlocked:

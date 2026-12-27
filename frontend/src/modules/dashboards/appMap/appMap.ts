@@ -187,6 +187,7 @@ export { unreadSources }
 
 export interface AppMapTold {
   state: string
+  store_warnings?: string[]
   merged_by_name?: boolean
   callers?: number
   callees?: number
@@ -261,7 +262,7 @@ export function toldOf(v: AppMapView): AppMapTold {
   if (!v.graph.app) return { state: 'not_in_graph', ...(unread.length ? { unread } : {}) }
   // what was not read is not counted as none: no pod count when the list was refused, no call counts when the graph is off
   const pods = v.graph.podsForbidden && v.graph.pods.length === 0 ? { pods: 'refused' as const } : { pods: v.graph.pods.length }
-  const rest = { ...pods, ...(unread.length ? { unread } : {}) }
+  const rest = { ...pods, ...(unread.length ? { unread } : {}), ...(v.calls.warnings?.length ? { store_warnings: v.calls.warnings } : {}) }
   if (!v.calls.available) return { state: `calls_off: ${v.calls.reason || 'off'}`, calls: 'not_read', ...rest }
   const merged = mergedByName(v.calls) ? { merged_by_name: true } : {}
   const cut = v.calls.truncated ? { calls_cut: { shown: v.calls.edges.length, ...(v.calls.edges_total > v.calls.edges.length ? { total: v.calls.edges_total } : {}) } } : {}

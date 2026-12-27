@@ -18,7 +18,8 @@ import CustomResourceInstanceInfo from './CustomResourceInstanceInfo'
 // not read says so in one notice whichever view read it: the Node, Namespace and custom resource views as the rest.
 
 const granted = new Set<string>()
-vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: (p: string) => granted.has(p) }) }))
+const asked: string[] = []
+vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: (p: string) => { asked.push(p); return granted.has(p) } }) }))
 const layers: { source?: string; data?: Record<string, unknown> }[] = []
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: { source?: string; data?: Record<string, unknown> } | null) => { if (input) layers.push(input) } }))
 // the kinds' own views are not under test here: the header and the notice are
@@ -35,6 +36,7 @@ beforeAll(async () => {
 })
 beforeEach(() => {
   granted.clear()
+  asked.length = 0
   layers.length = 0
 })
 
@@ -167,6 +169,19 @@ describe('the drawer\'s Delete button', () => {
     expect(html).toContain(NOTICE)
     expect(html).toContain(en.common.objectForbidden)
     expect(deleteButtons(html, 'ClusterRole')).toBe(0)
+  })
+})
+
+describe('the permission the drawer\'s edit asks', () => {
+  // the server's YAML save asks the Kind's own edit permission, whatever the object's group (ApplyResourceYAML)
+  it.each([
+    ['HTTPRoute', 'gateway.networking.k8s.io', 'resource.httproute.edit'],
+    ['Gateway', 'networking.istio.io', 'resource.gateway.edit'],
+    ['Widget', 'qa.example.com', 'resource.customresource.edit'],
+  ])('a custom resource of Kind %s of %s asks %s', (kind, group, permission) => {
+    drawer({ kind: 'CustomResourceInstance', name: 'w', namespace: 'ns-a', rawJson: { kind, group, version: 'v1', crd_name: `widgets.${group}` } })
+    expect(asked.filter((p) => p.endsWith('.edit'))).toContain(permission)
+    expect(asked.filter((p) => p.endsWith('.edit') && p !== permission && !p.startsWith('resource.deployment'))).toEqual([])
   })
 })
 

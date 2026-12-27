@@ -28,6 +28,7 @@ import { formatBytes } from '../utils'
 import { failureText } from '@/utils/failureText'
 import { pageOf } from '@/utils/listPages'
 import { WINDOW_PAGE } from './windowPages'
+import { StoreWarnings } from '@/components/StoreWarnings'
 
 interface Props {
   open: boolean
@@ -96,6 +97,7 @@ export function StorageModal({
       ? tr('dashboard.storage.usageOff', 'No Prometheus is set up or found for this cluster (or Prometheus reads are turned off), so usage is not shown.')
       : unread ? tr('dashboard.storage.usageFailed', 'The usage could not be read from Prometheus. Try again; an admin can check the connection (Admin → Clusters → Check).') : null
   const trendUnread = sortedPVCs.some((p: any) => p.usage_trend_unread)
+  const storeWarning: string | undefined = sortedPVCs.find((p: any) => p.usage_store_warning)?.usage_store_warning
   const empty = tr('common.empty', '-')
 
   const namespaceButton = useRef<HTMLButtonElement>(null)
@@ -128,6 +130,7 @@ export function StorageModal({
       ...otherFailure,
       ...(unread ? { usage_unread: unread } : {}),
       ...(trendUnread ? { usage_trend_unread: true } : {}),
+      ...(storeWarning ? { usage_store_warning: storeWarning } : {}),
       ...(sortedPVCs.some((p: any) => p.usage_blocked) ? { usage_blocked: true } : {}),
       visible_items: (pvTab ? sortedPVs : sortedPVCs).slice(0, 30).map((v) => ({
         kind: pvTab ? 'PersistentVolume' : 'PersistentVolumeClaim', name: v.name, namespace: v.namespace, status: v.status,
@@ -260,6 +263,7 @@ export function StorageModal({
                   {unreadUsageText}
                 </p>
               )}
+              {storeWarning && <StoreWarnings warnings={[storeWarning]} />}
               {trendUnread && (
                 <p className="mb-2 text-xs text-fg-neutral-muted" data-testid="pvc-usage-trend-unread">
                   {tr('dashboard.storage.trendUnread', 'The growth trend could not be read from Prometheus, so no "Full in" estimate is shown.')}

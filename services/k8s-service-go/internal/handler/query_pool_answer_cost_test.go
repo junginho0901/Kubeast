@@ -7,6 +7,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
+	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
@@ -243,6 +245,17 @@ func answerCost(t *testing.T, h *Handler, kind answerKind, n int) (counted int64
 func TestWhatEachAnswerCostsAgainstWhatTheGateCounts(t *testing.T) {
 	if testing.Short() {
 		t.Skip("allocates tens of MiB")
+	}
+	// measured in a process of its own: the heap of what earlier tests leave behind would count as the reads'
+	if os.Getenv("ANSWER_COST_ALONE") == "" {
+		cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$", "-test.v")
+		cmd.Env = append(os.Environ(), "ANSWER_COST_ALONE=1")
+		out, err := cmd.CombinedOutput()
+		t.Logf("%s", out)
+		if err != nil || !strings.Contains(string(out), "--- PASS: "+t.Name()) {
+			t.Errorf("measured alone: %v", err)
+		}
+		return
 	}
 	const n = 8
 	for _, kind := range answerKinds(t) {

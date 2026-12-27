@@ -122,14 +122,27 @@ func TestParcaLive(t *testing.T) {
 	for name, c := range map[string][2]string{"nodata": {"/api/profiles/labels", old.Encode()}, "unknown-path": {"/api/profiles/no-such-path", ""}} {
 		status, media, body := raw(c[0], c[1])
 		write(name+".txt", []byte(fmt.Sprintf("%d %s\n%.300s", status, media, body)))
-		if status != http.StatusOK || !strings.HasPrefix(media, "text/html") {
-			differs = append(differs, fmt.Sprintf("%s answered %d %s, not a 200 page", name, status, media))
+		// a path not served is a page; no data is a page or JSON
+		if status != http.StatusOK || !strings.HasPrefix(media, "text/html") && (name != "nodata" || !strings.HasPrefix(media, "application/json")) {
+			differs = append(differs, fmt.Sprintf("%s answered %d %s", name, status, media))
 		}
 	}
 	none, _, err := p.flame(ctx, matchers, typeID, end.Add(-48*time.Hour), end.Add(-47*time.Hour), 100, false)
 	write("nodata-flame.json", none)
 	if err != nil {
 		t.Errorf("a range with no data: %v", err)
+	}
+
+	empty, err := p.flameChart(ctx, matchers, "namespace", typeID, end.Add(-48*time.Hour), end.Add(-47*time.Hour))
+	write("nodata-flamechart.json", empty)
+	if err != nil || len(empty.Lanes) != 0 {
+		t.Errorf("a flame chart of a range with no data: %d lanes, %v", len(empty.Lanes), err)
+	}
+	wide, err := p.flameChart(ctx, append(matchers, fmt.Sprintf(`pod="%s"`, pod)), "namespace", typeID, end.Add(-14*time.Minute), end)
+	write("flamechart-14m.json", wide)
+	// a scrape's profiles share their time, which the 10 minute read below reports
+	if err != nil && !errors.Is(err, errFlameMoment) {
+		t.Errorf("a flame chart of 14 minutes: %v", err)
 	}
 
 	names, err := p.labelNames(ctx, matchers, typeID, start, end)

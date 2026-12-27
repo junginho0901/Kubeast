@@ -86,6 +86,8 @@ func (h *Handler) Shared(next http.HandlerFunc) http.HandlerFunc {
 		id, _ := cluster.FromContext(r.Context())
 		own := r.Clone(withOwnRoute(r.Context()))
 		own.Body = http.NoBody
+		// the run's answer names the cluster from this line, which is read while it runs and not handed to who waited
+		access := w.Header().Get(auth.HeaderAccess)
 		answer, joined, err := h.sharedReads.DoOr(own.Context(), string(id)+"|"+claims+"|"+r.URL.RequestURI(),
 			func() (*sharedAnswer, error) {
 				next(w, r)
@@ -93,7 +95,9 @@ func (h *Handler) Shared(next http.HandlerFunc) http.HandlerFunc {
 			},
 			func(ctx context.Context) (*sharedAnswer, error) {
 				a := &sharedAnswer{header: http.Header{}}
+				a.header.Set(auth.HeaderAccess, access)
 				next(a, own.WithContext(ctx))
+				a.header.Del(auth.HeaderAccess)
 				a.WriteHeader(http.StatusOK)
 				return a, nil
 			})

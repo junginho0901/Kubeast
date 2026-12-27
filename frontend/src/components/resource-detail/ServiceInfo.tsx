@@ -14,6 +14,7 @@ import { backendPodNames, patternFitsOneQuery, podNamesPattern } from './service
 import { SET_POD_TABLE_WATCH_MAX } from './namespacePodTable'
 import { usePrometheusQueries, useServiceBackendUsage } from '@/hooks/usePrometheusQuery'
 import { PrometheusSection, MetricCard } from './PrometheusMetrics'
+import { StoreWarnings } from '@/components/StoreWarnings'
 import { useResourceDetailOverlay } from '@/hooks/useResourceDetailOverlay'
 import { podTableStatus, podStatusTone } from '@/pages/workloads/pods/podHelpers'
 import { DescribeFailure, DescribeStale, ListReadFailure } from './DescribeFailure'
@@ -233,6 +234,7 @@ export default function ServiceInfo({ name, namespace, rawJson }: Props) {
     <>
       {/* Prometheus Backend Pod Metrics */}
       <PrometheusSection available={backendSection.available} failure={backendSection.failure} read={podsPastQuery ? undefined : promSvcMetrics.read} title="Backend Pod resource usage">
+        {podsPastQuery && <StoreWarnings warnings={serverSums.data?.warnings} />}
         {podsPastQuery && serverSums.data?.past_queries ? (
           <p className="text-xs text-fg-neutral-muted" data-testid="service-backend-pods-past-query">
             <Tx text="Not shown: the {{n}} pods behind this Service would take {{queries}} Prometheus queries." values={{ n: serverSums.data.pods, queries: serverSums.data.queries }} />

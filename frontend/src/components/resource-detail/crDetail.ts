@@ -81,6 +81,13 @@ export function deletePermissionName(kind: string, rawJson?: Record<string, unkn
   return own in DRAWER_GROUPS && DRAWER_GROUPS[own] === group ? permResource(own) : permResource(kind)
 }
 
+// The name in resource.<name>.edit that the server asks for a drawer's YAML save: the object's own Kind, whatever its
+// group (ApplyResourceYAML in k8s-service).
+export function editPermissionName(kind: string, rawJson?: Record<string, unknown>): string {
+  const own = kind === 'CustomResourceInstance' ? rawJson?.kind : undefined
+  return permResource(typeof own === 'string' && own ? own : kind)
+}
+
 // What a drawer's delete acts on, for the cluster's answer (SelfSubjectAccessReview): the group and resource, the
 // object's namespace — a Namespace's own name, the namespace the API server authorizes it in — and its name. A custom
 // resource carries its group and plural (crd_name = <plural>.<group>); none for a kind without a drawer of its own.

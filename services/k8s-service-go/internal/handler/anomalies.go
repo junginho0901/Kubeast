@@ -129,7 +129,12 @@ func (h *Handler) GetNamespaceAnomalies(w http.ResponseWriter, r *http.Request) 
 		response.JSON(w, http.StatusOK, e.result)
 		return
 	}
-	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, len(payload.Namespaces[string(id)]) > 0, withSince, onset, discovery, ended)
+	limited := len(payload.Namespaces[string(id)]) > 0
+	res, rows, recorded := h.rankAnomalies(r, namespace, wl, win, limited, withSince, onset, discovery, ended)
+	// a grant limited to namespaces reads no metric
+	if src := h.anomalySource(); !limited && src.PrometheusAvailable(ctx) {
+		res.Warnings = storeWarnings(ctx, src)
+	}
 	if claims != "" && recorded {
 		h.anomalyAnswers.put(key, now, ttl, anomalyEntry{result: res, rows: rows})
 	}

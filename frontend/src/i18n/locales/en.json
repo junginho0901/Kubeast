@@ -1947,6 +1947,7 @@
     "copyMessage": "Copy",
     "openInExplore": "Open in Explore",
     "openDashboardPanel": "Open dashboard panel",
+    "morePanels": "More panels may read this metric",
     "chart": {
       "viewLarger": "View larger",
       "moreSeries": "+{{count}} more series",
@@ -2661,6 +2662,7 @@
     "createNeedsNamespace": "You may not create this in every namespace. Choose one Namespace to see whether you may create there.",
     "inProgress": "In progress",
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
+    "clusterCredentialsRefused": "Cluster {{cluster}} refused Kubeast's credentials. An administrator has to replace its kubeconfig or token (Admin → Clusters). You can select another cluster.",
     "linkClusterUnknown": "cluster not known: open it from its list",
     "linkGoneCluster": "on cluster {{cluster}}, which is not among your clusters",
     "suggestions": "Suggestions",
@@ -4951,7 +4953,7 @@
       "apply": "Apply rollback",
       "applying": "Rolling back…",
       "dryRunFailed": "The preview (dry run) failed. Try again.",
-      "rollbackFailed": "The rollback failed. Check the release history.",
+      "rollbackFailed": "The rollback failed. Check the History tab.",
       "done": "Rolled back {{name}} to revision {{revision}}"
     },
     "upgrade": {
@@ -4965,7 +4967,7 @@
       "apply": "Apply upgrade",
       "applying": "Upgrading…",
       "dryRunFailed": "The preview (dry run) failed. Try again.",
-      "upgradeFailed": "The upgrade failed. Check the release history.",
+      "upgradeFailed": "The upgrade failed. Check the History tab.",
       "maskedNote": "A value shown as <REDACTED:…> stays as it is while its line does. Write over it to change it, or delete the line to remove it.",
       "keptMasked": "Hidden values stay as they are: {{names}}",
       "changedMasked": "Hidden values you wrote over or removed: {{names}}",
@@ -4973,7 +4975,9 @@
       "removesConfirm": "Delete these resources",
       "subcharts": "The values of this release cannot be changed here: a release does not store its subcharts ({{names}}). Run helm upgrade with the original chart.",
       "noDiffValuesChange": "No difference shows in the manifest, but these values differ from the ones shown and will be saved. What changed may be hidden here, used only by a hook or used by nothing in the chart.",
-      "done": "Upgraded {{name}}."
+      "done": "Upgraded {{name}}.",
+      "sameAsFailed": "These values are already in failed revision {{revision}}. Applying runs them again.",
+      "previewAgainNote": "The release has a newer revision that failed. Preview again before applying."
     },
     "test": {
       "button": "Run tests",

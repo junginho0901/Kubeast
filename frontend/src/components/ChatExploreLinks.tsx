@@ -33,6 +33,7 @@ function LinkList({ links, compact }: { links: ReturnType<typeof exploreLinksSho
           {l.store === PANEL_STORE ? t('aiChat.openDashboardPanel', 'Open dashboard panel') : t('aiChat.openInExplore', 'Open in Explore')}
         </a>
       ))}
+      {links.some((l) => l.more) && <span className="inline-flex min-h-6 items-center text-xs text-fg-neutral-muted">{t('aiChat.morePanels', 'More panels may read this metric')}</span>}
     </span>
   )
 }

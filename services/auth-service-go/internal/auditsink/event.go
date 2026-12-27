@@ -37,6 +37,18 @@ type Event struct {
 	After       json.RawMessage `json:"after,omitempty"`
 }
 
+// startRow says the row is the one a write leaves before it runs (result unknown, after.phase started): the row of its
+// outcome follows, so it is not a failure to alert on.
+func (e Event) startRow() bool {
+	if e.Result != "unknown" || len(e.After) == 0 {
+		return false
+	}
+	var after struct {
+		Phase string `json:"phase"`
+	}
+	return json.Unmarshal(e.After, &after) == nil && after.Phase == "started"
+}
+
 // Line is a one-line human summary for chat and mail sinks:
 // "k8s.pod.delete failure · alice@example.com · pod nginx · default/test2 · 07:01:02Z".
 // A target's name or an error can come from a request, so a control character in

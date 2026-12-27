@@ -7,7 +7,6 @@ import { useResourceDetail } from './ResourceDetailContext'
 import { useCanI } from '@/hooks/useCanCreate'
 import { usePermission } from '@/hooks/usePermission'
 import { useCluster } from '@/contexts/ClusterContext'
-import { permResource } from '@/utils/permissions'
 import { useAIContext } from '@/hooks/useAIContext'
 import { LayerContext } from '@/hooks/menuLayer'
 import { useModalStackEntry } from '@/hooks/useModalStack'
@@ -46,7 +45,7 @@ import { Dialog } from './ui/Dialog'
 import { LoadingSection } from './ui/LoadingSection'
 import { TypeToConfirm, WarningBox } from './ui/AlertDialog'
 import { systemObject, type SystemReason } from './resource-detail/systemObject'
-import { customResourceTarget, deletePermissionName, deleteTarget, drawerObjectKey, needsCustomResourceLookup, objectResourceType } from './resource-detail/crDetail'
+import { customResourceTarget, deletePermissionName, editPermissionName, deleteTarget, drawerObjectKey, needsCustomResourceLookup, objectResourceType } from './resource-detail/crDetail'
 import { drawerObjectLayer, followsObjectForChat, objectReadInterval } from './resource-detail/drawerObjectLayer'
 import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFollowsRead'
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
@@ -192,7 +191,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   const policyLocked = !!features?.admissionPolicies?.readOnly &&
     ['ValidatingAdmissionPolicy', 'ValidatingAdmissionPolicyBinding', 'MutatingAdmissionPolicy', 'MutatingAdmissionPolicyBinding'].includes(kind)
   // the cluster's and the server's answer for this object, as Delete above
-  const mayEdit = useCanI(`resource.${permResource(kind)}.edit`, 'patch',
+  const mayEdit = useCanI(`resource.${editPermissionName(kind, target?.rawJson)}.edit`, 'patch',
     readOnlyKind || resolving ? undefined : deleteTarget(kind, ns, name, target?.rawJson))
   // the Restart key, with the same answer of the cluster: a workload's Restart button alone
   const mayRestart = useCanI(WORKLOAD_RESTART_PERMISSION, 'patch',

@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 
 import { isForbiddenError, type Member } from '@/services/api'
+import { isClusterCredentialsRefused } from '@/utils/clusterRefused'
 
 // A read refused (403) answers the same until the person's access changes: it is not tried again, nor asked again on a
 // timer. Opening the screen again, choosing another cluster or a change of the person's access (another answer of
@@ -9,9 +10,9 @@ import { isForbiddenError, type Member } from '@/services/api'
 // a minute or more after the refusal, for access changed in the cluster itself (its RBAC edited, a role made again
 // during an upgrade), which /auth/me does not show. Another failure is tried as before.
 
-/** Tries a failed read again up to `times` more, a refused one never. */
+/** Tries a failed read again up to `times` more, never a refused one or one whose cluster refused the credentials. */
 export const retryUnlessRefused = (times: number) => (failureCount: number, error: unknown): boolean =>
-  failureCount < times && !isForbiddenError(error)
+  failureCount < times && !isForbiddenError(error) && !isClusterCredentialsRefused(error)
 
 /**
  * retryUnlessRefused, and a read that ran out of time (the client's limit or the gateway's 504) not tried again: the

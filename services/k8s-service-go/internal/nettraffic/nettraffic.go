@@ -146,6 +146,8 @@ type Result struct {
 	Cluster   string   `json:"cluster,omitempty"`
 	Mode      string   `json:"mode,omitempty"`
 	Relay     string   `json:"relay,omitempty"`
+	// Warnings is what the metrics store warns of the lines (several clusters in one).
+	Warnings []string `json:"warnings,omitempty"`
 	// Provider is what served the recent flows: hubble or calico.
 	Provider string `json:"provider,omitempty"`
 	// UnplacedDrops: drops in the range of a metric that names pods only with no pod at either end (Retina's

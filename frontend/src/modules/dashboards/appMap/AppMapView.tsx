@@ -17,6 +17,7 @@ import type { Connections } from './useConnections'
 import { connectionsUnread, dropsUnread, mergedByName } from '../panels/nodeGraph'
 import { CutNote } from '../panels/graphNotes'
 import { APP_SIDE_MAX, appId, appMapAddress, appMapView, drawerAddress, peerText, serviceMapAddress, type AppMapAnswer, type AppMapView as View, type AppPeer, type AppPod, type AppSide } from './appMap'
+import { StoreWarnings } from '@/components/StoreWarnings'
 
 const NO_ITEMS = { chips: [], links: [] }
 
@@ -67,6 +68,7 @@ export default function AppMapView({ cluster, namespace, kind, name, range, read
       {view.unread.map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="app-map-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
       {connectionsUnread(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-connections-note">{t('dashboards.lists.graph.connectionsUnread')}</p>}
       {dropsUnread(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-drops-note">{t('dashboards.lists.graph.dropsUnread')}</p>}
+      <StoreWarnings warnings={calls.warnings} />
       {mergedByName(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="app-map-merged-note">{t('dashboards.lists.graph.mergedByName')}</p>}
       {calls.available && calls.truncated && <CutNote shown={calls.edges.length} total={calls.edges_total} more={calls.edges_total > calls.edges.length} testId="app-map-cut" />}
     </div>

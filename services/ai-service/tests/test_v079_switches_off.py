@@ -79,11 +79,13 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-27: the chat, floating and MCP tools' hashes and the investigation's first call are taken anew: optimization's
 # description says memory counts earlier Pods, and names store_mixes_clusters and the currency; in
 # tests/fixtures/log_store_golden/ only all_sha256.
+# 12-27: the chat and MCP tools are taken anew: audit_search's result says what a started entry of a Helm write is; no
+# other line changed.
 V078 = {
     "chat messages ko": "dc177a6fb5ff2aba1addb8eac1ace60f133aa78669d1d299a045cf7375a2160e",
     "chat messages en": "9799f953d32157ab23dcab2875e1a60189dcfdaf05434d668493870bd60cb624",
     "chat messages fr": "48889e830480eafde477a7d72ad8e82f43ac3e966249b5ecc446134c72caf744",
-    "chat tools": "ee516da383e70f52afe8f7afb3797ffeb4b6337bffd1f88ed665690680d6a825",
+    "chat tools": "9ca0faab78bd681956ee807ef7071ad771f922e286762adbc2d54997f67babea",
     "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
     "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
     "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
@@ -96,7 +98,7 @@ V078 = {
     "investigation first call": "2c7164b771074a343b46dbde8d4a8be6dc4d6c0e7395d85497c6dde20f7c913c",
     "investigation second call": "38f8b92066992393a12a3ecedd3a41e963158ab2b8b31bd7889b2da0031b6f7a",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "d51a1fcb2dece90fd850d2c9e85d2ba0d5d25c267fe07b23c3e7a720b5b63498",
+    "mcp tools": "010d5e5f4eeaca0557170cbfdf2a93e356578eb2d72dc4d252057038315650e1",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

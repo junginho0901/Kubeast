@@ -250,6 +250,8 @@ type Result struct {
 	Outgoing  Side      `json:"outgoing"`
 	Notes     []string  `json:"notes,omitempty"`
 	Redacted  bool      `json:"redacted,omitempty"`
+	// Warnings is what the metrics store warns of the counts (several clusters in one).
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Assemble reads the answers of the queries (by side) into a Result.

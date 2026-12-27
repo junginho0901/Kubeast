@@ -180,11 +180,11 @@ retention:
   auditDays: 90                          # S3를 켰다면 DB는 화면·CSV에 필요한 기간만
 ```
 
-- 필터: 권한 패턴과 같은 와일드카드(`k8s.*.delete`, `admin.*`)와 `results: [failure]`를 쓸 수 있습니다. 결과 값은 `success`, `failure`, `unknown`(결과를 잃은 경우. 예: 데이터베이스 응답이 오지 않은 클러스터 등록)입니다. `failure`는 `unknown`도 함께 받으므로 실패 알림에서 빠지지 않습니다. 필터가 없으면 전부 보냅니다.
+- 필터: 권한 패턴과 같은 와일드카드(`k8s.*.delete`, `admin.*`)와 `results: [failure]`를 쓸 수 있습니다. 결과 값은 `success`, `failure`, `unknown`(결과를 잃은 경우. 예: 데이터베이스 응답이 오지 않은 클러스터 등록)입니다. `failure`는 `unknown`도 함께 받으므로 실패 알림에서 빠지지 않습니다. 예외는 Helm 쓰기가 실행 전에 남기는 행(`unknown`, `after.phase = started`)입니다. `failure`는 이 행을 받지 않고 PagerDuty 등급도 `error`로 올리지 않습니다. `results: [unknown]`과 필터 없는 싱크는 받습니다. 따라서 끝이 기록되지 않은 쓰기는 `failure` 싱크에 알림이 가지 않습니다. 필터가 없으면 전부 보냅니다.
 - 시작점: `s3`·`file`은 기존 기록 전체를 보내고 나머지 싱크는 활성화한 시점부터 전송합니다. 시작점은 `startFrom`으로 변경할 수 있습니다.
 - 메시지 크기: `teams` 카드는 24 KiB 아래로 보냅니다(Teams는 메시지 하나에 28 KB까지 받습니다). 카드가 그보다 커질 배치는 카드 여러 장으로 나눠 보내고, 그래도 긴 줄 하나는 1000자로 자릅니다. `pagerduty` 이벤트가 512000바이트(Events API v2 한도)를 넘으면 `custom_details`에서 그 행의 `before`·`after`를 빼고, 뺐다는 `note`를 붙여 보냅니다.
 - Teams: `url`은 Teams 워크플로의 주소입니다(채널에서 Workflows → **Send webhook alerts to a channel**, 또는 템플릿 "Post to a channel when a webhook request is received"로 만든 흐름). 이 워크플로가 싱크가 보내는 Adaptive Card를 받습니다. Office 365 커넥터로 만든 Incoming Webhook 주소(`*.webhook.office.com`)는 더 이상 메시지를 받지 않습니다. Microsoft가 2026년 5월에 그 커넥터를 끝냈습니다.
-- PagerDuty: 감사 기록 하나마다 인시던트를 엽니다. `dedup_key`가 `kubeast-audit-<id>`이므로 같은 기록을 다시 보내도 기존 인시던트에 연결됩니다. Kubeast는 인시던트를 닫지 않습니다. `filter`에 `results: [failure]`나 `actions: ["k8s.*.delete"]`처럼 필요한 조건을 지정하세요.
+- PagerDuty: 감사 기록 하나마다 인시던트를 엽니다. `dedup_key`가 `kubeast-audit-<id>`이므로 같은 기록을 다시 보내도 기존 인시던트에 연결됩니다. Kubeast는 인시던트를 닫지 않습니다. Helm 쓰기는 두 행이므로 필터가 없으면 인시던트가 두 개입니다. `filter`에 `results: [failure]`나 `actions: ["k8s.*.delete"]`처럼 필요한 조건을 지정하세요.
 - 서명: `json`은 `hmacSecret`을 키로 써서 배치마다 HMAC-SHA256 서명을 붙입니다. 키가 32바이트보다 짧아도 서명하지만 auth-service가 시작할 때 경고 로그(`audit sinks: the webhook hmacSecret is under 32 bytes`)를 남깁니다. Secret과 받는 쪽에는 32바이트 이상의 키(`openssl rand -hex 32`)를 넣으세요.
 - Teams 보내는 간격: `teams` 카드는 배치가 달라도 300 ms 이상 띄워 보냅니다. Teams는 1초에 요청이 네 번을 넘는 웹훅을 막고, 이 간격이면 카드 다섯 장이 1초 넘게 벌어져 도착합니다. `Retry-After`가 붙은 429를 받으면 싱크는 적어도 그 시간만큼 기다렸다가 다시 보냅니다(5분을 넘는 값은 5분으로 봅니다).
 - 배치 중간의 거절: `teams` 카드나 `slack`·`discord`·`telegram` 메시지 하나가 거절되면, 같은 배치에서 그 앞에 간 메시지는 다시 보내지 않고 다음 시도는 거절된 것부터 시작합니다. `pagerduty` 배치는 첫 이벤트부터 다시 보내며, dedup key가 PagerDuty의 사고를 두 번 열지 않게 합니다.

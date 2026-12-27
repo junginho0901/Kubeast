@@ -300,3 +300,38 @@ func TestTheComparedRevisionsValuesStayWithTheError(t *testing.T) {
 		}
 	}
 }
+
+// The preview of the same values after an upgrade that failed differs in nothing from the failed revision, which holds
+// them: its status says so, and the values can be sent again.
+func TestAPreviewSaysTheStatusOfTheRevisionItIsMadeFrom(t *testing.T) {
+	ctx := identity("admin")
+	svc, _, _, _ := hookedRelease(t)
+	for _, reveal := range []bool{true, false} {
+		up := svc.UpgradeValuesWithoutReveal
+		if reveal {
+			up = svc.UpgradeValues
+		}
+		first, err := up(ctx, testNS, testRelease, "v: changed\n", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := "failed"
+		if reveal {
+			want = "deployed"
+			if first.FromStatus != want {
+				t.Fatalf("before the write: %q", first.FromStatus)
+			}
+			if _, err := up(ctx, testNS, testRelease, "v: changed\n", false, first.FromRevision); !errors.Is(err, ErrHookTimeout) {
+				t.Fatalf("write: %v", err)
+			}
+			want = "failed"
+		}
+		again, err := up(ctx, testNS, testRelease, "v: changed\n", true)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if again.FromStatus != want || again.Diff != "" || again.ValuesChanged {
+			t.Fatalf("reveal %v: from %d %q, diff %q, values changed %v", reveal, again.FromRevision, again.FromStatus, again.Diff, again.ValuesChanged)
+		}
+	}
+}

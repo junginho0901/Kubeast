@@ -19,7 +19,7 @@ export async function readAppMap(cluster: string, namespace: string, window: { s
   const answer = (data ?? {}) as { nodes?: ResourceGraphNode[]; edges?: ResourceGraphEdge[]; forbidden_kinds?: string[]; calls?: Partial<CallsAnswer> }
   const c = answer.calls
   const calls: CallsAnswer | null = c
-    ? { available: !!c.available, reason: c.reason, range: c.range, sources: c.sources ?? [], paths: c.paths ?? [], suspects: c.suspects ?? [], edges: c.edges ?? [], edges_total: c.edges_total ?? (c.edges ?? []).length, truncated: c.truncated }
+    ? { available: !!c.available, reason: c.reason, range: c.range, sources: c.sources ?? [], paths: c.paths ?? [], suspects: c.suspects ?? [], edges: c.edges ?? [], edges_total: c.edges_total ?? (c.edges ?? []).length, truncated: c.truncated, warnings: c.warnings }
     : null
   return { calls, nodes: answer.nodes ?? [], edges: answer.edges ?? [], forbidden: answer.forbidden_kinds ?? [] }
 }

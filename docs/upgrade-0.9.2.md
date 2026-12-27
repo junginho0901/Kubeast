@@ -29,6 +29,12 @@ On a metrics store that several clusters share, a rule without the cluster label
 - A rollback that fails leaves its revision `failed` instead of `pending-rollback`. If the server stops in the middle of a rollback, the release stays `pending-rollback`; roll back once more.
 - `PUT .../values` now answers 409 `removes_resources` when the save would delete resources that the stored chart and values do not render; send `confirmRemoved` with the list of resources it answered (or that the preview's `removes` holds) to delete them. A save that would delete one that is not in the list is refused again. Reload a screen left open over the upgrade.
 
+## A chart schema that refers outside itself
+
+- **The values of such a release can no longer be changed from the console.** When the chart's `values.schema.json` has a `$ref` to an `http`, `https` or `file` address, or to another file such as `defs.json`, the preview and the save are a 400 that starts `values don't meet the specifications of the schema(s)` and names `external schema $ref resolution is not supported`. Your values are not what is wrong. A `$ref` within the same file (`#/...`) is read as before. A release with subcharts is refused with other words, as before (`the values of a release with subcharts cannot be changed here`).
+- When there is a version of the chart whose schema holds what it refers to (`#/$defs/...`), upgrade the release to it. A release without subcharts can then be changed from the console again.
+- While there is no such chart, take all the current values with `helm get values <release> -n <namespace> -o yaml > values.yaml`, edit them and run `helm upgrade <release> <chart> --version <installed version> -n <namespace> -f values.yaml`. If Helm refuses it with the same message and you trust the chart, add `--skip-schema-validation` for that one run. It turns off every schema check of the chart and its subcharts, not only the outside reference, so look with `--dry-run=server` first.
+
 ## ConfigMap values are partly hidden
 
 From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secret.reveal` reads ConfigMaps with some values hidden: Alertmanager credentials, URL passwords and long tokens in a web address's user name, Slack, Discord and Logic Apps webhook addresses and Secret values written inside ([Features](features.md)). Other secrets in a ConfigMap, such as `DB_PASSWORD: …`, are still shown. With the built-in roles this is Read. There is no switch: give a role that needs the whole value `resource.secret.reveal`.
@@ -56,6 +62,8 @@ A metrics, log, trace, profile or alert store that has authentication or a tenan
 ## Rolling back to 0.9.x
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).
+
+With `alerting.mode: c`, turn the engine off before you roll back, in the order of [Turning the engine on and off](configuration.md#alerting-mode-alertingmode): disable the rules and wait until their resolutions have gone out. Rolled back with the engine on, its firing alerts stay `firing` in the alert inbox, with nothing left to resolve them.
 
 The upgrade moves the database from schema 61 to 68; migrations 00062 to 00066 and 00068 only add (00068 is a metrics store's scrape interval, which 0.9.x leaves alone and does not use; for a store scraped less often than every 15 seconds, set **Scrape interval** after the upgrade, in Admin → Clusters, or `features.prometheus.scrapeInterval`), and 00067 lets a profiles store be of kind `parca`. 0.9.x does not read a Parca store: while one is a cluster's default profiles store, a read there on 0.9.x that names no other store answers that profiles are not set up.
 
@@ -93,3 +101,9 @@ SELECT count(*) FROM dash_dashboards WHERE deleted_at IS NULL AND jsonb_path_exi
 ```
 
 A variable the dashboard could not be filled from (another person's private one, or one of another cluster) stays as its link, also in the trash and in older versions; 0.9.x reads it without a definition. A dashboard grows by the definitions it takes, at most 16 KiB each, so one near the size limit of a save may be refused at its next save.
+
+Upgrading again does not link the variables again: they stay the copies the SQL made, so link them again on the dashboard where you want the library's definition.
+
+## A cluster's refusal of the credential is a 502
+
+- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in.

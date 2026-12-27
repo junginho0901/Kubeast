@@ -31,7 +31,7 @@ func batchOf(events []Event) notify.Batch {
 		b.Pages = append(b.Pages, notify.Page{
 			DedupKey: fmt.Sprintf("kubeast-audit-%d", e.ID), Summary: line,
 			Component: e.Service, Group: e.Cluster, Class: e.Action, At: e.Time,
-			AtLeastError: e.Result != "success", Details: e,
+			AtLeastError: e.Result != "success" && !e.startRow(), Details: e,
 			CutDetails: func() any {
 				cut := e
 				cut.Before, cut.After = nil, nil

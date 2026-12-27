@@ -523,9 +523,14 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 	if dryRun {
 		fromLabel := fmt.Sprintf("%s/%s@%d.manifest", namespace, name, current.Version)
 		toLabel := fmt.Sprintf("%s/%s@next.manifest", namespace, name)
+		fromStatus := ""
+		if current.Info != nil {
+			fromStatus = current.Info.Status.String()
+		}
 		return &UpgradeResult{
 			DryRun:       true,
 			FromRevision: current.Version,
+			FromStatus:   fromStatus,
 			ChartVersion: chartVersion,
 			Diff:         unifiedDiff(fromLabel, toLabel, current.Manifest, newRel.Manifest),
 			MaskedDiff:   maskedDiff(fromLabel, toLabel, current.Manifest, newRel.Manifest),

@@ -36,6 +36,11 @@ func dcgmStoreService(t *testing.T, rows []dcgmRow, cluster string) *Service {
 	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		result := []map[string]interface{}{}
+		// the count of the store's clusters asked beside an answer (storemixed.go) finds no node here
+		if strings.HasSuffix(r.URL.Query().Get("query"), "(kube_node_info)") {
+			_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[]}}`))
+			return
+		}
 		expr, err := promParser.ParseExpr(r.URL.Query().Get("query"))
 		if err != nil {
 			t.Errorf("query %q: %v", r.URL.Query().Get("query"), err)

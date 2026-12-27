@@ -11,6 +11,7 @@ import { usePermission } from '@/hooks/usePermission'
 import { announceDone, clearDone } from '@/services/createdNoticeStore'
 import { api, type HelmRollbackResponse } from '@/services/api'
 import DiffView from './DiffView'
+import { useEndedFailed } from './useEndedFailed'
 import { helmWriteFailure } from './writeFailure'
 
 // An empty diff compares what this caller can read of two manifests: the rollback still writes a revision, and values the
@@ -61,8 +62,15 @@ export default function RollbackModal({
     },
   })
 
+  const { sent, endedRevision } = useEndedFailed(namespace, name)
+  const endedFailed = endedRevision !== undefined
+
   const applyMutation = useMutation({
-    onMutate: () => clearDone(),
+    onMutate: () => {
+      clearDone()
+      sent()
+      setError(null)
+    },
     mutationFn: () =>
       api.helm.rollback(namespace, name, { revision: targetRevision, dryRun: false }),
     onSuccess: () => {
@@ -80,7 +88,7 @@ export default function RollbackModal({
       // a failed or unfinished rollback has written a revision
       queryClient.invalidateQueries({ queryKey: ['helm-release', namespace, name] })
       queryClient.invalidateQueries({ queryKey: ['helm-history', namespace, name] })
-      setError(helmWriteFailure(err, 'rollback', t)?.text ?? err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.rollbackFailed', 'The rollback failed. Check the release history.'))
+      setError(helmWriteFailure(err, 'rollback', t)?.text ?? err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.rollback.rollbackFailed', 'The rollback failed. Check the History tab.'))
     },
   })
 
@@ -113,7 +121,7 @@ export default function RollbackModal({
           variant="criticalSolid"
           data-testid="helm-rollback-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={loading || applying || !!error}
+          disabled={loading || applying || (!!error && !endedFailed)}
           progressWords loading={applying}
         >
           {applying
@@ -124,12 +132,14 @@ export default function RollbackModal({
     >
       {loading ? (
         <LoadingSection size={24} />
-      ) : error ? (
+      ) : error && !endedFailed ? (
         <Callout tone="critical">{error}</Callout>
-      ) : noChange ? (
-        <NoManifestDiff canReveal={has('resource.secret.reveal')} />
       ) : (
-        <DiffView diff={diff} />
+        <>
+          {/* offered again: the reason of the last try stays above the preview */}
+          {error && <Callout tone="critical" className="mb-3">{error}</Callout>}
+          {noChange ? <NoManifestDiff canReveal={has('resource.secret.reveal')} /> : <DiffView diff={diff} />}
+        </>
       )}
     </Dialog>
   )
