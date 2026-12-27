@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -145,6 +147,9 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 	if err := eachPod(ctx, cs.CoreV1(), namespace, metav1.ListOptions{}, acc.add); err != nil {
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
+	if source == sourcePrometheus {
+		acc.addEarlier()
+	}
 	rows := acc.rows()
 	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
 	res.ResizeKinds = ResizeKinds()
@@ -236,6 +241,8 @@ type optimizationAcc struct {
 	usage map[usageKey]usageSample
 	byKey map[string]*optimizationRowAcc
 	order []string
+	// listed: every pod the namespace lists, whose usage is its own workload's or nobody's
+	listed map[string]bool
 }
 
 type optimizationRowAcc struct {
@@ -245,10 +252,59 @@ type optimizationRowAcc struct {
 }
 
 func newOptimizationAcc(owner func(corev1.Pod) (string, string, string), usage map[usageKey]usageSample) *optimizationAcc {
-	return &optimizationAcc{owner: owner, usage: usage, byKey: map[string]*optimizationRowAcc{}}
+	return &optimizationAcc{owner: owner, usage: usage, byKey: map[string]*optimizationRowAcc{}, listed: map[string]bool{}}
+}
+
+// earlierPodKinds are the workloads whose pods' names say they were its own once they are gone.
+var earlierPodKinds = map[string]bool{"Deployment": true, "StatefulSet": true, "DaemonSet": true, "CronJob": true}
+
+// addEarlier folds into the rows the usage of pods no longer there (a rollout's earlier ones, a CronJob's earlier runs),
+// each into the one workload whose names it has; a name two workloads could have given is left out.
+func (o *optimizationAcc) addEarlier() {
+	type named struct {
+		row *optimizationRowAcc
+		re  *regexp.Regexp
+	}
+	byContainer := map[string][]named{}
+	for _, key := range o.order {
+		a := o.byKey[key]
+		if !earlierPodKinds[a.row.Kind] {
+			continue
+		}
+		w := anomaly.Workload{Kind: a.row.Kind, Name: a.row.Name}
+		if re, err := regexp.Compile("^(?:" + w.PodPattern() + ")$"); err == nil {
+			byContainer[a.row.Container] = append(byContainer[a.row.Container], named{a, re})
+		}
+	}
+	for k, u := range o.usage {
+		if o.listed[k.pod] {
+			continue
+		}
+		var of *optimizationRowAcc
+		n := 0
+		for _, c := range byContainer[k.container] {
+			if c.re.MatchString(k.pod) {
+				of, n = c.row, n+1
+			}
+		}
+		if n == 1 {
+			of.use.heaviest(u)
+		}
+	}
+}
+
+// heaviest keeps the larger of each of u's and v's figures.
+func (u *usageSample) heaviest(v usageSample) {
+	if v.hasCPU && (!u.hasCPU || v.cpuM > u.cpuM) {
+		u.cpuM, u.hasCPU = v.cpuM, true
+	}
+	if v.hasMem && (!u.hasMem || v.memBytes > u.memBytes) {
+		u.memBytes, u.hasMem = v.memBytes, true
+	}
 }
 
 func (o *optimizationAcc) add(p *corev1.Pod) {
+	o.listed[p.Name] = true
 	if p.Status.Phase != corev1.PodRunning {
 		return
 	}
@@ -267,12 +323,7 @@ func (o *optimizationAcc) add(p *corev1.Pod) {
 		a.row.MemRequestBytes = maxInt64(a.row.MemRequestBytes, c.Resources.Requests.Memory().Value())
 		a.row.MemLimitBytes = maxInt64(a.row.MemLimitBytes, c.Resources.Limits.Memory().Value())
 		if u, ok := o.usage[usageKey{p.Name, c.Name}]; ok {
-			if u.hasCPU && (!a.use.hasCPU || u.cpuM > a.use.cpuM) {
-				a.use.cpuM, a.use.hasCPU = u.cpuM, true
-			}
-			if u.hasMem && (!a.use.hasMem || u.memBytes > a.use.memBytes) {
-				a.use.memBytes, a.use.hasMem = u.memBytes, true
-			}
+			a.use.heaviest(u)
 		}
 	}
 }

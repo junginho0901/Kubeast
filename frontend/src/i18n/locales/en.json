@@ -2738,7 +2738,7 @@
       "running": "Explaining…",
       "run": "Explain with AI",
       "source": {
-        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names",
+        "prometheus": "Prometheus · last {{hours}}h (CPU p95, memory peak), with each workload's earlier Pods counted where their names show they were its own",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no Prometheus or metrics-server in this cluster)",
         "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"

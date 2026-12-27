@@ -199,7 +199,7 @@ export function OptimizationModal({
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
       ...(table.store_failed ? { store_failed: true, store_failed_reason: table.store_failed_reason } : {}),
-      ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout, except for a StatefulSet, whose Pods keep their names' } : {}),
+      ...(table.source === 'prometheus' ? { usage_covers: 'the running Pods and, where the names show it, the same workload\'s earlier Pods in the window' } : {}),
       totals: table.totals,
       resize_kinds: table.resize_kinds,
       rows: table.rows.slice(0, 30).map((r) => ({
@@ -223,7 +223,7 @@ export function OptimizationModal({
   const flagLabel = (flag: string) => tr(`dashboard.optimization.flags.${flag}`, flag)
   const sourceLabel = (tbl: OptimizationResponse) =>
     tbl.source === 'prometheus'
-      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names', { hours: tbl.window_hours })
+      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak), with each workload\'s earlier Pods counted where their names show they were its own', { hours: tbl.window_hours })
       : tbl.source === 'metrics-server'
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')
         : tbl.store_failed

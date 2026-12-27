@@ -155,6 +155,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $. Nothing is converted; unset is USD.
 - A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so.
 - A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
+- Optimization sizes a Deployment, StatefulSet, DaemonSet or CronJob from its earlier Pods in the window too (told by their names), so a table read just after a rollout no longer suggests a request from minutes of use.
 
 ### Security
 
