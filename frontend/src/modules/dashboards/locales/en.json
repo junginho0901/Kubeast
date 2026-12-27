@@ -140,6 +140,8 @@
       "openSlowest": "Open the trace with the longest span"
     },
     "alertEnrich": {
+      "notAllowed": "Nothing was read: you have no permission to read Pods here.",
+      "forbidden": "{{part}}: no permission to read it.",
       "title": "Context",
       "note": "Read when the window opens, with your own access. No model is asked.",
       "meaningTitle": "What it means",

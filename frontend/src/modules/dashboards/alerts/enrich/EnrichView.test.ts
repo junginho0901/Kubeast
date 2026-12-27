@@ -110,9 +110,11 @@ describe('the alert window\'s context', () => {
     expect(draw('KubePodCrashLooping', labels, { allowed: false })).not.toContain('enrich-runbook')
   })
 
-  it('draws nothing of a read the person may not make (403 hides it, no line says so)', () => {
+  it('says which reads the person may not make', () => {
     const html = draw('KubePodCrashLooping', labels, { pod: { state: 'forbidden' }, node: { state: 'forbidden' } })
     expect(html).not.toContain('enrich-unreadable')
+    expect(html).toContain('The Pod: no permission to read it.')
+    expect(html).toContain('The node: no permission to read it.')
     expect(html).not.toContain('enrich-events')
   })
 

@@ -140,6 +140,8 @@
       "openSlowest": "가장 긴 스팬이 있는 트레이스 열기"
     },
     "alertEnrich": {
+      "notAllowed": "읽지 않았습니다. 여기서 Pod를 읽을 권한이 없습니다.",
+      "forbidden": "{{part}}: 읽을 권한이 없습니다.",
       "title": "상황",
       "note": "창을 열 때 본인 권한으로 읽습니다. 모델은 부르지 않습니다.",
       "meaningTitle": "무슨 뜻인가",

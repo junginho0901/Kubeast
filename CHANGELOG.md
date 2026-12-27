@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Alerts, an alert window: reads you have no permission for (the Pod, the node, the Job) were left out with nothing said; each now says so.
 - Alerts: a firing alert that does not carry the cluster label value the alert store read is limited to showed **Not in Alertmanager**; it now shows **Unknown** with the condition, and the AI is not told it is absent.
 - Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
 - Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
