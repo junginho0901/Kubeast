@@ -193,8 +193,11 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     # a LogsQL zero is a true one only where the lines were read with every filter but the level's
     covered = store != "victorialogs" or _covered(expr, selector)
     # else the zero is not shown to be a true one; what was read still says that lines of the selection are there
-    other = None if covered else ("empty", f"no log line in {where}; lines of {selected} are there, so its other filters "
-                                  "leave none or name a field that no line has")
+    # only what the server says it read lines of is said to be there, not every brace of the query
+    read = selector.strip()
+    other = None if covered or read in ("", "*") else (
+        "empty", f"no log line in {where}; lines of {read} are there, so its other filters leave none or name a field "
+                 "that no line has")
     zero = zero if covered else other
     asked = _level_filters(expr)
     if not asked:

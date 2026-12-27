@@ -3,14 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // The line under the log search says the range of the search on screen, not the one picked since.
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (_: string, d?: string, o?: Record<string, unknown>) => String(d ?? _).replace(/\{\{(\w+)\}\}/g, (__, k) => String(o?.[k])) }) }))
-vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: { logSearch: { enabled: true, clusters: [] } } }) }))
+vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: { logSearch: { enabled: true, clusters: [], logql: true } } }) }))
 vi.mock('@/contexts/ClusterContext', () => ({ useCluster: () => ({ currentCluster: 'c1' }) }))
 vi.mock('@/hooks/useAIContext', () => ({ useAIContext: () => {} }))
 const picker = vi.hoisted(() => ({ change: (_: string) => {} }))
 vi.mock('@/components/ui/Select', () => ({ default: (p: { testId?: string; onChange: (v: string) => void }) => { if (p.testId === 'logsearch-range') picker.change = p.onChange; return null } }))
 vi.mock('@/services/api', async (original) => {
   const real = await original<typeof import('@/services/api')>()
-  return { ...real, api: { ...real.api, searchLogs: async () => ({ lines: [], truncated: false, bytes: 0 }) } }
+  return { ...real, api: { ...real.api, searchLogs: async () => ({ lines: [], truncated: false, bytes: 0 }), queryLogQL: async () => ({ lines: [], truncated: false, bytes: 0 }) } }
 })
 
 import { mount, type Mounted } from '@/testing/renderTest'
@@ -45,6 +45,15 @@ describe('LogSearchView with nothing found', () => {
     const m = await draw()
     expect(m.find('logsearch-empty')?.textContent).toBe('No lines in this range.')
     await m.change(m.find('logsearch-text')!, 'timeout')
+    const form = m.findAll((n) => n.nodeName === 'FORM')[0]
+    await act(async () => { (m.props(form) as { onSubmit: (e: unknown) => void }).onSubmit({ preventDefault() {} }) })
+    await m.settle()
+    expect(m.find('logsearch-empty')?.textContent).toBe('No line matches this search in this range.')
+  })
+
+  it('says the same of a written query, which may filter the lines out', async () => {
+    const m = await draw()
+    await m.click(m.find('logsearch-logql')!)
     const form = m.findAll((n) => n.nodeName === 'FORM')[0]
     await act(async () => { (m.props(form) as { onSubmit: (e: unknown) => void }).onSubmit({ preventDefault() {} }) })
     await m.settle()

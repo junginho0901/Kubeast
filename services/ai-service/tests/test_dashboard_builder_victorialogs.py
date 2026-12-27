@@ -44,3 +44,19 @@ def test_a_zero_of_words_or_a_field_says_that_lines_of_the_selection_are_there(e
     assert check == "empty"
     assert message == ('no log line in the last 1h; lines of {app="api"} are there, so its other filters leave none or '
                        "name a field that no line has")
+
+
+@pytest.mark.parametrize("expr,selector,told", [
+    ('!{pod="x"} timeout', "*", None),
+    ('!{pod="x"} timeout', "", None),
+    ('{app="api"} !{pod="x"} timeout', '{app="api"}', '{app="api"}'),
+    ('{app="api"} timeout | filter _stream:{pod="x"}', '{app="api"}', '{app="api"}'),
+])
+def test_a_zero_names_only_the_selector_the_server_read_lines_of(expr, selector, told):
+    levels = {"lines": 40, "with_level": 40, "name": "level", "values": [{"value": "error", "lines": 4}]}
+    verdict = dashboard_zero.log_verdict(expr, levels, "the last 1h", "victorialogs", selector)
+    if told is None:
+        assert verdict is None
+    else:
+        assert verdict == ("empty", f"no log line in the last 1h; lines of {told} are there, so its other filters leave "
+                                    "none or name a field that no line has")

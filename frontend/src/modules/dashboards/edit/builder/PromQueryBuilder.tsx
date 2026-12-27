@@ -330,13 +330,15 @@ function Explain({ state, source, resolve }: { state: BuilderState; source?: Bui
   // the store's type of the metric, for the note to the AI: read here, as the code box has no form beside it
   // a name typed in the code box is read once the typing stops, not on each letter
   const named = useDebounced(state.metric, EXPR_SETTLE_MS)
-  const own = useRead(`metric:${named}`, () => (source && named ? source.metrics(named) : Promise.resolve(NO_METRICS)), NO_METRICS)
+  const at = source?.at ?? ''
+  const own = useRead(`metric:${at}:${named}`, () => (source && named ? source.metrics(named) : Promise.resolve(NO_METRICS)), NO_METRICS)
   useEffect(() => {
     if (named) own.request()
-    // the read is of the metric named, asked again when another is picked
+    // the read is of the metric named, asked again when another is picked, or another cluster or store
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [named])
-  const info = own.answer.items.find((m) => m.name === state.metric)
+  }, [named, at])
+  // an answer of an earlier key says nothing of this one
+  const info = own.loading ? undefined : own.answer.items.find((m) => m.name === state.metric)
   const kind = metricKind(state.metric, info?.types_differ ? undefined : info?.type)
   // the note says only what the store says of the metric, never a type taken from how its name ends
   const stored = !info?.types_differ && !['', 'unknown', 'untyped'].includes((info?.type ?? '').toLowerCase())

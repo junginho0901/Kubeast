@@ -82,6 +82,14 @@ describe('what Explore\'s AI line says and sends', () => {
     expect(told.items).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'names_found', args: { names: ['uri'] } })]))
   })
 
+  it('calls the labels a part where the list of metric names was itself cut', async () => {
+    const seriesLabels = vi.fn(async () => ({ names: ['pod'], truncated: false }))
+    const metricNames = async () => ({ names: ['app_restarts_total'], truncated: true })
+    const s = screen({ source: reading(undefined, { metricNames, seriesLabels }) })
+    await s.press('restarts')
+    expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ facts: { lists: expect.arrayContaining([expect.objectContaining({ of: 'labels', cut: true })]) } })
+  })
+
   it('tells the model the label names of a Prometheus store were not received, not that there are none', async () => {
     const seriesLabels = vi.fn(async () => ({ names: [], failed: '502' }))
     const s = screen({ source: reading(undefined, { seriesLabels }) })

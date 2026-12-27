@@ -12,7 +12,7 @@ import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import SearchPicker from '../SearchPicker'
 import { filterPickerItems, pickerMove } from '../pickerList'
 import { useDebounced } from '../useDebounced'
-import type { BuilderSource } from './source'
+import { builderSource, type BuilderSource } from './source'
 import type { CompletionSource } from '../../explore/source'
 
 // The builder as it first draws: the mode it is in, the note for a query it cannot hold, and the form or the code box
@@ -192,6 +192,29 @@ describe('the kind the builder goes by', () => {
     const note = await noteOf('sum(jobs_total)', { name: 'jobs_total', type: 'unknown' })
     expect(note.metric_kind).toBeUndefined()
     expect(note.warnings).toBeUndefined()
+  })
+
+  it('is of the cluster and store the builder reads now, and of none while that is being read', async () => {
+    fakeUnmount()
+    const holds = (cluster: string, type: string, store?: string) => builderSource({ cluster, store, read: (_key, read) => read(), api: { metrics: async () => ({ metrics: [{ name: 'jobs_total', type }] }) } as never })
+    let from = holds('a', 'gauge')
+    const run = () => PromQueryBuilder({ value: 'sum(jobs_total)', onChange: vi.fn(), onRun: vi.fn(), source: from, completion, mode: 'code' })
+    const [toggle] = byId(fakeRender(run), 'prom-builder-explain-toggle')
+    ;(toggle.props.onCheckedChange as (on: boolean) => void)(true)
+    const [found] = elementsOf(fakeRender(run), (p, type) => typeof type === 'function' && 'state' in p && !('depth' in p))
+    const explain = found as unknown as { type: (p: unknown) => unknown; props: Record<string, unknown> }
+    fakeUnmount()
+    const kind = () => {
+      const [ask] = elementsOf(fakeRender(() => explain.type({ ...explain.props, source: from })), (p) => p.testId === 'prom-builder-explain-ai')
+      return (ask.props.request as () => { note: Record<string, unknown> })().note.metric_kind
+    }
+    const read = async () => { kind(); await new Promise((done) => setTimeout(done, 0)); return kind() }
+    expect(await read()).toBe('gauge')
+    from = holds('b', 'counter')
+    expect(kind()).toBeUndefined()
+    expect(await read()).toBe('counter')
+    from = holds('b', 'summary', 'other')
+    expect(await read()).toBe('summary')
   })
 
   it('is read once for a name typed with the explanation open, after the typing stops', async () => {

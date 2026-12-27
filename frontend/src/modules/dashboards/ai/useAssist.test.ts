@@ -193,6 +193,15 @@ describe('the AI help hook', () => {
     expect(source.labelNames.mock.calls).toEqual([['app_restarts_total'], ['']])
   })
 
+  it('calls the labels a part where the list of metric names was itself cut', async () => {
+    post.mockResolvedValue(answer())
+    typed({ queries: [{ refId: 'A', store: 'prometheus', expr: '' }] })
+    source.metrics.mockImplementation((async () => ({ items: [{ name: 'app_restarts_total' }], truncated: true })) as never)
+    await hook().run('write_query', 'restarts')
+    source.metrics.mockImplementation(async () => ({ items: [{ name: 'up' }], truncated: false }))
+    expect(post.mock.calls[0][1]).toMatchObject({ facts: { lists: expect.arrayContaining([expect.objectContaining({ of: 'labels', cut: true })]) } })
+  })
+
   describe('metric names past the first 200', () => {
     const RESTART = 'kube_pod_container_status_restarts_total'
     const cut = Array.from({ length: 200 }, (_, i) => ({ name: `apiserver_m${String(i).padStart(3, '0')}` }))
