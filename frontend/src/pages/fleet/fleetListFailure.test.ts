@@ -9,7 +9,7 @@ vi.mock('@/hooks/useAIContext', () => ({ useAIContext: (input: typeof chat.layer
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useClusterFeatures: () => ({ data: {}, isPlaceholderData: false }) }))
 
 import { mount, type Mounted } from '@/testing/renderTest'
-import { createElement } from 'react'
+import { act, createElement } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { client } from '@/services/api/client'
@@ -26,8 +26,8 @@ describe('Fleet without its cluster list', () => {
   it('tells the chat the list could not be read, with the reason and no count', async () => {
     const queries = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })
     mounted = await mount(createElement(MemoryRouter, null, createElement(QueryClientProvider, { client: queries }, createElement(Fleet))))
-    await mounted.settle()
-    await mounted.settle()
+    // the list is asked once more before it is called failed
+    await act(async () => { await vi.waitFor(() => expect(chat.layer).not.toBeNull(), { timeout: 20_000, interval: 100 }) })
     expect(chat.layer?.summary).toContain('store down')
     expect(chat.layer?.summary).not.toMatch(/\d+ clusters/)
     expect(chat.layer?.data).toMatchObject({ failed: { status: 500, reason: 'store down' } })
