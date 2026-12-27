@@ -62,6 +62,16 @@ func (h *Handler) openLogDoorIn(w http.ResponseWriter, r *http.Request, namespac
 	var limit int
 	if h.logSearch != nil {
 		limit = h.logSearch.Config().PerUserPerMinute
+		id, _ := cluster.FromContext(r.Context())
+		if err := h.logSearch.SourceProblem(r.Context(), string(id)); err != nil {
+			// the answer names the cluster's stores: only for a person who may read there
+			if perr := h.requirePermissionForCluster(r, "resource.pod.read"); perr != nil {
+				h.handleError(w, perr)
+				return false
+			}
+			sourceProblemAnswer(w, err)
+			return false
+		}
 	}
 	return h.openReadDoorIn(w, r, readStore{h.logSearch, "log search", "log searches", limit}, namespace, action, prepare, after, pool)
 }
@@ -211,7 +221,7 @@ func logReadStatus(err error) int {
 		return http.StatusBadRequest // the caller's to narrow
 	case errors.Is(err, logsearch.ErrNotServed):
 		return http.StatusNotFound
-	case errors.Is(err, logsearch.ErrNamesUnreadable):
+	case errors.Is(err, logsearch.ErrNamesUnreadable), errors.Is(err, logsearch.ErrStoresUnlisted):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, cluster.ErrSharedStoreNoValue):
 		return http.StatusConflict

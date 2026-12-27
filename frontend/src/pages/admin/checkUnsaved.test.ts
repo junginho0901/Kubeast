@@ -1,4 +1,5 @@
 import { createElement } from 'react'
+import { ConfirmContext } from '@/services/confirm'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const reads = vi.hoisted(() => ({ prometheus: vi.fn(), logsearch: vi.fn() }))
@@ -35,7 +36,7 @@ beforeEach(async () => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   qc.setQueryData(['cluster-features', 'c1'], { prometheus: { enabled: true }, logSearch: { enabled: true, clusters: [] } })
   const cluster = { id: 'c1', display_name: 'one', mode: 'external', is_self_cluster: false, prometheus_url: 'https://prom.example.com', log_search_url: 'https://logs.example.com' } as unknown as ClusterMeta
-  m = await mount(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(EditClusterDialog, { cluster, onClose: () => {}, onSaved: () => {} }))))
+  m = await mount(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(ConfirmContext.Provider, { value: async () => false }, createElement(EditClusterDialog, { cluster, onClose: () => {}, onSaved: () => {} })))))
   await m.settle()
 })
 afterEach(async () => { await m.unmount() })

@@ -60,3 +60,13 @@ describe('the trace view of 9-26 · 9-15 · 9-14 · 9-24', () => {
     expect(html).toMatch(/aria-expanded="true" aria-controls="[^"]*-attrs"/)
   })
 })
+
+describe('saved span filters a word search cannot hold', () => {
+  it('are named above the rows, and no line shows without one', () => {
+    const trace = answer([span('a', undefined, 0, 100)])
+    const html = draw(createElement(TraceWaterfall, { trace, cluster: 'k', start: { notApplied: ['serviceName != api'] } }))
+    expect(html).toContain('data-testid="trace-filters-not-applied"')
+    expect(html).toContain('serviceName != api')
+    expect(draw(createElement(TraceWaterfall, { trace, cluster: 'k' }))).not.toContain('trace-filters-not-applied')
+  })
+})

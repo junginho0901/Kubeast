@@ -33,6 +33,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- Admin > Clusters: replacing a kubeconfig asks first when Kubeast cannot compare the new cluster with the registered one. `PATCH /api/v1/clusters/{id}` answers 409 `cluster_not_compared` until the request has `accept_uncompared_kubeconfig: true`.
 - On a metrics store shared by several clusters, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again.
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
@@ -50,6 +51,26 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
+- AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
+- A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
+- Data conditions: the same query on two metrics stores of a cluster is read from each, and a read already made still answers a row when the view's 12 reads are reached.
+- A list turned away by the rate limit says too many requests (429), not a server error.
+- A StorageClass's window says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
+- A trace read through a store Service that is not in the cluster says so, not that the trace was not found.
+- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, or a 503 to try again while the cluster's stores cannot be read. The change checks and the connection check say the same. Drill down says so and reads nothing.
+- The annotations list says which events or rollouts could not be read, also when the whole read failed.
+- The Namespaces screen has an Unreadable card when some state could not be read, so the cards add up.
+- The storage window says when no Prometheus is set up or found, and when the growth trend behind "Full in" could not be read.
+- An App Map address in other letter case drops the app it names when its cluster cannot be viewed.
+- A panel says when its time shift (such as `1d/d`) or its relative time cannot be read and is not applied.
+- The prepared Traces queries and the RED table's rows keep the namespace of the address.
+- Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
+- Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
+- Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
+- A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
+- Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
+- Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -225,6 +246,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Security
 
 - AI and MCP tools under a grant limited to namespaces answer of those namespaces (and their Namespace objects). Other objects of no namespace are answered as "cannot be seen in this scope": the storage, GPU and resource graph tools keep only what belongs to the namespaces, and the timeline's changes keep the nodes their pods are on now. What is tied to one's own objects is still said, such as a pod's node, a claim's volume and class, or the ClusterRole bound to its ServiceAccount. With `TOOL_SERVER_KUBECTL_PROXY=false` the kubectl tools refuse such a grant.
+- Redirects of the metrics, log, trace, profile and alert stores: a request with authentication or a tenant for the store follows one only on the same host and port, or from http to https on the default ports (80 to 443), and never from https to http. This also holds for stores set in chart values. With such a setup, set the URL the store answers on; until then its screens say the redirect was not followed. Without authentication or a tenant nothing changes.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27

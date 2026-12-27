@@ -265,7 +265,15 @@ func handleStorageSummary(ctx context.Context, args map[string]interface{}, head
 			note = "usage is not read: this user may not read this cluster's Prometheus. It is not a driver or scrape gap."
 		case "failed":
 			note = "usage could not be read from Prometheus just now. It is not a driver or scrape gap."
+		case "off":
+			note = "usage is not read: no Prometheus is set up or found for this cluster (or Prometheus reads are turned off). It is not a driver or scrape gap."
 		}
+	}
+	if slices.ContainsFunc(kept, func(claim interface{}) bool {
+		m, _ := claim.(map[string]interface{})
+		return m["usage_trend_unread"] == true
+	}) {
+		note += " The growth trend could not be read, so no claim says when it fills: that is not 'not filling'."
 	}
 	sortByStatus(kept, pvcStatusRank)
 	reply := map[string]interface{}{

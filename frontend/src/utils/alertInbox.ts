@@ -3,7 +3,7 @@ import type { ClusterFeatures } from '@/services/api/types'
 import type { ResourceDetailTarget } from '@/components/ResourceDetailContext'
 import { detailTarget } from '@/components/resource-detail/crDetail'
 import { aiEnabled, alertInvestigationEnabled } from '@/utils/features'
-import { alertSubject, certainlyCollectorPod, scrapeLabels, WORKLOAD_LABELS } from '@/utils/scrapeLabels'
+import { alertSubject, certainlyCollectorPod, scrapeLabels, WORKLOAD_LABELS, collectorPod } from '@/utils/scrapeLabels'
 
 // The object an alert is about, from the labels kube-state-metrics and the kube-prometheus rules put on it:
 // the most specific one first. `service` is left out (it names the scrape target there, not the object).
@@ -86,7 +86,10 @@ export function silenceStart(labels: Record<string, string>, clusterLabel = 'clu
     const named = scraped && labels.customresource_kind && crName
       ? ['customresource_group', 'customresource_kind', crName].filter(usable)
       : [...WORKLOAD_LABELS, ...(subject.service ? ['service'] : []), ...(scraped ? ['node', 'persistentvolume'] : [])].filter(usable).slice(0, 1)
-    keys = named.some((k) => k !== 'node' && k !== 'persistentvolume') && certainlyCollectorPod(labels) ? named : ['pod', ...named]
+    // with no label of a scrape or of the Pod itself, a collector's Pod is what a rule kept beside a Node: asked too
+    const bare = !scraped && !['uid', 'job', 'instance', 'service', 'endpoint'].some((k) => !!labels[k])
+    keys = named.some((k) => k !== 'node' && k !== 'persistentvolume') && certainlyCollectorPod(labels) ? named
+      : ['pod', ...named, ...(bare && collectorPod(labels.pod) ? ['node'] : [])]
   } else if (namespaced && (!first || first === 'node' || first === 'persistentvolume')) {
     // a Node alone may be the scrape's relabel: the object beside it is asked too
     keys = [...keys, ...WORKLOAD_LABELS.filter(usable).slice(0, 1)]
