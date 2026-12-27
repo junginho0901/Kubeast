@@ -241,7 +241,7 @@ test.describe('AI model limits', () => {
       const res = await request.post('/api/v1/ai/model-configs/test', { headers: admin, data, timeout: 120_000 })
       expect(await res.json(), data.provider).toMatchObject({ success: true, message: 'Connection successful' })
     }
-    expect(stub('GET').map((c) => [c.max_tokens, c.max_completion_tokens])).toEqual([[null, 5], [5, null], [null, 5]])
+    expect(stub('GET').map((c) => [c.max_tokens, c.max_completion_tokens])).toEqual([[null, 4096], [4096, null], [null, 4096]])
   })
 })
 
