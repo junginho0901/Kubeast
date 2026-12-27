@@ -42,6 +42,10 @@ func TestPostgresStoreScrapeIntervalUpDownUp(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT string_agg(name, ',' ORDER BY name) FROM cluster_stores WHERE signal = 'metrics'`).Scan(&names); err != nil || names != "a,b" {
 		t.Fatalf("metrics stores after Down = %q, %v", names, err)
 	}
+	var columns int
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM information_schema.columns WHERE table_name = 'cluster_stores' AND column_name = 'scrape_interval'`).Scan(&columns); err != nil || columns != 0 {
+		t.Fatalf("scrape_interval columns after Down = %d, %v", columns, err)
+	}
 	if _, err := p.UpTo(ctx, 68); err != nil {
 		t.Fatal(err)
 	}

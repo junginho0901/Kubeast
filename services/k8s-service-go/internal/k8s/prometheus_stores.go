@@ -171,7 +171,8 @@ func promScrapeIntervals(stores []promNamedStore, install string) map[string]str
 		}
 	}
 	set("", unnamed)
-	set(cluster.InstallStoreName, install)
+	// the name of the install's Prometheus reads the registered default where there is one, as the query does
+	set(cluster.InstallStoreName, unnamed)
 	if len(out) == 0 {
 		return nil
 	}

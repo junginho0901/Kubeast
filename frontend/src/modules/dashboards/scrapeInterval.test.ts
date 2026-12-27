@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
+import { obsSourcesOf } from '@/utils/obsSources'
 
 // A metrics store that scrapes a counter once a minute: a rate() draws a point only where its window holds two samples.
 
@@ -41,8 +42,38 @@ describe('a store that scrapes once a minute', () => {
     expect(drawn(panel({ source: 'other' }), ctx({ '': '2m' }), 15).window).toBe(60)
   })
 
-  it('keeps the min step a saved dashboard wrote', () => {
-    expect(drawn(panel({ minStep: '15s' }), ctx({ '': '1m' }), 15).window).toBeLessThan(240)
-    expect(drawn(panel({}, { interval: '30s' }), ctx({ '': '1m' }), 15).step).toBeLessThanOrEqual(60)
+  it('keeps the min step a saved dashboard wrote for the step', () => {
+    expect(drawn(panel({ minStep: '15s' }), ctx({ '': '1m' }), 60).step).toBeLessThan(60)
+    expect(drawn(panel({}, { interval: '30s' }), ctx({ '': '1m' }), 60).step).toBeLessThanOrEqual(60)
+  })
+
+  it('holds four scrapes in the rate window where the min step is shorter than the interval', () => {
+    for (const [every, sec] of [['3m', 180], ['5m', 300]] as const) {
+      const got = drawn(panel({ minStep: '1m' }), ctx({ '': every }), sec)
+      expect(got).toMatchObject({ step: 60, window: 4 * sec, points: got.steps })
+    }
+    // a longer min step still sets the window, and with no interval set the min step alone does
+    expect(drawn(panel({ minStep: '5m' }), ctx({ '': '1m' }), 60).window).toBe(1200)
+    expect(drawn(panel({ minStep: '10s' }), ctx(), 15).window).toBe(40)
+  })
+
+  it('does not count a query that is not sent', () => {
+    const fast = { refId: 'A', source: 'fast', expr: 'rate(x_total[$__rate_interval])' }
+    const hidden = { kind: 'timeseries', queries: [fast, { refId: 'B', source: 'slow', expr: 'up', hide: true }] } as Panel
+    expect(drawn(hidden, ctx({ slow: '10m' }), 15)).toMatchObject({ step: 15, window: 60 })
+    const formula = { kind: 'timeseries', queries: [fast, { refId: 'X', expr: '', ext: { datasource: '__expr__', type: 'math', expression: '$A*2' } }] } as unknown as Panel
+    expect(drawn(formula, ctx({ '': '10m' }), 15)).toMatchObject({ step: 15, window: 60 })
+  })
+
+  it('counts a hidden query a formula reads', () => {
+    const read = { kind: 'timeseries', queries: [{ refId: 'A', source: 'fast', expr: 'rate(x_total[$__rate_interval])' }, { refId: 'B', source: 'slow', expr: 'up', hide: true }, { refId: 'X', expr: '', ext: { datasource: '__expr__', type: 'math', expression: '$B*2' } }] } as unknown as Panel
+    expect(drawn(read, ctx({ slow: '2m' }), 15).step).toBe(120)
+  })
+})
+
+describe('a features read that fails after one that answered', () => {
+  it('keeps the intervals of the answer it holds', () => {
+    const got = obsSourcesOf({ cluster: 'c', features: { prometheus: { enabled: true, scrapeIntervals: { '': '1m' } } } as never, featuresFailed: true, can: () => true } as never)
+    expect(got.scrapeIntervals).toEqual({ '': '1m' })
   })
 })

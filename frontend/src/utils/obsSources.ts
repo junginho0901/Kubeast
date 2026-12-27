@@ -159,7 +159,7 @@ export function obsSourcesOf(i: ObsInput): ObsSources {
     ai,
     write,
     any: some(metrics.state, logs.state, traces.state),
-    ...(i.features?.prometheus?.scrapeIntervals && !i.featuresFailed ? { scrapeIntervals: i.features.prometheus.scrapeIntervals } : {}),
+    ...(i.features?.prometheus?.scrapeIntervals ? { scrapeIntervals: i.features.prometheus.scrapeIntervals } : {}),
     ...(i.readError !== undefined && i.readError !== null ? { readError: i.readError } : {}),
   }
 }

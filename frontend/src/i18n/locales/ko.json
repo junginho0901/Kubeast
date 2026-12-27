@@ -5723,7 +5723,7 @@
       "tenant": "테넌트",
       "clusterValue": "클러스터 값",
       "scrapeInterval": "수집 간격",
-      "scrapeIntervalHelp": "이 저장소를 수집하는 간격입니다(예: 1m). 대시보드의 $__rate_interval과 최소 step에 씁니다. 비우면 15s입니다.",
+      "scrapeIntervalHelp": "이 저장소를 수집하는 간격입니다(예: 1m). 대시보드의 $__rate_interval과 최소 간격에 씁니다. 비우면 15s입니다.",
       "auth": "인증",
       "isDefault": "이 신호의 기본 저장소",
       "problem": {

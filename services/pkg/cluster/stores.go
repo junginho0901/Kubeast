@@ -747,7 +747,8 @@ func syncDefaultFromLegacy(ctx context.Context, tx pgx.Tx, id ID, signal Signal,
 	}
 	tag, err := tx.Exec(ctx, `
 		UPDATE cluster_stores SET kind = $3, url = $4, service = $5,
-		    auth_secret_name = CASE WHEN $9 THEN auth_secret_name ELSE $6 END, tenant = $7, cluster_value = $8, version = nextval('cluster_store_version_seq'), updated_at = NOW()
+		    auth_secret_name = CASE WHEN $9 THEN auth_secret_name ELSE $6 END, tenant = $7,
+		    scrape_interval = CASE WHEN url IS DISTINCT FROM $4 OR service IS DISTINCT FROM $5 THEN NULL ELSE scrape_interval END, cluster_value = $8, version = nextval('cluster_store_version_seq'), updated_at = NOW()
 		WHERE cluster_id = $1 AND signal = $2 AND is_default
 		  AND (kind IS DISTINCT FROM $3 OR url IS DISTINCT FROM $4 OR service IS DISTINCT FROM $5
 		       OR (NOT $9 AND auth_secret_name IS DISTINCT FROM $6) OR tenant IS DISTINCT FROM $7 OR cluster_value IS DISTINCT FROM $8)`,
