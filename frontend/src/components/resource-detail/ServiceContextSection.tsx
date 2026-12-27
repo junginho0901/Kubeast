@@ -47,7 +47,7 @@ function CopySnippet({ snippet }: { snippet: string }) {
   )
 }
 
-const says = (d: ServiceContext) => !!(d.owner || d.tier || d.lifecycle || d.runbook || d.slo?.length || d.invalid?.length)
+const says = (d: ServiceContext) => !!(d.owner || d.tier || d.lifecycle || d.runbook || d.slo?.length || d.invalid?.length || d.slo_unread?.length)
 
 // annotations and labels: the object's own, where the window holds them.
 type Props = { kind: string; namespace?: string; name: string; annotations?: Record<string, string>; labels?: Record<string, string> }

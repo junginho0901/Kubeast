@@ -226,3 +226,10 @@ describe('the service context of a window', () => {
     expect(podInfo).toContain('<ServiceContextSection kind="Pod"')
   })
 })
+
+describe('the service context when only the SLO resources could not be read', () => {
+  it('says so instead of drawing nothing', () => {
+    state.data = { found: false, slo_unread: ['pyrra'] }
+    expect(draw()).toContain('Could not read the pyrra SLO resources')
+  })
+})
