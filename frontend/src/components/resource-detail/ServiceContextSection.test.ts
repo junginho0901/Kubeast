@@ -233,3 +233,14 @@ describe('the service context when only the SLO resources could not be read', ()
     expect(draw()).toContain('Could not read the pyrra SLO resources')
   })
 })
+
+describe('the service context of a workload that declared nothing while its SLO resources could not be read', () => {
+  // the server's answer: the target and the key names come with it whether anything was declared or not
+  it('says only that they could not be read: no workload it is declared on, no snippet', () => {
+    state.data = { found: true, target: { resource_type: 'deployments', namespace: 'shop', name: 'web' }, slo_mismatch: false, slo_truncated: false, slo_unread: ['sloth'], invalid: [], keys: { owner: 'service.kubeast.io/owner' } }
+    const html = draw('Pod')
+    expect(html).toContain('Could not read the sloth SLO resources')
+    expect(html).not.toContain('Declared on')
+    expect(html).not.toContain('service-context-copy')
+  })
+})
