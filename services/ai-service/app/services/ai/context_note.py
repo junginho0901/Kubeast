@@ -35,13 +35,15 @@ def summary_of(outcome: Any) -> Optional[dict]:
     }
 
 
-def build(outcome: Any, last_input_tokens: Any, service: Any) -> Optional[dict]:
+def build(outcome: Any, last_input_tokens: Any, service: Any, *, omitted: bool = False) -> Optional[dict]:
     """The `context_note` event's body, or None when there is nothing to say: no note was made and the meter has no
     input count or no size to be a share of."""
     note: dict = {}
     summary = summary_of(outcome)
     if summary is not None:
         note["summary"] = summary
+    if omitted:  # older messages were neither sent nor summarized: the answer was written without them
+        note["omitted"] = True
     used, limit = _count(last_input_tokens), limit_of(service)
     if used is not None and limit is not None:
         note["used_tokens"], note["limit_tokens"] = used, limit

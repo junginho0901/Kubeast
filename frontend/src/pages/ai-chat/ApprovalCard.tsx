@@ -15,6 +15,7 @@ import { approvalResult } from './approvalResult'
 import { DashboardPlanTable } from '@/components/DashboardPlanTable'
 import { planOf } from '@/components/dashboardPlan'
 import { DraftPreviewLink } from './DraftPreviewLink'
+import { namesNoNamespace } from './noNamespace'
 import { PREVIEW_TOOL } from '@/utils/draftPreview'
 import { isImeKey } from '@/utils/ime'
 
@@ -123,6 +124,11 @@ export function ApprovalCard({ approvalId, tool, args, cluster, initialStatus, p
           </>
         )}
       </div>
+      {status === 'pending' && namesNoNamespace(tool, shownArgs) && (
+        <p className="mt-1 text-xs text-fg-neutral" data-testid="approval-no-namespace">
+          {t('aiChat.approval.noNamespace', 'No namespace is named: only cluster-wide objects can change.')}
+        </p>
+      )}
       {shownPlan && <DashboardPlanTable plan={shownPlan} />}
       {Object.keys(shownArgs).length > 0 && (shownPlan
         ? (

@@ -574,6 +574,8 @@ export interface Frame {
   histograms?: HistogramSample[]
   // seconds between the samples a range read asks for; unset for an instant read and a store that picks its own step
   step?: number
+  // the end of the range a range read asked for (seconds)
+  end?: number
 }
 
 export interface RequestResult {
@@ -778,7 +780,7 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
     }
     if (typeof s.text === 'string') frame.text = s.text
     if (s.points === undefined && s.value !== undefined) frame.number = true
-    if (r.step && !r.instant && r.kind !== 'traceMetric') frame.step = r.step
+    if (r.step && !r.instant && r.kind !== 'traceMetric') { frame.step = r.step; frame.end = r.end }
     const histograms = s.histograms && s.histograms.length > 0 ? s.histograms : s.histogram ? [s.histogram] : []
     if (histograms.length > 0) frame.histograms = histograms
     return frame
@@ -824,12 +826,14 @@ export function makeVariableFetcher(cached: <T>(key: unknown[], read: () => Prom
         if (!req.expr.trim()) return []
         const end = Math.floor(req.toMs / 1000)
         const answer = await cached([...key, end], () => dashboardQueries.run(() => req.source ? queryApi.range(req.cluster, req.expr, end, end, 1, undefined, undefined, req.source) : queryApi.range(req.cluster, req.expr, end, end, 1), true))
-        return (answer.results ?? []).flatMap((s) => {
+        const values = (answer.results ?? []).flatMap((s) => {
           const point = s.points[s.points.length - 1]
           if (!point) return []
           const { __name__: name = '', ...labels } = s.metric ?? {}
           return [`${name}{${Object.entries(labels).map(([k, v]) => `${k}="${v}"`).join(',')}} ${point.v} ${point.t * 1000}`]
         })
+        // the query pool leaves series past its limit out and counts them (more): the list is not the whole one
+        return (answer.more ?? 0) > 0 ? { values, truncated: true } : values
       }
     }
   }
@@ -863,9 +867,10 @@ export async function searchVariableStore(search: NonNullable<ResolvedVariable['
 }
 
 /** The label names of the cluster's store, for a group-by variable's picker (read when the picker opens; at most FOUND_MAX, `__name__` left out). */
-export async function readLabelNames(cluster: string, range: { fromMs: number; toMs: number }, signal: AbortSignal, source?: string): Promise<string[]> {
+export async function readLabelNames(cluster: string, range: { fromMs: number; toMs: number }, signal: AbortSignal, source?: string): Promise<{ names: string[]; truncated: boolean }> {
   const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { ...labelRange(range.fromMs, range.toMs), ...sourceOf({ source }) }, signal))
-  return (answer.names ?? []).filter((n) => n !== '__name__' && /^[a-zA-Z_][a-zA-Z0-9_]{0,127}$/.test(n)).slice(0, FOUND_MAX)
+  const names = (answer.names ?? []).filter((n) => n !== '__name__' && /^[a-zA-Z_][a-zA-Z0-9_]{0,127}$/.test(n))
+  return { names: names.slice(0, FOUND_MAX), truncated: answer.truncated === true || names.length > FOUND_MAX }
 }
 
 /**

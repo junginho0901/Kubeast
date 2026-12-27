@@ -4,7 +4,7 @@
 
 ## Service knowledge and SLO resources (alpha)
 
-- `serviceKnowledge.enabled` is off by default. Turned on, `GET /api/v1/cluster/service-context` answers the owner, tier, lifecycle, runbook and SLO a workload declares in the annotations (else labels) `service.kubeast.io/owner`, `/tier`, `/lifecycle`, `/runbook` and `/slo`; `serviceKnowledge.keys` renames them. A workload's and a pod's window then show them under "Service context", and show no such section where nothing is declared.
+- `serviceKnowledge.enabled` is off by default. Turned on, `GET /api/v1/cluster/service-context` answers the owner, tier, lifecycle, runbook and SLO a workload declares in the annotations (else labels) `service.kubeast.io/owner`, `/tier`, `/lifecycle`, `/runbook` and `/slo`; `serviceKnowledge.keys` renames them. A workload's and a pod's window then show them under "Service context", and show no such section where nothing is declared, unless the SLO resources could not be read: then it says so.
 - **Re-apply the target cluster RBAC.** `kubeast:cluster-reader` now gives `get`, `list` and `watch` on Sloth's `prometheusservicelevels` and Pyrra's `servicelevelobjectives`, with the switch off too. The chart applies it to the cluster it is installed in; for every other cluster follow [Cluster requirements §1](cluster-requirements.md#1-permissions-rbac--every-target-cluster).
 - `ai.serviceKnowledge` is off by default and needs `serviceKnowledge.enabled` (the render stops without it). Turned on, the AI's describe of a workload or a pod starts with one marked line of those facts and the SLOs, read as the caller (MCP clients and the floating chat use the same tool), so text the authors of the object and of its SLO resources wrote reaches the model.
 - A Sloth or Pyrra resource is joined to a workload only from the workload's own namespace ([§24](cluster-requirements.md#24-service-knowledge-slo-resources-alpha)).
@@ -38,6 +38,14 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 - **A script that changes only an address can now get a 400.** `PATCH /api/v1/clusters/{id}` (`prometheus_url`, `log_search_url`, `trace_store_url`) and `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}` (`url`) refuse an address at another scheme, host or port while credentials are stored and the request names none. Send the credentials with the new address (`prometheus_auth`, `log_search_auth`, `trace_store_auth` or `auth`), or `{"type":"none"}` to remove them. A URL that was empty, or a store named by its Service, counts as another address. A change of the path only keeps them.
 - **The same holds for a model's extra headers.** `PATCH /api/v1/ai/model-configs/{id}` that changes the provider, or the scheme, host or port of `base_url`, is a 400 while the model has stored extra headers, unless it sends their values again (not `***`) or `"extra_headers": {}`.
 - Emptying **Base URL** in a model's edit window now removes the stored address.
+
+## Store redirects with authentication or a tenant
+
+A metrics, log, trace, profile or alert store that has authentication or a tenant set, and answers with a redirect elsewhere, stops answering; its screens say the store's redirect was not followed. This is a redirect to another port (other than 80 to 443 from http to https), or from https to http, and, for a store set in chart values, to another host or subdomain. Set the store's URL to the address it answers on: in Admin → Clusters for a registered store, or in chart values (`features.*.url`). A store with neither is followed as before. See [Cluster requirements](cluster-requirements.md).
+
+## Replacing a kubeconfig can ask first
+
+- **A script that replaces a kubeconfig can now get a 409.** When Kubeast cannot compare the new cluster with the registered one, `PATCH /api/v1/clusters/{id}` answers 409 with `code: cluster_not_compared`. Check that it is the same cluster and send the request again with `accept_uncompared_kubeconfig: true`. A scheduled replacement is not asked about when the new credential may get the `kube-system` Namespace (the ClusterRole `kubeast-impersonator` grants it) and the registered cluster's UID is known; one accepted replacement by such a credential records it. Give that permission rather than always sending the field.
 
 ## Rolling back to 0.9.x
 

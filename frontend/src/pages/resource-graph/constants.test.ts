@@ -11,10 +11,10 @@ const SERVER_EDGES: Array<[string, string]> = [
   ['Deployment', 'ReplicaSet'], ['StatefulSet', 'Pod'], ['DaemonSet', 'Pod'], ['ReplicaSet', 'Pod'],
   ['CronJob', 'Job'], ['Job', 'Pod'],
   ['Pod', 'ConfigMap'], ['Pod', 'Secret'], ['Pod', 'PersistentVolumeClaim'],
-  ['Service', 'Pod'], ['Ingress', 'Service'], ['HorizontalPodAutoscaler', 'Deployment'],
+  ['Service', 'Pod'], ['Ingress', 'Service'], ['Ingress', 'Secret'], ['HorizontalPodAutoscaler', 'Deployment'],
   ['NetworkPolicy', 'Pod'], ['EndpointSlice', 'Service'],
   ['PersistentVolumeClaim', 'PersistentVolume'], ['StorageClass', 'PersistentVolume'],
-  ['RoleBinding', 'Role'], ['RoleBinding', 'ServiceAccount'], ['ServiceAccount', 'Deployment'], ['ServiceAccount', 'DaemonSet'],
+  ['RoleBinding', 'Role'], ['RoleBinding', 'ServiceAccount'], ['ServiceAccount', 'Deployment'], ['ServiceAccount', 'DaemonSet'], ['ServiceAccount', 'Pod'],
 ]
 
 describe('resource graph rows', () => {
@@ -34,6 +34,7 @@ describe('resource graph rows', () => {
       ['RoleBinding', 'ServiceAccount'],
       ['ServiceAccount', 'Deployment'],
       ['ServiceAccount', 'DaemonSet'],
+      ['ServiceAccount', 'Pod'],
     ])
   })
 
@@ -47,7 +48,7 @@ describe('resource graph rows', () => {
 describe('resource graph issues', () => {
   it('counts as problems only the statuses the Issues filter keeps', () => {
     // a Deployment not yet ready ("Progressing") is drawn yellow, so the Issues filter keeps it too
-    const issues = ['Pending', 'Failed', 'CrashLoopBackOff', 'ImagePullBackOff', 'Error', 'Terminating', 'Progressing']
+    const issues = ['Pending', 'Failed', 'CrashLoopBackOff', 'ImagePullBackOff', 'Error', 'Terminating', 'Progressing', 'Lost']
     const fine = ['Running', 'Succeeded', 'Active', 'Bound', 'ClusterIP', 'NodePort', 'LoadBalancer', 'ExternalName', 'rancher.io/local-path', 'Available', 'Complete', '', undefined]
     expect(issues.filter((status) => !isIssueNode({ status }))).toEqual([])
     expect(fine.filter((status) => isIssueNode({ status }))).toEqual([])
@@ -90,7 +91,7 @@ describe('resource graph colours by mode', () => {
     }
     expect(Object.fromEntries(Object.entries(edgeStyles).map(([k, v]) => [k, v.stroke]))).toEqual({
       owns: '#94a3b8', selects: '#3b82f6', mounts: '#a855f7', routes: '#22c55e', binds: '#f97316', bound_to: '#d946ef',
-      provisions: '#6b7280', hpa_targets: '#eab308', network_policy: '#ef4444', endpoint_of: '#06b6d4', sa_used_by: '#f97316',
+      provisions: '#6b7280', hpa_targets: '#eab308', network_policy: '#ef4444', endpoint_of: '#06b6d4', sa_used_by: '#f97316', tls: '#14b8a6',
     })
   })
 
@@ -102,7 +103,7 @@ describe('resource graph colours by mode', () => {
       ...Object.keys(edgeStyles).map((type) => edgeStroke(type, mode)),
       ...(['allowed', 'dropped', 'mixed'] as const).map((s) => lineColorFor(s, mode)),
     ]
-    expect(colours).toHaveLength(4 + 11 + 3)
+    expect(colours).toHaveLength(4 + 12 + 3)
     const under = colours.flatMap((c) => grounds.map((g) => ({ c, g, r: ratioOf(c, g) })).filter((x) => x.r < 3))
     expect(under).toEqual([])
   })

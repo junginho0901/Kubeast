@@ -69,27 +69,34 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # labelled for this cluster, and the description no longer says they may cover every cluster); no other line changed.
 # 12-26: and of what holds the description of optimization (Prometheus reads only the Pods running now); no other line
 # changed, and in tests/fixtures/log_store_golden/ only all_sha256.
+# 12-27: the floating messages are taken anew: the floating chat's screen goes with the question, no longer a system message.
 # 12-26: the chat tools' hash is taken anew: the write tools no longer call the namespace optional (write_namespace.py).
 # 12-27: the MCP tools and the investigator's first call are taken anew: neither offers a graph under an answer, which only the
 # chat draws (charts.without_graphs); no other line changed.
+# 12-27: the chat, floating and MCP tools' hashes and the investigation's first call (it holds the tools) are taken anew: clusters_list says unknown may be health checks off, and
+# optimization the StatefulSet exception and an unread metrics store; in tests/fixtures/log_store_golden/ only all_sha256.
+# Taken anew again where that change met origin/main, with the StatefulSet exception reworded.
+# 12-27: the chat, floating and MCP tools' hashes and the investigation's first call are taken anew: optimization's
+# description says memory counts earlier Pods, and names store_mixes_clusters and the currency; in
+# tests/fixtures/log_store_golden/ only all_sha256.
 V078 = {
-    "chat messages ko": "e4676f1cab3b5751d5590356fb59402c7a419a894c4b2151239535cb023f879c",
-    "chat messages en": "18502ba0769b4ed02495cdfd805b4942fc58e431c4651ff33a849bb1f1980dda",
-    "chat messages fr": "3ac4b8a19e9d2c5e5b3ec24d519395f12fead8e0871487c9de94eaa599687608",
-    "chat tools": "2487e84b616a4671e113e750d093d01627648b92c311d6f69d9b50fe90b6a443",
-    "floating messages ko": "53fa0b9de7d1f0ac2413dcce49e016028dd23efaf35971ab0809b981e4374e78",
-    "floating messages en": "5a33fe77c40289a08ed4c0a1097d7ab72202b10465e9576afdb332fb66e3a85d",
-    "floating messages fr": "c2f48b9cd581a2a215cfed7c637c0fa70bb918eb74f86580256c855784ac3988",
-    "floating tools": "44f2a9190ed3dab680edb64b4d4f51770d4c99326050963fa927831d26e8f4c2",
-    "chat second call": "109f86d3914d2bcf916602c28f9b0d4ab45f5718aba066ffe60d9c383a07c621",
+    "chat messages ko": "dc177a6fb5ff2aba1addb8eac1ace60f133aa78669d1d299a045cf7375a2160e",
+    "chat messages en": "9799f953d32157ab23dcab2875e1a60189dcfdaf05434d668493870bd60cb624",
+    "chat messages fr": "48889e830480eafde477a7d72ad8e82f43ac3e966249b5ecc446134c72caf744",
+    "chat tools": "ee516da383e70f52afe8f7afb3797ffeb4b6337bffd1f88ed665690680d6a825",
+    "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
+    "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
+    "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
+    "floating tools": "b83f3b884adcadd3418488ee3b8478df35d3a5ffbd77243747a69219eb57cc6f",
+    "chat second call": "49ca12901c12f37687a88861bbb22f24671f57aaf16798d479e4393afdc7f2a2",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "3c01267bb326b57d52af3a870b7bfe9f7052a136275e254bff8dcbefecdca08d",
-    "investigation second call": "50f74919d9a129dc3d7ede28102b1590ba9b5cc69a7ab452ff266be9cc39093b",
+    "investigation first call": "2c7164b771074a343b46dbde8d4a8be6dc4d6c0e7395d85497c6dde20f7c913c",
+    "investigation second call": "38f8b92066992393a12a3ecedd3a41e963158ab2b8b31bd7889b2da0031b6f7a",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "1a5e3df7d4a1019bac96d23e5e7933767cf350740ec034a68ed5b85f94e39693",
+    "mcp tools": "d51a1fcb2dece90fd850d2c9e85d2ba0d5d25c267fe07b23c3e7a720b5b63498",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

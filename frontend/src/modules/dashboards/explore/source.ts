@@ -4,6 +4,7 @@
 // is sent is only ever a name: the metric name the selector starts with, a label name, the letters of a word — each
 // checked against Prometheus's name rules first — never a selector the person wrote.
 
+import type { Levels } from '../ai/levelFit'
 import { queryApi, traceApi, type MetricInfo } from '../api'
 import { dashboardQueries, labelRange } from '../queries'
 import { LOGSQL_FIELD_NAME } from '../logsql'
@@ -48,6 +49,8 @@ export interface CompletionSource {
   attributeNames?: () => Promise<string[]>
   // the same read with what it lacks said: a part that failed beside the names that were read, and a list the store cut
   attributeRead?: () => Promise<NameAnswer>
+  // the levels of the newest log lines of the range: of every line, or of one query's selector; only on a log source
+  levels?: (query?: string) => Promise<Levels | undefined>
   // every metric name the read of one word gave (suggest shows only the best fifty), only on a metric source
   metricNames?: (word: string) => Promise<NameAnswer>
 }
@@ -58,25 +61,29 @@ export interface CachedNames {
   complete: boolean
   // the type, help and unit the store told, for the names it told any of
   info?: MetricInfo[]
+  // the namespaces the names were read in, for a person who reads only those
+  namespaces?: string[]
 }
 
 /** The metric names of the cache's kept name reads (`['dashboards','explore','metrics',cluster,source,word,'kept']` entries, as a query client lists them): every name once, none when no read has answered. */
 export function metricNamesOfCache(entries: ReadonlyArray<readonly [unknown, unknown]>): CachedNames | null {
   const seen = new Set<string>()
-  const info = new Map<string, MetricInfo>()
   let any = false
   let complete = false
+  const info = new Map<string, MetricInfo>()
+  let namespaces: string[] | undefined
   for (const [key, data] of entries) {
-    const value = (data as { value?: { available?: boolean; metrics?: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[] } } | undefined)?.value
+    const value = (data as { value?: { available?: boolean; metrics?: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[]; namespaces?: string[] } } | undefined)?.value
     if (!value || value.available === false || !Array.isArray(value.metrics)) continue
     any = true
+    if (value.namespaces?.length) namespaces = value.namespaces
     if (Array.isArray(key) && key[key.length - 2] === '' && !value.truncated && !value.warnings?.length) complete = true
     for (const m of value.metrics) {
       seen.add(typeof m === 'string' ? m : m.name)
       if (typeof m !== 'string' && (m.type || m.help || m.unit)) info.set(m.name, m)
     }
   }
-  return any ? { names: [...seen], complete, ...(info.size ? { info: [...info.values()] } : {}) } : null
+  return any ? { names: [...seen], complete, ...(info.size ? { info: [...info.values()] } : {}), ...(namespaces ? { namespaces } : {}) } : null
 }
 
 // A read kept for a while (the query client's fetchQuery in the page, the read itself in a test).
@@ -142,14 +149,14 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
   // the metric names read for each word, so a longer word is filtered from a shorter one's whole answer
   // the line count of each value of a log label, where the store's answer gave one for every value (VictoriaLogs)
   const lineCounts = new Map<string, Map<string, number>>()
-  const metricNames = new Map<string, { names: MetricInfo[]; truncated: boolean; missing?: boolean }>()
+  const metricNames = new Map<string, { names: MetricInfo[]; truncated: boolean; missing?: boolean; namespaces?: string[] }>()
 
   async function metrics(prefix: string) {
     const pattern = prefix.toLowerCase()
     for (let k = pattern.length; k >= 0; k--) {
       const known = metricNames.get(pattern.slice(0, k))
       if (known && (!known.truncated || k === pattern.length)) {
-        return { names: known.names.filter((n) => n.name.toLowerCase().includes(pattern)), truncated: known.truncated && k === pattern.length, missing: known.missing }
+        return { names: known.names.filter((n) => n.name.toLowerCase().includes(pattern)), truncated: known.truncated && k === pattern.length, missing: known.missing, namespaces: known.namespaces }
       }
     }
     const answer = await keep(['dashboards', 'explore', 'metrics', cluster, source, pattern], () => dashboardQueries.run(() => (source ? queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX, source) : queryApi.metrics(cluster, pattern, undefined, METRIC_NAMES_MAX))))
@@ -157,8 +164,9 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     // a store that answered with a part of its data left names out too
     const truncated = !!answer.truncated || !!answer.warnings?.length
     const missing = answer.available === false
-    metricNames.set(pattern, { names, truncated, missing })
-    return { names, truncated, missing }
+    const namespaces = answer.namespaces
+    metricNames.set(pattern, { names, truncated, missing, namespaces })
+    return { names, truncated, missing, namespaces }
   }
 
   async function labelNames(metric?: string): Promise<string[]> {
@@ -219,7 +227,8 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     }
     try {
       const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, '', start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { start, end, namespace, source: source || undefined })))
-      return { names: answer.values ?? [], truncated: !!answer.truncated }
+      // a store that answers without some of its nodes gives a part of the names
+      return { names: answer.values ?? [], truncated: !!answer.truncated || !!answer.warnings?.length }
     } catch (err) {
       return { names: [], ...unread(err), truncated: false }
     }
@@ -237,11 +246,15 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     metricNames: store !== 'prometheus' ? undefined : async (word) => {
       try {
         const answer = await metrics(word)
-        const info = answer.names.filter((n) => n.type || n.unit)
-        return { names: answer.names.map((n) => n.name), truncated: answer.truncated, ...(answer.missing ? { missing: true } : {}), ...(info.length ? { info } : {}) }
+        const info = answer.names.filter((n) => n.type || n.help || n.unit)
+        return { names: answer.names.map((n) => n.name), truncated: answer.truncated, ...(answer.missing ? { missing: true } : {}), ...(info.length ? { info } : {}), ...(answer.namespaces?.length ? { namespaces: answer.namespaces } : {}) }
       } catch (err) {
         return { names: [], truncated: false, failed: reason(err) }
       }
+    },
+    levels: store !== 'loki' && store !== 'victorialogs' ? undefined : async (query) => {
+      const answer = await keep(['dashboards', 'explore', 'logLevels', cluster, source, query ?? '', start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { start, end, namespace, source: source || undefined, levels: query === undefined ? 'true' : 'only', q: query })))
+      return answer.levels
     },
     cachedMetrics: store === 'prometheus' && peek ? () => metricNamesOfCache(peek()) : undefined,
     async suggest(ctx) {

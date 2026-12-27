@@ -195,13 +195,17 @@ export function OptimizationModal({
 
   useAIContext(open && table && !tableError ? {
     source: 'OptimizationModal',
-    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}`,
+    summary: `resource optimization — ${table.namespace} namespace, containers: ${table.rows.length} (observed ${table.window_hours}h, ${table.source})${table.store_refused ? "; the metrics store is not read until an admin fixes this cluster's registration" : ''}${table.store_failed ? `; the metrics store could not be read, so its history is not used: ${table.store_failed_reason}` : ''}${table.store_mixes_clusters ? "; the metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted" : ''}`,
     data: {
       ...(table.store_refused ? { store_refused: true } : {}),
+      ...(table.store_mixes_clusters ? { store_mixes_clusters: true } : {}),
       ...(table.store_failed ? { store_failed: true, store_failed_reason: table.store_failed_reason } : {}),
-      ...(table.source === 'prometheus' ? { usage_covers: 'the Pods running now only: less than the window after a recent rollout, except for a StatefulSet, whose Pods keep their names' } : {}),
+      ...(table.source === 'prometheus' ? { usage_covers: 'memory peak: the running Pods and the same workload\'s earlier Pods in the window; CPU p95: the Pods running now only' } : {}),
       totals: table.totals,
+      ...(table.pricing ? { currency: table.pricing.currency ?? 'USD' } : {}),
+      ...(table.pricing?.currency && table.pricing.currency !== 'USD' ? { amounts: 'the *_usd fields are in this currency, not US dollars' } : {}),
       resize_kinds: table.resize_kinds,
+      ...(table.rows.length > 30 ? { rows_given: 30, rows_total: table.rows.length } : {}),
       rows: table.rows.slice(0, 30).map((r) => ({
         kind: r.kind, api_version: r.api_version, name: r.name, container: r.container, pods: r.pods, flags: r.flags,
         apply: optimizationApply(r, canResize && !writesRefused(r.namespace), table.resize_kinds),
@@ -210,8 +214,9 @@ export function OptimizationModal({
         saving_month_usd: r.saving_month_usd,
       })),
       ai_suggestion: answerContent ? answerContent.slice(0, 2000) : undefined,
+      ...(answerContent && (answerContent.length > 2000 || isStreaming || meta?.finish_reason !== 'stop') ? { ai_suggestion_incomplete: true } : {}),
     },
-  } : null, [open, table, tableError, answerContent])
+  } : null, [open, table, tableError, answerContent, isStreaming, meta])
 
   // edge fade and chevron while the table is wider than the dialog
   const { bodyRef } = useAdaptiveTable({ recalculationKey: `${open}:${table?.rows.length ?? 0}` })
@@ -223,7 +228,7 @@ export function OptimizationModal({
   const flagLabel = (flag: string) => tr(`dashboard.optimization.flags.${flag}`, flag)
   const sourceLabel = (tbl: OptimizationResponse) =>
     tbl.source === 'prometheus'
-      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h (CPU p95, memory peak) of the Pods running now only; after a recent rollout it covers less, except for a StatefulSet, whose Pods keep their names', { hours: tbl.window_hours })
+      ? tr('dashboard.optimization.source.prometheus', 'Prometheus · last {{hours}}h · memory peak with each workload\'s earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)', { hours: tbl.window_hours })
       : tbl.source === 'metrics-server'
         ? tr('dashboard.optimization.source.metricsServer', 'metrics-server · one instant sample')
         : tbl.store_failed
@@ -247,8 +252,8 @@ export function OptimizationModal({
       <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap">{reqLim(row.mem_request_bytes, row.mem_limit_bytes, formatBytes)}</td>
       <td className="px-2 py-1.5 text-right text-fg-neutral">{row.mem_usage_bytes != null ? formatBytes(row.mem_usage_bytes) : '-'}</td>
       <td className="px-2 py-1.5 text-right text-fg-neutral">{row.mem_recommend_bytes != null ? formatBytes(row.mem_recommend_bytes) : '-'}</td>
-      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-cost">{formatMoney(row.cost_month_usd)}</td>}
-      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-saving">{formatMoney(row.saving_month_usd)}</td>}
+      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-cost">{formatMoney(row.cost_month_usd, table?.pricing?.currency)}</td>}
+      {priced && <td className="px-2 py-1.5 text-right text-fg-neutral whitespace-nowrap" data-testid="optimization-saving">{formatMoney(row.saving_month_usd, table?.pricing?.currency)}</td>}
       {canResize && (
         <td className="px-2 py-1.5 max-w-[260px]">
           {writesRefused(row.namespace) && optimizationApply(row, true, table?.resize_kinds) === 'apply' && (
@@ -412,6 +417,11 @@ export function OptimizationModal({
                 {tr('dashboard.storage.usageBlocked', "This metrics store is not read here until an admin fixes this cluster's registration (Admin → Clusters → Check says what to fix).")}
               </span>
             )}
+            {table?.store_mixes_clusters && (
+              <span className="text-xs text-fg-warning-contrast" data-testid="optimization-store-mixed">
+                {tr('dashboard.optimization.storeMixed', "The metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's and earlier Pods are not counted. Set it in Admin → Clusters.")}
+              </span>
+            )}
             {table?.store_failed && (
               <span className="text-xs text-fg-warning-contrast" data-testid="optimization-store-failed">
                 {tr('dashboard.optimization.storeFailed', 'The metrics store could not be read, so its history is not used here: {{reason}}', { reason: table.store_failed_reason })}
@@ -432,8 +442,8 @@ export function OptimizationModal({
                 )}
                 {priced && table.totals.cost_month_usd != null && (
                   <> {tr('dashboard.optimization.totalsCost', '→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo', {
-                    cost: formatMoney(table.totals.cost_month_usd),
-                    saving: formatMoney(table.totals.saving_month_usd ?? 0),
+                    cost: formatMoney(table.totals.cost_month_usd, table.pricing?.currency),
+                    saving: formatMoney(table.totals.saving_month_usd ?? 0, table.pricing?.currency),
                   })}</>
                 )}
               </span>
@@ -441,8 +451,8 @@ export function OptimizationModal({
             {table?.pricing && (
               <Badge data-testid="optimization-pricing">
                 {tr('dashboard.optimization.pricing', 'OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h', {
-                  cpu: formatMoney(table.pricing.cpu_core_hour_usd),
-                  ram: formatMoney(table.pricing.ram_byte_hour_usd * 1024 ** 3),
+                  cpu: formatMoney(table.pricing.cpu_core_hour_usd, table.pricing.currency),
+                  ram: formatMoney(table.pricing.ram_byte_hour_usd * 1024 ** 3, table.pricing.currency),
                 })}
               </Badge>
             )}

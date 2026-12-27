@@ -15,8 +15,9 @@ import { QUALITY_KEYS, traceQuality } from './quality'
 
 // What the traces in hand say about their services' calls and about themselves: the dependencies, as a graph and as a table, as far as these
 // traces show it ("by N traces"), and a quality table so a person knows how far to trust it. Both are drawn from the
-// traces already read and read nothing.
-export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer[]; cluster?: string }) {
+// traces already read and read nothing. `clusters` is each trace's own cluster where they may differ, so that a service's
+// search goes to the cluster its trace was read from.
+export default function TraceInsights({ traces, cluster, clusters }: { traces: TraceAnswer[]; cluster?: string; clusters?: string[] }) {
   const { t } = useTranslation()
   const deps = useMemo(() => deepDeps(traces), [traces])
   // the service the call table is cut to: its callers above and callees below, the other branches left out
@@ -29,7 +30,15 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
     const calls = depCalls(edges, deps.failed)
     return { calls, layout: spaced(layoutOf(calls, { errorsOnly: false, maxLayers: Math.max(MAX_LAYERS, deps.depth) }), density) }
   }, [edges, deps.depth, deps.failed, density])
-  const searches = useMemo(() => (deps.edges.length === 0 ? serviceSearches(traces, cluster) : []), [deps, traces, cluster])
+  // by value: the list of clusters is made anew at each draw
+  const across = JSON.stringify(clusters ?? [])
+  const searches = useMemo(() => {
+    if (deps.edges.length > 0) return []
+    const own = JSON.parse(across) as string[]
+    const ids = [...new Set(own)]
+    if (ids.length < 2) return serviceSearches(traces, ids[0] ?? cluster).map((s) => ({ ...s, cluster: '' }))
+    return ids.flatMap((id) => serviceSearches(traces.filter((_, i) => own[i] === id), id).map((s) => ({ ...s, cluster: id })))
+  }, [deps, traces, cluster, across])
   const quality = useMemo(() => traces.map(traceQuality), [traces])
   return (
     <div className="flex flex-col gap-3 text-xs" data-testid="trace-insights">
@@ -42,8 +51,8 @@ export default function TraceInsights({ traces, cluster }: { traces: TraceAnswer
             {searches.length > 0 && (
               <ul className="mt-1 flex flex-col gap-0.5">
                 {searches.map((s) => (
-                  <li key={s.service}>
-                    <LinkButton to={s.href} data-testid="trace-deps-search">{t('dashboards.traces.deps.searchService', { service: s.service })}</LinkButton>
+                  <li key={`${s.cluster}/${s.service}`}>
+                    <LinkButton to={s.href} data-testid="trace-deps-search">{s.cluster ? t('dashboards.traces.deps.searchServiceIn', { service: s.service, cluster: s.cluster }) : t('dashboards.traces.deps.searchService', { service: s.service })}</LinkButton>
                   </li>
                 ))}
               </ul>

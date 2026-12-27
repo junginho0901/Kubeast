@@ -58,7 +58,7 @@ import { MODULES, alertPanels, alertScreenTabs, enabledModules } from '@/modules
 import { alertRange, metricsHref } from '@/utils/dashboardLink'
 import { serverPageRead } from '@/utils/fitServerPage'
 import { alertStoreEnabledFor } from '@/utils/features'
-import { alertNamespace, alertResource, alertTargetUnsure, inboxState, liveLineOf, liveStateOf, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
+import { alertNamespace, alertResource, alertTargetUnsure, inboxState, liveLineOf, liveStateOf, outsideStoreRead, severityChoices, silenceStart, storeCut, storeLimited, storeLimitedSeconds, storeRefetchMs, type LiveState, INBOX_CLUSTERS_MAX, inboxClusterIds } from '@/utils/alertInbox'
 import { severityClass, skipReason } from '@/utils/investigationFormat'
 import { investigateErrorText, earlierFiringText, investigateNowView } from '@/utils/investigateNow'
 import { formatAge, formatTime, utcTitle } from '@/utils/time'
@@ -276,7 +276,9 @@ export default function AlertInbox() {
         alertname: r.alertname, severity: r.severity, namespace: alertNamespace(r) || undefined, status: r.status,
         cluster: all ? r.cluster : undefined,
         source: r.source || undefined,
-        live: (here(r.cluster) ? liveStateOf(r, store) : null) ?? undefined, summary: r.summary || undefined, starts_at: r.starts_at,
+        live: (here(r.cluster) ? liveStateOf(r, store) : null) ?? undefined,
+        // the store was not asked about an alert without the cluster's label value
+        live_not_asked: here(r.cluster) && r.status !== 'resolved' && r.source !== 'engine' && outsideStoreRead(r.labels, store?.filter) && !liveStateOf(r, store) ? true : undefined, summary: r.summary || undefined, starts_at: r.starts_at,
         resolved_at: r.resolved_at ?? undefined, received_count: r.received_count, acknowledged: r.acknowledged || undefined,
         assignee: r.assignee || undefined, done: r.done || undefined, investigation: r.investigation?.status,
         investigation_of_earlier_firing: r.investigation?.earlier_firing || undefined,
@@ -507,7 +509,9 @@ export default function AlertInbox() {
               {rows.map((r, idx) => {
                 const live = here(r.cluster) ? liveStateOf(r, store) : null
                 // not among the alerts the store's cut list sent: what Alertmanager says now is not known
-                const unknown = here(r.cluster) && !live && cut && r.status !== 'resolved' && r.source !== 'engine'
+                const asked = here(r.cluster) && !live && r.status !== 'resolved' && r.source !== 'engine'
+                const condition = asked ? outsideStoreRead(r.labels, store?.filter) : ''
+                const unknown = asked && (condition || cut)
                 const skip = r.investigation?.status === 'skipped' ? skipReason(r.investigation, tr) : null
                 const target = alertResource(r.labels)
                 return (
@@ -529,7 +533,9 @@ export default function AlertInbox() {
                         </span>
                       )}
                       {unknown && (
-                        <span className="block mt-1 text-xs text-fg-neutral-muted" title={tr('alertInbox.liveUnknown.cut', 'Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one', cut)} data-testid="alert-live-unknown">
+                        <span className="block mt-1 text-xs text-fg-neutral-muted" title={condition
+                          ? tr('alertInbox.liveUnknown.filtered', 'Unknown: the alert store was asked only for alerts with {{condition}}, and this alert does not carry that label value', { condition })
+                          : tr('alertInbox.liveUnknown.cut', 'Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one', cut!)} data-testid="alert-live-unknown">
                           {tr('alertInbox.live.unknown', 'Unknown')}
                         </span>
                       )}
@@ -691,6 +697,8 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
     summary: `alert — ${data.alertname} (${data.cluster}${namespace ? ` / ${namespace}` : ''}, ${data.status})`,
     data: {
       alertname: data.alertname, severity: data.severity, status: data.status, live: liveState ?? undefined,
+      cluster: data.cluster,
+      other_cluster: elsewhere ? `this alert is of cluster ${data.cluster} and the console is on ${currentCluster}: reads go to ${currentCluster}` : undefined,
       // the object the window offers, or that it offers none: a label beside it may be the collector's
       object: target ? { kind: target.kind, namespace: target.namespace, name: target.name } : undefined,
       object_unknown: alertTargetUnsure(data.labels) ? NO_OBJECT : undefined,
@@ -714,7 +722,7 @@ function AlertDetailModal({ id, store, silenceWith, engineSilence, onClose }: {
         shown: now.show, note: nowNote || undefined,
       } : undefined,
     },
-  } : null, [data, liveState, liveUnknown, cut?.listed, cut?.total, skip?.text, nowNote, data?.past_investigations === null])
+  } : null, [data, liveState, liveUnknown, cut?.listed, cut?.total, skip?.text, nowNote, data?.past_investigations === null, elsewhere])
 
   const failed = save.error as { response?: { status?: number } } | null
   // the button of the mark being saved shows it is working

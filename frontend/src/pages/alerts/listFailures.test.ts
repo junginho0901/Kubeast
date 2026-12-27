@@ -67,7 +67,7 @@ describe('the Incidents tab', () => {
     expect(layer?.data).toMatchObject({ cluster: 'self', refused: 'not yours' })
   })
   it('after an answer keeps the incidents and tells the failed refresh', () => {
-    const { html, layer } = draw(INCIDENTS, [], failure(500, 'again'), 'incident')
+    const { html, layer } = draw(INCIDENTS, { items: [], total: 0 }, failure(500, 'again'), 'incident')
     expect(html).toContain('data-testid="incident-refresh-failed"')
     expect(layer?.data).toMatchObject({ refresh_failed: { reason: 'again' } })
   })

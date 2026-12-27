@@ -4,7 +4,7 @@
 
 ## 서비스 지식과 SLO 리소스 (alpha)
 
-- `serviceKnowledge.enabled`는 기본 꺼짐입니다. 켜면 `GET /api/v1/cluster/service-context`가 워크로드의 주석(없으면 라벨) `service.kubeast.io/owner` · `/tier` · `/lifecycle` · `/runbook` · `/slo`에 적힌 소유자, 등급, 수명 단계, 런북, SLO를 답합니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 워크로드와 파드의 창에 "Service context"로 보이고, 적은 것이 없으면 이 절은 보이지 않습니다.
+- `serviceKnowledge.enabled`는 기본 꺼짐입니다. 켜면 `GET /api/v1/cluster/service-context`가 워크로드의 주석(없으면 라벨) `service.kubeast.io/owner` · `/tier` · `/lifecycle` · `/runbook` · `/slo`에 적힌 소유자, 등급, 수명 단계, 런북, SLO를 답합니다. 이름은 `serviceKnowledge.keys`로 바꿉니다. 워크로드와 파드의 창에 "Service context"로 보이고, 적은 것이 없으면 이 절은 보이지 않습니다. 다만 SLO 리소스를 못 읽었으면 적은 것이 없어도 그 말은 보입니다.
 - **대상 클러스터 RBAC를 다시 적용하세요.** `kubeast:cluster-reader`가 Sloth의 `prometheusservicelevels`와 Pyrra의 `servicelevelobjectives`에 `get` · `list` · `watch`를 줍니다. 스위치를 꺼 둬도 같습니다. 차트를 설치한 클러스터에는 차트가 적용하고, 다른 클러스터는 [클러스터 준비물 §1](cluster-requirements.md#1-권한rbac--모든-대상-클러스터)을 따르세요.
 - `ai.serviceKnowledge`는 기본 꺼짐이고 `serviceKnowledge.enabled`가 있어야 합니다(없으면 렌더가 멈춥니다). 켜면 AI가 워크로드나 파드를 describe할 때 답 맨 앞에 그 정보와 SLO를 표시한 한 줄이 붙습니다. 부른 사람 신원으로 읽으며(MCP 클라이언트와 floating chat도 같은 도구를 씁니다), 객체와 SLO 리소스를 쓴 사람의 글이 모델에 갑니다.
 - Sloth · Pyrra 리소스는 워크로드와 같은 네임스페이스에 있을 때만 이어집니다([§24](cluster-requirements.md#24-서비스-지식-slo-리소스-alpha)).
@@ -38,6 +38,14 @@
 - **주소만 바꾸는 대본은 이제 400을 받을 수 있습니다.** `PATCH /api/v1/clusters/{id}`(`prometheus_url`, `log_search_url`, `trace_store_url`)와 `PATCH /api/v1/clusters/{id}/stores/{signal}/{name}`(`url`)은 인증 정보가 저장되어 있고 요청에 인증 칸이 없으면 scheme, host, port가 다른 주소를 거절합니다. 새 주소와 함께 인증 정보(`prometheus_auth`, `log_search_auth`, `trace_store_auth`, `auth`)를 보내거나, `{"type":"none"}`을 보내 지웁니다. URL이 비어 있었거나 Service로 지정한 저장소도 다른 주소로 봅니다. 경로만 바꾸면 인증 정보는 그대로입니다.
 - **모델의 추가 헤더도 같습니다.** 추가 헤더가 저장된 모델에서 provider나 `base_url`의 scheme, host, port를 바꾸는 `PATCH /api/v1/ai/model-configs/{id}`는 400입니다. 헤더 값을 다시 보내거나(`***` 제외) `"extra_headers": {}`를 보내야 합니다.
 - 모델 편집 창에서 **Base URL**을 비우면 이제 저장된 주소가 지워집니다.
+
+## 인증이나 테넌트가 있는 저장소의 리다이렉트
+
+인증이나 테넌트를 설정한 지표, 로그, 트레이스, 프로파일, 알림 저장소가 다른 곳으로 리다이렉트하면 이제 답을 읽지 않습니다. 화면에는 저장소의 리다이렉트를 따라가지 않았다고 나옵니다(`the store's redirect was not followed`). 다른 port로 넘기는 경우(http에서 https, 80에서 443은 허용)와 https에서 http로 넘기는 경우가 해당하고, chart 값으로 정한 저장소는 다른 host나 하위 도메인으로 넘기는 경우도 해당합니다. 저장소 URL을 실제로 답하는 주소로 바꾸세요. 등록한 저장소는 관리자 → 클러스터에서, chart 값 저장소는 값(`features.*.url`)에서 바꿉니다. 인증과 테넌트가 둘 다 없으면 전처럼 따라갑니다. [클러스터 요구 사항](cluster-requirements.md)을 보세요.
+
+## kubeconfig 교체가 먼저 물을 수 있습니다
+
+- **kubeconfig를 바꾸는 대본은 이제 409를 받을 수 있습니다.** Kubeast가 새 클러스터를 등록된 클러스터와 비교할 수 없으면 `PATCH /api/v1/clusters/{id}`는 `code: cluster_not_compared`인 409로 답합니다. 같은 클러스터인지 확인한 뒤 `accept_uncompared_kubeconfig: true`를 넣어 다시 보냅니다. 새 자격 증명이 `kube-system` Namespace를 읽을(get) 수 있고(ClusterRole `kubeast-impersonator`가 줍니다) 등록된 클러스터의 UID를 알면 정기 교체는 묻지 않습니다. 그런 자격 증명으로 한 번 받아들여 바꾸면 UID가 기록됩니다. 이 필드를 늘 보내지 말고 그 권한을 주세요.
 
 ## 0.9.x로 되돌리기
 

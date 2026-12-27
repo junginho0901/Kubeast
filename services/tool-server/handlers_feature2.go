@@ -557,10 +557,12 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 				"k8s_find_resource or k8s_get_resources lists the others."
 		}
 	}
+	everyEdge, _ := reply["edges"].([]interface{})
 	capList(reply, "nodes", graphNodesCap)
 	keptFirst(reply)
 	capList(reply, "edges", graphEdgesCap)
 	reply["namespace"] = namespace
+	noteEdgesCut(reply, everyEdge)
 	if calls, ok := reply["calls"].(map[string]interface{}); ok {
 		// asked for: before the objects, its paths and suspects before its edges, so a cut answer keeps them
 		total := calls["edges_total"]
@@ -577,12 +579,37 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		reply["calls"] = json.RawMessage(ordered)
 	}
 	// the summary first, then the objects, the edges last
-	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
+	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "edges_cut", "groups", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
+}
+
+// noteEdgesCut says how many edges of each type a cut answer left out of all: keptFirst's order can leave out every one
+// of a type, which would read as none of them being there.
+func noteEdgesCut(reply map[string]interface{}, all []interface{}) {
+	kept, _ := reply["edges"].([]interface{})
+	if len(kept) == len(all) {
+		return
+	}
+	cut := map[string]int{}
+	count := func(edges []interface{}, n int) {
+		for _, e := range edges {
+			m, _ := e.(map[string]interface{})
+			cut[fmt.Sprint(m["type"])] += n
+		}
+	}
+	count(all, 1)
+	count(kept, -1)
+	for kind, n := range cut {
+		if n == 0 {
+			delete(cut, kind)
+		}
+	}
+	reply["edges_cut"] = cut
 }
 
 // keptFirst puts the edges a cut answer may lose last. After what owns and selects come the mounts and policy lines of
 // each owner's first pod: its other pods use the same, so one pod's lines still tie a change to the app.
+// The ServiceAccount lines come after those, and the Ingress TLS lines, which no brief reads, come last.
 func keptFirst(reply map[string]interface{}) {
 	edges, _ := reply["edges"].([]interface{})
 	field := func(e interface{}, key string) string {
@@ -606,6 +633,8 @@ func keptFirst(reply map[string]interface{}) {
 			pod = field(e, "target")
 		case "sa_used_by":
 			return 2
+		case "tls":
+			return 2 + len(edges)
 		default:
 			return 0
 		}

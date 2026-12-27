@@ -20,9 +20,10 @@ describe('the dashboards a panel may be copied to', () => {
   it('lists none while the grants are unknown', () => {
     expect(copyTargets(items, undefined, '5')).toEqual([])
   })
-  it('cuts the list at the most the window shows', () => {
+  it('keeps every one for the window to search', () => {
     const many = Array.from({ length: COPY_TARGETS_MAX + 50 }, (_, i) => row(`d${i}`, `T${String(i).padStart(4, '0')}`, 'a'))
-    expect(copyTargets(many, me, 'x')).toHaveLength(COPY_TARGETS_MAX)
+    // the window cuts after its search, so that a search reaches every listed one
+    expect(copyTargets(many, me, 'x')).toHaveLength(COPY_TARGETS_MAX + 50)
   })
   it('narrows by title, folder or cluster with every word', () => {
     const t = copyTargets(items, me, '5')

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { FACTS_MAX, factsOf } from './facts'
+import { FACTS_MAX, drawnOf, factsOf } from './facts'
 
 const size = (v: unknown) => new TextEncoder().encode(JSON.stringify(v)).length
 
@@ -19,6 +19,20 @@ describe('the facts of a screen', () => {
     expect(named('west의 재시작')).toEqual([{ name: 'west', is: 'other' }])
     expect(named('restarts in west.a.')).toEqual([{ name: 'west.a', is: 'other' }])
     expect(named('northwest and east-10 and west-2')).toBeUndefined()
+  })
+
+  it('takes a cluster’s display name for the same cluster as its id', () => {
+    const clusters = [{ id: 'prod-1', display_name: 'Blue' }, { id: 'prod-2', display_name: 'Green' }]
+    const named = (text: string) => factsOf({ text, cluster: 'prod-1', clusters }).clusters_named
+    expect(named('pods in Blue')).toEqual([{ name: 'Blue', is: 'this' }])
+    expect(named('pods in Green and prod-1')).toEqual([{ name: 'prod-1', is: 'this' }, { name: 'Green', is: 'other' }])
+  })
+
+  it('counts what a panel drew: nothing of it is nothing said, never a zero', () => {
+    expect(drawnOf({ series: 0, log_lines: 40, traces: 0 })).toEqual({ log_lines: 40 })
+    expect(drawnOf({ spans: 12 })).toEqual({ spans: 12 })
+    expect(drawnOf({ series: 0 })).toBeUndefined()
+    expect(drawnOf(null)).toBeUndefined()
   })
 
   it('sends no names of a list that was not read', () => {

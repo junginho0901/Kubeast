@@ -184,7 +184,9 @@ def test_request_hoists_system_merges_tool_results_and_maps_tools():
         tool_choice="auto", temperature=0.7, top_p=0.9, max_tokens=900, stop=["\n\nHuman:", "  "], stream=True,
         stream_options={"include_usage": True}, timeout=60.0,
     ))
-    assert body["system"] == "You are Kubeast.\nAnswer in Korean."
+    mark = {"type": "ephemeral"}
+    assert body["system"] == [{"type": "text", "text": "You are Kubeast.", "cache_control": mark},
+                              {"type": "text", "text": "\nAnswer in Korean.", "cache_control": mark}]
     assert [m["role"] for m in body["messages"]] == ["user", "assistant", "user"]
     assert body["messages"][1]["content"] == [
         {"type": "tool_use", "id": "t1", "name": "k8s_get_resources", "input": {"resource_type": "pods"}},
@@ -429,7 +431,7 @@ async def test_the_investigation_loop_runs_on_the_messages_api(monkeypatch):
     assert out["report"] == "## Summary\nCrash looping." and out["total_tokens"] == 160
     assert service.executed == [("k8s_get_resources", {"resource_type": "pods", "namespace": "apps"})]
     first, second = fake.bodies
-    assert "temperature" not in first and first["system"].startswith("You are Kubeast's alert investigator")
+    assert "temperature" not in first and first["system"][0]["text"].startswith("You are Kubeast's alert investigator")
     assert second["messages"][1]["content"][0] == THINK  # the runner kept text and tool calls only
 
 
@@ -515,7 +517,7 @@ async def test_a_request_with_tools_after_two_tool_turns_is_the_whole_conversati
             {"role": "assistant", "content": SECOND["content"]},
             {"role": "user", "content": [result_of("toolu_3")]},
         ],
-        "system": "You are Kubeast.",
+        "system": [{"type": "text", "text": "You are Kubeast.", "cache_control": {"type": "ephemeral"}}],
         "tools": [{"name": "k8s_get_pod_logs", "description": "", "input_schema": {"type": "object", "properties": {}}}],
         "tool_choice": {"type": "auto"},
         "cache_control": {"type": "ephemeral"},

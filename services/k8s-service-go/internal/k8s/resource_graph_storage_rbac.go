@@ -146,6 +146,12 @@ func buildStorageRBACGraph(
 			usedBy("Job", d.Namespace, d.Name, d.Spec.Template.Spec.ServiceAccountName)
 		}
 	}
+	// a pod nobody owns has no template to say it
+	for i := range res.pods {
+		if p := &res.pods[i]; len(p.owners) == 0 {
+			usedBy("Pod", p.namespace, p.name, p.serviceAccount)
+		}
+	}
 
 	return edges
 }

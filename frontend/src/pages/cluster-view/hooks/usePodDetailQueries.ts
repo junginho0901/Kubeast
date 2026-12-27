@@ -15,13 +15,14 @@ interface Params {
 
 interface Result {
   manifest: string | undefined
+  manifestError: unknown
   describeData: any
   describeError: unknown
   podRead: PodRead
 }
 
 export function usePodDetailQueries({ selectedPod, showManifest, showDescribe }: Params): Result {
-  const { data: manifest } = useQuery({
+  const { data: manifest, error: manifestError } = useQuery({
     queryKey: ['pod-yaml', selectedPod?.namespace, selectedPod?.name],
     queryFn: async () => {
       if (!selectedPod) return ''
@@ -44,6 +45,7 @@ export function usePodDetailQueries({ selectedPod, showManifest, showDescribe }:
 
   return {
     manifest,
+    manifestError,
     describeData: describe.data,
     describeError: describe.error,
     podRead: { data: describe.data, dataAt: describe.dataUpdatedAt, error: describe.error, errorAt: describe.errorUpdatedAt },

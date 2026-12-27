@@ -71,7 +71,8 @@ function CandlestickBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, syncKe
   const clickable = itemCount(legendItems) > 0
   return (
     <>
-    <div className="h-full min-h-0" {...axis.handlers}>
+    <div className="flex h-full min-h-0 flex-col gap-1">
+    <div className="min-h-0 flex-1" {...axis.handlers}>
     <XYPlot
       testId="candlestick-panel"
       pick={legend}
@@ -118,6 +119,8 @@ function CandlestickBody({ panel, result, fromMs, toMs, rowEnv, itemsFor, syncKe
       })}
       {axis.frac !== null && <line x1={axis.frac * 100} x2={axis.frac * 100} y1={0} y2={100} className="stroke-fg-neutral-muted" strokeWidth={1} vectorEffect="non-scaling-stroke" pointerEvents="none" data-testid="shared-cursor" />}
     </XYPlot>
+    </div>
+    {!fromRoles && result.frames.length > 1 && <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="candlestick-one-series">{t('dashboards.panel.candleOneSeries', { name: seriesField.name, count: result.frames.length - 1 })}</p>}
     </div>
     <DragBand selection={axis.selection} />
     {click.menu}

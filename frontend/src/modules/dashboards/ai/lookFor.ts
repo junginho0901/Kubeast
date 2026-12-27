@@ -67,9 +67,9 @@ export async function lookFor(asked: unknown, lists: readonly FactList[], read: 
   return { wanted, found, failed }
 }
 
-/** The found names before the ones a request carried, `max` at most (the body's `metrics` or `labels`). */
-export function namesWith(sent: readonly string[], looked: Looked, list: 'metrics' | 'labels', max: number): string[] {
-  return [...new Set([...looked.found.filter((f) => f.list === list).flatMap((f) => f.names), ...sent])].slice(0, max)
+/** The names found for the query `ref` before the ones a request carried, `max` at most (the body's `metrics` or `labels`). */
+export function namesWith(sent: readonly string[], looked: Looked, list: 'metrics' | 'labels', max: number, ref?: string): string[] {
+  return [...new Set([...looked.found.filter((f) => f.list === list && (ref === undefined || f.ref === ref)).flatMap((f) => f.names), ...sent])].slice(0, max)
 }
 
 /** The lists of the next request: the words looked for, and the found names of every list the body does not carry. */

@@ -13,6 +13,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 
@@ -153,9 +154,10 @@ func prometheusConnected(ctx context.Context, headers http.Header) bool {
 		return false
 	}
 	var reply struct {
-		Available bool `json:"available"`
+		Available  bool `json:"available"`
+		Unanswered bool `json:"unanswered"` // kept although it did not answer
 	}
-	return json.Unmarshal(body, &reply) == nil && reply.Available
+	return json.Unmarshal(body, &reply) == nil && reply.Available && !reply.Unanswered
 }
 
 // defaultOnlyNote: kubectl given no -n reads "default" alone, which "not found" must not hide.
@@ -184,15 +186,20 @@ func failureResult(ctx context.Context, headers http.Header, err error, kind, na
 			"namespace": namespace,
 		}
 		if namespace != "" {
-			result["namespace_exists"] = namespaceExists(ctx, headers, namespace)
-		} else if typeScope(kind) == scopeNamespaced {
-			result["namespace"], result["note"] = "default", defaultOnlyNote
+			setNamespaceExists(ctx, headers, result, namespace)
 		}
-		candidates, scope, truncated := listNames(ctx, headers, kind, scopedNamespaces(ctx), name)
+		candidates, scope, truncated, unread := listNames(ctx, headers, kind, scopedNamespaces(ctx), name)
 		result["similar"] = similarNames(name, candidates)
-		result["searched"] = scope
-		if truncated {
-			result["searched_truncated"] = true
+		setSearched(result, scope, truncated, unread)
+		if namespace == "" && typeScope(kind) == scopeNamespaced {
+			switch {
+			case slices.ContainsFunc(candidates, func(c namedObject) bool { return c.Name == name && c.Namespace != "default" }):
+				result["namespace"], result["note"] = "default", otherNamespaceNote
+			case unread == "" && !truncated && !slices.ContainsFunc(candidates, func(c namedObject) bool { return c.Name == name }):
+				result["note"] = nowhereNote
+			default:
+				result["namespace"], result["note"] = "default", defaultOnlyNote
+			}
 		}
 		result["hint"] = notFoundHint(kind, result["similar"].([]map[string]string))
 	case "unknown_kind":
@@ -244,9 +251,37 @@ func failureResult(ctx context.Context, headers http.Header, err error, kind, na
 	return out, true
 }
 
-func namespaceExists(ctx context.Context, headers http.Header, namespace string) bool {
+// The other two things an exact read without a namespace can say, by what the lists of names held.
+const (
+	otherNamespaceNote = "no namespace was given, so only default was read; an object of this name is in another namespace (similar)"
+	nowhereNote        = "no namespace was given: there is no object of this name in the searched namespaces"
+)
+
+// setSearched puts what listNames looked through in a result: nothing where nothing could be listed.
+func setSearched(result map[string]interface{}, scope interface{}, truncated bool, unread string) {
+	if scope != nil {
+		result["searched"] = scope
+	}
+	if truncated {
+		result["searched_truncated"] = true
+	}
+	if unread != "" {
+		result["similar_unread"] = "names could not be listed, so similar says nothing of those not read: " + unread
+	}
+}
+
+// setNamespaceExists says whether the namespace is there, and nothing of that where it could not be read.
+func setNamespaceExists(ctx context.Context, headers http.Header, result map[string]interface{}, namespace string) {
 	_, err := runKubectl(ctx, headers, "get", "namespace", namespace, "-o", "name")
-	return err == nil
+	if err == nil {
+		result["namespace_exists"] = true
+		return
+	}
+	if f, ok := classifyKubectlFailure(err); ok && f.Status == "not_found" {
+		result["namespace_exists"] = false
+		return
+	}
+	result["namespace_unread"] = "whether the namespace exists could not be read: " + strings.TrimPrefix(err.Error(), "kubectl failed: ")
 }
 
 // scopedNamespaces returns the namespaces the caller's grant on this cluster
@@ -266,8 +301,8 @@ type namedObject struct {
 
 // listNames lists kind across the scope (all namespaces, or the granted ones)
 // as namespace/name pairs, for pods only the ones near the name looked for.
-// scope is what the result reports as searched.
-func listNames(ctx context.Context, headers http.Header, kind string, namespaces []string, near string) ([]namedObject, interface{}, bool) {
+// scope is what the result reports as searched (nil: nothing), unread why a list could not be read.
+func listNames(ctx context.Context, headers http.Header, kind string, namespaces []string, near string) ([]namedObject, interface{}, bool, string) {
 	var scope interface{} = "all namespaces"
 	if len(namespaces) > 0 {
 		scope = namespaces
@@ -275,20 +310,32 @@ func listNames(ctx context.Context, headers http.Header, kind string, namespaces
 	// pods from the pod rows: listing every pod with kubectl does not fit tool-server's memory on a large cluster
 	if isPodsKind(kind) && near != "" {
 		if out, truncated, ok := podNameCandidates(ctx, headers, near); ok {
-			return out, scope, truncated
+			return out, scope, truncated, ""
 		}
 	}
 	var out []namedObject
 	truncated := false
-	collect := func(args ...string) {
-		if truncated {
+	var failed []string // the namespaces whose list failed
+	why := ""
+	collect := func(namespace string, args ...string) {
+		if len(out) >= candidateListCap {
+			truncated = true // this namespace is not read
 			return
 		}
 		cmd := append([]string{"get", kind}, args...)
 		cmd = append(cmd, "-o", "custom-columns=NS:.metadata.namespace,NAME:.metadata.name", "--no-headers")
 		text, err := runKubectl(ctx, headers, cmd...)
 		if err != nil {
+			failed = append(failed, namespace)
+			if why == "" {
+				why = strings.TrimPrefix(err.Error(), "kubectl failed: ")
+			}
 			return
+		}
+		// a list over the output limit: its last line may be a part
+		if at := strings.Index(text, truncatedMarkerLead); at >= 0 {
+			text = text[:strings.LastIndexByte(text[:at], '\n')+1]
+			truncated = true
 		}
 		for _, line := range strings.Split(text, "\n") {
 			fields := strings.Fields(line)
@@ -307,13 +354,24 @@ func listNames(ctx context.Context, headers http.Header, kind string, namespaces
 		}
 	}
 	if len(namespaces) == 0 {
-		collect("--all-namespaces")
-		return out, "all namespaces", truncated
+		collect("", "--all-namespaces")
+		if len(failed) > 0 {
+			return out, nil, truncated, why
+		}
+		return out, "all namespaces", truncated, ""
 	}
 	for _, ns := range namespaces {
-		collect("-n", ns)
+		collect(ns, "-n", ns)
 	}
-	return out, namespaces, truncated
+	if len(failed) == 0 {
+		return out, namespaces, truncated, ""
+	}
+	why = notedNames(failed) + ": " + why
+	read := slices.DeleteFunc(slices.Clone(namespaces), func(ns string) bool { return slices.Contains(failed, ns) })
+	if len(read) == 0 {
+		return out, nil, truncated, why
+	}
+	return out, read, truncated, why
 }
 
 // stripHash removes a pod's ReplicaSet hash and random suffix (web-7d9f8c6b5-abcde → web).

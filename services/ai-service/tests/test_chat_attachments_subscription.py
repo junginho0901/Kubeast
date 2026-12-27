@@ -4,7 +4,9 @@ as image blocks of its one user message, each after the "User: " of its question
 prompt_of). The question is saved with one line per file and the audit row names them, as with an API key. The API-key
 path, a subscription's turn without images and the switch off are the bytes they were:
 fixtures/chat_attachments_before.json holds the hashes of each, written at the commit before
-(UPDATE_CHAT_ATTACHMENTS_BEFORE=1)."""
+(UPDATE_CHAT_ATTACHMENTS_BEFORE=1). Written again when the history got its notes: each earlier answer's time and cluster
+beside its question, and the cluster in the saved answer's usage (app/services/ai/history_notes.py); with those two off
+the old hashes matched."""
 import hashlib
 import json
 import os

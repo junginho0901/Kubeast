@@ -629,6 +629,7 @@
       "unreachable": "클러스터에 연결할 수 없어 실시간 갱신이 멈췄습니다. 다시 연결되면 저절로 이어집니다.",
       "failed": "클러스터가 오류로 답해 실시간 갱신이 멈췄습니다. 오류가 없어지면 저절로 이어집니다.",
       "scope": "접근 권한이 Namespace로 한정되어 이 화면의 클러스터 범위 객체는 실시간으로 갱신되지 않습니다. 행이 오래된 값일 수 있습니다. 새로고침하면 다시 읽습니다.",
+      "disconnected": "한동안 실시간 갱신이 오지 않았습니다. 실시간 연결이 동작하지 않습니다. 네트워크, Kubeast 서버, WebSocket을 막는 프록시, 응답하지 않는 클러스터 때문일 수 있습니다. 행이 오래된 값일 수 있습니다. 새로고침하면 다시 읽습니다. 연결이 돌아오면 실시간 갱신도 다시 시작됩니다.",
       "serverOpening": "서버가 많은 실시간 목록을 몇 개씩 차례로 열고 있어 이 화면의 실시간 갱신이 차례를 기다립니다. 곧 저절로 시작하고, 그때 행을 다시 읽습니다."
     },
     "clusterChecking": "연결 확인 중…",
@@ -1922,6 +1923,7 @@
       "hint": "위에 보이는 인자 그대로, 본인 권한으로 실행됩니다.",
       "reasonLabel": "거절하는 이유(선택, AI가 다음 턴에 읽습니다)",
       "reasonPlaceholder": "거절하는 이유(선택)",
+      "noNamespace": "Namespace를 적지 않았습니다. 클러스터 범위 객체만 바뀔 수 있습니다.",
       "rejectConfirm": "거절",
       "rejectBack": "뒤로",
       "requestFailed": "요청을 처리하지 못했습니다. 새로고침해서 상태를 확인하세요.",
@@ -1941,6 +1943,50 @@
         "late_executed": "이 승인이 중단으로 끝난 뒤에 실행됐습니다. 실행이 10분을 넘겼습니다.",
         "late_failed": "이 승인이 중단으로 끝난 뒤에 실패했습니다. 실행이 10분을 넘겼습니다.",
         "superseded": "더 새 계획이 이 카드를 대신했습니다. 이 카드는 더 이상 승인할 수 없습니다."
+      }
+    },
+    "planNotes": {
+      "filled": "Kubeast가 채운 것",
+      "asked": "요청했지만 넣지 않은 것",
+      "codes": {
+        "min_step": "최소 간격을 1m으로 적음: 1분마다 수집해도 그래프가 그려짐",
+        "slow_series": "최소 간격을 5m로 적음: 이 지표는 5분마다 들어옴",
+        "placed": "자리가 없던 패널을 놓음",
+        "laid_out_again": "겹치거나 격자를 벗어난 패널을 다시 놓음",
+        "layout_item_removed": "뺀 패널의 자리를 뺌",
+        "shared": "앞 패널과 같은 질의라 한 번만 읽음",
+        "threshold_removed": "근거가 없는 기준선을 뺌 ({{before}})",
+        "threshold_unsure": "확인할 값: 말씀하신 기준선인지 확실하지 않음 ({{before}})"
+      },
+      "signals": {
+        "requests": "요청",
+        "errors": "오류",
+        "latency": "지연",
+        "saturation": "자원",
+        "logs": "로그",
+        "traces": "트레이스",
+        "cpu": "CPU",
+        "memory": "메모리",
+        "disk": "디스크",
+        "network": "네트워크",
+        "restarts": "재시작",
+        "not_ready": "준비 안 됨"
+      },
+      "states": {
+        "present": "있음",
+        "unavailable": "볼 수 없음",
+        "left_out": "이 판에 넣지 않음",
+        "unknown": "확인 못 함"
+      },
+      "reasons": {
+        "no_store": "이 클러스터에 저장소가 없음",
+        "forbidden": "읽을 권한이 없음",
+        "unread": "저장소를 읽지 못함",
+        "names_unread": "지표 이름을 읽지 못함",
+        "no_metric_name": "그 신호로 보이는 지표 이름이 없음",
+        "not_checked": "확인하지 않음",
+        "names_truncated": "지표 이름 목록이 잘림",
+        "label_only": "다른 지표의 레이블일 수 있음"
       }
     },
     "plan": {
@@ -2127,6 +2173,7 @@
     "context": {
       "meter": "문맥 {{pct}}% 사용",
       "meterTitle": "마지막 모델 호출에 {{limit}} 토큰 중 {{used}} 토큰을 썼습니다.",
+      "omitted": "이 답은 이 대화의 앞 메시지 일부 없이 썼습니다. 모델에게 보내지 못했고 요약도 없습니다.",
       "compacted": "자리를 만들려고 이전 메시지를 요약했습니다. {{count}}개를 접었고 메모는 {{notes}}개입니다.",
       "merged": "오래된 메모는 하나로 합쳤습니다.",
       "divider": "이 위의 메시지는 모델에게 요약으로 전달됩니다."
@@ -2185,7 +2232,7 @@
     },
     "noController": "컨트롤러 없음",
     "checking": "이 클러스터에서 OpenCost를 찾는 중…",
-    "notInstalled": "이 클러스터에서 OpenCost를 찾지 못했습니다. Kubeast는 opencost · kubecost · monitoring · cost Namespace에서 이름에 opencost가 든 Service(포트 9003)를 찾습니다. 설치하지 않았다면 클러스터의 Prometheus 옆에 설치하고(opencost.io/docs/installation) 그 Prometheus가 OpenCost도 수집하게 하면 이 화면이 채워집니다.",
+    "notInstalled": "이 클러스터에서 OpenCost를 찾지 못했습니다. Kubeast는 opencost · kubecost · monitoring · cost Namespace에서 이름에 opencost가 든 Service(포트 9003)를 찾고, 없으면 전체 Namespace에서 app.kubernetes.io/name=opencost 레이블이 있는 Service를 찾습니다. 설치하지 않았다면 클러스터의 Prometheus 옆에 설치하고(opencost.io/docs/installation) 그 Prometheus가 OpenCost도 수집하게 하면 이 화면이 채워집니다.",
     "disabled": "이 설치에서는 Cost 기능이 꺼져 있어(features.cost.enabled=false) OpenCost를 찾지 않았습니다.",
     "statusRefused": "이 클러스터에서 OpenCost를 확인할 권한이 없습니다: {{reason}}",
     "statusConsoleRefused": "OpenCost가 있는지 확인하지 못했습니다. 콘솔의 읽기 계정이 이 클러스터의 Service 목록을 거절당했습니다: {{reason}}",
@@ -2551,6 +2598,7 @@
     }
   },
   "common": {
+    "createNeedsNamespace": "전체 Namespace에 만들 권한은 없습니다. Namespace 하나를 고르면 거기에서 만들 수 있는지 확인합니다.",
     "inProgress": "진행 중",
     "linkOtherCluster": "{{cluster}} 클러스터: 그 클러스터를 고르면 열립니다",
     "linkClusterUnknown": "클러스터를 알 수 없음: 그 목록에서 여세요",
@@ -2692,13 +2740,14 @@
       "running": "설명 중…",
       "run": "AI 설명",
       "source": {
-        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대), 지금 도는 Pod의 기록만 사용 · 최근에 배포했으면 이보다 짧음(Pod 이름이 그대로인 StatefulSet은 제외)",
+        "prometheus": "Prometheus · 최근 {{hours}}시간 · 메모리 최대는 같은 워크로드의 이전 Pod까지, CPU p95는 지금 도는 Pod만(최근에 배포했으면 이보다 짧음, StatefulSet은 제외)",
         "metricsServer": "metrics-server · 순간값 1회",
         "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)",
         "noneStoreFailed": "사용량 데이터 없음(메트릭 저장소를 읽지 못했고 metrics-server 값도 없음)"
       },
       "totals": "요청 CPU {{cpuReq}} · 메모리 {{memReq}} → 추천 {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "(사용량 없는 {{count}}행은 요청값 그대로)",
+      "storeMixed": "메트릭 저장소에 여러 클러스터가 있는데 이 클러스터의 클러스터 값이 없어, 사용량이 다른 클러스터의 것일 수 있고 이전 Pod는 세지 않았습니다. Admin → Clusters에서 값을 적습니다.",
       "storeFailed": "메트릭 저장소를 읽지 못해 그 이력은 여기에 쓰지 않았습니다: {{reason}}",
       "totalsCost": "→ 요청 기준 월 {{cost}}, 추천대로면 월 {{saving}} 절약",
       "pricing": "OpenCost 단가 · CPU {{cpu}}/core-h · 메모리 {{ram}}/GiB-h · 요청 × 730시간",
@@ -2857,6 +2906,7 @@
     "cpu": "CPU",
     "memory": "메모리",
     "metricMissing": "Prometheus에 {{what}} 데이터가 없습니다.",
+    "prometheusMore": "시계열 {{n}}개는 더 있지만 표시하지 않았습니다.",
     "prometheusNotAnswering": "Prometheus가 응답하지 않았습니다: {{reason}}",
     "podsSource": "Node에 올라가 끝나지 않은 Pod 수 / Node들이 받을 수 있는 Pod 수(allocatable)입니다. 앞의 수는 클러스터 Prometheus(kube-state-metrics)가 namespace/pod마다 한 번 셉니다. 위 Pods 카드는 Kubernetes API의 모든 Pod를 셉니다.",
     "topNodes": {
@@ -3162,7 +3212,7 @@
       "gone": "Pod {{pod}}: 이 Node에 더 없습니다. 다른 Node에서 돌고 있으면 검색으로 찾을 수 있습니다.",
       "filtered": "Pod {{pod}}: Namespace 필터({{namespace}}) 밖에 있습니다.",
       "missing": "Node {{node}}: 이 클러스터에 없습니다.",
-      "existenceUnknown": "Node {{node}}: Node 목록을 읽지 못해 있는지 알 수 없습니다.",
+      "existenceUnknown": "Node {{node}}: Node 목록을 읽은 것이 없어 있는지 알 수 없습니다.",
       "matches": "'{{query}}'에 맞는 Pod에 테두리를 쳤습니다. 이 Node에 {{count}}개 있습니다."
     },
     "tabs": {
@@ -3539,6 +3589,7 @@
       "self": "내 계정입니다. 내 클러스터 권한은 다른 관리자가 바꾸거나 접근 요청으로 받습니다.",
       "readError": "이 사용자의 클러스터 접근 권한을 읽지 못했습니다: {{reason}}",
       "rolesError": "역할을 읽지 못해 고를 수 없습니다: {{reason}}",
+      "adminUnknown": "역할을 읽지 못해 이 사용자가 모든 클러스터에 접근하는지 알 수 없습니다: {{reason}}",
       "changeError": "바꾸지 못했습니다: {{reason}}",
       "chartBound": "전역 관리자나 이 클러스터의 Admin이 부여",
       "roleSet": "{{cluster}} 역할: {{role}}",
@@ -3672,6 +3723,7 @@
       "saving": "저장 중…",
       "close": "닫기",
       "permissions": "권한",
+      "permsReading": "역할을 읽는 중…",
       "noPerms": "할당된 권한이 없습니다."
     },
     "searchPlaceholder": "이름, 이메일 또는 팀으로 검색…",
@@ -3965,7 +4017,8 @@
       "hpa_targets": "대상",
       "network_policy": "정책",
       "endpoint_of": "엔드포인트",
-      "sa_used_by": "SA 사용"
+      "sa_used_by": "SA 사용",
+      "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {
@@ -3988,6 +4041,7 @@
     "featureInteractionTitle": "인터랙션",
     "featureInteractionDesc": "마우스를 올리면 미리 보기,\n클릭하면 상세 보기",
     "selectNamespaceHint": "왼쪽 위 드롭다운에서 Namespace를 선택하세요.",
+    "namespacesNotKept": "이 링크를 만든 화면은 Namespace {{chosen}}개를 골랐는데, 주소에는 {{max}}개까지만 담깁니다. 다시 고르세요.",
     "legendRunning": "실행 중 / 활성",
     "legendPending": "대기 중",
     "legendFailed": "실패 / 오류",
@@ -5476,6 +5530,17 @@
       "removed": "{{user}} 접근을 뺐습니다."
     },
     "edit": {
+      "notCompared": {
+        "title": "클러스터를 비교하지 않고 kubeconfig를 바꿀까요?",
+        "message": "이 kubeconfig가 {{id}}로 등록된 클러스터를 가리키는지 Kubeast가 확인하지 못했습니다.",
+        "registered": "등록된 클러스터의 kube-system Namespace UID를 알 수 없습니다.",
+        "new": "새 kubeconfig로는 kube-system Namespace의 UID를 읽을 수 없습니다.",
+        "servers": "등록된 API server: {{registered}}. 새 kubeconfig: {{next}}.",
+        "registeredAs": "새 kubeconfig는 {{other}}로 등록된 클러스터를 가리킵니다.",
+        "warning": "{{id}}에 접근할 수 있는 모든 사람이 새 kubeconfig가 가리키는 클러스터에서 같은 접근 권한을 갖게 됩니다.",
+        "confirm": "바꾸기",
+        "cancelled": "kubeconfig를 바꾸지 않았고 아무것도 저장하지 않았습니다."
+      },
       "authMoved": "주소의 scheme, host, port가 달라졌습니다. 저장된 인증 정보는 새 주소로 보내지 않습니다. 다시 입력하거나 삭제하세요.",
       "rbac": {
         "title": "RBAC for this cluster"
@@ -5512,6 +5577,9 @@
         "resultConfigured": "Service {{endpoint}}: {{state}}",
         "resultProxy": "클러스터 안에서 찾음: {{endpoint}}",
         "resultProxyDown": "{{endpoint}}: 클러스터에서 찾았지만 답하지 않음",
+        "resultProxyRefused": "{{endpoint}}: API 서버가 Kubeast의 상태 확인을 거절해 답하는지는 확인하지 못했습니다",
+        "resultOthers": "Prometheus로 보이는 다른 Service: {{n}}개. 다른 것을 읽으려면 위에 Service를 적습니다.",
+        "tenantNeedsUrl": "Tenant는 아래 URL과 함께만 보냅니다. URL을 적거나 Tenant를 비우세요.",
         "resultNone": "Prometheus 없음: {{message}}",
         "ok": "정상",
         "fail": "실패: {{message}}",
@@ -6217,6 +6285,9 @@
     "Live Prometheus data": "Prometheus 실시간 데이터",
     "Metrics from the cluster's Prometheus need a grant on the whole cluster.": "클러스터의 Prometheus 지표는 클러스터 전체 권한이 있어야 볼 수 있습니다.",
     "Prometheus did not answer: {{reason}}": "Prometheus가 응답하지 않았습니다: {{reason}}",
+    "Part of this could not be read from Prometheus: {{reason}}": "일부는 Prometheus에서 읽지 못했습니다: {{reason}}",
+    "Prometheus has no series for this object. It may not be running, its metrics may not be collected, or the collector may name the labels otherwise.": "Prometheus에 이 대상의 시계열이 없습니다. 실행 중이 아니거나, 지표를 수집하지 않거나, 수집기가 레이블 이름을 다르게 붙였을 수 있습니다.",
+    "{{n}} more series are not shown.": "시계열 {{n}}개는 더 있지만 표시하지 않았습니다.",
     "Not shown: the {{n}} pods behind this Service would take {{queries}} Prometheus queries.": "표시하지 않습니다. 이 Service 뒤의 Pod {{n}}개를 읽으려면 Prometheus 질의가 {{queries}}개 필요합니다.",
     "Scaling history (24h)": "스케일링 이력(24시간)",
     "Response time": "응답 시간",
@@ -6457,6 +6528,8 @@
     }
   },
   "alertIncidents": {
+    "emptyOpen": "열린 인시던트가 없습니다.",
+    "listCut": "인시던트 {{total}}개 중 가장 최근에 바뀐 {{listed}}개만 보입니다.",
     "tab": "인시던트",
     "subtitle": "하나의 문제에 속한 알림을 묶어 보여 줍니다. 같은 Alertmanager 그룹이면 묶고, 같은 워크로드에서 가까운 시각에 시작했으면 묶자고 제안합니다.",
     "showClosed": "닫은 것도 보기",
@@ -6621,6 +6694,7 @@
     },
     "liveLabel": "Alertmanager 지금 상태",
     "liveUnknown": {
+      "filtered": "모름: 알림 저장소에는 {{condition}} 알림만 물었고, 이 알림은 그 레이블 값이 아닙니다",
       "cut": "모름: 알림 저장소가 이 클러스터 알림 {{total}}건 중 {{listed}}건만 보냈고 이 알림은 없음",
       "loading": "알림 저장소에 묻는 중…",
       "failed": "모름: 알림 저장소가 답하지 않음",
@@ -7123,7 +7197,7 @@
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",
     "noPodRead": "여기서는 Pod를 볼 권한이 없습니다.",
-    "noPod": "이 이름의 Pod가 없습니다.",
+    "noPod": "볼 수 있는 Pod 가운데 이 이름은 없습니다.",
     "nothing": "갈 곳이 없습니다."
   },
   "yamlFile": {

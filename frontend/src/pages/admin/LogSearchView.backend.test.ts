@@ -1,4 +1,5 @@
 import { createElement, type ReactElement, type ReactNode } from 'react'
+import { ConfirmContext } from '@/services/confirm'
 import { renderToStaticMarkup } from '@/testing/renderMarkup'
 import { MemoryRouter } from 'react-router-dom'
 import i18next from 'i18next'
@@ -31,7 +32,7 @@ const view = () => draw(createElement(LogSearchView, { namespace: 'ns' }))
 const dialog = (backend?: 'victorialogs') => {
   const client = new QueryClient()
   client.setQueryData(['cluster-features', 'c1'], { logSearch: { enabled: true, clusters: [], ...(backend ? { defaultBackend: backend } : {}) } })
-  return draw(createElement(EditClusterDialog, { cluster: { id: 'c1', display_name: 'c1', mode: 'external' } as never, onClose: () => {}, onSaved: () => {} }), client)
+  return draw(createElement(ConfirmContext.Provider, { value: async () => false }, createElement(EditClusterDialog, { cluster: { id: 'c1', display_name: 'c1', mode: 'external' } as never, onClose: () => {}, onSaved: () => {} })), client)
 }
 
 describe('LogSearchView', () => {

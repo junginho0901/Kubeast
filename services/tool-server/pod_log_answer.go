@@ -629,7 +629,13 @@ func (r *wholeLogRead) grepAnswer(ctx context.Context, t *wholeLogText) {
 			r.place(r.matchLast.n), r.matchLast.at.Format(time.RFC3339))
 	}
 	t.must(line + " (case-insensitive text; a|b matches either).")
-	r.header(t)
+	r.header(t) // right under the count, where ai-service looks for what was read
+	if note := hiddenSearchNote(r.ask.grep, r.creds); note != "" && r.matches == 0 {
+		t.must(strings.TrimPrefix(note, "\n"))
+	}
+	if note := hiddenLinesNote(r.hidden, r.hidden >= wholeLogHiddenCounted); note != "" && r.matches == 0 {
+		t.must(strings.TrimPrefix(note, "\n"))
+	}
 	if r.lines == 0 {
 		return
 	}

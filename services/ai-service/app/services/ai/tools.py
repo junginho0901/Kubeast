@@ -549,7 +549,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "The clusters this user can see in Kubeast and their connection status, as the cluster picker lists them: id, display_name, mode, "
                 "is_self_cluster, health_status (the last connection check, at last_healthcheck_at: k8s-service probes each cluster every 60 seconds "
                 "unless multicluster.healthcheckIntervalSec changes or stops it, giving healthy or disconnected, and a person's Test in Admin → Clusters "
-                "also writes it, giving unreachable when it fails; unknown = never checked), current (the cluster this conversation reads) and namespaces "
+                "also writes it, giving unreachable when it fails; unknown = never checked, or health checks are off), current (the cluster this conversation reads) and namespaces "
                 "when the grant there is limited to them. Someone with admin.clusters.list gets every registered cluster, with reachable and the "
                 "API server, Prometheus and log store settings of Admin → Clusters. Never a kubeconfig or credential. Use it for \"which cluster "
                 "is not connected\" and \"which clusters do I have\"; every other tool reads the current cluster only."
@@ -741,11 +741,12 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "name": "loki_query",
             "description": (
                 "LogQL on the cluster's log store. A log query ({…} with line filters |= \"x\", |~ \"re\", parsers | json, | logfmt and label "
-                "filters | level=\"error\") returns the newest lines (limit, default 100, max 200); a metric query returns one series per label "
-                "set, e.g. sum by (k8s_pod_name) (count_over_time({k8s_namespace_name=\"shop\"} |= \"error\" [5m])) for errors per pod over time, "
+                "filters | <label>=\"<value>\") returns the newest lines (limit, default 100, max 200); a metric query returns one series per label "
+                "set, e.g. sum by (<label>) (count_over_time({<label>=\"<value>\"} <level filter> [5m])) for errors per label value over time, "
                 "rate(...) for lines per second, topk(5, ...) to keep the largest. Kubeast adds the cluster and namespace matchers to every selector "
-                "(effective_query shows what ran). Find label names and values with loki_labels first instead of guessing; a pod name you do not have "
-                "in full is a regex (k8s_pod_name=~\"web-.*\"), and a full name works for pods that no longer exist. Start with a short window. "
+                "(effective_query shows what ran). Find label names and values with loki_labels first instead of guessing; for errors or warnings "
+                "append the level filter loki_labels gives, not a search for the word in the line (when that finds 0 and not every level form of the store is known, search the words too). A pod name you do not have "
+                "in full is a regex (<pod label>=~\"<start>.*\"), and a full name works for pods that no longer exist. Start with a short window. "
                 "To show the user a metric query's trend, set chart=true with a short title and unit (same rules as prometheus_query's graph). "
                 "For simple text search in known pods, logsearch is enough. {\"status\":\"unavailable\"} = no log store for this cluster; "
                 "{\"status\":\"forbidden\"} = the cluster does not let the user read pod logs there; a cut result says truncated — do not answer "
@@ -775,9 +776,10 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "name": "loki_labels",
             "description": (
                 "Label names on the cluster's log streams, or the values of one label (label=…), within since (default 1h) — only the streams "
-                "of this cluster and of namespace when given. Call it before writing LogQL so the matchers use names and values that exist "
-                "(stores fed by OpenTelemetry use k8s_namespace_name, k8s_pod_name, k8s_container_name, service_name). Only offered when the "
-                "cluster has log search."
+                "of this cluster and of namespace when given. Call it before writing LogQL so the matchers use names and values that exist. "
+                "Without label it also answers `level`: the field that holds the level of the newest lines, the values seen and the filters "
+                "to append (or that no line has one), and metadata_names, which are filtered after the selector, never inside {}. "
+                "Only offered when the cluster has log search."
             ),
             "parameters": {
                 "type": "object",
@@ -796,14 +798,14 @@ K8S_READONLY_TOOLS: List[Dict] = [
             "description": (
                 "Log patterns of the streams a selector picks (Loki's pattern ingester): each line shape with its variable parts as <_>, how many "
                 "lines had it, and when it was first and last seen — the kinds of errors at a glance, most frequent first (top 20; Loki lists a pattern only once 30 lines in the window have it). selector is a "
-                "stream selector only, e.g. {k8s_container_name=\"api\"}; Kubeast adds the cluster and namespace matchers. To read the lines of "
+                "stream selector only, e.g. {<label>=\"<value>\"}; Kubeast adds the cluster and namespace matchers. To read the lines of "
                 "one pattern, run loki_query with a line filter on its fixed text. {\"status\":\"unavailable\"} = this store keeps no patterns: "
                 "count with loki_query instead. Only offered when the cluster has log search."
             ),
             "parameters": {
                 "type": "object",
                 "properties": {
-                    "selector": {"type": "string", "description": "Stream selector, e.g. {k8s_pod_name=~\"web-.*\"}"},
+                    "selector": {"type": "string", "description": "Stream selector, e.g. {<label>=~\"<start>.*\"}"},
                     "namespace": {"type": "string", "description": "Namespace the selector is limited to (empty = every namespace, for an unscoped grant)"},
                     "since": {"type": "string", "description": "Window, e.g. 1h, 3h (default 1h; the ingester keeps recent lines only)"},
                     "since_time": {"type": "string", "description": "Start of a fixed window: RFC3339 time, or 24h / 2d back from now"},
@@ -1029,7 +1031,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "Requests versus actual usage per container of one namespace, with a recommendation: rows carry kind, name, container, pods, "
                 "cpu_request_m, cpu_usage_m, cpu_recommend_m, mem_request_bytes, mem_usage_bytes, mem_recommend_bytes and flags (over-provisioned, "
                 "no requests, near limit …), plus totals and — with OpenCost — the monthly cost and saving. Usage comes from Prometheus or "
-                "metrics-server over window_hours (default from settings). Prometheus reads only Pods running now: less after a rollout. Use it for \"is namespace X over-provisioned\", \"what should the requests "
+                "metrics-server over window_hours (default from settings). With Prometheus, memory peaks count the workload's earlier Pods too; CPU is of Pods running now only: less after a rollout, except for a StatefulSet. store_mixes_clusters: the usage may be another cluster's. The *_usd amounts are in pricing.currency when it is set. store_failed or store_refused: the metrics store's history was not read, not that there is none. Use it for \"is namespace X over-provisioned\", \"what should the requests "
                 "of deployment Y be\". Rows with a recommendation come first."
             ),
             "parameters": {

@@ -58,6 +58,30 @@ describe('Optimization window table failure', () => {
   })
 })
 
+describe('Optimization window facts for the chat', () => {
+  const row = { kind: 'Deployment', api_version: 'apps/v1', name: 'a', namespace: 'shop', container: 'c', pods: 1, flags: [] }
+  const table = (n: number) => ({ namespace: 'shop', window_hours: 24, source: 'metrics-server', rows: Array.from({ length: n }, (_, i) => ({ ...row, name: `w${i}` })), totals: {}, resize_kinds: [] })
+  const shown = (n: number, answerContent: string, meta: unknown, isStreaming = false) => {
+    render(createElement(OptimizationModal, { ...(optimization('', undefined).props as object), table: table(n), answerContent, meta, isStreaming } as never))
+    return layers.at(-1)?.data
+  }
+
+  it('says when only the first rows are given', () => {
+    expect(shown(31, '', null)).toMatchObject({ rows_given: 30, rows_total: 31 })
+    expect(shown(30, '', null)).not.toHaveProperty('rows_total')
+  })
+
+  it('says when the suggestion is not whole', () => {
+    expect(shown(1, 'x'.repeat(2001), { finish_reason: 'stop' })).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'half', { finish_reason: 'length' })).toMatchObject({ ai_suggestion_incomplete: true })
+    // stopped by the person or by an error (no finish reason came), and still being written
+    expect(shown(1, 'half', null)).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'half', { finish_reason: 'stop' }, true)).toMatchObject({ ai_suggestion_incomplete: true })
+    expect(shown(1, 'whole', { finish_reason: 'stop' })).not.toHaveProperty('ai_suggestion_incomplete')
+    expect(shown(1, '', null)).not.toHaveProperty('ai_suggestion_incomplete')
+  })
+})
+
 describe('Storage window list failure', () => {
   it('PVCs that could not be read say so, not "No PVCs to display"', () => {
     const html = render(storage('pvcs', { pvcs: err(500, 'pvc list timed out'), pvs: null }))
@@ -156,10 +180,10 @@ describe('a metrics store refused to this person', () => {
 describe('the Optimization window\'s usage from Prometheus', () => {
   const table = { namespace: 'shop', window_hours: 24, source: 'prometheus', generated_at: '', rows: [], totals: {}, resize_kinds: [] }
 
-  it('says it is of the Pods running now, on screen and to the floating chat', () => {
+  it('says it counts earlier Pods, on screen and to the floating chat', () => {
     const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
-    expect(html).toContain('of the Pods running now only')
-    expect(layers.at(-1)?.data?.usage_covers).toContain('running now only')
+    expect(html).toContain('earlier Pods counted')
+    expect(layers.at(-1)?.data?.usage_covers).toContain('CPU p95: the Pods running now only')
     // the long source line breaks inside its badge on a narrow screen
     expect(html).toMatch(/class="[^"]*badge-wrap[^"]*" data-testid="optimization-source"|data-testid="optimization-source"[^>]*class="[^"]*badge-wrap/)
   })
@@ -183,5 +207,21 @@ describe('Storage window PVC usage', () => {
     const html = render(usage({ usage_trend_unread: true }))
     expect(html).toContain('data-testid="pvc-usage-trend-unread"')
     expect(layers.at(-1)?.data).toMatchObject({ usage_trend_unread: true })
+  })
+})
+
+describe('the Optimization window priced in another currency', () => {
+  const row = { kind: 'Deployment', name: 'web', namespace: 'shop', container: 'app', pods: 1, flags: [], cpu_request_m: 500, mem_request_bytes: 1, cost_month_usd: 12000, saving_month_usd: 3000 }
+  const table = {
+    namespace: 'shop', window_hours: 24, source: 'prometheus', generated_at: '', rows: [row], resize_kinds: [],
+    totals: { pods: 1, cost_month_usd: 12000, saving_month_usd: 3000 }, pricing: { cpu_core_hour_usd: 40, ram_byte_hour_usd: 0, currency: 'KRW' },
+  }
+
+  it('labels the amounts with it on screen and names it to the floating chat', () => {
+    const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
+    expect(html).toContain('₩')
+    expect(html).not.toContain('$')
+    expect(layers.at(-1)?.data?.currency).toBe('KRW')
+    expect(layers.at(-1)?.data?.amounts).toBe('the *_usd fields are in this currency, not US dollars')
   })
 })

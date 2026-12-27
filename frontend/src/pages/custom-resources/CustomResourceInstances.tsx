@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from 'react'
+import { kindGapsText } from '@/utils/aiContext/kindGaps'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type CustomResourceInstanceInfo, type CustomResourceInstanceList } from '@/services/api'
@@ -197,7 +198,7 @@ export default function CustomResourceInstances() {
     const failedKinds = instanceList?.failed_kinds ?? []
     return {
       source: 'base' as const,
-      summary: `CustomResource instances: ${total}${kindFilter ? ` · ${kindFilter}` : ''}${forbiddenKinds.length ? ` · kinds without permission to view: ${forbiddenKinds.join(', ')}` : ''}${failedKinds.length ? ` · kinds that could not be loaded: ${failedKinds.map((f) => f.kind).join(', ')}` : ''}`,
+      summary: `CustomResource instances: ${total}${kindFilter ? ` · ${kindFilter}` : ''}${kindGapsText(forbiddenKinds, failedKinds.map((f) => f.kind))}`,
       data: {
         filters: { kind: kindFilter || undefined, search: searchQuery || undefined },
         stats: { total },

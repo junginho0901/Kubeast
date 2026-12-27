@@ -58,7 +58,7 @@ function statusState(status: string): NodeState {
   const s = status.toLowerCase()
   if (['running', 'active', 'bound', 'succeeded', 'clusterip', 'nodeport', 'loadbalancer'].some(k => s.includes(k))) return 'ok'
   if (['pending', 'terminating', 'progressing'].some(k => s.includes(k))) return 'warn'
-  if (['failed', 'error', 'crashloopbackoff', 'imagepullbackoff'].some(k => s.includes(k))) return 'error'
+  if (['failed', 'error', 'crashloopbackoff', 'imagepullbackoff', 'lost'].some(k => s.includes(k))) return 'error'
   return 'other'
 }
 
@@ -91,12 +91,13 @@ export const edgeStyles: Record<string, { stroke: string; strokeDasharray?: stri
   network_policy: { stroke: '#ef4444', strokeDasharray: '4 4', label: 'policy' },
   endpoint_of:    { stroke: '#06b6d4', strokeDasharray: '4 4', label: 'endpoint' },
   sa_used_by:     { stroke: '#f97316', strokeDasharray: '4 4', label: 'uses SA' },
+  tls:            { stroke: '#14b8a6', strokeDasharray: '8 4', label: 'TLS' },
 }
 
 // Light lines: the same hues one or two steps darker, 3:1 or more on white and on the page (#f5f7f8)
 const EDGE_STROKE_LIGHT: Record<string, string> = {
   owns: '#64748b', selects: '#2563eb', mounts: '#9333ea', routes: '#15803d', binds: '#ea580c', bound_to: '#c026d3',
-  provisions: '#6b7280', hpa_targets: '#a16207', network_policy: '#dc2626', endpoint_of: '#0891b2', sa_used_by: '#ea580c',
+  provisions: '#6b7280', hpa_targets: '#a16207', network_policy: '#dc2626', endpoint_of: '#0891b2', sa_used_by: '#ea580c', tls: '#0f766e',
 }
 
 export const edgeStroke = (type: string, mode: ColorMode = 'default'): string => {
@@ -128,7 +129,7 @@ export const ALL_KINDS = SOURCE_GROUPS.flatMap(g => g.kinds)
 export const DEFAULT_KINDS = new Set(SOURCE_GROUPS.filter(g => g.default).flatMap(g => g.kinds))
 export const ALL_EDGE_TYPES: ResourceGraphEdgeType[] = [
   'owns', 'selects', 'mounts', 'routes', 'binds',
-  'bound_to', 'provisions', 'hpa_targets', 'network_policy', 'endpoint_of', 'sa_used_by',
+  'bound_to', 'provisions', 'hpa_targets', 'network_policy', 'endpoint_of', 'sa_used_by', 'tls',
 ]
 
 export type GroupBy = 'none' | 'namespace' | 'node' | 'instance'

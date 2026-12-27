@@ -436,6 +436,9 @@ data:
   ISSUES_EVENT_WINDOW_MINUTES: {{ include "kubeast.quoteNumber" .Values.features.issues.eventWindowMinutes }}
   OPTIMIZATION_WINDOW_HOURS: {{ include "kubeast.quoteNumber" .Values.features.optimization.windowHours }}
   COST_ENABLED: {{ .Values.features.cost.enabled | quote }}
+  {{- with .Values.features.cost.currency }}
+  COST_CURRENCY: {{ . | quote }}
+  {{- end }}
   POLICY_REPORTS_ENABLED: {{ .Values.features.policyReports.enabled | quote }}
   ALERT_INVESTIGATION_ENABLED: {{ .Values.features.alertInvestigation.enabled | quote }}
   {{- /* dig: values an earlier chart's --reuse-values lacks render as this chart's defaults */}}

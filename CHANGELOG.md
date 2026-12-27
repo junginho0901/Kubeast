@@ -30,9 +30,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - What Prometheus says of a query under `infos` shows as a grey mark in Explore and in the panel editor's preview, and under Show the queries on a dashboard's panel, apart from the store's warnings (those a store writes among its warnings, beginning `PromQL info: `, are moved there); a histogram's `_bucket`, `_count` and `_sum` series are listed with the histogram's type and help.
 - Profiles: a Parca server can be registered as a cluster's profiles store (Admin → Clusters → Stores, kind `parca`, a URL and the value of its cluster attribute, no tenant). A limit to namespaces is not served from it. Database migration 00067 adds the kind; rolling it back deletes the Parca store rows.
 - Profiles: the k8s-service side of a flame chart of one pod from a Parca store, `GET /api/v1/profiles/flamechart` (one lane per thread, at most 15 minutes), and its button on the Profiles screen. The button shows where the cluster has a registered Parca store.
+- `GET …/logsearch/labels` can answer the level of the newest 100 log lines (`levels=true`, `levels=only&q=`): names and counts, no line text.
 
 ### Changed
 
+- Admin > Clusters: replacing a kubeconfig asks first when Kubeast cannot compare the new cluster with the registered one. `PATCH /api/v1/clusters/{id}` answers 409 `cluster_not_compared` until the request has `accept_uncompared_kubeconfig: true`.
 - On a metrics store shared by several clusters, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again.
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.0.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
@@ -43,18 +45,33 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
+- A data condition no longer hides a row or tab on its first three panels alone: the others are read too when those are empty (within the view's 12 reads), and it stays shown while one of them could not be asked.
+- AI dashboard drafts are checked in the window the screen reads and get the step, place and shared read filled in. A threshold nothing grounds is removed; one that may be a number you gave is kept and marked on the card as a value to check.
+- Asking the AI in the chat to change a dashboard draft that waits for approval changes only the panels you name. A new draft on the dashboards screen starts with the cluster's metric, label and template names already read, with one audit row a turn as `ai.dashboard.material`.
+- AI chat on logs: `loki_labels` also says which field holds the lines' level and how to filter it, or that none of the lines read has one, and a `loki_query` on a level that finds nothing says whether the selected lines have a level. The AI is no longer told to find errors by searching lines for the word.
 
 ### Fixed
 
+- The window of an inbox alert gives the AI chat the alert's cluster, and says when the console is on another one.
+- AI reads: a cut resource graph says how many lines of each type it left out (`edges_cut`).
+- A silence started from an alert that names a collector's Pod beside a Node, with no label of a scrape or of the Pod itself, keeps the Node condition.
+- Data conditions: the same query on two metrics stores of a cluster is read from each, and a read already made still answers a row when the view's 12 reads are reached.
 - A list turned away by the rate limit says too many requests (429), not a server error.
 - A StorageClass's window says when its claims are counted only in the namespaces you have access to, and which namespaces the cluster refused.
 - A trace read through a store Service that is not in the cluster says so, not that the trace was not found.
-- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, or a 503 to try again while the cluster's stores cannot be read. The change checks and the connection check say the same.
-- A dashboard's annotations and the annotations list say which events or rollouts could not be read, also when the whole read failed.
+- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, or a 503 to try again while the cluster's stores cannot be read. The change checks and the connection check say the same. Drill down says so and reads nothing.
+- The annotations list says which events or rollouts could not be read, also when the whole read failed.
 - The Namespaces screen has an Unreadable card when some state could not be read, so the cards add up.
 - The storage window says when no Prometheus is set up or found, and when the growth trend behind "Full in" could not be read.
 - An App Map address in other letter case drops the app it names when its cluster cannot be viewed.
 - A panel says when its time shift (such as `1d/d`) or its relative time cannot be read and is not applied.
+- The prepared Traces queries and the RED table's rows keep the namespace of the address.
+- Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
+- Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
+- Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
+- A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
+- Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
+- Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -165,9 +182,71 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The Values tab of a Helm release with subcharts now says that its values cannot be changed here when you start to edit, not after the preview.
 - A Helm hook that never finished blocked the value change, rollback, uninstall or test that ran it for good. Each wait now ends after `features.helmReleases.hookTimeout` (5 minutes by default, [Upgrading from 0.9.x](docs/upgrade-0.9.2.md)), and a failed rollback no longer leaves the release `pending-rollback`. The screen says an action may still be running when it stops waiting, where it showed a failure after 10 seconds.
 - Changing the values of a Helm release could delete resources that its stored chart does not render, such as ones a post-renderer added. The preview now lists them and the save asks for a confirmation. `PUT .../values` answers 409 `removes_resources` unless `confirmRemoved` lists those resources. What a post-renderer only changed in a resource the chart renders is still written over.
+- Log search: the line under the form says the range of the search on screen, not one picked after it.
+- Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty, and the AI chat is told the same.
+- Go to window: when no pod matches, it says it looked among the pods you may view.
+- With All namespaces chosen, a list whose Create button the cluster refuses there says to choose a Namespace, instead of showing no button without a reason.
+- Lists that have had no live updates for 30 seconds because the live connection is not working say so above the page, instead of standing still without a word.
+- Service context: a window whose SLO resources could not be read says so also when nothing else is declared.
+- Fleet: a cluster list that could not be read is told to the AI chat too.
+- AI chat: a list that could not be read is told with the note that a count beside it is from an earlier read.
+- Users: while the roles are being read, the user window says so instead of "No permissions assigned."
+- AI chat: on Custom Resources, Gateway Policies and the dashboard editor, a long list of names could push what was not read past the 300 characters a screen summary keeps; it is now said first.
+- Alerts, an alert window: reads you have no permission for (the Pod, the node, the Job) were left out with nothing said; each now says so.
+- Alerts: a firing alert that does not carry the cluster label value the alert store read is limited to showed **Not in Alertmanager**; it now shows **Unknown** with the condition, and the AI is not told it is absent.
+- Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
+- Resource Graph: a link made with more than 30 Namespaces chosen opened `default` with nothing said; the page now says how many were chosen and that the address does not keep them.
+- Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
+- Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
+- Service map and App map: a line with packets the network dropped is a failed one that says how many packets, not a grey line, and a missing Hubble TCP or drop metric is said, "no call failed" is not said then, nor "nothing called this app" without the TCP metric; a cut answer no longer reads as all calls shown; a line whose failed calls were not read is dotted and says so, and "errors only" does not then say that no call failed. An App map side with calls that could not be matched to one workload no longer says nothing called the app. Boxes of one name show their namespace.
+- Cluster View: a Node box whose read again failed says so over the Pods it holds, and the Pod window's Manifest tab says a failed read instead of loading for ever.
+- Dashboards say what they did not read or draw: annotation marks whose read failed, a library variable an AI draft's preview could not read, a cut `query_result()` variable or group by label list, an alert lane read only in part, series with no value at the end of the range, a trend or XY chart whose named x series is missing or that leaves a cluster out, and a candlestick that draws one of several series.
+- For a grant limited to namespaces, panels of numbers (metrics, logs or traces) say they are of those namespaces, and an empty log or trace search says only they were searched.
+- A histogram transformation past 1,000 buckets no longer counts the overflow in the last one: the buckets are made wider than the size set, and the panel says so; a box plot keeps the furthest outliers of both sides; a host map cell with no value is read as "no data", not "normal".
+- Copy panel to another dashboard finds dashboards past the first page by title; comparing traces of two clusters links each service's search to its own cluster.
+- AI help on a dashboard panel and in Explore now takes the screen's facts (time zone, picked namespace, the names it listed, log levels, what it drew), says when a list was cut, not read or has no store, keeps a held query's unit and kind with it, explains log and trace count queries, and calls no model when there is nothing to explain.
+- AI help: an answer given as a list of text parts is read, the metric names of a grant limited to namespaces say which namespaces they were read in, and a metrics query is left out of a trace answer only when no trace store answers one.
+- A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
+- AI chat: a tool call whose arguments cannot be read is not run, and shows that as its result; two calls a server sends under one index stay two.
+- The AI chats know the current time in the screen's time zone, and say why a metrics, log, trace or profile tool is missing (permission, no store that Kubeast reads, or not checked).
+- AI chat: the model is told when each earlier answer was written, which cluster it read, whether it was cut, which approval cards have no result, and that older messages are missing (AI Chat says so too). A run report or a rejection no longer sits above the answer that asked for it.
+- AI chat: an answer that was cut at its length or by a full context, stopped by the provider's filter, closed early or empty says so. A result of an approved run over 4,000 characters says it is cut and keeps its start and its end.
+- A log search without a match says how many of the lines read hold a hidden value, where any do; on a cluster with two or more trace stores a trace answer names the store read; a name search that filled its list before reading every namespace says it was cut; and the AI's tools read the cluster's list of kinds less often.
+- Gateway API: an HTTPRoute with `PartiallyInvalid` is an issue and a route-check finding, and an HTTPRoute or GRPCRoute that is partially invalid counts among the broken routes of its list and is told to the chat as a problem row.
+- The AI is no longer told that an unknown cluster status means never checked (health checks may be off), is told the StatefulSet exception and an unread metrics store of the optimization table, is told when the table or suggestion it gets is not whole, and no longer hears that a Prometheus that does not answer is connected.
+- AI approval cards of a write that names no namespace say so. Several types of a custom API group with no namespace are now refused before a card.
+- The AI no longer says no resource has a name when the lists it looked in could not be read.
+- On a cluster with two or more trace stores, the AI's trace tools take which one to read. With one store their definitions are unchanged.
+- AI reads: an empty trace search says only `resource.` and `span.` attributes were checked; a log search for a value that is hidden in logs says it cannot be found; a Pod's default-container and init containers have their restarts again; and with the Alert Inbox read only in part, one match no longer starts an investigation.
+- AI answers no longer say a namespace does not exist when it could not be read, give a cut Pod usage table as whole, or give the sums of a namespace-limited grant without saying they are of its namespaces alone.
+- The AI no longer writes by a resource type that two API groups both have, nor, with no namespace named, by a word the cluster lists as no kind (it may be a category); a read of such a two-group kind says it holds one of them. `k8s_find_resource` that stopped at its limit lists the kinds it did not search.
+- For a grant of several namespaces, the AI's name search names the namespaces whose list was cut, in one note for each kind.
+- An AI read that does not find an object, with no namespace named, no longer says only `default` was looked in when every namespace's names were listed and none matched, and says so when the list of similar names could not be read or was cut. It reported no similar names.
+- The AI's pointers to past logs no longer search lines for the word "error" or name one setup's labels: they ask for the level filter `loki_labels` gives.
+- An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.
+- A failed AI write of a custom object with no namespace named no longer asks for the namespace when kubectl failed for another reason, and a refused manifest says whether the cluster's kinds could not be read, the kind is not listed, or it lives in a namespace.
+- AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
+- A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
+- Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
+- A workload drawer's usage sums and the AI's reading of names no longer take the pods of a sibling such as `web-v2`, `web-grpc` or `web-k8s` for a Deployment's `web`: a template hash is read as the ten characters Kubernetes makes it of.
+- A bulk delete, a drawer, a custom resource's view and a Helm release's page no longer read "cluster not found" as the object being gone.
+- A list whose own address answers 404 now says it could not be loaded, and a Fleet cell and a revision diff no longer read "cluster not found" as nothing there.
+- When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
+- A release page's address written in other letter case keeps its cluster like any other.
+- Helm: a values save is refused when another revision arrives while it is being made (409 `release_moved`), and so are values that turn on by `<name>.enabled` a subchart the release was made without, which were saved and created nothing.
+- A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
+- A discovered Prometheus says how many other Services also looked like one in the search step that found it, in the cluster's connection check and settings.
+- An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
+- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
+- A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so. One saved before does not stop changes of other fields.
+- A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
+- Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
+- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
+- The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 
 ### Security
 
+- Redirects of the metrics, log, trace, profile and alert stores: a request with authentication or a tenant for the store follows one only on the same host and port, or from http to https on the default ports (80 to 443), and never from https to http. This also holds for stores set in chart values. With such a setup, set the URL the store answers on; until then its screens say the redirect was not followed. Without authentication or a tenant nothing changes.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27

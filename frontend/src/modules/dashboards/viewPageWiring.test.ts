@@ -86,7 +86,7 @@ describe('the view page wiring', () => {
   it('says the annotations could not be read when the timeline read failed', async () => {
     seen.ext = { 'kubeast.annotations': { events: 'warning' } }
     const m = await view()
-    expect(m.find('dashboard-marks-unread')).not.toBeNull()
+    expect(m.find('annotations-unread')).not.toBeNull()
   })
 
   it('tells the chat the refresh a kiosk runs, not the faster one the dashboard asks for', async () => {
