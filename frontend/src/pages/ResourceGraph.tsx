@@ -162,6 +162,7 @@ export default function ResourceGraph() {
   useEffect(() => {
     patchAddress((prev) => writeAddress(prev, {
       namespaces: pickedNamespaces ? [...pickedNamespaces] : null,
+      namespacesNotKept: notKept,
       groupBy,
       issues: statusFilter === 'issues',
       q: searchQuery,
@@ -169,7 +170,7 @@ export default function ResourceGraph() {
       kinds: kindFilters,
       edges: edgeTypeFilters,
     }))
-  }, [patchAddress, pickedNamespaces, groupBy, statusFilter, searchQuery, related, kindFilters, edgeTypeFilters])
+  }, [patchAddress, pickedNamespaces, notKept, groupBy, statusFilter, searchQuery, related, kindFilters, edgeTypeFilters])
   // An address from outside while the page is open (a link in the drawer, the chat, the command window, Back or
   // Forward, a bookmark) is taken into the page's choices. The address this page wrote itself comes back once and is
   // let by, so the two never chase each other.

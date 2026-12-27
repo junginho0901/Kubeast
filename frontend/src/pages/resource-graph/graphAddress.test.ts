@@ -100,3 +100,27 @@ describe('more namespaces than the address holds', () => {
     expect(writeAddress(new URLSearchParams('namespaces_over=31'), { ...base, namespaces: ['a'] }).has('namespaces_over')).toBe(false)
   })
 })
+
+describe('an address written back as it was read', () => {
+  it('keeps how many namespaces were not kept, until some are chosen', () => {
+    const p = new URLSearchParams('namespaces_over=31')
+    const read = readAddress(p)
+    expect(writeAddress(p, read).get('namespaces_over')).toBe('31')
+    expect(writeAddress(p, { ...read, namespaces: ['a'], namespacesNotKept: undefined }).has('namespaces_over')).toBe(false)
+  })
+})
+
+describe('a link written before the TLS lines', () => {
+  it('draws them, and is left as it was', () => {
+    const p = new URLSearchParams('edges=owns,selects')
+    expect(readAddress(p).edges).toEqual(new Set(['owns', 'selects', 'tls']))
+    expect(writeAddress(p, readAddress(p)).toString()).toBe('edges=owns%2Cselects')
+  })
+  it('is told apart from a choice that turns them off', () => {
+    const off = writeAddress(new URLSearchParams(), { ...base, edges: new Set(['owns', 'selects']) })
+    expect(off.get('edges')).toBe('owns,selects,-tls')
+    expect(readAddress(off).edges).toEqual(new Set(['owns', 'selects']))
+    expect(readAddress(new URLSearchParams('edges=')).edges.size).toBe(0)
+    expect(readAddress(new URLSearchParams('edges=nope')).edges).toEqual(new Set(ALL_EDGE_TYPES))
+  })
+})

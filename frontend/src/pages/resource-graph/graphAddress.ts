@@ -23,6 +23,18 @@ type Key = 'namespace' | 'namespaces_over' | 'group' | 'status' | 'q' | 'related
 
 const listOf = (raw: string) => raw.split(',').map((s) => s.trim()).filter(Boolean)
 
+// the line kinds added after links were first written: a list without one draws it, unless it says `-<kind>`
+const LATER_EDGES = ['tls']
+
+function readEdges(raw: string | null): Set<string> {
+  const set = knownSet(raw, ALL_EDGE_TYPES, new Set(ALL_EDGE_TYPES))
+  if (set.size > 0) for (const k of LATER_EDGES) if (!listOf(raw ?? '').includes(`-${k}`)) set.add(k)
+  return set
+}
+
+const writtenEdges = (edges: Set<string>) =>
+  [...edges, ...(edges.size > 0 ? LATER_EDGES.filter((k) => !edges.has(k)).map((k) => `-${k}`) : [])].join(',')
+
 // a list the address holds: absent is the default, an empty value is none, a value of names the page does not know is
 // read as the default
 function knownSet(raw: string | null, known: readonly string[], fallback: Set<string>): Set<string> {
@@ -46,7 +58,7 @@ export function readAddress(p: URLSearchParams): GraphAddress {
     q: (p.get('q') ?? '').slice(0, MAX_ADDRESS_QUERY),
     related: p.get('related') === '1',
     kinds: knownSet(p.get('kinds'), ALL_KINDS, DEFAULT_KINDS),
-    edges: knownSet(p.get('edges'), ALL_EDGE_TYPES, new Set(ALL_EDGE_TYPES)),
+    edges: readEdges(p.get('edges')),
   }
 }
 
@@ -60,13 +72,16 @@ export function writeAddress(prev: URLSearchParams, a: GraphAddress): URLSearchP
   const put = (key: Key, value: string | null) => (value === null ? p.delete(key) : p.set(key, value))
   const namespaced = a.namespaces && a.namespaces.length <= MAX_ADDRESS_NAMESPACES && !(a.namespaces.length === 1 && a.namespaces[0] === 'default')
   put('namespace', namespaced ? a.namespaces!.join(',') : null)
-  put('namespaces_over', a.namespaces && a.namespaces.length > MAX_ADDRESS_NAMESPACES ? String(a.namespaces.length) : null)
+  // with none chosen here the number the address came with stays, so a reload or a copy still says it
+  const over = a.namespaces ? a.namespaces.length : a.namespacesNotKept ?? 0
+  put('namespaces_over', over > MAX_ADDRESS_NAMESPACES ? String(over) : null)
   put('group', a.groupBy !== 'none' ? a.groupBy : null)
   put('status', a.issues ? 'issues' : null)
   put('q', a.q.trim() ? a.q.slice(0, MAX_ADDRESS_QUERY) : null)
   put('related', a.related ? '1' : null)
   put('kinds', sameSet(a.kinds, DEFAULT_KINDS) ? null : [...a.kinds].join(','))
-  put('edges', sameSet(a.edges, new Set(ALL_EDGE_TYPES)) ? null : [...a.edges].join(','))
+  // an address that already says these lines is left as written
+  if (!p.has('edges') || !sameSet(readEdges(p.get('edges')), a.edges)) put('edges', sameSet(a.edges, new Set(ALL_EDGE_TYPES)) ? null : writtenEdges(a.edges))
   return p
 }
 

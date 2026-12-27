@@ -83,7 +83,7 @@ describe('Resource Graph address', () => {
     expect(h.statusFilter).toBe('issues')
     expect(h.related).toBe(true)
     expect([...h.kindFilters]).toEqual(['Pod', 'Service'])
-    expect([...h.edgeTypeFilters]).toEqual(['owns'])
+    expect([...h.edgeTypeFilters]).toEqual(['owns', 'tls'])
     expect(g.writes).toEqual([])
   })
 
@@ -226,6 +226,7 @@ describe('Resource Graph link with more namespaces than an address holds', () =>
     g.params = new URLSearchParams('namespaces_over=31')
     const tree = page()
     expect(said(tree)).toBe(1)
+    expect(g.writes.map((w) => w.params)).toEqual([])
     header(tree).setSelectedNamespaces(new Set(['shop']))
     expect(said(page())).toBe(0)
   })
