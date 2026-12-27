@@ -108,6 +108,7 @@ def test_an_investigation_picks_the_same_way(monkeypatch):
     "error rate가 올랐다", "bad gateway가 뜬다", "service unavailable이라고 뜬다", "connection refused가 납니다",
     "econnreset이 뜬다", "deadline exceeded가 발생", "upstream에서 502s만", "timeout이 request에서 난다",
     "http가 slow", "grpc에서 error", "api가 timeout",
+    "503대", "500대 에러", "502 개선", "502 분석", "502일 때",
 ])
 def test_a_korean_particle_on_an_english_or_number_word_still_names_the_symptom(text):
     assert trace_first.request_symptom(text)

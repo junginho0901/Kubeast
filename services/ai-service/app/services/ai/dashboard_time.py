@@ -198,6 +198,14 @@ def unread_from(panel: Any, rng: Range) -> str:
     return relative
 
 
+def unread_shift(panel: Any) -> str:
+    """A panel's time shift as written when it does not read, so that panel_range does not apply it and the screen says
+    so (timeCompare.ts unreadShift); "" otherwise."""
+    ext = panel.get("ext") if isinstance(panel, dict) and isinstance(panel.get("ext"), dict) else {}
+    shift = _text(ext.get("timeShift"))
+    return shift if shift and parse_span(shift) is None else ""
+
+
 def panel_range(panel: Any, dash: Range) -> Range:
     """The range a panel reads: the dashboard's, with the panel's relative time and time shift written in."""
     ext = panel.get("ext") if isinstance(panel, dict) and isinstance(panel.get("ext"), dict) else {}
