@@ -55,7 +55,7 @@ const metrics: GPUMetricsData = {
 }
 const renderDashboard = (lng = 'en') => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-  qc.setQueryData(['gpu', 'dashboard'], dashboard)
+  qc.setQueryData(['gpu', 'dashboard', 'dra-publication'], dashboard)
   qc.setQueryData(['gpu', 'metrics'], metrics)
   return wrap(createElement(GPUDashboard), qc, lng)
 }
