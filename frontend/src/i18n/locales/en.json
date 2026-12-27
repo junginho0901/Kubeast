@@ -5114,6 +5114,7 @@
         "resultProxy": "Found inside the cluster: {{endpoint}}",
         "resultProxyDown": "{{endpoint}} was found and does not answer",
         "resultProxyRefused": "{{endpoint}}: the API server refused Kubeast's health check, so whether it answers is not checked",
+        "resultOthers": "Other Services that also look like a Prometheus: {{n}}. Name the Service above to read another.",
         "resultNone": "No Prometheus: {{message}}",
         "ok": "OK",
         "fail": "failed: {{message}}",

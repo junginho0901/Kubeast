@@ -150,6 +150,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Emptying a model's Base URL in AI Models removes the stored address.
 - GPU Dashboard and the AI's GPU read say when DRA devices are held from a pool that no ResourceSlice publishes (the driver or its node may be gone, or the kubelet just restarted), or that the ResourceSlices were not read.
 - A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
+- A discovered Prometheus says how many other Services also looked like one, in the cluster's connection check and settings.
 
 ### Security
 

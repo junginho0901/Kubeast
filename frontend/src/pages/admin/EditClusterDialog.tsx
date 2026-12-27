@@ -229,7 +229,10 @@ export default function EditClusterDialog({ cluster, onClose, onSaved }: Props) 
       })
     }
     if (s.source === 'proxy' && s.unanswered) return tr('cluster.edit.prometheus.resultProxyDown', '{{endpoint}} was found and does not answer', { endpoint: s.endpoint })
-    if (s.source === 'proxy') return tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
+    if (s.source === 'proxy') {
+      const found = tr('cluster.edit.prometheus.resultProxy', 'Found inside the cluster: {{endpoint}}', { endpoint: s.endpoint })
+      return s.others ? `${found}. ${tr('cluster.edit.prometheus.resultOthers', 'Other Services that also look like a Prometheus: {{n}}. Name the Service above to read another.', { n: s.others })}` : found
+    }
     const message = s.reason ? tr(`cluster.edit.prometheus.reason.${s.reason}`, s.message ?? '') : (s.message ?? '')
     return tr('cluster.edit.prometheus.resultNone', 'No Prometheus: {{message}}', { message })
   }

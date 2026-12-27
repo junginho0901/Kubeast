@@ -742,6 +742,8 @@ export interface PrometheusStatus {
   unanswered?: boolean
   // proxy: the API server refused the health read, so nothing says it answers (absent = it answered)
   unverified?: boolean
+  // proxy, found by discovery: how many other Services also looked like a Prometheus (absent = none)
+  others?: number
   message?: string
   // source none: why, as a catalog key for message (not_found, discover_off)
   reason?: string

@@ -81,6 +81,8 @@ type promServiceInfo struct {
 	refused bool
 	// unanswered: not answering (marked for Kubeast, or the only one there), taken all the same so that its reads say why
 	unanswered bool
+	// others: the Services beside this one that the same discovery step also took for a candidate
+	others int
 }
 
 // proxyBase is the API server proxy path to the store's API root.
@@ -232,6 +234,9 @@ func (s *Service) PrometheusStatus(ctx context.Context) map[string]interface{} {
 		"source":     "proxy",
 		"endpoint":   src.proxy.ref() + " (via K8s API proxy)",
 		"configured": src.configured,
+	}
+	if !src.configured && src.proxy.others > 0 {
+		out["others"] = src.proxy.others
 	}
 	// kept although it did not answer: "available" stays true, or the screens would read it as no Prometheus at all
 	if b := s.bundleForCtx(ctx); !src.configured && b != nil && b.prom != nil && b.prom.down() {
@@ -735,6 +740,24 @@ func namespaceCandidates(ctx context.Context, cs kubernetes.Interface, matchers 
 	return out
 }
 
+// otherCandidates counts the Services among candidates besides chosen's, a "-headless" twin of one of them not counted.
+func otherCandidates(candidates []*promServiceInfo, chosen *promServiceInfo) int {
+	names := map[string]bool{}
+	for _, c := range candidates {
+		names[c.Namespace+"/"+c.Name] = true
+	}
+	n := 0
+	for name := range names {
+		if base, ok := strings.CutSuffix(name, "-headless"); ok && names[base] {
+			continue
+		}
+		if name != chosen.Namespace+"/"+chosen.Name && name != chosen.Namespace+"/"+strings.TrimSuffix(chosen.Name, "-headless") {
+			n++
+		}
+	}
+	return n
+}
+
 // firstVerified returns the first candidate that answers through the API server proxy, or else the first the API
 // server refused to reach (its refused is set). silent, unless nil, takes the first that did not answer at all.
 func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*promServiceInfo, silent **promServiceInfo) *promServiceInfo {
@@ -745,7 +768,7 @@ func firstVerified(ctx context.Context, cs kubernetes.Interface, candidates []*p
 			*silent = info
 		}
 		if ok {
-			info.refused = refused
+			info.refused, info.others = refused, otherCandidates(candidates, info)
 			if !refused {
 				return info
 			}
