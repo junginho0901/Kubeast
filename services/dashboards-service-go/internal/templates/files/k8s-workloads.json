@@ -39,7 +39,7 @@
           "store": "prometheus",
           "query": {
             "fn": "label_values",
-            "expr": "kube_pod_info",
+            "expr": "container_memory_working_set_bytes{container!=\"\"}",
             "label": "namespace"
           },
           "refresh": "timeRange"

@@ -176,7 +176,7 @@
             {
               "refId": "A",
               "store": "prometheus",
-              "expr": "sum by (namespace) (max by (namespace, pod, container, exported_namespace, exported_pod, exported_container) (increase(kube_pod_container_status_restarts_total[$__rate_interval])))",
+              "expr": "sum by (namespace) (max by (namespace, pod, container) (label_replace(label_replace(label_replace(increase(kube_pod_container_status_restarts_total[$__rate_interval]), \"namespace\", \"$1\", \"exported_namespace\", \"(.+)\"), \"pod\", \"$1\", \"exported_pod\", \"(.+)\"), \"container\", \"$1\", \"exported_container\", \"(.+)\")))",
               "minStep": "1m",
               "legend": "{{namespace}}"
             }

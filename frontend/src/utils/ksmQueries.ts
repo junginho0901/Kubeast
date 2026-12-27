@@ -24,7 +24,9 @@ export function ksmOfNamespace(metric: string, namespace: string, pods = ''): st
   const ns = promString(namespace)
   const more = pods ? `,${pods}` : ''
   const moreExported = pods ? `,exported_${pods}` : ''
-  const both = `${metric}{namespace=${ns},exported_namespace=""${more}} or ${metric}{exported_namespace=${ns}${moreExported}}`
+  // a target that carries namespace and no pod renames only the namespace
+  const namespaceOnly = pods ? ` or ${metric}{exported_namespace=${ns},exported_pod=""${more}}` : ''
+  const both = `${metric}{namespace=${ns},exported_namespace=""${more}} or ${metric}{exported_namespace=${ns}${moreExported}}${namespaceOnly}`
   return `label_replace(${ownNames(both)}, "container", "$1", "exported_container", "(.+)")`
 }
 

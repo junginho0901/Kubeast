@@ -57,7 +57,7 @@ func TestTheNodeNetworkPanelsLeaveVirtualDevicesOut(t *testing.T) {
 
 func TestPodNetworkPanelsLeaveHostNetworkPodsOutAndStayUsableWithoutKubeStateMetrics(t *testing.T) {
 	for _, e := range exprsOf(t, "k8s-network") {
-		if strings.Count(e, `unless on (namespace, pod) max_over_time(kube_pod_info{host_network="true",exported_pod=""}[$__rate_interval])`) != strings.Count(e, "rate(") {
+		if strings.Count(e, `unless on (namespace, pod) label_replace(label_replace(max_over_time(kube_pod_info{host_network="true"}[$__rate_interval]), "namespace", "$1", "exported_namespace", "(.+)"), "pod", "$1", "exported_pod", "(.+)")`) != strings.Count(e, "rate(") {
 			t.Error(e)
 		}
 	}
@@ -109,6 +109,37 @@ func TestTheNetworkTemplateLeavesSeriesWithoutANamespaceOut(t *testing.T) {
 	for _, e := range exprsOf(t, "k8s-network") {
 		if strings.Count(e, `{namespace!=""}[`) != strings.Count(e, "rate(") {
 			t.Error(e)
+		}
+	}
+}
+
+// The other templates' panels over kube-state-metrics name the object's namespace, honor_labels or not, and the
+// workload template's namespace variable offers the containers' own namespaces.
+func TestTheClusterAndPodHealthTemplatesReadTheObjectsOwnNamespace(t *testing.T) {
+	want := map[string]int{"k8s-pod-health": 3, "k8s-cluster-overview": 1}
+	for id, n := range want {
+		got := 0
+		for _, e := range exprsOf(t, id) {
+			if !strings.Contains(e, "kube_pod_container_status_") && !strings.Contains(e, "kube_deployment_") {
+				continue
+			}
+			got++
+			if !strings.Contains(e, `"namespace", "$1", "exported_namespace", "(.+)"`) || strings.Contains(e, "exported_namespace, exported_pod") {
+				t.Errorf("%s: %s", id, e)
+			}
+		}
+		if got != n {
+			t.Errorf("%s: %d queries, want %d", id, got, n)
+		}
+	}
+	for _, tpl := range All() {
+		if tpl.ID != "k8s-workloads" {
+			continue
+		}
+		for _, v := range tpl.Dashboard.Spec.Variables {
+			if v.Name == "namespace" && (v.Query == nil || v.Query.Expr != `container_memory_working_set_bytes{container!=""}`) {
+				t.Errorf("namespace variable: %+v", v.Query)
+			}
 		}
 	}
 }

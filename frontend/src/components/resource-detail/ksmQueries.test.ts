@@ -23,14 +23,15 @@ describe('kube-state-metrics queries', () => {
   })
 
   it('is how the Namespace and workload windows count pods and restarts', () => {
-    expect(namespaceSource).toContain("count(${oncePerObject(ksmOfNamespace('kube_pod_info', name)")
-    expect(namespaceSource).toContain("sum(${oncePerObject(ksmOfNamespace('kube_pod_container_status_restarts_total', name)")
-    expect(workloadSource).toContain("sum(${oncePerObject(ksmOfNamespace('kube_pod_container_status_restarts_total', namespace ?? '', podMatch)")
+    // by the objects' own names alone: exported_* kept apart would count one pod twice where the two kinds of scrape meet
+    expect(namespaceSource).toContain("count(max by (namespace, pod) (${ksmOfNamespace('kube_pod_info', name)}))")
+    expect(namespaceSource).toContain("sum(max by (namespace, pod, container) (${ksmOfNamespace('kube_pod_container_status_restarts_total', name)}))")
+    expect(workloadSource).toContain("sum(max by (namespace, pod, container) (${ksmOfNamespace('kube_pod_container_status_restarts_total', namespace ?? '', podMatch)}))")
   })
 
   it('pick a namespace\'s pods with and without honor_labels, under the pods\' own names', () => {
     const q = ksmOfNamespace('kube_x', 'shop', 'pod=~"web-.+"')
-    expect(q).toContain('kube_x{namespace="shop",exported_namespace="",pod=~"web-.+"} or kube_x{exported_namespace="shop",exported_pod=~"web-.+"}')
+    expect(q).toContain('kube_x{namespace="shop",exported_namespace="",pod=~"web-.+"} or kube_x{exported_namespace="shop",exported_pod=~"web-.+"} or kube_x{exported_namespace="shop",exported_pod="",pod=~"web-.+"}')
     expect(q).toContain('"namespace", "$1", "exported_namespace"')
     expect(q).toContain('"pod", "$1", "exported_pod"')
     expect(q).toContain('"container", "$1", "exported_container"')
