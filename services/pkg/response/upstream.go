@@ -212,11 +212,16 @@ func WithAddress(err error) string {
 	return Logged(err.Error())
 }
 
+// quotedQueryString is the query of an address Go quoted ("scheme://host/path?…" or "//host/path?…"): its path may hold a
+// space or an escaped quote, and the query goes up to the closing quote.
+var quotedQueryString = regexp.MustCompile(`((?:^|[^\\])"(?:[a-zA-Z][a-zA-Z0-9+.-]*:)?//(?:\\.|[^\s"/?\\])*(?:/(?:\\.|[^"\\\n?])*)?)\?(?:\\.|[^"\\\n])*`)
+
+// queryString is the query of an address that is not quoted: it ends at a space.
 var queryString = regexp.MustCompile(`((?::|")//[^\s"?]*)\?[^\s"]*`)
 
 // userInfo is the user and password of an address written without its scheme ("//user:word@host/path"); redact.Text
 // removes those of a full URL.
-var userInfo = regexp.MustCompile(`("//)[^\s"/?@]*@`)
+var userInfo = regexp.MustCompile(`("//)[^\s"/?]*@`)
 
 // maxLogged is the most of a raw text the log keeps.
 const maxLogged = 2000
@@ -224,6 +229,7 @@ const maxLogged = 2000
 // Logged is a raw error text as the log keeps it: its query strings cut, credentials removed (redact.Text with every
 // credential rule on) and its length capped.
 func Logged(s string) string {
+	s = quotedQueryString.ReplaceAllString(s, "$1?…")
 	s = queryString.ReplaceAllString(s, "$1?…")
 	s = userInfo.ReplaceAllString(s, "$1")
 	s, _ = redact.Text(s, redact.Options{Enabled: true})

@@ -1,5 +1,6 @@
 # Changelog
 
+- Logs and the connection check remove the whole query of a quoted address whose path holds a space or a quote, and a user and password that hold `@`.
 What changed in each Kubeast release, newest first, in the form of [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/). This file starts at 0.7.8. Earlier releases are described on the [GitHub releases page](https://github.com/junginho0901/Kubeast/releases), and each release's notes there list every change with its pull request.
 
 ## [Unreleased]

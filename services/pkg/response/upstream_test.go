@@ -202,3 +202,22 @@ func TestLoggedAddressWithoutItsScheme(t *testing.T) {
 		}
 	}
 }
+
+// The query of a quoted address is cut whole, also after a path that holds a quote or a space; a user and password
+// before the last @ goes.
+func TestLoggedCutsTheQueryOfAQuotedAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		`Get "http://store.example:9090/a\"b?sig=s1": no`:      `Get "http://store.example:9090/a\"b?…": no`,
+		`Get "//store.example:9091/a b?sig=s1": no`:            `Get "//store.example:9091/a b?…": no`,
+		`Get "HTTP://store.example:9091/a?sig=s1 t=s2": no`:    `Get "HTTP://store.example:9091/a?…": no`,
+		`Get "//store.example:9091/a?sig=s1\"s2": no`:          `Get "//store.example:9091/a?…": no`,
+		`Get "//user:wo@rd@store.example:9091/a": no`:          `Get "//store.example:9091/a": no`,
+		`Get "//user:wo@rd@store.example:9091/a b?sig=s1": no`: `Get "//store.example:9091/a b?…": no`,
+		`"// mail me@x.com?" is a comment`:                     `"// mail me@x.com?" is a comment`,
+		`{"url":"http://docs.example/a b","q":"why?"}`:         `{"url":"http://docs.example/a b","q":"why?"}`,
+	} {
+		if got := Logged(in); got != want {
+			t.Errorf("%q logged as %q, want %q", in, got, want)
+		}
+	}
+}
