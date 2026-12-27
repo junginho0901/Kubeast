@@ -1,5 +1,5 @@
 // Shape after SEED Design's side navigation (daangn/seed-design, Apache-2.0).
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { BetaTag } from '@/components/BetaTag'
@@ -22,6 +22,7 @@ export interface SideNavigationItem {
   badge?: number
   tag?: string
   testId?: string
+  // may be lazy: drawn under a Suspense of its own, so fetching its code never takes the screen away
   below?: ComponentType<{ open: boolean }>
 }
 
@@ -334,7 +335,7 @@ export default function SideNavigation({ brand, title, tagline, top, footer, gro
                       return (
                         <div key={item.href} className="space-y-0.5">
                           <ItemLink item={item} testId={item.testId} className="py-2.5 pl-6 pr-2" />
-                          {Below && !collapsed && <Below open={!!openGroups[group.id]} />}
+                          {Below && !collapsed && <Suspense fallback={null}><Below open={!!openGroups[group.id]} /></Suspense>}
                         </div>
                       )
                     })}
@@ -369,7 +370,7 @@ export default function SideNavigation({ brand, title, tagline, top, footer, gro
             return (
               <div key={item.href} className="space-y-0.5">
                 <ItemLink item={item} className="px-3 py-2" onClick={close} />
-                {Below && <Below open />}
+                {Below && <Suspense fallback={null}><Below open /></Suspense>}
               </div>
             )
           })}
