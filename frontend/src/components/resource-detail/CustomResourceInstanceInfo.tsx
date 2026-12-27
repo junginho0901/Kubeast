@@ -1,3 +1,4 @@
+import { isClusterGone } from '@/utils/clusterGone'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { usePermission } from '@/hooks/usePermission'
@@ -205,7 +206,7 @@ export default function CustomResourceInstanceInfo({ name, namespace, rawJson }:
 
   if (isLoading) return <SectionLoading label={tr('common.loading', 'Loading…')} />
   // refused or gone: the drawers' notice; any other failure draws what it has, as before
-  const gone = (error as { response?: { status?: number } } | null)?.response?.status === 404
+  const gone = (error as { response?: { status?: number } } | null)?.response?.status === 404 && !isClusterGone(error)
   if (isForbiddenError(error) || gone) return <ObjectUnreadable kind={crKind} name={name} namespace={namespace} notFound={gone} />
 
   return (

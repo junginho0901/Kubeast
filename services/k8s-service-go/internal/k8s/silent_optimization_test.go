@@ -96,3 +96,25 @@ func TestOptimizationGivesUpOnAStoreThatNeverAnswers(t *testing.T) {
 		}
 	}
 }
+
+// A store at a URL whose series carry several cluster values, read with no cluster value of this cluster's own: the
+// table says so, and takes no pod that is not listed here.
+func TestOptimizationSaysWhenTheStoreMixesClusters(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	store := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if !strings.Contains(r.URL.Query().Get("query"), "by (cluster, pod, container)") {
+			t.Errorf("query: %s", r.URL.Query().Get("query"))
+		}
+		_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[` +
+			`{"metric":{"cluster":"a","pod":"p","container":"c"},"value":[1,"1"]},{"metric":{"cluster":"b","pod":"p","container":"c"},"value":[1,"2"]}]}}`))
+	}))
+	defer store.Close()
+	s := storeCluster(t)
+	bundle := s.defaultBundle.Load()
+	bundle.promExt, bundle.prom = &promExternal{baseURL: store.URL}, &promCache{}
+	res, err := s.CollectOptimization(context.Background(), "ns", 24)
+	if err != nil || !res.StoreMixesClusters {
+		t.Errorf("mixed: %v %+v", err, res)
+	}
+}

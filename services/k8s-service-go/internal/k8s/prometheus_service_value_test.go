@@ -35,7 +35,7 @@ func TestAMetricsServiceWithAClusterValueIsReadWithAWarningAndRefusedToALimitedP
 		for _, named := range []string{"", "central"} {
 			in := func(ctx context.Context) context.Context { return WithPromSource(ctx, named) }
 			src := s.getPromSource(in(whole))
-			if src.refused != nil || !slices.Equal(src.warned([]string{"w"}), []string{promServiceValueWarning, "w"}) ||
+			if src.refused != nil || !slices.Equal(s.warned(in(whole), src, []string{"w"}), []string{promServiceValueWarning, "w"}) ||
 				s.PrometheusSharedProblem(in(whole)) != "" || s.PrometheusSharedWarning(in(whole)) != promServiceValueWarning {
 				t.Errorf("%s %q: a person of the whole cluster: %v", name, named, src.refused)
 			}
