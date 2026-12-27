@@ -3848,7 +3848,8 @@
       "hpa_targets": "targets",
       "network_policy": "policy",
       "endpoint_of": "endpoint",
-      "sa_used_by": "uses SA"
+      "sa_used_by": "uses SA",
+      "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {

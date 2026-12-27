@@ -108,6 +108,22 @@ func buildNetworkConfigGraph(
 			svcID := rgNodeID("Service", ing.Namespace, ing.Spec.DefaultBackend.Service.Name)
 			edges = append(edges, rgEdge{Source: ingID, Target: svcID, Type: RGEdgeRoutes})
 		}
+		said := map[string]bool{}
+		for _, tls := range ing.Spec.TLS {
+			if tls.SecretName == "" || said[tls.SecretName] {
+				continue
+			}
+			said[tls.SecretName] = true
+			id := rgNodeID("Secret", ing.Namespace, tls.SecretName)
+			// Missing as a pod's is (markUnlistedRefs: unknown where Secrets were not read)
+			if n, ok := nodeMap[id]; !ok {
+				addNode(rgNode{ID: id, Kind: "Secret", Name: tls.SecretName, Namespace: ing.Namespace, Status: "Missing", Health: "warn"})
+			} else if n.Status == "Missing" {
+				n.Health = "warn"
+				nodeMap[id] = n
+			}
+			edges = append(edges, rgEdge{Source: ingID, Target: id, Type: RGEdgeTLS})
+		}
 	}
 
 	// --- HPA → Deployment / StatefulSet ---

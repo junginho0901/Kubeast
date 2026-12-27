@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- Resource Graph: the claim of a generic ephemeral volume is joined to its pod, an Ingress to its TLS Secrets (a new **TLS** line, Missing when the Secret is not there) and a pod that nothing owns to its ServiceAccount; they stood alone as if unused. Pods of ephemeral claims still fold into one group.
 - Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.

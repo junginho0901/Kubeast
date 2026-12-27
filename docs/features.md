@@ -419,7 +419,8 @@
   - The search is counted on the server (a pod's name, namespace, node or IP, as the Pods list searches): the map and the boxes show the nodes with a match, wherever they are.
   - The map takes the keyboard focus with the console's focus outline: the arrow keys move between its cells, Enter opens that node's own view, and a screen reader hears the cell it moves to.
 - **The Resource Graph** groups the pods of an owner (ReplicaSet, StatefulSet, DaemonSet, Job) with more than 10 pods: its healthy pods with the same lines are one box ("Running 98" with a dot per pod), and a line of that box stands for every pod in it, with the count on the line. A pod that is not healthy, or whose lines differ, stays a box of its own; the header counts every pod (groups and apart).
-  - A StatefulSet's PVCs made for each pod, and their PVs, are grouped with its pods. The grouping by node or instance is kept: a group never crosses it.
+  - A StatefulSet's PVCs made for each pod, the claims of generic ephemeral volumes, and their PVs, are grouped with their pods. The grouping by node or instance is kept: a group never crosses it.
+  - Besides what a workload's pods mount or read, lines join an Ingress to its TLS Secrets and a pod that nothing owns to its ServiceAccount.
   - A group opens every pod of its owner — the ones apart too — counted by card colour, searchable, problems first, and a pod opens its drawer. A search finds a pod inside a group.
   - Expand this group (from its window) or Expand all draws the pods one by one, as before; above 2,000 pods Expand all asks first.
   - The pods are read 500 at a time and kept as short rows, so a namespace of many pods is not held whole.

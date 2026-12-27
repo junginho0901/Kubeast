@@ -3960,7 +3960,8 @@
       "hpa_targets": "대상",
       "network_policy": "정책",
       "endpoint_of": "엔드포인트",
-      "sa_used_by": "SA 사용"
+      "sa_used_by": "SA 사용",
+      "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {
