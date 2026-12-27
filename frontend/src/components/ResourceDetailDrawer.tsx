@@ -51,6 +51,7 @@ import { drawerObjectLayer, followsObjectForChat, objectReadInterval } from './r
 import { drawerBody, useDrawerFollowsRead } from './resource-detail/useDrawerFollowsRead'
 import { DrawerObjectReadContext } from './resource-detail/drawerObjectRead'
 import { ObjectUnreadable } from './resource-detail/DetailCommon'
+import { DescribeFailure } from './resource-detail/DescribeFailure'
 import { useConfirm, useShownSignal } from '@/services/confirm'
 import type { DrawerTab, DrawerTabAccess } from '@/modules/contract'
 
@@ -262,7 +263,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   // Opened by link with nothing from a list: an object that is gone (404) or out of the caller's reach (403) says
   // so, instead of an empty object with a delete button.
   const loadStatus = needsRawJsonFetch && !target?.rawJson ? (rawJsonError as { response?: { status?: number } } | null)?.response?.status : undefined
-  const unreadable = loadStatus === 403 || (loadStatus === 404 && !isClusterGone(rawJsonError))
+  const unreadable = loadStatus === 403 || loadStatus === 404
   // ...and its Delete waits for that read, so a gone or refused object does not flash one
   const linkPending = needsRawJsonFetch && !target?.rawJson && fetchedRawJson === undefined && !rawJsonError
   // Argo CD guard: an object an Application manages is badged; in block mode
@@ -525,7 +526,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
             {/* keyed by the object: what a view holds (a value shown, a log or shell window, a page of a list) starts over for the next one */}
             <div className="p-5 space-y-6 text-sm" key={objectId}>
               {unreadable ? (
-                <ObjectUnreadable kind={displayKind} name={name} namespace={ns} notFound={loadStatus === 404} />
+                isClusterGone(rawJsonError) ? <DescribeFailure error={rawJsonError} /> : <ObjectUnreadable kind={displayKind} name={name} namespace={ns} notFound={loadStatus === 404} />
               ) : renderInfoContent()}
               {!unreadable && !resolving && !linkPending && violationsAfterInfo(kind, ns) && <PolicyViolations kind={displayKind} namespace={ns ?? ''} name={name} apiVersion={violationsApiVersion(kind, target?.rawJson)} />}
             </div>

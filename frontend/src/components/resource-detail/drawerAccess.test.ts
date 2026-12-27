@@ -195,7 +195,10 @@ describe('a drawer the caller may not read says so, whichever view read it', () 
 
   it('a cluster that is gone is not told as the object not existing', () => {
     render(createElement(CustomResourceInstanceInfo, { name: 'gc', namespace: 'ns-b', rawJson: crRaw }), [[crKey, failed(404, 'cluster not found')]])
-    const html = drawer({ kind: 'ClusterRole', name: 'cr' }, [[['resource-json', 'ClusterRole', undefined, 'cr', 'clusterroles.rbac.authorization.k8s.io'], failed(404, 'cluster not found')]])
+    granted.add('resource.clusterrole.delete')
+    const html = drawer({ kind: 'ClusterRole', name: 'cr' }, [[['resource-json', 'ClusterRole', undefined, 'cr', 'clusterroles.rbac.authorization.k8s.io'], failed(404, 'cluster not found')], [['can-i', '', 'delete', 'rbac.authorization.k8s.io', 'clusterroles', '', 'cr'], true]])
+    expect(deleteButtons(html, 'ClusterRole')).toBe(0)
+    expect(html).toContain('cluster not found')
     expect(html).not.toContain(en.common.objectNotFound)
     expect(layers.filter((l) => l.source === 'DetailUnreadable')).toEqual([])
   })

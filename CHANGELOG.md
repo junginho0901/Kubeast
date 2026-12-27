@@ -44,7 +44,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - A workload drawer's usage sums and the AI's reading of names no longer take the pods of a sibling such as `web-v2`, `web-grpc` or `web-k8s` for a Deployment's `web`: a template hash is read as the ten characters Kubernetes makes it of.
-- A bulk delete, a drawer and a custom resource's view no longer read "cluster not found" as the object being gone.
+- A bulk delete, a drawer, a custom resource's view and a Helm release's page no longer read "cluster not found" as the object being gone.
 - A list whose own address answers 404 now says it could not be loaded, and a Fleet cell and a revision diff no longer read "cluster not found" as nothing there.
 - When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
 - A release page's address written in other letter case keeps its cluster like any other.
