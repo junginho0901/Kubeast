@@ -33,6 +33,18 @@ describe('what was held back or kept', () => {
     expect(other).not.toContain('namespaceKeptUnseen')
   })
 
+  it('offers the namespace label and the values the store has, each as its query', () => {
+    const onQuery = vi.fn()
+    const held: Held = {
+      elsewhere: [{ ref_id: 'A', name: 'reef', label: 'app', was: 'up{app="reef"}', expr: 'up{namespace="reef"}' }],
+      values: [{ ref_id: 'B', label: 'pod', value: 'kelp', was: 'up{pod="kelp"}', choices: [{ name: 'kelp-0', expr: 'up{pod="kelp-0"}' }] }],
+    }
+    const tree = fakeRender(() => NotPut({ held, onQuery }))
+    for (const id of ['ai-namespace-elsewhere-go', 'ai-value-choice']) (elementsOf(tree, (p) => p['data-testid'] === id)[0].props.onClick as () => void)()
+    expect(onQuery.mock.calls).toEqual([['A', 'up{namespace="reef"}'], ['B', 'up{pod="kelp-0"}']])
+    expect(lines(held)[0]).toContain('dashboards.ai.namespaceElsewhere reef app')
+  })
+
   it('shows a query held for a name in angle brackets with the button that puts it in', () => {
     const onQuery = vi.fn()
     const expr = 'up{pod="<pod>"}'

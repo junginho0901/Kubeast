@@ -6,6 +6,7 @@ import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer } from '../ai/assist'
 import { ANSWER_FAILURES, CUT_ANSWER, UNREADABLE_ANSWER } from '../ai/useAssist'
 import { NotPut, type Held } from '../ai/NotPut'
+import { offerValues } from '../ai/valueOffer'
 import { checkUnchecked, queryScope, readNamespaceList, readsNamespace, storeOfSignal, traceNamespaceAttribute, traceNamespaceLeft, type StoreSignal } from '../ai/queryScope'
 import { AskChoices, type LoadNames } from '../ai/AskChoices'
 import { Notices, type ShownNotice } from '../ai/Notices'
@@ -373,10 +374,18 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           if (r.dropped > 0) notes.push(t('dashboards.ai.dropped', { count: r.dropped }))
           const kept = r.expr ? r.kept : undefined
           const fill = r.fill && [{ ref_id: 'A', ...r.fill }]
-          if (r.namespaces || kept || r.store || fill) setHeld({ namespaces: r.namespaces, fill, kept, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
+          const elsewhere = r.expr && query === r.expr ? r.elsewhere : undefined
+          if (r.namespaces || kept || r.store || fill || elsewhere) setHeld({ namespaces: r.namespaces, fill, kept, elsewhere, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
           // the sentence of an answer that was held back or not put in speaks of a query that is not there
           if (!r.namespaces && (query || (!r.queried && (r.range || (!r.store && !r.proposed))))) setSay(r.say)
           setAsks(r.asks)
+          // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has. Read
+          // after the answer is shown: a slow store does not hold it back
+          if (task === 'fix_query' && empty && (store === 'prometheus' || store === 'loki')) {
+            const values = await offerValues(source, 'A', query || pressDraft).catch(() => [])
+            if (left()) return
+            if (values.length > 0) setHeld((now) => ({ ...(now ?? { put: !!query, shared }), values }))
+          }
           // the model asks for more names of a cut list: they are read now, and asking again is the person's press
           const found = await lookFor(r.lookFor, lists, async (w) => (
             w.list === 'metrics' && source.metricNames ? source.metricNames(w.word) : w.list === 'labels' ? (source.attributeRead?.() ?? source.seriesLabels?.('') ?? { names: [] }) : { names: [] }
@@ -588,7 +597,13 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           {held && (
             <NotPut
               // the kept line and its swap speak of the query as put in: none once the box was edited
-              held={held.kept && draft !== held.expr ? { ...held, kept: undefined } : held}
+              held={{
+                ...held,
+                kept: draft === held.expr ? held.kept : undefined,
+                // the other label is offered only while the query returns nothing
+                elsewhere: empty && draft === held.expr ? held.elsewhere : undefined,
+                values: held.values?.filter((v) => v.was === draft),
+              }}
               disabled={busy}
               // a swap of a kept name is one more change of the answer: Undo still goes back to what was typed
               onQuery={(_, q) => {

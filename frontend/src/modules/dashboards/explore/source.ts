@@ -152,6 +152,13 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
   // the metric names read for each word, so a longer word is filtered from a shorter one's whole answer
   // the line count of each value of a log label, where the store's answer gave one for every value (VictoriaLogs)
   const lineCounts = new Map<string, Map<string, number>>()
+  // the label (and metric) whose list of values the store cut
+  const cutValues = new Set<string>()
+  const cutOf = (label: string, metric: string | undefined, answer: { truncated?: boolean; warnings?: string[] }) => {
+    const key = `${label}\n${metric ?? ''}`
+    if (answer.truncated || answer.warnings?.length) cutValues.add(key)
+    else cutValues.delete(key)
+  }
   const metricNames = new Map<string, { names: MetricInfo[]; truncated: boolean; missing?: boolean; namespaces?: string[] }>()
 
   async function metrics(prefix: string) {
@@ -186,6 +193,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     if (!(store === 'victorialogs' ? LOGSQL_FIELD_NAME : LABEL_NAME).test(label)) return []
     if (store === 'loki' || store === 'victorialogs') {
       const answer = await keep(['dashboards', 'explore', 'logLabels', cluster, source, label, start, end, namespace ?? ''], () => dashboardQueries.run(() => queryApi.logLabels(cluster, { label, start, end, namespace, source: source || undefined })))
+      cutOf(label, metric, answer)
       const counts = answer.counts
       if (counts && answer.values && counts.length === answer.values.length) lineCounts.set(label, new Map(answer.values.map((v, i) => [v, counts[i]])))
       else lineCounts.delete(label)
@@ -193,6 +201,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
     }
     const selector = metric && METRIC_NAME.test(metric) ? metric : undefined
     const answer = await keep(['dashboards', 'explore', 'labelValues', cluster, source, label, selector ?? '', rangeKey], () => dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, ...range, source: source || undefined })))
+    cutOf(label, metric, answer)
     return answer.values ?? []
   }
 
@@ -289,7 +298,7 @@ export function completionSource({ store, cluster, source = '', fromMs, toMs, na
           case 'labelValue': {
             const values = await labelValues(ctx.label ?? '', ctx.metric)
             const counts = lineCounts.get(ctx.label ?? '')
-            return { items: rank(values.map((v): Suggestion => ({ kind: 'value', label: v, insert: v, detail: counts?.has(v) ? String(counts.get(v)) : undefined })), ctx.prefix) }
+            return { items: rank(values.map((v): Suggestion => ({ kind: 'value', label: v, insert: v, detail: counts?.has(v) ? String(counts.get(v)) : undefined })), ctx.prefix), ...(cutValues.has(`${ctx.label ?? ''}\n${ctx.metric ?? ''}`) ? { truncated: true } : {}) }
           }
           default:
             return { items: rank(words, ctx.prefix) }
