@@ -22,6 +22,9 @@ func (s *Service) GetResourceSlices(ctx context.Context) ([]map[string]interface
 		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "resourceslices")
+	if err := s.resolveError(ctx, draAPIGroup, "resourceslices"); err != nil {
+		return nil, err
+	}
 	list, err := s.ListResources(ctx, gvr, "", metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("list resourceslices: %w", err)

@@ -24,6 +24,9 @@ func (s *Service) GetDeviceClasses(ctx context.Context) ([]map[string]interface{
 		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "deviceclasses")
+	if err := s.resolveError(ctx, draAPIGroup, "deviceclasses"); err != nil {
+		return nil, err
+	}
 	list, err := s.ListResources(ctx, gvr, "", metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("list deviceclasses: %w", err)
@@ -87,6 +90,9 @@ func (s *Service) GetResourceClaims(ctx context.Context, namespace string) ([]ma
 		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "resourceclaims")
+	if err := s.resolveError(ctx, draAPIGroup, "resourceclaims"); err != nil {
+		return nil, err
+	}
 	list, err := s.ListResources(ctx, gvr, namespace, metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("list resourceclaims: %w", err)
@@ -100,6 +106,9 @@ func (s *Service) GetAllResourceClaims(ctx context.Context) ([]map[string]interf
 			return []map[string]interface{}{}, s.draUnread(ctx)
 		}
 		gvr := s.draGVR(ctx, "resourceclaims")
+		if err := s.resolveError(ctx, draAPIGroup, "resourceclaims"); err != nil {
+			return nil, err
+		}
 		list, err := s.ListResources(ctx, gvr, ns, metav1.ListOptions{})
 		if err != nil {
 			return nil, fmt.Errorf("list all resourceclaims: %w", err)
@@ -177,6 +186,9 @@ func (s *Service) GetResourceClaimTemplates(ctx context.Context, namespace strin
 		return []map[string]interface{}{}, s.draUnread(ctx)
 	}
 	gvr := s.draGVR(ctx, "resourceclaimtemplates")
+	if err := s.resolveError(ctx, draAPIGroup, "resourceclaimtemplates"); err != nil {
+		return nil, err
+	}
 	list, err := s.ListResources(ctx, gvr, namespace, metav1.ListOptions{})
 	if err != nil {
 		return nil, fmt.Errorf("list resourceclaimtemplates: %w", err)
@@ -190,6 +202,9 @@ func (s *Service) GetAllResourceClaimTemplates(ctx context.Context) ([]map[strin
 			return []map[string]interface{}{}, s.draUnread(ctx)
 		}
 		gvr := s.draGVR(ctx, "resourceclaimtemplates")
+		if err := s.resolveError(ctx, draAPIGroup, "resourceclaimtemplates"); err != nil {
+			return nil, err
+		}
 		list, err := s.ListResources(ctx, gvr, ns, metav1.ListOptions{})
 		if err != nil {
 			return nil, fmt.Errorf("list all resourceclaimtemplates: %w", err)
