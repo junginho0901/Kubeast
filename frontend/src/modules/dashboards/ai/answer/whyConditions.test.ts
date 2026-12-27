@@ -602,3 +602,12 @@ describe('a `#` comment is no part of the query', () => {
     expect(store.reads.filter((r) => r.startsWith('labels'))).toEqual([])
   })
 })
+
+describe('a log query that reads at another time, over a window that is not read', () => {
+  it('is not judged by lines of now', async () => {
+    let reads = 0
+    const store = { line: async () => { reads++; return true }, values: async () => ({ available: true, values: ['cart'] }) }
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[1.5m] offset 1w)', true, await parserFor('loki'), store)).toEqual({ kind: 'unknown' })
+    expect(reads).toBe(0)
+  })
+})

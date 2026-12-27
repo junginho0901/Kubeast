@@ -11,6 +11,8 @@ import { allValuesEmpty } from '../../panels/emptyReason'
 import type { PanelResult } from '../../panels/common'
 import type { Frame } from '../../queries'
 
+import { blankComments } from '../../logsql'
+
 import { readLogsQL, type Span } from './logsql'
 import { all, kid, parserFor, readTree, seconds, unquote, type MetricMeta, type Node } from './tree'
 
@@ -142,7 +144,7 @@ class Tree {
         const s = this.sides(n)
         if (!s) return []
         const [left, op, right] = s
-        const matching = this.query.slice(left.to, right.from)
+        const matching = blankComments(this.query.slice(left.to, right.from))
         if (op === 'or' || /group_(left|right)/.test(matching)) return []
         if (this.constant(right) || op === 'and' || op === 'unless') return this.grouping(left)
         if (this.constant(left)) return this.grouping(right)
@@ -177,7 +179,7 @@ class Tree {
   /** Every place a `by`, `on` or `group_left` list names the label: those change together or the query breaks. */
   namedIn(root: Node, name: string): Span[] {
     return all(root, /^(AggregateModifier|Grouping|MatchingModifierClause|BinOpModifier)$/)
-      .flatMap((clause) => this.labels(clause).filter((l) => !/\b(without|ignoring)\s*\([^)]*$/i.test(this.query.slice(clause.from, l.from))))
+      .flatMap((clause) => this.labels(clause).filter((l) => !/\b(without|ignoring)\s*\([^)]*$/i.test(blankComments(this.query.slice(clause.from, l.from)))))
       .filter((l) => l.name === name)
       .map(({ from, to }) => ({ from, to }))
   }
@@ -268,7 +270,7 @@ function promqlChecks(input: CheckInput, root: Node, out: Finding[]) {
     }
     if (/^(rate|irate|increase)$/.test(fn) && under?.name === 'SubqueryExpr') {
       // the series added up first: one of them starting from zero again reads as the whole sum doing so
-      const [value, range] = [open(under.kids[0]), /\[\s*([^:\]]+?)\s*:/.exec(query.slice(under.kids[0].to, under.to))?.[1]]
+      const [value, range] = [open(under.kids[0]), /\[\s*([^:\]]+?)\s*:/.exec(blankComments(query.slice(under.kids[0].to, under.to)))?.[1]]
       const counter = value.name === 'AggregateExpr' && t.opName(value) === 'sum' ? open(t.args(value).at(-1) as Node) : null
       const name = counter?.name === 'VectorSelector' ? t.name(counter) : ''
       if (counter && name && isCounter(name, meta)) sums.push({ metric: name, fn, from: n.from, to: n.to, text: range ? query.slice(value.from, counter.from) + `${fn}(${t.text(counter)}[${range}]${times})` + query.slice(counter.to, value.to) : '' })

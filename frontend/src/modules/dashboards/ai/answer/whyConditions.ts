@@ -191,7 +191,7 @@ function logReach(query: string, parser: LRParser | null): (Reach & { offset: nu
   const by = moved ? seconds(moved[2]) : null
   if (at && (!moved || by === null)) return 'moved'
   const ranges = all(root, 'Range').map((n) => seconds(duration(n)))
-  if (ranges.some((s) => s === null)) return null
+  if (ranges.some((s) => s === null)) return at ? 'moved' : null
   const window = Math.max(0, ...(ranges as number[]))
   return moved ? { window, offset: moved[1] ? -(by as number) : (by as number), written: `${moved[1]}${moved[2]}` } : { window, offset: 0 }
 }

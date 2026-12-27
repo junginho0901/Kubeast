@@ -59,3 +59,31 @@ describe('what is wrong with an answer that came back', () => {
     expect(Object.keys(ko.default.dashboards.aiChecks)).toEqual(Object.keys(en.default.dashboards.aiChecks))
   })
 })
+
+describe('a `#` comment in a query that is checked', () => {
+  const run = (query: string, labels: Record<string, string> = {}) => runChecks({ store: 'prometheus', query, frames: [{ labels, values: [1] }] })
+
+  it('gives no range to the query offered in place of a rate of a sum', async () => {
+    const out = await run('rate(sum(x_total) # [1h: before\n [5m:1m])')
+    const offered = out.findings.flatMap((f) => f.fixes).map((f) => ('query' in f ? f.query : ''))
+    expect(offered).toContain('sum(rate(x_total[5m]))')
+    expect(offered.join()).not.toContain('1h')
+  })
+
+  it.each([
+    'sum by (pod, resource) (a) / on # n\n (pod) sum by (pod, resource) (b)',
+    'sum by (pod, resource) (a) / on ( # n)\n pod) sum by (pod, resource) (b)',
+    'sum by (pod, resource) (a) / ignoring # n\n (resource) sum by (pod, resource) (b)',
+  ])('is passed over between `on` and its labels in %j', async (query) => {
+    const bare = query.replace(/#[^\n]*\n/g, '\n')
+    const codes = async (q: string) => (await run(q, { pod: 'p' })).findings.map((f) => f.code)
+    expect(await codes(query)).toEqual(await codes(bare))
+    expect(await codes(query)).not.toContain('groupLabelMissing')
+  })
+
+  it('does not make a label of `ignoring` one of the places to rewrite', async () => {
+    const query = 'sum by (svc) (a * ignoring # c\n (svc, x) group_left (svc) b)'
+    const fix = (await run(query)).findings.flatMap((f) => f.fixes).find((f) => f.id === 'pickLabel')
+    expect(fix?.id === 'pickLabel' && withLabel(query, fix, 'service')).toBe('sum by (service) (a * ignoring # c\n (svc, x) group_left (service) b)')
+  })
+})
