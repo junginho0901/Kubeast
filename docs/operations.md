@@ -123,7 +123,7 @@ All three cards show read-only results computed by k8s-service (the same numbers
 - **Optimization suggestions** — `GET /api/v1/cluster/optimization?namespace=…&window=<hours>` returns a table of running pods, one row per container.
   - Each row has:
     - the requests/limits
-    - Usage over the last `window` hours. With Prometheus, the row shows the CPU 95th percentile and maximum memory. Without Prometheus, it uses the current metrics-server value. If neither is available it shows "None".
+    - Usage over the last `window` hours. With Prometheus, the row shows the CPU 95th percentile of the Pods running now and the maximum memory, the latter also over the workload's earlier Pods. Without Prometheus, it uses the current metrics-server value. If neither is available it shows "None".
     - recommended values: CPU = p95, memory = max + 15%, minimum 10m/100Mi (the simple strategy of Robusta KRR)
     - flags: `cpu_over`, `cpu_under`, `mem_over`, `mem_under`, `no_cpu_request`, `no_mem_request`, `no_mem_limit`
   - The default range is `features.optimization.windowHours` (24).

@@ -166,7 +166,7 @@ func TestOptimizationRowsCountEarlierPodsOfTheWorkload(t *testing.T) {
 	}
 	a.addEarlier()
 	for _, r := range a.rows() {
-		if r.Name == "web" && (r.Pods != 1 || *r.CPUUsageM != 300 || *r.MemUsageBytes != 400<<20) {
+		if r.Name == "web" && (r.Pods != 1 || *r.CPUUsageM != 10 || *r.MemUsageBytes != 400<<20) {
 			t.Errorf("web: pods %d cpu %d mem %dMi", r.Pods, *r.CPUUsageM, *r.MemUsageBytes>>20)
 		}
 	}

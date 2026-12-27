@@ -159,7 +159,7 @@ describe('the Optimization window\'s usage from Prometheus', () => {
   it('says it counts earlier Pods, on screen and to the floating chat', () => {
     const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
     expect(html).toContain('earlier Pods counted')
-    expect(layers.at(-1)?.data?.usage_covers).toContain('earlier Pods in the window')
+    expect(layers.at(-1)?.data?.usage_covers).toContain('CPU p95: the Pods running now only')
     // the long source line breaks inside its badge on a narrow screen
     expect(html).toMatch(/class="[^"]*badge-wrap[^"]*" data-testid="optimization-source"|data-testid="optimization-source"[^>]*class="[^"]*badge-wrap/)
   })

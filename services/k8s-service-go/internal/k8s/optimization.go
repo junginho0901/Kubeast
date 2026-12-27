@@ -248,6 +248,8 @@ type optimizationAcc struct {
 	order []string
 	// listed: every pod the namespace lists, whose usage is its own workload's or nobody's
 	listed map[string]bool
+	// ended: per row, the memory peak of the listed pods that no longer run
+	ended map[string]usageSample
 }
 
 type optimizationRowAcc struct {
@@ -257,14 +259,15 @@ type optimizationRowAcc struct {
 }
 
 func newOptimizationAcc(owner func(corev1.Pod) (string, string, string), usage map[usageKey]usageSample) *optimizationAcc {
-	return &optimizationAcc{owner: owner, usage: usage, byKey: map[string]*optimizationRowAcc{}, listed: map[string]bool{}}
+	return &optimizationAcc{owner: owner, usage: usage, byKey: map[string]*optimizationRowAcc{}, listed: map[string]bool{}, ended: map[string]usageSample{}}
 }
 
 // earlierPodKinds are the workloads whose pods' names say they were its own once they are gone.
 var earlierPodKinds = map[string]bool{"Deployment": true, "StatefulSet": true, "DaemonSet": true, "CronJob": true}
 
-// addEarlier folds into the rows the usage of pods no longer there (a rollout's earlier ones, a CronJob's earlier runs),
-// each into the one workload whose names it has; a name two workloads could have given is left out.
+// addEarlier folds into the rows the memory peak of earlier pods (a rollout's, a CronJob's earlier runs): those still
+// listed by their owner, those gone into the one workload whose names they have, a name two workloads could have given
+// left out. CPU stays that of the running pods: a short-lived pod's p95 is what it used while starting.
 func (o *optimizationAcc) addEarlier() {
 	type named struct {
 		row *optimizationRowAcc
@@ -293,9 +296,19 @@ func (o *optimizationAcc) addEarlier() {
 			}
 		}
 		if n == 1 {
-			of.use.heaviest(u)
+			of.use.heaviest(u.memory())
 		}
 	}
+	for key, u := range o.ended {
+		if a := o.byKey[key]; a != nil {
+			a.use.heaviest(u)
+		}
+	}
+}
+
+// memory is u's memory figure alone.
+func (u usageSample) memory() usageSample {
+	return usageSample{memBytes: u.memBytes, hasMem: u.hasMem}
 }
 
 // heaviest keeps the larger of each of u's and v's figures.
@@ -310,12 +323,21 @@ func (u *usageSample) heaviest(v usageSample) {
 
 func (o *optimizationAcc) add(p *corev1.Pod) {
 	o.listed[p.Name] = true
-	if p.Status.Phase != corev1.PodRunning {
+	ended := p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed
+	if p.Status.Phase != corev1.PodRunning && !ended {
 		return
 	}
 	kind, name, apiVersion := o.owner(*p)
 	for _, c := range p.Spec.Containers {
 		key := kind + "/" + apiGroup(apiVersion) + "/" + name + "/" + c.Name
+		if u, ok := o.usage[usageKey{p.Name, c.Name}]; ok && ended {
+			have := o.ended[key]
+			have.heaviest(u.memory())
+			o.ended[key] = have
+		}
+		if ended {
+			continue
+		}
 		a, ok := o.byKey[key]
 		if !ok {
 			a = &optimizationRowAcc{row: OptimizationRow{Kind: kind, APIVersion: apiVersion, Namespace: p.Namespace, Name: name, Container: c.Name}, pods: map[string]bool{}}
@@ -432,7 +454,9 @@ func (s *Service) prometheusUsage(ctx context.Context, namespace string, windowH
 	}
 	clusters := map[string]bool{}
 	add := func(r PrometheusQueryResult, u usageSample) {
-		if v, _ := r.Metric[label].(string); v != "" {
+		// a series without the label is a group of its own: another cluster's that does not name itself
+		if label != "" {
+			v, _ := r.Metric[label].(string)
 			clusters[v] = true
 		}
 		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}

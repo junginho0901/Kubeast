@@ -124,7 +124,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - `namespace=<이름>`을 지정하면 파드·워크로드·PVC·Warning 이벤트는 선택한 네임스페이스에서만 읽습니다. 노드의 조회 범위는 달라지지 않습니다. 네임스페이스 범위로 권한을 받은 사용자가 허용 목록 밖의 이름을 지정하면 403을 반환합니다. 이름을 생략하면 허용된 네임스페이스를 하나씩 조회합니다.
   - 행을 누르면 그 객체의 드로어가 열립니다.
 - 최적화 제안 — `GET /api/v1/cluster/optimization?namespace=…&window=<시간>`은 실행 중인 파드의 컨테이너별로 다음을 표로 보여 줍니다.
-  - requests/limits와 사용량: Prometheus가 있으면 최근 `window`시간의 CPU 95퍼센타일·메모리 최대, 없으면 metrics-server 순간값, 둘 다 없으면 "없음"으로 표기
+  - requests/limits와 사용량: Prometheus가 있으면 최근 `window`시간의 지금 도는 Pod의 CPU 95퍼센타일·메모리 최대(메모리는 같은 워크로드의 이전 Pod까지), 없으면 metrics-server 순간값, 둘 다 없으면 "없음"으로 표기
   - 추천값: CPU = p95, 메모리 = 최대+15%, 최소 10m/100Mi(Robusta KRR의 simple 전략)
   - 플래그: `cpu_over`·`cpu_under`·`mem_over`·`mem_under`·`no_cpu_request`·`no_mem_request`·`no_mem_limit`
   - 기본 범위는 `features.optimization.windowHours`(24)입니다.

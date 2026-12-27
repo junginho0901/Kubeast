@@ -2690,7 +2690,7 @@
       "running": "설명 중…",
       "run": "AI 설명",
       "source": {
-        "prometheus": "Prometheus · 최근 {{hours}}시간(CPU p95, 메모리 최대), 이름으로 같은 워크로드임을 알 수 있는 이전 Pod의 기록도 포함",
+        "prometheus": "Prometheus · 최근 {{hours}}시간 · 메모리 최대는 같은 워크로드의 이전 Pod까지, CPU p95는 지금 도는 Pod만(최근에 배포했으면 이보다 짧음, StatefulSet은 제외)",
         "metricsServer": "metrics-server · 순간값 1회",
         "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)",
         "noneStoreFailed": "사용량 데이터 없음(메트릭 저장소를 읽지 못했고 metrics-server 값도 없음)"
