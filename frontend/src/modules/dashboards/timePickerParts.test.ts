@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 // The parts the time controls draw: the offset beside the range when the zone is not the browser's, the calendar names
@@ -49,6 +51,21 @@ describe('the time range button', () => {
     expect(String(button.props['aria-label'])).toContain('dashboards.view.calendar.todaySoFar')
   })
 
+})
+
+// a long range in Korean on a 390 px screen: the button stuck out of the page, so the page scrolled sideways, and a
+// press that scrolled it closed the window as it opened
+describe('the time range button on a narrow screen', () => {
+  const css = readFileSync(join(process.cwd(), 'src/index.css'), 'utf8')
+
+  it('may be narrower than its words, which are cut', () => {
+    const tree = picker({ range: { from: '2026-12-27T11:49:00Z', to: '2026-12-27T12:02:00Z' } })
+    const button = elementsOf(tree, (p) => p['data-testid'] === 'dashboard-time-range')[0]
+    expect(String(button.props.className).split(' ')).toContain('max-w-full')
+    const wrapper = tree as unknown as { props: { className?: string } }
+    expect(String(wrapper.props.className).split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']))
+    expect(css).toMatch(/\.page-head > :last-child:not\(:first-child\) \{[^}]*min-width: 0;/)
+  })
 })
 
 describe('the picker\'s calendar list', () => {
