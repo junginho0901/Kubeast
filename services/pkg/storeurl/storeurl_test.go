@@ -250,8 +250,9 @@ func TestARedirectInsideHTTPSKeepsTheCredential(t *testing.T) {
 	}
 }
 
+// The default ports are named in the addresses and dialled at the test servers.
 func TestARedirectFromHTTPToHTTPSKeepsTheCredential(t *testing.T) {
-	t.Setenv(AllowedHostsEnv, "127.0.0.1")
+	t.Setenv(AllowedHostsEnv, "example.com")
 	var got atomic.Value
 	secure := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		got.Store(r.Header.Get("Authorization"))
@@ -259,12 +260,21 @@ func TestARedirectFromHTTPToHTTPSKeepsTheCredential(t *testing.T) {
 	}))
 	defer secure.Close()
 	plain := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		http.Redirect(w, r, secure.URL+"/api", http.StatusFound)
+		http.Redirect(w, r, "https://example.com/api", http.StatusFound)
 	}))
 	defer plain.Close()
 	client := Client(time.Second)
-	client.Transport.(checkedTransport).next.(*http.Transport).TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
-	resp, err := storeGet(client, plain.URL+"/api", "Bearer fake-store-token")
+	transport := client.Transport.(checkedTransport).next.(*http.Transport)
+	transport.Proxy = nil
+	transport.TLSClientConfig = secure.Client().Transport.(*http.Transport).TLSClientConfig
+	transport.DialContext = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		to := plain.Listener.Addr().String()
+		if strings.HasSuffix(addr, ":443") {
+			to = secure.Listener.Addr().String()
+		}
+		return (&net.Dialer{}).DialContext(ctx, network, to)
+	}
+	resp, err := storeGet(client, "http://example.com/api", "Bearer fake-store-token")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -308,5 +318,115 @@ func TestRedirectsStayOnTheHostAndStop(t *testing.T) {
 	}
 	if hops.Load() != 10 {
 		t.Errorf("hops = %d", hops.Load())
+	}
+}
+
+// portPair is a store that sends each request to another port of its own host, and the headers that port got.
+func portPair(t *testing.T) (from string, got *atomic.Value) {
+	t.Helper()
+	t.Setenv(AllowedHostsEnv, "127.0.0.1")
+	got = &atomic.Value{}
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got.Store(r.Header.Clone())
+		_, _ = w.Write([]byte("answer"))
+	}))
+	t.Cleanup(other.Close)
+	store := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+"/api", http.StatusFound)
+	}))
+	t.Cleanup(store.Close)
+	return store.URL, got
+}
+
+func TestARedirectToAnotherPortWithStoredHeaders(t *testing.T) {
+	for _, client := range map[string]*http.Client{"registered": Client(time.Second), "installer": {Timeout: time.Second, CheckRedirect: InstallerRedirect}} {
+		for _, header := range []string{"Authorization", "X-Scope-OrgID", "AccountID", "ProjectID"} {
+			from, got := portPair(t)
+			req, _ := http.NewRequest(http.MethodGet, from+"/api", nil)
+			req.Header.Set(header, "fake-value")
+			resp, err := client.Do(req)
+			if err == nil {
+				resp.Body.Close()
+				t.Errorf("%s: followed: %d", header, resp.StatusCode)
+			} else if !strings.Contains(err.Error(), "another port") || strings.Contains(err.Error(), "fake-value") {
+				t.Errorf("%s: %v", header, err)
+			}
+			if got.Load() != nil {
+				t.Errorf("%s: the other port was asked", header)
+			}
+		}
+	}
+}
+
+func TestARedirectToAnotherPortWithNoStoredHeader(t *testing.T) {
+	for name, client := range map[string]*http.Client{"registered": Client(time.Second), "installer": {Timeout: time.Second, CheckRedirect: InstallerRedirect}} {
+		from, got := portPair(t)
+		req, _ := http.NewRequest(http.MethodGet, from+"/api", nil)
+		req.Header.Set("Accept", "application/json")
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK || got.Load() == nil {
+			t.Errorf("%s: %d", name, resp.StatusCode)
+		}
+	}
+}
+
+func TestWhereStoredHeadersGo(t *testing.T) {
+	cases := []struct {
+		from, to            string
+		registered, install bool
+	}{
+		{"http://m.example/a", "https://m.example/a", true, true},
+		{"http://m.example:80/a", "https://m.example:443/a", true, true},
+		{"http://m.example:9090/a", "https://m.example:9090/a", true, true},
+		{"https://m.example/a", "https://M.example.:443/b", true, true},
+		{"http://m.example/a", "http://m.example:80/b", true, true},
+		{"http://m.example/a", "http://m.example:9090/a", false, false},
+		{"http://m.example:9090/a", "https://m.example/a", false, false},
+		{"http://m.example/a", "https://m.example:8443/a", false, false},
+		{"https://m.example/a", "https://m.example:8443/a", false, false},
+		{"https://m.example/a", "http://m.example/a", false, false},
+		{"https://m.example/a", "https://other.example/a", false, false},
+		{"https://m.example/a", "https://sub.m.example/a", false, false},
+	}
+	for _, c := range cases {
+		for name, rule := range map[string]func(*http.Request, []*http.Request) error{"registered": stayOnHost, "installer": InstallerRedirect} {
+			first, _ := http.NewRequest(http.MethodGet, c.from, nil)
+			first.Header.Set("Authorization", "Bearer fake-store-token")
+			next, _ := http.NewRequest(http.MethodGet, c.to, nil)
+			next.Header = first.Header.Clone()
+			want := c.registered
+			if name == "installer" {
+				want = c.install
+			}
+			if err := rule(next, []*http.Request{first}); (err == nil) != want {
+				t.Errorf("%s: %s -> %s: %v", name, c.from, c.to, err)
+			}
+		}
+	}
+}
+
+func TestAnAddressWithAUserKeepsToItsPort(t *testing.T) {
+	first, _ := http.NewRequest(http.MethodGet, "http://user:fake@m.example/a", nil)
+	next, _ := http.NewRequest(http.MethodGet, "http://m.example:9090/a", nil)
+	for name, rule := range map[string]func(*http.Request, []*http.Request) error{"registered": stayOnHost, "installer": InstallerRedirect} {
+		if err := rule(next, []*http.Request{first}); err == nil {
+			t.Errorf("%s: followed", name)
+		}
+	}
+}
+
+// With no stored header the installer's clients follow as Go's own does, to another host too.
+func TestTheInstallerRuleWithNoStoredHeader(t *testing.T) {
+	first, _ := http.NewRequest(http.MethodGet, "https://m.example/a", nil)
+	next, _ := http.NewRequest(http.MethodGet, "http://other.example:9090/a", nil)
+	if err := InstallerRedirect(next, []*http.Request{first}); err != nil {
+		t.Error(err)
+	}
+	if err := InstallerRedirect(next, make([]*http.Request, 10)); err == nil {
+		t.Error("the eleventh request was made")
 	}
 }

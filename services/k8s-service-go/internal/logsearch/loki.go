@@ -355,7 +355,7 @@ type loki struct {
 }
 
 func newLoki(cfg Config) *loki {
-	return &loki{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}, registered: storeurl.Client(cfg.Timeout)}
+	return &loki{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout, CheckRedirect: storeurl.InstallerRedirect}, registered: storeurl.Client(cfg.Timeout)}
 }
 
 // lokiAnswer is a query_range answer whose stream values are V: [2]string, or lokiValue where categorized labels were asked.
