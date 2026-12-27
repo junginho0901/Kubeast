@@ -16,6 +16,8 @@ export const BUILDER_CACHE_MS = 60_000
 // What one panel's builder may read from the store before it answers from what it has: the budget of the editor's
 // "a new panel reads at most 20 times" (S2). Names already read cost none.
 export const BUILDER_READ_BUDGET = 20
+// and what the AI help may read for one screen, counted apart from the person's
+export const AI_READ_BUDGET = 20
 
 export interface NamesAnswer {
   items: string[]
@@ -33,6 +35,8 @@ export interface MetricsAnswer {
   warnings?: string[]
   // the cluster has no metric store
   missing?: boolean
+  // the namespaces the names were read in, for a person who reads only those
+  namespaces?: string[]
 }
 
 /** The line under a list of names: the store's warnings first, else that the list was cut or the budget is spent. */
@@ -69,6 +73,8 @@ export interface BuilderSource {
   preview?(query: string): Promise<PreviewAnswer>
   /** Reads that went to the store (not those a kept answer served). */
   reads(): number
+  /** The same store for the AI help's reads: one more source per builder source, with a budget of its own, so they take none of the person's. */
+  forAI?(): BuilderSource
 }
 
 class OverBudget extends Error {}
@@ -86,7 +92,7 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
   let count = 0
   const named = store ? [store] : []
   // one metric list per word, so a longer word is cut from a shorter word's whole answer
-  const known = new Map<string, { items: MetricInfo[]; truncated: boolean; warnings?: string[]; missing?: true }>()
+  const known = new Map<string, { items: MetricInfo[]; truncated: boolean; warnings?: string[]; missing?: true; namespaces?: string[] }>()
 
   const counted = <T>(key: unknown[], run: () => Promise<T>): Promise<T> =>
     read(key, () => {
@@ -101,7 +107,7 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
     for (let k = pattern.length; k >= 0; k--) {
       const prior = known.get(pattern.slice(0, k))
       if (prior && ((!prior.truncated && !prior.warnings) || k === pattern.length)) {
-        return { items: prior.items.filter((m) => m.name.toLowerCase().includes(pattern)), truncated: prior.truncated && k === pattern.length, warnings: prior.warnings, missing: prior.missing }
+        return { items: prior.items.filter((m) => m.name.toLowerCase().includes(pattern)), truncated: prior.truncated && k === pattern.length, warnings: prior.warnings, missing: prior.missing, namespaces: prior.namespaces }
       }
     }
     try {
@@ -109,8 +115,9 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
       const items = answer.available === false ? [] : (answer.metrics ?? []).map(nameOf)
       const truncated = !!answer.truncated
       const missing = answer.available === false ? (true as const) : undefined
-      known.set(pattern, { items, truncated, warnings: answer.warnings, missing })
-      return { items, truncated, warnings: answer.warnings, missing }
+      const namespaces = answer.namespaces
+      known.set(pattern, { items, truncated, warnings: answer.warnings, missing, namespaces })
+      return { items, truncated, warnings: answer.warnings, missing, namespaces }
     } catch (err) {
       return { items: [], truncated: false, failed: reason(err) }
     }
@@ -152,7 +159,10 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
     }
   }
 
-  return { metrics, labelNames, labelValues, preview, reads: () => count }
+  let ai: BuilderSource | undefined
+  const forAI = () => (ai ??= builderSource({ cluster, read, since, maxReads: AI_READ_BUDGET, api, store }))
+
+  return { metrics, labelNames, labelValues, preview, reads: () => count, forAI }
 }
 
 /** A kept read for the builder: the query client's fetchQuery, a minute. */

@@ -36,6 +36,9 @@ func offPod(containers []string, now, before map[string][]string, missing bool) 
 	return func(a []string) (string, error) {
 		v := verb(a)
 		if missing {
+			if has(v, "--no-headers") { // the list of names to compare with: it answers, and holds none
+				return "", nil
+			}
 			return kubectlErr(`Error from server (NotFound): pods "web-1" not found`)
 		}
 		if v[0] == "get" {

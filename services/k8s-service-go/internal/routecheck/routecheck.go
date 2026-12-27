@@ -352,6 +352,9 @@ func checkRoute(c *collector, in Input, r *unstructured.Unstructured, exists map
 		if st, reason := condition(conds, "ResolvedRefs"); st == "False" {
 			c.add(problem("httproute.refs-unresolved", "HTTPRoute", name, reasonOrParent(reason, p)))
 		}
+		if st, reason := condition(conds, "PartiallyInvalid"); st == "True" {
+			c.add(problem("httproute.partially-invalid", "HTTPRoute", name, reasonOrParent(reason, p)))
+		}
 	}
 	for _, ref := range listOf(spec, "parentRefs") {
 		gname, otherNS, ok := parentGateway(in.Namespace, ref)

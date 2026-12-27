@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { elementsOf, fakeRender } from '@/testing/fakeHooks'
 
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  ...(await import('@/testing/fakeHooks')).fakeHooks,
+  useImperativeHandle: (ref: { current: unknown } | null, make: () => unknown) => { if (ref) ref.current = make() },
+}))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string, o?: Record<string, string>) => (o ? `${k} ${Object.values(o).join(' ')}` : k) }) }))
 
 import { NotPut, type Held } from './NotPut'
@@ -37,6 +42,10 @@ describe('what was held back or kept', () => {
     expect(lines({ fill: [{ ref_id: 'A', names: ['<pod>'], expr }] })[0]).toContain('<pod>')
     expect(elementsOf(tree, (_, t) => t === 'code').map((e) => e.props.children)).toEqual([expr])
     const [button] = one('ai-fill-in-put')
+    // the button is told apart from another box's by the sentence above it
+    const [line] = elementsOf(tree, (p) => p.role === 'status')
+    expect(line.props.id).toBeTruthy()
+    expect((button.props as Record<string, unknown>)['aria-describedby']).toBe(line.props.id)
     ;(button.props as { onClick: () => void }).onClick()
     expect(onQuery).toHaveBeenCalledWith('A', expr)
   })

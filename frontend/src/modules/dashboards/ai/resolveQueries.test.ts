@@ -27,6 +27,20 @@ describe('the queries an explanation reads', () => {
     expect(q.expr).not.toContain('$')
   })
 
+  it('have them written into a count of log lines or of spans too, which the server reads as well', () => {
+    const [logs, spans] = resolveQueries(panel, ctx, [
+      { refId: 'A', store: 'loki', expr: 'sum(count_over_time({namespace="$namespace"}[$__auto]))' },
+      { refId: 'B', store: 'tempo', expr: '{ resource.k8s.namespace.name = "$namespace" } | rate()' },
+    ])
+    expect(logs.expr).toMatch(/^sum\(count_over_time\(\{namespace="web"\}\[\d+\w+\]\)\)$/)
+    expect(spans.expr).toBe('{ resource.k8s.namespace.name = "web" } | rate()')
+  })
+
+  it('have it written into the log lines a logs panel draws too, whose levels the editor reads', () => {
+    const [q] = resolveQueries({ ...panel, kind: 'logs' }, ctx, [{ refId: 'A', store: 'loki', expr: '{namespace="$namespace"} | level="error"' }])
+    expect(q.expr).toBe('{namespace="web"} | level="error"')
+  })
+
   it('keep what the panel does not send: a hidden query and one of another store stay as they are', () => {
     const queries = [{ refId: 'A', store: 'loki', expr: '{namespace="$namespace"}' }, { refId: 'B', store: 'prometheus', expr: 'up{n="$namespace"}', hide: true }]
     expect(resolveQueries(panel, ctx, queries)).toEqual(queries)

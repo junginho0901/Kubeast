@@ -1,8 +1,12 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 import { looksAt, matchersOf, metricNamesOf, signalsOf } from './classify'
 
 const web = { namespace: 'shop', name: 'web' }
+
+// the AI builder reads a draft's signals the same way (services/ai-service .../ai/dashboard_signals.py signals_of)
+const signalCases = JSON.parse(readFileSync('src/modules/dashboards/coverage/signals.cases.json', 'utf8')) as { store: string; expr: string; kind?: string; signals: string[] }[]
 
 describe('what a query speaks of', () => {
   it('reads the label matchers of any quoting', () => {
@@ -13,6 +17,10 @@ describe('what a query speaks of', () => {
 
   it('leaves out functions, keywords and the labels of by clauses', () => {
     expect(metricNamesOf('sum by (pod) (rate(http_requests_total{app="web"}[5m])) / on (pod) group_left kube_pod_info')).toEqual(['http_requests_total', 'kube_pod_info'])
+  })
+
+  it('answers the cases the AI builder is held to', () => {
+    for (const c of signalCases) expect(signalsOf(c.store, c.expr, c.kind), c.expr).toEqual(c.signals)
   })
 
   it('places the six signals', () => {

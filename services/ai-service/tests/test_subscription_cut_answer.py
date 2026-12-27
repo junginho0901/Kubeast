@@ -27,6 +27,8 @@ LIST = ("list_clusters", {})
 TOOLS = [{"type": "function", "function": {"name": "list_clusters", "description": "List clusters",
                                            "parameters": {"type": "object", "properties": {}}}}]
 
+CUT_LINE = "\n\nNote: the answer was cut at its length limit. Ask it to go on, or ask something narrower."
+
 
 def went_on(*texts):
     """Responses Claude Code went on with: each text but the last cut at its length and followed by its word to go on, then
@@ -141,8 +143,8 @@ async def test_the_chat_keeps_an_answer_claude_code_gave_up_on_without_its_error
     turn = await fake.chat(monkeypatch, [calling(DESCRIBE), *gave_up("ordering-api runs", " 1 pod", " and is", " ready")])
     assert not [e for e in turn.events if isinstance(e, dict) and e.get("error")]
     assert "API Error" not in fake.shown(turn) and "API Error" not in json.dumps(turn.saved)
-    assert fake.shown(turn).endswith("ordering-api runs 1 pod and is ready")
-    assert fake.answer_row(turn)["content"].endswith("ordering-api runs 1 pod and is ready")
+    assert fake.shown(turn).endswith("ordering-api runs 1 pod and is ready" + CUT_LINE)
+    assert fake.answer_row(turn)["content"].endswith("ordering-api runs 1 pod and is ready" + CUT_LINE)
     assert len(fake.prompts_of(turn.sdk)) == 1
     row = fake.complete_row(turn)
     assert (row["result"], row["after"]["finish_reason"], row["after"]["model_calls"]) == ("success", "length", 5)
@@ -158,6 +160,7 @@ async def test_a_closing_answer_is_not_gone_on_with_again(monkeypatch, slots_db,
         [calling(DESCRIBE), fake.Result("error_max_turns", is_error=True, num_turns=2, stop_reason="tool_use")], closing])
     assert len(fake.prompts_of(turn.sdk)) == 2 and not [e for e in turn.events if isinstance(e, dict) and e.get("error")]
     whole = "From what was read: 1 pod is ready." if ending == "went on" else "From what was read: 1 pod is ready"
+    whole += "" if ending == "went on" else CUT_LINE  # it gave up: the answer is still cut, and says so
     assert fake.shown(turn).endswith(whole) and fake.answer_row(turn)["content"].endswith(whole)
     assert "API Error" not in json.dumps(turn.saved)
 
@@ -170,7 +173,7 @@ async def test_a_cut_answer_of_a_cause_question_gets_no_note_and_is_shown_once(m
     prompts = fake.prompts_of(turn.sdk)
     assert len(prompts) == 1 and not any("Before you answer:" in p for p in prompts)
     assert fake.shown(turn).count("ordering-api runs out of a ConfigMap key") == 1
-    assert fake.answer_row(turn)["content"].endswith("ordering-api runs out of a ConfigMap key")
+    assert fake.answer_row(turn)["content"].endswith("ordering-api runs out of a ConfigMap key" + CUT_LINE)
     assert "API Error" not in fake.shown(turn)
 
 

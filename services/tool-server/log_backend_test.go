@@ -17,7 +17,7 @@ func TestLogWords_VictoriaLogs(t *testing.T) {
 		"query_no_line":        "No line matched. Check the field names and values with loki_labels, loosen the line filter, or widen the window.",
 		"labels_cut":           "More values than listed: match the ones you need with a regex filter (field:~\"web-.*\") instead of listing them.",
 		"patterns_none":        "No patterns in the window: no line matched. Widen since, or count lines with loki_query.",
-		"patterns_alternative": "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {k8s.namespace.name=\"<ns>\"} error | collapse_nums | stats by (_msg) count() lines.",
+		"patterns_alternative": "This log store keeps no patterns. Count line shapes with loki_query instead, e.g. {<namespace field>=\"<ns>\"} <level filter> | collapse_nums | stats by (_msg) count() lines, with the names and the level filter loki_labels gives.",
 		"mcp_logsearch":        "Search the cluster's log store (VictoriaLogs) through Kubeast — also pods that no longer exist",
 		"mcp_loki_query":       "LogsQL on the cluster's log store (VictoriaLogs): newest lines, or series for a stats query",
 		"mcp_loki_labels":      "Field names, or one field's values, on the cluster's logs",
@@ -31,21 +31,11 @@ func TestLogWords_VictoriaLogs(t *testing.T) {
 	if !strings.Contains(got["check_logql_error"], "a LogsQL query of at most 4096 printable characters") || strings.Contains(got["check_logql_error"], "LogQL query") {
 		t.Errorf("check: %s", got["check_logql_error"])
 	}
-	for _, c := range []struct{ name, selector string }{
-		{"past_reads_shop", `{k8s.namespace.name="shop"}`},
-		{"past_reads_all", `{k8s.namespace.name=~".+"}`},
-		{"past_reads_bad", `{k8s.namespace.name=~".+"}`},
-	} {
-		s := got[c.name]
-		if !strings.Contains(s, "loki_query (where offered) "+c.selector+` ~"(?i)error|refused|timeout" (loki_labels has the field names); prometheus_query (where offered) with range=true, kube_deployment_spec_replicas`) || strings.Contains(s, "k8s_namespace_name") {
-			t.Errorf("%s: %s", c.name, s)
-		}
-	}
-	// the prometheus half stays as it is
-	lokiTail := pastReads("shop")[strings.Index(pastReads("shop"), "; prometheus_query"):]
+	// the reads of the past are one text for both kinds of store
+	said := pastReads("shop")
 	t.Setenv("LOG_SEARCH_BACKEND", "loki")
-	if l := pastReads("shop"); !strings.HasSuffix(l, lokiTail) {
-		t.Errorf("the prometheus half changed: %s", l)
+	if pastReads("shop") != said || got["past_reads_shop"] != said {
+		t.Errorf("past reads differ by store: %s", said)
 	}
 	// words the table leaves alone: the labels hints are generic, and no answer key changes
 	for _, k := range []string{"query_no_line", "query_no_series", "labels_cut", "labels_none", "patterns_cut"} {

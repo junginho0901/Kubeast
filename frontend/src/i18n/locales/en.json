@@ -1956,6 +1956,7 @@
       "hint": "Runs as you, with the arguments shown above.",
       "reasonLabel": "Why reject? (optional, the AI reads it on the next turn)",
       "reasonPlaceholder": "Why reject? (optional)",
+      "noNamespace": "No namespace is named: only cluster-wide objects can change.",
       "rejectConfirm": "Reject",
       "rejectBack": "Back",
       "requestFailed": "The request failed. Reload to check its state.",
@@ -1975,6 +1976,50 @@
         "late_executed": "Executed after this approval was ended as interrupted: the run took longer than 10 minutes.",
         "late_failed": "Failed after this approval was ended as interrupted: the run took longer than 10 minutes.",
         "superseded": "Replaced by a newer plan: this card can no longer be approved."
+      }
+    },
+    "planNotes": {
+      "filled": "Completed by Kubeast",
+      "asked": "Asked for and not put",
+      "codes": {
+        "min_step": "minimum step set to 1m, so the query draws where data comes once a minute",
+        "slow_series": "minimum step set to 5m: this metric comes in every 5 minutes",
+        "placed": "panels without a place were placed",
+        "laid_out_again": "panels that overlapped or left the grid were placed again",
+        "layout_item_removed": "the place of a removed panel was removed",
+        "shared": "the same query as an earlier panel is read once",
+        "threshold_removed": "removed a threshold nothing grounds ({{before}})",
+        "threshold_unsure": "value to check: not certain you gave this threshold ({{before}})"
+      },
+      "signals": {
+        "requests": "Requests",
+        "errors": "Errors",
+        "latency": "Latency",
+        "saturation": "Resources",
+        "logs": "Logs",
+        "traces": "Traces",
+        "cpu": "CPU",
+        "memory": "Memory",
+        "disk": "Disk",
+        "network": "Network",
+        "restarts": "Restarts",
+        "not_ready": "Not ready"
+      },
+      "states": {
+        "present": "on the board",
+        "unavailable": "not available",
+        "left_out": "not on this board",
+        "unknown": "not checked"
+      },
+      "reasons": {
+        "no_store": "this cluster has no store for it",
+        "forbidden": "you do not have permission to read it",
+        "unread": "the store could not be read",
+        "names_unread": "the metric names could not be read",
+        "no_metric_name": "no metric name here reads as this",
+        "not_checked": "not checked",
+        "names_truncated": "the metric name list was cut",
+        "label_only": "it may be a label of another metric"
       }
     },
     "plan": {
@@ -2174,6 +2219,7 @@
     "context": {
       "meter": "Context {{pct}}% full",
       "meterTitle": "The last model call took {{used}} of {{limit}} tokens.",
+      "omitted": "This answer was written without some earlier messages of this conversation: they were not sent to the model or summarized.",
       "compacted": "Older messages were summarized to make room: {{count}} folded, {{notes}} notes kept.",
       "merged": "Older notes were merged.",
       "divider": "Messages above are summarized for the model."

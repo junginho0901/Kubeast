@@ -31,9 +31,9 @@ func eventsReply(events ...string) string {
 
 // What the answers say of where to read further back, of one namespace and of every namespace.
 var (
-	pastReadsOfShop = []string{`loki_query (where offered) {k8s_namespace_name="shop"} |~ `, `kube_deployment_spec_replicas{namespace="shop"}`,
+	pastReadsOfShop = []string{`loki_query (where offered) {<namespace label>="shop"} <level filter>`, `kube_deployment_spec_replicas{namespace="shop"}`,
 		`kube_statefulset_replicas{namespace="shop"}`, `kube_pod_container_status_restarts_total{namespace="shop"}`, "range=true"}
-	pastReadsOfAll = []string{`{k8s_namespace_name=~".+"} |~ `, "kube_deployment_spec_replicas and "}
+	pastReadsOfAll = []string{`{<namespace label>=~".+"} <level filter>`, "kube_deployment_spec_replicas and "}
 )
 
 type pastEventCase struct {

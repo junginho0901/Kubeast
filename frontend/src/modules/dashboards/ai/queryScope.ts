@@ -78,7 +78,10 @@ export async function checkUnchecked(queryClient: Reader, cluster: string, unche
 }
 
 /** Whether a query picks a namespace by name (not only groups by it). */
-export const readsNamespace = (expr: string): boolean => /namespace\w*(\.name)?["']?\s*(=~|!~|!=|:=|=|:)\s*["']?[^\s"'|,(){}]/i.test(expr)
+export function readsNamespace(expr: string, label = ''): boolean {
+  const names = ['namespace\\w*(?:\\.name)?', ...(label ? [`(?<![\\w.])${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`] : [])]
+  return new RegExp(`(?:${names.join('|')})["']?\\s*(?:(?:=~|!~|!=|:=|=|:)\\s*["']?[^\\s"'|,(){}]|in\\s*\\()`, 'i').test(expr)
+}
 
 /** The kinds of data, other than the store's own, that the person can ask for here; undefined while that is not known. */
 export function otherSignals(obs: ObsSources, store: QueryStore): StoreSignal[] | undefined {

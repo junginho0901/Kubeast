@@ -30,7 +30,7 @@ SAVED_ID = "00000000-0000-4000-8000-0000000000aa"
 ACTOR ={"user_id": "u1", "email": "u1@example.com"}
 ASK = "Make a dashboard of the web service: its requests, its error ratio and its error logs."
 RATE = 'sum by (pod) (rate(http_requests_total{namespace="$namespace", job="web"}[$__rate_interval]))'
-SENT_RATE = 'sum by (pod) (rate(http_requests_total{namespace=~".*", job="web"}[5m]))'
+SENT_RATE = 'sum by (pod) (rate(http_requests_total{namespace=~".*", job="web"}[4m0s]))'
 ERRORS = 'sum(rate(http_requests_total{job="web",code=~"5.."}[5m])) / sum(rate(http_requests_total{job="web"}[5m]))'
 LOGS = '{namespace="$namespace", app="web"} |= "error"'
 SENT_LOGS = '{namespace=~".*", app="web"} |= "error"'
@@ -62,6 +62,16 @@ DOC = _doc({"rate": _panel("timeseries", "Requests", RATE, unit="reqps"),
             "errors": _panel("stat", "Error ratio", ERRORS, unit="percentunit"),
             "logs": _panel("logs", "Error logs", LOGS, store="loki"),
             "notes": {"kind": "text", "title": "Notes", "options": {"content": "Owned by the web team."}}}, [NAMESPACE])
+
+
+def filled(doc):
+    """`doc` as the check writes it for the card: the panels' $__rate_interval queries with the 1m step."""
+    doc = json.loads(json.dumps(doc))
+    for panel in doc["spec"]["panels"].values():
+        for query in panel.get("queries", []):
+            if "$__rate_interval" in query["expr"]:
+                query["minStep"] = "1m"
+    return doc
 
 
 # --- the gateway: the module's routes and the query pool's -------------------------------------------------------------
@@ -254,7 +264,7 @@ def test_a_query_is_sent_with_a_value_for_each_variable():
         {"name": "cluster", "kind": "cluster"}, {"name": "search", "kind": "textbox", "current": {"value": "timeout"}},
         {"name": "step", "kind": "interval", "options": [{"text": "1m", "value": "1m"}]}, {"name": "filter", "kind": "adhoc"}]))
     w = lambda expr: plans.written(expr, values, 21600, "Web RED")  # noqa: E731
-    assert w(RATE) == SENT_RATE
+    assert w(RATE) == SENT_RATE.replace("4m0s", "1m0s")  # no step on the query: the screen's 1m
     assert w('up{job="${job}", x="[[job]]"}') == 'up{job="web", x="web"}'
     assert w('up{pod="$pods"} or up{pod!="$pods"}') == 'up{pod=~"(web-1|web-2)"} or up{pod!~"(web-1|web-2)"}'
     assert w('up{code="$code", cluster="$cluster"}') == 'up{code=~"5..", cluster=""}'
@@ -465,7 +475,7 @@ async def test_the_api_key_loop_plans_then_the_approval_creates(monkeypatch, mod
     assert pending["status"] == "pending_approval" and pending["checked"] == {"panels": 4, "queries": 3, "ok": 3}
     assert writes(gateway) == [] and turn.ran == []
     approval = await db.get_tool_approval(card["approval_required"])
-    assert approval.tool == "dashboards_create" and approval.args == {"dashboard": DOC} and approval.cluster == "c1"
+    assert approval.tool == "dashboards_create" and approval.args == {"dashboard": filled(DOC)} and approval.cluster == "c1"
     (saved,) = [m for m in await db.get_messages("s1") if m.role == "assistant"]
     (entry,) = saved.tool_calls
     assert entry["approval_id"] == card["approval_required"] and entry["plan"] == result["plan"]
@@ -493,7 +503,7 @@ async def test_the_subscription_runs_the_same_plan_and_card(monkeypatch, modules
     assert results_of(turn, "dashboards_create")[0]["plan"] == results_of(api_turn, "dashboards_create")[0]["plan"]
     pending = json.loads(cc.results[0])
     assert pending["status"] == "pending_approval" and pending["checked"] == {"panels": 4, "queries": 3, "ok": 3}
-    assert (await db.get_tool_approval(card["approval_required"])).args == {"dashboard": DOC}
+    assert (await db.get_tool_approval(card["approval_required"])).args == {"dashboard": filled(DOC)}
     assert writes(gateway) == [] and turn.ran == []
 
 
@@ -521,7 +531,7 @@ async def test_a_bad_query_is_shown_three_times_at_most_then_the_fixed_dashboard
     assert [{p["panel"]: p["tries"] for p in a["problems"]} for a in answers[:3]] == [{"errors": n, "lat": n} for n in (1, 2, 3)]
     plans_shown = [e["plan"] for e in results_of(turn, "dashboards_create")]
     assert [p["problems"] for p in plans_shown] == [2, 2, 2, 0]
-    assert len(cards_of(turn)) == 1 and (await db.get_tool_approval(cards_of(turn)[0]["approval_required"])).args == {"dashboard": fixed}
+    assert len(cards_of(turn)) == 1 and (await db.get_tool_approval(cards_of(turn)[0]["approval_required"])).args == {"dashboard": filled(fixed)}
     rows = [r for r in turn.rows if r["action"] == "ai.tool.call"]
     assert [r["result"] for r in rows] == ["failure", "failure", "failure", "success"]
     assert writes(gateway) == []

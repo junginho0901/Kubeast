@@ -531,7 +531,7 @@
   },
   {
    "name": "delete the custom nodes,widgets without a namespace",
-   "outcome": "probe",
+   "outcome": "server-refused",
    "tool": "k8s_delete_resource",
    "args": {
     "resource_type": "nodes,widgets",
