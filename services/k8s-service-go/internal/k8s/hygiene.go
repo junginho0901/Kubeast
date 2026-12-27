@@ -370,7 +370,7 @@ func (s *Service) CollectHygiene(ctx context.Context, opts HygieneOptions) (Hygi
 			in.CRDs = l.Items
 		}
 		// scheduling.k8s.io/v1alpha2 exists only on clusters that served it; its absence is not a failure.
-		if rl, err := discovery.ToDiscoveryInterfaceWithContext(s.discoveryCtx(ctx)).ServerResourcesForGroupVersionWithContext(ctx, "scheduling.k8s.io/v1alpha2"); err == nil && rl != nil {
+		if rl, err := discovery.ToDiscoveryInterfaceWithContext(s.discoveryCtx(ctx)).ServerResourcesForGroupVersionWithContext(ctx, "scheduling.k8s.io/v1alpha2"); !apierrors.IsNotFound(err) && ok("scheduling.k8s.io/v1alpha2", err) && rl != nil {
 			for _, r := range rl.APIResources {
 				if strings.Contains(r.Name, "/") || !contains(r.Verbs, "list") {
 					continue
