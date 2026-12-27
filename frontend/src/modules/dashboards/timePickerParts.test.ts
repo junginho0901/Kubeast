@@ -66,6 +66,13 @@ describe('the time range button on a narrow screen', () => {
     expect(String(wrapper.props.className).split(' ')).toEqual(expect.arrayContaining(['min-w-0', 'max-w-full']))
     expect(css).toMatch(/\.page-head > :last-child:not\(:first-child\) \{[^}]*min-width: 0;/)
   })
+
+  // Explore's controls sit in a box of their own inside the page head: that box too may be narrower than the button's words,
+  // or it sticks out past the left margin (layout is not measured here, only the class)
+  it('sits in an Explore toolbar that may be narrower than it', () => {
+    const page = readFileSync(join(process.cwd(), 'src/modules/dashboards/explore/ExplorePage.tsx'), 'utf8')
+    expect(page).toMatch(/className="[^"]*\bmin-w-0\b[^"]*" data-testid="explore-toolbar"/)
+  })
 })
 
 describe('the picker\'s calendar list', () => {
