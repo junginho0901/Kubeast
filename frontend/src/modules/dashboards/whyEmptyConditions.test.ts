@@ -333,6 +333,24 @@ describe('why-empty against series and lines that have a time', () => {
     expect(byTestId(container, 'why-condition')!.textContent).toContain('could not be judged')
   })
 
+  it('blames no filter for an app that was there when the offset reads and is gone now', async () => {
+    store([row('cart'), row('shop', 0, NOW - 3 * DAY)])
+    await look(over('x_total{app="shop"} offset 1w > 5', HOUR), HOUR, [app])
+    expect(api.labels).not.toHaveBeenCalled()
+    expect(byTestId(container, 'why-empty-no-match')).toBeUndefined()
+  })
+
+  it('reads a condition\'s label as much further back as its window', async () => {
+    store([row('cart')])
+    await look(over('rate(x_total{app="shop"}[5m])', HOUR), HOUR)
+    expect(asked()).toEqual([HOUR + 300])
+  })
+
+  it('says how much later a log query with a negative offset read', async () => {
+    store([row('cart')])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m] offset -1h))', HOUR, 'logMetric'), HOUR)).toContain(`The query has offset -1h, so this is about 1h later. ${NONE}`)
+  })
+
   it('does not blame the log values when the line is just before the range', async () => {
     store([row('cart'), row('shop', NOW - HOUR - 200, NOW - HOUR - 100)])
     await look(over('sum(count_over_time({app="shop"}[5m]))', HOUR, 'logMetric'), HOUR)

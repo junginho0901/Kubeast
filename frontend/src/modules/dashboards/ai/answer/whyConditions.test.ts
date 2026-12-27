@@ -466,3 +466,40 @@ describe('a LogQL query with an offset', () => {
     expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m])', true, parser, reads)).not.toHaveProperty('offset')
   })
 })
+
+describe('the step of a query with an offset, by the binding of each operator', () => {
+  // empty exactly for the reads named, whatever the series
+  const only = (...empty: string[]) => ({ ...metricStore(), empty: async (query: string) => empty.includes(query) })
+  const A = 'x_total'
+  const B = 'x_total offset 1w'
+
+  it('binds what comes after the offset to its selector as Prometheus does', async () => {
+    // ^, then * / %, then + -: each takes `B` before `>` does
+    for (const op of ['^', '*', '/', '%', '+', '-']) {
+      expect(await metric(`${A} > ${B} ${op} 2`, only(`count(${A} > ${B} ${op} 2)`)), op).toEqual({ kind: 'step', step: `> ${B} ${op} 2` })
+    }
+    // a comparison binds as `>` does, from the left
+    expect(await metric(`${A} > ${B} == 2`, only(`count(${A} > ${B} == 2)`))).toEqual({ kind: 'step', step: '== 2' })
+    // `and` and `unless` bind after the comparison
+    for (const op of ['and', 'unless']) {
+      expect(await metric(`${A} > ${B} ${op} x_total`, only(`count(${A} > ${B} ${op} x_total)`)), op).toEqual({ kind: 'step', step: `${op} x_total` })
+      expect(await metric(`${A} > ${B} ${op} x_total`, only(`count(${A} > ${B})`)), op).toEqual({ kind: 'step', step: `> ${B}` })
+    }
+    // `or` binds last: neither side alone empties the query
+    expect(await metric(`${A} > ${B} or x_total`, only(`count(${A} > ${B})`))).toEqual({ kind: 'unknown' })
+    expect(await metric(`x_total or ${B} * x_total`, only('count(x_total)'))).toEqual({ kind: 'unknown' })
+  })
+
+  it('writes an `@` with the selector it follows', async () => {
+    const at = 'x_total @ 1700000000'
+    expect(await metric(`${A} > ${at} * 2`, only(`count(${A} > ${at} * 2)`))).toEqual({ kind: 'step', step: `> ${at} * 2` })
+    expect(await metric(`${A} - ${at}`, only(`count(${at})`))).toEqual({ kind: 'noSeries', selector: at })
+  })
+})
+
+describe('a log verdict that says nothing of the reads', () => {
+  it('carries no offset', async () => {
+    const reads = { line: async () => null, values: async () => ({ available: false }) }
+    expect(await whyLogs('loki', 'count_over_time({app="shop"}[5m] offset 1w)', true, await parserFor('loki'), reads)).toEqual({ kind: 'unknown' })
+  })
+})

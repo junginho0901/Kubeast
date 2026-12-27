@@ -142,8 +142,27 @@ export interface Reach {
 }
 
 // this grammar puts them over the whole of `a op b offset 1w`, where Prometheus puts them on `b` alone: which selector
-// they move is not told here, so no label under one is judged
+// they move is not told from such a tree, so no label under one is judged
 const MOVED = /^(OffsetExpr|StepInvariantExpr)$/
+
+// `offset` and `@` as written
+const MODIFIER = /\boffset\s+-?\s*\d[\w.]*|@\s*(?:(?:start|end)\s*\(\s*\)|[+-]?[\d.]+(?:e[+-]?\d+)?)/gi
+
+/** Where `offset` and `@` stand in a query, those inside strings and comments aside. */
+function modifiersOf(query: string): { from: number; to: number }[] {
+  const code = query.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`|#[^\n]*/g, (s) => '_'.repeat(s.length))
+  return [...code.matchAll(MODIFIER)].map((m) => ({ from: m.index, to: m.index + m[0].length }))
+}
+
+/** The first selector from `from` on (any, where none is named), with everything over it. */
+function chainTo(n: Node, from?: number, above: Node[] = []): Node[] | null {
+  if (n.name === 'VectorSelector' && (from === undefined || n.from === from)) return [...above, n]
+  for (const k of n.kids) {
+    const found = chainTo(k, from, [...above, n])
+    if (found) return found
+  }
+  return null
+}
 
 /** What a selector reads besides the panel's range: `chain` is the selector and what stands over it. Null where it cannot be told (`offset`, `@`, a duration that is not read). */
 function selectorReach(query: string, chain: Node[]): Reach | null {
@@ -161,16 +180,8 @@ function selectorReach(query: string, chain: Node[]): Reach | null {
 
 /** The reach of the first selector as written, which the viewer's filters are checked against. */
 export function firstReach(query: string, parser: LRParser | null): Reach | null {
-  const find = (n: Node, above: Node[]): Node[] | null => {
-    if (n.name === 'VectorSelector') return [...above, n]
-    for (const k of n.kids) {
-      const found = find(k, [...above, n])
-      if (found) return found
-    }
-    return null
-  }
   const root = readTree('prometheus', query, parser)
-  const chain = root ? find(root, []) : null
+  const chain = root ? chainTo(root) : null
   return chain ? selectorReach(query, chain) : null
 }
 
@@ -228,7 +239,7 @@ function required(query: string, n: Node, above: Node[] = [], out: Selector[] = 
   return out
 }
 
-const WRAPS = /^(OffsetExpr|StepInvariantExpr|MatrixSelector)$/
+const WRAPS = /^MatrixSelector$/
 const inner = (n: Node): Node => (/^(ParenExpr|OffsetExpr|StepInvariantExpr)$/.test(n.name) && n.kids[0] ? inner(n.kids[0]) : n)
 const STEPS = /^(FunctionCall|AggregateExpr|BinaryExpr|UnaryExpr)$/
 
@@ -242,16 +253,21 @@ function read(s: Selector): { node: Node; above: Node[] } {
 }
 
 export async function whyMetric(query: string, parser: LRParser | null, reads: MetricReads): Promise<ConditionWhy> {
-  const root = readTree('prometheus', query, parser)
-  if (!root) return { kind: 'unknown' }
+  const tree = readTree('prometheus', query, parser)
+  // without `offset` and `@`, at the same places, the tree binds the operators as Prometheus does; they are put back
+  // by where each ends (endOf)
+  const modifiers = modifiersOf(query)
+  const plain = modifiers.reduce((q, m) => q.slice(0, m.from) + ' '.repeat(m.to - m.from) + q.slice(m.to), query)
+  const root = readTree('prometheus', plain, parser)
+  if (!tree || !root) return { kind: 'unknown' }
   // `@ start()` and `@ end()` are the ends of a range: an instant read gives them another meaning
-  if (all(root, 'StepInvariantExpr').some((n) => /@\s*(start|end)\s*\(/.test(query.slice(n.from, n.to)))) return { kind: 'unknown' }
-  const selectors = required(query, root)
+  if (modifiers.some((m) => /^@\s*(start|end)/i.test(query.slice(m.from, m.to)))) return { kind: 'unknown' }
+  const selectors = required(plain, root)
   if (selectors.length === 0) return { kind: 'unknown' }
   const count = budget(WHY_READS.prometheus)
-  // a node that ends where an `offset` or `@` put over it starts is read with them: see MOVED
-  const written = (n: Node, above: Node[]) => query.slice(n.from, endOf(n, above))
-  const endOf = (n: Node, above: Node[]) => above.reduceRight((to, o) => (MOVED.test(o.name) && o.kids[0].to === to ? o.to : to), n.to)
+  // an `offset` or `@` that follows a node's end is its last selector's: the node is read with it
+  const endOf = (n: Node) => modifiers.reduce((to, m) => (m.from >= to && !query.slice(to, m.from).trim() ? m.to : to), n.to)
+  const written = (n: Node) => query.slice(n.from, endOf(n))
   const sent = new Map<string, Promise<LabelRead>>()
   const labels = (reach: Reach) => (label: string, selector: string) => {
     const key = JSON.stringify([label, selector, reach.window])
@@ -262,7 +278,8 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
   return capped(async () => {
     for (const s of selectors) {
       const id = kid(s.node, 'Identifier')
-      const reach = selectorReach(query, [s.node, ...s.above])
+      const chain = chainTo(tree, s.node.from)
+      const reach = chain && selectorReach(query, chain)
       if (!id || reach === null || beyondRange(reach, reads.span)) continue
       const matchers = matchersOf(query, all(s.node, /LabelMatcher$/)).filter((m) => m.label !== '__name__')
       if (matchers.length === 0) continue
@@ -280,8 +297,8 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     }
     const asks = new Set<string>()
     for (const s of selectors) {
-      const { node, above } = read(s)
-      const text = written(node, above)
+      const { node } = read(s)
+      const text = written(node)
       // counted, so the store answers one number and not every series; a range is counted by what is in it
       const asked = all(node, /^(MatrixSelector|SubqueryExpr)$/).length > 0 ? `count(present_over_time(${text}))` : `count(${text})`
       // two selectors under one subquery are one read
@@ -298,13 +315,12 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     for (let i = first.above.length - 1; i >= 0; i--) {
       const node = first.above[i]
       if (STEPS.test(node.name)) {
-        const over = first.above.slice(0, i)
-        const gone = await count(() => reads.empty(`count(${written(node, over)})`))
+        const gone = await count(() => reads.empty(`count(${written(node)})`))
         if (gone === null) return { kind: 'unknown' }
         if (gone) {
           const sides = node.kids.filter((k) => !/Modifier/.test(k.name))
           // `> 0.5` rather than the whole query again
-          const step = node.name === 'BinaryExpr' && sides[0] === below ? query.slice(sides[1].from, endOf(node, over)) : written(node, over)
+          const step = node.name === 'BinaryExpr' && sides[0] === below ? query.slice(sides[1].from, endOf(node)) : written(node)
           return { kind: 'step', step }
         }
       }
