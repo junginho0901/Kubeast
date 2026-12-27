@@ -30,6 +30,8 @@ export interface ClusterCounts {
   pod_count: number | null
   refused?: string[]
   estimated?: string[]
+  // counts that leave out namespaces the person may not list: at least this many
+  partial?: string[]
 }
 
 export const clusterApi = {

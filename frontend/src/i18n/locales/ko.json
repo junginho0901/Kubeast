@@ -486,6 +486,7 @@
     "noAnswer": "응답 없음",
     "failed": "읽지 못함",
     "notCounted": "세지 않음",
+    "partial": "최소 이만큼입니다. 일부 Namespace는 읽을 권한이 없어 세지 못했습니다",
     "estimated": "대략의 수",
     "notRead": "읽지 않음",
     "notReadNote": "알림 수는 한 번에 클러스터 {{shown}}개까지 읽습니다.",

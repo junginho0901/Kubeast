@@ -1,7 +1,7 @@
 // What one cell of the Fleet table says. A read that did not answer is never drawn as 0.
 
 export type CellState = 'forbidden' | 'unreachable' | 'rateLimited' | 'noAnswer' | 'failed' | 'notCounted' | 'loading' | 'notRead' | 'none'
-export type Cell = { text: string; estimated?: boolean } | { state: CellState }
+export type Cell = { text: string; estimated?: boolean; partial?: boolean } | { state: CellState }
 
 // The words of a failed read by its status: no answer at all is the cluster's silence, a 502 or 504 the store's.
 export function failureState(error: unknown): CellState {
@@ -18,13 +18,13 @@ export function failureState(error: unknown): CellState {
 type Read<T> = { data?: T; error: unknown; isLoading: boolean; isPending?: boolean }
 
 export function countCell(
-  read: Read<{ node_count: number | null; pod_count: number | null; refused?: string[]; estimated?: string[] }>,
+  read: Read<{ node_count: number | null; pod_count: number | null; refused?: string[]; estimated?: string[]; partial?: string[] }>,
   kind: 'nodes' | 'pods',
 ): Cell {
   if (read.error) return { state: failureState(read.error) }
   if (!read.data) return { state: read.isLoading ? 'loading' : 'none' }
   const n = kind === 'nodes' ? read.data.node_count : read.data.pod_count
-  if (typeof n === 'number') return { text: String(n), estimated: read.data.estimated?.includes(kind) }
+  if (typeof n === 'number') return { text: String(n), estimated: read.data.estimated?.includes(kind), partial: read.data.partial?.includes(kind) }
   return { state: read.data.refused?.includes(kind) ? 'forbidden' : 'notCounted' }
 }
 

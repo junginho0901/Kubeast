@@ -488,6 +488,7 @@
     "noAnswer": "No answer",
     "failed": "Could not read",
     "notCounted": "Not counted",
+    "partial": "At least this many: some of your namespaces could not be listed",
     "estimated": "About this many",
     "notRead": "Not read",
     "notReadNote": "Alert counts are read for {{shown}} clusters at once.",
