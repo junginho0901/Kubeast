@@ -31,7 +31,7 @@ export type Fix =
 export interface Finding {
   // dashboards.aiChecks.<code>, with the params
   code: CheckCode
-  params: Record<string, string>
+  params: Record<string, string | number>
   fixes: Fix[]
 }
 
@@ -448,7 +448,7 @@ export function checkAnswer(input: CheckInput, parser: LRParser | null): CheckRe
     }
   }
   if (allValuesEmpty({ frames: input.frames ?? [] } as unknown as PanelResult)) out.push({ code: 'allNotNumbers', params: {}, fixes: [{ id: 'aiFix' }] })
-  if (input.logs?.truncated) out.push({ code: 'logsTruncated', params: { count: String(input.logs.count) }, fixes: [] })
+  if (input.logs?.truncated) out.push({ code: 'logsTruncated', params: { count: input.logs.count }, fixes: [] })
   return { findings: out, unchecked }
 }
 

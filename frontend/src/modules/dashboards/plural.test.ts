@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import i18n from '@/i18n'
 import './strings'
+import { runChecks } from './ai/answer/checks'
 
 // The entries that count something and say it in the singular at 1
 const KEYS = [
@@ -102,6 +103,11 @@ describe('English singular', () => {
   it('says one proposal was not applied, and proposals otherwise', () => {
     expect(t('dashboards.ai.dropped', { count: 1 })).toBe('1 proposal was not applied (refused by the checks, or in a field you changed meanwhile).')
     expect(t('dashboards.ai.dropped', { count: 2 })).toBe('2 proposals were not applied (refused by the checks, or in a field you changed meanwhile).')
+  })
+
+  it('says one line was read when the answer was cut at one', async () => {
+    const [finding] = (await runChecks({ store: 'loki', query: '{a="b"}', logs: { count: 1, truncated: true } })).findings
+    expect(t(`dashboards.aiChecks.${finding.code}`, finding.params)).toBe('Only the most recent 1 line was read.')
   })
 
   it('holds a singular entry for every one of them', () => {
