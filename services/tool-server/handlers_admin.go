@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/junginho0901/kubeast/services/pkg/redact"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 	"io"
 	"net/http"
@@ -177,9 +178,10 @@ func handleAuditSearch(ctx context.Context, args map[string]interface{}, headers
 	}
 	items, _ := reply["items"].([]interface{})
 	entries := make([]map[string]interface{}, 0, len(items))
+	numbers := numbersOf(ctx)
 	for _, it := range items {
 		if m, ok := it.(map[string]interface{}); ok {
-			entries = append(entries, condenseAuditEntry(m))
+			entries = append(entries, condenseAuditEntry(m, numbers))
 		}
 	}
 	result := map[string]interface{}{
@@ -201,7 +203,7 @@ func handleAuditSearch(ctx context.Context, args map[string]interface{}, headers
 
 // condenseAuditEntry reads auth-service's entry (Go field names) into the
 // fields an answer needs; before/after are cut, user agent and request id dropped.
-func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
+func condenseAuditEntry(m map[string]interface{}, numbers *redact.Numbers) map[string]interface{} {
 	pick := func(keys ...string) interface{} {
 		for _, k := range keys {
 			if v, ok := m[k]; ok && v != nil && v != "" {
@@ -246,7 +248,7 @@ func condenseAuditEntry(m map[string]interface{}) map[string]interface{} {
 			}
 			if len(s) > auditDetailCap {
 				// masked whole, so that the keys beside the values are seen, then cut
-				if s, _ = redactToolOutput(s); len(s) > auditDetailCap {
+				if s, _ = maskToolOutput(s, numbers); len(s) > auditDetailCap {
 					s = s[:auditDetailCap] + "…"
 				}
 			}
@@ -339,7 +341,9 @@ func fetchStatsSummary(ctx context.Context, headers http.Header, node string) (m
 func trimKubectlError(msg string) string {
 	msg = strings.TrimPrefix(msg, "kubectl failed: ")
 	if len(msg) > 300 {
-		msg = msg[:300] + "…"
+		if msg = maskedHead(msg, maskedHeadBytes, nil); len(msg) > 300 {
+			msg = msg[:300] + "…"
+		}
 	}
 	return msg
 }

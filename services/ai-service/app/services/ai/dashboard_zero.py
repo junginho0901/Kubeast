@@ -5,6 +5,8 @@ import json
 import re
 from typing import Any, List, Optional, Tuple
 
+from app.services.ai.masked_cut import clipped
+
 # The words of the two classes of a level (frontend utils/logLines/logLines.ts).
 ERROR_LEVELS = ("error", "err", "fatal", "panic", "critical", "crit", "emerg", "alert")
 WARN_LEVELS = ("warn", "warning")
@@ -214,7 +216,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
             if any(_matches(op, value, v, True) for v in seen) or not any(
                     _matches(op, value, w, True) for w in ERROR_LEVELS + WARN_LEVELS):
                 return "empty", (f"no log line in {where}; none of the newest {levels['lines']} lines it selects has the level "
-                                 f"{value!r}, seen: {', '.join(' '.join(v.split())[:32] for v in seen[:8])}")
+                                 f"{value!r}, seen: {', '.join(clipped(' '.join(v.split()), 32) for v in seen[:8])}")
     return zero
 
 

@@ -18,6 +18,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_time
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_cut import clipped, masked_cut, numbered
 
 TOOL = "dashboards_panel_query"
 RANGE_PATH = "/api/v1/obs/prometheus/query_range"
@@ -55,34 +56,11 @@ def _round(value: float) -> float:
     return float(f"{value:.6g}")
 
 
-MASKED_HEAD_CHARS = 8000  # what of one text is masked before it is cut
-
-
-def _masked_cut(text: str, limit: int) -> str:
-    """text cut to `limit` characters with the secrets in it masked first: a secret cut in two is no longer of the form it is
-    found by. Where the text was cut before, here or by who sent it (it ends in "…"), the word at the cut is left out."""
-    from app.services import redact
-
-    if len(text) <= limit:
-        return text
-    head = text[:MASKED_HEAD_CHARS]
-    cut = len(head) < len(text) or head.endswith("…")
-    if cut:
-        head = head.removesuffix("…")
-        head = head[:max(head.rfind(c) for c in " \t\r\n")] if any(c in head for c in " \t\r\n") else ""
-    masked = redact.redact_text(head, redact.from_env())[0]
-    return masked[:limit] + ("…" if cut or len(masked) > limit else "")
-
-
-def _label(value: Any) -> str:
-    return _masked_cut(str(value), MAX_LABEL_CHARS).removesuffix("…")
-
-
 def series_summary(item: Any) -> Dict[str, Any]:
     """One series of the pool's answer ({metric, points: [{t, v}]}) as its labels and five numbers."""
     item = item if isinstance(item, dict) else {}
     metric = item.get("metric") if isinstance(item.get("metric"), dict) else {}
-    labels = {_label(k): _label(v) for k, v in list(metric.items())[:MAX_LABELS]}
+    labels = {clipped(str(k), MAX_LABEL_CHARS): clipped(str(v), MAX_LABEL_CHARS) for k, v in list(metric.items())[:MAX_LABELS]}
     values = [n for p in (item.get("points") if isinstance(item.get("points"), list) else [])
               if isinstance(p, dict) for n in [_number(p.get("v"))] if n is not None]
     out: Dict[str, Any] = {"labels": labels, "points": len(values)}
@@ -245,10 +223,14 @@ STORE_NOTICES = (
     "set it in Admin → Clusters.")
 
 
+# Prometheus' remark that the query is off, not that data was left out: passed on, but no partial answer.
+QUERY_WARNING = "PromQL warning: "
+
+
 def _capped(said: Any) -> List[str]:
     """A store's own lines as they reach the model, bounded as tool-server's: blank ones dropped, two of 200 characters."""
     lines = [i.strip() for i in said if isinstance(i, str) and i.strip()] if isinstance(said, list) else []
-    return [_masked_cut(i, 200) for i in lines[:2]]
+    return [masked_cut(i, 200) for i in lines[:2]]
 
 
 def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
@@ -258,13 +240,18 @@ def store_said(data: Dict[str, Any]) -> Dict[str, Any]:
     said = data.get("warnings") if isinstance(data.get("warnings"), list) else []
     if notices := [w for w in said if w in STORE_NOTICES]:
         out["store_notice"] = notices[-1]
-    if warnings := _capped([w for w in said if w not in STORE_NOTICES]):
-        out["store_warnings"], out["store_warnings_note"] = warnings, STORE_PARTIAL
+    rest = [w for w in said if isinstance(w, str) and w.strip() and w not in STORE_NOTICES]
+    rest.sort(key=lambda w: w.strip().startswith(QUERY_WARNING))  # those of a part first, so the cap does not drop them
+    if warnings := _capped(rest):
+        out["store_warnings"] = warnings
+        if not rest[0].strip().startswith(QUERY_WARNING):
+            out["store_warnings_note"] = STORE_PARTIAL
     if infos := _capped(data.get("infos")):
         out["store_infos"] = infos
     return out
 
 
+@numbered
 async def run(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str,
               now: float, numbers: Any = None, statuses: Optional[List[int]] = None,
               readable: Optional[Callable[[str], bool]] = None) -> tuple:

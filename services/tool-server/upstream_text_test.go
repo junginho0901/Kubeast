@@ -112,7 +112,7 @@ func TestAuditRowReadByTheAIHidesTheServerOfItsError(t *testing.T) {
 		"Error": `Delete "https://10.1.2.3:6443/api/v1/namespaces/a/pods/b": dial tcp 10.1.2.3:6443: connect: connection refused`,
 		"After": `{"detail":"Get 10.1.2.3:9090"}`,
 	}
-	e := condenseAuditEntry(row)
+	e := condenseAuditEntry(row, nil)
 	if e["error"] != "server unreachable (connection refused)" {
 		t.Errorf("error: %v", e["error"])
 	}
@@ -162,7 +162,7 @@ func TestLoginCheckFailureNamesNoAddressOrUser(t *testing.T) {
 func TestAuditAfterHidesFailureTextsAndKeepsTheValuesAPersonSet(t *testing.T) {
 	after := `{"api_server_url":"https://10.1.2.3:6443","error":"Get \"https://10.1.2.3:6443/version\": dial tcp 10.1.2.3:6443: connect: connection refused","steps":[{"reason":"Post \"http://10.9.9.9:8080/x\": dial tcp 10.9.9.9:8080: i/o timeout"}],"replicas":3}`
 	for name, v := range map[string]interface{}{"as text": after, "decoded": func() interface{} { var m interface{}; _ = json.Unmarshal([]byte(after), &m); return m }()} {
-		e := condenseAuditEntry(map[string]interface{}{"ID": float64(1), "Action": "admin.cluster.update", "After": v})
+		e := condenseAuditEntry(map[string]interface{}{"ID": float64(1), "Action": "admin.cluster.update", "After": v}, nil)
 		got, _ := e["after"].(string)
 		if name == "as text" { // a stored JSON text is carried as a JSON string
 			var unquoted string

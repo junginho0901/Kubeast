@@ -1,7 +1,10 @@
 package main
 
 import (
+	"encoding/json"
 	"net/http"
+	"os"
+	"slices"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -131,5 +134,37 @@ func TestStoreInfos_BeforeTheSeries(t *testing.T) {
 	out := storeQuery(t, `{"available":true,"results":[`+series+`],"infos":["PromQL info: metric might not be a counter"]}`)
 	if at := strings.Index(out, `"store_infos"`); at < 0 || at > strings.Index(out, `"results"`) {
 		t.Fatalf("store_infos after the results: %d", at)
+	}
+}
+
+// The cases ai-service's panel reads are tested with too (tests/test_dashboard_panel_query.py).
+func TestStoreWarnings_TheCasesSharedWithThePanelReads(t *testing.T) {
+	t.Setenv("AI_STORE_WARNINGS", "true")
+	raw, err := os.ReadFile("../ai-service/tests/fixtures/store_warning_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var cases []struct {
+		Name          string   `json:"name"`
+		Warnings      []string `json:"warnings"`
+		StoreWarnings []string `json:"store_warnings"`
+		Partial       bool     `json:"partial"`
+		StoreNotice   string   `json:"store_notice"`
+	}
+	if err := json.Unmarshal(raw, &cases); err != nil || len(cases) == 0 {
+		t.Fatal(len(cases), err)
+	}
+	for _, c := range cases {
+		list, _ := json.Marshal(c.Warnings)
+		m := decode(t, storeQuery(t, storeAnswerWith(string(list))))
+		lines, _ := m["store_warnings"].([]interface{})
+		got := []string{}
+		for _, l := range lines {
+			got = append(got, l.(string))
+		}
+		notice, _ := m["store_notice"].(string)
+		if !slices.Equal(got, c.StoreWarnings) || (m["store_warnings_note"] != nil) != c.Partial || notice != c.StoreNotice {
+			t.Errorf("%s: %q note %v notice %q", c.Name, got, m["store_warnings_note"], notice)
+		}
 	}
 }

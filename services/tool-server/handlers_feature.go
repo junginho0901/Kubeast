@@ -337,9 +337,10 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 	}
 	// what k8s-service warned about the numbers (part of the data, or a store that may hold other clusters' series): with
 	// AI_STORE_WARNINGS the capped lines and their note, without it the lines as they came
+	numbers := numbersOf(ctx)
 	if storeWarningsOn() {
 		notice, said := splitStoreNotice(reply.Warnings)
-		addStoreWarnings(result, said)
+		addStoreWarnings(result, said, numbers)
 		if notice != "" {
 			result["store_notice"] = notice
 		}
@@ -347,7 +348,7 @@ func handlePrometheusQuery(ctx context.Context, args map[string]interface{}, hea
 		result["warnings"] = reply.Warnings
 	}
 	// apart from the warnings, as the screen keeps them, and in a data field alone: the text is the store's
-	if said := capStoreLines(reply.Infos); len(said) > 0 {
+	if said := capStoreLines(reply.Infos, numbers); len(said) > 0 {
 		result["store_infos"] = said
 	}
 	if resultDetails() {

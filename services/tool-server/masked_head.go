@@ -13,7 +13,7 @@ const maskedHeadBytes = 8000
 
 // maskedHead is s masked, of at most `most` bytes of it. Where s was cut, here or before it came (it ends in "…"), the
 // word at the cut is left out: a part of a secret would not be found.
-func maskedHead(s string, most int) string {
+func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	cut := false
 	if len(s) > most {
 		s, cut = strings.ToValidUTF8(s[:most], ""), true
@@ -21,9 +21,12 @@ func maskedHead(s string, most int) string {
 		s, cut = strings.TrimSuffix(s, "…"), true
 	}
 	if cut {
-		s = s[:max(strings.LastIndexAny(s, " \t\r\n"), 0)]
+		s = s[:strings.LastIndexAny(s, " \t\r\n\"")+1]
 	}
-	masked, _ := redact.Text(s, redactOpts)
+	numbersLock.Lock()
+	defer numbersLock.Unlock()
+	masked, _ := redact.TextNumbered(s, redactOpts, numbers)
+	numbers.KeepOwn()
 	if cut {
 		masked += "…"
 	}

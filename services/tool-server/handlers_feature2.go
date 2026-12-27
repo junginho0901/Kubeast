@@ -307,10 +307,12 @@ func handleHelmRead(ctx context.Context, args map[string]interface{}, headers ht
 	case "values", "manifest", "notes", "hooks", "revision", "diff":
 		for _, key := range []string{"content", "diff"} {
 			if text, ok := reply[key].(string); ok && len(text) > helmTextCap {
-				if text = maskedHead(text, 4*helmTextCap); len(text) > helmTextCap {
-					text = text[:helmTextCap]
+				whole := len(text) <= 4*helmTextCap
+				if text = maskedHead(text, 4*helmTextCap, numbersOf(ctx)); whole && len(text) <= helmTextCap {
+					reply[key] = text // masking alone brought it within the cap: nothing is cut
+					continue
 				}
-				reply[key] = text + fmt.Sprintf(truncatedMarker, helmTextCap)
+				reply[key] = text[:min(len(text), helmTextCap)] + fmt.Sprintf(truncatedMarker, helmTextCap)
 				reply["truncated"] = true
 			}
 		}

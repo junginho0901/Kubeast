@@ -633,7 +633,7 @@ def summarize(results: Any) -> Dict[str, Any]:
         values = [float(p["v"]) for p in points]
         first, last = values[0], values[-1]
         change = None if first == 0 else round((last - first) / abs(first) * 100, 1)
-        label = ", ".join(f"{k}={v}" for k, v in sorted((series.get("metric") or {}).items()) if k != "__name__")[:200]
+        label = ", ".join(f"{k}={v}" for k, v in sorted((series.get("metric") or {}).items()) if k != "__name__")
         rows.append({
             "series": _text(label, 200) or "(no labels)", "points": len(values), "first": _round(first), "last": _round(last),
             "min": _round(min(values)), "max": _round(max(values)), "mean": _round(sum(values) / len(values)),

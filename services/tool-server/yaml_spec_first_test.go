@@ -326,7 +326,7 @@ func TestYAMLSpecFirst_WhatStaysAsItCame(t *testing.T) {
 	}
 	out := indexerYAML(t)
 	outputMaxBytes = len(out) - 400
-	if got, want := readYAML(t, "statefulset", out), capOutput([]byte(out)); got != want {
+	if got, want := readYAML(t, "statefulset", out), capAnswer([]byte(out)); got != want {
 		t.Errorf("a cut answer changed")
 	}
 }

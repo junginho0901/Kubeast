@@ -4,7 +4,7 @@ Prometheus queries through the gateway as the person and answers a summary of th
 import json
 from pathlib import Path
 
-from app.services.ai import dashboard_panel_query, module_ai_tools
+from app.services.ai import dashboard_builder, dashboard_panel_query, dashboard_zero, masked_cut, module_ai_tools, screen_assist
 from tests.module_tools_on import modules_off, modules_on  # noqa: F401
 from tests.test_module_ai_tools import D1, WRITER, _service, gateway  # noqa: F401
 
@@ -187,4 +187,55 @@ def test_a_text_is_masked_before_it_is_cut():
     assert "AKIA" not in str(said) and len(said["store_warnings"][0]) <= 201
     labels = dashboard_panel_query.series_summary({"metric": {"url": "x " * 33 + key + " tail"}, "points": []})["labels"]
     assert "AKIA" not in labels["url"] and len(labels["url"]) <= 80
-    assert dashboard_panel_query._label("y" * 100) == "y" * 80
+    assert masked_cut.clipped("y" * 100, 80) == "y" * 80
+
+
+SHARED = json.loads((Path(__file__).parent / "fixtures" / "store_warning_cases.json").read_text(encoding="utf-8"))
+
+
+async def test_the_three_reads_say_the_same_of_a_stores_warnings(modules_on, gateway):
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    for case in SHARED:
+        said = dashboard_panel_query.store_said({"warnings": case["warnings"]})
+        assert said.get("store_warnings", []) == case["store_warnings"], case["name"]
+        assert ("store_warnings_note" in said) == case["partial"] and said.get("store_notice", "") == case["store_notice"], case["name"]
+        gateway.answers[("GET", RANGE_PATH)] = (200, {**RANGE, "results": [], "warnings": case["warnings"]})
+        state = await _service(WRITER)._call_tool_server("dashboards_panel_state", {"id": D1, "panels": ["rate"]})
+        assert json.loads(state)["panels"][0]["state"] == ("partial" if case["partial"] else "no_data"), case["name"]
+        query = await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})
+        assert ("store_warnings_note" in json.loads(query)["queries"][0]) == case["partial"], case["name"]
+
+
+async def test_two_people_keep_two_numbers_where_labels_are_cut(modules_on, gateway, monkeypatch):
+    monkeypatch.setenv("REDACTION_PII", "true")
+    monkeypatch.setenv("REDACTION_NUMBERED", "true")
+    gateway.answers[("GET", f"/api/v1/dashboards/{D1}")] = (200, {"dashboard": DASHBOARD})
+    series = [{"metric": {"owner": f"{who}@example.com " + "b " * 60}, "points": [{"t": 1, "v": 1}]} for who in ("ann", "bob")]
+    gateway.answers[("GET", RANGE_PATH)] = (200, {**RANGE, "results": series})
+    text = await _service(WRITER)._call_tool_server("dashboards_panel_query", {"id": D1, "panel": "rate"})
+    owners = [s["labels"]["owner"] for s in json.loads(text)["queries"][0]["series"]]
+    assert owners[0].startswith("<EMAIL_1>") and owners[1].startswith("<EMAIL_2>"), owners
+
+
+def test_a_cut_line_of_no_spaces_keeps_what_comes_before_a_quote():
+    line = '{"level":"error","kind":"payment","body":"' + "z" * masked_cut.MASKED_HEAD_CHARS + '"}'
+    assert "payment" in masked_cut.masked_cut(line, 200)
+
+
+def test_the_builder_the_zero_note_and_the_screen_mask_before_they_cut():
+    key = "AKIAIOSFODNN7EXAMPLE"
+
+    class Response:
+        status_code, text = 500, "w " * 143 + key + " tail"
+
+        def json(self):
+            raise ValueError
+
+    said = [dashboard_builder._detail(Response())]
+    said.append(str(dashboard_builder._largest([{"value": 1, "metric": {"url": "x " * 23 + key + " tail"}}])))
+    said.append(dashboard_builder._words_of("x " * 23 + key + " tail", 60))
+    levels = {"name": "level", "lines": 3, "values": [{"value": "v " * 9 + key}]}
+    said.append(str(dashboard_zero.log_verdict('{app="a"} | level="error"', levels, "the last hour")))
+    said.append(screen_assist.summarize([{"metric": {"url": "x " * 92 + key}, "points": [{"t": 1, "v": 1}]}])["series"][0]["series"])
+    for text in said:
+        assert "AKIA" not in text, text

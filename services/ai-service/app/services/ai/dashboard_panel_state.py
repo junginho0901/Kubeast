@@ -21,6 +21,7 @@ from app.services.ai import dashboard_panel_query as pq
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import dashboard_time
 from app.services.ai import module_ai_tools
+from app.services.ai.masked_cut import numbered
 from app.services.ai import screen_analysis as an
 from app.services.ai import screen_assist as sa
 
@@ -163,7 +164,7 @@ async def _read(client, sent: str, cluster: str, span: int, now: float, source: 
         if data.get("outOfScope"):
             return {"state": "out_of_scope", "reason": "its series carry no namespace label, so they are outside the namespaces this person may read", "series": []}
         said = pq.store_said(data)
-        return {"state": "partial" if "store_warnings" in said else "no_data", "series": [], **said}
+        return {"state": "partial" if "store_warnings_note" in said else "no_data", "series": [], **said}
     return {"state": "shown", "series": series, **({"more": more} if more else {}), **pq.store_said(data)}
 
 
@@ -286,6 +287,7 @@ def _saved_variables(values: Dict[str, Optional[plans.Value]], given: Any = None
             **({"variables_cut": len(values) - pq.MAX_VARS} if len(values) > pq.MAX_VARS else {})}
 
 
+@numbered
 async def run_state(tool: module_ai_tools.ModuleTool, args: Any, *, authorization: Optional[str], cluster: str, now: float,
                     numbers: Any = None, statuses: Optional[List[int]] = None,
                     readable: Optional[Callable[[str], bool]] = None) -> tuple:

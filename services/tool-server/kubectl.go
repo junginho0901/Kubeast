@@ -7,12 +7,14 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -49,6 +51,25 @@ func capOutput(output []byte) string {
 		return string(output)
 	}
 	return string(output[:outputMaxBytes]) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
+}
+
+// pemEnd is the whole last line of a PEM block.
+var pemEnd = regexp.MustCompile(`-----END [A-Z0-9 ]*-----`)
+
+// capAnswer is capOutput for an answer: what follows the last space or quote, or an unended private key, at the cut is
+// left out. Both are looked for in the last 16 KiB.
+func capAnswer(output []byte) string {
+	if len(output) <= outputMaxBytes {
+		return string(output)
+	}
+	kept := output[:outputMaxBytes]
+	from := max(0, len(kept)-16<<10)
+	if i := bytes.LastIndex(kept[from:], []byte("-----BEGIN ")); i >= 0 && !pemEnd.Match(kept[from+i:]) {
+		kept = kept[:from+i]
+	} else if i := bytes.LastIndexAny(kept[from:], " \t\r\n\""); i >= 0 {
+		kept = kept[:from+i+1]
+	}
+	return string(kept) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
 }
 
 // endBuffer keeps the last max bytes written to it, holding at most about twice that.
@@ -155,7 +176,7 @@ func runKubectl(ctx context.Context, headers http.Header, args ...string) (strin
 		return "", kubectlFailed(errText)
 	}
 
-	return capOutput(output), nil
+	return capAnswer(output), nil
 }
 
 func runKubectlWithInput(ctx context.Context, headers http.Header, input string, args ...string) (string, error) {
@@ -172,7 +193,7 @@ func runKubectlWithInput(ctx context.Context, headers http.Header, input string,
 		}
 		return "", kubectlFailed(errText)
 	}
-	return capOutput(output), nil
+	return capAnswer(output), nil
 }
 
 // errNoPerson refuses a kubectl run whose context names no person while impersonationEnabled, proxy or direct, with a

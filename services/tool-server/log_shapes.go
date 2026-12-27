@@ -48,7 +48,7 @@ var spaces = regexp.MustCompile(`\s+`)
 func lineShape(line string) string {
 	out := shapeWhole(line)
 	if len([]rune(out)) > logShapeChars {
-		out = shapeWhole(maskedHead(line, maskedHeadBytes))
+		out = shapeWhole(maskedHead(line, maskedHeadBytes, nil))
 	}
 	if r := []rune(out); len(r) > logShapeChars {
 		out = string(r[:logShapeChars]) + "…"
