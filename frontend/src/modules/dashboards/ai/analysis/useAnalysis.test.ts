@@ -103,6 +103,11 @@ describe('the range comparison', () => {
     expect(JSON.stringify(body)).not.toMatch(/"cluster"|"values"|"points"/)
   })
 
+  it('names each query as the panel does, a long name whole', () => {
+    const refs = ['a name of the panel 1', 'a name of the panel 2']
+    expect(compareBody({ ...input, requests: refs.map((refId) => req({ refId })) }).queries.map((q) => q.ref_id)).toEqual(refs)
+  })
+
   it('names the store a query reads (source) so the server reads the one the panel draws, and nothing when it is the default', () => {
     const body = compareBody({ ...input, requests: [req({ source: 'second' }), req({ refId: 'C', expr: 'up' })] })
     expect(body.queries).toEqual([

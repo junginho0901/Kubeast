@@ -11,9 +11,9 @@ from __future__ import annotations
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.api_screen_assist import QueryState, Window, _http, fetch_range
+from app.api_screen_assist import QueryState, Window, _http, fetch_range, named_queries
 from app.security import TokenPayload, bearer_or_cookie, require_auth
 from app.services.ai import module_ai_tools, screen_analysis as an, screen_assist as sa
 from app.services.audit_writer import AuditUnavailable, require_audit_ready, write_audit
@@ -25,6 +25,7 @@ class AnalysisBody(BaseModel):
     # no `cluster` field: X-Cluster-Name decides it
     model_config = ConfigDict(extra="forbid")
     queries: list[QueryState] = Field(default_factory=list, max_length=12)
+    _named = field_validator("queries", mode="before")(named_queries)
     window: Window
     dashboard_id: str = Field("", max_length=64)
 

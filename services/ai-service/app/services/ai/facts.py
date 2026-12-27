@@ -62,7 +62,7 @@ def _plain(name: Any) -> bool:
     return isinstance(name, str) and 1 < len(name) <= 64 and all(c.isalnum() or c in _NAME_CHARS for c in name)
 
 
-REF_MAX = 16  # what a screen-assist request takes of a query's name (api_screen_assist.QueryState.ref_id)
+REF_MAX = 64  # what a screen's request takes of a query's name (api_screen_assist.QueryState.ref_id)
 
 
 def _ref(value: Any, refs: Optional[set]) -> str:

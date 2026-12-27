@@ -42,12 +42,19 @@ def _small(value: Any, what: str) -> Any:
 
 class QueryState(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    ref_id: str = Field(max_length=16)
+    ref_id: str = Field(max_length=facts_mod.REF_MAX)
     store: str = Field("prometheus", max_length=16)
     # the store of that kind the query reads, by its registered name; empty = the cluster's default
     source: str = Field("", max_length=64)
     expr: str = Field("", max_length=sa.MAX_EXPR)
     hidden: bool = False
+
+
+def named_queries(queries: Any) -> Any:
+    """A request's queries without those whose name is past what is taken: the others are answered all the same."""
+    if not isinstance(queries, list):
+        return queries
+    return [q for q in queries if not (isinstance(q, dict) and isinstance(q.get("ref_id"), str) and len(q["ref_id"]) > facts_mod.REF_MAX)]
 
 
 class PanelState(BaseModel):
@@ -56,6 +63,7 @@ class PanelState(BaseModel):
     title: str = Field("", max_length=200)
     unit: str = Field("", max_length=40)
     queries: List[QueryState] = Field(default_factory=list, max_length=12)
+    _named = field_validator("queries", mode="before")(named_queries)
     thresholds: List[Dict[str, Any]] = Field(default_factory=list, max_length=8)
     suggested: List[str] = Field(default_factory=list, max_length=8)
     # what the preview showed: its error, or that it drew nothing; the shape of the answer as the editor counts it

@@ -306,7 +306,16 @@ def test_a_name_no_query_of_the_panel_has_is_not_said(monkeypatch):
 
 
 def test_a_name_longer_than_a_requests_query_name_is_not_taken():
-    assert facts_mod.clean({"labels_of": "a" * 17}) == {}
-    assert facts_mod.clean({"labels_of": "a" * 17}, refs={"a" * 17}) == {}
+    assert facts_mod.clean({"labels_of": "a" * 65}) == {}
+    assert facts_mod.clean({"labels_of": "a" * 65}, refs={"a" * 65}) == {}
     assert facts_mod.clean({"labels_of": "I/O full"}) == {}
     assert facts_mod.ref_words("A1") == "A1"
+
+
+def test_a_query_with_a_name_past_the_limit_is_left_out_of_the_request_and_the_others_are_answered(monkeypatch):
+    queries = [{"ref_id": name, "store": "prometheus", "expr": expr} for name, expr in (("A", "up"), ("n" * 65, "past_it"), ("m" * 64, "at_it"))]
+    facts = {"result": {"ref": "m" * 64, "rows": 0}}
+    out, model, _ = _press(monkeypatch, _answer("up"), facts=facts, panel={"kind": "timeseries", "queries": queries})
+    words = _prompt(model)
+    assert "past_it" not in words and "at_it" in words and f"- Query {'m' * 64} ran and returned 0 rows" in words
+    assert [a["id"] for a in out["actions"]] == ["set_query"]

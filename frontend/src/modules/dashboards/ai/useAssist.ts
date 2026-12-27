@@ -254,6 +254,9 @@ export function useAssist(i: AssistInput): AssistState {
   const tried = useRef(new Map<string, string[]>())
   const cardCount = useRef(0)
   const cardRef = useRef<string | undefined>(undefined)
+  // a query taken away takes its lists with it: one added later under its name is not the one they are of
+  const refIds = new Set(i.draft.form.queries.map((q) => q.refId))
+  for (const key of tried.current.keys()) if (!refIds.has((JSON.parse(key) as string[])[4])) tried.current.delete(key)
   // every cluster's name: a name in the person's words may be a cluster's and not a namespace's
   const clusters = useQuery({ queryKey: ['clusters-accessible'], queryFn: () => clustersApi.listClusters(true), enabled: available, retry: false, staleTime: 30_000 })
   const clusterNames = useRef<readonly ClusterName[]>([])

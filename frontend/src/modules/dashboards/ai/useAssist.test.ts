@@ -270,10 +270,20 @@ describe('the AI help hook', () => {
     panel([up, written, logs('C', 'two')])
     expect(await pressB('C')).toBeUndefined()
     panel([up, logs('C', 'two')])
-    expect(await pressB('C')).toBeUndefined()
-    // a query added after takes the free name, and with it what was not kept under it for the same words and store
+    hook()
+    // a query added after takes the free name and nothing that was said of the one before
     panel([up, logs('C', 'two'), logs('B', 'two')])
-    expect(await pressB('B')).toEqual(['{app="b1"}'])
+    expect(await pressB('B')).toBeUndefined()
+  })
+
+  it('keeps nothing of a query taken away while its answer was awaited', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two')])
+    post.mockImplementationOnce(async () => { panel([up]); hook(); return answer({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'up{job="b1"}' } }] }) })
+    await hook().run('fix_query', '', {}, { ref: 'B' })
+    hook()
+    panel([up, logs('B', 'two')])
+    expect(await pressB('B')).toBeUndefined()
   })
 
   it('tells a second press about a query what its first wrote into another', async () => {

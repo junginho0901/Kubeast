@@ -78,7 +78,7 @@ export function compareBody(i: CompareInput) {
   const reqs = rangeRequests(i.requests)
   const first = reqs[0]
   return {
-    queries: reqs.slice(0, 12).map((r) => ({ ref_id: r.refId.slice(0, 16), store: 'prometheus', expr: r.expr, ...(r.source ? { source: r.source } : {}) })),
+    queries: reqs.slice(0, 12).map((r) => ({ ref_id: r.refId, store: 'prometheus', expr: r.expr, ...(r.source ? { source: r.source } : {}) })),
     window: first ? { start: first.start, end: first.end, step: first.step } : { start: 0, end: 0, step: 0 },
     dashboard_id: i.dashboardId,
   }
