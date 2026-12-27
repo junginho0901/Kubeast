@@ -42,7 +42,7 @@ TRACE_TOOLS = frozenset({"traces_search", "traces_get", "traces_compare"})
 # ("503개", "503초") makes it a quantity. _NOT_REQUESTS stays Unicode: it takes out a phrase up to the end of its
 # sentence, and one written with a particle was not taken out before.
 _STRONG = re.compile(
-    r"\b5\d\d(?:s|['’]s)?\b(?!개|건|회|초|명|번째|퍼센트|밀리|바이트|메가|기가|코어|줄|분|시간|킬로|마이크로|만\s?(?:건|개|명|회)|[µμ]s|件|秒|個)(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
+    r"\b5\d\d(?:s|['’]s)?\b(?!개|건|회|초|명|번째|퍼센트|밀리|바이트|메가|기가|코어|줄|분|시간|킬로|마이크로|만(?:건|개|명|회)|만\s(?:건|개|명|회)(?:$|[^가-힣]|[이가을를은는의도씩](?:$|[^가-힣]))|[µμ]s|件|秒|個)(?!\s*(?:%|(?:[kmgt]i?b?|bytes?|ms|seconds?|times|restarts?|cores?)\b))|"
     r"5xx|\bbad gateway\b|\bgateway time-?out\b|\bservice unavailable\b|latenc\w*|\bp9\d\b|error[ _-]?rate|"
     r"\bconnection (?:refused|reset|errors?|failures?|failed)\b|\bconnect(?u:\w)* (?:refused|reset)\b|"
     r"\bunreachable\b|\bcan['’]?t reach\b|\bcannot reach\b|\bno healthy upstream\b|\beconn(?:refused|reset)\b|"

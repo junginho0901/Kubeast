@@ -128,6 +128,7 @@ def test_a_quantity_or_a_longer_word_before_korean_text_names_no_symptom(text):
     "etcd를 재시작한 뒤 결제 서비스에서 503 에러가 납니다", "etcd가 느려서 요청이 timeout 나요",
     "admission webhook을 바꾼 뒤 결제 api 응답이 느려요", "api server가 timeout", "connect가 refused 됐어요", "connect가 reset 됩니다",
     "연결\u00a0실패", "응답\u3000없음", "타임\u00a0아웃 요청", "타임 아웃\u202f요청", "502만 뜬다",
+    "502만 개발 환경에서 나요", "503만 회사 망에서 떠요",
 ])
 def test_what_was_a_symptom_before_the_particle_rule_still_is(text):
     assert trace_first.request_symptom(text)
@@ -135,7 +136,7 @@ def test_what_was_a_symptom_before_the_particle_rule_still_is(text):
 
 @pytest.mark.parametrize("text", [
     "로그 500줄 보여줘", "500분", "500시간", "500만 건", "500킬로바이트", "500마이크로초", "503µs", "503μs", "503件", "503秒", "503個",
-    "failed to do request를 봤어", "took 503\u00a0ms",
+    "502만 건", "503만건이 쌓였어요", "failed to do request를 봤어", "took 503\u00a0ms",
 ])
 def test_more_quantities_and_an_image_pull_stay_off(text):
     assert not trace_first.request_symptom(text)
