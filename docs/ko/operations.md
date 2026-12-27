@@ -124,7 +124,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - `namespace=<이름>`을 지정하면 파드·워크로드·PVC·Warning 이벤트는 선택한 네임스페이스에서만 읽습니다. 노드의 조회 범위는 달라지지 않습니다. 네임스페이스 범위로 권한을 받은 사용자가 허용 목록 밖의 이름을 지정하면 403을 반환합니다. 이름을 생략하면 허용된 네임스페이스를 하나씩 조회합니다.
   - 행을 누르면 그 객체의 드로어가 열립니다.
 - 최적화 제안 — `GET /api/v1/cluster/optimization?namespace=…&window=<시간>`은 실행 중인 파드의 컨테이너별로 다음을 표로 보여 줍니다.
-  - requests/limits와 사용량: Prometheus가 있으면 최근 `window`시간의 CPU 95퍼센타일·메모리 최대, 없으면 metrics-server 순간값, 둘 다 없으면 "없음"으로 표기
+  - requests/limits와 사용량: Prometheus가 있으면 최근 `window`시간의 지금 도는 Pod의 CPU 95퍼센타일·메모리 최대(메모리는 같은 워크로드의 이전 Pod까지), 없으면 metrics-server 순간값, 둘 다 없으면 "없음"으로 표기
   - 추천값: CPU = p95, 메모리 = 최대+15%, 최소 10m/100Mi(Robusta KRR의 simple 전략)
   - 플래그: `cpu_over`·`cpu_under`·`mem_over`·`mem_under`·`no_cpu_request`·`no_mem_request`·`no_mem_limit`
   - 기본 범위는 `features.optimization.windowHours`(24)입니다.
@@ -145,7 +145,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - Pod 드로어의 컨테이너 카드에서 "리소스 조정"을 선택하면 같은 요청을 `kind: Pod`로 보냅니다. 선택한 파드 하나에서 컨테이너 requests(CPU m·메모리 MiB)를 변경하며 권한·스위치·적용 규칙은 동일합니다.
 - 비용(Cost 메뉴) — `GET /api/v1/cluster/cost?window=1h|6h|12h|24h|48h|7d|14d|30d&aggregate=namespace|controller`
   - 대상 클러스터 안 OpenCost의 `/allocation/compute`(누적 1구간, idle 제외) 결과를 행으로 보여 줍니다.
-  - `opencost`·`kubecost`·`monitoring`·`cost` 네임스페이스에서 이름에 `opencost`가 들어 있고 포트가 9003인 Service를 찾습니다. `/healthz`로 OpenCost를 확인한 뒤 Prometheus와 마찬가지로 API 서버 프록시를 통해 질의합니다.
+  - `opencost`·`kubecost`·`monitoring`·`cost` 네임스페이스에서 이름에 `opencost`가 들어 있고 포트가 9003인 Service를 찾고, 없으면 모든 네임스페이스에서 `app.kubernetes.io/name=opencost` 레이블로 찾습니다. `/healthz`로 OpenCost를 확인한 뒤 Prometheus와 마찬가지로 API 서버 프록시를 통해 질의합니다.
   - 열은 이름·Namespace·종류(워크로드일 때)·CPU/메모리/GPU/PV/네트워크/LB/합계 비용·코어시간·바이트시간·효율입니다.
   - 워크로드별 비용을 집계할 때는 OpenCost에 `namespace,controller` 기준으로 요청하므로 각 행에서 Namespace를 확인할 수 있습니다.
   - Namespace 범위로 권한을 받은 사용자는 허용된 Namespace의 행만 볼 수 있습니다. 합계도 표시된 행만으로 계산합니다(`scoped: true`).

@@ -547,8 +547,7 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	}
 	// A metrics Service takes no cluster value or tenant, as they are after this change (the URL wins over the Service).
 	if before != nil && (req.PrometheusURL != nil || req.PrometheusService != nil || req.PrometheusClusterLabel != nil || req.PrometheusTenant != nil) {
-		if msg := metricsServiceValueProblem(patchedField(before.PrometheusURL, req.PrometheusURL), patchedField(before.PrometheusService, req.PrometheusService),
-			patchedField(before.PrometheusClusterLabel, req.PrometheusClusterLabel), patchedField(before.PrometheusTenant, req.PrometheusTenant)); msg != "" {
+		if msg := metricsChangeProblem(before, req.PrometheusURL, req.PrometheusService, req.PrometheusClusterLabel, req.PrometheusTenant); msg != "" {
 			response.Error(w, http.StatusBadRequest, msg)
 			return
 		}

@@ -4,6 +4,7 @@ import { api } from '@/services/api'
 import { useAIContext } from '@/hooks/useAIContext'
 import { useClusterFeatures } from '@/hooks/usePrometheusQuery'
 import DiffView from '@/pages/helm/modals/DiffView'
+import { isClusterGone } from '@/utils/clusterGone'
 
 interface Props {
   namespace: string
@@ -29,7 +30,7 @@ export default function RevisionDiffPanel({ namespace, name, kind, from, to }: P
   })
   const d = q.data
   const status = (q.error as { response?: { status?: number } } | null)?.response?.status
-  const noEarlier = q.isError && status === 404
+  const noEarlier = q.isError && status === 404 && !isClusterGone(q.error)
   useAIContext(on && !q.isLoading ? {
     source: 'RevisionDiffPanel', part: true,
     summary: `pod template diff — ${kind} ${namespace}/${name}`,

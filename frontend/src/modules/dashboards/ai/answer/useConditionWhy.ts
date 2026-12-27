@@ -23,8 +23,11 @@ export function queryToExplain(requests: PanelRequest[]): { request: Sent; of?: 
 
 const iso = (t: string | number) => (typeof t === 'number' ? new Date(t * 1000).toISOString() : t)
 
+// The server's two lines about the store's registration (storeurl): such an answer may hold more clusters, never less.
+const REGISTRATION_WARNINGS = ['this metrics store is a Service: ', 'This store holds several clusters and this cluster has no cluster value']
+
 /** An answer the store says is partial, or one over a shorter range than asked, proves no absence. PromQL's own remarks are on the query, not on the data. */
-const partial = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
+const partial = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w) && !REGISTRATION_WARNINGS.some((r) => w.startsWith(r)))
 const shortened = (asked: string | undefined, answered: string | undefined) => !!asked && !!answered && (seconds(answered) ?? Infinity) < (seconds(asked) ?? 0)
 
 /** The label reads behind the button: through the dashboard's query door, and no answer where the store gave only part of one. */

@@ -1,3 +1,4 @@
+import type { PrometheusReadState } from '@/hooks/usePrometheusQuery'
 import { useMemo } from 'react'
 import { InfoSection, InfoRow, InfoGrid, SummaryBadge, Tx, SummaryRow } from '../DetailCommon'
 import { PrometheusSection, MetricCard } from '../PrometheusMetrics'
@@ -23,6 +24,7 @@ interface PromMetrics {
   available: boolean
   // set when the cluster's Prometheus is set but did not answer (usePrometheusQueries)
   failure?: unknown
+  read?: PrometheusReadState
   data: Record<string, { available: boolean; results?: PodSample[] } | undefined>
 }
 
@@ -94,7 +96,7 @@ export default function WorkloadReplicasSection({
         </InfoGrid>
       </InfoSection>
 
-      <PrometheusSection available={promWorkloadMetrics.available} failure={promWorkloadMetrics.failure} title="Real-time resource usage">
+      <PrometheusSection available={promWorkloadMetrics.available} failure={promWorkloadMetrics.failure} read={promWorkloadMetrics.read} title="Real-time resource usage">
         <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mb-3">
           {getWorkloadMetric('cpu') !== null && (
             <MetricCard label="Total CPU" value={getWorkloadMetric('cpu')!} unit="m" thresholds={null} />

@@ -26,7 +26,7 @@ export default function NodePrometheusMetrics({ name, addresses = [], tr }: Node
   }
 
   return (
-    <PrometheusSection available={promNodeMetrics.available} failure={promNodeMetrics.failure} title={tr('nodes.detail.prometheus', 'Real-time metrics')}>
+    <PrometheusSection available={promNodeMetrics.available} failure={promNodeMetrics.failure} read={promNodeMetrics.read} title={tr('nodes.detail.prometheus', 'Real-time metrics')}>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
         {findNodeValue('cpu') !== null && (
           <MetricCard label="CPU usage" value={findNodeValue('cpu')!} unit="%" />
