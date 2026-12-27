@@ -48,6 +48,8 @@ export interface Table {
   refId?: string
   name?: string
   fields: Field[]
+  // a histogram table whose buckets are wider than the size set
+  widened?: { asked: number; size: number }
 }
 
 /** The most rows a table keeps after a step; a larger one is cut and the panel says so. */

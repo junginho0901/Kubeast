@@ -42,6 +42,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A create or change of a shared or team dashboard, or of a shared library panel, is refused (400, naming the field) when it names a cluster or a store the person saving it may not read. What the stored version already named is not refused again; sharing it with more people checks all of it ([Permissions](docs/dashboards.md#permissions)).
 - A `*` dashboard that already had `multi: true` on its cluster variable now lets several clusters be chosen. It opens on the clusters its saved value names, else on the selected one.
 - Dashboards: a metrics read refused with 429 and Retry-After waits that long and is asked once more, instead of failing at once.
+- A data condition no longer hides a row or tab on its first three panels alone: the others are read too when those are empty (within the view's 12 reads), and it stays shown while one of them could not be asked.
 
 ### Fixed
 
@@ -173,6 +174,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Resource Graph: a `Lost` PersistentVolumeClaim is drawn red and the **Issues** filter keeps it.
 - Service map and App map: a line with packets the network dropped is a failed one that says how many packets, not a grey line, and a missing Hubble TCP or drop metric is said, "no call failed" is not said then, nor "nothing called this app" without the TCP metric; a cut answer no longer reads as all calls shown; a line whose failed calls were not read is dotted and says so, and "errors only" does not then say that no call failed. An App map side with calls that could not be matched to one workload no longer says nothing called the app. Boxes of one name show their namespace.
 - Cluster View: a Node box whose read again failed says so over the Pods it holds, and the Pod window's Manifest tab says a failed read instead of loading for ever.
+- Dashboards say what they did not read or draw: annotation marks whose read failed, a library variable an AI draft's preview could not read, a cut `query_result()` variable or group by label list, an alert lane read only in part, series with no value at the end of the range, a trend or XY chart whose named x series is missing or that leaves a cluster out, and a candlestick that draws one of several series.
+- For a grant limited to namespaces, panels of numbers (metrics, logs or traces) say they are of those namespaces, and an empty log or trace search says only they were searched.
+- A histogram transformation past 1,000 buckets no longer counts the overflow in the last one: the buckets are made wider than the size set, and the panel says so; a box plot keeps the furthest outliers of both sides; a host map cell with no value is read as "no data", not "normal".
+- Copy panel to another dashboard finds dashboards past the first page by title; comparing traces of two clusters links each service's search to its own cluster.
 
 ### Security
 

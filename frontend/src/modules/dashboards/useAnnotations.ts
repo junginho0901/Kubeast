@@ -40,14 +40,16 @@ export function queryStepFor(fromMs: number, toMs: number): number {
  * The marks of a dashboard's time series panels: one timeline read for the whole dashboard, shared by its panels, asked
  * again every 60 s while the tab is shown, and, when the dashboard lists annotation queries, one read of them (all in one
  * call, as the person, on the same 60 s); without `live` (refresh off or paused, or a range that ended) none is asked again. It asks only when the dashboard asked for annotations, one of its panels
- * is a time series and the dashboard's cluster is the one the console reads; a read that fails or is refused shows no marks.
+ * is a time series and the dashboard's cluster is the one the console reads; a read that fails or is refused is named in
+ * `unread` (its layers), so that no mark is not taken for nothing having happened. The notes' failure is the notes bar's to say.
  */
-export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs: number, toMs: number, nowMs: number, cluster = '', dashboardId = '', live = true, endedAt = 0): AnnotationMark[] {
+export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs: number, toMs: number, nowMs: number, cluster = '', dashboardId = '', live = true, endedAt = 0): { marks: AnnotationMark[]; unread: AnnotationKind[]; cut?: { count: number; since: number } } {
   const every = live ? 60_000 : (false as const)
   // with no timer a read that failed once would stay failed, so it is asked once more
   const retry = live ? (false as const) : 1
   const hours = hoursFor(fromMs, nowMs)
-  const type = cfg?.events === 'warning' && !cfg.rollouts ? 'Warning' : undefined
+  // (`type` picks among events only; the rollouts come whole)
+  const type = cfg?.events === 'warning' ? 'Warning' : undefined
   const valid = on && fromMs > 0 && toMs > fromMs
   // the dashboard's hand-written notes: the same read (and key) as the notes bar's, so the two are one request; a dashboard
   // with no notes feature (404) or no read permission (403) gives none and draws nothing
@@ -86,7 +88,17 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     refetchIntervalInBackground: false,
     retry,
   })
-  return useMemo(() => {
+  const timelineLost = !!cfg && readsTimeline(cfg) && read.isError
+  // `not_read_in`: the namespaces of a limited grant that did not answer for a part
+  const rolloutsLost = !!cfg?.rollouts && (timelineLost || !!read.data?.summary?.rollouts_error || !!read.data?.summary?.not_read_in?.rollouts)
+  const eventsLost = !!cfg && cfg.events !== 'none' && (timelineLost || !!read.data?.summary?.not_read_in?.events)
+  const queriesLost = queries.length > 0 && (asked.isError || !!asked.data?.some((a) => !a.available))
+  const unread = useMemo((): AnnotationKind[] => (!on ? [] : [
+    ...(rolloutsLost ? ['rollout' as const] : []),
+    ...(eventsLost ? (cfg?.events === 'all' ? ['warning' as const, 'event' as const] : ['warning' as const]) : []),
+    ...(queriesLost ? ['query' as const] : []),
+  ]), [on, rolloutsLost, eventsLost, queriesLost, cfg?.events])
+  const marks = useMemo(() => {
     if (!on) return EMPTY
     const all: AnnotationMark[] = [
       ...(cfg && read.data ? marksOf(read.data, cfg, fromMs, toMs) : []),
@@ -98,4 +110,17 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     all.sort((a, b) => a.t - b.t)
     return all
   }, [cfg, on, read.data, asked.data, notes.data, fromMs, toMs])
+  // the list holds the newest events only: from when they were read, when that is after the range starts
+  const summary = read.data?.summary
+  const shownEvents = summary?.events_shown ?? 0
+  let since = Infinity
+  if (on && cfg && cfg.events !== 'none' && shownEvents < (summary?.events_matching ?? 0)) {
+    for (const e of read.data?.events ?? []) {
+      const ms = Date.parse(e.last_seen || e.timestamp)
+      if (ms < since) since = ms
+    }
+  }
+  const cutSince = Number.isFinite(since) && since > fromMs ? since : undefined
+  const cut = useMemo(() => (cutSince === undefined ? undefined : { count: shownEvents, since: cutSince }), [cutSince, shownEvents])
+  return useMemo(() => ({ marks, unread, ...(cut ? { cut } : {}) }), [marks, unread, cut])
 }
