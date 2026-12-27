@@ -868,7 +868,8 @@ export interface ClusterFeatures {
   writeGuardedNamespaces?: string[]
   // namespaceLimited: the caller's grant on this cluster is limited to namespaces, and the cluster's Prometheus,
   // which answers for the whole cluster, refuses it
-  prometheus: { enabled: boolean; namespaceLimited?: boolean; stores?: StoreFeature[] }
+  // scrapeIntervals: how often the metrics stores are scraped, by the source a query names ('' for none); absent while none is set
+  prometheus: { enabled: boolean; namespaceLimited?: boolean; stores?: StoreFeature[]; scrapeIntervals?: Record<string, string> }
   gitops?: {
     argocd: { enabled: boolean; mode: 'warn' | 'block'; url: string; trackingAnnotation: string; instanceLabel: string }
   }

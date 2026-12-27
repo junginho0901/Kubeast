@@ -12,6 +12,7 @@ export interface ClusterStore {
   service?: string
   tenant?: string
   cluster_value?: string
+  scrape_interval?: string
   is_default: boolean
   auth: boolean
   created_at?: string
@@ -35,11 +36,12 @@ export interface ClusterStoreCreate {
   service?: string
   tenant?: string
   cluster_value?: string
+  scrape_interval?: string
   auth?: StoreAuthRequest
   is_default?: boolean
 }
 
-// nil leaves a field, an empty string clears url, service, tenant, cluster_value and display_name
+// nil leaves a field, an empty string clears url, service, tenant, cluster_value, scrape_interval and display_name
 export interface ClusterStoreUpdate {
   display_name?: string
   kind?: string
@@ -47,6 +49,7 @@ export interface ClusterStoreUpdate {
   service?: string
   tenant?: string
   cluster_value?: string
+  scrape_interval?: string
   auth?: StoreAuthRequest
   is_default?: boolean
   // the URL the form showed, sent with new credentials

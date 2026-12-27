@@ -1019,6 +1019,7 @@ postgresql:
 | `serviceKnowledge.enabled`, `serviceKnowledge.keys.owner`, `.tier`, `.lifecycle`, `.runbook`, `.slo` | false, `service.kubeast.io/<칸>` | alpha | 가짜 클러스터를 쓴 Go 단위 시험(값 검사, 파드에서 워크로드까지, 네임스페이스 부여 범위, Sloth · Pyrra 리소스)과 차트 시험. 기능을 켠 kind 개발 환경(두 CRD 포함)에서의 동작은 아직 안 봄 |
 | `features.nodeNeighbors.busiestCPU`(`enabled` 없이는 아무것도 안 함) | false | alpha | AI 평가의 `03_node_cpu_saturated`에서 `enabled`와 함께 켠 결과와 끈 결과 비교, 기능을 켰을 때 입력에 지시를 심은 문제, 둘 다 켠 kind 개발 환경에서의 동작 |
 | `features.prometheus.tenant` | "" | alpha | 멀티테넌시를 켠 Grafana Mimir를 `features.prometheus.url`로 지정하고 값이 없을 때(401) · 값을 넣었을 때(화면에 표시되는 수치) 비교, 멀티테넌시를 끈 Mimir에서 값을 생략했을 때의 동작 |
+| `features.prometheus.scrapeInterval` | "" | alpha | 시험함: 값이 없으면 15초로 읽고, `1m`이면 대시보드 모듈의 `$__rate_interval`이 4분입니다. 실제 클러스터에서는 아직 돌리지 않았습니다 |
 | `features.prometheus.namespaceScopedReads` | false | alpha | 아직 돌리지 않음: kind 개발 설치에서 네임스페이스 둘로 한정된 사용자가 두 네임스페이스와 셋째 네임스페이스의 시리즈를 콘솔 API와 AI 도구로 읽는 시험(끈 때와 켠 때) |
 | `features.logSearch.backend` (`victorialogs`) | loki | alpha | kind 개발 환경의 VictoriaLogs v1.55.0(`scripts/kind-victorialogs.sh`, `deploy/victorialogs/smoke.sh`)에서 같은 씨앗 줄을 Loki와 VictoriaLogs로 읽어 견줌. 이때 `queryMaxBytes`는 0. 클러스터 자체 저장소의 `loki+` · `victorialogs+` 앞머리는 `smoke.sh mix`로 같은 방식으로 돌림(Loki 설치에 VictoriaLogs 클러스터 하나, 그 반대) |
 | `features.logSearch.queryMaxBytes` | 0 | alpha | 값을 지정한 kind 개발 환경에서 `loki_query` 실행 |

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { api } from '@/services/api'
+import { api, type ClusterFeatures } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
 import { retryUnlessTimedOut } from '@/services/queryDefaults'
@@ -68,10 +68,13 @@ export function usePreview(c: PreviewContext): Preview {
   const resolvedVars = useMemo(() => vars.data ?? [], [vars.data])
   const cluster = clusterOf(resolvedVars, { scopeCluster: c.scopeCluster, selectedCluster: currentCluster })
   const scope = useMemo(() => ({ variables: toScope(resolvedVars, true), fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, builtIns }), [resolvedVars, resolved?.fromMs, resolved?.toMs, builtIns])
+  // the features answer the screens hold (its key, so no read of its own), asked by the cluster's name
+  const features = useQuery({ queryKey: ['cluster-features', cluster], queryFn: () => api.getClusterFeatures(cluster), enabled: !!cluster, staleTime: 5 * 60 * 1000, retry: false })
+  const scrapeIntervals = (features.data as ClusterFeatures | undefined)?.prometheus?.scrapeIntervals
   const ctx = useMemo<PreviewCtx | null>(() => (!resolved || !vars.data ? null : {
     cluster, range: `${c.time.from}|${c.time.to}`, fromMs: resolved.fromMs, toMs: resolved.toMs, scope,
-    utcOffsetSec: utcOffsetSec(timezone, resolved.toMs), dashboard: c.dashboardId,
-  }), [resolved, vars.data, cluster, c.time.from, c.time.to, scope, timezone, c.dashboardId])
+    utcOffsetSec: utcOffsetSec(timezone, resolved.toMs), dashboard: c.dashboardId, scrapeIntervals,
+  }), [resolved, vars.data, cluster, c.time.from, c.time.to, scope, timezone, c.dashboardId, scrapeIntervals])
   const refresh = useCallback(() => setNowMs(Date.now()), [])
   return { ctx, cluster, refresh }
 }

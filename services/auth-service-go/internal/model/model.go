@@ -394,10 +394,12 @@ type CreateClusterStoreRequest struct {
 	ClusterValue *string            `json:"cluster_value,omitempty"`
 	Auth         *AuthHeaderRequest `json:"auth,omitempty"`
 	IsDefault    *bool              `json:"is_default,omitempty"`
+	// ScrapeInterval is a metrics store's ("1m"); "" reads as 15s.
+	ScrapeInterval *string `json:"scrape_interval,omitempty"`
 }
 
 // UpdateClusterStoreRequest is the payload for PATCH /api/v1/clusters/{id}/stores/{signal}/{name}. The name and the
-// signal are fixed; nil leaves a field as it is, and an empty string clears URL, Service, Tenant, ClusterValue and
+// signal are fixed; nil leaves a field as it is, and an empty string clears URL, Service, Tenant, ClusterValue, ScrapeInterval and
 // DisplayName (naming one of URL and Service clears the other).
 type UpdateClusterStoreRequest struct {
 	DisplayName  *string            `json:"display_name,omitempty"`
@@ -410,6 +412,8 @@ type UpdateClusterStoreRequest struct {
 	IsDefault    *bool              `json:"is_default,omitempty"`
 	// URLSeen is UpdateClusterRequest.PrometheusURLSeen for this store.
 	URLSeen *string `json:"url_seen,omitempty"`
+	// ScrapeInterval is a metrics store's ("1m"); "" reads as 15s.
+	ScrapeInterval *string `json:"scrape_interval,omitempty"`
 }
 
 // AuthHeaderRequest is PrometheusAuthRequest for the other stores a cluster
