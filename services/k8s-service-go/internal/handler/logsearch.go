@@ -316,6 +316,9 @@ func (h *Handler) logLabelNames(ctx context.Context, id string) map[string]strin
 	names["container"] = l.Container
 	if !l.PodInMetadata {
 		names["pod"] = l.Pod
+	} else {
+		// no selector may use it: a screen writes it as a label filter after the selector
+		names["pod_metadata"] = l.Pod
 	}
 	return names
 }

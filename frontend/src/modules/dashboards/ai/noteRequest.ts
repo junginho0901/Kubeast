@@ -62,6 +62,8 @@ export async function postNote(body: ReturnType<typeof noteBody>, cluster: strin
 
 export interface NoteOutcome {
   text: string
+  // the text ended at the model's length limit
+  cut?: true
   // what went wrong, as a code the button words: the model's answer was no JSON object, the screen refused the text (`reason` says why), or the request failed
   failure?: { code: 'unreadable' | 'invalid' | 'too_large' | 'failed'; reason?: string }
   model?: string
@@ -87,10 +89,11 @@ export async function pressNote(lock: { current: boolean }, i: { input: NoteRequ
     const estimate = estimateInputTokens(body)
     if (JSON.stringify(body.note).length > SERVER_NOTE_MAX) return { text: '', failure: { code: 'too_large' }, estimate }
     const data = await postNote(body, i.cluster)
-    if (data.invalid) return { text: '', failure: { code: 'unreadable' }, model: data.model, usage: data.usage, estimate }
+    const cut = (data as { cut?: boolean }).cut === true
+    if (data.invalid || (!data.say && !cut)) return { text: '', failure: { code: 'unreadable' }, model: data.model, usage: data.usage, estimate }
     const refused = i.validate?.(data.say) ?? null
     if (refused) return { text: '', failure: { code: 'invalid', reason: refused }, model: data.model, usage: data.usage, estimate }
-    return { text: data.say, model: data.model, usage: data.usage, estimate }
+    return { text: data.say, ...(cut ? { cut } : {}), model: data.model, usage: data.usage, estimate }
   } catch (err) {
     return { text: '', failure: { code: 'failed', reason: detailOf(err) }, estimate: null }
   } finally {

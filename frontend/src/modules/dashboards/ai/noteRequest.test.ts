@@ -109,3 +109,14 @@ describe('the press of a button', () => {
     expect(out?.text).toBe('ok text')
   })
 })
+
+describe('a note\'s answer that was cut or is empty', () => {
+  const press = () => pressNote({ current: false }, { input: { task: 'suggest_title', note: {}, dashboardId: '', lang: 'en' }, cluster: 'c1' })
+
+  it('says the text was cut, and an empty one without that is unreadable', async () => {
+    post.mockResolvedValueOnce({ data: { say: 'Half a', actions: [], ask: [], dropped: [], cut: true } })
+    expect(await press()).toMatchObject({ text: 'Half a', cut: true })
+    post.mockResolvedValueOnce({ data: { say: '', actions: [], ask: [], dropped: [] } })
+    expect((await press())?.failure).toEqual({ code: 'unreadable' })
+  })
+})

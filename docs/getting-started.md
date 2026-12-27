@@ -465,8 +465,8 @@ For `ollama`, leaving the variable unnamed sends no key. As with `custom`, namin
 - `custom` and any other provider need a `base_url`, which is called as an OpenAI-compatible endpoint. A setting made before 0.8.0 with another provider and a `base_url` works as it did.
 - Without a `base_url`, `custom` or another provider is refused with 400. Before 0.8.0 the chat of such a setting went to OpenAI's address, and **Test** of `groq`, `deepseek`, `mistral`, `together` or `fireworks` went to that provider.
 - A setting stored that way before the upgrade stays in the list. The chat and **Test** refuse it and send nothing. It can be turned off or deleted; any other change needs a `base_url` or one of the providers above.
-- **Test** of a Gemini setting with a `base_url` calls that address as the chat does, through its OpenAI-compatible API.
-- **Test** of a Gemini setting with no `base_url` asks Google's own API (`generateContent`) for a short answer without tools, while the chat calls Google's OpenAI-compatible address with tools. A **Test** that passes shows that the key and the model name are taken; the first chat answer that calls a tool shows the rest.
+- **Test** asks one question the way the chat does: the same address and API (Google's OpenAI-compatible one for Gemini), the setting's options, extra headers and answer length, and a small tool. Ollama is asked for a short answer. A Gemini setting with no `base_url` that Google answers with 429 passes with a quota warning.
+- A model that takes no tools fails **Test**, with the provider's own message. AI Chat and investigations send tools with their calls; the Optimization explanation does not, so such a model can still be saved and chosen for it.
 
 **Other OpenAI-compatible providers** are set up as provider `custom` with their address as `base_url`, and their key:
 

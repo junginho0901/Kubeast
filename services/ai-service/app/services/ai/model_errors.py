@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Optional
 
+from app.services.ai.debug_dump import listed_error
 from app.services.model_config_policy import refused_address
 
 CREDIT, RATE, AUTH, UNAVAILABLE, ADDRESS, BUSY, OTHER = "credit", "rate", "auth", "unavailable", "address", "busy", "other"
@@ -42,6 +43,8 @@ _CREDIT_WORDS = re.compile(
 # The subscription CLI's text for a used-up usage window: "Claude AI usage limit reached|<Unix time it lifts>".
 _USAGE_WINDOW = re.compile(r"usage limit reached\|(\d{9,11})", re.IGNORECASE)
 _AUTH_WORDS = re.compile(r"api key|invalid_api_key|authentication|unauthorized|permission", re.IGNORECASE)
+# Google's words for a key it does not take, which come as 400 INVALID_ARGUMENT and not as 401.
+_GOOGLE_BAD_KEY = re.compile(r"API_KEY_INVALID|API key (not valid|expired)", re.IGNORECASE)
 _UNAVAILABLE_WORDS = re.compile(r"overloaded|unavailable|timed? ?out|timeout|connection", re.IGNORECASE)
 
 # The Claude Agent SDK's AssistantMessage.error values.
@@ -70,7 +73,7 @@ def _code(err: Exception) -> str:
         value = getattr(err, attr, None)
         if isinstance(value, str) and value:
             return value
-    body = getattr(err, "body", None)
+    body = listed_error(err) or getattr(err, "body", None)
     if isinstance(body, dict):
         inner = body.get("error") if isinstance(body.get("error"), dict) else body
         for key in ("code", "type", "status"):
@@ -105,7 +108,7 @@ def refused_form(err: BaseException) -> bool:
     """Whether err refuses what the request holds (400, 422), so another form of it may be taken: not its size, the
     account or the key."""
     return (_status(err) in (400, 422) and classify(err).kind == OTHER
-            and not _TOO_LONG.search(f"{_code(err)} {err}"))
+            and not _TOO_LONG.search(f"{_code(err)} {err} {listed_error(err).get('message', '')}"))
 
 
 def classify(err: BaseException) -> Refusal:
@@ -130,6 +133,11 @@ def classify(err: BaseException) -> Refusal:
         return Refusal(UNAVAILABLE)
     status, code = _status(err), _code(err).lower()
     text = f"{code} {err}"
+    listed = listed_error(err)
+    if listed and status != 429:  # Gemini says "exceeded your current quota" of a per-minute limit too
+        text = f"{text} {listed.get('message', '')}"
+    if status == 400 and listed and _GOOGLE_BAD_KEY.search(f"{listed.get('message')} {listed.get('details')}"):
+        return Refusal(AUTH)
     if code == "billing_error" or status == 402:
         return Refusal(CREDIT)
     if status == 429:
