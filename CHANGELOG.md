@@ -152,7 +152,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty.
 - Go to window: when no pod matches, it says it looked among the pods you may view.
 - With All namespaces chosen, a list whose Create button the cluster refuses there says to choose a Namespace, instead of showing no button without a reason.
-- Lists that have had no live updates for 30 seconds because the WebSocket is down or blocked say so above the page, instead of standing still without a word.
+- Lists that have had no live updates for 30 seconds because the live connection is not working say so above the page, instead of standing still without a word.
 - Service context: a window whose SLO resources could not be read says so also when nothing else is declared.
 - Fleet: a cluster list that could not be read is told to the AI chat too.
 - AI chat: a list that could not be read is told with the note that a count beside it is from an earlier read.

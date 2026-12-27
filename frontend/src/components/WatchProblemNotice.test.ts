@@ -243,3 +243,13 @@ describe('a watch socket that stays down', () => {
     expect(render()).toBe('')
   })
 })
+
+describe('what a socket that stays down is put down to', () => {
+  it('no one reason: the browser is not told why it did not open', () => {
+    resetWatchProblems()
+    setSocketDown(true)
+    expect(render()).toContain('a cluster that does not answer')
+    expect(render('ko')).toContain('응답하지 않는 클러스터')
+    setSocketDown(false)
+  })
+})

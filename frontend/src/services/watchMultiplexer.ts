@@ -214,6 +214,8 @@ class WebSocketMultiplexer {
     this.stopSilentTimer()
     this.answered.clear()
     this.refusedNow.clear()
+    // a socket that ended with nothing to follow starts no count, and the next list starts its own
+    if (this.subscriptions.size === 0) this.downSince = null
     this.armDown()
     this.closeListeners.forEach((listener) => listener())
     if (code === SESSION_ENDED_CLOSE_CODE) {

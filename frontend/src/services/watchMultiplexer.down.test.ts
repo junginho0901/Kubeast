@@ -142,3 +142,30 @@ describe('a watch socket that stays down', () => {
     expect(getWatchProblem()).toBe('disconnected')
   })
 })
+
+describe('a break that ended while nothing was watched', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    StandInSocket.made = []
+    resetWatchProblems()
+  })
+  afterEach(() => vi.useRealTimers())
+
+  it('is not said of the list opened long after, while its socket is still connecting', async () => {
+    const mux = new WebSocketMultiplexer()
+    const listener = () => {}
+    void mux.subscribe(pods, listener)
+    last().open()
+    last().frame(data)
+    last().serverCloses(1006)
+    mux.unsubscribe(pods, listener)
+    // the one reconnect already waiting fails, and nothing more is tried
+    await wait(1_100)
+    if (last().readyState === StandInSocket.CONNECTING) last().serverCloses(1006)
+    await wait(600_000)
+    void mux.subscribe(pods, listener)
+    await wait(10)
+    expect(getWatchProblem()).toBeUndefined()
+    mux.close()
+  })
+})
