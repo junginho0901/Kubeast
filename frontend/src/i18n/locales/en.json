@@ -3165,11 +3165,11 @@
       "logql": "LogQL",
       "logqlTitle": "Write the query yourself. The cluster and namespace matchers are added to every selector.",
       "logqlLabel": "LogQL query",
-      "logqlPlaceholder": "{} |= \"error\" | json | level=\"error\"",
+      "logqlPlaceholder": "{} |= \"timeout\" | json",
       "logsql": "LogsQL",
       "logsqlTitle": "Write the query yourself in LogsQL (VictoriaLogs). The cluster and namespace filter is added to the query and its subqueries.",
       "logsqlLabel": "LogsQL query",
-      "logsqlPlaceholder": "{k8s.container.name=\"api\"} error",
+      "logsqlPlaceholder": "timeout",
       "effective": "Sent: {{query}}",
       "errors": {
         "tooMany": "Too many searches in a minute. Try again shortly.",
@@ -5261,7 +5261,8 @@
         "confirmTitle": "Add a next model",
         "confirmAdd": "When \"{{name}}\" refuses a call, send it to \"{{next}}\"? What the call holds then goes to that model, at that model's price.",
         "confirm": "Add",
-        "saved": "{{model}}: next models updated."
+        "saved": "{{model}}: next models updated.",
+        "textOnly": "Skipped for calls with tools, AI Chat's among them."
       },
       "limitsError": {
         "max_tokens": "Enter the answer length as a whole number from 1 to 1,000,000.",

@@ -52,7 +52,8 @@ vi.mock('@/modules/useModulesOn', () => ({ useModulesOn: () => ({ names: ['dashb
 vi.mock('@/hooks/usePermission', () => ({ usePermission: () => ({ has: () => true, namespacesOn: () => null, permissions: { 'resource.pod.read': true } }) }))
 vi.mock('./api', () => ({
   dashboardsApi: { get: async () => ({ dashboard: dashboard(), visibility: 'shared', owner_user_id: 'u', created_at: '', updated_at: '' }) },
-  queryApi: new Proxy({}, { get: () => () => new Promise(() => {}) }),
+  // every read hangs but the one a filtered panel waits for: the log store's stream labels (useFilterLabels)
+  queryApi: new Proxy({}, { get: (_, name) => (name === 'logLabels' ? async () => ({ values: ['app', 'namespace', 'k8s_namespace_name'] }) : () => new Promise(() => {})) }),
   QUERY_BASE: '/obs',
 }))
 vi.mock('@/services/api', () => ({

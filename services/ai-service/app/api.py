@@ -3,6 +3,7 @@ AI Service API 라우터
 """
 import asyncio
 import copy
+import hashlib
 import json
 import logging
 from typing import Optional
@@ -130,6 +131,10 @@ def _config_hash(resolved) -> str:
         f"{resolved.api_key[:8] if resolved.api_key else ''}|"
         f"{resolved.tls_verify}|{bool(resolved.ca_cert)}|{resolved.options}|{resolved.installer_base_url}"
     )
+    # a changed CA or header rebuilds the client too; a config with neither hashes as before
+    held = [resolved.ca_cert or "", sorted((getattr(resolved, "extra_headers", None) or {}).items())]
+    if any(held):
+        own += f"|held:{hashlib.sha256(json.dumps(held).encode()).hexdigest()[:16]}"
     context_tokens = getattr(resolved, "context_tokens", None)
     if context_tokens:
         # a value saved on the model setting rebuilds the service; a config without one hashes as before
