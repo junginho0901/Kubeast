@@ -42,6 +42,7 @@ const (
 	findListCutHint         = "No match in the part of the list that was read; notes say which list was cut. Do not say the object does not exist: search one namespace to read the rest."
 	findOneNamespaceCutHint = "No match in the part of the list that was read, and this was one namespace already, so searching again reads the same. Do not say the object does not exist: read it by its exact name, or ask the user."
 	findUnseenHint          = "Some kinds cannot be seen in this scope (not_searched). Do not say that nothing of them exists."
+	findOwnNamespacesHint   = " Only the namespaces of your grant were searched for a namespace name; any other cannot be seen in this scope. Do not say that it does not exist."
 	findStopHint            = "Nothing matched in the searched kinds and namespaces. Stop searching: tell the user what was searched and ask for the exact name, the namespace, or whether it lives in another cluster."
 	// With AI_TOOL_RESULT_DETAILS on: nothing found ends this search, not the work it was part of.
 	findNothingHint = "Nothing matched in the searched kinds and namespaces (notes: what could not be read). Do not repeat this search with the same words: " +
@@ -295,6 +296,9 @@ func handleFindResource(ctx context.Context, args map[string]interface{}, header
 		}
 		if len(unseen) > 0 {
 			hint = findUnseenHint
+		}
+		if len(grant) > 0 && slices.ContainsFunc(kinds, isNamespaceKind) {
+			hint += findOwnNamespacesHint
 		}
 		result["hint"] = hint
 	}

@@ -469,7 +469,7 @@ func handleGPU(ctx context.Context, _ map[string]interface{}, headers http.Heade
 				result[key] = nil
 			}
 			delete(result, "hint") // it speaks of the whole cluster's GPUs
-			refused["nodes"] = "nodes and what is counted from them: " + boundRefusalText(grant) +
+			refused["nodes"] = "nodes, the pods holding DRA devices and what is counted from them: " + boundRefusalText(grant) +
 				". gpu_pods, pod_counts and the used and waiting totals are of your namespaces only"
 		}
 	}

@@ -73,6 +73,9 @@ func TestALimitedGrantsGPUAnswerIsOfItsPods(t *testing.T) {
 		if got["total_gpu_used"] != 1.0 || !strings.Contains(text, "own-train") || got["hint"] != nil {
 			t.Errorf("%s: %.900s", who, text)
 		}
+		if refused, _ := got["refused"].(map[string]interface{}); !strings.Contains(fmt.Sprint(refused["nodes"]), "DRA devices") {
+			t.Errorf("%s: refused = %v", who, got["refused"])
+		}
 		if refused, _ := got["refused"].(map[string]interface{}); !strings.Contains(fmt.Sprint(refused["nodes"]), "cannot be seen in this scope") {
 			t.Errorf("%s: refused = %v", who, got["refused"])
 		}
@@ -128,6 +131,17 @@ func TestALimitedGrantsUnchangedTimelineSpeaksOfTheNodesNow(t *testing.T) {
 			if !strings.Contains(text, want) {
 				t.Errorf("%s: %d, no %q in %.900s", who, status, want, text)
 			}
+		}
+	}
+}
+
+func TestALimitedGrantsNamespaceSearchSaysWhereItLooked(t *testing.T) {
+	call := boundCluster(t)
+	limited, _ := scopeCallers()
+	for who, payload := range limited {
+		status, text, _ := call(payload, "k8s_find_resource", `"query":"finance","kinds":["namespaces"],`)
+		if !strings.Contains(text, "Only the namespaces of your grant were searched") {
+			t.Errorf("%s: %d %.900s", who, status, text)
 		}
 	}
 }
