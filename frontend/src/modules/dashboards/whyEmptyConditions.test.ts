@@ -300,12 +300,37 @@ describe('why-empty against series and lines that have a time', () => {
     expect(await look(over('rate(x_total{app="shop"}[5m]) > on () avg_over_time(y_total[1d])', HOUR), HOUR)).toContain(NONE)
   })
 
-  it('reads the labels of a selector with offset where it reads, for the viewer\'s filters too', async () => {
-    store([row('cart'), row('cart', 0, NOW - 7 * DAY)])
-    const env: AdhocFilter = { key: 'env', operator: '=', value: 'gone' }
-    await look(over('rate(x_total{env="gone"}[5m] offset 1w)', HOUR), HOUR, [env])
-    expect(byTestId(container, 'why-empty-no-match')).toBeDefined()
-    expect(api.labels.mock.calls[0][1]).toMatchObject({ start: NOW - 7 * DAY - HOUR - 300, end: NOW - 7 * DAY })
+  const app: AdhocFilter = { key: 'app', operator: '=', value: 'shop' }
+
+  it('blames no label or filter for a selector under an offset, however the grammar places it', async () => {
+    store([row('cart'), row('shop', NOW - 3 * HOUR)])
+    const text = await look(over('x_total{app="shop"} - x_total{app="shop"} offset 1d', HOUR), HOUR, [app])
+    expect(byTestId(container, 'why-empty-no-match')).toBeUndefined()
+    expect(text).not.toContain(NONE)
+  })
+
+  it('blames no label of the side the offset does not move', async () => {
+    store([row('cart'), row('shop', NOW - 3 * DAY)])
+    expect(await look(over('x_total{app="shop"} > on () x_total{app="cart"} offset 1w', HOUR), HOUR)).not.toContain(NONE)
+  })
+
+  it('says no "nothing matches" about a week ago of a label that is there now', async () => {
+    store([row('cart'), row('shop', NOW - 3 * DAY)])
+    expect(await look(over('sum(rate(x_total{app="shop"}[5m] offset 1w))', HOUR), HOUR)).not.toContain(NONE)
+  })
+
+  it('says how much earlier a log query with offset read', async () => {
+    store([row('cart')])
+    expect(await look(over('sum(count_over_time({app="shop"}[5m] offset 6h))', HOUR, 'logMetric'), HOUR)).toContain(`The query has offset 6h, so this is about 6h earlier. ${NONE}`)
+  })
+
+  it('reads no log ahead of now', async () => {
+    store([row('cart')])
+    const end = Math.floor(Date.now() / 1000)
+    await draw({ kind: 'logMetric', refId: 'A', cluster: 'c1', expr: 'sum(count_over_time({app="shop"}[5m] offset -1h))', instant: false, start: end - HOUR, end, step: 15 }, undefined, { span: HOUR })
+    await press()
+    expect(api.logql).not.toHaveBeenCalled()
+    expect(byTestId(container, 'why-condition')!.textContent).toContain('could not be judged')
   })
 
   it('does not blame the log values when the line is just before the range', async () => {

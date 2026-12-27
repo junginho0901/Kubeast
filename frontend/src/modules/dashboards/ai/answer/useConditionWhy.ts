@@ -10,7 +10,7 @@ import { failedNotice, useScreenNotice } from '../../screenNotices'
 import type { ReadLabel } from '../../whyFilters'
 
 import { parserFor, readTree, seconds } from './tree'
-import { whyLogs, whyMetric, whyTraces, type ConditionWhy, type Reach } from './whyConditions'
+import { whyLogs, whyMetric, whyTraces, type ConditionWhy } from './whyConditions'
 
 type Sent = Exclude<PanelRequest, { kind: 'skipped' } | { kind: 'trace' }>
 
@@ -27,22 +27,13 @@ const iso = (t: string | number) => (typeof t === 'number' ? new Date(t * 1000).
 const partial = (warnings?: string[]) => (warnings ?? []).some((w) => !/^PromQL (?:warning|info):/.test(w))
 const shortened = (asked: string | undefined, answered: string | undefined) => !!asked && !!answered && (seconds(answered) ?? Infinity) < (seconds(asked) ?? 0)
 
-/** The label reads behind the button: through the dashboard's query door, and no answer where the store gave only part of one. */
-export const labelReader = (cluster: string, source: string | undefined, since: string | undefined, signal?: AbortSignal, range?: { start: number; end: number }): ReadLabel => async (label, selector) => {
-  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, source, ...(range ?? { since }) }, signal))
-  return partial(answer.warnings) || shortened(range ? `${range.end - range.start}s` : since, answer.since) ? { available: false } : answer
-}
+/** A label read's `since` with a selector's window before the range. */
+export const widened = (since: string | undefined, window: number) => (since ? `${parseInt(since, 10) + Math.ceil(window)}s` : since)
 
-/**
- * The label reads of a selector: back from now as far as its window reaches before the range; with an offset, where the
- * selector reads, both ends moved (no answer where the panel's end or length is not known).
- */
-export function reachReader(cluster: string, source: string | undefined, since: string | undefined, panel: { end?: number; span?: number }, reach: Reach, signal?: AbortSignal): ReadLabel {
-  if (!reach.offset) return labelReader(cluster, source, since ? `${parseInt(since, 10) + Math.ceil(reach.window)}s` : since, signal)
-  const { end, span } = panel
-  if (end === undefined || span === undefined) return async () => ({ available: false })
-  const to = Math.floor(end - reach.offset)
-  return labelReader(cluster, source, undefined, signal, { start: to - Math.ceil(span + reach.window), end: to })
+/** The label reads behind the button: through the dashboard's query door, and no answer where the store gave only part of one. */
+export const labelReader = (cluster: string, source: string | undefined, since: string | undefined, signal?: AbortSignal): ReadLabel => async (label, selector) => {
+  const answer = await dashboardQueries.run(() => queryApi.labels(cluster, { label, selector, since, source }, signal))
+  return partial(answer.warnings) || shortened(since, answer.since) ? { available: false } : answer
 }
 
 export async function explainEmpty(r: Sent, since: string | undefined, span: number | undefined, signal?: AbortSignal): Promise<ConditionWhy> {
@@ -50,7 +41,7 @@ export async function explainEmpty(r: Sent, since: string | undefined, span: num
   if (r.kind === 'prometheus') {
     return whyMetric(r.expr, await parserFor('prometheus'), {
       span,
-      labels: (label, selector, reach) => reachReader(r.cluster, r.source, since, { end: r.end, span }, reach, signal)(label, selector),
+      labels: (label, selector, reach) => labelReader(r.cluster, r.source, widened(since, reach.window), signal)(label, selector),
       empty: async (query) => {
         const answer = await run(() => queryApi.instant(r.cluster, query, r.end, signal, r.origin, r.source, r.namespaces))
         if (!answer.available) return null
@@ -83,6 +74,8 @@ export async function explainEmpty(r: Sent, since: string | undefined, span: num
     span,
     line: async (query, shift, before) => {
       const at = over(shift, before)
+      // a negative offset can move the range past now, where no line is yet and the server takes no such range
+      if (shift < 0 && Date.parse(at.end) > Date.now()) return null
       const answer = await run(() => queryApi.logql(r.cluster, query, at.start, at.end, 1, signal, r.dashboard, r.namespace, r.origin, r.source))
       // an empty answer that was cut short is no proof of no line
       return (answer.lines ?? []).length > 0 ? true : answer.truncated || partial(answer.warnings) ? null : false

@@ -4272,6 +4272,8 @@
       "reading": "질의의 조건을 보는 중…",
       "failed": "조건은 확인하지 못했습니다: {{reason}}",
       "query": "질의 {{refId}}:",
+      "offsetEarlier": "질의에 offset {{offset}}이(가) 있어 {{by}} 전 이야기입니다.",
+      "offsetLater": "질의에 offset {{offset}}이(가) 있어 {{by}} 뒤 이야기입니다.",
       "noValue": "{{condition}}에 맞는 것이 없습니다.",
       "values": "{{label}}에 있는 값:",
       "use": "{{value}}(으)로 실행",

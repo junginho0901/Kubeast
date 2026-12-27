@@ -4357,6 +4357,8 @@
       "reading": "Looking at the query’s conditions…",
       "failed": "The conditions could not be checked: {{reason}}",
       "query": "Query {{refId}}:",
+      "offsetEarlier": "The query has offset {{offset}}, so this is about {{by}} earlier.",
+      "offsetLater": "The query has offset {{offset}}, so this is about {{by}} later.",
       "noValue": "Nothing matches {{condition}}.",
       "values": "{{label}} has:",
       "use": "Run with {{value}}",

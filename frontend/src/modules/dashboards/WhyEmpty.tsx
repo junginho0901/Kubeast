@@ -8,7 +8,7 @@ import { filterText, type AdhocFilter } from './adhoc'
 import { diagnose, jobsOf, type Target, type Verdict } from './diagnose'
 import type { PanelRequest } from './queries'
 import { parserFor } from './ai/answer/tree'
-import { reachReader, useConditionWhy } from './ai/answer/useConditionWhy'
+import { labelReader, useConditionWhy, widened } from './ai/answer/useConditionWhy'
 import { beyondRange, firstReach } from './ai/answer/whyConditions'
 import { ConditionSaid } from './ai/answer/WhyConditionsSaid'
 import { firstSelector, whyFilters, type FilterWhy } from './whyFilters'
@@ -62,7 +62,7 @@ export interface WhyProps {
 export default function WhyEmpty({ cluster, exprs, filters = [], source, since, span, queries = [], onQuery, limited }: WhyProps) {
   const { t } = useTranslation()
   // what the label reads look back over is as it was at the press: it grows with the clock, and a refresh must not read again
-  const [pressed, setPressed] = useState<{ since?: string; end?: number; expr: string } | null>(null)
+  const [pressed, setPressed] = useState<{ since?: string; expr: string } | null>(null)
   const asked = pressed !== null
   // with filters in effect the button looks at them first; the scrape targets are read only when they are not the reason
   const selector = filters.length > 0 ? firstSelector(exprs[0] ?? '', filters) : null
@@ -83,7 +83,7 @@ export default function WhyEmpty({ cluster, exprs, filters = [], source, since, 
   const conditions = useConditionWhy(queries, pressed?.since, span, asked && !found && (!metrics || (filterDone && !read.isPending && !explained)))
   return (
     <div className="flex flex-col items-center gap-1 text-xs text-fg-neutral-muted" data-testid="why-empty">
-      {!asked && <ActionButton size="xsmall" onClick={() => { const sent = queries.find((q) => q.kind === 'prometheus'); setPressed({ since, end: sent?.kind === 'prometheus' ? sent.end : undefined, expr: exprs[0] ?? '' }) }} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
+      {!asked && <ActionButton size="xsmall" onClick={() => setPressed({ since, expr: exprs[0] ?? '' })} data-testid="why-empty-ask">{t('dashboards.why.ask')}</ActionButton>}
       {asked && selector !== null && filtered.isPending && <p data-testid="why-empty-filters-reading">{t('dashboards.why.askFilters')}</p>}
       {asked && filtered.isError && <p data-testid="why-empty-filters-failed">{t('dashboards.why.filtersReadFailed', { reason: errorText(filtered.error) })}</p>}
       {found && <FilterSaid why={found} />}
@@ -106,14 +106,14 @@ function verdictNotice(v: Verdict): Record<string, unknown> {
 }
 
 /** The reads of the filter check: one per label key, each through the dashboard's query door, cut when the panel goes or the button is read again after a minute. */
-function useFilterVerdict(cluster: string, selector: string | null, pressed: { since?: string; end?: number; expr: string } | null, filters: AdhocFilter[], source: string | undefined, span: number | undefined, enabled: boolean) {
+function useFilterVerdict(cluster: string, selector: string | null, pressed: { since?: string; expr: string } | null, filters: AdhocFilter[], source: string | undefined, span: number | undefined, enabled: boolean) {
   return useQuery({
-    queryKey: ['dashboards', 'why-filters', cluster, source ?? '', pressed?.since ?? '', pressed?.end ?? 0, span ?? 0, pressed?.expr ?? '', selector, JSON.stringify(filters.map((f) => [f.key, f.operator, f.value, f.values ?? null]))],
+    queryKey: ['dashboards', 'why-filters', cluster, source ?? '', pressed?.since ?? '', span ?? 0, pressed?.expr ?? '', selector, JSON.stringify(filters.map((f) => [f.key, f.operator, f.value, f.values ?? null]))],
     queryFn: async ({ signal }): Promise<FilterWhy> => {
       const reach = firstReach(pressed?.expr ?? '', await parserFor('prometheus'))
       // a filter cannot be blamed by label values that do not cover what the query reads
       if (!reach || beyondRange(reach, span)) return { kind: 'none' }
-      return whyFilters(selector as string, filters, reachReader(cluster, source, pressed?.since, { end: pressed?.end, span }, reach, signal))
+      return whyFilters(selector as string, filters, labelReader(cluster, source, widened(pressed?.since, reach.window), signal))
     },
     enabled,
     staleTime: 60_000,

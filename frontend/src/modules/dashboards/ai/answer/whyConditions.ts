@@ -19,7 +19,8 @@ export interface ValueFix {
   query: string
 }
 
-export type ConditionWhy =
+// `offset`: the query of a log verdict read that much earlier than the range (below zero: later)
+export type ConditionWhy = { offset?: string } & (
   // the store has no value of the label that the condition keeps
   | { kind: 'noValue'; condition: string; label: string; values: string[]; fixes: ValueFix[] }
   | { kind: 'labelMissing'; condition: string; label: string }
@@ -45,6 +46,7 @@ export type ConditionWhy =
   | { kind: 'limit' }
   // the query could not be judged
   | { kind: 'unknown' }
+)
 
 class Spent extends Error {}
 class Unanswered extends Error {}
@@ -137,24 +139,21 @@ function noValue(query: string, m: Matcher, values: string[]): ConditionWhy {
 export interface Reach {
   // the range windows over one selector, nested ones added up, in seconds
   window: number
-  // how far its offsets move what it reads back in time (below zero: forward)
-  offset: number
 }
 
-/** What a selector reads besides the panel's range: `chain` is the selector and what stands over it. Null where it cannot be told (`@`, a duration that is not read). */
+// this grammar puts them over the whole of `a op b offset 1w`, where Prometheus puts them on `b` alone: which selector
+// they move is not told here, so no label under one is judged
+const MOVED = /^(OffsetExpr|StepInvariantExpr)$/
+
+/** What a selector reads besides the panel's range: `chain` is the selector and what stands over it. Null where it cannot be told (`offset`, `@`, a duration that is not read). */
 function selectorReach(query: string, chain: Node[]): Reach | null {
-  const reach = { window: 0, offset: 0 }
+  const reach = { window: 0 }
   for (const n of chain) {
-    if (n.name === 'StepInvariantExpr') return null
+    if (MOVED.test(n.name)) return null
     if (n.name === 'MatrixSelector' || n.name === 'SubqueryExpr') {
       const s = seconds(/\[\s*([^\]:]*?)\s*[\]:]/.exec(query.slice(n.kids[0].to, n.to))?.[1] ?? '')
       if (s === null) return null
       reach.window += s
-    } else if (n.name === 'OffsetExpr') {
-      const m = /offset\s+(-)?\s*(\w+)/i.exec(query.slice(n.kids[0].to, n.to))
-      const s = m ? seconds(m[2]) : null
-      if (!m || s === null) return null
-      reach.offset += m[1] ? -s : s
     }
   }
   return reach
@@ -176,13 +175,14 @@ export function firstReach(query: string, parser: LRParser | null): Reach | null
 }
 
 /** The window and offset of a LogQL query of one stream selector. */
-function logReach(query: string): Reach | null {
+function logReach(query: string): (Reach & { offset: number; written?: string }) | null {
   const code = query.replace(/"(?:[^"\\]|\\.)*"|`[^`]*`/g, '""')
   const ranges = [...code.matchAll(/\[([^\]]*)\]/g)].map((m) => seconds(m[1].trim()))
   const moved = /\boffset\s+(-)?\s*([\w.]+)/i.exec(code)
   const offset = moved ? seconds(moved[2]) : 0
   if (offset === null || ranges.some((s) => s === null)) return null
-  return { window: Math.max(0, ...(ranges as number[])), offset: moved?.[1] ? -offset : offset }
+  const window = Math.max(0, ...(ranges as number[]))
+  return moved ? { window, offset: moved[1] ? -offset : offset, written: `${moved[1] ?? ''}${moved[2]}` } : { window, offset }
 }
 
 /** A window longer than the panel's range holds series and lines the range itself does not show: no condition is blamed by it. */
@@ -193,7 +193,7 @@ export const beyondRange = (reach: Reach | null, span: number | undefined): bool
 export interface MetricReads {
   // the length of the panel's range in seconds
   span?: number
-  // the label values where the selector reads: its window before the range, both ends moved by its offset
+  // the label values where the selector reads: the range and its window before it
   labels: (label: string, selector: string, reach: Reach) => Promise<LabelRead>
   // whether the query gives nothing at the end of the range; null where the store did not say
   empty: (query: string) => Promise<boolean | null>
@@ -249,10 +249,12 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
   const selectors = required(query, root)
   if (selectors.length === 0) return { kind: 'unknown' }
   const count = budget(WHY_READS.prometheus)
-  const text = (n: Node) => query.slice(n.from, n.to)
+  // a node that ends where an `offset` or `@` put over it starts is read with them: see MOVED
+  const written = (n: Node, above: Node[]) => query.slice(n.from, endOf(n, above))
+  const endOf = (n: Node, above: Node[]) => above.reduceRight((to, o) => (MOVED.test(o.name) && o.kids[0].to === to ? o.to : to), n.to)
   const sent = new Map<string, Promise<LabelRead>>()
   const labels = (reach: Reach) => (label: string, selector: string) => {
-    const key = JSON.stringify([label, selector, reach.window, reach.offset])
+    const key = JSON.stringify([label, selector, reach.window])
     const read = sent.get(key) ?? count(() => reads.labels(label, selector, reach))
     sent.set(key, read)
     return read
@@ -261,12 +263,11 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     for (const s of selectors) {
       const id = kid(s.node, 'Identifier')
       const reach = selectorReach(query, [s.node, ...s.above])
-      // where an offset reads cannot be told without the range's length
-      if (!id || reach === null || beyondRange(reach, reads.span) || (reach.offset !== 0 && reads.span === undefined)) continue
+      if (!id || reach === null || beyondRange(reach, reads.span)) continue
       const matchers = matchersOf(query, all(s.node, /LabelMatcher$/)).filter((m) => m.label !== '__name__')
       if (matchers.length === 0) continue
       const filters: AdhocFilter[] = matchers.map((m) => ({ key: m.label, operator: m.operator, value: m.value }))
-      const why = await whyFilters(text(id), filters, labels(reach))
+      const why = await whyFilters(query.slice(id.from, id.to), filters, labels(reach))
       if (why.kind === 'together') return why
       if (why.kind === 'none') continue
       const under = matchers.filter((x) => x.label === why.key)
@@ -279,16 +280,17 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     }
     const asks = new Set<string>()
     for (const s of selectors) {
-      const node = read(s).node
+      const { node, above } = read(s)
+      const text = written(node, above)
       // counted, so the store answers one number and not every series; a range is counted by what is in it
-      const asked = all(node, /^(MatrixSelector|SubqueryExpr)$/).length > 0 ? `count(present_over_time(${text(node)}))` : `count(${text(node)})`
+      const asked = all(node, /^(MatrixSelector|SubqueryExpr)$/).length > 0 ? `count(present_over_time(${text}))` : `count(${text})`
       // two selectors under one subquery are one read
       if (asks.has(asked)) continue
       asks.add(asked)
       const gone = await count(() => reads.empty(asked))
       if (gone === null) return { kind: 'unknown' }
       // a subquery of more than a selector can be empty for its own comparison: that is not a metric with no series
-      if (gone) return inner(node).name === 'SubqueryExpr' && inner(inner(node).kids[0]).name !== 'VectorSelector' ? { kind: 'unknown' } : { kind: 'noSeries', selector: text(node) }
+      if (gone) return inner(node).name === 'SubqueryExpr' && inner(inner(node).kids[0]).name !== 'VectorSelector' ? { kind: 'unknown' } : { kind: 'noSeries', selector: text }
     }
     // up the first selector's own chain, one step at a time
     const first = read(selectors[0])
@@ -296,12 +298,13 @@ export async function whyMetric(query: string, parser: LRParser | null, reads: M
     for (let i = first.above.length - 1; i >= 0; i--) {
       const node = first.above[i]
       if (STEPS.test(node.name)) {
-        const gone = await count(() => reads.empty(`count(${text(node)})`))
+        const over = first.above.slice(0, i)
+        const gone = await count(() => reads.empty(`count(${written(node, over)})`))
         if (gone === null) return { kind: 'unknown' }
         if (gone) {
           const sides = node.kids.filter((k) => !/Modifier/.test(k.name))
           // `> 0.5` rather than the whole query again
-          const step = node.name === 'BinaryExpr' && sides[0] === below ? query.slice(sides[1].from, node.to) : text(node)
+          const step = node.name === 'BinaryExpr' && sides[0] === below ? query.slice(sides[1].from, endOf(node, over)) : written(node, over)
           return { kind: 'step', step }
         }
       }
@@ -410,7 +413,7 @@ export async function whyLogs(store: 'loki' | 'victorialogs', query: string, met
   if (!q) return { kind: 'unknown' }
   const count = budget(WHY_READS.logs)
   // LogsQL names no window: its time filters are cut to the range the reads are made over
-  const reach = store === 'loki' ? logReach(query) : { window: 0, offset: 0 }
+  const reach: ReturnType<typeof logReach> = store === 'loki' ? logReach(query) : { window: 0, offset: 0 }
   const shift = reach?.offset ?? 0
   const sent = new Map<string, Promise<unknown>>()
   const once = <T>(key: unknown[], read: () => Promise<T>): Promise<T> => {
@@ -481,7 +484,7 @@ export async function whyLogs(store: 'loki' | 'victorialogs', query: string, met
     return judged > 1 ? { kind: 'together' } : { kind: 'noLines' }
   }
 
-  return capped(async () => {
+  const verdict = await capped(async () => {
     const first = await judge(0)
     const window = reach?.window ?? 0
     // a verdict that blames something is looked at again with the window before the range, where one log read may hold it;
@@ -493,6 +496,7 @@ export async function whyLogs(store: 'loki' | 'victorialogs', query: string, met
       return first
     }
   })
+  return reach?.written && verdict.kind !== 'unknown' && verdict.kind !== 'limit' ? { ...verdict, offset: reach.written } : verdict
 }
 
 // --- TraceQL ------------------------------------------------------------------------------------------------------------
