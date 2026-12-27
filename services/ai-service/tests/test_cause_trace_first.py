@@ -101,3 +101,22 @@ def test_an_investigation_picks_the_same_way(monkeypatch):
     monkeypatch.setenv("AI_CAUSE_TRACE_FIRST", "true")
     assert "traces_tags" in names(cause_mode.investigation_turn(ALL_TOOLS).tools)
     assert catalog is not None
+
+
+@pytest.mark.parametrize("text", [
+    "502가 계속 나요", "504를 봤어요", "503이 납니다", "5xx가 늘었다", "5xx가", "p99가 튀었어", "latency가 올랐다",
+    "error rate가 올랐다", "bad gateway가 뜬다", "service unavailable이라고 뜬다", "connection refused가 납니다",
+    "econnreset이 뜬다", "deadline exceeded가 발생", "upstream에서 502s만", "timeout이 request에서 난다",
+    "http가 slow", "grpc에서 error", "api가 timeout",
+])
+def test_a_korean_particle_on_an_english_or_number_word_still_names_the_symptom(text):
+    assert trace_first.request_symptom(text)
+
+
+@pytest.mark.parametrize("text", [
+    "5020이 났다", "a502b가 났다", "502b를 봤다", "503개", "503개가 떠 있다", "로그가 503건 쌓였다", "503회 재시도", "503초가 걸렸다",
+    "503명이 접속", "503번째 줄", "503퍼센트", "502ms가 걸린다", "500m가 요청량", "CPU 요청량이 500m이다",
+    "cpu request가 500m이라 timeout", "memory limits와 requests를 늘려줘", "api server가 timeout", "p999x가",
+])
+def test_a_quantity_or_a_longer_word_before_korean_text_names_no_symptom(text):
+    assert not trace_first.request_symptom(text)
