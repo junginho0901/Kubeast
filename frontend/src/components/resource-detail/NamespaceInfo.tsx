@@ -287,7 +287,7 @@ export default function NamespaceInfo({ name }: Props) {
       )}
 
       {/* Prometheus Real-time Namespace Metrics */}
-      <PrometheusSection available={promNsMetrics.available} failure={promNsMetrics.failure} title="Real-time resource usage">
+      <PrometheusSection available={promNsMetrics.available} failure={promNsMetrics.failure} read={promNsMetrics.read} title="Real-time resource usage">
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {getNsMetricValue('cpu') !== null && (
             <MetricCard label="CPU usage" value={getNsMetricValue('cpu')!} unit="m" thresholds={null} />

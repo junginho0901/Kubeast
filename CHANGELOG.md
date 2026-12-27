@@ -208,6 +208,21 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
 - A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
+- A workload drawer's usage sums and the AI's reading of names no longer take the pods of a sibling such as `web-v2`, `web-grpc` or `web-k8s` for a Deployment's `web`: a template hash is read as the ten characters Kubernetes makes it of.
+- A bulk delete, a drawer, a custom resource's view and a Helm release's page no longer read "cluster not found" as the object being gone.
+- A list whose own address answers 404 now says it could not be loaded, and a Fleet cell and a revision diff no longer read "cluster not found" as nothing there.
+- When the roles cannot be read, the user window says it does not know whether the user reaches every cluster.
+- A release page's address written in other letter case keeps its cluster like any other.
+- Helm: a values save is refused when another revision arrives while it is being made (409 `release_moved`), and so are values that turn on by `<name>.enabled` a subchart the release was made without, which were saved and created nothing.
+- A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
+- A discovered Prometheus says how many other Services also looked like one in the search step that found it, in the cluster's connection check and settings.
+- An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
+- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
+- A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so. One saved before does not stop changes of other fields.
+- A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
+- Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.
+- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's. So do the answers of a metrics query from a store given by URL (instant and range, not the 24-hour trends) and the cluster's connection check, from the cluster's node count by label, read at most once in ten minutes.
+- The drawers' and the overview's Prometheus sections say when a query failed beside others that answered (instead of "No data"), or when queries now fail for numbers read before, when there is no series for the object (instead of a live title alone), and what the store said of a partial answer or how many series were left out.
 
 ### Security
 

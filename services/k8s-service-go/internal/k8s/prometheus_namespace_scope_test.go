@@ -307,7 +307,7 @@ func TestWholeClusterCallerReadsAreSentAsWritten(t *testing.T) {
 	if _, err := s.PrometheusInstantCut(ctx, nsHostile, time.Time{}, false, 10); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.last("/api/v1/query").Get("query"); got != nsHostile {
+	if got := f.first("/api/v1/query").Get("query"); got != nsHostile {
 		t.Fatalf("query changed: %q", got)
 	}
 	now := time.Now()

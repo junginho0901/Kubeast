@@ -43,6 +43,7 @@ type costServer struct {
 	found      bool
 	healthz403 bool
 	kubecost   bool          // the kubecost namespace holds a second OpenCost, which answers
+	elsewhere  bool          // an OpenCost labelled as its chart labels it, in a namespace not looked in by name
 	gate       chan struct{} // while set, keeps every Service list waiting, as an API server slow to list
 	mu         sync.Mutex
 	lists      int
@@ -104,6 +105,10 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","message":"services is ` + strings.ToLower(reason) + `","reason":"` + reason + `","code":` + strconv.Itoa(listCode) + `}`))
 				return
 			}
+			if cs.elsewhere && p == "/api/v1/services" && r.URL.Query().Get("labelSelector") == "app.kubernetes.io/name=opencost" {
+				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"oc","namespace":"finops"},"spec":{"ports":[{"name":"http","port":9003}]}}]}`))
+				return
+			}
 			if cs.found && p == "/api/v1/namespaces/opencost/services" {
 				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"opencost-ui","namespace":"opencost"},"spec":{"ports":[{"port":9090}]}},{"metadata":{"name":"opencost","namespace":"opencost"},"spec":{"ports":[{"name":"api","port":9003}]}}]}`))
 				return
@@ -114,6 +119,8 @@ func newCostServer(t *testing.T, found bool) (*Service, *costServer) {
 			}
 			_, _ = w.Write([]byte(`{"items":[]}`))
 		case p == "/api/v1/namespaces/kubecost/services/kubecost-opencost:9003/proxy/healthz":
+			w.WriteHeader(http.StatusOK)
+		case p == "/api/v1/namespaces/finops/services/oc:9003/proxy/healthz":
 			w.WriteHeader(http.StatusOK)
 		case p == "/api/v1/namespaces/opencost/services/opencost:9003/proxy/healthz":
 			if cs.healthz403 {
@@ -304,8 +311,8 @@ func TestCostAllocation_NotFoundIsRememberedForAWhile(t *testing.T) {
 			t.Fatalf("call %d: err = %v, want ErrCostNotFound", i+1, err)
 		}
 	}
-	if lists, _ := srv.counts(); lists != len(costNamespaces) {
-		t.Fatalf("a cluster without OpenCost was probed %d times, want one round of %d", lists, len(costNamespaces))
+	if lists, _ := srv.counts(); lists != len(costNamespaces)+1 {
+		t.Fatalf("a cluster without OpenCost was probed %d times, want one round of %d", lists, len(costNamespaces)+1)
 	}
 	if st := s.CostStatus(ctx); st["available"] != false || st["source"] != "none" || !strings.Contains(st["message"].(string), "OpenCost not found") {
 		t.Fatalf("status = %v", st)
@@ -623,5 +630,33 @@ func TestCostAllocation_A404ForgetsTheServiceFound(t *testing.T) {
 	}
 	if _, err := s.CostAllocationNow(ctx, "1h", CostAggregateNamespace); !errors.Is(err, ErrCostNotFound) {
 		t.Fatalf("the read after the 404 = %v, want a new search that finds none (ErrCostNotFound)", err)
+	}
+}
+
+// An OpenCost installed in another namespace is found by the label its chart sets.
+func TestCostDiscovery_FindsALabelledOpenCostInAnotherNamespace(t *testing.T) {
+	t.Setenv("COST_ENABLED", "")
+	s, srv := newCostServer(t, false)
+	srv.elsewhere = true
+	status := s.CostStatus(context.Background())
+	if status["available"] != true || status["endpoint"] != "finops/oc:9003 (via K8s API proxy)" {
+		t.Errorf("status: %v", status)
+	}
+}
+
+// The amounts are said in the currency the install names for its OpenCost, US dollars when it names none or not a code.
+func TestCostCurrency(t *testing.T) {
+	t.Setenv("COST_ENABLED", "")
+	for set, want := range map[string]string{"": "USD", "krw": "KRW", "EUR": "EUR", "won": "WON", "$": "USD"} {
+		t.Setenv("COST_CURRENCY", set)
+		s, _ := newCostServer(t, true)
+		res, err := s.CostAllocation(context.Background(), "24h", CostAggregateNamespace)
+		if err != nil || res.Currency != want {
+			t.Errorf("%q: currency %v %v", set, res, err)
+		}
+	}
+	t.Setenv("COST_CURRENCY", "KRW")
+	if p := costUnitPrices([]CostRow{{CPUCost: 1, CPUCoreHours: 1}}, "24h"); p == nil || p.Currency != "KRW" {
+		t.Errorf("unit prices: %+v", p)
 	}
 }

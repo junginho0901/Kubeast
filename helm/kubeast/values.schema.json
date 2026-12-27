@@ -11,6 +11,7 @@
     "listOrText": {"description": "a list; the chart joins it with commas, so one string is read as one entry", "type": ["array", "string", "null"]},
     "map": {"type": ["object", "null"]},
     "labelName": {"description": "an annotation or label name (a Kubernetes qualified name), or empty", "type": ["string", "null"], "pattern": "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$"},
+    "currencyCode": {"description": "a three-letter currency code (KRW), or empty", "type": ["string", "null"], "pattern": "^([A-Za-z]{3})?$"},
     "stringMap": {
       "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
       "type": ["object", "null"],
@@ -1121,7 +1122,8 @@
         "cost": {
           "type": ["object", "null"],
           "properties": {
-            "enabled": {"$ref": "#/definitions/switch"}
+            "enabled": {"$ref": "#/definitions/switch"},
+            "currency": {"$ref": "#/definitions/currencyCode"}
           }
         },
         "policyReports": {

@@ -43,6 +43,17 @@ func (f *fakeStore) server(t *testing.T) *httptest.Server {
 	return srv
 }
 
+func (f *fakeStore) first(path string) url.Values {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, u := range f.reqs {
+		if u.Path == path {
+			return u.Query()
+		}
+	}
+	return nil
+}
+
 func (f *fakeStore) last(path string) url.Values {
 	f.mu.Lock()
 	defer f.mu.Unlock()
