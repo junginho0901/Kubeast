@@ -91,7 +91,7 @@ async def test_a_model_config_change_is_recorded_without_its_key_header_values_o
     async def get(i):
         return _cfg()
 
-    async def update(i, data):
+    async def update(i, data, _settle=None):
         return changed
 
     async def delete(i):

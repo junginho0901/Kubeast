@@ -2,6 +2,7 @@ package helm
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
@@ -72,9 +73,9 @@ func (s *Service) Rollback(ctx context.Context, namespace, name string, revision
 	s.invalidateListCache(ctx)
 	if err != nil {
 		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &RollbackResult{DeletedRevisions: deleted}, translateSDKError(err)
+			return &RollbackResult{DeletedRevisions: deleted}, maskedError(translateSDKError(err), releaseRef{name, namespace}, current.Config, target.Config)
 		}
-		return nil, translateSDKError(err)
+		return nil, maskedError(translateSDKError(err), releaseRef{name, namespace}, current.Config, target.Config)
 	}
 
 	// Helm rollback bumps the revision (it records a new revision that
@@ -189,7 +190,7 @@ func (s *Service) Test(ctx context.Context, namespace, name string) (*TestResult
 	result := &TestResult{Success: err == nil}
 	if rel == nil {
 		if err != nil {
-			return nil, translateSDKError(err)
+			return nil, maskedError(translateSDKError(err), releaseRef{name, namespace})
 		}
 		return result, nil
 	}
@@ -215,7 +216,7 @@ func (s *Service) Test(ctx context.Context, namespace, name string) (*TestResult
 	if err != nil {
 		// Surface Helm's error message; the per-hook breakdown above
 		// already tells the UI which hook failed.
-		return result, translateSDKError(err)
+		return result, maskedError(translateSDKError(err), releaseRef{name, namespace}, rel.Config)
 	}
 	return result, nil
 }
@@ -263,6 +264,11 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 	if err != nil {
 		return nil, err
 	}
+	// The values the errors may quote, read before the release is gone; a failed read is Run's to report.
+	var values map[string]interface{}
+	if current, ferr := s.fetchRelease(ctx, namespace, name, 0); ferr == nil {
+		values = current.Config
+	}
 	u := action.NewUninstall(cfg)
 	u.KeepHistory = keepHistory
 	// Wait=false: return once Helm has issued the deletions, let the
@@ -276,12 +282,12 @@ func (s *Service) Uninstall(ctx context.Context, namespace, name string, keepHis
 	// Before the error check: a failed attempt has left the release uninstalling.
 	s.invalidateListCache(ctx)
 	if err != nil {
-		return nil, translateSDKError(err)
+		return nil, maskedError(translateSDKError(err), releaseRef{name, namespace}, values)
 	}
 
 	info := ""
 	if resp != nil && resp.Release != nil && resp.Release.Info != nil {
-		info = resp.Release.Info.Description
+		info = MaskReason(resp.Release.Info.Description, name, namespace, resp.Release.Config)
 	}
 	return &UninstallResult{
 		DryRun:      false,
@@ -318,13 +324,17 @@ func (s *Service) UpgradeValues(ctx context.Context, namespace, name, valuesYAML
 // where a hidden value stayed and where one was written over or removed, and no value comes back in its error.
 func (s *Service) UpgradeValuesWithoutReveal(ctx context.Context, namespace, name, valuesYAML string, dryRun bool, previewed ...int) (*UpgradeResult, error) {
 	kept := &keptValues{}
+	var stored, sent map[string]interface{}
+	ref := releaseRef{name, namespace}
 	result, err := s.upgradeValues(ctx, namespace, name, valuesYAML, dryRun, previewed, func(current *release.Release, vals map[string]interface{}) (map[string]interface{}, error) {
 		var restored map[string]interface{}
+		stored, sent = current.Config, vals
 		restored, kept = keepMaskedValues(vals, current.Config)
 		return restored, kept.refusal()
 	})
 	if err != nil {
-		return result, kept.scrub(err) // as UpgradeValues
+		kept.texts = slices.DeleteFunc(kept.texts, ref.holds)
+		return result, kept.scrubBoth(answeredTo(err, ref, stored, sent)) // as UpgradeValues
 	}
 	result.KeptMasked = kept.places
 	result.ChangedMasked = kept.changed
@@ -387,10 +397,14 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 		s.invalidateListCache(ctx)
 	}
 	if err != nil {
-		if deleted := pruned.deleted(); len(deleted) > 0 {
-			return &UpgradeResult{DeletedRevisions: deleted}, translateSDKError(err)
+		err = translateSDKError(err)
+		if !errors.Is(err, ErrNotFound) {
+			err = &recordedError{error: err, recorded: maskedError(err, releaseRef{name, namespace}, current.Config, vals)}
 		}
-		return nil, translateSDKError(err)
+		if deleted := pruned.deleted(); len(deleted) > 0 {
+			return &UpgradeResult{DeletedRevisions: deleted}, err
+		}
+		return nil, err
 	}
 
 	chartVersion := ""

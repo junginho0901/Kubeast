@@ -128,6 +128,9 @@ func (s *Service) applyResourceYAML(ctx context.Context, resourceType, namespace
 	if err != nil {
 		return nil, err
 	}
+	if err := s.refuseSavedMarks(ctx, plan, name); err != nil {
+		return nil, err
+	}
 	gvr, ns := plan.gvr, plan.namespace
 	patched, err := s.patchPlanned(ctx, plan, name, metav1.PatchOptions{FieldManager: "k8s-service"})
 	if err != nil {
@@ -263,6 +266,9 @@ func YAMLKinds(yamlStr string) ([]string, error) {
 // cluster-scoped 리소스 (Namespace, ClusterRole 등) 는 위 로직과 무관하게 "" 유지.
 func (s *Service) CreateResourcesFromYAML(ctx context.Context, yamlStr, defaultNamespace string) ([]map[string]interface{}, error) {
 	var results []map[string]interface{}
+	if err := refuseCreatedMarks(yamlStr); err != nil {
+		return nil, err
+	}
 
 	err := s.eachCreateDocument(ctx, yamlStr, defaultNamespace, func(d createDocument) error {
 		// The handler's scope check names every document first; this holds for a kind discovery only now resolves.
