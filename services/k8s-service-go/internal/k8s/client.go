@@ -59,6 +59,8 @@ type clientBundle struct {
 	// bundle (not the Service) so one cluster's Prometheus never leaks into
 	// another, and a kubeconfig rotation that rebuilds the bundle re-discovers.
 	prom *promCache
+	// storeMixed is what the metrics stores last said about holding several clusters (storemixed.go).
+	storeMixed storeMixedMemo
 	// promSvc is a Prometheus Service named for the cluster (registration or
 	// PROMETHEUS_SERVICE), reached through the proxy without discovery.
 	promSvc *promServiceInfo

@@ -88,6 +88,28 @@ export function usePrometheusQuery(
   })
 }
 
+// What a section's reads leave to be said besides their numbers.
+export interface PrometheusReadState {
+  // every query answered and none found a series
+  empty: boolean
+  // the error of a query that failed beside ones that answered
+  partialFailure: unknown
+  // what the store said of answers that hold part of the data
+  warnings: string[]
+  // series the server left out of an answer
+  more: number
+}
+
+export function prometheusReadState(reads: { data?: PrometheusQueryResponse; error?: unknown }[]): PrometheusReadState {
+  const answered = reads.filter((r) => r.data?.available)
+  return {
+    empty: answered.length > 0 && answered.length === reads.length && answered.every((r) => !r.data?.results?.length),
+    partialFailure: answered.length > 0 ? reads.map((r) => prometheusNotAnswering(r.error)).find((e) => e !== null) ?? null : null,
+    warnings: [...new Set(answered.flatMap((r) => r.data?.warnings ?? []))],
+    more: answered.reduce((sum, r) => sum + (r.data?.more ?? 0), 0),
+  }
+}
+
 /**
  * Query multiple PromQL in parallel and return results keyed by name.
  */
@@ -118,12 +140,16 @@ export function usePrometheusQueries(
   })
 
   const data: Record<string, PrometheusQueryResponse | undefined> = {}
+  // why each query that did not answer failed, by name
+  const failures: Record<string, unknown> = {}
   let isLoading = false
   let available = false
   let failure: unknown = null
 
   for (let i = 0; i < queries.length; i++) {
     data[queries[i].name] = results[i].data
+    const notAnswered = prometheusNotAnswering(results[i].error)
+    if (notAnswered !== null) failures[queries[i].name] = notAnswered
     if (results[i].isLoading) isLoading = true
     if (results[i].data?.available) available = true
     if (failure === null) failure = prometheusNotAnswering(results[i].error)
@@ -131,7 +157,7 @@ export function usePrometheusQueries(
 
   // A Prometheus that is set but did not answer is an error (the server's 502 and its reason); one the cluster
   // does not have is `available: false` with no error, which the sections leave out as before.
-  return { data, isLoading, available, failure: available ? null : failure }
+  return { data, isLoading, available, failure: available ? null : failure, failures, read: prometheusReadState(results) }
 }
 
 /**

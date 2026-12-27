@@ -47,7 +47,7 @@ func emptyAnswerCaseSet(t *testing.T) []emptyAnswerCase {
 	sideGone, sideNever := aContainer{name: "side", words: goneFile}, aContainer{name: "side", never: true}
 	sideWaits := notYet("side", "waiting to start: PodInitializing")
 	everyGrepped := args{"pod_name": "web-1", "namespace": "shop", "all_containers": true, "grep": "refused"}
-	ranged := args{"promql": `rate(up{pod="web-1"}[5m])`, "range": true}
+	ranged := args{"promql": `rate(up{pod="web-1"}[5m])`, "since_time": "2026-11-25T04:00:00Z", "until_time": "2026-11-25T05:00:00Z"}
 	t.Setenv("AI_STORE_WARNINGS", "true")
 	names := args{"resource_type": "configmaps", "namespace": "shop", "output": "name"}
 	file := args{"namespace": "shop", "pod_name": "web-1", "path": "/var/log/web-1.log"}

@@ -27,7 +27,7 @@ const (
 // so it is given in full beside the store's own lines and takes none of their places.
 func splitStoreNotice(warnings []string) (notice string, rest []string) {
 	for _, w := range warnings {
-		if w == storeurl.ServiceValueWarning {
+		if w == storeurl.ServiceValueWarning || w == storeurl.MixedClustersWarning {
 			notice = w
 			continue
 		}

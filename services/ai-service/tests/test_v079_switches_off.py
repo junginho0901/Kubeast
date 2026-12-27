@@ -76,24 +76,27 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-27: the chat, floating and MCP tools' hashes and the investigation's first call (it holds the tools) are taken anew: clusters_list says unknown may be health checks off, and
 # optimization the StatefulSet exception and an unread metrics store; in tests/fixtures/log_store_golden/ only all_sha256.
 # Taken anew again where that change met origin/main, with the StatefulSet exception reworded.
+# 12-27: the chat, floating and MCP tools' hashes and the investigation's first call are taken anew: optimization's
+# description says memory counts earlier Pods, and names store_mixes_clusters and the currency; in
+# tests/fixtures/log_store_golden/ only all_sha256.
 V078 = {
     "chat messages ko": "f58f272b2c5111cd8a960b82fb0fa30b75b5d8f82029a0726542b90f9f5e803c",
     "chat messages en": "06dc6161f7c729621c6c0823f1e472d707f5967e89b45b91756521a3aab59bf9",
     "chat messages fr": "8ec8d61ea2c03de17a81c87ee1509984538dbf5bfacf12e6dd2db1b422b77a97",
-    "chat tools": "524e38747db1b03eed022a7d1d0effe721c245c397d7ff5190dfd76d637a67c2",
+    "chat tools": "6174032c2dafd9b411b349b63e076fbcd0b90a6c5f729f69e4fd9cdaae307810",
     "floating messages ko": "73a4ca2a98b637ed9a5181cbd9d073686794a996ae4ef18b2db5b8d416b14bb9",
     "floating messages en": "01a953ac01353bdf48eaa40173028a59eaad382eee50f3009bdecdaf80095ebd",
     "floating messages fr": "8e2e00d915aca0ab8eb4de3be18a7c836154c4f4f9895f25bf4ec071e9bb1d10",
-    "floating tools": "c3366d2a706b1104c34601a63ff6362dce00262df976a7303979fbdb85aefd1e",
+    "floating tools": "d089c43a1a40c1542b62a5f7159cbe7f9db7f44040e6423029e173e0d75648da",
     "chat second call": "ef0e98f3657d9cde1e1be4db71f31f88f0b9904199241ec09b0339e5a21cb300",
     "chat tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
     # Not d58cf599's, on purpose with no switch: the alert leaves out its generatorURL, the address of the server that
     # sent it, and keeps only the rule's expression (none in this alert). With "generatorURL": "" put back in the alert
     # view they are d58cf599's 7e132b9533a49709… and c0724a074ee83bca….
-    "investigation first call": "9ffb327741746f4c1025ea73eaa70a44117c9e0c4fc4059eaa862d22c4a4088c",
+    "investigation first call": "0b08ad23483d1f1e9a7d7dd6c079f8a6bae43dbdc3dc6a75ba1707deb484cd90",
     "investigation second call": "38f8b92066992393a12a3ecedd3a41e963158ab2b8b31bd7889b2da0031b6f7a",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "79621315091c1699d3828bcf957971a66ee85fc1938bb7f5e62ad95ea8f896b1",
+    "mcp tools": "d5f7cf1d8531fc1ec495ea4ef6169a87e75c4e5751b2d40f429e58b71ac46c8a",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

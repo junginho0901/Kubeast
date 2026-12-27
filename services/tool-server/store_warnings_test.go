@@ -91,15 +91,16 @@ func TestStoreWarnings_ARangeReadCarriesThemToo(t *testing.T) {
 // takes none of their places and brings no partial-data sentence of its own.
 func TestStoreWarnings_TheRegistrationLineIsNotAPartialAnswer(t *testing.T) {
 	t.Setenv("AI_STORE_WARNINGS", "true")
-	notice := storeurl.ServiceValueWarning
-	m := decode(t, storeQuery(t, storeAnswerWith(`["`+notice+`"]`)))
-	if m["store_notice"] != notice || m["store_warnings"] != nil || m["store_warnings_note"] != nil {
-		t.Fatalf("the registration line alone: %v", m)
-	}
-	m = decode(t, storeQuery(t, storeAnswerWith(`["`+notice+`","first","second"]`)))
-	lines, _ := m["store_warnings"].([]interface{})
-	if m["store_notice"] != notice || len(lines) != 2 || lines[0] != "first" || lines[1] != "second" || m["store_warnings_note"] == nil {
-		t.Fatalf("with a partial answer: %v", m)
+	for _, notice := range []string{storeurl.ServiceValueWarning, storeurl.MixedClustersWarning} {
+		m := decode(t, storeQuery(t, storeAnswerWith(`["`+notice+`"]`)))
+		if m["store_notice"] != notice || m["store_warnings"] != nil || m["store_warnings_note"] != nil {
+			t.Fatalf("the registration line alone: %v", m)
+		}
+		m = decode(t, storeQuery(t, storeAnswerWith(`["`+notice+`","first","second"]`)))
+		lines, _ := m["store_warnings"].([]interface{})
+		if m["store_notice"] != notice || len(lines) != 2 || lines[0] != "first" || lines[1] != "second" || m["store_warnings_note"] == nil {
+			t.Fatalf("with a partial answer: %v", m)
+		}
 	}
 }
 

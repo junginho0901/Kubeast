@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
+	"regexp"
 	"sort"
 	"strings"
 	"time"
@@ -13,6 +14,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/anomaly"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
 	"github.com/junginho0901/kubeast/services/pkg/response"
 )
@@ -63,6 +65,9 @@ type OptimizationResult struct {
 	StoreFailed bool `json:"store_failed,omitempty"`
 	// StoreFailedReason: why, without the store's addresses.
 	StoreFailedReason string `json:"store_failed_reason,omitempty"`
+	// StoreMixesClusters: the store's series carry several cluster values and this cluster has none of its own, so the
+	// usage may be another cluster's.
+	StoreMixesClusters bool `json:"store_mixes_clusters,omitempty"`
 }
 
 // OptimizationTotals sums requests and recommendations over all pods of the rows.
@@ -110,10 +115,11 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 	}
 
 	usage, source, storeRefused, storeFailed, storeFailedReason := map[usageKey]usageSample{}, sourceNone, false, false, ""
+	mixed := false
 	if s.PrometheusAvailable(ctx) {
 		// bounded: a store behind the API server's proxy has no limit of its own, and one at a URL takes the whole read's
 		storeCtx, cancel := context.WithTimeout(ctx, optimizationStoreLimit)
-		usage, err = s.prometheusUsage(storeCtx, namespace, windowHours)
+		usage, mixed, err = s.prometheusUsage(storeCtx, namespace, windowHours)
 		late := storeCtx.Err() != nil
 		cancel()
 		// a store this person is not read leaves the table with metrics-server's numbers, as a cluster without one
@@ -145,8 +151,12 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 	if err := eachPod(ctx, cs.CoreV1(), namespace, metav1.ListOptions{}, acc.add); err != nil {
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
+	// names alone do not say a pod that is gone was this cluster's, when the store holds several
+	if source == sourcePrometheus && !mixed {
+		acc.addEarlier()
+	}
 	rows := acc.rows()
-	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
+	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, StoreMixesClusters: mixed && source == sourcePrometheus, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
 	res.ResizeKinds = ResizeKinds()
 	applyCostPricing(res, s.costUnitPricesForCtx(ctx, windowHours))
 	return res, nil
@@ -236,6 +246,10 @@ type optimizationAcc struct {
 	usage map[usageKey]usageSample
 	byKey map[string]*optimizationRowAcc
 	order []string
+	// listed: every pod the namespace lists, whose usage is its own workload's or nobody's
+	listed map[string]bool
+	// ended: per row, the memory peak of the listed pods that no longer run
+	ended map[string]usageSample
 }
 
 type optimizationRowAcc struct {
@@ -245,16 +259,85 @@ type optimizationRowAcc struct {
 }
 
 func newOptimizationAcc(owner func(corev1.Pod) (string, string, string), usage map[usageKey]usageSample) *optimizationAcc {
-	return &optimizationAcc{owner: owner, usage: usage, byKey: map[string]*optimizationRowAcc{}}
+	return &optimizationAcc{owner: owner, usage: usage, byKey: map[string]*optimizationRowAcc{}, listed: map[string]bool{}, ended: map[string]usageSample{}}
+}
+
+// earlierPodKinds are the workloads whose pods' names say they were its own once they are gone.
+var earlierPodKinds = map[string]bool{"Deployment": true, "StatefulSet": true, "DaemonSet": true, "CronJob": true}
+
+// addEarlier folds into the rows the memory peak of earlier pods (a rollout's, a CronJob's earlier runs): those still
+// listed by their owner, those gone into the one workload whose names they have, a name two workloads could have given
+// left out. CPU stays that of the running pods: a short-lived pod's p95 is what it used while starting.
+func (o *optimizationAcc) addEarlier() {
+	type named struct {
+		row *optimizationRowAcc
+		re  *regexp.Regexp
+	}
+	byContainer := map[string][]named{}
+	for _, key := range o.order {
+		a := o.byKey[key]
+		if !earlierPodKinds[a.row.Kind] {
+			continue
+		}
+		w := anomaly.Workload{Kind: a.row.Kind, Name: a.row.Name}
+		if re, err := regexp.Compile("^(?:" + w.PodPattern() + ")$"); err == nil {
+			byContainer[a.row.Container] = append(byContainer[a.row.Container], named{a, re})
+		}
+	}
+	for k, u := range o.usage {
+		if o.listed[k.pod] {
+			continue
+		}
+		var of *optimizationRowAcc
+		n := 0
+		for _, c := range byContainer[k.container] {
+			if c.re.MatchString(k.pod) {
+				of, n = c.row, n+1
+			}
+		}
+		if n == 1 {
+			of.use.heaviest(u.memory())
+		}
+	}
+	for key, u := range o.ended {
+		if a := o.byKey[key]; a != nil {
+			a.use.heaviest(u)
+		}
+	}
+}
+
+// memory is u's memory figure alone.
+func (u usageSample) memory() usageSample {
+	return usageSample{memBytes: u.memBytes, hasMem: u.hasMem}
+}
+
+// heaviest keeps the larger of each of u's and v's figures.
+func (u *usageSample) heaviest(v usageSample) {
+	if v.hasCPU && (!u.hasCPU || v.cpuM > u.cpuM) {
+		u.cpuM, u.hasCPU = v.cpuM, true
+	}
+	if v.hasMem && (!u.hasMem || v.memBytes > u.memBytes) {
+		u.memBytes, u.hasMem = v.memBytes, true
+	}
 }
 
 func (o *optimizationAcc) add(p *corev1.Pod) {
-	if p.Status.Phase != corev1.PodRunning {
+	o.listed[p.Name] = true
+	ended := p.Status.Phase == corev1.PodSucceeded || p.Status.Phase == corev1.PodFailed
+	if p.Status.Phase != corev1.PodRunning && !ended {
 		return
 	}
 	kind, name, apiVersion := o.owner(*p)
 	for _, c := range p.Spec.Containers {
 		key := kind + "/" + apiGroup(apiVersion) + "/" + name + "/" + c.Name
+		if u, ok := o.usage[usageKey{p.Name, c.Name}]; ok && ended {
+			have := o.ended[key]
+			have.heaviest(u.memory())
+			o.ended[key] = have
+		}
+		if ended {
+			continue
+		}
 		a, ok := o.byKey[key]
 		if !ok {
 			a = &optimizationRowAcc{row: OptimizationRow{Kind: kind, APIVersion: apiVersion, Namespace: p.Namespace, Name: name, Container: c.Name}, pods: map[string]bool{}}
@@ -267,12 +350,7 @@ func (o *optimizationAcc) add(p *corev1.Pod) {
 		a.row.MemRequestBytes = maxInt64(a.row.MemRequestBytes, c.Resources.Requests.Memory().Value())
 		a.row.MemLimitBytes = maxInt64(a.row.MemLimitBytes, c.Resources.Limits.Memory().Value())
 		if u, ok := o.usage[usageKey{p.Name, c.Name}]; ok {
-			if u.hasCPU && (!a.use.hasCPU || u.cpuM > a.use.cpuM) {
-				a.use.cpuM, a.use.hasCPU = u.cpuM, true
-			}
-			if u.hasMem && (!a.use.hasMem || u.memBytes > a.use.memBytes) {
-				a.use.memBytes, a.use.hasMem = u.memBytes, true
-			}
+			a.use.heaviest(u)
 		}
 	}
 }
@@ -366,33 +444,45 @@ func maxInt64(a, b int64) int64 {
 }
 
 // prometheusUsage reads cAdvisor series over the window: CPU p95 of the
-// 5-minute rate, memory peak of the working set, per pod and container.
-func (s *Service) prometheusUsage(ctx context.Context, namespace string, windowHours int) (map[usageKey]usageSample, error) {
+// 5-minute rate, memory peak of the working set, per pod and container. mixed says the series carry more than one value
+// of the cluster label although no value of this cluster narrows them (a URL store registered without one).
+func (s *Service) prometheusUsage(ctx context.Context, namespace string, windowHours int) (out map[usageKey]usageSample, mixed bool, err error) {
+	by, label := "pod, container", ""
+	if src := s.getPromSource(ctx); src != nil && src.ext != nil && src.ext.labelValue == "" {
+		label = src.ext.clusterLabelName()
+		by = label + ", " + by
+	}
+	clusters := map[string]bool{}
+	add := func(r PrometheusQueryResult, u usageSample) {
+		// a series without the label is a group of its own: another cluster's that does not name itself
+		if label != "" {
+			v, _ := r.Metric[label].(string)
+			clusters[v] = true
+		}
+		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}
+		have := out[k]
+		have.heaviest(u)
+		out[k] = have
+	}
 	sel := fmt.Sprintf(`{namespace=%q, container!="", container!="POD"}`, namespace)
-	cpuQ := fmt.Sprintf(`max by (pod, container) (quantile_over_time(0.95, rate(container_cpu_usage_seconds_total%s[5m])[%dh:1m]))`, sel, windowHours)
-	memQ := fmt.Sprintf(`max by (pod, container) (max_over_time(container_memory_working_set_bytes%s[%dh]))`, sel, windowHours)
-	out := map[usageKey]usageSample{}
+	cpuQ := fmt.Sprintf(`max by (%s) (quantile_over_time(0.95, rate(container_cpu_usage_seconds_total%s[5m])[%dh:1m]))`, by, sel, windowHours)
+	memQ := fmt.Sprintf(`max by (%s) (max_over_time(container_memory_working_set_bytes%s[%dh]))`, by, sel, windowHours)
+	out = map[usageKey]usageSample{}
 	cpu, err := s.PrometheusQuery(ctx, cpuQ)
 	if err != nil {
-		return nil, fmt.Errorf("prometheus cpu usage: %w", err)
+		return nil, false, fmt.Errorf("prometheus cpu usage: %w", err)
 	}
 	for _, r := range cpu {
-		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}
-		u := out[k]
-		u.cpuM, u.hasCPU = int64(math.Ceil(r.Value*1000)), true
-		out[k] = u
+		add(r, usageSample{cpuM: int64(math.Ceil(r.Value * 1000)), hasCPU: true})
 	}
 	mem, err := s.PrometheusQuery(ctx, memQ)
 	if err != nil {
-		return nil, fmt.Errorf("prometheus memory usage: %w", err)
+		return nil, false, fmt.Errorf("prometheus memory usage: %w", err)
 	}
 	for _, r := range mem {
-		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}
-		u := out[k]
-		u.memBytes, u.hasMem = int64(r.Value), true
-		out[k] = u
+		add(r, usageSample{memBytes: int64(r.Value), hasMem: true})
 	}
-	return out, nil
+	return out, len(clusters) > 1, nil
 }
 
 // metricsServerUsage reads one instant sample per container from metrics.k8s.io.

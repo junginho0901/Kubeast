@@ -79,6 +79,40 @@ func TestTheConnectionCheckWarnsOfAServiceStoreWithAValue(t *testing.T) {
 	}
 }
 
+// urlStoreRegistry registers one cluster with a metrics store by URL and no cluster value.
+type urlStoreRegistry struct {
+	metricsRegistry
+	url string
+}
+
+func (r urlStoreRegistry) Get(ctx context.Context, id cluster.ID) (*cluster.Info, error) {
+	info, err := r.metricsRegistry.Get(ctx, id)
+	info.PrometheusURL = r.url
+	return info, err
+}
+
+// The row of a URL store holding several clusters asks for this cluster's value, not for the fix of a Service store.
+func TestTheConnectionCheckAsksForAClusterValueOfAMixedStore(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "true")
+	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "")
+	t.Setenv("CLUSTER_STORE_ALLOWED_HOSTS", "127.0.0.1")
+	store := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"status":"success","data":{"resultType":"vector","result":[{"metric":{"cluster":"a"},"value":[1,"1"]},{"metric":{"cluster":"b"},"value":[1,"1"]}]}}`)
+	}))
+	defer store.Close()
+	svc, err := k8s.NewService(context.Background(), urlStoreRegistry{metricsRegistry{blob: kubeconfigOf(store.URL)}, store.URL}, false, nil,
+		k8s.ServiceOptions{QueryCacheTTL: time.Minute})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := (&connCheck{h: &Handler{svc: svc}, ctx: cluster.WithID(context.Background(), "c1")}).prometheusRows()
+	if len(rows) != 1 || rows[0].State != connectioncheck.Warn || !strings.Contains(rows[0].Detail, "several clusters") ||
+		rows[0].Fix == nil || rows[0].Fix.Text != "set this cluster's cluster value" {
+		t.Fatalf("%+v", rows)
+	}
+}
+
 // Its status says the store is shared, so the screens offer no read of the whole store.
 func TestTheStatusOfAServiceStoreWithAValueSaysShared(t *testing.T) {
 	h := valuedServiceHandler(t, "main")

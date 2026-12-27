@@ -9,8 +9,10 @@ import { useTranslation } from 'react-i18next'
 import { Card } from '@/components/ui/Card'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { useMetricsNotReadForChat } from '@/hooks/useMetricsNotRead'
+import type { PrometheusReadState } from '@/hooks/usePrometheusQuery'
 import { failureText } from '@/utils/failureText'
 import { podsShown } from './podsShown'
+import { useDetailLabel } from '@/components/resource-detail/useDetailLabel'
 
 interface Props {
   title: string
@@ -20,6 +22,9 @@ interface Props {
   podCount: number | null
   // the pods the nodes can take: sum of kube_node_status_allocatable{resource="pods"}
   podCapacity?: number | null
+  // why a query behind a slot failed, by its name, and what the answers leave to be said
+  failures?: Record<string, unknown>
+  read?: PrometheusReadState
 }
 
 function threshold(v: number): 'brand' | 'warning' | 'critical' {
@@ -56,6 +61,12 @@ function Slot({ label, title, value, figure, missing, testId }: {
   )
 }
 
+// What the card says beside its numbers, to the floating chat; mounted only when there is something to say.
+function SaidToChat({ title, notes }: { title: string; notes: string[] }) {
+  useMetricsNotReadForChat({ summary: `${title}: ${notes.join(' ')}`, data: { section: title, prometheus_notes: notes } })
+  return null
+}
+
 // In the card's place when the cluster's Prometheus is set but did not answer: the server's reason, not an empty page.
 // The card in the place of the numbers when the cluster's Prometheus did not answer, told to the floating chat too.
 export function PrometheusClusterMetricsFailure({ title, failure }: { title: string; failure: unknown }) {
@@ -71,28 +82,44 @@ export function PrometheusClusterMetricsFailure({ title, failure }: { title: str
   )
 }
 
-export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, podCapacity = null }: Props) {
+export function PrometheusClusterMetrics({ title, cpu, memory, disk, podCount, podCapacity = null, failures = {}, read }: Props) {
   const { t } = useTranslation()
-  const missing = (what: string) => t('dashboard.metricMissing', { defaultValue: 'No {{what}} data from Prometheus.', what })
+  const dl = useDetailLabel()
+  // a slot whose query failed says why, not that there is no data
+  const missing = (what: string, ...names: string[]) => {
+    const failed = names.map((n) => failures[n]).find(Boolean)
+    return failed
+      ? t('dashboard.prometheusNotAnswering', { defaultValue: 'Prometheus did not answer: {{reason}}', reason: failureText(failed) })
+      : t('dashboard.metricMissing', { defaultValue: 'No {{what}} data from Prometheus.', what })
+  }
+  const notes = [
+    ...(read?.warnings.slice(0, 2) ?? []),
+    read && read.more > 0 ? t('dashboard.prometheusMore', { defaultValue: '{{n}} more series are not shown.', n: read.more }) : '',
+  ].filter(Boolean)
+  const said = [...Object.entries(failures).map(([name, e]) => `${name}: ${failureText(e)}`), ...notes]
+  // numbers read before stay up when their queries fail now, so the card says it
+  const partly = read?.partialFailure ? dl('Part of this could not be read from Prometheus: {{reason}}', { reason: failureText(read.partialFailure) }) : ''
   const pods = podsShown(podCount, podCapacity)
   return (
     <Card>
+      {said.length > 0 && <SaidToChat title={title} notes={said} />}
       <div className="flex items-center gap-2 mb-4">
         <div className="h-2 w-2 rounded-full bg-fg-positive" />
         <h2 className="text-section-title text-fg-neutral">{title}</h2>
         <span className="text-xs text-fg-neutral-subtle">{t('dashboard.live', 'Live')}</span>
       </div>
+      {[partly, ...notes].filter(Boolean).map((note) => <p key={note} className="mb-2 text-xs text-fg-neutral-muted" data-testid="prometheus-note">{note}</p>)}
       <div className="grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(180px,1fr))] gap-4">
-        <Slot testId="cluster-metric-cpu" label="CPU" value={cpu} missing={missing('CPU')} />
-        <Slot testId="cluster-metric-memory" label={t('dashboard.memory', 'Memory')} value={memory} missing={missing(t('dashboard.memory', 'Memory'))} />
-        <Slot testId="cluster-metric-disk" label={t('dashboard.disk', 'Root disk')} value={disk} missing={missing(t('dashboard.disk', 'Root disk'))} />
+        <Slot testId="cluster-metric-cpu" label="CPU" value={cpu} missing={missing('CPU', 'cpu')} />
+        <Slot testId="cluster-metric-memory" label={t('dashboard.memory', 'Memory')} value={memory} missing={missing(t('dashboard.memory', 'Memory'), 'memory')} />
+        <Slot testId="cluster-metric-disk" label={t('dashboard.disk', 'Root disk')} value={disk} missing={missing(t('dashboard.disk', 'Root disk'), 'disk')} />
         <Slot
           testId="cluster-metric-pods"
           label={t('dashboard.pods', 'Pods')}
           title={t('dashboard.podsSource', { defaultValue: "Pods on nodes and not finished, of the pods the nodes can take (allocatable). The cluster's Prometheus counts the first number (kube-state-metrics, each namespace/pod once). The Pods card above counts every pod from the Kubernetes API." })}
           value={pods?.percent ?? null}
           figure={pods?.text}
-          missing={missing(t('dashboard.pods', 'Pods'))}
+          missing={missing(t('dashboard.pods', 'Pods'), 'pod_count', 'pod_capacity')}
         />
       </div>
     </Card>

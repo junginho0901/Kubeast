@@ -99,10 +99,19 @@ async def test_build_observations_calls_k8s_service_for_the_namespace():
     assert '"source": "prometheus"' in out["observations_text"]
 
 
-def test_prometheus_source_says_only_running_pods_are_counted():
+def test_prometheus_source_says_earlier_pods_count_for_memory_only():
     data = {**SAMPLE, "source": "prometheus", "window_hours": 24}
+    assert "earlier Pods counted" in render_optimization_table(data)
     assert "of the Pods running now only" in render_optimization_table(data)
-    assert "지금 도는 Pod의 기록만" in render_optimization_table(data, lang="ko")
+    assert "이전 Pod 포함" in render_optimization_table(data, lang="ko")
+    assert "지금 도는 Pod만" in render_optimization_table(data, lang="ko")
+
+
+def test_a_store_of_several_clusters_is_said_to_the_explanation():
+    mixed = {**SAMPLE, "source": "prometheus", "window_hours": 24, "store_mixes_clusters": True}
+    assert "the usage may be another cluster's" in render_optimization_table(mixed)
+    assert "사용량이 다른 클러스터의 것일 수 있고 이전 Pod는 세지 않았습니다" in render_optimization_table(mixed, lang="ko")
+    assert "another cluster" not in render_optimization_table(SAMPLE)
 
 
 def test_a_store_that_could_not_be_read_is_said_to_the_explanation():
@@ -117,4 +126,5 @@ def test_a_store_that_could_not_be_read_is_said_to_the_explanation():
 
 def test_the_chat_tool_says_prometheus_usage_is_of_the_running_pods():
     described = next(t["function"]["description"] for t in K8S_READONLY_TOOLS if t["function"]["name"] == "optimization")
-    assert "Prometheus reads only Pods running now: less after a rollout, except for a StatefulSet." in described
+    assert "memory peaks count the workload's earlier Pods too; CPU is of Pods running now only: less after a rollout, except for a StatefulSet." in described
+    assert "store_mixes_clusters" in described and "pricing.currency" in described
