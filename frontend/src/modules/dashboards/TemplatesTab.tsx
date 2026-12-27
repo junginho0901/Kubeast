@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/Badge'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 import { ResultSection } from '@/components/ui/ResultSection'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 
 import { api } from '@/services/api'
@@ -39,6 +39,7 @@ const BADGE: Record<TemplateState, 'positive' | 'critical' | 'neutral'> = {
 export default function TemplatesTab() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { currentCluster: cluster } = useCluster()
   const [params] = useSearchParams()
   const wanted = params.get('template')
@@ -68,8 +69,11 @@ export default function TemplatesTab() {
     setFailed(null)
     const out = await saveDashboard(dashboardsApi, { dashboard: fromTemplate(tpl, taken), visibility: 'private', message: t('dashboards.templates.note', { title: tpl.title }) })
     setMaking(null)
-    if (out.kind === 'saved') navigate(`/dashboards/${encodeURIComponent(out.envelope.dashboard.metadata.id ?? '')}`)
-    else setFailed({ id: tpl.id, reason: out.kind === 'invalid' ? out.problems.map((p) => `${p.path} ${p.message}`).join('; ') : out.reason })
+    if (out.kind === 'saved') {
+      // back here at once, the card says it is in use and a second one takes a free name
+      void queryClient.invalidateQueries({ queryKey: ['dashboards', 'list'] })
+      navigate(`/dashboards/${encodeURIComponent(out.envelope.dashboard.metadata.id ?? '')}`)
+    } else setFailed({ id: tpl.id, reason: out.kind === 'invalid' ? out.problems.map((p) => `${p.path} ${p.message}`).join('; ') : out.reason })
   }
 
   const stateFor = (tpl: Template) => stateOf(tpl, have, used, names.data?.truncated === true)
@@ -79,10 +83,10 @@ export default function TemplatesTab() {
   // without the dashboards no card can say it is in use, so the tab says that they were not read
   const mineUnread = !mine.data && mine.error ? mine.error : null
   // a list the store cut says nothing of a name that is not in it
-  const notSeen = (tpl: Template) => (have && names.data?.truncated !== true && stateFor(tpl) !== 'none' ? missingOptional(tpl, have) : [])
+  const notSeen = (tpl: Template) => (have && names.data?.truncated !== true && dataFor(tpl) !== 'none' ? missingOptional(tpl, have) : [])
   const listed = (values: string[]) => `${values.slice(0, MISSING_SHOWN).join(', ')}${values.length > MISSING_SHOWN ? ` ${t('dashboards.templates.moreMissing', { count: values.length - MISSING_SHOWN })}` : ''}`
   // what the tab says, as it says it: the templates could not be read, the install has no Prometheus, or each card's state
-  const cards = list.data ? shown.map((tpl) => ({ id: tpl.id, title: tpl.title, state: stateFor(tpl), ...(notSeen(tpl).length ? { notSeen: notSeen(tpl) } : {}) })) : []
+  const cards = list.data ? shown.map((tpl) => ({ id: tpl.id, title: tpl.title, state: stateFor(tpl), ...(stateFor(tpl) === 'inUse' && dataFor(tpl) === 'none' ? { data: 'none' } : {}), ...(notSeen(tpl).length ? { notSeen: notSeen(tpl) } : {}) })) : []
   const told = list.error
     ? { source: 'TemplatesTab', part: true, summary: `dashboard templates: could not be read (${errorText(list.error)})`, data: { tab: 'templates', ...failureFields('', list.error) } }
     : noPrometheus && list.isSuccess
@@ -115,7 +119,7 @@ export default function TemplatesTab() {
               </div>
               <p className="text-sm text-fg-neutral-muted">{tpl.description}</p>
               <p className="text-xs text-fg-neutral-muted">{t('dashboards.templates.panels', { count: tpl.panels })}</p>
-              {state === 'none' && (
+              {dataFor(tpl) === 'none' && (
                 <p className="text-xs text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="template-missing">
                   {t('dashboards.templates.missing', { names: listed(missing) })}
                 </p>

@@ -75,6 +75,13 @@ describe('the Templates tab', () => {
     expect(card(one, 'a')).toContain('data-state="inUse"')
     expect(one).not.toContain('data-template="b"')
   })
+  it('names what the cluster lacks on the card of a template in use too', () => {
+    const list = { items: [{ ...tpl('a', ['up']), variant: 'svc' }, { ...tpl('b', ['other']), variant: 'svc' }], tag_prefix: 'template:' }
+    const h = draw(WRITE, { available: true, values: ['other'] }, 'c1', list, 'template:a')
+    expect(card(h, 'a')).toContain('data-state="inUse"')
+    expect(card(h, 'a')).toContain('template-missing')
+    expect(card(h, 'b')).not.toContain('template-missing')
+  })
   it('tells the floating chat each card\'s state as the screen shows it', () => {
     told.layers.length = 0
     draw(WRITE, { available: true, values: ['up'] })
