@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { injectPromQL, type AdhocFilter } from './adhoc'
-import { firstSelector, whySince, whyFilters, WHY_VALUES_SHOWN, type LabelRead, type ReadLabel } from './whyFilters'
+import { firstSelector, judged, keeps, whySince, whyFilters, WHY_VALUES_SHOWN, type LabelRead, type ReadLabel } from './whyFilters'
 
 const f = (key: string, operator: string, value: string, values?: string[]): AdhocFilter => ({ key, operator, value, ...(values ? { values } : {}) })
 
@@ -170,5 +170,27 @@ describe('whySince: how far back the label reads look', () => {
   })
   it('is at least a minute', () => {
     expect(whySince(now - 5_000, now, now)).toBe('60s')
+  })
+})
+
+describe('a regex the browser would read another way than the store', () => {
+  it('is not judged, and a Unicode class is read as the store reads it', () => {
+    for (const value of ['[^[:space:]]+', '[a-z[:digit:]]+', '\\Acart\\z', '\\Qcart\\E']) {
+      expect(judged(f('app', '=~', value)), value).toBe(false)
+      expect(keeps(f('app', '=~', value), 'cart'), value).toBe(true)
+    }
+    expect(judged(f('app', '=~', '\\p{L}+'))).toBe(true)
+    expect(keeps(f('app', '=~', '\\p{L}+'), 'cart')).toBe(true)
+  })
+
+  it('costs one read alone for one such filter, however many there are, and claims nothing of the others', async () => {
+    const reads: string[] = []
+    const read: ReadLabel = async (label, selector) => {
+      reads.push(`${label} ${selector}`)
+      return { available: true, values: ['shop'] }
+    }
+    const filters = ['a', 'b', 'c'].map((key) => f(key, '=~', '(?i)shop'))
+    expect(await whyFilters('x_total', filters, read)).toEqual({ kind: 'none' })
+    expect(reads).toHaveLength(4)
   })
 })
