@@ -702,6 +702,11 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 
+	// An auth sent without its address was given for the address read above.
+	if before != nil {
+		patch.AuthGivenFor = &cluster.StoreAddresses{Prometheus: before.PrometheusURL, LogSearch: before.LogSearchURL, TraceStore: before.TraceStoreURL}
+	}
+
 	// A patch that changes the connection sets a new config_version in the
 	// same row change, which commits only when the header Secrets are written.
 	meta, err := h.registry.UpdateMetaStoring(r.Context(), id, patch, secretWrites(staged))

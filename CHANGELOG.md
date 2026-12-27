@@ -207,6 +207,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
 - A mail (audit email sink, alert email) with a line over 998 bytes, such as a long audit row, is sent quoted-printable, so no line passes the SMTP limit.
+- A cluster change that sends new store credentials without the address is answered 409 when the address changed while it was being saved.
 
 ### Security
 
