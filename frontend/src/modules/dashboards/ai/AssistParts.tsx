@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Undo2 } from '@/components/ui/icons'
 
@@ -19,6 +19,8 @@ import { AiMark } from './changedMarks'
 import { NotPut } from './NotPut'
 import type { AiChangedByPanel } from './useAiChanged'
 import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
+import { AnswerCard, type CardRead } from './answer/AnswerCard'
+import { isExpressionTarget } from '../expressions'
 
 const NOTICE_KEYS = { namesUnread: 'dashboards.ai.namesUnread', namesBudget: 'dashboards.ai.namesBudget', namespaceNotListed: 'dashboards.ai.namespaceNotListed', namespaceShared: 'dashboards.ai.namespaceShared', namespaceUnread: 'dashboards.ai.namespaceUnread', namespaceUnchecked: 'dashboards.ai.namespaceUnchecked', languageUnsure: 'dashboards.ai.languageUnsure', otherLanguage: 'dashboards.ai.otherLanguage', clusterMoved: 'dashboards.ai.clusterMoved', storeMoved: 'dashboards.ai.storeMoved' } as const
 
@@ -135,27 +137,59 @@ export function ReadReport({ summary, open = false }: { summary: ReadSummary | u
 }
 
 // `seeBefore`: the preview shows the panel as it was before the AI changed it (the draft is not changed); the editor holds it
-export function AssistPanel({ a, seeBefore = false, onSeeBefore }: { a: AssistState; seeBefore?: boolean; onSeeBefore?: (on: boolean) => void }) {
+export function AssistPanel({ a, seeBefore = false, onSeeBefore, read = null, queries = [] }: { a: AssistState; seeBefore?: boolean; onSeeBefore?: (on: boolean) => void; read?: CardRead | null; queries?: { refId: string; expr?: string }[] }) {
   const { t } = useTranslation()
   const [text, setText] = useState('')
   const [diff, setDiff] = useState(false)
   const answerId = useAnswerId(JSON.stringify([a.say, a.explanation, a.tries, a.usage?.prompt_tokens ?? 0, a.usage?.completion_tokens ?? 0]))
+  // the words that made a query move above the card, and the line is for what to change next
+  const cardNumber = a.card?.n
+  // only the words that were sent: what was typed since is for the next press
+  const sent = useRef('')
+  useEffect(() => { if (cardNumber) setText((now) => (now === sent.current ? '' : now)) }, [cardNumber])
   if (!a.available) return null
   const mayAsk = a.changes && !a.busy
+  // one query with something in it: a new one is written without it, or it is refined; of several, the model is told them all
+  const own = queries.filter((q) => !isExpressionTarget(q as Parameters<typeof isExpressionTarget>[0]))
+  const refinable = own.length === 1 && !!own[0].expr?.trim()
+  const followUp = refinable && !!a.card && !seeBefore
+  const tried = a.tries >= MAX_QUERY_TRIES
+  const send = (task: 'write_query' | 'adjust', extra?: { fresh?: boolean; refine?: boolean }) => {
+    sent.current = text
+    void a.run(task, text, {}, extra)
+  }
+  const refine = () => send('write_query', { refine: true })
   return (
     <Callout tone="magic" role="region" aria-label={t('dashboards.ai.title')} data-testid="ai-panel">
     <div className="flex flex-col gap-2">
       {a.changes && (
-        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (mayAsk && text.trim()) void a.run('adjust', text) }}>
+        <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); if (mayAsk && text.trim() && !(followUp && tried)) { if (followUp) refine(); else send('adjust') } }}>
           <Field className="min-w-64 flex-1" label={t('dashboards.ai.askLabel')}>
-            {(ids) => <TextField {...ids} size="small" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={t('dashboards.ai.askPlaceholder')} data-testid="ai-text" />}
+            {(ids) => <TextField {...ids} size="small" value={text} maxLength={1000} onChange={(e) => setText(e.target.value)} placeholder={followUp ? t('dashboards.explore.ai.followUp') : t('dashboards.ai.askPlaceholder')} data-testid="ai-text" />}
           </Field>
-          <ActionButton size="small" disabled={!mayAsk || !text.trim() || a.tries >= MAX_QUERY_TRIES} onClick={() => void a.run('write_query', text)} data-testid="ai-write-query">{t('dashboards.ai.writeQuery')}</ActionButton>
-          <ActionButton size="small" type="submit" disabled={!mayAsk || !text.trim()} data-testid="ai-adjust">{t('dashboards.ai.adjust')}</ActionButton>
+          <ActionButton size="small" disabled={!mayAsk || !text.trim() || tried} onClick={() => send('write_query', refinable ? { fresh: true } : undefined)} data-testid="ai-write-query">{t(refinable ? 'dashboards.explore.ai.writeNew' : 'dashboards.ai.writeQuery')}</ActionButton>
+          {refinable && <ActionButton size="small" type={followUp ? 'submit' : 'button'} disabled={!mayAsk || !text.trim() || tried} onClick={followUp ? undefined : refine} data-testid="ai-refine">{t('dashboards.explore.ai.refine')}</ActionButton>}
+          <ActionButton size="small" type={followUp ? 'button' : 'submit'} disabled={!mayAsk || !text.trim()} onClick={followUp ? () => send('adjust') : undefined} data-testid="ai-adjust">{t('dashboards.ai.adjust')}</ActionButton>
         </form>
       )}
       {a.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
       {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: a.failure })}</p>}
+      {a.card && !seeBefore && !a.busy && (
+        <>
+          <p className="text-xs text-fg-neutral-muted wrap-anywhere" data-testid="ai-said">{a.card.said ? t('dashboards.explore.ai.youAsked', { words: a.card.said, interpolation: { escapeValue: false } }) : t('dashboards.aiCard.fixed')}</p>
+          <AnswerCard
+            key={a.card.ref}
+            store={a.card.store}
+            query={a.card.query}
+            before={a.card.before}
+            read={read}
+            meta={a.card.meta}
+            onFix={a.changes ? (q) => void a.putQuery(a.card!.ref, q) : undefined}
+            labels={a.labelNames ? (parts) => a.labelNames!(parts?.what[0]) : undefined}
+            onAiFix={a.changes && !tried ? () => void a.run('fix_query') : undefined}
+          />
+        </>
+      )}
       {a.say && <p className="text-sm text-fg-neutral [overflow-wrap:anywhere]" data-testid="ai-say">{a.say}</p>}
       {a.notPut && <NotPut held={a.notPut} disabled={a.busy || !a.changes} onQuery={(ref, q) => void a.putQuery(ref, q)} onStore={a.searchIn} />}
       {a.loadNames && <AskChoices asks={a.asks} answers={a.answers} onChoose={a.choose} load={a.loadNames} busy={a.busy} onSubmit={() => void a.answer()} />}
