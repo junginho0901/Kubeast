@@ -2746,6 +2746,7 @@
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",
       "totalsUnmeasured": "({{count}} rows without usage kept at their requests)",
       "totalsUnmeasured_one": "({{count}} row without usage kept at its requests)",
+      "storeMixed": "The metrics store holds several clusters and this cluster has no cluster value, so the usage may be another cluster's. Set it in Admin → Clusters.",
       "storeFailed": "The metrics store could not be read, so its history is not used here: {{reason}}",
       "totalsCost": "→ requests cost {{cost}}/mo, the recommendation saves {{saving}}/mo",
       "pricing": "OpenCost prices · CPU {{cpu}}/core-h · memory {{ram}}/GiB-h · requests × 730 h",

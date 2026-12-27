@@ -1534,6 +1534,8 @@ export interface OptimizationResponse {
   store_refused?: boolean // the metrics store is not read for this person
   store_failed?: boolean // the metrics store could not be read: usage is metrics-server's, or none
   store_failed_reason?: string
+  // the store holds several clusters and this one has no cluster value, so the usage may be another's
+  store_mixes_clusters?: boolean
   generated_at: string
   rows: OptimizationRow[]
   totals: {

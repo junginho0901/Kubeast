@@ -156,6 +156,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so.
 - A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
 - Optimization sizes a Deployment, StatefulSet, DaemonSet or CronJob from its earlier Pods in the window too (told by their names), so a table read just after a rollout no longer suggests a request from minutes of use.
+- Optimization says so when a metrics store holds several clusters and this cluster has no cluster value, so its usage may be another cluster's.
 
 ### Security
 

@@ -65,6 +65,9 @@ type OptimizationResult struct {
 	StoreFailed bool `json:"store_failed,omitempty"`
 	// StoreFailedReason: why, without the store's addresses.
 	StoreFailedReason string `json:"store_failed_reason,omitempty"`
+	// StoreMixesClusters: the store's series carry several cluster values and this cluster has none of its own, so the
+	// usage may be another cluster's.
+	StoreMixesClusters bool `json:"store_mixes_clusters,omitempty"`
 }
 
 // OptimizationTotals sums requests and recommendations over all pods of the rows.
@@ -112,10 +115,11 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 	}
 
 	usage, source, storeRefused, storeFailed, storeFailedReason := map[usageKey]usageSample{}, sourceNone, false, false, ""
+	mixed := false
 	if s.PrometheusAvailable(ctx) {
 		// bounded: a store behind the API server's proxy has no limit of its own, and one at a URL takes the whole read's
 		storeCtx, cancel := context.WithTimeout(ctx, optimizationStoreLimit)
-		usage, err = s.prometheusUsage(storeCtx, namespace, windowHours)
+		usage, mixed, err = s.prometheusUsage(storeCtx, namespace, windowHours)
 		late := storeCtx.Err() != nil
 		cancel()
 		// a store this person is not read leaves the table with metrics-server's numbers, as a cluster without one
@@ -147,11 +151,12 @@ func (s *Service) CollectOptimization(ctx context.Context, namespace string, win
 	if err := eachPod(ctx, cs.CoreV1(), namespace, metav1.ListOptions{}, acc.add); err != nil {
 		return nil, fmt.Errorf("list pods: %w", err)
 	}
-	if source == sourcePrometheus {
+	// names alone do not say a pod that is gone was this cluster's, when the store holds several
+	if source == sourcePrometheus && !mixed {
 		acc.addEarlier()
 	}
 	rows := acc.rows()
-	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
+	res := &OptimizationResult{Namespace: namespace, WindowHours: windowHours, Source: source, StoreRefused: storeRefused, StoreFailed: storeFailed, StoreFailedReason: storeFailedReason, StoreMixesClusters: mixed && source == sourcePrometheus, GeneratedAt: time.Now().UTC().Format(time.RFC3339), Rows: rows, Totals: optimizationTotals(rows)}
 	res.ResizeKinds = ResizeKinds()
 	applyCostPricing(res, s.costUnitPricesForCtx(ctx, windowHours))
 	return res, nil
@@ -417,33 +422,43 @@ func maxInt64(a, b int64) int64 {
 }
 
 // prometheusUsage reads cAdvisor series over the window: CPU p95 of the
-// 5-minute rate, memory peak of the working set, per pod and container.
-func (s *Service) prometheusUsage(ctx context.Context, namespace string, windowHours int) (map[usageKey]usageSample, error) {
+// 5-minute rate, memory peak of the working set, per pod and container. mixed says the series carry more than one value
+// of the cluster label although no value of this cluster narrows them (a URL store registered without one).
+func (s *Service) prometheusUsage(ctx context.Context, namespace string, windowHours int) (out map[usageKey]usageSample, mixed bool, err error) {
+	by, label := "pod, container", ""
+	if src := s.getPromSource(ctx); src != nil && src.ext != nil && src.ext.labelValue == "" {
+		label = src.ext.clusterLabelName()
+		by = label + ", " + by
+	}
+	clusters := map[string]bool{}
+	add := func(r PrometheusQueryResult, u usageSample) {
+		if v, _ := r.Metric[label].(string); v != "" {
+			clusters[v] = true
+		}
+		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}
+		have := out[k]
+		have.heaviest(u)
+		out[k] = have
+	}
 	sel := fmt.Sprintf(`{namespace=%q, container!="", container!="POD"}`, namespace)
-	cpuQ := fmt.Sprintf(`max by (pod, container) (quantile_over_time(0.95, rate(container_cpu_usage_seconds_total%s[5m])[%dh:1m]))`, sel, windowHours)
-	memQ := fmt.Sprintf(`max by (pod, container) (max_over_time(container_memory_working_set_bytes%s[%dh]))`, sel, windowHours)
-	out := map[usageKey]usageSample{}
+	cpuQ := fmt.Sprintf(`max by (%s) (quantile_over_time(0.95, rate(container_cpu_usage_seconds_total%s[5m])[%dh:1m]))`, by, sel, windowHours)
+	memQ := fmt.Sprintf(`max by (%s) (max_over_time(container_memory_working_set_bytes%s[%dh]))`, by, sel, windowHours)
+	out = map[usageKey]usageSample{}
 	cpu, err := s.PrometheusQuery(ctx, cpuQ)
 	if err != nil {
-		return nil, fmt.Errorf("prometheus cpu usage: %w", err)
+		return nil, false, fmt.Errorf("prometheus cpu usage: %w", err)
 	}
 	for _, r := range cpu {
-		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}
-		u := out[k]
-		u.cpuM, u.hasCPU = int64(math.Ceil(r.Value*1000)), true
-		out[k] = u
+		add(r, usageSample{cpuM: int64(math.Ceil(r.Value * 1000)), hasCPU: true})
 	}
 	mem, err := s.PrometheusQuery(ctx, memQ)
 	if err != nil {
-		return nil, fmt.Errorf("prometheus memory usage: %w", err)
+		return nil, false, fmt.Errorf("prometheus memory usage: %w", err)
 	}
 	for _, r := range mem {
-		k := usageKey{fmt.Sprint(r.Metric["pod"]), fmt.Sprint(r.Metric["container"])}
-		u := out[k]
-		u.memBytes, u.hasMem = int64(r.Value), true
-		out[k] = u
+		add(r, usageSample{memBytes: int64(r.Value), hasMem: true})
 	}
-	return out, nil
+	return out, len(clusters) > 1, nil
 }
 
 // metricsServerUsage reads one instant sample per container from metrics.k8s.io.
