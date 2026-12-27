@@ -15,6 +15,9 @@ const FAR = 10
 
 type Step = { value?: unknown }
 
+// 99.9 is 0.999, not 0.9990000000000001
+const fraction = (v: number) => Number((v / 100).toPrecision(12))
+
 const unitAfter = (actions: ScreenAction[], unit: string) => {
   const asked = actions.find((a) => a.id === 'set_unit')?.args.unit
   return typeof asked === 'string' ? asked : unit
@@ -24,7 +27,7 @@ const valuesOf = (action: ScreenAction) => (Array.isArray(action.args.steps) ? (
   .map((s) => s.value).filter((v): v is number => typeof v === 'number')
 
 const divided = (action: ScreenAction): ScreenAction => ({
-  ...action, args: { ...action.args, steps: (action.args.steps as Step[]).map((s) => (typeof s.value === 'number' ? { ...s, value: s.value / 100 } : s)) },
+  ...action, args: { ...action.args, steps: (action.args.steps as Step[]).map((s) => (typeof s.value === 'number' ? { ...s, value: fraction(s.value) } : s)) },
 })
 
 /** The answer's thresholds as fractions, where the unit is a fraction and every number is one the words say as a percentage. */
@@ -36,7 +39,7 @@ export function asFractions(actions: ScreenAction[], { unit, words }: { unit: st
     const values = a.id === 'set_thresholds' ? valuesOf(a) : []
     if (values.length === 0 || !values.every((v) => v > 0 && v <= 100 && said.has(v))) return a
     out.from = values
-    out.to = values.map((v) => v / 100)
+    out.to = values.map(fraction)
     return divided(a)
   })
   return out
@@ -45,11 +48,11 @@ export function asFractions(actions: ScreenAction[], { unit, words }: { unit: st
 /** The thresholds as fractions, to offer where every one stands far above values that are all of 0 to 1. Undefined otherwise,
  *  and where the answer changes a query: the values drawn are the old one's. */
 export function offeredFractions(actions: ScreenAction[], { unit, range }: { unit: string; range?: DrawnRange }): { action: ScreenAction; from: number[]; to: number[]; max: number } | undefined {
-  if (!range || range.min < 0 || range.max <= 0 || range.max > 1 || !PLAIN_UNITS.has(unitAfter(actions, unit)) || actions.some((a) => a.id === 'set_query')) return undefined
+  if (!range || range.min < 0 || range.max <= 0 || range.max > 1 || !PLAIN_UNITS.has(unitAfter(actions, unit)) || actions.some((a) => a.id === 'set_query' || a.id === 'set_expression')) return undefined
   const action = actions.find((a) => a.id === 'set_thresholds')
   const values = action ? valuesOf(action) : []
   if (!action || values.length === 0 || !values.every((v) => v > 1 && v <= 100 && v >= FAR * range.max)) return undefined
-  return { action: divided(action), from: values, to: values.map((v) => v / 100), max: range.max }
+  return { action: divided(action), from: values, to: values.map(fraction), max: range.max }
 }
 
 /** The lowest and highest value drawn; undefined when no number is. */
