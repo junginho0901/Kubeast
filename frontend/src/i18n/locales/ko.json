@@ -3663,6 +3663,7 @@
       "saving": "저장 중…",
       "close": "닫기",
       "permissions": "권한",
+      "permsReading": "역할을 읽는 중…",
       "noPerms": "할당된 권한이 없습니다."
     },
     "searchPlaceholder": "이름, 이메일 또는 팀으로 검색…",

@@ -148,6 +148,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Service context: a window whose SLO resources could not be read says so also when nothing else is declared.
 - Fleet: a cluster list that could not be read is told to the AI chat too.
 - AI chat: a list that could not be read is told with the note that a count beside it is from an earlier read.
+- Users: while the roles are being read, the user window says so instead of "No permissions assigned."
 
 ### Security
 

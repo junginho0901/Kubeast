@@ -3553,6 +3553,7 @@
       "saving": "Saving…",
       "close": "Close",
       "permissions": "Permissions",
+      "permsReading": "Reading the roles…",
       "noPerms": "No permissions assigned."
     },
     "searchPlaceholder": "Search by name, email or team…",
