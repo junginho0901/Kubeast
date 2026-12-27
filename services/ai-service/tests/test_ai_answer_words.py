@@ -12,7 +12,6 @@ from tests.test_dashboard_builder import AUTH, DOC, _person, gateway, reads  # n
 from tests.test_screen_assist import PANEL, _client
 from tests.test_screen_assist_view import VIEW
 
-
 FACTS = {"filters": [{"n": 1, "key": "namespace", "op": "=", "value": "api", "fixed": False}]}
 
 
@@ -20,12 +19,12 @@ def _check(aid, args, **kw):
     return sa.check_action({"id": aid, "args": args}, registered=[aid], panel={**PANEL, "kind": "timeseries"}, **kw)
 
 
-@pytest.mark.parametrize("n", [1, "1", " 1 ", 1.0])
+@pytest.mark.parametrize("n", [1, "1", " 1 ", 1.0, "#1"])
 def test_a_filter_number_written_in_a_near_type_takes_that_filter_off(n):
     assert _check("remove_filter", {"n": n}, facts=FACTS) == ({"id": "remove_filter", "args": {"n": 1}}, "")
 
 
-@pytest.mark.parametrize("n", [True, "1.5", "one", 2, None])
+@pytest.mark.parametrize("n", [True, "1.5", "one", 2, None, "#", "##1", 10 ** 400])
 def test_what_is_no_filter_number_takes_nothing_off(n):
     assert _check("remove_filter", {"n": n}, facts=FACTS) == (None, "unknown_filter")
 
@@ -46,7 +45,7 @@ def test_a_dropped_change_is_logged_with_masked_arguments(caplog):
     with caplog.at_level(logging.WARNING, logger="kubeast.ai"):
         sa.answer_of("adjust_view", {"actions": [{"id": "remove_filter", "args": {"n": 9, "token": "Bearer abcdefghij0123456789abcdef"}}]},
                      registered=["remove_filter"], panel={}, facts=FACTS)
-    assert "remove_filter (unknown_filter)" in caplog.text and '"n": 9' in caplog.text and "abcdefghij0123456789" not in caplog.text
+    assert "(unknown_filter)" in caplog.text and '"id": "remove_filter"' in caplog.text and '"n": 9' in caplog.text and "abcdefghij0123456789" not in caplog.text
 
 
 def test_a_screen_is_told_nothing_changed_when_every_change_was_dropped(monkeypatch):
@@ -114,6 +113,42 @@ def test_an_integer_past_a_float_drops_that_action_alone_and_a_long_one_stays_as
     assert _check("set_thresholds", {"steps": [{"color": "state-ok"}, {"value": 10 ** 400, "color": "state-warn"}]}) == (None, "bad_args")
 
 
+def test_a_step_turned_off_by_the_word_is_off():
+    steps = [{"id": sorted(sa.TRANSFORM_IDS)[0], "disabled": "true"}]
+    assert _check("set_transforms", {"transforms": steps})[0]["args"]["transforms"][0]["disabled"] is True
+
+
+def test_the_log_line_of_a_dropped_action_is_one_line_with_its_name_masked(caplog):
+    with caplog.at_level(logging.WARNING, logger="kubeast.ai"):
+        sa.answer_of("adjust_view", {"actions": [{"id": "x\n2026-12-28 WARNING forged", "args": {}}, {"id": {"token": "hunter2secret"}, "args": {}}]},
+                     registered=[], panel={})
+    lines = [r.getMessage() for r in caplog.records]
+    assert len(lines) == 2 and all("\n" not in line for line in lines) and "hunter2secret" not in caplog.text
+
+
+def test_an_action_not_offered_to_the_task_or_with_no_metrics_query_is_logged(caplog):
+    panel = {"queries": [{"ref_id": "A", "store": "tempo"}]}
+    facts = {"stores": [{"signal": "traces", "kind": "jaeger", "metrics_query": False}]}
+    with caplog.at_level(logging.WARNING, logger="kubeast.ai"):
+        sa.answer_of("adjust_view", {"actions": [{"id": "set_unit", "args": {"unit": "s"}}]}, registered=["set_unit"], panel={})
+        sa.drop_unanswerable({"actions": [{"id": "set_query", "args": {"ref_id": "A", "expr": "{} | rate()"}}], "dropped": []}, panel, facts)
+    assert "(not_offered)" in caplog.text and "(no_metrics_query)" in caplog.text
+
+
+def test_a_press_that_only_answers_in_words_is_not_told_nothing_changed(monkeypatch):
+    client, *_ = _client(monkeypatch, answer={"say": "A title.", "actions": [{"id": "set_unit", "args": {"unit": "s"}}]},
+                         permissions=(sa.PERMISSION, sa.READ_PERMISSION))
+    got = client.post("/api/v1/ai/screen-assist", json={"task": "suggest_title", "note": {"query": "up"}, "dashboard_id": "d1", "facts": FACTS},
+                      headers={"X-Cluster-Name": "c1", "Authorization": "Bearer x"}).json()
+    assert got["dropped"] and {"id": "nothing_changed"} not in got.get("notices", [])
+
+
+def test_log_values_left_out_are_counted():
+    from app.services.ai import dashboard_zero
+
+    assert dashboard_zero._said((32, "_.-", "_.-"), ["info", "[error]"]) == "info (left out as not plain names: 1)"
+
+
 def _editor():
     """A turn that holds the editor's document: operations alone change it."""
     person = _person()
@@ -131,8 +166,6 @@ def _add_panel(panel):
 
 
 UP = {"kind": "stat", "title": "Up", "queries": [{"refId": "A", "store": "prometheus", "expr": "up"}]}
-
-
 LINK = "00000000-0000-4000-8000-0000000000c1"
 
 

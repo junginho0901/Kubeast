@@ -238,7 +238,8 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
 def _said(shape: tuple, values: List[str]) -> str:
     """Up to eight of the values read from log lines, those of a plain name's shape."""
     kept, left = plain_names.plain(shape, values)
-    return ", ".join(clipped(v, 32) for v in kept[:8]) or ("none shown" if not left else "a value that is not a plain name")
+    said = ", ".join(clipped(v, 32) for v in kept[:8]) or "none shown"
+    return said + (f" (left out as not plain names: {left})" if left else "")
 
 
 _RESOURCE_EQUALS = re.compile(r'resource\.[\w.\-/]+\s*(?:=~|!~|!=|=)\s*(?:' + _STRING + r'|-?[\w.]+)')

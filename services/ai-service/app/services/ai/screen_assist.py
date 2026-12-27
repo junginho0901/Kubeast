@@ -420,11 +420,9 @@ def _word(value: Any) -> Any:
 
 
 def _log_refused(item: Any, why: str) -> None:
-    """A dropped action in the server's log: its name and its arguments, masked as an audit row's are."""
-    aid = item.get("id") if isinstance(item, dict) else None
-    args = item.get("args") if isinstance(item, dict) else item
-    said = audit_args({"args": args})["args"]
-    logger.warning("screen action dropped: %s (%s) args=%s", str(aid)[:40], why, json.dumps(said, ensure_ascii=False, default=str)[:1000])
+    """A dropped action in the server's log, on one line: its name and its arguments, masked as an audit row's are."""
+    said = audit_args({"id": item.get("id"), "args": item.get("args")} if isinstance(item, dict) else {"args": item})
+    logger.warning("screen action dropped (%s): %s", why, json.dumps(said, ensure_ascii=False, default=str)[:1000])
 
 
 _LABEL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
@@ -491,7 +489,8 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
     facts = facts or {}
     out: Dict[str, Any]
     if aid == "remove_filter":
-        n = _whole(args.get("n"))
+        n = args.get("n")
+        n = _whole(n.strip().removeprefix("#") if isinstance(n, str) else n)  # FACTS writes "Filter 1": "#1" is that one
         found = next((f for f in facts.get("filters") or [] if f["n"] == n), None)
         if found is None:
             return None, "unknown_filter"
