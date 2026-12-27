@@ -537,6 +537,8 @@ export function useAssist(i: AssistInput): AssistState {
       // what the person changed while the answer was awaited: a query picked later leaves it too
       const movedWaiting = changedKeys(cur.draft, latest.current.draft)
       const done = apply({ actions: fitted, dropped }, cur.draft, otherLanguage)
+      // the draft as the answer left it, before anything more is read: what changes from here on is the person's
+      const answeredAs = done?.draft ?? latest.current.draft
       const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))
       // a query counts once it is in the panel: one held back counts when the person puts it in
       heldTries.current = data.tries
@@ -575,7 +577,7 @@ export function useAssist(i: AssistInput): AssistState {
         return true
       }))
       if (otherStore || heldQueries.length > 0 || inBox.length > 0 || fill.length > 0) {
-        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: done?.draft ?? latest.current.draft, movedWaiting })
+        setNotPut({ namespaces: heldQueries, fill, kept: inBox, store: otherStore, put, shared, putAs, labelled: cur.draft.form.queries.length > 1, answered: answeredAs, movedWaiting })
       }
     } catch (err) {
       setFailure(detailOf(err))

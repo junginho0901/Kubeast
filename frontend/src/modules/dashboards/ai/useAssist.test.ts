@@ -495,6 +495,22 @@ describe('what the server held back, in the editor', () => {
     expect(current.form.unit).toBe('percent')
   })
 
+  it('leaves a unit changed by hand while more names are read for the answer', async () => {
+    current = { ...first, form: { ...first.form, unit: 'short', queries: [{ refId: 'A', store: 'prometheus', expr: '' }] } }
+    other.mockResolvedValue({ data: [] })
+    let asked = 0
+    source.metrics.mockImplementation((async (word: string) => {
+      if (word === 'queue') { asked++; typed({ unit: 'percent' }); hook({ obs }) }
+      return { items: [{ name: 'up' }], truncated: true }
+    }) as never)
+    post.mockResolvedValue(answer({ actions: [], namespace_held: [{ ...held('A'), with: [{ id: 'set_unit', args: { unit: 'bytes' } }] }], look_for: [{ list: 'metrics', word: 'queue' }] } as never))
+    await hook({ obs }).run('write_query', 'shop')
+    source.metrics.mockImplementation(async () => ({ items: [{ name: 'up' }], truncated: false }))
+    expect(asked).toBe(1)
+    await hook({ obs }).putQuery('A', held('A').expr)
+    expect(current.form.unit).toBe('percent')
+  })
+
   it('moves the one query to the other store and asks the same words there', async () => {
     other.mockResolvedValue({ data: [] })
     post.mockResolvedValue(answer({ actions: [], store: 'logs' }))
