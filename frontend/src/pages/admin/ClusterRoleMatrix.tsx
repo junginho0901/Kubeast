@@ -22,8 +22,8 @@ interface Props {
   userID: string
   canEdit: boolean
   // The target user is a global admin ("*") → reaches every cluster
-  // automatically, so per-cluster grants are unnecessary.
-  userIsGlobalAdmin?: boolean
+  // automatically, so per-cluster grants are unnecessary. null: not known, the roles were not read.
+  userIsGlobalAdmin?: boolean | null
   // The admin's own account: shown read-only (the server refuses a change to one's own cluster access).
   isSelf?: boolean
 }
@@ -129,7 +129,7 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
         </p>
       )}
       {changed && <SnackbarNotice message={changed} tone="positive" testId="cluster-role-matrix-changed" onShown={() => setChanged(null)} />}
-      {!userIsGlobalAdmin && !readRefusal && rolesRefusal && (
+      {userIsGlobalAdmin !== null && !userIsGlobalAdmin && !readRefusal && rolesRefusal && (
         <p className="text-xs text-fg-critical-contrast mb-3" role="alert" data-testid="cluster-role-matrix-error">
           {tr('admin.userClusterRoles.rolesError', 'Could not read the roles, so none can be chosen: {{reason}}', { reason: rolesRefusal })}
         </p>
@@ -139,8 +139,10 @@ export default function ClusterRoleMatrix({ userID, canEdit: canEditUsers, userI
         <p className="text-sm text-fg-neutral-muted py-2">
           {tr('admin.userClusterRoles.adminAll', 'Global admin: reaches every cluster automatically.')}
         </p>
-      ) : isLoading ? (
+      ) : isLoading || (userIsGlobalAdmin === null && !rolesRefusal) ? (
         <LoadingSection size={24} />
+      ) : userIsGlobalAdmin === null ? (
+        <ResultSection size="small" tone="critical" data-testid="cluster-role-matrix-unknown" title={tr('admin.userClusterRoles.adminUnknown', 'Could not read the roles, so whether this user reaches every cluster is not known: {{reason}}', { reason: rolesRefusal })} />
       ) : readRefusal ? (
         <ResultSection size="small" tone="critical" data-testid="cluster-role-matrix-error" title={tr('admin.userClusterRoles.readError', "Could not read this user's cluster access: {{reason}}", { reason: readRefusal })} />
       ) : clusters.length === 0 ? (

@@ -5287,6 +5287,7 @@
       "self": "This is your own account: your cluster access is changed by another admin or through an access request.",
       "readError": "Could not read this user's cluster access: {{reason}}",
       "rolesError": "Could not read the roles, so none can be chosen: {{reason}}",
+      "adminUnknown": "Could not read the roles, so whether this user reaches every cluster is not known: {{reason}}",
       "changeError": "Not changed: {{reason}}",
       "chartBound": "a global admin or this cluster's Admin grants it",
       "roleSet": "Set {{cluster}}: {{role}}",

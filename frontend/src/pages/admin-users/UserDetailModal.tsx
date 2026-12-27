@@ -240,7 +240,8 @@ export function UserDetailModal({
           <ClusterRoleMatrix
             userID={u.id}
             canEdit={canEditUsers}
-            userIsGlobalAdmin={roleReachesEveryCluster(permissions)}
+            // the person has a role and no role could be read: what it reaches is not known
+            userIsGlobalAdmin={roles.length === 0 && u.role ? null : roleReachesEveryCluster(permissions)}
             isSelf={!!me?.id && me.id === u.id}
           />
         )}
