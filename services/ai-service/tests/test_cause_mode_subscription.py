@@ -4,7 +4,8 @@ through one more run of Claude Code each, under the conditions of the API-key lo
 conclusion writes the answer after the turn, from its results. With the mode off, or for another
 question, a subscription's turn is what it was, and the API-key loop is what it was, to the byte:
 fixtures/cause_mode_subscription_before.json holds the hashes of every request, event, saved answer and audit row, written
-at the commit before (UPDATE_CAUSE_MODE_SUBSCRIPTION_BEFORE=1)."""
+at the commit before (UPDATE_CAUSE_MODE_SUBSCRIPTION_BEFORE=1). Written again when a saved answer's usage got the cluster it read
+(app/services/ai/history_notes.py); with that off the old hashes matched."""
 import hashlib
 import json
 import os

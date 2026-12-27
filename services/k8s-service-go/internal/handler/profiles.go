@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/k8s"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/pkg/auth"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
@@ -17,9 +18,9 @@ import (
 )
 
 // The profile store's reads (dashboards module, chart features.profileStore): the profile types, label names and values,
-// a flame graph over a range and its top functions, through the log reads' door (resource.pod.read, pod logs as the
+// a flame graph over a range, its top functions and a pod's flame chart, through the log reads' door (resource.pod.read, pod logs as the
 // person, namespaces of a limited grant, the pool's minute shared with log and trace reads, the folded rows). Only
-// render, top and series are audited (k8s.profiles.query); the lists are names, not profiles. With the module off nothing here
+// render, top, flamechart and series are audited (k8s.profiles.query); the lists are names, not profiles. With the module off nothing here
 // is registered and /cluster/features has no profileStore.
 
 // SetProfileStore turns on profile reads (chart features.profileStore).
@@ -30,7 +31,11 @@ func (h *Handler) profileStoreFeature(ctx context.Context) map[string]interface{
 	if h.profileStore == nil || !h.ModuleOn("dashboards") {
 		return nil
 	}
-	out := map[string]interface{}{"enabled": true, "clusters": h.profileStore.ClusterIDs(ctx)}
+	listCtx, unread := k8s.WithListMark(ctx)
+	out := map[string]interface{}{"enabled": true, "clusters": h.profileStore.ClusterIDs(listCtx)}
+	if unread() {
+		out["clustersUnread"] = true
+	}
 	id, _ := cluster.FromContext(ctx)
 	if stores := h.profileStore.Stores(ctx, string(id)); len(stores) > 0 {
 		list := make([]map[string]interface{}, 0, len(stores))
@@ -155,7 +160,7 @@ func profileAudit(kind string, f profiles.Filter, effective string, start, end t
 	return b
 }
 
-// profileReadIn runs one audited profile read (render, top, series): the door, the read, the audit row, the answer. The
+// profileReadIn runs one audited profile read (render, top, flamechart, series): the door, the read, the audit row, the answer. The
 // read takes the context it is given, which names the store ?source= asked for; the caller's own request does not.
 func (h *Handler) profileReadIn(w http.ResponseWriter, r *http.Request, kind string, p *QueryPool, read func(ctx context.Context, sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error)) {
 	r, ok := profileSource(w, r)
@@ -242,6 +247,17 @@ func (h *Handler) serveProfileRender(w http.ResponseWriter, r *http.Request, p *
 		counts := map[string]interface{}{"levels": len(res.Levels)}
 		if res.Cut {
 			counts["levels_cut"] = res.LevelsCut
+		}
+		return res, res.EffectiveQuery, counts, err
+	})
+}
+
+func (h *Handler) serveProfileFlameChart(w http.ResponseWriter, r *http.Request, p *QueryPool) {
+	h.profileReadIn(w, r, "flamechart", p, func(ctx context.Context, sc profiles.Scope, f profiles.Filter, start, end time.Time) (interface{}, string, map[string]interface{}, error) {
+		res, err := h.profileStore.FlameChart(ctx, sc, f, start, end)
+		counts := map[string]interface{}{"lanes": len(res.Lanes), "bars": len(res.Bars)}
+		if res.Truncated {
+			counts["bars_cut"], counts["lanes_cut"] = res.BarsCut, res.LanesCut
 		}
 		return res, res.EffectiveQuery, counts, err
 	})
@@ -383,6 +399,9 @@ func (h *Handler) ProfileRender(w http.ResponseWriter, r *http.Request) {
 	h.serveProfileRender(w, r, nil)
 }
 func (h *Handler) ProfileTop(w http.ResponseWriter, r *http.Request) { h.serveProfileTop(w, r, nil) }
+func (h *Handler) ProfileFlameChart(w http.ResponseWriter, r *http.Request) {
+	h.serveProfileFlameChart(w, r, nil)
+}
 
 // The query pool's own: a read made for a dashboard the person may read takes the pool's log minute and folds its rows.
 
@@ -400,4 +419,7 @@ func (p *QueryPool) ProfileRender(w http.ResponseWriter, r *http.Request) {
 }
 func (p *QueryPool) ProfileTop(w http.ResponseWriter, r *http.Request) {
 	p.h.serveProfileTop(w, r, p.forLogRead(r))
+}
+func (p *QueryPool) ProfileFlameChart(w http.ResponseWriter, r *http.Request) {
+	p.h.serveProfileFlameChart(w, r, p.forLogRead(r))
 }

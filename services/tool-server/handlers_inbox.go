@@ -143,7 +143,7 @@ func handleClustersList(ctx context.Context, _ map[string]interface{}, headers h
 	return marshalJSON(map[string]interface{}{
 		"total":    len(clusters),
 		"clusters": clusters,
-		"note":     "health_status is the last connection check, at last_healthcheck_at: k8s-service probes each cluster every 60 seconds unless multicluster.healthcheckIntervalSec changes or stops it (healthy, disconnected), and a person's Test in Admin → Clusters also writes it (unreachable when it fails); unknown = never checked.",
+		"note":     "health_status is the last connection check, at last_healthcheck_at: k8s-service probes each cluster every 60 seconds unless multicluster.healthcheckIntervalSec changes or stops it (healthy, disconnected), and a person's Test in Admin → Clusters also writes it (unreachable when it fails); unknown = never checked, or health checks are off.",
 	})
 }
 
@@ -276,10 +276,20 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 	}
 	switch len(found) {
 	case 0:
-		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": inboxNotFoundHint})
+		hint := inboxNotFoundHint
+		if cut {
+			hint = "Only the first part of the inbox was read, so the alert may still be in it: do not say it is not. Ask the user for its alert_id or namespace, or look with alerts_inbox."
+		}
+		out, err := marshalJSON(map[string]interface{}{"status": "not_found", "feature": "alertInbox", "alertname": name, "truncated": cut, "hint": hint})
 		return "", out, err
 	case 1:
-		return fmt.Sprint(found[0]["id"]), "", nil
+		if !cut {
+			return fmt.Sprint(found[0]["id"]), "", nil
+		}
+	}
+	several := "Several alerts match, so nothing was started. Ask the user which one, or call again with its alert_id."
+	if len(found) == 1 {
+		several = "Only the first part of the inbox was read and others may match, so nothing was started. Ask the user whether this one is meant, then call again with its alert_id."
 	}
 	candidates := make([]map[string]interface{}, 0, inboxCandidatesCap)
 	for _, row := range found {
@@ -289,7 +299,7 @@ func inboxAlertNamed(ctx context.Context, args map[string]interface{}, headers h
 		candidates = append(candidates, pick(row, inboxCandidateFields))
 	}
 	out, err := marshalJSON(map[string]interface{}{"status": "ambiguous", "total": len(found), "alerts": candidates, "truncated": cut || len(found) > len(candidates),
-		"hint": "Several alerts match, so nothing was started. Ask the user which one, or call again with its alert_id."})
+		"hint": several})
 	return "", out, err
 }
 

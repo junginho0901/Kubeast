@@ -1,0 +1,22 @@
+[
+  { "store": "prometheus", "expr": "sum(rate(http_requests_total{app=\"web\"}[5m]))", "signals": ["requests"] },
+  { "store": "prometheus", "expr": "sum(rate(http_requests_total{app=\"web\",code=~\"5..\"}[5m]))", "signals": ["errors"] },
+  { "store": "prometheus", "expr": "histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket{app=\"web\"}[5m])))", "signals": ["latency"] },
+  { "store": "", "expr": "rate(container_cpu_cfs_throttled_periods_total{pod=~\"web-.*\"}[5m])", "signals": ["saturation"] },
+  { "store": "prometheus", "expr": "kube_pod_container_status_restarts_total{pod=~\"web-.*\"}", "signals": ["errors"] },
+  { "store": "prometheus", "expr": "kube_pod_container_resource_requests{resource=\"cpu\"}", "signals": ["saturation"] },
+  { "store": "prometheus", "expr": "sum by (pod) (container_memory_working_set_bytes) / on (pod) group_left kube_pod_container_resource_limits", "signals": ["saturation"] },
+  { "store": "prometheus", "expr": "sum(rate(envoy_cluster_upstream_rq_total{app=\"web\"}[5m]))", "signals": ["requests", "dependencies"] },
+  { "store": "prometheus", "expr": "sum(rate(x_total{destination_workload=\"db\"}[5m]))", "signals": ["dependencies"] },
+  { "store": "prometheus", "expr": "node_load1", "signals": [] },
+  { "store": "prometheus", "expr": "label_replace(up, \"a\", \"error\", \"b\", \"latency\")", "signals": [] },
+  { "store": "prometheus", "expr": "up", "kind": "nodeGraph", "signals": ["dependencies"] },
+  { "store": "loki", "expr": "{app=\"web\"} |= \"timeout\"", "signals": ["logs"] },
+  { "store": "victorialogs", "expr": "error | stats count() n", "signals": ["logs"] },
+  { "store": "tempo", "expr": "{ resource.service.name = \"web\" }", "signals": ["dependencies"] },
+  { "store": "tempo", "expr": "{ status = error && duration > 1s }", "signals": ["dependencies", "errors", "latency"] },
+  { "store": "prometheus", "expr": "sum(rate(http_server_request_duration_seconds_count{service=\"checkout\"}[5m]))", "signals": ["requests"] },
+  { "store": "prometheus", "expr": "sum(rate(x_duration_seconds_sum[5m])) / sum(rate(x_duration_seconds_count[5m]))", "signals": ["latency"] },
+  { "store": "prometheus", "expr": "sum(increase(grpc_server_handling_duration_count[1h]))", "signals": [] },
+  { "store": "other", "expr": "http_requests_total", "signals": [] }
+]

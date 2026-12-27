@@ -1,3 +1,4 @@
+import { isClusterGone } from '@/utils/clusterGone'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -124,7 +125,7 @@ function HelmReleaseDetail() {
       // the release did not come, or was found gone or refused on a read again: told as the page tells them (below); another failure on a read again keeps the release and RefreshFailure says it
       const code = detailCode
       const where = `Helm Release ${name} (${namespace})`
-      if (code === 404 || !detailQuery.isError) return { source: 'base' as const, summary: `${where} · not found in this cluster`, data: { kind: 'HelmRelease', name, namespace, not_found: true } }
+      if (!isClusterGone(detailQuery.error) && (code === 404 || !detailQuery.isError)) return { source: 'base' as const, summary: `${where} · not found in this cluster`, data: { kind: 'HelmRelease', name, namespace, not_found: true } }
       return { source: 'base' as const, summary: `${where} · ${code === 403 ? 'not allowed' : 'could not be read'}`, data: { kind: 'HelmRelease', name, namespace, ...failureFields('', detailQuery.error) } }
     }
     if (!rel) return null
@@ -216,7 +217,7 @@ function HelmReleaseDetail() {
     // Not found, no permission and a failed request read differently (re-QA #44).
     // Switching clusters keeps this page, so "not found" names the cluster and offers its list.
     const status = detailCode
-    const key = status === 403 ? 'forbidden' : !detailQuery.isError || status === 404 ? 'notFound' : 'loadFailed'
+    const key = status === 403 ? 'forbidden' : !detailQuery.isError || (status === 404 && !isClusterGone(detailQuery.error)) ? 'notFound' : 'loadFailed'
     return (
       <PageShell className="gap-4">
         {backToReleases}
@@ -280,6 +281,10 @@ function HelmReleaseDetail() {
         </>}
       />
 
+      {rel.status === 'pending-rollback' && (
+        <Callout tone="warning" data-testid="helm-pending-rollback">{t('helmReleaseDetail.pendingRollback')}</Callout>
+      )}
+
       <Tabs
         activation="manual"
         aria-label={rel.name}
@@ -291,7 +296,7 @@ function HelmReleaseDetail() {
       />
 
       {tab === 'overview' && <OverviewTab detail={rel} />}
-      {tab === 'values' && <ValuesTab namespace={namespace} name={name} />}
+      {tab === 'values' && <ValuesTab namespace={namespace} name={name} subcharts={rel.subcharts} />}
       {tab === 'manifest' && <ManifestTab namespace={namespace} name={name} />}
       {tab === 'notes' && <NotesTab namespace={namespace} name={name} />}
       {tab === 'history' && <HistoryTab namespace={namespace} name={name} currentRevision={rel.revision} releaseNotReadAgain={detailQuery.isError} />}

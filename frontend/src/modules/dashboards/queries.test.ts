@@ -147,7 +147,7 @@ describe('running them', () => {
     })
     const r = panelRequests(panel([{ refId: 'A', expr: 'up', legend: '{{pod}}' }]), ctx())[0]
     const out = await runRequest(r)
-    expect([out.frames.length, out.moreSeries, out.frames[1]]).toEqual([SERIES_MAX, 3, { refId: 'A', name: 'p1', labels: { __name__: 'up', pod: 'p1' }, times: [10, 20], values: [1, 2], step: 30 }])
+    expect([out.frames.length, out.moreSeries, out.frames[1]]).toEqual([SERIES_MAX, 3, { refId: 'A', name: 'p1', labels: { __name__: 'up', pod: 'p1' }, times: [10, 20], values: [1, 2], step: 30, end: 1796277600 }])
     expect(api.range.mock.calls[0].slice(0, 5)).toEqual(['kind-a', 'up', r.kind === 'prometheus' ? r.start : 0, r.kind === 'prometheus' ? r.end : 0, 30])
     api.range.mockResolvedValue({ available: false, results: [] })
     expect((await runRequest(r)).unavailable).toBe(true)

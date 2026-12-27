@@ -108,11 +108,11 @@ function Picker() {
   return null
 }
 
-const mount = async (body: ReactNode, address = '/?cluster=a') => {
+const mount = async (body: ReactNode, address = '/?cluster=a', basename?: string) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   root = createRoot(container)
   await act(async () => {
-    root.render(createElement(MemoryRouter, { initialEntries: [address] },
+    root.render(createElement(MemoryRouter, { initialEntries: [address], basename },
       createElement(QueryClientProvider, { client: qc },
         createElement(ClusterProvider, null, createElement(Picker), body))))
   })
@@ -751,11 +751,16 @@ describe('a link that names a cluster the person cannot view', () => {
   it.each([
     ['an address that names the cluster', '/helm/releases/shop/web?cluster=prod', ''],
     ['a stored choice that is no longer viewable', '/helm/releases/shop/web', 'prod'],
-  ])('leaves a release page for the list: %s', async (_, address, stored) => {
+    ['an address in other letter case', '/Helm/Releases/shop/web?cluster=prod', ''],
+    ['a letter written in percent form', '/%68elm/releases/shop/web?cluster=prod', ''],
+    ['a letter of the second part in percent form', '/helm/%72eleases/shop/web?cluster=prod', ''],
+    ['an address that ends in a slash', '/helm/releases/shop/web/?cluster=prod', ''],
+    ['under a base path', '/console/helm/releases/shop/web?cluster=prod', '', '/console'],
+  ])('leaves a release page for the list: %s', async (_, address, stored, basename?: string) => {
     registry = ['self']
     seen.length = 0
     window.localStorage.setItem('kubeast:current-cluster', stored)
-    await mount(body(), address)
+    await mount(body(), address, basename)
     await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.path === '/helm/releases')
     await settle()
     expect(seen.at(-1)).toMatchObject({ search: '?cluster=self', refused: true })
@@ -776,6 +781,8 @@ describe('a link that names a cluster the person cannot view', () => {
   it.each([
     ['an address that names the cluster', '/app-map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
     ['a stored choice that is no longer viewable', '/app-map?namespace=shop&kind=Deployment&name=web', 'prod'],
+    ['an address in other letter case', '/App-Map?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
+    ['an address that ends in a slash', '/app-map/?cluster=prod&namespace=shop&kind=Deployment&name=web', ''],
   ])('drops the app the App Map names: %s', async (_, address, stored) => {
     registry = ['self']
     seen.length = 0
@@ -783,7 +790,8 @@ describe('a link that names a cluster the person cannot view', () => {
     await mount(body(), address)
     await until(() => seen.at(-1)?.cluster === 'self' && seen.at(-1)?.search.includes('cluster=self') === true)
     await settle()
-    expect(seen.at(-1)).toMatchObject({ path: '/app-map', refused: true })
+    expect(seen.at(-1)).toMatchObject({ refused: true })
+    expect(seen.at(-1)?.path.toLowerCase().replace(/\/$/, '')).toBe('/app-map')
     expect(Object.fromEntries(new URLSearchParams(seen.at(-1)?.search))).toEqual({ cluster: 'self', namespace: 'shop' })
     expect(seen.filter((c) => c.cluster === 'self' && c.search.includes('name=web'))).toEqual([])
   })

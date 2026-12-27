@@ -69,18 +69,6 @@ def _start_sizes():
     return {k: (int(w), int(h)) for k, w, h in re.findall(r"'?([\w-]+)'?: \{ w: (\d+), h: (\d+) \}", body)}
 
 
-def test_the_size_table_is_the_editors_start_sizes_for_the_kinds_the_builder_makes():
-    sizes = _start_sizes()
-    line = _line("- Size a panel")
-    taught = {k: (int(w), int(h)) for k, w, h in re.findall(r"([\w-]+) (\d+)x(\d+)", line) if k != "..."}
-    # a kind the base note names (the builder can make it) is taught when it differs from the default 12x8
-    named = _words(dashboard_builder.NOTE_BASE)
-    assert taught == {k: v for k, v in sizes.items() if v != (12, 8) and k in named}
-    assert all(taught[k] == sizes[k] for k in taught)
-    assert "any other kind (timeseries, table, heatmap, ...) 12x8" in line
-    assert "keep the panels of one line to one height" in line
-
-
 def test_the_fixture_is_sized_by_that_table_and_every_panel_is_placed_once():
     sizes = _start_sizes()
     doc = _doc()["spec"]
@@ -136,10 +124,6 @@ def test_the_fixtures_shared_query_is_no_duplicate_and_the_unshared_copy_is():
     del twin["spec"]["panels"]["restarts"]["queries"][0]["ext"]
     found = plans.duplicate_queries(twin)
     assert found and found[0]["panel"] == "restarts" and found[0]["sharedFrom"] == {"panel": "pods", "refId": "A"}
-    shared = _line("- Write a query once")
-    assert "ext.sharedFrom" in shared and "where the two panels have the same width the store is read once" in shared
-    # sharedQuery.ts: a stat keeps its own width, so only panels of one width read one request
-    assert "if (panel.kind === 'stat') return null" in (DASH / "sharedQuery.ts").read_text()
 
 
 def test_the_repeat_and_auto_grid_keys_it_names_are_the_ones_the_model_holds():

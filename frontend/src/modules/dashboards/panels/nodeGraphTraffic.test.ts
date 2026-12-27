@@ -73,6 +73,6 @@ describe('the replay', () => {
   })
 
   it('has one step for a map of one layer', () => {
-    expect(replaySteps({ nodes: [], edges: [], width: 0, height: 0, left: 0, hiddenNodes: 0 })).toBe(1)
+    expect(replaySteps({ nodes: [], edges: [], width: 0, height: 0, left: 0, hiddenNodes: 0, unread: 0 })).toBe(1)
   })
 })

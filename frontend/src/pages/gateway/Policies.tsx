@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { kindGapsText } from '@/utils/aiContext/kindGaps'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { api, type GatewayPolicyItem, type GatewayPolicyKindInfo } from '@/services/api'
@@ -168,7 +169,7 @@ export default function Policies() {
     const failedKinds = kinds.filter((k) => k.error && k.error !== 'forbidden').map((k) => ({ kind: kindLabel(k), reason: k.error }))
     return {
       source: 'base' as const,
-      summary: `Gateway policies${data.labelled_error ? ' (kinds registered by label were not listed)' : ''}: ${items.length}${kindFilter ? ` · ${kindFilter}` : ''}${forbiddenKinds.length ? ` · kinds without permission to view: ${forbiddenKinds.join(', ')}` : ''}${failedKinds.length ? ` · kinds that could not be loaded: ${failedKinds.map((f) => f.kind).join(', ')}` : ''}`,
+      summary: `Gateway policies${data.labelled_error ? ' (kinds registered by label were not listed)' : ''}: ${items.length}${kindFilter ? ` · ${kindFilter}` : ''}${kindGapsText(forbiddenKinds, failedKinds.map((f) => f.kind))}`,
       data: {
         filters: { kind: kindFilter || undefined, namespace: namespaceFilter || undefined, search: searchQuery || undefined },
         stats: { total: items.length, kinds: kinds.map((k) => `${kindLabel(k)} (${k.source}, ${k.error ? (k.error === 'forbidden' ? 'no permission' : 'not read') : k.count})`) },

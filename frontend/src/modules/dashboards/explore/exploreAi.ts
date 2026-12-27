@@ -2,57 +2,26 @@
 // route (/ai/screen-assist) with one query A of the box's store and no action but set_query, so the server's checks,
 // audit row and daily budget are the editor's. Nothing here runs a query or saves anything: an answer fills the box.
 
-import type { MetricInfo } from '../api'
 import { MAX_QUERY_TRIES, PLACEHOLDER, requestBody, type AssistAnswer } from '../ai/assist'
 import { serverNotices, type AssistReply, type Notice } from '../ai/postAssist'
 import type { QueryScope } from '../ai/queryScope'
 import type { QueryStore } from './completion'
-import { pickAttributeNames, pickMetricNames, searchWord } from './metricChips'
-import { METRIC_NAMES_MAX, type CompletionSource } from './source'
-
-export interface MetricRead {
-  names: string[]
-  // the same names with the type, help and unit the store told of them
-  metrics: MetricInfo[]
-  // why a read failed, or ''
-  failed: string
-  // a read gave only part of the store's names
-  truncated: boolean
-}
-
-/** The metric names a press sends: the question's one word read once (the store lists the names that hold it, so kube_* is not left past its cut of 200), the read of every name only when that gave none or the question holds no such word, then those and the names the cache holds ranked by the question's words, 200 at most. */
-export async function metricNamesFor(source: CompletionSource, question: string): Promise<MetricRead> {
-  let failed = ''
-  let truncated = false
-  const types = new Map<string, string>()
-  const read = async (prefix: string) => {
-    const answer = await source.suggest({ kind: 'metric', prefix, from: 0, to: 0 })
-    if (answer.failed) failed = answer.failed
-    if (answer.truncated) truncated = true
-    return answer.items.filter((s) => s.kind === 'metric').map((s) => {
-      if (s.detail) types.set(s.label, s.detail)
-      return s.label
-    })
-  }
-  const word = searchWord(question)
-  let found = word ? await read(word) : []
-  if (found.length === 0) found = await read('')
-  const cached = source.cachedMetrics?.()
-  const names = pickMetricNames(question, [...new Set([...found, ...(cached?.names ?? [])])], METRIC_NAMES_MAX)
-  const told = new Map((cached?.info ?? []).map((m) => [m.name, m]))
-  const metrics = names.map((name): MetricInfo => told.get(name) ?? (types.has(name) ? { name, type: types.get(name) } : { name }))
-  return { names, metrics, failed, truncated }
-}
+import type { Facts } from '../ai/facts'
+import { pickAttributeNames } from './metricChips'
+import type { CompletionSource } from './source'
 
 /** The most label or attribute names a press sends (the request body's own cut). */
 export const ATTRIBUTE_NAMES_MAX = 100
 
-/** The label or attribute names of a log or trace store, ranked by the question's words; `failed` says why they could not be read. */
-export async function attributeNamesFor(source: CompletionSource, question: string): Promise<{ names: string[]; failed: string }> {
+/** The label or attribute names of a log or trace store, ranked by the question's words; `failed` says why some or all
+ *  could not be read, `missing` that there is no store, `cut` that the store may hold names that are not in the list. */
+export async function attributeNamesFor(source: CompletionSource, question: string): Promise<{ names: string[]; failed: string; cut: boolean; missing?: boolean }> {
   try {
-    return { names: pickAttributeNames(question, (await source.attributeNames?.()) ?? [], ATTRIBUTE_NAMES_MAX), failed: '' }
+    const read = source.attributeRead ? await source.attributeRead() : { names: (await source.attributeNames?.()) ?? [] }
+    const names = pickAttributeNames(question, read.names, ATTRIBUTE_NAMES_MAX)
+    return { names, failed: read.failed ?? '', cut: !!read.truncated || !!read.failed || read.names.length > names.length, ...(read.missing ? { missing: true } : {}) }
   } catch (err) {
-    return { names: [], failed: readReason(err) }
+    return { names: [], failed: readReason(err), cut: true }
   }
 }
 
@@ -81,6 +50,8 @@ export interface ExploreAiInput {
   empty?: boolean
   // the person's choices for the model's questions
   answers?: Record<string, string>
+  // what the screen knows beside the body's other fields (ai/facts.ts)
+  facts?: Facts
 }
 
 /** The request body of one press: the box's query as query A, set_query the only action offered. */
@@ -91,8 +62,9 @@ export function exploreAiBody(i: ExploreAiInput) {
       time: i.range,
       panel: { kind: i.kind, title: '', unit: '', queries: [{ refId: 'A', store: i.store, expr: i.expr }], thresholds: [], suggested: [], error: i.error, empty: !!i.empty },
     }),
-    actions: ['set_query'],
+    actions: ['set_query', 'set_time_range'],
     ...i.scope,
+    ...(i.facts ? { facts: i.facts } : {}),
   }
 }
 
@@ -162,10 +134,17 @@ export interface ExploreAiResult {
   asks: AssistAnswer['ask']
   dropped: number
   unfilled: string[]
+  // the fields an older server did not take (ai/postAssist.ts)
+  without?: readonly string[]
   // a query held for a name that may be a part to fill in, which the person may put in as it is
   fill?: { names: string[]; expr: string }
-  // something was proposed, put in or not
+  // something was proposed, put in or not; `queried`: a query was
   proposed: boolean
+  queried: boolean
+  // the time range the answer sets
+  range?: { from: string; to: string }
+  // the words the model wants more names for (ai/lookFor.ts)
+  lookFor?: AssistReply['look_for']
   notices: Notice[]
 }
 
@@ -180,7 +159,10 @@ export async function exploreAsk(post: Post, i: ExploreAiInput): Promise<Explore
   // a query held for its namespace is said on its own, not as a dropped proposal
   const dropped = (a.dropped ?? []).filter((d) => d.reason !== 'namespace_not_listed')
   const proposed = a.actions.length > 0 || dropped.length > 0
-  return { asks: a.ask ?? [], dropped: dropped.length, unfilled, fill, proposed, notices: serverNotices(a), expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
+  const queried = a.actions.some((x) => x.id === 'set_query') || dropped.some((d) => d.id === 'set_query')
+  const set = a.invalid ? undefined : a.actions.find((x) => x.id === 'set_time_range')?.args
+  const range = typeof set?.from === 'string' && typeof set.to === 'string' ? { from: set.from, to: set.to } : undefined
+  return { asks: a.ask ?? [], dropped: dropped.length, unfilled, fill, proposed, queried, range, lookFor: a.look_for, without: a.without, notices: serverNotices(a), expr, say: a.say ?? '', tries: a.tries, unreadable: !!a.invalid, model: a.model ?? '', usage: a.usage, namespaces: a.namespace_held, store: a.store, unchecked: a.namespace_unchecked, kept: a.namespace_kept }
 }
 
 /** The locale group of a store's fixed questions, which open the floating chat with the text in its box and send nothing (a LogsQL store asks what a LogQL one does). */

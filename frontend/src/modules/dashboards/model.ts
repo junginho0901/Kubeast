@@ -150,6 +150,8 @@ export interface VariableRef {
   version?: number
   uses?: number
   missing?: boolean
+  // the definition's read failed (not a refusal or a 404): nothing is known of whether it is there
+  unread?: boolean
 }
 
 export interface VariableOption {

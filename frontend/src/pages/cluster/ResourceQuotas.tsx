@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -213,6 +214,7 @@ spec:
         title={tr('resourceQuotas.title', 'ResourceQuotas')}
         description={tr('resourceQuotas.subtitle', 'Manage resource quotas across namespaces.')}
         actions={<>
+          <CreateNeedsNamespace permission="resource.resourcequota.create" group="" resource="resourcequotas" namespace={selectedNamespace} />
           {canCreate && (
             <ActionButton
               variant="brandSolid"

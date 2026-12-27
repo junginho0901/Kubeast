@@ -8,6 +8,7 @@ import { Dialog } from '@/components/ui/Dialog'
 import { LoadingSection } from '@/components/ui/LoadingSection'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmTestResponse } from '@/services/api'
+import { helmWriteFailure } from './writeFailure'
 
 // Runs helm test on the release on mount, then renders a per-hook
 // status list. Kept lean — this is a diagnostic surface, not a
@@ -32,7 +33,7 @@ export default function TestResultModal({
     onSuccess: (data) => setResult({ ...data, hooks: data.hooks ?? [] }),
     // A hook that failed comes as a result (success false, with Helm's error); this is a test that never ran.
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.test.runFailed', 'Could not run the test. Try again.'))
+      setError(helmWriteFailure(err, 'test', t)?.text ?? err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.test.runFailed', 'Could not run the test. Try again.'))
     },
   })
 

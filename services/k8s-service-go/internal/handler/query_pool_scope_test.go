@@ -348,7 +348,7 @@ func TestAGrantLimitedToNamespacesReadsOnlyItsOwnOnEveryPoolRoute(t *testing.T) 
 		t.Fatalf("label names: %d %s", w.Code, w.Body)
 	}
 	w = asReader(pool.PrometheusMetrics, "/api/v1/prometheus/metrics", scopedReader)
-	if a := readPool(t, w); w.Code != http.StatusOK || len(a.Metrics) != 1 || a.Metrics[0].Name != "http_requests_total" {
+	if a := readPool(t, w); w.Code != http.StatusOK || len(a.Metrics) != 1 || a.Metrics[0].Name != "http_requests_total" || strings.Join(a.Namespaces, ",") != "a" {
 		t.Fatalf("metric names: %d %s", w.Code, w.Body)
 	}
 	probes := 0

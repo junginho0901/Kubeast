@@ -1,3 +1,4 @@
+import { isClusterGone } from '@/utils/clusterGone'
 import { failureText } from '@/utils/failureText'
 
 /** The most a bulk action takes at once. */
@@ -35,7 +36,7 @@ export function classifyFailure(err: unknown, opts: { missingIsGone?: boolean } 
   const status = statusOf(err)
   const message = failureText(err)
   if (status === undefined) return { state: 'noAnswer', message, stop: false }
-  if (status === 404 && opts.missingIsGone) return { state: 'gone', message, stop: false }
+  if (status === 404 && opts.missingIsGone && !isClusterGone(err)) return { state: 'gone', message, stop: false }
   // a gateway that gave up (502, 504) says nothing of whether the server did it: not a failure either
   if (status === 502 || status === 504) return { state: 'noAnswer', message, stop: false }
   return { state: 'failed', message, stop: status === 401 || status === 503 }

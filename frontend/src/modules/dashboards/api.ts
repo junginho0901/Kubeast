@@ -5,8 +5,10 @@
 import { client } from '@/services/api/client'
 import type { PrometheusRangeResponse, LogSearchResult, HistogramSample } from '@/services/api/types'
 import type { Dashboard, DashboardEnvelope, DashboardList, ExportAnswer, ExportFormat, GrafanaComStatus, ImportAnswer, ImportBody, ImportByNumberBody, ImportPreview, SaveBody, TeamChoices, TemporaryLimits, ValidateAnswer, VersionDocument, VersionRow } from './model'
+import type { Levels } from './ai/levelFit'
 import type { TraceAnswer } from './traces/traceModel'
 import type { RenderAnswer } from './profiles/model'
+import type { FlameChartAnswer } from './profiles/flamechart'
 
 /**
  * Where the panels', variables' and Explore's queries go: the gateway's /api/v1/obs/, its thirteen paths of the module's
@@ -356,7 +358,7 @@ export const queryApi = {
   },
 
   // the names holding pattern (any case), each with its metadata; at most limit (the service's default 50, at most 200)
-  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[] }> => {
+  metrics: async (cluster: string, pattern: string, signal?: AbortSignal, limit?: number, source?: string): Promise<{ available: boolean; metrics: (MetricInfo | string)[]; truncated?: boolean; warnings?: string[]; namespaces?: string[] }> => {
     const params: Record<string, string | number> = {}
     if (pattern) params.pattern = pattern
     if (limit) params.limit = limit
@@ -366,9 +368,11 @@ export const queryApi = {
 
   // the log store's label names (no label) or one label's values on the streams of the range (start and end RFC 3339)
   // counts[i] is the line count of values[i] where the store's own answer gave one for every value (VictoriaLogs)
-  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean; warnings?: string[] }> => {
+  logLabels: async (cluster: string, opts: { label?: string; start: string; end: string; namespace?: string; source?: string; levels?: 'true' | 'only'; q?: string }, signal?: AbortSignal): Promise<{ values?: string[]; counts?: number[]; truncated?: boolean; levels?: Levels; warnings?: string[] }> => {
     const params: Record<string, string> = { start: opts.start, end: opts.end }
     if (opts.label) params.label = opts.label
+    if (opts.levels) params.levels = opts.levels
+    if (opts.q) params.q = opts.q
     const { data } = await client.get(readPath('/logsearch/labels', opts.namespace), { ...storeQueryConfig(cluster, params, undefined, opts.source), signal })
     return data
   },
@@ -510,6 +514,10 @@ export const profileApi = {
   // one profile split by the values of a label, each with its share (one read of the store, two when it cut its answer at 51; asked on a press)
   series: async (cluster: string, f: ProfileFilter, by: string, range: { start: string; end: string }, signal?: AbortSignal): Promise<ProfileSeriesAnswer> => {
     const { data } = await client.get(`${QUERY_BASE}/profiles/series`, { ...storeQueryConfig(cluster, { ...profileParams(f, range), by } as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
+    return data
+  },
+  flamechart: async (cluster: string, f: ProfileFilter, range: { start: string; end: string }, signal?: AbortSignal): Promise<FlameChartAnswer> => {
+    const { data } = await client.get(`${QUERY_BASE}/profiles/flamechart`, { ...storeQueryConfig(cluster, profileParams(f, range) as Record<string, string | number>, 'profiles'), signal, paramsSerializer: { indexes: null } })
     return data
   },
   render: async (cluster: string, f: ProfileFilter, range: { start: string; end: string }, signal?: AbortSignal): Promise<RenderAnswer> => {

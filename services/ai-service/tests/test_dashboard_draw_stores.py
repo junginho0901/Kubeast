@@ -161,7 +161,8 @@ async def test_a_tempo_query_is_read_as_its_panel_reads_it():
 
     q = _tempo(SEARCH)
     await dashboard_builder._read(_Paths({dashboard_builder.TRACE_SEARCH_PATH: {"traces": []}}), q, "c1", 3600, now)
-    assert (q.check, q.message) == ("empty", "no trace in the dashboard's time")
+    # read once more with its resource conditions alone, which answer nothing either
+    assert q.check == "empty" and q.message.startswith("no trace in the dashboard's time; none of its resource conditions")
 
     pool = _Paths({dashboard_builder.TRACE_METRICS_PATH: {"series": [{"metric": {}, "points": [{"t": now, "v": 0.5}]}], "seriesTotal": 3}})
     q = _tempo(RATE)

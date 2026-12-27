@@ -8,6 +8,7 @@ vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: 
 vi.mock('@/services/api/client', () => ({ client: { post } }))
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 vi.mock('./useViewAssist', () => ({ useViewAssistAccess: () => ({ explain: true, fix: true }) }))
+vi.mock('@/hooks/useAccessibleClusterSelection', () => ({ useClusterList: () => ({ data: [{ id: 'c1', display_name: 'Blue' }, { id: 'c2', display_name: 'Green' }] }) }))
 
 import { variableForm } from '../edit/draft'
 import { Field } from '@/components/ui/Field'
@@ -138,5 +139,21 @@ describe('an answer that filled nothing, and names that came back empty', () => 
     expect(textOf('variable-ai-notes')).toContain('dashboards.aiDraftView.labelsUnread')
     expect(textOf('variable-ai-notes')).toContain('dashboards.aiDraftView.metricsUnread')
     expect(textOf('variable-ai-notes')).toContain('dashboards.aiDraftView.gaveNone')
+  })
+})
+
+describe('what a press sends of the screen', () => {
+  it('is whose name a word is, and how each list was read', async () => {
+    post.mockResolvedValue(answer())
+    props.labelRead = { items: ['namespace'], truncated: true }
+    props.metricRead = { items: [], truncated: false, missing: true }
+    ;(find('variable-ai-text')!.props.onChange as (e: unknown) => void)({ target: { value: 'the namespaces of Blue, not Green' } })
+    ;(find('variable-ai-draft')!.props.onClick as () => void)()
+    draw()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(post.mock.calls[0][1].facts).toEqual({
+      clusters_named: [{ name: 'Blue', is: 'this' }, { name: 'Green', is: 'other' }],
+      lists: [{ of: 'labels', state: 'ok', cut: true }, { of: 'metrics', state: 'none' }],
+    })
   })
 })

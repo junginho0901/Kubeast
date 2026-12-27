@@ -26,6 +26,7 @@ var queryRoutes = []string{
 	"GET /api/v1/logsearch/logql",
 	"GET /api/v1/logsearch/query",
 	"GET /api/v1/logsearch/status",
+	"GET /api/v1/profiles/flamechart",
 	"GET /api/v1/profiles/labels",
 	"GET /api/v1/profiles/render",
 	"GET /api/v1/profiles/series",

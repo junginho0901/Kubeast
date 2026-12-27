@@ -18,6 +18,8 @@ import { client } from '@/services/api/client'
 import { setCurrentClusterRef } from '@/services/clusterRef'
 import Fleet from '../Fleet'
 
+import { failureState } from './cells'
+
 const sent: Array<{ url: string; params: Record<string, unknown> }> = []
 const refused = (status: number) => Object.assign(new Error(String(status)), { response: { status, data: {} } })
 client.defaults.adapter = async (config) => {
@@ -50,6 +52,14 @@ afterEach(async () => {
   await mounted?.unmount()
   mounted = null
   sent.length = 0
+})
+
+describe('a failed cell read', () => {
+  const of404 = (detail: string) => failureState({ response: { status: 404, data: { detail } } })
+  it('is not drawn as an empty cell when the cluster is gone', () => {
+    expect(of404('cluster not found')).toBe('failed')
+    expect(of404('no Prometheus')).toBe('none')
+  })
 })
 
 describe('Fleet', () => {

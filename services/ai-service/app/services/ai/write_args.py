@@ -121,6 +121,10 @@ def refusal(tool: str, args: Any, cluster: str, *, stored: bool = False) -> Opti
             takes.setdefault(other, takes[first])
     if stored and tool == "k8s_rollout":
         takes[AT_CARD] = "integer"
+    if not stored and tool == "dashboards_create":  # what the builder's check reads; the card never holds them
+        from app.services.ai.dashboard_builder import CHECK_ONLY_ARGS
+
+        takes.update(dict.fromkeys(CHECK_ONLY_ARGS, ""))
     given = {name: value for name, value in args.items() if not _says_nothing(value)}
     # A module's write that sends no cluster goes to the cluster of what its path names, so there "cluster" is unknown.
     if console or module_tool.cluster:

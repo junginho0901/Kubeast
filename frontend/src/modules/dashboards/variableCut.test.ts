@@ -182,7 +182,7 @@ describe('the boxes of an ad hoc filter', () => {
 
   it('offers to edit each chip and to save an edited one', async () => {
     const [v] = await resolveVariables([{ name: 'f', kind: 'adhoc' } as Variable], { ...ctx, selections: { f: ['pod|=|web'] } }, async () => [])
-    const html = draw(createElement(VariablesBar, { variables: [v], onChange: () => {}, suggest: async () => [] }))
+    const html = draw(createElement(VariablesBar, { variables: [v], onChange: () => {}, suggest: async () => ({ values: [] }) }))
     expect(html).toContain('Edit filter pod = web')
     expect(html).toContain('role="combobox"')
   })

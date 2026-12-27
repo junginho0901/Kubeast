@@ -17,6 +17,7 @@ import { Table, TableBody, TableHead, Th } from '@/components/ui/Table'
 import { INBOX_CLUSTERS_MAX, inboxClusterIds, inboxState } from '@/utils/alertInbox'
 import { healthDotClass } from '@/utils/clusterHealth'
 import { failureText } from '@/utils/failureText'
+import { failureFields } from '@/utils/aiContext/readFailure'
 import { clusterNodeQueries } from '@/utils/nodeMetrics'
 import { alertsCell, countCell, failureState, percentCell, type Cell } from './fleet/cells'
 
@@ -92,6 +93,7 @@ export default function Fleet() {
     </td>
   )
 
+  const listUnread = list.isError ? failureText(list.error) : ''
   useAIContext(list.data ? {
     summary: `fleet: ${rows.length} clusters`,
     data: {
@@ -99,8 +101,12 @@ export default function Fleet() {
         cluster: r.cluster.id, health: r.cluster.health_status, version: r.version, nodes: said(r.nodes), pods: said(r.pods),
         cpu: said(r.cpu), memory: said(r.memory), firing_alerts: alertsOn ? said(r.alerts) : undefined,
       })),
+      ...(list.isError ? failureFields('refresh', list.error) : {}),
     },
-  } : null, [list.data, rows.map((r) => [said(r.nodes), said(r.pods), said(r.cpu), said(r.memory), said(r.alerts)].join()).join(';'), alertsOn])
+  } : list.isError ? {
+    summary: `fleet: the cluster list could not be read: ${listUnread}`,
+    data: failureFields('', list.error),
+  } : null, [list.data, listUnread, rows.map((r) => [said(r.nodes), said(r.pods), said(r.cpu), said(r.memory), said(r.alerts)].join()).join(';'), alertsOn])
 
   // the picker's own path (stored, audited), then the link goes to the cluster's overview; a click that opens another
   // tab or window leaves this one where it is, the address carrying the cluster there

@@ -505,7 +505,7 @@ func tracesMoreWhy(ctx context.Context, headers http.Header, namespace, traceql 
 	case len(missing) > 0 && !reply.Truncated:
 		return " The attributes " + strings.Join(missing, ", ") + " are not in the window's attribute list: a name differs (traces_tags lists them)."
 	case len(missing) == 0:
-		return " Every attribute the query uses is in the window's attribute list, so a value or the combination matched no span."
+		return " Every resource. and span. attribute the query uses is in the window's attribute list (other attributes of it were not checked)."
 	}
 	return ""
 }
