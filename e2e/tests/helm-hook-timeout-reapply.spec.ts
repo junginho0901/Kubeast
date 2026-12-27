@@ -89,6 +89,7 @@ test.describe('a value change whose hook never ends', () => {
     await expect(dialog).not.toContainText('A hook did not finish in time.')
     await apply.click()
     await expect.poll(() => history().at(-1), late).toMatchObject({ revision: 3, status: 'failed' })
+    expect(JSON.parse(exec('helm', ['--kubeconfig', kubeconfig, 'get', 'values', RELEASE, '-n', NS, '--revision', '3', '-o', 'json']))).toMatchObject({ extra: 'again' })
     await expect(dialog).toContainText('A hook did not finish in time.', late)
   })
 })

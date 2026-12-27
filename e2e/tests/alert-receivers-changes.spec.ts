@@ -144,7 +144,7 @@ test.describe('changes to the receiver objects of a cluster', () => {
     expect(object(many).spec.route.receiver).toBe('pager')
     expect(Object.keys(secret(many))).toHaveLength(2)
 
-    // removing the default leaves none chosen until one is picked; its value goes out of the Secret
+    // removing the default leaves the one receiver left as the default; its value goes out of the Secret
     await row.getByTestId('alert-receivers-edit').click()
     await page.getByTestId('receiver-edit-remove-1').click()
     await page.getByTestId('receiver-edit-matcher-remove-0').click()

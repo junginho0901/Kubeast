@@ -9,6 +9,8 @@ const WARNING = 'e2e: this store may hold other clusters\' series'
 async function warnClaims(page: Page, on: { value: boolean }) {
   await page.route((u) => u.pathname === '/api/v1/cluster/pvcs', async (route) => {
     const res = await route.fetch()
+    // an answer that failed is passed on as it is: an empty list here would read as a cluster with no claim
+    if (!res.ok()) return route.fulfill({ response: res })
     const list = await res.json()
     const items = Array.isArray(list) ? list : []
     await route.fulfill({ response: res, json: on.value ? items.map((c) => ({ ...c, usage_store_warning: WARNING })) : items })
@@ -27,7 +29,9 @@ test.describe('a store that may mix clusters', () => {
     await warnClaims(page, on)
     const claims = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/cluster/pvcs')
     await openStorage(page)
-    test.skip(((await (await claims).json()) as unknown[]).length === 0, 'the cluster has no claim to show')
+    const listed = await claims
+    expect(listed.status()).toBe(200)
+    test.skip(((await listed.json()) as unknown[]).length === 0, 'the cluster has no claim to show')
     await expect(page.getByTestId('store-warnings')).toHaveText(WARNING)
 
     on.value = false
