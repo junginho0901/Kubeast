@@ -44,7 +44,7 @@ func boundCluster(t *testing.T) (call func(who auth.TokenPayload, tool, args str
 		return `{"name":"` + name + `","versions":[{"groupVersion":"` + name + `/v1","version":"v1"}],"preferredVersion":{"groupVersion":"` + name + `/v1","version":"v1"}}`
 	}
 	const rbac, storage = "rbac.authorization.k8s.io/v1", "storage.k8s.io/v1"
-	node := object("v1", "Node", "node-a", "", `,"status":{"images":[{"names":["registry.example/other-team/app:1"]}]}`)
+	node := object("v1", "Node", "node-a", "", `,"status":{"allocatable":{"cpu":"4","memory":"16Gi","ephemeral-storage":"100Gi"},"images":[{"names":["registry.example/other-team/app:1"]}]}`)
 	ownPod := object("v1", "Pod", "api-1", "shop", `,"spec":{"nodeName":"node-a","containers":[{"name":"app","image":"own-image"}]},"status":{"phase":"Running"}`)
 	otherPod := object("v1", "Pod", "other-team-pod", "other", `,"spec":{"nodeName":"node-a","containers":[{"name":"c","image":"x"}]},"status":{"phase":"Running"}`)
 	answers := map[string]string{

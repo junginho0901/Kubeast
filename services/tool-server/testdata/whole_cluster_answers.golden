@@ -18,6 +18,10 @@ Taints:             <none>
 Unschedulable:      false
 Lease:              Failed to get lease: 
 Addresses:
+Allocatable:
+  cpu:                4
+  ephemeral-storage:  100Gi
+  memory:             16Gi
 System Info:
   Machine ID:                 
   System UUID:                
