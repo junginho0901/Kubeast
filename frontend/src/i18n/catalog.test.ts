@@ -178,6 +178,18 @@ function repeatedKeys(text: string): string[] {
 }
 
 describe('Catalog files', () => {
+  // Screen names stay in English in Korean; a button is a Korean word on every screen.
+  it('writes the Refresh button in Korean wherever it is named', () => {
+    const found: string[] = []
+    for (const f of [join(SRC, 'i18n', 'locales', 'ko.json'), ...moduleCatalogFiles('ko')]) {
+      JSON.parse(readFileSync(f, 'utf8'), (key, value: unknown) => {
+        if (typeof value === 'string' && /\bRefresh\b/.test(value)) found.push(`${key}: ${value}`)
+        return value
+      })
+    }
+    expect(found).toEqual([])
+  })
+
   // ko.json had setup.submitLoading twice (the same words): an edit to the first would never have shown.
   it('write no key twice in one object', () => {
     const files = [...['en.json', 'ko.json'].map((name) => join(SRC, 'i18n', 'locales', name)), ...moduleCatalogFiles('en'), ...moduleCatalogFiles('ko')]
