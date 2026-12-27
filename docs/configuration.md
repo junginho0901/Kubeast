@@ -683,6 +683,8 @@ features:
                              # Gateway, route or Service through Service, EndpointSlices, pods and NetworkPolicy from the objects the person
                              # can read (resource.networkpolicy.read and resource.objects.read). Nothing is sent or stored. Off: the route
                              # answers 404, /cluster/features does not name it and the sidebar has no entry
+  cost:
+    currency: ""             # (alpha) the currency your OpenCost prices in (KRW, EUR); it only labels the Cost amounts, nothing is converted. "": USD
   prometheus:
     tenant: ""               # (alpha) the tenant k8s-service sends as X-Scope-OrgID to features.prometheus.url, for a Grafana Mimir with
                              # multi-tenancy on, its default (cluster-requirements.md §3); "": no header, as before

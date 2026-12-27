@@ -655,6 +655,8 @@ features:
                              # 라우트, Service에서 시작해 Service, EndpointSlice, 파드, NetworkPolicy까지 그 사람이 읽을 수 있는 객체로
                              # 따라갑니다(resource.networkpolicy.read와 resource.objects.read). 아무것도 보내거나 저장하지 않습니다.
                              # 끄면 그 경로는 404이고 /cluster/features에 이름이 없으며 사이드바에도 없습니다
+  cost:
+    currency: ""             # (alpha) OpenCost 가격의 통화(KRW, EUR). Cost 금액의 표시만 바꾸고 환산하지 않습니다. "": USD
   prometheus:
     tenant: ""               # (alpha) k8s-service가 features.prometheus.url에 X-Scope-OrgID로 보내는 테넌트 — 멀티테넌시를 켠(기본값)
                              # Grafana Mimir용(cluster-requirements.md §3). 빈 값이면 전처럼 머리를 보내지 않습니다
