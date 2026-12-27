@@ -1,6 +1,6 @@
 import { getCurrentClusterID } from './clusterRef'
 import { liveSessionEnded, onSessionChange, SESSION_ENDED_CLOSE_CODE } from './auth'
-import { clearWatchProblem, recordWatchFrame } from './watchProblemStore'
+import { clearWatchProblem, recordWatchFrame, setSocketDown } from './watchProblemStore'
 
 type ClientMessage = {
   type: 'REQUEST' | 'CLOSE'
@@ -74,6 +74,9 @@ export const QUIET_MS = 60_000
 export const ALIVE_BEATS = 3
 export const OPEN_MS = 20_000
 const QUIET_CLOSE_CODE = 4408
+// Watches that no frame has reached for this long, over however many sockets, are said on the page to be stopped; a
+// restart or a short break of the network is over well before.
+export const DOWN_AFTER_MS = 30_000
 // A socket that has carried no frame at all this long after it opened is silent (silent, onSilent). A server that sends
 // ALIVE frames writes one right after the upgrade, before it reads a REQUEST or checks an access (k8s-service
 // HandleWebSocket), so it comes right behind the open: 700 sockets opening at once after a restart had none wait
@@ -120,6 +123,31 @@ class WebSocketMultiplexer {
   private serverSendsAlive = false
   private quietMs = QUIET_MS
   private quietTimer: ReturnType<typeof setTimeout> | null = null
+
+  // since when the watches have had no socket that carries, and the wait to say so
+  private downSince: number | null = null
+  private downTimer: ReturnType<typeof setTimeout> | null = null
+
+  // Counts from the first socket that did not carry, not from each one that follows it.
+  private armDown() {
+    if (this.downTimer || this.subscriptions.size === 0) return
+    this.downSince ??= Date.now()
+    this.downTimer = setTimeout(() => {
+      this.downTimer = null
+      setSocketDown(true)
+    }, Math.max(0, this.downSince + DOWN_AFTER_MS - Date.now()))
+  }
+
+  private stopDown() {
+    if (this.downTimer) clearTimeout(this.downTimer)
+    this.downTimer = null
+    setSocketDown(false)
+  }
+
+  private carrying() {
+    this.downSince = null
+    this.stopDown()
+  }
 
   private getReconnectDelay(): number {
     // exponential backoff: 1s → 2s → 4s → 8s → 16s → 30s (max); a restart closes every socket at once, so each waits half of that to all of it.
@@ -186,6 +214,7 @@ class WebSocketMultiplexer {
     this.stopSilentTimer()
     this.answered.clear()
     this.refusedNow.clear()
+    this.armDown()
     this.closeListeners.forEach((listener) => listener())
     if (code === SESSION_ENDED_CLOSE_CODE) {
       const lastEnd = this.lastSessionEnd
@@ -352,6 +381,7 @@ class WebSocketMultiplexer {
     const socket = new WebSocket(wsUrl)
     this.socket = socket
     this.waitForFrame(socket, OPEN_MS)
+    this.armDown()
 
     // The first frame says whether this server sends ALIVE frames, and its beat; while it does, each frame waits for the next.
     let framed = false
@@ -359,6 +389,7 @@ class WebSocketMultiplexer {
       try {
         const msg = JSON.parse(evt.data) as ServerMessage | AliveMessage
         if (this.socket === socket) {
+          this.carrying()
           if (!framed) {
             this.serverSendsAlive = msg.type === 'ALIVE'
             if (msg.type === 'ALIVE') this.quietMs = quietWait(msg)
@@ -428,6 +459,7 @@ class WebSocketMultiplexer {
     this.stopSteadyTimer()
     this.stopQuietTimer()
     this.stopSilentTimer()
+    this.carrying()
     this.reconnectAttempts = 0
     this.lastSessionEnd = 0
     this.connecting = null
@@ -460,6 +492,7 @@ class WebSocketMultiplexer {
 
     const wasNewSubscription = !this.subscriptions.has(key)
     this.subscriptions.set(key, msg)
+    if (this.downSince !== null) this.armDown()
 
     // connect() 가 새 socket 을 만들면 onopen 에서 모든 subscriptions 의
     // REQUEST 를 전송. 이미 OPEN 인 socket 에 새 subscription 이 추가되는
@@ -502,6 +535,8 @@ class WebSocketMultiplexer {
     this.carried.delete(key)
     this.answered.delete(key)
     this.refusedNow.delete(key)
+    // nothing watched is nothing gone old; a list watched next says it again if nothing has come since
+    if (this.subscriptions.size === 0) this.stopDown()
     const heldAPlace = !this.refused.delete(key)
     if (this.socket && this.socket.readyState === WebSocket.OPEN) {
       this.socket.send(JSON.stringify({ ...msg, type: 'CLOSE' }))
