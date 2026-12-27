@@ -1995,7 +1995,7 @@
         "unknown": "확인 못 함"
       },
       "reasons": {
-        "no_store": "이 클러스터에 저장소가 없음",
+        "no_store": "이 클러스터에는 Kubeast가 읽는 그런 저장소가 없음",
         "forbidden": "읽을 권한이 없음",
         "unread": "저장소를 읽지 못함",
         "names_unread": "지표 이름을 읽지 못함",

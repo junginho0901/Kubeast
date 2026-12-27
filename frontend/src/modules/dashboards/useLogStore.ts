@@ -11,6 +11,10 @@ export type LogStore = 'victorialogs' | 'loki'
 // has its own answer, so only the answer of the cluster asked for is read, never another cluster's cached one.
 export const backendOf = (features: ClusterFeatures | undefined): LogStore => (features?.logSearch?.backend === 'victorialogs' ? 'victorialogs' : 'loki')
 
+// the store of a cluster whose list of registered clusters was not read, and does not name it, is of no known kind
+export const logStoreOf = (features: ClusterFeatures | undefined, cluster: string): LogStore | 'unreadable' =>
+  features?.logSearch?.clustersUnread && !(features.logSearch.clusters ?? []).includes(cluster) ? 'unreadable' : backendOf(features)
+
 // null while the cluster's answer is not in, 'unreadable' when it could not be read: nothing is sent to a store of an
 // unknown kind, and the panel says why.
 export function useLogStore(cluster?: string): LogStore | 'unreadable' | null {
@@ -24,6 +28,6 @@ export function useLogStore(cluster?: string): LogStore | 'unreadable' | null {
     staleTime: 5 * 60 * 1000,
     retry: retryUnlessRefused(1),
   })
-  if (features.data) return backendOf(features.data)
+  if (features.data) return logStoreOf(features.data, target)
   return features.isError ? 'unreadable' : null
 }

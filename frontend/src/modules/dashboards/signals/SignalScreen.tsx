@@ -22,6 +22,8 @@ const Explore = lazy(() => import('../explore/ExplorePage'))
 export default function SignalScreen({ screen }: { screen: Screen }) {
   const sources = useObsSources(undefined, { metrics: screen === 'metrics' })
   const state = screen === 'profiles' ? sources.profiles.state : screen === 'metrics' ? sources.metrics.state : screen === 'logs' ? sources.logs.state : sources.traces.state
+  // the list of clusters with such a store was not read: said, or the screen would stay empty
+  if (screen !== 'metrics' && state === 'unknown' && sources[screen].unread) return <StoresUnread screen={screen} />
   // a source answer that has not come in draws nothing; one that failed says so, as the floating chat is told
   if (state === 'unknown') return sources.readError !== undefined ? <SourcesFailed screen={screen} error={sources.readError} /> : null
   if (!signalOn(sources, screen)) {
@@ -59,6 +61,17 @@ function NoPermission({ screen }: { screen: Exclude<Screen, 'metrics'> }) {
   return (
     <div className="mx-auto max-w-[1800px]">
       <ResultSection size="small" title={t(`dashboards.signal.${screen}Denied`, { permission: OBS_READ_PERMISSION })} data-testid="signal-denied" />
+    </div>
+  )
+}
+
+// A signal screen of a cluster whose stores could not be listed: neither "no store" nor an empty page.
+function StoresUnread({ screen }: { screen: Screen }) {
+  const { t } = useTranslation()
+  useAIContext({ source: 'base', summary: `${screen} · which stores this cluster has could not be read`, data: { screen, state: 'sources_failed' } }, [screen])
+  return (
+    <div className="mx-auto max-w-[1800px]">
+      <ResultSection size="small" tone="critical" title={t('dashboards.signal.storesUnread')} data-testid="signal-stores-unread" />
     </div>
   )
 }

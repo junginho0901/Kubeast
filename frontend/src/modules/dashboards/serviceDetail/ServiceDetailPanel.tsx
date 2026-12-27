@@ -78,7 +78,7 @@ export default function ServiceDetailPanel({ cluster, fromMs: nowFrom, toMs: now
           </div>
           {names.isLoading && <LoadingSection size={24} label={t('dashboards.serviceDetail.reading')} />}
           {names.isError && <p role="alert" className="text-fg-critical" data-testid="service-detail-failed">{t('dashboards.serviceDetail.failed', { reason: errorText(names.error) })}</p>}
-          {noMetrics && <p className="text-fg-neutral-muted" data-testid="service-detail-no-metrics">{t(limited ? 'dashboards.serviceDetail.noMetricsLimited' : 'dashboards.serviceDetail.noMetrics')}</p>}
+          {noMetrics && <p className="text-fg-neutral-muted" data-testid="service-detail-no-metrics">{t(!names.data.available ? 'dashboards.panel.noPrometheus' : limited ? 'dashboards.serviceDetail.noMetricsLimited' : 'dashboards.serviceDetail.noMetrics')}</p>}
           {list.length > 0 && (
             <Select
               size="small"

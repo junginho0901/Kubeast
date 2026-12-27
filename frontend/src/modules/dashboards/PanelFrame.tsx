@@ -209,7 +209,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     notSent: defaultRead ? undefined : missingNames, fromMs: ctx.fromMs, toMs: ctx.toMs, enabled: drawn && !noRead && !storeAbsent && seenRef.current,
   })
   const filterLabels = filterNames.labels
-  const readCtx = { ...ctx, ...(filterLabels ? { filterLabels } : {}), logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' }, scrapeIntervals: sources.scrapeIntervals } as typeof ctx
+  const readCtx = { ...ctx, ...(filterLabels ? { filterLabels } : {}), logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' }, scrapeIntervals: sources.scrapeIntervals, ...(!several && sources.traces.unread ? { traceListUnread: true } : {}) } as typeof ctx
   // a cluster that answered it has no store for any query of the panel is asked nothing: the panel says so (panelState)
   const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited && !filterNames.waiting && !(several && ONE_CLUSTER_KINDS.includes(panel.kind))
     ? panelRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }) : []

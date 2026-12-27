@@ -9,6 +9,7 @@ const state = vi.hoisted(() => ({
   asked: null as null | Array<Record<string, unknown>>,
   features: { prometheus: { enabled: true } } as Record<string, unknown> | undefined,
   traceStore: 'tempo' as string | null,
+  logStore: 'loki' as string,
   body: { last: null as null | Record<string, unknown> },
 }))
 
@@ -22,7 +23,7 @@ vi.mock('./screenHooks', () => ({
 }))
 vi.mock('./WhyEmpty', () => ({ default: () => null }))
 vi.mock('./usePanelResult', () => ({ usePanelResult: (requests: Array<Record<string, unknown>>) => { state.asked = requests; return state.read } }))
-vi.mock('./useLogStore', () => ({ useLogStore: () => 'loki' }))
+vi.mock('./useLogStore', () => ({ useLogStore: () => state.logStore }))
 vi.mock('./useTraceStore', () => ({ useTraceStore: () => state.traceStore }))
 vi.mock('@/hooks/useObsSources', async () => {
   const { obsSourcesOf } = await import('@/utils/obsSources')
@@ -48,6 +49,7 @@ afterEach(async () => {
   state.asked = null
   state.features = { prometheus: { enabled: true } }
   state.traceStore = 'tempo'
+  state.logStore = 'loki'
 })
 
 const empty = { frames: [], moreSeries: 0, logs: [], logsTruncated: false }
@@ -169,5 +171,27 @@ describe('a panel on a store whose scrape interval is set', () => {
     state.read = read(empty)
     await frame(rate)
     expect((state.asked ?? []).map((r) => [r.expr, r.step])).toEqual([['rate(x_total[4m0s])', 60]])
+  })
+})
+
+describe('a panel of a cluster whose list of stores was not read', () => {
+  const unread = { enabled: true, clusters: [], clustersUnread: true }
+  const panels = [
+    { kind: 'logs', queries: [{ refId: 'A', store: 'loki', expr: '{app="x"}' }] },
+    { kind: 'traces', queries: [{ refId: 'A', store: 'tempo', expr: 'abcdef0123456789abcdef0123456789' }] },
+    { kind: 'table', queries: [{ refId: 'A', store: 'tempo', expr: '{ status = error }' }] },
+  ]
+
+  it('sends nothing, says it was not read and does not say there is no store', async () => {
+    for (const panel of panels) {
+      state.features = { prometheus: { enabled: true }, logSearch: unread, traceStore: unread }
+      state.logStore = 'unreadable'
+      state.traceStore = 'unreadable'
+      state.read = read(empty)
+      const m = await frame(panel)
+      expect((state.asked ?? []).map((r) => [r.kind, r.reason]), panel.kind).toEqual([['skipped', 'storeUnreadable']])
+      expect(m.find('panel-no-store'), panel.kind).toBeNull()
+      await mounted?.unmount()
+    }
   })
 })
