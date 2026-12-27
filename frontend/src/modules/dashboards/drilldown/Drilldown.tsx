@@ -184,8 +184,10 @@ const REDPANEL = panelOf({ store: 'tempo', expr: RED_QUERIES[0].expr, kind: 'tim
 function RedTable({ ctx, params, on, onRefresh }: { ctx: PanelContext; params: URLSearchParams; on: boolean; onRefresh: () => void }) {
   const { t } = useTranslation()
   const shown = usePageVisible()
-  const requests = useMemo(() => (on ? panelRequests({ ...REDPANEL, queries: RED_QUERIES.map((q) => ({ refId: q.refId, store: 'tempo', expr: q.expr })) }, ctx) : []), [on, ctx])
-  const read = usePanelResult(requests, on && shown, `red|${ctx.cluster}|${ctx.fromMs}|${ctx.toMs}`)
+  // the trace store the address names, as the query box above reads it
+  const source = params.get('source')?.trim() ?? ''
+  const requests = useMemo(() => (on ? panelRequests({ ...REDPANEL, queries: RED_QUERIES.map((q) => ({ refId: q.refId, store: 'tempo', expr: q.expr, ...(source ? { source } : {}) })) }, ctx) : []), [on, ctx, source])
+  const read = usePanelResult(requests, on && shown, `red|${ctx.cluster}|${source}|${ctx.fromMs}|${ctx.toMs}`)
   const slow = useAfter(read.loading, 1000)
   const more = read.result?.moreSeries ?? 0
   const asked = requests[0]?.kind === 'traceMetric' ? Math.floor((requests[0].end - requests[0].start) / requests[0].step) : 0

@@ -158,3 +158,12 @@ describe('the values of a series kube-state-metrics measured', () => {
     expect(JSON.stringify(out)).not.toContain('kube-state-metrics-6d8f9c7b5')
   })
 })
+
+describe('a panel of a second Prometheus', () => {
+  it('names its store on the link that takes its series apart, and a panel of the default store names none', () => {
+    expect(panelNavSource([{ expr: 'up', source: 'long' }], (s) => s)).toEqual({ from: 'prometheus', expr: 'up', source: 'long' })
+    const href = (n: NavEnv) => navEntriesOf({ pod: 'p1' }, { ...row, labels: { pod: 'p1' } }, n, 'kind-a').find((e) => e.id === 'breakdown')!.href!
+    expect(new URL(href({ ...nav, expr: 'up', source: 'long' }), 'http://x').searchParams.get('source')).toBe('long')
+    expect(new URL(href({ ...nav, expr: 'up' }), 'http://x').searchParams.has('source')).toBe(false)
+  })
+})

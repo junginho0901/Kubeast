@@ -11,6 +11,7 @@ const state = vi.hoisted(() => ({
   panels: [] as string[],
   queries: [] as { expr?: string; minStep?: string }[],
   red: [] as { requests: number; enabled: boolean }[],
+  redSources: [] as (string | undefined)[],
   labels: vi.fn(),
   metrics: vi.fn(),
   logLabels: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('../PanelFrame', () => ({ default: (p: { name: string; panel: { queries:
 vi.mock('../usePanelResult', () => ({
   usePanelResult: (requests: { start?: number; end?: number; step?: number }[], enabled: boolean) => {
     state.red.push({ requests: requests.length, enabled })
+    state.redSources.push(...requests.map((q) => (q as { source?: string }).source))
     // an answer of one bucket only, holding two requests a second over every bucket of the range
     const r = requests[0]
     const result = state.oneBucket && r?.step ? {
@@ -52,6 +54,7 @@ beforeEach(() => {
   state.panels = []
   state.queries = []
   state.red = []
+  state.redSources = []
   state.labels.mockReset()
   state.metrics.mockReset()
   state.logLabels.mockReset()
@@ -154,5 +157,17 @@ describe('the Drilldown line', () => {
   it('reads the label names of a range that ends now as its length', async () => {
     await open(await draw('metrics', 'expr=http_requests_total'))
     expect(state.labels.mock.calls[0][1]).toEqual({ selector: 'http_requests_total', since: '3600s' })
+  })
+})
+
+describe('the RED table of a chosen trace store', () => {
+  it('reads all three from the store the address names, and from the default one without it', async () => {
+    await open(await draw('traces', 'source=second'))
+    expect(state.redSources.length).toBeGreaterThanOrEqual(3)
+    expect(new Set(state.redSources)).toEqual(new Set(['second']))
+    await mounted?.unmount()
+    state.redSources = []
+    await open(await draw('traces'))
+    expect(new Set(state.redSources)).toEqual(new Set([undefined]))
   })
 })
