@@ -173,3 +173,38 @@ describe('a window picked on the strip', () => {
     expect(byId(next, 'profiles-b-to').value).toBe(formatTime(from + 3_600_000))
   })
 })
+
+// the range is chosen on the screen, with the picker the other query screens have
+describe('the time range of the Profiles screen', () => {
+  const picker = () => elementsOf(draw(), (p) => typeof p.onRange === 'function')[0]!.props
+  const choose = (from: string, to: string) => { (picker().onRange as (r: { from: string; to: string }) => void)({ from, to }); draw(); draw() }
+  const reads = (kind: string) => address.keys.filter((k) => k[2] === kind && k[4])
+  const run = () => {
+    const form = elementsOf(draw(), (_p, type) => type === 'form')[0]!.props
+    ;(form.onSubmit as (e: unknown) => void)({ preventDefault: () => {} })
+    draw()
+  }
+
+  it('is in the page head, shows the address’s range and writes the one chosen there', () => {
+    open('from=now-3h&to=now&service=api')
+    expect(picker().range).toEqual({ from: 'now-3h', to: 'now' })
+    address.keys = []
+    choose('now-5m', 'now')
+    expect([address.params.get('from'), address.params.get('to'), address.params.get('service')]).toEqual(['now-5m', 'now', 'api'])
+    expect(picker().range).toEqual({ from: 'now-5m', to: 'now' })
+    // nothing is read before Run
+    expect(reads('render')).toEqual([])
+    ;(picker().onTimezone as (z: string) => void)('utc')
+    draw()
+    expect([address.params.get('tz'), picker().timezone]).toEqual(['utc', 'utc'])
+  })
+
+  it('reads the profile on screen again over the range chosen', () => {
+    draw()
+    run()
+    const from = Date.UTC(2026, 0, 1)
+    address.keys = []
+    choose(String(from), String(from + 60_000))
+    expect(reads('render').filter((k) => k[5]).at(-1)![5]).toEqual({ fromMs: from, toMs: from + 60_000 })
+  })
+})

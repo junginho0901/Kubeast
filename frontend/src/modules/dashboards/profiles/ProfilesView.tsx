@@ -24,11 +24,12 @@ import { classifyReadFailure } from '@/utils/aiContext/readFailure'
 import '../strings'
 import { profileApi, type ProfileFilter, type ProfileSeriesAnswer } from '../api'
 import { dashboardQueries } from '../queries'
-import { resolveRange } from '../timeRange'
+import { validZone, resolveRange } from '../timeRange'
 import FlameChartView from './FlameChartView'
 import FlameView from './FlameView'
 import { flameChartBlock, flameChartFault, flameChartTooLarge } from './flamechart'
 import RangeStrip from './RangeStrip'
+import TimeRangePicker from '../TimeRangePicker'
 import { readProfilesAddress, writeProfilesAddress } from './address'
 import { profileFailure } from './failure'
 import { profilesLayer } from './layer'
@@ -109,7 +110,7 @@ export default function ProfilesView() {
   const store = (sourceListed ? source : '') || choices.find((c) => c.default)?.name || choices[0]?.name || ''
   const sourceArg = choices.length > 1 ? store : undefined
   const range = { from: params.get('from') ?? DEFAULT_RANGE.from, to: params.get('to') ?? DEFAULT_RANGE.to }
-  const [nowMs] = useState(() => Date.now())
+  const [nowMs, setNowMs] = useState(() => Date.now())
   const resolved = resolveRange(range, nowMs, params.get('tz') ?? '')
   const typesRange = resolved ? rangeParams(resolved.fromMs, resolved.toMs) : null
 
@@ -294,6 +295,22 @@ export default function ProfilesView() {
   // a chart read with other choices than the ones on screen is not left to read as theirs
   const chartStale = !!chartRun && (chartRun.range !== rangeKey || JSON.stringify(filterNow()) !== JSON.stringify(chartRun.filter))
   const chartFault = flameChartFault(chartReason)
+  const setAddress = (values: Record<string, string>) => {
+    const next = new URLSearchParams(params)
+    for (const [key, value] of Object.entries(values)) next.set(key, value)
+    setParams(next, { replace: true })
+  }
+  // as the other query screens do: the range goes to the address, and a profile on screen is read again over it (a flame
+  // chart stays its button's: it says its choices have changed)
+  const chooseRange = (next: { from: string; to: string }) => {
+    const now = Date.now()
+    setNowMs(now)
+    setAddress(next)
+    const win = runWindows({ range: next, tz: zone, compare: false, bFrom: '', bTo: '' }, now).a
+    if (!applied || !win) return
+    setSandwich('')
+    setApplied({ ...applied, nowMs: now, a: win, b: applied.values ? win : applied.b })
+  }
   const run = () => {
     if (!chosenType) return
     const now = Date.now()
@@ -377,6 +394,7 @@ export default function ProfilesView() {
           </>
         )}
         description={t('dashboards.signal.profilesSubtitle')}
+        actions={<TimeRangePicker range={range} timezone={validZone(zone) ? zone : ''} nowMs={nowMs} onRange={chooseRange} onTimezone={(tz) => setAddress({ tz })} />}
       />
       <form className="flex flex-wrap items-end gap-2" onSubmit={(e) => { e.preventDefault(); run() }}>
         {choices.length > 1 && (
