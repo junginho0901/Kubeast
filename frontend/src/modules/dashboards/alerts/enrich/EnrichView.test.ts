@@ -110,10 +110,22 @@ describe('the alert window\'s context', () => {
     expect(draw('KubePodCrashLooping', labels, { allowed: false })).not.toContain('enrich-runbook')
   })
 
-  it('draws nothing of a read the person may not make (403 hides it, no line says so)', () => {
+  it('says which reads the person may not make', () => {
     const html = draw('KubePodCrashLooping', labels, { pod: { state: 'forbidden' }, node: { state: 'forbidden' } })
     expect(html).not.toContain('enrich-unreadable')
+    expect(html).toContain('The Pod: no permission to read it.')
+    expect(html).toContain('The node: no permission to read it.')
     expect(html).not.toContain('enrich-events')
+  })
+
+  it('says so of a Job\'s Pods and a node\'s use too', () => {
+    const job = draw('KubeJobFailed', { namespace: 'batch', job_name: 'nightly-1' }, { jobPods: { state: 'forbidden' } })
+    expect(job).toContain('The Job&#x27;s Pods: no permission to read it.')
+    expect(draw('KubeJobFailed', { namespace: 'batch', job_name: 'nightly-1' }, { jobPods: { state: 'failed', reason: 'upstream timeout' } })).toContain('upstream timeout')
+    expect(draw('KubeNodeNotReady', { node: 'n1' }, { nodeUsage: { state: 'forbidden' } })).toContain('The node&#x27;s use: no permission to read it.')
+    const unmeasured = draw('KubeNodeNotReady', { node: 'n1' }, { nodeUsage: { state: 'no-metrics' } })
+    expect(unmeasured).toContain('There is no usage reading for this node now.')
+    expect(unmeasured).not.toContain('for this Pod')
   })
 
   it('says what could not be read, and that the Pod is gone when it is', () => {
@@ -159,7 +171,7 @@ describe('the alert window\'s context', () => {
   it('has a catalog name for every part a read can fail in', () => {
     for (const lng of [moduleEn, moduleKo]) {
       const parts = lng.dashboards.alertEnrich.parts
-      expect(Object.keys(parts).sort()).toEqual(['job', 'jobPods', 'logs', 'node', 'nodeEvents', 'pod', 'usage'])
+      expect(Object.keys(parts).sort()).toEqual(['job', 'jobPods', 'logs', 'node', 'nodeEvents', 'nodeUsage', 'pod', 'usage'])
     }
   })
 })
