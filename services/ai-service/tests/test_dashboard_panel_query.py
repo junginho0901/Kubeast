@@ -301,8 +301,8 @@ def test_a_cut_inside_a_command_list_leaves_the_list_out():
     quoted = json.dumps({"last": compact}, separators=(",", ":"))
     yaml = ("spec:\n  containers:\n  - args:\n    - -uroot\n    - -p%s\n    - db1\n    command:\n    - mysql\n"
             "    name: db\n  dnsPolicy: x\n" % value)
-    cases = [(compact, '"db"}'), (json.dumps(db, indent=4), "\n            }"), (quoted, ']}}"'),
-             (json.dumps({"said": quoted}), ']}}\\"'), (yaml, "\n  d")]
+    cases = [(compact, '"mysql"]'), (json.dumps(db, indent=4), '"mysql"\n                ]'), (quoted, ']}}"'),
+             (json.dumps({"said": quoted}), ']}}\\"'), (yaml, "\n    n")]
     for text, end in cases:
         closed = text.index(end) + len(end)
         for at in range(text.index(value) + 1, closed):
@@ -337,3 +337,39 @@ async def test_a_panel_is_read_with_the_window_the_screen_draws_it_with(modules_
         await _service(WRITER)._call_tool_server(name, args)
         sent = analysed if name == "dashboards_analysis" else [r.url.params["query"] for r in gateway.seen if "query" in r.url.params]
         assert sent and all(window in q for q in sent), (name, sent)
+
+
+def test_what_stands_behind_a_closed_command_list_stays():
+    for text in ('{"args":["serve"],"error":"connect db: timeout', "failed to exec command: [sh -c x] : connection refused",
+                 "  - args:\n    - serve\n    image: web:1\n    na", '{"args":["serve"]}'):
+        assert masked_cut._before_open_list(text) == text, text
+    value = "Qz7demo-pw"
+    for behind in ("", ",", ',"comm', ',"command":', ',"command":["mys'):
+        assert value not in masked_cut._before_open_list('{"args":["-p%s"]%s' % (value, behind)), behind
+    for behind in ("\n    command:\n    - mys", "\n    command:\n    - mysql\n", "\n  "):
+        assert value not in masked_cut._before_open_list("- args:\n    - -p%s%s" % (value, behind)), behind
+    for text in ('{"args":["a[0]","-p%s"],"x":1' % value, '{"args":["x]","-p%s"' % value, '{"args":[' + '"b",' * 1000 + '"c"],"x":1'):
+        assert masked_cut._before_open_list(text) == '{"', text[:80]
+
+
+def test_an_unended_private_key_is_left_out_where_text_is_cut():
+    said = "key -----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49\nAgEGCCqGSM49AwEHBG0w more…"
+    assert "MIGH" not in masked_cut.masked_cut(said, 60)
+
+
+def test_cut_texts_give_no_email_number_where_answers_are_not_numbered(monkeypatch):
+    monkeypatch.setenv("REDACTION_PII", "true")
+    monkeypatch.setenv("REDACTION_NUMBERED", "false")
+    for who in ("ann", "bob"):
+        said = masked_cut.masked_cut(f"{who}@example.com <EMAIL_7> " + "b " * 150, 200)
+        assert said.startswith("<REDACTED:email> <EMAIL_7> "), said
+
+
+def test_a_quoted_value_cut_in_two_is_left_out():
+    value = "Qz7demo-pw"
+    for before in ('password="', "msg password='", '{"a":"b","password": "', '{"said":"{\\"password\\":\\"', 'run --password "'):
+        text = before + value + " and more words ta…"
+        said = masked_cut.masked_cut(text, len(text) - 1)
+        assert value not in said, (before, said)
+    for whole in ('password="a b" said ', '{"a":"b: ","c":"d e"} ', "don't stop ", "a='x\ny z "):
+        assert masked_cut._before_open_quote(whole) == whole, whole

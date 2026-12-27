@@ -148,12 +148,21 @@ func numberedPII(t *testing.T, numbered bool) {
 	redactOpts = redact.Options{Enabled: true, PII: true, Numbered: numbered}
 }
 
-func TestCutLinesKeepTwoNumbersWhereAnswersAreNotNumbered(t *testing.T) {
+func TestCutLinesGiveNoEmailNumberWhereAnswersAreNotNumbered(t *testing.T) {
 	numberedPII(t, false)
 	tail := strings.Repeat(" b", 150)
 	said := capStoreLines([]string{"from ann@example.com" + tail, "from bob@example.com" + tail}, &redact.Numbers{})
-	if len(said) != 2 || !strings.Contains(said[0], "<EMAIL_1>") || !strings.Contains(said[1], "<EMAIL_2>") {
+	if len(said) != 2 || !strings.Contains(said[0], "<REDACTED:email>") || !strings.Contains(said[1], "<REDACTED:email>") {
 		t.Fatalf("%q", said)
+	}
+}
+
+func TestOnePersonGetsOneNumberWhereAnswersAreNotNumbered(t *testing.T) {
+	numberedPII(t, false)
+	said := capStoreLines([]string{"from ann@example.com 010-1234-5678" + strings.Repeat(" b", 150), "ann@example.com 010-1234-5678"}, &redact.Numbers{})
+	content, _ := maskToolOutput(strings.Join(said, "\n")+"\nann@example.com", &redact.Numbers{})
+	if strings.Contains(content, "<PHONE_") || strings.Contains(content, "<EMAIL_2>") || strings.Contains(content, "<EMAIL_3>") {
+		t.Fatalf("%q", content)
 	}
 }
 

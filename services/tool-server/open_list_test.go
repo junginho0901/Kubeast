@@ -9,7 +9,7 @@ import (
 const listValue = "Qz7demo-pw"
 
 // containersEnding is the answers whose last container carries listValue in args or command, as kubectl writes them,
-// each with where that container is closed.
+// each with where its command lists are closed.
 func containersEnding(t *testing.T) map[string]struct {
 	text   string
 	closed int
@@ -22,10 +22,10 @@ func containersEnding(t *testing.T) map[string]struct {
 	quoted, _ := json.Marshal(map[string]any{"metadata": map[string]any{"annotations": map[string]string{"last": string(compact)}}})
 	twice, _ := json.Marshal(map[string]string{"said": string(quoted)})
 	texts := map[string][2]string{
-		"compact": {string(compact), `"db"}`}, "indented": {string(indented), "\n            }"},
+		"compact": {string(compact), `"mysql"]`}, "indented": {string(indented), "\"mysql\"\n                ]"},
 		"in a string": {string(quoted), `]}}"`}, "in two strings": {string(twice), `]}}\"`},
-		"yaml":               {"spec:\n  containers:\n  - args:\n    - -uroot\n    - -p" + listValue + "\n    - db1\n    command:\n    - mysql\n    name: db\n  dnsPolicy: x\n", "\n  d"},
-		"yaml command first": {"spec:\n  containers:\n  - command: [\"sh\", \"-c\", \"x\"]\n    args:\n    - --password\n    - " + listValue + "\n    name: db\n  dnsPolicy: x\n", "\n  d"},
+		"yaml":               {"spec:\n  containers:\n  - args:\n    - -uroot\n    - -p" + listValue + "\n    - db1\n    command:\n    - mysql\n    name: db\n  dnsPolicy: x\n", "\n    n"},
+		"yaml command first": {"spec:\n  containers:\n  - command: [\"sh\", \"-c\", \"x\"]\n    args:\n    - --password\n    - " + listValue + "\n    name: db\n  dnsPolicy: x\n", "\n    n"},
 	}
 	out := map[string]struct {
 		text   string
@@ -62,7 +62,7 @@ func TestACutInsideACommandListLeavesTheListOut(t *testing.T) {
 	}
 }
 
-func TestAClosedContainerBeforeACutStays(t *testing.T) {
+func TestClosedListsBeforeACutStay(t *testing.T) {
 	for name, c := range containersEnding(t) {
 		text := c.text[:c.closed] + "\nand more"
 		if got := beforeOpenList(text); got != text {
@@ -88,6 +88,64 @@ func TestAKeyAtTheStartOfTheLookIsFound(t *testing.T) {
 	for _, before := range []string{"a ", "a\n", ""} {
 		if got := beforeOpenList(before + list); got != before {
 			t.Fatalf("%q: %d", before, len(got))
+		}
+	}
+}
+
+func TestWhatStandsBehindAClosedListStays(t *testing.T) {
+	for _, text := range []string{
+		`{"args":["serve"],"error":"connect db: timeout`,
+		`{"args":["serve"],"image":"web","command":["app"],"na`,
+		"error: unable to run command: [sh -c x] in the pod: connection refused",
+		"  - args:\n    - serve\n    image: web:1\n    na",
+		`{"args":["serve"]}`,
+	} {
+		if got := beforeOpenList(text); got != text {
+			t.Fatalf("%q: %q", text, got)
+		}
+	}
+}
+
+func TestAnArgsListWhoseCommandIsToComeIsLeftOut(t *testing.T) {
+	for _, behind := range []string{``, `,`, `,"comm`, `,"command"`, `,"command":`, `,"command":["mys`, "\n    command:\n    - mys", "\n    command:\n    - mysql\n", "\n  "} {
+		args := `{"args":["-p` + listValue + `"]`
+		if strings.HasPrefix(behind, "\n") {
+			args = "- args:\n    - -p" + listValue
+		}
+		if got := beforeOpenList(args + behind); strings.Contains(got, listValue) {
+			t.Fatalf("%q: %q", behind, got)
+		}
+	}
+	for _, text := range []string{`{"args":["a[0]","-p` + listValue + `"],"x":1`, `{"args":["x]","-p` + listValue + `"`, `{"args":[` + strings.Repeat(`"b",`, longestCommandList/4) + `"c"],"x":1`} {
+		if got := beforeOpenList(text); got != "{\"" {
+			t.Fatalf("%q", got[:min(len(got), 80)])
+		}
+	}
+}
+
+func TestAnUnendedPrivateKeyIsLeftOutWhereTextIsCut(t *testing.T) {
+	said := "key -----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49\nAgEGCCqGSM49AwEHBG0w"
+	for path, got := range map[string]string{"head": maskedHead(said+" mo…", maskedHeadBytes, nil),
+		"answer": capAnswer([]byte(strings.Repeat("e", outputMaxBytes-len(said)-2) + " " + said + " more"))} {
+		if strings.Contains(got, "MIGH") {
+			t.Fatalf("%s: %q", path, got[max(0, len(got)-200):])
+		}
+	}
+}
+
+func TestAQuotedValueCutInTwoIsLeftOut(t *testing.T) {
+	for _, before := range []string{`password="`, `msg password='`, `{"a":"b","password": "`, `{"said":"{\"password\":\"`, "x\n  password: \"", `run --password "`, `token="say \"`} {
+		text := before + listValue + " and more words"
+		pad := strings.Repeat("e", outputMaxBytes-len(text)-1) + "\n"
+		for path, got := range map[string]string{"answer": capAnswer([]byte(pad + text + " tail")), "head": maskedHead(text+" ta…", maskedHeadBytes, nil)} {
+			if strings.Contains(got, listValue) {
+				t.Fatalf("%s %q: %q", path, before, got[max(0, len(got)-200):])
+			}
+		}
+	}
+	for _, whole := range []string{`password="a b" said `, `{"a":"b: ","c":"d e"} `, "don't stop ", "a \"b\" 'c' \"\" ", "a='x\ny z "} {
+		if got := beforeOpenQuote(whole); got != whole {
+			t.Fatalf("%q: %q", whole, got)
 		}
 	}
 }

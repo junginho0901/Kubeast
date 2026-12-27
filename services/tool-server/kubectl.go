@@ -7,7 +7,6 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"fmt"
 	"log/slog"
@@ -56,26 +55,14 @@ func capOutput(output []byte) string {
 // pemEnd is the whole last line of a PEM block.
 var pemEnd = regexp.MustCompile(`-----END [A-Z0-9 ]*-----`)
 
-// capAnswer is capOutput for an answer: what follows the last space or quote, or an unended private key, at the cut is
-// left out, and so is an unfinished command list. All are looked for in the last 16 KiB.
+// capAnswer is capOutput for an answer: what follows the last space or quote, an unended private key, a quote left open
+// or an unfinished command list at the cut is left out. All are looked for in the last 16 KiB.
 func capAnswer(output []byte) string {
 	if len(output) <= outputMaxBytes {
 		return string(output)
 	}
-	kept := output[:outputMaxBytes]
-	from := max(0, len(kept)-16<<10)
-	ended := false
-	if i := bytes.LastIndex(kept[from:], []byte("-----BEGIN ")); i >= 0 {
-		end := pemEnd.FindIndex(kept[from+i:])
-		if end == nil {
-			return beforeOpenList(string(kept[:from+i])) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
-		}
-		from, ended = from+i+end[1], true // the block is whole: its last line stays
-	}
-	if i := bytes.LastIndexAny(kept[from:], " \t\r\n\""); i >= 0 || ended {
-		kept = kept[:from+i+1]
-	}
-	return beforeOpenList(string(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
+	kept, _ := atBreak(string(output[:outputMaxBytes]))
+	return beforeOpenList(beforeOpenQuote(kept)) + fmt.Sprintf(truncatedMarker, outputMaxBytes)
 }
 
 // endBuffer keeps the last max bytes written to it, holding at most about twice that.
