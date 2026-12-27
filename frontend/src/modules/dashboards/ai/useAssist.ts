@@ -1,3 +1,4 @@
+import { asFractions, type DrawnRange } from './thresholdScale'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 
@@ -91,6 +92,8 @@ export interface AssistInput {
   // what the preview showed: its error words, or that it drew nothing
   error: string
   empty: boolean
+  // the lowest and highest value drawn: kept on the screen, never sent
+  drawnValues?: DrawnRange
   shape?: Record<string, unknown>
   source: BuilderSource
   // what the cluster has connected; none: the query tasks are held to nothing
@@ -112,7 +115,7 @@ export interface AssistInput {
   drawn?: Facts['drawn']
 }
 
-export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong'; params: Record<string, string> }
+export interface AssistNotice { key: 'namesUnread' | 'namesBudget' | 'namespaceNotListed' | 'namespaceShared' | 'namespaceUnread' | 'namespaceUnchecked' | 'languageUnsure' | 'otherLanguage' | 'clusterMoved' | 'storeMoved' | 'nameTooLong' | 'thresholdsScaled'; params: Record<string, string> }
 
 // The query the answer card speaks of: the one query of the panel the AI last wrote, as long as the draft holds it
 export interface AnswerCardState {
@@ -636,10 +639,12 @@ export function useAssist(i: AssistInput): AssistState {
         if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
         if (missing.length > 0 && actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
+      const scaled = asFractions(fitted, { unit: cur.draft.form.unit, range: cur.drawnValues, words: text })
+      if (scaled.scaled) notes.push({ key: 'thresholdsScaled', params: {} })
       setNotices([...notes])
       // what the person changed while the answer was awaited: a query picked later leaves it too
       const movedWaiting = changedKeys(cur.draft, latest.current.draft)
-      const done = apply({ actions: fitted, dropped }, cur.draft, otherLanguage)
+      const done = apply({ actions: scaled.actions, dropped }, cur.draft, otherLanguage)
       // the draft as the answer left it, before anything more is read: what changes from here on is the person's
       const answeredAs = done?.draft ?? latest.current.draft
       const wrote = !!done?.changes.some((c) => c.key.startsWith('query:'))

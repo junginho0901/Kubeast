@@ -419,6 +419,7 @@
       "namespaceKept": "칸에 있던 질의의 \"{{name}}\" 이름을 그대로 썼습니다.",
       "namespaceKeptUnseen": "이 클러스터에서 볼 수 있는 Namespace 중에는 그 이름이 없습니다.",
       "namespaceKeptNamed": "말씀에 있던 이름은 \"{{named}}\"입니다.",
+      "thresholdsScaled": "그려진 값이 0~1이라 임계값을 비율로 넣었습니다(80%는 0.8).",
       "namespaceSwap": "\"{{name}}\" 이름으로 바꾸기",
       "ofQuery": "{{ref}} 질의:",
       "clusterMoved": "AI가 작업하는 동안 클러스터가 바뀌어 답을 쓰지 않았습니다.",
