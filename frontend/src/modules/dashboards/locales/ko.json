@@ -3394,7 +3394,7 @@
       "endpoints": "가장 느린 엔드포인트",
       "noEndpoints": "이 범위에 이 서비스 서버 스팬의 p95가 없습니다. traces_span_metrics_duration_milliseconds_bucket 또는 traces_span_metrics_duration_seconds_bucket에서 읽습니다.",
       "database": "가장 느린 DB 호출",
-      "noDatabase": "이 범위의 이 서비스 스팬 지표에는 DB 속성이 있는 호출이 없습니다.",
+      "noDatabase": "이 범위에 이 서비스의 DB 속성이 있는 호출의 p95가 없습니다.",
       "colName": "스팬 이름",
       "colP95": "p95",
       "spans": "느린 스팬",

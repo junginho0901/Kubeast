@@ -3461,7 +3461,7 @@
       "endpoints": "Slowest endpoints",
       "noEndpoints": "No p95 for server spans of this service in this range. It is read from traces_span_metrics_duration_milliseconds_bucket or traces_span_metrics_duration_seconds_bucket.",
       "database": "Slowest database calls",
-      "noDatabase": "No calls with a database attribute in this service's span metrics in this range.",
+      "noDatabase": "No p95 for calls with a database attribute of this service in this range.",
       "colName": "Span name",
       "colP95": "p95",
       "spans": "Slow spans",

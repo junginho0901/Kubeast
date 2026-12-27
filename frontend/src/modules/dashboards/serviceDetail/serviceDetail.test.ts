@@ -17,7 +17,8 @@ describe('the reads of the service panel', () => {
   it('reads the durations in milliseconds or in seconds, and answers milliseconds', () => {
     for (const q of [endpointQuery('web', 60), databaseQuery('web', 60)]) {
       expect(q).toContain('rate(traces_span_metrics_duration_milliseconds_bucket{')
-      expect(q).toContain(' or 1000 * histogram_quantile(0.95, sum by (le, span_name) (rate(traces_span_metrics_duration_seconds_bucket{')
+      // a milliseconds series that stopped gives NaN, which must not hide the seconds one
+      expect(q).toContain(' >= 0 or 1000 * histogram_quantile(0.95, sum by (le, span_name) (rate(traces_span_metrics_duration_seconds_bucket{')
     }
   })
 

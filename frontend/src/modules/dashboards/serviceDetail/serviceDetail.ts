@@ -20,7 +20,7 @@ const p95 = (selector: string): string => `histogram_quantile(0.95, sum by (le, 
 /** The top p95 in milliseconds of the spans `matchers` select, from whichever of the two histograms the store holds. */
 function topP95(matchers: readonly string[], seconds: number): string {
   const rates = (unit: string) => matchers.map((m) => `rate(${DURATION}_${unit}_bucket{${m}}[${seconds}s])`).join(' or ')
-  return `topk(${TOP_ROWS}, ${p95(rates('milliseconds'))} or 1000 * ${p95(rates('seconds'))})`
+  return `topk(${TOP_ROWS}, ${p95(rates('milliseconds'))} >= 0 or 1000 * ${p95(rates('seconds'))})`
 }
 
 /** The slowest endpoints: the service's server spans by name, by their p95. */
