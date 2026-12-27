@@ -60,7 +60,7 @@ func TestLogQLSearchRunsAMetricQueryForAPodReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := `sum by (k8s_pod_name) (count_over_time({k8s_cluster_name="kubeast", k8s_namespace_name="apps", app="web"} |= "error" [5m]))`
-	if res.ResultType != "matrix" || res.EffectiveQuery != want || f.queries[0] != want || step != "300" || res.StepSeconds != 300 || res.SeriesTotal != 2 {
+	if res.ResultType != "matrix" || res.EffectiveQuery != want || f.queries[0] != want || step != "300" || res.StepSeconds != 300 || res.SeriesTotal != 2 || res.NamespaceLabel != "k8s_namespace_name" {
 		t.Fatalf("result %+v sent %q step %q", res, f.queries[0], step)
 	}
 	if len(res.Series) != 2 || res.Series[1].Metric["k8s_pod_name"] != "web-1" || len(res.Series[1].Points) != 2 ||

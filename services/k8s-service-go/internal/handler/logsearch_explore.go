@@ -443,6 +443,7 @@ func (h *Handler) serveLogQLSearch(w http.ResponseWriter, r *http.Request, names
 		logStoreError(w, logReadStatus(qerr), qerr)
 		return
 	}
+	out.NamespaceLabel = h.logSearch.ConfigOf(r.Context(), req.Cluster).Labels.Namespace
 	response.JSON(w, http.StatusOK, out)
 }
 

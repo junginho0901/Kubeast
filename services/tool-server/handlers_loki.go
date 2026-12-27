@@ -84,7 +84,7 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	}
 	q.Set("limit", strconv.Itoa(limit))
 
-	var reply struct {
+	type queryReply struct {
 		ResultType     string                   `json:"resultType"`
 		EffectiveQuery string                   `json:"effectiveQuery"`
 		Lines          []interface{}            `json:"lines"`
@@ -95,9 +95,35 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		Newest         string                   `json:"newest"`
 		Backend        string                   `json:"backend"`
 		Warnings       []string                 `json:"warnings"`
+		NamespaceLabel string                   `json:"namespaceLabel"`
 	}
+	var reply queryReply
 	if out, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", q, logAlternative, &reply); done {
 		return out, err
+	}
+	// a query that names the namespace as another store would, and found nothing or grouped by nothing, is run once
+	// more with the name this store keeps it under
+	labelNote := ""
+	if renamed, was, grouped := asNamespaceLabel(logql, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); len(was) > 0 {
+		nothing := len(reply.Lines) == 0 && len(reply.Series) == 0
+		if nothing || (grouped && noneCarries(reply.Series, was)) {
+			again := url.Values{}
+			for k, v := range q {
+				again[k] = v
+			}
+			again.Set("q", renamed)
+			var second queryReply
+			_, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", again, logAlternative, &second)
+			switch {
+			case done || err != nil:
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: write it so. The query with that name was not run.", reply.NamespaceLabel, strings.Join(was, ", "))
+			case len(second.Lines) == 0 && len(second.Series) == 0:
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. The query with that name matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "))
+			default:
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query as written was run again with that name, and this is its result. Use %s in further queries and in alert or dashboard expressions.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				reply, logql = second, renamed
+			}
+		}
 	}
 	result := map[string]interface{}{
 		"logql":           logql,
@@ -154,6 +180,9 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 		if emptyResultWhyKube() {
 			result["empty_why"] = result["empty_why"].(string) + kubeWhy(ctx, headers, kubeInputFromLogQL(logql, namespace, kubeWindow(start, end)))
 		}
+	}
+	if labelNote != "" {
+		result["namespace_label_note"] = labelNote
 	}
 	if truncated {
 		result["truncated"] = true

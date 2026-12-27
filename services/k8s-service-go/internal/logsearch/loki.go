@@ -287,6 +287,8 @@ type Result struct {
 	SeriesTotal int `json:"seriesTotal,omitempty"`
 	// Backend is the kind of the store that answered, set only where the cluster's store is VictoriaLogs or the deployment's default is.
 	Backend string `json:"backend,omitempty"`
+	// NamespaceLabel is the name this cluster's store keeps a stream's namespace under, on a query someone wrote.
+	NamespaceLabel string `json:"namespaceLabel,omitempty"`
 	// Warnings are why the answer may not be whole: what the store said about it, or lines it sent that could not be
 	// shown (at most maxWarnings, each cut at maxWarningRunes).
 	Warnings []string `json:"warnings,omitempty"`
