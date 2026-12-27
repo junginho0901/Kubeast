@@ -157,14 +157,14 @@ describe('TableEmptyRow', () => {
     recordListStatus({ url: '/cluster/deployments/all', state: 'error' })
     const html = render(row({ colSpan: 4, resource: 'deployments' }))
     const layer = onlyLayer()
-    expect(layer.data).toEqual({ notice: 'list_failed', list: 'Deployment', code: null })
+    expect(layer.data).toEqual({ notice: 'list_failed', list: 'Deployment', code: null, counts: expect.stringContaining('earlier read') })
     expect(textOf(html)).toContain(layer.summary)
   })
 
   it('tells the chat a list whose own read failed, with the reason the row gives', () => {
     const html = render(row({ colSpan: 4, resource: 'admin-roles', error: FAILED }))
     const layer = onlyLayer()
-    expect(layer.data).toEqual({ notice: 'list_failed', list: 'admin-roles', reason: 'etcdserver: request timed out' })
+    expect(layer.data).toEqual({ notice: 'list_failed', list: 'admin-roles', reason: 'etcdserver: request timed out', counts: expect.stringContaining('earlier read') })
     expect(textOf(html)).toContain(layer.summary)
   })
 
