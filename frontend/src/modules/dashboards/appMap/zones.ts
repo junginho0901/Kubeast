@@ -69,7 +69,9 @@ export function zoneStats(set: ConnSet, conns: readonly Conn[] = set.conns): Zon
 export interface PodSlot { key: string; label: string; x: number; y: number }
 export interface NodeBox { name: string; x: number; y: number; w: number; h: number; pods: PodSlot[]; hiddenPods: number; hiddenY: number }
 export interface ZoneBox { name: string; known: boolean; x: number; y: number; w: number; h: number; nodes: NodeBox[]; hiddenNodes: number; hiddenY: number }
-export interface Line { key: string; x1: number; y1: number; x2: number; y2: number; crossed: boolean | null; weight: number; from: string; to: string }
+// a line folds the connections of one pair of names: 'mixed' when some of them crossed zones and some did not
+export type LineCrossed = boolean | 'mixed' | null
+export interface Line { key: string; x1: number; y1: number; x2: number; y2: number; crossed: LineCrossed; weight: number; from: string; to: string }
 export interface ZonesLayout { width: number; height: number; own: ZoneBox[]; peer: ZoneBox[]; lines: Line[] }
 
 export const COL_W = 250
@@ -141,14 +143,18 @@ function sideBoxes(items: { info: SideInfo; weight: number }[], x: number, start
 /** The picture: the app's pods on the left by zone and node, the peers on the right, a line for each pair that talked (a crossing one marked). */
 export function zonesLayout(conns: readonly Conn[], outsideLabel = OUTSIDE, others: Pick<PlaceLabels, 'cluster' | 'unknown'> = { cluster: CLUSTER_PART, unknown: NOT_KNOWN }): ZonesLayout {
   const labels: PlaceLabels = { outside: outsideLabel, ...others }
-  const pair = new Map<string, { own: SideInfo; peer: SideInfo; weight: number; crossed: boolean | null; from: string; to: string }>()
+  const pair = new Map<string, { own: SideInfo; peer: SideInfo; weight: number; crossed: LineCrossed; from: string; to: string }>()
   for (const c of conns) {
     const own = sideOf(c.own, labels)
     const peer = sideOf(c.peer, labels)
     const key = `${podKey(own)}>${podKey(peer)}`
     const held = pair.get(key)
-    if (held) held.weight += c.weight
-    else pair.set(key, { own, peer, weight: c.weight, crossed: crossed(c), from: c.own.pod || c.own.label, to: peerKey(c.peer) })
+    if (held) {
+      held.weight += c.weight
+      const x = crossed(c)
+      // one that is not known leaves the line unsaid
+      if (held.crossed !== x) held.crossed = held.crossed === null || x === null ? null : 'mixed'
+    } else pair.set(key, { own, peer, weight: c.weight, crossed: crossed(c), from: c.own.pod || c.own.label, to: peerKey(c.peer) })
   }
   const items = [...pair.values()]
   const left = sideBoxes(items.map((p) => ({ info: p.own, weight: p.weight })), 0, 0, labels)

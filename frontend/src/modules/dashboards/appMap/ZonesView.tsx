@@ -6,7 +6,7 @@ import { formatValue } from '@/utils/netEnds'
 import { tokenColor } from '../format'
 import { SelfNote } from '../panels/selfRead'
 import type { Connections } from './useConnections'
-import { COL_W, GAP, zonesLayout, zonesView, type ZoneBox } from './zones'
+import { COL_W, GAP, zonesLayout, zonesView, type LineCrossed, type ZoneBox } from './zones'
 
 // DM1: the app's pods on the left, by zone and node, the peers on the right, a line for each pair that talked. A line that crosses
 // zones is drawn dashed in the warning colour and said in words (never by colour alone); one whose zones are not both known is
@@ -42,7 +42,7 @@ export default function ZonesView({ conn, dir, setDir }: { conn: Connections; di
             <g fill="none">
               {layout.lines.map((l) => (
                 <path key={l.key} d={`M${l.x1},${l.y1} C${l.x1 + GAP / 2},${l.y1} ${l.x2 - GAP / 2},${l.y2} ${l.x2},${l.y2}`} stroke={tokenColor(l.crossed ? 'state-warn' : 'neutral')} strokeWidth={Math.min(4, 1 + Math.log10(l.weight + 1))} strokeDasharray={l.crossed ? '6 4' : l.crossed === null ? '1 4' : undefined} strokeLinecap="round" data-testid="app-map-zones-line" data-crossed={l.crossed === null ? 'unknown' : String(l.crossed)}>
-                  <title>{`${l.from} → ${l.to}: ${t(l.crossed === null ? 'dashboards.appMap.zones.lineUnknown' : l.crossed ? 'dashboards.appMap.zones.lineCrossed' : 'dashboards.appMap.zones.lineSame')}`}</title>
+                  <title>{`${l.from} → ${l.to}: ${t(lineText(l.crossed))}`}</title>
                 </path>
               ))}
             </g>
@@ -52,11 +52,13 @@ export default function ZonesView({ conn, dir, setDir }: { conn: Connections; di
         </div>
       )}
       <ul className="sr-only" data-testid="app-map-zones-list">
-        {layout.lines.map((l) => <li key={l.key}>{`${l.from} → ${l.to}: ${t(l.crossed === null ? 'dashboards.appMap.zones.lineUnknown' : l.crossed ? 'dashboards.appMap.zones.lineCrossed' : 'dashboards.appMap.zones.lineSame')}`}</li>)}
+        {layout.lines.map((l) => <li key={l.key}>{`${l.from} → ${l.to}: ${t(lineText(l.crossed))}`}</li>)}
       </ul>
     </div>
   )
 }
+
+const lineText = (crossed: LineCrossed) => `dashboards.appMap.zones.${crossed === null ? 'lineUnknown' : crossed === 'mixed' ? 'lineMixed' : crossed ? 'lineCrossed' : 'lineSame'}`
 
 const WIDTH = COL_W
 

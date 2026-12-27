@@ -100,7 +100,7 @@
         "nodesFailed": "The nodes could not be read: {{reason}}. The connections above were read; no connection is said to cross zones.",
         "nodesRefused": "Zones show only where you may read the nodes. Only node names are drawn here, and no connection is said to cross zones.",
         "nodesNotRead": "The nodes were not read, so zones are not known.",
-        "bytes": "{{percent}}% of the bytes with both zones known crossed zones.",
+        "bytes": "{{percent}}% of the counted bytes crossed zones.",
         "connections": "{{crossed}} of the {{known}} connections with both zones known crossed zones.",
         "noneKnown": "No connection has both zones known, so none is said to cross zones.",
         "unknownBytes": "Zone not known, counted neither way: {{unknown}} of the {{total}} read.",
@@ -114,6 +114,7 @@
         "summary": "{{lines}} connections between the app's pods and its peers, by zone and node.",
         "lineCrossed": "crosses zones",
         "lineSame": "stays in one zone",
+        "lineMixed": "partly crosses zones",
         "lineUnknown": "zone not known"
       },
       "menu": {

@@ -57,7 +57,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Fixed
 
 - Resource optimization: a table with no usage data no longer says the cluster has no Prometheus when its Prometheus may only have no series for the namespace, or when the metrics store is not read. The AI's table no longer says Prometheus did not answer when it gave none.
-- App map: a Network Flow Monitor end with no name is shown as not known, not as outside the cluster, and its zone is counted, so traffic to it across zones is no longer left out of the share. The share says it is of what has both zones known, with how much does not. A row counts by its category (within or across zones), also where a peer's zone is not shown.
+- App map: a Network Flow Monitor end with no name is shown as not known, not as outside the cluster, and its zone is counted, so traffic to it across zones is no longer left out of the share. The share says it is of what was counted, with how much was not. A row counts by its category (within or across zones), also where a peer's zone is not shown.
 - A list read while the live connection was down, its tries to open failing, is read once more when a connection opens, so it keeps no row deleted in between. A connection that never opens reads nothing more.
 - Logs and the connection check remove the whole query of a quoted address, also a relative one or one whose path holds a space or a quote, and a user and password that hold `@`.
 - Helm: a rollback, values upgrade, uninstall or test writes an audit row before it runs (`after.phase: started`, result `unknown`) and the outcome row after it, so a write the service restarts under leaves a trace.
