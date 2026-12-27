@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path"
 	"slices"
 	"strings"
 	"sync"
@@ -102,6 +103,27 @@ func (c *crCluster) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			"spec": map[string]interface{}{"group": g, "names": map[string]string{"plural": plural}, "versions": []map[string]interface{}{{"name": "v1", "served": true}, {"name": "v1alpha2", "served": true}}}})
 		return
 	}
+	if r.URL.Path == "/apis/apiextensions.k8s.io/v1/customresourcedefinitions" {
+		var crds []interface{}
+		for _, c := range [][3]string{{"example.com", "widgets", "Widget"}, {"wgpolicyk8s.io", "policyreports", "PolicyReport"}, {"wgpolicyk8s.io", "clusterpolicyreports", "ClusterPolicyReport"}} {
+			version := "v1"
+			if c[0] == "wgpolicyk8s.io" {
+				version = "v1alpha2"
+			}
+			crds = append(crds, map[string]interface{}{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinition", "metadata": map[string]string{"name": c[1] + "." + c[0]},
+				"spec": map[string]interface{}{"group": c[0], "scope": "Namespaced", "names": map[string]string{"plural": c[1], "kind": c[2]}, "versions": []map[string]interface{}{{"name": version, "served": true, "storage": true}}}})
+		}
+		send(200, map[string]interface{}{"apiVersion": "apiextensions.k8s.io/v1", "kind": "CustomResourceDefinitionList", "metadata": map[string]string{}, "items": crds})
+		return
+	}
+	if gv, plural := path.Split(strings.TrimPrefix(r.URL.Path, "/apis/")); r.Method == http.MethodGet {
+		if kind := crClusterKinds[strings.TrimSuffix(gv, "/")][plural]; kind != "" {
+			apiVersion := strings.TrimSuffix(gv, "/")
+			send(200, map[string]interface{}{"apiVersion": apiVersion, "kind": kind + "List", "metadata": map[string]string{},
+				"items": []interface{}{map[string]interface{}{"apiVersion": apiVersion, "kind": kind, "metadata": map[string]string{"name": "w", "namespace": "ns1"}}}})
+			return
+		}
+	}
 	switch {
 	case r.Method == http.MethodDelete:
 		send(200, map[string]interface{}{"kind": "Status", "apiVersion": "v1", "status": "Success"})
@@ -125,6 +147,7 @@ func newCRRig(t *testing.T, crdRead bool) func(method, path string, perms ...str
 	router.Group(func(r chi.Router) {
 		r.Use(PathParams)
 		r.Use(h.ClusterMiddleware)
+		r.Get("/api/v1/custom-resources/all", h.GetAllCustomResourceInstances)
 		r.Get("/api/v1/custom-resources/{group}/{version}/{plural}", h.GetCustomResourceInstances)
 		r.Get("/api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}/describe", h.DescribeCustomResourceInstance)
 		r.Delete("/api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}", h.DeleteCustomResourceInstance)
@@ -206,6 +229,35 @@ func TestCustomResourceRoutesNeedNoCRDRead(t *testing.T) {
 			if rec.Code != c.status || !strings.Contains(rec.Body.String(), c.says) || len(got) != 0 {
 				t.Errorf("%s %s = %d %s %v, want %d saying %q", q[0], q[1], rec.Code, rec.Body.String(), got, c.status, c.says)
 			}
+		}
+	}
+}
+
+// The list of every custom resource leaves out the kinds whose own read the caller lacks, and names them.
+func TestAllCustomResourcesLeaveOutUnreadableKinds(t *testing.T) {
+	send := newCRRig(t, true)
+	for _, c := range []struct {
+		perms            []string
+		listed, unlisted []string
+	}{
+		{[]string{"resource.objects.read"}, []string{"Widget"}, []string{"ClusterPolicyReport", "PolicyReport"}},
+		{[]string{"resource.objects.read", "resource.policyreport.read"}, []string{"ClusterPolicyReport", "PolicyReport", "Widget"}, nil},
+	} {
+		rec, _ := send(http.MethodGet, "all?with_unlisted=1", c.perms...)
+		var body struct {
+			Items          []map[string]interface{} `json:"items"`
+			ForbiddenKinds []string                 `json:"forbidden_kinds"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("list with %v = %d %s %v", c.perms, rec.Code, rec.Body.String(), err)
+		}
+		var listed []string
+		for _, item := range body.Items {
+			listed = append(listed, item["kind"].(string))
+		}
+		slices.Sort(listed)
+		if !slices.Equal(listed, c.listed) || !slices.Equal(body.ForbiddenKinds, c.unlisted) {
+			t.Errorf("list with %v holds %v and leaves out %v, want %v and %v", c.perms, listed, body.ForbiddenKinds, c.listed, c.unlisted)
 		}
 	}
 }

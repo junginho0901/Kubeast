@@ -43,7 +43,7 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 
 `/api/v1/custom-resources/{group}/{version}/{plural}` (list, describe, delete) serves the resources of groups that are not Kubernetes' own, as the cluster's discovery lists them. Other kinds answer 404 there and keep their own routes.
 
-- **A Kind with a permission of its own asks it there too.** Deleting a Gateway API object or a VerticalPodAutoscaler takes `resource.<kind>.delete` (for example `resource.httproute.delete`, `resource.vpa.delete`), and no longer `resource.customresource.delete`. A PolicyReport or ClusterPolicyReport takes `resource.policyreport.delete`, and reading one takes `resource.policyreport.read`. Give a custom role these keys if it is to go on doing so. The built-in Read, Write and Admin roles need nothing.
+- **A custom role with `resource.objects.read` and no `resource.*.read` does not read PolicyReports or ClusterPolicyReports here either**, as on the Policy Reports screen. Give it `resource.*.read` to let it.
 
 ## Rolling back to 0.9.x
 

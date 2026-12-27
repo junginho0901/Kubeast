@@ -43,7 +43,7 @@
 
 `/api/v1/custom-resources/{group}/{version}/{plural}`(목록, 상세, 지우기)은 클러스터의 discovery에 나오는, Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다룹니다. 그 밖의 종류는 여기서 404이고 자기 경로를 씁니다.
 
-- **자기 권한이 있는 종류는 여기서도 그 권한을 묻습니다.** Gateway API 객체와 VerticalPodAutoscaler를 지우려면 `resource.<kind>.delete`(예: `resource.httproute.delete`, `resource.vpa.delete`)가 필요하고 `resource.customresource.delete`로는 지우지 않습니다. PolicyReport와 ClusterPolicyReport는 지우기에 `resource.policyreport.delete`, 읽기에 `resource.policyreport.read`가 필요합니다. 사용자 정의 역할이 계속 하려면 이 키를 주세요. 기본 Read, Write, Admin 역할은 할 일이 없습니다.
+- **`resource.objects.read`만 있고 `resource.*.read`가 없는 사용자 정의 역할은 여기서도 PolicyReport와 ClusterPolicyReport를 읽지 못합니다.** Policy Reports 화면과 같습니다. 읽게 하려면 `resource.*.read`를 줍니다.
 
 ## 0.9.x로 되돌리기
 
