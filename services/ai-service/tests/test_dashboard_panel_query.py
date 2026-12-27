@@ -382,8 +382,9 @@ def test_a_quoted_value_cut_in_two_is_left_out():
 def test_a_quoted_text_cut_in_two_keeps_its_words():
     for before in ('{"level":"error","msg":"', 'level=error msg="', '{"args":["serve"],"error":"',
                    'Loki answered 400: {"status":"error","error":"', "job failed in the '90s style runner: ", '{"said":"{\\"msg\\":\\"'):
-        said = masked_cut.masked_cut(before + "disk is full" + " more" * 40 + "…", 200)
-        assert said.startswith(before + "disk is full more") and not said.rstrip("…").endswith(('"', "'")), said
+        # the unbroken end is left out, so the whole of the answer is seen: no quote put behind it for the masking stays
+        said = masked_cut.masked_cut(before + "disk is full more " + "x" * 500 + "…", 200)
+        assert said == before + "disk is full more …", said
 
 
 async def test_a_relative_time_that_does_not_read_is_said_as_the_screen_says_it(modules_on, gateway):
