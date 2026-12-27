@@ -5,12 +5,14 @@ const post = vi.hoisted(() => vi.fn())
 const other = vi.hoisted(() => vi.fn())
 const aiState = vi.hoisted(() => ({ value: 'on' }))
 const matrix = vi.hoisted(() => ({ value: {} as Record<string, string[]> }))
+// what "Why is it empty?" kept in the query client
+const whys = vi.hoisted(() => ({ value: [] as [unknown[], unknown][] }))
 
 vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), ...(await import('@/testing/fakeHooks')).fakeHooks }))
 vi.mock('@tanstack/react-query', () => ({
   useQuery: () => ({ data: { permissions_matrix: matrix.value } }),
   // a fix press reads the scrape targets through the query client's cache: here no cache, the read as it is
-  useQueryClient: () => ({ getQueryData: () => undefined, fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
+  useQueryClient: () => ({ getQueryData: () => undefined, getQueriesData: () => whys.value, fetchQuery: (o: { queryFn: () => Promise<unknown> }) => o.queryFn() }),
 }))
 vi.mock('@/hooks/usePrometheusQuery', () => ({ useAIState: () => aiState.value }))
 vi.mock('@/services/api', () => ({ api: { me: () => undefined } }))
@@ -58,6 +60,7 @@ beforeEach(() => {
   source.labelNames.mockClear()
   resolveQueries.mockClear()
   current = first
+  whys.value = []
   setDraft.mockReset()
   setDraft.mockImplementation((d: EditorDraft) => { current = d })
   aiState.value = 'on'
@@ -849,6 +852,22 @@ describe('the answer card and the two ways of writing', () => {
     expect(hook().card).toMatchObject({ ref: 'A', query: 'rate(cpu[5m])', before: 'up{job="old"}', said: 'cpu rate' })
     typed({ queries: [{ refId: 'A', store: 'prometheus', expr: 'up' }] })
     expect(hook().card).toBeNull()
+  })
+
+  it('tells a fix from the card about the card\'s query: its words, why it is empty and what was not kept of it', async () => {
+    current = { ...first, form: { ...first.form, queries: [{ refId: 'A', store: 'prometheus', expr: 'up{job="a"}' }, { refId: 'B', store: 'loki', expr: '' }] } }
+    const why = (query: string, kind: string): [unknown[], unknown] => [['dashboards', 'why-conditions', 'c1', '', '', '', '', query, new Date(1000).toISOString(), new Date(100_000).toISOString()], { kind }]
+    whys.value = [why('up{job="a"}', 'noLines'), why('{app="b"}', 'together')]
+    const set = (ref: string, expr: string) => answer({ actions: [{ id: 'set_query', args: { ref_id: ref, expr } }] })
+    post.mockResolvedValueOnce(set('A', 'up{job="a2"}'))
+    await hook().run('fix_query')
+    post.mockResolvedValueOnce(set('B', '{app="b"}'))
+    await hook().run('write_query', 'lines of b')
+    post.mockResolvedValueOnce(answer())
+    await hook({ empty: true }).run('fix_query', '', {}, { ref: 'B' })
+    expect(sent().facts).toMatchObject({ made_from: 'lines of b', result: { ref: 'B', rows: 0, why: 'each condition matches alone, none match together' } })
+    // what was tried for query A is none of B's
+    expect(sent().facts.tried).toBeUndefined()
   })
 
   it('writes a new query without the one there, and refines it with the words that made it', async () => {

@@ -66,6 +66,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The AI fix on an answer card tells the model the words, the emptiness reason and the rejected queries of the card's query, not of the panel's first query
 - The panel editor's AI help reads the log levels and checks a level filter for the panel's log query even when the first query reads another store
 - The AI service holds its reads to one upstream to 80 at once; many reads cancelled together could leave the connection pool full and every later read timing out until a restart
 - AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no scrape interval and no smallest interval of the panel set they ask as before. A panel's smallest interval lengthens their rate windows as it does the screen's. They write `$__interval` as 1 minute, or longer where a query's smallest step, a panel's smallest interval or the scrape interval holds the screen's longer. A guided check's restart count reads longer than 10 minutes where that does not hold four scrapes, and says the time it read.

@@ -450,21 +450,23 @@ export function useAssist(i: AssistInput): AssistState {
         },
       }
       const scope = await scoped
+      // the query the press is about: the answer card's on its fix, else the panel's first
+      const subject = asked.find((q) => q.refId === extra?.ref) ?? asked[0]
       const screenFacts = onTables ? undefined : factsOf({
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists, levels,
-        result: writes && !extra?.fresh && cur.empty && ref ? { ref, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
+        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
       })
       // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
-      const first = asked[0]?.expr ?? ''
-      const sentExpr = asked[0] && cur.resolveQueries ? cur.resolveQueries([asked[0]])[0]?.expr ?? first : first
+      const first = subject?.expr ?? ''
+      const sentExpr = subject && cur.resolveQueries ? cur.resolveQueries([subject])[0]?.expr ?? first : first
       // the queries turned down are of one cluster and store: the same words elsewhere ask for another query
-      const triedKey = JSON.stringify([cur.cluster, lead, asked[0]?.source ?? '', text])
+      const triedKey = JSON.stringify([cur.cluster, storeOf(subject), subject?.source ?? '', text])
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
         madeFrom: task === 'fix_query' || extra?.refine ? (madeBy.current?.query === first ? madeBy.current.words : '') : undefined,
         tried: tried.current.get(triedKey)?.filter((q) => extra?.fresh || q !== first),
-        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: asked[0]?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
+        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
       }) : screenFacts
       const body = { ...requestBody(input), ...scope, ...(facts ? { facts } : {}) }
       // the namespace names are checked by the server and are no input of the model
