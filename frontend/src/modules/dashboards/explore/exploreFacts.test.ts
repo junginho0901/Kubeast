@@ -71,6 +71,25 @@ describe('what Explore\'s AI line says and sends', () => {
     expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ labels: ['kubernetes_pod_name', 'kubernetes_namespace'] })
   })
 
+  it('reads every label name when the model asks for more of a list of some metrics', async () => {
+    const seriesLabels = vi.fn(async (m: unknown) => ({ names: m ? ['pod'] : ['pod', 'uri'], truncated: false }))
+    const metricNames = async () => ({ names: ['app_restarts_total', 'node_load1'], truncated: false })
+    post.mockResolvedValue(reply({ actions: [], look_for: [{ list: 'labels', word: 'uri' }] }))
+    const s = screen({ source: reading(undefined, { metricNames, seriesLabels }) })
+    await s.press('restarts of each pod')
+    expect(seriesLabels.mock.calls).toEqual([['app_restarts_total'], ['']])
+    const told = s.part(Notices) as unknown as { items: { id: string; args?: { names?: string[] } }[] }
+    expect(told.items).toEqual(expect.arrayContaining([expect.objectContaining({ id: 'names_found', args: { names: ['uri'] } })]))
+  })
+
+  it('calls the labels a part where the list of metric names was itself cut', async () => {
+    const seriesLabels = vi.fn(async () => ({ names: ['pod'], truncated: false }))
+    const metricNames = async () => ({ names: ['app_restarts_total'], truncated: true })
+    const s = screen({ source: reading(undefined, { metricNames, seriesLabels }) })
+    await s.press('restarts')
+    expect(post.mock.calls.at(-1)?.[1]).toMatchObject({ facts: { lists: expect.arrayContaining([expect.objectContaining({ of: 'labels', cut: true })]) } })
+  })
+
   it('tells the model the label names of a Prometheus store were not received, not that there are none', async () => {
     const seriesLabels = vi.fn(async () => ({ names: [], failed: '502' }))
     const s = screen({ source: reading(undefined, { seriesLabels }) })

@@ -186,7 +186,7 @@ export function AssistPanel({ a, seeBefore = false, onSeeBefore, read = null, qu
             meta={a.card.meta}
             onFix={a.changes ? (q) => void a.putQuery(a.card!.ref, q) : undefined}
             labels={a.labelNames ? (parts) => a.labelNames!(parts?.what[0]) : undefined}
-            onAiFix={a.changes && !tried ? () => void a.run('fix_query') : undefined}
+            onAiFix={a.changes && !tried ? () => void a.run('fix_query', '', {}, { ref: a.card!.ref }) : undefined}
           />
         </>
       )}

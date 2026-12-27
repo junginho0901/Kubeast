@@ -192,7 +192,13 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
             ) if _narrows(expr, store) and not _UNWRAP.search(_STRINGS.sub('""', expr)) else None
     # a LogsQL zero is a true one only where the lines were read with every filter but the level's
     covered = store != "victorialogs" or _covered(expr, selector)
-    zero = zero if covered else None
+    # else the zero is not shown to be a true one; what was read still says that lines of the selection are there
+    # only what the server says it read lines of is said to be there, not every brace of the query
+    read = selector.strip()
+    other = None if covered or read in ("", "*") else (
+        "empty", f"no log line in {where}; lines of {read} are there, so its other filters leave none or name a field "
+                 "that no line has")
+    zero = zero if covered else other
     asked = _level_filters(expr)
     if not asked:
         return zero
@@ -213,7 +219,7 @@ def log_verdict(expr: str, levels: Any, where: str, store: str = "loki", selecto
     seen = [str(v.get("value")) for v in levels.get("values") or [] if isinstance(v, dict)]
     seen += [str(v) for v in levels.get("unclassified") or [] if str(v) not in seen]
     if store == "victorialogs" and any(_matches(op, value, v, False) for _, op, found, _ in asked for value in found for v in seen):
-        return None  # lines of that level are there with every other filter held: the zero is not the level's
+        return other  # lines of that level are there with every other filter held: the zero is not the level's
     for asked_name, op, found, in_selector in asked:
         if name and not in_selector and asked_name not in known:  # a selector's own name has just matched lines
             return "empty", f"no log line in {where}; these lines carry their level as {name}, not {asked_name}"

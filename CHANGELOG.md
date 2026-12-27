@@ -66,6 +66,12 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A log search for words or a written query that finds nothing says that no line matches the search, not that the range has no lines.
+- Dashboards, AI drafts on VictoriaLogs: a log query that words or a field filter leave empty says that lines of its selection are there.
+- The panel editor's AI help passes over a hidden query when another can be read, tells the model which query the log levels are of, and takes a filter notice's button away once that query is edited
+- The panel editor's AI help says a namespace may be another cluster's only of a query to the shared metrics store, also when a log query stands first
+- The AI fix on an answer card tells the model the words, the emptiness reason and the rejected queries of the card's query, not of the panel's first query
+- The panel editor's AI help reads the log levels and checks a level filter for the panel's log query even when the first query reads another store
 - "Write the query" and "Fix with AI" on a Prometheus query are told the label names on its metrics, under Explore's query box and in a panel whose query box is empty, so a cluster that names its namespace or pod label otherwise is not answered with a label it has not.
 - A store whose list of registered clusters could not be read, or a trace store that gives no names, is said to be unread and not absent: in the AI's dashboard checks, in an alert investigation, in dashboard panels, Explore and the Logs, Traces and Profiles screens, and in the Service details window. The window also says when there is no Prometheus to read, and a check line says that Kubeast reads no such store, not that the cluster has none.
 - The AI's reads of a dashboard panel, and its check of a draft, say when the panel's own relative time or time shift cannot be read and is not applied.

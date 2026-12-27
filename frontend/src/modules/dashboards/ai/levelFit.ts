@@ -8,6 +8,8 @@ export type LevelGroup = 'error' | 'warning' | 'warning_or_worse'
 
 /** The `levels` object of the log labels route, as k8s-service answers it. */
 export interface Levels {
+  // the panel's query the lines are of, told when it has several
+  ref?: string
   lines: number
   with_level: number
   name: string

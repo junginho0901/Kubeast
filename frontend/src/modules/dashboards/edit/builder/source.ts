@@ -66,6 +66,8 @@ export interface BuilderSourceOptions {
 }
 
 export interface BuilderSource {
+  // the cluster and store the names are read from, for a read kept on screen to be asked again when either changes
+  at?: string
   metrics(search: string): Promise<MetricsAnswer>
   // of one metric or of several; of every series when none is given
   labelNames(metric: string | readonly string[]): Promise<NamesAnswer>
@@ -163,7 +165,7 @@ export function builderSource({ cluster, read, since = '1h', maxReads = BUILDER_
   let ai: BuilderSource | undefined
   const forAI = () => (ai ??= builderSource({ cluster, read, since, maxReads: AI_READ_BUDGET, api, store }))
 
-  return { metrics, labelNames, labelValues, preview, reads: () => count, forAI }
+  return { at: `${cluster} ${store ?? ''}`, metrics, labelNames, labelValues, preview, reads: () => count, forAI }
 }
 
 /** A kept read for the builder: the query client's fetchQuery, a minute. */

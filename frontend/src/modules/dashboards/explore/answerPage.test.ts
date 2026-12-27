@@ -324,6 +324,70 @@ describe('the range of an answer against the screen as it is now', () => {
     expect(page!.m.find('explore-ai-held-range')).toBeFalsy()
   })
 
+  // the card draws from the result, which its read gives a moment after the answer
+  const drawn = async () => { await act(async () => { await new Promise((r) => setTimeout(r, 200)) }); await settle() }
+  // the minutes passed here would read the person again from this harness, whose every address answers namespaces
+  const namespacesOnly = () => net.get.mockImplementation((url: string) => (url.includes('namespaces') ? Promise.resolve({ data: [{ name: 'web' }] }) : new Promise(() => undefined)))
+  const chooseLastHour = async () => {
+    await press('dashboard-time-range')
+    const found = page!.m.findAll((n) => n.textContent === 'Last 1h' && typeof (page!.m.props(n) as Record<string, unknown>).onClick === 'function')
+    await page!.m.click(found[found.length - 1])
+    await settle()
+  }
+  // the range kept for "Read again" is of the screen when it was offered: a fix of the card reads the one on screen now
+  it.each([
+    ['a longer one', 'no range', [q('http_requests_total')], () => press('explore-range-zoom-out')],
+    ['a longer one', 'the range on screen', [q('http_requests_total'), range('now-2d')], () => press('explore-range-zoom-out')],
+    ['a shorter one', 'no range', [q('http_requests_total')], chooseLastHour],
+    ['the same one', 'no range', [q('http_requests_total')], async () => {}],
+  ])('a fix of the card keeps the range chosen since, %s, where the answer set %s', async (_, __, actions, choose) => {
+    namespacesOnly()
+    net.post.mockResolvedValue(reply({ actions }))
+    await open('/explore?store=prometheus&expr=http_requests_total&from=now-2d&to=now')
+    after(4)
+    await ask('x')
+    await drawn()
+    await choose()
+    await drawn()
+    const chosen = from()
+    api.range.mockClear()
+    await press('ai-card-fix-rate')
+    await drawn()
+    expect(from()).toBe(chosen)
+    expect(reads().length).toBeGreaterThan(0)
+    expect(text('ai-card-result') ?? '').not.toContain('answer set')
+  })
+
+  it('the card\'s Run reads on the range chosen since the offer, and its words name no range of the answer', async () => {
+    namespacesOnly()
+    net.post.mockResolvedValue(reply({ actions: [q('up')] }))
+    await open('/explore?store=prometheus&expr=up&from=now-2d&to=now')
+    after(4)
+    await ask('x')
+    await type('other')
+    await press('explore-run')
+    await press('explore-range-zoom-out')
+    const chosen = from()
+    await type('up')
+    await drawn()
+    expect(text('ai-card-result') ?? '').not.toContain('answer set')
+    api.range.mockClear()
+    await press('explore-ai-run')
+    await drawn()
+    expect(from()).toBe(chosen)
+    expect(reads()).toEqual(['up'])
+  })
+
+  it('offers to read again after a refused read, and does not say that a result is on screen', async () => {
+    api.range.mockImplementation(async () => { throw Object.assign(new Error('too much'), { response: { status: 422, data: { detail: 'too much' } } }) })
+    net.post.mockResolvedValue(reply({ actions: [q('up')] }))
+    await open('/explore?store=prometheus&expr=up')
+    after(40)
+    await ask('x')
+    expect(text('explore-ai-apply-range')).toBe('Read again')
+    expect(text('explore-ai-held-range')).toBeNull()
+  })
+
   it('says on the card that the store sent a warning with nothing', async () => {
     api.range.mockImplementation(async () => ({ available: true, results: [], warnings: ['No StoreAPIs matched for this query'] }))
     net.post.mockResolvedValue(reply({ actions: [q('count(warned_nothing)')] }))

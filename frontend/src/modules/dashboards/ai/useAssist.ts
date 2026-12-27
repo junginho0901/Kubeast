@@ -15,6 +15,7 @@ import { findMetricNames } from '../explore/metricChips'
 import { jobsOf, type Target } from '../diagnose'
 import { metricOf } from './metricOf'
 import { metricLabelsFor } from './metricLabels'
+import { pickQuery } from './pickQuery'
 import { ATTRIBUTE_NAMES_MAX, attributeNamesFor, isMasked, unfilledOf } from '../explore/exploreAi'
 import { clusterWords, factsOf, storeFacts, type ClusterName, type FactList, type Facts } from './facts'
 import { levelFit, type Levels } from './levelFit'
@@ -175,7 +176,7 @@ export interface AssistState {
   // the names a question of the model is answered from
   loadNames?: LoadNames
   // `fresh`: asked in a store the panel's query is not of, which is left out with why it failed
-  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean; refine?: boolean }) => Promise<void>
+  run: (task: Task, text?: string, answers?: Record<string, string>, extra?: { step?: number; fresh?: boolean; refine?: boolean; ref?: string }) => Promise<void>
   choose: (field: string, value: string) => void
   // asks again with the choices made (the model's question answered)
   answer: () => Promise<void>
@@ -208,6 +209,14 @@ const stillAI = (list: Change[], set: EditorDraft | null, draft: EditorDraft): C
   if (!set) return []
   const moved = changedKeys(set, draft)
   return list.filter((c) => !moved.has(c.key))
+}
+
+// a notice about one query's filter; `on`: that query as the answer left it
+type LevelNotice = ShownNotice & { ref?: string; on?: string }
+
+const queryAs = (draft: EditorDraft, ref: string) => {
+  const q = draft.form.queries.find((x) => x.refId === ref)
+  return q ? JSON.stringify([q.store || 'prometheus', q.source ?? '', (q.expr ?? '').trim()]) : ''
 }
 
 export function useAssist(i: AssistInput): AssistState {
@@ -265,7 +274,7 @@ export function useAssist(i: AssistInput): AssistState {
   const latest = useRef(i)
   latest.current = i
   // the last press, so the answer to a question of the model asks the same thing again with the choices
-  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean; refine?: boolean } }>({ task: 'adjust', text: '' })
+  const last = useRef<{ task: Task; text: string; extra?: { step?: number; fresh?: boolean; refine?: boolean; ref?: string } }>({ task: 'adjust', text: '' })
 
   const live = stillAI(held, after.current, i.draft)
 
@@ -294,7 +303,7 @@ export function useAssist(i: AssistInput): AssistState {
     return done
   }, [])
 
-  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean; refine?: boolean }) => {
+  const run = useCallback(async (task: Task, text = '', given: Record<string, string> = {}, extra?: { step?: number; fresh?: boolean; refine?: boolean; ref?: string }) => {
     if (working.current) return
     const looked = lookedUp.current
     lookedUp.current = null
@@ -324,11 +333,12 @@ export function useAssist(i: AssistInput): AssistState {
       // the two transformation tasks work on tables the panel has already read: no store is asked, no metric names listed
       const onTables = task === 'write_transform' || task === 'explain_transform'
       // metric names are a metric store's; a log or trace store is told its own label or attribute names, those of the
-      // first query's store (the one the model writes when the person names none)
+      // first query that is not hidden (pickQuery)
       const asked = cur.draft.form.queries.filter((q) => !isExpressionTarget(q))
       const storeOf = (q?: Query) => q?.store || 'prometheus'
       const hasMetrics = asked.length === 0 || asked.some((q) => storeOf(q) === 'prometheus')
-      const lead = explain || onTables ? 'prometheus' : storeOf(asked[0])
+      const head = asked.find((q) => !q.hide) ?? asked[0]
+      const lead = explain || onTables ? 'prometheus' : storeOf(head)
       const metric = explain || onTables ? '' : metricOf(cur.draft.form.queries)
       let names: string[] = []
       let namesCut = false
@@ -348,7 +358,7 @@ export function useAssist(i: AssistInput): AssistState {
         return from.forAI?.() ?? from
       }
       // the query the metric names go with
-      const measured = asked.find((q) => storeOf(q) === 'prometheus')
+      const measured = pickQuery(asked, ['prometheus'])
       const namesOf = (q?: Query) => async (word: string) => {
         const r = await reader(q).metrics(word)
         return {
@@ -364,12 +374,20 @@ export function useAssist(i: AssistInput): AssistState {
           read: (key, read) => queryClient.fetchQuery({ queryKey: key, queryFn: read, staleTime: SUGGESTION_CACHE_MS }),
         })
       }
+      // the levels are a log store's: of the query the press names (none when that one is no log query), else the panel's
+      // log query. Read beside the names, so it adds no wait
+      const named = asked.find((q) => q.refId === extra?.ref)
+      const logStores = ['loki', 'victorialogs']
+      const logQ = !writes ? undefined : named ? (logStores.includes(storeOf(named)) ? named : undefined) : pickQuery(asked, logStores)
+      // the lines of the range the panel shows, not of the last hour
+      const levelStore: CompletionSource | undefined = logQ ? storeFor(logQ, cur.draft.time) : undefined
+      const levelsRead = levelStore?.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' }))
       const state = (missing?: boolean, failed?: string, held?: number) => (missing ? 'none' as const : failed && !held ? 'failed' as const : 'ok' as const)
       let lists: FactList[] = []
       let metricInfo: MetricSaid[] = []
       let metricsMissing = false
       let ownNamespaces: string[] | undefined
-      const ref = asked[0]?.refId
+      const ref = head?.refId
       if (!explain && !onTables && hasMetrics) {
         const found = await findMetricNames(namesOf(measured), text || metric.replace(/[_:]/g, ' '), { namespaces: (await scoped)?.namespaces, clusters: clusterWords(clusterNames.current) })
         unread(found.missing ? undefined : found.failed)
@@ -381,36 +399,40 @@ export function useAssist(i: AssistInput): AssistState {
         lists.push({ of: 'metrics', ref: measured?.refId, state: state(found.missing, found.failed, found.names.length), cut: found.cut, looked_for: found.words })
       }
       const info = onTables ? cur.transformInfo?.(extra?.step) : undefined
+      // the label names on the metrics of one query: the card's on its fix, else the first metric query shown, whatever
+      // language stands first. Read beside the levels and the lead store's names
+      const labelled = named && storeOf(named) === 'prometheus' ? named : measured
+      const beside = !!labelled && !!measured && storeKey(labelled) === storeKey(measured)
+      const metricLabels = !explain && !onTables && (labelled ? !(beside && metricsMissing) : asked.length === 0) ? metricLabelsFor(async (m) => {
+        const r = await reader(labelled).labelNames(m)
+        return { names: r.items, truncated: r.truncated || !!r.warnings?.length, failed: r.failed }
+      }, labelled ? metricOf([{ ...labelled, hide: false }]) : '', labelled && !beside ? [] : names, text.trim() || `${labelled?.expr ?? ''} ${cur.error}`, (!labelled || beside) && namesCut) : undefined
       let labels: string[] = []
       const logs = lead === 'loki' || lead === 'victorialogs'
-      const leadStore = logs || lead === 'tempo' ? storeFor(asked[0]) : undefined
-      let levels: Levels | undefined
-      let levelStore: CompletionSource | undefined
+      const leadStore = logs || lead === 'tempo' ? storeFor(head!) : undefined
       if (leadStore) {
         // a fix is often pressed with no words: the query and why it failed rank the names then
-        const read = await attributeNamesFor(leadStore, text.trim() || `${asked[0].expr ?? ''} ${cur.error}`)
+        const read = await attributeNamesFor(leadStore, text.trim() || `${head!.expr ?? ''} ${cur.error}`)
         labels = read.names
         unread(read.missing ? undefined : read.failed)
         lists.push({ of: 'labels', ref, state: state(read.missing, read.failed, read.names.length), cut: read.cut })
-        if (writes && logs) {
-          // the lines of the range the panel shows, not of the last hour
-          levelStore = storeFor(asked[0], cur.draft.time)
-          levels = await levelStore.levels?.().catch((err): Levels => ({ lines: 0, with_level: 0, name: '', kind: '', values: [], metadata_names: [], filters: {}, text_filters: {}, unclassified: [], failed: (err as Error).message || 'failed' }))
-          if (levels?.metadata_names.length) lists.push({ of: 'metadata', ref, state: 'ok', names: levels.metadata_names })
-        }
-      } else if (!explain && !onTables && lead === 'prometheus' && !metricsMissing) {
-        const read = await metricLabelsFor(async (m) => {
-          const r = await reader(asked[0]).labelNames(m)
-          return { names: r.items, truncated: r.truncated || !!r.warnings?.length, failed: r.failed }
-        }, metric, names, text.trim() || `${asked[0]?.expr ?? ''} ${cur.error}`)
-        unread(read.failed)
-        labels = read.names
-        // a whole list needs no word: its names are in the body
-        if (read.failed || read.cut) lists.push({ of: 'labels', ref, state: state(false, read.failed, labels.length), cut: read.cut })
       }
+      const metricRead = await metricLabels
+      if (metricRead) {
+        unread(metricRead.failed)
+        // the body's names are the first query's; another query's stand in a list of its own
+        const first = labelled?.refId === ref
+        if (first) labels = metricRead.names
+        // a whole list needs no word: its names are in the body
+        if (!first || metricRead.failed || metricRead.cut) {
+          lists.push({ of: 'labels', ref: labelled?.refId, state: state(false, metricRead.failed, metricRead.names.length), cut: metricRead.cut, ...(first ? {} : { names: metricRead.names }) })
+        }
+      }
+      // the list of the log query's metadata names stands before those of the other queries
+      const at = lists.length
       // the names of the panel's other queries that read another store, at most three of them
       if (writes) {
-        const seen = new Set([...asked.slice(0, 1), ...(measured ? [measured] : [])].map(storeKey))
+        const seen = new Set([...(head ? [head] : []), ...(measured ? [measured] : [])].map(storeKey))
         const others = asked.filter((q) => !seen.has(storeKey(q)) && !!seen.add(storeKey(q))).slice(0, 3)
         lists.push(...await Promise.all(others.map(async (q): Promise<FactList> => {
           const words = text.trim() || q.expr || ''
@@ -422,6 +444,8 @@ export function useAssist(i: AssistInput): AssistState {
           return { of: 'labels', ref: q.refId, state: state(read.missing, read.failed, read.names.length), cut: read.cut, names: read.names }
         })))
       }
+      const levels = await levelsRead
+      if (levels?.metadata_names.length) lists.splice(at, 0, { of: 'metadata', ref: logQ!.refId, state: 'ok', names: levels.metadata_names })
       if (looked) {
         // the body's names are of one query each; what was found for another stays in its own list
         names = namesWith(names, looked, 'metrics', 200, measured?.refId)
@@ -451,21 +475,25 @@ export function useAssist(i: AssistInput): AssistState {
         },
       }
       const scope = await scoped
+      // the query the press is about: the answer card's on its fix, else the panel's first
+      const subject = asked.find((q) => q.refId === extra?.ref) ?? asked[0]
       const screenFacts = onTables ? undefined : factsOf({
-        timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists, levels,
-        result: writes && !extra?.fresh && cur.empty && ref ? { ref, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
+        timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists,
+        // with several queries the model is told which one the levels are of
+        levels: levels && asked.length > 1 ? { ...levels, ref: logQ!.refId } : levels,
+        result: writes && !extra?.fresh && cur.empty && subject ? { ref: subject.refId, rows: 0 } : undefined, drawn: extra?.fresh || cur.empty ? undefined : cur.drawn,
       })
       // what the writing tasks are told beside it: the metrics' kinds and help, what made the query and what was turned down
-      const first = asked[0]?.expr ?? ''
-      const sentExpr = asked[0] && cur.resolveQueries ? cur.resolveQueries([asked[0]])[0]?.expr ?? first : first
+      const first = subject?.expr ?? ''
+      const sentExpr = subject && cur.resolveQueries ? cur.resolveQueries([subject])[0]?.expr ?? first : first
       // the queries turned down are of one cluster and store: the same words elsewhere ask for another query
-      const triedKey = JSON.stringify([cur.cluster, lead, asked[0]?.source ?? '', text])
+      const triedKey = JSON.stringify([cur.cluster, storeOf(subject), subject?.source ?? '', text])
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
         madeFrom: task === 'fix_query' || extra?.refine ? (madeBy.current?.query === first ? madeBy.current.words : '') : undefined,
         tried: tried.current.get(triedKey)?.filter((q) => extra?.fresh || q !== first),
-        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: asked[0]?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
+        why: !extra?.fresh && cur.empty ? keptWhy(queryClient, cur.cluster, sentExpr.trim(), { source: subject?.source ?? '', fromMs: cur.window ? cur.window.start * 1000 : undefined, toMs: cur.window ? cur.window.end * 1000 : undefined }) : undefined,
       }) : screenFacts
       const body = { ...requestBody(input), ...scope, ...(facts ? { facts } : {}) }
       // the namespace names are checked by the server and are no input of the model
@@ -544,21 +572,21 @@ export function useAssist(i: AssistInput): AssistState {
         setReadSummary(data.summary)
         return
       }
-      // the level filter of the first query is held to what the lines of its selector carry
-      const levelNotices: ShownNotice[] = []
+      // the level filter of that log query is held to what the lines of its selector carry
+      const levelNotices: LevelNotice[] = []
       let fitted = putIn
-      if (levels && levelStore?.levels && logs) {
+      if (levels && levelStore?.levels && logQ) {
         const readLevels = levelStore.levels
         // the lines of the query as the panel sends it; of one that is not sent nothing is known
         const read = async (expr: string) => {
-          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...asked[0], expr }])[0].expr ?? '' : expr
+          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...logQ, expr }])[0].expr ?? '' : expr
           return sent.trim() && !/\$\{?\w/.test(sent) ? readLevels(sent) : undefined
         }
         fitted = await Promise.all(putIn.map(async (x) => {
-          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== ref) return x
-          const fit = await levelFit({ levels, query: x.args.expr, store: lead as 'loki' | 'victorialogs', read })
-          levelNotices.push(...fit.notices.map((n): ShownNotice => ({
-            id: n.id, args: n.args,
+          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== logQ.refId) return x
+          const fit = await levelFit({ levels, query: x.args.expr, store: storeOf(logQ) as 'loki' | 'victorialogs', read })
+          levelNotices.push(...fit.notices.map((n): LevelNotice => ({
+            id: n.id, args: n.args, ref: logQ.refId,
             ...(n.action ? { action: { id: n.action.id, run: () => { void putQueryNow.current(String(x.args.ref_id), n.action!.query); setTold((now) => now.filter((m) => m.id !== n.id)) } } } : {}),
           })))
           return { ...x, args: { ...x.args, expr: fit.query } }
@@ -570,12 +598,14 @@ export function useAssist(i: AssistInput): AssistState {
       const put = actions.some((x) => x.id === 'set_query')
       // the sentence of an answer that was held back speaks of a query that is not there
       if (data.namespace_held || (data.store && !put)) setSay('')
-      const shared = !!cur.obs?.metrics.shared && lead === 'prometheus'
+      // of a shared metrics store a name may be another cluster's: said of the metric queries, wherever they stand
+      const sharedOf = (ref: unknown) => !!cur.obs?.metrics.shared && storeAt(ref) === 'prometheus'
+      const shared = heldQueries.some((q) => sharedOf(q.ref_id))
       if (data.namespace_unchecked) {
         const { missing, unknown } = await checkUnchecked(queryClient, cur.cluster, data.namespace_unchecked)
         if (unknown.length > 0) notes.push(scope?.namespaces ? { key: 'namespaceUnchecked', params: { name: unknown.join(', ') } } : { key: 'namespaceUnread', params: {} })
         if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
-        if (missing.length > 0 && shared) notes.push({ key: 'namespaceShared', params: {} })
+        if (missing.length > 0 && actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
       setNotices([...notes])
       // what the person changed while the answer was awaited: a query picked later leaves it too
@@ -608,7 +638,8 @@ export function useAssist(i: AssistInput): AssistState {
       // the sentence of an answer whose query was not put in speaks of a query that is not there
       const queried = data.actions.some((x) => x.id === 'set_query') || data.dropped.some((d) => d.id === 'set_query')
       if ((!wrote && queried) || (!done?.changes.length && data.actions.length + data.dropped.length > 0)) setSay('')
-      if (levelNotices.length > 0) setTold((now) => [...now, ...levelNotices])
+      // a button stands while the query is as the answer left it, and none over a query edited while it was awaited
+      if (levelNotices.length > 0) setTold((now) => [...now, ...levelNotices.map((n): LevelNotice => ({ ...n, on: movedWaiting.has(`query:${n.ref}`) ? '' : queryAs(answeredAs, n.ref!) }))])
       // the model asks for more names of a cut list: they are read now, and asking again is the person's press
       const found = await lookFor(data.look_for, lists, async (w) => {
         const q = asked.find((x) => x.refId === w.ref)
@@ -684,8 +715,8 @@ export function useAssist(i: AssistInput): AssistState {
   const loadNames = useCallback<LoadNames>(async (field, typed) => {
     const now = latest.current
     if (field === 'metric') {
-      // the names are those of the store the first query reads, as the press's are
-      const store = now.draft.form.queries.find((q) => !isExpressionTarget(q))?.source
+      // the names are those of the store the metric query reads, as the press's are
+      const store = pickQuery(now.draft.form.queries.filter((q) => !isExpressionTarget(q)), ['prometheus'])?.source
       const from = store && !store.includes('$') && now.sourceFor ? now.sourceFor(store).source : now.source
       const found = await (from.forAI?.() ?? from).metrics(typed)
       return { items: found.items.map((m) => m.name), truncated: found.truncated, failed: found.failed }
@@ -778,5 +809,7 @@ export function useAssist(i: AssistInput): AssistState {
   const shownCard = card && i.draft.form.queries.find((q) => q.refId === card.ref)?.expr === card.query ? card : null
   cardRef.current = shownCard?.ref
 
-  return { available, changes, card: shownCard, labelNames, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
+  const shownTold = told.map((n: LevelNotice) => (n.action && n.ref !== undefined && n.on !== queryAs(i.draft, n.ref) ? { ...n, action: undefined } : n))
+
+  return { available, changes, card: shownCard, labelNames, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told: shownTold, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }

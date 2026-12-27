@@ -255,7 +255,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
       ])
       // a metrics store's label names are read after its metric names: of the metrics the query will read
       const read = attributes ?? (source.seriesLabels && !metric?.missing
-        ? await metricLabelsFor(source.seriesLabels, metricOf([{ expr }]), metric?.names ?? [], asked.trim() || `${draft} ${error}`)
+        ? await metricLabelsFor(source.seriesLabels, metricOf([{ expr }]), metric?.names ?? [], asked.trim() || `${draft} ${error}`, metric?.cut)
         : null)
       const state = (missing?: boolean, failed?: string, held?: number) => (missing ? 'none' as const : failed && !held ? 'failed' as const : 'ok' as const)
       let lists: FactList[] = []
@@ -465,6 +465,9 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   // the query the card speaks of is still the box's, or waits to go in: Enter goes on from it
   const carded = card && (card.notRun === 'edited' || draft === card.query) ? card : null
   const followUp = !!carded && carded.notRun !== 'edited'
+  // a range kept for a new read is the screen's as it was when offered, not one the answer set: the card's own presses
+  // leave the range on screen as it is
+  const cardRange = carded?.range?.again ? undefined : carded?.range
   const refinable = !!draft.trim()
   const submit = (refine: boolean) => {
     if (!text.trim()) {
@@ -536,7 +539,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           )}
           {heldRange && (
             <div className="flex flex-wrap items-center gap-2">
-              <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-held-range">{heldRange.again ? t('dashboards.aiCard.readEarlier') : t('dashboards.aiCard.heldRange', { from: heldRange.from, to: heldRange.to, interpolation: { escapeValue: false } })}</p>
+              {/* after a read that failed the screen holds no earlier result to speak of */}
+              {!(heldRange.again && shown?.error) && <p role="status" className="text-xs text-fg-neutral-muted" data-testid="explore-ai-held-range">{heldRange.again ? t('dashboards.aiCard.readEarlier') : t('dashboards.aiCard.heldRange', { from: heldRange.from, to: heldRange.to, interpolation: { escapeValue: false } })}</p>}
               <ActionButton size="xsmall" onClick={() => { if (heldRange.again) at.current.onRange?.(heldRange.from, heldRange.to); else applyRange(heldRange); setPending(null); setCard((now) => (now ? { ...now, range: undefined } : now)) }} data-testid="explore-ai-apply-range">{t(heldRange.again ? 'dashboards.explore.ai.readAgain' : 'dashboards.explore.ai.applyRange')}</ActionButton>
             </div>
           )}
@@ -553,7 +557,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 read={read}
                 notRun={!read && carded.notRun ? [t(`dashboards.aiCard.why.${carded.notRun}`), carded.range && !carded.range.again && t('dashboards.aiCard.heldRange', { from: carded.range.from, to: carded.range.to, interpolation: { escapeValue: false } }), carded.range && !carded.range.again && carded.notRun !== 'edited' && onRun && t('dashboards.aiCard.heldRangeRun')].filter(Boolean).join(' ') : undefined}
                 meta={carded.meta}
-                onFix={(q) => writeAndRun(q, carded.range)}
+                onFix={(q) => writeAndRun(q, cardRange)}
                 labels={async (parts) => (store === 'prometheus'
                   ? (await source.suggest({ kind: 'labelName', metric: parts?.what[0], prefix: '', from: 0, to: 0 })).items.map((x) => x.label)
                   : (await source.attributeRead?.())?.names ?? [])}
@@ -561,8 +565,8 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 onAiFix={limited || busy ? undefined : () => { input.current?.focus(); void ask('fix_query') }}
                 actions={(
                   <>
-                    {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query, carded.range)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
-                    {!read && carded.notRun && carded.notRun !== 'edited' && onRun && <ActionButton size="xsmall" onClick={() => runCard(carded.range)} data-testid="explore-ai-run">{t('dashboards.explore.run')}</ActionButton>}
+                    {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query, cardRange)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
+                    {!read && carded.notRun && carded.notRun !== 'edited' && onRun && <ActionButton size="xsmall" onClick={() => runCard(cardRange)} data-testid="explore-ai-run">{t('dashboards.explore.run')}</ActionButton>}
                     {read && onAdd && <ActionButton size="xsmall" onClick={onAdd} data-testid="explore-ai-add">{t('dashboards.explore.addToDashboard')}</ActionButton>}
                   </>
                 )}

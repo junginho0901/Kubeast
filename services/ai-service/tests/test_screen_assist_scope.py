@@ -20,9 +20,9 @@ def _answer(expr, **over):
     return {"say": "Done.", "actions": [{"id": "set_query", "args": {"ref_id": "A", "expr": expr}}], "ask": [], **over}
 
 
-def _press(monkeypatch, answer, store="prometheus", **body):
+def _press(monkeypatch, answer, store="prometheus", panel=None, **body):
     client, model, audits, _ = _client(monkeypatch, answer=answer)
-    r = _post(client, {"task": "write_query", "panel": _panel(store), "actions": ["set_query"], "namespaces": LIST,
+    r = _post(client, {"task": "write_query", "panel": panel or _panel(store), "actions": ["set_query"], "namespaces": LIST,
                        "namespace_label": "k8s_namespace_name", **body})
     assert r.status_code == 200, r.text
     return r.json(), model, audits
@@ -411,3 +411,12 @@ def test_a_word_that_fits_two_namespaces_offers_both_and_keeps_the_rest_of_the_q
     assert out["actions"] == []
     [found] = out["namespace_held"]
     assert [(c["name"], c["expr"]) for c in found["choices"]] == [(n, swapped % n) for n in ("nightly-pay", "nightly-shop")]
+
+
+def test_each_query_of_a_panel_that_reads_two_stores_is_checked_by_its_own_stores_labels(monkeypatch):
+    panel = {"kind": "timeseries", "queries": [{"ref_id": "A", "store": "prometheus", "expr": ""}, {"ref_id": "B", "store": "loki", "expr": ""}]}
+    written = {"A": 'kube_pod_info{kubernetes_namespace="shop"}', "B": '{k8s_namespace_name="shop"} |= "error"'}
+    answer = {"say": "Done.", "ask": [], "actions": [{"id": "set_query", "args": {"ref_id": ref, "expr": expr}} for ref, expr in written.items()]}
+    out, _, _ = _press(monkeypatch, answer, panel=panel)
+    assert [(h["ref_id"], h["names"]) for h in out["namespace_held"]] == [("A", ["shop"]), ("B", ["shop"])]
+    assert out["actions"] == []
