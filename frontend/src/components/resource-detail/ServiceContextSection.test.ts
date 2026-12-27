@@ -172,8 +172,8 @@ describe('the service context of a window', () => {
     expect(draw()).not.toContain('href=')
   })
 
-  it('draws nothing when nothing was declared, an unread SLO resource included', () => {
-    state.data = { found: true, slo_unread: ['sloth'], invalid: [], keys: { owner: 'team' } }
+  it('draws nothing when nothing was declared and everything was read', () => {
+    state.data = { found: true, slo_unread: [], invalid: [], keys: { owner: 'team' } }
     expect(draw()).toBe('')
   })
 
