@@ -1,6 +1,6 @@
 """What the query help holds to the cluster by code, not to the model's answer alone.
 
-A namespace: the screen sends the names the person can see (never to the model). A query that names one that is not
+A namespace: the screen sends the names the person can see (the model is told only those the person's own words hold). A query that names one that is not
 among them, by equality or by a pattern of plain names, is not put in the box: the person is told, and picks a name or
 keeps the query as written. A name the query in the box already had goes in and is told of instead: one that is not in
 the list and that the person's words do not name, or one kept while the words name another listed name.

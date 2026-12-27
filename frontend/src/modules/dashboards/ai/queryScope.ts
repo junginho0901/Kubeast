@@ -1,6 +1,6 @@
 // What the two query tasks send beside the query, so the server can hold an answer to the cluster: the namespaces the
-// person can see (checked by code, never given to the model), the label a log store names them by, and the other kinds
-// of store the cluster has connected.
+// person can see (checked by code; the model is told only those the person's words hold), the label a store names them
+// by, and the other kinds of store the cluster has connected.
 import type { QueryClient } from '@tanstack/react-query'
 
 import { client } from '@/services/api/client'
@@ -107,15 +107,21 @@ export function traceNamespaceLeft(words: string, namespaces: readonly string[] 
   return namesIn(words, namespaces).filter((name) => !otherThing(words, name))
 }
 
-// Whether a name is written as something else than a namespace: a service (`the shop service`, `shop 서비스`), a part of a
-// path (`/api/orders`) or a describing word (`the default timeout`). Each place it is written has to be one of these.
+// what a name that is no namespace is called: written before it (`app shop`), or after it (`shop app`). `shop pods` says
+// the pods of a namespace, so only an app and a service count after it
+const CALLED_BEFORE = /(?:^|[^\w-])(?:app|application|service|workload|deployment|container|pod|queue|앱|애플리케이션|서비스|워크로드|디플로이먼트|컨테이너|파드|큐)\s+$/i
+const CALLED_AFTER = /^\s*(?:(?:services?|app|application)\b|서비스|앱|애플리케이션)/i
+
+// Whether a name is written as something else than a namespace: an app or a service (`the shop service`, `app shop`,
+// `shop 서비스`), a part of a path (`/api/orders`) or a describing word (`the default timeout`). Each place it is written
+// has to be one of these.
 function otherThing(words: string, name: string): boolean {
   const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const places = [...words.matchAll(new RegExp(`(?<![a-z0-9_.-])${escaped}(?![a-z0-9_-]|\\.[a-z0-9])`, 'gi'))]
   return places.every((m) => {
-    const before = words.slice(Math.max(0, m.index - 8), m.index)
+    const before = words.slice(Math.max(0, m.index - 16), m.index)
     const after = words.slice(m.index + m[0].length, m.index + m[0].length + 24)
-    return before.endsWith('/') || after.startsWith('/') || /^\s*(?:services?\b|서비스)/i.test(after) || (/\bthe\s+$/i.test(before) && /^\s+(?!(?:namespace|ns|in|and|or)\b)[a-z]/i.test(after))
+    return before.endsWith('/') || after.startsWith('/') || CALLED_BEFORE.test(before) || CALLED_AFTER.test(after) || (/\bthe\s+$/i.test(before) && /^\s+(?!(?:namespace|ns|in|and|or)\b)[a-z]/i.test(after))
   })
 }
 
