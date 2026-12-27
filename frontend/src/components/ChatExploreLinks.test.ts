@@ -45,6 +45,11 @@ describe('the links of a call', () => {
     expect(exploreLinksOf({ explore_links: 'x' })).toEqual([])
   })
 
+  it('leaves out a link saved with a placeholder where a masked value was', () => {
+    const item = { store: 'prometheus', query: 'up{owner="<EMAIL_1>"}', path: PATH }
+    expect(exploreLinksOf({ explore_links: [item] })).toEqual([])
+  })
+
   it('are shown while the module is on and the grant is on the cluster, and not otherwise', () => {
     const links = exploreLinksOf(call)
     const holds = (perm: string, cluster: string) => perm === EXPLORE_PERMISSION && cluster === 'kind-a'

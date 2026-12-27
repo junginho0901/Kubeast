@@ -32,7 +32,7 @@ from app.services.ai import dashboard_plan as plans
 from app.services.ai import facts as facts_mod
 from app.services.ai import openai_compatible, query_rules
 from app.services.ai import screen_assist_scope as scope
-from app.services.ai.masked_writes import _placeholders
+from app.services.ai.masked_writes import _placeholders, holds_placeholder
 from app.services.prompt_fence import inside_arrows
 
 logger = logging.getLogger("kubeast.ai")
@@ -910,7 +910,7 @@ def evidence_links(queries: List[Dict[str, Any]], summary: Optional[Dict[str, An
     out: List[Dict[str, Any]] = []
     for q in queries:
         expr = str(q.get("expr", "")).strip()
-        if q.get("ref_id") not in read or not expr or len(expr) > console_links.EXPLORE_EXPR_MAX:
+        if q.get("ref_id") not in read or not expr or len(expr) > console_links.EXPLORE_EXPR_MAX or holds_placeholder(expr):
             continue
         try:
             path = console_links.explore_path("prometheus", expr, "timeseries", start * 1000, end * 1000, cluster, source=str(q.get("source") or ""))

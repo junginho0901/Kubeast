@@ -9,6 +9,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from app.services import redact
 from app.security import TokenPayload
 from app.services.ai import console_links
 from app.services.ai.tool_dispatch import execute_function_with_context
@@ -303,6 +304,21 @@ def test_a_read_run_again_under_the_stores_own_label_links_what_was_run():
     ran = '{k8s_namespace_name="depot"}'
     said = json.dumps({"namespace_label_note": "run again", "logql": ran, "start": "2026-12-09T09:00:00Z", "end": "2026-12-09T11:00:00Z"})
     assert [f["query"] for f in links(name="loki_query", args={"logql": '{namespace="depot"}'}, result=said)] == [ran]
+
+
+# What the model reads holds a placeholder in place of a masked value, and so does the query of a read run again (it is
+# taken from that text) and a query the model wrote from it. An address of those letters would open another query.
+@pytest.mark.parametrize("name, arg", [("loki_query", "logql"), ("prometheus_query", "promql"), ("traces_search", "traceql"), ("traces_metrics", "traceql")])
+@pytest.mark.parametrize("held", ["<REDACTED:password>", "<EMAIL_1>", "<PHONE_2>"])
+def test_a_query_holding_a_placeholder_for_a_masked_value_has_no_link(name, arg, held):
+    assert links(name=name, args={arg: f'x{{a="{held}"}}'}) == []
+
+
+def test_a_read_run_again_whose_query_comes_back_masked_has_no_link():
+    ran = '{k8s_namespace_name="depot"} |= "postgres://app:s3cretpass@db"'
+    said = redact.redact_text(json.dumps({"namespace_label_note": "run again", "logql": ran}), redact.Options(enabled=True, pii=True))[0]
+    assert "s3cretpass" not in said and "<REDACTED:" in said
+    assert links(name="loki_query", args={"logql": ran.replace("k8s_namespace_name", "namespace")}, result=said) == []
 
 
 def test_a_fixed_window_keeps_its_two_times():
