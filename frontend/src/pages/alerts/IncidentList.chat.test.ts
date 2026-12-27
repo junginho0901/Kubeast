@@ -42,6 +42,7 @@ function Inbox() {
   return null
 }
 let snapshot: PageContextSnapshot | undefined
+let drawn = ''
 function Take() {
   snapshot = usePageContext().getSnapshot()
   return null
@@ -54,7 +55,7 @@ function chatOf(tab: 'incidents' | 'silences', seed: (qc: QueryClient, key: unkn
   const key = tab === 'incidents' ? ['alert-inbox', 'incidents', 'c1'] : ['alert-inbox', 'silences', 'c1']
   seed(qc, key)
   const list = tab === 'incidents' ? createElement(IncidentList, { cluster: 'c1', onOpenAlert: () => {} }) : createElement(SilenceList, { canExpire: false })
-  renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc },
+  drawn = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc },
     createElement(PageContextProvider, null, createElement(Inbox), list, createElement(Take))))))
   return { overlays: snapshot!.overlays.map((o) => o.summary), sources: snapshot!.overlays.map((o) => o.source) }
 }
@@ -65,18 +66,25 @@ const failWith = (data: unknown, status: number, detail: string) => (qc: QueryCl
 
 describe('the Incidents tab reaches the floating chat beside the inbox', () => {
   it('sends a list that was read', () => {
-    const { overlays, sources } = chatOf('incidents', (qc, key) => qc.setQueryData(key, [INCIDENT]))
+    const { overlays, sources } = chatOf('incidents', (qc, key) => qc.setQueryData(key, { items: [INCIDENT], total: 1 }))
     expect(sources).toContain('IncidentList')
-    expect(overlays.join('|')).toContain('incidents: 1 open of 1')
+    expect(overlays.join('|')).toContain('incidents: 1 open (closed ones not listed)')
+    expect(drawn).not.toContain('incident-list-cut')
+  })
+  it('says how many were not listed when the list stops at its limit, and counts all the open ones', () => {
+    const { overlays } = chatOf('incidents', (qc, key) => qc.setQueryData(key, { items: [INCIDENT], total: 230 }))
+    expect(overlays.join('|')).toContain('incidents: 230 open, the 1 most recently updated listed')
+    expect(drawn).toContain('data-testid="incident-list-cut"')
+    expect(drawn).toContain('Only the 1 most recently updated of 230 incidents are listed.')
   })
   it('sends a first read that failed', () => {
     const { overlays } = chatOf('incidents', failWith(undefined, 502, 'the store did not answer'))
     expect(overlays.join('|')).toContain('incidents: could not be read')
   })
   it('sends the failure, not a count of none, when a list read as empty fails to be read again', () => {
-    const { overlays } = chatOf('incidents', failWith([], 502, 'the store did not answer'))
+    const { overlays } = chatOf('incidents', failWith({ items: [], total: 0 }, 502, 'the store did not answer'))
     expect(overlays.join('|')).toContain('could not be made')
-    expect(overlays.join('|')).not.toContain('0 open of 0')
+    expect(overlays.join('|')).not.toContain('incidents: 0 open')
   })
 })
 

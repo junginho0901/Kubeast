@@ -40,7 +40,7 @@ describe('calls grouped into one line when the failed calls of some were not rea
 
   it('counts a call that says no failures, its counts left out, as succeeded', () => {
     expect(group([known, call('api', 'db', { requests: 900 })])).toMatchObject({ errors: 40, ratio: 0.04 })
-    expect(regroup([call('web', 'db', { requests: 5 })], 'namespace')[0]).toMatchObject({ errors: null, error_ratio: null })
+    expect(regroup([call('web', 'db', { requests: 5 })], 'namespace')[0]).toEqual(expect.not.objectContaining({ errors: null }))
   })
 })
 

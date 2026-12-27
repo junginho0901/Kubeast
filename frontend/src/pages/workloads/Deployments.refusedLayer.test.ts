@@ -60,7 +60,7 @@ describe('a list page whose list was not read', () => {
     const html = open({ error: Object.assign(new Error('Request failed with status code 500'), { response: { status: 500, data: { detail: 'etcd timed out' } } }) })
     expect(html).toContain('data-testid="table-load-error"')
     expect(baseLayers()).toEqual([])
-    expect(told.find((l) => l.source === 'TableEmptyRow')?.data).toEqual({ notice: 'list_failed', list: 'Deployment', code: 500, reason: 'etcd timed out' })
+    expect(told.find((l) => l.source === 'TableEmptyRow')?.data).toEqual({ notice: 'list_failed', list: 'Deployment', code: 500, reason: 'etcd timed out', counts: expect.stringContaining('earlier read') })
   })
 
   it('says 0 for a list it read empty', () => {

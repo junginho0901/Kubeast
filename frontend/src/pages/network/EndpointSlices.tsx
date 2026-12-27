@@ -9,6 +9,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -263,6 +264,7 @@ endpoints:
         title={tr('endpointSlicesPage.title', 'EndpointSlices')}
         description={tr('endpointSlicesPage.subtitle', 'Inspect and manage EndpointSlices across namespaces.')}
         actions={<>
+          <CreateNeedsNamespace permission="resource.endpointslice.create" group="discovery.k8s.io" resource="endpointslices" namespace={selectedNamespace} />
           {canCreate && (
             <ActionButton
               variant="brandSolid"

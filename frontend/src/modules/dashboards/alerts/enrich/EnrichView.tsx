@@ -66,6 +66,7 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
       </div>
       {runbook && <p className="text-xs" data-testid="enrich-runbook"><ExternalHttpLink url={runbook}>{t(`${P}.runbook`)}</ExternalHttpLink></p>}
       {reads.otherCluster && <p className="text-xs text-fg-neutral-muted" data-testid="enrich-other-cluster">{t(`${P}.otherCluster`, { cluster: alert.cluster })}</p>}
+      {!reads.allowed && !reads.otherCluster && target && <p className="text-xs text-fg-neutral-muted" data-testid="enrich-not-allowed">{t(`${P}.notAllowed`)}</p>}
       {reads.allowed && (
         <>
           <PartNote part={reads.pod} name="pod" />
@@ -83,7 +84,9 @@ export default function EnrichView({ alert, kind, target, reads, onChooseContain
           {usage && <div><h4 className="mb-1 text-label-title text-fg-neutral-muted">{t(`${P}.usage`)}</h4><UsageTable rows={usage} /><UsageBars rows={usage} graph={target?.kind === 'pod' ? { cluster: alert.cluster, namespace: target.namespace, pod: target.pod, startsAt: alert.starts_at, resolvedAt: alert.resolved_at } : undefined} /></div>}
           <PartNote part={reads.usage} name="usage" />
           {nodeFor && <NodeAllocation node={nodeFor} use={reads.nodeUsage.state === 'ok' ? reads.nodeUsage.data : null} />}
+          <PartNote part={reads.nodeUsage} name="nodeUsage" />
           {reads.jobPods.state === 'ok' && <JobPodsList pods={reads.jobPods.data} />}
+          <PartNote part={reads.jobPods} name="jobPods" />
         </>
       )}
       </>}

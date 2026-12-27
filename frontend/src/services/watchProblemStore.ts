@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { listSegmentOfWatchPath } from '@/utils/forbiddenResource'
 
-export type WatchProblem = 'forbidden' | 'limit' | 'server_limit' | 'server_memory' | 'unreachable' | 'failed' | 'scope' | 'server_opening'
+export type WatchProblem = 'forbidden' | 'limit' | 'server_limit' | 'server_memory' | 'unreachable' | 'failed' | 'scope' | 'server_opening' | 'disconnected'
 
 type WatchFrame = { type: string; error?: { message?: string; reason?: string; limit_scope?: string } }
 
@@ -25,6 +25,8 @@ function listOfWatch(key: string): string {
 const problems = new Map<string, WatchProblem>()
 const listeners = new Set<() => void>()
 let version = 0
+// the socket itself has carried nothing for long (watchMultiplexer): no frame can say it, and a change of cluster does not end it
+let socketDown = false
 
 const notify = () => {
   version += 1
@@ -47,6 +49,12 @@ export function resetWatchProblems(): void {
   notify()
 }
 
+export function setSocketDown(down: boolean): void {
+  if (socketDown === down) return
+  socketDown = down
+  notify()
+}
+
 // One frame of a watch: an ERROR sets its problem, anything else means it answers again.
 export function recordWatchFrame(key: string, frame: WatchFrame): void {
   if (frame.type !== 'ERROR') {
@@ -64,6 +72,7 @@ export function recordWatchFrame(key: string, frame: WatchFrame): void {
 
 // The most serious problem, past the lists the page already says it was refused: those have no rows to go old.
 export function getWatchProblem(refusedLists?: ReadonlySet<string>): WatchProblem | undefined {
+  if (socketDown) return 'disconnected'
   const present = new Set<WatchProblem>()
   for (const [key, problem] of problems) {
     if (!refusedLists?.has(listOfWatch(key))) present.add(problem)

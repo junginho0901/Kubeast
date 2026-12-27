@@ -172,8 +172,8 @@ describe('the service context of a window', () => {
     expect(draw()).not.toContain('href=')
   })
 
-  it('draws nothing when nothing was declared, an unread SLO resource included', () => {
-    state.data = { found: true, slo_unread: ['sloth'], invalid: [], keys: { owner: 'team' } }
+  it('draws nothing when nothing was declared and everything was read', () => {
+    state.data = { found: true, slo_unread: [], invalid: [], keys: { owner: 'team' } }
     expect(draw()).toBe('')
   })
 
@@ -224,5 +224,23 @@ describe('the service context of a window', () => {
   it('is called by the workload and the pod window', () => {
     expect(workloadInfo).toContain('<ServiceContextSection kind={kind}')
     expect(podInfo).toContain('<ServiceContextSection kind="Pod"')
+  })
+})
+
+describe('the service context when only the SLO resources could not be read', () => {
+  it('says so instead of drawing nothing', () => {
+    state.data = { found: false, slo_unread: ['pyrra'] }
+    expect(draw()).toContain('Could not read the pyrra SLO resources')
+  })
+})
+
+describe('the service context of a workload that declared nothing while its SLO resources could not be read', () => {
+  // the server's answer: the target and the key names come with it whether anything was declared or not
+  it('says only that they could not be read: no workload it is declared on, no snippet', () => {
+    state.data = { found: true, target: { resource_type: 'deployments', namespace: 'shop', name: 'web' }, slo_mismatch: false, slo_truncated: false, slo_unread: ['sloth'], invalid: [], keys: { owner: 'service.kubeast.io/owner' } }
+    const html = draw('Pod')
+    expect(html).toContain('Could not read the sloth SLO resources')
+    expect(html).not.toContain('Declared on')
+    expect(html).not.toContain('service-context-copy')
   })
 })

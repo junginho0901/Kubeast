@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
 import { buildResourceLink } from '@/utils/resourceLink'
@@ -223,6 +224,7 @@ spec:
         title={tr('limitRanges.title', 'LimitRanges')}
         description={tr('limitRanges.subtitle', 'Manage limit ranges across namespaces.')}
         actions={<>
+          <CreateNeedsNamespace permission="resource.limitrange.create" group="" resource="limitranges" namespace={selectedNamespace} />
           {canCreate && (
             <ActionButton
               variant="brandSolid"

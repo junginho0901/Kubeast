@@ -77,7 +77,7 @@ describe('host map cells', () => {
   it('colours a cell by the value\'s threshold and marks the state in words and in the cell', () => {
     const p = { kind: 'hostmap', fieldDefaults: thresholds } as Panel
     const { cells } = hostCells(p, [frame('n1', [10]), frame('n2', [75]), frame('n3', [95]), frame('n4', [null])])
-    expect(cells.map((c) => c.state)).toEqual(['ok', 'warn', 'crit', 'ok'])
+    expect(cells.map((c) => c.state)).toEqual(['ok', 'warn', 'crit', 'none'])
     const html = draw(createElement(HostMapPanel, props('hostmap', [frame('n1', [10]), frame('n2', [75]), frame('n3', [95])], { fieldDefaults: thresholds })))
     expect(html.match(/data-state="(ok|warn|crit)"/g)).toEqual(['data-state="ok"', 'data-state="warn"', 'data-state="crit"'])
     expect(html).toContain('n3: 95, critical')

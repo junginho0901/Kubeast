@@ -59,7 +59,7 @@ export default function TraceCompareDrawer() {
             : (
               <div className="flex flex-col gap-3">
                 <TraceDiffTable a={ra.data} b={rb.data} />
-                <TraceInsights traces={[ra.data, rb.data]} cluster={from[0].cluster ?? cluster} />
+                <TraceInsights traces={[ra.data, rb.data]} clusters={[from[0].cluster ?? cluster, from[1].cluster ?? cluster]} />
               </div>
             )}
     </Dialog>
