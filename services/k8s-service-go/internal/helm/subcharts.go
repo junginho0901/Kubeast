@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"helm.sh/helm/v3/pkg/chartutil"
 	"helm.sh/helm/v3/pkg/release"
 )
 
@@ -30,19 +31,21 @@ func refuseSubchartTurnOn(current *release.Release, vals map[string]interface{})
 	if current.Chart == nil || current.Chart.Lock == nil {
 		return nil
 	}
+	// the values as Helm reads them: the override over the chart's defaults, a null taking a default away
+	before, err := chartutil.CoalesceValues(current.Chart, current.Config)
+	if err != nil {
+		return err
+	}
+	after, err := chartutil.CoalesceValues(current.Chart, vals)
+	if err != nil {
+		return err
+	}
 	for _, d := range current.Chart.Lock.Dependencies {
 		if d == nil {
 			continue
 		}
-		// the override, else the chart's default
-		set := func(overrides map[string]interface{}) (on, known bool) {
-			if v, ok := enabledIn(overrides, d.Name); ok {
-				return v, true
-			}
-			return enabledIn(current.Chart.Values, d.Name)
-		}
-		was, wasKnown := set(current.Config)
-		will, willKnown := set(vals)
+		was, wasKnown := enabledIn(before, d.Name)
+		will, willKnown := enabledIn(after, d.Name)
 		// a condition no value answers leaves the subchart on
 		if (will && !was) || (!willKnown && wasKnown && !was) {
 			return turnOnRefusal(d.Name)

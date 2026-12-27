@@ -172,3 +172,22 @@ func TestUpgradeValuesRefusesToDropTheValueThatKeptASubchartOff(t *testing.T) {
 		t.Fatal("a refused save wrote a revision")
 	}
 }
+
+// Helm reads the merged values: a null takes the chart's "false" away and a text is no answer, so both leave it on.
+func TestUpgradeValuesReadsTheConditionAsHelmMergesIt(t *testing.T) {
+	for name, save := range map[string]string{
+		"enabled: null": "child:\n  enabled: null\n",
+		"child: null":   "child: null\n",
+		"a text":        "child:\n  enabled: \"true\"\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := declare(testChart("parent", configMap("parent-cm")), testChart("child", configMap("child-cm")), "child.enabled")
+			c.Values = map[string]interface{}{"child": map[string]interface{}{"enabled": false}}
+			c.Lock = &chart.Lock{Dependencies: []*chart.Dependency{{Name: "child", Version: "1.0.0"}}}
+			svc, _ := installStored(t, c)
+			if _, err := svc.UpgradeValues(identity("admin"), testNS, testRelease, save, false); !errors.Is(err, ErrSubcharts) {
+				t.Fatalf("want ErrSubcharts, got %v", err)
+			}
+		})
+	}
+}
