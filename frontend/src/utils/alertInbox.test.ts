@@ -32,9 +32,8 @@ const CASES: Case[] = [
     { kind: 'Pod', namespace: 'shop', name: 'cart-7d9f8b6c5-xk2lp' }, { namespace: 'shop', pod: 'cart-7d9f8b6c5-xk2lp' }],
   ['KubePodCrashLooping', { ...REAL, namespace: 'monitoring', pod: KSM.pod, container: 'kube-state-metrics' },
     { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod }],
-  // the Node is asked too: a collector's own Pod is always on it, and a rule may have kept the collector's Pod beside one
   ['CPUThrottlingHigh', { ...KUBELET, namespace: 'monitoring', pod: KSM.pod, container: 'kube-state-metrics' },
-    { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod, node: 'n1' }],
+    { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod }],
   ['KubeDeploymentReplicasMismatch', { ...KSM, namespace: 'shop', deployment: 'web' },
     { kind: 'Deployment', namespace: 'shop', name: 'web' }, { namespace: 'shop', deployment: 'web' }],
   ['KubeStatefulSetReplicasMismatch', { ...KSM, namespace: 'shop', statefulset: 'db' },
@@ -127,6 +126,12 @@ describe('a Pod\'s own series with its uid dropped', () => {
   it('keeps the Pod of an application whose job is no collector', () => {
     const labels = { alertname: 'A', job: 'cart', instance: '10.0.0.3:8080', namespace: 'shop', pod: CART, deployment: 'web' }
     expect(silenceStart(labels)).toEqual({ alertname: 'A', namespace: 'shop', pod: CART, deployment: 'web' })
+  })
+
+  // the prometheus chart puts kube-state-metrics' own Node on every series: the silence would end when it moves
+  it.each([['uid', '8d1f'], ['job', 'kubelet']])('leaves the Node out where the alert carries %s %s', (label, value) => {
+    const labels = { alertname: 'KubePodCrashLooping', namespace: 'monitoring', pod: KSM.pod, node: 'n5', [label]: value }
+    expect(silenceStart(labels)).toEqual({ alertname: 'KubePodCrashLooping', namespace: 'monitoring', pod: KSM.pod })
   })
 
   it('keeps the collector\'s Pod where only a Node would be left for it', () => {

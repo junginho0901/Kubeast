@@ -86,9 +86,10 @@ export function silenceStart(labels: Record<string, string>, clusterLabel = 'clu
     const named = scraped && labels.customresource_kind && crName
       ? ['customresource_group', 'customresource_kind', crName].filter(usable)
       : [...WORKLOAD_LABELS, ...(subject.service ? ['service'] : []), ...(scraped ? ['node', 'persistentvolume'] : [])].filter(usable).slice(0, 1)
-    // with nothing of a scrape, a collector's Pod may be the collector's own or what a rule kept beside a Node: asked too
+    // with no label of a scrape or of the Pod itself, a collector's Pod is what a rule kept beside a Node: asked too
+    const bare = !scraped && !['uid', 'job', 'instance', 'service', 'endpoint'].some((k) => !!labels[k])
     keys = named.some((k) => k !== 'node' && k !== 'persistentvolume') && certainlyCollectorPod(labels) ? named
-      : ['pod', ...named, ...(!scraped && collectorPod(labels.pod) ? ['node'] : [])]
+      : ['pod', ...named, ...(bare && collectorPod(labels.pod) ? ['node'] : [])]
   } else if (namespaced && (!first || first === 'node' || first === 'persistentvolume')) {
     // a Node alone may be the scrape's relabel: the object beside it is asked too
     keys = [...keys, ...WORKLOAD_LABELS.filter(usable).slice(0, 1)]
