@@ -36,7 +36,7 @@ func (s *Service) callerPVCs(ctx context.Context) (*corev1.PersistentVolumeClaim
 			return nil, err
 		}
 		return l.Items, nil
-	})
+	}, noteRefusedTo(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -50,7 +50,8 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	var pvList *corev1.PersistentVolumeList
 	var pvcList *corev1.PersistentVolumeClaimList
 	var events *corev1.EventList
-	var scErr, pvErr, pvcErr, eventsErr error
+	var scErr, pvErr, pvcErr, eventsErr, claimsWhy error
+	var claimsLeft []string
 
 	var wg sync.WaitGroup
 	wg.Add(4)
@@ -64,7 +65,9 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	}()
 	go func() {
 		defer wg.Done()
-		pvcList, pvcErr = s.callerPVCs(ctx)
+		claimsCtx, refused := noteRefusedNamespaces(ctx)
+		pvcList, pvcErr = s.callerPVCs(claimsCtx)
+		claimsLeft, claimsWhy = refused.refused()
 	}()
 	go func() {
 		defer wg.Done()
@@ -116,6 +119,9 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 		}
 		result["usage_error"] = reason
 	}
+	if len(claimsLeft) > 0 {
+		result["usage_partial"] = notReadIn(claimsLeft, response.Public(claimsWhy))
+	}
 	if pvErr == nil && pvList != nil {
 		pvCount := 0
 		pvBoundCount := 0
@@ -148,6 +154,9 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 			}
 		}
 		result["related_pvs"] = relatedPVs
+		// the volumes' counts stand on their own: claims that could not be read take only their own counts away
+		usage := map[string]interface{}{"pv_count": pvCount, "pv_bound_count": pvBoundCount}
+		result["usage"] = usage
 
 		if pvcErr == nil && pvcList != nil {
 			pvcCount := 0
@@ -187,12 +196,7 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 				}
 			}
 			result["related_pvcs"] = relatedPVCs
-			result["usage"] = map[string]interface{}{
-				"pv_count":        pvCount,
-				"pv_bound_count":  pvBoundCount,
-				"pvc_count":       pvcCount,
-				"pvc_bound_count": pvcBoundCount,
-			}
+			usage["pvc_count"], usage["pvc_bound_count"] = pvcCount, pvcBoundCount
 		}
 	}
 

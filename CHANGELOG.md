@@ -51,6 +51,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A PersistentVolume's window says its claim or the pods using it were not read, instead of leaving the sections out.
 - API: a Namespace's description gives `null`, not 0, for a `resource_counts` kind that could not be listed (Secrets for the Read role).
 - Fleet: a pod count that leaves out namespaces you may not list reads `≥`, and the API names it in `partial`.
+- A StorageClass's window shows the PV counts when the claims cannot be read, and says which namespaces' claims the counts leave out.
 - A DRA list asked while the cluster's API discovery fails answers an error instead of an empty list, and discovery is asked again after 5 seconds.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.

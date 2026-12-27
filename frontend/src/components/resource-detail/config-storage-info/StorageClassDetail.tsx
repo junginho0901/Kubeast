@@ -60,6 +60,8 @@ interface StorageClassDescribeResponse {
   events_error?: string
   // the volumes or claims could not be listed: there is no usage to show
   usage_error?: string
+  // claims of some of the person's namespaces were not read: the claim counts leave them out
+  usage_partial?: string
 }
 
 export default function StorageClassDetail({ name, rawJson }: { name: string; rawJson?: Record<string, unknown> }) {
@@ -129,7 +131,10 @@ export default function StorageClassDetail({ name, rawJson }: { name: string; ra
           <InfoRow label="Bound PVs / Total PVs" value={pvRatio} />
           <InfoRow label="Bound PVCs / Total PVCs" value={pvcRatio} />
           {describe?.usage_error && (
-            <SectionFailed><Tx text="Could not count the volumes and claims of this StorageClass: {{error}}" values={{ error: describe.usage_error }} /></SectionFailed>
+            <SectionFailed><Tx text={describe.usage ? 'Could not count the claims of this StorageClass: {{error}}' : 'Could not count the volumes and claims of this StorageClass: {{error}}'} values={{ error: describe.usage_error }} /></SectionFailed>
+          )}
+          {describe?.usage_partial && (
+            <p className="text-xs text-fg-warning" data-testid="storageclass-claims-partial"><Tx text="The claim counts leave out namespaces: {{error}}" values={{ error: describe.usage_partial }} /></p>
           )}
           {successRate !== null && (
             <InfoRow
