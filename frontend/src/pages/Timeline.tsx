@@ -173,7 +173,7 @@ export default function Timeline() {
         ),
       },
     }
-  }, [timeline, error, forbiddenText, readFailedText, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage])
+  }, [timeline, error, forbiddenText, readFailedText, namespace, allNamespaces, hours, eventFilter, mergedItems, page, totalPages, total, rowsPerPage, t])
 
   useAIContext(aiSnapshot, [aiSnapshot])
 
