@@ -98,3 +98,23 @@ describe('the table of workloads and signals', () => {
     expect(r.cells.requests.state).toBe('gap')
   })
 })
+
+describe('a query that filters by a job or a container it cannot place', () => {
+  const restarts = { name: 'Restarts', query: 'kube_pod_container_status_restarts_total{job="kube-state-metrics"} > 3', labels: {} }
+  const throttled = panel('cpu', 'timeseries', 'prometheus', 'sum by (pod) (rate(container_cpu_cfs_throttled_periods_total{container="nginx"}[5m]))')
+
+  it('leaves the cell unknown, not a gap, and counts nothing for it', () => {
+    const [row] = buildCoverage({ workloads: [web], panels: [throttled], rules: [restarts], rulesRead: true, columns: all })
+    expect(row.cells.errors).toMatchObject({ state: 'unknown', filtered: true, rules: [] })
+    expect(row.cells.saturation).toMatchObject({ state: 'unknown', filtered: true, panels: [] })
+    expect(row.cells.requests.state).toBe('gap')
+    expect(row.untold).toEqual(['errors', 'saturation'])
+    expect(row.gaps).toBe(4)
+  })
+
+  it('takes the workload a rule\'s own labels name', () => {
+    const [row] = buildCoverage({ workloads: [web], panels: [], rules: [{ ...restarts, labels: { namespace: 'shop', deployment: 'web' } }], rulesRead: true, columns: all })
+    expect(row.cells.errors.state).toBe('covered')
+    expect(row.untold).toEqual([])
+  })
+})

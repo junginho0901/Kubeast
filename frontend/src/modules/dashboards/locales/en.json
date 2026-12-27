@@ -3702,7 +3702,7 @@
       "gapsOnly": "Only workloads with a gap",
       "noWorkloads": "This cluster has no Deployments.",
       "noGaps": "No workload has a gap.",
-      "gapsUntold": "Gaps cannot be told: not everything that could cover a workload was read.",
+      "gapsUntold": "Gaps cannot be told: what covers some workloads could not be read, or cannot be told from the query text.",
       "workload": "Workload",
       "signal": {
         "requests": "Requests",
@@ -3722,6 +3722,7 @@
       },
       "gap": "Nothing looks at it",
       "unknown": "Unknown",
+      "unknownFiltered": "Unknown: a query filters by job or container",
       "morePanels": "and {{count}} more panels",
       "morePanels_one": "and {{count}} more panel",
       "rules": "{{count}} alert rules, such as {{name}}",

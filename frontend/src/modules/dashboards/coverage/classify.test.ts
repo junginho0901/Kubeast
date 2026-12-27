@@ -55,6 +55,21 @@ describe('whether a query looks at a workload', () => {
     expect(looksAt('x{container="web", pod=~"api-.*"}', web)).toBeNull()
   })
 
+  it('does not say no to a job or a container filter it cannot place: the query may read this workload', () => {
+    expect(looksAt('kube_pod_container_status_restarts_total{job="kube-state-metrics"} > 3', web)).toBe('unclear')
+    expect(looksAt('rate(container_cpu_cfs_throttled_periods_total{job="kubelet", namespace="shop"}[5m])', web)).toBe('unclear')
+    expect(looksAt('sum(rate(http_requests_total{job="shop-frontend"}[5m]))', web)).toBe('unclear')
+    expect(looksAt('sum by (pod) (x{container="nginx"})', web)).toBe('unclear')
+    // the exporter's job says nothing of a workload: the rest of the query is read without it
+    expect(looksAt('sum by (pod) (x{job="kubelet", container!=""})', web)).toBe('grouped')
+    expect(looksAt('sum(x{job="kube-state-metrics"})', web)).toBeNull()
+    expect(looksAt('kube_deployment_status_replicas{job="kube-state-metrics", deployment="web"}', web)).toBe('named')
+    expect(looksAt('x{container="app", pod=~"web-.*"}', web)).toBe('named')
+    // another workload or namespace by name is a sure no
+    expect(looksAt('x{job="kubelet", deployment="api"}', web)).toBeNull()
+    expect(looksAt('x{job="shop-frontend", namespace="other"}', web)).toBeNull()
+  })
+
   it('takes a variable as every workload, and a match-all regex as none in particular', () => {
     expect(looksAt('x{deployment="$deployment"}', web)).toBe('variable')
     expect(looksAt('x{deployment=~"${workload}"}', web)).toBe('variable')

@@ -213,7 +213,7 @@ export function CellView({ row, cluster, signal, cell, aiOn, alertOn }: { row: R
       </div>
     )
   }
-  if (cell.state === 'unknown') return <span className="text-xs text-fg-neutral-subtle" data-testid="coverage-cell-unknown">{t('dashboards.coverage.unknown')}</span>
+  if (cell.state === 'unknown') return <span className="text-xs text-fg-neutral-subtle" data-testid="coverage-cell-unknown">{t(cell.filtered ? 'dashboards.coverage.unknownFiltered' : 'dashboards.coverage.unknown')}</span>
   return (
     <div className="flex flex-col items-start gap-1 text-xs" data-testid="coverage-cell-gap">
       <span className="text-fg-warning-contrast">{t('dashboards.coverage.gap')}</span>

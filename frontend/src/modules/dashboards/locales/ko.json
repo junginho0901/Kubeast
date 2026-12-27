@@ -3631,7 +3631,7 @@
       "gapsOnly": "빈 칸이 있는 워크로드만",
       "noWorkloads": "이 클러스터에는 Deployment가 없습니다.",
       "noGaps": "빈 칸이 있는 워크로드가 없습니다.",
-      "gapsUntold": "빈 칸이 있는지 알 수 없습니다. 워크로드를 보는 것을 다 읽지 못했습니다.",
+      "gapsUntold": "빈 칸이 있는지 알 수 없습니다. 일부 워크로드는 보는 곳을 읽지 못했거나 조회 글만으로 알 수 없습니다.",
       "workload": "워크로드",
       "signal": {
         "requests": "요청",
@@ -3651,6 +3651,7 @@
       },
       "gap": "보는 곳 없음",
       "unknown": "알 수 없음",
+      "unknownFiltered": "알 수 없음: 조회가 job이나 container로 거릅니다",
       "morePanels": "패널 {{count}}개 더",
       "rules": "알림 규칙 {{count}}개(예: {{name}})",
       "makePanel": "AI로 패널 만들기",
