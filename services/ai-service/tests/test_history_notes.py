@@ -145,7 +145,8 @@ async def test_an_answer_stopped_after_its_card_was_decided_is_still_saved(world
     assert ("was approved and executed" if verdict == "approve" else "was rejected") in rows[2].content
 
 
-async def test_the_question_carries_the_facts_head_once(world):
+async def test_the_question_carries_the_facts_head_once(world, monkeypatch):
+    monkeypatch.setattr(facts, "missing_tools", lambda *_: "Not offered in this turn.\n- metrics store: not read")
     pod = Pod(world)
     await ask(pod, Script(answer("web has 7 replicas.")), "how is web?", cluster="prod-east")
     second = Script(answer("Still 7."))
@@ -153,3 +154,4 @@ async def test_the_question_carries_the_facts_head_once(world):
     question = str([m for m in second.seen[0] if m["role"] == "user"][-1]["content"])
     assert question.count(facts.HEAD) == 1
     assert "Now is " in question and "this question reads <<<staging-west>>>" in question
+    assert question.index("this question reads <<<staging-west>>>") < question.index("Not offered in this turn")

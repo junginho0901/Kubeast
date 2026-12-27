@@ -1285,8 +1285,8 @@ async def _session_chat_turn(
         history_notes.annotate(messages, shown_history, time_zone)
         # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
         # (ai/facts.py), after the files are placed on it, with the history's lines under the same head.
-        note = await facts.chat_note(service, message, offered_names, time_zone)
-        facts.attach(messages, "\n".join(part for part in (note, current_note.removeprefix(facts.HEAD + "\n")) if part))
+        facts.attach(messages, await facts.chat_note(
+            service, message, offered_names, time_zone, current_note.removeprefix(facts.HEAD + "\n")))
         if screen_block:
             facts.attach(messages, screen_block)
         if base_block:
