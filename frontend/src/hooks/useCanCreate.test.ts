@@ -172,15 +172,34 @@ describe('the create button across all namespaces', () => {
     expect(draw(false)).not.toContain(HINT)
   })
 
+  it('says nothing when asking again failed after a no: the button is back and nothing is known', () => {
+    granted.add('resource.limitrange.create')
+    const qc = client(key, false)
+    const q = qc.getQueryCache().find({ queryKey: key })!
+    q.setState({ ...q.state, status: 'error', error: new Error('HTTP 500'), errorUpdatedAt: Date.now(), errorUpdateCount: 1 })
+    const html = render(qc, createElement(LimitRanges))
+    expect(createButtons(html, LABELS.LimitRanges)).toBe(1)
+    expect(html).not.toContain(HINT)
+  })
+
   it('says nothing in one namespace', () => {
     granted.add('resource.limitrange.create')
     expect(render(client(['can-i', '', 'create', '', 'limitranges', 'ns-a', ''], false), createElement(LimitRanges), '/?namespace=ns-a')).not.toContain(HINT)
   })
 
   it('is on every list whose create button asks about the namespace in view', () => {
-    const pages = import.meta.glob('../pages/**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
-    const asking = Object.entries(pages).filter(([, src]) => /useCanCreate\([^\n]*namespace: selectedNamespace/.test(src))
-    expect(asking.length).toBeGreaterThan(0)
-    expect(asking.filter(([, src]) => !src.includes('<CreateNeedsNamespace ')).map(([file]) => file)).toEqual([])
+    const pages = import.meta.glob(['../pages/**/*.{ts,tsx}', '!../pages/**/*.test.ts'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    const asking = Object.keys(pages).filter((file) => /useCanCreate\([^\n]*namespace: selectedNamespace/.test(pages[file]))
+    // a hook asks for the screens that import it
+    const screens = asking.flatMap((file) => {
+      if (file.endsWith('.tsx')) return [file]
+      const hook = file.slice(file.lastIndexOf('/') + 1, -'.ts'.length)
+      // a type taken from it is no use of the hook
+      const users = Object.keys(pages).filter((user) => new RegExp(`import \\{[^}]*\\} from '[^']*/${hook}'`).test(pages[user]))
+      expect(users, `who uses ${file}`).not.toEqual([])
+      return users
+    })
+    expect(screens.length).toBeGreaterThan(0)
+    expect(screens.filter((file) => !pages[file].includes('<CreateNeedsNamespace '))).toEqual([])
   })
 })

@@ -34,8 +34,9 @@ export function useCanI(permission: string, verb: string, target?: AccessTarget)
 // Whether the create button is hidden only because the cluster says no across every namespace: the person may still
 // create in one, which is asked once it is chosen. It reads the answer the button asked for, and asks nothing more.
 export function useCreateRefusedEverywhere(permission: string, target: AccessTarget): boolean {
-  const { allowed, data, namespace } = useAccessAnswer(permission, 'create', target)
-  return allowed && data === false && namespace === ''
+  const { allowed, data, isError, namespace } = useAccessAnswer(permission, 'create', target)
+  // a later ask that failed keeps the old no beside the error, and the button is back by the fallback: nothing is known
+  return allowed && !isError && data === false && namespace === ''
 }
 
 function useAccessAnswer(permission: string, verb: string, target?: AccessTarget) {
