@@ -428,10 +428,10 @@ CloudWatch exporter로 읽는 AWS 지표는 선택입니다: [AWS 지표](aws-me
 ## 4. OpenCost (비용)
 
 - 찾는 방법: Kubeast는 `opencost`·`kubecost`·`monitoring`·`cost` Namespace에서 이름에 `opencost`가 들어가고 포트가 9003인 Service를 찾고, 그 Namespace에 없으면 모든 Namespace에서 `app.kubernetes.io/name=opencost` 레이블(OpenCost 차트가 붙임)이 있는 포트 9003 Service를 찾은 뒤 `/healthz`로 확인합니다.
-- OpenCost의 답에는 통화가 없습니다. 가격이 US 달러가 아니면 `features.cost.currency`에 세 글자 코드(`KRW`, `EUR`)를 적어야 Cost 화면과 최적화 표가 그 통화로 표시합니다. 환산은 하지 않습니다.
   - Service를 찾으면 그 결과를 10분 동안 기억합니다. 찾지 못했을 때는 5분입니다.
   - Prometheus Service(§3)와 같은 규칙으로 API 서버 프록시를 거쳐 읽습니다. 리다이렉트는 해당 프록시 경로 안에서만 따라갑니다. OpenCost가 직접 401·403을 반환하면(`/healthz`에서도) Kubeast는 502를 반환합니다.
   - 찾아보지 못한 경우(Service 목록 조회가 실패·시간 초과·거절되었거나 `/healthz`가 응답하지 않음)는 "설치 안 됨"이 아닙니다. 화면, Admin → Clusters → Check, AI 모두 확인하지 못했다고 말하고 30초 뒤에 다시 찾습니다. 거절된 목록 조회는 사람이 아니라 콘솔의 읽기 계정의 것입니다.
+- OpenCost의 할당(allocation) 답에는 통화가 없습니다. 가격이 US 달러가 아니면 `features.cost.currency`에 세 글자 코드(`KRW`, `EUR`)를 적어야 Cost 화면과 최적화 표가 그 통화로 표시합니다. 환산은 하지 않습니다. 모든 클러스터에 같은 값이 적용됩니다.
 - 조건: OpenCost는 자신이 내보내는 가격·클러스터 지표를 할당 계산에 씁니다. 그래서 OpenCost가 Prometheus를 읽을 수 있어야 하고 Prometheus도 OpenCost의 `/metrics`를 수집해야 합니다.
 - 예시: [`opencost-values.yaml`](../../deploy/examples/target-cluster/opencost-values.yaml)은 OpenCost가 §3 예시의 Prometheus를 읽도록 설정한 값 파일입니다.
 

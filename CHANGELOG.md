@@ -152,7 +152,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A Kubeast that starts while the cluster's Prometheus does not answer says so, not that there is none, and one reached only past the API server's refusal of the health read is shown as not checked, not OK.
 - A discovered Prometheus says how many other Services also looked like one, in the cluster's connection check and settings.
 - An OpenCost installed outside the namespaces opencost, kubecost, monitoring and cost is found by its chart's label (app.kubernetes.io/name=opencost).
-- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $. Nothing is converted; unset is USD.
+- `features.cost.currency` (alpha) labels the Cost amounts with your OpenCost's currency instead of $, one value for every cluster. Nothing is converted; unset is USD.
 - A metrics tenant saved without the cluster's own Prometheus URL was never sent; saving one is now refused (400), and the cluster window says so.
 - A log or trace read that names one of a cluster's stores answers 503 while the stores cannot be read, instead of reading another store.
 - Optimization takes the memory peak from a workload's earlier Pods too: those still listed that no longer run, and, for a Deployment, StatefulSet, DaemonSet or CronJob, those of the window that are gone (told by their names). CPU p95 stays that of the Pods running now, so after a recent rollout it covers less than the window.

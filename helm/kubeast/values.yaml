@@ -1990,7 +1990,9 @@ features:
   cost:
     enabled: true
     # The currency your OpenCost prices in, as a three-letter code (KRW, EUR). OpenCost's answers do not name it, so
-    # set it when its pricing is not in US dollars. It only labels the amounts: nothing is converted. "" = USD.
+    # set it when its pricing is not in US dollars. It only labels the amounts: nothing is converted. One value for
+    # every cluster's OpenCost. "" = USD.
+    # Stage: alpha, not run yet: any run with a value set (docs/configuration.md "Stages of new values").
     currency: ""
   # Policy reports (wgpolicyk8s.io PolicyReport / ClusterPolicyReport, as
   # Kyverno, Trivy Operator and other producers write them): the Security →

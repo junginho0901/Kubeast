@@ -164,3 +164,18 @@ describe('the Optimization window\'s usage from Prometheus', () => {
     expect(html).toMatch(/class="[^"]*badge-wrap[^"]*" data-testid="optimization-source"|data-testid="optimization-source"[^>]*class="[^"]*badge-wrap/)
   })
 })
+
+describe('the Optimization window priced in another currency', () => {
+  const row = { kind: 'Deployment', name: 'web', namespace: 'shop', container: 'app', pods: 1, flags: [], cpu_request_m: 500, mem_request_bytes: 1, cost_month_usd: 12000, saving_month_usd: 3000 }
+  const table = {
+    namespace: 'shop', window_hours: 24, source: 'prometheus', generated_at: '', rows: [row], resize_kinds: [],
+    totals: { pods: 1, cost_month_usd: 12000, saving_month_usd: 3000 }, pricing: { cpu_core_hour_usd: 40, ram_byte_hour_usd: 0, currency: 'KRW' },
+  }
+
+  it('labels the amounts with it on screen and names it to the floating chat', () => {
+    const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
+    expect(html).toContain('₩')
+    expect(html).not.toContain('$')
+    expect(layers.at(-1)?.data?.currency).toBe('KRW')
+  })
+})
