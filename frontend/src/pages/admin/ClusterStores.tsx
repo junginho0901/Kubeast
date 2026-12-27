@@ -213,6 +213,7 @@ const PROBLEM_TEXT: Record<Exclude<StoreProblem, null>, [string, string]> = {
   valueRequired: ['valueRequired', 'A trace or profile store needs the value of its cluster attribute.'],
   addressUrl: ['addressUrl', 'Give a URL.'],
   serviceValue: ['serviceValue', 'A metrics Service takes no tenant and no cluster value: clear them, or name the store by its URL.'],
+  scrapeInterval: ['scrapeInterval', 'Whole seconds, minutes or hours up to 1h, for example 30s or 1m.'],
   full: ['full', 'This signal has the most stores a cluster may have.'],
 }
 
@@ -307,6 +308,11 @@ function StoreForm({ cluster, signal, store, items, max, onClose, onSaved }: {
       <Field className="mt-3" label={tr('cluster.stores.clusterValue', 'Cluster value')}>
         {(ids) => <TextField {...ids} data-testid="cluster-store-value" value={f.clusterValue} onChange={(e) => set('clusterValue', e.target.value)} className="w-full" />}
       </Field>
+      {signal === 'metrics' && (
+        <Field className="mt-3" label={tr('cluster.stores.scrapeInterval', 'Scrape interval')} hint={tr('cluster.stores.scrapeIntervalHelp', 'How often this store is scraped, such as 1m: $__rate_interval and the smallest step of dashboards use it. Empty reads as 15s.')}>
+          {(ids) => <TextField {...ids} data-testid="cluster-store-scrape" value={f.scrapeInterval} onChange={(e) => set('scrapeInterval', e.target.value)} placeholder="15s" className="w-full" />}
+        </Field>
+      )}
       <Field className="mt-3" label={tr('cluster.stores.auth', 'Authentication')}>
         {(ids) => (
           <Select

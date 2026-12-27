@@ -309,12 +309,13 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   // the store kinds of the cluster the run was made on, not of the one selected since
   const ranLogStore = useLogStore(ran?.cluster)
   const ranTraceStore = useTraceStore(ran?.cluster)
+  const ranScrape = useObsSources(ran?.cluster, { metrics: false }).scrapeIntervals
   const ctx = useMemo(() => (ran ? {
     cluster: ran.cluster, fromMs: ran.fromMs, toMs: ran.toMs,
     scope: { variables: [], fromMs: ran.fromMs, toMs: ran.toMs }, utcOffsetSec: utcOffsetSec(timezone, ran.toMs),
-    logStore: ranLogStore ?? undefined, traceStore: ranTraceStore ?? undefined,
+    logStore: ranLogStore ?? undefined, traceStore: ranTraceStore ?? undefined, scrapeIntervals: ranScrape,
     ...(ran.namespace ? { namespace: ran.namespace } : {}),
-  } : null), [ran, ranLogStore, ranTraceStore, timezone])
+  } : null), [ran, ranLogStore, ranTraceStore, ranScrape, timezone])
   const requests = useMemo(() => (panel && ctx ? panelRequests(panel, { ...ctx, screen: 'explore', widthPx: ran?.maxDataPoints ?? 1000 }) : []), [panel, ctx, ran?.maxDataPoints])
   // what a run reads apart from its time: a run again of the same keeps the answer before on screen while it reads
   // and, when it fails, says how old that answer is; another query or range keeps nothing of the one before

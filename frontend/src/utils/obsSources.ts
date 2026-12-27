@@ -49,6 +49,8 @@ export interface ObsSources {
   // nodeGraph: a node graph can be drawn from the cluster's traces (features.callGraph)
   traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[]; namespaceAttribute?: string }
   profiles: { state: Presence; stores: ProfileStoreKind[]; readable: boolean; choices: StoreFeature[] }
+  // how often the metrics stores are scraped, by the source a query names ('' for none); absent while none is set or known
+  scrapeIntervals?: Readonly<Record<string, string>>
   // features.callGraph: unknown until the features came in
   callGraph: Presence
   // the alert store (Alertmanager) of the cluster; not one of the nine sources
@@ -157,6 +159,7 @@ export function obsSourcesOf(i: ObsInput): ObsSources {
     ai,
     write,
     any: some(metrics.state, logs.state, traces.state),
+    ...(i.features?.prometheus?.scrapeIntervals && !i.featuresFailed ? { scrapeIntervals: i.features.prometheus.scrapeIntervals } : {}),
     ...(i.readError !== undefined && i.readError !== null ? { readError: i.readError } : {}),
   }
 }
