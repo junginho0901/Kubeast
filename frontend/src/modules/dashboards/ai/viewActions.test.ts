@@ -479,6 +479,9 @@ describe('a press on the view, past the answer\'s actions', () => {
     const list: VariableTarget[] = [{ name: 'app', label: 'app', value: [], options: many, fallback: [] }]
     const body = viewBody({ text: 'only the canary one', screen: screen({ targets: list }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
     expect(body.view.variables[0].options[0]).toBe('checkout-canary-v2')
+    // and the answer that picks it is taken, though it stands past the choices one request holds
+    const picked = applyViewActions(screen({ targets: list }), [{ id: 'set_variable', args: { name: 'app', value: 'checkout-canary-v2' } }])
+    expect(picked.variables).toEqual([{ name: 'app', before: [], after: ['checkout-canary-v2'] }])
   })
 })
 
