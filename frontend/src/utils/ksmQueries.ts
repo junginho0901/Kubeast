@@ -12,8 +12,21 @@ export function oncePerObject(selector: string, ...labels: string[]): string {
 }
 
 // Without honor_labels the pod's name and namespace are in exported_pod and exported_namespace (pod is kube-state-metrics')
-const ownNames = (q: string) =>
-  `label_replace(label_replace(${q}, "namespace", "$1", "exported_namespace", "(.+)"), "pod", "$1", "exported_pod", "(.+)")`
+function ownNames(q: string): string {
+  return `label_replace(label_replace(${q}, "namespace", "$1", "exported_namespace", "(.+)"), "pod", "$1", "exported_pod", "(.+)")`
+}
+
+/**
+ * One namespace's series of a kube-state-metrics metric with the object's own namespace, pod and container in those
+ * labels, with honor_labels or without. pods is a `pod=…` matcher.
+ */
+export function ksmOfNamespace(metric: string, namespace: string, pods = ''): string {
+  const ns = promString(namespace)
+  const more = pods ? `,${pods}` : ''
+  const moreExported = pods ? `,exported_${pods}` : ''
+  const both = `${metric}{namespace=${ns},exported_namespace=""${more}} or ${metric}{exported_namespace=${ns}${moreExported}}`
+  return `label_replace(${ownNames(both)}, "container", "$1", "exported_container", "(.+)")`
+}
 
 /** The pods holding a node's pod slot, placed on a node and not finished (kubectl describe node's Non-terminated Pods). */
 export const POD_COUNT_QUERY = `count(count by (namespace, pod) (${ownNames('kube_pod_status_phase{phase=~"Pending|Running"}')} == 1) and on (namespace, pod) ${ownNames('kube_pod_info{node!=""}')})`

@@ -4,7 +4,7 @@ import hpaSource from '@/components/resource-detail/HPAInfo.tsx?raw'
 import ingressSource from '@/components/resource-detail/network-info/IngressDetail.tsx?raw'
 import workloadSource from '@/components/resource-detail/workload-info/useWorkloadData.ts?raw'
 import dashboardSource from '@/pages/dashboard/DashboardBody.tsx?raw'
-import { hpaReplicasQuery, ingressLatencyQuery, oncePerObject, POD_COUNT_QUERY } from '@/utils/ksmQueries'
+import { hpaReplicasQuery, ingressLatencyQuery, ksmOfNamespace, oncePerObject, POD_COUNT_QUERY } from '@/utils/ksmQueries'
 
 describe('kube-state-metrics queries', () => {
   it('take each object once, whatever scrapes it twice, keeping the exported_* series apart', () => {
@@ -23,9 +23,17 @@ describe('kube-state-metrics queries', () => {
   })
 
   it('is how the Namespace and workload windows count pods and restarts', () => {
-    expect(namespaceSource).toContain('count(${oncePerObject(`kube_pod_info{')
-    expect(namespaceSource).toContain('sum(${oncePerObject(`kube_pod_container_status_restarts_total{')
-    expect(workloadSource).toContain('sum(${oncePerObject(`kube_pod_container_status_restarts_total{')
+    expect(namespaceSource).toContain("count(${oncePerObject(ksmOfNamespace('kube_pod_info', name)")
+    expect(namespaceSource).toContain("sum(${oncePerObject(ksmOfNamespace('kube_pod_container_status_restarts_total', name)")
+    expect(workloadSource).toContain("sum(${oncePerObject(ksmOfNamespace('kube_pod_container_status_restarts_total', namespace ?? '', podMatch)")
+  })
+
+  it('pick a namespace\'s pods with and without honor_labels, under the pods\' own names', () => {
+    const q = ksmOfNamespace('kube_x', 'shop', 'pod=~"web-.+"')
+    expect(q).toContain('kube_x{namespace="shop",exported_namespace="",pod=~"web-.+"} or kube_x{exported_namespace="shop",exported_pod=~"web-.+"}')
+    expect(q).toContain('"namespace", "$1", "exported_namespace"')
+    expect(q).toContain('"pod", "$1", "exported_pod"')
+    expect(q).toContain('"container", "$1", "exported_container"')
   })
 
   it('read an HPA\'s replicas as one line across kube-state-metrics pods', () => {

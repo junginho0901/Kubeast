@@ -122,6 +122,8 @@ export default function WorkloadReplicasSection({
 function PerPodCpu({ results }: { results: PodSample[] }) {
   const sorted = useMemo(() => busiestFirst(results), [results])
   const { items: paged, nav } = usePagination(sorted, 10)
+  // the busiest pod fills its bar: the bars compare the pods, the number beside each says how much
+  const most = Math.max(1, ...results.map((r) => r.value ?? 0))
   return (
     <div className="space-y-2" data-testid="per-pod-cpu">
       <div className="text-xs text-fg-neutral-muted font-medium"><Tx>Per-Pod CPU (millicores)</Tx></div>
@@ -136,7 +138,7 @@ function PerPodCpu({ results }: { results: PodSample[] }) {
               aria-label={r.metric?.pod ?? 'CPU'}
               className="flex-1 min-w-[80px]"
               value={cpu}
-              max={1000}
+              max={most}
               tone="brand"
             />
             <span className="text-xs font-mono text-fg-neutral w-14 text-right">{r.value === null ? '-' : `${r.value.toFixed(0)}m`}</span>

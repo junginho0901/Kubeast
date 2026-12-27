@@ -79,3 +79,36 @@ func TestMemoryAgainstLimitsCountsTheContainersThatHaveALimit(t *testing.T) {
 	}
 	t.Fatal("no memory limit query")
 }
+
+// A scrape without honor_labels keeps the object's namespace, pod and container in exported_ labels: the workload
+// template joins and picks by those where they are.
+func TestTheWorkloadTemplateReadsTheObjectsOwnNames(t *testing.T) {
+	n := 0
+	for _, e := range exprsOf(t, "k8s-workloads") {
+		ksm := strings.Count(e, "kube_pod_container_")
+		if ksm == 0 {
+			continue
+		}
+		n++
+		for _, label := range []string{"namespace", "pod", "container"} {
+			if got := strings.Count(e, `"`+label+`", "$1", "exported_`+label+`", "(.+)"`); got < 1 {
+				t.Errorf("%s is not taken from exported_%s: %s", label, label, e)
+			}
+		}
+		if strings.Contains(e, `namespace="$namespace"`) && !strings.Contains(e, `exported_namespace="$namespace"`) {
+			t.Error(e)
+		}
+	}
+	if n != 3 {
+		t.Errorf("%d queries over kube-state-metrics, want 3", n)
+	}
+}
+
+// cAdvisor's series of a node's own interfaces have no namespace: they are no namespace's traffic.
+func TestTheNetworkTemplateLeavesSeriesWithoutANamespaceOut(t *testing.T) {
+	for _, e := range exprsOf(t, "k8s-network") {
+		if strings.Count(e, `{namespace!=""}[`) != strings.Count(e, "rate(") {
+			t.Error(e)
+		}
+	}
+}
