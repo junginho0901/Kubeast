@@ -8,6 +8,7 @@ import { useResourceDetail } from '@/components/ResourceDetailContext'
 import ResourceYamlCreateDialog from '@/components/ResourceYamlCreateDialog'
 import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useAIContext } from '@/hooks/useAIContext'
+import { CreateNeedsNamespace } from '@/components/CreateNeedsNamespace'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useKindServed } from '@/services/listStatusStore'
 import { summarizeList } from '@/utils/aiContext/summarizeList'
@@ -240,6 +241,7 @@ spec:
         title={tr('httpRoutesPage.title', 'HTTPRoutes')}
         description={tr('httpRoutesPage.subtitle', 'Inspect and manage Gateway API HTTPRoute resources across namespaces.')}
         actions={<>
+          {served && <CreateNeedsNamespace permission="resource.httproute.create" group="gateway.networking.k8s.io" resource="httproutes" namespace={selectedNamespace} />}
           {canCreate && (
             <ActionButton
               variant="brandSolid"

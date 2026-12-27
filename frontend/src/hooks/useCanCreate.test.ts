@@ -152,3 +152,35 @@ describe('the create buttons of Endpoints, EndpointSlices, ResourceQuotas and Li
     })
   }
 })
+
+// Across all namespaces the cluster says no to a person who may create in some of them: the page says to pick one.
+describe('the create button across all namespaces', () => {
+  const key = ['can-i', '', 'create', '', 'limitranges', '', '']
+  const draw = (answer: Answer, url = '/') => render(client(key, answer), createElement(LimitRanges), url)
+  const HINT = 'data-testid="create-needs-namespace"'
+
+  it('says why it is not there when the cluster says no', () => {
+    granted.add('resource.limitrange.create')
+    expect(draw(false)).toContain(HINT)
+  })
+
+  it('says nothing when the button shows, while the cluster is asked, or without the permission', () => {
+    granted.add('resource.limitrange.create')
+    expect(draw(true)).not.toContain(HINT)
+    expect(draw('asking')).not.toContain(HINT)
+    granted.clear()
+    expect(draw(false)).not.toContain(HINT)
+  })
+
+  it('says nothing in one namespace', () => {
+    granted.add('resource.limitrange.create')
+    expect(render(client(['can-i', '', 'create', '', 'limitranges', 'ns-a', ''], false), createElement(LimitRanges), '/?namespace=ns-a')).not.toContain(HINT)
+  })
+
+  it('is on every list whose create button asks about the namespace in view', () => {
+    const pages = import.meta.glob('../pages/**/*.tsx', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
+    const asking = Object.entries(pages).filter(([, src]) => /useCanCreate\([^\n]*namespace: selectedNamespace/.test(src))
+    expect(asking.length).toBeGreaterThan(0)
+    expect(asking.filter(([, src]) => !src.includes('<CreateNeedsNamespace ')).map(([file]) => file)).toEqual([])
+  })
+})

@@ -2600,6 +2600,7 @@
     }
   },
   "common": {
+    "createNeedsNamespace": "You may not create this in every namespace. Choose one Namespace to see whether you may create there.",
     "inProgress": "In progress",
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
     "linkClusterUnknown": "cluster not known: open it from its list",
