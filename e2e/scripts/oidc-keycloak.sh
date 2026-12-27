@@ -24,6 +24,20 @@ REALM_FILE="$ROOT/deploy/kind/keycloak-realm.json"
 main_kubectl() { kubectl --kubeconfig "$KUBECONFIG_PATH" --context "kind-$MAIN" -n "$NAMESPACE" "$@"; }
 upgrade() { helm --kubeconfig "$KUBECONFIG_PATH" --kube-context "kind-$MAIN" -n "$NAMESPACE" upgrade "$RELEASE" "$ROOT/helm/kubeast" --reset-then-reuse-values "$@" --wait --timeout 5m | grep -E "REVISION|STATUS"; }
 
+# The network rules of the dev values open Docker Desktop's range for host.docker.internal. Where that name is another
+# address (Linux: the gateway of the kind network), open exactly that one: for Keycloak, and for the model on the host.
+open_host() {
+  local ip models
+  ip="$(main_kubectl exec deploy/ai-service -- python -c 'import socket; print(socket.gethostbyname("host.docker.internal"))')" || ip=""
+  case "$ip" in
+    "" | 192.168.65.*) return 0 ;;
+  esac
+  models="$(helm --kubeconfig "$KUBECONFIG_PATH" --kube-context "kind-$MAIN" -n "$NAMESPACE" get values "$RELEASE" --all -o json \
+    | jq -c --arg c "$ip/32" '.networkPolicy.allowExternalEgressCIDRs + [{cidr: $c, port: 11434}] | unique')"
+  upgrade --set-json "auth.oidc.egress=[{\"to\":[{\"ipBlock\":{\"cidr\":\"$ip/32\"}}],\"ports\":[{\"protocol\":\"TCP\",\"port\":8180}]}]" \
+    --set-json "networkPolicy.allowExternalEgressCIDRs=$models"
+}
+
 case "${1:-}" in
   up)
     docker rm -f "$NAME" >/dev/null 2>&1 || true
@@ -40,6 +54,7 @@ case "${1:-}" in
       | main_kubectl create secret generic "$SECRET" --from-file=client_secret=/dev/stdin --dry-run=client -o yaml \
       | main_kubectl apply -f - >/dev/null
     upgrade -f "$ROOT/deploy/kind/keycloak-oidc-values.yaml"
+    open_host
     curl -fs "$BASE_URL/api/v1/auth/oidc/config" | jq -c .
     ;;
   down)
