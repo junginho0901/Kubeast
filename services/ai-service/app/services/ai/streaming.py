@@ -1192,7 +1192,7 @@ async def _session_chat_turn(
         messages.append({
             "role": "system",
             "content": service._build_language_directive(spoken)
-            + (f"\n{language.EARLIER_TURNS_RULE}" if sum(m.role == "user" for m in history_for_model) > 10**9 else ""),
+            + (f"\n{language.EARLIER_TURNS_RULE}" if sum(m.role == "user" for m in history_for_model) > 1 else ""),
         })
 
         # 확장점: 호출자가 넘긴 추가 블록 (ex. 플로팅 page_context).
