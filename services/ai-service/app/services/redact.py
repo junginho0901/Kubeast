@@ -1940,6 +1940,9 @@ def redact_text(text: Optional[str], opts: Optional[Options] = None, numbers: Op
         text = redact_written.mask_headers(text, stats)
     if o.on("key_name"):
         text = redact_written.mask_written(text, stats)
+        from app.services import redact_lists
+
+        text = redact_lists.mask_lists(text, stats)
     if o.pii and not o.numbered:
         if o.on("email"):
             seen: Dict[str, int] = {}
@@ -3008,6 +3011,10 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
         from app.services import redact_written  # it reads this module
 
         redact_written.mask_members(value, stats, o.on("authorization"), o.on("key_name"))
+        if o.on("key_name"):
+            from app.services import redact_lists
+
+            redact_lists.mask_command_members(value, stats)
         env_name = value.get("name")  # the key is "value", so the name decides
         for k, v in list(value.items()):
             if k in skip:
