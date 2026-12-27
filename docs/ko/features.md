@@ -347,7 +347,7 @@
   - 대화는 브라우저 탭마다 하나이며 새로고침해도 이어집니다. 입력칸 왼쪽의 "+"를 누르면 새 대화가 시작되고 이전 대화는 AI Chat 목록에 남습니다. 로그아웃하면 대화가 비워집니다.
 - 리소스 최적화 제안 — 네임스페이스 관측값(requests/limits·사용량) 표 + AI 제안 스트리밍 + 행마다 **재시작 없이 적용**(해당 행 워크로드의 API 그룹까지 일치하는 파드에, Pod `resize` 하위 리소스, Kubernetes 1.35+, `features.inPlaceResize`).
   Pod 드로어의 컨테이너 카드에서도 값을 직접 입력해 같은 방식으로 조정할 수 있습니다.
-- 비용(OpenCost) — 클러스터 안에서 이름에 `opencost`가 들어가고 포트가 9003인 Service를 찾습니다. Prometheus처럼 API 서버 프록시를 거쳐 OpenCost에 접속합니다.
+- 비용(OpenCost) — 클러스터 안에서 이름에 `opencost`가 들어가고 포트가 9003인 Service(또는 OpenCost 차트의 레이블이 붙은 Service)를 찾습니다. Prometheus처럼 API 서버 프록시를 거쳐 OpenCost에 접속합니다.
   Namespace별·워크로드별 비용 표(Cost 메뉴)와 최적화 표의 **월 비용·월 절약** 열을 보여 줍니다(`features.cost`).
   권한은 `resource.cost.read`이며, Namespace 범위로 부여받았다면 해당 Namespace만 봅니다.
 - 정책 보고서(Policy Reports) — Kyverno·Trivy Operator 등이 사용하는 `wgpolicyk8s.io` PolicyReport/ClusterPolicyReport를 읽어 보여 줍니다(`features.policyReports`).

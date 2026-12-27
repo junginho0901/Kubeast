@@ -394,7 +394,7 @@ AWS metrics read through a CloudWatch exporter are optional: [AWS metrics](aws-m
 
 ## 4. OpenCost (cost)
 
-- To find OpenCost, Kubeast searches the `opencost`, `kubecost`, `monitoring` and `cost` namespaces for Services with `opencost` in the name and port 9003. It checks candidates at `/healthz` and caches a match for 10 minutes or a miss for 5 minutes.
+- To find OpenCost, Kubeast searches the `opencost`, `kubecost`, `monitoring` and `cost` namespaces for Services with `opencost` in the name and port 9003, and when none of those has one, every namespace for a port-9003 Service labelled `app.kubernetes.io/name=opencost` (the OpenCost chart sets it). It checks candidates at `/healthz` and caches a match for 10 minutes or a miss for 5 minutes.
   - It is read through the API server proxy with the same rules as a Prometheus Service (§3): a redirect only under its own proxy path, and its own 401 or 403, on `/healthz` too, is a 502.
   - A search that could not look (a Service list that failed, ran out of its time or was refused, or a `/healthz` that did not answer) is not "not installed": the screen, Admin → Clusters → Check and the AI say they could not check, and the search is asked again after 30 seconds. A refused list is the console's own read account's, not the person's.
 - **Requirement**: OpenCost reads Prometheus, and Prometheus must scrape OpenCost's `/metrics` back (the price and cluster metrics OpenCost exports are used in the allocation calculation).

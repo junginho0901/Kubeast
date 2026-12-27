@@ -145,7 +145,7 @@ Helm 릴리스 작업과 새 객체 생성은 가드 대상이 아닙니다. 노
   - Pod 드로어의 컨테이너 카드에서 "리소스 조정"을 선택하면 같은 요청을 `kind: Pod`로 보냅니다. 선택한 파드 하나에서 컨테이너 requests(CPU m·메모리 MiB)를 변경하며 권한·스위치·적용 규칙은 동일합니다.
 - 비용(Cost 메뉴) — `GET /api/v1/cluster/cost?window=1h|6h|12h|24h|48h|7d|14d|30d&aggregate=namespace|controller`
   - 대상 클러스터 안 OpenCost의 `/allocation/compute`(누적 1구간, idle 제외) 결과를 행으로 보여 줍니다.
-  - `opencost`·`kubecost`·`monitoring`·`cost` 네임스페이스에서 이름에 `opencost`가 들어 있고 포트가 9003인 Service를 찾습니다. `/healthz`로 OpenCost를 확인한 뒤 Prometheus와 마찬가지로 API 서버 프록시를 통해 질의합니다.
+  - `opencost`·`kubecost`·`monitoring`·`cost` 네임스페이스에서 이름에 `opencost`가 들어 있고 포트가 9003인 Service를 찾고, 없으면 모든 네임스페이스에서 `app.kubernetes.io/name=opencost` 레이블로 찾습니다. `/healthz`로 OpenCost를 확인한 뒤 Prometheus와 마찬가지로 API 서버 프록시를 통해 질의합니다.
   - 열은 이름·Namespace·종류(워크로드일 때)·CPU/메모리/GPU/PV/네트워크/LB/합계 비용·코어시간·바이트시간·효율입니다.
   - 워크로드별 비용을 집계할 때는 OpenCost에 `namespace,controller` 기준으로 요청하므로 각 행에서 Namespace를 확인할 수 있습니다.
   - Namespace 범위로 권한을 받은 사용자는 허용된 Namespace의 행만 볼 수 있습니다. 합계도 표시된 행만으로 계산합니다(`scoped: true`).
