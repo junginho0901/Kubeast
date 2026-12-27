@@ -36,8 +36,8 @@ func splitStoreNotice(warnings []string) (notice string, rest []string) {
 	return notice, rest
 }
 
-// storeInfosNote is said beside Prometheus's "infos": remarks on how a query is written, no sign of missing data.
-const storeInfosNote = "The store's remarks on how the query is written. They can be false positives and do not mean data is missing."
+// storeInfosNote is said beside Prometheus's "infos": remarks on a query; some name samples it left out.
+const storeInfosNote = "The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result."
 
 // storeTextLines is the non-empty lines of a store's text, at most two, each cut at 200 characters.
 func storeTextLines(said []string) []string {
