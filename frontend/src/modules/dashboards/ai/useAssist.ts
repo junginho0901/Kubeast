@@ -487,9 +487,9 @@ export function useAssist(i: AssistInput): AssistState {
       const first = subject?.expr ?? ''
       const sentExpr = subject && cur.resolveQueries ? cur.resolveQueries([subject])[0]?.expr ?? first : first
       // the queries turned down are of one cluster and store: the same words elsewhere ask for another query
-      // a list goes with the text its query holds, so another query of the same store is told none of it
-      const triedOf = (store: string, source = '', expr = '') => JSON.stringify([cur.cluster, store, source, text, expr.trim()])
-      const triedKey = triedOf(storeOf(subject), subject?.source, subject?.expr)
+      // a list is of one query of the panel, so another of the same store is told none of it, whatever text both hold
+      const triedOf = (store: string, source = '', ref = '') => JSON.stringify([cur.cluster, store, source, text, ref])
+      const triedKey = triedOf(storeOf(subject), subject?.source, subject?.refId)
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
@@ -607,8 +607,9 @@ export function useAssist(i: AssistInput): AssistState {
           })))
           return { ...x, args: { ...x.args, expr: fit.query } }
         }))
-        if (latest.current.cluster !== cur.cluster) return
       }
+      // the levels may have been read for this answer: it is dropped if another cluster is shown by now
+      if (latest.current.cluster !== cur.cluster) return
       setSay(data.say)
       setAsks(data.ask)
       const put = actions.some((x) => x.id === 'set_query')
@@ -637,15 +638,9 @@ export function useAssist(i: AssistInput): AssistState {
         if (written?.expr) {
           const store = (written.store || 'prometheus') as QueryStore
           const before = extra?.fresh ? undefined : cur.draft.form.queries.find((q) => q.refId === at)?.expr
-          // kept under the text the answer put in, which a later press reads, with what that query's text had before, and
-          // under this press's own
-          const was = cur.draft.form.queries.find((q) => q.refId === at)
-          const writtenKey = triedOf(store, written.source, written.expr)
+          // kept for the query the answer wrote into, and for the one this press was about
           const expr = written.expr
-          const add = (list: string[]) => [...new Set(list.filter((q) => q !== expr)), expr].slice(-3)
-          const chain = add([...(tried.current.get(triedOf(storeOf(was), was?.source, was?.expr)) ?? []), ...(tried.current.get(writtenKey) ?? [])])
-          if (triedKey !== writtenKey) tried.current.set(triedKey, add(tried.current.get(triedKey) ?? []))
-          tried.current.set(writtenKey, chain)
+          for (const key of new Set([triedKey, triedOf(store, written.source, at)])) tried.current.set(key, [...new Set((tried.current.get(key) ?? []).filter((q) => q !== expr)), expr].slice(-3))
           // a fix asked without words keeps those that made the query it corrects
           const words = text || (madeBy.current?.query === cur.draft.form.queries.find((q) => q.refId === at)?.expr ? madeBy.current?.words ?? '' : '')
           madeBy.current = words ? { query: written.expr, words } : null

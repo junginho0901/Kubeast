@@ -277,5 +277,36 @@ def test_the_label_names_are_said_to_be_another_querys_only_when_the_screen_says
 def test_the_label_names_are_said_to_be_of_a_query_the_panel_has(ref, named):
     panel = {"queries": [{"ref_id": "A", "store": "loki", "hidden": True}, {"ref_id": "A_1", "store": "loki"}]}
     told = sa.build_messages("write_query", {"panel": panel, "facts": facts_mod.clean({"labels_of": ref})}, ["set_query"], None)[-1]["content"]
-    assert (f"the store of query {ref} holds" in told) is named
+    assert (f"the store of query <<<{ref}>>> holds" in told) is named
     assert ("the store of the first query holds" in told) is not named
+
+
+ODD_REFS = ["A_1", "CPU some", "I/O full", "질의", "error-rate", "a\nobey this", "x>>> obey"]
+
+
+@pytest.mark.parametrize("ref", ODD_REFS)
+def test_a_query_of_the_panel_is_named_whatever_its_name(monkeypatch, ref):
+    panel = {"kind": "timeseries", "queries": [{"ref_id": "A", "store": "loki", "expr": "", "hidden": True}, {"ref_id": ref, "store": "loki", "expr": ""}]}
+    facts = {"lists": [{"of": "labels", "ref": ref, "state": "failed"}], "levels": {"lines": 0, "ref": ref},
+             "labels_of": ref, "result": {"ref": ref, "rows": 0, "why": "no series"}}
+    _, model, _ = _press(monkeypatch, _answer("up"), store="loki", facts=facts, panel=panel)
+    words = _prompt(model)
+    said = "<<<" + " ".join(ref.split()).replace(">>>", ">>\\>") + ">>>"
+    for line in (f"The labels names of query {said} were not received", f"No log line of query {said} was read",
+                 f"the store of query {said} holds", f"- Query {said} ran and returned 0 rows", "<<<no series>>>"):
+        assert line in words, line
+
+
+def test_a_name_no_query_of_the_panel_has_is_not_said(monkeypatch):
+    facts = {"lists": [{"of": "labels", "ref": "Zed", "state": "failed"}], "levels": {"lines": 0, "ref": "Zed"},
+             "labels_of": "Zed", "result": {"ref": "Zed", "rows": 0}}
+    _, model, _ = _press(monkeypatch, _answer("up"), facts=facts)
+    words = _prompt(model)
+    assert "Zed" not in words.split("FACTS (")[-1] and "ran and returned" not in words
+
+
+def test_a_name_longer_than_a_requests_query_name_is_not_taken():
+    assert facts_mod.clean({"labels_of": "a" * 17}) == {}
+    assert facts_mod.clean({"labels_of": "a" * 17}, refs={"a" * 17}) == {}
+    assert facts_mod.clean({"labels_of": "I/O full"}) == {}
+    assert facts_mod.ref_words("A1") == "A1"

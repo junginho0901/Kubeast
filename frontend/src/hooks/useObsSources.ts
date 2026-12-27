@@ -3,7 +3,7 @@ import { api, type ClusterFeatures } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterSettled } from '@/hooks/useAccessibleClusterSelection'
 import { usePermission } from '@/hooks/usePermission'
-import { retryUnlessRefused } from '@/services/queryDefaults'
+import { retryUnlessRefused, unlessRefused } from '@/services/queryDefaults'
 import { obsSourcesOf, unreadListInterval, type ObsSources } from '@/utils/obsSources'
 
 /**
@@ -22,7 +22,7 @@ export function useObsSources(cluster?: string, opts: { metrics?: boolean; enabl
     queryFn: () => api.getClusterFeatures(other),
     enabled: opts.enabled !== false && settled && !!target,
     staleTime: 5 * 60 * 1000,
-    refetchInterval: unreadListInterval,
+    refetchInterval: (query) => unlessRefused(query.state.error, unreadListInterval(query)),
     retry: retryUnlessRefused(1),
   })
   // opts.metrics false: the caller reads logs or traces only, so the Prometheus status is not asked for it

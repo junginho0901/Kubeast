@@ -1,5 +1,5 @@
 import { act, createElement } from 'react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { environmentManager, focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import i18next from 'i18next'
 import { I18nextProvider, initReactI18next } from 'react-i18next'
@@ -7,13 +7,16 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // A cluster whose list of stores was not read is asked again every 30 s, and a link to Explore runs once it is read.
 
+let box = ''
+let go: ((to: string) => void) | undefined
+function Go() { go = useNavigate(); return null }
 const api = vi.hoisted(() => ({ range: vi.fn(), instant: vi.fn(), labels: vi.fn(async () => ({})), metrics: vi.fn(), logql: vi.fn(async () => ({ available: true, streams: [] })), logLabels: vi.fn(async () => ({})) }))
 vi.mock('../api', () => ({ queryApi: api, traceApi: {}, QUERY_BASE: '/obs', dashboardsApi: { list: vi.fn(), get: vi.fn(), create: vi.fn(), update: vi.fn() } }))
 const features = vi.hoisted(() => vi.fn())
 vi.mock('@/services/api', async (orig) => { const real = await orig<typeof import('@/services/api')>(); return { ...real, api: { ...real.api, getClusterFeatures: features } } })
 vi.mock('@/modules/dashboards/PanelFrame', () => ({ default: () => createElement('div', { 'data-testid': 'result-panel' }) }))
-vi.mock('./QueryEditor', () => ({ default: () => null }))
-vi.mock('./QueryBox', () => ({ default: () => null }))
+vi.mock('./QueryEditor', () => ({ default: (p: { value: string }) => { box = p.value; return null } }))
+vi.mock('./QueryBox', () => ({ default: (p: { value: string }) => { box = p.value; return null } }))
 
 import en from '@/i18n/locales/en.json'
 import { mount, type Mounted } from '@/testing/renderTest'
@@ -48,7 +51,7 @@ async function open() {
     createElement(QueryClientProvider, { client: qc },
       createElement(I18nextProvider, { i18n },
         createElement(ClusterContext.Provider, { value: { currentCluster: 'kind-a', setCurrentCluster: () => {}, forgetCluster: () => {}, isSwitching: false } as never },
-          createElement(PageContextCtx.Provider, { value: page as never }, createElement(ExplorePage)))))))
+          createElement(PageContextCtx.Provider, { value: page as never }, createElement(ExplorePage), createElement(Go)))))))
   await m.settle()
   return m
 }
@@ -65,6 +68,26 @@ describe('a list of stores that was not read', () => {
     expect(m!.find('explore-ran')).toBeTruthy()
     await pass(95_000)
     expect(features).toHaveBeenCalledTimes(2)
+  })
+
+  it('follows an address changed while it waits, in the box and in the run', async () => {
+    features.mockResolvedValueOnce(store([], true)).mockResolvedValue(store(['kind-a']))
+    await open()
+    await act(async () => { go!('/explore?cluster=kind-a&store=loki&expr=%7Bc%3D%22d%22%7D&from=now-6h&to=now') })
+    await m!.settle()
+    expect(box).toBe('{c="d"}')
+    await pass(31_000)
+    expect(box).toBe('{c="d"}')
+    expect(m!.find('explore-ran')).toBeTruthy()
+  })
+
+  it('is not read again once the read is refused', async () => {
+    features.mockResolvedValueOnce(store([], true)).mockRejectedValue(Object.assign(new Error('refused'), { response: { status: 403 } }))
+    await open()
+    await pass(31_000)
+    const after = features.mock.calls.length
+    await pass(125_000)
+    expect(features).toHaveBeenCalledTimes(after)
   })
 
   it('is not read again where the list was read', async () => {

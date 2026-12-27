@@ -198,7 +198,7 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
   // an address changed under the open page (a span's "Logs for this span") asks for its query: the box and the run
   // follow it, as they do when the page opens on it
   useAddressRun({
-    params, defaults: DEFAULT_RANGE, storeOf, ready: started.current && !storeWaited, cluster, ran,
+    params, defaults: DEFAULT_RANGE, storeOf, ready: !storeWaited && (started.current || linkWaited), cluster, ran,
     start: (asked) => {
       putQuery(asked.expr)
       setRan(firstRan())

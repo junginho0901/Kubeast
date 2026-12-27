@@ -62,6 +62,22 @@ def _plain(name: Any) -> bool:
     return isinstance(name, str) and 1 < len(name) <= 64 and all(c.isalnum() or c in _NAME_CHARS for c in name)
 
 
+REF_MAX = 16  # what a screen-assist request takes of a query's name (api_screen_assist.QueryState.ref_id)
+
+
+def _ref(value: Any, refs: Optional[set]) -> str:
+    """value as a query's name: one of refs, the names of the panel's queries; where no panel is told, one of a plain
+    shape. "" for any other."""
+    if not _str(value, REF_MAX):
+        return ""
+    return value if (value in refs if refs is not None else _plain(value) or value.isalnum()) else ""
+
+
+def ref_words(ref: str) -> str:
+    """A query's name as the model reads it: ASCII letters and digits as they are, any other fenced as data, on one line."""
+    return ref if ref.isascii() and ref.isalnum() else _fenced(_one_line(ref))
+
+
 FACTS_MAX = 16 * 1024
 _SIGNAL_NAMES = ("metrics", "logs", "traces", "profiles")
 _STATES = ("ok", "failed", "loading", "none")
@@ -100,13 +116,13 @@ def _rows(value: Any, limit: int) -> List[Dict[str, Any]]:
     return [v for v in value if isinstance(v, dict)][:limit] if isinstance(value, list) else []
 
 
-def _list_entry(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _list_entry(raw: Dict[str, Any], refs: Optional[set] = None) -> Optional[Dict[str, Any]]:
     of, state = raw.get("of"), raw.get("state")
     if not (isinstance(of, str) and _LIST_OF.fullmatch(of) and state in _STATES):
         return None
     out: Dict[str, Any] = {"of": of, "state": state, "cut": raw.get("cut") is True}
-    if _plain(raw.get("ref")) or (_str(raw.get("ref"), 16) and raw["ref"].isalnum()):
-        out["ref"] = raw["ref"]
+    if ref := _ref(raw.get("ref"), refs):
+        out["ref"] = ref
     for key in ("names", "looked_for"):
         if names := _plain_names(raw.get(key)):
             out[key] = names
@@ -165,7 +181,7 @@ def _level_text(value: Any) -> str:
     return value if _str(value, MAX_FILTER_TEXT) and "\n" not in value and "\r" not in value else ""
 
 
-def _levels(raw: Any) -> Dict[str, Any]:
+def _levels(raw: Any, refs: Optional[set] = None) -> Dict[str, Any]:
     if not isinstance(raw, dict):
         return {}
     out: Dict[str, Any] = {}
@@ -187,14 +203,15 @@ def _levels(raw: Any) -> Dict[str, Any]:
             out[key] = kept
     if _str(raw.get("failed"), 600):
         out["failed"] = True
-    if _str(raw.get("ref"), 16) and raw["ref"].isalnum():
-        out["ref"] = raw["ref"]
+    if ref := _ref(raw.get("ref"), refs):
+        out["ref"] = ref
     return out
 
 
-def clean(raw: Any, sent: Optional[set] = None) -> Dict[str, Any]:
+def clean(raw: Any, sent: Optional[set] = None, refs: Optional[set] = None) -> Dict[str, Any]:
     """The request's facts as far as they have their shape: a field this server does not know, or one of another shape,
-    is left out and never refused. sent: the metric names the request sends, the only ones described. Past FACTS_MAX bytes the names of the longest list are cut, then whole fields."""
+    is left out and never refused. sent: the metric names the request sends, the only ones described. refs: the names of
+    the panel's queries, the only ones a fact is said of. Past FACTS_MAX bytes the names of the longest list are cut, then whole fields."""
     if not isinstance(raw, dict):
         return {}
     out: Dict[str, Any] = {}
@@ -208,14 +225,14 @@ def clean(raw: Any, sent: Optional[set] = None) -> Dict[str, Any]:
     if stores := [{"signal": s["signal"], "kind": s["kind"], **({"metrics_query": s["metrics_query"]} if isinstance(s.get("metrics_query"), bool) else {})}
                   for s in _rows(raw.get("stores"), 8) if s.get("signal") in _SIGNAL_NAMES and _plain(s.get("kind"))]:
         out["stores"] = stores
-    if lists := [entry for entry in map(_list_entry, _rows(raw.get("lists"), 16)) if entry]:
+    if lists := [entry for entry in (_list_entry(row, refs) for row in _rows(raw.get("lists"), 16)) if entry]:
         out["lists"] = lists
-    if levels := _levels(raw.get("levels")):
+    if levels := _levels(raw.get("levels"), refs):
         out["levels"] = levels
-    if _str(raw.get("labels_of"), 16) and re.fullmatch(r"[A-Za-z0-9_]+", raw["labels_of"]):
-        out["labels_of"] = raw["labels_of"]
+    if labels_of := _ref(raw.get("labels_of"), refs):
+        out["labels_of"] = labels_of
     result = raw.get("result")
-    if isinstance(result, dict) and _str(result.get("ref"), 16) and result["ref"].isalnum() and _count(result.get("rows")):
+    if isinstance(result, dict) and _ref(result.get("ref"), refs) and _count(result.get("rows")):
         out["result"] = {"ref": result["ref"], "rows": result["rows"]}
         if why := _one_line(result.get("why"), MAX_WORDS):
             out["result"]["why"] = why
@@ -271,7 +288,7 @@ def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
         of = entry["of"]
         # a variable's name is the dashboard's text, so it is fenced
         head, _, variable = of.partition(":")
-        what = (f"values of variable {_fenced(variable)}" if variable else f"{head} names") + (f" of query {entry['ref']}" if entry.get("ref") else "")
+        what = (f"values of variable {_fenced(variable)}" if variable else f"{head} names") + (f" of query {ref_words(entry['ref'])}" if entry.get("ref") else "")
         if entry["state"] == "none":
             lines.append(f"- The store the {what} are read from was not found: say that it was not found, never say that a name does not exist.")
         elif entry["state"] in ("failed", "loading"):
@@ -292,7 +309,7 @@ def _list_lines(entries: List[Dict[str, Any]]) -> List[str]:
 
 
 def _level_lines(levels: Dict[str, Any]) -> List[str]:
-    of = f" of query {levels['ref']}" if levels.get("ref") else ""
+    of = f" of query {ref_words(levels['ref'])}" if levels.get("ref") else ""
     if levels.get("failed"):
         return [f"- The log levels{of} could not be read."]
     if levels.get("lines") == 0:
@@ -355,7 +372,7 @@ def render(facts: Dict[str, Any], task: str, now: datetime) -> str:
     if levels := facts.get("levels"):
         lines += _level_lines(levels)
     if (result := facts.get("result")) and result["rows"] == 0:
-        lines.append(f"- Query {result['ref']} ran and returned 0 rows. That is not an error.")
+        lines.append(f"- Query {ref_words(result['ref'])} ran and returned 0 rows. That is not an error.")
         if why := result.get("why"):
             lines.append(f"- What the console found about why: {_fenced(why)}.")
     lines += _help_lines(facts.get("metric_help") or [])

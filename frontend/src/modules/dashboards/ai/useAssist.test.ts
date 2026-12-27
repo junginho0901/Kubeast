@@ -241,6 +241,60 @@ describe('the AI help hook', () => {
     expect(await write('{app="b3"}', 'B')).toEqual(['{app="b1"}'])
   })
 
+  const pressB = async (ref: string, expr?: string, press = ref) => {
+    post.mockResolvedValueOnce(answer({ actions: expr ? [{ id: 'set_query', args: { ref_id: ref, expr } }] : [] }))
+    await hook().run('fix_query', '', {}, { ref: press })
+    return (post.mock.calls.at(-1)![1] as { facts: { tried?: string[] } }).facts.tried
+  }
+
+  it('tells nothing of what was written into one empty log query to another empty one of the same store', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two'), logs('C', 'two')])
+    await pressB('B', '{app="b1"}')
+    expect(await pressB('C')).toBeUndefined()
+  })
+
+  it('still tells a fix what was written and not kept after the person changed a character of it', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two')])
+    await pressB('B', '{app="b1"}')
+    typed({ queries: [up, { ...logs('B', 'two'), expr: '{app="b2"}' }] })
+    expect(await pressB('B')).toEqual(['{app="b1"}'])
+  })
+
+  it('keeps a list with its query\'s name as queries are added and taken away', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two')])
+    await pressB('B', '{app="b1"}')
+    const written = current.form.queries[1]
+    panel([up, written, logs('C', 'two')])
+    expect(await pressB('C')).toBeUndefined()
+    panel([up, logs('C', 'two')])
+    expect(await pressB('C')).toBeUndefined()
+    // a query added after takes the free name, and with it what was not kept under it for the same words and store
+    panel([up, logs('C', 'two'), logs('B', 'two')])
+    expect(await pressB('B')).toEqual(['{app="b1"}'])
+  })
+
+  it('tells a second press about a query what its first wrote into another', async () => {
+    answersLevels()
+    panel([up, logs('B', 'two')])
+    await pressB('B', '{app="b1"}', 'A')
+    expect(await pressB('B', undefined, 'A')).toEqual(['{app="b1"}'])
+  })
+
+  it('drops an answer whose levels could not be read once another cluster is shown', async () => {
+    matrix.value = { c1: ALL, c2: ALL }
+    other.mockImplementation(async (_p: string, c?: { params?: { levels?: string } }) => {
+      if (c?.params?.levels) { hook({ cluster: 'c2' }); throw new Error('gone') }
+      return { data: { values: ['app'] } }
+    })
+    post.mockResolvedValue(answer({ actions: [{ id: 'set_query', args: { ref_id: 'B', expr: '{app="a"} |= "error"' } }] }))
+    panel([up, logs('B', 'two')])
+    await hook().run('fix_query', '', {}, { ref: 'A' })
+    expect(setDraft).not.toHaveBeenCalled()
+  })
+
   const levelButton = () => hook().told?.find((n) => n.id === 'words_search')?.action
   const wordsFor = (ref: string) => answer({ actions: [{ id: 'set_query', args: { ref_id: ref, expr: '{app="a"} |= "error"' } }] })
 
