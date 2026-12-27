@@ -18,6 +18,7 @@ import { Box } from '@/components/ui/Box'
 import { Card } from '@/components/ui/Card'
 import { ProgressBar } from '@/components/ui/ProgressBar'
 import { Divider } from '@/components/ui/Divider'
+import { StoreWarnings } from '@/components/StoreWarnings'
 
 // Hosts per page of the section (a host of 8 GPUs is about 250px): the dashboard scrolls, so a fixed count
 const REALTIME_HOSTS_PER_PAGE = 4
@@ -79,6 +80,7 @@ export function RealtimeMetricsSection({ metricsAvailable, metricsFailure = null
             : tr(metrics.gpu_count === 1 ? 'gpuDashboardPage.realtime.detectedOne' : 'gpuDashboardPage.realtime.detected', metrics.gpu_count === 1 ? '{{n}} GPU detected' : '{{n}} GPUs detected', { n: metrics.gpu_count })}
         </span>
       </div>
+      <StoreWarnings warnings={metrics.warnings} />
 
       {/* Avg metrics summary */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">

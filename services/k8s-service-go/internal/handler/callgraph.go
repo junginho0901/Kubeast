@@ -162,6 +162,9 @@ func (h *Handler) callsIn(r *http.Request, namespace string, graph map[string]in
 		}
 	}
 	res.Sources = append(res.Sources, netState)
+	if state.Read || netState.Read {
+		res.Warnings = storeWarnings(ctx, src)
+	}
 
 	res.Edges, res.EdgesTotal, res.Truncated = callgraph.Build(ix, traces, lines)
 	rk := callgraph.Suspects(ix, res.Edges)

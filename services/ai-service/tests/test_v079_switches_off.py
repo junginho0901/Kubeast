@@ -79,13 +79,15 @@ MASKED = ("login ann@example.com Ann@Example.com bob@example.com phone 010-1234-
 # 12-27: the chat, floating and MCP tools' hashes and the investigation's first call are taken anew: optimization's
 # description says memory counts earlier Pods, and names store_mixes_clusters and the currency; in
 # tests/fixtures/log_store_golden/ only all_sha256.
+# 12-27: the chat and MCP tools are taken anew: audit_search's result says what a started entry of a Helm write is; no
+# other line changed.
 # 12-27: the floating messages are taken anew: the floating chat's system prompt holds the rules for screen data, which were
 # written inside the screen's data block; no other line changed.
 V078 = {
     "chat messages ko": "f58f272b2c5111cd8a960b82fb0fa30b75b5d8f82029a0726542b90f9f5e803c",
     "chat messages en": "06dc6161f7c729621c6c0823f1e472d707f5967e89b45b91756521a3aab59bf9",
     "chat messages fr": "8ec8d61ea2c03de17a81c87ee1509984538dbf5bfacf12e6dd2db1b422b77a97",
-    "chat tools": "6174032c2dafd9b411b349b63e076fbcd0b90a6c5f729f69e4fd9cdaae307810",
+    "chat tools": "07e745dcd8e7c2afc9e2fd088b6136d25d19c1dff5fac93eab625c9f6844f087",
     "floating messages ko": "35d3e4e88aaa952ee1022803d219a89bc806e89b0e4b2ccd918db30e1008ae76",
     "floating messages en": "f5834bdbba2e214d44ca63e930641e8c0bf914083407b10c8c9e214380c4a04d",
     "floating messages fr": "3c53d47721cc63fc4b3a9a8d1b3eda0376456f142415f83338a0cc0304be1dbd",
@@ -98,7 +100,7 @@ V078 = {
     "investigation first call": "0b08ad23483d1f1e9a7d7dd6c079f8a6bae43dbdc3dc6a75ba1707deb484cd90",
     "investigation second call": "38f8b92066992393a12a3ecedd3a41e963158ab2b8b31bd7889b2da0031b6f7a",
     "investigation tool-server calls": "5d8da759a4d9aa10e638da55a396fda8b9dea31db8206d81ca9947db3e503c85",
-    "mcp tools": "d5f7cf1d8531fc1ec495ea4ef6169a87e75c4e5751b2d40f429e58b71ac46c8a",
+    "mcp tools": "f85b5155d194d20cae4e52707dd1462c2aa5d67c81d3a3052a128de4b34bfdce",
     "masked text": "051f6cbcc50fc1a044fbb9434df4c6ec67f93433421a1192fc255d5cd2efd5f7",
 }
 

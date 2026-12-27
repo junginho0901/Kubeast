@@ -37,6 +37,24 @@ func splitStoreNotice(warnings []string) (notice string, rest []string) {
 	return notice, rest
 }
 
+// cappedWarnings is k8s-service's warnings of an answer as the model gets them: its line about the store's registration
+// in full, any other within capStoreLines.
+func cappedWarnings(warnings interface{}, numbers *redact.Numbers) []string {
+	list, _ := warnings.([]interface{})
+	said := make([]string, 0, len(list))
+	for _, w := range list {
+		if s, ok := w.(string); ok {
+			said = append(said, s)
+		}
+	}
+	notice, rest := splitStoreNotice(said)
+	lines := capStoreLines(rest, numbers)
+	if notice != "" {
+		lines = append([]string{notice}, lines...)
+	}
+	return lines
+}
+
 // storeInfosNote is said beside Prometheus's "infos": remarks on a query; some name samples it left out.
 const storeInfosNote = "The store's remarks on the query. Some are false positives (a counter name without _total). One that says samples were ignored or did not match means those samples are not in this result."
 

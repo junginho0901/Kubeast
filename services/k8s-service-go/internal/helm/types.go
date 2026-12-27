@@ -148,8 +148,10 @@ var ErrReleaseMoved = errors.New("the release has a newer revision")
 // The chart version is reported (unchanged in v1.1, Q5) so the UI can
 // surface the fact that this was a values-only upgrade.
 type UpgradeResult struct {
-	DryRun       bool   `json:"dryRun"`
-	FromRevision int    `json:"fromRevision"`
+	DryRun       bool `json:"dryRun"`
+	FromRevision int  `json:"fromRevision"`
+	// FromStatus is that revision's status, on a preview: the values of a failed one can be sent again unchanged.
+	FromStatus   string `json:"fromStatus,omitempty"`
 	NewRevision  int    `json:"newRevision,omitempty"`
 	Status       string `json:"status,omitempty"`
 	Diff         string `json:"diff,omitempty"`

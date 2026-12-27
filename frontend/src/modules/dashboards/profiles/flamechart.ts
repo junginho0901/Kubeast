@@ -16,10 +16,21 @@ export interface FlameChartAnswer {
   trimmed?: boolean
   /** the bars left out because their times are outside the range */
   barsOutside?: number
+  /** set where each lane's time is added up in steps of this length from `from`: a bar starts inside its step, not when it ran */
+  stepMs?: number
+  /** the deepest levels left out of an answer in steps */
+  levelsCut?: number
 }
 
 /** The longest range the server reads a flame chart over. */
 export const FLAME_CHART_MAX_MS = 15 * 60_000
+
+/** The step a bar of an answer in steps starts in, in Unix milliseconds; the last one ends with the range. */
+export function flameChartStep(a: FlameChartAnswer, startNs: number): { fromMs: number; toMs: number } {
+  const step = a.stepMs ?? 0
+  const fromMs = a.from + Math.floor(startNs / (step * 1e6)) * step
+  return { fromMs, toMs: Math.min(a.until, fromMs + step) }
+}
 
 export type FlameChartBlock = 'type' | 'range' | 'pod'
 

@@ -192,7 +192,7 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 		}
 	}
 
-	return map[string]interface{}{
+	out := map[string]interface{}{
 		"available":            true,
 		"gpu_count":            len(physical), // physical GPUs; a MIG instance is its own row
 		"avg_gpu_util":         avgUtil,
@@ -201,7 +201,11 @@ func (s *Service) GetGPUMetrics(ctx context.Context) (map[string]interface{}, er
 		"total_memory_free_mb": memFree,
 		"total_memory_mb":      memTotal,
 		"gpus":                 gpus,
-	}, nil
+	}
+	if why := s.PrometheusSharedWarning(ctx); why != "" {
+		out["warnings"] = []string{why}
+	}
+	return out, nil
 }
 
 // numberOrNull is a value a series gave, or nil for JSON's null.

@@ -271,7 +271,7 @@ func TestFlameChartRecordCannotMakeTheReaderAllocate(t *testing.T) {
 			t.Fatalf("%s: the record is %d bytes", name, len(record))
 		}
 		mem := &counted{Allocator: memory.NewGoAllocator()}
-		_, err := readFlameRecord(record, &cappedAllocator{mem: mem, limit: arrowMaxAlloc}, 0, "namespace")
+		err := readFlameRecord(record, &cappedAllocator{mem: mem, limit: arrowMaxAlloc}, &FlameChart{}, time.Minute, "namespace")
 		if !errors.Is(err, ErrTooLarge) || mem.n > arrowMaxAlloc {
 			t.Errorf("%s: %v after %d bytes", name, err, mem.n)
 		}
@@ -281,7 +281,7 @@ func TestFlameChartRecordCannotMakeTheReaderAllocate(t *testing.T) {
 	}
 	// without the limit the first one does take more, so it is the limit that holds it
 	mem := &counted{Allocator: memory.NewGoAllocator()}
-	if _, _ = readFlameRecord(big, &cappedAllocator{mem: mem, limit: math.MaxInt64}, 0, "namespace"); mem.n <= arrowMaxAlloc {
+	if _ = readFlameRecord(big, &cappedAllocator{mem: mem, limit: math.MaxInt64}, &FlameChart{}, time.Minute, "namespace"); mem.n <= arrowMaxAlloc {
 		t.Errorf("only %d bytes without the limit", mem.n)
 	}
 	if _, err := readFlame(flameParca(t, flameRecord(t, false, movingThread...))); err != nil {
@@ -324,7 +324,8 @@ func TestFlameChartDropsTheDeepestDepths(t *testing.T) {
 		t.Fatal(err)
 	}
 	body, _ := json.Marshal(got)
-	if len(body) > flameChartMaxBytes || !got.Truncated || got.BarsCut != 1600-len(got.Bars) || got.BarsCut == 0 || len(got.Names) != len(got.Bars) {
+	// adding up in steps would show no more levels of these, so every bar stays where it was
+	if got.StepMs != 0 || len(body) > flameChartMaxBytes || !got.Truncated || got.BarsCut != 1600-len(got.Bars) || got.BarsCut == 0 || len(got.Names) != len(got.Bars) {
 		t.Fatalf("%d bytes, %d bars, %d cut, %d names", len(body), len(got.Bars), got.BarsCut, len(got.Names))
 	}
 	depths := map[int64]int{}
@@ -341,10 +342,7 @@ func TestFlameChartDropsTheDeepestDepths(t *testing.T) {
 func TestFlameChartThatCannotHoldItsFirstDepthIsRefused(t *testing.T) {
 	// 17,100 pass the bytes of an answer, 25,000 the bars it could hold
 	for _, n := range []int{17_100, 25_000} {
-		rows := []flameRow{{parent: 0, thread: "1", cumulative: int64(n)}}
-		for i := range n {
-			rows = append(rows, flameRow{parent: 1, name: "main", at: int64(i), cumulative: 1})
-		}
+		rows := flameSame(n, strconv.Itoa, func(i int) int64 { return int64(i) })
 		got, err := readFlame(flameParca(t, flameRecord(t, false, rows...)))
 		if !errors.Is(err, ErrTooLarge) || !strings.Contains(err.Error(), "shorter time range") || len(got.Bars) != 0 {
 			t.Errorf("%d bars: %d answered, %v", n, len(got.Bars), err)

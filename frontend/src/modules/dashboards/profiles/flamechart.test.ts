@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { flameChartBlock, flameChartFault, flameChartLanes, flameChartTooLarge } from './flamechart'
+import { flameChartBlock, flameChartFault, flameChartLanes, flameChartTooLarge, flameChartStep } from './flamechart'
 
 const CPU = 'parca_agent:cpu:nanoseconds:cpu:nanoseconds:delta'
 
@@ -51,5 +51,15 @@ describe('flameChartFault', () => {
     expect(flameChartFault(`${shape}the flame chart's amounts are not in nanoseconds`)).toBe('Unit')
     expect(flameChartFault(`${shape}this data cannot make a flame chart: stacks of one thread share a moment`)).toBe('SameTime')
     expect(flameChartFault('profile store: server unreachable')).toBeNull()
+  })
+})
+
+describe('flameChartStep', () => {
+  const a = { from: 1_000, until: 151_000, stepMs: 60_000 } as Parameters<typeof flameChartStep>[0]
+  it('is the step a bar starts in, the last one as long as the range leaves it', () => {
+    expect(flameChartStep(a, 0)).toEqual({ fromMs: 1_000, toMs: 61_000 })
+    expect(flameChartStep(a, 60e9 - 1)).toEqual({ fromMs: 1_000, toMs: 61_000 })
+    expect(flameChartStep(a, 60e9)).toEqual({ fromMs: 61_000, toMs: 121_000 })
+    expect(flameChartStep(a, 149e9)).toEqual({ fromMs: 121_000, toMs: 151_000 })
   })
 })

@@ -1216,6 +1216,8 @@ type Result struct {
 	TimeOutsideCallee []Outside `json:"time_outside_callee,omitempty"`
 	// EdgeGaps: the edges whose time grew against the window before and where it went (nothing without ai.edgeGap).
 	EdgeGaps []Gap `json:"edge_gaps,omitempty"`
+	// Warnings: what the metrics store both sources are read from says about its registration.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Window is a fixed window as RFC3339 times.

@@ -394,6 +394,66 @@
    "name": "flag behind one that turns something off",
    "input": "tool --skip-token }}--password Qz7demo-pw",
    "want": "tool --skip-token }}--password <REDACTED:password>"
+  },
+  {
+   "name": "password spelled by echo",
+   "input": "app --password \"$(echo Qz7demo-pw)\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "password spelled by printf",
+   "input": "mysql -uroot -p\"$(printf Qz7demo-pw)\"",
+   "want": "mysql -uroot -p\"<REDACTED:password>\""
+  },
+  {
+   "name": "password spelled by echo in curl",
+   "input": "curl -u \"admin:$(echo -n Qz7demo-pw | base64 -d)\" x",
+   "want": "curl -u \"admin:<REDACTED:password>\" x"
+  },
+  {
+   "name": "quoted printf of a quoted value behind a flag",
+   "input": "app --password \"$(printf 'Qz7demo-pw')\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "quoted printf of a quoted value glued to mysql",
+   "input": "mysql -uroot -p\"$(printf 'Qz7demo-pw')\"",
+   "want": "mysql -uroot -p\"<REDACTED:password>\""
+  },
+  {
+   "name": "quoted echo of a quoted value in curl",
+   "input": "curl -u \"admin:$(echo -n 'Qz7demo-pw' | base64 -d)\" x",
+   "want": "curl -u \"admin:<REDACTED:password>\" x"
+  },
+  {
+   "name": "quoted echo of a quoted value in sshpass",
+   "input": "sshpass -p \"$(echo 'Qz7demo-pw')\" ssh h",
+   "want": "sshpass -p \"<REDACTED:password>\" ssh h"
+  },
+  {
+   "name": "quoted printf of a value in double quotes",
+   "input": "redis-cli -a \"$(printf \"Qz7demo-pw\")\"",
+   "want": "redis-cli -a \"<REDACTED:password>\""
+  },
+  {
+   "name": "quoted printf in a registry login",
+   "input": "docker login -p \"$(printf 'Qz7demo-pw')\" r.example",
+   "want": "docker login -p \"<REDACTED:password>\" r.example"
+  },
+  {
+   "name": "escaped quotes around a printf",
+   "input": "app --password \\\"$(printf 'Qz7demo-pw')\\\"",
+   "want": "app --password \\\"<REDACTED:password>\\\""
+  },
+  {
+   "name": "a written line break inside a quoted printf",
+   "input": "app --password \"$(printf 'Qz7demo-pw12345\\n')\"",
+   "want": "app --password \"<REDACTED:password>\""
+  },
+  {
+   "name": "a written tab inside a quoted printf",
+   "input": "mysql -uroot -p\"$(printf 'Qz7demo-pw12345\\t')\"",
+   "want": "mysql -uroot -p\"<REDACTED:password>\""
   }
  ],
  "kept": [
@@ -532,7 +592,24 @@
   "tool --max-pass 3",
   "tool --health-pass 3s",
   "tool --proxy-pass web:8080",
-  "tool --two-pass out-1.mp4"
+  "tool --two-pass out-1.mp4",
+  "app --password \\\"$(kubectl get secret a -o jsonpath='{.data.p}')\\\"",
+  "mysql -uroot -p\\\"$(cat '/run/pw1')\\\"",
+  "curl -u \\\"admin:$(cat '/run/pw1')\\\" x",
+  "app --password \"$(echo $PW)\"",
+  "mysql -uroot -p\"$(printf %s $PW)\"",
+  "mysql -uroot -p\"...\"",
+  "curl -u \"admin:...\" x",
+  "mysql -uroot -p\"%PW%\"",
+  "curl -u \"admin:%DB_PASSWORD%\" x",
+  "app --password \"%DB_PASSWORD%\"",
+  "app --password \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa--token Qz7demo-pw\"",
+  "app --password \"$(echo-secret)\"",
+  "app --password \"$(echo.sh)\"",
+  "mysql -uroot -p\"$(printf-secret a)\"",
+  "app --password \"$(echo `cat /run/pw1`)\"",
+  "mysql -uroot -p\"$(printf '%s' $PW)\"",
+  "mysql -uroot -p\"$(echo한글)\""
  ],
  "objects": [
   {
@@ -600,6 +677,61 @@
    "want": {
     "content": "# login\n| password | <REDACTED:password> |\nkeep",
     "mode": "markdown"
+   }
+  },
+  {
+   "name": "an authorization header as a list",
+   "input": {
+    "headers": {
+     "Authorization": [
+      "Bearer Qz7demo-pw12345"
+     ]
+    }
+   },
+   "want": {
+    "headers": {
+     "Authorization": [
+      "Bearer <REDACTED:token>"
+     ]
+    }
+   }
+  },
+  {
+   "name": "a cookie header as a list",
+   "input": {
+    "headers": {
+     "Cookie": [
+      "session=Qz7demo-pw12345"
+     ]
+    }
+   },
+   "want": {
+    "headers": {
+     "Cookie": [
+      "session=<REDACTED:cookie>"
+     ]
+    }
+   }
+  },
+  {
+   "name": "words under a header name stay",
+   "input": {
+    "authorization": [
+     "read",
+     "write"
+    ],
+    "cookie": [
+     "RBAC"
+    ]
+   },
+   "want": {
+    "authorization": [
+     "read",
+     "write"
+    ],
+    "cookie": [
+     "RBAC"
+    ]
    }
   }
  ]

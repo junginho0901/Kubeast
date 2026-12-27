@@ -10,6 +10,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"k8s.io/apimachinery/pkg/util/rand"
 	"sigs.k8s.io/yaml"
 
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/helm"
@@ -21,7 +22,8 @@ import (
 //
 // Every mutation must:
 //   - gate on resource.helm.<verb>
-//   - emit an audit record under audit.ServiceHelm (via recordHelmAudit)
+//   - emit an audit record under audit.ServiceHelm before it runs
+//     (recordHelmStarted) and one with its outcome (recordHelmAudit)
 //   - be safe to invoke with dryRun=true for UI preview before the
 //     confirmed apply
 //
@@ -47,6 +49,9 @@ func (h *Handler) RollbackHelmRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !req.DryRun {
+		h.recordHelmStarted(r, "helm.release.rollback", name, ns, nil, map[string]any{"toRevision": req.Revision})
+	}
 	result, err := h.helmSvc.Rollback(r.Context(), ns, name, req.Revision, req.DryRun)
 
 	// The apply path is audited as a rollback. A dry-run changes nothing; its
@@ -60,6 +65,7 @@ func (h *Handler) RollbackHelmRelease(w http.ResponseWriter, r *http.Request) {
 		}
 		before := audit.MustJSON(map[string]any{"revision": fromRev})
 		row := map[string]any{
+			"phase":       "finished",
 			"toRevision":  req.Revision,
 			"newRevision": newRev,
 		}
@@ -90,19 +96,17 @@ func (h *Handler) TestHelmRelease(w http.ResponseWriter, r *http.Request) {
 	ns := chi.URLParam(r, "namespace")
 	name := chi.URLParam(r, "name")
 
+	h.recordHelmStarted(r, "helm.release.test", name, ns, nil, map[string]any{})
 	result, err := h.helmSvc.Test(r.Context(), ns, name)
 
 	// Audit whether the test ran, success vs failure is captured via
 	// the Result field (error from action.ReleaseTesting means a hook
 	// failed, which for operators is a meaningful outcome).
-	var payload json.RawMessage
+	payload := map[string]any{"phase": "finished"}
 	if result != nil {
-		payload = audit.MustJSON(map[string]any{
-			"success":   result.Success,
-			"hookCount": len(result.Hooks),
-		})
+		payload["success"], payload["hookCount"] = result.Success, len(result.Hooks)
 	}
-	h.recordHelmAudit(r, "helm.release.test", "release", name, ns, err, nil, payload)
+	h.recordHelmAudit(r, "helm.release.test", "release", name, ns, err, nil, audit.MustJSON(payload))
 
 	status, body := helmTestAnswer(result, err)
 	if status == 0 {
@@ -148,6 +152,10 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	if len(req.ConfirmRemoved) > 0 {
 		ctx = helm.ConfirmRemovals(ctx, req.ConfirmRemoved...)
 	}
+	if !req.DryRun {
+		h.recordHelmStarted(r, "helm.release.upgrade", name, ns, audit.MustJSON(map[string]any{"fromRevision": req.FromRevision}),
+			map[string]any{"values_keys": helmValuesKeys(req.Values), "values_len": len(req.Values)})
+	}
 	if h.canForCluster(r, "resource.secret.reveal") {
 		result, err = h.helmSvc.UpgradeValues(ctx, ns, name, req.Values, req.DryRun, req.FromRevision)
 	} else {
@@ -155,7 +163,7 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if !req.DryRun {
-		fromRev := 0
+		fromRev := req.FromRevision // a write with no result still says which revision it was sent from
 		newRev := 0
 		var kept, changed []string
 		var deleted []int
@@ -183,13 +191,24 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 	response.JSON(w, http.StatusOK, result)
 }
 
-// helmValuesAudit says what an upgrade sent without its text: the row reaches the
-// log pipeline and the sinks and cannot be deleted, and values hold passwords. No
-// hash either, since it can be guessed against a short value; newRevision names
-// the values in the release's own history. kept names where a value hidden from the caller stayed, by its keys, and
-// changed where one was written over or removed. deleted are the revisions Helm deleted to keep the newest
-// features.helmReleases.maxHistory, which no later read of the release shows.
-func helmValuesAudit(newRevision int, values string, kept, changed []string, deleted []int) json.RawMessage {
+// recordHelmStarted writes a Helm write's row before it runs: a service that stops under the write writes no other.
+// The result is unknown, since this row does not say how the write ended; the row of the outcome follows it. The two have
+// one Request-ID, made here when the request came with none.
+func (h *Handler) recordHelmStarted(r *http.Request, action, name, ns string, before json.RawMessage, after map[string]any) {
+	if h == nil || h.auditStore == nil {
+		return
+	}
+	if r.Header.Get("X-Request-ID") == "" {
+		r.Header.Set("X-Request-ID", rand.String(12))
+	}
+	rec := auditBase(r, audit.ServiceHelm, action, "release", name, ns)
+	after["phase"] = "started"
+	rec.Before, rec.After, rec.Result = before, audit.MustJSON(after), audit.ResultUnknown
+	_, _ = h.auditStore.Write(r.Context(), rec) // the store counts and logs a failure
+}
+
+// helmValuesKeys are the top-level key names of values YAML, none when it does not parse as a map.
+func helmValuesKeys(values string) []string {
 	keys := []string{}
 	var parsed map[string]any
 	if yaml.Unmarshal([]byte(values), &parsed) == nil {
@@ -198,7 +217,19 @@ func helmValuesAudit(newRevision int, values string, kept, changed []string, del
 		}
 		sort.Strings(keys)
 	}
+	return keys
+}
+
+// helmValuesAudit says what an upgrade sent without its text: the row reaches the
+// log pipeline and the sinks and cannot be deleted, and values hold passwords. No
+// hash either, since it can be guessed against a short value; newRevision names
+// the values in the release's own history. kept names where a value hidden from the caller stayed, by its keys, and
+// changed where one was written over or removed. deleted are the revisions Helm deleted to keep the newest
+// features.helmReleases.maxHistory, which no later read of the release shows.
+func helmValuesAudit(newRevision int, values string, kept, changed []string, deleted []int) json.RawMessage {
+	keys := helmValuesKeys(values)
 	row := map[string]any{
+		"phase":       "finished",
 		"newRevision": newRevision,
 		"values_keys": keys,
 		"values_len":  len(values),
@@ -294,13 +325,16 @@ func (h *Handler) UninstallHelmRelease(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if !dryRun {
+		h.recordHelmStarted(r, "helm.release.uninstall", name, ns, audit.MustJSON(map[string]any{"keepHistory": keepHistory}), map[string]any{})
+	}
 	result, err := h.helmSvc.Uninstall(r.Context(), ns, name, keepHistory, dryRun)
 
 	if !dryRun {
 		before := audit.MustJSON(map[string]any{
 			"keepHistory": keepHistory,
 		})
-		h.recordHelmAudit(r, "helm.release.uninstall", "release", name, ns, err, before, nil)
+		h.recordHelmAudit(r, "helm.release.uninstall", "release", name, ns, err, before, audit.MustJSON(map[string]any{"phase": "finished"}))
 	}
 
 	if err != nil {

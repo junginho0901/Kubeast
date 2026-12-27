@@ -104,6 +104,36 @@
    "name": "list reference inside a password",
    "input": "[\"mysql\",\"-pQz7${A}demo1\"]",
    "want": "[\"mysql\",\"-p<REDACTED:password>\"]"
+  },
+  {
+   "name": "list password spelled by printf",
+   "input": "[\"app\",\"--password\",\"$(printf 'Qz7demo-pw')\"]",
+   "want": "[\"app\",\"--password\",\"<REDACTED:password>\"]"
+  },
+  {
+   "name": "escaped list in a log line",
+   "input": "msg=\"started with [\\\"--password\\\",\\\"Qz7demo-pw\\\"]\"",
+   "want": "msg=\"started with [\\\"--password\\\",\\\"<REDACTED:password>\\\"]\""
+  },
+  {
+   "name": "escaped list in a string of a cut JSON",
+   "input": "{\"x\":\"{\\\"args\\\":[\\\"--password\\\",\\\"Qz7demo-pw\\\"]}\", \"z\"",
+   "want": "{\"x\":\"{\\\"args\\\":[\\\"--password\\\",\\\"<REDACTED:password>\\\"]}\", \"z\""
+  },
+  {
+   "name": "escaped mysql command in a string",
+   "input": "{\"x\":\"{\\\"command\\\":[\\\"mysql\\\"],\\\"args\\\":[\\\"-pQz7demo-pw\\\"]}",
+   "want": "{\"x\":\"{\\\"command\\\":[\\\"mysql\\\"],\\\"args\\\":[\\\"-p<REDACTED:password>\\\"]}"
+  },
+  {
+   "name": "escaped value holding an escaped quote",
+   "input": "msg=\"[\\\"--password\\\",\\\"Qz7\\\\\\\"demo-pw\\\"]\"",
+   "want": "msg=\"[\\\"--password\\\",\\\"<REDACTED:password>\\\"]\""
+  },
+  {
+   "name": "list echo with a written line break",
+   "input": "[\"app\",\"--password\",\"$(echo\\\\nQz7demo-pw)\"]",
+   "want": "[\"app\",\"--password\",\"<REDACTED:password>\"]"
   }
  ],
  "kept": [
@@ -131,7 +161,15 @@
   "see [the --password, flag] below",
   "10.0.0.1 - - [27/Dec/2026] \"GET / HTTP/1.1\" 200 1 \"-\" \"curl/8\"",
   "[\"app\",\"--password\",\"$(cat /run/pw1)\"]",
-  "[\"app\",\"--password\",\"$(cat '/run/pw1')\"]"
+  "[\"app\",\"--password\",\"$(cat '/run/pw1')\"]",
+  "[\"mysql\",\"-p...\"]",
+  "[\"curl\",\"-u\",\"admin:%DB_PASSWORD%\"]",
+  "[\"app\",\"--password\",\"%DB_PASSWORD%\"]",
+  "msg=\"[\\\"--password\\\",\\\"$(DB_PASSWORD)\\\"]\"",
+  "msg=\"[\\\"--password-file\\\",\\\"/etc/pw\\\"]\"",
+  "msg=\"[\\\"--password\\\", \\\"unterminated]\"",
+  "msg=\"[\\\"a\\\", \\\"b\\\"]\"",
+  "[\"app\",\"--password\",\"$(echo-secret)\"]"
  ],
  "objects": [
   {
@@ -303,6 +341,40 @@
     "args": [
      "--token",
      "kube-system"
+    ]
+   }
+  },
+  {
+   "name": "a list alone",
+   "input": {
+    "argv": [
+     "app",
+     "--password",
+     "Qz7demo-pw"
+    ]
+   },
+   "want": {
+    "argv": [
+     "app",
+     "--password",
+     "<REDACTED:password>"
+    ]
+   }
+  },
+  {
+   "name": "a list alone keeps a reference",
+   "input": {
+    "argv": [
+     "app",
+     "--password",
+     "$(DB_PASSWORD)"
+    ]
+   },
+   "want": {
+    "argv": [
+     "app",
+     "--password",
+     "$(DB_PASSWORD)"
     ]
    }
   }

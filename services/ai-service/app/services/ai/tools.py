@@ -1465,7 +1465,7 @@ ADMIN_READ_TOOLS: List[Dict] = [
                     "actor_email": {"type": "string", "description": "Who acted"},
                     "target_id": {"type": "string", "description": "What was acted on (object name, user id)"},
                     "namespace": {"type": "string", "description": "Kubernetes namespace the action targeted"},
-                    "result": {"type": "string", "description": "success, failure or unknown (the outcome was lost)"},
+                    "result": {"type": "string", "description": "success, failure or unknown (the entry does not say how the action ended: its outcome was lost, or it is the entry a Helm write leaves before it runs, phase started. The entry with the same request_id and phase finished has that write's outcome: count the two as one action, and only a started entry with no finished one is without a known outcome. A search filtered by result leaves the finished entries out: search again without the result filter first)"},
                     "since_time": {"type": "string", "description": "Window such as 24h or 7d (max 90d), or an RFC3339 time"},
                     "until_time": {"type": "string", "description": "RFC3339 end time"},
                     "limit": {"type": "integer", "description": "Entries to return (default 50, max 200)"},

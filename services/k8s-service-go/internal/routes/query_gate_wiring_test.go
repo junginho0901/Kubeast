@@ -20,6 +20,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/profiles"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/traces"
 	"github.com/junginho0901/kubeast/services/pkg/cluster"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 type oneCluster struct{ server string }
@@ -77,6 +78,7 @@ func TestTheQueryRoutesThatCanAnswerMuchHoldRoomAtTheGate(t *testing.T) {
 	t.Setenv("PROMETHEUS_SERVICE", "monitoring/prometheus:9090")
 	t.Setenv("PROMETHEUS_CLUSTER_LABEL", "")
 	t.Setenv("SIGNAL_LINKS", `{"mode":"auto"}`)
+	t.Setenv(storeurl.AllowedHostsEnv, "127.0.0.1")
 	svc, err := k8s.NewService(context.Background(), oneCluster{store.URL}, false, cache.New("", 0, 0, ""), k8s.ServiceOptions{NoInformers: true})
 	if err != nil {
 		t.Fatal(err)
@@ -109,6 +111,10 @@ func TestTheQueryRoutesThatCanAnswerMuchHoldRoomAtTheGate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// a flame chart is read from a Parca store alone, which the cluster registered beside the install's Pyroscope
+	profileStore.OwnStores = func(context.Context, string) []profiles.NamedPlace {
+		return []profiles.NamedPlace{{Name: "parca", Place: profiles.Place{Kind: profiles.KindParca, URL: store.URL, ClusterValue: "alpha"}}}
+	}
 	h.SetProfileStore(profileStore)
 	r := chi.NewRouter()
 	pool := RegisterQuery(r, h)
@@ -127,6 +133,7 @@ func TestTheQueryRoutesThatCanAnswerMuchHoldRoomAtTheGate(t *testing.T) {
 		"/api/v1/profiles/series?by=pod&type=process_cpu:cpu:nanoseconds:cpu:nanoseconds&service=api",
 		"/api/v1/profiles/render?type=process_cpu:cpu:nanoseconds:cpu:nanoseconds&service=api",
 		"/api/v1/profiles/top?type=process_cpu:cpu:nanoseconds:cpu:nanoseconds&service=api",
+		"/api/v1/profiles/flamechart?since=5m&pod=web&source=parca&type=parca_agent:cpu:nanoseconds:cpu:nanoseconds:delta",
 		"/api/v1/profiles/types",
 		"/api/v1/profiles/labels",
 	} {

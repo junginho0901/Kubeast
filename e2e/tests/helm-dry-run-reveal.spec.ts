@@ -89,7 +89,7 @@ test('a refused values upgrade leaves a summary in its audit row and no value', 
     row = rows.find((r) => r.TargetID === 'kubeast' && r.Namespace === 'kubeast' && r.After?.values_len === values.length && Date.parse(r.CreatedAt) >= started - 5_000)
     return row?.Result
   }, { timeout: 15_000 }).toBe('failure')
-  expect(row!.After).toEqual({ newRevision: 0, values_keys: [], values_len: values.length })
+  expect(row!.After).toEqual({ phase: 'finished', newRevision: 0, values_keys: [], values_len: values.length })
   expect(row!.Before).toEqual({ fromRevision: 0 })
   expect(row!.Error).toBe('values must be valid YAML')
   expect(JSON.stringify(row)).not.toContain('e2e-fake-value')

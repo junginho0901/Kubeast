@@ -1811,6 +1811,13 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				t[k] = maskMember(k, held, o, st)
 				val = t[k]
 			}
+			if list, ok := val.([]any); ok && namesHeader(k) {
+				for i, item := range list {
+					if held, ok := item.(string); ok {
+						list[i] = maskMember(k, held, o, st)
+					}
+				}
+			}
 		}
 		if held, ok := t["value"].(string); ok && envName != "" {
 			t["value"] = maskMember(envName, held, o, st)
@@ -1867,6 +1874,9 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 				}
 			}
 			if items, ok := val.([]any); ok && k == "items" {
+				if o.on("key_name") {
+					maskListItems(items, st)
+				}
 				for i, item := range items {
 					items[i] = walk(item, o, st, secret || itemIsSecret(t, k, item), am)
 				}
@@ -1894,6 +1904,9 @@ func walk(v any, o Options, st *Stats, secret bool, am int) any {
 		}
 		return t
 	case []any:
+		if o.on("key_name") {
+			maskListItems(t, st)
+		}
 		for i, val := range t {
 			t[i] = walk(val, o, st, secret, am)
 		}

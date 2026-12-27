@@ -68,6 +68,10 @@ describe('GPU Dashboard read again after it was read', () => {
     expect(html).not.toContain('gpu-dashboard-failed')
     expect(layer?.summary).toContain('GPU 1/2 allocated')
   })
+  it('tells what the metrics store warns of', () => {
+    read.state = { ...held(200, ''), isError: false, error: null, metrics: { available: true, gpus: [], warnings: ['This store holds several clusters'] } }
+    expect(render().layer?.data?.cluster_gpu?.store_warnings).toEqual(['This store holds several clusters'])
+  })
   it('shows only the refusal when a later read is refused', () => {
     read.state = held(403, 'forbidden')
     const { html, layer } = render()

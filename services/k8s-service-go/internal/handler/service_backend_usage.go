@@ -50,5 +50,8 @@ func (h *Handler) ServiceBackendUsage(w http.ResponseWriter, r *http.Request) {
 		h.handleError(w, err)
 		return
 	}
+	if !usage.PastQueries && usage.Queries > 0 {
+		usage.Warnings = storeWarnings(ctx, src)
+	}
 	response.JSON(w, http.StatusOK, usage)
 }

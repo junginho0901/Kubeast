@@ -28,7 +28,7 @@ def test_decoded_members(case):
     assert redact_object(json.loads(json.dumps(case["input"])), Options())[0] == case["want"]
 
 
-@pytest.mark.parametrize("unit", ["[", "[\"--a\",", "- --password\n", "- a\n", "- --x\n- y\n", "args: [", "[\"-", "\"-", "command: [\"mysql\"]\n"])
+@pytest.mark.parametrize("unit", ["[", "[\\\"", "[\\\"-", "\\\"-", "[\"--a\",", "- --password\n", "- a\n", "- --x\n- y\n", "args: [", "[\"-", "\"-", "command: [\"mysql\"]\n"])
 def test_time_grows_with_length(unit):
     text = unit * (200_000 // len(unit))
     started = time.perf_counter()

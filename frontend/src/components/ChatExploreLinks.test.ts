@@ -174,3 +174,17 @@ describe('the screen', () => {
     expect(html).toContain('target="_blank"')
   })
 })
+
+describe('a stored panel link whose list was cut', () => {
+  const panel = (name: string, more?: boolean) => ({ store: 'dashboard', query: 'up', cluster: 'kind-a', title: name, path: `/dashboards/${DASH_ID}?viewPanel=${name}&cluster=kind-a`, ...(more ? { more } : {}) })
+  const words = en.aiChat.morePanels
+
+  it('says that other panels may read the metric, once', () => {
+    const html = draw(['dashboards'], [EXPLORE_PERMISSION], [{ function: 'prometheus_query', explore_links: [panel('a'), panel('b', true)] }])
+    expect(html.split(words)).toHaveLength(2)
+  })
+
+  it('says nothing for a list that was whole', () => {
+    expect(draw(['dashboards'], [EXPLORE_PERMISSION], [{ function: 'prometheus_query', explore_links: [panel('a')] }])).not.toContain(words)
+  })
+})

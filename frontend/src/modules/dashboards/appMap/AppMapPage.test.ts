@@ -74,6 +74,11 @@ describe('/app-map', () => {
     expect(layer.summary).not.toContain('c00')
   })
 
+  it('says what the metrics store warns of the calls', () => {
+    const { html } = draw(withAnswer(answer(calls([call(end('web'), end('api'), 1)], { warnings: ['This store holds several clusters'] }))))
+    expect(html).toContain('This store holds several clusters')
+  })
+
   it('does not say "nothing called this app" for a side where a source was not read', () => {
     const c = calls([], { sources: [{ source: 'traces', read: true }, { source: 'hubble', read: false, reason: 'permission' }] })
     const { html, layer } = draw(withAnswer(answer(c)))

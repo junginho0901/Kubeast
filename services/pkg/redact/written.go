@@ -89,15 +89,27 @@ var (
 	notAPass = regexp.MustCompile(`^(?:[0-9]{1,4}(?:ms|[smhd])?|[a-z][a-z0-9.\-]*:[0-9]{1,5}|[0-9A-Za-z_\-]+\.(?:mp4|log|txt|json|ya?ml))$`)
 )
 
+// What an example writes where a value goes: ... or %NAME%.
+var placeholder = regexp.MustCompile(`^(?:\.{3,}|%[A-Za-z_][A-Za-z0-9_]{0,64}%)$`)
+
+// A substitution that spells its value out: echo or printf with no variable in it holds the value, not a place for it.
+var spelledSubstitution = regexp.MustCompile(`^\$\([ \t]*(?:echo|printf)(?:[ \t]|\\+[nrt])[^$\x60]*$`)
+
 // onlyReferences reports a value kept elsewhere: nothing but marks stands beside its references.
 func onlyReferences(value string) bool {
-	return reference.MatchString(value) && !alnum.MatchString(reference.ReplaceAllLiteralString(value, ""))
+	rest := reference.ReplaceAllStringFunc(value, func(r string) string {
+		if spelledSubstitution.MatchString(r) {
+			return r
+		}
+		return ""
+	})
+	return rest != value && !alnum.MatchString(rest)
 }
 
 // quotesAReference reports a reference that fills the quotes opened before s[at]; it may hold quotes of the other kind.
 func quotesAReference(s string, at int, quote string) bool {
 	m := leadingReference.FindStringIndex(s[at:])
-	return m != nil && strings.HasPrefix(s[at+m[1]:], quote[len(quote)-1:])
+	return m != nil && !spelledSubstitution.MatchString(s[at:at+m[1]]) && strings.HasPrefix(s[at+m[1]:], quote)
 }
 
 // Flags whose names end in "pass" and hold a password; the rules for such a key would read a result.
@@ -111,7 +123,7 @@ func isLabelValue(key, value string, quoted bool) bool {
 // isWrittenValue reports whether what stands where a value would is one. In quotes a first character says nothing about it.
 func isWrittenValue(key, value string, quoted bool) bool {
 	v := strings.Trim(value, "*_`~\"'.,;:!()")
-	if v == "" || !isASCII(v) || onlyReferences(value) || (!quoted && (value == "{{" || value == "{{-")) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
+	if v == "" || !isASCII(v) || placeholder.MatchString(value) || onlyReferences(value) || (!quoted && (value == "{{" || value == "{{-")) || (strings.HasPrefix(value, "<") && strings.Contains(value, ">")) {
 		return false
 	}
 	if !quoted && (bracketed.MatchString(value) || hasAnyPrefix(v, "http://", "https://", "/", "./", "~/")) {
@@ -423,9 +435,12 @@ func maskNextLine(s string, st *Stats) string {
 
 // --- command lines ---
 
+// What stands between quotes: a substitution that spells its value out, its own quotes included, or up to the next quote.
+const inQuotes = `(?:\$\([ \t]{0,8}(?:echo|printf)[ \t](?:[^$()\\\n]|\\+["'nrt]){1,256}\)[^"'\\\n]{0,256}|[^"'\\\n]{1,256})`
+
 var spacedFlag = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_.\-])(--(?:[A-Za-z0-9_.\-]{0,48}?(?:password|passwd|pwd|token|secret|api[_\-]?key|access[_\-]?key|secret[_\-]?key|private[_\-]?key|requirepass|masterauth)` +
 	`|(?:[A-Za-z0-9_.\-]{0,48}?[_.\-])?(?:pass|passphrase)))` +
-	`((?:[ \t]|\\\r?\n){1,16})(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*))`)
+	`((?:[ \t]|\\\r?\n){1,16})(?:(\\?["'])(` + inQuotes + `)|([^ \t\r\n"'<>|;&\\$\-][^ \t\r\n"'<>|;&\\]*))`)
 
 // turnsOff reports a flag that turns something off: --no-password takes no value.
 func turnsOff(name string) bool {
@@ -448,6 +463,11 @@ func maskFlags(s string, st *Stats) string {
 		}
 		at = sub[1]
 		key := strings.TrimLeft(s[sub[4]:sub[5]], "-")
+		// ^ also matches where a long quoted value was cut; a flag glued to a name is none
+		if sub[2] == sub[3] && sub[4] > 0 && isProgramByte(s[sub[4]-1]) {
+			at = sub[5]
+			continue
+		}
 		if turnsOff(key) {
 			// what follows it is not its value, and may be the next flag
 			at = sub[5]
@@ -484,7 +504,7 @@ var (
 	// longer names first: the leftmost alternative is taken
 	programName = regexp.MustCompile(`curl|mysqldump|mysqladmin|mysql|mariadb-dump|mariadb|sshpass|redis-cli|docker login|podman login|helm registry login`)
 	// group 1 through the colon after the user: 2 the quote; 3 the password
-	userFlagQuoted = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}(\\?["'])[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)([^"'\\\n]{1,256})`
+	userFlagQuoted = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}(\\?["'])[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)(` + inQuotes + `)`
 	userFlagBare   = `([ \t\n](?:-[A-Za-z]{0,6}[uU]|--user|--proxy-user)` + flagBlank + `{0,16}[^ \t\r\n:"'=\\$\-` + "`" + `][^ \t\r\n:"'\\` + "`" + `]{0,127}:)([^ \t\r\n"'\\` + "`" + `]+)`
 	userFlag       = regexp.MustCompile(userFlagQuoted + `|` + userFlagBare)
 	// group 1 through the flag; 2 quote, 3 quoted password; or 4 through the flag, 5 bare
@@ -502,7 +522,7 @@ var (
 )
 
 func placedFlag(flag string) *regexp.Regexp {
-	return regexp.MustCompile(`(` + flag + `)(?:(\\?["'])([^"'\\\n]{1,256})|([^ \t\r\n"';|&\\$\-` + "`" + `][^ \t\r\n"';|&\\` + "`" + `]*))`)
+	return regexp.MustCompile(`(` + flag + `)(?:(\\?["'])(` + inQuotes + `)|([^ \t\r\n"';|&\\$\-` + "`" + `][^ \t\r\n"';|&\\` + "`" + `]*))`)
 }
 
 func programFamily(name string) string {
@@ -550,7 +570,7 @@ func commandEnd(s string, at int) int {
 // reference. In quotes it may begin with any character a closing quote is not read as.
 func password(value string, quoted bool) bool {
 	if value == "" || strings.IndexByte(" \t,;:)]}", value[0]) >= 0 || strings.HasPrefix(value, "//") ||
-		inlineReference.MatchString(value) || onlyReferences(value) {
+		inlineReference.MatchString(value) || placeholder.MatchString(value) || onlyReferences(value) {
 		return false
 	}
 	if strings.HasPrefix(value, "<") && strings.Contains(value, ">") {
@@ -791,6 +811,15 @@ func maskCookies(value string, st *Stats) string {
 	}
 	out.WriteString(value[written:])
 	return out.String()
+}
+
+// namesHeader reports a member maskMember reads by its name.
+func namesHeader(name string) bool {
+	switch strings.ToLower(name) {
+	case "cookie", "set-cookie", "authorization", "proxy-authorization":
+		return true
+	}
+	return false
 }
 
 // maskMember masks what a decoded mapping says by where it stands: a Cookie or Authorization member, and a header written

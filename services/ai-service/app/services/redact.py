@@ -3079,6 +3079,10 @@ def redact_object(value: Any, opts: Optional[Options] = None, _secret: bool = Fa
             value[k], _ = redact_object(v, o, secret, stats, numbers, child_am)
         return value, stats
     if isinstance(value, list):
+        if o.on("key_name"):
+            from app.services import redact_lists
+
+            redact_lists.mask_list_items(value, stats)
         for i, v in enumerate(value):
             value[i], _ = redact_object(v, o, _secret, stats, numbers, _am)
         return value, stats

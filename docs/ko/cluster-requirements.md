@@ -213,6 +213,8 @@ kubectl --context <cluster> auth can-i list pods -A --as=kubeast:group-check:che
 - `excludeClusters`에 등록된 클러스터 ID와 일치하지 않는 항목이 있으면 그 항목은 제외 규칙으로 작동하지 않습니다. k8s-service는 시작할 때와 클러스터 변경 후에 경고합니다. 시작 시 레지스트리를 읽지 못했다면 다음 클러스터 변경 때 경고합니다.
 - `auth.impersonation.enabled`가 꺼져 있으면 그룹별 확인 설정은 적용되지 않습니다.
 
+**클러스터가 자격 증명을 거절할 때**(만료되었거나 지워진 토큰): 그 클러스터를 읽으면 502가 오고, 콘솔은 어느 클러스터인지 알려 주며 로그인은 유지되므로 다른 클러스터를 고를 수 있습니다. 관리자가 Admin → Clusters에서 kubeconfig나 토큰을 바꿉니다.
+
 ## 2. metrics-server
 
 노드 목록, Monitoring 화면, 노드 드로어에 표시하는 사용량은 `metrics.k8s.io`에서 읽습니다. Prometheus가 없으면 최적화 표의 사용량도 여기서 읽은 순간값입니다.
@@ -1035,7 +1037,7 @@ Resource Graph의 통신·둘 다 보기는 아래 두 출처 중 하나에서 �
 - **한도**: 범위 최대 `maxRange`(24h), 저장소에 요청하는 노드 `maxNodes`(2048), 서비스 전체에서 사람당 1분 `perUserPerMinute`(20)회, 사람이 읽을 수 있는 대시보드를 위한 읽기는 로그·트레이스 읽기와 함께 쓰는 질의 풀의 1분. 256 KiB를 넘는 플레임 그래프는 가장 깊은 단계부터 잘립니다(`cut`).
 - **읽을 수 있는 사람**: `resource.pod.read`가 있고 클러스터가 요청한 네임스페이스의 파드 로그 읽기를 허용하는 사람(로그 읽기와 같은 규칙). `render`, `top`, `series`, `flamechart`는 감사 행 `k8s.profiles.query`를 남깁니다.
 - **확인**: `curl -s "$URL/pyroscope/render?query=process_cpu:cpu:nanoseconds:cpu:nanoseconds%7Bcluster%3D%22<값>%22%7D&from=now-1h&format=json" | head -c 300`이 `flamebearer`를 답하고, `curl -s -X POST -H 'Content-Type: application/json' -d '{}' "$URL/querier.v1.QuerierService/ProfileTypes"`가 종류를 나열합니다.
-- **대신 Parca 서버**: 클러스터는 프로파일용으로 [Parca](https://www.parca.dev/) 서버(종류 `parca`, Admin → Clusters → Stores)를 등록할 수 있습니다. 차트의 설치 전체 저장소는 그대로 Pyroscope입니다. URL, 클러스터 값, 정하면 `Authorization`을 받고 테넌트는 받지 않습니다. 읽는 코드는 Parca v0.30.1의 소스를 보고 만들었고 가짜 서버로만 시험했으며 실행 중인 Parca에는 대어 보지 않았습니다. **Parca 저장소의 클러스터 레이블은 권한 경계가 아닙니다**: 클러스터마다 Parca 서버를 따로 두세요. 네임스페이스로 한정된 권한은 거절됩니다(403). 프로파일 대상 프로세스가 `namespace` 레이블을 직접 쓸 수 있기 때문입니다. 읽기는 `GET /api/profiles/{types,labels,query_range,query}`로 갑니다. Flame chart는 Parca 저장소가 있어야 합니다. 이 종류가 없는 릴리스로 되돌리기 전에는 Pyroscope 저장소를 기본으로 바꾸거나 Parca 저장소를 지우세요. Parca 저장소가 기본이면 옛 릴리스는 404로 답합니다. 데이터베이스 마이그레이션의 Down은 Parca 저장소를 지우고, 그 Secret은 클러스터에 남습니다.
+- **대신 Parca 서버**: 클러스터는 프로파일용으로 [Parca](https://www.parca.dev/) 서버(종류 `parca`, Admin → Clusters → Stores)를 등록할 수 있습니다. 차트의 설치 전체 저장소는 그대로 Pyroscope입니다. URL, 클러스터 값, 정하면 `Authorization`을 받고 테넌트는 받지 않습니다. 읽는 코드는 Parca v0.30.1의 소스를 보고 만들었고 가짜 서버로 시험합니다. Parca Agent v0.52.1이 채우는 실행 중인 Parca v0.30.1도 읽어 봤습니다(종류, 레이블, 플레임 그래프, 표, Flame chart). 쿠버네티스 밖의 호스트였고 파드 레이블은 Agent의 relabel로 대신 붙였습니다. **Parca 저장소의 클러스터 레이블은 권한 경계가 아닙니다**: 클러스터마다 Parca 서버를 따로 두세요. 네임스페이스로 한정된 권한은 거절됩니다(403). 프로파일 대상 프로세스가 `namespace` 레이블을 직접 쓸 수 있기 때문입니다. 읽기는 `GET /api/profiles/{types,labels,query_range,query}`로 갑니다. Flame chart는 Parca 저장소가 있어야 합니다. 이 종류가 없는 릴리스로 되돌리기 전에는 Pyroscope 저장소를 기본으로 바꾸거나 Parca 저장소를 지우세요. Parca 저장소가 기본이면 옛 릴리스는 404로 답합니다. 데이터베이스 마이그레이션의 Down은 Parca 저장소를 지우고, 그 Secret은 클러스터에 남습니다.
 
 ## 22. App map: 영역과 노드
 

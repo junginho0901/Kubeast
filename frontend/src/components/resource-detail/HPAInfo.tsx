@@ -206,7 +206,7 @@ export default function HPAInfo({ name, namespace }: Props) {
 // Counts "rescales" (consecutive points where the value changed) so operators
 // can spot HPAs that flap. Gracefully hidden when Prometheus is unavailable or
 // the toggle is off (handled by PrometheusSection / range-query stub).
-function HPAScalingHistory({ name, namespace }: { name: string; namespace: string }) {
+export function HPAScalingHistory({ name, namespace }: { name: string; namespace: string }) {
   const promql = hpaReplicasQuery(name, namespace)
   const { data, error } = usePrometheusRangeQuery(['hpa-replicas', namespace, name], promql, {
     step: 300, // 5-minute resolution → 288 points over 24h
@@ -229,7 +229,8 @@ function HPAScalingHistory({ name, namespace }: { name: string; namespace: strin
   if (!Number.isFinite(maxReplicas)) maxReplicas = 0
 
   return (
-    <PrometheusSection available={available} failure={available ? null : prometheusNotAnswering(error)} title="Scaling history (24h)">
+    <PrometheusSection available={available} failure={available ? null : prometheusNotAnswering(error)} title="Scaling history (24h)"
+      read={{ empty: false, partialFailure: null, warnings: data?.warnings ?? [], more: 0 }}>
       {series.length === 0 ? (
         <div className="text-xs text-fg-neutral-subtle">
           <Tx>Requires kube-state-metrics with HPA series scraped.</Tx></div>

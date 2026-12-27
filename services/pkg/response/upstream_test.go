@@ -202,3 +202,39 @@ func TestLoggedAddressWithoutItsScheme(t *testing.T) {
 		}
 	}
 }
+
+// The query of a quoted address is cut whole, also after a path that holds a quote or a space; a user and password
+// before the last @ goes.
+func TestLoggedCutsTheQueryOfAQuotedAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		`Get "http://store.example:9090/a\"b?sig=s1": no`:                    `Get "http://store.example:9090/a\"b?…": no`,
+		`Get "//store.example:9091/a b?sig=s1": no`:                          `Get "//store.example:9091/a b?…": no`,
+		`Get "HTTP://store.example:9091/a?sig=s1 t=s2": no`:                  `Get "HTTP://store.example:9091/a?…": no`,
+		`Get "//store.example:9091/a?sig=s1\"s2": no`:                        `Get "//store.example:9091/a?…": no`,
+		`Get "//user:wo@rd@store.example:9091/a": no`:                        `Get "//store.example:9091/a": no`,
+		`Get "//user:wo@rd@store.example:9091/a b?sig=s1": no`:               `Get "//store.example:9091/a b?…": no`,
+		`{"error":"Get \"//b.example/y?s=s1\": stopped after 10 redirects"}`: `{"error":"Get \"//b.example/y?…": stopped after 10 redirects"}`,
+		`"// mail me@x.com?" is a comment`:                                   `"// mail me@x.com?" is a comment`,
+		`{"url":"http://docs.example/a b","q":"why?"}`:                       `{"url":"http://docs.example/a b","q":"why?"}`,
+	} {
+		if got := Logged(in); got != want {
+			t.Errorf("%q logged as %q, want %q", in, got, want)
+		}
+	}
+}
+
+// An address a store redirected to relative to its own keeps no query either.
+func TestLoggedCutsTheQueryOfARelativeAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		`Get "/login?sig=s1": no`:   `Get "/login?…": no`,
+		`Post "login?sig=s1 t": no`: `Post "login?…": no`,
+		`Get "?state=s1": no`:       `Get "?…": no`,
+		`Get "/a b\"c?sig=s1": no`:  `Get "/a b\"c?…": no`,
+		`failed to parse Location header "/%zz?sig=s1 s2": parse "/%zz?sig=s1 s2": invalid URL escape "%zz"`: `failed to parse Location header "/%zz?…": parse "/%zz?…": invalid URL escape "%zz"`,
+		`Delete "web": is it allowed?`: `Delete "web": is it allowed?`,
+	} {
+		if got := Logged(in); got != want {
+			t.Errorf("%q logged as %q, want %q", in, got, want)
+		}
+	}
+}
