@@ -117,7 +117,8 @@ type reader struct {
 	value  string
 }
 
-// own is the store cluster id names for itself, when it names one with a cluster value.
+// own is the store cluster id names for itself, when it names one with a cluster value. A read that names a store
+// gets that one or none.
 func (s *Store) own(ctx context.Context, id string) *Place {
 	if sourceOf(ctx) == pkgcluster.InstallStoreName {
 		return nil
@@ -127,10 +128,10 @@ func (s *Store) own(ctx context.Context, id string) *Place {
 			if n, ok, _ := s.pickOwn(ctx, id, stores); ok {
 				return &n.Place
 			}
-			if sourceOf(ctx) != "" {
-				return nil
-			}
 		}
+	}
+	if sourceOf(ctx) != "" {
+		return nil
 	}
 	if s.OwnStore == nil {
 		return nil
@@ -150,6 +151,12 @@ func (s *Store) at(ctx context.Context, id string) (reader, error) {
 		switch p.Kind {
 		case BackendTempo, BackendJaeger, BackendVictoriaTraces:
 			return s.named(ctx, id, s.readerOf(*p))
+		}
+		return reader{}, ErrNotConfigured
+	}
+	if missingSource(ctx) {
+		if err := s.SourceProblem(ctx, id); err != nil {
+			return reader{}, err
 		}
 		return reader{}, ErrNotConfigured
 	}
@@ -403,8 +410,18 @@ func (s *Store) Configured(ctx context.Context, id string) bool {
 	if s.own(ctx, id) != nil {
 		return true
 	}
+	if missingSource(ctx) {
+		return false
+	}
 	_, ok := s.cfg.Clusters[id]
 	return ok
+}
+
+// missingSource reports whether a read that found no store of the cluster's own had named one: the install's store
+// answers only a read that names none, or names it.
+func missingSource(ctx context.Context) bool {
+	source := sourceOf(ctx)
+	return source != "" && source != pkgcluster.InstallStoreName
 }
 
 // Kind is the kind of store cluster id reads: its own, else the install's.

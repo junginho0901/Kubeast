@@ -60,6 +60,14 @@ func TestANamedSourceIsThatStoreOrNone(t *testing.T) {
 	if err := s.SourceProblem(ctx, "c"); err != nil {
 		t.Fatalf("a store the cluster has is no problem: %v", err)
 	}
+	// a cluster with no store of its own has none of that name either
+	s = storesSearcher(t, true, nil)
+	if _, _, ok := s.resolve(missing, "c"); ok {
+		t.Fatal("with no store registered, a name must not read the install store")
+	}
+	if _, _, ok := s.resolve(WithSource(context.Background(), "install"), "c"); !ok {
+		t.Fatal("the install store by its name")
+	}
 }
 
 func TestTheLanguageMovesTheDefaultToAStoreThatReadsIt(t *testing.T) {

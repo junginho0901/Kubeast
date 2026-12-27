@@ -43,6 +43,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404, and Drill down says so and reads nothing.
+- Drill down (name reads, panels and the trace funnel) reads the store the address names instead of the default one; Find outliers is offered on the default store only.
 - Admin > Teams: the members of a sign-in (SSO) team show their role instead of "-".
 - Service details reads the span metrics' duration histogram in seconds as well as in milliseconds.
 - A traces panel names the saved span filters it does not apply (not "equals", several values, a duration bound).

@@ -15,6 +15,7 @@ import { failureText } from '@/utils/failureText'
 import { openFloatingChatWith } from '@/utils/floatingChatDraft'
 import '../strings'
 import { queryApi } from '../api'
+import { sourceStanding } from '../edit/panel/sourceChoices'
 import { panelOf } from '../explore/explorePanel'
 import { METRIC_NAMES_MAX } from '../explore/source'
 import { utcOffsetSec } from '../layout'
@@ -76,14 +77,21 @@ function DrilldownBody({ screen, nowMs, onRefresh }: { screen: Screen; nowMs: nu
   const [applied, setApplied] = useState(draft)
   const subjectText = screen === 'traces' ? '' : applied
   const aiOn = obs.ai === 'on'
+  // the store of its registered name the address asks for, as the query box above reads it; none = the default
+  const source = params.get('source')?.trim() ?? ''
+  const standing = sourceStanding(obs, screen === 'metrics' ? 'prometheus' : screen === 'traces' ? 'tempo' : logStore === 'victorialogs' ? 'victorialogs' : 'loki', source)
 
   const body = !cluster || !ctx
     ? <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-no-range">{t('dashboards.explore.noCluster')}</p>
+    : standing === 'missing'
+      ? <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-source-missing">{t('dashboards.explore.sourceMissing', { source })}</p>
+    : standing === 'wait'
+      ? <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-reading">{t('dashboards.signal.drilldown.reading')}</p>
     : screen === 'traces'
       ? (
         <>
-          <RedTable ctx={ctx} params={params} on={obs.traces.metricsQuery} onRefresh={onRefresh} />
-          {traceStore === 'tempo' && <TraceFunnel key={ctx.cluster} cluster={ctx.cluster} fromMs={ctx.fromMs} toMs={ctx.toMs} namespace={namespace || undefined} />}
+          <RedTable ctx={ctx} params={params} source={source} on={obs.traces.metricsQuery} onRefresh={onRefresh} />
+          {traceStore === 'tempo' && <TraceFunnel key={ctx.cluster} cluster={ctx.cluster} fromMs={ctx.fromMs} toMs={ctx.toMs} namespace={namespace || undefined} source={source || undefined} />}
         </>
       )
       : (
@@ -95,10 +103,10 @@ function DrilldownBody({ screen, nowMs, onRefresh }: { screen: Screen; nowMs: nu
             </label>
             <ActionButton size="xsmall" type="submit" className="h-8!" data-testid="drilldown-apply">{t('dashboards.signal.drilldown.apply')}</ActionButton>
           </form>
-          {screen === 'metrics' && <OutlierSortPanel cluster={ctx.cluster} atMs={ctx.toMs} onPick={(metric) => { setDraft(metric); setApplied(metric) }} />}
+          {screen === 'metrics' && !source && <OutlierSortPanel cluster={ctx.cluster} atMs={ctx.toMs} onPick={(metric) => { setDraft(metric); setApplied(metric) }} />}
           {screen === 'metrics'
-            ? <MetricsGrid ctx={ctx} text={subjectText} />
-            : <LogsGrid ctx={ctx} text={subjectText} store={logStore === 'victorialogs' ? 'victorialogs' : 'loki'} namespace={namespace} />}
+            ? <MetricsGrid ctx={ctx} text={subjectText} source={source} />
+            : <LogsGrid ctx={ctx} text={subjectText} store={logStore === 'victorialogs' ? 'victorialogs' : 'loki'} namespace={namespace} source={source} />}
         </>
       )
   return (
@@ -119,45 +127,46 @@ function useNames<T>(key: unknown[], enabled: boolean, read: () => Promise<T>) {
   return useQuery({ queryKey: ['dashboards', 'drilldown', ...key], queryFn: () => dashboardQueries.run(read), enabled, staleTime: NAME_STALE_MS, retry: false })
 }
 
-function MetricsGrid({ ctx, text }: { ctx: PanelContext; text: string }) {
+function MetricsGrid({ ctx, text, source }: { ctx: PanelContext; text: string; source: string }) {
   const { t } = useTranslation()
   const shown = usePageVisible()
   const subject = metricSubject(text)
   const selector = subject ? `${subject.name}${subject.matchers}` : ''
   const range = useMemo(() => labelRange(ctx.fromMs, ctx.toMs), [ctx.fromMs, ctx.toMs])
-  const labels = useNames(['labels', ctx.cluster, selector, Object.values(range).join('-')], !!subject && shown, () => queryApi.labels(ctx.cluster, { selector, ...range }))
+  const labels = useNames(['labels', ctx.cluster, source, selector, Object.values(range).join('-')], !!subject && shown, () => queryApi.labels(ctx.cluster, { selector, ...range, ...(source ? { source } : {}) }))
   const word = subject?.name.split('_')[0] ?? ''
-  const names = useNames(['metrics', ctx.cluster, word], !!subject && shown, () => queryApi.metrics(ctx.cluster, word, undefined, METRIC_NAMES_MAX))
+  const names = useNames(['metrics', ctx.cluster, source, word], !!subject && shown, () => queryApi.metrics(ctx.cluster, word, undefined, METRIC_NAMES_MAX, source || undefined))
   if (!subject) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-no-subject">{t('dashboards.signal.drilldown.noMetric')}</p>
   if (labels.isError) return <p role="alert" className="text-sm text-fg-critical" data-testid="drilldown-failed">{t('dashboards.signal.drilldown.failed')}</p>
   if (!labels.data) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-reading">{t('dashboards.signal.drilldown.reading')}</p>
   const metricNames = (names.data?.metrics ?? []).map((m) => (typeof m === 'string' ? m : m.name))
   const plan = planMetrics(subject, labels.data.names ?? [], metricNames)
-  return <Grid ctx={ctx} plan={plan} />
+  return <Grid ctx={ctx} plan={plan} source={source} />
 }
 
-function LogsGrid({ ctx, text, store, namespace }: { ctx: PanelContext; text: string; store: 'loki' | 'victorialogs'; namespace: string }) {
+function LogsGrid({ ctx, text, store, namespace, source }: { ctx: PanelContext; text: string; store: 'loki' | 'victorialogs'; namespace: string; source: string }) {
   const { t } = useTranslation()
   const shown = usePageVisible()
   const selector = streamSelector(text)
   const start = new Date(ctx.fromMs).toISOString()
   const end = new Date(ctx.toMs).toISOString()
-  const labels = useNames(['logLabels', ctx.cluster, namespace, start, end], !!selector && shown, () => queryApi.logLabels(ctx.cluster, { start, end, ...(namespace ? { namespace } : {}) }))
+  const labels = useNames(['logLabels', ctx.cluster, source, namespace, start, end], !!selector && shown, () => queryApi.logLabels(ctx.cluster, { start, end, ...(namespace ? { namespace } : {}), ...(source ? { source } : {}) }))
   if (!selector) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-no-subject">{t('dashboards.signal.drilldown.noStream')}</p>
   if (labels.isError) return <p role="alert" className="text-sm text-fg-critical" data-testid="drilldown-failed">{t('dashboards.signal.drilldown.failed')}</p>
   if (!labels.data) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-reading">{t('dashboards.signal.drilldown.reading')}</p>
-  return <Grid ctx={ctx} plan={planLogs(store, selector, labels.data.values ?? [])} />
+  return <Grid ctx={ctx} plan={planLogs(store, selector, labels.data.values ?? [])} source={source} />
 }
 
-function drillPanel(p: DrillPanel) {
+function drillPanel(p: DrillPanel, source: string) {
   const panel = panelOf({ store: p.store, expr: p.expr, kind: 'timeseries' }, p.title, 300)
+  if (source) panel.queries = panel.queries?.map((q) => ({ ...q, source }))
   // as the templates do: a window of four minutes, wide enough for a store scraped every minute
   if (p.expr.includes('$__rate_interval')) panel.queries = panel.queries?.map((q) => ({ ...q, minStep: '1m' }))
   return p.topSeries ? { ...panel, ext: { ...panel.ext, topSeries: p.topSeries } } : panel
 }
 
 // The panels draw and read only while on screen (PanelFrame's own rule), so a long grid reads its first rows alone.
-function Grid({ ctx, plan }: { ctx: PanelContext; plan: DrillPanel[] }) {
+function Grid({ ctx, plan, source }: { ctx: PanelContext; plan: DrillPanel[]; source: string }) {
   const { t } = useTranslation()
   if (plan.length === 0) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-empty">{t('dashboards.signal.drilldown.empty')}</p>
   const groups = (['breakdown', 'related'] as const).map((g) => ({ g, items: plan.filter((p) => p.group === g) })).filter((x) => x.items.length > 0)
@@ -169,7 +178,7 @@ function Grid({ ctx, plan }: { ctx: PanelContext; plan: DrillPanel[] }) {
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
             {items.map((p) => (
               <div key={p.id} className="h-[220px] min-w-0" data-testid="drilldown-panel">
-                <PanelFrame name={`drilldown-${p.id}`} panel={drillPanel(p)} title={p.title} ctx={ctx} />
+                <PanelFrame name={`drilldown-${p.id}`} panel={drillPanel(p, source)} title={p.title} ctx={ctx} />
               </div>
             ))}
           </div>
@@ -181,11 +190,9 @@ function Grid({ ctx, plan }: { ctx: PanelContext; plan: DrillPanel[] }) {
 
 const REDPANEL = panelOf({ store: 'tempo', expr: RED_QUERIES[0].expr, kind: 'timeseries' }, '')
 
-function RedTable({ ctx, params, on, onRefresh }: { ctx: PanelContext; params: URLSearchParams; on: boolean; onRefresh: () => void }) {
+function RedTable({ ctx, params, source, on, onRefresh }: { ctx: PanelContext; params: URLSearchParams; source: string; on: boolean; onRefresh: () => void }) {
   const { t } = useTranslation()
   const shown = usePageVisible()
-  // the trace store the address names, as the query box above reads it
-  const source = params.get('source')?.trim() ?? ''
   const requests = useMemo(() => (on ? panelRequests({ ...REDPANEL, queries: RED_QUERIES.map((q) => ({ refId: q.refId, store: 'tempo', expr: q.expr, ...(source ? { source } : {}) })) }, ctx) : []), [on, ctx, source])
   const read = usePanelResult(requests, on && shown, `red|${ctx.cluster}|${source}|${ctx.fromMs}|${ctx.toMs}`)
   const slow = useAfter(read.loading, 1000)
@@ -195,7 +202,7 @@ function RedTable({ ctx, params, on, onRefresh }: { ctx: PanelContext; params: U
   const link = new URLSearchParams(params)
   link.set('cluster', ctx.cluster)
   // names only: the service and operation of the first rows in their order, never a number (the layer holds no values)
-  const redLayer = redTableLayer({ on, cluster: ctx.cluster, rows: read.result ? rows : null, error: read.error })
+  const redLayer = redTableLayer({ on, cluster: ctx.cluster, rows: read.result ? rows : null, error: read.error, source })
   useAIContext(redLayer, [redLayer?.summary, JSON.stringify(redLayer?.data ?? null)])
   if (!on) return <p className="text-sm text-fg-neutral-muted" data-testid="drilldown-red-off">{t('dashboards.signal.drilldown.redOff')}</p>
   if (read.error && !read.result) return <p role="alert" className="text-sm text-fg-critical" data-testid="drilldown-failed">{t('dashboards.signal.drilldown.redFailed', { reason: failureText(read.error) })}</p>
