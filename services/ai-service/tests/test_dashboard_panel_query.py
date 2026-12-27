@@ -287,3 +287,23 @@ def test_a_value_of_a_cut_text_is_still_shown_to_the_person_who_asked(monkeypatc
 
 def test_a_text_within_the_limit_keeps_its_own_dots():
     assert masked_cut.clipped("loading…", 80) == "loading…" and masked_cut.masked_cut("loading…", 80) == "loading…"
+
+
+def test_a_cut_inside_a_command_list_leaves_the_list_out():
+    value = "Qz7demo-pw"
+    db = {"spec": {"containers": [{"args": ["-uroot", "-p" + value, "db1"], "command": ["mysql"], "name": "db"}]}}
+    compact = json.dumps(db, separators=(",", ":"))
+    quoted = json.dumps({"last": compact}, separators=(",", ":"))
+    yaml = ("spec:\n  containers:\n  - args:\n    - -uroot\n    - -p%s\n    - db1\n    command:\n    - mysql\n"
+            "    name: db\n  dnsPolicy: x\n" % value)
+    cases = [(compact, '"db"}'), (json.dumps(db, indent=4), "\n            }"), (quoted, ']}}"'),
+             (json.dumps({"said": quoted}), ']}}\\"'), (yaml, "\n  d")]
+    for text, end in cases:
+        closed = text.index(end) + len(end)
+        for at in range(text.index(value) + 1, closed):
+            said = masked_cut.masked_cut(text[:at] + "…", at)
+            assert value[:6] not in said, (text, at, said)
+        whole = text[:closed] + "\nand more"
+        assert masked_cut._before_open_list(whole) == whole, text
+    words = "the args: none\nrun the command: now {"
+    assert masked_cut._before_open_list(words) == words

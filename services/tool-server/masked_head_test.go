@@ -114,7 +114,8 @@ func TestAnAnswerCutAtTheOutputLimitHoldsNoPartOfASecret(t *testing.T) {
 }
 
 func BenchmarkCapAnswer(b *testing.B) {
-	for name, text := range map[string]string{"no break": strings.Repeat("x", 2<<20), "many keys": strings.Repeat("-----BEGIN ", 1<<18)} {
+	for name, text := range map[string]string{"no break": strings.Repeat("x", 2<<20), "many keys": strings.Repeat("-----BEGIN ", 1<<18),
+		"many lists": strings.Repeat("args:[}", 1<<19), "open braces": "args:[" + strings.Repeat(`{"`, 1<<20)} {
 		out := []byte(text)
 		b.Run(name, func(b *testing.B) {
 			for range b.N {
