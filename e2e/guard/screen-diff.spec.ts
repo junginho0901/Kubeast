@@ -84,7 +84,9 @@ async function notLoading(page: Page): Promise<boolean> {
       const spinning = [...document.querySelectorAll(`.animate-spin:not(${podMark})`)].some((e) => !e.closest('nav, aside') && (e as HTMLElement).getClientRects().length > 0)
       return { spinning, text: document.body.innerText }
     })
-    if (!loading.spinning && !saysLoading(loading.text)) return true
+    // A page with nothing on it yet is still reading too. So a screen that blanks for a moment while it opens is waited
+    // out here and not reported: this comparison is not where that is caught.
+    if (!loading.spinning && !saysLoading(loading.text) && loading.text.trim().length >= 20) return true
     await page.waitForTimeout(200)
   }
   return false

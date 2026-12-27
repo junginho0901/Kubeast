@@ -5,6 +5,10 @@ import { CLUSTER, bearer, createDashboard, dashboardOf, login, moduleOff, prom, 
 // log query asks for one cluster, and an address naming one cluster says nothing of the other. Read only on the stores; the
 // dashboard it makes is removed at the end. It skips with the reason where the module is off or one cluster is registered.
 
+// The clusters the setup gave a Prometheus (ids). Said by the setup, not asked of the product under test: the one the
+// dashboards are read on, which the kind scripts register with the addons; name more where more have one.
+const PROMETHEUS_CLUSTERS = (process.env.E2E_PROMETHEUS_CLUSTERS || CLUSTER).split(',').map((s) => s.trim()).filter(Boolean)
+
 const escaped = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 test.describe('dashboards · one panel over several clusters', () => {
@@ -13,7 +17,7 @@ test.describe('dashboards · one panel over several clusters', () => {
   let id = ''
   let clusters: Array<{ id: string; name: string; display_name?: string }> = []
   const tag = stamp()
-  const withPrometheus = new Set<string>()
+  const withPrometheus = new Set(PROMETHEUS_CLUSTERS)
 
   test.beforeAll(async ({ request }) => {
     admin = await login(request)
@@ -21,10 +25,6 @@ test.describe('dashboards · one panel over several clusters', () => {
     if (skip) return
     // the cluster the dashboards are read on first, then one that has a Prometheus where there is one
     const all: typeof clusters = (await (await request.get('/api/v1/clusters', { headers: bearer(admin) })).json()).items ?? []
-    for (const c of all) {
-      const res = await request.get(`/api/v1/obs/prometheus/query?cluster=${encodeURIComponent(c.id)}&query=vector(1)`, { headers: bearer(admin) })
-      if (res.ok() && (await res.json()).available) withPrometheus.add(c.id)
-    }
     const rank = (c: { id: string }) => (c.id === CLUSTER ? 0 : withPrometheus.has(c.id) ? 1 : 2)
     clusters = [...all].sort((a, b) => rank(a) - rank(b)).slice(0, 2)
     if (clusters.length < 2) {
@@ -60,6 +60,9 @@ test.describe('dashboards · one panel over several clusters', () => {
     })
     await page.goto(`/dashboards/${id}`)
     await expect.poll(() => new Set(asked).size, { timeout: 20_000 }).toBe(2)
+    // with one Prometheus this run does not see two clusters' values side by side: say so in the result
+    const drawn = clusters.filter((c) => withPrometheus.has(c.id)).length
+    if (drawn < 2) test.info().annotations.push({ type: 'not seen', description: `values of two clusters side by side: ${drawn} of the two has a Prometheus` })
     // inside the panel: the variable chip and the notes name the clusters too
     const one = page.locator('[data-testid="dashboard-panel"][data-panel="one"]')
     // the panel is drawn from a cluster that has one, so both have to hold: the cluster the run reads has

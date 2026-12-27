@@ -114,7 +114,11 @@ test.describe('dashboards · keyboard', () => {
     await page.clock.install()
     await page.goto(`/dashboards/${id}?cluster=${CLUSTER}`)
     const alert = page.getByTestId('dashboard-read-issue').getByRole('alert')
-    await expect(alert).toBeVisible({ timeout: 20_000 })
+    // the page waits the 30 s Retry-After out and asks once more before it says so
+    await expect(async () => {
+      await page.clock.runFor(5_000)
+      await expect(alert).toBeVisible({ timeout: 500 })
+    }).toPass({ timeout: 20_000 })
     const said = await alert.innerText()
     await page.clock.runFor(3_000)
     expect(await alert.innerText()).toBe(said)

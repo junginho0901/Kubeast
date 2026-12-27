@@ -58,13 +58,22 @@ test.describe('Prometheus Service named or found by label', () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-promsvc-')), 'svc.json')
     fs.writeFileSync(file, JSON.stringify(svc))
     kubectlSecond(`apply -f ${file}`)
+    // the Service check of Admin → Clusters runs as kubeast:viewer, which may GET only the Services named to it
+    const meta = { name: 'e2e-prom-alt-proxy', namespace: 'monitoring' }
+    const rbac = 'rbac.authorization.k8s.io'
+    const role = path.join(path.dirname(file), 'role.json')
+    fs.writeFileSync(role, JSON.stringify({ apiVersion: 'v1', kind: 'List', items: [
+      { apiVersion: `${rbac}/v1`, kind: 'Role', metadata: meta, rules: [{ apiGroups: [''], resources: ['services/proxy'], verbs: ['get'], resourceNames: ['prom-alt:8080'] }] },
+      { apiVersion: `${rbac}/v1`, kind: 'RoleBinding', metadata: meta, roleRef: { apiGroup: rbac, kind: 'Role', name: meta.name }, subjects: [{ apiGroup: rbac, kind: 'Group', name: 'kubeast:viewer' }] },
+    ] }))
+    kubectlSecond(`apply -f ${role}`)
   })
 
   test.afterAll(async ({ request }) => {
     if (!admin) return
     await patch(request, admin, { prometheus_service: '' })
     try {
-      kubectlSecond('-n monitoring delete service prom-alt --ignore-not-found')
+      kubectlSecond('-n monitoring delete service/prom-alt role/e2e-prom-alt-proxy rolebinding/e2e-prom-alt-proxy --ignore-not-found')
     } catch {
       /* already gone */
     }
