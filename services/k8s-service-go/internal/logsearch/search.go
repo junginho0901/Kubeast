@@ -270,10 +270,12 @@ func (s *Searcher) pick(ctx context.Context, id string) (Store, string, bool) {
 		if n, ok, _ := s.pickOwn(ctx, own, s.installOf(id)); ok {
 			return s.readsOf(id, n.Store), n.Store.ClusterLabel, true
 		}
-		if sourceOf(ctx) != "" {
-			return Store{}, "", false
-		}
-	} else if s.OwnStore != nil {
+	}
+	// a read that names a store gets that one or none
+	if sourceOf(ctx) != "" {
+		return Store{}, "", false
+	}
+	if len(own) == 0 && s.OwnStore != nil {
 		if own := s.OwnStore(ctx, id); own != nil {
 			return s.readsOf(id, *own), own.ClusterLabel, true
 		}

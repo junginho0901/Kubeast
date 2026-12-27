@@ -47,6 +47,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 - A list turned away by the rate limit says too many requests (429), not a server error.
 - A StorageClass's window says when its claims are counted only in the namespaces you have access to.
+- A read that names a log or trace store the cluster does not have is not answered by the install's store any more: it is a 404.
 - A trace link that names a trace store the cluster does not have says so instead of reading another store or saying the trace was not found.
 - A dashboard's annotations and the annotations list say which events or rollouts could not be read.
 - The Namespaces screen has an Unreadable card when some state could not be read, so the cards add up.

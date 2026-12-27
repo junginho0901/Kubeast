@@ -67,11 +67,16 @@ func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namesp
 	var limit int
 	if h.traceStore != nil {
 		limit = h.traceStore.Config().PerUserPerMinute
-		// a store named in the address that the cluster does not have: say so, the install store does not answer for it.
-		// Only to a person who may read traces; anyone else gets the door's own refusal below.
+	}
+	if h.traceStore != nil {
 		id, _ := cluster.FromContext(r.Context())
-		if err := h.traceStore.SourceProblem(r.Context(), string(id)); err != nil && h.requirePermissionForCluster(r, "resource.pod.read") == nil {
-			response.Error(w, http.StatusNotFound, err.Error())
+		if err := h.traceStore.SourceProblem(r.Context(), string(id)); err != nil {
+			// the answer names the cluster's stores: only for a person who may read there
+			if perr := h.requirePermissionForCluster(r, "resource.pod.read"); perr != nil {
+				h.handleError(w, perr)
+				return false
+			}
+			response.Error(w, http.StatusNotFound, response.Public(err))
 			return false
 		}
 	}
@@ -115,7 +120,10 @@ func (h *Handler) traceWindow(r *http.Request, optional bool) (time.Time, time.T
 // traceReadStatus is the status for a failed trace read.
 func traceReadStatus(err error) int {
 	var se *traces.StoreError
+	var missing *traces.SourceMissingError
 	switch {
+	case errors.As(err, &missing):
+		return http.StatusNotFound
 	case errors.Is(err, traces.ErrInvalidTraceQL), errors.Is(err, traces.ErrInvalidRequest):
 		return http.StatusBadRequest
 	case errors.As(err, &se) && se.Status == http.StatusBadRequest:
