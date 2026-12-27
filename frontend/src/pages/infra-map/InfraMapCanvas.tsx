@@ -81,10 +81,12 @@ export default function InfraMapCanvas({ data, selected, label, strict, onSelect
     scene.current = made
     const lost = () => events.current.onLost()
     el.addEventListener('webglcontextlost', lost)
-    const size = () => made.setSize(box.current!.clientWidth, box.current!.clientHeight)
+    // held: the observer also reports the box as it is removed, when the ref is already empty
+    const around = box.current!
+    const size = () => made.setSize(around.clientWidth, around.clientHeight)
     size()
     const observer = new ResizeObserver(size)
-    observer.observe(box.current!)
+    observer.observe(around)
     const wheel = (e: WheelEvent) => {
       e.preventDefault()
       made.zoom(Math.exp(-e.deltaY * 0.0015))
