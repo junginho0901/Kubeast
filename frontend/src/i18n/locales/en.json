@@ -2801,6 +2801,7 @@
         "prometheus": "Prometheus · last {{hours}}h · memory peak with each workload's earlier Pods counted, CPU p95 of the Pods running now only (less than that after a recent rollout, except for a StatefulSet)",
         "metricsServer": "metrics-server · one instant sample",
         "none": "No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)",
+        "noneStoreRefused": "No usage data (the metrics store is not read here, and metrics-server gave none)",
         "noneStoreFailed": "No usage data (the metrics store could not be read, and metrics-server gave none)"
       },
       "totals": "Requests {{cpuReq}} CPU · {{memReq}} memory → recommended {{cpuRec}} · {{memRec}}",

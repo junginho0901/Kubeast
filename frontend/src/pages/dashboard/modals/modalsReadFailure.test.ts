@@ -5,6 +5,7 @@ import { I18nextProvider, initReactI18next } from 'react-i18next'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import en from '@/i18n/locales/en.json'
+import ko from '@/i18n/locales/ko.json'
 import { OptimizationModal } from './OptimizationModal'
 import { StorageModal } from './StorageModal'
 
@@ -113,10 +114,26 @@ describe('Storage window: the list that could not be read is no zero', () => {
 })
 
 describe('a table with no usage data', () => {
-  it('does not say the cluster has no Prometheus: its store may only lack this namespace', () => {
-    const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [] }
-    const html = render(createElement(OptimizationModal, { ...(optimization('', null).props as object), table } as never))
-    expect(html).toContain('No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)')
+  const table = { namespace: 'shop', window_hours: 24, source: 'none', generated_at: '', rows: [], totals: {}, resize_kinds: [] }
+  const shown = async (lng: 'en' | 'ko', over: object) => {
+    const instance = i18next.createInstance()
+    await instance.use(initReactI18next).init({ lng, resources: { en: { translation: en }, ko: { translation: ko } }, interpolation: { escapeValue: false } })
+    const modal = createElement(OptimizationModal, { ...(optimization('', null).props as object), table: { ...table, ...over } } as never)
+    return renderToStaticMarkup(createElement(I18nextProvider, { i18n: instance }, createElement(QueryClientProvider, { client: new QueryClient() }, modal)))
+  }
+
+  it('does not say the cluster has no Prometheus: its store may only lack this namespace', async () => {
+    expect(await shown('en', {})).toContain('No usage data (no series for this namespace in Prometheus, or no Prometheus, and metrics-server gave none)')
+    expect(await shown('ko', {})).toContain('사용량 데이터 없음(Prometheus에 이 Namespace의 시리즈가 없거나 Prometheus가 없고, metrics-server도 값을 주지 않음)')
+  })
+
+  it('says a store that is not read is not read, not that it has no series', async () => {
+    const html = await shown('en', { store_refused: true })
+    expect(html).toContain('No usage data (the metrics store is not read here, and metrics-server gave none)')
+    expect(html).not.toContain('no series for this namespace')
+    const korean = await shown('ko', { store_refused: true })
+    expect(korean).toContain('사용량 데이터 없음(메트릭 저장소를 여기서 읽지 않고, metrics-server도 값을 주지 않음)')
+    expect(korean).not.toContain('시리즈가 없거나')
   })
 })
 
