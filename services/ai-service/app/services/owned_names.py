@@ -8,8 +8,9 @@ import re
 # What follows a workload's name in the name of its ReplicaSet (the template hash), of its pod (that and a random suffix, a
 # StatefulSet's ordinal, a DaemonSet's or Job's suffix, an indexed Job's index and suffix, a CronJob's Job's number). The
 # API server makes hashes and suffixes of letters without a vowel and of digits without 0, 1 and 3 (a template hash of
-# only the ten in _SAFE), so the next part of a sibling's name ("api", "worker", "v1") is none. A short hash (under 6) is
-# held to those ten; a longer one, and a suffix, only has to be no word (a digit, or no vowel). A hash without a digit is 4 or more long ("db" is a name).
+# only the ten in _SAFE), so the next part of a sibling's name ("api", "worker", "v1", "oauth2") is none. A hash is
+# held to those ten, as tool-server and the frontend hold it; a suffix only has to be no word (a digit, or no vowel).
+# A hash without a digit is 4 or more long ("db" is a name).
 _SAFE = frozenset("bcdf456789")
 # the longest generateName base the API server keeps before its five letters (63 in all): a longer one is cut
 _BASE = 58
@@ -28,9 +29,7 @@ def _generated(part: str, least: int, most: int) -> bool:
 
 
 def _hash(part: str) -> bool:
-    if not _generated(part, 2, 10) or part.isalpha() and len(part) < 4:
-        return False
-    return len(part) >= 6 or set(part) <= _SAFE
+    return len(part) <= 10 and set(part) <= _SAFE and (len(part) >= 4 or any(c.isdigit() for c in part))
 
 
 def _suffix(part: str) -> bool:
@@ -45,8 +44,12 @@ def owned(name: str, owner: str, kind: str) -> bool:
         base = name[:_BASE]
         if base.startswith(head[:_BASE]):
             # what is left of a Deployment's hash (or a Job's index) after the workload's name: one part, never two
-            rest = base[len(head):].removesuffix("-")
-            if not rest or kind not in ("daemonset", "replicaset") and _generated(rest, 1, 10):
+            raw = base[len(head):]
+            rest = raw.removesuffix("-")
+            index = kind not in ("deployment", "daemonset", "replicaset") and rest.isdigit()
+            # a hash the cut took the dash (and maybe its end) from is whatever is left of it
+            hashed = _hash(rest) if raw != rest else set(rest) <= _SAFE
+            if not rest or index or kind not in ("daemonset", "replicaset") and hashed:
                 return True
     if not name.startswith(head):
         return False

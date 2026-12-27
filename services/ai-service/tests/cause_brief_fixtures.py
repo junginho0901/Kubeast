@@ -186,9 +186,9 @@ def states() -> list[State]:
               extra_nodes=[("Deployment", "quill", "quill-worker")],
               issues=_built("config-key", {
                   "events": 22, "id": "Deployment/quill/quill-api", "kind": "Deployment", "last_seen": "2026-11-30T11:59:00Z",
-                  "message": "BackOff: Back-off restarting failed container api in pod quill-api-7d6c5b4a3-p9q8r_quill",
+                  "message": "BackOff: Back-off restarting failed container api in pod quill-api-7d6c5b4f9-p9q8r_quill",
                   "name": "quill-api", "namespace": "quill", "other_message": "available 0/2",
-                  "pod_names": ["quill-api-7d6c5b4a3-p9q8r", "quill-api-7d6c5b4a3-s7t6u"], "pods": 2,
+                  "pod_names": ["quill-api-7d6c5b4f9-p9q8r", "quill-api-7d6c5b4f9-s7t6u"], "pods": 2,
                   "reasons": {"CrashLoopBackOff": 2, "Unavailable": 1}, "restarts": 8, "rows": 3, "severity": "critical"},
                   "2026-11-30T11:52:00Z")),
         State("egress-policy", "an egress NetworkPolicy created over a workload", ("NetworkPolicy", "relay", "relay-egress-lock"),
@@ -200,7 +200,7 @@ def states() -> list[State]:
               issues=_built("config-key", {
                   "id": "Deployment/relay/relay-api", "kind": "Deployment", "message": "available 0/2",
                   "name": "relay-api", "namespace": "relay",
-                  "pod_names": ["relay-api-5b4c3d2e1-v1w2x", "relay-api-5b4c3d2e1-y3z4a"], "pods": 2,
+                  "pod_names": ["relay-api-5b4c8d7f6-v1w2x", "relay-api-5b4c8d7f6-y3z4a"], "pods": 2,
                   "reasons": {"Ready 0/1": 2, "Unavailable": 1}, "rows": 3, "severity": "warning"},
                   "2026-11-30T11:47:00Z")),
         State("quiet", "nothing failing, unrelated changes only", ("", "", ""), None, "tills-batch", issues=_quiet()),
@@ -227,7 +227,7 @@ def _entries(issues: dict) -> list[dict]:
 def _pods(e: dict) -> list[str]:
     names = list(e.get("pod_names") or [])
     if not names and e.get("kind") in ("Deployment", "StatefulSet", "DaemonSet"):
-        names = [f"{e['name']}-5f6a7b8c9-zz1"]
+        names = [f"{e['name']}-5f6b7c8d9-zz1"]
     return names
 
 
