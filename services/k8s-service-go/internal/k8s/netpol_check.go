@@ -107,6 +107,8 @@ type NetpolCheckResult struct {
 	Notes []string `json:"notes"`
 	// Truncated: the workload or Service has more pods than were read.
 	Truncated bool `json:"truncated,omitempty"`
+	// TargetTruncated is Truncated for the destination alone.
+	TargetTruncated bool `json:"-"`
 }
 
 // NetpolEffectiveResult is the answer of EffectiveNetworkPolicies.
@@ -217,7 +219,7 @@ func (r *netpolReader) check(ctx context.Context, src, dst NetpolRef, portSpec s
 		}
 		policies = append(policies, list...)
 	}
-	res := &NetpolCheckResult{Source: from.end, Destination: to.end, Checks: []NetpolCheck{}, Notes: []string{}, Truncated: from.truncated || to.truncated}
+	res := &NetpolCheckResult{Source: from.end, Destination: to.end, Checks: []NetpolCheck{}, Notes: []string{}, Truncated: from.truncated || to.truncated, TargetTruncated: to.truncated}
 	srcEP := from.groups[0].ep
 	for _, g := range to.groups {
 		targets, err := netpolTargets(g.ep, dst, to.service, portSpec, protocol)

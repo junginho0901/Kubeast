@@ -33,13 +33,36 @@ interface Held {
   // the namespaces the answer was held to (the pool names them for a person limited to some), as one string
   scope: string
   // what the store warned about the part of the range a read gave, kept while that part is still held: [from, to) in seconds
-  warned: { text: string; from: number; to: number }[]
+  // info: a remark of the store (infos), not a warning
+  warned: { text: string; from: number; to: number; info?: true }[]
 }
 
 /** The most warnings an answer lists (the server keeps 5 of each read). */
 const WARNED_MAX = 5
 
-const textsOf = (warned: Held['warned']): string[] => [...new Set(warned.map((w) => w.text))].slice(0, WARNED_MAX)
+/** The held warnings and infos of an answer's part [from, to), and back as the answer's two lists. */
+const heldSaid = (a: Pick<RangeAnswer, 'warnings' | 'infos'>, from: number, to: number): Held['warned'] => [
+  ...(a.warnings ?? []).map((text) => ({ text, from, to })),
+  ...(a.infos ?? []).map((text) => ({ text, from, to, info: true as const })),
+]
+
+/** An info without the buckets, samples and times Prometheus (3.10 on) writes into histogram_quantile's: each read words the same one anew. */
+const infoKey = (text: string) => text.replace(/, from buckets .*$/s, '')
+
+function saidOf(warned: Held['warned']): Pick<RangeAnswer, 'warnings' | 'infos'> {
+  // each text once, the newest wording first (the list starts with the tail's)
+  const textsOf = (info: boolean) => {
+    const seen = new Set<string>()
+    return warned.filter((w) => {
+      if (!!w.info !== info) return false
+      const key = info ? infoKey(w.text) : w.text
+      return !seen.has(key) && !!seen.add(key)
+    }).map((w) => w.text).slice(0, WARNED_MAX)
+  }
+  const warnings = textsOf(false)
+  const infos = textsOf(true)
+  return { ...(warnings.length > 0 ? { warnings } : {}), ...(infos.length > 0 ? { infos } : {}) }
+}
 
 export interface RangeKey {
   cluster: string
@@ -66,6 +89,8 @@ export interface RangeAnswer {
   outOfScope?: string[]
   // what the store said about the read; of a read through what is held, also what it said about the held part still in range
   warnings?: string[]
+  // the store's remarks on the query, carried as the warnings are
+  infos?: string[]
 }
 
 /** What one read cost: the points of the whole range, the points it asked the store for, and whether it was a tail. */
@@ -180,12 +205,11 @@ export async function readRangeIncrementally(ask: RangeAsk, read: (from: number)
         // the held part's warnings stay while any of its values are in range; the tail's cover the tail
         // the tail's first: the list is cut at WARNED_MAX and the newest word is the one a person has not seen
         const warned = [
-          ...(tail.warnings ?? []).map((text) => ({ text, from, to: ask.end + 1 })),
+          ...heldSaid(tail, from, ask.end + 1),
           ...h.warned.map((w) => ({ ...w, to: Math.min(w.to, from) })).filter((w) => w.to > ask.start && w.to > w.from),
         ]
         remember(key, { start: ask.start, end: ask.end, series, points: series.reduce((n, s) => n + s.points.length, 0), scope: h.scope, warned })
-        const said = textsOf(warned)
-        return { answer: { available: true, results: series.map((s) => ({ metric: s.metric, points: s.points })), more: 0, ...(said.length > 0 ? { warnings: said } : {}), ...(tail.namespaces ? { namespaces: tail.namespaces } : {}), ...(tail.outOfScope ? { outOfScope: tail.outOfScope } : {}) }, wholePoints: whole, askedPoints: pointsOf(from, ask.end, ask.step), incremental: true }
+        return { answer: { available: true, results: series.map((s) => ({ metric: s.metric, points: s.points })), more: 0, ...saidOf(warned), ...(tail.namespaces ? { namespaces: tail.namespaces } : {}), ...(tail.outOfScope ? { outOfScope: tail.outOfScope } : {}) }, wholePoints: whole, askedPoints: pointsOf(from, ask.end, ask.step), incremental: true }
       }
     }
     // a tail that cannot be put onto what is held: forget it and read the whole range
@@ -195,7 +219,7 @@ export async function readRangeIncrementally(ask: RangeAsk, read: (from: number)
   const results = answer.results ?? []
   if (!alone && answer.available && !answer.more && results.length <= HELD_SERIES_MAX) {
     const series = results.map((s) => ({ metric: s.metric ?? {}, points: s.points ?? [] }))
-    remember(key, { start: ask.start, end: ask.end, series, points: series.reduce((n, s) => n + s.points.length, 0), scope: scopeOf(answer.namespaces), warned: (answer.warnings ?? []).map((text) => ({ text, from: ask.start, to: ask.end + 1 })) })
+    remember(key, { start: ask.start, end: ask.end, series, points: series.reduce((n, s) => n + s.points.length, 0), scope: scopeOf(answer.namespaces), warned: heldSaid(answer, ask.start, ask.end + 1) })
   } else {
     forget(key)
   }

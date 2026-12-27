@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/url"
 	"strings"
@@ -34,6 +35,8 @@ const (
 	// amPerRequest and amRequestBytes are the most of one request: a proxy in front often takes 1 MiB.
 	amPerRequest   = 500
 	amRequestBytes = 512 << 10
+	// labelFingerprint is on an alert whose own labels do not reach Alertmanager whole.
+	labelFingerprint = "kubeast_fingerprint"
 )
 
 // statusError is an answer that was not a success; its words are the status alone.
@@ -66,7 +69,12 @@ func postable(a alert, now time.Time) postableAlert {
 			annotations[name] = value
 		}
 	}
-	out := postableAlert{Labels: redactedMap(a.Labels), Annotations: redactedMap(annotations), StartsAt: a.StartsAt.UTC(), EndsAt: a.EndsAt.UTC()}
+	labels := redactedMap(a.Labels)
+	// Alertmanager tells alerts apart by their labels alone: one whose labels were redacted keeps the engine's name of it.
+	if !maps.Equal(labels, a.Labels) {
+		labels[labelFingerprint] = a.Fingerprint
+	}
+	out := postableAlert{Labels: labels, Annotations: redactedMap(annotations), StartsAt: a.StartsAt.UTC(), EndsAt: a.EndsAt.UTC()}
 	if a.Firing {
 		out.EndsAt = now.Add(amEnds).UTC()
 	}

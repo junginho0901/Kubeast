@@ -82,7 +82,7 @@ async def test_the_update_route_answers_it_as_400(monkeypatch):
         async def get_model_config(self, _id):
             return SimpleNamespace(name="second", extra_headers={})
 
-        async def update_model_config(self, _id, _data):
+        async def update_model_config(self, _id, _data, _settle=None):
             raise ValueError("Model config name already exists")
 
     async def get_db():

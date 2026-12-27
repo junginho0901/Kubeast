@@ -56,6 +56,7 @@ func (h *Handler) GetHelmRelease(w http.ResponseWriter, r *http.Request) {
 	}
 	if !reveal {
 		rel.Manifest = helmRedactText(rel.Manifest)
+		rel.Description = helm.MaskReason(rel.Description, name, ns, rel.Values) // before the values are masked
 		rel.Values = helmRedactValues(rel.Values)
 		rel.Notes = helmRedactText(rel.Notes)
 	}
@@ -139,6 +140,7 @@ func (h *Handler) GetHelmRevisionSection(w http.ResponseWriter, r *http.Request)
 		}
 		if !reveal {
 			detail.Manifest = helmRedactText(detail.Manifest)
+			detail.Description = helm.MaskReason(detail.Description, name, ns, detail.Values)
 			detail.Values = helmRedactValues(detail.Values)
 			detail.Notes = helmRedactText(detail.Notes)
 		}

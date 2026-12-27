@@ -59,6 +59,8 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
   const dataEntries = (describe?.data as Record<string, string> | undefined) ?? {}
   const dataKeys = Array.isArray(describe?.data_keys) ? describe.data_keys : Object.keys(dataEntries)
   const binaryKeys = Array.isArray(describe?.binary_keys) ? describe.binary_keys : []
+  // keys whose values came with parts hidden: the length of what came is not the value's
+  const hiddenKeys: string[] = Array.isArray(describe?.hidden_keys) ? describe.hidden_keys : []
 
   const [dataSearch, setDataSearch] = useState('')
   const [dataPage, setDataPage] = useState(1)
@@ -93,6 +95,9 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
   return (
     <div className="space-y-4">
       <DescribeStale error={describeError} readAt={dataUpdatedAt} />
+      {hiddenKeys.length > 0 && (
+        <p className="text-xs text-fg-neutral-muted" data-testid="configmap-hidden-note">{t('configMapInfo.hiddenNote')}</p>
+      )}
       <InfoSection title="Basic info">
         <div className="space-y-2">
           <InfoRow label="Kind" value="ConfigMap" />
@@ -101,7 +106,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
           <InfoRow label="Created" value={createdAt ? `${fmtTs(createdAt)} (${fmtRel(createdAt)})` : '-'} />
           {describe?.uid && <InfoRow label="UID" value={<span className="font-mono text-xs break-all">{describe.uid}</span>} />}
           {describe?.resource_version && <InfoRow label="Resource version" value={<span className="font-mono text-xs">{describe.resource_version}</span>} />}
-          <InfoRow label="Data keys" value={String(describe?.data_count ?? dataKeys.length)} />
+          <InfoRow label="Data keys" value={String(dataKeys.length)} />
           {binaryKeys.length > 0 && <InfoRow label="Binary keys" value={String(describe?.binary_count ?? binaryKeys.length)} />}
           {(describe as any)?.immutable !== undefined && <InfoRow label="Immutable" value={(describe as any).immutable ? 'Yes' : 'No'} />}
         </div>
@@ -132,7 +137,7 @@ export default function ConfigMapInfo({ name, namespace, rawJson }: Props) {
                   <ListItem
                     onPress={() => toggleKey(key)}
                     className="px-3 py-2"
-                    suffix={<span className="text-xs text-fg-neutral-subtle">{value ? dl('{{n}} chars', { n: value.length }) : dl('empty')}</span>}
+                    suffix={<span className="text-xs text-fg-neutral-subtle">{hiddenKeys.includes(key) ? t('configMapInfo.partlyHidden') : value ? dl('{{n}} chars', { n: value.length }) : dl('empty')}</span>}
                   >
                     <span className="font-mono text-xs text-fg-neutral break-all">{key}</span>
                   </ListItem>

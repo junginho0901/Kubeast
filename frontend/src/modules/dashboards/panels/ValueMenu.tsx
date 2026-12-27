@@ -82,7 +82,13 @@ export function ValueMenu({ items, entries = [], after = [], anchor, header, sta
       {nav.length > 0 && (hasChips || hasLinks || entries.length > 0) && <MenuDivider />}
       {nav.map((n) => {
         const text = t(`dashboards.valueMenu.nav.${n.id}`, { field: n.field ?? '', interpolation: { escapeValue: false } })
-        return <MenuItem key={n.id} href={n.href} className={VALUE_ROW} title={text} onSelect={n.href ? undefined : n.run} testId="value-menu-nav" data={{ 'data-nav': n.id }}>{text}</MenuItem>
+        const why = n.why ? t(`dashboards.valueMenu.navWhy.${n.why}`) : ''
+        return (
+          <MenuItem key={n.id} href={n.href} disabled={!!why} className={`${VALUE_ROW} ${why ? 'opacity-60' : ''}`} title={why ? `${text}: ${why}` : text} onSelect={n.href ? undefined : n.run} testId="value-menu-nav" data={{ 'data-nav': n.id }}>
+            <span className="min-w-0 truncate">{text}</span>
+            {why && <span className="text-xs text-fg-neutral-muted" data-testid="value-menu-why">{why}</span>}
+          </MenuItem>
+        )
       })}
       {(filters.length > 0 || variables.length > 0) && (hasChips || hasLinks || nav.length > 0 || entries.length > 0) && <MenuDivider />}
       {filters.map((f) => {

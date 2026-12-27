@@ -288,6 +288,12 @@ async def investigation_of(db, incident_id: str) -> Optional[AlertInvestigation]
         return (await s.execute(q)).scalars().first()
 
 
+def alerts_since(inv, members: list[AlertInboxItem]) -> int:
+    """How many of the incident's alerts came after its investigation started: a run reads the alerts as it starts, so its
+    report says nothing of these (an alert that fired again after it is one). Both times are ai-service's."""
+    return sum(1 for r in members if r.first_received_at > inv.started_at) if inv.started_at else 0
+
+
 async def members_of_investigation(db, inv, limit: int = 100) -> tuple[Optional[AlertIncident], list[AlertInboxItem]]:
     """The incident an investigation is of and its alerts now (highest severity first, then first received)."""
     incident_id = inv.fingerprint[len(INVESTIGATION_PREFIX):]

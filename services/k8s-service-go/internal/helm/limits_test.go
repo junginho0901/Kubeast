@@ -3,6 +3,7 @@ package helm
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"strings"
 	"testing"
@@ -29,18 +30,23 @@ import (
 type hangingHooks struct {
 	kubefake.PrintingKubeClient
 	gave time.Duration // the timeout the SDK waited with
+	says string        // what the error quotes, if anything
 }
 
 func (h *hangingHooks) WatchUntilReady(_ kube.ResourceList, timeout time.Duration) error {
 	h.gave = timeout
 	time.Sleep(timeout)
+	if h.says != "" {
+		return fmt.Errorf("env %q: %w", h.says, context.DeadlineExceeded)
+	}
 	return context.DeadlineExceeded
 }
 
 const hookLimit = 50 * time.Millisecond
 
 // hookedRelease is a release with a hook that never finishes for every write, stored in the Secrets driver over cs.
-func hookedRelease(t *testing.T) (*Service, *storage.Storage, *fake.Clientset, *hangingHooks) {
+// values, when given, are its stored values.
+func hookedRelease(t *testing.T, values ...map[string]interface{}) (*Service, *storage.Storage, *fake.Clientset, *hangingHooks) {
 	t.Helper()
 	files := configMap("cm")
 	files["templates/hook.yaml"] = "apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: migrate\n  annotations:\n    helm.sh/hook: pre-upgrade,pre-rollback,pre-delete,test\n"
@@ -50,7 +56,11 @@ func hookedRelease(t *testing.T) (*Service, *storage.Storage, *fake.Clientset, *
 	cfg := &action.Configuration{Releases: store, KubeClient: hang, Capabilities: chartutil.DefaultCapabilities, Log: func(string, ...interface{}) {}}
 	install := action.NewInstall(cfg)
 	install.ReleaseName, install.Namespace = testRelease, testNS
-	if _, err := install.Run(testChart("parent", files), nil); err != nil {
+	var stored map[string]interface{}
+	if len(values) > 0 {
+		stored = values[0]
+	}
+	if _, err := install.Run(testChart("parent", files), stored); err != nil {
 		t.Fatal(err)
 	}
 	svc := NewService(nil, cache.New("", 0, 0, ""), 10, hookLimit)
@@ -170,5 +180,62 @@ func TestDeletedWithErrorsIsToldApart(t *testing.T) {
 	}
 	if err := deletedWithErrors(errors.New("pre-delete failed"), sdk); errors.Is(err, ErrDeletedWithErrors) {
 		t.Fatalf("got %v", err)
+	}
+}
+
+// The hook's error can quote what the release stores. The answer and the audit row's text hide it, and the handler still
+// tells what happened.
+func TestAWaitThatEndedDoesNotQuoteStoredValues(t *testing.T) {
+	ctx := identity("admin")
+	const kept = "fake-old-password"
+	for name, act := range map[string]struct {
+		want error
+		run  func(*Service, *storage.Storage) error
+	}{
+		"upgrade": {ErrHookTimeout, func(svc *Service, _ *storage.Storage) error {
+			_, err := svc.UpgradeValuesWithoutReveal(ctx, testNS, testRelease, "v: changed\n", false)
+			return err
+		}},
+		"rollback": {ErrHookTimeout, func(svc *Service, _ *storage.Storage) error {
+			_, err := svc.Rollback(ctx, testNS, testRelease, 1, false)
+			return err
+		}},
+		"test": {ErrHookTimeout, func(svc *Service, _ *storage.Storage) error {
+			_, err := svc.Test(ctx, testNS, testRelease)
+			return err
+		}},
+		"uninstall": {ErrHookTimeout, func(svc *Service, _ *storage.Storage) error {
+			_, err := svc.Uninstall(ctx, testNS, testRelease, false, false)
+			return err
+		}},
+		"after the delete": {ErrDeletedWithErrors, func(svc *Service, store *storage.Storage) error {
+			rel, err := store.Get(testRelease, 1)
+			if err != nil {
+				return err
+			}
+			rel.Hooks[0].Events = []release.HookEvent{release.HookPostDelete}
+			if err := store.Update(rel); err != nil {
+				return err
+			}
+			_, err = svc.Uninstall(ctx, testNS, testRelease, false, false)
+			return err
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			svc, store, _, hang := hookedRelease(t, map[string]interface{}{"auth": map[string]interface{}{"password": kept}})
+			hang.says = kept
+			err := act.run(svc, store)
+			if !errors.Is(err, act.want) || !errors.Is(err, ErrHookTimeout) {
+				t.Fatalf("err: %v", err)
+			}
+			if name != "test" && !errors.Is(err, ErrActionFailed) {
+				t.Fatalf("not told from a missing release: %v", err)
+			}
+			for _, text := range []string{err.Error(), Recorded(err).Error()} {
+				if strings.Contains(text, kept) || !strings.Contains(text, "did not finish within 50ms") {
+					t.Fatalf("text: %s", text)
+				}
+			}
+		})
 	}
 }

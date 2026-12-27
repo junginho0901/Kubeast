@@ -1,6 +1,8 @@
 """The context size saved on a model setting reaches the service the chat runs on, so the context meter reads it."""
 import dataclasses
 
+import pytest
+
 from app import api
 from app.services import model_config_service as mcs
 from app.services.ai import context_note
@@ -49,3 +51,14 @@ def test_mcp_read_tools_take_the_trace_insight_arguments_only_with_the_switch(mo
 def test_a_changed_value_changes_the_hash_and_none_keeps_it():
     assert api._config_hash(resolved(context_tokens=1000)) != api._config_hash(resolved(context_tokens=2000))
     assert api._config_hash(resolved(context_tokens=None)) == api._config_hash(resolved())
+
+
+@pytest.mark.parametrize("before, after", [
+    ({}, {"extra_headers": {"X-Tenant": "a"}}),
+    ({"extra_headers": {"X-Tenant": "a"}}, {"extra_headers": {"X-Tenant": "b"}}),
+    ({"ca_cert": "first"}, {"ca_cert": "second"}),
+])
+def test_a_changed_header_or_ca_rebuilds_the_client(before, after):
+    """Another replica learns a change only from the stored config, by this hash."""
+    assert api._config_hash(resolved(**before)) != api._config_hash(resolved(**after))
+    assert "first" not in api._config_hash(resolved(ca_cert="first"))

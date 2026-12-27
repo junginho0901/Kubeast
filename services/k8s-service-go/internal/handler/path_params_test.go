@@ -177,3 +177,39 @@ func TestAPathParameterThatDoesNotUnescapeIsA400(t *testing.T) {
 		t.Fatalf("the API server got %v", got)
 	}
 }
+
+// The group, version and plural of the custom resource routes are one word of the API server's path each: any other is a
+// 400 before the cluster is asked.
+func TestACustomResourceRouteStaysUnderItsGroup(t *testing.T) {
+	var mu sync.Mutex
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		asked = append(asked, r.URL.Path)
+		mu.Unlock()
+		w.WriteHeader(http.StatusNotFound)
+	}))
+	t.Cleanup(srv.Close)
+	h := metricsHandler(t, srv.URL)
+	r := chi.NewRouter()
+	r.Group(func(r chi.Router) {
+		r.Use(PathParams)
+		r.Use(h.ClusterMiddleware)
+		r.Get("/api/v1/custom-resources/{group}/{version}/{plural}", h.GetCustomResourceInstances)
+		r.Get("/api/v1/custom-resources/{group}/{version}/{plural}/{namespace}/{name}/describe", h.DescribeCustomResourceInstance)
+	})
+	for _, path := range []string{
+		"..%2Fapi/v1/secrets/ns1/db/describe", "..%2Fapi/v1/configmaps", "a.example.com/..%2F..%2Fapi%2Fv1/secrets", "a.example.com/v1/..%2Fsecrets",
+	} {
+		if rec := serve(r, http.MethodGet, "/api/v1/custom-resources/"+path); rec.Code != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", path, rec.Code, rec.Body)
+		}
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	for _, path := range asked {
+		if strings.Contains(path, "secrets") || strings.Contains(path, "configmaps") {
+			t.Errorf("the cluster was asked for %s", path)
+		}
+	}
+}

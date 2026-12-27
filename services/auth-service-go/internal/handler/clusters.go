@@ -37,6 +37,8 @@ type ClustersHandler struct {
 	usesSource storeUsesSource
 	// getMeta is where an update reads the cluster as it is; nil = registry (tests set it).
 	getMeta func(context.Context, cluster.ID) (*cluster.Meta, error)
+	// listMeta is where the list reads the clusters; nil = registry (tests set it).
+	listMeta func(context.Context) ([]cluster.Meta, error)
 	// alerting is where the write targets are kept; nil = registry (tests set it).
 	alerting   alertingRegistry
 	secrets    cluster.SecretWriter // nil when no store is configured for this mode
@@ -81,7 +83,11 @@ func (h *ClustersHandler) ListClusters(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	clusters, err := h.registry.ListMeta(r.Context())
+	listMeta := h.listMeta
+	if listMeta == nil {
+		listMeta = h.registry.ListMeta
+	}
+	clusters, err := listMeta(r.Context())
 	if err != nil {
 		response.InternalError(w, r, err)
 		return
@@ -113,7 +119,18 @@ func (h *ClustersHandler) ListClusters(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	for i := range clusters {
+		h.shownHealth(&clusters[i])
+	}
 	response.JSON(w, http.StatusOK, map[string]interface{}{"items": clusters})
+}
+
+// shownHealth says "unknown" for a stored "healthy" or "disconnected" when no health check runs: nothing would ever
+// take it back. "unreachable", a person's failed Test, stays.
+func (h *ClustersHandler) shownHealth(m *cluster.Meta) {
+	if h.cfg.HealthChecksOff && (m.HealthStatus == "healthy" || m.HealthStatus == "disconnected") {
+		m.HealthStatus = "unknown"
+	}
 }
 
 // hideStoreAddresses leaves out of a cluster's row where its API server and its stores are: the four addresses and the
@@ -291,6 +308,7 @@ func (h *ClustersHandler) RegisterCluster(w http.ResponseWriter, r *http.Request
 	if h.OnRegistered != nil {
 		h.OnRegistered(r.Context(), string(meta.ID))
 	}
+	h.shownHealth(meta)
 	response.JSON(w, http.StatusCreated, meta)
 }
 
@@ -514,6 +532,15 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 			return
 		}
 	}
+	// A stored header does not follow a new address to another scheme, host or port. The row change holds the columns to
+	// the same rule in its transaction (cluster.AuthWouldMoveError); this answers before anything else is read.
+	if before != nil {
+		if verr := movedAuth(req, before); verr != nil {
+			h.audit(r, "admin.cluster.update", payload, string(id), nil, map[string]string{verr.Field: "refused"}, verr)
+			response.Error(w, http.StatusBadRequest, verr.Error())
+			return
+		}
+	}
 	// A store another cluster reads too needs this cluster's value in it, as it is after this change.
 	if before != nil {
 		// the label names the cluster holds after this change, which decide what its value names
@@ -678,6 +705,12 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 	// A patch that changes the connection sets a new config_version in the
 	// same row change, which commits only when the header Secrets are written.
 	meta, err := h.registry.UpdateMetaStoring(r.Context(), id, patch, secretWrites(staged))
+	var moved *cluster.AuthWouldMoveError
+	if errors.As(err, &moved) {
+		h.audit(r, "admin.cluster.update", payload, string(id), before, map[string]string{moved.Field: "refused"}, moved)
+		response.Error(w, http.StatusBadRequest, moved.Error())
+		return
+	}
 	if err != nil {
 		asked := failedPatchAsked(promAuthChange, logSearchAuthChange, traceStoreAuthChange, labelNames != nil)
 		h.failClusterChange(w, r, payload, id, before, asked, staged, err)
@@ -705,7 +738,27 @@ func (h *ClustersHandler) UpdateCluster(w http.ResponseWriter, r *http.Request) 
 		TraceStoreAuthChange string `json:"trace_store_auth_change,omitempty"`
 	}{meta, promAuthChange, logSearchAuthChange, traceStoreAuthChange}
 	h.audit(r, "admin.cluster.update", payload, string(id), before, after, nil)
+	h.shownHealth(meta)
 	response.JSON(w, http.StatusOK, meta)
+}
+
+// movedAuth is the first of the old store URLs that would take its stored header to another scheme, host or port.
+func movedAuth(req model.UpdateClusterRequest, before *cluster.Meta) *cluster.AuthWouldMoveError {
+	for _, c := range []struct {
+		field, authField string
+		before           string
+		after            *string
+		stored, named    bool
+	}{
+		{"prometheus_url", "prometheus_auth", before.PrometheusURL, req.PrometheusURL, before.PrometheusAuth, req.PrometheusAuth != nil},
+		{"log_search_url", "log_search_auth", before.LogSearchURL, req.LogSearchURL, before.LogSearchAuth, req.LogSearchAuth != nil},
+		{"trace_store_url", "trace_store_auth", before.TraceStoreURL, req.TraceStoreURL, before.TraceStoreAuth, req.TraceStoreAuth != nil},
+	} {
+		if c.after != nil && cluster.AuthWouldMove(c.before, *c.after, c.stored, c.named) {
+			return &cluster.AuthWouldMoveError{Field: c.field, AuthField: c.authField}
+		}
+	}
+	return nil
 }
 
 // invalidateK8sBundle tells k8s-service to drop its cached client bundle for id

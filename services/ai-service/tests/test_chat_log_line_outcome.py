@@ -37,8 +37,8 @@ async def test_a_json_line_is_the_reads_answer(monkeypatch, tool, line):
 @pytest.mark.asyncio
 @pytest.mark.parametrize("answer, want", [
     (json.dumps({"error": "Error in k8s_get_pod_logs: web-1 timed out"}, ensure_ascii=False), ("failure", "Error in k8s_get_pod_logs: web-1 timed out", None)),
-    (json.dumps({"error": "권한 없음: 'k8s_get_pod_logs'는 read 역할에서 사용할 수 없습니다."}, ensure_ascii=False),
-     ("failure", "권한 없음: 'k8s_get_pod_logs'는 read 역할에서 사용할 수 없습니다.", None)),
+    (json.dumps({"error": "forbidden: 'k8s_get_pod_logs' is not available to the read role."}, ensure_ascii=False),
+     ("failure", "forbidden: 'k8s_get_pod_logs' is not available to the read role.", None)),
     (json.dumps({"status": "forbidden", "reason": "pods/log", "hint": "x"}), ("failure", "forbidden", "forbidden")),
     (json.dumps({"status": "forbidden", "message": "forbidden: namespace 'db' is outside your grant on self (apps)"}, ensure_ascii=False), ("failure", "forbidden", "forbidden")),
     (json.dumps({"status": "not_found", "kind": "pods", "name": "web-1", "namespace": "apps", "similar": [], "searched": "all namespaces", "hint": "x"}), ("success", None, "not_found")),

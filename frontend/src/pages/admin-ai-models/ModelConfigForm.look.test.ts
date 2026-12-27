@@ -15,7 +15,7 @@ describe('the edit form under a model card', () => {
     const update = buttonOf('handleSubmit')
     expect(update).toContain('variant="brandSolid"')
     expect(update).toContain('size="xsmall"')
-    expect(update).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused}')
+    expect(update).toContain('disabled={isSaving || !formName || !formModel || !!unavailableReason || !!baseUrlProblem || keyEnvMissing || keyEnvRefused || headersProblem}')
   })
 
   it('draws Cancel as the shared secondary button, no taller than Update', () => {

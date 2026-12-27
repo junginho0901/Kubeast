@@ -705,6 +705,9 @@ func (s *Service) writeChangesIn(ctx context.Context, namespace, resource, kind 
 // eachMetadataIn lists a kind of the API at api in a namespace ("" for every one) as metadata only, a page at a time as
 // the caller, and gives each object's metadata to keep.
 func (s *Service) eachMetadataIn(ctx context.Context, api []string, namespace, resource string, keep func(*metav1.ObjectMeta)) error {
+	if err := pathSegments(namespace, resource); err != nil {
+		return err
+	}
 	cs := s.clientsetCtx(ctx)
 	path := slices.Clone(api)
 	if namespace != "" {

@@ -44,7 +44,7 @@ import FanReport from './FanReport'
 import FramesTable from './panels/FramesTable'
 import { framesTableOf, hasTableView } from './panels/frameTables'
 import QueryInspector from './QueryInspector'
-import type { AdhocFilter } from './adhoc'
+import { inMetricNames, type AdhocFilter, type FilterLabels } from './adhoc'
 import WhyEmpty, { type WhyProps } from './WhyEmpty'
 import { whySince } from './whyFilters'
 import { pinnedRequests, pinsOf } from './pins'
@@ -56,6 +56,8 @@ import { resultToDraw, runsTransform, transformResult, type TransformRun } from 
 import { ROW_LIMIT } from './transforms/types'
 import { allValuesEmpty, noNumericField, sentCount, sentQueriesOf, storeEmptyOf, timelessQueries, type StoreEmpty } from './panels/emptyReason'
 import { useLogStore } from './useLogStore'
+import type { LogNames } from '@/utils/logNames'
+import { useFilterLabels } from './useFilterLabels'
 import { useTraceStore } from './useTraceStore'
 import { useObsSources } from '@/hooks/useObsSources'
 import { missingSourcesOf, missingStoreOf, storesAbsent, storesThere, withoutSources } from './panelSources'
@@ -105,6 +107,8 @@ export interface PanelFrameProps {
   onRequests?: (requests: PanelRequest[]) => void
   // the enlarged window's fan-out: told the answer as drawn (after transformations and the top-series cut) when its series or labels change, and the drawing's frames cut to its cell
   onResult?: (result: PanelResult) => void
+  // where a query is being written (Explore, the editor's preview): the store's infos are a mark on the header; elsewhere they are read under "Show the queries"
+  marksInfos?: boolean
   narrow?: (result: PanelResult) => PanelResult
 }
 
@@ -117,7 +121,7 @@ function logExprOf(requests: PanelRequest[]): string | undefined {
 // One panel of the view: its header (title, a sign while a read is on its way, the menu), its body by kind, and what
 // it could not draw said in words. It reads only once it is near the screen, while the tab is shown and once its
 // width is known.
-export default function PanelFrame({ name, panel, title, description, ctx: liveCtx, timezone, syncKey, writeText, tell, openTrace, exploreBlocked, cutAll, actions, onRead, onRequests, onResult, narrow }: PanelFrameProps) {
+export default function PanelFrame({ name, panel, title, description, ctx: liveCtx, timezone, syncKey, writeText, tell, openTrace, exploreBlocked, cutAll, actions, onRead, onRequests, onResult, marksInfos, narrow }: PanelFrameProps) {
   const { t } = useTranslation()
   const [nearRef, near] = useNearScreen<HTMLElement>()
   // more than two screens away its drawing is let go (the answer and the size are kept) and drawn again on coming back
@@ -192,9 +196,17 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // the stores the cluster does list for those queries, for the line that says which are there (a cluster that lists none says only what was not sent)
   const storesListed = storesThere(panel, sources, missingNames.keys()).join(', ')
   const readPanel = defaultRead ? withoutSources(panel, new Set(missingNames.keys())) : panel
-  const readCtx = { ...ctx, logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
+  // what the stores say of the filters' names: asked only for a panel (or a value's link) with a filter in effect
+  const nav = actions?.rowEnv?.nav
+  const filterNames = useFilterLabels({
+    panel: readPanel, clusters: several ? (ctx.clusters ?? []).map((c) => c.id) : [ctx.cluster], filters: ctx.adhoc, logNames: sources.logs.names,
+    loki: !several && logStore === 'loki' && sources.logs.state !== 'off', links: nav?.filters?.length ? nav.offered : undefined,
+    notSent: defaultRead ? undefined : missingNames, fromMs: ctx.fromMs, toMs: ctx.toMs, enabled: drawn && !noRead && !storeAbsent && seenRef.current,
+  })
+  const filterLabels = filterNames.labels
+  const readCtx = { ...ctx, ...(filterLabels ? { filterLabels } : {}), logNames: sources.logs.names, screen: ctx.screen ?? (onRead ? 'editor' : 'dashboard'), ...(!defaultRead && missingNames.size > 0 ? { missingSources: missingNames } : {}), storesOff: several ? {} : { logs: sources.logs.state === 'off', traces: sources.traces.state === 'off' } } as typeof ctx
   // a cluster that answered it has no store for any query of the panel is asked nothing: the panel says so (panelState)
-  const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited && !(several && ONE_CLUSTER_KINDS.includes(panel.kind))
+  const requests: PanelRequest[] = drawn && !noRead && !storeAbsent && width > 0 && !logStoreWaited && !traceStoreWaited && !filterNames.waiting && !(several && ONE_CLUSTER_KINDS.includes(panel.kind))
     ? panelRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }) : []
   // a refresh keeps the drawing before while it reads; another variable value, cluster or range keeps nothing of it
   // an opted-in comparison reads the same range one span earlier: the panel's own requests again, only the range-queries
@@ -203,7 +215,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // pinned values (at most six) read the panel's queries once each with that variable value: the same pool and limits
   const pins = pinsOf(panel)
   const pinned = pinnedRequests(readPanel, { ...readCtx, widthPx: readWidth, logStore: logStore ?? undefined, traceStore: traceStore ?? undefined }, requests)
-  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${panelView(panel, { ...ctx, logNames: sources.logs.names })}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
+  const view = panelView(panel, { ...ctx, logNames: sources.logs.names, filterLabels })
+  const raw = usePanelResult(askedRequests(requests, earlier, pinned), near && shown && width > 0, `${view}|${compare}|${pinned.length}|${defaultRead ? 'default' : ''}`)
   const read = assembleRead(raw, compare, compare > 0 ? t('dashboards.panel.compareLabel', { span: humanDuration(compare / 1000) }) : '', pins, pinned.length)
   // series came back and every value of them is empty (null): the chart would be blank, so the middle says that, as it says an answer of no series
   const allNull = !tableView && DRAWINGS.has(panel.kind) && panelState(read, storeAbsent) === 'shown' && allValuesEmpty(read.result)
@@ -240,7 +253,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const heavy = drawn && panel.kind !== 'text' ? heavyOf(read.result?.costs) : []
   const costOf = (refId: string, cluster?: string) => read.result?.costs?.find((c) => c.refId === refId && (c.cluster === undefined || c.cluster === cluster))
   // a row of another cluster than the panel's opens nothing in the console, and its cluster is no filter
-  const rowEnv = several && actions?.rowEnv ? { ...actions.rowEnv, severalClusters: true as const } : actions?.rowEnv
+  const listedEnv = nav && filterLabels ? { ...actions?.rowEnv, nav: { ...nav, filterLabels } } as NonNullable<typeof actions>['rowEnv'] : actions?.rowEnv
+  const rowEnv = several && listedEnv ? { ...listedEnv, severalClusters: true as const } : listedEnv
   // its transformations run on the answer read, in the browser: no read of theirs, once per read
   // (and once more when a place table they waited for has arrived)
   const places = useSyncExternalStore(subscribePlaces, placesVersion, placesVersion)
@@ -279,7 +293,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     : { ...actions, analysis: undefined }
   // after "Read from the default store" the explanation reads what is drawn: those queries without the store's name
   const explain = actions?.explain
-  if (explain && defaultRead) menuActions.explain = () => explain([...missingNames.keys()])
+  // and it writes its queries as this panel does: the stores' kinds and the label names it was told
+  if (explain) menuActions.explain = () => explain(defaultRead ? [...missingNames.keys()] : undefined, { ...(filterLabels ? { filterLabels } : {}), ...(logStore ? { logStore } : {}), ...(traceStore ? { traceStore } : {}) })
   const askAnalysis = analysisAsk ? () => analysisAsk(t('dashboards.analysis.askDraft', { title: title || name, interpolation: { escapeValue: false } })) : undefined
   // frames came back and none holds a number, for a kind that draws numbers: the table shows what it got, the editor suggests kinds
   const noNumbers = noNumericField(read.result, panel.kind)
@@ -297,7 +312,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const apart = several && panel.kind === 'heatmap' && read.result && isLeBuckets(panel, read.result.frames) && leDiffers(read.result.frames)
     ? [t(`dashboards.chart.heatNote.${read.result.moreSeries > 0 ? 'leCapped' : 'leDiffer'}`)]
     : []
-  const notes = [...added, ...panelNotes(t, panel, requests, read.result, exemplars, showQueries, transformed?.run ?? null, transformed?.exprFailed ?? [], timeless)]
+  const notes = [...added, ...(filterNames.unread ? [t('dashboards.panel.filterNamesUnread')] : []), ...panelNotes(t, panel, requests, read.result, exemplars, showQueries, transformed?.run ?? null, transformed?.exprFailed ?? [], timeless)]
   // a later read failed and the answer before stays drawn: the panel says so, with why and how old it is
   const stale = drawn && !noRead && drawable && width > 0 ? staleDrawing(read) : null
 
@@ -309,16 +324,20 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     : null
   // a panel with no title and no description draws no header line: its menu and marks show over its corner while the pointer or focus is on the panel (the editor's preview and a panel that failed keep the header)
   const headless = !title.trim() && !description && !statusIcon && !onRead
+  // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
+  const marked = !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
   const storeWarnings = drawn && !noRead ? read.result?.warnings ?? [] : []
+  // what it remarked about the query (its infos, which "may or may not be false positives" and come with every read of the query)
+  const storeInfos = drawn && !noRead ? read.result?.infos ?? [] : []
   // the menu's CSV is written from the answer on the press, not made on each drawing
   const hasData = drawn && drawsSomething(read.result)
 
   const fixedCanvas = panel.kind === 'canvas' && !(panel.queries ?? []).some((q) => isExpression(q) || (!q.hide && q.expr?.trim()))
   // the answer of the cluster's features is not in: nothing is asked yet, which is no "No data"
-  const waitingStores = logStoreWaited || traceStoreWaited
+  const waitingStores = logStoreWaited || traceStoreWaited || filterNames.waiting
   const ownTimeTold = ownTime ? { own_time: { ...(ownTime.from ? { relative: ownTime.from } : {}), ...(ownTime.shift ? { shift: ownTime.shift } : {}), from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } } : {}
   // what it tells, as JSON so that an equal state of a new render tells nothing again
   const told = !tell ? '' : JSON.stringify(
@@ -353,7 +372,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // a canvas of fixed shapes and texts has no query to wait for (none, or only the empty one Grafana leaves): it draws its elements, not "No data"
     body = <Body panel={panel} title={title} result={EMPTY} fromMs={ctx.fromMs} toMs={ctx.toMs} cluster={ctx.cluster} rowEnv={rowEnv} />
   } else if (!drawable || width === 0 || waitingStores) {
-    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting" />
+    body = <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{filterNames.waiting ? t('dashboards.panel.loading') : ''}</p>
   } else if (far && !near && !dirty && visible === undefined) {
     // the chart's canvas is let go; the answer stays in the read's cache and the body below it keeps its size
     body = <div className="h-full" data-testid="panel-far" />
@@ -376,7 +395,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // (a cluster with no trace store holds no trace: that is said as the missing store, not as a missing trace)
     const traceMissing = panel.kind === 'traces' && requests.some((r) => r.kind === 'trace') && !storeAbsent
       && (statusOf(read.error) === 404 || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
-    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind === 'prometheus') ? whyOf(ctx, requests) : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited} allNull={allNull} />
+    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(readCtx, requests), limited: namespaceLimited, view: ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} allNull={allNull} />
   }
 
   // the alarm-only view: a panel with a series past its first threshold step stays sharp, the others are dim until hovered
@@ -394,7 +413,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
       data-panel={name}
       data-kind={panel.kind}
     >
-      <header className={headless ? 'absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1 opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none [@media(hover:none)]:opacity-100' : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
+      <header className={headless ? `absolute right-1 top-1 z-10 flex min-h-6 items-center gap-1.5 rounded-md bg-bg-layer-default/90 px-1${marked ? '' : ' opacity-0 transition-opacity hover:opacity-100 focus-within:opacity-100 group-hover/panel:opacity-100 motion-reduce:transition-none'} [@media(hover:none)]:opacity-100` : 'flex min-h-8 items-center gap-1.5 px-3 pt-1.5'} data-headless={headless ? 'true' : undefined}>
         <h2 id={titleId} className={headless ? 'sr-only' : 'min-w-0 truncate text-sm font-bold text-fg-neutral'} title={readTitle(description || title, readAt, t('dashboards.panel.readAt', { time: readAt ? formatTime(readAt) : '' }))}>{title || ' '}</h2>
         {description && !subtitle && <HelpBubble aria-label={description} title={title || name} description={description} trigger={<Info aria-hidden className="h-3.5 w-3.5" />} testId="panel-description-icon" />}
         <span className="flex-1" />
@@ -418,6 +437,12 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
           <span className="shrink-0 text-fg-warning-contrast" title={t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })} data-testid="panel-warnings-icon" data-count={storeWarnings.length}>
             <TriangleAlert aria-hidden className="h-3.5 w-3.5" />
             <span className="sr-only">{t('dashboards.panel.storeWarnings', { warnings: storeWarnings.join('\n') })}</span>
+          </span>
+        )}
+        {marksInfos && storeInfos.length > 0 && (
+          <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })} data-testid="panel-infos-icon" data-count={storeInfos.length}>
+            <Info aria-hidden className="h-3.5 w-3.5" />
+            <span className="sr-only">{t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })}</span>
           </span>
         )}
         {cutAll !== undefined && cutAll.length > 0 && (
@@ -491,6 +516,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
             </Fragment>
             )
           })}
+          {showQueries && storeInfos.length > 0 && <p className="whitespace-pre-line [overflow-wrap:anywhere]" data-testid="panel-infos">{t('dashboards.panel.storeInfos', { infos: storeInfos.join('\n') })}</p>}
           {showQueries && <QueryInspector inspect={inspectOf(askedRequests(requests, earlier, pinned), read.result, readAt, transformed?.run ?? null)} panelJson={panelJsonOf(panel)} cluster={ctx.cluster} />}
         </div>
       )}
@@ -503,15 +529,17 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
 
 const EMPTY = { frames: [], moreSeries: 0, logs: [], logsTruncated: false }
 
-/** What the "why is it empty" button reads: the panel's Prometheus queries as sent, and the filters in effect with the range and source its label reads follow. */
-function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: AdhocFilter[] }, requests: Array<{ kind: string; expr?: string; source?: string }>): WhyProps {
+/** What the "why is it empty" button reads: the panel's queries as sent, and the filters in effect with the range and source its label reads follow. */
+function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: AdhocFilter[]; logNames?: LogNames; filterLabels?: FilterLabels }, requests: PanelRequest[]): WhyProps {
   const prom = requests.filter((r) => r.kind === 'prometheus')
+  const source = prom[0] && 'source' in prom[0] ? prom[0].source : undefined
   return {
     cluster: ctx.cluster,
-    exprs: prom.map((r) => r.expr ?? ''),
-    filters: ctx.adhoc ?? [],
-    source: prom[0]?.source,
+    exprs: prom.map((r) => ('expr' in r ? r.expr : '')),
+    filters: ctx.logNames ? inMetricNames(ctx.adhoc ?? [], ctx.logNames, ctx.filterLabels?.metricsLack.get(source ?? '')) : ctx.adhoc ?? [],
+    source,
     since: whySince(ctx.fromMs, ctx.toMs, Date.now()),
+    queries: requests,
   }
 }
 
@@ -564,6 +592,8 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
   // the reason a read was not made, or a trace is not there, is what the middle says; not "No data"
   if (traceStore && (state === 'failed' || state === 'no_data')) return block('quiet', t('dashboards.panel.traceNotFound', { store: traceStore }), 'panel-trace-not-found')
   if (skipped.length > 0 && state === 'no_data') return block('quiet', skipped.join(' '), 'panel-skipped')
+  // a search that matched spans outside the person's scope did not find nothing
+  if (read.result?.hiddenSpans && state === 'no_data') return block('quiet', t('dashboards.traces.hiddenSpans', { count: read.result.hiddenSpans }), 'panel-traces-hidden')
   switch (state) {
     case 'limited':
       // the server's words say the limit; Retry-After, when sent, says when the next read is taken
@@ -590,8 +620,8 @@ export function ReadNote({ panel, read, onQueries, skipped = [], sent = 0, trace
     case 'loading':
       return <p className="text-xs text-fg-neutral-muted" data-testid="panel-waiting">{read.loading ? t('dashboards.panel.loading') : ''}</p>
     default:
-      if (allNull) return block('quiet', panel.fieldDefaults?.noValue || t('dashboards.panel.allNullBody'), 'panel-all-null', {}, false, <>{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</>)
-      return block('quiet', panel.fieldDefaults?.noValue || (sent > 0 ? t('dashboards.panel.noDataSent', { count: sent }) : t('dashboards.panel.noData')), 'panel-no-data', {}, false, state === 'no_data' ? <>{limited && why ? <p className="text-center text-xs text-fg-neutral-muted" data-testid="panel-no-data-limited">{t('dashboards.panel.noDataLimited')}</p> : null}{emptyWhy}{fix}{why ? <WhyEmpty {...why} /> : null}</> : null)
+      if (allNull) return block('quiet', panel.fieldDefaults?.noValue || t('dashboards.panel.allNullBody'), 'panel-all-null', {}, false, <>{emptyWhy}{fix}{why ? <WhyEmpty key={why.view} {...why} /> : null}</>)
+      return block('quiet', panel.fieldDefaults?.noValue || (sent > 0 ? t('dashboards.panel.noDataSent', { count: sent }) : t('dashboards.panel.noData')), 'panel-no-data', {}, false, state === 'no_data' ? <>{limited && why ? <p className="text-center text-xs text-fg-neutral-muted" data-testid="panel-no-data-limited">{t('dashboards.panel.noDataLimited')}</p> : null}{emptyWhy}{fix}{why ? <WhyEmpty key={why.view} {...why} /> : null}</> : null)
   }
 }
 

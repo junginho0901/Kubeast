@@ -36,9 +36,11 @@ type promServer struct {
 	labelled bool
 	// labelledRefused: the API server refuses its proxy.
 	labelledRefused bool
-	mu              sync.Mutex
-	lists           int
-	queries         int
+	// marked: an "o11y/mine" Service on 9090 is labelled kubeast.io/prometheus=true and answers its health with this.
+	marked  int
+	mu      sync.Mutex
+	lists   int
+	queries int
 	// failing: every Service list answers 500, as an API server that cannot list does.
 	failing bool
 	// gate, while set, keeps every Service list waiting, as an API server slow to list.
@@ -115,6 +117,10 @@ func newPromServer(t *testing.T, found, healthy403 bool) (*kubernetes.Clientset,
 				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"InternalError","code":500}`))
 				return
 			}
+			if ps.marked != 0 && p == "/api/v1/services" && r.URL.Query().Get("labelSelector") == "kubeast.io/prometheus=true" {
+				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"mine","namespace":"o11y"},"spec":{"ports":[{"name":"web","port":9090}]}}]}`))
+				return
+			}
 			if ps.labelled && p == "/api/v1/services" && r.URL.Query().Get("labelSelector") == "app.kubernetes.io/name=prometheus,app.kubernetes.io/component=server" {
 				_, _ = w.Write([]byte(`{"items":[{"metadata":{"name":"prometheus-server","namespace":"o11y"},"spec":{"ports":[{"name":"http","port":80}]}}]}`))
 				return
@@ -132,6 +138,15 @@ func newPromServer(t *testing.T, found, healthy403 bool) (*kubernetes.Clientset,
 				return
 			}
 			_, _ = w.Write([]byte(`{"items":[]}`))
+		case ps.marked != 0 && strings.HasPrefix(p, "/api/v1/namespaces/o11y/services/mine:9090/proxy/"):
+			if ps.marked != http.StatusOK {
+				w.WriteHeader(ps.marked)
+				_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"ServiceUnavailable","message":"no endpoints available","code":503}`))
+				return
+			}
+			_, _ = w.Write([]byte("Prometheus Server is Healthy.\n"))
+		case ps.marked != 0 && p == "/api/v1/namespaces/o11y/services/mine":
+			_, _ = w.Write([]byte(`{"metadata":{"name":"mine","namespace":"o11y"},"spec":{"ports":[{"name":"web","port":9090}]}}`))
 		case down && strings.HasPrefix(p, "/api/v1/namespaces/monitoring/services/prometheus:9090/proxy/"):
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"kind":"Status","apiVersion":"v1","status":"Failure","reason":"ServiceUnavailable","code":503}`))
@@ -253,8 +268,8 @@ func TestPrometheusDiscovery_ForbiddenHealthyStillFound(t *testing.T) {
 	if st["available"] != true || st["source"] != "proxy" {
 		t.Fatalf("status with a refused /-/healthy = %v", st)
 	}
-	if lists, _ := srv.counts(); lists != oneRound {
-		t.Fatalf("service lists = %d, want %d (bundle clientset stands in for the cache identity)", lists, oneRound)
+	if lists, _ := srv.counts(); lists != missRound {
+		t.Fatalf("service lists = %d, want %d (bundle clientset stands in for the cache identity)", lists, missRound)
 	}
 }
 

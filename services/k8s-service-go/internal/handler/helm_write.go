@@ -170,7 +170,7 @@ func (h *Handler) UpgradeHelmValues(w http.ResponseWriter, r *http.Request) {
 		}
 		before := audit.MustJSON(map[string]any{"fromRevision": fromRev})
 		after := helmValuesAudit(newRev, req.Values, kept, changed, deleted)
-		h.recordHelmAudit(r, "helm.release.upgrade", "release", name, ns, helmValuesAuditError(err, req.Values), before, after)
+		h.recordHelmAudit(r, "helm.release.upgrade", "release", name, ns, helmValuesAuditError(helm.Recorded(err), req.Values), before, after)
 	}
 
 	if err != nil {

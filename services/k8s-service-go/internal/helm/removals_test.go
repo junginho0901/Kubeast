@@ -51,6 +51,11 @@ func TestUpgradeValuesAsksBeforeItDeletesWhatTheChartDoesNotRender(t *testing.T)
 	if !errors.As(err, &removals) || !errors.Is(err, ErrRemovesResources) || len(removals.Removes) != 1 || removals.Removes[0] != want {
 		t.Fatalf("save: %v", err)
 	}
+	// an editor without reveal gets the same list
+	_, err = svc.UpgradeValuesWithoutReveal(identity("admin"), testNS, testRelease, "v: changed\n", false)
+	if removals = nil; !errors.As(err, &removals) || len(removals.Removes) != 1 || removals.Removes[0] != want {
+		t.Fatalf("save without reveal: %v", err)
+	}
 	if len(history()) != 1 {
 		t.Fatalf("a refused save wrote a revision: %d", len(history()))
 	}

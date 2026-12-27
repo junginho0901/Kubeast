@@ -72,6 +72,9 @@ func podMetricsPath(namespace string) string {
 }
 
 func (s *Service) podMetricsIn(ctx context.Context, namespace string) ([]map[string]interface{}, error) {
+	if err := pathSegments(namespace); err != nil {
+		return nil, err
+	}
 	rawBody, statusCode, err := s.metricsListRead(ctx, podMetricsPath(namespace))
 	if err != nil {
 		return nil, metricsReadError("pod", statusCode, err)
@@ -329,6 +332,9 @@ func (s *Service) topPodItems(ctx context.Context) ([]podMetricsItem, error) {
 // parse is no rows. metrics.k8s.io not served is ErrMetricsNotServed, as Monitoring's pod read gives it, so a grant
 // limited to namespaces does not skip it as a namespace the cluster does not have.
 func (s *Service) podMetricItems(ctx context.Context, namespace string) ([]podMetricsItem, error) {
+	if err := pathSegments(namespace); err != nil {
+		return nil, err
+	}
 	body, status, err := s.metricsListRead(ctx, podMetricsPath(namespace))
 	if metricsNotServed(status, err) {
 		return nil, metricsNotServedError{err: err}

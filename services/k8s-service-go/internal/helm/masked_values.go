@@ -1,6 +1,7 @@
 package helm
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"reflect"
@@ -296,11 +297,21 @@ func (k *keptValues) scrub(err error) error {
 	sort.SliceStable(longestFirst, func(i, j int) bool { return len(longestFirst[i]) > len(longestFirst[j]) })
 	msg := err.Error()
 	for _, text := range longestFirst {
-		quoted := strconv.Quote(text)
-		quoted = quoted[1 : len(quoted)-1]
-		// as is, as Go and the API server quote it, and as the chart schema's validator does
-		for _, form := range []string{text, quoted, strings.ReplaceAll(strings.ReplaceAll(quoted, `\"`, `"`), `'`, `\'`)} {
-			msg = strings.ReplaceAll(msg, form, "***")
+		// as is, as Go and the API server quote it, as the chart schema's validator does, as JSON writes &, < and >, and
+		// as a single-quoted YAML string does
+		bases := []string{text}
+		if b, jsonErr := json.Marshal(text); jsonErr == nil && string(b[1:len(b)-1]) != text {
+			bases = append(bases, string(b[1:len(b)-1]))
+		}
+		for _, base := range bases {
+			quoted := strconv.Quote(base)
+			quoted = quoted[1 : len(quoted)-1]
+			for _, form := range []string{base, quoted, strings.ReplaceAll(strings.ReplaceAll(quoted, `\"`, `"`), `'`, `\'`)} {
+				msg = strings.ReplaceAll(msg, form, "***")
+			}
+		}
+		if strings.Contains(text, "'") {
+			msg = strings.ReplaceAll(msg, strings.ReplaceAll(text, "'", "''"), "***")
 		}
 	}
 	if msg == err.Error() {

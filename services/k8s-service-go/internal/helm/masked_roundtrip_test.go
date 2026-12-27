@@ -152,6 +152,45 @@ func TestMaskedValuesSavedAsShownGiveEveryValueBack(t *testing.T) {
 	}
 }
 
+// A value that holds a Secret's template is shown without its body. Saving it as shown keeps the body, whatever stands in it.
+func TestASecretTemplateSavedAsShownKeepsItsBody(t *testing.T) {
+	for _, body := range []string{`{{- include "x.data" . | nindent 2 }}`, "{{- toYaml .Values.x | nindent 2 }}\n  {{- with .Values.y }}", "{{- range $k, $v := .Values.s }}\n  {{ $k }}: {{ $v }}\n  {{- end }}"} {
+		template := "kind: Secret\nstringData:\n  " + body + "\n"
+		current := map[string]interface{}{"replicas": 1.0, "extraDeploy": []interface{}{template}, "extraManifests": template}
+		sent := shownValues(current)
+		if text := fmt.Sprint(sent); strings.Contains(text, "Values") || strings.Contains(text, "include") {
+			t.Errorf("shown: %s", text)
+		}
+		sent["replicas"] = 2.0
+		saved, kept := keepMaskedValues(sent, current)
+		if kept.refusal() != nil || saved["extraManifests"] != template || !reflect.DeepEqual(saved["extraDeploy"], current["extraDeploy"]) {
+			t.Errorf("%v: saved %v", kept.refusal(), saved)
+		}
+	}
+}
+
+// A line of text that names a credential, under an ordinary key: masked, the values still read as YAML and save as they were.
+// Its quotes stay paired.
+func TestALineNamingACredentialKeepsTheValuesReadable(t *testing.T) {
+	for _, head := range []string{"", "run: ", "# ", "@", "it's ", "- ", "{", `x "y" `} {
+		for _, key := range []string{"password=", "token: ", "--password=", `"password":`, "api_key = ", "'token': "} {
+			for _, value := range []string{"fake-1", "'fake-1'", `"fake-1"`, "'fake 1'", `"fake 1"`, "fake'1", `fake"1`, `"fake"1"`, "'fake'1'", `fake\1`, `"fake\"1"`, "''fake 1''", `'fake'"1"`} {
+				for _, end := range []string{"", " -h db", "'", `"`, "}", ": x", ", b", " # c", "\nnext: 1", "' x", " 'y' z: 1", "/x"} {
+					text := head + key + value + end
+					current := map[string]interface{}{"note": text, "args": []interface{}{text, "x"}}
+					shown := shownValues(current)
+					if shown == nil {
+						t.Fatalf("%q: the masked values are not YAML", text)
+					}
+					if saved, kept := keepMaskedValues(shown, current); kept.refusal() != nil || !reflect.DeepEqual(saved, current) {
+						t.Fatalf("%q: %v, saved %q", text, kept.refusal(), saved)
+					}
+				}
+			}
+		}
+	}
+}
+
 // A list shown with another length than the real one is not written back.
 func TestAListShownShorterIsRefused(t *testing.T) {
 	kept := &keptValues{}

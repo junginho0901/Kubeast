@@ -35,11 +35,12 @@ SUBSCRIPTION = {
 # v0.8.4: the traces_search and traces_compare descriptions no longer say "newest" (no trace store promises an order), so the hashes of the sends that hold them changed; no other line did.
 # 12-26: the hashes of what holds the description of prometheus_rules are taken anew (a shared store lists only the rules
 # labelled for this cluster, and the description no longer says they may cover every cluster); no other line changed.
+# 12-27: taken anew, the investigator's tools no longer offer a graph (charts.without_graphs); no other byte changed.
 INVESTIGATION = {
-    ("mode", "s"): "0b355c6fd122774336174c37c362b7f4778dc1601dd017b600a0e09a3b001038",
-    ("a14", "s"): "974e298688bc958e6fd940fee6a7f62384688c1ba589474f94a824fe7a5c1e55",
-    ("mode", "requests to app-1 return 503 and time out"): "7ff6f51330afd75411121cc2f4c7a3fce96bb4b857422cc49b8a5da4f5319d43",
-    ("a14", "requests to app-1 return 503 and time out"): "f52252574e526a9216a1d4bee1854df40af9e91d258c0bcd0ee774d7e3b3eb34",
+    ("mode", "s"): "118a31b49039827cc88720b90def2d31edbd02f3e6a5a4acf3b3523f280eeb46",
+    ("a14", "s"): "358cb5d471ede6766803258f1607ed6878f382760f35fca088e79d90bead514e",
+    ("mode", "requests to app-1 return 503 and time out"): "1e4334fc613873817d0ff934eb7669080c1baf5a49547a914c6d76e18c88238e",
+    ("a14", "requests to app-1 return 503 and time out"): "dda1c34ca8ea0436f5b58ae7ecaac8ff8aa0bcf26e16912c0890ec724b1268c6",
 }
 
 

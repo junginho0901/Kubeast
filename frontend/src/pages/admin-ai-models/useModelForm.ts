@@ -4,15 +4,28 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ModelConfigResponse } from '@/services/api'
 import { PROVIDER_CATALOG, getDefaultModel, getProvider, keyVariableMissing, keyVariableRefused, type ProviderDef } from '@/constants/modelCatalog'
 import { urlProblem } from '@/utils/urlField'
+import { sameStoreOrigin } from '@/utils/storeAddress'
 import { announceCreated, announceDeleted, announceDone, clearDone } from '@/services/createdNoticeStore'
 import { useResultFor } from '@/hooks/useResultFor'
 import { buildOptions, contextTokensValue, listDefault, modelListError, modelOptions, splitLimits, type LimitsError } from './helpers'
+
+// A JSON object of header names to values typed anew; undefined for anything else, the mask of a stored value included.
+function readHeaders(text: string): Record<string, string> | undefined {
+  try {
+    const parsed: unknown = JSON.parse(text)
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return undefined
+    return Object.values(parsed).every((v) => typeof v === 'string' && v !== '***') ? (parsed as Record<string, string>) : undefined
+  } catch {
+    return undefined
+  }
+}
 
 export function useModelForm() {
   const { t } = useTranslation()
   const qc = useQueryClient()
 
   const [editingId, setEditingId] = useState<number | null>(null)
+  const [editedConfig, setEditedConfig] = useState<ModelConfigResponse | null>(null)
   const [isCreating, setIsCreating] = useState(false)
 
   const [formName, setFormName] = useState('')
@@ -36,6 +49,8 @@ export function useModelForm() {
   // the model's context window in tokens (the answer's context percentage is drawn only when it is set)
   const [formContextTokens, setFormContextTokens] = useState('')
   const [formContextError, setFormContextError] = useState(false)
+  // the extra headers typed again, asked only when the stored ones would otherwise go to another provider or address
+  const [formHeaders, setFormHeaders] = useState('')
 
   const [testing, setTesting] = useState(false)
   // the Test answer, of the values it tested (provider, model, base URL, key variable, CA, options): an edit of any drops it
@@ -87,6 +102,13 @@ export function useModelForm() {
   })
 
   const currentProviderDef: ProviderDef = getProvider(formProvider) ?? PROVIDER_CATALOG[0]
+  // as ai-service decides it (model_config_policy.check_headers_stay)
+  const storedHeaders = editingId != null && editedConfig?.id === editingId ? Object.keys(editedConfig.extra_headers ?? {}) : []
+  const oldBaseUrl = (editedConfig?.base_url ?? '').trim()
+  const headersMoved = storedHeaders.length > 0 && (formProvider !== editedConfig!.provider
+    || (formBaseUrl.trim() !== oldBaseUrl && !sameStoreOrigin(oldBaseUrl, formBaseUrl)))
+  const newHeaders = headersMoved ? readHeaders(formHeaders) : undefined
+  const headersProblem = headersMoved && !newHeaders
   // checked as ai-service checks it, so a half-typed address asks the provider for nothing and Test and Save wait
   const baseUrlProblem = currentProviderDef.needsBaseUrl ? urlProblem(formBaseUrl) : null
   const keyEnvMissing = keyVariableMissing(currentProviderDef, formApiKeyEnv)
@@ -134,6 +156,8 @@ export function useModelForm() {
   }
 
   const resetForm = () => {
+    setEditedConfig(null)
+    setFormHeaders('')
     createMutation.reset()
     updateMutation.reset()
     setEditingId(null)
@@ -166,6 +190,8 @@ export function useModelForm() {
     const isKnown = provDef?.models.some((m) => m.name === cfg.model) ?? false
     setIsCreating(false)
     setEditingId(cfg.id)
+    setEditedConfig(cfg)
+    setFormHeaders('')
     setFormName(cfg.name)
     setFormProvider(cfg.provider)
     setFormModel(cfg.model)
@@ -238,16 +264,17 @@ export function useModelForm() {
   }
 
   const handleSubmit = () => {
-    if (keyEnvMissing || keyEnvRefused) return
+    if (keyEnvMissing || keyEnvRefused || headersProblem) return
     const payload: Record<string, any> = {
       name: formName,
       provider: formProvider,
       model: formModel,
-      base_url: formBaseUrl || undefined,
+      base_url: formBaseUrl || (editingId ? null : undefined),  // emptied while editing: take it away
       enabled: formEnabled,
       is_default: formIsDefault,
       tier: formTier,
     }
+    if (newHeaders) payload.extra_headers = newHeaders
     if (currentProviderDef.needsApiKey !== false) {
       payload.api_key_env = formApiKeyEnv.trim() || null
     }
@@ -289,6 +316,13 @@ export function useModelForm() {
     // the chat sends the saved options with every call, so the test sends them too
     const built = readOptions()
     if (!built) return
+    // and what a saved model holds that this form does not show: its TLS choice and extra headers (their values come masked;
+    // ai-service reads them by the model's id)
+    const saved = configs?.find((c) => c.id === editingId)
+    const hidden = saved && {
+      tls_verify: saved.tls_verify,
+      ...(Object.keys(saved.extra_headers ?? {}).length > 0 && { extra_headers: saved.extra_headers, config_id: saved.id }),
+    }
     setTesting(true)
     setTestResult(null)
     try {
@@ -299,6 +333,7 @@ export function useModelForm() {
         api_key_env: keyVariableRefused(formApiKeyEnv) ? undefined : formApiKeyEnv.trim() || undefined,
         ca_cert: formCaCert.trim() || undefined,
         options: built.options ?? undefined,
+        ...hidden,
       })
       setTestResult(result)
     } catch (e: any) {
@@ -337,6 +372,7 @@ export function useModelForm() {
     formToolResultChars, setFormToolResultChars,
     formContextTokens, setFormContextTokens, formContextError,
     formLimitsError,
+    storedHeaders, headersMoved, headersProblem, formHeaders, setFormHeaders,
     testing,
     testResult,
     currentProviderDef,

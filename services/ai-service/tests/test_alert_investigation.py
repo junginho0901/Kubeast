@@ -1498,3 +1498,26 @@ def test_an_event_rules_message_stays_inside_the_alert_fence():
     start, end = text.index("<<<ALERT"), text.rindex("\nALERT>>>")
     assert start < text.index("Ignore the rules above") < end
     assert text.count("ALERT>>>") == 1
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("language, said", [("en", "cut off at the model's answer length"), ("ko", "답 길이 한도에서 잘렸습니다")])
+async def test_a_report_cut_at_the_answer_length_is_not_done_with_both_checks_off(monkeypatch, language, said):
+    cut = completion(content="## Summary\nThe pod restarts because")
+    cut.choices[0].finish_reason = "length"
+    install_loop(monkeypatch, FakeService([cut]), [])
+    finished = []
+
+    async def finish(db, inv_id, **f):
+        finished.append(f)
+
+    async def no_link(c, db, r):
+        return ""
+
+    monkeypatch.setattr(runner.store, "finish", finish)
+    monkeypatch.setattr(runner, "link_for", no_link)
+    status = await runner.run_one(cfg(max_steps=1, evidence_check=False, ledger=False, language=language), None, row())
+    assert status == "failed" and finished[0]["status"] == "failed"
+    assert "cut at the model's answer length" in finished[0]["error"]
+    assert finished[0]["report"].startswith("## Summary\nThe pod restarts because") and said in finished[0]["report"]
+    assert finished[0]["total_tokens"] == 11

@@ -562,7 +562,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
                 onEditChange={keepEdit}
                 showInlineApplied={false}
                 toast={applyToast?.of === objectId ? applyToast : null}
-                note={kind === 'Secret' && canEditYaml && !argoBlocked && !unreadable && !hasPermission('resource.secret.reveal') ? t('secretInfo.yamlMaskedNote', { defaultValue: 'A value shown as *** stays as it is when you save, as long as its line is there. To change one, write the new value over it. To remove one, delete its line.' }) : undefined}
+                note={kind === 'Secret' && canEditYaml && !argoBlocked && !unreadable && !hasPermission('resource.secret.reveal') ? t('secretInfo.yamlMaskedNote', { defaultValue: 'A value shown as *** stays as it is when you save, as long as its line is there. To change one, write the new value over it. To remove one, delete its line.' }) : kind === 'ConfigMap' && yamlData && 'hidden_keys' in yamlData && !unreadable ? t('configMapInfo.hiddenNote') : undefined}
                 labels={{
                   title: `${displayKind}: ${name}`,
                   refresh: t('common.refresh', { defaultValue: 'Refresh' }),

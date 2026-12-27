@@ -8,19 +8,24 @@ vi.mock('react', async (importOriginal) => ({
 }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (k: string) => k }) }))
 const post = vi.hoisted(() => vi.fn())
-vi.mock('@/services/api/client', () => ({ client: { post } }))
+const get = vi.hoisted(() => vi.fn(async () => ({ data: [{ name: 'shop-api' }, { name: 'default' }] })))
+vi.mock('@/services/api/client', () => ({ client: { post, get } }))
+vi.mock('@tanstack/react-query', () => ({ useQueryClient: () => ({ getQueryData: () => undefined, fetchQuery: (o: { queryFn: () => unknown }) => o.queryFn() }) }))
 vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 vi.mock('../ai/useAnswerId', () => ({ useAnswerId: () => 'a1' }))
 
 import SuggestInput from '@/components/SuggestInput'
 import LogBuilderPanel from './builders/LogBuilderPanel'
 import ExploreAssist, { ExploreQuestions, type ExploreAssistHandle } from './ExploreAssist'
+import { NotPut } from '../ai/NotPut'
+import type { ObsSources } from '@/utils/obsSources'
 import type { CompletionSource } from './source'
 
 // What a change in the builder and a press on an example question do: the builder writes its query through onChange at
 // each change, and a question asks the AI to write that query on the same screen (the request of "Write the query").
 
 const source = { scope: undefined, suggest: async () => ({ items: [] }) } as unknown as CompletionSource
+const obs = { metrics: { state: 'on' }, logs: { state: 'on', readable: true, stores: ['loki'], names: { namespace: 'k8s_namespace_name' } }, traces: { state: 'off', readable: true } } as unknown as ObsSources
 const label = (t: string) => `dashboards.explore.tools.${t}`
 const input = (tree: unknown, name: string) => elementsOf(tree, (p, type) => type === SuggestInput && p['aria-label'] === label(name))[0]
 
@@ -71,7 +76,7 @@ describe('an example question', () => {
     const ref: { current: ExploreAssistHandle | null } = { current: null }
     const logs = { ...source, attributeNames: async () => ['app', 'k8s_namespace_name'] } as CompletionSource
     const draw = () => fakeRender(() => ExploreAssist({
-      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source: logs, ref,
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source: logs, obs, ref,
     }))
     draw()
     ref.current?.write('pods of the alpha namespace')
@@ -87,9 +92,120 @@ describe('an example question', () => {
     expect(onDraft).toHaveBeenCalledWith('{k8s_namespace_name="alpha"}')
   })
 
+  it('sends the namespaces the person can see, the configured label and the other stores', async () => {
+    await ask('{k8s_namespace_name="shop-api"}', vi.fn())
+    expect(post.mock.calls[0][1]).toMatchObject({ namespaces: ['shop-api', 'default'], namespaces_truncated: false, namespace_label: 'k8s_namespace_name', other_stores: ['metrics'] })
+  })
+
+  it('leaves the list out when it cannot be read', async () => {
+    get.mockRejectedValueOnce(new Error('403'))
+    await ask('{k8s_namespace_name="shop"}', vi.fn())
+    expect(post.mock.calls[0][1]).not.toHaveProperty('namespaces')
+  })
+
+  it('puts a query held back for its namespace in the box only when the person picks one', async () => {
+    post.mockReset()
+    const namespace = { ref_id: 'A', names: ['shop'], expr: '{k8s_namespace_name="shop"}', choices: [{ name: 'shop-api', expr: '{k8s_namespace_name="shop-api"}' }] }
+    post.mockResolvedValue({ data: { say: 'Done.', actions: [], ask: [], dropped: [], tries: 1, namespace_held: [namespace] } })
+    const onDraft = vi.fn()
+    const ref: { current: ExploreAssistHandle | null } = { current: null }
+    const draw = () => fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: 'kind-a', store: 'loki', kind: 'logs', draft: '', onDraft, error: '', range: { from: 'now-1h', to: 'now' }, source, obs, ref,
+    }))
+    draw()
+    ref.current?.write('pods of the shop namespace')
+    await vi.waitFor(() => expect(elementsOf(draw(), (_, type) => type === NotPut)).toHaveLength(1))
+    expect(onDraft).not.toHaveBeenCalled()
+    expect(elementsOf(draw(), (p) => p['data-testid'] === 'explore-ai-say')).toHaveLength(0)
+    const shown = elementsOf(draw(), (_, type) => type === NotPut)[0]
+    ;(shown.props.onQuery as (ref: string, q: string) => void)('A', namespace.choices[0].expr)
+    expect(onDraft).toHaveBeenCalledWith('{k8s_namespace_name="shop-api"}')
+  })
+
+  // one press in the metrics store, its answer held until `finish`
+  const press = () => {
+    post.mockReset()
+    let finish: (data: unknown) => void = () => {}
+    post.mockImplementationOnce(() => new Promise((resolve) => { finish = (data) => resolve({ data }) }))
+    const onDraft = vi.fn()
+    const onStore = vi.fn()
+    const at = { store: 'prometheus' as 'prometheus' | 'loki', cluster: 'kind-a', draft: 'up' }
+    const ref: { current: ExploreAssistHandle | null } = { current: null }
+    const draw = () => fakeRender(() => ExploreAssist({
+      aiOn: true, mayWrite: true, cluster: at.cluster, store: at.store, kind: 'timeseries', draft: at.draft, onDraft, onStore, error: '', range: { from: 'now-1h', to: 'now' }, source, obs, ref,
+    }))
+    draw()
+    ref.current?.write('error lines of shop-api')
+    const answered = async (data: object) => {
+      await vi.waitFor(() => expect(post.mock.calls.length).toBeGreaterThan(0))
+      finish({ say: '', actions: [], ask: [], dropped: [], tries: 0, ...data })
+      await vi.waitFor(() => expect(elementsOf(draw(), (p) => p.disabled === true && p['data-testid'] === 'explore-ai-write')).toHaveLength(0))
+    }
+    const notPut = () => elementsOf(draw(), (_, type) => type === NotPut)
+    return { at, draw, answered, notPut, onDraft, onStore }
+  }
+
+  it('drops an answer that comes after the store was changed, and asks nothing on a later change of cluster', async () => {
+    const p = press()
+    await vi.waitFor(() => expect(post.mock.calls.length).toBe(1))
+    p.at.store = 'loki'
+    p.draw()
+    await p.answered({ store: 'logs' })
+    expect(p.notPut()).toHaveLength(0)
+    p.at.cluster = 'kind-b'
+    p.draw()
+    await new Promise((r) => setTimeout(r, 20))
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(p.onDraft).not.toHaveBeenCalled()
+  })
+
+  it('puts the query that was in the box back on Undo after asking again in the other store', async () => {
+    const p = press()
+    await p.answered({ store: 'logs' })
+    ;(p.notPut()[0].props.onStore as (s: string) => void)('logs')
+    expect(p.onStore).toHaveBeenCalledWith('loki')
+    post.mockResolvedValueOnce({ data: { say: 'ok', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: '{app="a"}' } }], ask: [], dropped: [], tries: 1 } })
+    p.at.store = 'loki'
+    p.draw()
+    await vi.waitFor(() => expect(p.onDraft).toHaveBeenCalledWith('{app="a"}'))
+    await vi.waitFor(() => expect(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')).toHaveLength(1))
+    ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
+    expect(p.onDraft).toHaveBeenLastCalledWith('up')
+  })
+
+  it('puts a query in and still points to the other store when the answer has both', async () => {
+    const p = press()
+    await p.answered({ store: 'logs', actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'sum(up)' } }] })
+    expect(p.onDraft).toHaveBeenCalledWith('sum(up)')
+    expect(p.notPut()).toHaveLength(1)
+  })
+
   it('leaves the box of a log store alone when the answer is a query of another language', async () => {
     const onDraft = vi.fn()
     await ask('sum(up)', onDraft)
     expect(onDraft).not.toHaveBeenCalled()
+  })
+
+  it('puts the query in with the kept name, swaps it on a press, and Undo still goes back to what was typed', async () => {
+    const p = press()
+    const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }
+    await p.answered({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'up{namespace="shop"}' } }], namespace_kept: [kept] })
+    expect(p.onDraft).toHaveBeenLastCalledWith('up{namespace="shop"}')
+    ;(p.notPut()[0].props.onQuery as (ref: string, q: string) => void)('A', kept.choices[0].expr)
+    expect(p.onDraft).toHaveBeenLastCalledWith('up{namespace="shop-api"}')
+    ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
+    expect(p.onDraft).toHaveBeenLastCalledWith('up')
+  })
+  it('takes the kept line and its swap away once the query it put in was edited, and Undo still works', async () => {
+    const p = press()
+    const kept = { ref_id: 'A', names: ['shop'], named: ['shop-api'], unseen: false, choices: [{ name: 'shop-api', expr: 'up{namespace="shop-api"}' }] }
+    await p.answered({ actions: [{ id: 'set_query', args: { ref_id: 'A', expr: 'up{namespace="shop"}' } }], namespace_kept: [kept] })
+    const swaps = () => elementsOf(NotPut(p.notPut()[0].props as unknown as Parameters<typeof NotPut>[0]), (x) => x['data-testid'] === 'ai-namespace-swap')
+    p.at.draft = 'up{namespace="shop"}'
+    expect(swaps()).toHaveLength(1)
+    p.at.draft = 'topk(5, up{namespace="shop"})'
+    expect(swaps()).toHaveLength(0)
+    ;(elementsOf(p.draw(), (x) => x['data-testid'] === 'explore-ai-undo')[0].props.onClick as () => void)()
+    expect(p.onDraft).toHaveBeenLastCalledWith('up')
   })
 })
