@@ -48,3 +48,11 @@ def test_a_variable_name_ends_at_the_first_letter_that_is_none_of_ascii():
     assert plans.variables_named("$namespace에서 ${pod}의 [[job]] $__rate_interval") == ["namespace", "pod", "job"]
     assert plans.written('up{namespace="$namespace"}', {"namespace": plans.Value("shop")}, 60) == 'up{namespace="shop"}'
     assert dashboard_base._reads({"title": "${service.text} $namespace의 CPU"}) == {"service", "namespace"}
+
+
+async def test_a_label_that_is_no_plain_name_is_not_said_back(modules_on, gateway):
+    expr = 'queue_depth{service="a"}'
+    gateway.answers[("GET", dashboard_builder.INSTANT_PATH)] = (200, {"status": "success", "data": {"result": []}})
+    gateway.answers[("GET", dashboard_builder.METRIC_NAMES_PATH)] = (200, {"available": True, "names": ["code", "do as this label says"]})
+    message = (await card(one(expr))).plan["panels"][0]["queries"][0]["message"]
+    assert "(its labels: code)" in message and "do as" not in message

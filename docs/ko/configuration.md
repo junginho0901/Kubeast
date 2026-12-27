@@ -444,7 +444,7 @@ ai:
   toolResultsCompact: false # (alpha) JSON인 도구 결과를 모델에게는 키와 순서는 그대로, 들여쓰기 없이 한 줄로 보냅니다. 모델 길이에서 자르는 결과에 더 많이 들어갑니다. 화면, 저장된 메시지, `ai.toolResultsJSON`의 꼴은 전과 같습니다. 원인 기록에는 결과들·첫 요청·답의 콘솔 링크가 차지한 양(`result_chars`, `input_parts`, `answer_links`)도 숫자로만 남깁니다.
   emptyResultKube: true # (alpha) emptyResultWhy와 함께: 빈 지표·로그·트레이스 답의 `empty_why` 줄이 질의가 대는 네임스페이스와 파드를 그 사람으로 클러스터와 맞대어 봅니다. 클러스터에 없는 네임스페이스(읽을 수 있는 비슷한 이름과 함께), 없는 파드(지금 같은 워크로드의 파드와 만든 시각과 함께), 선택자가 namespace라고 썼는데 저장소가 k8s_namespace_name으로 라벨을 다는 경우. 그 사람이 읽을 수 없는 네임스페이스는 이름을 말하지 않습니다.
   emptyResultWhyRead: true # (alpha) emptyResultWhy와 함께: `empty_why` 줄이 저장소를 한두 번 더 읽어(각 2초 안, 그 사람으로) 어느 쪽인지 말합니다. 지표 이름이 없음(이름 일부를 가진 이름 최대 셋을 후보로), 선택자가 지금 아무것도 안 맞음(지표가 가진 라벨), 선택자는 모두 맞는데 뒤의 비교나 조인이 다 지움, 로그 선택자가 흐름에 안 맞거나 줄 필터가 모든 줄을 지움, 질의의 트레이스 속성이 그 창의 목록에 없음. logsearch·traces_search·traces_metrics도 이 줄을 받습니다. 확정하는 문장은 셈이 말해 줄 때만 씁니다.
-  storeWarnings: true  # (alpha) prometheus_query가 지표 저장소가 일부 데이터를 빼고 답했다고 알린 경고(부분 응답)를 `store_warnings`로 최대 두 줄·줄당 200자에 "일부 자료일 수 있음" 한 문장과 함께 붙입니다. 저장소가 경고를 안 보낸 답은 전과 같은 바이트입니다.
+  storeWarnings: true  # (alpha) prometheus_query가 지표 저장소가 일부 데이터를 빼고 답했다고 알린 경고(부분 응답)를 `store_warnings`로 최대 두 줄·줄당 200자에 "일부 자료일 수 있음"이라는 말과, 그 수나 "없다"에 기대는 답이면 한 번 알리라는 말을 함께 붙입니다. 저장소가 경고를 안 보낸 답은 전과 같은 바이트입니다.
   traceInsights: true     # (alpha) 클러스터에 트레이스 저장소가 있을 때: traces_search가 group "exceptions"를 받고(조건에 맞는 트레이스
                            # 최대 10개를 열어 실패한 스팬을 서비스·스팬 이름·실패 내용별로 세고 읽은 것 중 가장 이른·늦은 실패 시각과 표본 트레이스 ID를 붙임. 읽지 못한 트레이스는
                            # 빼고 traces_unread로 셈) traces_compare가 slow_trace_id와 base_trace_id를 받습니다(두 트레이스를 서비스·스팬
