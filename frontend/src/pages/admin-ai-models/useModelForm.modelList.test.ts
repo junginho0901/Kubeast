@@ -27,6 +27,7 @@ vi.mock('@tanstack/react-query', async (importOriginal) => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string, o?: { defaultValue?: string }) => o?.defaultValue ?? key }) }))
 
 import { api, type ModelConfigResponse } from '@/services/api'
+import { client } from '@/services/api/client'
 import { useModelForm } from './useModelForm'
 
 type ModelList = Awaited<ReturnType<typeof api.listProviderModels>>
@@ -227,5 +228,28 @@ describe('AI Models: the provider model list with the address and CA of a provid
     vi.advanceTimersByTime(1)
     render()
     expect(asked(list)).toEqual([['ollama', url, PEM.trim()]])
+  })
+})
+
+describe('AI Models: Test of a saved model', () => {
+  const HIDDEN: ModelConfigResponse = { ...AZURE, id: 9, tls_verify: false, extra_headers: { 'X-Tenant': '***' } }
+
+  it('sends the TLS choice and the extra headers the form does not show, and a new model none', async () => {
+    const test = vi.spyOn(api, 'testModelConnection').mockResolvedValue({ success: true, message: 'ok' })
+    opened()
+    query.answers.set(JSON.stringify(['model-configs']), [AZURE, HIDDEN])
+    await render().handleTest()
+    render().openEditForm(AZURE)
+    await render().handleTest()
+    render().openEditForm(HIDDEN)
+    await render().handleTest()
+    expect(test.mock.calls.map(([p]) => [p.tls_verify, p.extra_headers, p.config_id])).toEqual([
+      [undefined, undefined, undefined], [true, undefined, undefined], [false, { 'X-Tenant': '***' }, 9]])
+  })
+
+  it('waits longer than ai-service waits for the model', async () => {
+    const post = vi.spyOn(client, 'post').mockResolvedValue({ data: { success: true, message: 'ok' } })
+    await api.testModelConnection({ provider: 'ollama', model: 'm' })
+    expect(post.mock.calls[0][2]?.timeout).toBeGreaterThan(50_000)
   })
 })

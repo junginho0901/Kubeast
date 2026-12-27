@@ -3113,11 +3113,11 @@
       "logql": "LogQL",
       "logqlTitle": "질의를 직접 씁니다. 클러스터·Namespace 매처는 모든 선택자에 서버가 더합니다.",
       "logqlLabel": "LogQL 질의",
-      "logqlPlaceholder": "{} |= \"error\" | json | level=\"error\"",
+      "logqlPlaceholder": "{} |= \"timeout\" | json",
       "logsql": "LogsQL",
       "logsqlTitle": "질의를 LogsQL(VictoriaLogs)로 직접 씁니다. 클러스터·Namespace 거름은 질의와 그 하위 질의에 서버가 더합니다.",
       "logsqlLabel": "LogsQL 질의",
-      "logsqlPlaceholder": "{k8s.container.name=\"api\"} error",
+      "logsqlPlaceholder": "timeout",
       "effective": "보낸 질의: {{query}}",
       "errors": {
         "tooMany": "1분에 검색이 너무 많습니다. 잠시 뒤 다시 하세요.",
@@ -3397,7 +3397,8 @@
         "confirmTitle": "다음 모델 추가",
         "confirmAdd": "'{{name}}' 모델이 호출을 거절하면 다음 모델로 보낼까요? 다음 모델: '{{next}}'. 그때 호출에 담긴 내용이 그 모델로, 그 모델의 요금으로 갑니다.",
         "confirm": "추가",
-        "saved": "{{model}}: 다음 모델을 바꿨습니다."
+        "saved": "{{model}}: 다음 모델을 바꿨습니다.",
+        "textOnly": "도구를 쓰는 호출(AI Chat 포함)에서는 건너뜁니다."
       },
       "limitsError": {
         "max_tokens": "답 최대 길이는 1-1,000,000 사이의 정수로 입력하세요.",

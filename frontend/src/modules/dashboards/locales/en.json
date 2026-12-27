@@ -1,5 +1,35 @@
 {
   "dashboards": {
+    "aiFacts": {
+      "notice": {
+        "cut": "The end of the answer was cut off.",
+        "other_namespace": "The query reads the namespace {{name}}, not {{chosen}}, which is chosen on this screen.",
+        "cluster_name": "{{name}} is the name of a cluster, not of a namespace.",
+        "no_metrics_query": "This trace store ({{kind}}) cannot run a count query, so the query was not put in.",
+        "list_cut": "Only part of the store's names was read: a name that is not listed may still exist.",
+        "list_unread": "The names could not be read, so whether a name exists is not known.",
+        "names_found": "More names were found in the store: {{names}}",
+        "names_found_more": "More names were found in the store: {{names}} and {{more}} more",
+        "names_none": "The read for {{words}} gave no other name.",
+        "names_unread": "The store's names could not be read: {{reason}}",
+        "no_lines": "No line was found with these names in this time range.",
+        "text_search": "The {{lines}} lines looked at carry no level, so the query searches the text of the lines.",
+        "level_unchecked": "Whether these lines carry a level could not be checked: {{reason}}",
+        "level_not_swapped": "The {{lines}} lines looked at carry no level, so this level filter may match nothing. The query was left as written.",
+        "words_search": "This query searches the lines for the level's word."
+      },
+      "action": {
+        "useNames": "Write it again with these names",
+        "undoText": "Undo",
+        "byLevel": "Search by level",
+        "chooseNamespace": "Choose that namespace",
+        "openCluster": "Open in that cluster"
+      },
+      "ask": {
+        "cut": "There are more names than these. Type to search.",
+        "unread": "The list could not be read ({{reason}}). Type the name."
+      }
+    },
     "appMap": {
       "title": "App map",
       "about": "One app in the middle: who calls it, whom it calls and its pods. Open it from a box of the Service map or a workload's drawer.",
@@ -375,6 +405,38 @@
       "explainTitle": "Panel explanation: {{title}}",
       "undo": "Undo AI changes",
       "working": "The AI is working…",
+      "namespaceMissing": "You can see no namespace named \"{{name}}\" in this cluster, so the query was not put in.",
+      "namespaceKept": "The name \"{{name}}\" of the query in the box was kept as it was.",
+      "namespaceKeptUnseen": "You can see no namespace of that name in this cluster.",
+      "namespaceKeptNamed": "Your words name \"{{named}}\".",
+      "namespaceSwap": "Use \"{{name}}\" instead",
+      "ofQuery": "Query {{ref}}:",
+      "clusterMoved": "The cluster changed while the AI was working, so its answer was not used.",
+      "storeMoved": "A query changed its data source or was removed while the AI was working, so what the answer said for it was not used.",
+      "otherStoreAlso": {
+        "logs": "If you are after log lines, they are in the log store.",
+        "metrics": "If you are after metrics, they are in the metrics store.",
+        "traces": "If you are after traces, they are in the trace store."
+      },
+      "namespacePick": "Did you mean one of these?",
+      "namespaceKeep": "Use \"{{name}}\" anyway",
+      "namespaceNotListed": "You can see no namespace named \"{{name}}\" in this cluster. Check the query before you run it.",
+      "namespaceShared": "The metrics store is shared, so it may be the name of another cluster's namespace.",
+      "unfilled": "The query was not put in: it still has {{names}} to fill in.",
+      "fillIn": "{{names}} may still be a part to fill in, so the query was not put in. If it is the real value, put it in as it is.",
+      "putAsIs": "Put it in as it is",
+      "namespaceUnread": "The namespace list could not be read, so the namespace in this query was not checked.",
+      "namespaceUnchecked": "The namespace list sent was cut, so \"{{name}}\" was not checked.",
+      "otherStore": {
+        "logs": "You are looking for log lines, which are in the log store.",
+        "metrics": "You are looking for metrics, which are in the metrics store.",
+        "traces": "You are looking for traces, which are in the trace store."
+      },
+      "searchIn": {
+        "logs": "Search in Logs",
+        "metrics": "Search in Metrics",
+        "traces": "Search in Traces"
+      },
       "tryLimit": "The AI proposed this panel's queries 3 times. Write it by hand.",
       "askLabel": "Ask the AI to change this panel",
       "askPlaceholder": "For example: show memory in MiB, red above 90 percent",
@@ -383,7 +445,7 @@
       "failed": "The AI help did not answer: {{reason}}",
       "otherLanguage": "The AI wrote a query of another query language, so it was not used. Ask again.",
       "languageUnsure": "Check the query before you run it: it may not be in this store's query language.",
-      "namesUnread": "The store's label or attribute names could not be read, so the AI was sent none: {{reason}}",
+      "namesUnread": "The store's names could not be read, so the AI was not sent the whole list: {{reason}}",
       "unreadable": "The AI's answer could not be read, so nothing was changed. Ask again.",
       "dropped": "{{count}} proposals were not applied (refused by the checks, or in a field you changed meanwhile).",
       "syntaxRefused": "The query the AI proposed does not parse, so it was not put in: {{problem}}",
@@ -409,7 +471,7 @@
       "readMore": "More of what was read",
       "fact": {"objective": "Objective", "state": "State", "availability": "Availability", "error_budget_left": "Error budget left", "burn_rate": "Burn rate", "calls": "Calls", "failed_calls": "Failed calls"},
       "notReadLimit": "Not read (the limit of 4 reads): {{refs}}",
-      "notReadOther": "Not read (another store, or hidden): {{refs}}",
+      "notReadOther": "Not read (a list of lines or traces, hidden, another store, or a variable not filled in): {{refs}}",
       "timeNote": "The time range is for this preview only; it is not saved with the panel.",
       "field": "Field",
       "before": "Before",
@@ -1220,6 +1282,7 @@
       "skippedLogsqlLines": "Query {{refId}}: a LogsQL query without a stats pipe draws lines, in a logs panel only. Add a stats pipe, such as {…} | stats by (k8s.pod.name) count().",
       "skippedLogStore": "Query {{refId}}: it is a {{store}} query, and this cluster's log store is {{installed}}. It was not sent.",
       "skippedStoreOff": "Query {{refId}}: this cluster has no {{store}} store. It was not sent.",
+      "filterNamesUnread": "The store's label names could not be read in full, so a filter may not fit this panel.",
       "skippedStoreUnreadable": "Query {{refId}}: this cluster's features could not be read, so the kind of its {{store}} store is not known. It was not sent.",
       "skippedTraceStore": "Query {{refId}} was not sent. This cluster's trace store is {{installed}}, which does not answer TraceQL metrics queries. A search and a trace ID are read.",
       "skippedTraceSearch": "Query {{refId}}: a TraceQL search draws its traces in a table panel. For numbers, make it a TraceQL metrics query, such as {…} | rate().",
@@ -2167,7 +2230,7 @@
       "storePrometheus": "Prometheus (PromQL)",
       "storeLoki": "Logs (LogQL)",
       "storeVictoriaLogs": "Logs (LogsQL)",
-      "placeholderVictoriaLogs": "A LogsQL query, such as {k8s.namespace.name=\"web\"} error",
+      "placeholderVictoriaLogs": "A LogsQL query, such as {{selector}} timeout",
       "logsqlOnly": "A LogsQL query without a stats pipe is drawn as a logs panel. One with it ({…} | stats by (k8s.pod.name) count()) is drawn as a panel of numbers. Field names keep their dots.",
       "otherLogStore": "This query is {{store}}, and this cluster's log store is {{installed}}. It was not run.",
       "namespaceRefused": "The address names a namespace, which only a log or trace query takes, or a name that is no namespace. The query was not run.",
@@ -2209,12 +2272,12 @@
       },
       "queryExample": {
         "prometheus": "rate(http_requests_total[5m])",
-        "loki": "{{selector}} |= \"error\"",
-        "victorialogs": "{k8s.namespace.name=\"web\"} error",
+        "loki": "{{selector}} |= \"timeout\"",
+        "victorialogs": "{{selector}} timeout",
         "tempo": "{ resource.service.name = \"cart\" && status = error }"
       },
       "placeholderPrometheus": "A PromQL query, such as rate(http_requests_total[5m])",
-      "placeholderLoki": "A LogQL query, such as {{selector}} |= \"error\"",
+      "placeholderLoki": "A LogQL query, such as {{selector}} |= \"timeout\"",
       "keys": "Enter runs the query and Shift+Enter adds a line. While suggestions show, the arrow keys move through them. Enter or Tab takes one and Escape closes them. Alt+Down or Ctrl+Space opens them.",
       "keysShow": "Keys of the query box",
       "logsOnly": "A LogQL log query is drawn as a logs panel. A metric query (count_over_time, rate, sum by …) is a panel of numbers.",
@@ -4244,6 +4307,19 @@
       "noLabel": "No line in this time range has the label {{label}}, so {{condition}} leaves nothing.",
       "limited": "This looked only within the namespaces you can read.",
       "unknown": "The query’s conditions could not be judged."
+    },
+    "aiDraftView": {
+      "reading": "Reading the label and metric names…",
+      "labelsUnread": "The AI was sent no label names. {{reason}}",
+      "metricsUnread": "The AI was sent no metric names. {{reason}}",
+      "namesCut": "The AI was sent only part of the store's label and metric names, so a name it did not get may still be there.",
+      "cut": "The end of this answer was cut off.",
+      "unreadable": "The AI's answer could not be read, so there is no text. Ask again.",
+      "notAsked": "Nothing was read or drawn for this panel (queries {{refs}}), so the AI was not asked.",
+      "notAskedNoQuery": "This panel has no shown query and nothing drawn, so the AI was not asked.",
+      "gaveNone": "The read gave no names.",
+      "cutNothing": "The end of the AI's answer was cut off and nothing was put in the form.",
+      "serverNotRead": "The server read no numbers of this panel, so the AI was not asked."
     }
   }
 }

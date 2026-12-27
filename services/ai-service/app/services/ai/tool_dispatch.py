@@ -206,7 +206,7 @@ async def execute_function_with_context(
         log.debug("[DEBUG] Executing %s with context, state keys: %s", function_name, list(tool_context.state.keys()))
         if not service._is_tool_allowed(function_name):
             return json.dumps(
-                {"error": f"권한 없음: '{function_name}'는 {service.user_role} 역할에서 사용할 수 없습니다."},
+                {"error": f"forbidden: '{function_name}' is not available to the {service.user_role} role."},
                 ensure_ascii=False,
             )
         

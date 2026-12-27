@@ -1,5 +1,35 @@
 {
   "dashboards": {
+    "aiFacts": {
+      "notice": {
+        "cut": "답의 뒤가 잘렸습니다.",
+        "other_namespace": "쿼리가 읽는 Namespace는 {{name}}이고, 이 화면에서 고른 Namespace는 {{chosen}}입니다.",
+        "cluster_name": "Namespace가 아니라 Cluster의 이름입니다: {{name}}",
+        "no_metrics_query": "이 트레이스 저장소({{kind}})는 수를 세는 쿼리를 돌리지 못해 쿼리를 넣지 않았습니다.",
+        "list_cut": "저장소의 이름 가운데 일부만 읽었습니다. 목록에 없는 이름도 있을 수 있습니다.",
+        "list_unread": "이름을 읽지 못해 어떤 이름이 있는지 모릅니다.",
+        "names_found": "저장소에서 이름을 더 찾았습니다: {{names}}",
+        "names_found_more": "저장소에서 이름을 더 찾았습니다: {{names}} 외 {{more}}개",
+        "names_none": "다음 낱말로 읽었지만 다른 이름은 나오지 않았습니다: {{words}}",
+        "names_unread": "저장소의 이름을 읽지 못했습니다: {{reason}}",
+        "no_lines": "이 시간 범위에서 이 이름으로는 줄이 없습니다.",
+        "text_search": "본 줄 {{lines}}개에 등급 정보가 없어 줄의 글자로 찾았습니다.",
+        "level_unchecked": "이 줄들에 등급이 있는지 확인하지 못했습니다: {{reason}}",
+        "level_not_swapped": "본 줄 {{lines}}개에 등급 정보가 없어 이 등급 거르기는 아무것도 못 찾을 수 있습니다. 쿼리는 쓰인 그대로 두었습니다.",
+        "words_search": "이 쿼리는 줄의 낱말로 찾습니다."
+      },
+      "action": {
+        "useNames": "이 이름으로 다시 쓰기",
+        "undoText": "되돌리기",
+        "byLevel": "등급으로 찾기",
+        "chooseNamespace": "그 Namespace 고르기",
+        "openCluster": "그 Cluster에서 보기"
+      },
+      "ask": {
+        "cut": "이 밖에도 이름이 더 있습니다. 입력해서 찾으세요.",
+        "unread": "목록을 읽지 못했습니다({{reason}}). 이름을 직접 쓰세요."
+      }
+    },
     "appMap": {
       "title": "App map",
       "about": "앱 하나를 가운데 두고 누가 부르는지, 무엇을 부르는지, Pod를 보여 줍니다. Service map의 상자나 워크로드 드로어에서 엽니다.",
@@ -372,6 +402,38 @@
       "explainTitle": "패널 설명: {{title}}",
       "undo": "AI 변경 되돌리기",
       "working": "AI가 작업 중입니다…",
+      "namespaceMissing": "이 클러스터에서 볼 수 있는 Namespace 중에 \"{{name}}\" 이름이 없어 질의를 넣지 않았습니다.",
+      "namespaceKept": "칸에 있던 질의의 \"{{name}}\" 이름을 그대로 썼습니다.",
+      "namespaceKeptUnseen": "이 클러스터에서 볼 수 있는 Namespace 중에는 그 이름이 없습니다.",
+      "namespaceKeptNamed": "말씀에 있던 이름은 \"{{named}}\"입니다.",
+      "namespaceSwap": "\"{{name}}\" 이름으로 바꾸기",
+      "ofQuery": "{{ref}} 질의:",
+      "clusterMoved": "AI가 작업하는 동안 클러스터가 바뀌어 답을 쓰지 않았습니다.",
+      "storeMoved": "AI가 작업하는 동안 저장소가 바뀌었거나 없어진 질의가 있어, 그 질의에 대한 답은 쓰지 않았습니다.",
+      "otherStoreAlso": {
+        "logs": "로그 줄을 찾으시는 것이라면 로그 저장소에 있습니다.",
+        "metrics": "지표를 찾으시는 것이라면 지표 저장소에 있습니다.",
+        "traces": "트레이스를 찾으시는 것이라면 트레이스 저장소에 있습니다."
+      },
+      "namespacePick": "아래 이름 중 하나를 말씀하신 건가요?",
+      "namespaceKeep": "\"{{name}}\" 그대로 쓰기",
+      "namespaceNotListed": "이 클러스터에서 볼 수 있는 Namespace 중에 \"{{name}}\" 이름이 없습니다. 실행하기 전에 질의를 확인하세요.",
+      "namespaceShared": "지표 저장소를 여러 Cluster가 함께 쓰므로 다른 Cluster의 Namespace 이름일 수 있습니다.",
+      "unfilled": "채워야 할 {{names}} 자리가 남아 있어 질의를 넣지 않았습니다.",
+      "fillIn": "{{names}} 값이 채워야 할 자리일 수 있어 질의를 넣지 않았습니다. 실제 값이면 그대로 넣으세요.",
+      "putAsIs": "그대로 넣기",
+      "namespaceUnread": "Namespace 목록을 읽지 못해 이 질의의 Namespace는 확인하지 못했습니다.",
+      "namespaceUnchecked": "보낸 Namespace 목록이 잘려 \"{{name}}\" 이름은 확인하지 못했습니다.",
+      "otherStore": {
+        "logs": "찾으시는 것은 로그 줄이라 로그 저장소에서 찾아야 합니다.",
+        "metrics": "찾으시는 것은 지표라 지표 저장소에서 찾아야 합니다.",
+        "traces": "찾으시는 것은 트레이스라 트레이스 저장소에서 찾아야 합니다."
+      },
+      "searchIn": {
+        "logs": "로그에서 찾기",
+        "metrics": "지표에서 찾기",
+        "traces": "트레이스에서 찾기"
+      },
       "tryLimit": "AI가 이 패널의 질의를 3번 제안했습니다. 직접 쓰세요.",
       "askLabel": "AI에게 이 패널을 바꾸게 하기",
       "askPlaceholder": "예: 메모리를 MiB로, 90퍼센트 넘으면 빨강",
@@ -380,7 +442,7 @@
       "failed": "AI 도움이 답하지 못했습니다: {{reason}}",
       "otherLanguage": "AI가 다른 질의 언어로 질의를 써서 넣지 않았습니다. 다시 요청하세요.",
       "languageUnsure": "실행하기 전에 질의를 확인하세요. 이 저장소의 질의 언어가 아닐 수 있습니다.",
-      "namesUnread": "저장소의 레이블·속성 이름을 읽지 못해 AI에 보내지 않았습니다: {{reason}}",
+      "namesUnread": "저장소의 이름을 읽지 못해 AI에 목록을 다 보내지 못했습니다: {{reason}}",
       "unreadable": "AI의 답을 읽지 못해 아무것도 바꾸지 않았습니다. 다시 요청하세요.",
       "dropped": "제안 {{count}}개는 적용하지 않았습니다(검사에서 거절됐거나, 기다리는 동안 직접 고친 칸입니다).",
       "syntaxRefused": "AI가 제안한 질의가 문법에 맞지 않아 넣지 않았습니다: {{problem}}",
@@ -405,7 +467,7 @@
       "readMore": "읽은 내용 더 보기",
       "fact": {"objective": "목표", "state": "상태", "availability": "가용성", "error_budget_left": "남은 오류 예산", "burn_rate": "소진 속도", "calls": "호출 수", "failed_calls": "실패 호출 수"},
       "notReadLimit": "읽지 않음(읽기 4번 한도): {{refs}}",
-      "notReadOther": "읽지 않음(다른 저장소이거나 숨김): {{refs}}",
+      "notReadOther": "읽지 않음(줄이나 트레이스 목록, 숨긴 질의, 다른 저장소, 채우지 못한 변수): {{refs}}",
       "timeNote": "시간 범위는 이 미리보기에만 쓰이며 패널과 함께 저장되지 않습니다.",
       "field": "칸",
       "before": "전",
@@ -1188,6 +1250,7 @@
       "skippedLogsqlLines": "질의 {{refId}}: stats 파이프가 없는 LogsQL 질의는 줄을 그립니다. logs 패널에서만 그립니다. {…} | stats by (k8s.pod.name) count() 같은 stats 파이프를 붙이세요.",
       "skippedLogStore": "질의 {{refId}}: {{store}} 질의인데 이 클러스터의 로그 저장소는 {{installed}}입니다. 보내지 않았습니다.",
       "skippedStoreOff": "질의 {{refId}}: 이 클러스터에는 {{store}} 저장소가 없습니다. 보내지 않았습니다.",
+      "filterNamesUnread": "저장소의 레이블 이름을 다 읽지 못했습니다. 필터가 이 패널에 맞지 않게 걸렸을 수 있습니다.",
       "skippedStoreUnreadable": "질의 {{refId}}: 이 클러스터의 features를 읽지 못해 {{store}} 저장소의 종류를 알 수 없습니다. 보내지 않았습니다.",
       "skippedTraceStore": "질의 {{refId}}: 이 클러스터의 트레이스 저장소 {{installed}}는 TraceQL 지표 질의에 답하지 못해 보내지 않았습니다. 검색과 트레이스 ID 읽기는 보냅니다.",
       "skippedTraceSearch": "질의 {{refId}}: TraceQL 검색은 트레이스를 table 패널에 그립니다. 숫자는 {…} | rate() 같은 TraceQL 지표 질의로 쓰세요.",
@@ -2107,7 +2170,7 @@
       "storePrometheus": "Prometheus (PromQL)",
       "storeLoki": "로그(LogQL)",
       "storeVictoriaLogs": "로그(LogsQL)",
-      "placeholderVictoriaLogs": "LogsQL 질의(예: {k8s.namespace.name=\"web\"} error)",
+      "placeholderVictoriaLogs": "LogsQL 질의(예: {{selector}} timeout)",
       "logsqlOnly": "stats 파이프가 없는 LogsQL 질의는 logs 패널로 그립니다. 있는 질의({…} | stats by (k8s.pod.name) count())는 숫자 패널로 그립니다. 필드 이름의 점은 그대로 씁니다.",
       "otherLogStore": "이 질의는 {{store}}인데 이 클러스터의 로그 저장소는 {{installed}}입니다. 실행하지 않았습니다.",
       "namespaceRefused": "주소의 namespace를 쓸 수 없어 질의를 실행하지 않았습니다. namespace는 로그 · 트레이스 질의만 받고, Namespace 이름이어야 합니다.",
@@ -2149,12 +2212,12 @@
       },
       "queryExample": {
         "prometheus": "rate(http_requests_total[5m])",
-        "loki": "{{selector}} |= \"error\"",
-        "victorialogs": "{k8s.namespace.name=\"web\"} error",
+        "loki": "{{selector}} |= \"timeout\"",
+        "victorialogs": "{{selector}} timeout",
         "tempo": "{ resource.service.name = \"cart\" && status = error }"
       },
       "placeholderPrometheus": "PromQL 질의(예: rate(http_requests_total[5m]))",
-      "placeholderLoki": "LogQL 질의(예: {{selector}} |= \"error\")",
+      "placeholderLoki": "LogQL 질의(예: {{selector}} |= \"timeout\")",
       "keys": "Enter는 질의를 실행하고 Shift+Enter는 줄을 더합니다. 제안이 보이는 동안 화살표로 옮기고 Enter나 Tab으로 넣고 Escape로 닫습니다. Alt+아래 화살표나 Ctrl+Space로 엽니다.",
       "keysShow": "질의 칸 단축키",
       "logsOnly": "LogQL 로그 질의는 logs 패널로, 지표 질의(count_over_time · rate · sum by …)는 숫자 패널로 그립니다.",
@@ -4160,6 +4223,19 @@
       "noLabel": "이 시간 범위의 어느 줄에도 {{label}} 레이블이 없어, {{condition}} 조건에서 남는 것이 없습니다.",
       "limited": "볼 수 있는 Namespace 안에서만 확인했습니다.",
       "unknown": "질의의 조건은 판단하지 못했습니다."
+    },
+    "aiDraftView": {
+      "reading": "레이블·지표 이름을 읽는 중…",
+      "labelsUnread": "AI에 레이블 이름을 보내지 못했습니다. {{reason}}",
+      "metricsUnread": "AI에 지표 이름을 보내지 못했습니다. {{reason}}",
+      "namesCut": "AI에는 저장소의 레이블·지표 이름 일부만 보냈습니다. 받지 못한 이름이 저장소에 있을 수 있습니다.",
+      "cut": "답의 뒤가 잘렸습니다.",
+      "unreadable": "AI의 답을 읽지 못해 보여 드릴 글이 없습니다. 다시 요청하세요.",
+      "notAsked": "이 패널은 읽은 것도 그린 것도 없어 AI에 묻지 않았습니다(질의 {{refs}}).",
+      "notAskedNoQuery": "이 패널은 보이는 질의도 그린 것도 없어 AI에 묻지 않았습니다.",
+      "gaveNone": "읽은 이름이 없습니다.",
+      "cutNothing": "AI의 답이 뒤에서 잘려 양식에 넣은 것이 없습니다.",
+      "serverNotRead": "서버가 이 패널에서 읽은 숫자가 없어 AI에 묻지 않았습니다."
     }
   }
 }
