@@ -65,6 +65,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- English: many lines that count things, such as proposals not applied, series not drawn or bars in a chart, use the singular when the count is 1.
 - An AI request to write or change a query whose reply was cut off at its length says that the answer was too long, that nothing was changed, and to ask for less.
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
 - The AI help of the panel editor names a query by the name it has in the panel, one with spaces or other characters too
