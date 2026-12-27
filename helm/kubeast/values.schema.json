@@ -1097,6 +1097,7 @@
               }
             },
             "tenant": {"$ref": "#/definitions/text"},
+            "scrapeInterval": {"$ref": "#/definitions/text"},
             "namespaceScopedReads": {"$ref": "#/definitions/switch"},
             "clusterLabel": {"$ref": "#/definitions/text"},
             "namespaceLabel": {"$ref": "#/definitions/text"},

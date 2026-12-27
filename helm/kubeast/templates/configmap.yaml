@@ -430,6 +430,9 @@ data:
 {{- end }}
 {{- end }}
   PROMETHEUS_SERVICE: {{ .Values.features.prometheus.service | default "" | quote }}
+  {{- with .Values.features.prometheus.scrapeInterval }}
+  PROMETHEUS_SCRAPE_INTERVAL: {{ . | quote }}
+  {{- end }}
   ISSUES_EVENT_WINDOW_MINUTES: {{ include "kubeast.quoteNumber" .Values.features.issues.eventWindowMinutes }}
   OPTIMIZATION_WINDOW_HOURS: {{ include "kubeast.quoteNumber" .Values.features.optimization.windowHours }}
   COST_ENABLED: {{ .Values.features.cost.enabled | quote }}

@@ -113,6 +113,14 @@ func checkStore(s cluster.Store, creating bool, n storeNeeds) error {
 			return ownField(err)
 		}
 	}
+	if s.ScrapeInterval != "" {
+		if s.Signal != cluster.SignalMetrics {
+			return errors.New("scrape_interval: a metrics store alone takes one")
+		}
+		if err := cluster.ValidScrapeInterval(s.ScrapeInterval); err != nil {
+			return errors.New("scrape_interval: " + err.Error())
+		}
+	}
 	if s.ClusterValue != "" && !promLabelValue.MatchString(s.ClusterValue) {
 		return errors.New("cluster_value: letters, digits, _ . : / - only (max 128)")
 	}
@@ -134,25 +142,26 @@ func checkStore(s cluster.Store, creating bool, n storeNeeds) error {
 
 // storeAudit is what a store's audit row holds: no header, and of an address only its host.
 type storeAudit struct {
-	Signal       cluster.Signal `json:"signal"`
-	Name         string         `json:"name"`
-	DisplayName  string         `json:"display_name,omitempty"`
-	Kind         string         `json:"kind,omitempty"`
-	Host         string         `json:"host,omitempty"`
-	Service      string         `json:"service,omitempty"`
-	Tenant       string         `json:"tenant,omitempty"`
-	ClusterValue string         `json:"cluster_value,omitempty"`
-	IsDefault    bool           `json:"is_default"`
-	Auth         bool           `json:"auth"`
-	AuthChange   string         `json:"auth_change,omitempty"`
-	Deleted      bool           `json:"deleted,omitempty"`
+	Signal         cluster.Signal `json:"signal"`
+	Name           string         `json:"name"`
+	DisplayName    string         `json:"display_name,omitempty"`
+	Kind           string         `json:"kind,omitempty"`
+	Host           string         `json:"host,omitempty"`
+	Service        string         `json:"service,omitempty"`
+	Tenant         string         `json:"tenant,omitempty"`
+	ClusterValue   string         `json:"cluster_value,omitempty"`
+	ScrapeInterval string         `json:"scrape_interval,omitempty"`
+	IsDefault      bool           `json:"is_default"`
+	Auth           bool           `json:"auth"`
+	AuthChange     string         `json:"auth_change,omitempty"`
+	Deleted        bool           `json:"deleted,omitempty"`
 	// AlertRules: the rules that read this store when it was changed or deleted, a number or "unknown" (alerting.mode c).
 	AlertRules any `json:"alert_rules,omitempty"`
 }
 
 func auditOfStore(s cluster.Store, authChange string) *storeAudit {
 	a := &storeAudit{Signal: s.Signal, Name: s.Name, DisplayName: s.DisplayName, Kind: s.Kind, Service: s.Service,
-		Tenant: s.Tenant, ClusterValue: s.ClusterValue, IsDefault: s.IsDefault, Auth: s.AuthSecretName != "", AuthChange: authChange}
+		Tenant: s.Tenant, ClusterValue: s.ClusterValue, ScrapeInterval: s.ScrapeInterval, IsDefault: s.IsDefault, Auth: s.AuthSecretName != "", AuthChange: authChange}
 	if u, err := url.Parse(s.URL); err == nil {
 		a.Host = u.Host
 	}
@@ -230,7 +239,8 @@ func (h *ClustersHandler) CreateClusterStore(w http.ResponseWriter, r *http.Requ
 	}
 	s := cluster.Store{ClusterID: id, Signal: cluster.Signal(req.Signal), Name: req.Name, Kind: req.Kind,
 		DisplayName: strings.TrimSpace(deref(req.DisplayName)), URL: strings.TrimSpace(deref(req.URL)), Service: strings.TrimSpace(deref(req.Service)),
-		Tenant: deref(req.Tenant), ClusterValue: deref(req.ClusterValue), IsDefault: req.IsDefault != nil && *req.IsDefault}
+		Tenant: deref(req.Tenant), ClusterValue: deref(req.ClusterValue), IsDefault: req.IsDefault != nil && *req.IsDefault,
+		ScrapeInterval: strings.TrimSpace(deref(req.ScrapeInterval))}
 	var staged []*stagedSecret
 	authChange := ""
 	if req.Auth != nil {
@@ -309,6 +319,9 @@ func (h *ClustersHandler) UpdateClusterStore(w http.ResponseWriter, r *http.Requ
 	}
 	if req.ClusterValue != nil {
 		s.ClusterValue = *req.ClusterValue
+	}
+	if req.ScrapeInterval != nil {
+		s.ScrapeInterval = strings.TrimSpace(*req.ScrapeInterval)
 	}
 	if req.IsDefault != nil {
 		s.IsDefault = *req.IsDefault

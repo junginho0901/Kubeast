@@ -219,6 +219,8 @@ type Store struct {
 	Tenant       string `json:"tenant,omitempty"`
 	ClusterValue string `json:"cluster_value,omitempty"`
 	IsDefault    bool   `json:"is_default"`
+	// ScrapeInterval is how often a metrics store's series are scraped ("1m"); "" reads as 15s. Metrics stores only.
+	ScrapeInterval string `json:"scrape_interval,omitempty"`
 	// Version is taken from one sequence at each change of a row (and at its insert); ReplaceStore refuses a store whose
 	// version is not the row's, a row deleted and added again under the same name included.
 	Version   int64     `json:"-"`
@@ -243,13 +245,13 @@ func (s Store) legacyValue(address string) string {
 }
 
 const storeColumns = `cluster_id, signal, name, COALESCE(display_name, ''), COALESCE(kind, ''), COALESCE(url, ''), COALESCE(service, ''),
-	COALESCE(auth_secret_name, ''), COALESCE(tenant, ''), COALESCE(cluster_value, ''), is_default, version, created_at, updated_at`
+	COALESCE(auth_secret_name, ''), COALESCE(tenant, ''), COALESCE(cluster_value, ''), is_default, version, created_at, updated_at, COALESCE(scrape_interval, '')`
 
 func scanStore(row pgx.Row) (Store, error) {
 	var s Store
 	var signal string
 	if err := row.Scan(&s.ClusterID, &signal, &s.Name, &s.DisplayName, &s.Kind, &s.URL, &s.Service,
-		&s.AuthSecretName, &s.Tenant, &s.ClusterValue, &s.IsDefault, &s.Version, &s.CreatedAt, &s.UpdatedAt); err != nil {
+		&s.AuthSecretName, &s.Tenant, &s.ClusterValue, &s.IsDefault, &s.Version, &s.CreatedAt, &s.UpdatedAt, &s.ScrapeInterval); err != nil {
 		return Store{}, err
 	}
 	s.Signal = Signal(signal)
@@ -383,10 +385,10 @@ func (r *PostgresRegistry) AddStore(ctx context.Context, s Store, w SecretWrites
 			}
 		}
 		_, err := tx.Exec(ctx, `
-			INSERT INTO cluster_stores (cluster_id, signal, name, display_name, kind, url, service, auth_secret_name, tenant, cluster_value, is_default)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+			INSERT INTO cluster_stores (cluster_id, signal, name, display_name, kind, url, service, auth_secret_name, tenant, cluster_value, is_default, scrape_interval)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
 			s.ClusterID, string(s.Signal), s.Name, nullIfEmpty(s.DisplayName), nullIfEmpty(s.Kind), nullIfEmpty(s.URL), nullIfEmpty(s.Service),
-			nullIfEmpty(s.AuthSecretName), nullIfEmpty(s.Tenant), nullIfEmpty(s.ClusterValue), isDefault)
+			nullIfEmpty(s.AuthSecretName), nullIfEmpty(s.Tenant), nullIfEmpty(s.ClusterValue), isDefault, nullIfEmpty(s.ScrapeInterval))
 		if err != nil {
 			return storeInsertError(err)
 		}
@@ -428,10 +430,10 @@ func (r *PostgresRegistry) ReplaceStore(ctx context.Context, s Store, w SecretWr
 		tag, err := tx.Exec(ctx, `
 			UPDATE cluster_stores
 			SET display_name = $4, kind = $5, url = $6, service = $7, auth_secret_name = $8, tenant = $9, cluster_value = $10,
-			    is_default = $11, version = nextval('cluster_store_version_seq'), updated_at = NOW()
+			    is_default = $11, scrape_interval = $12, version = nextval('cluster_store_version_seq'), updated_at = NOW()
 			WHERE cluster_id = $1 AND signal = $2 AND name = $3`,
 			s.ClusterID, string(s.Signal), s.Name, nullIfEmpty(s.DisplayName), nullIfEmpty(s.Kind), nullIfEmpty(s.URL), nullIfEmpty(s.Service),
-			nullIfEmpty(s.AuthSecretName), nullIfEmpty(s.Tenant), nullIfEmpty(s.ClusterValue), s.IsDefault)
+			nullIfEmpty(s.AuthSecretName), nullIfEmpty(s.Tenant), nullIfEmpty(s.ClusterValue), s.IsDefault, nullIfEmpty(s.ScrapeInterval))
 		if err != nil {
 			return storeInsertError(err)
 		}

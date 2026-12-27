@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"sort"
 	"strings"
 
@@ -18,8 +19,10 @@ type promNamedStore struct {
 	DisplayName string
 	Default     bool
 	Kind        string
-	ext         *promExternal
-	svc         *promServiceInfo
+	// ScrapeInterval is the registration's; "" reads as 15s.
+	ScrapeInterval string
+	ext            *promExternal
+	svc            *promServiceInfo
 }
 
 // source is the store as a read takes it.
@@ -39,7 +42,7 @@ func promStoresOf(id cluster.ID, stores []cluster.Store) []promNamedStore {
 		if s.Signal != cluster.SignalMetrics {
 			continue
 		}
-		n := promNamedStore{Name: s.Name, DisplayName: s.DisplayName, Default: s.IsDefault, Kind: s.Kind}
+		n := promNamedStore{Name: s.Name, DisplayName: s.DisplayName, Default: s.IsDefault, Kind: s.Kind, ScrapeInterval: s.ScrapeInterval}
 		switch {
 		case s.URL != "":
 			n.ext = &promExternal{baseURL: strings.TrimRight(strings.TrimSpace(s.URL), "/"), authHeader: s.AuthHeader,
@@ -139,4 +142,51 @@ func (s *Service) PromStores(ctx context.Context) []PromStoreInfo {
 		return out[i].Name < out[j].Name
 	})
 	return out
+}
+
+// PromScrapeIntervals is the scrape interval a query of cluster in ctx is worked out with, by the source it names: ""
+// for none, each registered store by its name, and the install's name. A source that is not in it reads as 15s, and nil
+// is none set. PROMETHEUS_SCRAPE_INTERVAL is the install's Prometheus (its URL, or the one found in the cluster); a
+// registered default is another store and takes its own value alone.
+func (s *Service) PromScrapeIntervals(ctx context.Context) map[string]string {
+	b := s.bundleForCtx(ctx)
+	if b == nil || b.storesUnlisted {
+		return nil
+	}
+	return promScrapeIntervals(b.promStores, installScrapeInterval())
+}
+
+func promScrapeIntervals(stores []promNamedStore, install string) map[string]string {
+	out := map[string]string{}
+	set := func(source, every string) {
+		if every != "" {
+			out[source] = every
+		}
+	}
+	unnamed := install
+	for _, n := range stores {
+		set(n.Name, n.ScrapeInterval)
+		if n.Default {
+			unnamed = n.ScrapeInterval
+		}
+	}
+	set("", unnamed)
+	set(cluster.InstallStoreName, install)
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+// installScrapeInterval is PROMETHEUS_SCRAPE_INTERVAL; a value that is no interval is left out, with a warning.
+func installScrapeInterval() string {
+	v := strings.TrimSpace(os.Getenv("PROMETHEUS_SCRAPE_INTERVAL"))
+	if v == "" {
+		return ""
+	}
+	if err := cluster.ValidScrapeInterval(v); err != nil {
+		slog.Warn("PROMETHEUS_SCRAPE_INTERVAL ignored", "value", v, "err", err)
+		return ""
+	}
+	return v
 }

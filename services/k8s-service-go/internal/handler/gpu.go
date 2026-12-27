@@ -401,6 +401,10 @@ func (h *Handler) GetClusterFeatures(w http.ResponseWriter, r *http.Request) {
 	if stores := h.promStoresFeature(r.Context()); stores != nil {
 		features["prometheus"].(map[string]interface{})["stores"] = stores
 	}
+	// by source, for the module's $__rate_interval and smallest step; absent while none is set
+	if every := h.svc.PromScrapeIntervals(r.Context()); every != nil && slices.Contains(h.cfg.ModulesEnabled(), "dashboards") {
+		features["prometheus"].(map[string]interface{})["scrapeIntervals"] = every
+	}
 	// The live lists ask for their first rows only where this says so (features.sharedWatch.firstRows, with listReads);
 	// absent when off, so the answer is the bytes it was.
 	// Absent when off (features.timelineDiff), so the answer is the bytes it was.
