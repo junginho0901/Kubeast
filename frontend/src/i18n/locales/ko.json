@@ -2752,7 +2752,8 @@
       "source": {
         "prometheus": "Prometheus · 최근 {{hours}}시간 · 메모리 최대는 같은 워크로드의 이전 Pod까지, CPU p95는 지금 도는 Pod만(최근에 배포했으면 이보다 짧음, StatefulSet은 제외)",
         "metricsServer": "metrics-server · 순간값 1회",
-        "none": "사용량 데이터 없음(이 클러스터에 Prometheus·metrics-server 없음)",
+        "none": "사용량 데이터 없음(Prometheus에 이 Namespace의 시리즈가 없거나 Prometheus가 없고, metrics-server도 값을 주지 않음)",
+        "noneStoreRefused": "사용량 데이터 없음(메트릭 저장소를 여기서 읽지 않고, metrics-server도 값을 주지 않음)",
         "noneStoreFailed": "사용량 데이터 없음(메트릭 저장소를 읽지 못했고 metrics-server 값도 없음)"
       },
       "totals": "요청 CPU {{cpuReq}} · 메모리 {{memReq}} → 추천 {{cpuRec}} · {{memRec}}",
@@ -7959,5 +7960,9 @@
         "owner_grant": "주인의 권한이 없어짐"
       }
     }
+  },
+  "storeWarnings": {
+    "mixed": "이 저장소에는 여러 클러스터가 들어 있는데 이 클러스터의 cluster 값이 없어, 숫자에 다른 클러스터의 것이 섞일 수 있습니다. Admin → Clusters에서 설정하십시오.",
+    "service": "이 metrics 저장소는 Service라서 등록에 적은 cluster 값과 tenant가 조회에 적용되지 않습니다. 답에 다른 클러스터의 series가 섞일 수 있습니다. 적용하려면 저장소를 URL로 적으십시오."
   }
 }

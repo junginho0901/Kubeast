@@ -81,6 +81,19 @@ describe('the Templates tab', () => {
     expect(html).toContain('templates down')
     expect(told.layers.at(-1)).toMatchObject({ source: 'TemplatesTab', data: { failed: { status: 502, reason: 'templates down' } } })
   })
+  it('says that the dashboards could not be read, so no card claiming "not in use" passes for one', () => {
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
+    qc.setQueryData(['dashboards', 'templates'], LIST)
+    qc.setQueryData(['me'], WRITE)
+    const q = qc.getQueryCache().build(qc, { queryKey: ['dashboards', 'list', '', []] })
+    q.setState({ ...q.state, status: 'error', error: Object.assign(new Error('x'), { response: { status: 502, data: { detail: 'list down' } } }), errorUpdatedAt: Date.now(), fetchFailureCount: 1 })
+    told.layers.length = 0
+    const html = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(QueryClientProvider, { client: qc }, createElement(I18nextProvider, { i18n },
+      createElement(ClusterContext.Provider, { value: { currentCluster: 'c1', setCurrentCluster: () => {}, forgetCluster: () => {}, isSwitching: false } }, createElement(TemplatesTab))))))
+    expect(html).toContain('data-testid="templates-mine-unread"')
+    expect(html).toContain('list down')
+    expect(told.layers.at(-1)).toMatchObject({ source: 'TemplatesTab', data: { dashboards_unread: true } })
+  })
   it('offers no use button to a person who may not write dashboards', () => {
     expect(draw(READ, { available: true, values: ['up'] })).not.toContain('template-use')
   })

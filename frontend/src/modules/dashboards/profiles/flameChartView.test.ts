@@ -159,6 +159,15 @@ describe('a flame chart drawn in steps', () => {
     expect(mounted.find('profiles-chart-read-step')!.textContent).toMatch(/^dashboards\.profiles\.chartReadStep:\d\d:\d\d:\d\d\|\d\d:\d\d:\d\d$/)
   })
 
+  it('writes a step shorter than a second to the millisecond, so that its two ends differ', async () => {
+    mounted = await mount(createElement(FlameChartView, { answer: { ...answer, from: DAY, until: DAY + 250, stepMs: 100, bars: [[0, 0, 100e6, 1e6, 0]] }, of: { type: 't', pod: 'web-0' }, onStep: () => {} }))
+    await mounted.settle()
+    const bar = mounted.findAll((n) => n.attributes?.role === 'img')[0]
+    await act(async () => { (mounted!.props(bar).onFocus as () => void)() })
+    expect(mounted.find('profiles-chart-read-step')!.textContent).toMatch(/:\d\d\.100\|\d\d:\d\d:\d\d\.200$/)
+    expect(String(mounted.props(bar)['aria-label'])).toMatch(/\.100$/)
+  })
+
   it('says a bar longer than its step is the sum of its samples, and nothing of it otherwise', async () => {
     const m = await draw({ ...stepped, bars: [[0, 0, 0, 90e9, 0]] })
     expect(m.find('profiles-chart-step-over')).not.toBeNull()

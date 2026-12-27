@@ -206,17 +206,23 @@ func (s *Service) GetTopResources(ctx context.Context, podLimit, nodeLimit int, 
 	result := map[string]interface{}{}
 
 	// Pod metrics across all namespaces, or each of a limited grant's namespaces
+	// A failed part is said inside the answer, except a refused credential: that is the whole request's error, as on the
+	// other reads of the cluster, so that the screen is told which cluster and stops asking every few seconds.
 	if !skip.Pods {
-		s.addTopPods(ctx, result, podLimit)
+		if err := s.addTopPods(ctx, result, podLimit); apierrors.IsUnauthorized(err) {
+			return nil, err
+		}
 	}
 	if !skip.Nodes {
-		s.addTopNodes(ctx, result, nodeLimit)
+		if err := s.addTopNodes(ctx, result, nodeLimit); apierrors.IsUnauthorized(err) {
+			return nil, err
+		}
 	}
 	return result, nil
 }
 
 // addTopPods puts top_pods in result, or the reason they could not be read.
-func (s *Service) addTopPods(ctx context.Context, result map[string]interface{}, podLimit int) {
+func (s *Service) addTopPods(ctx context.Context, result map[string]interface{}, podLimit int) error {
 	podItems, podErr := s.topPodItems(ctx)
 	if podErr == nil {
 		pods := make([]map[string]interface{}, 0, len(podItems))
@@ -247,17 +253,18 @@ func (s *Service) addTopPods(ctx context.Context, result map[string]interface{},
 			pods = pods[:podLimit]
 		}
 		result["top_pods"] = pods
-		return
+		return nil
 	}
 	result["top_pods"] = []map[string]interface{}{}
 	result["pod_metrics_error"] = response.Public(podErr)
 	if apierrors.IsForbidden(podErr) {
 		result["pod_metrics_refused"] = true
 	}
+	return podErr
 }
 
 // addTopNodes puts top_nodes in result with their share of the allocatable, or the reason they could not be read.
-func (s *Service) addTopNodes(ctx context.Context, result map[string]interface{}, nodeLimit int) {
+func (s *Service) addTopNodes(ctx context.Context, result map[string]interface{}, nodeLimit int) error {
 	nodeBody, _, nodeErr := s.metricsListRead(ctx, "/apis/metrics.k8s.io/v1beta1/nodes")
 	if nodeErr == nil {
 		var nodeResp nodeMetricsResponse
@@ -280,13 +287,14 @@ func (s *Service) addTopNodes(ctx context.Context, result map[string]interface{}
 			}
 			result["top_nodes"] = nodes
 		}
-		return
+		return nil
 	}
 	result["top_nodes"] = []map[string]interface{}{}
 	result["node_metrics_error"] = response.Public(nodeErr)
 	if apierrors.IsForbidden(nodeErr) {
 		result["node_metrics_refused"] = true
 	}
+	return nodeErr
 }
 
 // topPodItems is the pod metrics top-resources ranks: one list of every namespace, or for a grant limited to

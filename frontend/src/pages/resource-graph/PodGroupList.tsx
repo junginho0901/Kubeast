@@ -187,7 +187,7 @@ export function PodGroupList({ group, onClose, onExpand, onOpen }: Props) {
           </Table>
         </div>
 
-        <ListPager currentPage={page} totalPages={totalPages} total={total} rowsPerPage={ROWS} onPageChange={setPage} showPageSize={false} testId="pod-group-pager" />
+        <ListPager currentPage={page} totalPages={totalPages} total={total} counted={!isPods || !!podPage.data || !podPage.isError} rowsPerPage={ROWS} onPageChange={setPage} showPageSize={false} testId="pod-group-pager" />
         <div className="flex flex-wrap justify-end gap-2 px-4 py-3 border-t border-stroke-neutral-muted shrink-0">
           {isPods && (
             <ActionButton variant="brandSolid" size="small" onClick={() => onExpand(group.id)} data-testid="pod-group-expand">

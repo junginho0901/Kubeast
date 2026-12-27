@@ -78,6 +78,7 @@ import { HealthStrip } from './ai/analysis/AnalysisLayer'
 import { healthBands, healthOffered, healthSegments } from './ai/analysis/health'
 import { customOf, thresholdsShownOf } from './panels/timeseries'
 import HelpBubble from '@/components/ui/HelpBubble'
+import { storeWarningText } from '@/utils/storeWarningText'
 
 // The kinds a drawing stands for, whose values the panel menu can show as a table instead (the drawing's text).
 const DRAWINGS = new Set(['timeseries'])
@@ -338,7 +339,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
-  const storeWarnings = drawn && !noRead ? read.result?.warnings ?? [] : []
+  const storeWarnings = drawn && !noRead ? (read.result?.warnings ?? []).map((w) => storeWarningText(t, w)) : []
   // what it remarked about the query (its infos, which "may or may not be false positives" and come with every read of the query)
   const storeInfos = drawn && !noRead ? read.result?.infos ?? [] : []
   // the menu's CSV is written from the answer on the press, not made on each drawing

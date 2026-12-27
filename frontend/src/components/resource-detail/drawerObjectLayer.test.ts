@@ -38,8 +38,9 @@ beforeEach(() => {
 const httpError = (status: number) => Object.assign(new Error(`HTTP ${status}`), { response: { status } })
 const objectOf = (replicas: number, extra: Record<string, unknown> = {}) => ({ metadata: { name: 'x', annotations: { 'a.example.com/b': 'long text' }, managedFields: [{ manager: 'kubectl' }] }, status: { replicas }, ...extra })
 
+let lastClient: QueryClient
 function drawerLayer(target: ResourceDetailTarget, live?: unknown, error?: unknown): Layer | undefined {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
+  const qc = lastClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
   const key = ['resource-json', target.kind, target.namespace, target.name, objectResourceType(target)]
   if (live) qc.setQueryData(key, live)
   if (error) {
@@ -56,6 +57,13 @@ const replicas = (layer?: Layer) => ((layer?.data?.raw as { status?: { replicas?
 const row = { kind: 'ClusterRole', name: 'x', rawJson: objectOf(1) }
 
 describe('what a drawer tells the floating chat of its object', () => {
+  it('does not ask for the object again at once of a cluster that refuses the credentials', () => {
+    drawerLayer(row)
+    const retry = lastClient.getQueryCache().findAll({ queryKey: ['resource-json'] })[0].options.retry as (failures: number, error: unknown) => boolean
+    expect(retry(0, httpError(500))).toBe(true)
+    expect(retry(0, Object.assign(new Error('HTTP 502'), { response: { status: 502, data: { code: 'cluster_credentials_refused' } } }))).toBe(false)
+  })
+
   it('is the object as it is now, not the row it opened from', () => {
     const layer = drawerLayer(row, objectOf(5))
     expect(replicas(layer)).toBe(5)

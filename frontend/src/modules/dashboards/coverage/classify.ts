@@ -18,6 +18,10 @@ export const NAMESPACE_LABELS = ['namespace', 'kubernetes_namespace', 'k8s_names
 const NAME_LABELS = ['deployment', 'statefulset', 'daemonset', 'workload', 'app', 'app_kubernetes_io_name', 'k8s_app', 'container', 'service', 'service_name', 'service.name', 'resource.service.name', 'destination_workload', 'destination_service_name', 'job', 'k8s_deployment_name', 'k8s_statefulset_name', 'k8s_daemonset_name', 'k8s_container_name']
 const POD_LABELS = ['pod', 'pod_name', 'kubernetes_pod_name', 'k8s_pod_name']
 const WORKLOAD_LABELS = [...NAME_LABELS, ...POD_LABELS]
+// a job or a container is often named otherwise than its workload, so where a pod or a workload label names the workload a
+// miss here is no "no". The jobs of the cluster's exporters are no workload's: the query is read without them.
+const LOOSE_LABELS = ['job', 'container', 'k8s_container_name']
+const EXPORTER_JOB = /^(kube-state-metrics|kubelet|cadvisor)$/
 
 export interface Matcher {
   label: string
@@ -77,9 +81,12 @@ function workloadAccepts(m: Matcher, w: Workload): boolean {
   return accepts(m, pod ? [podSample(w.name)] : [w.name], pod ? w.name : undefined)
 }
 
+const exporterJob = (m: Matcher) => m.label === 'job' && (m.op === '=' || m.op === '=~') && EXPORTER_JOB.test(m.value.replace(/^\.\*|\.\*$/g, ''))
+
 /**
  * Whether the expression looks at the workload, and how. The namespace matchers must let its namespace through and every
- * matcher on a workload label must let it through. Then a positive one that picks workloads by name (not ".*", not ".+")
+ * matcher on a workload label must let it through; an exporter's job is left out, and another job or container that misses
+ * is let by only where a pod or a workload label names the workload. Then a positive one that picks workloads by name (not ".*", not ".+")
  * is "named", or "variable" when a dashboard variable stands in its place; with none an expression that groups by a
  * workload label draws every workload of the namespaces it keeps ("grouped", which is a hint and not a cover); anything else is not a reading of it.
  */
@@ -87,10 +94,13 @@ export function looksAt(expr: string, w: Workload): Via | null {
   const ms = matchersOf(expr)
   if (!ms.filter((m) => NAMESPACE_LABELS.includes(m.label)).every((m) => accepts(m, [w.namespace]))) return null
   const onWorkload = ms.filter((m) => WORKLOAD_LABELS.includes(m.label))
-  if (!onWorkload.every((m) => workloadAccepts(m, w))) return null
-  const picking = onWorkload.filter((m) => (m.op === '=' && m.value !== '') || (m.op === '=~' && !MATCH_ALL.test(m.value) && m.value !== ''))
+  const missed = onWorkload.filter((m) => !workloadAccepts(m, w))
+  if (missed.some((m) => !LOOSE_LABELS.includes(m.label))) return null
+  const read = onWorkload.filter((m) => !missed.includes(m))
+  const picking = read.filter((m) => (m.op === '=' && m.value !== '') || (m.op === '=~' && !MATCH_ALL.test(m.value) && m.value !== ''))
+  if (!missed.every(exporterJob) && !picking.some((m) => !isVariable(m.value) && !LOOSE_LABELS.includes(m.label))) return null
   if (picking.length > 0) return picking.every((m) => isVariable(m.value)) ? 'variable' : 'named'
-  return groupsByWorkload(expr, onWorkload) ? 'grouped' : null
+  return groupsByWorkload(expr, read) ? 'grouped' : null
 }
 
 const ERROR_NAME = /(error|errors|failed|failure|failures|fail_|5xx|restarts?|oom|crashloop|exception|panic|reject|timeout|timed_out|unavailable)/i
