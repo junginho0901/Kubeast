@@ -7446,6 +7446,7 @@
     "chooseOne": "Namespace를 하나만 고르면 볼 수 있는 것이 나옵니다."
   },
   "goto": {
+    "failed": "Go to를 불러오지 못했습니다. 페이지를 새로 고치세요.",
     "placeholder": "화면, 클러스터, Pod, 종류",
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",
@@ -7673,7 +7674,8 @@
     "sideNav": {
       "collapse": "메뉴 접기",
       "expand": "메뉴 펴기",
-      "pending": "대기 중인 접근 요청: {{count}}건"
+      "pending": "대기 중인 접근 요청: {{count}}건",
+      "belowFailed": "아래 줄을 불러오지 못했습니다. 페이지를 새로 고치세요."
     }
   },
   "dataSources": {

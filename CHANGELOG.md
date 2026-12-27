@@ -65,6 +65,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A part of the sidebar's starred list, or the Go to window, that cannot be loaded says so in its place: the console no longer reloads over and over or goes blank
 - Templates tab: making a dashboard from one form of a template no longer removes its card while another form has data too; the card stays and says it is in use
 - Reloading a page with the dashboards module on no longer blanks the whole screen, sidebar included, while the sidebar's starred list is fetched
 - Alerts → Receivers & routes: a save or delete that reads the list first sends nothing where another person has signed in meanwhile, in this tab or another one

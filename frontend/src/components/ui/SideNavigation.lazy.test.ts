@@ -12,7 +12,8 @@ import SideNavigation, { type SideNavigationGroup } from './SideNavigation'
 vi.mock('react-i18next', async (original) => ({ ...(await original<typeof import('react-i18next')>()), useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }) }))
 
 const Below = lazy(() => new Promise<{ default: () => null }>(() => {}))
-const groups: SideNavigationGroup[] = [{ id: 'observability', label: 'Observability', items: [{ href: '/dashboards', name: 'Dashboards', current: false, testId: 'nav-dashboards', below: Below }] }]
+const Broken = lazy(() => Promise.reject<{ default: () => null }>(new Error('Failed to fetch dynamically imported module')))
+const groupsOf = (below: typeof Below): SideNavigationGroup[] => [{ id: 'observability', label: 'Observability', items: [{ href: '/dashboards', name: 'Dashboards', current: false, testId: 'nav-dashboards', below }] }]
 
 let m: Mounted | null = null
 afterEach(async () => {
@@ -20,7 +21,7 @@ afterEach(async () => {
   m = null
 })
 
-const draw = async (width: number) => {
+const draw = async (width: number, below = Below) => {
   ;(window as unknown as Record<string, unknown>).matchMedia = (q: string) => ({
     matches: width < Number(/([\d.]+)px/.exec(q)![1]),
     addEventListener() {},
@@ -36,7 +37,7 @@ const draw = async (width: number) => {
       createElement(SidebarShell, {
         kiosk: false,
         place: '/pods',
-        sidebar: createElement(SideNavigation, { brand: null, title: 'Kubeast', tagline: '', groups, openGroups: { observability: true }, onToggleGroup: () => {} }),
+        sidebar: createElement(SideNavigation, { brand: null, title: 'Kubeast', tagline: '', groups: groupsOf(below), openGroups: { observability: true }, onToggleGroup: () => {} }),
         children: createElement('main', { 'data-testid': 'the-page' }),
       }))) as never)
 }
@@ -58,6 +59,14 @@ describe('a lazy line under a sidebar entry', () => {
     })
     expect(m!.find('sidebar-flyout')).not.toBeNull()
     expect(m!.find('screen-gone')).toBeNull()
+    expect(m!.find('the-page')).not.toBeNull()
+  })
+
+  it('says so in its place, and leaves the rest, when its code cannot be read', async () => {
+    await draw(1440, Broken)
+    await m!.settle()
+    expect(m!.find('sidenav-below-failed')).not.toBeNull()
+    expect(m!.find('nav-dashboards')).not.toBeNull()
     expect(m!.find('the-page')).not.toBeNull()
   })
 })

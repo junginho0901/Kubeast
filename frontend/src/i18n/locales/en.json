@@ -6703,6 +6703,7 @@
     "chooseOne": "Choose one namespace to see what you may read there."
   },
   "goto": {
+    "failed": "Go to could not be loaded. Reload the page.",
     "placeholder": "Screen, cluster, pod or kind",
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",
@@ -6930,7 +6931,8 @@
     "sideNav": {
       "collapse": "Collapse menu",
       "expand": "Expand menu",
-      "pending": "Access requests waiting: {{count}}"
+      "pending": "Access requests waiting: {{count}}",
+      "belowFailed": "These lines could not be loaded. Reload the page."
     }
   },
   "dataSources": {
