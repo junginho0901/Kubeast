@@ -252,8 +252,8 @@
   },
   {
    "name": "header a command sends without a scheme",
-   "input": "curl -H 'Authorization: Qz7demo-pw' x",
-   "want": "curl -H 'Authorization: <REDACTED:token>' x"
+   "input": "wget -H 'Authorization: Qz7demo-pw' x",
+   "want": "wget -H 'Authorization: <REDACTED:token>' x"
   },
   {
    "name": "korean name far from its colon",
@@ -272,8 +272,8 @@
   },
   {
    "name": "sent api key header",
-   "input": "curl -H 'X-Api-Key: Qz7demo-pw' http://x",
-   "want": "curl -H 'X-Api-Key: <REDACTED:token>' http://x"
+   "input": "wget -H 'X-Api-Key: Qz7demo-pw' http://x",
+   "want": "wget -H 'X-Api-Key: <REDACTED:token>' http://x"
   },
   {
    "name": "sent private token header",
