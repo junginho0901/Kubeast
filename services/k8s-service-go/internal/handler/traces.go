@@ -76,7 +76,7 @@ func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namesp
 				h.handleError(w, perr)
 				return false
 			}
-			response.Error(w, http.StatusNotFound, err.Error())
+			response.Error(w, http.StatusNotFound, response.Public(err))
 			return false
 		}
 	}
