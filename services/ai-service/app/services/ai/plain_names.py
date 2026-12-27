@@ -6,7 +6,7 @@ import unicodedata
 from typing import Any
 
 # What a name, a level value or a unit from a store is shaped as: letters and digits of any script and a few marks, in one
-# word. A space, a line break, a quote, a bracket, a control or an invisible character keeps it out of the text the model
+# word, with no "//" (an address is no name of a store). A space, a line break, a quote, a bracket, a control or an invisible character keeps it out of the text the model
 # reads, and how many were kept out is said. (most characters, marks, marks it may start with)
 METRIC = (200, "_:.-/", "_:")
 NAME = (80, "_.:/-@", "_@")
@@ -20,7 +20,7 @@ _INVISIBLE = frozenset(map(chr, (0x034F, 0x115F, 0x1160, 0x17B4, 0x17B5, *range(
 
 def shaped(shape: tuple, value: str) -> bool:
     limit, marks, first = shape
-    return 0 < len(value) <= limit and (value[0] in first or unicodedata.category(value[0])[0] in "LN") and all(
+    return 0 < len(value) <= limit and "//" not in value and (value[0] in first or unicodedata.category(value[0])[0] in "LN") and all(
         c in marks or (unicodedata.category(c)[0] in "LMN" and c not in _INVISIBLE) for c in value)
 
 
