@@ -22,6 +22,7 @@ from typing import Any, Callable, Optional, Sequence
 
 from app.config import settings
 from app.services import redact
+from app.services.ai import history_notes, openai_compatible
 from app.services.ai import usage as usage_acct
 from app.services.prompt_fence import inside_arrows
 
@@ -97,6 +98,15 @@ def note_cap() -> int:
     return max(120, max_chars() // 6)
 
 
+def after(messages: Sequence[Any], upto_id: int) -> list:
+    """The messages that follow the one with upto_id in the conversation's order: a report moved after its answer
+    (database._reports_after) has a smaller id than the message before it."""
+    for i, m in enumerate(messages):
+        if int(getattr(m, "id", 0) or 0) == upto_id:
+            return list(messages[i + 1:])
+    return [m for m in messages if int(getattr(m, "id", 0) or 0) > upto_id]
+
+
 def split_history(history: Sequence[Any]) -> tuple[list[Any], list[Any]]:
     """(older, recent): the recent window goes verbatim, older is summarised."""
     n = window()
@@ -151,7 +161,8 @@ def to_plain(text: str) -> str:
 
 def _text_of(resp: Any) -> str:
     try:
-        return (resp.choices[0].message.content or "").strip()
+        # a thinking model's answer may be a list of chunks (openai_compatible)
+        return openai_compatible.text(resp.choices[0].message.content).strip()
     except (AttributeError, IndexError, TypeError):
         return ""
 
@@ -196,7 +207,7 @@ async def ensure_summary(service: Any, db: Any, session_id: str, older: Sequence
     if not older:
         return Outcome(summary=None)
     current = load(state)
-    new = [m for m in older if current is None or int(getattr(m, "id", 0) or 0) > current.upto_id]
+    new = list(older) if current is None else after(older, current.upto_id)
     if current is not None and not new:
         return Outcome(summary=current)
 
@@ -206,7 +217,7 @@ async def ensure_summary(service: Any, db: Any, session_id: str, older: Sequence
         body = to_plain(sanitize(m.role, m.content) or "")
         if len(body) > PER_MESSAGE_CAP:
             body = body[:PER_MESSAGE_CAP] + " …"
-        lines.append(f"{m.role}: {body}")
+        lines.append(f"{m.role}{history_notes.label(m)}: {body}")
     cap = min(max_chars(), note_cap() * max(1, len(new) // 2))
     body = "<<<\n" + inside_arrows("\n\n".join(lines)) + "\n>>>"
     body += "\n\n" + DIGEST_DIRECTIVE.format(cap=cap)
@@ -215,7 +226,7 @@ async def ensure_summary(service: Any, db: Any, session_id: str, older: Sequence
     if err:
         return Outcome(summary=current, new_messages=len(new), calls=calls, error=err)
     entries = list(current.entries) if current else []
-    entries.append({"upto_id": max(int(getattr(m, "id", 0) or 0) for m in new), "messages": len(new), "text": note})
+    entries.append({"upto_id": int(getattr(new[-1], "id", 0) or 0), "messages": len(new), "text": note})
 
     # Over the cap: merge the oldest half into one note (truncated by hand if the model fails).
     compacted = False
@@ -236,7 +247,7 @@ async def ensure_summary(service: Any, db: Any, session_id: str, older: Sequence
     if len(text) > max_chars():
         text = text[: max_chars()].rstrip() + " …"
     summary = Summary(
-        upto_id=max(int(getattr(m, "id", 0) or 0) for m in older),
+        upto_id=int(getattr(older[-1], "id", 0) or 0),
         text=text,
         messages=(current.messages if current else 0) + len(new),
         updated_at=datetime.now(timezone.utc).isoformat(timespec="seconds"),
