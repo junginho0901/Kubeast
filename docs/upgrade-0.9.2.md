@@ -137,7 +137,7 @@ A rollback, values change, uninstall or test now writes a row before it runs (`a
 
 ## A cluster's refusal of the credential is a 502
 
-- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in. `GET /api/v1/cluster/cost/status` answers the same `502` where it answered `200` with `check_failed`. `GET /api/v1/cluster/cost` answered `502` before and now carries the `code`.
+- **A script that reads the status sees a different one.** When a registered cluster's API server refuses the credential Kubeast holds, the API answers `502` with `code: cluster_credentials_refused` and the cluster's id, where it answered `401`. A `401` now means the console's own sign-in. `GET /api/v1/cluster/cost/status` answers the same `502` where it answered `200` with `check_failed`. So does the Cluster Hygiene report, `GET /api/v1/cluster/hygiene` and its CSV and JSON downloads, which was a `200` with every list unread; a sign-off of such a cluster is refused with it and not stored. `GET /api/v1/cluster/cost` answered `502` before and now carries the `code`.
 
 ## Rolling back to 0.9.x
 
