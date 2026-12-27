@@ -36,9 +36,12 @@ func gitopsTargets(r *http.Request) []gitopsTarget {
 	switch {
 	case len(seg) == 0 || gitopsNoObject[seg[0]]:
 		return nil
-	case seg[0] == "alerting": // PUT and DELETE of a rule object; its check and export write none
+	case seg[0] == "alerting": // PUT and DELETE of a rule or receiver object; the rules' check and export write none
 		if len(seg) == 4 && seg[1] == "rules" {
 			return []gitopsTarget{{group: "monitoring.coreos.com", version: "v1", plural: "prometheusrules", namespace: seg[2], name: seg[3]}}
+		}
+		if len(seg) == 4 && seg[1] == "receivers" {
+			return []gitopsTarget{{group: "monitoring.coreos.com", version: "v1alpha1", plural: "alertmanagerconfigs", namespace: seg[2], name: seg[3]}}
 		}
 		return nil
 	case seg[0] == "resources":
