@@ -18,6 +18,13 @@ export function copyTargets(items: readonly DashboardSummary[], me: Grants | und
     .slice(0, COPY_TARGETS_MAX)
 }
 
+/** The targets of the first page and those a search of the service found past it, once each. */
+export function searchedTargets(listed: readonly DashboardSummary[], found: readonly DashboardSummary[], me: Grants | undefined, fromId: string): DashboardSummary[] {
+  const first = copyTargets(listed, me, fromId)
+  const seen = new Set(first.map((d) => d.id))
+  return [...first, ...copyTargets(found, me, fromId).filter((d) => !seen.has(d.id))]
+}
+
 /** The targets a search leaves (title, folder or cluster); no search = all. */
 export function filterTargets(targets: readonly DashboardSummary[], search: string): DashboardSummary[] {
   const needles = search.toLowerCase().split(/\s+/).filter(Boolean)

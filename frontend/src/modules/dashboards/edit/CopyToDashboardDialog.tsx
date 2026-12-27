@@ -15,7 +15,8 @@ import { api } from '@/services/api'
 import { dashboardsApi } from '../api'
 import type { Panel } from '../model'
 import { errorText } from '../variableState'
-import { copyDestination, copyTargets, filterTargets, stageCopy } from './copyToDashboard'
+import { copyDestination, filterTargets, searchedTargets, stageCopy } from './copyToDashboard'
+import { useDebounced } from './useDebounced'
 import { personStorage } from '@/services/personStorage'
 
 interface Props {
@@ -27,7 +28,8 @@ interface Props {
 }
 
 // The window of "Copy panel to another dashboard": the dashboards the person may change, listed from the first page the
-// service answers (read when the window opens, once), a search that works on that list, and one pick. The copy waits in
+// service answers (read when the window opens, once), a search that works on that list (and, when the service has more,
+// reads the titles that match from it), and one pick. The copy waits in
 // the browser and the target opens; saving there is the person's own. The menu line that opens this window is the
 // dashboard menu's (W-70): it mounts this component.
 export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClose }: Props) {
@@ -38,7 +40,11 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
   const [search, setSearch] = useState('')
   const [picked, setPicked] = useState('')
   const [notSaved, setNotSaved] = useState(false)
-  const targets = useMemo(() => copyTargets(list.data?.items ?? [], me.data, fromId), [list.data, me.data, fromId])
+  // past the first page the service is searched by title, once the typing stops
+  const q = useDebounced(search.trim(), 300)
+  const more = !!list.data?.more
+  const found = useQuery({ queryKey: ['dashboards', 'list', 'copy-targets', q], queryFn: ({ signal }) => dashboardsApi.list({ q }, signal), enabled: more && q !== '', retry: false, staleTime: 15_000 })
+  const targets = useMemo(() => searchedTargets(list.data?.items ?? [], (more && q !== '' && found.data?.items) || [], me.data, fromId), [list.data, found.data, more, q, me.data, fromId])
   const shown = filterTargets(targets, search)
 
   const go = () => {
@@ -68,6 +74,7 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
         <SearchInput value={search} onValueChange={setSearch} placeholder={t('dashboards.edit.copyTo.filter')} aria-label={t('dashboards.edit.copyTo.filter')} className="w-full" data-initial-focus data-testid="copy-to-filter" />
         {(list.isPending || me.isPending) && <LoadingSection size={24} label={t('dashboards.edit.copyTo.loading')} testId="copy-to-loading" />}
         {list.isError && <ResultSection size="small" tone="critical" title={t('dashboards.edit.copyTo.failed', { reason: errorText(list.error) })} data-testid="copy-to-failed" />}
+        {found.isError && <ResultSection size="small" tone="critical" title={t('dashboards.edit.copyTo.failed', { reason: errorText(found.error) })} data-testid="copy-to-search-failed" />}
         {list.data && !me.isPending && (
           <Card as="ul" padding="sm" className="max-h-60 overflow-y-auto" data-list-bounded="the first page of the dashboards the service lists, kept to the ones the person may change, at most 200" data-testid="copy-to-targets">
             {shown.map((d) => (
