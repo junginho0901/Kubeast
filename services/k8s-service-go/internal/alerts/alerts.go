@@ -26,6 +26,7 @@ import (
 
 	pkgconfig "github.com/junginho0901/kubeast/services/pkg/config"
 	"github.com/junginho0901/kubeast/services/pkg/response"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 // Errors a read can end with.
@@ -179,7 +180,7 @@ func New(cfg Config) (*Store, error) {
 	if err := cfg.Validate(); err != nil {
 		return nil, err
 	}
-	return &Store{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}, users: map[string]*rate.Limiter{}}, nil
+	return &Store{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout, CheckRedirect: storeurl.InstallerRedirect}, users: map[string]*rate.Limiter{}}, nil
 }
 
 // Config returns the configuration the store was built with.

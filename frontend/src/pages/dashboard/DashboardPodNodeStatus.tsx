@@ -98,6 +98,6 @@ function readFailureText(
     return { text: tr('common.forbiddenEmpty', 'You do not have permission to view {{resource}} in this cluster.', { resource }), reason }
   }
   return typeof status === 'number'
-    ? { text: tr('common.loadErrorEmptyReason', 'Could not load {{resource}} (server error {{code}}): {{reason}}', { resource, code: status, reason }) }
+    ? { text: tr('common.loadErrorEmptyReason', 'Could not load {{resource}} (server error {{code}}): {{reason}}', { resource, code: status, reason, context: status === 429 ? '429' : '' }) }
     : { text: tr('common.loadErrorEmptyNetworkReason', 'Could not load {{resource}} (no response from the server): {{reason}}', { resource, reason }) }
 }

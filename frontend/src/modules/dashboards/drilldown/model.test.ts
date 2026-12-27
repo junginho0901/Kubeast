@@ -5,6 +5,7 @@ import {
   breakdownLabels, LOGS_PLANNING_READS, METRICS_PLANNING_READS, metricSubject, planLogs, planMetrics, RED_QUERIES, RED_ROWS,
   redRows, redSearchHref, relatedMetrics, streamSelector, topSeriesOf,
 } from './model'
+import { TRACE_TABS, traceTabHref } from '../signals/traceTabs'
 
 const frame = (refId: string, service: string, name: string, values: (number | null)[]): Frame => ({
   refId, name: '', labels: { 'resource.service.name': service, name }, times: values.map((_, i) => i), values,
@@ -125,5 +126,34 @@ describe('the RED table', () => {
     expect(u.searchParams.get('expr')).toBe('{ kind = server && resource.service.name = "ca\\"rt" && name = "GET /a" }')
     expect(u.searchParams.get('from')).toBe('now-6h')
     expect(u.searchParams.get('x')).toBeNull()
+  })
+})
+
+describe('what a prepared query keeps', () => {
+  const address = new URLSearchParams('from=now-6h&to=now&tz=Asia%2FSeoul&cluster=c1&source=second&namespace=shop&expr=old')
+  it('keeps the chosen store and the time zone on a tab and on a RED row', () => {
+    for (const href of [traceTabHref(TRACE_TABS[0], address), redSearchHref({ service: 's', name: 'n' }, address)]) {
+      const p = new URL(href, 'http://x').searchParams
+      expect([p.get('source'), p.get('tz'), p.get('from'), p.get('cluster')]).toEqual(['second', 'Asia/Seoul', 'now-6h', 'c1'])
+      expect(p.get('expr')).not.toBe('old')
+      expect(p.get('namespace')).toBe('shop')
+    }
+  })
+})
+
+describe('the related metrics of a narrowed subject', () => {
+  it('keeps the conditions on the object, not those on a bucket edge or a quantile', () => {
+    const subject = metricSubject('http_request_duration_seconds_bucket{namespace="shop", le="0.5", path=~"a,b|c", quantile="0.9"}')!
+    const related = planMetrics(subject, [], ['http_request_duration_seconds_count', 'http_request_duration_seconds']).filter((p) => p.group === 'related')
+    expect(related.map((p) => p.expr).sort()).toEqual([
+      'sum(http_request_duration_seconds{namespace="shop",path=~"a,b|c"})',
+      'sum(rate(http_request_duration_seconds_count{namespace="shop",path=~"a,b|c"}[$__rate_interval]))',
+    ])
+  })
+  it('reads the whole metric when the subject names no condition', () => {
+    expect(planMetrics(metricSubject('mem_used')!, [], ['mem_used_peak'])[0].expr).toBe('sum(mem_used_peak)')
+  })
+  it('leaves the conditions as written when they cannot be taken apart', () => {
+    expect(planMetrics(metricSubject('mem_used{$sel}')!, [], ['mem_used_peak'])[0].expr).toBe('sum(mem_used_peak{$sel})')
   })
 })

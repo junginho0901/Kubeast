@@ -53,6 +53,21 @@ func TestANamedTraceSourceIsThatStoreOrNone(t *testing.T) {
 	if err := s.SourceProblem(ctx, "self"); err != nil {
 		t.Fatalf("a store the cluster has is no problem: %v", err)
 	}
+	// the reads themselves refuse it, with stores of its own or none; the install's store does not answer for the name
+	for _, s := range []*Store{s, storeWithNamed(t, nil)} {
+		if _, err := s.at(missing, "self"); !errors.As(err, &miss) {
+			t.Fatalf("at = %v, want the missing source", err)
+		}
+		if s.Configured(missing, "self") {
+			t.Fatal("a name the cluster does not have is configured")
+		}
+	}
+	// no name and the install's own name read as before
+	for _, source := range []string{"", "install"} {
+		if _, err := storeWithNamed(t, nil).at(WithSource(context.Background(), source), "self"); err != nil {
+			t.Fatalf("source %q: %v", source, err)
+		}
+	}
 }
 
 func TestWithNoDefaultTheInstallTraceStoreIsTheDefault(t *testing.T) {

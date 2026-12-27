@@ -70,7 +70,7 @@ func TestPrometheusQueryWarningsSurviveACutResult(t *testing.T) {
 
 // A claim whose usage was refused or not read is not explained as a driver or scrape gap.
 func TestStorageSummarySaysUsageWasNotRead(t *testing.T) {
-	for unread, want := range map[string]string{"refused": "may not read", "failed": "could not be read"} {
+	for unread, want := range map[string]string{"refused": "may not read", "failed": "could not be read", "off": "no Prometheus is set up or found"} {
 		fakeK8sService(t, func(r *http.Request) (int, string) {
 			if strings.HasSuffix(r.URL.Path, "/pvcs") {
 				return 200, `[{"namespace":"shop","name":"data","usage":null,"usage_unread":"` + unread + `"}]`
@@ -87,6 +87,26 @@ func TestStorageSummarySaysUsageWasNotRead(t *testing.T) {
 		if note := decode(t, out)["note"].(string); !strings.Contains(note, want) || strings.Contains(note, "driver reports none") {
 			t.Errorf("%s: %s", unread, note)
 		}
+	}
+}
+
+// A trend that could not be read is said, so that no "fills in" is not taken for a volume that is not filling.
+func TestStorageSummarySaysTheTrendWasNotRead(t *testing.T) {
+	fakeK8sService(t, func(r *http.Request) (int, string) {
+		if strings.HasSuffix(r.URL.Path, "/pvcs") {
+			return 200, `[{"namespace":"shop","name":"data","usage":{"percent":50},"usage_trend_unread":true}]`
+		}
+		if strings.HasSuffix(r.URL.Path, "/pvs") {
+			return 200, `[]`
+		}
+		return 200, `{}`
+	})
+	out, err := handleStorageSummary(ctxFor("c1"), map[string]interface{}{}, bearer())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if note, _ := decode(t, out)["note"].(string); strings.Count(note, "growth trend could not be read") != 1 {
+		t.Errorf("note: %s", out)
 	}
 }
 

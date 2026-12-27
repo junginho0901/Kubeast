@@ -2072,7 +2072,8 @@ export interface PVCInfo {
   created_at: string
   usage?: PVCUsage | null // only with getPVCs(..., usage = true)
   usage_blocked?: boolean // the metrics store is not read for this person
-  usage_unread?: 'refused' | 'failed' // Prometheus was asked for the usage and did not give it
+  usage_unread?: 'refused' | 'failed' | 'off' // the usage was not read: refused, the read failed, or no Prometheus to read
+  usage_trend_unread?: boolean // the growth trend behind "Full in" could not be read
 }
 
 export interface PVInfo {
@@ -2540,6 +2541,7 @@ export interface TeamMember {
   id: string
   name: string
   email: string
+  role?: { name: string } | null
 }
 
 // Audit log types — mirror services/pkg/audit/types.go Entry & Filter.
