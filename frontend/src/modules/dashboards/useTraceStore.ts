@@ -14,6 +14,10 @@ export const traceBackendOf = (features: ClusterFeatures | undefined): TraceStor
   return backend === 'jaeger' || backend === 'victoriatraces' ? backend : 'tempo'
 }
 
+// An answer that does not name the cluster because the list of registered clusters was not read says nothing of its store.
+export const traceStoreOf = (features: ClusterFeatures | undefined, cluster: string): TraceStore | 'unreadable' =>
+  features?.traceStore?.clustersUnread && !features.traceStore.clusters.includes(cluster) ? 'unreadable' : traceBackendOf(features)
+
 // null while the cluster's answer is not in, 'unreadable' when it could not be read: nothing is sent to a store of an
 // unknown kind, and the panel says why.
 export function useTraceStore(cluster?: string): TraceStore | 'unreadable' | null {
@@ -27,6 +31,6 @@ export function useTraceStore(cluster?: string): TraceStore | 'unreadable' | nul
     staleTime: 5 * 60 * 1000,
     retry: retryUnlessRefused(1),
   })
-  if (features.data) return traceBackendOf(features.data)
+  if (features.data) return traceStoreOf(features.data, target)
   return features.isError ? 'unreadable' : null
 }

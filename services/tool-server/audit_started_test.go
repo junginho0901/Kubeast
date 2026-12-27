@@ -10,17 +10,17 @@ import (
 func TestAuditEntryOfAPhasedRowKeepsPhaseAndRequestID(t *testing.T) {
 	for _, phase := range []string{"started", "finished"} {
 		e := condenseAuditEntry(map[string]interface{}{"ID": float64(1), "Action": "helm.release.rollback", "RequestID": "abc123",
-			"After": map[string]interface{}{"phase": phase, "toRevision": float64(2)}})
+			"After": map[string]interface{}{"phase": phase, "toRevision": float64(2)}}, nil)
 		if e["phase"] != phase || e["request_id"] != "abc123" {
 			t.Errorf("%s: %v", phase, e)
 		}
 	}
 	// an AI row's phase means something else and pairs nothing
-	ai := condenseAuditEntry(map[string]interface{}{"ID": float64(3), "Action": "ai.chat.complete", "RequestID": "abc123", "After": map[string]interface{}{"phase": "chat"}})
+	ai := condenseAuditEntry(map[string]interface{}{"ID": float64(3), "Action": "ai.chat.complete", "RequestID": "abc123", "After": map[string]interface{}{"phase": "chat"}}, nil)
 	if _, ok := ai["request_id"]; ok || ai["phase"] != nil {
 		t.Errorf("an AI row: %v", ai)
 	}
-	e := condenseAuditEntry(map[string]interface{}{"ID": float64(2), "Action": "k8s.pod.delete", "RequestID": "abc123"})
+	e := condenseAuditEntry(map[string]interface{}{"ID": float64(2), "Action": "k8s.pod.delete", "RequestID": "abc123"}, nil)
 	if _, ok := e["request_id"]; ok || e["phase"] != nil {
 		t.Errorf("a row with no phase: %v", e)
 	}

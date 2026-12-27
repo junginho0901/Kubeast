@@ -60,3 +60,16 @@ describe('the variable editor and the selector text', () => {
     expect(find('variable-expr')).toBeDefined()
   })
 })
+
+describe('a metric whose targets report different types, in the variable editor', () => {
+  it('is listed as differing, with no one type named', async () => {
+    source.metrics.mockResolvedValue({ items: [{ name: 'x', type: 'counter', types_differ: true }, { name: 'y', type: 'gauge' }], truncated: false } as never)
+    type('')
+    await vi.advanceTimersByTimeAsync(EXPR_SETTLE_MS + 10)
+    ;(find('variable-metric')!.props.onOpen as () => void)()
+    draw()
+    await flush()
+    const items = find('variable-metric')!.props.items as { hint?: string }[]
+    expect(items.map((i) => i.hint)).toEqual(['dashboards.builder.typesDiffer', 'gauge'])
+  })
+})

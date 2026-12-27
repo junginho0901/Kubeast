@@ -20,6 +20,8 @@ describe('the kind of a metric', () => {
     ['x_sum', 'histogram', 'counter'],
     ['x_count', 'gaugehistogram', 'gauge'],
     ['x_sum', 'gaugehistogram', 'gauge'],
+    ['x_count', 'summary', 'counter'],
+    ['x_sum', 'summary', 'counter'],
     ['x_duration_seconds_bucket', undefined, 'histogramBucket'],
     ['x_duration_seconds', 'histogram', 'histogram'],
     ['x', 'summary', 'summary'],

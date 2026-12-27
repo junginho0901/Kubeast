@@ -921,7 +921,7 @@ async def _incident_brief(service, db, session, session_id, tools, tool_context,
             name, args = step
             call_id = len(tool_calls_log)
             yield f"data: {json.dumps({'function': name, 'args': shown_tool_args(name, args), 'call_id': call_id}, ensure_ascii=False)}\n\n"
-            with brief_reads():  # around the call only: never across a yield of this generator
+            with brief_reads(plan.around_of(name, args)):  # around the call only: never across a yield of this generator
                 events, entry, llm_text = await _call_tool(
                     service, db, session, session_id, tools, tool_context, name, args,
                     iteration=0, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id, timeout=plan.timeout(),
@@ -1267,9 +1267,14 @@ async def _session_chat_turn(
                     except Exception:  # the cards could not be read: the turn goes on as one without a base
                         held = None
                 if held is not None:
+                    try:
+                        service.dashboard_told = await dashboard_draft.told_of_waiting_card(
+                            db, session_id, (audit_actor or {}).get("user_id") or session.user_id, _perms.effective_cluster(service))
+                    except Exception:  # the saved calls could not be read: the new card says its own change alone
+                        service.dashboard_told = []
                     service.dashboard_base, service.dashboard_visibility = held, visibility
                     change_line = dashboard_draft.CHANGE_LINE
-                    masked = redact_text(dashboard_draft.base_block(held), None, getattr(getattr(service, "tool_server", None), "numbers", None))[0]
+                    masked = dashboard_draft.base_block(held, getattr(getattr(service, "tool_server", None), "numbers", None))
                     base_block = wrap_untrusted_context(masked)
 
         if attachments:
@@ -1283,10 +1288,10 @@ async def _session_chat_turn(
         from app.services.ai.permissions import effective_cluster
         current_note = await history_notes.current_note(db, shown_history, effective_cluster(service))
         history_notes.annotate(messages, shown_history, time_zone)
-        facts.attach(messages, current_note)
         # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
-        # (ai/facts.py), after the files are placed on it.
-        facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
+        # (ai/facts.py), after the files are placed on it, with the history's lines under the same head.
+        facts.attach(messages, await facts.chat_note(
+            service, message, offered_names, time_zone, current_note.removeprefix(facts.HEAD + "\n")))
         if screen_block:
             facts.attach(messages, screen_block)
         if base_block:
@@ -1370,16 +1375,20 @@ async def _session_chat_turn(
             draft_run = False  # the run after one that stopped at such a limit: it writes the draft, with no tool
             again_run = False  # the run is the one after ai.askOnceMore's question, not after a note
 
+            # the dashboard builder's calls of one response take turns: each changes the document the one before sent
+            builds = asyncio.Lock()
+
             async def _cc_tool(name, args, turn_no, call_id=None):
                 nonlocal run_turns
                 run_turns = max(run_turns, turn_no)
                 step = turns_before + turn_no
                 dump(f"[DUMP] Calling function {name} with args", args)  # ai.debugDump: as the API-key loop logs each call
-                events, entry, llm_text = await _call_tool(
-                    service, db, session, session_id, tools, tool_context, name, args,
-                    iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
-                    repeats=repeats,
-                )
+                async with builds if dashboard_builder.handles(name) is not None else contextlib.nullcontext():
+                    events, entry, llm_text = await _call_tool(
+                        service, db, session, session_id, tools, tool_context, name, args,
+                        iteration=step, audit_actor=audit_actor, audit_http=audit_http, call_id=call_id,
+                        repeats=repeats,
+                    )
                 tool_calls_log.append(entry)
                 if cause is not None:
                     cause.called(name, args, ok=cause_mode.answered(entry.get("result")), step=step, text=llm_text)

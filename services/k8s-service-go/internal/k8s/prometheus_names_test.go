@@ -55,12 +55,64 @@ func TestPickNamesIsTheWholeListSortedAndCut(t *testing.T) {
 func TestPickMetadataIsTheFirstEntryOfTheNamesAsked(t *testing.T) {
 	data := `{"a":[{"type":"gauge","help":"h","unit":"u"},{"type":"counter"}],"b":[{"type":"counter"}],"c":[]}`
 	got := pickMetadata(data, []string{"a", "c", "d"})
-	if want := (map[string]PromMetricInfo{"a": {Type: "gauge", Help: "h", Unit: "u"}}); !reflect.DeepEqual(got, want) {
+	if want := (map[string]PromMetricInfo{"a": {Type: "gauge", Help: "h", Unit: "u", TypesDiffer: true}}); !reflect.DeepEqual(got, want) {
 		t.Errorf("got %v, want %v", got, want)
 	}
 	for _, data := range []string{"", "null", "[]", `{"a":1}`} {
 		if got := pickMetadata(data, []string{"a"}); len(got) != 0 {
 			t.Errorf("%q: %v", data, got)
 		}
+	}
+}
+
+func TestPickMetadata_EntriesThatDifferAreSaidAndSeriesFindTheirRoot(t *testing.T) {
+	data := `{"two_types":[{"type":"counter","help":"h","unit":""},{"type":"gauge","help":"h","unit":""}],
+"two_helps":[{"type":"gauge","help":"a"},{"type":"gauge","help":"b"}],
+"same":[{"type":"gauge","help":"h","unit":"a"},{"type":"gauge","help":"h","unit":"b"}],
+"reqs":[{"type":"counter","help":"c","unit":"u"}],
+"lat":[{"type":"summary","help":"s"}],
+"size":[{"type":"gauge","help":"g"},{"type":"histogram","help":"g"}]}`
+	got := pickMetadata(data, []string{"two_types", "two_helps", "same", "reqs_total", "lat_count", "lat_sum", "lat_bucket", "size_bucket", "same_total"})
+	want := map[string]PromMetricInfo{
+		"two_types":   {Type: "counter", Help: "h", TypesDiffer: true},
+		"two_helps":   {Type: "gauge", Help: "a", HelpDiffers: true},
+		"same":        {Type: "gauge", Help: "h", Unit: "a"},
+		"reqs_total":  {Type: "counter", Help: "c"},
+		"lat_count":   {Type: "summary", Help: "s"},
+		"lat_sum":     {Type: "summary", Help: "s"},
+		"size_bucket": {Type: "histogram", Help: "g"},
+	}
+	for name, w := range want {
+		if got[name] != w {
+			t.Errorf("%s = %+v, want %+v", name, got[name], w)
+		}
+	}
+	for _, name := range []string{"lat_bucket", "same_total"} {
+		if info, ok := got[name]; ok {
+			t.Errorf("%s = %+v, want none", name, info)
+		}
+	}
+}
+
+func TestPickMetadata_OnlyEntriesThatSayATypeOrAHelpAreCompared(t *testing.T) {
+	data := `{"fed_total":[{"type":"unknown","help":""},{"type":"counter","help":"c"}],
+"late_total":[{"type":"counter","help":"c"},{"type":"untyped"}],
+"own_total":[{"type":"unknown"}],"own":[{"type":"counter","help":"root"}],
+"bare":[{"type":"unknown","help":"only words"}],
+"half":[{"type":"gauge","help":""},{"type":"gauge","help":"g"}],
+"lat":[{"type":"summary","help":"s"},{"type":"histogram","help":"s"}],
+"mix":[{"type":"gauge","help":"a gauge"},{"type":"unknown"},{"type":"histogram","help":"h"}]}`
+	got := pickMetadata(data, []string{"fed_total", "late_total", "own_total", "bare", "half", "lat_count", "mix_sum"})
+	want := map[string]PromMetricInfo{
+		"fed_total":  {Type: "counter", Help: "c"},
+		"late_total": {Type: "counter", Help: "c"},
+		"own_total":  {Type: "counter", Help: "root"},
+		"bare":       {Type: "unknown", Help: "only words"},
+		"half":       {Type: "gauge", Help: "g"},
+		"lat_count":  {Type: "summary", Help: "s", TypesDiffer: true},
+		"mix_sum":    {Type: "histogram", Help: "h"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v, want %+v", got, want)
 	}
 }

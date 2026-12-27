@@ -376,8 +376,10 @@ def entries_of(issues: Any) -> tuple[list[Entry], dict]:
 class Graph:
     """One namespace's resource_graph answer, by its edges: owns, selects, mounts, network_policy, routes."""
 
-    def __init__(self, data: Any):
+    def __init__(self, data: Any, around: Sequence[str] = ()):
+        """around = the objects ("Kind/name") the read named, whose mounts lines a cut answer keeps first."""
         data = data if isinstance(data, dict) else {}
+        self.asked = tuple(around)
         self.nodes: dict[str, dict] = {}
         for n in data.get("nodes") or []:
             if isinstance(n, dict) and isinstance(n.get("id"), str):
@@ -390,7 +392,16 @@ class Graph:
             s, t, kind = str(e.get("source") or ""), str(e.get("target") or ""), str(e.get("type") or "")
             self.out.setdefault((kind, s), []).append(t)
             self.into.setdefault((kind, t), []).append(s)
+        # a cut answer drops nodes apart from lines: an object only a line's end names is read from its id
+        self.ends = {i for index in (self.out, self.into) for _kind, i in index
+                     if i not in self.nodes and i.count("/") >= 2 and not i.startswith("group:")}
+        # of those, the lines that say the object is there: a route, a scale target or a slice may name one that is not
+        proven = {("owns", True), ("owns", False), ("selects", True), ("selects", False), ("mounts", False), ("mounts", True)}
+        self.proven = {i for index, as_source in ((self.out, True), (self.into, False)) for kind, i in index
+                       if (kind, as_source) in proven and i in self.ends}
         self.truncated = bool(data.get("truncated"))
+        cut = data.get("edges_cut")  # tool-server counts, by type, the lines its cut left out
+        self.lines_cut = isinstance(cut, dict) and "mounts" in cut
         self.forbidden = [k for k in data.get("forbidden_kinds") or [] if isinstance(k, str)]
         self._listed = data.get("counts_by_kind") if isinstance(data.get("counts_by_kind"), dict) else None  # before the cut
         # a cut answer drops mounts and policy lines after what a Service selects: one of them left, the selects are whole
@@ -404,21 +415,32 @@ class Graph:
         here = sum(1 for n in self.nodes.values() if n.get("kind") == kind)
         return not self.truncated or self._listed is not None and self._listed.get(kind, 0) <= here
 
+    def node(self, node_id: str) -> dict:
+        if node_id in self.nodes or node_id not in self.ends:
+            return self.nodes.get(node_id) or {}
+        kind, ns, name = node_id.split("/", 2)
+        return {"id": node_id, "kind": kind, "namespace": ns, "name": name}
+
+    def only_asked(self, mounted: Sequence[str]) -> bool:
+        """Whether every object the pods of an answer with lines cut mount is one the read named: the others may be cut."""
+        said = [self.node(i) for i in mounted]
+        return self.lines_cut and bool(said) and all(f"{n.get('kind')}/{n.get('name')}" in self.asked for n in said)
+
     def id_of(self, key: tuple[str, str, str]) -> Optional[str]:
         kind, ns, name = key
         for candidate in (f"{kind}/{ns}/{name}", f"{kind}//{name}"):
-            if candidate in self.nodes:
+            if candidate in self.nodes or candidate in self.proven:
                 return candidate
         return None
 
     def key_of(self, node_id: str) -> tuple[str, str, str]:
-        n = self.nodes.get(node_id) or {}
+        n = self.node(node_id)
         return _key(n.get("kind"), n.get("namespace"), n.get("name"))
 
     def pods_of(self, node_id: str, depth: int = 0) -> list[str]:
         out = []
         for t in self.out.get(("owns", node_id), []):
-            kind = (self.nodes.get(t) or {}).get("kind")
+            kind = self.node(t).get("kind")
             if kind == "Pod":
                 out.append(t)
             elif depth < 2:
@@ -800,7 +822,7 @@ def relate(c: Candidate, graph_of: Callable[[str], Optional[Graph]]) -> None:
 def _names(graph: Graph, ids: Sequence[str], kind: Optional[str] = None) -> list[str]:
     out = []
     for i in ids:
-        n = graph.nodes.get(i) or {}
+        n = graph.node(i)
         if kind and n.get("kind") != kind:
             continue
         if n.get("name") and n["name"] not in out:
@@ -813,9 +835,22 @@ def _counted(graph: Graph, found: Any) -> Any:
     return "not read" if not found and not graph.selects_whole else found
 
 
+# Said after the users of an object a cut graph gives: the cut may have dropped others (tool-server keeps one pod's line of
+# each owner of a candidate object, twenty owners at most).
+MORE_MAY_USE = "the graph was cut: others may use it"
+
+
 def _capped(items: list, most: int) -> list:
     """The first `most` of a list, and how many more there are."""
     return items if len(items) <= most else [*items[:most], f"and {len(items) - most} more"]
+
+
+# said after names a cut graph may not give all of
+MAY_BE_MORE = "the graph was cut: there may be more"
+
+
+# said after the policy names when a selected pod is on its node's network
+HOST_NETWORK_POLICIES = "a pod here uses the host network: whether a policy applies to it depends on the network plugin"
 
 
 def _policies(graph: Graph, pod_ids: list[str]) -> Any:
@@ -825,7 +860,9 @@ def _policies(graph: Graph, pod_ids: list[str]) -> Any:
     if not names and (graph.truncated or any(k.split(" (")[0] == "NetworkPolicy" for k in graph.forbidden)):
         return "not read"
     if names and graph.truncated:  # some of them: the rest may be among the edges cut
-        return names + ["the graph was cut: there may be more"]
+        names = names + [MAY_BE_MORE]
+    if names and any((graph.nodes.get(p) or {}).get("hostNetwork") for p in pod_ids):
+        names = names + [HOST_NETWORK_POLICIES]
     return names
 
 
@@ -833,20 +870,23 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
     out: dict[str, Any] = {}
     if workloads:
         out["owner"] = _said(workloads[0])
-    if pod_ids:
+    drawn = [p for p in pod_ids if p in graph.nodes]  # a pod whose node was cut has no state to give
+    if pod_ids and not drawn:
+        out["pods"] = "not read"
+    elif pod_ids:
         pods = []
         if current_state_on():
-            for p in pod_ids[:CURRENT_PODS_MAX]:
-                pods.append(_current_pod(graph.nodes.get(p) or {}))
-            out["pods"] = pods + ([f"and {len(pod_ids) - CURRENT_PODS_MAX} more"] if len(pod_ids) > CURRENT_PODS_MAX else [])
+            for p in drawn[:CURRENT_PODS_MAX]:
+                pods.append(_current_pod(graph.nodes[p]))
+            out["pods"] = pods + ([f"and {len(pod_ids) - len(pods)} more"] if len(pod_ids) > len(pods) else [])
         else:
-            for p in pod_ids[:3]:
+            for p in drawn[:3]:
                 n = graph.nodes.get(p) or {}
                 if n.get("group"):
                     pods.append(f"{n.get('count')} pods {n.get('status') or ''}".strip())
                 else:
                     pods.append(" ".join(str(x) for x in (n.get("name"), n.get("status"), n.get("ready")) if x))
-            out["pods"] = pods + ([f"and {len(pod_ids) - 3} more"] if len(pod_ids) > 3 else [])
+            out["pods"] = pods + ([f"and {len(pod_ids) - len(pods)} more"] if len(pod_ids) > len(pods) else [])
     services = _counted(graph, _capped(_names(graph, graph.sources("selects", pod_ids), "Service"), NAMES_PER_LIST))
     if services and (pod_ids or c.key[0] in _WORKLOAD_KINDS):
         out["services"] = services
@@ -855,16 +895,17 @@ def _context(graph: Graph, c: Candidate, pod_ids: list[str], workloads: list, no
     if pod_ids:
         out["network_policies"] = _policies(graph, pod_ids)
     mounts = graph.targets("mounts", pod_ids)
+    partial = graph.only_asked(mounts)
     for kind, label in (("ConfigMap", "config_maps"), ("Secret", "secrets"), ("PersistentVolumeClaim", "claims")):
         names = _names(graph, mounts, kind)
         if names:
-            out[label] = _capped(names, NAMES_PER_LIST)
-        elif pod_ids and not mounts and graph.truncated:  # the pods' mounts may be among the edges cut
+            out[label] = _capped(names, NAMES_PER_LIST) + ([MAY_BE_MORE] if partial else [])
+        elif pod_ids and (not mounts or partial) and graph.truncated:  # the pods' mounts may be among the edges cut
             out[label] = "not read"
     if c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim"):
         users = [_said(graph.key_of(u)) for p in pod_ids if (u := graph.owner_of(p))]
         if users:
-            out["used_by"] = _capped(list(dict.fromkeys(users)), NAMES_PER_LIST)
+            out["used_by"] = _capped(list(dict.fromkeys(users)), NAMES_PER_LIST) + ([MORE_MAY_USE] if graph.truncated else [])
         elif graph.truncated:
             out["used_by"] = "not read"
     if nodes:
@@ -1063,7 +1104,7 @@ class Plan:
             if isinstance(data, dict) and data.get("rollouts_note"):
                 self.not_read.append({"what": "rollouts", "why": _short(data["rollouts_note"], 240)})
         elif purpose == "graph":
-            g = Graph(data)
+            g = Graph(data, self.around_of("resource_graph", {"namespace": ns}))
             if g.forbidden:
                 self.not_read.append({"what": f"objects of namespace {ns}", "why": "not permitted to list " + ", ".join(_capped(g.forbidden, 6))})
             if g.truncated:
@@ -1142,6 +1183,15 @@ class Plan:
                     self.queue.append(("timeline", {"namespace": ns, "view": "changes",
                                                     "since_time": _stamp(self.window_start)}, "changes", ns))
                 return
+
+    def around_of(self, tool: str, args: dict) -> list[str]:
+        """The candidate objects ("Kind/name") of a resource_graph read's namespace, whose mounts lines a cut answer is to
+        keep (tool-server aroundAhead); [] for another read."""
+        if tool != "resource_graph":
+            return []
+        pool = self.candidates[:K] + ([self._focus_candidate()] if self.focus is not None else [])
+        return list(dict.fromkeys(f"{c.key[0]}/{c.key[2]}" for c in pool if c is not None and c.key[1] == args.get("namespace")
+                                  and c.key[0] in ("ConfigMap", "Secret", "PersistentVolumeClaim")))
 
     def _plan_graphs(self) -> None:
         self._rank()
@@ -1231,6 +1281,8 @@ class Plan:
             count = n.get("count") if n.get("group") and isinstance(n.get("count"), int) else 1
             total += count
             ready += count if n.get("group") or _ready(n) else 0
+        if any(p not in graph.nodes for p in pods):  # a pod whose node was cut: not read, not "not ready"
+            ready = "not read"
         out: dict[str, Any] = {"service": _said(key), "pods_selected": total, "ready_pods": ready}
         owners = list(dict.fromkeys(_said(graph.key_of(o)) for p in pods if (o := graph.owner_of(p))))
         if owners:
@@ -1361,7 +1413,7 @@ class Plan:
     def _graph(self, ns: str) -> Optional[Graph]:
         for r in self.reads:
             if r.purpose == "graph" and r.ok and r.namespace == ns:
-                return Graph(r.data)
+                return Graph(r.data, self.around_of("resource_graph", {"namespace": ns}))
         return None
 
     def _changes(self) -> tuple[list[Change], list[tuple[Entry, Change]]]:

@@ -22,7 +22,7 @@ import json
 from typing import TYPE_CHECKING, Any, Dict, Optional
 
 from app.services.ai import console_links, limits, permissions, resolvers, trace_first, trace_insights
-from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, alert_routing_on, anomaly_rank_on, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
+from app.services.ai.tools import CALLS_PARAMS, CONFIG_CHANGES_PARAM, NODE_PARAMS, alert_routing_on, anomaly_rank_on, brief_around, brief_more_on, call_graph_on, changes_view_on, log_read_whole_on, quiet_changes_on, node_neighbors_on
 from app.services.ai.debug_dump import log, logged_error, public_error, safe_error
 
 if TYPE_CHECKING:
@@ -224,6 +224,9 @@ async def execute_function_with_context(
         # kept apart from the model's calls.
         if function_name == "timeline" and function_args.get("view") == "changes" and brief_more_on():
             cache_key = f"{cache_key}|brief"
+        # likewise its graph, whose cut keeps the lines of the objects the brief is for
+        if function_name == "resource_graph" and (around := brief_around()):
+            cache_key = f"{cache_key}|around={json.dumps(around)}"
         # An answer is given again only under the grant it was read with.
         if (token := getattr(service, "token", None)) is not None:
             cache_key = f"{cache_key}|grant={_grant_print(token)}"
@@ -533,6 +536,8 @@ async def execute_function_with_context(
             if function_name == "resource_graph" and not call_graph_on():
                 for key in CALLS_PARAMS:  # the calls arguments reach tool-server only with the switch, as before them
                     tool_args.pop(key, None)
+            if function_name == "resource_graph" and (around := brief_around()):
+                tool_args["around"] = around  # the brief's read only: not declared to the model
             if function_name == "alerts_list" and not alert_routing_on():
                 tool_args.pop("routing", None)  # the routing read reaches tool-server only with its switch
             labels = function_args.get("alert_labels")

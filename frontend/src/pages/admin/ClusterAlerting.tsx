@@ -109,8 +109,8 @@ export default function ClusterAlerting({ cluster, canEdit, onClose }: { cluster
       {(ids) => <TextField {...ids} data-testid={`alerting-${k}`} value={form[k]} readOnly={!canEdit || rereading} autoComplete="off" spellCheck={false} onChange={(e) => set(k, e.target.value)} className="w-full" />}
     </Field>
   )
-  const choice = (k: AlertingField, label: string, options: { value: string; label: string }[]) => form && (
-    <Field className="mt-3" label={label} hint={note(k)} problem={said(k)} announce>
+  const choice = (k: AlertingField, label: string, options: { value: string; label: string }[], hint?: string) => form && (
+    <Field className="mt-3" label={label} hint={note(k, hint)} problem={said(k)} announce>
       {(ids) => (
         <Select
           id={ids.id}
@@ -132,7 +132,7 @@ export default function ClusterAlerting({ cluster, canEdit, onClose }: { cluster
   return (
     <Dialog
       title={tr('dataSources.window.title', 'Alerting targets of {{name}}', { name: cluster.display_name })}
-      subtitle={canEdit ? tr('dataSources.window.subtitle', 'Where Kubeast writes the alert rules and receivers of this cluster.') : tr('dataSources.window.readOnly', 'You can read these settings. Changing them needs the permission to edit clusters.')}
+      subtitle={canEdit ? tr('dataSources.window.subtitle', 'Where Kubeast writes the alert rules of this cluster.') : tr('dataSources.window.readOnly', 'You can read these settings. Changing them needs the permission to edit clusters.')}
       size="md"
       body="scroll"
       busy={save.isPending}
@@ -179,7 +179,7 @@ export default function ClusterAlerting({ cluster, canEdit, onClose }: { cluster
           {text('rule_namespace', tr(...FIELD_TEXT.rule_namespace), tr('dataSources.field.ruleNamespaceHint', "Leave empty to use the namespace of the cluster's Prometheus, where one can be told."))}
           {text('rule_label_key', tr(...FIELD_TEXT.rule_label_key), tr('dataSources.field.ruleLabelHint', 'A label your Prometheus selects rules by. Leave both empty to use what its Prometheus resource selects, where one can be told.'))}
           {text('rule_label_value', tr(...FIELD_TEXT.rule_label_value))}
-          {choice('am_target', tr(...FIELD_TEXT.am_target), AM_TARGETS.map((v) => ({ value: v, label: tr(...AM_TARGET_TEXT[v]) })))}
+          {choice('am_target', tr(...FIELD_TEXT.am_target), AM_TARGETS.map((v) => ({ value: v, label: tr(...AM_TARGET_TEXT[v]) })), tr('dataSources.field.amTargetHint', 'Stored only: Kubeast does not write receivers yet, and nothing reads the fields below either.'))}
           {text('am_namespace', tr(...FIELD_TEXT.am_namespace))}
           {needsStore && form && choice('ruler_store', tr(...FIELD_TEXT.ruler_store), [
             { value: '', label: tr('dataSources.field.rulerStoreNone', 'None') },

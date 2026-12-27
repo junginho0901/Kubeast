@@ -22,6 +22,8 @@ export const EXAMPLE_NEEDS: Record<ExampleKey, readonly string[]> = {
   f: [],
 }
 export const MAX_DRAFT_CHARS = 2000
+// the most characters of the document a change is asked of (the server's limit)
+export const MAX_BASE_CHARS = 60_000
 
 export interface DraftOffer {
   ai: AIState
@@ -40,6 +42,13 @@ export function draftOffered({ ai, modulesOn, matrix, me, cluster, panels }: Dra
     && changesOn(me, cluster)
     && panels === 0
 }
+
+/** "Change with the AI" on a dashboard that has panels: as the box, and only on a dashboard of the console's cluster or of every cluster, where the queries are checked. */
+export function fixOffered({ dashboardCluster, panels, ...offer }: DraftOffer & { dashboardCluster: string }): boolean {
+  return panels > 0 && (dashboardCluster === '*' || dashboardCluster === offer.cluster) && draftOffered({ ...offer, panels: 0 })
+}
+
+export const hasPanels = (doc: Dashboard | undefined): boolean => Object.keys(doc?.spec.panels ?? {}).length > 0
 
 export interface DraftCall {
   function?: string
@@ -74,16 +83,38 @@ export function stepOf(toolCalls: readonly DraftCall[] | undefined): string {
 
 const empty = (v: unknown) => typeof v !== 'string' || v.trim() === ''
 
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+
 /**
  * The editor's document with the draft's spec whole (panels, layout, variables, time). The draft's title, name and tags
- * come only where the editor has none; what the person chose (scope, folder, description) stays.
+ * come only where the editor has none; what the person chose (scope, folder) stays. `origin` is the document
+ * a change was asked of: a title, tags or description the change made differ from it, and those are taken.
  */
-export function mergeDraft(editor: Dashboard, draft: Dashboard): Dashboard {
+export function mergeDraft(editor: Dashboard, draft: Dashboard, origin?: Dashboard): Dashboard {
   const metadata = { ...editor.metadata }
   if (empty(metadata.title)) metadata.title = draft.metadata.title ?? ''
   if (empty(metadata.name)) metadata.name = draft.metadata.name ?? ''
   if (!metadata.tags?.length && draft.metadata.tags?.length) metadata.tags = draft.metadata.tags
+  if (origin) {
+    if (!empty(draft.metadata.title) && draft.metadata.title !== origin.metadata.title) metadata.title = draft.metadata.title
+    if (!same(draft.metadata.tags ?? [], origin.metadata.tags ?? [])) {
+      if (draft.metadata.tags?.length) metadata.tags = draft.metadata.tags
+      else delete metadata.tags
+    }
+    if ((draft.metadata.description ?? '') !== (origin.metadata.description ?? '')) {
+      if (draft.metadata.description) metadata.description = draft.metadata.description
+      else delete metadata.description
+    }
+  }
   return { ...editor, metadata, spec: draft.spec }
+}
+
+/** Whether putting the draft in would write over something the person changed since `since`, the editor's document when the change was asked. */
+export function overwrites(editor: Dashboard, since: Dashboard, draft: Dashboard, origin?: Dashboard): boolean {
+  if (!same(editor.spec, since.spec)) return true
+  const merged = mergeDraft(editor, draft, origin)
+  const lost = (of: (d: Dashboard) => unknown) => !same(of(editor), of(since)) && !same(of(merged), of(editor))
+  return lost((d) => d.metadata.title ?? '') || lost((d) => d.metadata.tags ?? []) || lost((d) => d.metadata.description ?? '')
 }
 
 /** The save message's default: which card the document came from (the version history keeps it next to the audit rows). */

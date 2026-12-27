@@ -332,26 +332,44 @@ def values_of(doc: Any) -> Dict[str, Optional[Value]]:
 
 
 _NAME = r"[A-Za-z_]\w*"
-_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})")
+# ASCII, as the screens' and the save's reference: in "$namespace에서" the name ends before the Korean letters
+_REF = re.compile(rf"\$\{{(?P<a>{_NAME})(?::[^}}]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]]*)?\]\]|\$(?P<c>{_NAME})", re.A)
 # A matcher whose whole value is one variable (namespace="$namespace"); not LogQL's line filter |= "…", whose = is not a
 # matcher's.
 _MATCHER_REF = re.compile(
-    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"')
+    rf'(?<!\|)(?P<op>=~|!~|!=|=)(?P<sp>\s*)"(?:\$\{{(?P<a>{_NAME})(?::[^}}"]*)?\}}|\[\[(?P<b>{_NAME})(?::[^\]"]*)?\]\]|\$(?P<c>{_NAME}))"', re.A)
 
 
-def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optional[str]:
+def _builtin(name: str, range_s: int, title: str, min_step: str = "", every: str = "", interval: str = "",
+             panel_least: str = "", scraped: str = "") -> Optional[str]:
     if name == "__rate_interval":
         from app.services.ai import dashboard_fill  # it imports this module
 
-        window = dashboard_fill.rate_window(min_step)
-        return dashboard_fill.go_duration(window) if window else None
+        window = dashboard_fill.panel_rate_window(min_step, every, panel_least, scraped)
+        return dashboard_fill.go_duration(window) if window >= 1_000_000_000 else None  # under a second would be written 0s
+    if interval and name in ("__interval", "__interval_ms"):
+        from app.services.ai import dashboard_fill
+
+        return interval if name == "__interval" else str(dashboard_fill.parse_interval(interval) // 1_000_000)
     if name in _BUILTINS_FIXED:
         return _BUILTINS_FIXED[name]
     return {"__range": f"{range_s}s", "__range_s": str(range_s), "__range_ms": str(range_s * 1000),
             "__dashboard": title}.get(name)
 
 
-def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "") -> str:
+# field:~"^$name$", the LogsQL match of a variable of several values held to the whole field
+_ANCHORED_REF = re.compile(rf'~(?P<sp>\s*)"\^\$(?P<c>{_NAME})\$"', re.A)
+# what stands before the ~ of a negated match: !~, or LogsQL's -field:, !field: and not field:
+_NEGATED = re.compile(r'(!|(?:^|[\s({|])(?:-|!|not\s+)\s*(?:"[^"]*"|\w[\w./-]*):)$', re.I)
+
+
+def _logsql_exact(m: "re.Match[str]") -> bool:
+    """Whether a matcher's = is LogsQL's field:= ."""
+    return m.group("op") == "=" and m.string[max(0, m.start() - 1):m.start()] == ":"
+
+
+def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "", every: str = "",
+            interval: str = "", panel_least: str = "", scraped: str = "") -> str:
     """expr as the check sends it: each variable given its value, a value of several or of all as a regular expression
     with its matcher made one (= to =~, != to !~), a query variable with no value as any value, and the built-in
     $__rate_interval, $__interval and $__range a value of the dashboard's time. Undeclared for a variable the dashboard
@@ -367,13 +385,24 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
         if value.regex:
             if not value.known and op in ("!=", "!~"):
                 raise Unchecked(f"${name} has no value the check can use")
-            op = {"=": "=~", "!=": "!~"}.get(op, op)
+            op = "~" if _logsql_exact(m) else {"=": "=~", "!=": "!~"}.get(op, op)  # field:="…" is matched by field:~"…"
         return f'{op}{m.group("sp")}"{value.text}"'
+
+    def anchored(m: "re.Match[str]") -> str:
+        name = m.group("c")
+        if name not in values:
+            return m.group(0)
+        value = values[name]
+        if value is None:
+            raise Unchecked(f"${name} has no value the check can use")
+        if not value.known and _NEGATED.search(m.string[:m.start()]):  # "not anything" would leave nothing
+            raise Unchecked(f"${name} has no value the check can use")
+        return f'~{m.group("sp")}"^{value.text}$"'
 
     def other(m: "re.Match[str]") -> str:
         name = m.group("a") or m.group("b") or m.group("c")
         if name.startswith("__"):
-            text = _builtin(name, range_s, title, min_step)
+            text = _builtin(name, range_s, title, min_step, every, interval, panel_least, scraped)
             if text is None:
                 raise Unchecked(f"${name} is a built-in variable the check does not give a value")
             return text
@@ -385,7 +414,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
             raise Unchecked(f"${name} has no value the check can use where it stands")
         return value.text
 
-    return _REF.sub(other, _MATCHER_REF.sub(matcher, expr))
+    return _REF.sub(other, _ANCHORED_REF.sub(anchored, _MATCHER_REF.sub(matcher, expr)))
 
 
 # --- what to check ------------------------------------------------------------------------------------------------------
@@ -416,7 +445,7 @@ def is_logsql_stats(expr: str) -> bool:
             depth += 1
         elif c == ")":
             depth = max(0, depth - 1)
-        elif c == "|" and depth == 0 and (m := _LOGSQL_PIPE.match(text[i + 1:])):
+        elif c == "|" and depth == 0 and (m := _LOGSQL_PIPE.match(text, i + 1)):
             word = m.group(1).lower()
             if word in ("stats", "by") or (m.group(2) and word in _LOGSQL_STATS_FUNCTIONS):
                 return True
@@ -509,11 +538,11 @@ _LABEL_CLAUSES = frozenset(("by", "without", "on", "ignoring", "group_left", "gr
 RAW_COUNTER = "a counter drawn raw: use rate() or increase() of it"
 
 
-def raw_counter(expr: str) -> str:
+def raw_counter(expr: str, gauges: Sequence[str] = ()) -> str:
     """The first metric named `...total` that a PromQL query reads outside rate(), irate(), increase(), delta(),
     changes(), resets(), deriv(), the `..._over_time` functions and the ones that only count it (count, group, absent,
     timestamp), else "". A name inside braces, quotes, a comment or a by/on clause, a recording rule (its name holds a
-    colon) and a function are not one."""
+    colon), a function and a name of `gauges` (the store says it is none) are not one."""
     stack: List[bool] = []  # one per open parenthesis: whether it is a call that reads a counter right
     depth_skip = 0  # inside braces: names are labels
     i, n = 0, len(expr or "")
@@ -559,7 +588,7 @@ def raw_counter(expr: str) -> str:
                 carried = True  # carried by the "(" read next
             else:
                 carried = False
-                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total")
+                if (not depth_skip and not rest.startswith("(") and ":" not in name and name.endswith("_total") and name not in gauges
                         and not any(stack) and not rest.startswith(("=", "!="))):
                     return name
         else:
@@ -599,6 +628,7 @@ class Query:
     end: Optional[int] = None  # where its panel's range ends (seconds), None for now
     now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
     drawn: bool = True  # its values are drawn in the panel's unit: no formula's hidden input, transform or override unit
+    selection: Optional[str] = None  # a panel the code wrote: its "where" alone, read when it answers nothing ("": not read)
 
 
 @dataclass
@@ -698,13 +728,40 @@ def _panel_problem(pid: str, panel: Dict[str, Any], placed_ids: set) -> str:
     return ""
 
 
+def _longest_scrape(panel: Dict[str, Any], scrape: Optional[Dict[str, str]]) -> str:
+    """The longest scrape interval among the stores the panel's sent Prometheus queries read (storeScrape.ts panelScrape):
+    a hidden query counts where any formula reads it, a hidden formula too (expressions.ts feedsOf)."""
+    from app.services.ai import dashboard_fill
+
+    fed = {ref for q in map(_obj, _list(panel.get("queries"))) if is_formula(q) for ref in _formula_reads(q)}
+    found = [(scrape or {}).get(str(q.get("source") or ""), "") for q in map(_obj, _list(panel.get("queries")))
+             if str(q.get("store") or "prometheus") == "prometheus" and str(q.get("expr") or "").strip() and not is_formula(q)
+             and (not q.get("hide") or str(q.get("refId")) in fed)]
+    return max((every for every in found if every), key=lambda every: dashboard_fill.parse_interval(every) or 0, default="")
+
+
+def _interval(panel: Dict[str, Any], q: Dict[str, Any], values: Dict[str, Optional[Value]], scraped: str, every: str) -> str:
+    """dashboard_fill.least_step of a query, a min step that is a variable read as the value chosen."""
+    from app.services.ai import dashboard_fill
+
+    min_step = str(q.get("minStep") or "")
+    if (m := _REF.fullmatch(min_step)) and not (name := m.group("a") or m.group("b") or m.group("c")).startswith("__"):
+        value = values.get(name)
+        min_step = value.text if value and dashboard_fill.parse_interval(value.text) else ""
+    elif min_step and not min_step.startswith(("$", "-")) and dashboard_fill.parse_interval(min_step) is None:
+        min_step = ""
+    return dashboard_fill.least_step(min_step, str(_obj(panel.get("ext")).get("interval") or ""), scraped, every)
+
+
 def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check: Optional[set] = None,
            backend: str = "loki", counters: bool = False, before: Any = None, feeds: bool = False,
-           times: Optional[Callable[[Dict[str, Any]], Tuple[Optional[int], int]]] = None) -> List[Panel]:
+           times: Optional[Callable[[Dict[str, Any]], Tuple[Optional[int], int]]] = None,
+           scrape: Optional[Dict[str, str]] = None) -> List[Panel]:
     """The panels of doc in their order with their queries written as the check sends them, each query "pending" (to
     read), already found ("error" for an undeclared variable, "unchecked") or, for a panel outside `check`, "kept".
     Hidden queries are left out, but with `feeds` those a shown formula reads are in. `times` answers (end, seconds) of a
-    panel's own range, the end None for now; without it every panel reads `range_s` up to now."""
+    panel's own range, the end None for now; without it every panel reads `range_s` up to now. `scrape`: how often each
+    metrics store is scraped, by source (features.scrape_intervals)."""
     title = _words(_obj(_obj(doc).get("metadata")).get("title"))
     placed_ids = placed(doc)
     kept = panels_of(before) if before is not None else {}
@@ -724,6 +781,7 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
         if cycle and looked and not row.problem:
             row.problem = f"the formula {', '.join('$' + _words(r, 20) for r in cycle[:5])} reads itself, so it has no value"
         end, span = times(panel) if times else (None, range_s)
+        scraped = _longest_scrape(panel, scrape)
         for q in _list(panel.get("queries")):
             q = _obj(q)
             expr = str(q.get("expr") or "")
@@ -746,7 +804,10 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
                 query.check, query.message = "error", wrong
             else:
                 try:
-                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")))
+                    every = (scrape or {}).get(str(q.get("source") or ""), "") if query.store == "prometheus" else ""
+                    interval = _interval(panel, q, values, scraped, every) if query.store == "prometheus" else ""
+                    query.sent = written(expr, values, span, title, str(q.get("minStep") or ("1m" if expr in old else "")), every,
+                                         interval, str(_obj(panel.get("ext")).get("interval") or ""), scraped)
                 except Undeclared as e:
                     query.check, query.message = "error", str(e)
                 except Unchecked as e:
@@ -1084,6 +1145,15 @@ def _read_names(text: Any) -> List[str]:
     return variables_named(_FIELD_REF.sub(r"${\1}", str(text or "")))
 
 
+def defined_links(doc: Any) -> Any:
+    """doc without the linked variables that hold neither a definition nor missing: a card's document holds bare links."""
+    if not isinstance(doc, dict):
+        return None
+    kept = [v for v in _list(spec_of(doc).get("variables"))
+            if _link_of(v) is None or _definition(v) or _obj(_obj(v).get("libraryVariable")).get("missing")]
+    return {**doc, "spec": {**spec_of(doc), "variables": kept}}
+
+
 def _same_variable(a: Any, b: Any) -> bool:
     """_equal of two variables, a link compared by its id alone: a read adds the library's name, version and uses."""
     return _equal(*({**_obj(v), "libraryVariable": _link_of(v)} if _link_of(v) is not None else v for v in (a, b)))
@@ -1182,7 +1252,7 @@ def removed_variables_in_kept(rows: Sequence[Panel], before: Any, after: Any) ->
             if query.check != "kept":
                 continue
             expr = next((text for ref, shown, text in whole if ref == query.ref and shown == query.expr), query.expr)
-            named = ["$" + n for n in variables_named(expr) if n in removed]
+            named = ["$" + n for n in _read_names(expr) if n in removed]
             if named:
                 query.check = "error"
                 query.message = (f"{named[0]} is not a variable of this dashboard any more: this change removes it from spec.variables"

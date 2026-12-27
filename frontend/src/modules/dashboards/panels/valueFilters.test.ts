@@ -236,3 +236,14 @@ describe('the wiring', () => {
     expect(menu).toMatch(/data-testid="value-menu-why"/)
   })
 })
+
+describe('what the screen says of a variable\'s list', () => {
+  const of = (name: string, more: Partial<ResolvedVariable>) => ({ name, label: name, kind: 'query', hide: 0, multi: false, includeAll: false, options: [{ text: 'a', value: 'a' }], value: ['a'], text: ['a'], ...more }) as ResolvedVariable
+
+  it('says several values may be picked, the list is a part, or it was not read', () => {
+    const [several, cut, unread] = variableTargetsOf([], [of('m', { multi: true }), of('c', { truncated: true }), of('u', { error: 'no' })])
+    expect([several.multi, several.cut, several.unread]).toEqual([true, undefined, undefined])
+    expect([cut.multi, cut.cut, cut.unread]).toEqual([undefined, true, undefined])
+    expect([unread.cut, unread.unread]).toEqual([undefined, true])
+  })
+})

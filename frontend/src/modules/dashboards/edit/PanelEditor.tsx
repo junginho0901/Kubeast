@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { AssistButtons, AssistPanel } from '../ai/AssistParts'
+import type { CardRead } from '../ai/answer/AnswerCard'
+import { mayMiss } from '../ai/answer/resultLine'
 import { changedKeys as fieldsThatDiffer, type Change, type EditorDraft } from '../ai/assist'
 import { resolveQueries as resolveQueriesOf } from '../ai/resolveQueries'
 import { AskNoteScope } from '../ai/AskNote'
@@ -116,6 +118,13 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
   const previewContext = useMemo<PreviewContext>(() => (previewTime ? { ...context, time: previewTime } : context), [context, previewTime])
   const preview = usePreview(previewContext)
   // what the preview showed, as the panel tells it: for the AI help's fix button and its request
+  // the queries the preview reads now, and those the answer in `result` was read for
+  const readingRef = useRef('')
+  const [readOf, setReadOf] = useState('')
+  const onRead = useCallback((r: PanelResult | null) => {
+    setResult(r)
+    setReadOf(readingRef.current)
+  }, [])
   const [told, setTold] = useState<PanelShown | null>(null)
   const onTell = useCallback((_name: string, shown: PanelShown | null) => setTold(shown), [])
   const logStore = useLogStore(preview.cluster || undefined) === 'victorialogs' ? 'victorialogs' : 'loki'
@@ -161,6 +170,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     }
     return withAutoUnit({ ...written, queries: readsNoQueries(written.kind) ? written.queries : committed.map((q) => ({ ...q, refId: q.refId.trim() })) })
   }, [written, committed, beforeSnap, panel])
+  readingRef.current = JSON.stringify(previewPanel.queries)
   const autoName = autoTitle(written)
   const auto = autoUnit(written)
   const [previewRef, previewWidth] = useWidth<HTMLElement>()
@@ -251,6 +261,36 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     fixed.current = true
     void assist.run('fix_query')
   }, [autoFix, broken, assist])
+  // what the preview read for the query the answer card speaks of: none of an older read, of the draft before the AI or of
+  // queries not yet read
+  const cardRead = ((): CardRead | null => {
+    const ref = assist.card?.ref
+    if (!ref || stale || beforeSnap || !preview.ctx || !told) return null
+    const at = { fromMs: preview.ctx.fromMs, toMs: preview.ctx.toMs }
+    if (told.state === 'loading') return { ...at, result: null, loading: true }
+    // the preview tells of all its queries at once: with several, only what is known of the card's own is said
+    const several = form.queries.length > 1
+    const status = previewReads.status?.[ref]
+    if (told.state === 'cancelled') return several ? null : { ...at, result: null, loading: false, cancelled: true }
+    if (told.state === 'no_prometheus') return { ...at, result: null, loading: false, unavailable: true }
+    if (told.state === 'failed' || told.state === 'refresh_failed' || told.state === 'refused' || told.state === 'limited' || told.state === 'too_heavy') {
+      const error = several ? status?.error : told.reason ?? told.state
+      return error ? { ...at, result: null, loading: false, error, refused: told.state === 'refused' || told.state === 'limited' || told.state === 'too_heavy' } : null
+    }
+    if (!result || readOf !== readingRef.current) return null
+    const own = sent.find((r) => r.refId === ref)
+    const frames = result.frames.filter((f) => f.refId === ref)
+    return {
+      ...at, loading: false, stepSeconds: own && 'step' in own ? own.step : undefined,
+      // what the panel as a whole is missing may be this query's
+      ...(several && (result.outOfScope?.length || mayMiss(result.warnings)) ? { gap: true } : {}),
+      result: several ? {
+        frames, moreSeries: status?.series !== undefined ? Math.max(0, status.series - frames.length) : 0,
+        logs: status?.lines !== undefined ? result.logs : [], logsTruncated: false,
+        ...(assist.card?.store === 'tempo' ? { traces: result.traces } : {}),
+      } : { ...result, frames },
+    }
+  })()
   const changedKeys = useMemo(() => new Set(assist.held.map((c) => c.key)), [assist.held])
   const aiChangedList = useMemo(() => [...changedKeys], [changedKeys])
   // each query's expected read for the AI layer; the preview's status is a new object on every render, so the layer follows its text
@@ -265,7 +305,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
         ref_id: q.refId,
         store: q.store || 'prometheus',
         ...(q.hide ? { hidden: true } : {}),
-        ...((!q.store || q.store === 'prometheus') ? { builder: builderLayer(q.expr ?? '', modes[q.refId] ?? 'builder', infos[q.refId]?.type) } : {}),
+        ...((!q.store || q.store === 'prometheus') ? { builder: builderLayer(q.expr ?? '', modes[q.refId] ?? 'builder', infos[q.refId]?.types_differ ? undefined : infos[q.refId]?.type) } : {}),
         ...queryCosts[i],
       })),
       ...(result ? { shape: shapeLayer(shapeOfResult(result, { instant: instant || undefined })!) } : {}),
@@ -353,7 +393,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
     >
         <div className="grid min-h-0 flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto md:auto-rows-auto md:overflow-hidden md:grid-cols-[minmax(0,1fr)_20rem] lg:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="editor-column flex min-h-0 flex-col gap-4 pr-1 md:overflow-y-auto">
-            <AssistPanel a={assist} seeBefore={!!beforeSnap} onSeeBefore={(on) => setBeforeSnap(on ? assist.original : null)} />
+            <AssistPanel a={assist} seeBefore={!!beforeSnap} onSeeBefore={(on) => setBeforeSnap(on ? assist.original : null)} read={cardRead} queries={form.queries} />
             <section ref={previewRef} className="h-[min(42vh,380px)] min-h-56 shrink-0" aria-label={t('dashboards.edit.wb.preview')} data-testid="panel-preview">
               {preview.ctx ? (
                 <PanelFrame
@@ -363,7 +403,7 @@ export default function PanelEditor({ panelKey, panel, place: startPlace, sectio
                   description={form.description || undefined}
                   ctx={preview.ctx}
                   timezone={context.timezone}
-                  onRead={beforeSnap ? undefined : setResult}
+                  onRead={beforeSnap ? undefined : onRead}
                   onRequests={beforeSnap ? undefined : setSent}
                   tell={beforeSnap ? undefined : onTell}
                   marksInfos

@@ -70,6 +70,8 @@ describe('what a press tells beside the model\'s sentence', () => {
     expect(textOf('variable-ai-notes')).toContain('dashboards.aiDraftView.labelsUnread')
     expect(textOf('variable-ai-notes')).toContain('boom')
     expect(textOf('variable-ai-notes')).toContain('dashboards.aiDraftView.metricsUnread')
+    const lists = [expect.objectContaining({ of: 'labels', state: 'failed' }), expect.objectContaining({ of: 'metrics', state: 'failed' })]
+    expect(post.mock.calls[0][1]).toMatchObject({ facts: { lists } })
   })
 
   it('says only part of the names was sent: a cut read, or more than one request holds', async () => {

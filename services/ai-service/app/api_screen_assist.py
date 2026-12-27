@@ -248,8 +248,7 @@ async def fetch_range(authorization: str):
             params = {"q": query, "start": dashboard_builder._rfc3339(start), "end": dashboard_builder._rfc3339(end),
                       "step": max(15, step) if store == "tempo" else step, "cluster": cluster, **dashboard_plan.source_params(source),
                       **({"dashboard": dashboard} if dashboard else {})}
-        kwargs = client._merge({"params": params})
-        async with client.pool.stream("GET", path, **kwargs) as response:
+        async with client.stream("GET", path, params=params) as response:
             if response.status_code != 200:
                 return response.status_code, b""
             body = bytearray()
@@ -320,7 +319,7 @@ async def screen_assist(
     started = time.monotonic()
     registered = sa.offered(body.actions, task=body.task, tries=body.tries)
     panel = body.panel.model_dump() if body.panel is not None else {}
-    facts = facts_mod.clean(sa.masked(body.facts) if isinstance(body.facts, dict) else None)
+    facts = facts_mod.clean(sa.masked(facts_mod.flattened(sa.masked(body.facts))) if isinstance(body.facts, dict) else None, sent=set(sa._names(body.metrics)))
     summary: Optional[Dict[str, Any]] = None
     evidence: List[Dict[str, Any]] = []
     if body.task == "explain_panel":

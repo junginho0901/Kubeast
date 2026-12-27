@@ -171,6 +171,8 @@ export interface PanelContext {
   logStore?: LogStore | 'unreadable'
   // the trace store of that cluster (useTraceStore); unset reads as Tempo
   traceStore?: TraceStore | 'unreadable'
+  // the cluster's list of trace stores was not read: a traces panel too sends nothing, as the server would answer that there is no store
+  traceListUnread?: boolean
   // the queries (by letter) that name a store the cluster does not list: not sent, said as such (panelSources.missingSourcesOf)
   missingSources?: ReadonlyMap<string, string>
   // the stores the cluster answered it has none of (useObsSources): their queries are not sent, the others are
@@ -251,7 +253,7 @@ export function panelRequests(panel: Panel, ctx: PanelContext): PanelRequest[] {
       out.push({ kind: 'skipped', refId: q.refId, reason: 'storeUnreadable', store })
       continue
     }
-    if (ctx.traceStore === 'unreadable' && store === 'tempo' && panel.kind !== 'traces') {
+    if (ctx.traceStore === 'unreadable' && store === 'tempo' && (panel.kind !== 'traces' || ctx.traceListUnread)) {
       out.push({ kind: 'skipped', refId: q.refId, reason: 'storeUnreadable', store })
       continue
     }

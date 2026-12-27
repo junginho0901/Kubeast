@@ -50,6 +50,7 @@ def request_of(case: dict, cluster: str = "", now: int | None = None) -> dict:
         "actions": [] if case["task"] == "explain_panel" else REGISTERED,
         "time": case.get("time", {"from": "now-1h", "to": "now"}),
         "metrics": case.get("metrics", []), "labels": case.get("labels", []), "answers": {}, "dashboard_id": "", "tries": 0, "lang": "en",
+        **({"facts": case["facts"]} if case.get("facts") else {}),
         **({"window": {"start": end - 3600, "end": end, "step": 60}} if case["task"] == "explain_panel" else {}),
     }
 

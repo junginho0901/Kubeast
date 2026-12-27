@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
 import { obsSourcesOf } from '@/utils/obsSources'
+import stores from './panelStores.cases.json'
+import least from './rateWindowPanel.cases.json'
+import stepped from './scrapeInterval.cases.json'
+import scraped from './scrapeRateWindow.cases.json'
 
 // A metrics store that scrapes a counter once a minute: a rate() draws a point only where its window holds two samples.
 
@@ -83,6 +87,45 @@ describe('a store that scrapes once a minute', () => {
   it('counts a hidden query a formula reads', () => {
     const read = { kind: 'timeseries', queries: [{ refId: 'A', source: 'fast', expr: 'rate(x_total[$__rate_interval])' }, { refId: 'B', source: 'slow', expr: 'up', hide: true }, { refId: 'X', expr: '', ext: { datasource: '__expr__', type: 'math', expression: '$B*2' } }] } as unknown as Panel
     expect(drawn(read, ctx({ slow: '2m' }), 15).step).toBe(120)
+  })
+})
+
+// ai-service writes the same windows for the queries it reads (test_dashboard_fill.py)
+describe('the rate window the AI reads with', () => {
+  it.each(scraped)('is the screen\'s over an hour: every $every, min step $minStep', ({ every, minStep, window }) => {
+    const [, m, s] = /^(\d+)m(\d+)s$/.exec(window)!
+    expect(drawn(panel({ minStep }), ctx(every ? { '': every } : undefined), 15).window).toBe(Number(m) * 60 + Number(s))
+  })
+})
+
+// the same table holds ai-service's $__interval (test_dashboard_fill.py): at least 1 m there, the screen's width not known to it
+describe('$__interval of a query', () => {
+  it.each(stepped)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: least, screen }) => {
+    const [request] = panelRequests(panel({ minStep, expr: 'avg_over_time(x[$__interval])' }, least ? { interval: least } : undefined), ctx(every ? { '': every } : undefined))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`avg_over_time(x[${screen}])`)
+  })
+})
+
+// the same table holds ai-service's window (test_dashboard_fill.py); under 15 s the screen's width decides it, and `ai` is what is written then
+describe('the rate window of a panel with a smallest interval', () => {
+  it.each(least)('over an hour: every $every, min step $minStep, panel $panel', ({ every, minStep, panel: interval, window }) => {
+    const [request] = panelRequests(panel({ minStep }, { interval }), ctx(every ? { '': every } : undefined))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`rate(x_total[${window}])`)
+  })
+})
+
+// the same table holds ai-service's (test_dashboard_fill.py): a panel's queries on two stores, the second shown, fed to a formula or neither
+describe('a panel that reads two stores', () => {
+  it.each(stores)('over an hour: $name', ({ shape, scrape, panel: interval, minStep, window, step }) => {
+    const second = { refId: 'B', source: 'slow', expr: 'up', hide: shape !== 'mixed' }
+    const formula = { refId: 'X', expr: '', ext: { datasource: '__expr__', type: 'math', expression: '$B*2' }, hide: shape === 'fed-hidden' }
+    const queries = [{ refId: 'A', expr: 'rate(x_total[$__rate_interval]) / $__interval', minStep }, second, ...(shape.startsWith('fed') ? [formula] : [])]
+    const drawnPanel = { kind: 'timeseries', queries, ...(interval ? { ext: { interval } } : {}) } as unknown as Panel
+    const [request] = panelRequests(drawnPanel, ctx(scrape as unknown as Record<string, string>))
+    if (request.kind !== 'prometheus') throw new Error(request.kind)
+    expect(request.expr).toBe(`rate(x_total[${window}]) / ${step}`)
   })
 })
 

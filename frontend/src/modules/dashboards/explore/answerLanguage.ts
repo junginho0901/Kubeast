@@ -6,11 +6,13 @@ import type { LRParser } from '@lezer/lr'
 
 import { CHECK_LANG, checkQuery, loadParser, pairProblems, type CheckLang } from './queryCheck'
 import type { QueryStore } from './completion'
-import { isLogsQLStats } from '../logsql'
+import { blankComments, isLogsQLStats } from '../logsql'
 
 export type AnswerFit = 'ok' | 'unsure' | 'other'
 
 const STRINGS = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`/g
+// what the marks below read: no strings, and each run of blanks (a comment's among them) as one, so none is gone over again from every place in it
+const bareOf = (text: string): string => text.replace(STRINGS, '""').replace(/\s+/g, ' ')
 // a metric name written against its selector, as PromQL writes it (LogsQL's `_stream:{…}` ends in a colon)
 const METRIC_SELECTOR = /[A-Za-z_][A-Za-z0-9_:]*(?<!:)\{/
 // TraceQL's scoped attributes inside a spanset
@@ -50,17 +52,15 @@ async function logsqlFit(text: string, bare: string): Promise<AnswerFit> {
   if ((TRACEQL_MARK.test(bare) || TRACEQL_ONLY.test(bare)) && !LOGSQL_MARK.test(bare) && parses(text, traceql, 'traceql')) return 'other'
   if (!marked && (METRIC_SELECTOR.test(bare) || (call && PROMQL_CALL_CLOSE.test(bare))) && parses(text, promql, 'promql')) return 'other'
   if ((!marked && call && parses(text, promql, 'promql')) || LOGQL_LABEL_STAGE.test(bare)) return 'unsure'
-  // a comment's words are of no language
-  const code = bare.replace(/#.*/g, '')
-  if (!LOGSQL_MARK.test(bare) && ((TRACEQL_WRITES.test(code) && parses(text, traceql, 'traceql')) || (LOGQL_WRITES.test(code) && parses(text, logql, 'logql')) || (PROMQL_WRITES.test(code) && parses(text, promql, 'promql')))) return 'unsure'
+  if (!LOGSQL_MARK.test(bare) && ((TRACEQL_WRITES.test(bare) && parses(text, traceql, 'traceql')) || (LOGQL_WRITES.test(bare) && parses(text, logql, 'logql')) || (PROMQL_WRITES.test(bare) && parses(text, promql, 'promql')))) return 'unsure'
   return pairProblems(text, CHECK_LANG.victorialogs).length === 0 ? 'ok' : 'unsure'
 }
 
 export async function answerFit(store: QueryStore, expr: string): Promise<AnswerFit> {
   const lang = CHECK_LANG[store]
   const text = expr.trim()
-  const bare = text.replace(STRINGS, '""')
-  if (store === 'victorialogs') return logsqlFit(text, bare)
+  const bare = bareOf(text)
+  if (store === 'victorialogs') return logsqlFit(text, bareOf(blankComments(text)))
   // a trace store also takes a trace's id alone
   if (store === 'tempo' && TRACE_ID.test(text)) return 'ok'
   const own = await loadParser(lang)

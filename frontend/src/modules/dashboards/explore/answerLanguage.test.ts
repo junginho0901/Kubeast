@@ -82,3 +82,13 @@ describe('correct LogsQL that looks like another language goes in without a noti
     expect(await answerFit('victorialogs', expr)).not.toBe('ok')
   })
 })
+
+// a comment inside { is read as blanks, which TraceQL's mark must not go over again from each of them
+describe('a long comment inside braces', () => {
+  it('is judged at once', async () => {
+    await answerFit('victorialogs', '{a="b"}')
+    const at = performance.now()
+    await answerFit('victorialogs', `{ #${'x'.repeat(60_000)}\n a:b }`)
+    expect(performance.now() - at).toBeLessThan(1000)
+  })
+})

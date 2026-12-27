@@ -2,6 +2,7 @@
 // `filter` pipes and `stats by (...)`. Everything else is handed back as it is written.
 
 import { pairProblems } from '../../explore/queryCheck'
+import { blankComments } from '../../logsql'
 
 import { READ_MAX_CHARS } from './tree'
 
@@ -98,8 +99,11 @@ const BARE_STATS = /^(?:avg|count|count_empty|count_uniq|count_uniq_hash|histogr
 
 export function readLogsQL(query: string): LogsQL | null {
   if (!query.trim() || query.length > READ_MAX_CHARS || pairProblems(query, 'logsql').length > 0) return null
-  const cut = split(query, /\|/)
-  const [first, ...pipes] = query.trim().startsWith('|') ? [undefined, ...cut] : cut
+  // a comment is no word, pipe or bracket of the query: blanked, so every place stays where it was
+  const code = blankComments(query)
+  if (!code.trim()) return null
+  const cut = split(code, /\|/)
+  const [first, ...pipes] = code.trim().startsWith('|') ? [undefined, ...cut] : cut
   const q: LogsQL = { filters: [], stream: [], time: [], by: [], byAt: [], stats: [], keepsStats: true, other: [], lateFilter: false }
   if (first) filtersInto(q, first.text)
   let changed = false

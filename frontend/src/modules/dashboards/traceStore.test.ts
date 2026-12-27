@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { panelRequests, type PanelContext } from './queries'
 import type { Panel } from './model'
-import { traceBackendOf } from './useTraceStore'
+import { traceBackendOf, traceStoreOf } from './useTraceStore'
 import type { ClusterFeatures } from '@/services/api'
 import enModule from './locales/en.json'
 import koModule from './locales/ko.json'
@@ -29,6 +29,14 @@ describe('the trace store of a cluster', () => {
     expect(traceBackendOf(features({ enabled: true, clusters: ['self'] }))).toBe('tempo')
     expect(traceBackendOf(features({ enabled: true, clusters: ['self'], backend: 'jaeger' }))).toBe('jaeger')
     expect(traceBackendOf(features({ enabled: true, clusters: ['self'], backend: 'victoriatraces' }))).toBe('victoriatraces')
+  })
+})
+
+describe('a cluster the answer does not name because the registry was not read', () => {
+  it('has a store of an unknown kind, not Tempo', () => {
+    expect(traceStoreOf(features({ enabled: true, clusters: [], clustersUnread: true }), 'kind-a')).toBe('unreadable')
+    expect(traceStoreOf(features({ enabled: true, clusters: ['kind-a'], clustersUnread: true }), 'kind-a')).toBe('tempo')
+    expect(traceStoreOf(features({ enabled: true, clusters: ['other'] }), 'kind-a')).toBe('tempo')
   })
 })
 

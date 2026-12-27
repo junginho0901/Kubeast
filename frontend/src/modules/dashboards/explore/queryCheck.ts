@@ -123,8 +123,8 @@ export function pairProblems(text: string, lang: CheckLang = 'promql'): QueryPro
   const stack: Array<{ ch: string; at: number }> = []
   let quote = ''
   let quoteAt = 0
-  // PromQL and LogQL read a # outside a string as a comment to the end of the line
-  const comments = lang === 'promql' || lang === 'logql'
+  // PromQL, LogQL and LogsQL read a # outside a string as a comment to the end of the line
+  const comments = lang !== 'traceql'
   for (let i = 0; i < text.length; i++) {
     const c = text[i]
     if (quote) {

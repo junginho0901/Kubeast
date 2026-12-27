@@ -287,19 +287,23 @@ func (c Config) vlSelecting(q string) (string, error) {
 	}
 	own := []string{c.Labels.Cluster, c.Labels.Namespace, c.Labels.Pod, c.Labels.Container, c.Labels.Service}
 	var kept []string
-	negated := false
+	not := "" // a negation written apart from its filter
 	for _, term := range vlTerms(q) {
 		switch low := strings.ToLower(term); {
 		case low == "or":
 			return "", fmt.Errorf("%w: a query with or between its filters has no one selecting part", ErrInvalidLogQL)
 		case low == "and":
 		case low == "not" || low == "!" || low == "-":
-			negated = true
+			not += term + " "
 		default:
-			if !negated && !hasPipe(term) && (strings.HasPrefix(term, "{") || strings.HasPrefix(term, "_stream:{") || onName(term, own)) {
-				kept = append(kept, term)
+			// a negated filter on one of the install's names is sent as written (label values all the same); a negated
+			// stream filter is not
+			named := onName(strings.TrimLeft(term, "-!"), own)
+			stream := not == "" && (strings.HasPrefix(term, "{") || strings.HasPrefix(term, "_stream:{"))
+			if !hasPipe(term) && (named || stream) {
+				kept = append(kept, not+term)
 			}
-			negated = false
+			not = ""
 		}
 	}
 	if len(kept) == 0 {

@@ -242,3 +242,11 @@ async def test_an_exported_pod_with_no_exported_namespace_is_not_read(monkeypatc
     if task is not None:
         task.cancel()
     assert task is None
+
+
+def test_an_attached_object_is_not_the_pod_beside_it():
+    of = service_context.target_of
+    assert of({"persistentvolumeclaim": "data-db-0", "pod": "db-0"}) is None
+    assert of({"ingress": "shop", "pod": "ingress-nginx-controller-1"}) is None
+    assert of({"horizontalpodautoscaler": "web", "exported_pod": "web-1"}) is None
+    assert of({"persistentvolumeclaim": "data-db-0", "statefulset": "db"}) == ("statefulsets", "db")

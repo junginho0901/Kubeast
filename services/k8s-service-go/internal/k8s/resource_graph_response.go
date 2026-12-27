@@ -49,6 +49,9 @@ func buildResourceGraphResponse(nodeMap map[string]rgNode, edges []rgEdge) map[s
 		if n.InstanceLabel != "" {
 			node["instanceLabel"] = n.InstanceLabel
 		}
+		if n.HostNetwork {
+			node["hostNetwork"] = true
+		}
 		if n.Group {
 			node["group"] = true
 			node["count"] = n.Count

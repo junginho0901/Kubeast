@@ -114,6 +114,7 @@ func handleAlertsList(ctx context.Context, args map[string]interface{}, headers 
 		ByName    []interface{}            `json:"byName"`
 		Silences  []interface{}            `json:"silences"`
 		Truncated bool                     `json:"truncated"`
+		Filter    []string                 `json:"filter"` // the matchers the store was asked with
 	}
 	if err := json.Unmarshal(body, &reply); err != nil {
 		return "", fmt.Errorf("alert store: unreadable reply: %w", err)
@@ -126,12 +127,18 @@ func handleAlertsList(ctx context.Context, args map[string]interface{}, headers 
 		"state": state, "total": reply.Total, "returned": len(alerts), "states": reply.States,
 		"by_name": reply.ByName, "alerts": alerts, "silences": reply.Silences,
 	}
+	// an alert that lacks one of the matchers (no cluster label) was not read, so "none" is none that matches them
+	matching := ""
+	if len(reply.Filter) > 0 {
+		result["filter"] = reply.Filter
+		matching = " matching filter (an alert without one of its labels was not read)"
+	}
 	switch {
 	case reply.Total == 0 && state != "all":
-		result["hint"] = fmt.Sprintf("No %s alert in the alert store for this cluster. The counts in states are every state: ask state=all (or silenced) to see the others. "+
-			"Prometheus may still fire alerts that never reach this store: check prometheus_rules with active_only=true before saying nothing fires.", state)
+		result["hint"] = fmt.Sprintf("No %s alert%s in the alert store for this cluster. The counts in states are every state: ask state=all (or silenced) to see the others. "+
+			"Prometheus may still fire alerts that never reach this store: check prometheus_rules with active_only=true before saying nothing fires.", state, matching)
 	case reply.Total == 0:
-		result["hint"] = "The alert store holds no alert for this cluster. Prometheus may still fire alerts that are not routed here: check prometheus_rules with active_only=true before saying nothing fires; an alert that never came may have no rule."
+		result["hint"] = "The alert store holds no alert" + matching + " for this cluster. Prometheus may still fire alerts that are not routed here: check prometheus_rules with active_only=true before saying nothing fires; an alert that never came may have no rule."
 	}
 	if truncated {
 		result["truncated"] = true

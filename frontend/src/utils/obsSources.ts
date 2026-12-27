@@ -45,10 +45,10 @@ export interface ObsSources {
   // shared: the metrics store holds other clusters' series too; true only when the status said so
   metrics: { state: Presence; namespaceLimited: boolean; shared: boolean; choices: StoreFeature[] }
   // names: the label names a log query is written with (logNames.ts)
-  logs: { state: Presence; stores: LogStoreKind[]; readable: boolean; choices: StoreFeature[]; names: LogNames }
+  logs: { state: Presence; unread?: boolean; stores: LogStoreKind[]; readable: boolean; choices: StoreFeature[]; names: LogNames }
   // nodeGraph: a node graph can be drawn from the cluster's traces (features.callGraph)
-  traces: { state: Presence; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[]; namespaceAttribute?: string }
-  profiles: { state: Presence; stores: ProfileStoreKind[]; readable: boolean; choices: StoreFeature[] }
+  traces: { state: Presence; unread?: boolean; stores: TraceStoreKind[]; readable: boolean; metricsQuery: boolean; nodeGraph: boolean; choices: StoreFeature[]; namespaceAttribute?: string }
+  profiles: { state: Presence; unread?: boolean; stores: ProfileStoreKind[]; readable: boolean; choices: StoreFeature[] }
   // how often the metrics stores are scraped, by the source a query names ('' for none); absent while none is set or known
   scrapeIntervals?: Readonly<Record<string, string>>
   // features.callGraph: unknown until the features came in
@@ -82,7 +82,8 @@ function logsOf(i: ObsInput): ObsSources['logs'] {
   const names = f ? logNamesOf(f) : NO_LOG_NAMES
   if (!f || i.featuresFailed) return { state: 'unknown', stores: [], readable, choices: [], names }
   const here = f.logSearch?.enabled === true && !!i.cluster && (f.logSearch.clusters ?? []).includes(i.cluster)
-  if (!here) return { state: 'off', stores: [], readable, choices: [], names }
+  // a list that was not read may leave this cluster out: not known, not off
+  if (!here) return { ...(f.logSearch?.enabled === true && f.logSearch.clustersUnread ? { state: 'unknown' as const, unread: true } : { state: 'off' as const }), stores: [], readable, choices: [], names }
   return { state: 'on', stores: [f.logSearch?.backend === 'victorialogs' ? 'victorialogs' : 'loki'], readable, choices: f.logSearch?.stores ?? [], names }
 }
 
@@ -91,7 +92,8 @@ function tracesOf(i: ObsInput): ObsSources['traces'] {
   const readable = i.permissionsReady === false ? false : i.can(OBS_READ_PERMISSION)
   if (!f || i.featuresFailed) return { state: 'unknown', stores: [], readable, metricsQuery: false, nodeGraph: false, choices: [] }
   const here = f.traceStore?.enabled === true && !!i.cluster && (f.traceStore.clusters ?? []).includes(i.cluster)
-  if (!here) return { state: 'off', stores: [], readable, metricsQuery: false, nodeGraph: false, choices: [] }
+  // a list that was not read may leave this cluster out: not known, not off
+  if (!here) return { ...(f.traceStore?.enabled === true && f.traceStore.clustersUnread ? { state: 'unknown' as const, unread: true } : { state: 'off' as const }), stores: [], readable, metricsQuery: false, nodeGraph: false, choices: [] }
   const b = f.traceStore?.backend
   const store: TraceStoreKind = b === 'jaeger' || b === 'victoriatraces' ? b : 'tempo'
   return { state: 'on', stores: [store], readable, metricsQuery: store === 'tempo', nodeGraph: f.callGraph?.enabled === true, choices: f.traceStore?.stores ?? [], ...(f.traceStore?.namespaceAttribute ? { namespaceAttribute: f.traceStore.namespaceAttribute } : {}) }
@@ -103,7 +105,8 @@ function profilesOf(i: ObsInput): ObsSources['profiles'] {
   if (!f || i.featuresFailed) return { state: 'unknown', stores: [], readable, choices: [] }
   // the key is absent with the module or the store off: that is off, not unknown
   const here = f.profileStore?.enabled === true && !!i.cluster && (f.profileStore.clusters ?? []).includes(i.cluster)
-  if (!here) return { state: 'off', stores: [], readable, choices: [] }
+  // a list that was not read may leave this cluster out: not known, not off
+  if (!here) return { ...(f.profileStore?.enabled === true && f.profileStore.clustersUnread ? { state: 'unknown' as const, unread: true } : { state: 'off' as const }), stores: [], readable, choices: [] }
   // the kinds of the stores to choose from; with none listed, the install's one store, which is Pyroscope
   const choices = f.profileStore?.stores ?? []
   const kinds = (['pyroscope', 'parca'] as const).filter((k) => choices.some((c) => c.kind === k))

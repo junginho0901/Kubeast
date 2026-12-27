@@ -308,6 +308,9 @@ export interface MetricInfo {
   type?: string
   help?: string
   unit?: string
+  // the entries the server read for the metric differ (two are read: never that all targets agree)
+  types_differ?: boolean
+  help_differs?: boolean
 }
 
 // A query of a panel or a variable names its cluster itself (the dashboard's scope or its cluster variable), so the

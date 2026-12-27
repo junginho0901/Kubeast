@@ -8,7 +8,7 @@ import { useModulesOn } from '@/modules/useModulesOn'
 import { formatValue, formattedText } from '@/utils/valueFormat'
 
 import { DashboardPlanNotes } from './DashboardPlanNotes'
-import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable } from './dashboardPlan'
+import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable, namesLine } from './dashboardPlan'
 
 // The stores' names as the screens write them.
 const STORE_NAMES: Record<string, string> = { prometheus: 'Prometheus', loki: 'Loki', victorialogs: 'VictoriaLogs' }
@@ -133,7 +133,8 @@ function TemplatesNote({ templates }: { templates: DashboardPlan['templates'] })
   )
 }
 
-export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
+// `cardless`: the screen takes the draft itself, so the verdict does not ask for the card to be approved.
+export function DashboardPlanTable({ plan, cardless }: { plan: DashboardPlan; cardless?: boolean }) {
   const { t } = useTranslation()
   useAIContext(planLayer(plan), [plan])
   const name = plan.title || plan.name
@@ -154,7 +155,9 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
           ? t('aiChat.plan.held', { count: plan.problems, defaultValue: 'Not saved: the check found {{count}} problems, so no card was made. The AI is told what to fix.' })
           : plan.report
             ? t('aiChat.plan.convertedPassed', { count: plan.report.panels, defaultValue: 'Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.' })
-            : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
+            : cardless
+              ? t('aiChat.plan.checkedOnly', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you.' })
+              : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
       </p>
       {plan.report && <ImportReportBlock report={plan.report} />}
       {plan.shortened.map((s) => (
@@ -247,6 +250,11 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
         <p data-testid="dashboard-plan-removed">
           <span className="font-medium text-fg-neutral">{t('aiChat.plan.removed', 'Removed panels')}:</span>{' '}
           {plan.removed.map((r) => r.title || r.id).join(', ')}
+        </p>
+      )}
+      {plan.hidden_gone && plan.hidden_gone.length > 0 && (
+        <p className="text-fg-warning-contrast [overflow-wrap:anywhere]" data-testid="dashboard-plan-hidden-gone">
+          {t('aiChat.plan.hiddenGone', { panels: namesLine(t, plan.hidden_gone), defaultValue: 'Values the AI was given only hidden drop out of these panels: {{panels}}' })}
         </p>
       )}
       {plan.more_panels ? <p className="text-fg-neutral-muted">{t('aiChat.plan.morePanels', { count: plan.more_panels, defaultValue: '{{count}} more panels are not shown' })}</p> : null}

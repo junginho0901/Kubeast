@@ -21,6 +21,7 @@ from app.api_screen_assist import Window, _http, _db, build_service, fetch_range
 from app.security import TokenPayload, bearer_or_cookie, require_auth
 from app.services.ai import budget as budget_mod
 from app.services.ai import guided as g
+from app.services.ai.dashboard_panel_query import scrape_of
 from app.services.ai import module_ai_tools, screen_assist as sa
 from app.services.ai import usage as usage_acct
 from app.services.audit_writer import AuditUnavailable, require_audit_ready, write_audit
@@ -61,7 +62,7 @@ async def guided_step(
                               after={"tool": g.CALL_TOOL, "permission": permission}, **http)
             raise HTTPException(status_code=403, detail=f"permission required: {permission}")
     try:
-        queries = g.queries_of(body.playbook, body.step, body.namespace, body.workload)
+        g.queries_of(body.playbook, body.step, body.namespace, body.workload)  # a wrong step or name reads nothing
         window = sa.read_range(body.window.model_dump())
     except (g.Refused, sa.Refused) as e:
         raise HTTPException(status_code=e.status, detail=e.reason) from None
@@ -76,9 +77,12 @@ async def guided_step(
                               target_id=target, cluster=cluster, after={"phase": g.PHASE, "budget": over.budget, "used": over.used, "limit": over.limit}, **http)
             raise HTTPException(status_code=429, detail=over.message())
 
+    every = await scrape_of(authorization, cluster, "$__rate_interval")  # the steps' rates take the store's interval too
+    queries = g.queries_of(body.playbook, body.step, body.namespace, body.workload, every.get("", ""))
     started = time.monotonic()
     summary = await sa.read_panel(queries, window, cluster, await fetch_range(authorization))
-    summary["queries"] = [{**q, "what": g.what_of(body.playbook, body.step).get(q["ref_id"], "")} for q in summary["queries"]]
+    what = g.what_of(body.playbook, body.step, every.get("", ""))
+    summary["queries"] = [{**q, "what": what.get(q["ref_id"], "")} for q in summary["queries"]]
     found = g.has_series(summary)
     await write_audit(action="ai.tool.call", actor_user_id=payload.user_id, actor_email=payload.email, target_type="workload",
                       target_id=target, cluster=cluster,
@@ -88,7 +92,7 @@ async def guided_step(
     if not found:
         return answer
 
-    messages = g.build_messages(body.playbook, body.step, body.namespace, body.workload, summary, body.lang)
+    messages = g.build_messages(body.playbook, body.step, body.namespace, body.workload, summary, body.lang, every.get("", ""))
     service = await build_service(authorization, cluster)
     chars = usage_acct.prompt_chars(messages)
 

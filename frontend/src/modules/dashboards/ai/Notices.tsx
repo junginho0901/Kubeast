@@ -7,12 +7,12 @@ import type { Notice } from './postAssist'
 // (`notices` of the answer) and the screen's own (lookFor.ts, levelFit.ts); an id this screen has no words for is not drawn.
 
 const KNOWN = new Set([
-  'cut', 'other_namespace', 'cluster_name', 'no_metrics_query', 'list_cut', 'list_unread',
+  'cut', 'other_namespace', 'cluster_name', 'no_metrics_query', 'list_cut', 'list_part', 'list_unread',
   'names_found', 'names_found_more', 'names_none', 'names_unread', 'no_store', 'own_namespaces',
   'no_lines', 'text_search', 'level_unchecked', 'level_not_swapped', 'words_search',
 ])
 
-export type NoticeAction = 'useNames' | 'undoText' | 'byLevel' | 'chooseNamespace' | 'openCluster'
+export type NoticeAction = 'useNames' | 'askNames' | 'undoText' | 'byLevel' | 'chooseNamespace' | 'openCluster'
 
 export interface ShownNotice extends Notice {
   action?: { id: NoticeAction; run: () => void; disabled?: boolean }

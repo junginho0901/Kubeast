@@ -117,6 +117,15 @@ export const chosenChipStroke = (type: string, mode: ColorMode = 'default'): str
 export const edgeLabel = (type: string, tr: (key: string, fallback: string) => string) =>
   tr(`resourceGraph.edgeType.${type}`, (edgeStyles[type] || edgeStyles.owns).label)
 
+// A policy line to a pod on its node's network is drawn and named apart: the network plugin decides if it applies.
+export const edgeDrawn = (type: string, toHostNetwork: boolean, tr: (key: string, fallback: string) => string) =>
+  type === 'network_policy' && toHostNetwork
+    ? { strokeDasharray: '1 5', word: tr('resourceGraph.policyByPlugin', 'policy (host network: depends on the plugin)') }
+    : {
+        strokeDasharray: (edgeStyles[type] || edgeStyles.owns).strokeDasharray,
+        word: edgeLabel(edgeStyles[type] ? type : 'owns', tr),
+      }
+
 export const SOURCE_GROUPS = [
   { id: 'workloads', label: 'Workloads', kinds: ['Pod', 'Deployment', 'StatefulSet', 'DaemonSet', 'ReplicaSet', 'Job', 'CronJob'], default: true },
   { id: 'network', label: 'Network', kinds: ['Service', 'Ingress', 'Endpoints', 'EndpointSlice', 'NetworkPolicy'], default: true },

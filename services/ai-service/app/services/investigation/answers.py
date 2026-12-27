@@ -52,7 +52,7 @@ _LISTS = frozenset({
 })
 # Keys of such an answer whose lists are about the call: what was searched, not read or may be meant, where to look.
 _ABOUT = frozenset({"cluster_ids", "clusters", "columns", "console_links", "kinds", "namespaces", "not_read", "not_run", "not_served", "notes",
-                    "partial", "refused", "scope", "searched", "similar", "similar_kinds", "skipped", "sources", "warnings"})
+                    "partial", "refused", "scope", "searched", "similar", "similar_kinds", "skipped", "sources", "store_infos", "store_warnings", "warnings"})
 # Its counts of what was found (a nil list is null in JSON, its count 0).
 _COUNTS = ("count", "items_total", "matches_found", "returned", "rows_total", "series", "seriesTotal", "shown", "total", "traces")
 

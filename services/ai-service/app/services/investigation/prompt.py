@@ -41,19 +41,22 @@ def _cause_prompt_lines() -> str:
 
 def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = False, call_paths: bool = False,
                   verdict: bool = False, go_on: bool = False, node_neighbors: bool = False, fault_onset: bool = False,
-                  network_policies: bool = False, cause_mode: bool = False, cause_rules: str = "") -> str:
+                  network_policies: bool = False, cause_mode: bool = False, cause_rules: str = "", stores_unread: bool = False) -> str:
     """`go_on`: an empty search ends the search for that name, not the investigation (ai.toolResultDetails, whose tool
     results say so too, or the verdict, which tells the model to use the calls it has left). `network_policies`:
     network_policy_check is offered (features.alertInvestigation.networkPolicy), so say when to read it. `cause_mode`
     (ai.causeMode, app/services/ai/cause_mode.py): its rules in place of the line on a few targeted calls, an empty search
     ends the search for that name, and the report is written once more reads would not change it, not "when you know
     enough"; `cause_rules`: its lines for this run after its rules (cause_mode.Turn.outside_rule: a grant limited to
-    namespaces that leaves cluster DNS out)."""
+    namespaces that leaves cluster DNS out). `stores_unread`: what the cluster has was not read, so a tool left out says
+    nothing of it."""
     from app.services.ai import cause_mode as mode
     lang = LANGUAGES.get(language, language or "English")
     scope = f'the namespace "{namespace}" of cluster "{cluster}"' if namespace else f'cluster "{cluster}"'
     names = report_headings(rules)
     headings = "\n".join(f"## {h}" for h in names)
+    absent = ("what the cluster has could not be read this time, so do not write that it has no such feature.\n"
+              if stores_unread else "the cluster has no such feature.\n")
     return (
         "You are Kubeast's alert investigator. An alert fired in a Kubernetes cluster. Find out what is happening "
         "using only the read-only tools you are given, then write a short report for the on-call engineer.\n\n"
@@ -65,7 +68,7 @@ def system_prompt(*, cluster: str, namespace: str, language: str, rules: bool = 
            "- Use a few targeted tool calls: the object the alert names, its events, its logs, its owner.\n")
         + "- For a crashed or restarting container read the previous log (k8s_get_pod_logs previous=true); narrow events with kind and name.\n"
         "- When the alert does not name one object, start with the issues tool for its namespace. Use prometheus_query for a metric's recent trend "
-        "and logsearch for the logs of pods that are gone — when those tools are offered; when they are not, the cluster has no such feature.\n"
+        "and logsearch for the logs of pods that are gone — when those tools are offered; when they are not, " + absent +
         "- When loki_query is offered, count errors over time with a metric query (sum by (<label>) (count_over_time({…} <level filter> [5m]))) "
         "instead of reading many lines, check label names with loki_labels first and take the level filter from its `level` (filters, "
         "or text_filters where lines have no level field), not a search for the word (when that finds 0 and you cannot say you know every way this store writes levels, search the failure's words too); group error kinds with loki_patterns; read the logs "

@@ -304,7 +304,8 @@ func (j *jaeger) search(ctx context.Context, p jaegerProxy, query string, scope 
 	if hi != nil {
 		params.Set("query.duration_max", hi.String())
 	}
-	res := SearchResult{Traces: []FoundTrace{}, EffectiveQuery: q.asked()}
+	// the sentence is the same whatever was dropped: a count would tell a limited grant what other namespaces' spans hold
+	res := SearchResult{Traces: []FoundTrace{}, EffectiveQuery: q.asked() + "; spans not shown to be in the searched scope are not listed and not counted"}
 	answers, err := j.read(ctx, p, "/api/v3/traces", params)
 	res.EffectiveQuery += answers.from()
 	if err != nil {

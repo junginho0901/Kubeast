@@ -325,3 +325,17 @@ async def test_resource_graphs_calls_arguments_reach_tool_server_only_with_the_c
     on = _service()
     await execute_function_with_context(on, "resource_graph", dict(args), _ctx())
     on._call_tool_server.assert_awaited_once_with("resource_graph", {"namespace": "shop", "include": ["calls"], "since": "30m"})
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("name,query", [
+    ("prometheus_query", {"promql": "up"}),
+    ("loki_query", {"logql": '{app="a"}'}),
+    ("traces_search", {"traceql": "{}"}),
+])
+async def test_a_window_written_with_an_offset_reaches_the_read_tool_as_written(name, query):
+    service = _service()
+    window = {"since_time": "2026-12-26T14:00:00+09:00", "until_time": "2026-12-26T15:00:00+09:00"}
+    await execute_function_with_context(service, name, {**query, **window}, _ctx())
+    sent = service._call_tool_server.await_args.args[1]
+    assert {key: sent.get(key) for key in window} == window

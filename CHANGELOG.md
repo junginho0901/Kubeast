@@ -6,7 +6,14 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
-- Three dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics (requests, errors, latency, routes).
+- Explore runs a query the AI wrote once, where that is cheap and safe, and a card says what came back, what the query counts and what looks wrong with the answer. A query you typed while the answer was awaited is not written over. A time range longer than the one on screen that an answer sets waits for your press, and nothing back with a store warning is said as such.
+- Explore has "Write new" and "Refine this query": a new query no longer carries the one in the box, and a refinement shows what changed.
+- The panel editor's AI help shows the same card for the query it wrote, and has "Write new" and "Refine this query" for a panel of one query.
+- Dashboards, AI drafts: a panel can be a shipped template's panel, with its queries, unit and variables; one whose metric the cluster has not is left out and the card says so.
+- Dashboards, AI drafts: an app's dashboard can hold log lines by level, error lines, traces with a slow or failed span, written from the level and trace names read from the cluster; nothing is shown as "no errors" where no level is known.
+- Dashboards, AI drafts: request duration p95 of successful and failed server requests, from the duration metrics made of traces.
+- "Change with the AI" in the editor of a dashboard that has panels: your words are sent with the document, the result goes in as one change that Undo takes out, and it asks before writing over what you changed meanwhile. A panel linked to the library keeps the library's content.
+- Four dashboard templates for one app: a Deployment (replicas, restarts, CPU and memory against limits, network), and a service from Tempo's or the OpenTelemetry Collector's span metrics or from OpenTelemetry's HTTP server metrics, `http.server.request.duration` (requests, errors, latency, routes).
 - Fleet (Core → Fleet, with two or more clusters): one line per cluster you reach with health, version, nodes, pods, CPU, memory and firing alerts. A cluster's name opens its overview. It reads when the screen opens or Refresh is pressed. A cell you may not read and a cluster that does not answer say so and are not shown as 0. Nodes and pods come from `GET /api/v1/cluster/cluster-counts`, which starts no watch.
 - The Alerts inbox has **All clusters** beside This cluster: the alerts of every cluster you read as a whole in one table with a Cluster column, the ones left out named above it. API: `GET /api/v1/alerts/inbox?clusters=a,b` (at most 50), which also answers `counts_by_cluster`.
 - An alert engine for metric and event rules, alpha and off by default (`alerting.mode: c`): rules, silences, contact points and a notification policy through `/api/v1/alertengine/`, evaluated by a Deployment of its own. The Alerts screen has its pages: rules, contact points, policies, silences and state history. It needs the RBAC of `kubeast:alert-engine` on each registered cluster.
@@ -36,7 +43,10 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Changed
 
+- AI help for queries (`POST /api/v1/ai/screen-assist`): a request that carries `facts` is told the rules of its query languages (PromQL, LogQL, LogsQL, TraceQL), and the server takes metric kinds, metric descriptions, the words a query was written from, queries not kept and why a result was empty.
+- Metric names come with `types_differ` and `help_differs` when the two metadata entries read for a metric disagree (`limit_per_metric=2`; an entry that says no type or has no help is not compared), and an OpenMetrics counter's `_total` and a summary's `_count` and `_sum` now have a type.
 - Admin > Clusters: replacing a kubeconfig asks first when Kubeast cannot compare the new cluster with the registered one. `PATCH /api/v1/clusters/{id}` answers 409 `cluster_not_compared` until the request has `accept_uncompared_kubeconfig: true`.
+- "Ask the AI to filter" on a dashboard can take filters off, pick several values of a variable and put it back to its first value; one Undo restores them, and what you changed while it answered stays.
 - On a metrics store shared by several clusters, a rule without the cluster label no longer shows its expression or annotations: the Rules tab, coverage and the AI say how many there are, and one that alerts for this cluster is listed by name and state. Add the cluster label to a rule to see it again.
 - Roles list three new permissions (`resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`), and the built-in Write role has the first. A custom role copied from Write needs it before its holders can grant Write again. Take the three out of custom roles before a rollback to 0.9.x.
 - Profiles: label names and values are read for the chosen profile type, and the page says when they cannot be read. A type or label list over about 100 KB waits for memory in the query pool, and an answer of more than 2,000,000 values is refused.
@@ -55,6 +65,24 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- A log search for words or a written query that finds nothing says that no line matches the search, not that the range has no lines.
+- Dashboards, AI drafts on VictoriaLogs: a log query that words or a field filter leave empty says that lines of its selection are there.
+- The panel editor's AI help passes over a hidden query when another can be read, tells the model which query the log levels are of, and takes a filter notice's button away once that query is edited
+- The panel editor's AI help says a namespace may be another cluster's only of a query to the shared metrics store, also when a log query stands first
+- The AI fix on an answer card tells the model the words, the emptiness reason and the rejected queries of the card's query, not of the panel's first query
+- The panel editor's AI help reads the log levels and checks a level filter for the panel's log query even when the first query reads another store
+- "Write the query" and "Fix with AI" on a Prometheus query are told the label names on its metrics, under Explore's query box and in a panel whose query box is empty, so a cluster that names its namespace or pod label otherwise is not answered with a label it has not.
+- A store whose list of registered clusters could not be read, or a trace store that gives no names, is said to be unread and not absent: in the AI's dashboard checks, in an alert investigation, in dashboard panels, Explore and the Logs, Traces and Profiles screens, and in the Service details window. The window also says when there is no Prometheus to read, and a check line says that Kubeast reads no such store, not that the cluster has none.
+- The AI's reads of a dashboard panel, and its check of a draft, say when the panel's own relative time or time shift cannot be read and is not applied.
+- With `ai.causeTraceFirst` on, cause investigation: a question in Korean such as `502가` or `timeout이 request에서` is seen as a symptom of failing or slow requests.
+- The AI service holds its reads to one upstream to 80 at once; many reads cancelled together could leave the connection pool full and every later read timing out until a restart
+- AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no scrape interval and no smallest interval of the panel set they ask as before. A panel's smallest interval lengthens their rate windows as it does the screen's. They write `$__interval` as 1 minute, or longer where a query's smallest step, a panel's smallest interval or the scrape interval holds the screen's longer. A guided check's restart count reads longer than 10 minutes where that does not hold four scrapes, and says the time it read.
+- tool-server: the end of a long line in a cut answer is masked from the start of the line, and bytes there that are not UTF-8 show as `�`.
+- tool-server: bytes that are not UTF-8 in a long text cut before it is masked show as `�`, so the words beside them stay apart.
+- Dashboards: **Why is it empty?** on a panel is asked again after its data source or namespace changes; a threshold inside a subquery is no longer said to be a metric with no series; a filter written as a regular expression is judged the way Go reads Unicode classes such as `\p{L}`, or not judged at all, and of the filters not judged only one is read alone.
+- Dashboards: **Why is it empty?** no longer blames a label or filter for a query whose range window is longer than the panel's range, looks as far before the range as a shorter window reaches (for log queries only when the range alone would blame a condition, and only where one log read may hold it), blames no label or filter for a PromQL selector under `offset` or `@`, reads a log query with `offset` where it reads and says how much earlier that was, names the step of a query with `offset` or `@` as Prometheus binds its operators, reads the escapes in a quoted value as the store does, reads no operator, `offset` or range out of a `#` comment, names the condition that needs a missing label, and does not say conditions match only apart for a LogsQL stream filter with `or` or a negation, or after a filter's own read went unanswered.
+- A `#` comment of a LogsQL query is read as no part of it: by **Why is it empty?**, the query's parts, unit and checks, the check of brackets and quotes, the level fit of an AI-written query and the check of its language; the AI's check of an empty log query and of the namespaces a query asks for pass over comments too.
+- AI help: a query picked from the offered ones after the answer leaves a unit or other panel setting you changed while it waited; a rate of a sum written with `offset` is warned about too; `without` under `on()` is shown with the calculation and not as the grouping.
 - Resource optimization: a table with no usage data no longer says the cluster has no Prometheus when its Prometheus may only have no series for the namespace, or when the metrics store is not read. The AI's table no longer says Prometheus did not answer when it gave none.
 - App map: a Network Flow Monitor end with no name is shown as not known, not as outside the cluster, and its zone is counted, so traffic to it across zones is no longer left out of the share. The share says it is of what was counted, with how much was not. A row counts by its category (within or across zones), also where a peer's zone is not shown.
 - A list read while the live connection was down, its tries to open failing, is read once more when a connection opens, so it keeps no row deleted in between. A connection that never opens reads nothing more.
@@ -83,6 +111,25 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - A traces panel names the saved span filters it does not apply (not "equals", several values, a double quote in the value, no value, a duration bound, a key it does not know).
 - Dashboards: "Break this series down in Metrics" on a panel of a second Prometheus reads that Prometheus, and the prepared Traces queries and the RED table's rows keep the chosen trace store and time zone; the RED table reads that store too.
 - Drilldown: related metrics are read with the subject's matchers instead of over the whole cluster.
+- The AI's `prometheus_query` and dashboard panel reads pass on what the metrics store remarks about a query (`infos`, such as a metric that may not be a counter), apart from its warnings, and the panel reads pass the warnings on too: an empty answer the store warned about is said to be partial, not empty.
+- A new dashboard draft's prompt takes names, level values and units read from a store only when they are shaped as such, and says how many were left out.
+- What `gitops_status` and `nodes_log` answer when they find nothing to read no longer says to run Argo CD elsewhere, set a kubelet option or connect anything.
+- A `PromQL warning:` line of a metrics store is passed to the AI without the sentence that the answer is a part of the data.
+- What the AI reads of a long text is masked before it is cut, and personal data keeps its numbers across cut texts.
+- In a cut text, a list that has a flag among its items and is not closed, and an unclosed `$(` in the quoted value of a flag, are left out; the mark of the cut stands there.
+- In a cut text, a quote behind `=` or `:` with a value behind it is read as opening, also where a quote of its kind stands open before it.
+- A text that is cut is masked before its unfinished end is left out, and again after; an apostrophe between two letters is not read as a quote.
+- Where a large answer is one line, the part of it that is masked for a cut starts at the start of a character.
+- A Jaeger trace search says that spans outside the searched scope are not listed or counted.
+- An investigation no longer reads the service context of the Pod beside an alert about a claim, an ingress or another attached object.
+- Admin → Data sources says that the receiver setting is stored and not used yet.
+- The AI investigation records a tool call whose arguments cannot be read in the report's calls, the audit log and the counter.
+- A chat answer stopped after its approval card was approved or rejected is kept.
+- A question carries the "Facts from the console" heading once.
+- A log level count of a VictoriaLogs query keeps the query's negated filters on pod, namespace and container, so a query that only excludes some of them is not reported as empty.
+- `alerts_list` gives back the matchers it asked with; an incident brief keeps who uses a candidate ConfigMap, Secret or claim when the resource graph is cut.
+- A NetworkPolicy line to a host network pod is drawn and worded apart, and the AI is told the policy may not apply there.
+- The text a screen sends the floating chat holds data only, each title and summary on one line; the answering rules moved to its system prompt.
 - A Slack message Kubeast sends, the audit export's webhook included, no longer turns text from outside into mentions, and unfurls no link.
 - The Timeline of a large cluster: a read of more than 500 events or rollout objects is kept 30 s and answers the next people who may list them (the page says when it was read), and the page waits 60 s for it instead of 10. The API and the AI's timeline tool give the read's time as `summary.read_at`. Dashboards' annotations use the same reads and wait as long; a read that ran out of time is not tried again by itself.
 - ai-service: the request metrics kept each app's route table by an object id that can be given again, so a second app in one process could be counted under another's routes.
@@ -282,6 +329,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Resource Graph no longer freezes when one TLS Secret is named by many Ingresses: the layout is given the first 10 lines to each Secret, and all are drawn.
 - The AI no longer counts the pod of a sibling named like `cart-oauth2` or `cart-redis7` as a pod of the Deployment `cart`: a pod template hash is read by the same rule as in the rest of Kubeast.
 - A save with a new kubeconfig that is refused for another field no longer replaces the kubeconfig first. When the refusal comes only from a change made meanwhile, the answer says the new kubeconfig was saved (`kubeconfig_replaced`). Every replacement of a kubeconfig now has its own row in the audit log.
+- The AI's change of another cluster's dashboard checks its log queries and its checklist against that cluster's stores, not the chat's cluster's.
 - On a narrow screen a long time range no longer makes the dashboard pages scroll sideways; the range button cuts its words.
 - The two warnings about a metrics store's registration (several clusters in one store, a Service with a cluster value or tenant) are in the screen's language, not always English.
 - Helm: the audit row of a rollback that failed names the revision it was sent from and the revision it made, instead of 0; a revision that is not known is left out.

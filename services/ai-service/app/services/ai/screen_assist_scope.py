@@ -24,6 +24,15 @@ _SIMILAR = 0.6
 
 # a quoted string of any of the query languages
 _STRING = re.compile(r'"(?:[^"\\]|\\.)*"|\'(?:[^\'\\]|\\.)*\'|`[^`]*`')
+# a string (one that does not end keeps the rest), or a comment
+_COMMENT = re.compile(r'''("(?:[^"\\]|\\[\s\S])*(?:"|\\?\Z)|'(?:[^'\\]|\\[\s\S])*(?:'|\\?\Z)|`[^`]*(?:`|\Z))|#[^\n]*''')
+
+
+def blank_comments(expr: str) -> str:
+    """A PromQL, LogQL or LogsQL query with every `#` comment written as spaces, so what is left stands where it stood."""
+    return _COMMENT.sub(lambda m: m.group(1) or " " * len(m.group()), expr)
+
+
 # what no namespace name holds: a variable or a template ($x, [[x]], {{.x}}, <x>), a wildcard, a call, a LogsQL negation
 _NOT_A_NAME = re.compile(r"[$<>{}\[\]()*!/]")
 # a regular expression that only lists plain names
@@ -62,9 +71,10 @@ def kinds_of(panel: Dict[str, Any]) -> List[str]:
     return [k for k in KINDS if k in read] or ["metrics"]
 
 
-def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]]) -> str:
+def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]], made_from: Optional[str] = None) -> str:
     """The lines the two query tasks are told beside their own words. `other_stores` None: what else can be asked here is
-    not known, and nothing is said of it."""
+    not known, and nothing is said of it. `made_from` not None: the person is changing the query in the box ("" when the
+    words it was written from are not known), so it is not left behind."""
     if task not in TASKS:
         return ""
     read = kinds_of(panel)
@@ -88,7 +98,16 @@ def rules(task: str, panel: Dict[str, Any], other_stores: Optional[List[str]]) -
         "A namespace the person names goes into the query exactly as they wrote it, with = unless their words ask to leave it out or to match a part of a name: "
         "the screen checks it against the cluster, so never say whether it exists."
     )
-    if task == "write_query":
+    if task == "write_query" and made_from is not None:
+        words += (
+            " The person is changing the query already there. Apply only what their words ask for and leave every other filter, "
+            "grouping, function, range window and metric name exactly as it is written. When their words replace a value (another "
+            "namespace, app or time), put the new value in place of the old one and do not add a second filter for the same label. "
+            "If the words cannot be met without changing something they did not mention, change only that and name it in say."
+        )
+        if made_from:
+            words += " Where the new words and the words the query was written from disagree, the new words win."
+    elif task == "write_query":
         words += (
             " The person's words come before the query already there: unless they ask to change that query, write a new one "
             "and carry none of its filters or names over."
@@ -165,6 +184,8 @@ def namespace_values(store: str, expr: str, log_label: str = "") -> List[Span]:
     """(start, end, value) of each namespace a query asks for: by equality, by a LogsQL list, or by a PromQL, LogQL or
     TraceQL pattern that only lists plain names. Another pattern, a negation, a prefix, a variable, anything inside
     another string and a LogQL json, logfmt, label_format, drop or keep stage are left alone."""
+    if store != "tempo":
+        expr = blank_comments(expr)
     labels = sorted(set(_labels(store, log_label)), key=len, reverse=True)
     name = "|".join(re.escape(n) for n in labels)
     # LogsQL also writes field:value (a phrase) and field:=value, with or without quotes

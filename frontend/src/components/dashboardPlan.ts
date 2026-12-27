@@ -120,8 +120,19 @@ export interface DashboardPlan {
   // the templates the cluster has every metric of and this dashboard's queries share names with (dashboard_builder.template_hints)
   templates: { id: string; title: string; shared: string[] }[]
   removed?: { id: string; title: string }[]
+  // the panels and variables that lose a value the AI was given only hidden, by name (dashboard_draft.hidden_change)
+  hidden_gone?: string[]
+  // the same panels and variables one by one: `of` says which each name is (two of one title are two)
+  hidden_had?: { of: string; name: string }[]
   // an import's plan: what the conversion did with each key of the Grafana document (the queries are not run)
   report?: PlanReport
+}
+
+// the most names a line of them shows; the rest are counted
+export const NAMES_SHOWN = 40
+export const namesLine = (t: (key: string, o: Record<string, unknown>) => string, names: readonly string[]): string => {
+  const shown = names.slice(0, NAMES_SHOWN).join(', ')
+  return names.length > NAMES_SHOWN ? t('aiChat.plan.hiddenGoneMore', { names: shown, count: names.length - NAMES_SHOWN, defaultValue: '{{names}} and {{count}} more' }) : shown
 }
 
 /** A length of time as a dashboard's time writes it: 30d, 6h, 15m or 45s (dashboard_builder.span_words). */
@@ -186,7 +197,7 @@ function panelOf(v: unknown): PlanPanel | null {
   }
 }
 
-export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'placed', 'laid_out_again', 'shared', 'threshold_removed', 'threshold_unsure']
+export const FILLED_CODES: readonly string[] = ['layout_item_removed', 'min_step', 'placed', 'laid_out_again', 'shared', 'threshold_removed', 'threshold_unsure', 'from_template', 'template_not_put', 'level_by_words', 'not_put_no_store', 'not_put_forbidden', 'not_put_unread', 'not_put_level_unread', 'not_put_no_level', 'not_put_no_lines', 'not_put_no_trace_metric', 'first_value_unset', 'from_ignored']
 export const SIGNALS: readonly string[] = ['requests', 'errors', 'latency', 'saturation', 'logs', 'traces', 'cpu', 'memory', 'disk', 'network', 'restarts', 'not_ready']
 export const SIGNAL_STATES: readonly string[] = ['present', 'unavailable', 'left_out', 'unknown']
 export const SIGNAL_REASONS: readonly string[] = ['no_store', 'forbidden', 'unread', 'names_unread', 'no_metric_name', 'not_checked', 'names_truncated', 'label_only']
@@ -249,6 +260,10 @@ export function planOf(value: unknown): DashboardPlan | null {
       : [],
     more_panels: count(value.more_panels) || undefined,
     removed: Array.isArray(value.removed) ? value.removed.filter(isObject).map((p) => ({ id: text(p.id), title: text(p.title) })) : undefined,
+    hidden_gone: Array.isArray(value.hidden_gone) ? value.hidden_gone.filter((n): n is string => typeof n === 'string') : undefined,
+    hidden_had: Array.isArray(value.hidden_had)
+      ? value.hidden_had.filter(isObject).map((e) => ({ of: JSON.stringify(e.of ?? null), name: text(e.name) }))
+      : undefined,
     report: reportOf(value.report),
     filled: Array.isArray(value.filled) ? value.filled.map(filledOf).filter((f): f is PlanFilled => f !== null) : undefined,
     checklist: checklistOf(value.checklist),

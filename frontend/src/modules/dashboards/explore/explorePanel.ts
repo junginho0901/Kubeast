@@ -89,6 +89,8 @@ export interface ExploreQuery {
   source?: string
   expr: string
   kind: string
+  // the unit of what the query gives, where it is certain (ai/answer/unitOf.ts)
+  unit?: string
 }
 
 /**
@@ -127,6 +129,7 @@ export function panelOf(q: ExploreQuery, title: string, maxDataPoints?: number):
   if (title) panel.title = title
   const options = optionsOf(kind)
   if (options) panel.options = options
+  if (q.unit) panel.fieldDefaults = { unit: q.unit }
   if (maxDataPoints && maxDataPoints > 0) panel.ext = { maxDataPoints: Math.round(maxDataPoints) }
   return panel
 }

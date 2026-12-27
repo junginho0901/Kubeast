@@ -186,3 +186,15 @@ def test_no_self_reference():
     # SYSTEM_MESSAGE 안에 'self.' 패턴이 있어선 안 됨
     assert "self._get_" not in SYSTEM_MESSAGE
     assert "self." not in SYSTEM_MESSAGE
+
+
+def test_no_line_sends_the_person_to_install_or_connect_argo_cd():
+    from app.services.ai import prompts
+    from app.services.ai.tools import ADMIN_READ_TOOLS, K8S_READONLY_TOOLS
+
+    text = open(prompts.__file__, encoding="utf-8").read()
+    assert "Argo CD가 돌아가는 클러스터를 안내하세요" not in text and "Argo CD가 돌아가는 클러스터에서" not in text
+    said = next(t["function"]["description"] for t in K8S_READONLY_TOOLS if t["function"]["name"] == "gitops_status")
+    assert "call it on the management cluster" not in said and "do not suggest installing or connecting" in said
+    node = next(t["function"]["description"] for t in ADMIN_READ_TOOLS if t["function"]["name"] == "nodes_log")
+    assert "what to turn on" not in node

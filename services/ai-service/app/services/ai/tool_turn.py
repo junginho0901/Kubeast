@@ -110,7 +110,8 @@ def no_more_calls(service, tools: Sequence[dict]) -> dict[str, Any]:
 async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence[dict], run_tool: ToolRunner, *,
                         max_steps: int, final_message: str, remaining: Callable[[], float],
                         lane: str = "chat", usage: Optional[dict[str, Any]] = None,
-                        answer_tokens: int = ANSWER_TOKENS, cause: Optional[Any] = None) -> ToolTurn:
+                        answer_tokens: int = ANSWER_TOKENS, cause: Optional[Any] = None,
+                        unreadable: Optional[Callable[[str, int], Awaitable[str]]] = None) -> ToolTurn:
     """`messages` grows with the API-key path's tool exchange; `remaining()` gives the seconds left (it raises
     once the caller's time is up). `usage` (usage.new_turn_usage) is added to as each model call answers, so a
     caller whose turn fails still has what the calls before used. `answer_tokens`: each API-key call's answer length
@@ -178,7 +179,10 @@ async def run_tool_turn(service, messages: list[dict[str, Any]], tools: Sequence
         })
         for c in calls:
             args = tool_calls.read_args(c.function.arguments, cut=c is calls[-1] and tool_calls.stopped_in(_finish(resp)))
-            result = tool_calls.unreadable_result() if args is None else await run_tool(c.function.name, args, step)
+            if args is not None:
+                result = await run_tool(c.function.name, args, step)
+            else:  # not run; the caller's `unreadable` records the call
+                result = await unreadable(c.function.name, step) if unreadable else tool_calls.unreadable_result()
             if cause is not None:
                 cause.recut(c.function.name, result, limits.tool_result_chars(service))
             messages.append({"role": "tool", "tool_call_id": c.id, "content": tool_results.for_model(c.function.name, result, limits.tool_result_chars(service))})

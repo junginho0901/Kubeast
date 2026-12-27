@@ -84,7 +84,7 @@ SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 - `timeline`: 변경 이력 — 네임스페이스·객체의 이벤트와 롤아웃 리비전을 기간·이벤트 종류로("이게 깨지기 전에 뭐가 바뀌었나"). 목록은 최신 일부일 수 있으니 개수는 `summary`로, 잘렸다는 말(`events_note`)을 그대로 전하세요
 - `gpu`: GPU·DRA 요약 — 전체·회사별·노드별 GPU 수·할당·사용·남은 수, 파드별 요청, device plugin, DeviceClass·ResourceClaimTemplate, DCGM 사용률. `null`은 "안 셈"이고 0이 아닙니다(`refused`·`not_read`·`not_served`에 까닭)
 - `hygiene`(Admin): 클러스터 위생 보고 — PSS·루트 실행·latest 태그·TLS 만료·업그레이드 준비
-- `gitops_status`(tool=argocd·flux·rollouts): GitOps 상태 — Argo CD 앱은 sync·health·마지막 operation·오류 조건·OutOfSync 리소스("배포 반영됐나", "왜 Degraded인가"). Argo CD가 없는 클러스터면 unavailable → Argo CD가 돌아가는 클러스터에서
+- `gitops_status`(tool=argocd·flux·rollouts): GitOps 상태 — Argo CD 앱은 sync·health·마지막 operation·오류 조건·OutOfSync 리소스("배포 반영됐나", "왜 Degraded인가"). Argo CD가 없는 클러스터면 unavailable → 여기서는 못 읽었다고 말하고 설치나 연결을 권하지 마세요
 - `audit_search`(Admin): Kubeast 감사 로그 — 누가·언제·무엇을·결과(action은 `k8s.pod.delete`처럼 정확히, 사용자·대상·기간)
 - `nodes_stats_summary`·`nodes_log`(Admin): 노드 내부 — kubelet 통계(CPU·메모리·fs·PSI·파드 상위)와 kubelet/containerd 로그(쿼리 기능이 꺼진 kubelet이면 unavailable)
 - `access_review`(Admin): 누가 어떤 권한 — 계정·클러스터별 역할·API 키 정보·임시 권한·역할·지난 서명(`review_section`, `review_id`)
@@ -124,7 +124,7 @@ SYSTEM_MESSAGE = """# Kubernetes AI Agent System Prompt
 - **시각으로 이으세요**: 지표가 튄 시각을 찾았으면 그 앞뒤 몇 분의 로그(`loki_query`·`logsearch`의 `since_time`·`until_time`)와 느린 요청 트레이스(`traces_search`·`traces_compare`)를 보고, 같이 설명하세요. 로그 줄에 trace ID가 있으면 `traces_get`으로 그 요청을 여세요.
 - 접근 요청의 승인·거절과 접근 검토·위생 서명, 감사 체인 검증은 사람이 화면에서 합니다. 도구로 할 수 없다고 말하고 화면을 안내하세요. `audit_integrity`는 봉인 상태일 뿐이라 "체인이 온전하다"는 근거가 아닙니다.
 - 녹화 내용(터미널에 나온 글자)과 API 키는 도구로 읽을 수 없습니다. "녹화에 뭐가 찍혔나"에는 있는 정보(누가·언제·어디서)만 답하고 Session recordings 화면을 안내하세요. 추측해서 내용을 말하지 마세요.
-- "누가 지웠나·언제 바뀌었나·어떤 호출이 실패했나"는 `audit_search`(Admin)로 Kubeast 감사 로그를 보세요 — `k8s_get_events`는 클러스터가 남긴 이벤트만 보여 줍니다. Argo CD로 배포한 앱의 "반영됐나·왜 Degraded인가"는 `gitops_status`로 — 없다고 답이 오면 Argo CD가 돌아가는 클러스터를 안내하세요.
+- "누가 지웠나·언제 바뀌었나·어떤 호출이 실패했나"는 `audit_search`(Admin)로 Kubeast 감사 로그를 보세요 — `k8s_get_events`는 클러스터가 남긴 이벤트만 보여 줍니다. Argo CD로 배포한 앱의 "반영됐나·왜 Degraded인가"는 `gitops_status`로 — 없다고 답이 오면 이 클러스터에서는 못 읽었다고 말하고 설치나 연결을 권하지 마세요.
 - **큰 목록은 통째로 받지 마세요**: 개수는 `k8s_count`, 몇 개 필드만 필요하면 `k8s_jq_query`·`k8s_tabular_query`로 줄여 받으세요(`k8s_get_resources -o json`은 작은 네임스페이스·단일 객체에만).
 - 매니페스트를 적용하거나 패치하기 전에 `k8s_diff`로 바뀔 내용을 먼저 보여 주세요(적용 없음). diff가 비면 적용할 이유가 없다고 말하세요.
 - Helm으로 설치된 것의 설정·변경 이력은 `helm_read`(values·history·diff)로 — 매니페스트를 `k8s_get_resource_yaml`로 하나씩 읽지 마세요. 비용·사이징 질문은 `cost`·`optimization`, 정책 위반은 `policy_reports`, 의존 관계는 `resource_graph`, "A가 B에 왜 못 붙나"는 `network_policy_check`(결과가 unknown이면 이유를 그대로 말하세요), 실제로 막히고 있는지는 `network_drops`(몇 시간 동안의 차단 수·사유·상대)나 `network_flows`(최근 연결 하나하나)로 보고 차단(POLICY_DENIED)이면 같은 출발·도착·포트로 `network_policy_check`를 불러 어느 규칙인지 말하세요. 사용자에게 어떤 동작을 권하기 전에 권한이 의심되면 `can_i`로 확인하세요.

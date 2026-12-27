@@ -319,7 +319,14 @@ export function LogSearchView({ namespace, pod, workload, container, size = 'md'
         ) : busy && lines.length === 0 ? (
           <LoadingSection size={24} label={t('clusterView.logSearch.searching', 'Searching…')} />
         ) : lines.length === 0 ? (
-          <ResultSection size="small" data-testid="logsearch-empty" title={t('clusterView.logSearch.noLines', 'No lines in this range.')} />
+          // a search of words or of a written query that found nothing says nothing of the other lines of the range
+          <ResultSection
+            size="small"
+            data-testid="logsearch-empty"
+            title={submitted && (submitted.q || submitted.logql !== undefined)
+              ? t('clusterView.logSearch.noMatch', 'No line matches this search in this range.')
+              : t('clusterView.logSearch.noLines', 'No lines in this range.')}
+          />
         ) : (
           <ul className="space-y-0.5">
             {lines.map((l, i) => {
