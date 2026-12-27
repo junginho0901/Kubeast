@@ -583,6 +583,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 
 // keptFirst puts the edges a cut answer may lose last. After what owns and selects come the mounts and policy lines of
 // each owner's first pod: its other pods use the same, so one pod's lines still tie a change to the app.
+// The ServiceAccount and Ingress TLS lines, which no brief reads, come after those.
 func keptFirst(reply map[string]interface{}) {
 	edges, _ := reply["edges"].([]interface{})
 	field := func(e interface{}, key string) string {
@@ -604,7 +605,7 @@ func keptFirst(reply map[string]interface{}) {
 			pod = field(e, "source")
 		case "network_policy":
 			pod = field(e, "target")
-		case "sa_used_by":
+		case "sa_used_by", "tls":
 			return 2
 		default:
 			return 0

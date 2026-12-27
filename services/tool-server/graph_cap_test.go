@@ -19,6 +19,7 @@ func TestResourceGraphCutOrder(t *testing.T) {
 	add("network_policy", "np", "p2")
 	add("network_policy", "np", "p1")
 	add("selects", "svc", "p1")
+	add("tls", "ing", "crt")
 	reply := map[string]interface{}{"edges": edges}
 	keptFirst(reply)
 	var got []string
@@ -26,7 +27,7 @@ func TestResourceGraphCutOrder(t *testing.T) {
 		m := e.(map[string]interface{})
 		got = append(got, fmt.Sprintf("%s %s>%s", m["type"], m["source"], m["target"]))
 	}
-	want := []string{"owns rs>p1", "owns rs>p2", "selects svc>p1", "mounts p1>cm", "network_policy np>p1", "sa_used_by sa>p1",
+	want := []string{"owns rs>p1", "owns rs>p2", "selects svc>p1", "mounts p1>cm", "network_policy np>p1", "sa_used_by sa>p1", "tls ing>crt",
 		"mounts p2>cm", "network_policy np>p2"}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("kept %q, want %q", got, want)
@@ -79,6 +80,50 @@ func TestResourceGraphCutKeepsConnections(t *testing.T) {
 		}
 		if len(config) != c.apps || selected != (c.apps-1)*c.pods || len(policed) != c.apps {
 			t.Errorf("%+v: ConfigMap %d/%d apps, selects %d/%d, policy %d/%d apps", c, len(config), c.apps, selected, (c.apps-1)*c.pods, len(policed), c.apps)
+		}
+	}
+}
+
+// The Ingress TLS lines, which no brief reads, take no place from an app's ConfigMap or policy line.
+func TestResourceGraphCutTLSTakesNoPlace(t *testing.T) {
+	edge := func(kind, source, target string) interface{} {
+		return map[string]interface{}{"type": kind, "source": source, "target": target}
+	}
+	tied := func(apps, pods int, withTLS bool) (int, int) {
+		var edges []interface{}
+		for a := 0; a < apps; a++ {
+			app := fmt.Sprint(a)
+			edges = append(edges, edge("owns", "Deployment/"+app, "ReplicaSet/"+app), edge("routes", "Ingress/"+app, "Service/"+app),
+				edge("endpoint_of", "EndpointSlice/"+app, "Service/"+app))
+			if withTLS {
+				edges = append(edges, edge("tls", "Ingress/"+app, "Secret/tls-"+app))
+			}
+			for i := 0; i < pods; i++ {
+				pod := fmt.Sprintf("Pod/%d-%d", a, i)
+				edges = append(edges, edge("owns", "ReplicaSet/"+app, pod), edge("selects", "Service/"+app, pod), edge("mounts", pod, "ConfigMap/"+app),
+					edge("mounts", pod, "Secret/pull"), edge("network_policy", "NetworkPolicy/all", pod))
+			}
+		}
+		reply := map[string]interface{}{"edges": edges}
+		keptFirst(reply)
+		capList(reply, "edges", graphEdgesCap)
+		config, policy := 0, 0
+		for _, e := range reply["edges"].([]interface{}) {
+			m := e.(map[string]interface{})
+			switch {
+			case m["type"] == "mounts" && m["target"] != "Secret/pull":
+				config++
+			case m["type"] == "network_policy":
+				policy++
+			}
+		}
+		return config, policy
+	}
+	for _, c := range []struct{ apps, pods int }{{40, 2}, {40, 3}, {45, 2}, {50, 2}, {60, 1}} {
+		config, policy := tied(c.apps, c.pods, false)
+		configTLS, policyTLS := tied(c.apps, c.pods, true)
+		if configTLS != config || policyTLS != policy {
+			t.Errorf("%+v: ConfigMap %d, policy %d; with TLS lines %d, %d", c, config, policy, configTLS, policyTLS)
 		}
 	}
 }
