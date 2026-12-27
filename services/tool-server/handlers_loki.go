@@ -116,14 +116,18 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 			_, done, err := lokiGet(ctx, headers, namespace, "/logsearch/logql", again, logAlternative, &second)
 			switch {
 			case done || err != nil:
-				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: write it so. The query with that name was not run.", reply.NamespaceLabel, strings.Join(was, ", "))
+				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. The query with %s gave no answer, so this result is of the query as written: do not read it as none.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 			case len(second.Lines) == 0 && len(second.Series) == 0:
-				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. The query with that name matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "))
+				labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				reply, logql = second, renamed
 			default:
-				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query as written was run again with that name, and this is its result. Use %s in further queries and in alert or dashboard expressions.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+				labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the query as written was run again with that name, and this is its result. Say so in the answer. Use %s in further queries and in alert or dashboard expressions.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 				reply, logql = second, renamed
 			}
 		}
+	}
+	if renamed, was, _ := asNamespaceLabel(logql, reply.NamespaceLabel, logStoreKindIsVictoriaLogs(reply.Backend)); labelNote == "" && renamed != logql && countsWhatItLeavesOut(logql, was) {
+		labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the query writes %s: this result may count what the query means to leave out, or give 0 where nothing was looked at. Write %s.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 	}
 	result := map[string]interface{}{
 		"logql":           logql,
@@ -184,7 +188,8 @@ func handleLokiQuery(ctx context.Context, args map[string]interface{}, headers h
 	if labelNote != "" {
 		result["namespace_label_note"] = labelNote
 	}
-	if said := wordCount(ctx, headers, namespace, logql, start, end, logStoreKindIsVictoriaLogs(reply.Backend)); said != "" {
+	counted := reply.ResultType == "matrix" && len(reply.Series) > 0 // only a count that found something is worth the read
+	if said := wordCount(ctx, headers, namespace, logql, start, end, logStoreKindIsVictoriaLogs(reply.Backend), counted); said != "" {
 		result["counted_by"] = said
 	}
 	if truncated {
@@ -363,11 +368,12 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		_, done, err := lokiGet(ctx, headers, namespace, "/logsearch/patterns", again, logWords(patternsAlternative, victoriaLogsPatternsAlternative), &second)
 		switch {
 		case done || err != nil:
-			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: write it so. The read with that name was not run.", reply.NamespaceLabel, strings.Join(was, ", "))
+			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. The read with %s gave no answer: do not read this as no patterns.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
 		case second.Total == 0:
-			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s. The read with that name matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "))
+			labelNote = fmt.Sprintf("Kubeast is set to read the namespace from %s in this cluster's log store, and the selector writes %s. With %s it matches nothing either.", reply.NamespaceLabel, strings.Join(was, ", "), reply.NamespaceLabel)
+			reply, selector = second, renamed
 		default:
-			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector as written was run again with that name, and these are its patterns.", reply.NamespaceLabel, strings.Join(was, ", "))
+			labelNote = fmt.Sprintf("This cluster's log store keeps the namespace in %s, not %s: the selector as written was run again with that name, and these are its patterns. Say so in the answer.", reply.NamespaceLabel, strings.Join(was, ", "))
 			reply, selector = second, renamed
 		}
 	}
@@ -397,5 +403,5 @@ func handleLokiPatterns(ctx context.Context, args map[string]interface{}, header
 		result["namespace_label_note"] = labelNote
 	}
 	addDetails(result, "", windowDefault(args, time.Hour, "since", "since_time", "until_time"), "")
-	return marshalJSON(result)
+	return logAnswer(result)
 }

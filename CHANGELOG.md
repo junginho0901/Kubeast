@@ -68,11 +68,11 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards, AI draft of a variable: when nothing could be put in the form, the form says so and offers to ask again.
 - AI chat: in a conversation with earlier questions the model is told to say which namespace it narrowed to, and to say that a name was not found rather than put another in its place.
 - AI chat: a message that is only a name, a number or code is answered in the conversation's language.
-- AI `loki_query` that picks error lines by their words says these are not log levels and gives the level filter; the anomaly ranking says its error-line count is a count of words.
+- AI `loki_query` that picks error lines by their words says these are not log levels, and for a count that found something gives the level filter the lines support, or says why it gives none; the anomaly ranking says its error-line count is a count of words.
 - AI chat: a name that is not found is to be said so first, in the first question too; the cause mode answers in the conversation's language; an answer that only says what it will check, with nothing read, has a line saying so.
 - AI help of the panel editor, Explore and the view filters: an answer that proposes no change and asks nothing has a line saying nothing was changed; an explanation with no text is reported as unreadable.
-- AI `loki_patterns`: a selector with another store's namespace label that matches nothing is run once more with the cluster's own label, and the answer says so.
-- AI `loki_query`: a query that names the namespace by another store's label (`namespace`, `k8s_namespace_name`) and finds nothing, or groups by it, is run once more with the cluster's own label, and the answer says so.
+- AI `loki_patterns`: a selector that names the namespace by another store's label and matches nothing is run once more with the cluster's configured label, and the tool's answer says so.
+- AI `loki_query`: a query that names the namespace by another store's label (`namespace`, `k8s_namespace_name`) and finds nothing, or groups by it and no series has it, is run once more with the cluster's configured label. The tool's answer says so first and asks the model to say it; a condition that such a name leaves meaningless is pointed out.
 - A cluster whose list of stores could not be read is asked again every 30 seconds, and an open Explore link runs once it is read; an address changed while it waits is followed
 - The AI help of the panel editor names a query by the name it has in the panel, one with spaces or other characters too
 - The AI help and the range comparison take a query name of up to 64 characters; a query with a longer one is left out and the others are answered

@@ -3,6 +3,7 @@
 package main
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -24,7 +25,7 @@ func asNamespaceLabel(query, label string, victoriaLogs bool) (out string, was [
 		return query, nil, false
 	}
 	var b strings.Builder
-	depth, list, piped, lastWord := 0, false, false, ""
+	depth, list, groups, piped, lastWord := 0, false, false, false, ""
 	for i := 0; i < len(query); {
 		c := query[i]
 		switch {
@@ -48,7 +49,7 @@ func asNamespaceLabel(query, label string, victoriaLogs bool) (out string, was [
 				if !slices.Contains(was, word) {
 					was = append(was, word)
 				}
-				grouped = grouped || list
+				grouped = grouped || groups
 				word = label
 			}
 			b.WriteString(word)
@@ -59,9 +60,10 @@ func asNamespaceLabel(query, label string, victoriaLogs bool) (out string, was [
 		case c == '}':
 			depth--
 		case c == '(':
-			list = lastWord == "by" || lastWord == "without"
+			groups = lastWord == "by" || lastWord == "without"
+			list = groups || !victoriaLogs && slices.Contains([]string{"on", "ignoring", "group_left", "group_right"}, lastWord)
 		case c == ')':
-			list = false
+			list, groups = false, false
 		case c == '|' && depth == 0:
 			piped = true
 		}
@@ -85,4 +87,19 @@ func noneCarries(series []map[string]interface{}, names []string) bool {
 		}
 	}
 	return len(series) > 0
+}
+
+// countsWhatItLeavesOut reports whether a query with a namespace name the store has not answers something although
+// that name matches nothing there: a condition that takes streams out, or a form that gives a value for none.
+func countsWhatItLeavesOut(query string, was []string) bool {
+	if strings.Contains(query, "vector(") || strings.Contains(query, "absent_over_time") {
+		return true
+	}
+	for _, name := range was {
+		quoted := regexp.QuoteMeta(name)
+		if regexp.MustCompile(`(^|[^\w.])` + quoted + `\s*!|(?:[-!]|\bNOT\s+)` + quoted + `\s*:`).MatchString(query) {
+			return true
+		}
+	}
+	return false
 }

@@ -580,7 +580,7 @@ receivers:
 
 Kubeast only reads these Loki APIs, all with GET, so the Grafana data source proxy works too:
 
-- `query_range`, also for metric queries from the AI's `loki_query`
+- `query_range`, also for metric queries from the AI's `loki_query`., which may read it a second time with the configured namespace label; `labels` is also read for the level of the lines a count by error words found
 - `labels`
 - `label/<name>/values`
 - `patterns`

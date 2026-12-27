@@ -43,10 +43,10 @@ var v078RoundAnswers = map[string]string{
 	"timeline":                "f926c99f44753357f21d03080289e1a471565aa3cb37f2dbe6de675af3a317ab",
 	"timeline without window": "f926c99f44753357f21d03080289e1a471565aa3cb37f2dbe6de675af3a317ab",
 	"resource_graph":          "23a16d58c646f67889f593db831813209aee99430c63c89ade55773039174e2a",
-	"loki_query":              "162705c0c103cdc2deac92a63554901ed12a02fefccc564c46762bf837c401d1",
+	"loki_query":              "c2caac222bce32908c64dbeb6ecc8128b8a11d6b68cb44e7a58f8fe47a761776",
 	"prometheus_query":        "50e1e0f2e6300ff82c27600dd4f61cd6f180c9f3210601d4f242ae53794dd489",
 	"k8s_get_pod_logs":        "353698581b52736c100e9d05ff58e48c8625fb6b4e2b6a8fd88cb6d9072e9798",
-	"asked":                   "77404f67c4cb011d9043d08d60dcadfe6234e74ec95e668f7d46655032d95267",
+	"asked":                   "abef9bcafd926e3f982f0cc8a0c7e4b927932c1b56fe0078bf7c87401d3a2d6a",
 }
 
 // With every v0.7.9 switch off, what tool-server answers the tools of test_v079_switches_off.py's round, over a fixed

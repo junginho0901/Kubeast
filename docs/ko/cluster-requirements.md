@@ -622,7 +622,7 @@ receivers:
 
 ## 14. 로그 저장소 (로그 검색)
 
-Kubeast는 Loki 데이터를 읽기만 합니다. 읽는 경로는 `query_range`, `labels`, `label/<이름>/values`, `patterns`, `index/stats`입니다. AI의 `loki_query`는 메트릭 쿼리도 씁니다. 마지막 경로는 AI의 미리 좁히기 `anomaly_rank`가 로그를 검사하기 전에 읽고, `features.logSearch.queryMaxBytes`를 지정하면 `loki_query`도 읽습니다.
+Kubeast는 Loki 데이터를 읽기만 합니다. 읽는 경로는 `query_range`, `labels`, `label/<이름>/values`, `patterns`, `index/stats`입니다. AI의 `loki_query`는 메트릭 쿼리도 씁니다. 마지막 경로는 AI의 미리 좁히기 `anomaly_rank`가 로그를 검사하기 전에 읽고, `features.logSearch.queryMaxBytes`를 지정하면 `loki_query`도 읽습니다. AI의 `loki_query`는 네임스페이스 라벨 이름을 바꿔 `query_range`를 한 번 더 읽을 수 있고, 오류 낱말로 센 결과가 있으면 그 줄의 등급을 한 번 더 읽습니다.
 모두 GET이므로 Grafana 데이터소스 프록시로도 읽을 수 있습니다. Loki와 수집기는 설치하지 않습니다.
 
 패턴(`loki_patterns`)을 쓰려면 Loki에 `pattern_ingester: enabled: true`가 있어야 하며, 꺼져 있으면 이 도구만 "없음"을 반환합니다.
