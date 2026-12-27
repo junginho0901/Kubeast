@@ -241,6 +241,7 @@
   "/api/v1/overview": {"tool": "get_cluster_overview", "args": {}},
   "/api/v1/pdbs/all": {"tool": "k8s_get_resources", "args": {"resource_type": "poddisruptionbudgets", "all_namespaces": true}},
   "/api/v1/pods/all": {"tool": "k8s_get_resources", "args": {"resource_type": "pods", "all_namespaces": true}, "via": "/api/v1/pods/page"},
+  "/api/v1/pods/map": {"tool": "k8s_get_resources", "args": {"resource_type": "pods", "all_namespaces": true}, "via": "/api/v1/pods/page"},
   "/api/v1/pods/nodes": {"tool": "k8s_count", "args": {"resource_type": "pods", "group_by": ".spec.nodeName"}, "via": "/api/v1/pods/page"},
   "/api/v1/pods/on-node": {"tool": "k8s_get_resources", "args": {"resource_type": "pods", "all_namespaces": true}, "via": "/api/v1/pods/page"},
   "/api/v1/pods/page": {"tool": "k8s_get_resources", "args": {"resource_type": "pods", "all_namespaces": true}},

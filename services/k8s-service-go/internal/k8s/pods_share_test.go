@@ -51,6 +51,8 @@ type podScreen struct {
 	own     func(s *Service, ctx context.Context, q PodPageQuery) string
 	key     func(set *podRowSet, q PodPageQuery) podShareKey
 	answers func(ci *clusterInformers) *flight.Group[*podAnswer]
+	// noSearch is an answer that reads no search, so no search of bytes that are not UTF-8 reaches its key
+	noSearch bool
 }
 
 var podScreens = []podScreen{
@@ -69,6 +71,16 @@ var podScreens = []podScreen{
 		own:     ownNodeMap,
 		key:     func(set *podRowSet, q PodPageQuery) podShareKey { return podNodesShareKey(set, q.Namespace, q.Search) },
 		answers: func(ci *clusterInformers) *flight.Group[*podAnswer] { return &ci.answers.nodes },
+	},
+	{
+		name: "pods-map",
+		ask: func(s *Service, ctx context.Context, q PodPageQuery) string {
+			return said(s.GetPodMapJSON(ctx, q.Namespace, q.Revision))
+		},
+		own:      ownPodMap,
+		key:      func(set *podRowSet, q PodPageQuery) podShareKey { return podMapShareKey(set, q.Namespace) },
+		answers:  func(ci *clusterInformers) *flight.Group[*podAnswer] { return &ci.answers.mapped },
+		noSearch: true,
 	},
 }
 
@@ -124,6 +136,18 @@ func ownNodeMap(s *Service, ctx context.Context, q PodPageQuery) string {
 	sum := podNodeSummary(ci.podRows(all, namespaces), q.Search)
 	sum.Revision, sum.Source = rev, "index"
 	return written(sum)
+}
+
+// ownPodMap is the map made for the caller alone, from the rows its own decision reads.
+func ownPodMap(s *Service, ctx context.Context, q PodPageQuery) string {
+	ci, all, namespaces, rev, err := decided(s, ctx, q.Namespace)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if q.Revision == rev {
+		return written(podMapOf(&podRowSet{revision: rev, unchanged: true, source: "index"}))
+	}
+	return written(podMapFrom(ci.podRows(all, namespaces), rev, "index", readNamespaces(all, namespaces)))
 }
 
 // keyOf is the key ctx's answer to q is built under, "" when it is refused or its revision is current.
@@ -789,7 +813,14 @@ func TestEveryPodPageQueryFieldIsInTheShareKey(t *testing.T) {
 			t.Errorf("%s that is not UTF-8 is shared: json.Marshal may write it as another key's U+FFFD", field.Name)
 		}
 	}
+	if maps := text(podMapShareKey(set, "")); text(podMapShareKey(set, "team")) == maps ||
+		text(podMapShareKey(&podRowSet{revision: "e-1.all", all: true, namespaces: []string{"a"}}, "")) == maps ||
+		text(podMapShareKey(&podRowSet{revision: "e-1.all"}, "")) == maps ||
+		text(podMapShareKey(&podRowSet{revision: "e-2.all", all: true}, "")) == maps {
+		t.Error("the pod map's key does not hold its namespace, its revision and the decision")
+	}
 	for _, k := range []podShareKey{
+		podMapShareKey(set, "\xff"),
 		podNodesShareKey(set, "\xff", ""),
 		podNodesShareKey(set, "", "\xfe"),
 		podPageShareKey(&podRowSet{revision: "r", namespaces: []string{"a", "\xff"}}, PodPageQuery{}),
@@ -815,6 +846,9 @@ func TestAPodAnswerAskedWithBytesThatAreNotUTF8IsBuiltForItsCallerAlone(t *testi
 	grants := map[string][]string{"a@example.com": {""}, "b@example.com": {""}}
 	a, b := wideCaller("a@example.com"), wideCaller("b@example.com")
 	for _, sc := range podScreens {
+		if sc.noSearch {
+			continue
+		}
 		t.Run(sc.name, func(t *testing.T) {
 			s, ci := shareCluster(t, pagePods(), grants)
 			qa, qb := PodPageQuery{Limit: 50, Search: "p\xbd"}, PodPageQuery{Limit: 50, Search: "p\xbe"}

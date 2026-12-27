@@ -540,6 +540,7 @@ func TestScopedGrantIsRefusedOutsideItsNamespacesOnEveryWay(t *testing.T) {
 		{"a drawer's pods by query", "GET", "/api/v1/pods/page?config_map=x&secret=x&namespace=" + outside, ""},
 		{"pods per node by query", "GET", "/api/v1/pods/nodes?namespace=" + outside, ""},
 		{"pods on a node by query", "GET", "/api/v1/pods/on-node?node=n1&namespace=" + outside, ""},
+		{"pod map by query", "GET", "/api/v1/pods/map?namespace=" + outside, ""},
 		{"policy report summary by query", "GET", "/api/v1/policyreports/summary?namespace=" + outside, ""},
 		{"policy report rows by query", "GET", "/api/v1/policyreports/results?namespace=" + outside, ""},
 		{"resource graph by query list", "GET", "/api/v1/resource-graph?namespaces=" + inside + "," + outside, ""},

@@ -299,6 +299,7 @@ GET /api/v1/optimization query
 GET /api/v1/overview narrowed
 GET /api/v1/pdbs/all narrowed
 GET /api/v1/pods/all narrowed
+GET /api/v1/pods/map query
 GET /api/v1/pods/nodes query
 GET /api/v1/pods/on-node query
 GET /api/v1/pods/page query-both
