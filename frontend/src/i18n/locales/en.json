@@ -1145,7 +1145,9 @@
     "kinds": {
       "title": "Scanned kinds",
       "none": "No policy kinds are installed on this cluster.",
-      "forbidden": "no permission"
+      "forbidden": "no permission",
+      "labelledForbidden": "You may not list CustomResourceDefinitions, so policy kinds registered by label are not looked for.",
+      "labelledFailed": "Policy kinds registered by label could not be listed: {{reason}}"
     },
     "source": {
       "label": "labelled CRD",

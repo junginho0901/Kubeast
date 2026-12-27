@@ -593,6 +593,8 @@ export interface GatewayPoliciesResponse {
   namespace: string
   kinds: GatewayPolicyKindInfo[]
   items: GatewayPolicyItem[]
+  // why the labelled CRDs could not be listed ("forbidden" or the failure): their kinds are not in the answer
+  labelled_error?: string
 }
 
 // GPU / DRA types

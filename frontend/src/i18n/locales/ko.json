@@ -1128,7 +1128,9 @@
     "kinds": {
       "title": "확인한 종류",
       "none": "이 클러스터에 설치된 정책 종류가 없습니다.",
-      "forbidden": "권한 없음"
+      "forbidden": "권한 없음",
+      "labelledForbidden": "CustomResourceDefinition을 읽을 권한이 없어, 라벨로 등록한 정책 종류는 찾지 않았습니다.",
+      "labelledFailed": "라벨로 등록한 정책 종류를 읽지 못했습니다: {{reason}}"
     },
     "source": {
       "label": "레이블 CRD",
