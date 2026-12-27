@@ -641,7 +641,8 @@ export function useAssist(i: AssistInput): AssistState {
           // under this press's own
           const was = cur.draft.form.queries.find((q) => q.refId === at)
           const writtenKey = triedOf(store, written.source, written.expr)
-          const add = (list: string[]) => [...new Set(list.filter((q) => q !== written.expr)), written.expr].slice(-3)
+          const expr = written.expr
+          const add = (list: string[]) => [...new Set(list.filter((q) => q !== expr)), expr].slice(-3)
           const chain = add([...(tried.current.get(triedOf(storeOf(was), was?.source, was?.expr)) ?? []), ...(tried.current.get(writtenKey) ?? [])])
           if (triedKey !== writtenKey) tried.current.set(triedKey, add(tried.current.get(triedKey) ?? []))
           tried.current.set(writtenKey, chain)
