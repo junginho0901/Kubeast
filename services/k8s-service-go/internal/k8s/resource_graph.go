@@ -54,6 +54,8 @@ type rgNode struct {
 	Members   []string `json:"members,omitempty"`
 	OwnerName string   `json:"ownerName,omitempty"`
 	Restarted int      `json:"restarted,omitempty"`
+	// a pod on its node's network: whether a NetworkPolicy applies to it depends on the network plugin
+	HostNetwork bool `json:"hostNetwork,omitempty"`
 }
 
 // rgEdge represents an edge in the resource graph. Count is how many edges a group's edge stands for.
@@ -81,6 +83,7 @@ type rgPod struct {
 	status, ready   string // the Pods list's Status and READY (podListView)
 	health          uint8
 	restarts        int32
+	hostNetwork     bool
 	// what the pod mounts or reads env from, in the order the graph adds its edges
 	refs []rgPodRef
 }
@@ -97,7 +100,7 @@ func toRGPod(p *corev1.Pod) rgPod {
 	health, _ := podHealth(p)
 	status, ready, total, _ := podListView(p)
 	out := rgPod{
-		name: p.Name, namespace: p.Namespace, labels: p.Labels, node: p.Spec.NodeName,
+		name: p.Name, namespace: p.Namespace, labels: p.Labels, node: p.Spec.NodeName, hostNetwork: p.Spec.HostNetwork,
 		status: status, ready: fmt.Sprintf("%d/%d", ready, total), health: health,
 	}
 	for _, ref := range p.OwnerReferences {

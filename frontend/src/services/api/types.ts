@@ -2277,6 +2277,8 @@ export interface ResourceGraphNode {
   members?: string[]
   ownerName?: string
   restarted?: number
+  // a pod on its node's network: whether a NetworkPolicy applies to it depends on the network plugin
+  hostNetwork?: boolean
 }
 
 export interface ResourceGraphEdge {

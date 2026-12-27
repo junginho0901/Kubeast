@@ -51,3 +51,35 @@ func TestResourceGraphNetworkPolicySelector(t *testing.T) {
 		}
 	}
 }
+
+// A pod on its node's network says so in the answer, alone or in a box, and never shares a box with pods that are not.
+func TestResourceGraphSaysAPodUsesTheHostNetwork(t *testing.T) {
+	res := webGraph(24)
+	for i := range res.pods {
+		res.pods[i].hostNetwork = i < 12
+	}
+	nodes, edges := buildResourceGraph(res, []string{"shop"}, ResourceGraphOptions{GroupPods: true})
+	on := map[int]int{}
+	for _, n := range groupsOf(nodes) {
+		if n.HostNetwork {
+			on[n.Count]++
+		}
+	}
+	if len(groupsOf(nodes)) != 2 || on[12] != 1 {
+		t.Fatalf("groups %+v", groupsOf(nodes))
+	}
+	said := 0
+	for _, n := range buildResourceGraphResponse(nodes, edges)["nodes"].([]map[string]interface{}) {
+		if n["hostNetwork"] == true {
+			said++
+		}
+	}
+	if said != 1 {
+		t.Errorf("hostNetwork said on %d nodes, want 1", said)
+	}
+	p := groupTestPod("cni", "DaemonSet", "cni", "node-a")
+	p.Spec.HostNetwork = true
+	if !toRGPod(&p).hostNetwork {
+		t.Error("the pod's spec.hostNetwork was not read")
+	}
+}

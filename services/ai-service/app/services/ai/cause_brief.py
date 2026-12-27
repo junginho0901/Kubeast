@@ -823,6 +823,10 @@ def _capped(items: list, most: int) -> list:
     return items if len(items) <= most else [*items[:most], f"and {len(items) - most} more"]
 
 
+# said after the policy names when a selected pod is on its node's network
+HOST_NETWORK_POLICIES = "a pod here uses the host network: whether a policy applies to it depends on the network plugin"
+
+
 def _policies(graph: Graph, pod_ids: list[str]) -> Any:
     """The NetworkPolicies that select the pods. An empty list says none does, so a graph without its NetworkPolicies
     (not listed, or cut) says "not read" instead."""
@@ -830,7 +834,9 @@ def _policies(graph: Graph, pod_ids: list[str]) -> Any:
     if not names and (graph.truncated or any(k.split(" (")[0] == "NetworkPolicy" for k in graph.forbidden)):
         return "not read"
     if names and graph.truncated:  # some of them: the rest may be among the edges cut
-        return names + ["the graph was cut: there may be more"]
+        names = names + ["the graph was cut: there may be more"]
+    if names and any((graph.nodes.get(p) or {}).get("hostNetwork") for p in pod_ids):
+        names = names + [HOST_NETWORK_POLICIES]
     return names
 
 

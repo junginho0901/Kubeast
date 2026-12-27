@@ -92,6 +92,9 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 			}
 			parts = append(parts, "out|"+e.Type+"|"+e.Target)
 		}
+		if p.hostNetwork {
+			parts = append(parts, "host-network") // never one box with pods off the node's network
+		}
 		sort.Strings(parts)
 		parts = slices.Compact(parts)
 		value := ""
@@ -128,6 +131,7 @@ func groupPods(nodeMap map[string]rgNode, edges []rgEdge, pods []rgPod, opts Res
 		node := rgNode{
 			ID: g.id, Kind: "Pod", Name: g.owner, Namespace: g.namespace, Status: g.status, Health: "ok",
 			Group: true, Count: len(g.members), OwnerKind: g.ownerKind, OwnerName: g.owner,
+			HostNetwork: byID[g.members[0]].pod.hostNetwork,
 		}
 		switch opts.GroupBy {
 		case "node":

@@ -4009,6 +4009,7 @@
       "sa_used_by": "SA 사용"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
+    "policyByPlugin": "정책 (host network: 플러그인에 따름)",
     "controls": {
       "zoomIn": "확대",
       "zoomOut": "축소",
