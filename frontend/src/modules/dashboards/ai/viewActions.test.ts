@@ -479,3 +479,48 @@ describe('a press on the view, past the answer\'s actions', () => {
     expect(body.view.variables[0].options[0]).toBe('checkout-canary-v2')
   })
 })
+
+describe('names the model asks for of a cut list', () => {
+  const many = Array.from({ length: 300 }, (_, i) => `pod-${String(i).padStart(3, '0')}`)
+  const hook = (input: ViewActionsInput) => fakeRender(() => useViewActions(input))
+  const lookAnswer = { data: { say: 'which', actions: [], dropped: [], notices: [{ id: 'list_cut' }], look_for: [{ list: 'variable:pod', word: 'canary' }] } }
+  const view = (target: VariableTarget, search?: ViewActionsInput['search']) => {
+    const state = { picked: [] as string[] }
+    const input: ViewActionsInput = {
+      cluster: 'c1', dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, search,
+      screen: screen({ targets: [target] }), apply: (w) => { state.picked = w.variables?.pod ?? [] },
+    }
+    return { state, input }
+  }
+  const offered = (input: ViewActionsInput) => hook(input).notices.find((n) => n.action?.id === 'askNames')
+
+  it('shows the ones the screen left out, and asks again only at the press, with them', async () => {
+    const { state, input } = view({ name: 'pod', label: 'pod', value: [], options: [...many, 'pod-canary'], fallback: [] })
+    post.mockResolvedValueOnce(lookAnswer)
+    await hook(input).run('only that one')
+    expect(post).toHaveBeenCalledTimes(1)
+    expect(offered(input)?.args).toEqual({ names: ['pod-canary'] })
+    // the cut was the screen's own: the store's names were read whole
+    expect(hook(input).notices.map((n) => n.id)).toEqual(['list_part', 'names_found'])
+    post.mockResolvedValueOnce({ data: { say: 'ok', actions: [{ id: 'set_variable', args: { name: 'pod', value: 'pod-canary' } }], dropped: [] } })
+    offered(input)!.action!.run()
+    await new Promise((r) => setTimeout(r, 0))
+    const body = post.mock.calls[1][1]
+    expect(body.view.variables[0].options[0]).toBe('pod-canary')
+    expect(body.facts.lists).toEqual([{ of: 'variable:pod', state: 'ok', cut: true, looked_for: ['canary'] }])
+    expect(state.picked).toEqual(['pod-canary'])
+  })
+
+  it('looks in the store when its list is a part, and picks a name only the store holds', async () => {
+    const search = vi.fn(async () => ({ names: ['canary-9'], truncated: false }))
+    const { state, input } = view({ name: 'pod', label: 'pod', value: [], options: many, fallback: [], cut: true }, search)
+    post.mockResolvedValueOnce(lookAnswer)
+    await hook(input).run('only that one')
+    expect(search).toHaveBeenCalledWith('pod', 'canary')
+    expect(hook(input).notices.map((n) => n.id)).toEqual(['list_cut', 'names_found'])
+    post.mockResolvedValueOnce({ data: { say: 'ok', actions: [{ id: 'set_variable', args: { name: 'pod', value: 'canary-9' } }], dropped: [] } })
+    offered(input)!.action!.run()
+    await new Promise((r) => setTimeout(r, 0))
+    expect(state.picked).toEqual(['canary-9'])
+  })
+})

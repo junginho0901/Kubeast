@@ -10,6 +10,7 @@ import { ADHOC_MAX, ADHOC_VALUE_MAX, formatUrlFilter, isMulti, sameFilter, setFi
 import type { VariableTarget } from '../panels/valueFilters'
 import { PLACEHOLDER, VIEW_ACTIONS, type ScreenAction } from './assist'
 import { factsOf, type ClusterName, type FactList } from './facts'
+import { listsWith, type Looked } from './lookFor'
 import type { ViewWrite } from './viewParams'
 
 // The most choices of one variable, and variables, a press tells the server (its own limits)
@@ -207,13 +208,22 @@ function namedFirst(options: string[], words: string): string[] {
   return [0, 1, 2].flatMap((r) => ranked.filter((x) => x.r === r).map((x) => x.o))
 }
 
+// the names a look in the store gave for a variable's list
+const foundFor = (looked: Looked | undefined, name: string): string[] => (looked?.found ?? []).filter((f) => f.list === `variable:${name}`).flatMap((f) => f.names)
+
+/** The screen with the names a look gave among their variables' choices: what an answer to that request may pick. */
+export function screenWith(screen: ViewScreen, looked: Looked | undefined): ViewScreen {
+  if (!looked) return screen
+  return { ...screen, targets: screen.targets.map((t) => ({ ...t, options: [...new Set([...t.options, ...foundFor(looked, t.name)])] })) }
+}
+
 /** The request body of a press: names, the choices the bar lists and what the screen knows (`facts`), never a value read from a store. The cluster is the header's. */
-export function viewBody(i: { text: string; screen: ViewScreen; dashboardId: string; time: { from: string; to: string }; lang: string; timeZone?: string; cluster?: string; clusters?: readonly ClusterName[] }) {
+export function viewBody(i: { text: string; screen: ViewScreen; dashboardId: string; time: { from: string; to: string }; lang: string; timeZone?: string; cluster?: string; clusters?: readonly ClusterName[]; looked?: Looked }) {
   const words = i.text.toLowerCase()
   const targets = i.screen.targets.slice(0, MAX_VIEW_VARIABLES)
   const variables = targets.map((t) => ({
     name: t.name.slice(0, 200), label: t.label.slice(0, 200),
-    options: namedFirst(t.options.filter((o) => o.length <= ADHOC_VALUE_MAX), words).slice(0, MAX_VIEW_OPTIONS),
+    options: [...new Set([...foundFor(i.looked, t.name), ...namedFirst(t.options, words)])].filter((o) => o.length <= ADHOC_VALUE_MAX).slice(0, MAX_VIEW_OPTIONS),
     value: t.value.filter((o) => o.length <= ADHOC_VALUE_MAX).slice(0, MAX_VIEW_OPTIONS),
   }))
   // the server refuses a request past 64 KiB whole: the choices are cut from the end of the longest list until the request fits, and
@@ -241,7 +251,7 @@ export function viewBody(i: { text: string; screen: ViewScreen; dashboardId: str
     text: i.text.slice(0, 1000),
     actions: [...VIEW_ACTIONS, REMOVE_FILTER],
     facts: factsOf({
-      timeZone: i.timeZone ?? '', text: i.text.slice(0, 1000), cluster: i.cluster, clusters: i.clusters, filters, lists,
+      timeZone: i.timeZone ?? '', text: i.text.slice(0, 1000), cluster: i.cluster, clusters: i.clusters, filters, lists: i.looked ? listsWith(lists, i.looked) : lists,
       variables: targets.map((t, at) => ({ name: variables[at].name, multi: !!t.multi })),
     }),
     view: {

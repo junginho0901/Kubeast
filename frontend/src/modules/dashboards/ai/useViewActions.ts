@@ -2,9 +2,11 @@ import { useCallback, useRef, useState } from 'react'
 
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer, ScreenAction } from './assist'
-import type { ClusterName } from './facts'
-import { postAssist, serverNotices, type Notice } from './postAssist'
-import { applyViewActions, changesOf, mergeRecord, NO_RECORD, stillAI, undoOf, viewBody, type AiRecord, type ViewChange, type ViewScreen } from './viewActions'
+import type { ClusterName, FactList } from './facts'
+import { lookFor, lookNotices, type Looked, type NameRead, type Wanted } from './lookFor'
+import type { ShownNotice } from './Notices'
+import { postAssist, serverNotices } from './postAssist'
+import { applyViewActions, changesOf, mergeRecord, NO_RECORD, screenWith, stillAI, undoOf, viewBody, type AiRecord, type ViewChange, type ViewScreen } from './viewActions'
 import type { ViewWrite } from './viewParams'
 
 // The AI help on the dashboard's view that changes what the person sees: filters put on and taken off, and variables picked. One press is one
@@ -26,6 +28,8 @@ export interface ViewActionsInput {
   moves?: (name: string) => string[]
   // the variables' lists are being read: nothing is asked from the lists of before
   loading?: boolean
+  // the names of a cut variable's list in its store that hold a word
+  search?: (name: string, word: string) => Promise<NameRead>
 }
 
 export interface ViewActions {
@@ -39,7 +43,7 @@ export interface ViewActions {
   refused: number
   unreadable: boolean
   // what the server's code saw of the last answer (a list it was given only a part of, an answer cut)
-  notices: Notice[]
+  notices: ShownNotice[]
   // what the last undo left because the person changed it since, and the filters it had no room to put back
   kept: number
   full: number
@@ -57,6 +61,18 @@ const detailOf = (err: unknown): string => {
   return typeof detail === 'string' && detail ? detail : e?.message || 'failed'
 }
 
+// the choices of a variable the request did not carry that hold the word: the screen's own first, then the store's when its list is a part
+const namesOf = (sent: { name: string; options: string[] }[], screen: ViewScreen, search: ViewActionsInput['search']) => async (w: Wanted): Promise<NameRead> => {
+  const name = w.list.slice('variable:'.length)
+  const target = screen.targets.find((t) => t.name === name)
+  const had = new Set(sent.find((v) => v.name === name)?.options)
+  const word = w.word.toLowerCase()
+  const held = (target?.options ?? []).filter((o) => !had.has(o) && o.toLowerCase().includes(word))
+  if (!target?.cut || !search) return { names: held }
+  const read = await search(name, w.word)
+  return { ...read, names: [...held, ...read.names.filter((n) => !had.has(n))] }
+}
+
 const valueOf = (screen: ViewScreen, name: string): string => (screen.targets.find((t) => t.name === name)?.value ?? []).join('\n')
 
 export function useViewActions(input: ViewActionsInput): ViewActions {
@@ -70,14 +86,16 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   const [kept, setKept] = useState(0)
   const [full, setFull] = useState(0)
   const [moved, setMoved] = useState(0)
-  const [notices, setNotices] = useState<Notice[]>([])
+  const [notices, setNotices] = useState<ShownNotice[]>([])
   const [record, setRecord] = useState<AiRecord>(NO_RECORD)
   const recordRef = useRef<AiRecord>(NO_RECORD)
   const latest = useRef(input)
   latest.current = input
   const running = useRef(false)
 
-  const run = useCallback(async (text: string) => {
+  const again = useRef<(text: string, looked: Looked) => Promise<void>>(async () => {})
+  // `looked`: the names a look gave, which this press carries
+  const run = useCallback(async (text: string, looked?: Looked) => {
     if (running.current || latest.current.loading) return
     running.current = true
     setBusy(true)
@@ -92,27 +110,42 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
     try {
       const asked = latest.current
       const askedScreen = asked.screen
-      const body = viewBody({ text, screen: askedScreen, dashboardId: asked.dashboardId, time: asked.time, lang: uiLang(), timeZone: asked.timeZone, cluster: asked.cluster, clusters: asked.clusters })
+      const body = viewBody({ text, screen: askedScreen, dashboardId: asked.dashboardId, time: asked.time, lang: uiLang(), timeZone: asked.timeZone, cluster: asked.cluster, clusters: asked.clusters, looked })
       const data = await postAssist(body, { cluster: asked.cluster })
       setUsage(data.usage)
       setModel(data.model ?? '')
       if (data.invalid) { setUnreadable(true); return }
       setSay(data.say ?? '')
-      setNotices(serverNotices(data))
+      // "only a part of the store's names was read" is said of the store's cut alone, not of the screen's own
+      const cutInStore = askedScreen.targets.some((t) => t.cut)
+      const said: ShownNotice[] = serverNotices(data).map((n) => (n.id === 'list_cut' && !cutInStore ? { ...n, id: 'list_part' } : n))
+      setNotices(said)
       const now = latest.current
       // a variable the person changed while the answer was awaited is theirs: no action of this answer overwrites it
       const edited = new Set(askedScreen.targets.filter((t) => valueOf(askedScreen, t.name) !== valueOf(now.screen, t.name)).map((t) => t.name))
-      const r = applyViewActions(now.screen, (data.actions ?? []) as ScreenAction[], { skip: edited, asked: askedScreen, moves: now.moves })
+      const r = applyViewActions(screenWith(now.screen, looked), (data.actions ?? []) as ScreenAction[], { skip: edited, asked: askedScreen, moves: now.moves })
       const byParent = r.refused.filter((x) => x.reason === 'moved_by_parent').length
       setMoved(byParent)
       setRefused(r.refused.length - byParent + (data.dropped?.length ?? 0))
-      if (r.changes.length === 0) return
+      // the model asks for more names of a cut list: they are read now, and asking again is the person's press
+      const offer = async () => {
+        const found = await lookFor(data.look_for, (body.facts.lists ?? []) as FactList[], namesOf(body.view.variables, askedScreen, now.search))
+        const offered = lookNotices(found).map((n): ShownNotice => (
+          n.id.startsWith('names_found') ? { ...n, action: { id: 'askNames', run: () => void again.current(text, found) } } : n
+        ))
+        setNotices([...said, ...offered.filter((n) => !said.some((s) => s.id === n.id))])
+      }
+      if (r.changes.length === 0) {
+        await offer()
+        return
+      }
       // what is still the AI's before this answer: a value the person put since is what an undo goes back to
       const prior = stillAI(recordRef.current, now.screen)
       // one write for the whole answer
       now.apply({ ...(r.added.length > 0 || r.removed.length > 0 ? { filters: r.filters } : {}), ...(r.variables.length > 0 ? { variables: Object.fromEntries(r.variables.map((v) => [v.name, v.after])) } : {}) })
       recordRef.current = mergeRecord(prior, r)
       setRecord(recordRef.current)
+      await offer()
     } catch (err) {
       setFailure(detailOf(err))
     } finally {
@@ -120,6 +153,8 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       setBusy(false)
     }
   }, [])
+
+  again.current = run
 
   // one undo, in one write: what is still as the AI left it goes back, what the person changed since stays and is counted
   const undo = useCallback(() => {

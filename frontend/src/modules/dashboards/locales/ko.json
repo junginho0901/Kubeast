@@ -8,6 +8,7 @@
         "other_namespace": "질의가 읽는 Namespace는 {{name}}이고, 이 화면에서 고른 Namespace는 {{chosen}}입니다.",
         "cluster_name": "Namespace가 아니라 Cluster의 이름입니다: {{name}}",
         "no_metrics_query": "이 트레이스 저장소({{kind}})는 수를 세는 질의를 돌리지 못해 질의를 넣지 않았습니다.",
+        "list_part": "선택지의 일부만 AI에게 보냈습니다. 보내지 않은 것도 있을 수 있습니다.",
         "list_cut": "저장소의 이름 가운데 일부만 읽었습니다. 목록에 없는 이름도 있을 수 있습니다.",
         "list_unread": "이름을 읽지 못해 어떤 이름이 있는지 모릅니다.",
         "names_found": "저장소에서 이름을 더 찾았습니다: {{names}}",
@@ -21,6 +22,7 @@
         "words_search": "이 질의는 줄의 낱말로 찾습니다."
       },
       "action": {
+        "askNames": "이 이름으로 다시 묻기",
         "useNames": "이 이름으로 다시 쓰기",
         "undoText": "되돌리기",
         "byLevel": "등급으로 찾기",

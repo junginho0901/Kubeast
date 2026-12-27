@@ -8,6 +8,7 @@
         "other_namespace": "The query reads the namespace {{name}}, not {{chosen}}, which is chosen on this screen.",
         "cluster_name": "{{name}} is the name of a cluster, not of a namespace.",
         "no_metrics_query": "This trace store ({{kind}}) cannot run a count query, so the query was not put in.",
+        "list_part": "Only some of the choices were sent to the AI: one that was not may still exist.",
         "list_cut": "Only part of the store's names was read: a name that is not listed may still exist.",
         "list_unread": "The names could not be read, so whether a name exists is not known.",
         "names_found": "More names were found in the store: {{names}}",
@@ -21,6 +22,7 @@
         "words_search": "This query searches the lines for the level's word."
       },
       "action": {
+        "askNames": "Ask again with these names",
         "useNames": "Write it again with these names",
         "undoText": "Undo",
         "byLevel": "Search by level",
