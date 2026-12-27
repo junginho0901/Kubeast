@@ -31,9 +31,11 @@ export function withZones(conns: readonly Conn[], zones: ReadonlyMap<string, str
   return conns.map((c) => ({ ...c, own: fill(c.own), peer: fill(c.peer) }))
 }
 
-/** true: the two ends are in different zones, false: the same zone, null: a zone is not known (or the peer is outside the cluster). A peer whose name is not known counts when its zone is. */
+/** true: the two ends are in different zones, false: the same zone, null: a zone is not known (or the peer is outside the cluster). A peer whose name is not known counts when its zone is, and a Network Flow Monitor row by its category. */
 export function crossed(c: Conn): boolean | null {
-  if (c.peer.where === 'outside' || !c.own.az || !c.peer.az) return null
+  if (c.peer.where === 'outside') return null
+  if (c.crossZones !== undefined) return c.crossZones
+  if (!c.own.az || !c.peer.az) return null
   return c.own.az !== c.peer.az
 }
 

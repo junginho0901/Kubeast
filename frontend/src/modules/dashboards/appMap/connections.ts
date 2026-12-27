@@ -51,6 +51,8 @@ export interface Conn {
   peer: ConnEnd
   // a connection counts 1 (Hubble), a row its bytes (NFM)
   weight: number
+  // NFM's category of the row: whether the two ends are in different zones, also where a zone is not shown to this reader
+  crossZones?: boolean
   // 'out': the app began it (Hubble), 'in': the peer did, '': NFM does not say which way the bytes went
   dir: 'out' | 'in' | ''
 }
@@ -115,7 +117,8 @@ export function connsOfNfm(res: NfmResult, self: Self): ConnSet {
     const own = nfmIsSelf(r.local, self) ? r.local : nfmIsSelf(r.remote, self) ? r.remote : null
     if (!own) { skipped++; continue }
     const peer = own === r.local ? r.remote : r.local
-    conns.push({ own: nfmEnd(own, self), peer: nfmEnd(peer, self), weight: Math.max(0, r.value), dir: '' })
+    const crossZones = r.category === 'INTER_AZ' ? true : r.category === 'INTRA_AZ' ? false : undefined
+    conns.push({ own: nfmEnd(own, self), peer: nfmEnd(peer, self), weight: Math.max(0, r.value), crossZones, dir: '' })
   }
   return { source: 'nfm', conns, unit: res.unit === 'Bytes' ? 'bytes' : 'connections', truncated: res.truncated, redacted: !!res.redacted, skipped }
 }
