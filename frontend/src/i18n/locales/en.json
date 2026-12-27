@@ -3325,7 +3325,8 @@
     "stats": {
       "total": "Total",
       "active": "Active",
-      "terminating": "Terminating"
+      "terminating": "Terminating",
+      "unreadable": "Unreadable"
     },
     "detail": {
       "title": "Namespace details",

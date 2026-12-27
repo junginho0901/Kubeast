@@ -10,6 +10,7 @@ import { useAdaptiveTable } from '@/hooks/useAdaptiveTable'
 import { useCanCreate } from '@/hooks/useCanCreate'
 import { useRefresh } from '@/hooks/useRefresh'
 import { RefreshFailure } from '@/components/RefreshFailure'
+import { namespaceCardCounts } from './namespaces/namespaceHelpers'
 import {
   sortNamespaces,
   type NamespaceInfo,
@@ -83,19 +84,7 @@ export default function Namespaces() {
     return (namespaces as NamespaceInfo[]).filter((ns) => ns.name.toLowerCase().includes(q))
   }, [namespaces, searchQuery])
 
-  const namespaceStats = useMemo(() => {
-    const total = filteredNamespaces.length
-    let active = 0
-    let terminating = 0
-
-    for (const ns of filteredNamespaces) {
-      const status = String(ns.status || '').toLowerCase()
-      if (status === 'active') active += 1
-      if (status.includes('terminating')) terminating += 1
-    }
-
-    return { total, active, terminating }
-  }, [filteredNamespaces])
+  const namespaceStats = useMemo(() => namespaceCardCounts(filteredNamespaces), [filteredNamespaces])
   const cards = countsOf(namespaces, namespaceStats)
 
   const summaryCards = useMemo<SummaryCard[]>(
@@ -103,9 +92,13 @@ export default function Namespaces() {
       [tr('namespaces.stats.total', 'Total'), cards.total, 'border-stroke-neutral-subtle/70', 'neutral'],
       [tr('namespaces.stats.active', 'Active'), cards.active, 'border-stroke-neutral-subtle/70', 'positive'],
       [tr('namespaces.stats.terminating', 'Terminating'), cards.terminating, 'border-stroke-neutral-subtle/70', 'warning'],
+      // shown only when some state was not read, so that the cards add up to Total
+      ...(typeof cards.unreadable === 'number' && cards.unreadable > 0
+        ? [[tr('namespaces.stats.unreadable', 'Unreadable'), cards.unreadable, 'border-stroke-neutral-subtle/70', 'warning'] satisfies SummaryCard]
+        : []),
       // no "With labels": every Namespace carries kubernetes.io/metadata.name, so it always equalled Total
     ],
-    [cards.active, cards.terminating, cards.total, tr],
+    [cards.active, cards.terminating, cards.total, cards.unreadable, tr],
   )
 
   const sortedNamespaces = useMemo(
@@ -187,7 +180,7 @@ export default function Namespaces() {
         aria-label={tr('namespaces.searchPlaceholder', 'Search namespaces…')}
       />
 
-      <div className="grid grid-cols-3 gap-3 shrink-0">
+      <div className={`grid gap-3 shrink-0 ${summaryCards.length > 3 ? 'grid-cols-4' : 'grid-cols-3'}`}>
         {summaryCards.map(([label, value, , tone]) => (
           <Stat key={label} label={label} value={value} tone={typeof value === 'number' && value > 0 ? (tone as Tone) : undefined} />
         ))}

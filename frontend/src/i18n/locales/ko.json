@@ -3270,7 +3270,8 @@
     "stats": {
       "total": "전체",
       "active": "활성",
-      "terminating": "종료 중"
+      "terminating": "종료 중",
+      "unreadable": "읽지 못함"
     },
     "detail": {
       "title": "Namespace 상세",
