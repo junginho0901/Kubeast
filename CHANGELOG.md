@@ -235,7 +235,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - An AI delete with a `grace_period` that is not a whole number of 0 or more is refused. It ran with the default grace period.
 - A failed AI write of a custom object with no namespace named no longer asks for the namespace when kubectl failed for another reason, and a refused manifest says whether the cluster's kinds could not be read, the kind is not listed, or it lives in a namespace.
 - AI writes with no namespace named: one run over several types whose scope is not known (`gadgets,widgets`) is refused, because it could change some and leave the others without saying so. Apply and create read the cluster's kinds anew before they run a custom object beside a named namespace. With `gitops.argocd.mode` `warn` or `block`, the check no longer reads `default`'s object for a custom object that names no namespace.
-- A list of more than 200 log label names keeps the namespace, pod, service, app and level names instead of cutting by name order.
 - Coverage and the AI builder no longer count the `_count` of a duration histogram as latency: a panel that only counts requests with it leaves latency a gap.
 - A workload drawer's usage sums and the AI's reading of names no longer take the pods of a sibling such as `web-v2`, `web-grpc` or `web-k8s` for a Deployment's `web`: a template hash is read as the ten characters Kubernetes makes it of.
 - A bulk delete, a drawer, a custom resource's view and a Helm release's page no longer read "cluster not found" as the object being gone.
