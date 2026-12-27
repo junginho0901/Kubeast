@@ -216,6 +216,21 @@ describe('an answer of the AI on the Explore page', () => {
     expect(params()).toMatchObject({ expr: 'sum(up)', from: 'now-15m' })
   })
 
+  it('leaves a range picked after the answer alone when its query is put in after all', async () => {
+    const wait = later()
+    net.post.mockReturnValue(wait.p)
+    await open('/explore?store=prometheus&expr=up')
+    await ask('x')
+    await type('mine')
+    wait.done(reply({ actions: [q('sum(up)'), { id: 'set_time_range', args: { from: 'now-15m', to: 'now' } }] }))
+    await settle()
+    await press('explore-range-zoom-out')
+    const picked = params().from
+    await press('explore-ai-put')
+    expect(params()).toMatchObject({ expr: 'sum(up)', from: picked })
+    expect(picked).not.toBe('now-15m')
+  })
+
   it('keeps the words typed while the answer was awaited', async () => {
     const wait = later()
     net.post.mockReturnValue(wait.p)

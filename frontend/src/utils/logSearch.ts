@@ -32,6 +32,9 @@ export function highlightParts(line: string, query: string, regex: boolean, igno
 
 // What a log search reads: the cluster, its place (namespace, pod, container or workload) and its filter (text,
 // regular expression, case, range, LogQL) — not the time window, which moves with each press.
+/** Whether a written query keeps every line: empty, LogQL's `{}` or LogsQL's `*`. */
+export const filtersNothing = (query: string): boolean => /^(\{\s*\}|\*)?$/.test(query.trim())
+
 export function logSearchRead(scope: Record<string, string | undefined>, filter: { q: string; regex: boolean; ignoreCase: boolean; minutes: number; logql?: string }): string {
   return JSON.stringify([scope, filter.q, filter.regex, filter.ignoreCase, filter.minutes, filter.logql ?? null])
 }

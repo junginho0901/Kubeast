@@ -82,7 +82,8 @@ interface Props {
 
 // the query the card speaks of, and the one the change started from
 // `again`: the words of the range on screen, kept for a new read; `readTo`, the end of the read it was offered on
-type Kept = Range & { again?: { readTo?: number } }
+// `on`: the range on screen when this one was kept; one the person picked since wins over it on a fix or a put
+type Kept = Range & { again?: { readTo?: number }; on?: Range }
 
 interface Card {
   query: string
@@ -194,9 +195,10 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   }
   const moved = (target?: Range) => (!!target && (target.from !== at.current.range.from || target.to !== at.current.range.to) ? target : undefined)
   // what waits for the press: a range not on screen yet, or, where the words are those on screen, a new read of it
-  const waitFor = (target: Range | undefined, stale?: boolean): Kept | undefined => (
-    stale && !moved(target) ? { from: at.current.range.from, to: at.current.range.to, again: { readTo: at.current.readTo } } : moved(target) ?? target
-  )
+  const waitFor = (target: Range | undefined, stale?: boolean): Kept | undefined => {
+    const kept: Kept | undefined = stale && !moved(target) ? { from: at.current.range.from, to: at.current.range.to, again: { readTo: at.current.readTo } } : moved(target) ?? target
+    return kept && { ...kept, on: at.current.range }
+  }
   // a query the code writes (a fix of the card, or one the person puts in after all): in the box and, where safe, run
   const writeAndRun = (query: string, target?: Range) => {
     const from = at.current.draft
@@ -337,7 +339,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
             const words = task === 'fix_query' && !asked.trim() ? (madeBy.current?.query === pressDraft ? madeBy.current.words : '') : asked
             const range = moved(target)
             // what the person typed while the answer was awaited is theirs: the query waits for their press
-            if (at.current.draft !== pressDraft) setCard({ query, before: base, notRun: 'edited', said: words, meta, range })
+            if (at.current.draft !== pressDraft) setCard({ query, before: base, notRun: 'edited', said: words, meta, range: waitFor(range) })
             else {
               putAi(query)
               madeBy.current = words ? { query, words } : null
@@ -467,7 +469,10 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
   const followUp = !!carded && carded.notRun !== 'edited'
   // a range kept for a new read is the screen's as it was when offered, not one the answer set: the card's own presses
   // leave the range on screen as it is
-  const cardRange = carded?.range?.again ? undefined : carded?.range
+  const cardRange = carded?.range && !carded.range.again ? { from: carded.range.from, to: carded.range.to } : undefined
+  // a fix or a put of the card takes the answer's range only while the screen's is the one it was kept beside
+  const on = carded?.range?.on
+  const fixRange = on && on.from === range.from && on.to === range.to ? cardRange : undefined
   const refinable = !!draft.trim()
   const submit = (refine: boolean) => {
     if (!text.trim()) {
@@ -557,7 +562,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 read={read}
                 notRun={!read && carded.notRun ? [t(`dashboards.aiCard.why.${carded.notRun}`), carded.range && !carded.range.again && t('dashboards.aiCard.heldRange', { from: carded.range.from, to: carded.range.to, interpolation: { escapeValue: false } }), carded.range && !carded.range.again && carded.notRun !== 'edited' && onRun && t('dashboards.aiCard.heldRangeRun')].filter(Boolean).join(' ') : undefined}
                 meta={carded.meta}
-                onFix={(q) => writeAndRun(q, cardRange)}
+                onFix={(q) => writeAndRun(q, fixRange)}
                 labels={async (parts) => (store === 'prometheus'
                   ? (await source.suggest({ kind: 'labelName', metric: parts?.what[0], prefix: '', from: 0, to: 0 })).items.map((x) => x.label)
                   : (await source.attributeRead?.())?.names ?? [])}
@@ -565,7 +570,7 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
                 onAiFix={limited || busy ? undefined : () => { input.current?.focus(); void ask('fix_query') }}
                 actions={(
                   <>
-                    {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query, cardRange)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
+                    {carded.notRun === 'edited' && <ActionButton size="xsmall" onClick={() => writeAndRun(carded.query, fixRange)} data-testid="explore-ai-put">{t('dashboards.ai.putAsIs')}</ActionButton>}
                     {!read && carded.notRun && carded.notRun !== 'edited' && onRun && <ActionButton size="xsmall" onClick={() => runCard(cardRange)} data-testid="explore-ai-run">{t('dashboards.explore.run')}</ActionButton>}
                     {read && onAdd && <ActionButton size="xsmall" onClick={onAdd} data-testid="explore-ai-add">{t('dashboards.explore.addToDashboard')}</ActionButton>}
                   </>

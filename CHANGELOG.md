@@ -65,6 +65,8 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- In Explore, a fix or a put of the AI's answer card no longer changes back a time range picked since the answer
+- A log search of a written query that keeps every line and finds nothing says there are no lines in the range
 - A log search for words or a written query that finds nothing says that no line matches the search, not that the range has no lines.
 - Dashboards, AI drafts on VictoriaLogs: a log query that words or a field filter leave empty says that lines of its selection are there.
 - The panel editor's AI help passes over a hidden query when another can be read, tells the model which query the log levels are of, and takes a filter notice's button away once that query is edited
