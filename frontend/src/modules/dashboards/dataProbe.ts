@@ -37,13 +37,15 @@ export interface ProbePlan {
   requests: Map<string, ProbeRequest>
   // targets past PROBE_MAX that were left unread
   left: number
+  // targets with more panels than were asked: no value among those asked says nothing of the rest
+  partial: Set<string>
 }
 
 const keyOf = (r: PanelRequest): string => JSON.stringify(requestKey(r))
 
 /** The reads for the targets, each distinct request once and at most `max` of them; a target that does not fit is left unread. */
 export function planProbes(targets: ProbeTarget[], ctx: PanelContext, max = PROBE_MAX, viewerOff: (p: Panel) => boolean = () => false): ProbePlan {
-  const plan: ProbePlan = { byId: {}, requests: new Map(), left: 0 }
+  const plan: ProbePlan = { byId: {}, requests: new Map(), left: 0, partial: new Set() }
   for (const t of targets) {
     if (t.id in plan.byId) continue
     // a panel the dashboard or the viewer leaves out of the ad hoc filters is probed without them, as it is read
@@ -54,6 +56,7 @@ export function planProbes(targets: ProbeTarget[], ctx: PanelContext, max = PROB
       continue
     }
     plan.byId[t.id] = reqs.map(keyOf)
+    if (t.panels.slice(ROW_PROBE_PANELS).some((p) => (p.queries?.length ?? 0) > 0)) plan.partial.add(t.id)
     for (const r of reqs) plan.requests.set(keyOf(r), r)
   }
   return plan
@@ -65,10 +68,10 @@ export function hasData(result: RequestResult | undefined): boolean | undefined 
   return result.frames.some((f) => f.values.some((v) => v !== null && Number.isFinite(v)) || !!f.text)
 }
 
-/** What a target's reads say: data when any has it, none when all are read and none has, unknown while one is on its way or the target has no read. */
-export function dataOf(keys: string[] | undefined, answers: Record<string, boolean | undefined>): boolean | undefined {
+/** What a target's reads say: data when any has it, none when all are read and none has, unknown while one is on its way, the target has no read, or panels of it were not asked (partial). */
+export function dataOf(keys: string[] | undefined, answers: Record<string, boolean | undefined>, partial = false): boolean | undefined {
   if (!keys || keys.length === 0) return undefined
   const got = keys.map((k) => answers[k])
   if (got.includes(true)) return true
-  return got.every((g) => g === false) ? false : undefined
+  return got.every((g) => g === false) && !partial ? false : undefined
 }

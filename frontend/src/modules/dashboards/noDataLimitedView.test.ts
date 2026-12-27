@@ -14,6 +14,8 @@ vi.mock('./screenHooks', () => ({
   useNearScreen: () => [{ current: null }, true],
   usePageVisible: () => true,
   useWidth: () => [{ current: null }, 800],
+  useBox: () => [{ current: null }, { width: 400, height: 200 }],
+  usePanelHeight: () => 200,
 }))
 vi.mock('./WhyEmpty', () => ({ default: () => null }))
 vi.mock('./usePanelResult', () => ({ usePanelResult: () => state.read }))
@@ -23,7 +25,7 @@ vi.mock('@/hooks/useObsSources', async () => {
   const { obsSourcesOf } = await import('@/utils/obsSources')
   return {
     useObsSources: () => obsSourcesOf({
-      cluster: 'kind-a', features: { prometheus: { enabled: true, namespaceLimited: state.limited } } as never, prometheus: { available: true } as never, can: () => true,
+      cluster: 'kind-a', features: { prometheus: { enabled: true, namespaceLimited: state.limited }, logSearch: { enabled: true, clusters: ['kind-a'] } } as never, prometheus: { available: true } as never, can: () => true,
     }),
   }
 })
@@ -74,5 +76,24 @@ describe('an empty metric panel of a person limited to namespaces', () => {
     state.limited = true
     const m = await frame({ kind: 'text', title: 'x', options: { content: 'x' } } as unknown as Panel)
     expect(m.text()).not.toContain('noDataLimited')
+  })
+})
+
+describe('a panel of a person limited to namespaces that does draw, or reads lines', () => {
+  it('says the numbers are of their namespaces only (10-K4)', async () => {
+    state.read = { ...empty, result: { frames: [{ refId: 'A', name: 'n', labels: {}, times: [1], values: [12] }], moreSeries: 0, logs: [], logsTruncated: false } }
+    state.limited = true
+    expect((await frame({ ...prom, kind: 'stat' })).find('panel-scoped')).not.toBeNull()
+  })
+  it('has no such mark for a person with the whole cluster', async () => {
+    state.read = { ...empty, result: { frames: [{ refId: 'A', name: 'n', labels: {}, times: [1], values: [12] }], moreSeries: 0, logs: [], logsTruncated: false } }
+    state.limited = false
+    expect((await frame({ ...prom, kind: 'stat' })).find('panel-scoped')).toBeNull()
+  })
+  it('says only their namespaces were searched where no log line matched (11-LT-1)', async () => {
+    state.read = empty
+    state.limited = true
+    const m = await frame({ kind: 'logs', title: 'l', queries: [{ refId: 'A', store: 'loki', expr: '{k8s_namespace_name="other"}' }] } as unknown as Panel)
+    expect(m.text()).toContain('dashboards.panel.empty.limited')
   })
 })

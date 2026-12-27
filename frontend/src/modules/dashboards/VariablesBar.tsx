@@ -63,12 +63,12 @@ export type Suggest = (req: NonNullable<ReturnType<typeof suggestRequest>>, sour
 // variables (hide 1 keeps only the choice, hide 2 and constants show nothing), a field for a textbox, which takes its
 // value on Enter or when the field is left. A variable whose options could not be read keeps its saved value and
 // says why.
-export default function VariablesBar({ variables, onChange, viewerFilters = [], viewerOver = 0, onViewerFilters, usage, onFocusVariable, chained = [], foldUnused = true, className = 'shrink-0', suggest, searchOf, labelsOf, onReset, maxClusters }: { suggest?: Suggest; searchOf?: (v: ResolvedVariable) => { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> } | undefined; labelsOf?: (source?: string) => { key: string; run: (signal: AbortSignal) => Promise<string[]> }; onReset?: () => void; maxClusters?: number; variables: ResolvedVariable[]; onChange: (name: string, values: string[]) => void; viewerFilters?: AdhocFilter[]; viewerOver?: number; onViewerFilters?: (next: AdhocFilter[]) => void; usage?: Record<string, string[]>; onFocusVariable?: (name: string | null) => void; chained?: string[]; foldUnused?: boolean; className?: string }) {
+export default function VariablesBar({ variables, onChange, viewerFilters = [], viewerOver = 0, onViewerFilters, usage, onFocusVariable, chained = [], foldUnused = true, className = 'shrink-0', suggest, searchOf, labelsOf, onReset, maxClusters }: { suggest?: Suggest; searchOf?: (v: ResolvedVariable) => { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> } | undefined; labelsOf?: (source?: string) => { key: string; run: (signal: AbortSignal) => Promise<{ names: string[]; truncated: boolean }> }; onReset?: () => void; maxClusters?: number; variables: ResolvedVariable[]; onChange: (name: string, values: string[]) => void; viewerFilters?: AdhocFilter[]; viewerOver?: number; onViewerFilters?: (next: AdhocFilter[]) => void; usage?: Record<string, string[]>; onFocusVariable?: (name: string | null) => void; chained?: string[]; foldUnused?: boolean; className?: string }) {
   const { t } = useTranslation()
   const shown = variables.filter((v) => v.hide !== 2 && v.kind !== 'constant')
   const notes = variables.flatMap((v) => (
     v.unreadParent !== undefined ? [t('dashboards.variables.parentUnread', { name: v.name, parent: v.unreadParent })]
-      : v.missing ? [t('dashboards.variables.failed', { name: v.name, reason: t('dashboards.libraryVariables.missing') })]
+      : v.missing ? [t('dashboards.variables.failed', { name: v.name, reason: t(v.unread ? 'dashboards.libraryVariables.unread' : 'dashboards.libraryVariables.missing') })]
       : v.error ? [t('dashboards.variables.failed', { name: v.name, reason: v.error })]
       : v.refused !== undefined ? [t('dashboards.variables.textboxRefused', { name: v.name, variable: v.refused })]
       : v.notRun ? [t('dashboards.variables.notRun', { name: v.name, kind: v.kind })]

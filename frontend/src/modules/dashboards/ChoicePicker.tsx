@@ -40,7 +40,7 @@ interface Props {
   // (key: what the answers depend on — cluster, query, label, range; another key forgets what was remembered)
   search?: { key: string; run: (text: string, signal: AbortSignal) => Promise<SearchRead> }
   // the label names the store holds, read when the list opens (a group-by pick offers them below its saved choices)
-  labels?: { key: string; run: (signal: AbortSignal) => Promise<string[]> }
+  labels?: { key: string; run: (signal: AbortSignal) => Promise<{ names: string[]; truncated: boolean }> }
 }
 
 // A choice of the view's toolbar (a variable, the time range, the refresh): a button naming the choice and its value,
@@ -67,8 +67,8 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
     return cancelSearch
   }, [searchKey])
   // the label names, read when the list opens and kept a minute for the key; the read is cut when the list closes
-  const [names, setNames] = useState<{ status: 'idle' | 'reading' | 'failed' | 'done'; values: string[]; reason?: string }>({ status: 'idle', values: [] })
-  const held60 = useRef(new KeyedMemory(() => new Remembered<string[]>()))
+  const [names, setNames] = useState<{ status: 'idle' | 'reading' | 'failed' | 'done'; values: string[]; cut?: boolean; reason?: string }>({ status: 'idle', values: [] })
+  const held60 = useRef(new KeyedMemory(() => new Remembered<{ names: string[]; truncated: boolean }>()))
   const labelsRef = useRef(labels)
   labelsRef.current = labels
   const labelsKey = labels?.key
@@ -76,11 +76,11 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
     if (!open || labelsKey === undefined) return
     const memory = held60.current.for(labelsKey)
     const kept = memory.get()
-    if (kept) { setNames({ status: 'done', values: kept }); return }
+    if (kept) { setNames({ status: 'done', values: kept.names, cut: kept.truncated }); return }
     const ctl = new AbortController()
     setNames({ status: 'reading', values: [] })
     ;(labelsRef.current as NonNullable<typeof labelsRef.current>).run(ctl.signal).then(
-      (values) => { if (ctl.signal.aborted) return; memory.set(values); setNames({ status: 'done', values }) },
+      (read) => { if (ctl.signal.aborted) return; memory.set(read); setNames({ status: 'done', values: read.names, cut: read.truncated }) },
       (err) => { if (!ctl.signal.aborted) setNames({ status: 'failed', values: [], reason: errorText(err) }) },
     )
     return () => ctl.abort()
@@ -322,6 +322,7 @@ export default function ChoicePicker({ label, hideLabel, options, value, multi, 
             )}
             {nameRows.length > 0 && <ListHeader className="px-2 pt-1 pb-0 text-xs" data-testid="choice-labels">{t('dashboards.variables.labelsRead', 'Labels in the data')}</ListHeader>}
             {nameRows.map((o) => pickRow(o))}
+            {names.cut && <p className="px-2 py-1 text-xs text-fg-neutral-muted" data-testid="choice-labels-cut">{t('dashboards.variables.labelsCut', { count: names.values.length })}</p>}
             {names.status === 'failed' && <p className="px-2 py-1 text-xs text-fg-critical" role="alert">{t('dashboards.variables.storeFailed', { reason: names.reason, defaultValue: 'The store could not be searched: {{reason}}' })}</p>}
             {names.status === 'reading' && <p className="px-2 py-1 text-xs text-fg-neutral-muted" role="status" data-testid="choice-labels-reading">{t('common.loading', 'Loading…')}</p>}
             {shown.length === 0 && nameRows.length === 0 && names.status !== 'reading' && !typedNew && <p className="px-2 py-1 text-xs text-fg-neutral-muted">{t('common.none', 'None')}</p>}

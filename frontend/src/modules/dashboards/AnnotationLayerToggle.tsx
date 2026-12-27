@@ -1,18 +1,28 @@
 import { useTranslation } from 'react-i18next'
 
 import { Chip } from '@/components/ui/Chip'
+import { useScreenNotice } from './screenNotices'
 import { ANNOTATION_LAYERS, type AnnotationKind, type AnnotationMark } from './annotations'
 
 /**
  * One switch for each annotation layer the dashboard has marks of (rollouts, warnings, events, queries, notes), so a
- * person can hide one without losing the others. It draws nothing when the dashboard has no marks.
+ * person can hide one without losing the others. A layer whose read failed (`unread`) is named beside them. It draws
+ * nothing when the dashboard has no marks and every read answered.
  */
-export default function AnnotationLayerToggle({ marks, hide = [], off, toggle }: { marks: AnnotationMark[]; hide?: readonly AnnotationKind[]; off: ReadonlySet<AnnotationKind>; toggle: (k: AnnotationKind) => void }) {
+export default function AnnotationLayerToggle({ marks, unread = [], hide = [], off, toggle }: { marks: AnnotationMark[]; unread?: readonly AnnotationKind[]; hide?: readonly AnnotationKind[]; off: ReadonlySet<AnnotationKind>; toggle: (k: AnnotationKind) => void }) {
   const { t } = useTranslation()
   // a layer the dashboard hides the switch of is still drawn
   const present = ANNOTATION_LAYERS.filter((k) => !hide.includes(k) && marks.some((m) => m.kind === k))
-  if (present.length === 0) return null
+  useScreenNotice('annotations', unread.length > 0 ? { marks_not_read: [...unread] } : null)
+  const lost = unread.length > 0 && (
+    <span role="alert" className="text-xs text-fg-critical" data-testid="annotations-unread">
+      {t('dashboards.annotations.unread', { layers: unread.map((k) => t(`dashboards.annotations.layers.${k}`)).join(', ') })}
+    </span>
+  )
+  if (present.length === 0) return lost || null
   return (
+    <>
+    {lost}
     <div role="group" aria-label={t('dashboards.annotations.layers.label')} className="flex flex-wrap items-center gap-1.5" data-testid="annotation-layers">
       {present.map((k) => {
         const hidden = off.has(k)
@@ -23,5 +33,6 @@ export default function AnnotationLayerToggle({ marks, hide = [], off, toggle }:
         )
       })}
     </div>
+    </>
   )
 }

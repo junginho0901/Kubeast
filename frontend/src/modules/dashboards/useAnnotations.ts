@@ -40,9 +40,10 @@ export function queryStepFor(fromMs: number, toMs: number): number {
  * The marks of a dashboard's time series panels: one timeline read for the whole dashboard, shared by its panels, asked
  * again every 60 s while the tab is shown, and, when the dashboard lists annotation queries, one read of them (all in one
  * call, as the person, on the same 60 s); without `live` (refresh off or paused, or a range that ended) none is asked again. It asks only when the dashboard asked for annotations, one of its panels
- * is a time series and the dashboard's cluster is the one the console reads; a read that fails or is refused shows no marks.
+ * is a time series and the dashboard's cluster is the one the console reads; a read that fails or is refused is named in
+ * `unread` (its layers), so that no mark is not taken for nothing having happened. The notes' failure is the notes bar's to say.
  */
-export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs: number, toMs: number, nowMs: number, cluster = '', dashboardId = '', live = true, endedAt = 0): AnnotationMark[] {
+export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs: number, toMs: number, nowMs: number, cluster = '', dashboardId = '', live = true, endedAt = 0): { marks: AnnotationMark[]; unread: AnnotationKind[] } {
   const every = live ? 60_000 : (false as const)
   // with no timer a read that failed once would stay failed, so it is asked once more
   const retry = live ? (false as const) : 1
@@ -86,7 +87,16 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     refetchIntervalInBackground: false,
     retry,
   })
-  return useMemo(() => {
+  const timelineLost = !!cfg && readsTimeline(cfg) && read.isError
+  const rolloutsLost = !!cfg?.rollouts && (timelineLost || !!read.data?.summary?.rollouts_error)
+  const eventsLost = timelineLost && cfg?.events !== 'none'
+  const queriesLost = queries.length > 0 && (asked.isError || !!asked.data?.some((a) => !a.available))
+  const unread = useMemo((): AnnotationKind[] => (!on ? [] : [
+    ...(rolloutsLost ? ['rollout' as const] : []),
+    ...(eventsLost ? (cfg?.events === 'all' ? ['warning' as const, 'event' as const] : ['warning' as const]) : []),
+    ...(queriesLost ? ['query' as const] : []),
+  ]), [on, rolloutsLost, eventsLost, queriesLost, cfg?.events])
+  const marks = useMemo(() => {
     if (!on) return EMPTY
     const all: AnnotationMark[] = [
       ...(cfg && read.data ? marksOf(read.data, cfg, fromMs, toMs) : []),
@@ -98,4 +108,5 @@ export function useAnnotations(cfg: AnnotationConfig | null, on: boolean, fromMs
     all.sort((a, b) => a.t - b.t)
     return all
   }, [cfg, on, read.data, asked.data, notes.data, fromMs, toMs])
+  return useMemo(() => ({ marks, unread }), [marks, unread])
 }

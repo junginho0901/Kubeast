@@ -529,7 +529,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const hasSeries = useMemo(() => Object.values(spec.panels ?? {}).some((p) => p.kind === 'timeseries'), [spec.panels])
   const liveMarks = marksLive(refreshSecs, paused, !!resolved?.relative, resolved?.toMs ?? 0, nowMs, range.to)
   const endedAt = endedRangeEnd(!!resolved?.relative, range.to, resolved?.toMs ?? 0, nowMs)
-  const annotationMarks = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
+  const { marks: annotationMarks, unread: marksUnread } = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
   const annotationStart = useMemo(() => annotationStartOf(spec), [spec])
   const annotationLayers = useAnnotationLayers(annotationStart.off)
   const panelMarks = usePanelMarks(annotationMarks, spec.panels, annotationLayers.off)
@@ -698,7 +698,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     return planProbes(several || askedNames.waiting ? [] : probeTargets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, filterLabels, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
   }, [scopeNamespaces, adhocOff, spec.panels, probeTargets, filterLabels, askedNames.waiting, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
-  const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed)), [showInput, probePlan, probed])
+  const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed, probePlan.partial.has(id))), [showInput, probePlan, probed])
   // the one row and tab judgement of the view: the bar, the section variables, the edit boxes and each section use it
   const rowVerdict = useMemo(() => rowVerdictOf(verdict), [verdict])
   const tabVerdict = useMemo(() => tabVerdictOf(rowVerdict), [rowVerdict])
@@ -792,7 +792,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     return { tabs, hidden, repeats, filters: layerFilters(ok), filters_refused: refused.length, data_checks_left_out: probePlan.left, section_variables: sectionsWithVariables.map((s) => ({ section: title(s.row?.title, 'section'), names: (s.row?.variables ?? []).map((v) => v.name) })) }
   }, [sectionsWithVariables, probePlan.left, sections, verdict, tabVerdict, tabAt, spec.panels, valuesOf, resolvedVars, viewerFilters, write])
   const libraryPanels = useMemo(() => linkedPanels({ spec }), [spec])
-  const libraryVariables = useMemo(() => (spec.variables ?? []).flatMap((v) => (v.libraryVariable ? [{ name: v.name, library: v.libraryVariable.name ?? '', uses: v.libraryVariable.uses ?? 0, missing: !!v.libraryVariable.missing }] : [])), [spec])
+  const libraryVariables = useMemo(() => (spec.variables ?? []).flatMap((v) => (v.libraryVariable ? [{ name: v.name, library: v.libraryVariable.name ?? '', uses: v.libraryVariable.uses ?? 0, missing: !!v.libraryVariable.missing && !v.libraryVariable.unread }] : [])), [spec])
   const about = useMemo<DashboardAbout>(() => ({
     structure,
     ...(libraryPanels.length > 0 ? { libraryPanels } : {}),
@@ -1490,7 +1490,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
             }} />
           </Suspense>
         )}
-        {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
+        {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} unread={marksUnread} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
         {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
         {resolved && !editing && !preview && <AlertLaneStrip on={alertLaneOn(spec)} cluster={cluster} fromMs={resolved.fromMs} toMs={resolved.toMs} live={liveMarks} endedAt={endedAt} />}
         <DashboardLinks className={editing ? 'ml-auto' : ''} links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />

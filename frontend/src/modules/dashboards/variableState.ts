@@ -60,6 +60,8 @@ export interface ResolvedVariable {
   // the library variable this one is, and one the viewer may not read or that is gone: nothing is asked for it
   library?: { name: string; uses: number }
   missing?: boolean
+  // missing because its read failed
+  unread?: boolean
   // a kind not run yet (switch, adhoc), kept at its saved value
   notRun?: boolean
   // an ad hoc variable's filters (base filters first)
@@ -273,7 +275,7 @@ export async function resolveVariables(variables: Variable[], ctx: VariableConte
     // a library variable that was not filled in has no definition, so its kind says nothing: it has no value, and the
     // error keeps a panel that names it from being asked with an empty one
     if (v.libraryVariable?.missing) {
-      out.push({ ...base, error: 'the library variable cannot be read', missing: true })
+      out.push({ ...base, error: 'the library variable cannot be read', missing: true, ...(v.libraryVariable.unread ? { unread: true } : {}) })
       continue
     }
     const saved = savedCurrent(v.current)
