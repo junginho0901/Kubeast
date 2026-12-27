@@ -215,6 +215,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Security
 
+- Redirects of the metrics, log, trace, profile and alert stores: a request with authentication or a tenant for the store follows one only on the same host and port, or from http to https on the default ports (80 to 443), and never from https to http. This also holds for stores set in chart values. With such a setup, set the URL the store answers on; until then its screens say the redirect was not followed. Without authentication or a tenant nothing changes.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27

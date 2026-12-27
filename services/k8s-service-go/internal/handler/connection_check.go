@@ -642,7 +642,7 @@ func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connection
 		}
 		return []connectioncheck.Row{row}
 	}
-	return []connectioncheck.Row{{ID: "prometheus", State: connectioncheck.Missing, Detail: statusText(status, "message"),
+	return []connectioncheck.Row{{ID: "prometheus", State: connectioncheck.Missing, Detail: response.Logged(statusText(status, "message")),
 		Fix: &connectioncheck.Fix{Kind: "values", Text: "see the Prometheus step", Doc: connectioncheck.DocPrometheus}}}
 }
 
@@ -680,7 +680,7 @@ func (c *connCheck) logRows() []connectioncheck.Row {
 		c.mu.Unlock()
 	}
 	if avail, _ := status["available"].(bool); !avail {
-		return []connectioncheck.Row{{ID: "log_store", State: connectioncheck.Missing, Detail: statusText(status, "message"),
+		return []connectioncheck.Row{{ID: "log_store", State: connectioncheck.Missing, Detail: response.Logged(statusText(status, "message")),
 			Fix: &connectioncheck.Fix{Kind: "values", Text: "see the Loki step", Doc: connectioncheck.DocLoki}}}
 	}
 	rows := []connectioncheck.Row{{ID: "log_store", State: connectioncheck.Ok, Detail: "the log store answers"}}

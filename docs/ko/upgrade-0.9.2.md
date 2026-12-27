@@ -39,6 +39,10 @@
 - **모델의 추가 헤더도 같습니다.** 추가 헤더가 저장된 모델에서 provider나 `base_url`의 scheme, host, port를 바꾸는 `PATCH /api/v1/ai/model-configs/{id}`는 400입니다. 헤더 값을 다시 보내거나(`***` 제외) `"extra_headers": {}`를 보내야 합니다.
 - 모델 편집 창에서 **Base URL**을 비우면 이제 저장된 주소가 지워집니다.
 
+## 인증이나 테넌트가 있는 저장소의 리다이렉트
+
+인증이나 테넌트를 설정한 지표, 로그, 트레이스, 프로파일, 알림 저장소가 다른 곳으로 리다이렉트하면 이제 답을 읽지 않습니다. 화면에는 저장소의 리다이렉트를 따라가지 않았다고 나옵니다(`the store's redirect was not followed`). 다른 port로 넘기는 경우(http에서 https, 80에서 443은 허용)와 https에서 http로 넘기는 경우가 해당하고, chart 값으로 정한 저장소는 다른 host나 하위 도메인으로 넘기는 경우도 해당합니다. 저장소 URL을 실제로 답하는 주소로 바꾸세요. 등록한 저장소는 관리자 → 클러스터에서, chart 값 저장소는 값(`features.*.url`)에서 바꿉니다. 인증과 테넌트가 둘 다 없으면 전처럼 따라갑니다. [클러스터 요구 사항](cluster-requirements.md)을 보세요.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).

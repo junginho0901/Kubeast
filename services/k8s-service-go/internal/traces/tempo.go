@@ -20,6 +20,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
 	"github.com/junginho0901/kubeast/services/pkg/response"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 // ErrTimeout marks a read the store did not answer in time; ErrNotServed a
@@ -73,7 +74,9 @@ type tempo struct {
 	proxy   jaegerProxy
 }
 
-func newTempo(cfg Config) *tempo { return &tempo{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}} }
+func newTempo(cfg Config) *tempo {
+	return &tempo{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout, CheckRedirect: storeurl.InstallerRedirect}}
+}
 
 func (t *tempo) prefix() string {
 	if t.vt {

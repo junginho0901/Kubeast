@@ -39,6 +39,10 @@ From 0.9.2 a user who holds neither `resource.configmap.edit` nor `resource.secr
 - **The same holds for a model's extra headers.** `PATCH /api/v1/ai/model-configs/{id}` that changes the provider, or the scheme, host or port of `base_url`, is a 400 while the model has stored extra headers, unless it sends their values again (not `***`) or `"extra_headers": {}`.
 - Emptying **Base URL** in a model's edit window now removes the stored address.
 
+## Store redirects with authentication or a tenant
+
+A metrics, log, trace, profile or alert store that has authentication or a tenant set, and answers with a redirect elsewhere, stops answering; its screens say the store's redirect was not followed. This is a redirect to another port (other than 80 to 443 from http to https), or from https to http, and, for a store set in chart values, to another host or subdomain. Set the store's URL to the address it answers on: in Admin → Clusters for a registered store, or in chart values (`features.*.url`). A store with neither is followed as before. See [Cluster requirements](cluster-requirements.md).
+
 ## Rolling back to 0.9.x
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).

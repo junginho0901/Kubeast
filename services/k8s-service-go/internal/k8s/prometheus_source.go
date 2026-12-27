@@ -374,7 +374,7 @@ func injectMatchers(query string, add []promscope.Matcher) (string, error) {
 }
 
 var (
-	promHTTP = &http.Client{Timeout: PromReadLimit, Transport: promTransport()}
+	promHTTP = &http.Client{Timeout: PromReadLimit, Transport: promTransport(), CheckRedirect: storeurl.InstallerRedirect}
 	// registeredPromHTTP is for a URL someone with cluster settings typed: storeurl's address rule applies.
 	registeredPromHTTP = storeurl.Client(PromReadLimit)
 )
