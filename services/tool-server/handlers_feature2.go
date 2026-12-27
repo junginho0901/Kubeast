@@ -503,6 +503,9 @@ func handleCanI(ctx context.Context, args map[string]interface{}, headers http.H
 	return marshalJSON(reply)
 }
 
+// graphHostNetworkNote is said when a NetworkPolicy line ends at a pod on its node's network.
+const graphHostNetworkNote = "A node with hostNetwork=true is a pod on the host network: whether a network_policy edge to it applies depends on the network plugin."
+
 // handleResourceGraph: the objects of one namespace and the edges between
 // them (owner, selector, volume, config references), capped, with counts by kind.
 func handleResourceGraph(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -560,6 +563,7 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 	capList(reply, "nodes", graphNodesCap)
 	keptFirst(reply)
 	aroundAhead(reply, namespace, argStringSlice(args, "around"))
+	noteHostNetwork(reply)
 	capList(reply, "edges", graphEdgesCap)
 	reply["namespace"] = namespace
 	if calls, ok := reply["calls"].(map[string]interface{}); ok {
@@ -578,8 +582,26 @@ func handleResourceGraph(ctx context.Context, args map[string]interface{}, heade
 		reply["calls"] = json.RawMessage(ordered)
 	}
 	// the summary first, then the objects, the edges last
-	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "calls_note", "calls"},
+	return marshalOrdered(reply, []string{"namespace", "edge_gaps_note", "edge_gaps", "counts_by_kind", "nodes_total", "edges_total", "truncated", "groups", "host_network_note", "calls_note", "calls"},
 		[]string{"nodes", "edges"})
+}
+
+// noteHostNetwork says beside a NetworkPolicy line to a pod on the host network that the policy may not apply.
+func noteHostNetwork(reply map[string]interface{}) {
+	onHost := map[string]bool{}
+	nodes, _ := reply["nodes"].([]interface{})
+	for _, n := range nodes {
+		if m, _ := n.(map[string]interface{}); m["hostNetwork"] == true {
+			onHost[fmt.Sprint(m["id"])] = true
+		}
+	}
+	edges, _ := reply["edges"].([]interface{})
+	for _, e := range edges {
+		if m, _ := e.(map[string]interface{}); m["type"] == "network_policy" && onHost[fmt.Sprint(m["target"])] {
+			reply["host_network_note"] = graphHostNetworkNote
+			return
+		}
+	}
 }
 
 // keptFirst puts the edges a cut answer may lose last. After what owns and selects come the mounts and policy lines of
