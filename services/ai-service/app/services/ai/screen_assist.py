@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import dataclasses
 import json
+import logging
 import math
 import re
 import time
@@ -33,6 +34,8 @@ from app.services.ai import openai_compatible, query_rules
 from app.services.ai import screen_assist_scope as scope
 from app.services.ai.masked_writes import _placeholders
 from app.services.prompt_fence import inside_arrows
+
+logger = logging.getLogger("kubeast.ai")
 
 TOOL_NAME = "dashboards_assist"
 PERMISSION = f"ai.tool.{TOOL_NAME}"
@@ -375,9 +378,64 @@ def time_range_ok(start: str, end: str, now: Optional[float] = None) -> bool:
 
 
 def _number(value: Any) -> Optional[float]:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
-    return float(value)
+    try:
+        number = float(value)
+    except OverflowError:  # an integer past what a float holds
+        return None
+    return number if math.isfinite(number) else None
+
+
+# A model writes a number as text, a whole one with a point, a listed choice as a number or a yes as a word: each is read
+# as what it says where only one thing can be meant.
+_DIGITS = re.compile(r"-?\d{1,12}(?:\.\d{1,12})?")
+
+
+def _numeral(value: Any) -> Optional[float]:
+    if isinstance(value, str) and _DIGITS.fullmatch(value.strip()):
+        return float(value)
+    return _number(value)
+
+
+def _whole(value: Any) -> Optional[int]:
+    number = _numeral(value)
+    return int(number) if number is not None and number == int(number) else None
+
+
+def _flag(value: Any) -> Any:
+    return {"true": True, "false": False}.get(value.strip().lower(), value) if isinstance(value, str) else value
+
+
+def _word(value: Any) -> Any:
+    """A number or a boolean as the text a choice list holds it as; anything else as it came."""
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)  # as written: a float would change one past 2**53
+    number = _number(value)
+    if number is None or abs(number) >= 2 ** 53:
+        return value
+    return str(int(number)) if number == int(number) else str(number)
+
+
+def _log_refused(item: Any, why: str) -> None:
+    """A dropped action in the server's log, on one line: its name and the names of its arguments where they are ones the
+    screen knows, and the shape of each value. No value is written."""
+    item = item if isinstance(item, dict) else {"args": item}
+    aid, args = item.get("id"), item.get("args")
+    known = {k for one in (*ACTIONS.values(), *LATER_ACTIONS.values()) for k in one["input"]} | set(_MORE_VALUES)
+    said = {"id": aid if isinstance(aid, str) and _known(aid) else "unknown",
+            "args": {k: _shape(v) for k, v in args.items() if k in known} if isinstance(args, dict) else _shape(args)}
+    logger.warning("screen action dropped (%s): %s", why, json.dumps(said))
+
+
+def _shape(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, str):
+        return f"str({len(value)})"
+    return type(value).__name__
 
 
 _LABEL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
@@ -407,9 +465,10 @@ def _set_several(args: Dict[str, Any], *, view: Optional[Dict[str, Any]], facts:
     name = args.get("name")
     if not isinstance(name, str) or name not in by_name:
         return None, "unknown_variable"
-    if args.get("reset") is True and name in multi and not args.get("values"):
+    if _flag(args.get("reset")) is True and name in multi and not args.get("values"):
         return {"id": "set_variable", "args": {"name": name, "reset": True}}, ""
     values = args.get("values")
+    values = [_word(v) for v in values] if isinstance(values, list) else values
     if not (isinstance(values, list) and values and name in multi and all(isinstance(v, str) for v in values)):
         return None, "bad_args"
     values = list(dict.fromkeys(values))
@@ -420,6 +479,15 @@ def _set_several(args: Dict[str, Any], *, view: Optional[Dict[str, Any]], facts:
     if not multi[name]:
         return None, "not_multi"
     return {"id": "set_variable", "args": {"name": name, "values": values}}, ""
+
+
+def _unfenced(args: Dict[str, Any], queries: Dict[Any, Any]) -> Dict[str, Any]:
+    """A query's name written back with the marks the model read it in is that query's, when the rest is exactly its name."""
+    ref = args.get("ref_id")
+    if not isinstance(ref, str) or ref in queries or not (ref.startswith("<<<") and ref.endswith(">>>")):
+        return args
+    named = [name for name in queries if isinstance(name, str) and (ref[3:-3] == name or ref == facts_mod.ref_words(name))]
+    return {**args, "ref_id": named[0]} if len(named) == 1 else args
 
 
 def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], view: Optional[Dict[str, Any]] = None,
@@ -442,13 +510,16 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
     queries = {q.get("ref_id"): q for q in panel.get("queries", []) if isinstance(q, dict)}
     facts = facts or {}
     out: Dict[str, Any]
+    if aid in ("set_query", "set_expression"):
+        args = _unfenced(args, queries)
     if aid == "remove_filter":
         n = args.get("n")
-        found = next((f for f in facts.get("filters") or [] if f["n"] == n), None) if isinstance(n, int) and not isinstance(n, bool) else None
+        n = _whole(n.strip().removeprefix("#") if isinstance(n, str) else n)  # FACTS writes "Filter 1": "#1" is that one
+        found = next((f for f in facts.get("filters") or [] if f["n"] == n), None)
         if found is None:
             return None, "unknown_filter"
         return (None, "fixed_filter") if found["fixed"] else ({"id": aid, "args": {"n": n}}, "")
-    if aid == "set_variable" and (args.get("values") or args.get("reset") is True):
+    if aid == "set_variable" and (args.get("values") or _flag(args.get("reset")) is True):
         return _set_several(args, view=view, facts=facts)
     if aid == "set_query":
         ref, expr = args.get("ref_id"), args.get("expr")
@@ -482,7 +553,7 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
             if i == 0:
                 rows.append({"color": step["color"]})
                 continue
-            value = _number(step.get("value"))
+            value = _numeral(step.get("value"))
             if value is None or value <= last:
                 return None, "bad_args"
             last = value
@@ -509,7 +580,7 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
                 return None, "bad_args"
             if any(len(p) > MAX_PATTERN or regex_too_costly(p) or open_repeats(p) > AI_OPEN_REPEATS_MAX for p in transform_patterns(step["id"], options)):
                 return None, "bad_args"
-            disabled, apply_to = step.get("disabled"), step.get("apply_to")
+            disabled, apply_to = _flag(step.get("disabled")), step.get("apply_to")
             if disabled is not None and not isinstance(disabled, bool):
                 return None, "bad_args"
             if apply_to is not None and not (isinstance(apply_to, str) and apply_to in queries):
@@ -522,7 +593,7 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
             kept.append(row)
         out = {"transforms": kept}
     elif aid == "add_filter":
-        key, op, value = args.get("key"), args.get("op"), args.get("value")
+        key, op, value = args.get("key"), args.get("op"), _word(args.get("value"))
         if not (isinstance(key, str) and _LABEL.fullmatch(key) and not key.startswith("__") and op in ("=", "!=")
                 and isinstance(value, str) and 0 < len(value) <= MAX_FILTER_VALUE and not _CONTROL.search(value)):
             return None, "bad_args"
@@ -530,7 +601,7 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
             return None, "value_not_listed"
         out = {"key": key, "op": op, "value": value}
     elif aid == "set_variable":
-        name, value = args.get("name"), args.get("value")
+        name, value = args.get("name"), _word(args.get("value"))
         if not (isinstance(name, str) and isinstance(value, str) and 0 < len(value) <= MAX_FILTER_VALUE):
             return None, "bad_args"
         listed = view_lists(view)[1]
@@ -554,13 +625,13 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
                     return None, "bad_args"
                 out[key] = args[key]
         if "line_width" in args:
-            width = _number(args["line_width"])
+            width = _numeral(args["line_width"])
             if width is None or not 1.5 <= width <= 2:
                 return None, "bad_args"
             out["line_width"] = width
         if "fill_opacity" in args:
-            fill = args["fill_opacity"]
-            if not (isinstance(fill, int) and not isinstance(fill, bool) and 0 <= fill <= 100):
+            fill = _whole(args["fill_opacity"])
+            if fill is None or not 0 <= fill <= 100:
                 return None, "bad_args"
             out["fill_opacity"] = fill
         if not out or set(args) - set(out):
@@ -592,6 +663,7 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
             out = {"kind": kind, "name": name, "label": label, **({"metric": metric} if metric else {})}
         else:
             values = args.get("values")
+            values = [_word(v) for v in values] if isinstance(values, list) else values
             if not (isinstance(values, list) and 1 <= len(values) <= MAX_VARIABLE_VALUES
                     and all(isinstance(v, str) and 0 < len(v) <= MAX_VARIABLE_VALUE and not _CONTROL.search(v) and "," not in v for v in values)):
                 return None, "bad_args"
@@ -603,9 +675,8 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
             return None, "bad_args"
         out = {"from": start, "to": end}
     else:  # set_size
-        w, h = args.get("w"), args.get("h")
-        if not (isinstance(w, int) and isinstance(h, int) and not isinstance(w, bool) and not isinstance(h, bool)
-                and 1 <= w <= 24 and 1 <= h <= 40):
+        w, h = _whole(args.get("w")), _whole(args.get("h"))
+        if w is None or h is None or not (1 <= w <= 24 and 1 <= h <= 40):
             return None, "bad_args"
         out = {"w": w, "h": h}
     return {"id": aid, "args": out}, ""
@@ -954,8 +1025,9 @@ def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False, labels
         return TASK_WORDS[task]
     words = OTHER_WORDS[task] + (_CUT_NAMES if names_cut else "")
     # the screen says whose label_names are when they are not the first query's (that one is hidden)
-    if labels_of:
-        words = words.replace("the store of the first query holds", f"the store of query {labels_of} holds")
+    # only a query of this panel is named
+    if labels_of and any(q.get("ref_id") == labels_of for q in masked(panel.get("queries") or []) if isinstance(q, dict)):
+        words = words.replace("the store of the first query holds", f"the store of query {facts_mod.ref_words(labels_of)} holds")
     if all(s in OTHER_STORES for s in stores):
         return words
     return words + "For a query whose store is prometheus: " + TASK_WORDS[task]
@@ -1019,6 +1091,8 @@ def build_messages(task: str, body: Dict[str, Any], registered: List[str], summa
     fields = [a for a in ASKS if a not in ("metric", "namespace")] if stores and all(s in OTHER_STORES for s in stores) else ASKS
     asks = "" if task == "adjust_view" or task in NOTE_TASKS or task == "draft_variable" else f"ALLOWED ask fields: {', '.join(fields)}\n"
     asks += scope.rules(task, panel, body.get("other_stores"), made_from=facts.get("made_from"))
+    if panel and task != "adjust_view" and (left_out := body.get("left_out_queries")):
+        asks += f"Queries of this panel that are not shown, each with a name over {facts_mod.REF_MAX} characters: {left_out}. Do not answer for them.\n"
     # a screen that sends no facts is asked as it was
     if facts and task in scope.TASKS:
         asks += query_rules.rules(q.get("store") for q in panel.get("queries") or [] if isinstance(q, dict))
@@ -1122,6 +1196,8 @@ def drop_unanswerable(answer: Dict[str, Any], panel: Dict[str, Any], facts: Dict
     if not any(a["id"] == "set_query" for a in rest):
         out += [a for a in rest if a["id"] in WITH_QUERY]
     answer["actions"] = [a for a in answer["actions"] if a not in out]
+    for a in out:
+        _log_refused(a, "no_metrics_query")
     answer["dropped"] += [{"id": a["id"], "reason": "no_metrics_query"} for a in out]
     return store["kind"]
 
@@ -1193,13 +1269,16 @@ def answer_of(task: str, raw: Optional[Dict[str, Any]], *, registered: List[str]
     dropped: List[Dict[str, str]] = []
     for item in raw.get("actions") if isinstance(raw.get("actions"), list) else []:
         if task in ("explain_panel", "explain_transform") or task in NOTE_TASKS:
+            _log_refused(item, "explanation_takes_no_action")
             dropped.append({"id": str(item.get("id", "")) if isinstance(item, dict) else "", "reason": "explanation_takes_no_action"})
             continue
         if isinstance(item, dict) and item.get("id") in registered and item["id"] not in allowed_for(task, registered):
+            _log_refused(item, "not_offered")
             dropped.append({"id": str(item["id"])[:40], "reason": "not_offered"})
             continue
         checked, why = check_action(item, registered=registered, panel=panel, view=view, lists=lists, facts=facts)
         if checked is None:
+            _log_refused(item, why)
             dropped.append({"id": str(item.get("id", ""))[:40] if isinstance(item, dict) else "", "reason": why})
         else:
             actions.append(checked)

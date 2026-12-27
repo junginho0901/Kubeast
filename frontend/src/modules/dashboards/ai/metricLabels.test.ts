@@ -61,6 +61,11 @@ describe('the label names of the metrics a query will read', () => {
     expect(r).toHaveBeenLastCalledWith('rq_seconds_bucket')
   })
 
+  it.each(['_sum', '_count'])('adds the buckets\' bound label where the question chose the %s series alone', async (end) => {
+    const got = await metricLabelsFor(read(['path']), `rq_seconds${end}`, ['rq_seconds_bucket', 'rq_seconds_count', 'rq_seconds_sum'], '')
+    expect(got.names).toEqual(['path', 'le'])
+  })
+
   it('reads a name with dots, and calls the list cut where a name cannot be read', async () => {
     const r = read(['job'])
     expect((await metricLabelsFor(r, 'up', ['up', 'http.server.duration'], 'server duration')).cut).toBe(false)

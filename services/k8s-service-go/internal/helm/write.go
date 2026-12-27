@@ -257,7 +257,7 @@ func (s *Service) Test(ctx context.Context, namespace, name string) (*TestResult
 	err = s.timedOut(err, started, rel)
 	// Helm returns an error when any hook fails but the release object
 	// still contains the hook results, so we don't early-return here.
-	result := &TestResult{Success: err == nil}
+	result := &TestResult{Success: err == nil, Hooks: []TestHookResult{}}
 	if rel == nil {
 		if err != nil {
 			return nil, maskedError(translateSDKError(err), releaseRef{name, namespace})

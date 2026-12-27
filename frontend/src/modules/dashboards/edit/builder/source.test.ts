@@ -98,6 +98,13 @@ describe('the builder source', () => {
     expect(calls).toEqual(['labels::up', 'labels:instance:up{job="a\\"b"}'])
   })
 
+  it('asks the label values of a metric with dots in its name of that metric alone', async () => {
+    const { api, calls } = fakeStore()
+    const s = builderSource({ cluster: 'c', read: cache(), api })
+    await s.labelValues('job', 'http.server.duration', [{ label: 'env', op: '=', value: 'x' }])
+    expect(calls).toEqual(['labels:job:{__name__="http.server.duration", env="x"}'])
+  })
+
   it('sends no name that is not one', async () => {
     const { api, calls } = fakeStore()
     const s = builderSource({ cluster: 'c', read: cache(), api })

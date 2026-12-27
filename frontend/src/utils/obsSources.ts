@@ -128,6 +128,12 @@ function writeOf(i: ObsInput): Presence {
   return i.can(OBS_WRITE_PERMISSION) ? 'on' : 'off'
 }
 
+/** How soon the features of a cluster are read again while the list of its registered clusters is not read; none once it is. */
+export const unreadListInterval = (query: { state: { data?: ClusterFeatures } }): number | false => {
+  const f = query.state.data
+  return [f?.logSearch, f?.traceStore, f?.profileStore].some((s) => s?.enabled === true && s.clustersUnread) ? 30_000 : false
+}
+
 /** The sources of one cluster from the answers already read. Pure: the hook (useObsSources) reads, this decides. */
 export function obsSourcesOf(i: ObsInput): ObsSources {
   const metrics = metricsOf(i)

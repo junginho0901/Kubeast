@@ -21,6 +21,15 @@ const kubeconfig = path.join(dir, 'kubeconfig')
 const exec = (bin: string, args: string[], input?: string) => execFileSync(bin, args, { encoding: 'utf8', input, stdio: ['pipe', 'pipe', 'pipe'], timeout: 180_000 })
 const kubectl = (args: string[], input?: string) => exec('kubectl', ['--kubeconfig', kubeconfig, ...args], input)
 
+// what the install's own values lack for this spec, or '' (a read that fails here is a failure, not a skip)
+function lacks(): string {
+  const values = JSON.parse(exec('helm', ['--kubeconfig', kubeconfig, '-n', process.env.E2E_HELM_NAMESPACE || 'kubeast', 'get', 'values', process.env.E2E_HELM_RELEASE || 'kubeast', '-a', '-o', 'json']))
+  const store = values.features?.profileStore
+  if (!store?.enabled) return 'features.profileStore is off'
+  if (!(store.egressCIDRs ?? []).some((e: { port?: number }) => Number(e.port) === 7070)) return 'no egress to port 7070 in features.profileStore.egressCIDRs'
+  return ''
+}
+
 test.describe('profiles over a stand-in Parca', () => {
   let admin = ''
   let skip = ''
@@ -36,6 +45,8 @@ test.describe('profiles over a stand-in Parca', () => {
     admin = await login(request)
     const features = await (await request.get(`/api/v1/cluster/features?cluster=${CLUSTER}`, { headers: bearer(admin) })).json()
     if (!features.modules?.enabled?.includes('dashboards')) { skip = 'the dashboards module is off'; return }
+    skip = lacks()
+    if (skip) return
     const image = kubectl(['-n', process.env.E2E_HELM_NAMESPACE || 'kubeast', 'get', 'deployment', 'ai-service', '-o', 'jsonpath={.spec.template.spec.containers[0].image}'])
     kubectl(['apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'Namespace', metadata: { name: NS } }))
     kubectl(['-n', NS, 'apply', '-f', '-'], JSON.stringify({ apiVersion: 'v1', kind: 'ConfigMap', metadata: { name: 'parca' }, data: { 'standin.py': fs.readFileSync(path.join(__dirname, 'parca-standin.py'), 'utf8') } }))
@@ -50,19 +61,20 @@ test.describe('profiles over a stand-in Parca', () => {
       ],
     }))
     kubectl(['-n', NS, 'wait', '--for=condition=Ready', 'pod/parca', '--timeout=120s'])
-    const res = await request.post(`/api/v1/clusters/${CLUSTER}/stores`, { headers: bearer(admin), failOnStatusCode: false, data: { signal: 'profiles', name: STORE, kind: 'parca', url: `http://parca.${NS}.svc:7070`, cluster_value: 'kubeast', is_default: true } })
-    if (!res.ok()) { skip = `the stand-in could not be registered: ${res.status()} ${await res.text()}`; return }
+    const res = await request.post(`/api/v1/clusters/${CLUSTER}/stores`, { headers: bearer(admin), failOnStatusCode: false, data: { signal: 'profiles', name: STORE, kind: 'parca', url: `http://parca.${NS}.svc:7070`, cluster_value: 'kubeast' } })
+    if (res.status() === 400 && (await res.text()).includes('clusterStoreAllowedHosts')) { skip = `parca.${NS}.svc is not in features.clusterStoreAllowedHosts`; return }
+    expect(res.status(), await res.text()).toBe(201)
     // the registry is read by k8s-service a moment later
     const answers = async () => (await (await request.get(`/api/v1/obs/profiles/status?cluster=${CLUSTER}&source=${STORE}`, { headers: bearer(admin), failOnStatusCode: false })).json()).available === true
-    for (let i = 0; i < 30 && !(await answers().catch(() => false)); i++) await new Promise((r) => setTimeout(r, 2000))
-    if (!(await answers().catch(() => false))) skip = 'the console does not reach the stand-in (profile store off, or no egress to port 7070)'
+    await expect.poll(() => answers().catch(() => false), { timeout: 60_000, intervals: [2_000], message: 'the console does not reach the stand-in' }).toBe(true)
   })
 
   test.afterAll(async ({ request }) => {
     test.setTimeout(180_000)
     if (!fs.existsSync(kubeconfig)) return
-    if (admin) await request.delete(`/api/v1/clusters/${CLUSTER}/stores/profiles/${STORE}`, { headers: bearer(admin), failOnStatusCode: false })
+    const removed = admin ? await request.delete(`/api/v1/clusters/${CLUSTER}/stores/profiles/${STORE}`, { headers: bearer(admin), failOnStatusCode: false }) : null
     kubectl(['delete', 'namespace', NS, '--ignore-not-found', '--wait=true', '--timeout=120s'])
+    if (removed) expect([204, 404], 'the stand-in store is removed').toContain(removed.status())
   })
 
   test.beforeEach(() => {
@@ -74,7 +86,7 @@ test.describe('profiles over a stand-in Parca', () => {
   const minutes = (q: Record<string, string[]>) => Math.round((Date.parse(q['merge.end'][0]) - Date.parse(q['merge.start'][0])) / 60_000)
 
   const open = async (page: Page) => {
-    await page.goto(`/profiles?cluster=${CLUSTER}&from=now-10m&to=now`)
+    await page.goto(`/profiles?cluster=${CLUSTER}&psrc=${STORE}&from=now-10m&to=now`)
     await expect(page.getByTestId('profiles-chart-section')).toBeVisible({ timeout: 30_000 })
   }
   const pickRange = async (page: Page, from: string) => {
@@ -108,8 +120,10 @@ test.describe('profiles over a stand-in Parca', () => {
 
     await bars.first().focus()
     await expect(page.getByTestId('profiles-chart-picked')).toContainText('standin.main')
+    const first = await page.getByTestId('profiles-chart-picked').innerText()
     await page.keyboard.press('ArrowRight')
-    await expect(page.getByTestId('profiles-chart-picked')).not.toHaveText(/^$/)
+    await expect(page.getByTestId('profiles-chart-picked')).not.toHaveText(first)
+    await expect(page.getByTestId('profiles-chart-picked')).toContainText('standin.main')
     await lanes.nth(1).getByRole('img').focus()
     await expect(page.getByTestId('profiles-chart-picked')).toContainText('standin.idle')
 

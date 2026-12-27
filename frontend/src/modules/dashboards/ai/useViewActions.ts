@@ -140,13 +140,15 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       setSay(data.say ?? '')
       // "only a part of the store's names was read" is said of the store's cut alone, not of the screen's own
       const cutInStore = askedScreen.targets.some((t) => t.cut)
-      const said: ShownNotice[] = serverNotices(data).map((n) => (n.id === 'list_cut' && !cutInStore ? { ...n, id: 'list_part' } : n))
+      let said: ShownNotice[] = serverNotices(data).map((n) => (n.id === 'list_cut' && !cutInStore ? { ...n, id: 'list_part' } : n))
       setNotices(said)
       // while the variables are read again the screen holds the lists and values of before, a value the person just picked
       // not among them: the answer is applied to what is read
       for (let i = 0; latest.current.loading && i < WAITS; i++) await new Promise((r) => setTimeout(r, WAIT_MS))
       if (gone.current) return
       if (latest.current.loading) {
+        // nothing of the answer goes in: its sentence may say something did
+        if ((data.actions?.length ?? 0) + (data.dropped?.length ?? 0) > 0) setSay('')
         setLate(true)
         return
       }
@@ -157,6 +159,14 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
       const byParent = r.refused.filter((x) => x.reason === 'moved_by_parent').length
       setMoved(byParent)
       setRefused(r.refused.length - byParent + (data.dropped?.length ?? 0))
+      // the sentence of an answer none of whose changes went in may say one did: it is not shown, here or by the server
+      if (r.changes.length === 0 && r.refused.length + (data.dropped?.length ?? 0) > 0) {
+        setSay('')
+        if (!said.some((n) => n.id === 'nothing_changed')) {
+          said = [...said, { id: 'nothing_changed' }]
+          setNotices(said)
+        }
+      }
       // the model asks for more names of a cut list: they are read now, and asking again is the person's press
       const offer = async () => {
         const at = latest.current.screen

@@ -551,6 +551,16 @@ describe('the run, the card and the two ways of writing', () => {
     expect(panelOf().facts.made_from).toBeUndefined()
   })
 
+  it.each([['the answer\'s range', false], ['the range picked since the answer', true]])('runs a fix of the card on %s', async (_, picked) => {
+    post.mockResolvedValue(reply({ actions: [set('up'), { id: 'set_time_range', args: { from: 'now-15m', to: 'now' } }] }))
+    const runAnswer = vi.fn(() => ({ block: 'edited' as never }))
+    const s = screen({ runAnswer } as never)
+    await s.press('x')
+    if (picked) Object.assign(s.props, { range: { from: 'now-6h', to: 'now' } })
+    card(s)!.onFix('rate(up[5m])')
+    expect(runAnswer).toHaveBeenLastCalledWith('rate(up[5m])', picked ? undefined : { from: 'now-15m', to: 'now' }, undefined)
+  })
+
   it('writes and runs a fix of the card on the person’s press', async () => {
     const { runAnswer } = runs()
     const s = screen({ runAnswer } as never)

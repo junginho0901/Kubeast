@@ -50,7 +50,7 @@ interface ErrorEmptyProps {
   onRefetch: () => void
 }
 
-export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps & { forbidden?: string }) {
+export function GPUDashboardError({ tr, onRefetch, forbidden, failed }: ErrorEmptyProps & { forbidden?: string; failed: string }) {
   return (
     <div className="space-y-4">
       <PageHead className="items-center"
@@ -68,7 +68,7 @@ export function GPUDashboardError({ tr, onRefetch, forbidden }: ErrorEmptyProps 
           className="py-12"
           tone="critical"
           icon={<XCircle />}
-          title={<span data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-failed'}>{forbidden ?? tr('gpuDashboardPage.error', 'Could not load GPU data. The cluster may be temporarily unreachable. Try again in a moment.')}</span>}
+          title={<span data-testid={forbidden ? 'gpu-dashboard-forbidden' : 'gpu-dashboard-failed'}>{forbidden ?? failed}</span>}
           action={<ActionButton onClick={onRefetch}>{tr('gpuDashboardPage.retry', 'Retry')}</ActionButton>}
         />
       </Card>

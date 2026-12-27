@@ -16,7 +16,9 @@ test.describe('admin clusters: a metrics store scrape interval', () => {
   })
 
   test.afterAll(async ({ request }) => {
-    if (admin) await request.delete(`/api/v1/clusters/${CLUSTER}/stores/metrics/${name}`, { headers: bearer(admin), failOnStatusCode: false })
+    if (!admin || skip) return
+    const removed = await request.delete(`/api/v1/clusters/${CLUSTER}/stores/metrics/${name}`, { headers: bearer(admin), failOnStatusCode: false })
+    expect([204, 404], 'the store is removed').toContain(removed.status())
   })
 
   test.beforeEach(() => {

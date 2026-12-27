@@ -3,7 +3,7 @@
 // 12개 write 도구: apply / create / create_from_url / delete / patch /
 // annotate / remove_annotation / label / remove_label / scale / rollout /
 // execute_command. 모두 args 파서 + manifestFromArgs/patchFromArgs +
-// runKubectl(WithInput) 만 사용.
+// runKubectlWrite(WithInput) 만 사용.
 
 package main
 
@@ -32,7 +32,7 @@ func handleApplyManifest(ctx context.Context, args map[string]interface{}, heade
 		if err != nil {
 			return "", err
 		}
-		out, err := runKubectlWithInput(ctx, headers, manifest, append([]string{"apply", "-f", "-"}, flags...)...)
+		out, err := runKubectlWriteWithInput(ctx, headers, manifest, append([]string{"apply", "-f", "-"}, flags...)...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -46,7 +46,7 @@ func handleCreateResource(ctx context.Context, args map[string]interface{}, head
 		return "", err
 	}
 	return inManifestNamespaces(ctx, headers, manifest, func(flags ...string) (string, error) {
-		return runKubectlWithInput(ctx, headers, manifest, append([]string{"create", "-f", "-"}, flags...)...)
+		return runKubectlWriteWithInput(ctx, headers, manifest, append([]string{"create", "-f", "-"}, flags...)...)
 	})
 }
 
@@ -123,7 +123,7 @@ func handleDeleteResource(ctx context.Context, args map[string]interface{}, head
 		if args["ignore_not_found"] != nil && args["ignore_not_found"] != "" {
 			cmdArgs = append(cmdArgs, "--ignore-not-found="+strconv.FormatBool(ignoreNotFound))
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -156,7 +156,7 @@ func handlePatchResource(ctx context.Context, args map[string]interface{}, heade
 		if patchType != "" {
 			cmdArgs = append(cmdArgs, "--type", patchType)
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -192,7 +192,7 @@ func handleAnnotateResource(ctx context.Context, args map[string]interface{}, he
 		if overwrite {
 			cmdArgs = append(cmdArgs, "--overwrite")
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -228,7 +228,7 @@ func handleRemoveAnnotation(ctx context.Context, args map[string]interface{}, he
 		if overwrite {
 			cmdArgs = append(cmdArgs, "--overwrite")
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -264,7 +264,7 @@ func handleLabelResource(ctx context.Context, args map[string]interface{}, heade
 		if overwrite {
 			cmdArgs = append(cmdArgs, "--overwrite")
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -300,7 +300,7 @@ func handleRemoveLabel(ctx context.Context, args map[string]interface{}, headers
 		if overwrite {
 			cmdArgs = append(cmdArgs, "--overwrite")
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -329,10 +329,13 @@ func handleScaleResource(ctx context.Context, args map[string]interface{}, heade
 		if namespace != "" {
 			cmdArgs = append(cmdArgs, "-n", namespace)
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		out, err := runKubectlWrite(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
+
+// rolloutReads reports whether a rollout action only reads.
+func rolloutReads(action string) bool { return action == "status" || action == "history" }
 
 func handleRollout(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	action := argString(args, "action", "")
@@ -357,7 +360,7 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 
 	return inNamespace(ctx, headers, &resourceType, resourceName, namespace, func(namespace string) (string, error) {
 		var notice string
-		if action != "status" && action != "history" {
+		if !rolloutReads(action) {
 			var err error
 			if notice, err = gitopsGuard(ctx, headers, resourceType, resourceName, namespace); err != nil {
 				return "", err
@@ -377,7 +380,11 @@ func handleRollout(ctx context.Context, args map[string]interface{}, headers htt
 		if timeout != "" {
 			cmdArgs = append(cmdArgs, "--timeout", timeout)
 		}
-		out, err := runKubectl(ctx, headers, cmdArgs...)
+		run := runKubectlWrite
+		if rolloutReads(action) {
+			run = runKubectl
+		}
+		out, err := run(ctx, headers, cmdArgs...)
 		return withGitopsNotice(notice, out), err
 	})
 }
@@ -419,5 +426,5 @@ func handleExecuteCommand(ctx context.Context, args map[string]interface{}, head
 	}
 	cmdArgs = append(cmdArgs, "--")
 	cmdArgs = append(cmdArgs, command...)
-	return runKubectl(ctx, headers, cmdArgs...)
+	return runKubectlWrite(ctx, headers, cmdArgs...)
 }

@@ -153,3 +153,11 @@ def test_a_range_past_the_limit_and_an_audit_that_cannot_take_a_row_read_nothing
     assert _post(client, {**BODY, "window": {"start": 1, "end": 1 + 40 * 86400, "step": 3600}}).status_code == 422
     client, audits, gateway = _client(monkeypatch, GRANTS, audit_ready=False)
     assert _post(client).status_code == 503 and gateway == []
+
+
+def test_a_query_with_a_name_past_the_limit_is_left_out_and_the_others_are_compared(monkeypatch):
+    client, _, gateway = _client(monkeypatch, GRANTS)
+    one = BODY["queries"][0]
+    r = _post(client, {**BODY, "queries": [{**one, "ref_id": "n" * 65}, {**one, "ref_id": "n" * 64}]})
+    assert r.status_code == 200, r.text
+    assert [q["ref_id"] for q in r.json()["queries"]] == ["n" * 64] and len(gateway) == 2
