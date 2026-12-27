@@ -71,10 +71,12 @@ export function editLayer(s: EditShown): AIContextInput {
   const name = s.title || '(untitled)'
   const where = s.isNew ? 'a new dashboard' : `dashboard ${name} (version ${s.version ?? 0})`
   const barred = s.noSave === 'no_write' ? ' · no permission to write dashboards, so no Save' : s.noSave ? ' · a grant limited to namespaces changes no dashboard, so no Save' : ''
+  // named early: a reason below may be long, and the chat keeps the first 300 characters
+  const gaps = [s.unread?.teams || s.unread?.teamsRefresh ? 'teams' : '', s.unread?.temporary || s.unread?.temporaryRefresh ? 'temporary dashboard limits' : ''].filter(Boolean)
   const save = s.saved ? ` · last save: ${s.saved.kind}${s.saved.reason ? ` (${s.saved.reason})` : ''}` : ''
   return {
     source: 'base',
-    summary: `Editing ${where} on ${s.cluster || 'no cluster'} · ${s.panels.length} panels, ${s.variables} variables · ${s.dirty ? 'unsaved changes' : 'no changes yet'}${barred}${save}${s.unread?.teams ? ` · the teams could not be read: ${failureText(s.unread.teams)}` : ''}${s.unread?.teamsRefresh ? ` · the teams could not be read again: ${failureText(s.unread.teamsRefresh)}` : ''}${s.unread?.temporaryRefresh ? ` · the temporary dashboard limits could not be read again: ${failureText(s.unread.temporaryRefresh)}` : ''}${s.unread?.temporary ? ` · the temporary dashboard limits could not be read: ${failureText(s.unread.temporary)}` : ''}`,
+    summary: `Editing ${where} on ${s.cluster || 'no cluster'} · ${s.panels.length} panels, ${s.variables} variables · ${s.dirty ? 'unsaved changes' : 'no changes yet'}${gaps.length ? ` · not read: ${gaps.join(', ')}` : ''}${barred}${save}${s.unread?.teams ? ` · the teams could not be read: ${failureText(s.unread.teams)}` : ''}${s.unread?.teamsRefresh ? ` · the teams could not be read again: ${failureText(s.unread.teamsRefresh)}` : ''}${s.unread?.temporaryRefresh ? ` · the temporary dashboard limits could not be read again: ${failureText(s.unread.temporaryRefresh)}` : ''}${s.unread?.temporary ? ` · the temporary dashboard limits could not be read: ${failureText(s.unread.temporary)}` : ''}`,
     data: {
       screen: 'dashboard_edit', new: s.isNew, ...(s.isNew ? {} : { dashboard_id: s.id, base_version: s.version }), title: s.title, cluster: s.cluster,
       unsaved_changes: s.dirty, tab: s.tab, panels_total: s.panels.length, variables_total: s.variables,

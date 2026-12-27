@@ -43,6 +43,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- AI chat: on Custom Resources, Gateway Policies and the dashboard editor, a long list of names could push what was not read past the 300 characters a screen summary keeps; it is now said first.
 - Alerts, an alert window: reads you have no permission for (the Pod, the node, the Job) were left out with nothing said; each now says so.
 - Alerts: a firing alert that does not carry the cluster label value the alert store read is limited to showed **Not in Alertmanager**; it now shows **Unknown** with the condition, and the AI is not told it is absent.
 - Alerts, **Incidents**: open incidents older than the 200 most recently updated were left out with nothing said, and "N open" was counted over those. Closed ones are now asked for only with **Show closed**, and a list over 200 says how many there are, on the screen and to the AI.
