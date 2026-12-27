@@ -71,11 +71,24 @@ type promSource struct {
 const promServiceValueWarning = storeurl.ServiceValueWarning
 
 // warned is warnings with what src's registration leaves out, first so a cut list keeps it.
-func (src *promSource) warned(warnings []string) []string {
-	if src == nil || !src.unapplied {
-		return warnings
+func (s *Service) warned(ctx context.Context, src *promSource, warnings []string) []string {
+	warnings, _ = s.warnedInfos(ctx, src, warnings, nil)
+	return warnings
+}
+
+// warnedInfos is warned with infos, which say when whether the store holds other clusters is not known.
+func (s *Service) warnedInfos(ctx context.Context, src *promSource, warnings, infos []string) ([]string, []string) {
+	if src != nil && src.unapplied {
+		return append([]string{promServiceValueWarning}, warnings...), infos
 	}
-	return append([]string{promServiceValueWarning}, warnings...)
+	mixed, unknown := s.storeMixesClusters(ctx, src)
+	if mixed {
+		return append([]string{PrometheusStoreMixedWarning}, warnings...), infos
+	}
+	if unknown {
+		infos = append([]string{PrometheusStoreUncheckedInfo}, infos...)
+	}
+	return warnings, infos
 }
 
 // limitedToNamespaces says the reader of ctx is held to namespaces on the cluster read.
@@ -105,6 +118,14 @@ func (s *Service) PrometheusValueUnapplied(ctx context.Context) bool {
 
 // PrometheusSharedWarning is what an answer of the cluster's metrics store says about its registration, "" for nothing.
 func (s *Service) PrometheusSharedWarning(ctx context.Context) string {
+	if why := s.warned(ctx, s.getPromSource(ctx), nil); len(why) > 0 {
+		return why[0]
+	}
+	return ""
+}
+
+// unappliedWarning is the part of PrometheusSharedWarning that needs no read of the store.
+func (s *Service) unappliedWarning(ctx context.Context) string {
 	if src := s.getPromSource(ctx); src != nil && src.unapplied {
 		return promServiceValueWarning
 	}
@@ -125,7 +146,7 @@ func (s *Service) PrometheusStoreNames(ctx context.Context) []string {
 }
 
 // PrometheusStoreNotes is what the registrations of the cluster's default metrics store and of its named stores say
-// for this caller, one line each. No store is read.
+// for this caller, one line each. No named store is read.
 func (s *Service) PrometheusStoreNotes(ctx context.Context) []string {
 	var notes []string
 	if why := s.PrometheusSharedWarning(ctx); why != "" {
@@ -135,7 +156,7 @@ func (s *Service) PrometheusStoreNotes(ctx context.Context) []string {
 		named := WithPromSource(ctx, name)
 		if why := s.PrometheusSharedProblem(named); why != "" {
 			notes = append(notes, "store "+name+": "+why)
-		} else if why := s.PrometheusSharedWarning(named); why != "" && !slices.Contains(notes, why) {
+		} else if why := s.unappliedWarning(named); why != "" && !slices.Contains(notes, why) {
 			notes = append(notes, "store "+name+": "+why)
 		}
 	}

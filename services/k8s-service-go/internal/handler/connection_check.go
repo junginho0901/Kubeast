@@ -637,10 +637,20 @@ func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connection
 		c.promOK = true
 		c.mu.Unlock()
 		row := connectioncheck.Row{ID: "prometheus", State: connectioncheck.Ok, Detail: "Prometheus answers at " + statusText(status, "endpoint")}
+		if refused, _ := status["unverified"].(bool); refused {
+			row.State, row.Detail = connectioncheck.Warn, "Prometheus is at "+statusText(status, "endpoint")+"; the API server refused Kubeast's health read, so whether it answers is not checked"
+		}
+		if n, _ := status["others"].(int); n > 0 {
+			row.Detail += fmt.Sprintf(". %d more Service(s) also look like a Prometheus; name the one to read in the cluster's settings if it is not this", n)
+		}
 		// the other registered stores are judged by their registration alone: no read goes out to them
 		if notes := c.h.svc.PrometheusStoreNotes(c.ctx); len(notes) > 0 {
 			row.State, row.Detail = connectioncheck.Warn, row.Detail+". "+strings.Join(notes, ". ")
-			row.Fix = &connectioncheck.Fix{Kind: "values", Text: serviceValueFix, Doc: connectioncheck.DocPrometheus}
+			fix := serviceValueFix
+			if notes[0] == k8s.PrometheusStoreMixedWarning {
+				fix = "set this cluster's cluster value"
+			}
+			row.Fix = &connectioncheck.Fix{Kind: "values", Text: fix, Doc: connectioncheck.DocPrometheus}
 		}
 		return []connectioncheck.Row{row}
 	}

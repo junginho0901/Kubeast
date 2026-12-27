@@ -264,7 +264,7 @@ Kubeast에서 `features.prometheus.enabled: true`를 켜세요. 차트 기본값
   - 저장소가 일부 데이터만 반환하면 누락 사유를 `warnings`에 포함합니다. 예를 들어 Thanos Query는 뒤에 연결된 저장소 하나가 응답하지 않을 때 기본값(`partial_response`)으로 부분 결과를 반환합니다. 화면과 AI 도구는 응답에 포함된 시리즈를 사용합니다. k8s-service는 클러스터별로 1분에 한 줄씩 API 경로·경고 수·첫 경고를 기록합니다.
   - 참고: [운영 기능 — 대시보드 빠른 작업의 "Prometheus 소스"](operations.md#개요-빠른-작업-이슈--최적화--스토리지)
   - 이때 아래 지표에는 그 클러스터 레이블이 붙어 있어야 합니다.
-  - Grafana Mimir: Mimir 주소 뒤에 Prometheus 접두사(기본 `/prometheus`)를 붙이세요(`http://<mimir>/prometheus`). Mimir는 기본적으로 멀티테넌시를 사용합니다. 이때 테넌트 헤더(`X-Scope-OrgID`)가 없으면 401을 반환해 저장소 상태가 unhealthy로 표시되고 그래프도 비어 있습니다. 설치 전체에서 쓰는 저장소(`features.prometheus.url`)라면 `features.prometheus.tenant`에 테넌트를 지정하세요. 개별 클러스터에 등록한 저장소라면 Admin → Clusters → 편집에서 주소 옆에 테넌트(`prometheus_tenant`)를 지정하세요. 테넌트 없이 등록한 저장소에는 테넌트 헤더를 보내지 않고, 설치 전체의 테넌트도 쓰지 않습니다.
+  - Grafana Mimir: Mimir 주소 뒤에 Prometheus 접두사(기본 `/prometheus`)를 붙이세요(`http://<mimir>/prometheus`). Mimir는 기본적으로 멀티테넌시를 사용합니다. 이때 테넌트 헤더(`X-Scope-OrgID`)가 없으면 401을 반환해 저장소 상태가 unhealthy로 표시되고 그래프도 비어 있습니다. 설치 전체에서 쓰는 저장소(`features.prometheus.url`)라면 `features.prometheus.tenant`에 테넌트를 지정하세요. 개별 클러스터에 등록한 저장소라면 Admin → Clusters → 편집에서 주소 옆에 테넌트(`prometheus_tenant`)를 지정하세요. 테넌트 없이 등록한 저장소에는 테넌트 헤더를 보내지 않고, 설치 전체의 테넌트도 쓰지 않습니다. 클러스터 자신의 URL 없이 Tenant만 적으면 보낼 곳이 없어 저장을 거절합니다.
 - Grafana 경유: 저장소 조회 API를 외부에 공개하지 않고 Grafana 데이터소스로만 접근하는 환경에서는 아래 주소와 인증 정보를 사용하세요.
   - 주소: Grafana 데이터소스 프록시 `https://<Grafana>/api/datasources/proxy/uid/<데이터소스 UID>`
   - 인증: Grafana 서비스 계정 토큰(Viewer, bearer)
@@ -302,7 +302,7 @@ VictoriaMetrics는 Prometheus 질의 API를 제공하므로 화면과 AI 도구�
   - vmselect는 그 API가 없어 400 `unsupported path requested`를 돌려줍니다.
   - 빈 목록과 400인 경우 모두 `up` 지표로 대신합니다.
 - 메타데이터(AI `prometheus_metrics`의 타입·설명): v1.137부터 기본으로 저장합니다(`-enableMetadata`). 메모리에만 저장하므로 재시작하면 다시 쌓일 때까지 이름만 보입니다.
-- 공유 저장소에는 클러스터마다 값이 필요합니다: 등록된 클러스터 둘 이상이 같은 주소와 테넌트를 읽으면(설치 전체 `features.prometheus.url` 포함) 그 안에 클러스터 레이블 값이 없는 클러스터는 읽지 않습니다. 읽기는 409("이 저장소는 다른 클러스터와 공유되는데 이 클러스터의 값이 없음")로 답하고, 그렇게 저장하면 400이며, 관리 → 클러스터 → Check의 Prometheus 줄이 빨갛게 바뀝니다. 값 없이 읽는 클러스터가 있는 주소에 다른 클러스터를 저장하는 것도 그 클러스터 이름을 알려 주는 400입니다(주소 비교 방식은 [여러 클러스터가 읽는 지표·로그 저장소](operations.md#여러-클러스터가-읽는-지표로그-저장소)). 이 클러스터의 시리즈만 담는 저장소는 값이 필요 없습니다. 여러 클러스터의 시리즈를 담는 저장소는 Kubeast에 그중 한 클러스터만 등록했더라도 값이 필요합니다. 값이 없으면 읽기에 클러스터 조건이 붙지 않아 Prometheus 수치, 최적화 추천, PVC 사용량에 다른 클러스터의 시리즈가 섞일 수 있고, 읽기를 거절하거나 Check 줄을 빨갛게 바꾸는 것도 없습니다. 클러스터 안 Service로 지정한 저장소는 그 클러스터의 API 서버로 읽으므로 세지 않습니다. Service로 지정한 지표 저장소에는 클러스터 값과 테넌트를 둘 수 없습니다. API 서버를 거치는 질의에는 적용되지 않기 때문입니다. 그렇게 저장하면 400이고, 전에 그렇게 저장한 등록은 두 값 없이 읽고, 질의 답에 경고가 붙으며 Check 줄은 노란색입니다. 그 클러스터에서 네임스페이스로 제한된 사람은 409입니다. 여러 클러스터를 담는 저장소(예: 클러스터 안의 Thanos Query)는 URL과 클러스터 값으로 지정하고, 이 클러스터의 시리즈만 담는 Service라면 값과 테넌트를 비우세요.
+- 공유 저장소에는 클러스터마다 값이 필요합니다: 등록된 클러스터 둘 이상이 같은 주소와 테넌트를 읽으면(설치 전체 `features.prometheus.url` 포함) 그 안에 클러스터 레이블 값이 없는 클러스터는 읽지 않습니다. 읽기는 409("이 저장소는 다른 클러스터와 공유되는데 이 클러스터의 값이 없음")로 답하고, 그렇게 저장하면 400이며, 관리 → 클러스터 → Check의 Prometheus 줄이 빨갛게 바뀝니다. 값 없이 읽는 클러스터가 있는 주소에 다른 클러스터를 저장하는 것도 그 클러스터 이름을 알려 주는 400입니다(주소 비교 방식은 [여러 클러스터가 읽는 지표·로그 저장소](operations.md#여러-클러스터가-읽는-지표로그-저장소)). 이 클러스터의 시리즈만 담는 저장소는 값이 필요 없습니다. 여러 클러스터의 시리즈를 담는 저장소는 Kubeast에 그중 한 클러스터만 등록했더라도 값이 필요합니다. 값이 없으면 읽기에 클러스터 조건이 붙지 않아 Prometheus 수치, 최적화 추천, PVC 사용량에 다른 클러스터의 시리즈가 섞일 수 있고, 읽기를 거절하거나 Check 줄을 빨갛게 바꾸는 것도 없습니다. 이때 저장소의 kube_node_info에 클러스터 레이블 값이 둘 이상이면 질의 답에 경고가 붙고 Check 줄이 노랗게 바뀝니다. 클러스터 안 Service로 지정한 저장소는 그 클러스터의 API 서버로 읽으므로 세지 않습니다. Service로 지정한 지표 저장소에는 클러스터 값과 테넌트를 둘 수 없습니다. API 서버를 거치는 질의에는 적용되지 않기 때문입니다. 그렇게 저장하면 400이고, 전에 그렇게 저장한 등록은 두 값 없이 읽고, 질의 답에 경고가 붙으며 Check 줄은 노란색입니다. 그 클러스터에서 네임스페이스로 제한된 사람은 409입니다. 여러 클러스터를 담는 저장소(예: 클러스터 안의 Thanos Query)는 URL과 클러스터 값으로 지정하고, 이 클러스터의 시리즈만 담는 Service라면 값과 테넌트를 비우세요.
 - 클러스터 레이블 주입: 여러 클러스터가 함께 쓰는 저장소라면 Kubeast가 Prometheus 파서로 `cluster="<값>"`을 넣습니다.
   - 그래서 MetricsQL 전용 문법(`WITH`, `[d]` 없는 `rate(x)` 등)은 400으로 거부됩니다.
   - 클러스터 하나만 담은 저장소(레이블 값 없음)에는 질의를 그대로 보내므로 MetricsQL도 쓸 수 있습니다.
@@ -427,10 +427,11 @@ CloudWatch exporter로 읽는 AWS 지표는 선택입니다: [AWS 지표](aws-me
 
 ## 4. OpenCost (비용)
 
-- 찾는 방법: Kubeast는 `opencost`·`kubecost`·`monitoring`·`cost` Namespace에서 이름에 `opencost`가 들어가고 포트가 9003인 Service를 찾은 뒤 `/healthz`로 확인합니다.
+- 찾는 방법: Kubeast는 `opencost`·`kubecost`·`monitoring`·`cost` Namespace에서 이름에 `opencost`가 들어가고 포트가 9003인 Service를 찾고, 그 Namespace에 없으면 모든 Namespace에서 `app.kubernetes.io/name=opencost` 레이블(OpenCost 차트가 붙임)이 있는 포트 9003 Service를 찾은 뒤 `/healthz`로 확인합니다.
   - Service를 찾으면 그 결과를 10분 동안 기억합니다. 찾지 못했을 때는 5분입니다.
   - Prometheus Service(§3)와 같은 규칙으로 API 서버 프록시를 거쳐 읽습니다. 리다이렉트는 해당 프록시 경로 안에서만 따라갑니다. OpenCost가 직접 401·403을 반환하면(`/healthz`에서도) Kubeast는 502를 반환합니다.
   - 찾아보지 못한 경우(Service 목록 조회가 실패·시간 초과·거절되었거나 `/healthz`가 응답하지 않음)는 "설치 안 됨"이 아닙니다. 화면, Admin → Clusters → Check, AI 모두 확인하지 못했다고 말하고 30초 뒤에 다시 찾습니다. 거절된 목록 조회는 사람이 아니라 콘솔의 읽기 계정의 것입니다.
+- OpenCost의 할당(allocation) 답에는 통화가 없습니다. 가격이 US 달러가 아니면 `features.cost.currency`에 세 글자 코드(`KRW`, `EUR`)를 적어야 Cost 화면과 최적화 표가 그 통화로 표시합니다. 환산은 하지 않습니다. 모든 클러스터에 같은 값이 적용됩니다.
 - 조건: OpenCost는 자신이 내보내는 가격·클러스터 지표를 할당 계산에 씁니다. 그래서 OpenCost가 Prometheus를 읽을 수 있어야 하고 Prometheus도 OpenCost의 `/metrics`를 수집해야 합니다.
 - 예시: [`opencost-values.yaml`](../../deploy/examples/target-cluster/opencost-values.yaml)은 OpenCost가 §3 예시의 Prometheus를 읽도록 설정한 값 파일입니다.
 

@@ -43,6 +43,11 @@ DEFS = {
         "type": ["string", "null"],
         "pattern": "^(([a-z0-9]([-a-z0-9]*[a-z0-9])?([.][a-z0-9]([-a-z0-9]*[a-z0-9])?)*/)?[A-Za-z0-9]([-A-Za-z0-9_.]{0,61}[A-Za-z0-9])?)?$",
     },
+    "currencyCode": {
+        "description": "a three-letter currency code (KRW), or empty",
+        "type": ["string", "null"],
+        "pattern": "^([A-Za-z]{3})?$",
+    },
     "stringMap": {
         "description": "a map of strings: the API server refuses true or 1 as an annotation (quote it, or --set-string)",
         "type": ["object", "null"],
@@ -103,6 +108,9 @@ STRING_MAPS = ["podAnnotations.*"]
 # Names of annotations or labels, held to the qualified-name form.
 LABEL_NAMES = ["serviceKnowledge.keys.*"]
 
+# Currency codes: k8s-service reads anything else as USD, so a mistyped one would mislabel the amounts.
+CURRENCY_CODES = ["features.cost.currency"]
+
 # Whole-number defaults that may take a fraction: the PromQL threshold.
 FRACTION = ["metrics.prometheusRule.p95Seconds"]
 
@@ -142,6 +150,8 @@ def node(value, path):
     if isinstance(value, float):
         return ref("number")
     if isinstance(value, str):
+        if matches(path, CURRENCY_CODES):
+            return ref("currencyCode")
         return ref("labelName" if matches(path, LABEL_NAMES) else "text")
     return {}
 
