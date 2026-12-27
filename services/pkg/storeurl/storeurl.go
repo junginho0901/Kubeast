@@ -35,6 +35,10 @@ import (
 // says (k8s-service, among its "warnings"). It is about the registration, not about data the store left out.
 const ServiceValueWarning = "this metrics store is a Service: the cluster value and the tenant of its registration are not applied to queries, so the answer may hold other clusters' series; name the store by its URL to have them applied"
 
+// MixedClustersWarning is what an answer says when its metrics store holds several clusters and nothing narrows it to
+// this one (k8s-service). It is about the registration too.
+const MixedClustersWarning = "This store holds several clusters and this cluster has no cluster value, so the numbers may include other clusters': set it in Admin → Clusters."
+
 // AllowedHostsEnv lists exact hosts and ".suffix" entries (the host and every subdomain), comma-separated, as
 // AI_BASE_URL_ALLOWED_HOSTS does for model URLs. Read on every call.
 const AllowedHostsEnv = "CLUSTER_STORE_ALLOWED_HOSTS"

@@ -46,12 +46,58 @@ func TestStoreOfSeveralClustersIsSaidWithAnswers(t *testing.T) {
 			if err != nil || slices.Contains(cut.Warnings, PrometheusStoreMixedWarning) != c.warns {
 				t.Errorf("%s: %v %v", c.name, err, cut.Warnings)
 			}
+			unchecked := c.name == "no kube_node_info" || c.name == "not readable"
+			if slices.Contains(cut.Infos, PrometheusStoreUncheckedInfo) != unchecked {
+				t.Errorf("%s: infos %v", c.name, cut.Infos)
+			}
+			ranged, err := s.PrometheusQueryRangeCut(context.Background(), "up", time.Unix(0, 0), time.Unix(60, 0), 60, 10)
+			if err != nil || slices.Contains(ranged.Warnings, PrometheusStoreMixedWarning) != c.warns || slices.Contains(ranged.Infos, PrometheusStoreUncheckedInfo) != unchecked {
+				t.Errorf("%s: range %v %v %v", c.name, err, ranged.Warnings, ranged.Infos)
+			}
 		}
 		if got := s.PrometheusStoreNotes(context.Background()); slices.Contains(got, PrometheusStoreMixedWarning) != c.warns {
 			t.Errorf("%s: notes %v", c.name, got)
 		}
 		if asked.Load() != c.asked {
 			t.Errorf("%s: asked %d", c.name, asked.Load())
+		}
+		store.Close()
+	}
+}
+
+func TestAFailedClusterCountKeepsWhatWasKnownForTenMinutes(t *testing.T) {
+	t.Setenv("PROMETHEUS_ENABLED", "")
+	for name, answer := range map[string]struct {
+		status int
+		body   string
+	}{"not readable": {503, ""}, "no kube_node_info": {200, `{"status":"success","data":{"resultType":"vector","result":[]}}`}} {
+		var fail atomic.Bool
+		store := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			if fail.Load() {
+				w.WriteHeader(answer.status)
+				_, _ = w.Write([]byte(answer.body))
+				return
+			}
+			_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"vector","result":[{"metric":{"cluster":"a"},"value":[1,"1"]},{"metric":{"cluster":"b"},"value":[1,"1"]}]}}`))
+		}))
+		s := storeCluster(t)
+		bundle := s.defaultBundle.Load()
+		bundle.promExt, bundle.prom = &promExternal{baseURL: store.URL}, &promCache{}
+		if s.PrometheusSharedWarning(context.Background()) != PrometheusStoreMixedWarning {
+			t.Fatalf("%s: not seen mixed", name)
+		}
+		fail.Store(true)
+		for key, have := range bundle.storeMixed.until {
+			have.until = time.Now().Add(-time.Second)
+			bundle.storeMixed.until[key] = have
+		}
+		if s.PrometheusSharedWarning(context.Background()) != PrometheusStoreMixedWarning {
+			t.Errorf("%s: forgot what was known", name)
+		}
+		for _, have := range bundle.storeMixed.until {
+			if left := time.Until(have.until); left < 9*time.Minute {
+				t.Errorf("%s: asked again in %s", name, left)
+			}
 		}
 		store.Close()
 	}

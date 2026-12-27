@@ -72,16 +72,23 @@ const promServiceValueWarning = storeurl.ServiceValueWarning
 
 // warned is warnings with what src's registration leaves out, first so a cut list keeps it.
 func (s *Service) warned(ctx context.Context, src *promSource, warnings []string) []string {
-	why := ""
+	warnings, _ = s.warnedInfos(ctx, src, warnings, nil)
+	return warnings
+}
+
+// warnedInfos is warned with infos, which say when whether the store holds other clusters is not known.
+func (s *Service) warnedInfos(ctx context.Context, src *promSource, warnings, infos []string) ([]string, []string) {
 	if src != nil && src.unapplied {
-		why = promServiceValueWarning
-	} else if s.storeMixesClusters(ctx, src) {
-		why = PrometheusStoreMixedWarning
+		return append([]string{promServiceValueWarning}, warnings...), infos
 	}
-	if why == "" {
-		return warnings
+	mixed, unknown := s.storeMixesClusters(ctx, src)
+	if mixed {
+		return append([]string{PrometheusStoreMixedWarning}, warnings...), infos
 	}
-	return append([]string{why}, warnings...)
+	if unknown {
+		infos = append([]string{PrometheusStoreUncheckedInfo}, infos...)
+	}
+	return warnings, infos
 }
 
 // limitedToNamespaces says the reader of ctx is held to namespaces on the cluster read.
