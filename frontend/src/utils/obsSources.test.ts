@@ -52,6 +52,11 @@ const cases: Record<ObsSourceId, { on: ObsInput; off: ObsInput; unknown: ObsInpu
     off: input({ features: feat() }),
     unknown: input({ features: undefined }),
   },
+  parca: {
+    on: input({ features: feat({ profileStore: { enabled: true, clusters: [C], stores: [{ name: 'p', kind: 'parca', default: true, shared: false, nodeGraph: false }] } }) }),
+    off: input({ features: feat({ profileStore: { enabled: true, clusters: [C] } }) }),
+    unknown: input({ features: undefined }),
+  },
   ai: {
     on: input({ features: feat({ ai: { enabled: true } }) }),
     off: input({ features: feat({ ai: { enabled: false } }) }),
@@ -64,7 +69,7 @@ const cases: Record<ObsSourceId, { on: ObsInput; off: ObsInput; unknown: ObsInpu
   },
 }
 
-describe('obsSourcesOf: nine sources, on, off or unknown', () => {
+describe('obsSourcesOf: ten sources, on, off or unknown', () => {
   for (const id of OBS_SOURCE_IDS) {
     for (const want of ['on', 'off', 'unknown'] as Presence[]) {
       it(`${id} is ${want}`, () => {
@@ -73,8 +78,16 @@ describe('obsSourcesOf: nine sources, on, off or unknown', () => {
     }
   }
 
-  it('lists nine sources', () => {
-    expect(OBS_SOURCE_IDS).toHaveLength(9)
+  it('has the profile kinds of the stores listed, and Pyroscope alone where none is', () => {
+    const store = (name: string, kind: string) => ({ name, kind, default: false, shared: false, nodeGraph: false })
+    const kinds = (stores?: StoreFeature[]) => obsSourcesOf(input({ features: feat({ profileStore: { enabled: true, clusters: [C], stores } }) })).profiles.stores
+    expect(kinds()).toEqual(['pyroscope'])
+    expect(kinds([store('a', 'parca')])).toEqual(['parca'])
+    expect(kinds([store('a', 'parca'), store('b', 'pyroscope'), store('c', 'parca')])).toEqual(['pyroscope', 'parca'])
+  })
+
+  it('lists ten sources', () => {
+    expect(OBS_SOURCE_IDS).toHaveLength(10)
     expect(Object.keys(obsSourcesOf(input()).sources).sort()).toEqual([...OBS_SOURCE_IDS].sort())
   })
 

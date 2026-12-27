@@ -629,6 +629,7 @@
       "unreachable": "클러스터에 연결할 수 없어 실시간 갱신이 멈췄습니다. 다시 연결되면 저절로 이어집니다.",
       "failed": "클러스터가 오류로 답해 실시간 갱신이 멈췄습니다. 오류가 없어지면 저절로 이어집니다.",
       "scope": "접근 권한이 Namespace로 한정되어 이 화면의 클러스터 범위 객체는 실시간으로 갱신되지 않습니다. 행이 오래된 값일 수 있습니다. 새로고침하면 다시 읽습니다.",
+      "disconnected": "한동안 실시간 갱신이 오지 않았습니다. 실시간 연결이 동작하지 않습니다. 네트워크, Kubeast 서버, WebSocket을 막는 프록시, 응답하지 않는 클러스터 때문일 수 있습니다. 행이 오래된 값일 수 있습니다. 새로고침하면 다시 읽습니다. 연결이 돌아오면 실시간 갱신도 다시 시작됩니다.",
       "serverOpening": "서버가 많은 실시간 목록을 몇 개씩 차례로 열고 있어 이 화면의 실시간 갱신이 차례를 기다립니다. 곧 저절로 시작하고, 그때 행을 다시 읽습니다."
     },
     "clusterChecking": "연결 확인 중…",
@@ -2551,6 +2552,7 @@
     }
   },
   "common": {
+    "createNeedsNamespace": "전체 Namespace에 만들 권한은 없습니다. Namespace 하나를 고르면 거기에서 만들 수 있는지 확인합니다.",
     "inProgress": "진행 중",
     "linkOtherCluster": "{{cluster}} 클러스터: 그 클러스터를 고르면 열립니다",
     "linkClusterUnknown": "클러스터를 알 수 없음: 그 목록에서 여세요",
@@ -3668,6 +3670,7 @@
       "saving": "저장 중…",
       "close": "닫기",
       "permissions": "권한",
+      "permsReading": "역할을 읽는 중…",
       "noPerms": "할당된 권한이 없습니다."
     },
     "searchPlaceholder": "이름, 이메일 또는 팀으로 검색…",
@@ -3961,7 +3964,8 @@
       "hpa_targets": "대상",
       "network_policy": "정책",
       "endpoint_of": "엔드포인트",
-      "sa_used_by": "SA 사용"
+      "sa_used_by": "SA 사용",
+      "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {
@@ -3984,6 +3988,7 @@
     "featureInteractionTitle": "인터랙션",
     "featureInteractionDesc": "마우스를 올리면 미리 보기,\n클릭하면 상세 보기",
     "selectNamespaceHint": "왼쪽 위 드롭다운에서 Namespace를 선택하세요.",
+    "namespacesNotKept": "이 링크를 만든 화면은 Namespace {{chosen}}개를 골랐는데, 주소에는 {{max}}개까지만 담깁니다. 다시 고르세요.",
     "legendRunning": "실행 중 / 활성",
     "legendPending": "대기 중",
     "legendFailed": "실패 / 오류",
@@ -5613,7 +5618,7 @@
       "findPick": "사용",
       "findFailed": "Service를 읽지 못했습니다: {{reason}}",
       "title": "{{name}}의 저장소",
-      "subtitle": "이 클러스터만 읽는 로그·트레이스 저장소입니다. 설치 전체의 저장소를 대신합니다. 여기서 추가한 저장소는 다른 클러스터가 읽지 않습니다. 화면이 저장소를 지정하지 않으면 신호별 기본 저장소를 읽습니다. 지표와 프로파일은 이 클러스터에 그 저장소가 생기면 여기에 나타납니다. 지표 저장소는 클러스터의 Prometheus(Admin > Clusters > Edit)입니다.",
+      "subtitle": "이 클러스터만 읽는 로그·트레이스·프로파일 저장소입니다. 설치 전체의 저장소를 대신합니다. 여기서 추가한 저장소는 다른 클러스터가 읽지 않습니다. 화면이 저장소를 지정하지 않으면 신호별 기본 저장소를 읽습니다. 지표는 이 클러스터에 그 저장소가 생기면 여기에 나타납니다. 지표 저장소는 클러스터의 Prometheus(Admin > Clusters > Edit)입니다.",
       "loading": "불러오는 중…",
       "signal": {
         "metrics": "지표",
@@ -5645,6 +5650,7 @@
       "displayName": "표시 이름",
       "kind": "종류",
       "kindPick": "종류 선택",
+      "parcaNote": "Parca 저장소의 cluster 레이블은 권한 경계가 아닙니다. 클러스터마다 Parca를 따로 두세요.",
       "url": "URL",
       "service": "또는 클러스터 안의 Service",
       "tenant": "테넌트",
@@ -5666,7 +5672,8 @@
         "tenantVt": "AccountID 또는 AccountID:ProjectID(숫자)입니다.",
         "serviceValue": "메트릭 Service는 테넌트와 클러스터 값을 받지 않습니다: 비우거나 저장소를 URL로 적으세요.",
         "value": "글자·숫자·_ . : / - 만 쓸 수 있습니다(128자까지).",
-        "valueRequired": "트레이스 저장소는 클러스터 속성의 값이 필요합니다.",
+        "valueRequired": "트레이스·프로파일 저장소는 클러스터 속성의 값이 필요합니다.",
+        "addressUrl": "URL을 적으세요.",
         "full": "이 신호는 클러스터가 가질 수 있는 저장소 수에 이르렀습니다."
       }
     },
@@ -6446,6 +6453,8 @@
     }
   },
   "alertIncidents": {
+    "emptyOpen": "열린 인시던트가 없습니다.",
+    "listCut": "인시던트 {{total}}개 중 가장 최근에 바뀐 {{listed}}개만 보입니다.",
     "tab": "인시던트",
     "subtitle": "하나의 문제에 속한 알림을 묶어 보여 줍니다. 같은 Alertmanager 그룹이면 묶고, 같은 워크로드에서 가까운 시각에 시작했으면 묶자고 제안합니다.",
     "showClosed": "닫은 것도 보기",
@@ -6610,6 +6619,7 @@
     },
     "liveLabel": "Alertmanager 지금 상태",
     "liveUnknown": {
+      "filtered": "모름: 알림 저장소에는 {{condition}} 알림만 물었고, 이 알림은 그 레이블 값이 아닙니다",
       "cut": "모름: 알림 저장소가 이 클러스터 알림 {{total}}건 중 {{listed}}건만 보냈고 이 알림은 없음",
       "loading": "알림 저장소에 묻는 중…",
       "failed": "모름: 알림 저장소가 답하지 않음",
@@ -7112,7 +7122,7 @@
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",
     "noPodRead": "여기서는 Pod를 볼 권한이 없습니다.",
-    "noPod": "이 이름의 Pod가 없습니다.",
+    "noPod": "볼 수 있는 Pod 가운데 이 이름은 없습니다.",
     "nothing": "갈 곳이 없습니다."
   },
   "yamlFile": {

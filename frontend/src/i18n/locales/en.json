@@ -631,6 +631,7 @@
       "unreachable": "The cluster cannot be reached, so live updates are paused. They come back by themselves.",
       "failed": "Live updates are paused because the cluster answered with an error. They come back by themselves.",
       "scope": "Your access is limited to namespaces, so objects of the whole cluster on this page do not update live. Rows may be out of date; refresh to read them again.",
+      "disconnected": "No live updates have arrived for a while: the live connection is not working. The network, the Kubeast server, a proxy that blocks WebSocket or a cluster that does not answer can be the reason. Rows may be out of date; refresh to read them again. Live updates come back by themselves once the connection does.",
       "serverOpening": "Many live lists are opening, a few at a time, so live updates for this page wait for their turn. They start by themselves shortly and read the rows again then."
     },
     "clusterChecking": "Checking connection…",
@@ -2604,6 +2605,7 @@
     }
   },
   "common": {
+    "createNeedsNamespace": "You may not create this in every namespace. Choose one Namespace to see whether you may create there.",
     "inProgress": "In progress",
     "linkOtherCluster": "on cluster {{cluster}}: select it to open",
     "linkClusterUnknown": "cluster not known: open it from its list",
@@ -3555,6 +3557,7 @@
       "saving": "Saving…",
       "close": "Close",
       "permissions": "Permissions",
+      "permsReading": "Reading the roles…",
       "noPerms": "No permissions assigned."
     },
     "searchPlaceholder": "Search by name, email or team…",
@@ -3848,7 +3851,8 @@
       "hpa_targets": "targets",
       "network_policy": "policy",
       "endpoint_of": "endpoint",
-      "sa_used_by": "uses SA"
+      "sa_used_by": "uses SA",
+      "tls": "TLS"
     },
     "edgeAria": "{{source}} → {{target}} ({{relation}})",
     "controls": {
@@ -3871,6 +3875,7 @@
     "featureInteractionTitle": "Interaction",
     "featureInteractionDesc": "Hover to preview,\nclick for details",
     "selectNamespaceHint": "Select a namespace from the dropdown at the top left",
+    "namespacesNotKept": "This link's page had {{chosen}} Namespaces chosen, more than an address keeps ({{max}}). Choose them again.",
     "groupBy": {
       "none": "No grouping",
       "namespace": "Namespace",
@@ -5749,6 +5754,8 @@
     }
   },
   "alertIncidents": {
+    "emptyOpen": "No open incidents.",
+    "listCut": "Only the {{listed}} most recently updated of {{total}} incidents are listed.",
     "tab": "Incidents",
     "subtitle": "Alerts that belong to one problem, grouped by the same Alertmanager group, or suggested when they start close together on the same workload.",
     "showClosed": "Show closed",
@@ -5913,6 +5920,7 @@
     },
     "liveLabel": "Alertmanager now",
     "liveUnknown": {
+      "filtered": "Unknown: the alert store was asked only for alerts with {{condition}}, and this alert does not carry that label value",
       "cut": "Unknown: the alert store sent {{listed}} of its {{total}} alerts for this cluster, not this one",
       "loading": "Asking the alert store…",
       "failed": "Unknown: the alert store did not answer",
@@ -6381,7 +6389,7 @@
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",
     "noPodRead": "You may not read pods here.",
-    "noPod": "No pod has this name.",
+    "noPod": "No pod with this name among those you may view.",
     "nothing": "Nothing to go to."
   },
   "yamlFile": {
