@@ -7084,7 +7084,7 @@
     "advanced": "Advanced Search에서 “{{q}}” 찾기",
     "reading": "읽는 중…",
     "noPodRead": "여기서는 Pod를 볼 권한이 없습니다.",
-    "noPod": "이 이름의 Pod가 없습니다.",
+    "noPod": "볼 수 있는 Pod 가운데 이 이름은 없습니다.",
     "nothing": "갈 곳이 없습니다."
   },
   "yamlFile": {

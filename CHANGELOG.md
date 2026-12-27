@@ -142,6 +142,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - AI help: "Draft with AI" of a variable now waits for the label and metric names, and says when they could not be read or were sent only in part, and how many proposals were left out. "Explain this panel" says when its answer was cut off or could not be read instead of showing an empty window, and does not ask the model when nothing was read or drawn.
 - Log search: the line under the form says the range of the search on screen, not one picked after it.
 - Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty.
+- Go to window: when no pod matches, it says it looked among the pods you may view.
 
 ### Security
 

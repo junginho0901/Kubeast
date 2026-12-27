@@ -6354,7 +6354,7 @@
     "advanced": "Search “{{q}}” in Advanced Search",
     "reading": "Reading…",
     "noPodRead": "You may not read pods here.",
-    "noPod": "No pod has this name.",
+    "noPod": "No pod with this name among those you may view.",
     "nothing": "Nothing to go to."
   },
   "yamlFile": {
