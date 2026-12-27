@@ -10,7 +10,7 @@ import pytest
 from sqlalchemy import update
 
 from app.database import Message, ToolApproval, utcnow
-from app.services.ai import history, streaming
+from app.services.ai import facts, history, streaming
 from tests.test_approval_kept_answers import READ, Pod, world  # noqa: F401
 from tests.test_unreadable_args import Script, ask, call, chunk
 
@@ -144,3 +144,12 @@ async def test_an_answer_stopped_after_its_card_was_decided_is_still_saved(world
     assert rows[1].tool_calls[0]["approval_id"] == turn.approval and not rows[1].tool_calls[0].get("approval_status")
     assert ("was approved and executed" if verdict == "approve" else "was rejected") in rows[2].content
 
+
+async def test_the_question_carries_the_facts_head_once(world):
+    pod = Pod(world)
+    await ask(pod, Script(answer("web has 7 replicas.")), "how is web?", cluster="prod-east")
+    second = Script(answer("Still 7."))
+    await ask(pod, second, "and now?", cluster="staging-west")
+    question = str([m for m in second.seen[0] if m["role"] == "user"][-1]["content"])
+    assert question.count(facts.HEAD) == 1
+    assert "Now is " in question and "this question reads <<<staging-west>>>" in question

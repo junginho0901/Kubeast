@@ -1283,10 +1283,10 @@ async def _session_chat_turn(
         from app.services.ai.permissions import effective_cluster
         current_note = await history_notes.current_note(db, shown_history, effective_cluster(service))
         history_notes.annotate(messages, shown_history, time_zone)
-        facts.attach(messages, current_note)
         # The time, the cluster names the question holds and why a data tool is missing: at the end of the question
-        # (ai/facts.py), after the files are placed on it.
-        facts.attach(messages, await facts.chat_note(service, message, offered_names, time_zone))
+        # (ai/facts.py), after the files are placed on it, with the history's lines under the same head.
+        note = await facts.chat_note(service, message, offered_names, time_zone)
+        facts.attach(messages, "\n".join(part for part in (note, current_note.removeprefix(facts.HEAD + "\n")) if part))
         if screen_block:
             facts.attach(messages, screen_block)
         if base_block:
