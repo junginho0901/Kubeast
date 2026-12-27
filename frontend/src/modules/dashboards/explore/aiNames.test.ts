@@ -83,7 +83,7 @@ const MANY = Array.from({ length: 250 }, (_, i) => `aaa_service_metric_${i}`)
 describe('the names found for a question', () => {
   it('does not search by a word of a namespace or cluster name the person wrote', async () => {
     const s = store([...MANY, 'kube_deployment_status_replicas'])
-    const got = await findMetricNames(s.read, 'user-service deployment in prod-east', { namespaces: ['user-service', 'user'], clusters: ['prod-east'] })
+    const got = await findMetricNames(s.read, 'deployment of user-service의 in prod-east', { namespaces: ['user-service', 'user'], clusters: ['prod-east'] })
     expect(s.asked).toEqual(['deployment', 'user_service'])
     expect(got.words).toEqual(['deployment', 'user_service'])
     expect(got.names).toEqual(['kube_deployment_status_replicas'])

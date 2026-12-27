@@ -78,7 +78,6 @@ describe('the first read of metric names holds the name a request needs', () => 
       const got = await first(question)
       return { question, ok: got.names.includes(need), reads: got.reads }
     }))
-    console.log('TABLE', JSON.stringify(rows.map((r) => [r.ok ? 1 : 0, r.reads])))
     // two are not found: a thing told only by what it is for (free disk space), and two words written in the other order
     // of the metric's name
     expect(rows.filter((r) => !r.ok).map((r) => r.question)).toEqual(['디스크 남은 공간이 적은 node (tmpfs 제외)', '요청 총 개수를 apiserver 에서 code 별로'])
@@ -87,14 +86,34 @@ describe('the first read of metric names holds the name a request needs', () => 
   })
 })
 
-it('reads no name of what the request leaves out, of a time window or of a value', async () => {
-  const got = await first('restarts excluding the canary rollout, last 45 minutes, team=warehouse, "blue-green"')
-  expect(got.words).toEqual(['restart'])
-  // the third read is the two words joined
-  expect((await first('인그레스 지연, sandbox 빼고')).words).toEqual(['ingress', 'duration', 'ingress_duration'])
+it('searches what a request says is missing, leaves unsaid or compares with a number', async () => {
+  for (const [question, words] of [
+    ['certificates that are not valid', ['certificate', 'valid']],
+    ["volumes that aren't attached", ['volume', 'aren', 'attach']],
+    ["the broker's backlog where lag = 0", ['broker', 'backlog']],
+    ['mailer bounces without a retry', ['mailer', 'bounce']],
+    ['graph "outbox depth" over time', ['outbox', 'depth']],
+    ['sandbox 아닌 ingress', ['sandbox', 'ingress']],
+  ] as const) {
+    expect((await first(question)).words.slice(0, words.length), question).toEqual(words)
+  }
 })
 
-it('searches a namespace only when the other words found nothing', async () => {
-  expect((await first('restarts in orders-core')).words).toEqual(['restart'])
+it('reads a namespace written as a place only when more names may be needed', async () => {
+  // one word is left beside the place: too few to leave it out
+  expect((await first('restarts in orders-core')).words).toEqual(['restart', 'orders_core'])
+  // two words are left and their lists are whole
+  expect((await first('goroutines leader in payments')).words).toEqual(['goroutine', 'leader'])
+  // the list of the one word is cut
+  expect((await first('memory in payments')).words).toContain('payments')
   expect((await first('orders-core 어때')).words).toEqual(['orders_core'])
+})
+
+it('keeps the read of every name and five reads in all', async () => {
+  const asked: string[] = []
+  // every word is inside a longer word of many names and never a word of its own
+  const read: ReadNames = async (word) => (asked.push(word), { names: word ? [`x${word}y_a`] : ['zzz'], truncated: true })
+  await findMetricNames(read, 'pod alpha bravo charlie delta echo', { namespaces: [] })
+  expect(asked.length).toBeLessThanOrEqual(5)
+  expect(asked).toContain('')
 })

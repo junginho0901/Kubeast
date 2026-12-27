@@ -27,23 +27,6 @@ const BROAD = new Set([
   'rate', 'ratio', 'average', 'avg', 'sum', 'max', 'min', 'top', 'highest', 'lowest', 'percent', 'percentage', 'percentile',
 ])
 
-// the parts of a request that say what to leave out, when, or with which value: they are not what is looked for
-const CONDITIONS = [
-  // `excluding the health checks`, `without the batch namespace`, `not the gateway`: up to three words, ending where
-  // the sentence goes on
-  /\b(?:excluding|exclude|except|without|besides|other than|but not|not)\b(?:\s+(?:for|in|on|of|the|a|an)\b)*(?:\s+(?!(?:and|but|by|from|per|for|of|in|on|over)\b)[a-z0-9_.-]+){1,3}/g,
-  // the word before 빼고, 제외, 말고
-  /[a-z0-9_.-]+(?:\s*[가-힣]{1,3})?\s*(?=빼고|빼줘|빼서|제외|말고)/g,
-  // `per second` says how a number is told, not which metric
-  /\bper second\b/g,
-  // a time window: `last 30 minutes`, `2 weeks`
-  /\b\d+\s*(?:s|m|h|d|w|sec|secs|seconds?|min|mins|minutes?|hours?|days?|weeks?|months?)\b/g,
-  // `label=value` and a quoted value: a metric name is written with _, which is kept
-  /\b[a-z_]\w*\s*(?:=~|!=|!~|=)\s*["']?[a-z0-9.-]+(?![a-z0-9_.-])/g,
-  /(["'`])[^"'`_]*\1/g,
-]
-const withoutConditions = (text: string) => CONDITIONS.reduce((t, re) => t.replace(re, ' '), text)
-
 /** The words of a question that can be a part of a metric name (lower case, at least 3 letters, a Korean word as its English one), in the order they are written. */
 export function questionTerms(question: string): string[] {
   const found: [number, string][] = []
@@ -163,21 +146,18 @@ function inTurn(lists: string[][]): string[] {
 }
 
 /**
- * The metric names for a question, in at most NAME_READS_MAX reads. What is looked for is read, not the conditions of
- * the request (what to leave out, a time window, a value) nor where to look (a namespace, a cluster). Those words are
- * read two at a time until two of them are words of metric names (which words those are is asked of the store, never
- * listed here); where one's list came back cut, two words joined are read too. A namespace name written as a place is
- * read when they found nothing, then every name, then the object asked of (pod, node, container) if that list came back cut. namespaces and clusters are the names those lists were read with,
+ * The metric names for a question, in at most NAME_READS_MAX reads. The words of what is looked for are read two at a
+ * time until two of them are words of metric names (which words those are is asked of the store, never listed here);
+ * a namespace name written as a place is read after them unless the rest says enough; where their lists came back cut, two words joined are read too.
+ * Every name is read when none was such a word, then the object asked of (pod, node, container) if that list came back cut. namespaces and clusters are the names those lists were read with,
  * never guessed. Made only for a press of an AI button.
  */
 export async function findMetricNames(read: ReadNames, question: string, { namespaces = [], clusters = [], cached = null, limit = 200 }: { namespaces?: string[]; clusters?: string[]; cached?: CachedNames | null; limit?: number } = {}): Promise<FoundNames> {
-  const without = withoutNames(question, [...namespaces, ...clusters])
-  const { held } = without
-  const text = withoutConditions(without.text)
+  const { text, held } = withoutNames(question, [...namespaces, ...clusters])
   const terms = questionTerms(text)
   const spaces = new Set(namespaces.map((n) => n.toLowerCase()))
   // a namespace's name is searched whole (user-service as user_service), and words no name can hold are left out. One
-  // written as a place says where to look, not what for: it is searched only when the other words found nothing
+  // written as a place says where to look more than what for: it comes last, and only when more names may be needed
   const asName = (list: string[]) => list.map((n) => n.replace(/[-.]/g, '_')).filter((n) => n.length >= 3 && !STOP.has(n) && !terms.includes(n))
   const spacesHeld = held.filter((n) => spaces.has(n))
   const about = asName(spacesHeld.filter((n) => !saidAsPlace(question, n)))
@@ -218,7 +198,8 @@ export async function findMetricNames(read: ReadNames, question: string, { names
     next += batch.length
     await readWords(batch)
   }
-  if (real === 0) {
+  // a place is left out only when the rest says enough: two words or more, none of whose lists was cut
+  if (real === 0 || (real < 2 && (targets.length < 2 || cutWords.size > 0))) {
     const batch = inOrder(place).slice(0, Math.max(0, Math.min(2, room())))
     if (batch.length > 0 && !dead) await readWords(batch)
   }
@@ -227,7 +208,7 @@ export async function findMetricNames(read: ReadNames, question: string, { names
   // the names of a cut list stop before most of a big cluster's: two words of the request joined, as metric names are
   // written (the object first: node_cpu, container_memory), read the ones meant in one more read
   const [first, second] = object ? [object, targets[0]] : targets
-  if (second && !dead && !cached?.complete && words.length < NAME_READS_MAX && (cutWords.has(first) || cutWords.has(second))) {
+  if (second && !dead && !cached?.complete && (cutWords.has(second) && (first === object || cutWords.has(first))) && room() > 0) {
     const joined = `${first}_${second}`
     words.push(joined)
     const got = await read(joined)
@@ -239,8 +220,8 @@ export async function findMetricNames(read: ReadNames, question: string, { names
     answers.push(all)
     found = [...found, ...all.names]
     whole = !all.truncated && !all.failed && !all.missing
-    const broad = object ?? (queue.length === 0 && place.length === 0 ? terms[0] : undefined)
-    if (all.truncated && broad && !words.includes(broad) && words.length < NAME_READS_MAX) {
+    const broad = object ?? (queue.length === 0 ? terms[0] : undefined)
+    if (all.truncated && broad && !words.includes(broad) && words.length + 1 < NAME_READS_MAX) {
       words.push(broad)
       const got = await read(broad)
       answers.push(got)
@@ -248,7 +229,7 @@ export async function findMetricNames(read: ReadNames, question: string, { names
     }
   }
   const names = [...new Set([...found, ...known])]
-  const picked = pickMetricNames([text, ...about, ...(real === 0 ? place : [])].join(' '), names, limit)
+  const picked = pickMetricNames([text, ...about, ...place].join(' '), names, limit)
   const told = new Map([...Object.values(cached?.info ?? {}), ...answers.flatMap((a) => a.info ?? [])].map((m) => [m.name, m]))
   const info = picked.flatMap((n) => told.get(n) ?? [])
   const failed = answers.find((a) => a.failed)?.failed
