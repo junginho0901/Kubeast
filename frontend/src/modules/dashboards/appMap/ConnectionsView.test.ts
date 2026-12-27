@@ -89,7 +89,7 @@ describe('the Zones and nodes tab', () => {
     expect(nfm).toContain('100% of the bytes with both zones known crossed zones')
     expect(nfm).toContain('Zone not known, counted neither way: 3.0 KB of the 4.0 KB read.')
     const hubble = draw(createElement(ZonesView, { conn: base({ set: set([conn({ az: 'a' }, { az: 'b' }), conn({}, {})]) }), dir: 'out', setDir: () => undefined }))
-    expect(hubble).toContain('Zone not known, counted neither way: 1 of the 2 connections read.')
+    expect(hubble).toContain('Zone not known, counted neither way: 1 of the 2 connections in this direction.')
   })
 
   it('is told to press the button before anything is read', () => {

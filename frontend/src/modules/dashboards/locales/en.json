@@ -104,7 +104,7 @@
         "connections": "{{crossed}} of the {{known}} connections with both zones known crossed zones.",
         "noneKnown": "No connection has both zones known, so none is said to cross zones.",
         "unknownBytes": "Zone not known, counted neither way: {{unknown}} of the {{total}} read.",
-        "unknownConnections": "Zone not known, counted neither way: {{unknown}} of the {{total}} connections read.",
+        "unknownConnections": "Zone not known, counted neither way: {{unknown}} of the {{total}} connections in this direction.",
         "empty": "No connections in this direction.",
         "outside": "Outside the cluster",
         "zoneUnknown": "Zone unknown",
