@@ -41,11 +41,12 @@ def test_other_actions_read_a_number_or_a_choice_the_same_way():
     assert _check("set_variable", {"name": "code", "reset": "true"}, view=view, facts=several)[0]["args"] == {"name": "code", "reset": True}
 
 
-def test_a_dropped_change_is_logged_with_masked_arguments(caplog):
+def test_a_dropped_change_is_logged_without_its_values(caplog):
     with caplog.at_level(logging.WARNING, logger="kubeast.ai"):
         sa.answer_of("adjust_view", {"actions": [{"id": "remove_filter", "args": {"n": 9, "token": "Bearer abcdefghij0123456789abcdef"}}]},
                      registered=["remove_filter"], panel={}, facts=FACTS)
-    assert "(unknown_filter)" in caplog.text and '"id": "remove_filter"' in caplog.text and '"n": 9' in caplog.text and "abcdefghij0123456789" not in caplog.text
+    assert "(unknown_filter)" in caplog.text and '"id": "remove_filter"' in caplog.text and '"args": {"n": "int"}' in caplog.text
+    assert "abcdefghij0123456789" not in caplog.text and "token" not in caplog.text
 
 
 def test_a_screen_is_told_nothing_changed_when_every_change_was_dropped(monkeypatch):
@@ -125,12 +126,26 @@ def test_a_step_turned_off_by_the_word_is_off():
     assert _check("set_transforms", {"transforms": steps})[0]["args"]["transforms"][0]["disabled"] is True
 
 
-def test_the_log_line_of_a_dropped_action_is_one_line_with_its_name_masked(caplog):
+def test_the_log_line_of_a_dropped_action_is_one_line_and_names_only_what_is_known(caplog):
     with caplog.at_level(logging.WARNING, logger="kubeast.ai"):
         sa.answer_of("adjust_view", {"actions": [{"id": "x\n2026-12-28 WARNING forged", "args": {}}, {"id": {"token": "hunter2secret"}, "args": {}}]},
                      registered=[], panel={})
     lines = [r.getMessage() for r in caplog.records]
-    assert len(lines) == 2 and all("\n" not in line for line in lines) and "hunter2secret" not in caplog.text
+    assert len(lines) == 2 and all("\n" not in line and '"id": "unknown"' in line for line in lines)
+    assert "hunter2secret" not in caplog.text and "forged" not in caplog.text
+
+
+def test_no_value_of_a_dropped_action_reaches_the_log(caplog):
+    mail, phone = "person@example.com", "010-1234-5678"
+    args = {"ref_id": phone, "expr": mail, "steps": [{"color": mail}], "values": {mail: phone}, "w": 1012345678,
+            "h": 0.5, "reset": True, "from": None, mail: phone}
+    with caplog.at_level(logging.WARNING, logger="kubeast.ai"):
+        for item in ({"id": "set_query", "args": args}, {"id": "set_query", "args": mail}, mail, {"id": mail, "args": [phone]}):
+            sa._log_refused(item, "bad_args")
+    for value in (mail, phone, "example", "1012345678", "0.5"):
+        assert value not in caplog.text, value
+    assert (f'"ref_id": "str({len(phone)})"' in caplog.text and '"steps": "list"' in caplog.text and '"values": "dict"' in caplog.text
+            and '"w": "int"' in caplog.text and '"h": "float"' in caplog.text and '"reset": "bool"' in caplog.text and '"from": "null"' in caplog.text)
 
 
 def test_an_action_not_offered_to_the_task_or_with_no_metrics_query_is_logged(caplog):

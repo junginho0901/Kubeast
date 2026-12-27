@@ -74,7 +74,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - The query builder's metric and label lists are read anew when the metrics store changes, and the values of a label are those of a metric with dots in its name
 - In Explore, a fix or a put of the AI's answer card no longer changes back a time range picked since the answer
 - A log search of a written query that keeps every line and finds nothing says there are no lines in the range
-- Dashboards AI: a change sent with a number as text (or a listed number as a number) is applied, not dropped; a dropped change is written to the server log, and when every change was dropped the screen says nothing was changed.
+- Dashboards AI: a change sent with a number as text (or a listed number as a number) is applied, not dropped; a dropped change is written to the server log without its values, and when every change was dropped the screen says nothing was changed.
 - AI chat: an answer resting on a store read that returned part of the data is asked to say so.
 - Dashboards AI: after a refused draft the assistant is told its document is held and the next operations start from it.
 - Dashboards AI: names read from a store appear in check messages only where they are shaped as plain names.

@@ -420,9 +420,22 @@ def _word(value: Any) -> Any:
 
 
 def _log_refused(item: Any, why: str) -> None:
-    """A dropped action in the server's log, on one line: its name and its arguments, masked as an audit row's are."""
-    said = audit_args({"id": item.get("id"), "args": item.get("args")} if isinstance(item, dict) else {"args": item})
-    logger.warning("screen action dropped (%s): %s", why, json.dumps(said, ensure_ascii=False, default=str)[:1000])
+    """A dropped action in the server's log, on one line: its name and the names of its arguments where they are ones the
+    screen knows, and the shape of each value. No value is written."""
+    item = item if isinstance(item, dict) else {"args": item}
+    aid, args = item.get("id"), item.get("args")
+    known = {k for one in (*ACTIONS.values(), *LATER_ACTIONS.values()) for k in one["input"]} | set(_MORE_VALUES)
+    said = {"id": aid if isinstance(aid, str) and _known(aid) else "unknown",
+            "args": {k: _shape(v) for k, v in args.items() if k in known} if isinstance(args, dict) else _shape(args)}
+    logger.warning("screen action dropped (%s): %s", why, json.dumps(said))
+
+
+def _shape(value: Any) -> str:
+    if value is None:
+        return "null"
+    if isinstance(value, str):
+        return f"str({len(value)})"
+    return type(value).__name__
 
 
 _LABEL = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,127}")
