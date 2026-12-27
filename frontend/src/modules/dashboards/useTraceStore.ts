@@ -3,6 +3,7 @@ import { api, type ClusterFeatures } from '@/services/api'
 import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterSettled } from '@/hooks/useAccessibleClusterSelection'
 import { retryUnlessRefused } from '@/services/queryDefaults'
+import { unreadListInterval } from '@/utils/obsSources'
 
 export type TraceStore = 'tempo' | 'jaeger' | 'victoriatraces'
 
@@ -29,6 +30,7 @@ export function useTraceStore(cluster?: string): TraceStore | 'unreadable' | nul
     queryFn: () => api.getClusterFeatures(target && target !== currentCluster ? target : undefined),
     enabled: settled && !!target,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: unreadListInterval,
     retry: retryUnlessRefused(1),
   })
   if (features.data) return traceStoreOf(features.data, target)

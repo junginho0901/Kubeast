@@ -4,7 +4,7 @@ import { useCluster } from '@/contexts/ClusterContext'
 import { useClusterSettled } from '@/hooks/useAccessibleClusterSelection'
 import { usePermission } from '@/hooks/usePermission'
 import { retryUnlessRefused } from '@/services/queryDefaults'
-import { obsSourcesOf, type ObsSources } from '@/utils/obsSources'
+import { obsSourcesOf, unreadListInterval, type ObsSources } from '@/utils/obsSources'
 
 /**
  * The data sources of a cluster (obsSources.ts). It reads the cluster's /cluster/features, which the console already
@@ -22,6 +22,7 @@ export function useObsSources(cluster?: string, opts: { metrics?: boolean; enabl
     queryFn: () => api.getClusterFeatures(other),
     enabled: opts.enabled !== false && settled && !!target,
     staleTime: 5 * 60 * 1000,
+    refetchInterval: unreadListInterval,
     retry: retryUnlessRefused(1),
   })
   // opts.metrics false: the caller reads logs or traces only, so the Prometheus status is not asked for it

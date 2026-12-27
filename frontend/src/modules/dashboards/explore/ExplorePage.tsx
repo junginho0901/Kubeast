@@ -182,16 +182,19 @@ export default function ExplorePage({ signal, drilldown, presets: presetTabs }: 
     const r = expr && cluster && !storeMissing && !sourceMissing && !otherLogStore && !namespaceRefused && !storeUnreadableFor(expr) && !jaegerMetrics(expr) ? resolveRange(range, Date.now(), timezone) : null
     return expr && r ? { store, source: storeSource, expr, kind: kindForQuery(store, expr, kind), from: range.from, to: range.to, fromMs: r.fromMs, toMs: r.toMs, cluster, namespace, maxDataPoints: 1000 } : null
   }
-  const started = useRef(!storeWaited)
-  const [ran, setRan] = useState<Ran | null>(() => (storeWaited ? null : firstRan()))
+  // a link whose store is not known yet (its list was not read) waits as one whose kind is not in does
+  const linkExpr = params.get('expr')?.trim() ?? ''
+  const linkWaited = storeWaited || (!!linkExpr && storeUnreadableFor(linkExpr))
+  const started = useRef(!linkWaited)
+  const [ran, setRan] = useState<Ran | null>(() => (linkWaited ? null : firstRan()))
   // the run of a link starts once the kind of its store is known, not before
   useEffect(() => {
-    if (started.current || storeWaited) return
+    if (started.current || linkWaited) return
     started.current = true
-    setRan(firstRan())
+    setRan((now) => now ?? firstRan())
     // firstRan reads what this render holds: the address, the cluster and the store kinds
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeWaited])
+  }, [linkWaited])
   // an address changed under the open page (a span's "Logs for this span") asks for its query: the box and the run
   // follow it, as they do when the page opens on it
   useAddressRun({
