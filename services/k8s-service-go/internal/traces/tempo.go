@@ -20,6 +20,7 @@ import (
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/proxypath"
 	"github.com/junginho0901/kubeast/services/k8s-service-go/internal/readroom"
 	"github.com/junginho0901/kubeast/services/pkg/response"
+	"github.com/junginho0901/kubeast/services/pkg/storeurl"
 )
 
 // ErrTimeout marks a read the store did not answer in time; ErrNotServed a
@@ -73,7 +74,9 @@ type tempo struct {
 	proxy   jaegerProxy
 }
 
-func newTempo(cfg Config) *tempo { return &tempo{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout}} }
+func newTempo(cfg Config) *tempo {
+	return &tempo{cfg: cfg, http: &http.Client{Timeout: cfg.Timeout, CheckRedirect: storeurl.InstallerRedirect}}
+}
 
 func (t *tempo) prefix() string {
 	if t.vt {
@@ -575,7 +578,7 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 	}
 	res := TraceResult{TraceID: traceID, Spans: []Span{}}
 	body, err := t.get(ctx, "/api/v2/traces/"+url.PathEscape(traceID), params)
-	if errors.Is(err, ErrNotServed) {
+	if err == ErrNotServed { // the store's own 404, not a Service that is missing (which says so)
 		return res, ErrNotFound // Tempo answers 404 for an ID it does not hold
 	}
 	if err != nil {

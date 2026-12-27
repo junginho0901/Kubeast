@@ -75,7 +75,12 @@ func (h *Handler) openTraceDoorIn(w http.ResponseWriter, r *http.Request, namesp
 		// a source this cluster does not have: neither "no trace store" nor the install's store answering in its name
 		id, _ := cluster.FromContext(r.Context())
 		if err := h.traceStore.SourceProblem(r.Context(), string(id)); err != nil {
-			response.Error(w, http.StatusNotFound, err.Error())
+			// the answer names the cluster's stores: only for a person who may read there
+			if perr := h.requirePermissionForCluster(r, "resource.pod.read"); perr != nil {
+				h.handleError(w, perr)
+				return false
+			}
+			sourceProblemAnswer(w, err)
 			return false
 		}
 		limit = h.traceStore.Config().PerUserPerMinute
@@ -141,7 +146,10 @@ func (h *Handler) traceWindow(r *http.Request, optional bool) (time.Time, time.T
 // traceReadStatus is the status for a failed trace read.
 func traceReadStatus(err error) int {
 	var se *traces.StoreError
+	var missing *traces.SourceMissingError
 	switch {
+	case errors.As(err, &missing):
+		return http.StatusNotFound
 	case errors.Is(err, traces.ErrInvalidTraceQL), errors.Is(err, traces.ErrInvalidRequest):
 		return http.StatusBadRequest
 	case errors.As(err, &se) && se.Status == http.StatusBadRequest:
@@ -150,7 +158,7 @@ func traceReadStatus(err error) int {
 		return http.StatusForbidden
 	case errors.Is(err, traces.ErrNotServed), errors.Is(err, traces.ErrNotFound), errors.Is(err, traces.ErrNotConfigured), errors.Is(err, traces.ErrMetricsNotServed):
 		return http.StatusNotFound
-	case errors.Is(err, traces.ErrNamesUnreadable):
+	case errors.Is(err, traces.ErrNamesUnreadable), errors.Is(err, traces.ErrStoresUnlisted):
 		return http.StatusServiceUnavailable
 	case errors.Is(err, traces.ErrTimeout):
 		return http.StatusGatewayTimeout
@@ -241,7 +249,7 @@ func (h *Handler) traceReadIn(w http.ResponseWriter, r *http.Request, namespace,
 	}
 	if rerr != nil {
 		switch kind := h.traceKind(r.Context(), string(id)); {
-		case !errors.Is(rerr, traces.ErrNotServed):
+		case !errors.Is(rerr, traces.ErrNotServed), strings.HasPrefix(rerr.Error(), "the trace store's Service "):
 		case kind == traces.BackendVictoriaTraces:
 			rerr = fmt.Errorf("this %w (VictoriaTraces's Tempo API does not serve this read)", rerr)
 		case kind != traces.BackendJaeger:

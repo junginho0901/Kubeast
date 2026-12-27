@@ -303,20 +303,87 @@ func (t checkedTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	return t.next.RoundTrip(req)
 }
 
-// stayOnHost follows a store's redirects on its own host (http to https, a path behind a proxy) and no further: the
-// registered URL is what was checked and what its credentials are for. A credential does not go from https to http.
+// stayOnHost follows a registered store's redirects on its own host (http to https, a path behind a proxy) and no
+// further: the registered URL is what was checked. A request with something stored for that URL stays on its port too
+// (keepStored).
 func stayOnHost(req *http.Request, via []*http.Request) error {
 	if len(via) >= 10 {
 		return errors.New("stopped after 10 redirects")
 	}
-	if !strings.EqualFold(normalize(req.URL.Hostname()), normalize(via[0].URL.Hostname())) {
+	if !sameHost(req.URL, via[0].URL) {
 		return fmt.Errorf("the store redirected to another host (%s); register the address it answers on", req.URL.Hostname())
 	}
-	// The client copies the header to a redirect on the same host, where this one would send it in the clear.
-	if req.Header.Get("Authorization") != "" && via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {
-		return errors.New("the store redirected from https to http, which would send its credential unencrypted; register the address it answers on")
+	return keepStored(req, via, "register the address it answers on")
+}
+
+// InstallerRedirect is the CheckRedirect of a client for a store whose URL the installer wrote. With nothing stored for
+// the URL it follows as Go's client does; otherwise the request stays on the URL's host and port (keepStored).
+func InstallerRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	return keepStored(req, via, "set the store's URL to the address it answers on")
+}
+
+// ownHeaders are the headers a client here sets by itself. Any other one on a request was stored with the store's
+// address: its authentication or its tenant.
+var ownHeaders = map[string]bool{"Accept": true, "Content-Type": true, "User-Agent": true, "Connect-Protocol-Version": true,
+	"X-Loki-Response-Encoding-Flags": true}
+
+func storesSomething(first *http.Request) bool {
+	if first.URL.User != nil {
+		return true
+	}
+	for name := range first.Header {
+		if !ownHeaders[name] {
+			return true
+		}
+	}
+	return false
+}
+
+// keepStored refuses a redirect that would take what is stored for a URL anywhere but that URL's host and port, or from
+// https to http. The one other port it allows is that of http to https on the default ports (80 to 443).
+func keepStored(req *http.Request, via []*http.Request, fix string) error {
+	first := via[0]
+	if !storesSomething(first) {
+		return nil
+	}
+	if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme == "http" {
+		return fmt.Errorf("the store redirected from https to http, which would send its stored headers unencrypted; %s", fix)
+	}
+	if !sameHost(req.URL, first.URL) {
+		return fmt.Errorf("the store redirected to another host (%s), and its stored headers are for %s only; %s", req.URL.Host, first.URL.Host, fix)
+	}
+	upgrade := first.URL.Scheme == "http" && portOf(first.URL) == "80" && req.URL.Scheme == "https" && portOf(req.URL) == "443"
+	if portOf(req.URL) != portOf(first.URL) && !upgrade {
+		return fmt.Errorf("the store redirected to another port (%s), and its stored headers are for %s only; %s", req.URL.Host, first.URL.Host, fix)
 	}
 	return nil
+}
+
+func sameHost(a, b *url.URL) bool {
+	return asciiLower(strings.TrimSuffix(a.Hostname(), ".")) == asciiLower(strings.TrimSuffix(b.Hostname(), "."))
+}
+
+// asciiLower folds ASCII letters only: a letter outside them that folds to an ASCII one names another host.
+func asciiLower(s string) string {
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, s)
+}
+
+func portOf(u *url.URL) string {
+	switch {
+	case u.Port() != "":
+		return u.Port()
+	case u.Scheme == "https":
+		return "443"
+	}
+	return "80"
 }
 
 // IdleConnsPerHost is the idle connections a client keeps per store host: Go's default of 2 closes and redials most of

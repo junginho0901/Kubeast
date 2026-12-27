@@ -47,6 +47,7 @@ func (s *Service) GetPVCsWithUsage(ctx context.Context, namespace string) ([]map
 
 // Why the usage was not read; "" when it was, or when there are no stats to read.
 const (
+	usageOff     = "off"     // no Prometheus is set up or found for the cluster
 	usageBlocked = "blocked" // the store is not read for this person (cluster.ErrSharedStoreNoValue)
 	usageRefused = "refused" // the cluster refuses this person the Prometheus Service
 	usageFailed  = "failed"
@@ -66,23 +67,24 @@ func unreadUsage(err error) string {
 
 // pvcUsage returns the usage of every claim Prometheus knows, keyed
 // "namespace/name"; nil when Prometheus is off, unreachable or has no stats.
-// unread says why it was not read, which the screen says.
-func (s *Service) pvcUsage(ctx context.Context) (usage map[string]PVCUsage, unread string) {
+// unread says why it was not read, and trendUnread that the growth trend alone
+// was not (so no claim says when it fills); the screen says both.
+func (s *Service) pvcUsage(ctx context.Context) (usage map[string]PVCUsage, unread string, trendUnread bool) {
 	if !s.PrometheusAvailable(ctx) {
-		return nil, ""
+		return nil, usageOff, false
 	}
 	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	used, err := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_used_bytes)`)
 	if err != nil || len(used) == 0 {
-		return nil, unreadUsage(err)
+		return nil, unreadUsage(err), false
 	}
 	capacity, err := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (kubelet_volume_stats_capacity_bytes)`)
 	if err != nil {
-		return nil, unreadUsage(err)
+		return nil, unreadUsage(err), false
 	}
-	trend, _ := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_available_bytes[6h]))`)
-	return pvcUsageFromSeries(used, capacity, trend), ""
+	trend, trendErr := s.PrometheusQuery(ctx, `max by (namespace, persistentvolumeclaim) (deriv(kubelet_volume_stats_available_bytes[6h]))`)
+	return pvcUsageFromSeries(used, capacity, trend), "", trendErr != nil
 }
 
 func pvcUsageFromSeries(used, capacity, trend []PrometheusQueryResult) map[string]PVCUsage {
@@ -120,16 +122,19 @@ func pvcUsageFromSeries(used, capacity, trend []PrometheusQueryResult) map[strin
 }
 
 // addPVCUsage puts "usage" on every claim, and where it was not read "usage_blocked" (the store is not read for this
-// person) or "usage_unread" (refused or failed).
+// person) or "usage_unread" (off, refused or failed), and "usage_trend_unread" on usage without its trend.
 func (s *Service) addPVCUsage(ctx context.Context, items []map[string]interface{}) {
-	usage, unread := s.pvcUsage(ctx)
+	usage, unread, trendUnread := s.pvcUsage(ctx)
 	attachPVCUsage(items, usage)
 	for _, it := range items {
 		switch unread {
 		case usageBlocked:
 			it["usage_blocked"] = true
-		case usageRefused, usageFailed:
+		case usageOff, usageRefused, usageFailed:
 			it["usage_unread"] = unread
+		}
+		if trendUnread && it["usage"] != nil {
+			it["usage_trend_unread"] = true
 		}
 	}
 }

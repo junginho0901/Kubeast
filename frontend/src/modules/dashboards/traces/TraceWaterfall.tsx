@@ -54,6 +54,8 @@ export interface WaterfallStart {
   query?: string
   matchesOnly?: boolean
   criticalPath?: boolean
+  // saved conditions the search box cannot hold, as they were saved
+  notApplied?: string[]
 }
 
 const duration = (ms: number) => formattedText(formatValue(ms, 'ms'))
@@ -276,6 +278,7 @@ export function TraceWaterfall({ trace, cluster, renderSpanActions, maxSpans = W
           ))}
         </ul>
       )}
+      {view === 'waterfall' && start?.notApplied && <p className="text-fg-neutral-muted [overflow-wrap:anywhere]" data-testid="trace-filters-not-applied">{t('dashboards.traces.filtersNotApplied', { list: start.notApplied.join(' · ') })}</p>}
       {view === 'waterfall' && path && <p className="text-fg-neutral-muted" data-testid="trace-critical-note">{t('dashboards.traces.criticalNote', { count: path.size })}</p>}
       {view === 'waterfall' && (
         <>
