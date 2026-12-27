@@ -76,11 +76,11 @@ export default function TimeRangePicker({ range, timezone, ownTimezone, myTimezo
   return (
     // not positioned itself: the window opens under the whole head (the view's, which is), right-aligned, so it covers
     // neither the title nor the line under it
-    <div>
+    <div className="min-w-0 max-w-full">
       <ActionButton
         ref={button}
         size="small"
-        className={headClass}
+        className={`${headClass} max-w-full`}
         aria-label={`${t('dashboards.view.timeRange')}: ${label(range)}${offsetShown ? ` ${offsetShown}` : ''}`}
         aria-expanded={open}
         aria-controls={popupId}

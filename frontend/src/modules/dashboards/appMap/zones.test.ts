@@ -29,6 +29,15 @@ describe('a connection that crosses zones', () => {
     expect(crossed(conn({ az: 'a' }, { outside: true, where: 'outside', az: 'b' }))).toBeNull()
   })
 
+  it('is counted for a peer whose name is not known when both zones are', () => {
+    const peer = { pod: '', label: '10.0.2.7', namespace: '', where: 'unknown' as const, node: 'i-2', az: 'b' }
+    const conns = [conn({ az: 'a' }, peer, 9), conn({ az: 'a' }, { az: 'a' }, 1)]
+    expect(zoneStats(set(conns, { source: 'nfm', unit: 'bytes' }))).toMatchObject({ crossed: 9, known: 10, unknown: 0, percent: 90 })
+    const l = zonesLayout(conns)
+    expect(l.peer.map((z) => z.name)).toEqual(['a', 'b'])
+    expect(l.peer[1].nodes[0].pods[0].label).toBe('Not known: 10.0.2.7')
+  })
+
   it('is counted by bytes for Network Flow Monitor, leaving the unknown out of both counts', () => {
     const conns = [conn({ az: 'a' }, { az: 'b' }, 380), conn({ az: 'a' }, { az: 'a' }, 620), conn({ az: 'a' }, {}, 5000)]
     expect(zoneStats(set(conns, { source: 'nfm', unit: 'bytes' }))).toMatchObject({ unit: 'bytes', crossed: 380, known: 1000, total: 6000, unknown: 5000, percent: 38 })

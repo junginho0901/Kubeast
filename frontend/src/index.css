@@ -1063,6 +1063,7 @@ body {
   .page-head > :last-child:not(:first-child) {
     margin-left: auto;
     justify-content: flex-end;
+    min-width: 0;
   }
 
   /* A small action in a table row, on a card or in a drawer header (Test, Edit, Delete …): one size and shape on every

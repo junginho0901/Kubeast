@@ -107,8 +107,10 @@ export default function UpgradePreviewModal({
   const applying = applyMutation.isPending
   // the write ended as a failed revision, and a save from a preview of an older one is refused
   const needsPreview = !applying && endedRevision !== undefined && preview.fromRevision < endedRevision
+  // the same values that failed again are now in the revision this write made
+  const failedRevision = needsPreview ? endedRevision : preview.fromRevision
   const hiddenPart = changedMasked.length > 0 ? `, hidden values written or cleared: ${changedMasked.join(', ')}` : ''
-  const whatChanges = sameAsFailed ? `same values as failed revision ${preview.fromRevision}, applying sends them again` : noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
+  const whatChanges = sameAsFailed ? `same values as failed revision ${failedRevision}, applying sends them again` : noChange ? 'no change' : `${noDiff ? 'no manifest diff, values changed' : 'manifest diff present'}${hiddenPart}`
 
   useAIContext(preview.failed ? {
     source: 'HelmUpgradePreview',
@@ -187,7 +189,7 @@ export default function UpgradePreviewModal({
       ) : noDiff ? (
         <Box padding="none" className="px-3 py-4 text-sm text-fg-neutral-muted">
           {sameAsFailed
-            ? t('helmReleaseDetail.upgrade.sameAsFailed', { revision: preview.fromRevision })
+            ? t('helmReleaseDetail.upgrade.sameAsFailed', { revision: failedRevision })
             : noChange ? t('helmReleaseDetail.upgrade.noChange') : t('helmReleaseDetail.upgrade.noDiffValuesChange')}
         </Box>
       ) : (

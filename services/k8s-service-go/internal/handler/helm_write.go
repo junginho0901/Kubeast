@@ -57,17 +57,17 @@ func (h *Handler) RollbackHelmRelease(w http.ResponseWriter, r *http.Request) {
 	// The apply path is audited as a rollback. A dry-run changes nothing; its
 	// manifest diff is a reveal like the revision diff (revealDryRunDiff).
 	if !req.DryRun {
-		fromRev := 0
-		newRev := 0
-		if result != nil && err == nil {
-			fromRev = result.FromRevision
-			newRev = result.NewRevision
-		}
-		before := audit.MustJSON(map[string]any{"revision": fromRev})
+		// A revision that is not known (0) is left out of the row, not written as one.
+		var before json.RawMessage
 		row := map[string]any{
-			"phase":       "finished",
-			"toRevision":  req.Revision,
-			"newRevision": newRev,
+			"phase":      "finished",
+			"toRevision": req.Revision,
+		}
+		if result != nil && result.FromRevision > 0 {
+			before = audit.MustJSON(map[string]any{"revision": result.FromRevision})
+		}
+		if result != nil && result.NewRevision > 0 {
+			row["newRevision"] = result.NewRevision
 		}
 		if result != nil && len(result.DeletedRevisions) > 0 {
 			row["deletedRevisions"] = result.DeletedRevisions

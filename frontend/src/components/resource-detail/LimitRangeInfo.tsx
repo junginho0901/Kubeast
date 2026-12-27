@@ -52,7 +52,7 @@ export default function LimitRangeInfo({ name, namespace }: Props) {
     enabled: !!namespace && !!name,
     staleTime: 10_000,
     // a refusal is an answer: the window says it now, not a second later after asking again
-    retry: (failures, error) => failures < 1 && (error as { response?: { status?: number } }).response?.status !== 403,
+    retry: retryUnlessRefused(1),
   })
   const violationList = Array.isArray(violations) ? violations : []
   const podCount = violatingPodCount(violationList)

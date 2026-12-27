@@ -56,11 +56,12 @@ type receiverFake struct {
 	changesOnSave               bool     // the Secret is written by someone else before the save is answered
 	secretSent                  error    // the answer of a Secret patch that was stored all the same
 	secretGone                  bool     // someone else deletes the Secret between the read and the delete
+	listErr                     error    // the answer of the list
 }
 
 func (f *receiverFake) ReceiverObjects(context.Context) ([]unstructured.Unstructured, bool, error) {
 	f.calls++
-	return f.objects, false, nil
+	return f.objects, false, f.listErr
 }
 func (f *receiverFake) ReceiverObject(context.Context, string, string) (*unstructured.Unstructured, error) {
 	f.calls++
@@ -535,5 +536,62 @@ func TestClusterReceiverWrites(t *testing.T) {
 		s.Editable || s.Unsupported == "" || s.ResourceVersion != "" || s.Receivers[0].Channel != "" ||
 		z.Editable || z.Receivers[0].Kinds[0] != "webhook" || z.Receivers[0].Secrets[0] != "theirs" || strings.Contains(w.Body.String(), "inline.example") {
 		t.Errorf("list %s", w.Body)
+	}
+}
+
+// A list of a cluster without the kind is empty and says so; one that is refused or gets no answer is no list.
+func TestListClusterReceiversWithoutAList(t *testing.T) {
+	writer := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"c": {permAlertReceiverWrite, permAlertEngineRead}}}
+	for _, c := range []struct {
+		err  error
+		code int
+		says string
+	}{
+		{apierrors.NewNotFound(schema.GroupResource{}, ""), http.StatusOK, "no_alertmanagerconfig_crd"},
+		{apierrors.NewForbidden(schema.GroupResource{}, "", errors.New("no")), http.StatusForbidden, "may not list AlertmanagerConfigs"},
+		{errors.New("broken"), http.StatusBadGateway, "did not answer"},
+	} {
+		f := &receiverFake{listErr: c.err}
+		h := &Handler{auditStore: &ruleAudit{}, alertingSettings: receiverSettings("alertmanagerconfig"), receiverTarget: f}
+		w := sendReceiver(h, writer, "GET", "/api/v1/alerting/receivers", "")
+		if w.Code != c.code || !strings.Contains(w.Body.String(), c.says) {
+			t.Errorf("%v: %d %s", c.err, w.Code, w.Body)
+		}
+	}
+}
+
+// The object an Alertmanager takes as its global configuration gets no namespace matcher.
+func TestListClusterReceiversGlobalObject(t *testing.T) {
+	writer := auth.TokenPayload{UserID: "u1", Perms: auth.PermissionMatrix{"c": {permAlertReceiverWrite, permAlertEngineRead}}}
+	named := func(name, namespace, global string) unstructured.Unstructured {
+		am := unstructured.Unstructured{Object: map[string]any{"spec": map[string]any{}}}
+		am.SetName(name)
+		am.SetNamespace(namespace)
+		if global != "" {
+			am.Object["spec"] = map[string]any{"alertmanagerConfiguration": map[string]any{"name": global}}
+		}
+		return am
+	}
+	obj := writtenReceivers(t, slack("a"))
+	ns := obj.GetNamespace()
+	for _, c := range []struct {
+		name string
+		ams  []unstructured.Unstructured
+		want string
+	}{
+		{"global of the only one", []unstructured.Unstructured{named("m", ns, "r")}, "all"},
+		{"global of one of two", []unstructured.Unstructured{named("m", ns, "r"), named("n", ns, "")}, "unknown"},
+		{"another object's name", []unstructured.Unstructured{named("m", ns, "other")}, "namespace"},
+		{"an Alertmanager of another namespace", []unstructured.Unstructured{named("m", "mon", "r")}, "namespace"},
+	} {
+		f := &receiverFake{objects: []unstructured.Unstructured{*obj.DeepCopy()}, alertmanagers: c.ams}
+		h := &Handler{auditStore: &ruleAudit{}, alertingSettings: receiverSettings("alertmanagerconfig"), receiverTarget: f}
+		w := sendReceiver(h, writer, "GET", "/api/v1/alerting/receivers", "")
+		var listed struct {
+			Receivers []alerting.ReceiverRow `json:"receivers"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &listed); err != nil || len(listed.Receivers) != 1 || listed.Receivers[0].Scope != c.want {
+			t.Errorf("%s: %d %s", c.name, w.Code, w.Body)
+		}
 	}
 }

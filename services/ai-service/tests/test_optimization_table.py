@@ -114,6 +114,14 @@ def test_a_store_of_several_clusters_is_said_to_the_explanation():
     assert "another cluster" not in render_optimization_table(SAMPLE)
 
 
+def test_no_usage_is_said_truly_for_an_empty_a_failed_and_an_unread_store():
+    none = {**SAMPLE, "source": "none", "totals": {"pods": 3}}
+    stores = [{}, {"store_failed": True, "store_failed_reason": "timeout"}, {"store_refused": True}]
+    for store in stores:  # an empty answer is an answer, and an unread store was not asked
+        assert "no usage data (no usage from Prometheus or from metrics-server)" in render_optimization_table({**none, **store})
+        assert "사용량 데이터 없음 (Prometheus와 metrics-server 어느 쪽에서도 받은 사용량 없음)" in render_optimization_table({**none, **store}, lang="ko")
+
+
 def test_a_store_that_could_not_be_read_is_said_to_the_explanation():
     data = {**SAMPLE, "source": "metrics-server", "store_failed": True, "store_failed_reason": "too many {samples}"}
     assert "The metrics store could not be read, so its history is not used: too many {samples}" in render_optimization_table(data)

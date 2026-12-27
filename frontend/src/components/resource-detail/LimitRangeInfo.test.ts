@@ -30,8 +30,9 @@ const FAILED = 'Could not read the pods of this namespace, so this window cannot
 const KEY = ['limitrange-violations', 'ns', 'caps']
 const httpError = (status: number, detail?: string) => Object.assign(new Error(`HTTP ${status}`), { response: { status, data: detail ? { detail } : {} } })
 
+let qc: QueryClient
 const render = (violations: unknown, error?: unknown, lng = 'en') => {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false, retryOnMount: false } } })
   qc.setQueryData(['limitrange-describe', 'ns', 'caps'], { limits: [], uid: 'u', labels: {}, annotations: {}, events: [] })
   if (violations !== undefined) qc.setQueryData(KEY, violations)
   if (error) {
@@ -44,6 +45,13 @@ const render = (violations: unknown, error?: unknown, lng = 'en') => {
 const lastLayer = () => layers[layers.length - 1]
 
 describe('the Violating Pods of a LimitRange', () => {
+  it('does not ask again at once of a cluster that refuses the credentials', () => {
+    render(undefined)
+    const retry = qc.getQueryCache().find({ queryKey: KEY })!.options.retry as (failures: number, error: unknown) => boolean
+    expect(retry(0, httpError(500))).toBe(true)
+    expect(retry(0, Object.assign(new Error('HTTP 502'), { response: { status: 502, data: { code: 'cluster_credentials_refused' } } }))).toBe(false)
+  })
+
   it('a refused list says so and why, not that no pod violates', () => {
     const html = render(undefined, httpError(403, 'pods is forbidden'))
     expect(html).not.toContain(NONE)

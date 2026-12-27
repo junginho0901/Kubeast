@@ -98,3 +98,18 @@ describe('the table of workloads and signals', () => {
     expect(r.cells.requests.state).toBe('gap')
   })
 })
+
+describe('a query that filters by a job or a container of something else', () => {
+  it('neither covers a workload nor makes its cell unknown', () => {
+    const alone = panel('app', 'timeseries', 'prometheus', 'sum(rate(http_requests_total{job="checkout", pod=~"$pod"}[5m]))')
+    const [row] = buildCoverage({
+      workloads: [web], panels: [alone], rulesRead: true, columns: all,
+      rules: [
+        { name: 'NodeCPU', query: 'avg by (instance) (rate(node_cpu_seconds_total{job="node-exporter"}[5m])) > 0.9', labels: {} },
+        { name: 'APIErrors', query: 'sum(rate(apiserver_request_total{job="apiserver", code=~"5.."}[5m])) > 1', labels: {} },
+      ],
+    })
+    expect([row.cells.requests.state, row.cells.errors.state, row.cells.saturation.state]).toEqual(['gap', 'gap', 'gap'])
+    expect(row.untold).toEqual([])
+  })
+})

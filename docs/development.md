@@ -87,6 +87,21 @@ Each spec checks its prerequisites. If one is missing, the spec skips rather tha
 
 What a run has turned on is told to the specs from outside the product, by a flag the run script sets to `1`, never by the product's own answer (`e2e/tests/kit-flag.ts`). With the flag at `1`, a spec whose feature the product reports as off fails. With no flag and the feature on, the spec runs. With neither, it skips and says why the flag is not `1`. The flags are `E2E_DASHBOARDS`, `E2E_TRACING`, `E2E_ALERTS`, `E2E_CILIUM`, `E2E_RETINA`, `E2E_CALICO`, `E2E_OIDC_MOCK`, `E2E_KEYCLOAK`, `E2E_PROFILES`, `E2E_TEMPORARY`, `E2E_MCP_OAUTH`, `E2E_REGISTER_CODES`, `E2E_CUSTOM_CA`, `E2E_STREAMS` and `E2E_TARGET_STACK`. `E2E_AI_MODEL=1` says a model that answers is registered: the specs that wait for a real model answer (AI Chat, the floating chat, the chat approval cards) run only with it and skip with "needs a real model answer (E2E_AI_MODEL=1)" otherwise. Part of a test that needs something the run sets up (not a whole test) is left out with its reason on the report when the flag is not `1`, and fails when it is: `E2E_TEST2_CRDS` (the VPA 1.8 CRD of `scripts/kind-test2-crds.sh`), `E2E_POLICY_REPORTS` (the PolicyReport CRD on the second cluster), `E2E_IN_PLACE_RESIZE` (Kubernetes 1.35 or later with in-place resize on), `E2E_PROMETHEUS` (Prometheus on for `self`), `E2E_AUDIT_OVER_EXPORT` (more audit rows than one CSV holds). `E2E_PROFILES=1` is set after `scripts/kind-profiles.sh up`.
 
+These specs skip on an install without the setting beside them:
+
+| Spec | Skips without |
+|---|---|
+| `alert-receivers-changes` | `alerting.mode: b` and the AlertmanagerConfig CRD |
+| `alert-rules-conflict` | `alerting.mode: b`, the PrometheusRule CRD and the dashboards module |
+| `profiles-flame-standin` | the dashboards module, `features.profileStore.enabled`, `parca.kubeast-e2e-parca.svc` in `features.clusterStoreAllowedHosts` and egress to port 7070 in `features.profileStore.egressCIDRs` |
+| `helm-hook-timeout-reapply` | `features.helmReleases.hookTimeout` of 90s or less |
+| `cluster-stores-scrape` | the dashboards module and `host.docker.internal` in `features.clusterStoreAllowedHosts` |
+| `library-variable-save`, `dashboards-provisioning-tab` | the dashboards module |
+| `store-warnings` (its first test) | a PersistentVolumeClaim in the cluster |
+| `cluster-credential-refused` | `kind get kubeconfig` for the run's cluster |
+
+`alert-receivers-changes`, `alert-rules-conflict`, `profiles-flame-standin` and `helm-hook-timeout-reapply` run `kubectl` or `helm` themselves, so they also need `kind get kubeconfig` to work for the run's cluster.
+
 - **Second cluster `default`** — created with `scripts/add-kind-cluster.sh default --addons`. It is a kind cluster with no `kubeast` namespace. It has:
   - metrics-server, kube-state-metrics, node-exporter and a small Prometheus
   - an OpenCost that reads that Prometheus and is scraped by it (`deploy/kind/second-cluster.yaml`)

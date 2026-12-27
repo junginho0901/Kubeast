@@ -37,7 +37,7 @@ test.describe('library variables', () => {
     }
     libId = await makeVariable(request, admin, name)
     const doc = docOf(`e2e-var-${run}`, `E2E variable user ${run}`)
-    doc.spec.variables = [{ name, kind: 'custom', libraryVariable: { id: libId } }] as never
+    ;(doc.spec as { variables?: unknown[] }).variables = [{ name, kind: 'custom', libraryVariable: { id: libId } }]
     dashId = (await made.dashboard(request, admin, doc, 'shared')).dashboard.metadata.id
   })
 
