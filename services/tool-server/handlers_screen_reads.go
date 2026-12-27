@@ -321,7 +321,10 @@ func handleStorageSummary(ctx context.Context, args map[string]interface{}, head
 		if err := json.Unmarshal(body, &graph); err != nil {
 			return "", fmt.Errorf("storage topology: unreadable reply: %w", err)
 		}
-		topology := map[string]interface{}{"pv_count": graph.Metadata["pv_count"], "pvc_count": graph.Metadata["pvc_count"], "nodes_total": len(graph.Nodes), "edges": graph.Edges}
+		topology := map[string]interface{}{"pvc_count": graph.Metadata["pvc_count"], "edges": graph.Edges}
+		if len(grant) == 0 { // the volumes, and the nodes of the graph that counts them, belong to no namespace
+			topology["pv_count"], topology["nodes_total"] = graph.Metadata["pv_count"], len(graph.Nodes)
+		}
 		capList(topology, "edges", rowsCap)
 		reply["topology"] = topology
 	}

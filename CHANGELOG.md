@@ -209,6 +209,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Security
 
+- AI and MCP tools under a grant limited to namespaces read only inside those namespaces (and those Namespace objects). Anything else, objects of no namespace included, is answered as "cannot be seen in this scope", and the storage and GPU tools leave out PersistentVolumes and DeviceClasses. With `TOOL_SERVER_KUBECTL_PROXY=false` the kubectl tools refuse such a grant.
 - The Helm SDK is 3.22.2 ([GHSA-93vf-7wpc-3qjq](https://github.com/helm/helm/security/advisories/GHSA-93vf-7wpc-3qjq)): upgrading a release's values no longer fetches the addresses or files its chart's `values.schema.json` names in `$ref`. A release whose chart schema does so can no longer have its values upgraded from the console; such an upgrade is refused.
 
 ## [0.9.1] - 2026-12-27
