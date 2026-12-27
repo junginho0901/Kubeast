@@ -58,7 +58,7 @@ function statusState(status: string): NodeState {
   const s = status.toLowerCase()
   if (['running', 'active', 'bound', 'succeeded', 'clusterip', 'nodeport', 'loadbalancer'].some(k => s.includes(k))) return 'ok'
   if (['pending', 'terminating', 'progressing'].some(k => s.includes(k))) return 'warn'
-  if (['failed', 'error', 'crashloopbackoff', 'imagepullbackoff'].some(k => s.includes(k))) return 'error'
+  if (['failed', 'error', 'crashloopbackoff', 'imagepullbackoff', 'lost'].some(k => s.includes(k))) return 'error'
   return 'other'
 }
 

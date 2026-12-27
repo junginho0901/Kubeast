@@ -47,7 +47,7 @@ describe('resource graph rows', () => {
 describe('resource graph issues', () => {
   it('counts as problems only the statuses the Issues filter keeps', () => {
     // a Deployment not yet ready ("Progressing") is drawn yellow, so the Issues filter keeps it too
-    const issues = ['Pending', 'Failed', 'CrashLoopBackOff', 'ImagePullBackOff', 'Error', 'Terminating', 'Progressing']
+    const issues = ['Pending', 'Failed', 'CrashLoopBackOff', 'ImagePullBackOff', 'Error', 'Terminating', 'Progressing', 'Lost']
     const fine = ['Running', 'Succeeded', 'Active', 'Bound', 'ClusterIP', 'NodePort', 'LoadBalancer', 'ExternalName', 'rancher.io/local-path', 'Available', 'Complete', '', undefined]
     expect(issues.filter((status) => !isIssueNode({ status }))).toEqual([])
     expect(fine.filter((status) => isIssueNode({ status }))).toEqual([])
