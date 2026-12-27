@@ -237,3 +237,35 @@ func PodTemplateClaims(p *corev1.Pod, template string) []string {
 	}
 	return out
 }
+
+// HeldPool is a driver's pool that allocated claims hold devices from.
+type HeldPool struct{ Driver, Pool string }
+
+// HeldDevices counts the devices the allocated claims hold in each driver's pool (status.allocation.devices.results).
+func HeldDevices(claims []unstructured.Unstructured) map[HeldPool]int {
+	held := map[HeldPool]map[string]bool{}
+	for i := range claims {
+		alloc := object(object(claims[i].Object, "status"), "allocation")
+		for _, r := range maps(list(object(alloc, "devices"), "results")) {
+			k := HeldPool{str(r, "driver"), str(r, "pool")}
+			if k.Driver == "" || k.Pool == "" {
+				continue
+			}
+			if held[k] == nil {
+				held[k] = map[string]bool{}
+			}
+			held[k][str(r, "device")] = true
+		}
+	}
+	out := make(map[HeldPool]int, len(held))
+	for k, devices := range held {
+		out[k] = len(devices)
+	}
+	return out
+}
+
+// SlicePool is the driver and pool a ResourceSlice publishes.
+func SlicePool(slice *unstructured.Unstructured) HeldPool {
+	spec := object(slice.Object, "spec")
+	return HeldPool{str(spec, "driver"), str(object(spec, "pool"), "name")}
+}
