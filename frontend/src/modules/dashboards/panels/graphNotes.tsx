@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 
 import type { CallsAnswer } from './consoleReads'
-import { mergedByName, unreadSources } from './nodeGraph'
+import { dropsUnread, mergedByName, unreadSources } from './nodeGraph'
 import { SelfNote } from './selfRead'
 
 /** A line for each source of the calls that was not read, with why, and one when same-named services are counted together. */
@@ -10,6 +10,7 @@ export function SourceNotes({ calls }: { calls: CallsAnswer }) {
   return (
     <>
       {unreadSources(calls).map((s) => <p key={s.source} className="text-xs text-fg-neutral-muted" data-testid="nodegraph-source-note">{t(`dashboards.lists.graph.source.${s.reason}`, { source: s.source, defaultValue: t('dashboards.lists.graph.source.failed', { source: s.source }) })}</p>)}
+      {dropsUnread(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-drops-note">{t('dashboards.lists.graph.dropsUnread')}</p>}
       {mergedByName(calls) && <p className="text-xs text-fg-neutral-muted" data-testid="nodegraph-merged-note">{t('dashboards.lists.graph.mergedByName')}</p>}
     </>
   )

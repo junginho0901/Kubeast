@@ -62,7 +62,7 @@ export interface AppSide {
   // every peer, the busiest first
   peers: AppPeer[]
   failing: number
-  // call lines of this direction whose end is a service name matched to no workload: they may be this app's
+  // call lines of this direction whose end could not be matched to one workload: they may be this app's
   unmatched: number
 }
 
@@ -126,7 +126,8 @@ export function sideOf(edges: readonly CallEdge[], id: string, dir: 'in' | 'out'
     const far = dir === 'in' ? e.from : e.to
     if (endId(far) === id) continue
     if (endId(near) !== id) {
-      if (!near.id && near.service && !near.name && (!near.namespace || near.namespace === namespace)) unmatched += 1
+      // only an end that cannot be this app is left out: outside, another namespace or a box of another kind of workload
+      if (!near.outside && (!near.namespace || near.namespace === namespace) && (!near.kind || near.kind === 'Service')) unmatched += 1
       continue
     }
     const key = endId(far)
@@ -196,7 +197,7 @@ export interface AppMapTold {
   calls?: 'not_read'
   // the answer was cut: how many lines came and how many there are
   calls_cut?: { shown: number; total?: number }
-  // boxes whose failed calls were not read (not counted in failing unless some were), and call lines by an unmatched service name on a side with no box
+  // boxes whose failed calls were not read (not counted in failing unless some were), and call lines with an end matched to no one workload on a side with no box
   failures_not_read?: number
   unmatched_calls?: number
   unread?: string[]
@@ -211,7 +212,7 @@ export function appMapLayer(source: string, about: { cluster: string; namespace:
   else if (told.callers !== undefined) parts.push(`${told.callers} callers, ${told.callees} callees, ${told.failing} failing calls`)
   if (told.calls_cut) parts.push(told.calls_cut.total === undefined ? `calls cut at the limit: ${told.calls_cut.shown} lines read, there may be more` : `calls cut: ${told.calls_cut.shown} of ${told.calls_cut.total} lines read`)
   if (told.failures_not_read) parts.push(`failed calls of ${told.failures_not_read} boxes not read`)
-  if (told.unmatched_calls) parts.push(`${told.unmatched_calls} call lines name a service that matches no workload, and may be this app's`)
+  if (told.unmatched_calls) parts.push(`${told.unmatched_calls} call lines could not be matched to one workload, and may be this app's`)
   if (told.pods === 'refused') parts.push('pods not listed (refused)')
   else if (told.pods !== undefined) parts.push(`${told.pods} pods`)
   if (told.unread?.length) parts.push(`not read: ${told.unread.join('; ')}`)
@@ -279,7 +280,7 @@ export function peerText(t: TFunction, p: Pick<AppPeer, 'kind' | 'requests' | 'r
   if (p.ratio !== null) parts.push(t('dashboards.lists.graph.edgeFailed', { percent: Math.round(p.ratio * 1000) / 10 }))
   else if (p.failing && (!p.dropped || p.errorsAtLeast)) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
   else if (p.unread) parts.push(t('dashboards.lists.graph.edgeUnread'))
-  if (p.dropped) parts.push(t('dashboards.lists.graph.edgeDropped', { dropped: p.dropped }))
+  if (p.dropped) parts.push(t('dashboards.lists.graph.edgeDropped', { count: p.dropped }))
   if (p.p90Ms !== null) parts.push(t('dashboards.lists.graph.edgeP90', { ms: Math.round(p.p90Ms) }))
   return parts.join(', ')
 }

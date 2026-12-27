@@ -47,7 +47,7 @@ export interface GraphEdge {
   token: 'state-crit' | 'state-warn' | 'neutral'
   failing: boolean
   width: number
-  // the connections the network dropped
+  // the packets the network dropped
   dropped?: number
   // the failed calls were not read (the route said null), and how many of them were on a grouped line
   unread?: boolean
@@ -66,6 +66,8 @@ export interface GraphLayout {
   left: number
   // boxes the maxNodes limit left out, which a click on the hidden mark brings back
   hiddenNodes: number
+  // the lines of the answer whose failed calls were not read, drawn or not
+  unread: number
 }
 
 export function endId(e: CallEnd): string {
@@ -284,7 +286,7 @@ export function layoutOf(calls: CallsAnswer, opts: GraphOpts): GraphLayout {
     const end = ends.get(id) as CallEnd
     const at = placed.get(id) as { x: number; y: number; layer: number }
     const h = nodeHealth(id, end, suspects, signals, kept, opts)
-    return { id, label: endLabel(end), sub: endSub(end), health: h, layer: at.layer, x: at.x, y: at.y, labels: endLabels(end), loose: !joined.has(id) }
+    return { id, label: end.name || end.service || end.outside || '', sub: endSub(end), health: h, layer: at.layer, x: at.x, y: at.y, labels: endLabels(end), loose: !joined.has(id) }
   })
   const apart = sharedNames(nodes.filter((n) => !ends.get(n.id)?.outside).map((n) => ({ name: n.label, namespace: n.labels.namespace ?? '' })))
   for (const n of nodes) if (apart.has(n.label) && !ends.get(n.id)?.outside) n.apart = n.labels.namespace ?? ''
@@ -307,6 +309,7 @@ export function layoutOf(calls: CallsAnswer, opts: GraphOpts): GraphLayout {
   const cols = Math.max(1, joined.size > 0 ? layers : Math.min(perRow, looseIds.length))
   return {
     nodes, edges,
+    unread: all.filter(failuresUnread).length,
     width: cols * NODE_W + (cols - 1) * GAP_X,
     height: mainHeight + (looseRows > 0 ? (mainHeight > 0 ? LOOSE_GAP : 0) + looseRows * NODE_H + (looseRows - 1) * GAP_Y : 0),
     hiddenNodes,
@@ -408,7 +411,9 @@ export function edgePath(from: GraphNode, to: GraphNode): string {
 /** The sources of the calls that were not read, each with why: an answer without a line then does not mean "no calls". */
 export const unreadSources = (calls: CallsAnswer): CallsAnswer['sources'] => calls.sources.filter((s) => !s.read && s.reason)
 /** The same as words for the floating chat: "traces: no_prometheus". */
-export const unreadWords = (calls: CallsAnswer): string[] => unreadSources(calls).map((s) => `${s.source}: ${s.reason}`)
+export const unreadWords = (calls: CallsAnswer): string[] => [...unreadSources(calls).map((s) => `${s.source}: ${s.reason}`), ...(dropsUnread(calls) ? ['network: no_drop_metric (dropped packets not read)'] : [])]
+/** Whether the network source was read without its drop metric: no dropped packet is then not "nothing dropped". */
+export const dropsUnread = (calls: CallsAnswer): boolean => calls.sources.some((s) => s.read && !!s.notes?.includes('no_drop_metric'))
 
 /** Whether calls of same-named services of other namespaces may be counted here: the metric has no namespace dimension, or named none for an end. */
 export const mergedByName = (calls: CallsAnswer): boolean => calls.available && calls.edges.length > 0 && (calls.sources.some((s) => s.read && !!s.detail?.includes('_unscoped'))
@@ -419,25 +424,28 @@ export function graphShown(s: { askable: boolean; namespace: string; calls: Call
   if (!s.askable) return { state: 'no_data', reason: s.namespace === '' ? 'no_namespace' : 'namespace_unset' }
   if (s.calls && !s.calls.available) return { state: 'no_data', graph_off: s.calls.reason || 'off' }
   const unread = s.calls && !s.error ? unreadWords(s.calls) : []
-  const lines = s.layout?.edges.filter((e) => e.unread).length ?? 0
+  const lines = s.layout?.unread ?? 0
   return { ...(s.calls && !s.error && s.calls.truncated ? { graph_cut: true } : {}), ...(lines > 0 && !s.error ? { graph_lines_unread: lines } : {}), ...readState({ active: s.active, loading: s.loading, error: s.error, items: s.layout ? s.layout.nodes.length : undefined }), ...(s.layout ? { edges: s.layout.edges.length } : {}), ...(unread.length > 0 ? { graph_unread: unread } : {}), ...(s.calls && !s.error && mergedByName(s.calls) ? { graph_merged_by_name: true } : {}) }
 }
 
 export type GraphArrangement = 'layered' | 'grid'
 
 /** The calls a box takes part in: what it sends, what it takes in, and how many of those failed (the sum over its lines). */
-export function nodeStats(layout: GraphLayout, id: string): { out: number; in: number; failing: number; requests: number } {
+export function nodeStats(layout: GraphLayout, id: string): { out: number; in: number; failing: number; unread: number; requests: number } {
   let out = 0
   let into = 0
   let failing = 0
+  let unread = 0
   let requests = 0
   for (const e of layout.edges) {
     if (e.from === id) out += 1
     if (e.to === id) into += 1
     if ((e.from === id || e.to === id) && e.failing) failing += 1
+    // a line not known to have failed, its failed calls not read, is not one of the well ones
+    if ((e.from === id || e.to === id) && e.unread && !e.failing) unread += 1
     if (e.from === id || e.to === id) requests += e.requests
   }
-  return { out, in: into, failing, requests }
+  return { out, in: into, failing, unread, requests }
 }
 
 /** The most boxes a ranking lists. */
@@ -450,6 +458,7 @@ export interface RankedNode {
   rank: number
   requests: number
   failing: number
+  unread: number
 }
 
 /**
@@ -457,17 +466,18 @@ export interface RankedNode {
  * name. The rank is the place in that order, 1 for the first, and at most RANK_MAX are listed.
  */
 export function rankNodes(layout: Pick<GraphLayout, 'nodes' | 'edges'>, max = RANK_MAX): RankedNode[] {
-  const sums = new Map<string, { requests: number; failing: number }>(layout.nodes.map((n) => [n.id, { requests: 0, failing: 0 }]))
+  const sums = new Map<string, { requests: number; failing: number; unread: number }>(layout.nodes.map((n) => [n.id, { requests: 0, failing: 0, unread: 0 }]))
   for (const e of layout.edges) {
     for (const id of e.from === e.to ? [e.from] : [e.from, e.to]) {
       const s = sums.get(id)
       if (!s) continue
       s.requests += e.requests
       if (e.failing) s.failing += 1
+      else if (e.unread) s.unread += 1
     }
   }
   return [...layout.nodes]
-    .map((n) => ({ id: n.id, label: boxName(n), sub: n.sub, requests: sums.get(n.id)?.requests ?? 0, failing: sums.get(n.id)?.failing ?? 0 }))
+    .map((n) => ({ id: n.id, label: boxName(n), sub: n.sub, requests: sums.get(n.id)?.requests ?? 0, failing: sums.get(n.id)?.failing ?? 0, unread: sums.get(n.id)?.unread ?? 0 }))
     .sort((a, b) => b.failing - a.failing || b.requests - a.requests || (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .slice(0, Math.max(0, Math.min(max, RANK_MAX)))
     .map((n, i) => ({ ...n, rank: i + 1 }))

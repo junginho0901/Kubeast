@@ -13,7 +13,7 @@ import { addDashboardsStrings } from '../strings'
 import type { CallEdge, CallsAnswer } from './consoleReads'
 import { graphWindow } from './listKinds'
 import NodeGraphPanel, { GraphDrawing } from './NodeGraphPanel'
-import { edgeLook, edgeNumbers, graphShown, layoutOf, pickedName, regroup } from './nodeGraph'
+import { edgeLook, edgeNumbers, graphShown, layoutOf, nodeStats, pickedName, rankNodes, regroup } from './nodeGraph'
 
 const i18n = i18next.createInstance()
 beforeAll(async () => {
@@ -38,12 +38,12 @@ describe('79: calls by a service name matched to no workload', () => {
   it('are not said as "nothing called this app"', () => {
     const html = appHtml(answer)
     expect(html).not.toContain('Nothing called this app in this window.')
-    expect(html).toContain('None matched to this app. Some calls name a service that matches no workload here, and may be this app')
+    expect(html).toContain('None matched to this app. Some calls here could not be matched to one workload, and may be this app')
   })
   it('are told to the chat', () => {
     const told = toldOf(appMapView(app(answer), web.id))
     expect(told).toMatchObject({ callers: 0, unmatched_calls: 1 })
-    expect(appMapLayer('s', { cluster: 'c', namespace: 'shop', kind: 'Deployment', name: 'web', range: '1h' }, told).summary).toContain('1 call lines name a service that matches no workload')
+    expect(appMapLayer('s', { cluster: 'c', namespace: 'shop', kind: 'Deployment', name: 'web', range: '1h' }, told).summary).toContain('1 call lines could not be matched to one workload')
   })
   it('leave a side with none of them as it was', () => {
     expect(appHtml(calls([]))).toContain('Nothing called this app in this window.')
@@ -56,14 +56,14 @@ describe('80: a connection the network drops', () => {
     expect(edgeLook(dropped)).toMatchObject({ failing: true, token: 'state-warn' })
     expect(layoutOf(calls([dropped]), { errorsOnly: true }).edges).toHaveLength(1)
     const html = drawing(calls([dropped]))
-    expect(html).toContain('<title>web calls api, 7 dropped by the network</title>')
+    expect(html).toContain('<title>web calls api, 7 packets dropped by the network</title>')
     expect(edgeNumbers(layoutOf(calls([dropped]), { errorsOnly: false }).edges[0])).toBe('! drop 7')
   })
   it('keeps its count when lines are grouped or put in one App map box', () => {
     expect(regroup([dropped, dropped], 'service')[0].dropped).toBe(14)
     const view = appMapView(app(calls([dropped, { ...dropped }])), web.id)
     expect(view.callees.peers[0]).toMatchObject({ dropped: 14, failing: true })
-    expect(appHtml(calls([dropped]))).toContain('7 dropped by the network')
+    expect(appHtml(calls([dropped]))).toContain('7 packets dropped by the network')
   })
 })
 
@@ -135,5 +135,77 @@ describe('two boxes of one name', () => {
   })
   it('say the Namespace is unknown for the one with none', () => {
     expect(drawing(calls([call({ to: pay('a') }), call({ to: pay('') })]))).toContain('>Namespace unknown')
+  })
+})
+
+describe('79: ends that are not a service name, matched to no one workload', () => {
+  const ends = [{ id: 'Service/shop/web', kind: 'Service', name: 'web', namespace: 'shop' }, { unnamed: true }, { namespace: 'shop' }, { namespace: 'shop', name: 'web-6d5f-abcde' }]
+  it('are not said as "nothing called this app"', () => {
+    for (const to of ends) {
+      const answer = calls([call({ from: api, to })])
+      expect(appHtml(answer), JSON.stringify(to)).not.toContain('Nothing called this app in this window.')
+      expect(toldOf(appMapView(app(answer), web.id)), JSON.stringify(to)).toMatchObject({ unmatched_calls: 1 })
+    }
+  })
+  it('leave out the ends that cannot be this app: outside, another namespace, another workload', () => {
+    for (const to of [{ outside: 'world' }, { namespace: 'other' }, api]) expect(toldOf(appMapView(app(calls([call({ from: api, to })])), web.id))).not.toHaveProperty('unmatched_calls')
+  })
+})
+
+describe('100: unread lines that errors only leaves out', () => {
+  const failed = call({ to: end('shop', 'Deployment', 'db'), errors: 4, error_ratio: 0.4 })
+  const unread = call({ errors: null, error_ratio: null })
+  const told = (c: CallsAnswer) => graphShown({ askable: true, namespace: 'shop', calls: c, layout: layoutOf(c, { errorsOnly: true }), active: true, loading: false, error: null })
+  it('are counted and told', () => {
+    expect(told(calls([unread]))).toMatchObject({ graph_lines_unread: 1 })
+    expect(told(calls([failed, unread]))).toMatchObject({ graph_lines_unread: 1 })
+    const c = calls([failed, unread])
+    const html = wrap(createElement(GraphDrawing, { layout: layoutOf(c, { errorsOnly: true }), calls: c }))
+    expect(html).toContain('Lines not drawn whose failed calls were not read: 1.')
+    expect(html).not.toContain('Dotted lines')
+  })
+  it('a cut answer with no known total is not said as 1 of 2', () => {
+    const c = calls([failed, call({})], { truncated: true })
+    const html = wrap(createElement(GraphDrawing, { layout: layoutOf(c, { errorsOnly: true }), calls: c }))
+    expect(html).not.toContain('1 of 2 calls shown.')
+    expect(html).toContain('The calls were cut at the limit: 1 shown, and there may be more.')
+  })
+})
+
+describe('100: a box with an unread line', () => {
+  const layout = () => layoutOf(calls([call({ errors: null, error_ratio: null })]), { errorsOnly: false })
+  it('counts it beside the failing ones, in the box words and the ranking', () => {
+    expect(nodeStats(layout(), web.id)).toMatchObject({ failing: 0, unread: 1 })
+    expect(rankNodes(layout())[0]).toMatchObject({ unread: 1 })
+  })
+})
+
+describe('80: the no_drop_metric note of the network source', () => {
+  const c = calls([call({ sources: ['network'], connections: 3 })], { sources: [{ source: 'network', read: true, notes: ['no_drop_metric'] }] })
+  it('keeps "no call failed" unsaid and is shown and told', () => {
+    const client = new QueryClient()
+    const now = Date.now()
+    const w = graphWindow(now - 3_600_000, now, now)
+    client.setQueryData(['dashboards', 'nodegraph', 'c', 'shop', w.start, w.end], c)
+    const html = wrap(createElement(QueryClientProvider, { client }, createElement(NodeGraphPanel, { panel: { kind: 'nodeGraph', options: { namespace: 'shop', errorsOnly: true } } as unknown as Panel, title: 't', result: { frames: [], moreSeries: 0, logs: [], logsTruncated: false }, fromMs: now - 3_600_000, toMs: now, cluster: 'c', active: true })))
+    expect(html).not.toContain('No call failed in this window.')
+    expect(html).toContain('Dropped packets were not read')
+    expect(drawing(c)).toContain('Dropped packets were not read')
+    expect(appHtml(c)).toContain('Dropped packets were not read')
+    expect(toldOf(appMapView(app(c), web.id)).unread).toEqual(['network: no_drop_metric (dropped packets not read)'])
+  })
+})
+
+describe('boxes with no name, and long namespaces', () => {
+  it('name an unnamed end in words, never "//"', () => {
+    const html = drawing(calls([call({ to: { unnamed: true } })]))
+    expect(html).not.toContain('//<')
+    expect(html).not.toContain('calls //')
+    expect(html).toContain('web calls Peer the source did not name, 10 requests')
+  })
+  it('keeps the ends of two namespaces that share a long start', () => {
+    const html = drawing(calls([call({ to: { namespace: 'payments-production-eu', service: 'pay' } }), call({ to: { namespace: 'payments-production-us', service: 'pay' } })]))
+    expect(html).toMatch(/>payments-[^<]*-eu</)
+    expect(html).toMatch(/>payments-[^<]*-us</)
   })
 })
