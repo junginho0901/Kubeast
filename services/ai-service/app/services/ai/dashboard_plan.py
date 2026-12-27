@@ -346,7 +346,7 @@ def _builtin(name: str, range_s: int, title: str, min_step: str = "", every: str
         from app.services.ai import dashboard_fill  # it imports this module
 
         window = dashboard_fill.panel_rate_window(min_step, every, panel_least, scraped)
-        return dashboard_fill.go_duration(window) if window else None
+        return dashboard_fill.go_duration(window) if window >= 1_000_000_000 else None  # under a second would be written 0s
     if interval and name in ("__interval", "__interval_ms"):
         from app.services.ai import dashboard_fill
 
@@ -728,10 +728,12 @@ def _panel_problem(pid: str, panel: Dict[str, Any], placed_ids: set) -> str:
     return ""
 
 
-def _longest_scrape(panel: Dict[str, Any], fed: set, scrape: Optional[Dict[str, str]]) -> str:
-    """The longest scrape interval among the stores the panel's sent Prometheus queries read (storeScrape.ts panelScrape)."""
+def _longest_scrape(panel: Dict[str, Any], scrape: Optional[Dict[str, str]]) -> str:
+    """The longest scrape interval among the stores the panel's sent Prometheus queries read (storeScrape.ts panelScrape):
+    a hidden query counts where any formula reads it, a hidden formula too (expressions.ts feedsOf)."""
     from app.services.ai import dashboard_fill
 
+    fed = {ref for q in map(_obj, _list(panel.get("queries"))) if is_formula(q) for ref in _formula_reads(q)}
     found = [(scrape or {}).get(str(q.get("source") or ""), "") for q in map(_obj, _list(panel.get("queries")))
              if str(q.get("store") or "prometheus") == "prometheus" and str(q.get("expr") or "").strip() and not is_formula(q)
              and (not q.get("hide") or str(q.get("refId")) in fed)]
@@ -779,7 +781,7 @@ def panels(doc: Any, values: Dict[str, Optional[Value]], range_s: int, *, check:
         if cycle and looked and not row.problem:
             row.problem = f"the formula {', '.join('$' + _words(r, 20) for r in cycle[:5])} reads itself, so it has no value"
         end, span = times(panel) if times else (None, range_s)
-        scraped = _longest_scrape(panel, formula_feeds(_list(panel.get("queries"))), scrape)
+        scraped = _longest_scrape(panel, scrape)
         for q in _list(panel.get("queries")):
             q = _obj(q)
             expr = str(q.get("expr") or "")

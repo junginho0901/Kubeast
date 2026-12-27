@@ -171,7 +171,8 @@ def test_the_scrape_interval_reaches_the_queries_and_the_words_of_the_restarts(m
     client, model, _, gateway = _client(monkeypatch)
     queries = _post(client, "errors", "restarts").json()["summary"]["queries"]
     words = "container restarts in the last 20 minutes"
-    assert queries[0]["what"] == words and words in model.last["messages"][1]["content"]
+    told = model.last["messages"][1]["content"]
+    assert queries[0]["what"] == words and words in told and "10 minutes" not in told
     assert any("[20m0s]" in query for query, _ in gateway)
 
 

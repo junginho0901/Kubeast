@@ -125,12 +125,14 @@ def panel_rate_window(min_step: str, every: str, panel_least: str, scraped: str 
     """rate_window of a query on a store scraped `every`, in a panel whose smallest interval is `panel_least` and whose
     stores are scraped `scraped` at the longest: the screen adds its lower limit (screen_least) to the min step
     (interval.ts rateInterval)."""
-    step = rate_min_step(min_step, every)
     written = screen_least(panel_least, scraped)
     if not written:
-        return rate_window(step)
+        return rate_window(rate_min_step(min_step, every))
     least = screen_ns(written)
-    if re.fullmatch(r"\$\{?__interval\}?", min_step or "") and least > (parse_interval(every) or 0):
+    step = rate_min_step("" if parse_interval(min_step or "") == 0 else min_step, every)
+    # under 15 s with no scrape interval set, the screen's step is its width's, which is not known here
+    if (re.fullmatch(r"\$\{?__interval\}?", min_step or "") and least > (parse_interval(every) or 0)
+            and (every or least >= 15 * _SECOND)):
         step = f"{least // _SECOND}s"  # a min step of $__interval is the screen's own step, which the limit holds this long
     return rate_window(step, least // 1_000_000)
 
