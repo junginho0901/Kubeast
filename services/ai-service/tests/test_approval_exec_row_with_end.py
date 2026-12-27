@@ -79,3 +79,18 @@ async def test_a_refused_exec_writes_no_exec_row(db, rows, monkeypatch):
     row = await _exec_card(db)
     await _press(api, row)
     assert _actions(rows) == ["ai.tool.approve", "ai.tool.execute"], "nothing ran in the pod"
+
+
+@pytest.mark.parametrize("answer", [
+    "kubectl ran and ended without an error. Its output (2000000 bytes) was not kept: tool-server was busy. Do not run it again for its output; check with a read.",
+    "The call ran and ended without an error. Its output (300000 bytes) was not sent: tool-server was busy. Do not run it again for its output; check with a read.",
+])
+async def test_an_exec_whose_output_was_not_kept_is_a_success(db, rows, monkeypatch, answer):
+    async def said():
+        return answer
+
+    api = _api(monkeypatch, said)
+    row = await _exec_card(db)
+    card = await _press(api, row)
+    assert card["status"] == "executed" and (await db.get_tool_approval(row.id)).status == "executed"
+    assert [(r["action"], r["result"]) for r in rows[-2:]] == [("ai.tool.execute", "success"), ("k8s.pod.exec", "success")]
