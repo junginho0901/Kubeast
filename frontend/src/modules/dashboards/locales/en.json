@@ -458,6 +458,7 @@
       "viewApply": "Apply",
       "viewKept": "{{count}} of the AI's changes were changed by you since and were left as you set them.",
       "viewMarkTitle": "Changed by the AI on this view. Nothing is saved; the filters and choices are in this page's address.",
+      "viewUnfilter": "Took off the filter {{key}} {{op}} {{value}}",
       "viewFilter": "Filter {{key}} {{op}} {{value}}",
       "viewVariable": "{{name}}: {{before}} → {{after}}",
       "saveTitle": "Changed by the AI in this draft",

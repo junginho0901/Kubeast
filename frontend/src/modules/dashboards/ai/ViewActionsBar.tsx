@@ -7,7 +7,9 @@ import { Box } from '@/components/ui/Box'
 import { TextField } from '@/components/ui/TextField'
 import { isImeKey } from '@/utils/ime'
 import { uiLang } from '@/utils/uiLang'
+import { ALL } from '../variables'
 import { TokenLine } from './AnswerParts'
+import { Notices } from './Notices'
 import { estimateInputTokens } from './tokens'
 import { useViewActions, type ViewActionsInput } from './useViewActions'
 import { viewBody } from './viewActions'
@@ -25,12 +27,17 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
   // kept for the words and the view's lists, and asked about the words a moment behind the typing, so a key press does not count a large view again
   const words = useDeferredValue(text.trim())
   const { targets, filters } = input.screen
-  const { dashboardId } = input
+  const { dashboardId, cluster, timeZone, clusters } = input
   const { from, to } = input.time
+  // the page makes these lists anew at each render: held by what they say
+  const fixed = JSON.stringify(input.screen.base)
+  const names = JSON.stringify(clusters ?? [])
   const estimate = useMemo(
-    () => (open && words !== '' ? estimateInputTokens(viewBody({ text: words, screen: { targets, filters, base: [] }, dashboardId, time: { from, to }, lang: uiLang() })) : null),
-    [open, words, targets, filters, dashboardId, from, to],
+    () => (open && words !== '' ? estimateInputTokens(viewBody({ text: words, screen: { targets, filters, base: JSON.parse(fixed) }, dashboardId, time: { from, to }, lang: uiLang(), timeZone, cluster, clusters: JSON.parse(names) })) : null),
+    [open, words, targets, filters, fixed, dashboardId, from, to, timeZone, cluster, names],
   )
+  // All is the bar's word, not the value it is written as
+  const said = (values: string[]) => values.map((v) => (v === ALL ? t('dashboards.variables.all') : v)).join(', ')
   return (
     <div className="flex min-w-0 flex-col gap-1" data-testid="view-actions">
       <div className="flex flex-wrap items-center gap-2">
@@ -55,16 +62,19 @@ export default function ViewActionsBar({ input }: { input: ViewActionsInput }) {
         {a.refused > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-refused">{t('dashboards.ai.dropped', { count: a.refused })}</p>}
         {a.kept > 0 && <p className="text-fg-warning-contrast" data-testid="view-actions-kept">{t('dashboards.ai.viewKept', { count: a.kept })}</p>}
       </div>
+      <Notices items={a.notices} />
       {a.changes.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="view-actions-changed">
           <Badge tone="informative" title={t('dashboards.ai.viewMarkTitle')} data-testid="ai-changed-mark">{t('dashboards.ai.mark')}</Badge>
           <ul className="flex flex-wrap items-center gap-2">
             {a.changes.map((c, i) => (
-              <li key={i} className="text-fg-neutral" data-testid="view-actions-change" data-ai-changed={c.kind === 'filter' ? `filter:${c.key}` : `variable:${c.name}`}>
+              <li key={i} className="text-fg-neutral" data-testid="view-actions-change" data-ai-changed={c.kind === 'variable' ? `variable:${c.name}` : `filter:${c.key}`}>
                 <Box padding="none" className="px-2 py-1">
                 {c.kind === 'filter'
                   ? t('dashboards.ai.viewFilter', { key: c.key, op: c.operator, value: c.value, interpolation: { escapeValue: false } })
-                  : t('dashboards.ai.viewVariable', { name: c.name, before: c.before.join(', '), after: c.after.join(', '), interpolation: { escapeValue: false } })}
+                  : c.kind === 'unfilter'
+                    ? t('dashboards.ai.viewUnfilter', { key: c.key, op: c.operator, value: c.value, interpolation: { escapeValue: false } })
+                    : t('dashboards.ai.viewVariable', { name: c.name, before: said(c.before), after: said(c.after), interpolation: { escapeValue: false } })}
                 </Box>
               </li>
             ))}

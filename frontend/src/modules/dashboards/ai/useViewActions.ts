@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from 'react'
 
-import { client } from '@/services/api/client'
 import { uiLang } from '@/utils/uiLang'
 import type { AssistAnswer, ScreenAction } from './assist'
+import type { ClusterName } from './facts'
+import { postAssist, serverNotices, type Notice } from './postAssist'
 import { applyViewActions, changesOf, mergeRecord, NO_RECORD, stillAI, undoOf, viewBody, type AiRecord, type ViewChange, type ViewScreen } from './viewActions'
 import type { ViewWrite } from './viewParams'
 
-// The AI help on the dashboard's view that changes what the person sees: "add a filter" and "pick a variable". One press is one
+// The AI help on the dashboard's view that changes what the person sees: filters put on and taken off, and variables picked. One press is one
 // request (never on its own); its checked actions are written to the view's address in one go, and one undo puts back what is
 // still as they left it. Nothing is saved: the filters and choices live in the address.
 
@@ -18,6 +19,9 @@ export interface ViewActionsInput {
   screen: ViewScreen
   // the one write of the address: the page makes it one navigation, so a filter and a variable (or two variables) land together
   apply: (write: ViewWrite) => void
+  // the zone the view draws times in, and the clusters' names (only those the words hold are sent)
+  timeZone?: string
+  clusters?: readonly ClusterName[]
 }
 
 export interface ViewActions {
@@ -30,6 +34,8 @@ export interface ViewActions {
   // what the last answer did not apply (the checks refused it, or the person changed that variable meanwhile), and whether the answer was no readable object
   refused: number
   unreadable: boolean
+  // what the server's code saw of the last answer (a list it was given only a part of, an answer cut)
+  notices: Notice[]
   // what the last undo left because the person changed it since
   kept: number
   // what the AI changed and is still as it left it
@@ -55,6 +61,7 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
   const [refused, setRefused] = useState(0)
   const [unreadable, setUnreadable] = useState(false)
   const [kept, setKept] = useState(0)
+  const [notices, setNotices] = useState<Notice[]>([])
   const [record, setRecord] = useState<AiRecord>(NO_RECORD)
   const recordRef = useRef<AiRecord>(NO_RECORD)
   const latest = useRef(input)
@@ -70,19 +77,21 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
     setRefused(0)
     setKept(0)
     setUnreadable(false)
+    setNotices([])
     try {
       const asked = latest.current
       const askedScreen = asked.screen
-      const body = viewBody({ text, screen: askedScreen, dashboardId: asked.dashboardId, time: asked.time, lang: uiLang() })
-      const { data } = await client.post<AssistAnswer>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': asked.cluster }, timeout: 90_000 })
+      const body = viewBody({ text, screen: askedScreen, dashboardId: asked.dashboardId, time: asked.time, lang: uiLang(), timeZone: asked.timeZone, cluster: asked.cluster, clusters: asked.clusters })
+      const data = await postAssist(body, { cluster: asked.cluster })
       setUsage(data.usage)
       setModel(data.model ?? '')
       if (data.invalid) { setUnreadable(true); return }
       setSay(data.say ?? '')
+      setNotices(serverNotices(data))
       const now = latest.current
       // a variable the person changed while the answer was awaited is theirs: no action of this answer overwrites it
       const edited = new Set(askedScreen.targets.filter((t) => valueOf(askedScreen, t.name) !== valueOf(now.screen, t.name)).map((t) => t.name))
-      const r = applyViewActions(now.screen, (data.actions ?? []) as ScreenAction[], { skip: edited })
+      const r = applyViewActions(now.screen, (data.actions ?? []) as ScreenAction[], { skip: edited, asked: askedScreen })
       setRefused(r.refused.length + (data.dropped?.length ?? 0))
       if (r.changes.length === 0) return
       // one write for the whole answer
@@ -109,5 +118,5 @@ export function useViewActions(input: ViewActionsInput): ViewActions {
 
   // what is listed is what is still the AI's: an entry the person changed by hand is dropped from the list (read at each render)
   const changes = changesOf(stillAI(record, input.screen))
-  return { busy, failure, say, usage, model, refused, unreadable, kept, changes, run, undo }
+  return { busy, failure, say, usage, model, refused, unreadable, notices, kept, changes, run, undo }
 }

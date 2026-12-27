@@ -1486,6 +1486,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
           <Suspense fallback={null}>
             <ViewActionsBar input={{
               cluster, dashboardId: d.metadata.id, time: range, apply: applyView,
+              timeZone: timezone, clusters: clusterRows.map((c) => ({ id: c.id, display_name: c.name })),
               screen: { filters: adhocVariable ? givenOf(adhocVariable) : viewerFilters, base: menuBase, targets: viewTargets },
             }} />
           </Suspense>

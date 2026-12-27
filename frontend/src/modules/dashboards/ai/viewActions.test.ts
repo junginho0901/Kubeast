@@ -10,9 +10,10 @@ vi.mock('@/utils/uiLang', () => ({ uiLang: () => 'en' }))
 
 import { ADHOC_MAX, formatUrlFilter, layerFilters, parseUrlFilters, sendable, type AdhocFilter } from '../adhoc'
 import type { VariableTarget } from '../panels/valueFilters'
+import { ALL } from '../variables'
 import cases from './screenActions.cases.json'
 import { applyActions, REGISTERED, requestBody, VIEW_ACTIONS, type EditorDraft, type RequestInput, type ScreenAction } from './assist'
-import { applyViewActions, mergeRecord, NO_RECORD, undoOf, viewBody, type ViewScreen } from './viewActions'
+import { applyViewActions, changesOf, mergeRecord, NO_RECORD, numberedFilters, undoOf, viewBody, type ViewScreen } from './viewActions'
 import { useViewActions, type ViewActionsInput } from './useViewActions'
 import { panelForm } from '../edit/draft'
 
@@ -91,9 +92,10 @@ describe('applying the actions to the view', () => {
   it('the request carries the bar\'s choices and the filters\' keys and operators, no cluster and no filter value', () => {
     const body = viewBody({ text: 'only api', screen: screen({ filters: [{ key: 'pod', operator: '=', value: 'secret-pod' }] }), dashboardId: 'd1', time: { from: 'now-1h', to: 'now' }, lang: 'en' })
     expect(body.task).toBe('adjust_view')
-    expect(body.actions).toEqual(['add_filter', 'set_variable'])
+    expect(body.actions).toEqual(['add_filter', 'set_variable', 'remove_filter'])
     expect(body.view.filters).toEqual([{ key: 'pod', operator: '=' }])
-    expect(body.view.variables[0]).toEqual({ name: 'ns', label: 'namespace', options: ['web', 'api'], value: ['web'] })
+    // the choice the words hold comes first
+    expect(body.view.variables[0]).toEqual({ name: 'ns', label: 'namespace', options: ['api', 'web'], value: ['web'] })
     expect(JSON.stringify(body)).not.toContain('secret-pod')
     expect(JSON.stringify(body)).not.toMatch(/"cluster"/)
     // what the floating chat is told of the filters in effect stays key and operator
@@ -182,12 +184,12 @@ describe('the wiring', () => {
     // (the one write per answer and per undo is held on the mounted page: viewRouter.test.ts)
     expect(page).toMatch(/viewAi\.explain && resolved && !editing && !preview/)
     expect(actions).toMatch(/setFilter\(filters, f, true, screen\.base\)/)
-    // the answer's filters and the undo's restoring of a taken-out filter: both go through setFilter, never around it
-    expect(actions.match(/setFilter\(/g)).toHaveLength(2)
+    // the answer's filters put on and taken off, and the undo's restoring: all go through setFilter, never around it
+    expect(actions.match(/setFilter\(/g)).toHaveLength(3)
   })
 
   it('a press is one request that nothing but the person starts, and no value goes to the floating chat from here', () => {
-    expect(hook.match(/client\.post/g)).toHaveLength(1)
+    expect(hook.match(/await postAssist\(/g)).toHaveLength(1)
     expect(hook).not.toMatch(/useEffect/)
     expect(hook).not.toMatch(/useAIContext|setContext|layer/)
   })
@@ -277,7 +279,7 @@ describe('a press and its undo', () => {
     state.picked.env = ['qa']
     const before = fakeRender(() => useViewActions(input))
     // the list shows what is still the AI's: the filter and ns, not env
-    expect(before.changes.map((c) => (c.kind === 'filter' ? `f:${c.key}` : `v:${c.name}`))).toEqual(['f:namespace', 'v:ns'])
+    expect(before.changes.map((c) => (c.kind === 'variable' ? `v:${c.name}` : `f:${c.key}`))).toEqual(['f:namespace', 'v:ns'])
     before.undo()
     expect(state.filters).toEqual([{ key: 'pod', operator: '=', value: 'x' }])
     expect(state.picked).toEqual({ ns: ['web'], env: ['qa'] })
@@ -330,5 +332,73 @@ describe('an undo with a filter of several values in the view', () => {
     expect(out.write?.filters ?? first.filters).toEqual([several])
     // two filters that differ only in their values are not taken for one another
     expect(undoOf(mergeRecord(NO_RECORD, { added: [several], removed: [], variables: [] }), screen({ filters: [sameButOne] })).kept).toBe(1)
+  })
+})
+
+describe('taking filters off, several values and the first value', () => {
+  const api: AdhocFilter = { key: 'namespace', operator: '=', value: 'api' }
+  const web: AdhocFilter = { key: 'namespace', operator: '!=', value: 'web' }
+  const own: AdhocFilter = { key: 'team', operator: '=', value: 'core' }
+  const off = (n: number): ScreenAction => ({ id: 'remove_filter' as ScreenAction['id'], args: { n } })
+  const several: VariableTarget[] = [{ name: 'pod', label: 'pod', value: ['a'], options: ['a', 'b', 'c'], fallback: [ALL], multi: true }, { name: 'env', label: 'env', value: ['prod'], options: ['prod', 'dev'], fallback: ['prod'] }]
+  const set = (args: Record<string, unknown>): ScreenAction => ({ id: 'set_variable', args })
+
+  it('numbers the viewer\'s filters first and never takes a base one off', () => {
+    const s = screen({ filters: [api, web], base: [own] })
+    expect(numberedFilters(s).map((f) => [f.filter.key, f.filter.value, f.fixed])).toEqual([['namespace', 'api', false], ['namespace', 'web', false], ['team', 'core', true]])
+    const r = applyViewActions(s, [off(3), off(4), off(1), off(2)])
+    expect(r.refused.map((x) => x.reason)).toEqual(['fixed_filter', 'unknown_filter'])
+    expect(r.filters).toEqual([])
+    expect(r.changes.map((c) => c.kind)).toEqual(['unfilter', 'unfilter'])
+  })
+
+  it('brings back with one undo every filter it took off, also with none left and across two presses', () => {
+    const first = applyViewActions(screen({ filters: [api, web] }), [off(1)])
+    const second = applyViewActions(screen({ filters: first.filters }), [off(1)])
+    const rec = mergeRecord(mergeRecord(NO_RECORD, first), second)
+    expect(changesOf(rec)).toHaveLength(2)
+    expect(undoOf(rec, screen({ filters: [] }))).toEqual({ write: { filters: [api, web] }, kept: 0 })
+    // one the person has since put on as its opposite stays theirs
+    const theirs: AdhocFilter = { ...web, operator: '=' }
+    expect(undoOf(rec, screen({ filters: [theirs] }))).toEqual({ write: { filters: [theirs, api] }, kept: 1 })
+  })
+
+  it('leaves nothing to undo when a later press puts back what an earlier one took off', () => {
+    const first = applyViewActions(screen({ filters: [api] }), [off(1)])
+    const second = applyViewActions(screen({ filters: [] }), [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }])
+    expect(mergeRecord(mergeRecord(NO_RECORD, first), second)).toEqual(NO_RECORD)
+  })
+
+  it('does not overwrite a filter the person changed while the answer was awaited', () => {
+    const asked = screen({ filters: [api] })
+    expect(applyViewActions(screen({ filters: [] }), [off(1)], { asked }).refused[0].reason).toBe('edited_meanwhile')
+    const r = applyViewActions(screen({ filters: [{ ...api, operator: '!=' }] }), [{ id: 'add_filter', args: { key: 'namespace', op: '=', value: 'api' } }], { asked: screen() })
+    expect(r.refused[0].reason).toBe('edited_meanwhile')
+    expect(r.changes).toEqual([])
+  })
+
+  it('picks several values only of a variable that takes several, and goes back to the first value', () => {
+    const s = screen({ targets: several })
+    expect(applyViewActions(s, [set({ name: 'pod', values: ['a', 'b', 'b'] })]).variables).toEqual([{ name: 'pod', before: ['a'], after: ['a', 'b'] }])
+    expect(applyViewActions(s, [set({ name: 'pod', reset: true })]).variables).toEqual([{ name: 'pod', before: ['a'], after: [ALL] }])
+    expect(applyViewActions(s, [set({ name: 'env', values: ['prod', 'dev'] }), set({ name: 'pod', values: ['a', 'z'] }), set({ name: 'pod', values: [] })]).refused.map((x) => x.reason))
+      .toEqual(['not_multi', 'value_not_listed', 'bad_args'])
+    expect(applyViewActions(s, [set({ name: 'env', values: ['dev'] })]).variables).toEqual([{ name: 'env', before: ['prod'], after: ['dev'] }])
+  })
+
+  it('sends the filters numbered with a value only of a sent choice, the variables, and the words\' choice first of a long list', () => {
+    const many = Array.from({ length: 300 }, (_, i) => `pod-${String(i).padStart(3, '0')}`)
+    const targets: VariableTarget[] = [{ name: 'pod', label: 'pod', value: [], options: many, fallback: [], multi: true }]
+    const body = viewBody({ text: 'only pod-260', screen: screen({ targets, filters: [{ key: 'pod', operator: '=', value: 'pod-001' }, { key: 'x', operator: '!=|', value: 'a', values: ['a', 'b'] }], base: [{ key: 'team', operator: '=', value: 'hidden' }] }), dashboardId: 'd', time: { from: 'now-1h', to: 'now' }, lang: 'en', timeZone: 'utc' })
+    expect(body.view.variables[0].options).toHaveLength(200)
+    expect(body.view.variables[0].options[0]).toBe('pod-260')
+    expect(body.actions).toContain('remove_filter')
+    expect(body.facts).toEqual({
+      time_zone: 'UTC',
+      filters: [{ n: 1, key: 'pod', op: '=', value: 'pod-001', fixed: false }, { n: 2, key: 'x', op: '!=|', fixed: false }, { n: 3, key: 'team', op: '=', fixed: true }],
+      lists: [{ of: 'variable:pod', state: 'ok', cut: true }],
+      variables: [{ name: 'pod', multi: true }],
+    })
+    expect(JSON.stringify(body)).not.toContain('hidden')
   })
 })

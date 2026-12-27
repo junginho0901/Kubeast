@@ -455,6 +455,7 @@
       "viewApply": "적용",
       "viewKept": "AI가 바꾼 것 가운데 {{count}}개는 그 뒤 직접 바꾸셨으므로 그대로 두었습니다.",
       "viewMarkTitle": "이 화면에서 AI가 바꾼 칸입니다. 아무것도 저장되지 않고, 필터와 선택은 이 페이지 주소에 있습니다.",
+      "viewUnfilter": "필터 뺌 {{key}} {{op}} {{value}}",
       "viewFilter": "필터 {{key}} {{op}} {{value}}",
       "viewVariable": "{{name}}: {{before}} → {{after}}",
       "saveTitle": "이 초안에서 AI가 바꾼 칸",
