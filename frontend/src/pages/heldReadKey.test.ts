@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 const FIXED_KEY = new Set([
   'Cost.tsx:statusQuery', // ['cluster', 'cost-status']
   'security/PolicyReports.tsx:statusQuery', // ['cluster', 'policyreports', 'status']
-  'gpu/gpu-dashboard/useGPUDashboardData.ts:dashboardQuery', // ['gpu', 'dashboard']
+  'gpu/gpu-dashboard/useGPUDashboardData.ts:dashboardQuery', // ['gpu', 'dashboard', 'dra-publication']
   'admin-users/useAdminUserData.ts:usersQuery', // ['admin-users', 'all']
   'account/OAuthGrantsSection.tsx:grantsQuery', // ['oauth', 'grants']
 ])
