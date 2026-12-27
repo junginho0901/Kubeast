@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { startTransition, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
@@ -315,8 +315,11 @@ export default function ProfilesView() {
   // over it (a flame chart stays its button's: it says its choices have changed)
   const chooseRange = (next: { from: string; to: string }) => {
     const now = Date.now()
-    setNowMs(now)
-    setAddress(next)
+    // the router writes the address in a transition: in one with it, the old range is not read once more at the new moment
+    startTransition(() => {
+      setNowMs(now)
+      setAddress(next)
+    })
     const win = runWindows({ range: next, tz: zone, compare: false, bFrom: '', bTo: '' }, now).a
     if (!win) return
     if (splitRun) setSplitRun({ ...splitRun, win })
