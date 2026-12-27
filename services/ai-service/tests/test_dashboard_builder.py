@@ -12,8 +12,8 @@ from types import SimpleNamespace
 import httpx
 import pytest
 
-from app.services import audit_writer, http_shared
-from app.services.ai import dashboard_builder
+from app.services import audit_writer, http_shared, k8s_client
+from app.services.ai import dashboard_builder, features
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import module_ai_tools, permissions, streaming
 from app.services.ai import tools as catalog
@@ -483,6 +483,35 @@ async def test_a_change_reads_only_what_it_changes_on_its_dashboards_cluster(mod
     bad = await dashboard_builder.card(_person(ADMIN), module_ai_tools.get("dashboards_patch"),
                                        {"id": SAVED_ID, "version": 3, "operations": [{"op": "remove", "path": "/spec/panels/nope"}]}, authorization=AUTH, cluster="c1")
     assert json.loads(bad.answer)["status"] == "invalid" and "operation 1 (remove /spec/panels/nope)" in json.loads(bad.answer)["error"] and bad.plan is None
+
+
+async def test_a_change_of_another_clusters_dashboard_reads_that_clusters_features(modules_on, gateway, monkeypatch):
+    def handle(request):
+        every = {"": "5m"} if request.url.params["cluster"] == "c1" else {}
+        return httpx.Response(200, json={"prometheus": {"enabled": True, "scrapeIntervals": every}, "of": request.url.params["cluster"]})
+
+    client = httpx.AsyncClient(base_url=k8s_client.K8S_SERVICE_URL, transport=httpx.MockTransport(handle))
+    monkeypatch.setitem(http_shared._pools, (k8s_client.K8S_SERVICE_URL, 30.0), client)
+    features.clear_cache()
+    saved = _doc({"notes": {"kind": "text", "title": "Notes"}}, id=SAVED_ID, version=3, scope={"cluster": "c2"})
+    gateway.answers[("GET", f"/api/v1/dashboards/{SAVED_ID}")] = (200, {"dashboard": saved, "visibility": "shared"})
+    expr = "sum(rate(http_requests_total[$__rate_interval]))"
+    ops = [{"op": "add", "path": "/spec/panels/rate", "value": _panel("timeseries", "Requests", expr)},
+           {"op": "add", "path": "/spec/layout/items/-", "value": {"panel": "rate", "x": 0, "y": 8, "w": 24, "h": 8}}]
+    person = _person(ADMIN)
+    person.k8s_service = k8s_client.K8sServiceClient(authorization=AUTH, cluster_name="c1")
+    try:
+        made = await dashboard_builder.card(person, module_ai_tools.get("dashboards_patch"), {"id": SAVED_ID, "version": 3, "operations": ops},
+                                            authorization=AUTH, cluster="c1")
+        assert made.answer is None and made.cluster == "c2"
+        sent = reads(gateway, dashboard_builder.INSTANT_PATH) + reads(gateway, dashboard_builder.RANGE_PATH)
+        assert sent and {r.url.params["cluster"] for r in sent} == {"c2"}
+        assert not any("[20m0s]" in r.url.params["query"] for r in sent), "c1's scrape interval is not c2's"
+        assert {key: found["of"] for key, (_, found) in features._cache.items()} == {key: key for key in features._cache}
+        assert "c2" in features._cache
+    finally:
+        features.clear_cache()
+        await client.aclose()
 
 
 # --- AI Chat: plan, approve, create — the API-key loop and the subscription --------------------------------------------

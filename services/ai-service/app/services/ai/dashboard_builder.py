@@ -1830,6 +1830,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     """The check of a builder's write before its card (module_ai_tools.changed_document first, so the cluster and the
     refusals are a module write's): the plan, and the model's answer when the check keeps the dashboard from a card."""
     from app.services.http_shared import ScopedClient
+    from app.services.k8s_client import K8sServiceClient
 
     deadline = time.monotonic() + CHECK_SECONDS
     written_args = args
@@ -1990,7 +1991,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     # feeds: the hidden queries a formula draws from are read too, within the check's own reads and time
     from app.services.ai import features
 
-    scrape = await features.scrape_intervals(getattr(service, "k8s_service", None), reads_on, deadline - time.monotonic(), checked)
+    of_dashboard = K8sServiceClient(authorization=authorization, cluster_name=reads_on)
+    scrape = await features.scrape_intervals(of_dashboard, reads_on, deadline - time.monotonic(), checked)
     rows = plans.panels(checked, values, range_s, check=check, backend=backend, counters=True, before=was, feeds=True, times=times,
                         scrape=scrape)
     if was is not None:
