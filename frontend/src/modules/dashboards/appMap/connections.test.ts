@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { NfmResult } from '@/services/api/types'
 import { connsOfHubble, connsOfNfm, connectionsTold, peersOfBox, relatedOf, unplacedCount, type FlowAnswer, type FlowGroup } from './connections'
+import { zoneStats } from './zones'
 import { availabilityOf } from './useConnections'
 import { isCancelled, zonesKept } from './connectionsRead'
 import type { ClusterFeatures } from '@/services/api/types'
@@ -55,6 +56,28 @@ describe('the rows of a Network Flow Monitor answer', () => {
     expect(set.skipped).toBe(1)
     expect(set.conns).toHaveLength(1)
     expect(set.conns[0]).toMatchObject({ weight: 2048, dir: '', own: { pod: 'web-1', az: 'az-a', node: 'i-1' }, peer: { pod: 'api-1', az: 'az-b' } })
+  })
+
+  // the App map reads the traffic inside the cluster only (INTRA_AZ, INTER_AZ): a host network pod comes as its node's
+  // address, a Service of a namespace the reader may not list as its address
+  it('says an end with no name is not known, not outside the cluster', () => {
+    const own = { namespace: 'shop', pod: 'web-1', workload: { kind: 'Deployment', name: 'web' }, az: 'az-a', instance: 'i-1' }
+    const set = connsOfNfm(res([{ local: own, remote: { ip: '10.0.2.7', az: 'az-b', instance: 'i-2' }, value: 9, category: 'INTER_AZ' }]), self)
+    expect(set.conns[0].peer).toMatchObject({ outside: false, where: 'unknown', az: 'az-b', label: '10.0.2.7' })
+  })
+})
+
+describe('a peer whose zone is not shown', () => {
+  // a peer outside the reader's namespaces comes without its zone; the row's category still says whether the two differ
+  it('is counted by the row\'s category, with nothing more of the peer', () => {
+    const own = { namespace: 'shop', pod: 'web-1', workload: { kind: 'Deployment', name: 'web' }, az: 'az-a', instance: 'i-1' }
+    const hidden = (ip: string) => ({ namespace: 'ops', ip })
+    const set = connsOfNfm({ cluster: 'c1', monitor: 'm', namespace: 'shop', metric: 'DATA_TRANSFERRED', unit: 'Bytes', view: 'cluster', range: '1h', truncated: false, rows: [
+      { local: own, remote: hidden('10.0.2.7'), value: 3072, category: 'INTER_AZ' },
+      { local: own, remote: hidden('10.0.1.8'), value: 1024, category: 'INTRA_AZ' },
+    ] }, self)
+    expect(zoneStats(set)).toMatchObject({ crossed: 3072, known: 4096, unknown: 0, percent: 75 })
+    expect(set.conns.map((c) => [c.peer.az, c.peer.node, c.peer.pod])).toEqual([['', '', ''], ['', '', '']])
   })
 })
 

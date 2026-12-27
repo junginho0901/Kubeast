@@ -31,9 +31,11 @@ export function withZones(conns: readonly Conn[], zones: ReadonlyMap<string, str
   return conns.map((c) => ({ ...c, own: fill(c.own), peer: fill(c.peer) }))
 }
 
-/** true: the two ends are in different zones, false: the same zone, null: a zone is not known (or the peer is outside the cluster). */
+/** true: the two ends are in different zones, false: the same zone, null: a zone is not known (or the peer is outside the cluster). A peer whose name is not known counts when its zone is, and a Network Flow Monitor row by its category. */
 export function crossed(c: Conn): boolean | null {
-  if (c.peer.where !== 'pod' || !c.own.az || !c.peer.az) return null
+  if (c.peer.where === 'outside') return null
+  if (c.crossZones !== undefined) return c.crossZones
+  if (!c.own.az || !c.peer.az) return null
   return c.own.az !== c.peer.az
 }
 
@@ -67,7 +69,9 @@ export function zoneStats(set: ConnSet, conns: readonly Conn[] = set.conns): Zon
 export interface PodSlot { key: string; label: string; x: number; y: number }
 export interface NodeBox { name: string; x: number; y: number; w: number; h: number; pods: PodSlot[]; hiddenPods: number; hiddenY: number }
 export interface ZoneBox { name: string; known: boolean; x: number; y: number; w: number; h: number; nodes: NodeBox[]; hiddenNodes: number; hiddenY: number }
-export interface Line { key: string; x1: number; y1: number; x2: number; y2: number; crossed: boolean | null; weight: number; from: string; to: string }
+// a line folds the connections of one pair of names: 'mixed' when some of them crossed zones and some did not
+export type LineCrossed = boolean | 'mixed' | null
+export interface Line { key: string; x1: number; y1: number; x2: number; y2: number; crossed: LineCrossed; weight: number; from: string; to: string }
 export interface ZonesLayout { width: number; height: number; own: ZoneBox[]; peer: ZoneBox[]; lines: Line[] }
 
 export const COL_W = 250
@@ -81,9 +85,9 @@ interface SideInfo { zone: string; node: string; pod: string; label: string }
 
 const sideOf = (e: ConnEnd, labels: PlaceLabels): SideInfo => (e.where === 'outside'
   ? { zone: labels.outside, node: '', pod: e.label, label: e.label }
-  : e.where === 'cluster' || e.where === 'unknown'
+  : (e.where === 'cluster' || e.where === 'unknown') && !e.az
     ? { zone: e.where === 'cluster' ? labels.cluster : labels.unknown, node: '', pod: e.label, label: e.label }
-    : { zone: e.az, node: e.node, pod: e.pod || e.label, label: e.pod || e.label })
+    : { zone: e.az, node: e.node, pod: e.pod || e.label, label: e.where === 'unknown' ? `${labels.unknown}: ${e.label}` : e.pod || e.label })
 const podKey = (s: SideInfo) => `${s.zone}|${s.node}|${s.pod}`
 
 /** The boxes of one side: zones in name order (unknown last), each its nodes (12 at most, the busiest) with their pods (10 at most). */
@@ -139,14 +143,18 @@ function sideBoxes(items: { info: SideInfo; weight: number }[], x: number, start
 /** The picture: the app's pods on the left by zone and node, the peers on the right, a line for each pair that talked (a crossing one marked). */
 export function zonesLayout(conns: readonly Conn[], outsideLabel = OUTSIDE, others: Pick<PlaceLabels, 'cluster' | 'unknown'> = { cluster: CLUSTER_PART, unknown: NOT_KNOWN }): ZonesLayout {
   const labels: PlaceLabels = { outside: outsideLabel, ...others }
-  const pair = new Map<string, { own: SideInfo; peer: SideInfo; weight: number; crossed: boolean | null; from: string; to: string }>()
+  const pair = new Map<string, { own: SideInfo; peer: SideInfo; weight: number; crossed: LineCrossed; from: string; to: string }>()
   for (const c of conns) {
     const own = sideOf(c.own, labels)
     const peer = sideOf(c.peer, labels)
     const key = `${podKey(own)}>${podKey(peer)}`
     const held = pair.get(key)
-    if (held) held.weight += c.weight
-    else pair.set(key, { own, peer, weight: c.weight, crossed: crossed(c), from: c.own.pod || c.own.label, to: peerKey(c.peer) })
+    if (held) {
+      held.weight += c.weight
+      const x = crossed(c)
+      // one that is not known leaves the line unsaid
+      if (held.crossed !== x) held.crossed = held.crossed === null || x === null ? null : 'mixed'
+    } else pair.set(key, { own, peer, weight: c.weight, crossed: crossed(c), from: c.own.pod || c.own.label, to: peerKey(c.peer) })
   }
   const items = [...pair.values()]
   const left = sideBoxes(items.map((p) => ({ info: p.own, weight: p.weight })), 0, 0, labels)
