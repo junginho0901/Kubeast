@@ -1,3 +1,4 @@
+import { isClusterGone } from '@/utils/clusterGone'
 import { Suspense, useState, useEffect, useContext, useId, useMemo, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -261,7 +262,7 @@ export default function ResourceDetailDrawer({ tabs, access }: { tabs: readonly 
   // Opened by link with nothing from a list: an object that is gone (404) or out of the caller's reach (403) says
   // so, instead of an empty object with a delete button.
   const loadStatus = needsRawJsonFetch && !target?.rawJson ? (rawJsonError as { response?: { status?: number } } | null)?.response?.status : undefined
-  const unreadable = loadStatus === 403 || loadStatus === 404
+  const unreadable = loadStatus === 403 || (loadStatus === 404 && !isClusterGone(rawJsonError))
   // ...and its Delete waits for that read, so a gone or refused object does not flash one
   const linkPending = needsRawJsonFetch && !target?.rawJson && fetchedRawJson === undefined && !rawJsonError
   // Argo CD guard: an object an Application manages is badged; in block mode
