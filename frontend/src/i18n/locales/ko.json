@@ -1957,13 +1957,17 @@
         "threshold_removed": "근거가 없는 기준선을 뺌 ({{before}})",
         "threshold_unsure": "확인할 값: 말씀하신 기준선인지 확실하지 않음 ({{before}})",
         "from_template": "틀 {{before}}의 패널",
-        "template_not_put": "넣지 않음: 이 클러스터에 {{before}} 지표가 없음",
+        "template_not_put": "넣지 않음: 읽은 지표 이름에 {{before}}이(가) 없음",
         "level_by_words": "줄에 등급 필드가 없어 줄의 글자로 오류를 찾음",
         "not_put_no_store": "넣지 않음: 이 클러스터에는 Kubeast가 읽는 그런 저장소가 없음",
         "not_put_forbidden": "넣지 않음: 읽을 권한이 없음",
         "not_put_unread": "넣지 않음: 이번에는 저장소를 읽지 못함",
         "not_put_level_unread": "넣지 않음: 로그 줄의 등급을 읽지 못함",
-        "not_put_no_level": "넣지 않음: 읽은 로그 줄에서 등급을 찾지 못해 등급별로 셀 수 없음"
+        "not_put_no_level": "넣지 않음: 읽은 로그 줄에서 등급을 찾지 못해 등급별로 셀 수 없음",
+        "not_put_no_lines": "넣지 않음: 읽은 로그 줄이 없어 등급을 알 수 없음",
+        "not_put_no_trace_metric": "넣지 않음: 트레이스로 만든 걸린 시간 지표를 찾지 못함",
+        "first_value_unset": "{{before}}의 첫 값을 정하지 않아 목록의 첫 값으로 열림",
+        "from_ignored": "초안이 함께 쓴 것은 넣지 않고 Kubeast의 패널 그대로임: {{before}}"
       },
       "signals": {
         "requests": "요청",

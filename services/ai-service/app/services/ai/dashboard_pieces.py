@@ -1,4 +1,4 @@
-"""The log and trace panels the code writes for a draft ("from": "logs/levels", ...). Pure functions.
+"""The log, trace and latency panels the code writes for a draft ("from": "logs/levels", ...). Pure functions.
 
 The model says which app with "where": {name: value}, a log label or a trace attribute the store was read to have. The
 level's name and the filter that picks error lines are the ones the log labels read answered (levels of the newest
@@ -16,7 +16,14 @@ from app.services.ai import dashboard_plan as plans
 
 LOG_REFS = ("logs/levels", "logs/errors")
 TRACE_REFS = ("traces/slow", "traces/errors")
-REFS = LOG_REFS + TRACE_REFS
+LATENCY_REF = "traces/latency"  # from the metrics made of traces, so it reads Prometheus
+REFS = LOG_REFS + TRACE_REFS + (LATENCY_REF,)
+# The duration histograms made of traces, and their unit: Tempo's metrics generator, the OpenTelemetry connector's two.
+LATENCY_METRICS = {"traces_spanmetrics_latency_bucket": "s", "traces_span_metrics_duration_milliseconds_bucket": "ms",
+                   "traces_span_metrics_duration_seconds_bucket": "s"}
+QUANTILE = "0.95"
+# what may stand beside "from"; anything else is dropped and said
+_MEMBERS = ("from", "title", "description", "where")
 SLOWER_THAN = "1s"  # what "slow" is when the model gives no "over"
 MAX_WHERE = 6
 MAX_FILTER_CHARS = 500
@@ -25,11 +32,13 @@ WORDS_NOTE = "Lines that write an error level: the log lines read have no level 
 _LOG_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 _FIELD_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_.\-/]*")
 _DURATION = re.compile(r"[0-9]+(\.[0-9]+)?(ms|s|m)")
+_BOUND = ("query", "custom", "textbox", "constant")  # the variables a where value may be written as
 
 
 @dataclass
 class Sources:
-    """What was read of the two stores: "ok", "no_store", "forbidden" or "unread", the names, and the level report."""
+    """What was read of the stores: "ok", "no_store", "forbidden" or "unread", the names, and the level report. expand
+    adds, per panel, the query of its "where" alone (selections) and what stood beside "from" and was dropped."""
     log_state: str = "unread"
     log_names: List[str] = field(default_factory=list)
     log_cut: bool = False
@@ -37,6 +46,12 @@ class Sources:
     backend: str = "loki"
     trace_state: str = "unread"
     trace_names: List[str] = field(default_factory=list)
+    trace_cut: bool = False
+    latency_state: str = "unread"  # or "no_trace_metric"
+    latency_metric: str = ""
+    latency_labels: List[str] = field(default_factory=list)
+    selections: Dict[str, str] = field(default_factory=dict)
+    ignored: Dict[str, List[str]] = field(default_factory=dict)
 
 
 def refs_of(doc: Any) -> set:
@@ -51,17 +66,56 @@ def _where(panel: Mapping[str, Any], names: Sequence[str], cut: bool, what: str)
     out = []
     for name, value in where.items():
         if not _FIELD_NAME.fullmatch(str(name)) or (name not in names and not cut):
-            return [], f"{str(name)[:80]!r} is not a {what} that was read: use one of {', '.join(names[:20]) or '(none)'}"
+            listed = ", ".join(" ".join(str(n).split())[:80] for n in names[:20])
+            return [], f"{str(name)[:80]!r} is not a {what} that was read: use one of {listed or '(none)'}"
         if not isinstance(value, str) or not value or any(c in value for c in '"\\\n') or len(value) > 200:
             return [], f"the value of {str(name)[:80]!r} must be one plain string"
         out.append((str(name), value))
     return out, ""
 
 
-def _log_selector(pairs: Sequence[Tuple[str, str]], backend: str) -> str:
+def _key(name: str) -> str:
+    """The variable a label or attribute is usually picked by: resource.k8s.namespace.name -> namespace."""
+    name = re.sub(r"^(resource|span)\.", "", name)
+    name = re.sub(r"(\.|_)name$", "", re.sub(r"^k8s\.", "", name))
+    return name.replace(".", "_")
+
+
+def _several(variable: Mapping[str, Any]) -> bool:
+    return bool(variable.get("multi") or variable.get("includeAll"))
+
+
+def _bind(pairs: Sequence[Tuple[str, str]], variables: Sequence[Mapping[str, Any]], regex_ok: bool) -> List[Tuple[str, str, bool]]:
+    """(name, value or "$variable", whether several values may stand there). A value that is the first value of the one
+    variable picking the same thing is written as that variable, so the panel follows the person's choice. A variable of
+    several values stands only where the store's screen writes a regular expression for it (regex_ok)."""
+    by_name = {str(v.get("name")): v for v in variables}
+    out = []
+    for name, value in pairs:
+        if value.startswith("$"):
+            found = by_name.get(value.strip("${}"))
+            out.append((name, value, bool(found and _several(found))))
+            continue
+        same = []
+        for variable in variables:
+            query = variable.get("query") if isinstance(variable.get("query"), dict) else {}
+            current = variable.get("current") if isinstance(variable.get("current"), dict) else {}
+            if (variable.get("kind") in _BOUND and current.get("value") in (value, [value])
+                    and (_key(name) in (variable.get("name"), query.get("label")) or name == query.get("label"))
+                    and (regex_ok or not _several(variable))):
+                same.append(variable)
+        if len(same) == 1:
+            out.append((name, "$" + str(same[0].get("name")), _several(same[0])))
+        else:
+            out.append((name, value, False))
+    return out
+
+
+def _log_selector(bound: Sequence[Tuple[str, str, bool]], backend: str) -> str:
     if backend == "victorialogs":
-        return " ".join(f'{n if _LOG_NAME.fullmatch(n) else chr(34) + n + chr(34)}:="{v}"' for n, v in pairs)
-    return "{" + ", ".join(f'{n}="{v}"' for n, v in pairs) + "}"
+        return " ".join(f'{n if _LOG_NAME.fullmatch(n) else chr(34) + n + chr(34)}{":~" if several else ":="}"{v}"'
+                        for n, v, several in bound)
+    return "{" + ", ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound) + "}"
 
 
 def _filter(levels: Mapping[str, Any], key: str) -> str:
@@ -79,6 +133,8 @@ def _log_panel(ref: str, sources: Sources, selector: str) -> Tuple[Optional[Dict
     levels = sources.levels
     if not isinstance(levels, dict) or levels.get("failed"):
         return None, "level_unread", False
+    if levels.get("lines") == 0:  # no line was read, which says nothing of a level field
+        return None, "no_lines", False
     name = str(levels.get("name") or "")
     vl = sources.backend == "victorialogs"
     if ref == "logs/levels":
@@ -100,11 +156,28 @@ def _log_panel(ref: str, sources: Sources, selector: str) -> Tuple[Optional[Dict
     return panel, "", True
 
 
+def _latency_panel(sources: Sources, bound: Sequence[Tuple[str, str, bool]]) -> Dict[str, Any]:
+    """The requests' p95, a line for those that succeeded and one for those that failed, in one query: a service with no
+    failed request draws its one line instead of answering an empty query."""
+    selector = "{" + ", ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound) + "}"
+    rate = f"rate({sources.latency_metric}{selector}[$__rate_interval])"
+    by, legend = "le", "p95"
+    if "status_code" in sources.latency_labels:
+        rate = (f'label_replace(label_replace({rate}, "outcome", "success", "status_code", ".*"), '
+                '"outcome", "error", "status_code", "STATUS_CODE_ERROR")')
+        by, legend = "le, outcome", "{{outcome}}"
+    panel = _panel("Request duration p95", "timeseries", "prometheus", f"histogram_quantile({QUANTILE}, sum by ({by}) ({rate}))", legend)
+    panel["fieldDefaults"] = {"unit": LATENCY_METRICS[sources.latency_metric], "min": 0}
+    return panel
+
+
 def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = None) -> Tuple[Any, List[str], List[Dict[str, Any]], List[str], List[str]]:
     """Each panel that names a piece made that panel. Answers (the document, the panels whose errors are found by the
     lines' words, the panels not put [{panel, title, why}], the problems that stop the write, the panels taken). A panel
     that is not put stays as `keep` has it, else leaves with its place. doc is not modified."""
     out = copy.deepcopy(doc)
+    variables = [v for v in plans.spec_of(out).get("variables") or [] if isinstance(v, dict)]
+    picked = any(v.get("kind") in ("query", "custom", "textbox") for v in variables)
     found = plans.spec_of(out).get("panels")
     panels = found if isinstance(found, dict) else {}  # written in place: panels_of answers a copy
     words: List[str] = []
@@ -115,19 +188,31 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
         ref = mine.get("from") if isinstance(mine, dict) else None
         if not isinstance(ref, str) or ref not in REFS:
             continue
-        logs = ref in LOG_REFS
-        state = sources.log_state if logs else sources.trace_state
-        panel, why, by_words = None, state, False
+        logs, latency = ref in LOG_REFS, ref == LATENCY_REF
+        state = sources.log_state if logs else sources.latency_state if latency else sources.trace_state
+        panel, why, by_words, fixed = None, state, False, []
         if state == "ok":
-            names = sources.log_names if logs else sources.trace_names
-            pairs, problem = _where(mine, names, logs and sources.log_cut, "log label" if logs else "trace attribute")
+            names = sources.log_names if logs else sources.latency_labels if latency else sources.trace_names
+            what = "log label" if logs else "label of " + sources.latency_metric if latency else "trace attribute"
+            pairs, problem = _where(mine, names, sources.log_cut if logs else False if latency else sources.trace_cut, what)
             if problem:
                 problems.append(f"panel {pid}: {ref} {problem}")
                 continue
+            bound = _bind(pairs, variables, logs and sources.backend != "victorialogs" or latency)
+            fixed = [(n, v) for n, v, _ in bound if not v.startswith("$")]
             if logs:
-                panel, why, by_words = _log_panel(ref, sources, _log_selector(pairs, sources.backend))
+                selector = _log_selector(bound, sources.backend)
+                panel, why, by_words = _log_panel(ref, sources, selector)
+                if panel and sources.backend == "victorialogs" and ref == "logs/errors":
+                    # the level read drops filters of names it does not know, so the check reads these lines themselves
+                    level = str((sources.levels or {}).get("name") or "")
+                    has = f' {level if _LOG_NAME.fullmatch(level) else chr(34) + level + chr(34)}:*' if level and not by_words else ""
+                    sources.selections[pid] = selector + has
+            elif latency:
+                panel = _latency_panel(sources, bound)
             else:
-                match = " && ".join(f'{n}="{v}"' for n, v in pairs)
+                match = " && ".join(f'{n}{"=~" if several else "="}"{v}"' for n, v, several in bound)
+                sources.selections[pid] = f"{{ {match} }}"
                 if ref == "traces/errors":
                     panel = _panel("Failed requests", "table", "tempo", f"{{ {match} && status = error }}")
                 else:
@@ -143,10 +228,22 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
             else:
                 del panels[pid]
             continue
+        dropped = [k for k in mine if k not in _MEMBERS and not (k == "over" and ref == "traces/slow")]
         for key in ("title", "description"):
             # the code's own description of a words search stays: a title of the model's would hide how the lines are found
-            if isinstance(mine.get(key), str) and mine[key] and not (by_words and key == "description"):
-                panel[key] = mine[key]
+            if isinstance(mine.get(key), str) and mine[key]:
+                if by_words and key == "description":
+                    dropped.append(key)
+                else:
+                    panel[key] = mine[key]
+        if fixed:  # these do not follow a variable: the panel says which they are
+            said = "Only " + ", ".join(f'{n}="{v}"' for n, v in fixed) + "."
+            panel["description"] = " ".join(filter(None, [panel.get("description"), said]))
+            values = [v for _, v in fixed if v not in panel["title"]]
+            if picked and values:
+                panel["title"] += f" ({', '.join(values)})"
+        if dropped:
+            sources.ignored[pid] = sorted(str(k)[:40] for k in dropped)[:8]
         panels[pid] = panel
         taken.append(pid)
         if by_words:

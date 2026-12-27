@@ -28,7 +28,9 @@ def piece(ref, **more):
 
 def sources(levels=LOKI, backend="loki", log_state="ok", trace_state="ok"):
     return dashboard_pieces.Sources(log_state=log_state, log_names=["namespace", "app"], levels=levels, backend=backend,
-                                    trace_state=trace_state, trace_names=["resource.service.name", "span.http.route"])
+                                    trace_state=trace_state, trace_names=["resource.service.name", "span.http.route"],
+                                    latency_state=trace_state, latency_metric="traces_spanmetrics_latency_bucket",
+                                    latency_labels=["service", "status_code", "le"])
 
 
 def exprs(doc):
@@ -36,7 +38,7 @@ def exprs(doc):
 
 
 def test_the_queries_use_the_level_the_store_has():
-    refs = {r.replace("/", "-"): piece(r) for r in dashboard_pieces.REFS}
+    refs = {r.replace("/", "-"): piece(r) for r in dashboard_pieces.LOG_REFS + dashboard_pieces.TRACE_REFS}
     out, words, not_put, problems, taken = dashboard_pieces.expand(board(refs), sources())
     assert (words, not_put, problems, sorted(taken)) == ([], [], [], sorted(refs))
     assert exprs(out) == {
@@ -60,9 +62,9 @@ def test_a_level_that_is_not_known_is_never_read_as_no_errors():
     assert [(r["panel"], r["why"]) for r in not_put] == [("levels", "no_level")] and words == ["errors"]
     errors = out["spec"]["panels"]["errors"]
     assert errors["queries"][0]["expr"] == '{namespace="shop"} |~ "level=error"'
-    assert (errors["title"], errors["description"]) == ("Errors", dashboard_pieces.WORDS_NOTE)
+    assert (errors["title"], errors["description"]) == ("Errors", dashboard_pieces.WORDS_NOTE + ' Only namespace="shop".')
     for levels, why in ((None, "level_unread"), ({**LOKI, "failed": "timeout"}, "level_unread"),
-                        ({"lines": 0, "name": "", "failed": ""}, "no_level")):
+                        ({**NO_LEVEL, "lines": 0}, "no_lines")):
         out, _words, not_put, _problems, _taken = dashboard_pieces.expand(board(refs), sources(levels))
         assert out["spec"]["panels"] == {} and {r["why"] for r in not_put} == {why}
     for state in ("no_store", "forbidden", "unread"):

@@ -364,7 +364,8 @@ def expand(doc: Any, templates: Any, *, names: Optional[Iterable[str]] = None,
                     value["label"] = written["label"]
                 added[name] = value
         panels[pid] = {**copy.deepcopy(panel), **{k: mine[k] for k in _OWN_MEMBERS if isinstance(mine.get(k), str) and mine[k]}}
-        taken[pid] = {"template": str(template.get("id")), "title": str(template.get("title") or template.get("id")), "panel": panel}
+        taken[pid] = {"template": str(template.get("id")), "title": str(template.get("title") or template.get("id")), "panel": panel,
+                      "ignored": sorted(str(k)[:40] for k in mine if k not in ("from", *_OWN_MEMBERS))[:8]}
     spec = out.get("spec") if isinstance(out, dict) else None
     if isinstance(spec, dict):
         if added:
@@ -377,3 +378,34 @@ def expand(doc: Any, templates: Any, *, names: Optional[Iterable[str]] = None,
             if gone and isinstance(holder.get("items"), list):
                 holder["items"] = [i for i in holder["items"] if _obj(i).get("panel") not in gone]
     return out, taken, not_put, problems
+
+
+def unset_values(written: Any, doc: Any) -> Tuple[List[str], List[str]]:
+    """The query variables the templates brought that have no first value and no All, so the screen opens on the first of
+    their list: (those the template requires the person to choose, the others). written: the document before."""
+    own = {str(_obj(v).get("name")) for v in _list(plans.spec_of(written).get("variables")) if "kind" in _obj(v)}
+    required, other = [], []
+    for variable in map(_obj, _list(plans.spec_of(doc).get("variables"))):
+        name = str(variable.get("name"))
+        if name in own or variable.get("kind") != "query" or "current" in variable or variable.get("includeAll"):
+            continue
+        (required if _obj(variable.get("ext")).get("required") else other).append(name)
+    return required, other
+
+
+def drop_unread_values(doc: Any) -> Tuple[Any, List[str]]:
+    """A variable written as a first value alone (no kind) is one a template panel was to bring. One nothing reads leaves,
+    as its panel was not put; one that is read has no definition: (the document, those names). doc is not modified."""
+    out = copy.deepcopy(doc)
+    spec = _obj(plans.spec_of(out))
+    variables = _list(spec.get("variables"))
+    bare = {str(_obj(v).get("name")) for v in variables if "kind" not in _obj(v)}
+    if not bare:
+        return doc, []
+    layout = _obj(spec.get("layout"))
+    repeated = {_obj(_obj(x).get("repeat")).get("variable")
+                for x in [*_obj(spec.get("panels")).values(), *_list(layout.get("rows"))]}
+    read = dashboard_base._reads([spec.get("panels"), layout, [v for v in variables if "kind" in _obj(v)]]) | repeated
+    missing = sorted(bare & read)
+    spec["variables"] = [v for v in variables if str(_obj(v).get("name")) not in bare - read]
+    return out, missing

@@ -352,6 +352,11 @@ def _builtin(name: str, range_s: int, title: str, min_step: str = "") -> Optiona
             "__dashboard": title}.get(name)
 
 
+def _logsql_exact(m: "re.Match[str]") -> bool:
+    """Whether a matcher's = is LogsQL's field:= ."""
+    return m.group("op") == "=" and m.string[max(0, m.start() - 1):m.start()] == ":"
+
+
 def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: str = "", min_step: str = "") -> str:
     """expr as the check sends it: each variable given its value, a value of several or of all as a regular expression
     with its matcher made one (= to =~, != to !~), a query variable with no value as any value, and the built-in
@@ -368,7 +373,7 @@ def written(expr: str, values: Dict[str, Optional[Value]], range_s: int, title: 
         if value.regex:
             if not value.known and op in ("!=", "!~"):
                 raise Unchecked(f"${name} has no value the check can use")
-            op = {"=": "=~", "!=": "!~"}.get(op, op)
+            op = "~" if _logsql_exact(m) else {"=": "=~", "!=": "!~"}.get(op, op)  # field:="…" is matched by field:~"…"
         return f'{op}{m.group("sp")}"{value.text}"'
 
     def other(m: "re.Match[str]") -> str:
@@ -600,6 +605,7 @@ class Query:
     end: Optional[int] = None  # where its panel's range ends (seconds), None for now
     now: List[Dict[str, Any]] = field(default_factory=list)  # its largest values at the read, for the person alone
     drawn: bool = True  # its values are drawn in the panel's unit: no formula's hidden input, transform or override unit
+    selection: Optional[str] = None  # a panel the code wrote: its "where" alone, read when it answers nothing ("": not read)
 
 
 @dataclass
