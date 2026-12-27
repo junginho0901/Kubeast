@@ -482,8 +482,9 @@ async def panel_links(service: Any, expr: str, cluster: str, now: Optional[float
             for stale in [k for k, v in _panel_cache.items() if v[0] <= now] or list(_panel_cache)[:PANEL_CACHE_MAX // 2]:
                 _panel_cache.pop(stale, None)
         _panel_cache[key] = (now + PANEL_CACHE_SECONDS, items, more)
-    links = [link for link in (_panel_link(i, expr, cluster) for i in items) if link][:left]
-    if links and more:
+    found = [link for link in (_panel_link(i, expr, cluster) for i in items) if link]
+    links = found[:left]
+    if links and (more or len(found) > left):
         links[-1]["more"] = True
     service._panel_links_left = left - len(links)
     return links

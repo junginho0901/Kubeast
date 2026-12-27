@@ -308,3 +308,37 @@ def test_without_the_grant_with_a_limited_one_or_with_the_module_off_the_report_
     row_before = stored_row(LINK)
     detail_of(row_before, nobody)
     assert row_before.tool_calls[0]["explore_links"] == LINK  # the stored report is not changed
+
+
+@pytest.mark.asyncio
+async def test_a_kept_answer_cut_to_what_is_left_says_there_are_more(features, panels):
+    panels["items"] = [panel(i) for i in range(2)]
+    await call(PanelService(Token("resource.dashboard.read")))  # fills the minute's cache
+    service = PanelService(Token("resource.dashboard.read"))
+    service._panel_links_left = 1
+    _, entry, _ = await call(service)
+    assert len(panels["reads"]) == 1
+    assert [l.get("more") for l in only_panels(entry)] == [True]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("body,more", [({"items": [], "more": True}, True), ({"items": []}, False)])
+async def test_the_route_s_more_is_read(monkeypatch, body, more):
+    from app.services import http_shared
+    from app.services.ai.console_links import _read_panels
+
+    class Answer:
+        status_code = 200
+
+        def json(self):
+            return body
+
+    class Client:
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def request(self, *args, **kwargs):
+            return Answer()
+
+    monkeypatch.setattr(http_shared, "ScopedClient", Client)
+    assert await _read_panels("Bearer t", "c1", "up") == ([], more)
