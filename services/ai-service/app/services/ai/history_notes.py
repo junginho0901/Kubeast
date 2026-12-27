@@ -72,11 +72,16 @@ def label(msg: Any) -> str:
     return f" ({said})" if said else ""
 
 
+def _reported(call: dict) -> bool:
+    """A run's report names how it ended; the page saves a stopped answer's card as it last drew it (pending, expired)."""
+    return call.get("approval_status") not in (None, "", "pending", "expired")
+
+
 def _of_a_card(msg: Any) -> bool:
     """A run's report or a rejection: ai-service's own words about an approval card, not an answer that read a cluster."""
     calls = getattr(msg, "tool_calls", None)
     return "rejected" in _usage(msg) or (isinstance(calls, list) and bool(calls) and isinstance(calls[0], dict)
-                                         and bool(calls[0].get("approval_status")))
+                                         and _reported(calls[0]))
 
 
 def _note(msg: Any, zone: str, what: str) -> str:
@@ -142,8 +147,8 @@ async def _cards(db: Any, history: list) -> list:
     get = getattr(db, "get_tool_approval", None)
     calls = [tc for m in history if isinstance(kept := getattr(m, "tool_calls", None), list) for tc in kept
              if isinstance(tc, dict) and tc.get("approval_id")]
-    reported = {str(tc["approval_id"]) for tc in calls if tc.get("approval_status")}  # no look-up for a run that reported
-    ids = [tc["approval_id"] for tc in calls if not tc.get("approval_status") and str(tc["approval_id"]) not in reported]
+    reported = {str(tc["approval_id"]) for tc in calls if _reported(tc)}  # no look-up for a run that reported
+    ids = [tc["approval_id"] for tc in calls if not _reported(tc) and str(tc["approval_id"]) not in reported]
     said = []
     for approval_id in ids[-CARDS:] if get else []:
         try:

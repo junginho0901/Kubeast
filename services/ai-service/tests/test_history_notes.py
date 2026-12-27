@@ -10,7 +10,8 @@ import pytest
 from sqlalchemy import update
 
 from app.database import Message, ToolApproval, utcnow
-from app.services.ai import facts, history, streaming
+from app.services.ai import facts, history, history_notes, streaming
+from app.services.ai import history_notes
 from tests.test_approval_kept_answers import READ, Pod, world  # noqa: F401
 from tests.test_unreadable_args import Script, ask, call, chunk
 
@@ -155,3 +156,24 @@ async def test_the_question_carries_the_facts_head_once(world, monkeypatch):
     assert question.count(facts.HEAD) == 1
     assert "Now is " in question and "this question reads <<<staging-west>>>" in question
     assert question.index("this question reads <<<staging-west>>>") < question.index("Not offered in this turn")
+
+
+@pytest.mark.parametrize("shown", ["pending", "expired"])
+async def test_a_stopped_answers_card_as_the_page_saved_it_is_still_listed(world, shown):
+    pod = Pod(world)
+    script = Script([chunk(calls=[call("k8s_scale", json.dumps(SCALE))], finish="tool_calls")], answer("It awaits approval."))
+    await ask(pod, script, "scale web to 3")
+    saved = (await world.db.get_messages("s1"))[-1]
+    async with world.db.async_session() as db:
+        await db.execute(update(Message).where(Message.id == saved.id).values(
+            tool_calls=[{**saved.tool_calls[0], "approval_status": shown}]))
+        await db.commit()
+    nxt = Script(answer("No."))
+    await ask(pod, nxt, "is web at 3 now?")
+    assert "k8s_scale on <<<c1>>>: still waiting for approval" in read_by(nxt)
+
+
+@pytest.mark.parametrize("status,card", [(None, False), ("pending", False), ("expired", False), ("executed", True), ("failed", True)])
+def test_only_a_report_is_a_cards_own_message(status, card):
+    call_ = {"approval_id": "ap", **({"approval_status": status} if status else {})}
+    assert history_notes._of_a_card(NS(tool_calls=[call_], usage=None)) is card
