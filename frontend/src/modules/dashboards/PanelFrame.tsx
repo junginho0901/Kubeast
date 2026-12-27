@@ -545,6 +545,7 @@ function whyOf(ctx: { cluster: string; fromMs: number; toMs: number; adhoc?: Adh
     filters: ctx.logNames ? inMetricNames(ctx.adhoc ?? [], ctx.logNames, ctx.filterLabels?.metricsLack.get(source ?? '')) : ctx.adhoc ?? [],
     source,
     since: whySince(ctx.fromMs, ctx.toMs, Date.now()),
+    span: Math.round((ctx.toMs - ctx.fromMs) / 1000),
     queries: requests,
   }
 }

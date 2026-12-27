@@ -41,7 +41,7 @@ const logs: PanelRequest = { kind: 'logs', refId: 'A', cluster: 'c1', expr: '{ap
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
-async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: { client?: QueryClient; since?: string; limited?: boolean; filters?: AdhocFilter[] } = {}) {
+async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: { client?: QueryClient; since?: string; span?: number; limited?: boolean; filters?: AdhocFilter[] } = {}) {
   if (!root) {
     container = (document as unknown as { container: () => FakeNode }).container()
     root = createRoot(container as unknown as Element)
@@ -49,7 +49,7 @@ async function draw(request: PanelRequest, onQuery?: (q: string) => void, more: 
   }
   const exprs = request.kind === 'prometheus' ? [request.expr] : []
   await act(async () => {
-    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs, since: more.since ?? '3600s', queries: [request], onQuery, limited: more.limited, filters: more.filters }))))
+    root!.render(createElement(QueryClientProvider, { client }, createElement(I18nextProvider, { i18n }, createElement(WhyEmpty, { cluster: 'c1', exprs, since: more.since ?? '3600s', span: more.span, queries: [request], onQuery, limited: more.limited, filters: more.filters }))))
   })
 }
 const unmount = async () => {
@@ -200,5 +200,37 @@ describe('what the button does not claim', () => {
     await draw(logs, undefined, { limited: true })
     await press()
     expect(said()).toContain('This looked only within the namespaces you can read.')
+  })
+})
+
+describe('why-empty and a window that reaches before the range', () => {
+  const env: AdhocFilter = { key: 'env', operator: '=', value: 'prod' }
+  const sinces = () => api.labels.mock.calls.map((c) => (c[1] as { since?: string }).since)
+
+  it('asks nothing of the labels, the viewer\'s filters included, when the window is longer than the range', async () => {
+    api.get.mockResolvedValue(up)
+    api.instant.mockResolvedValue({ available: true, results: [] })
+    api.labels.mockResolvedValue({ available: true, values: [] })
+    await draw(prom('increase(x_total{app="batch",env="prod"}[24h]) > 5'), undefined, { span: 3600, filters: [env] })
+    await press()
+    expect(api.labels).not.toHaveBeenCalled()
+  })
+
+  it('reads the labels as much further back as the window', async () => {
+    api.get.mockResolvedValue(up)
+    api.instant.mockResolvedValue({ available: true, results: [] })
+    api.labels.mockResolvedValue({ available: true, values: ['shop'] })
+    await draw(prom('rate(x_total{app="shop",env="prod"}[5m])'), undefined, { span: 3600, filters: [env] })
+    await press()
+    expect(api.labels).toHaveBeenCalled()
+    expect(new Set(sinces())).toEqual(new Set(['3900s']))
+  })
+
+  it('reads the log lines of a count from its window before the range', async () => {
+    api.logql.mockResolvedValue({ lines: [] })
+    api.logLabels.mockResolvedValue({ values: ['shop'] })
+    await draw({ kind: 'logMetric', refId: 'A', cluster: 'c1', expr: 'count_over_time({app="shop"}[5m])', instant: false, start: 3600, end: 7200, step: 15 }, undefined, { span: 3600 })
+    await press()
+    expect(api.logql.mock.calls[0][2]).toBe(new Date(3300 * 1000).toISOString())
   })
 })
