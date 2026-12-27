@@ -954,7 +954,8 @@ def task_words(task: str, panel: Dict[str, Any], names_cut: bool = False, labels
         return TASK_WORDS[task]
     words = OTHER_WORDS[task] + (_CUT_NAMES if names_cut else "")
     # the screen says whose label_names are when they are not the first query's (that one is hidden)
-    if labels_of:
+    # only a query of this panel is named
+    if labels_of and any(isinstance(q, dict) and q.get("ref_id") == labels_of for q in panel.get("queries") or []):
         words = words.replace("the store of the first query holds", f"the store of query {labels_of} holds")
     if all(s in OTHER_STORES for s in stores):
         return words

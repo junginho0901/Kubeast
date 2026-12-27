@@ -65,6 +65,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- The panel editor's AI help checks a level filter a metric card's fix writes into a log query, and keeps the rejected queries of one query from another query of the same store
 - The query builder's metric and label lists are read anew when the metrics store changes, and the values of a label are those of a metric with dots in its name
 - In Explore, a fix or a put of the AI's answer card no longer changes back a time range picked since the answer
 - A log search of a written query that keeps every line and finds nothing says there are no lines in the range

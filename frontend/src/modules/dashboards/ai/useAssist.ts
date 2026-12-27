@@ -476,7 +476,7 @@ export function useAssist(i: AssistInput): AssistState {
       }
       const scope = await scoped
       // the query the press is about: the answer card's on its fix, else the panel's first
-      const subject = asked.find((q) => q.refId === extra?.ref) ?? asked[0]
+      const subject = asked.find((q) => q.refId === extra?.ref) ?? head
       const screenFacts = onTables ? undefined : factsOf({
         timeZone: cur.timeZone ?? '', text, cluster: cur.cluster, clusters: clusterNames.current, stores: storeFacts(cur.obs), lists,
         // with several queries the model is told which one the levels are of
@@ -487,7 +487,9 @@ export function useAssist(i: AssistInput): AssistState {
       const first = subject?.expr ?? ''
       const sentExpr = subject && cur.resolveQueries ? cur.resolveQueries([subject])[0]?.expr ?? first : first
       // the queries turned down are of one cluster and store: the same words elsewhere ask for another query
-      const triedKey = JSON.stringify([cur.cluster, storeOf(subject), subject?.source ?? '', text])
+      // a list goes with the text its query holds, so another query of the same store is told none of it
+      const triedOf = (store: string, source = '', expr = '') => JSON.stringify([cur.cluster, store, source, text, expr.trim()])
+      const triedKey = triedOf(storeOf(subject), subject?.source, subject?.expr)
       const facts = screenFacts && (task === 'fix_query' || task === 'write_query') ? moreFacts(screenFacts, {
         names, info: metricInfo,
         // a refinement and a fix always say it, empty when the words are not known; a new query does not
@@ -577,18 +579,30 @@ export function useAssist(i: AssistInput): AssistState {
       // the level filter of that log query is held to what the lines of its selector carry
       const levelNotices: LevelNotice[] = []
       let fitted = putIn
-      if (levels && levelStore?.levels && logQ) {
-        const readLevels = levelStore.levels
+      // a fix asked of a metric query's card read no levels: when the answer writes a log query all the same, that
+      // query's are read now
+      let fitQ = logQ
+      let fitLevels = levels
+      let fitStore = levelStore
+      if (!fitQ && writes) {
+        fitQ = asked.find((q) => logStores.includes(storeOf(q)) && putIn.some((x) => x.id === 'set_query' && x.args.ref_id === q.refId))
+        fitStore = fitQ ? storeFor(fitQ, cur.draft.time) : undefined
+        fitLevels = await fitStore?.levels?.().catch(() => undefined)
+      }
+      if (fitLevels && fitStore?.levels && fitQ) {
+        const readLevels = fitStore.levels
+        const known = fitLevels
+        const of = fitQ
         // the lines of the query as the panel sends it; of one that is not sent nothing is known
         const read = async (expr: string) => {
-          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...logQ, expr }])[0].expr ?? '' : expr
+          const sent = cur.resolveQueries ? cur.resolveQueries([{ ...of, expr }])[0].expr ?? '' : expr
           return sent.trim() && !/\$\{?\w/.test(sent) ? readLevels(sent) : undefined
         }
         fitted = await Promise.all(putIn.map(async (x) => {
-          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== logQ.refId) return x
-          const fit = await levelFit({ levels, query: x.args.expr, store: storeOf(logQ) as 'loki' | 'victorialogs', read })
+          if (x.id !== 'set_query' || typeof x.args.expr !== 'string' || x.args.ref_id !== of.refId) return x
+          const fit = await levelFit({ levels: known, query: x.args.expr, store: storeOf(of) as 'loki' | 'victorialogs', read })
           levelNotices.push(...fit.notices.map((n): LevelNotice => ({
-            id: n.id, args: n.args, ref: logQ.refId,
+            id: n.id, args: n.args, ref: of.refId,
             ...(n.action ? { action: { id: n.action.id, run: () => { void putQueryNow.current(String(x.args.ref_id), n.action!.query); setTold((now) => now.filter((m) => m.id !== n.id)) } } } : {}),
           })))
           return { ...x, args: { ...x.args, expr: fit.query } }
@@ -623,10 +637,14 @@ export function useAssist(i: AssistInput): AssistState {
         if (written?.expr) {
           const store = (written.store || 'prometheus') as QueryStore
           const before = extra?.fresh ? undefined : cur.draft.form.queries.find((q) => q.refId === at)?.expr
-          // kept for the query the answer wrote, which a later press on its card reads, and for this press's own
-          for (const key of new Set([triedKey, JSON.stringify([cur.cluster, store, written.source ?? '', text])])) {
-            tried.current.set(key, [...(tried.current.get(key) ?? []).filter((q) => q !== written.expr), written.expr].slice(-3))
-          }
+          // kept under the text the answer put in, which a later press reads, with what that query's text had before, and
+          // under this press's own
+          const was = cur.draft.form.queries.find((q) => q.refId === at)
+          const writtenKey = triedOf(store, written.source, written.expr)
+          const add = (list: string[]) => [...new Set(list.filter((q) => q !== written.expr)), written.expr].slice(-3)
+          const chain = add([...(tried.current.get(triedOf(storeOf(was), was?.source, was?.expr)) ?? []), ...(tried.current.get(writtenKey) ?? [])])
+          if (triedKey !== writtenKey) tried.current.set(triedKey, add(tried.current.get(triedKey) ?? []))
+          tried.current.set(writtenKey, chain)
           // a fix asked without words keeps those that made the query it corrects
           const words = text || (madeBy.current?.query === cur.draft.form.queries.find((q) => q.refId === at)?.expr ? madeBy.current?.words ?? '' : '')
           madeBy.current = words ? { query: written.expr, words } : null
@@ -814,7 +832,7 @@ export function useAssist(i: AssistInput): AssistState {
   const shownCard = card && i.draft.form.queries.find((q) => q.refId === card.ref)?.expr === card.query ? card : null
   cardRef.current = shownCard?.ref
 
-  const shownTold = told.map((n: LevelNotice) => (n.action && n.ref !== undefined && n.on !== queryAs(i.draft, n.ref) ? { ...n, action: undefined } : n))
+  const shownTold = told.map((n: LevelNotice) => (n.action && n.ref !== undefined && (!n.on || n.on !== queryAs(i.draft, n.ref)) ? { ...n, action: undefined } : n))
 
   return { available, changes, card: shownCard, labelNames, busy, say, explanation, readSummary, evidence, model, usage, estimate, answered, cluster: i.cluster, dashboardId: i.dashboardId, failure, held: live, original, asks, notPut: shownNotPut, told: shownTold, loadNames, putQuery, searchIn, answers, tries, dropped, syntaxRefused, notices, run, choose, answer, undo, forget }
 }
