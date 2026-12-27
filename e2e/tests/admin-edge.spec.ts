@@ -246,6 +246,8 @@ test('an Admin grant on one cluster opens no admin page, as its APIs refuse; its
       answers.push((await request.get(path, { headers: mine, failOnStatusCode: false })).status())
     }
     expect(answers, 'users, audit log, self namespaces').toEqual([403, 403, 200])
+    // the menu has Fleet only for someone who reaches more than one cluster
+    const reaches = ((await (await request.get('/api/v1/clusters?accessibleOnly=true', { headers: mine })).json()).items as unknown[]).length
 
     // the global admin: every admin entry this install turns on, each opening
     await uiLogin(page, ADMIN_EMAIL, ADMIN_PASSWORD)
@@ -268,7 +270,7 @@ test('an Admin grant on one cluster opens no admin page, as its APIs refuse; its
     const seen = await mp.evaluate(() => [...(window as unknown as { __navSeen: Set<string> }).__navSeen])
     expect.soft(nav.filter((p) => p.startsWith('/admin/')), 'its admin entries').toEqual([])
     expect.soft(seen.filter((p) => p.startsWith('/admin/')).sort(), 'the admin entries ever drawn').toEqual([])
-    expect.soft(nav.filter((p) => !p.startsWith('/admin/')), 'its other entries: the global admin\'s on self').toEqual(globalNav.filter((p) => !p.startsWith('/admin/')))
+    expect.soft(nav.filter((p) => !p.startsWith('/admin/')), 'its other entries: the global admin\'s on self').toEqual(globalNav.filter((p) => !p.startsWith('/admin/') && (p !== '/fleet' || reaches > 1)))
     // and by address, the setup wizard (admin.clusters.create) too
     const byAddress = [...adminPages, '/setup']
     const sentTo: string[] = []
