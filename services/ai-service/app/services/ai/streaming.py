@@ -16,6 +16,7 @@ import json
 import time
 from typing import Callable, Optional, TYPE_CHECKING
 
+from app.services.tool_whitelists import is_write_tool
 from app.services import cause_naming
 from app.services.ai import access as access_mod
 from app.services.ai import attachments as attachments_mod
@@ -2066,10 +2067,11 @@ async def _session_chat_turn(
         in_parts = delegated and not answer_apart and any(kind == "text" for kind, _ in parts)
         last_text = str(parts[-1][1]) if in_parts and parts[-1][0] == "text" else assistant_content
         note = chat_steps.cut_note(spoken, cut) if cut else ""
-        # an answer that only says what it will read, with nothing read: said under it, as nothing more is coming
-        if not note and not explained and system_prompt_override is None and tools and not tool_calls_log \
-                and once_more.left_unread(last_text):
-            note = chat_steps.unread_note(spoken)
+        # a turn that had a read tool and called none: said under its answer, after the line about a cut if there is one.
+        # The floating chat (system_prompt_override) answers from what its screen sends.
+        if not explained and system_prompt_override is None and not tool_calls_log \
+                and any(not is_write_tool(t["function"]["name"]) for t in tools or []):
+            note = "\n\n".join(filter(None, (note, chat_steps.unread_note(spoken))))
         if note:
             line = _under(last_text, note)
             yield f"data: {json.dumps({'content': line}, ensure_ascii=False)}\n\n"

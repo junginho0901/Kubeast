@@ -34,9 +34,10 @@ const NAMESPACE =/^[a-z0-9]([-a-z0-9]{0,61}[a-z0-9])?$/
 
 const QUERY_MAX = 4000
 
-/** A query holding this has a placeholder where a masked value was: run or opened as it is, it asks for something else
- * (ai-service masked_writes.holds_placeholder). */
-export const MASKED_PLACEHOLDER = /<REDACTED:[^<>]*>|<(EMAIL|PHONE|RRN|CARD)_\d+>/
+/** A query holding this has a placeholder where a masked value was: run or opened as it is, it asks for something else.
+ * The server's rule letter for letter (ai-service masked_writes, held by maskPlaceholder.cases.json and its test). */
+const MASKED_PLACEHOLDER = /(?:<|\\u003[cC])(REDACTED:[^<>"'\\\r\n]*|(?:EMAIL|PHONE|RRN|CARD)_[0-9]+)(?:>|\\u003[eE])/
+export const holdsMaskPlaceholder = (query: string): boolean => MASKED_PLACEHOLDER.test(query)
 
 /** The links of one tool call as the saved call or the stream's event holds them; an entry that is not Explore's address on this console is left out. */
 export function exploreLinksOf(call: unknown): ExploreLink[] {
@@ -46,7 +47,7 @@ export function exploreLinksOf(call: unknown): ExploreLink[] {
   for (const item of raw) {
     const { store, query, path, namespace: named, cluster: panelCluster, title: rawTitle } = (item ?? {}) as Record<string, unknown>
     if (named !== undefined && typeof named !== 'string') continue
-    if (typeof store !== 'string' || typeof query !== 'string' || typeof path !== 'string' || query.length > QUERY_MAX || MASKED_PLACEHOLDER.test(query)) continue
+    if (typeof store !== 'string' || typeof query !== 'string' || typeof path !== 'string' || query.length > QUERY_MAX) continue
     // a stored panel that reads the same metric: this console's dashboard page with that panel opened
     if (store === PANEL_STORE) {
       const opened = PANEL_PATH.exec(path)

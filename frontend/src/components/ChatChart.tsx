@@ -12,7 +12,7 @@ import type { ChatCaptured } from '@/modules/contract'
 import { capturedTime, storedValuesOf, type StoredValues } from '@/utils/chatCall'
 import { usePermission } from '@/hooks/usePermission'
 import { useModulesOn } from '@/modules/useModulesOn'
-import { exploreLinksOf, exploreLinksShown } from '@/utils/exploreLinks'
+import { exploreLinksOf, exploreLinksShown, holdsMaskPlaceholder } from '@/utils/exploreLinks'
 import { useChatSessionCluster } from '@/contexts/ChatSessionClusterContext'
 import {
   chartCallsOf, chartQueryOf, colourNameOf, extent, formatTimeTick, formatValue, nearest, niceTicks, seriesColorsByName, type ChatChartData,
@@ -158,6 +158,8 @@ function Legend({ chart, max }: { chart: ChatChartData; max: number }) {
 function ChartActions({ query, captured }: { query: ChatChartQuery; captured?: ChatCaptured }) {
   const actions = useChatChartActions()
   const sessionCluster = useChatSessionCluster()
+  // an action would run or keep the query: not one that holds a placeholder for a masked value
+  if (holdsMaskPlaceholder(query.expr)) return null
   return (
     <>
       {actions.map(({ id, action: Action }) => (

@@ -74,11 +74,22 @@ def cut_note(question: str, finish_reason: Optional[str]) -> str:
     return said[0] if detect_response_language(question) == "Korean" else said[1]
 
 
+# The line under an answer of a turn that had read tools and called none: a fact about the turn, no judgement of the answer
+_UNREAD_NOTES = ("※ 이번 답은 클러스터를 새로 읽지 않고 쓴 것입니다.", "Note: this answer was written without a new read of the cluster.")
+
+
 def unread_note(question: str) -> str:
-    """The line under an answer that says it will check something and called no tool, in the language of the question."""
-    if detect_response_language(question) == "Korean":
-        return "※ 확인하겠다고만 하고 아무것도 읽지 않았습니다. 이어서 확인해 달라고 하세요."
-    return "Note: this answer only says what it will check, and nothing was read. Ask it to go on."
+    """The line, in the language of the question."""
+    return _UNREAD_NOTES[0] if detect_response_language(question) == "Korean" else _UNREAD_NOTES[1]
+
+
+def without_unread_note(answer: str) -> str:
+    """A saved answer without the line at its end, as the model reads the history: the line is the server's, not words to
+    write again."""
+    for line in _UNREAD_NOTES:
+        if answer.rstrip().endswith(line):
+            return answer.rstrip()[:-len(line)].rstrip()
+    return answer
 
 
 def no_answer(question: str, setting: str, finish_reason: Optional[str] = None, *, used_all: bool = True) -> str:

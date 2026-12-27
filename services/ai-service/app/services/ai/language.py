@@ -34,12 +34,15 @@ def detect_response_language(text: str) -> str:
 
 
 _CODE_SPAN = re.compile(r"```.*?```|`[^`]*`", re.S)
-# a line pasted from a terminal, a log or a table: a command, a time, a level, `key=value` or a brace at its start,
-# or columns
-_PASTED = re.compile(r"^\s*(?:\$ |(?:kubectl|helm) |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|Error|Warning)\b[^,]*[:=\]]"
-                     r"|[\w.-]+=\S|[{\[<])|\S {2,}\S+ {2,}\S|\t| \| ")
-# `what: why`, as errors and YAML write it; a request written so ("fix this: …") is the person's
-_WHAT_WHY = re.compile(r"\w: \S")
+# A line a machine wrote, by its shape alone: a time, a level, a command with a flag or a short one, `key=value`, a brace,
+# a YAML line, columns, or an error chain of two `: `. Any other line is the person's: an English message answered in
+# English is the worse of the two to lose.
+_PASTED = re.compile(r"^\s*(?:\$ |\d{4}-\d\d-\d\d|[IWEF]\d{4} |(?:ERROR|WARN|INFO|DEBUG|FATAL|PANIC)\b[^,]*[:=\]]"
+                     r"|(?:[Ee]rror|[Ww]arning|fatal|panic)(?: [^,:]*\))?:|\[\s*(?:\d|(?i:error|warn|info|debug|fatal)\b)|[{<]"
+                     r"|[\w.-]+=\S|(?:- )?[\w./-]+:(?: \S+)?\s*$|(?:kubectl|helm) (?=.*\s--?\w|\S+(?: \S+)?\s*$))"
+                     r"|\S {2,}\S+ {2,}\S|\t| \| .* \| |: .*\S: ")
+# words the person quotes are not the ones they speak in
+_QUOTED = re.compile(r"\"[^\"\n]*\"|“[^”\n]*”|‘[^’\n]*’|「[^」\n]*」|(?<![\w])'[^'\n]*'(?![A-Za-z])")
 _WORD = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
 # words an English sentence is built of, whatever it is about (those a query uses too, by, from, and, or, on, are left
 # out), and the verbs a request starts with
@@ -72,13 +75,8 @@ def _says_a_language(line: str) -> bool:
 
 
 def _pasted(line: str) -> bool:
-    if line.rstrip().endswith("?"):  # a question is the person's own
-        return False
-    if _PASTED.search(line):
-        return True
-    words = [w for w in line.lower().split() if w not in _BEFORE_A_REQUEST]
-    # "Get" also starts the error a client prints for a failed request
-    return bool(_WHAT_WHY.search(line)) and not (words and words[0] in _REQUEST - {"get"})
+    # a question is the person's own
+    return not line.rstrip().endswith("?") and bool(_PASTED.search(line))
 
 
 def only_names(text: str) -> bool:
@@ -94,7 +92,12 @@ def only_names(text: str) -> bool:
 def spoken(message: str, earlier: Sequence[str]) -> str:
     """The message whose language the answer is in: this one, or the person's last one that says a language when this
     one says none (only_names)."""
-    if not only_names(message) or detect_response_language(message) == "Korean":
+    if detect_response_language(message) == "Korean":
+        # an English sentence that quotes Korean or comes with a pasted line that has some is answered in English
+        own = "\n".join(line for line in _QUOTED.sub(" ", _CODE_SPAN.sub(" ", message)).splitlines() if not _pasted(line)).strip()
+        english = own and detect_response_language(own) == "English" and not only_names(own)
+        return own if english else message
+    if not only_names(message):
         return message
     return next((said for said in reversed(earlier) if said and not only_names(said)), message)
 
