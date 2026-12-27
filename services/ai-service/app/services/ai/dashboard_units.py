@@ -23,6 +23,8 @@ _WORDS = {
         "s": "second seconds sec secs", "ms": "millisecond milliseconds msec msecs", "µs": "microsecond microseconds us",
         "ns": "nanosecond nanoseconds", "m": "minute minutes min mins", "h": "hour hours hr hrs", "d": "day days",
         "bytes": "byte", "percent": "percentage",
+        # the id rps is reads a second ("rd/s"); written in capitals it is requests a second
+        "reqps": "rps",
     }.items() for name in names.split()},
     **{f"{what}{per}": unit for what, unit in (("request", "reqps"), ("requests", "reqps"), ("req", "reqps"), ("operations", "ops"),
                                                ("ops", "ops"), ("packets", "pps"), ("events", "eps"), ("reads", "rps"),
@@ -31,12 +33,16 @@ _WORDS = {
 }
 
 
+# ids one capital apart from another: BPS says neither bits nor bytes
+_EITHER = frozenset(("bps", "binbps"))
+
+
 def same_as(unit: str) -> Optional[str]:
     """The id the screens draw a unit by, where `unit` is another name of the same one."""
     name = " ".join(unit.split())
     if name in UNITS or name.startswith(("suffix:", "prefix:", "si:", "count:")):
         return None
-    return _SYMBOLS.get(name) or _WORDS.get(name.lower()) or (name.lower() if len(name) > 1 and name.lower() in UNITS else None)
+    return _SYMBOLS.get(name) or _WORDS.get(name.lower()) or (name.lower() if len(name) > 1 and name.lower() in UNITS - _EITHER else None)
 
 
 def _written(panel: Any) -> List[tuple]:

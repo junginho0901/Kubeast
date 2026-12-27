@@ -548,10 +548,11 @@ def check_action(action: Any, *, registered: List[str], panel: Dict[str, Any], v
         out = {"kind": args["kind"]}
     elif aid == "set_unit":
         unit = args.get("unit")
-        if not (isinstance(unit, str) and _UNIT.fullmatch(unit)):
-            return None, "bad_args"
         # another name of a unit the screens draw is written as theirs; any other is written after the number, as it is
-        out = {"unit": dashboard_units.same_as(unit) or unit}
+        unit = (dashboard_units.same_as(unit) or unit) if isinstance(unit, str) else None
+        if not (unit and _UNIT.fullmatch(unit)):
+            return None, "bad_args"
+        out = {"unit": unit}
     elif aid == "set_thresholds":
         steps = args.get("steps")
         if not (isinstance(steps, list) and 1 <= len(steps) <= 8):

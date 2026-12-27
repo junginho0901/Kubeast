@@ -96,7 +96,7 @@ def test_anything_else_is_a_change_of_its_own(old, new):
 
 @pytest.mark.parametrize("unit,same", [("seconds", "s"), ("Milliseconds", "ms"), ("requests/s", "reqps"), ("percentage", "percent"),
                                        ("%", "percent"), ("B/s", "Bps"), ("bytes per second", "Bps"), ("MiB", "mbytes"),
-                                       ("Bytes", "bytes")])
+                                       ("Bytes", "bytes"), ("RPS", "reqps"), ("\u03bcs", "µs")])
 def test_another_name_of_a_drawn_unit_is_answered_with_that_unit(unit, same):
     (found,) = dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)}))
     assert found["path"] == "/spec/panels/p/fieldDefaults/unit" and f"write {same}." in found["message"]
@@ -104,7 +104,7 @@ def test_another_name_of_a_drawn_unit_is_answered_with_that_unit(unit, same):
 
 
 def test_a_word_no_drawn_unit_means_is_left_as_written():
-    for unit in ("cores", "pods", "messages", "millicores", "errors/s", "Mb", "M", "H", "D", "S", "ratio", "suffix: jobs", "Bps"):
+    for unit in ("BPS", "rps", "cores", "pods", "messages", "millicores", "errors/s", "Mb", "M", "H", "D", "S", "ratio", "suffix: jobs", "Bps"):
         assert dashboard_units.problems(_doc({"p": _panel("stat", "P", "up", unit=unit)})) == [], unit
     doc = _doc({"p": _panel("stat", "P", "up", unit="seconds")})
     assert dashboard_units.problems(doc, before=doc) == []
