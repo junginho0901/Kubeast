@@ -210,3 +210,11 @@ def test_the_pods_selected_are_the_workloads_own_and_not_one_whose_name_begins_l
 def test_a_steps_rate_window_holds_four_scrapes_of_a_store_that_says_how_often(every, window):
     exprs = [q["expr"] for q in g.queries_of("errors", "rates", "shop", "web", every)]
     assert all(window in expr for expr in exprs), exprs
+
+
+@pytest.mark.parametrize("every, window, minutes", [("", "[10m]", 10), ("1m", "[10m]", 10), ("2m", "[10m]", 10), ("5m", "[20m0s]", 20), ("10m", "[40m0s]", 40)])
+def test_the_restarts_window_holds_four_scrapes_of_a_store_that_says_how_often(every, window, minutes):
+    for playbook, step, ref in (("errors", "restarts", "A"), ("workload", "pods", "C")):
+        exprs = {q["ref_id"]: q["expr"] for q in g.queries_of(playbook, step, "shop", "web", every)}
+        assert window in exprs[ref], exprs[ref]
+        assert g.what_of(playbook, step, every)[ref] == f"container restarts in the last {minutes} minutes"
