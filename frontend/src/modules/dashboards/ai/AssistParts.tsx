@@ -18,7 +18,7 @@ import { useAnswerId } from './useAnswerId'
 import { AiMark } from './changedMarks'
 import { NotPut } from './NotPut'
 import type { AiChangedByPanel } from './useAiChanged'
-import { UNREADABLE_ANSWER, type AssistState } from './useAssist'
+import { ANSWER_FAILURES, type AssistState } from './useAssist'
 import { AnswerCard, type CardRead } from './answer/AnswerCard'
 import { isExpressionTarget } from '../expressions'
 
@@ -173,7 +173,7 @@ export function AssistPanel({ a, seeBefore = false, onSeeBefore, read = null, qu
         </form>
       )}
       {a.busy && <p className="text-xs text-fg-neutral-muted" role="status">{t('dashboards.ai.working')}</p>}
-      {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure === UNREADABLE_ANSWER ? t('dashboards.ai.unreadable') : t('dashboards.ai.failed', { reason: a.failure })}</p>}
+      {a.failure && <p role="alert" className="text-xs text-fg-critical" data-testid="ai-failure">{a.failure in ANSWER_FAILURES ? t(ANSWER_FAILURES[a.failure]) : t('dashboards.ai.failed', { reason: a.failure })}</p>}
       {a.card && !seeBefore && !a.busy && (
         <>
           <p className="text-xs text-fg-neutral-muted wrap-anywhere" data-testid="ai-said">{a.card.said ? t('dashboards.explore.ai.youAsked', { words: a.card.said, interpolation: { escapeValue: false } }) : t('dashboards.aiCard.fixed')}</p>

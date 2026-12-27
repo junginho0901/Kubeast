@@ -93,6 +93,11 @@ describe('Explore AI request', () => {
     expect(r).toMatchObject({ expr: 'up == 0', say: 'Here it is.', tries: 1, unreadable: false })
   })
 
+  it('keeps that an answer it could not read ended at its length', async () => {
+    const r = await exploreAsk(vi.fn(async () => answer({ invalid: true, cut: true })), input)
+    expect(r).toMatchObject({ unreadable: true, cut: true, expr: null })
+  })
+
   it('stops at the third applied proposal', () => {
     expect([0, 1, 2, 3].map(mayAsk)).toEqual([true, true, true, false])
   })

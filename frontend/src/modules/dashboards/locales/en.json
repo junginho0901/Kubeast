@@ -462,6 +462,7 @@
       "namesBudget": "The AI help has read as many names as it reads for this panel, so some were not read. Open the editor again to read more.",
       "namesUnread": "The store's names could not be read, so the AI was not sent the whole list: {{reason}}",
       "unreadable": "The AI's answer could not be read, so nothing was changed. Ask again.",
+      "answerCut": "The AI's answer was too long and was cut off, so nothing was changed. Ask for less, in a shorter request.",
       "dropped": "{{count}} proposals were not applied (refused by the checks, or in a field you changed meanwhile).",
       "syntaxRefused": "The query the AI proposed does not parse, so it was not put in: {{problem}}",
       "viewAsk": "Ask the AI to filter",

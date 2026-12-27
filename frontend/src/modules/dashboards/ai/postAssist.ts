@@ -17,8 +17,6 @@ export type AssistReply = AssistAnswer & {
   notices?: Notice[]
   // words the model wants more names for, of a list that was cut
   look_for?: { list: string; word: string }[]
-  // the answer was cut at its length
-  cut?: boolean
   // added here: the fields left out so an older server would take the request
   without?: readonly string[]
 }
