@@ -384,21 +384,21 @@ func (r *Repository) AddAnswer(ctx context.Context, sessionID, question, role, c
 	return true, tx.Commit(ctx)
 }
 
-// askedApprovals is the ids of the cards an answer's calls ask for, none decided in the calls themselves.
+// askedApprovals is the ids of the cards an answer's calls ask for. Their status is not read: the page saves a stopped
+// answer with the card as it last drew it (pending, expired), and a run's report does not come through here.
 func askedApprovals(toolCalls *json.RawMessage) []string {
 	if toolCalls == nil {
 		return nil
 	}
 	var calls []struct {
-		ID     string `json:"approval_id"`
-		Status string `json:"approval_status"`
+		ID string `json:"approval_id"`
 	}
 	if json.Unmarshal(*toolCalls, &calls) != nil {
 		return nil
 	}
 	var asked []string
 	for _, c := range calls {
-		if c.ID != "" && c.Status == "" {
+		if c.ID != "" {
 			asked = append(asked, c.ID)
 		}
 	}

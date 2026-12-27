@@ -119,7 +119,8 @@ func TestSaveMessages_AStoppedAnswerIsSavedBeforeItsCardsReport(t *testing.T) {
 	ctx := context.Background()
 	repo := repository.New(pool)
 	h := &SessionHandler{repo: repo}
-	for _, marker := range []string{"ran", "rejected"} {
+	// the calls as the page sends them: a card it has not heard the end of is pending, one past its time expired
+	for marker, status := range map[string]string{"ran": "pending", "rejected": "expired"} {
 		sid := "s-" + marker
 		if _, err := repo.CreateSession(ctx, sid, "u1", "default", "t"); err != nil {
 			t.Fatal(err)
@@ -132,7 +133,7 @@ func TestSaveMessages_AStoppedAnswerIsSavedBeforeItsCardsReport(t *testing.T) {
 			t.Fatal(err)
 		}
 		body := `{"messages":[{"role":"assistant","content":"awaits approval","stopped":true,"answers":"restart it",` +
-			`"tool_calls":[{"function":"k8s_patch_resource","approval_id":"ap-` + marker + `"}]}]}`
+			`"tool_calls":[{"function":"k8s_patch_resource","approval_id":"ap-` + marker + `","approval_status":"` + status + `"}]}]}`
 		for range 2 {
 			w := httptest.NewRecorder()
 			h.SaveMessages(w, sessionRequest(http.MethodPost, sid, body, auth.TokenPayload{UserID: "u1"}))
