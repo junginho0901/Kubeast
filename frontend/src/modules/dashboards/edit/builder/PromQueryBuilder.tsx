@@ -84,10 +84,10 @@ interface EditorProps {
 
 function LabelRow({ filter, state, index, onChange, source, disabled, testId }: { filter: LabelFilter; state: BuilderState; index: number; onChange: (next: BuilderState) => void; source: BuilderSource; disabled?: boolean; testId: string }) {
   const { t } = useTranslation()
-  const names = useRead(`names:${state.metric}`, () => source.labelNames(state.metric), NO_NAMES)
+  const names = useRead(`names:${source.at}:${state.metric}`, () => source.labelNames(state.metric), NO_NAMES)
   const others = state.labels.filter((_, i) => i !== index)
   const othersKey = others.map((l) => `${l.label}${l.op}${l.value}`).join(',')
-  const values = useRead(`values:${state.metric}:${filter.label}:${othersKey}`, () => source.labelValues(filter.label, state.metric, others), NO_NAMES)
+  const values = useRead(`values:${source.at}:${state.metric}:${filter.label}:${othersKey}`, () => source.labelValues(filter.label, state.metric, others), NO_NAMES)
   const set = (patch: Partial<LabelFilter>) => onChange(setLabel(state, index, { ...filter, ...patch }))
   const usedNames = new Set(others.map((l) => l.label))
   const nameItems: PickerItem[] = names.answer.items.filter((n) => !usedNames.has(n)).map((n) => ({ value: n, label: n }))
@@ -149,7 +149,7 @@ function ParamField({ spec, value, onChange, disabled }: { spec: { name: string;
 function OperationCard({ op, index, count, state, onChange, source, disabled, testId }: { op: Operation; index: number; count: number; state: BuilderState; onChange: (next: BuilderState) => void; source: BuilderSource; disabled?: boolean; testId: string }) {
   const { t } = useTranslation()
   const spec = specOf(op.id)
-  const names = useRead(`names:${state.metric}`, () => source.labelNames(state.metric), NO_NAMES)
+  const names = useRead(`names:${source.at}:${state.metric}`, () => source.labelNames(state.metric), NO_NAMES)
   if (!spec) return null
   const set = (next: Operation) => onChange(setOperation(state, index, next))
   const grouping = spec.kind === 'aggregation' || !!spec.grouped
@@ -215,8 +215,8 @@ function StateEditor({ state, onChange, source, depth, onMetric, seriesCounts, d
   const [search, setSearch] = useState('')
   const [bySeries, setBySeries] = useState(false)
   const settled = useDebounced(search, SEARCH_DEBOUNCE_MS)
-  const list = useRead(`metrics:${settled}`, () => source.metrics(settled), NO_METRICS)
-  const own = useRead(`metric:${state.metric}`, () => source.metrics(state.metric), NO_METRICS)
+  const list = useRead(`metrics:${source.at}:${settled}`, () => source.metrics(settled), NO_METRICS)
+  const own = useRead(`metric:${source.at}:${state.metric}`, () => source.metrics(state.metric), NO_METRICS)
   useEffect(() => {
     if (state.metric) own.request()
     // the read is of the metric named, asked again when another is picked
