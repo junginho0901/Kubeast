@@ -129,7 +129,7 @@ def test_too_much_of_the_new_fields_is_left_out_and_said():
 
 
 # a changed word of a rule fails here: read it against the store's documentation before the value is taken anew
-RULES = {"prometheus": "d5c4e3cf92085630", "loki": "2fef5de4d17894ce", "victorialogs": "0cbd6142130d6354", "tempo": "f8fb4ea29f29cfe6"}
+RULES = {"prometheus": "79a0c9967937c0b6", "loki": "b1acec03decaad5f", "victorialogs": "0cbd6142130d6354", "tempo": "f8fb4ea29f29cfe6"}
 
 
 @pytest.mark.parametrize("store", sorted(RULES))
@@ -196,3 +196,46 @@ def test_the_eval_script_sends_a_cases_facts():
     assert "facts" not in script.request_of(case)
     facts = {"metric_help": [{"name": "up", "help": "h"}]}
     assert script.request_of({**case, "facts": facts})["facts"] == facts
+
+
+def _pressed(monkeypatch, expr="up", metrics=("up",), **facts):
+    panel = {"kind": "timeseries", "queries": [{"ref_id": "A", "store": "prometheus", "expr": expr}]}
+    _, model, _ = _press(monkeypatch, _answer("up"), facts=facts, metrics=list(metrics), panel=panel)
+    return _prompt(model)
+
+
+@pytest.mark.parametrize("made_from", [None, 3, ["a"], {"a": 1}])
+def test_a_made_from_that_is_no_text_leaves_the_query_to_be_written_anew(monkeypatch, made_from):
+    words = _pressed(monkeypatch, made_from=made_from)
+    assert "carry none of its filters" in words and "is changing the query" not in words
+
+
+def test_the_texts_of_the_facts_are_masked_as_they_were_sent(monkeypatch):
+    doc = "apiVersion: v1\nkind: Secret\nmetadata:\n  name: s\ndata:\n  k: c2VjcmV0LXZhbHVlLTEyMzQ1\n"
+    words = _pressed(monkeypatch, made_from=doc, metric_help=[{"name": "up", "help": doc}], result={"ref": "A", "rows": 0, "why": doc})
+    assert "written from these words" in words and "c2VjcmV0" not in words
+
+
+@pytest.mark.parametrize("length", range(4040, 4100, 8))
+def test_a_long_description_is_masked_before_it_is_cut(monkeypatch, length):
+    jwt = "eyJhbGciOiJIUzI1NiJ9.eyJ" + "b" * (length - 60) + "." + "c" * 36
+    words = _pressed(monkeypatch, metric_help=[{"name": "up", "help": jwt + " ghp_A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"}])
+    assert "Descriptions of metrics" in words and "ghp_A1b2" not in words
+
+
+def test_the_twenty_descriptions_of_a_press_are_of_names_it_sends(monkeypatch):
+    rows = [{"name": f"other_{i}", "help": "h"} for i in range(20)] + [{"name": "up", "help": "the target is up"}]
+    assert "up: <<<the target is up>>>" in _pressed(monkeypatch, metric_help=rows)
+
+
+# the words of a change of the query in the box, held as the rules are
+CHANGE = "2093712c2c5b5a40"
+
+
+def test_the_words_of_a_change_are_these():
+    words = sa.scope.rules("write_query", {"queries": []}, None, made_from="w")
+    assert hashlib.sha256(words.encode()).hexdigest()[:16] == CHANGE
+
+
+def test_a_query_that_came_back_empty_may_be_given_a_longer_window():
+    assert "(a longer one when the window is why it came back empty)" in query_rules.rules(["prometheus"])

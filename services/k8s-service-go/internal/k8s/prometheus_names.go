@@ -90,18 +90,19 @@ func pickMetadata(data string, names []string) map[string]PromMetricInfo {
 		}
 	}
 	for _, n := range names {
-		if entries, ok := found[n]; ok {
-			out[n] = metaInfo(entries, 0, true)
+		entries, own := found[n]
+		if said := saying(entries, nil); len(said) > 0 {
+			out[n] = metaInfo(said, true)
 			continue
 		}
 		// a histogram's, a summary's and an OpenMetrics counter's metadata is under the root name; their series take
 		// the type and help (the unit is not the count's)
 		root, types := seriesRoot(n)
-		for i, e := range found[root] {
-			if slices.Contains(types, e.Type) {
-				out[n] = metaInfo(found[root], i, false)
-				break
-			}
+		if said := saying(found[root], types); len(said) > 0 {
+			out[n] = metaInfo(said, false)
+		} else if own {
+			// no entry says a type: the help is still told
+			out[n] = metaInfo(entries, true)
 		}
 	}
 	return out
@@ -109,15 +110,31 @@ func pickMetadata(data string, names []string) map[string]PromMetricInfo {
 
 type metricMeta struct{ Type, Help, Unit string }
 
-// metaInfo is entries[at], with whether any other entry says another type or help.
-func metaInfo(entries []metricMeta, at int, withUnit bool) PromMetricInfo {
-	info := PromMetricInfo{Type: entries[at].Type, Help: entries[at].Help}
+// saying is the entries that say a type, and with types one of those: a federated series says unknown.
+func saying(entries []metricMeta, types []string) []metricMeta {
+	var out []metricMeta
+	for _, e := range entries {
+		switch {
+		case e.Type == "" || e.Type == "unknown" || e.Type == "untyped":
+		case types == nil || slices.Contains(types, e.Type):
+			out = append(out, e)
+		}
+	}
+	return out
+}
+
+// metaInfo is the first of entries with the first help any of them has, and whether they say two types or two helps.
+func metaInfo(entries []metricMeta, withUnit bool) PromMetricInfo {
+	info := PromMetricInfo{Type: entries[0].Type}
 	if withUnit {
-		info.Unit = entries[at].Unit
+		info.Unit = entries[0].Unit
 	}
 	for _, e := range entries {
 		info.TypesDiffer = info.TypesDiffer || e.Type != info.Type
-		info.HelpDiffers = info.HelpDiffers || e.Help != info.Help
+		if info.Help == "" {
+			info.Help = e.Help
+		}
+		info.HelpDiffers = info.HelpDiffers || (e.Help != "" && e.Help != info.Help)
 	}
 	return info
 }

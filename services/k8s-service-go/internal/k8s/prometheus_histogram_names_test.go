@@ -19,6 +19,9 @@ func TestPrometheusMetricNamesGiveAHistogramsSeriesItsMetadata(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if asked := f.last("/api/v1/metadata").Get("limit_per_metric"); asked != "2" {
+		t.Errorf("limit_per_metric = %q, want 2", asked)
+	}
 	want := map[string]PromMetricInfo{
 		"h_bucket":  {Name: "h_bucket", Type: "histogram", Help: "Time taken"},
 		"h_count":   {Name: "h_count", Type: "histogram", Help: "Time taken"},

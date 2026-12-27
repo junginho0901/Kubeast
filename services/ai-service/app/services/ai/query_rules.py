@@ -37,7 +37,7 @@ _RULES = {
 # the two languages with a range window in [ ]
 _WINDOW_STORES = ("prometheus", "loki")
 _WINDOW = (
-    "The range window in [ ] of a PromQL or LogQL query is the one the query already has when it is changed, else 5m. The "
+    "The range window in [ ] of a PromQL or LogQL query is the one the query already has when it is changed (a longer one when the window is why it came back empty), else 5m. The "
     "period the person said is the window only when they ask for one total of it; for a line over time it is the screen's time range."
 )
 _COMMON = (

@@ -320,7 +320,7 @@ async def screen_assist(
     started = time.monotonic()
     registered = sa.offered(body.actions, task=body.task, tries=body.tries)
     panel = body.panel.model_dump() if body.panel is not None else {}
-    facts = facts_mod.clean(sa.masked(facts_mod.flattened(body.facts)) if isinstance(body.facts, dict) else None, sent=set(sa._names(body.metrics)))
+    facts = facts_mod.clean(sa.masked(facts_mod.flattened(sa.masked(body.facts))) if isinstance(body.facts, dict) else None, sent=set(sa._names(body.metrics)))
     summary: Optional[Dict[str, Any]] = None
     evidence: List[Dict[str, Any]] = []
     if body.task == "explain_panel":

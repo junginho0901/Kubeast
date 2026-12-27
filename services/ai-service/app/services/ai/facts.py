@@ -120,23 +120,23 @@ def _metric(name: Any) -> bool:
     return isinstance(name, str) and _METRIC.fullmatch(name) is not None
 
 
-def _one_line(value: Any, limit: int) -> str:
+def _one_line(value: Any, limit: Optional[int] = None) -> str:
     """A text as one line of at most limit characters; "" for anything else."""
     return " ".join(_CONTROL.sub("", value).split())[:limit] if isinstance(value, str) else ""
 
 
 def flattened(raw: Any) -> Any:
-    """The request's facts with the texts that are told as one line made one, before they are masked: a control character
-    inside a secret would hide it from the masking and be taken out afterwards."""
+    """The request's facts with the texts that are told as one line made one, whole; the caller masks them before and
+    after."""
     if not isinstance(raw, dict):
         return raw
     out = dict(raw)
-    if "made_from" in out:
-        out["made_from"] = _one_line(out["made_from"], FACTS_MAX)
+    if isinstance(out.get("made_from"), str):
+        out["made_from"] = _one_line(out["made_from"])
     if isinstance(out.get("result"), dict) and "why" in out["result"]:
-        out["result"] = {**out["result"], "why": _one_line(out["result"]["why"], FACTS_MAX)}
+        out["result"] = {**out["result"], "why": _one_line(out["result"]["why"])}
     if isinstance(out.get("metric_help"), list):
-        out["metric_help"] = [{**r, "help": _one_line(r.get("help"), 4096)} if isinstance(r, dict) else r for r in out["metric_help"]]
+        out["metric_help"] = [{**r, "help": _one_line(r.get("help"))} if isinstance(r, dict) else r for r in out["metric_help"]]
     return out
 
 
@@ -154,7 +154,7 @@ def _metric_help(raw: Any, sent: Optional[set]) -> List[Dict[str, Any]]:
     """One entry a name: its description, or `differs` when two reports of the name say different things."""
     said: Dict[str, set] = {}
     for row in _rows(raw, MAX_LIST_NAMES):
-        if _metric(row.get("name")) and (sent is None or row["name"] in sent) and (text := _one_line(row.get("help"), 4096)):
+        if _metric(row.get("name")) and (sent is None or row["name"] in sent) and (text := _one_line(row.get("help"))):
             said.setdefault(row["name"], set()).add(text)
     return [{"name": name, **({"help": next(iter(texts))[:MAX_HELP]} if len(texts) == 1 else {"differs": True})}
             for name, texts in list(said.items())[:MAX_HELP_NAMES]]
