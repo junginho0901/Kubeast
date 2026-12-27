@@ -285,7 +285,17 @@ export function useDashboardDraft() {
   }
 }
 
-const goneOf = (card: DraftCard): string[] => [...new Set([...(card.gone ?? []), ...(card.plan?.hidden_gone ?? [])])]
+// a name a panel: two panels of one title are two, and a name both lists hold is not counted twice
+const goneOf = (card: DraftCard): string[] => {
+  const out = [...(card.gone ?? [])]
+  const left = [...out]
+  for (const name of card.plan?.hidden_gone ?? []) {
+    const at = left.indexOf(name)
+    if (at < 0) out.push(name)
+    else left.splice(at, 1)
+  }
+  return out
+}
 
 function refusedPlaces(calls: DraftCall[]): string[] {
   const last = [...calls].reverse().find((c) => c.function === DRAFT_TOOL)

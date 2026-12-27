@@ -2060,7 +2060,7 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
         plan["filled"] = (from_templates + notes)[:MAX_NOTES_SHOWN]
     if hidden_gone:
         # every one of them: the screen shows the first and counts the rest, and the next card says them all again
-        plan["hidden_gone"] = list(dict.fromkeys(entry["name"] for entry in hidden_gone))
+        plan["hidden_gone"] = [entry["name"] for entry in hidden_gone]  # one a panel: two of one title are two
         plan["hidden_had"] = hidden_gone
     plan = _masked(plan, numbers)
     completed = _completed_args(args, before, ops)

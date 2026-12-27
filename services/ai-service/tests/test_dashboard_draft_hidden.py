@@ -396,3 +396,10 @@ async def test_every_name_is_in_the_plan_past_forty(modules_on, gateway):
                           _doc({f"p{i}": link(i) for i in range(50)}, [NAMESPACE]))
     assert made.answer is None, made.answer
     assert len(made.plan["hidden_gone"]) == 50 and len(made.plan["hidden_had"]) == 50
+
+
+async def test_panels_of_one_title_are_each_counted(modules_on, gateway):
+    base = _doc({f"p{i}": {"kind": "text", "title": "CPU", "options": {"content": f"user: a\npassword: hunter{i}\nkeep"}} for i in range(4)}, [NAMESPACE])
+    made = await _screens([{"op": "remove", "path": f"/spec/panels/p{i}"} for i in range(3)], base)
+    assert made.answer is None, made.answer
+    assert made.plan["hidden_gone"] == ["CPU", "CPU", "CPU"]

@@ -6,7 +6,6 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Added
 
-- AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no interval set they ask as before.
 - Explore runs a query the AI wrote once, where that is cheap and safe, and a card says what came back, what the query counts and what looks wrong with the answer. A query you typed while the answer was awaited is not written over. A time range longer than the one on screen that an answer sets waits for your press, and nothing back with a store warning is said as such.
 - Explore has "Write new" and "Refine this query": a new query no longer carries the one in the box, and a refinement shows what changed.
 - The panel editor's AI help shows the same card for the query it wrote, and has "Write new" and "Refine this query" for a panel of one query.
@@ -67,6 +66,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 
 ### Fixed
 
+- AI reads of a dashboard, its draft check and the guided checks take the metrics store's scrape interval for their rate windows, as the screen does, so a panel that draws is not said to have no data. With no interval set they ask as before.
 - Dashboards: **Why is it empty?** on a panel is asked again after its data source or namespace changes; a threshold inside a subquery is no longer said to be a metric with no series; a filter written as a regular expression is judged the way Go reads Unicode classes such as `\p{L}`, or not judged at all, and of the filters not judged only one is read alone.
 - Dashboards: **Why is it empty?** no longer blames a label or filter for a query whose range window is longer than the panel's range, looks as far before the range as a shorter window reaches (for log queries only when the range alone would blame a condition, and only where one log read may hold it), blames no label or filter for a selector under `offset` or `@`, reads a log query with `offset` where it reads and says how much earlier that was, names the step of a query with `offset` or `@` as Prometheus binds its operators, reads the escapes in a quoted value as the store does, reads no operator, `offset` or range out of a `#` comment, names the condition that needs a missing label, and does not say conditions match only apart for a LogsQL stream filter with `or` or a negation, or after a filter's own read went unanswered.
 - A `#` comment of a LogsQL query is read as no part of it: by **Why is it empty?**, the query's parts, unit and checks, the check of brackets and quotes, the level fit of an AI-written query and the check of its language; the AI's check of an empty log query and of the namespaces a query asks for pass over comments too.
