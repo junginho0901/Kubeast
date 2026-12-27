@@ -420,3 +420,13 @@ def test_each_query_of_a_panel_that_reads_two_stores_is_checked_by_its_own_store
     out, _, _ = _press(monkeypatch, answer, panel=panel)
     assert [(h["ref_id"], h["names"]) for h in out["namespace_held"]] == [("A", ["shop"]), ("B", ["shop"])]
     assert out["actions"] == []
+
+
+def test_a_trace_store_is_checked_by_the_attribute_the_screen_names_too():
+    named = "resource.service.namespace"
+    query = '{resource.service.namespace="shpo"}'
+    assert [v for *_, v in scope.namespace_values("tempo", query, named)] == ["shpo"]
+    assert scope.namespace_values("tempo", query) == []
+    assert [v for *_, v in scope.namespace_values("tempo", '{resource.k8s.namespace.name="shpo"}', named)] == ["shpo"]
+    # only a label's shape is read
+    assert scope.namespace_values("tempo", '{a b="shpo"}', "a b") == []

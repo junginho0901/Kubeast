@@ -149,7 +149,8 @@ def named_line(task: str, panel: Dict[str, Any], words: str, namespaces: Optiona
 def _labels(store: str, log_label: str) -> List[str]:
     """The label names that hold a namespace in a store's language."""
     if store == "tempo":
-        return ["resource.k8s.namespace.name", "k8s.namespace.name", ".k8s.namespace.name"]
+        said = [log_label] if _LABEL_SHAPE.fullmatch(log_label) else []
+        return ["resource.k8s.namespace.name", "k8s.namespace.name", ".k8s.namespace.name", *said]
     if store in ("loki", "victorialogs"):
         return [name for name in (log_label, "namespace") if name]
     return list(METRIC_LABELS)

@@ -44,7 +44,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 ### Changed
 
 - AI dashboards: where a change touches only the namespace values of a panel's queries, the panel stays when it has no data there and the plan says it is empty; a unit written by another name (`seconds`) is refused with the one the screens draw (`s`); a `rate` window shorter than two collections of its store that answers nothing is written as `$__rate_interval` when that answers; the model is told to take requests, errors and latency from the services' own metrics before span metrics.
-- AI help, traces: the namespace attribute the cluster's trace store uses is sent to the model, also where the store lists no attribute names (Jaeger) or they could not be read, and a query that does not filter by the namespace you named says so.
+- AI help, traces: the namespace attribute the cluster's trace store uses is sent to the model, also where the store lists no attribute names (Jaeger) or they could not be read, and a query that does not filter by the namespace you named says so. A namespace name written with that attribute is checked against yours like one written with the usual attributes.
 - AI help, metric names: the first read skips more words of grammar and of asking, searches a namespace written as a place (`in shop`) only when the other words are not enough, and where a list comes back cut, two words of the request are also read joined, such as `container_memory`.
 - Dashboards AI: a name in your words that is a namespace is told to the model as one, and a query that gives it to another label and returns nothing is offered again with the namespace label.
 - Dashboards AI: the model is given the unit ids the picker lists.
