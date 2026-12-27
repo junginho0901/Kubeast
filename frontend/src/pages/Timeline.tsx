@@ -279,6 +279,12 @@ export default function Timeline() {
               })}
         </p>
       )}
+      {/* a range longer than events are usually kept lists only what is left of them */}
+      {held && hours > 1 && mergedItems.length > 0 && (
+        <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-events-ttl">
+          {t('timeline.noEventsHint', 'K8s events typically have a ~1 hour TTL. Older events may not be available.')}
+        </p>
+      )}
       {held?.summary.read_at && (
         <p className="shrink-0 text-xs text-fg-neutral-muted" data-testid="timeline-read-at" title={absoluteTitle(held.summary.read_at)}>
           {t('timeline.readAt', { time: formatTime(held.summary.read_at), defaultValue: 'Read at {{time}}. A list this large is read once in 30 seconds.' })}

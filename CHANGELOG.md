@@ -141,6 +141,7 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - Dashboards: an ad hoc filter on a name that is not a Loki stream label (structured metadata) is written after the stream selector, in panels and in the links from their values, so the logs are no longer empty. Only a dashboard with a filter reads label names for these two.
 - AI help: "Draft with AI" of a variable now waits for the label and metric names, and says when they could not be read or were sent only in part, and how many proposals were left out. "Explain this panel" says when its answer was cut off or could not be read instead of showing an empty window, and does not ask the model when nothing was read or drawn.
 - Log search: the line under the form says the range of the search on screen, not one picked after it.
+- Change History: a range longer than 1 hour says that older events may be gone while it lists some too, not only when it is empty.
 
 ### Security
 
