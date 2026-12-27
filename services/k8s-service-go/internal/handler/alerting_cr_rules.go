@@ -329,7 +329,11 @@ func clusterRefusal(err error, listed bool, what string) (int, string) {
 	}
 	var api apierrors.APIStatus
 	if listed && errors.As(err, &api) {
-		if words := api.Status().Message; words != "" {
+		words := api.Status().Message
+		if response.ForeignBody(err) {
+			words = response.Answer(words)
+		}
+		if words != "" {
 			if len(words) > 500 {
 				words = strings.ToValidUTF8(words[:500], "")
 			}
