@@ -58,6 +58,9 @@ func pickMetadata(data string, names []string) map[string]PromMetricInfo {
 	wanted := make(map[string]bool, len(names))
 	for _, n := range names {
 		wanted[n] = true
+		if root := histogramRoot(n); root != "" {
+			wanted[root] = true
+		}
 	}
 	out := make(map[string]PromMetricInfo, len(names))
 	dec := json.NewDecoder(strings.NewReader(data))
@@ -85,5 +88,24 @@ func pickMetadata(data string, names []string) map[string]PromMetricInfo {
 			out[name] = PromMetricInfo{Type: entries[0].Type, Help: entries[0].Help, Unit: entries[0].Unit}
 		}
 	}
+	// a histogram's metadata is under its root name; its series take the type and help (the unit is not the count's)
+	for _, n := range names {
+		if _, ok := out[n]; ok {
+			continue
+		}
+		if m := out[histogramRoot(n)]; m.Type == "histogram" || m.Type == "gaugehistogram" {
+			out[n] = PromMetricInfo{Type: m.Type, Help: m.Help}
+		}
+	}
 	return out
+}
+
+// histogramRoot is name without the ending of a histogram's series, "" for a name without one.
+func histogramRoot(name string) string {
+	for _, end := range []string{"_bucket", "_count", "_sum"} {
+		if root, ok := strings.CutSuffix(name, end); ok {
+			return root
+		}
+	}
+	return ""
 }

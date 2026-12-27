@@ -96,5 +96,11 @@
   {"note": "an average of what was counted of quantile series", "store": "prometheus", "query": "avg(count by (pod) (rpc_duration_seconds{quantile=\"0.5\"}))", "codes": []},
   {"note": "an average that leaves the quantiles out", "store": "prometheus", "query": "avg(rpc_queue_length{quantile!=\"0.99\"})", "codes": []},
   {"note": "idelta of a counter", "store": "prometheus", "query": "idelta(x_total[5m])", "codes": ["counterInFunction"], "fixes": {"rate": "rate(x_total[5m])"}},
-  {"note": "idelta of bytes", "store": "prometheus", "query": "idelta(x_bytes[5m])", "codes": []}
+  {"note": "idelta of bytes", "store": "prometheus", "query": "idelta(x_bytes[5m])", "codes": []},
+  {"note": "a histogram's _count as the server types it", "store": "prometheus", "query": "d_seconds_count", "meta": {"d_seconds_count": {"type": "histogram"}}, "codes": ["counterRaw"]},
+  {"note": "delta of a histogram's _sum as the server types it", "store": "prometheus", "query": "delta(d_seconds_sum[5m])", "meta": {"d_seconds_sum": {"type": "histogram"}}, "codes": ["counterInFunction"]},
+  {"note": "a quantile of a _sum the server types", "store": "prometheus", "query": "histogram_quantile(0.9, rate(h_sum[5m]))", "meta": {"h_sum": {"type": "histogram"}}, "codes": ["quantileNeedsBucket"]},
+  {"note": "the buckets of a gauge histogram as they are", "store": "prometheus", "query": "sum by (le) (q_bucket)", "meta": {"q_bucket": {"type": "gaugehistogram"}}, "codes": []},
+  {"note": "a gauge named _count beside a histogram", "store": "prometheus", "query": "d_count", "meta": {"d_count": {"type": "gauge"}, "d": {"type": "histogram"}}, "codes": []},
+  {"note": "a rate of a histogram's _count as the server types it", "store": "prometheus", "query": "rate(d_seconds_count[5m])", "meta": {"d_seconds_count": {"type": "histogram"}}, "codes": []}
 ]

@@ -311,7 +311,7 @@ func (h *seriesHeap) Pop() interface{} {
 // store's totalQueryableSamples, SamplesUnknown when it gives none. An answer that is not "success" is the same
 // error readPromAnswer gives.
 func decodeSeriesCut(r io.Reader, keep int) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
-	return decodeSeriesCutGrowing(r, keep, nil)
+	return decodeSeriesCutGrowing(r, keep, nil, nil)
 }
 
 // rowBytesPerSample is how many bytes of an element still being read count as one sample: a byte takes about 5 of the
@@ -319,9 +319,9 @@ func decodeSeriesCut(r io.Reader, keep int) (kept []PrometheusInstantSeries, mor
 const rowBytesPerSample = 40
 
 // decodeSeriesCutGrowing is decodeSeriesCut telling grow, after each series and as the bytes of one come in, what is
-// held counts for; its error ends the read.
-func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
-	return decodeAnswerCut(r, keep, grow, nil)
+// held counts for; its error ends the read. infos, when it is not nil, is given what the store said under "infos".
+func decodeSeriesCutGrowing(r io.Reader, keep int, grow func(int) error, infos *[]string) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
+	return decodeAnswerCut(r, keep, grow, nil, infos)
 }
 
 // answerShape is what decodeAnswerCut saw of an answer beyond the series it gives: a rule's evaluation takes an answer
@@ -362,7 +362,7 @@ func instantValue(v []interface{}) bool {
 }
 
 // decodeAnswerCut is decodeSeriesCutGrowing also filling shape, when it is not nil.
-func decodeAnswerCut(r io.Reader, keep int, grow func(int) error, shape *answerShape) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
+func decodeAnswerCut(r io.Reader, keep int, grow func(int) error, shape *answerShape, infos *[]string) (kept []PrometheusInstantSeries, more int, samples int64, warnings []string, err error) {
 	src := &answerReader{r: r, left: maxAnswerBytes, rowFrom: -1}
 	samples = SamplesUnknown
 	fail := func(err error) error {
@@ -427,6 +427,16 @@ func decodeAnswerCut(r io.Reader, keep int, grow func(int) error, shape *answerS
 		case "warnings":
 			if err = dec.Decode(&warnings); err != nil {
 				return nil, 0, SamplesUnknown, nil, fail(err)
+			}
+		case "infos":
+			// remarks only: one that is no list of texts is left out, the answer stands
+			var said json.RawMessage
+			if err = dec.Decode(&said); err != nil {
+				return nil, 0, SamplesUnknown, nil, fail(err)
+			}
+			var texts []string
+			if infos != nil && json.Unmarshal(said, &texts) == nil {
+				*infos = texts
 			}
 		case "isPartial":
 			var p bool
