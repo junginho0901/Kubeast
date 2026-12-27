@@ -1972,7 +1972,8 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
     wanted_pieces = dashboard_pieces.refs_of(doc)
     if tool.name == "dashboards_create" and (wanted_templates or wanted_pieces):
         written = doc
-        held = plans.panels_of(base if base is not None else getattr(service, "dashboard_base", None))
+        changed = base if base is not None else getattr(service, "dashboard_base", None)
+        held, stood = plans.panels_of(changed), plans.spec_of(changed).get("layout")
         found: List[str] = []
         if wanted_templates:  # first: a piece's "where" is written with the variables the templates bring
             if templates is None:
@@ -1983,14 +1984,14 @@ async def card(service, tool: module_ai_tools.ModuleTool, args: Any, *, authoriz
                                                   "Write the queries of those panels yourself."}, numbers))
             _status, listed, cut = await names()
             doc, taken, not_put, found = dashboard_fill.expand(
-                doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held)
+                doc, templates.get("items"), names=None if listed is None or cut else listed, keep=held, held=stood)
             required, open_at_first = dashboard_fill.unset_values(written, doc)
             if required:
                 found.append("a template variable the person must choose has no first value: give " + ", ".join(
                     f'{{"name": "{n}", "current": "…"}}' for n in required) + " in spec.variables")
         if wanted_pieces:
             sources = await _sources(service, material, client, reads_on, wanted_pieces, deadline, names)
-            doc, by_words, lost, more, _taken = dashboard_pieces.expand(doc, sources, keep=held)
+            doc, by_words, lost, more, _taken = dashboard_pieces.expand(doc, sources, keep=held, held=stood)
             not_put, found = not_put + lost, found + more
         doc, undefined = dashboard_fill.drop_unread_values(doc)
         found += [f"${n} is read and has no definition: write the variable whole, or write no query that reads it" for n in undefined]

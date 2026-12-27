@@ -10,7 +10,7 @@ from __future__ import annotations
 import copy
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from app.services.ai import dashboard_plan as plans
 from app.services.ai import plain_names
@@ -194,33 +194,70 @@ def _latency_panel(sources: Sources, bound: Sequence[Tuple[str, str, bool]]) -> 
     return panel
 
 
-def drop_cells(layout: Any, gone: set) -> None:
+def drop_cells(layout: Any, gone: set, held: Any = None) -> None:
     """Takes the cells of the panels `gone` out of the layout and its rows. A line that only those cells stood on closes
-    up; a line that was empty before stays."""
+    up, for the rows below too: a panel is its row's by its line. A line that was empty before stays, and so does what
+    stands above a cell or a row the change left where `held` (the layout being changed) has it."""
     if not gone or not isinstance(layout, dict):
         return
 
-    def lines(cells: list) -> set:
+    def line_of(holder: Any) -> Optional[int]:
+        y = holder.get("y", 0) if isinstance(holder, dict) else None
+        return y if isinstance(y, int) else None
+
+    def lines(cells: Iterable[Any]) -> set:
         found: set = set()
         for item in cells:
-            y, h = (item.get("y", 0), item.get("h", 0)) if isinstance(item, dict) else (0, 0)
+            y, h = line_of(item), item.get("h", 0) if isinstance(item, dict) else 0
             # the cells are not checked yet: a size past any board's counts for nothing
-            if isinstance(y, int) and isinstance(h, int) and 0 <= y <= 10_000 and 0 < h <= 1_000:
+            if y is not None and isinstance(h, int) and 0 <= y <= 10_000 and 0 < h <= 1_000:
                 found.update(range(y, y + h))
         return found
 
-    for holder in [layout, *[r for r in layout.get("rows") or [] if isinstance(r, dict)]]:
-        items = holder.get("items")
-        if not isinstance(items, list):
-            continue
-        out = [i for i in items if isinstance(i, dict) and i.get("panel") in gone]
-        kept = [i for i in items if not (isinstance(i, dict) and i.get("panel") in gone)]
-        closed = lines(out) - lines(kept)
-        holder["items"] = [{**i, "y": i["y"] - sum(line < i["y"] for line in closed)}
-                           if isinstance(i, dict) and isinstance(i.get("y"), int) else i for i in kept]
+    def rows_of(value: Any) -> List[dict]:
+        rows = value.get("rows") if isinstance(value, dict) else None
+        return [r for r in rows if isinstance(r, dict)] if isinstance(rows, list) else []
+
+    def items_of(holder: Any) -> list:
+        items = holder.get("items") if isinstance(holder, dict) else None
+        return items if isinstance(items, list) else []
+
+    def split(holder: dict) -> Tuple[list, list]:
+        out = [i for i in items_of(holder) if isinstance(i, dict) and i.get("panel") in gone]
+        return out, [i for i in items_of(holder) if not (isinstance(i, dict) and i.get("panel") in gone)]
+
+    was = {str(i.get("panel")): line_of(i) for h in [held, *rows_of(held)] for i in items_of(h) if isinstance(i, dict)}
+    was_rows = [(r.get("title"), line_of(r)) for r in rows_of(held)]
+    rows = rows_of(layout)
+    headed = [r for r in rows if isinstance(r.get("y"), int)]
+
+    def closing(out: list, kept: list, heads: Sequence[dict]) -> List[int]:
+        stay = [line_of(i) for i in kept if isinstance(i, dict) and line_of(i) is not None and was.get(str(i.get("panel"))) == line_of(i)]
+        stay += [line_of(r) for r in heads if (r.get("title"), line_of(r)) in was_rows]
+        return sorted(n for n in lines(out) - lines(kept) - {line_of(r) for r in heads} if n >= max(stay, default=0))
+
+    def up(value: dict, closed: Sequence[int], more: int = 0) -> dict:
+        y = line_of(value)
+        return value if y is None or "y" not in value else {**value, "y": y - sum(n < y for n in closed) - more}
+
+    out, kept = split(layout)
+    closed = closing(out, kept, headed)
+    if isinstance(layout.get("items"), list):
+        layout["items"] = [up(i, closed) if isinstance(i, dict) else i for i in kept]
+    for row in rows:
+        head = row.get("y")
+        moved = sum(n < head for n in closed) if isinstance(head, int) else 0
+        out, kept = split(row)
+        own = closing(out, kept, [])
+        # a folded row's panels keep their lines under it; cells written from 0 do not follow the row
+        follow = moved if moved and all(line_of(i) is None or line_of(i) > head for i in kept) else 0
+        if isinstance(row.get("items"), list):
+            row["items"] = [up(i, own, follow) if isinstance(i, dict) else i for i in kept]
+        if moved:
+            row["y"] = head - moved
 
 
-def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = None) -> Tuple[Any, List[str], List[Dict[str, Any]], List[str], List[str]]:
+def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = None, held: Any = None) -> Tuple[Any, List[str], List[Dict[str, Any]], List[str], List[str]]:
     """Each panel that names a piece made that panel. Answers (the document, the panels whose errors are found by the
     lines' words, the panels not put [{panel, title, why}], the problems that stop the write, the panels taken). A panel
     that is not put stays as `keep` has it, else leaves with its place. doc is not modified."""
@@ -303,5 +340,5 @@ def expand(doc: Any, sources: Sources, *, keep: Optional[Mapping[str, Any]] = No
         taken.append(pid)
         if by_words:
             words.append(pid)
-    drop_cells(plans.spec_of(out).get("layout"), {r["panel"] for r in not_put if r["panel"] not in panels})
+    drop_cells(plans.spec_of(out).get("layout"), {r["panel"] for r in not_put if r["panel"] not in panels}, held)
     return out, words, not_put, problems, taken

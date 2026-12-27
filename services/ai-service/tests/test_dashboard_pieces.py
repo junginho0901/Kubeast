@@ -136,3 +136,26 @@ def test_a_template_panel_not_put_leaves_no_empty_lines():
     out, _taken, not_put, _problems = dashboard_fill.expand(d, templates, names=set())
     assert [r["panel"] for r in not_put] == ["a"]
     assert out["spec"]["layout"]["items"] == [{"panel": "note", "x": 0, "y": 0, "w": 24, "h": 8}]
+
+
+def test_the_rows_below_a_panel_not_put_move_up_with_their_panels():
+    """A panel is its row's by its line (layout.ts sectionsOf): panels that moved up alone stood in the row above."""
+    def cell(pid, y):
+        return {"panel": pid, "x": 0, "y": y, "w": 24, "h": 8}
+
+    d = board({"levels": piece("logs/levels"), "a": {"kind": "text"}, "b": {"kind": "text"}, "c": {"kind": "text"}})
+    d["spec"]["layout"] = {"items": [cell("a", 1), cell("levels", 9), cell("b", 18)],
+                           "rows": [{"title": "Errors", "y": 0}, {"title": "Traffic", "y": 17}, {"title": "More", "y": 26, "collapsed": True, "items": [cell("c", 27)]}]}
+    layout = dashboard_pieces.expand(d, sources(NO_LEVEL))[0]["spec"]["layout"]
+    assert [(i["panel"], i["y"]) for i in layout["items"]] == [("a", 1), ("b", 10)]
+    assert [r["y"] for r in layout["rows"]] == [0, 9, 18] and layout["rows"][2]["items"][0]["y"] == 19
+
+
+def test_a_gap_left_by_hand_in_the_held_dashboard_stays_when_the_panel_put_in_it_leaves():
+    def cell(pid, y):
+        return {"panel": pid, "x": 0, "y": y, "w": 24, "h": 8}
+
+    d = board({"levels": piece("logs/levels"), "a": {"kind": "text"}, "b": {"kind": "text"}})
+    d["spec"]["layout"] = {"items": [cell("a", 0), cell("levels", 8), cell("b", 16)]}
+    out = dashboard_pieces.expand(d, sources(NO_LEVEL), held={"items": [cell("a", 0), cell("b", 16)]})[0]
+    assert [i["y"] for i in out["spec"]["layout"]["items"]] == [0, 16]
