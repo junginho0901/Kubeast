@@ -34,20 +34,31 @@ func refuseSubchartTurnOn(current *release.Release, vals map[string]interface{})
 		if d == nil {
 			continue
 		}
-		enabled := func(overrides map[string]interface{}) bool {
+		// the override, else the chart's default
+		set := func(overrides map[string]interface{}) (on, known bool) {
 			if v, ok := enabledIn(overrides, d.Name); ok {
-				return v
+				return v, true
 			}
-			v, _ := enabledIn(current.Chart.Values, d.Name)
-			return v
+			return enabledIn(current.Chart.Values, d.Name)
 		}
-		if enabled(vals) && !enabled(current.Config) {
-			return fmt.Errorf("%w: a release does not store its subcharts, and this one was made without %s, so turning it on here would create nothing. Run helm upgrade with the original chart instead",
-				ErrSubcharts, "("+d.Name+")")
+		was, wasKnown := set(current.Config)
+		will, willKnown := set(vals)
+		// a condition no value answers leaves the subchart on
+		if (will && !was) || (!willKnown && wasKnown && !was) {
+			return turnOnRefusal(d.Name)
 		}
 	}
 	return nil
 }
+
+// turnOnRefusal is an ErrSubcharts with words of its own: the release's other values can still be changed.
+type turnOnRefusal string
+
+func (e turnOnRefusal) Error() string {
+	return fmt.Sprintf("subchart %s cannot be turned on here: a release does not store its subcharts, and this one was made without it. Run helm upgrade with the original chart instead", string(e))
+}
+
+func (turnOnRefusal) Is(target error) bool { return target == ErrSubcharts }
 
 // enabledIn reads values[name].enabled, and whether it is there as a boolean (what a Helm condition reads).
 func enabledIn(values map[string]interface{}, name string) (bool, bool) {

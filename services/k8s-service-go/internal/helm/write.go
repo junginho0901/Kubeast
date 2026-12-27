@@ -175,11 +175,31 @@ type nextRevisionOnly struct {
 	next int
 }
 
+func (d nextRevisionOnly) moved(to int) error {
+	return fmt.Errorf("%w: revision %d was saved while this change was prepared; preview again", ErrReleaseMoved, to)
+}
+
+// Query is how the SDK reads the history, also just before it deletes the revisions past MaxHistory, which it does
+// before Create: a revision already there stops the save while nothing is deleted.
+func (d nextRevisionOnly) Query(labels map[string]string) ([]*release.Release, error) {
+	rels, err := d.Driver.Query(labels)
+	for _, rel := range rels {
+		if rel.Version >= d.next {
+			return nil, d.moved(rel.Version)
+		}
+	}
+	return rels, err
+}
+
 func (d nextRevisionOnly) Create(key string, rel *release.Release) error {
 	if rel.Version != d.next {
-		return fmt.Errorf("%w: revision %d was saved while this change was prepared; preview again", ErrReleaseMoved, rel.Version-1)
+		return d.moved(rel.Version - 1)
 	}
-	return d.Driver.Create(key, rel)
+	err := d.Driver.Create(key, rel)
+	if errors.Is(err, driver.ErrReleaseExists) {
+		return d.moved(rel.Version)
+	}
+	return err
 }
 
 func onlyNextRevision(cfg *action.Configuration, next int) *action.Configuration {
@@ -441,7 +461,9 @@ func (s *Service) upgradeValues(ctx context.Context, namespace, name, valuesYAML
 		return nil, err
 	}
 	cfg, pruned := notePrunes(cfg)
-	cfg = onlyNextRevision(cfg, current.Version+1)
+	if !dryRun {
+		cfg = onlyNextRevision(cfg, current.Version+1)
+	}
 	guard := &removalGuard{base: base, refuse: !dryRun, confirmed: confirmedRemovals(ctx), render: func() (string, error) {
 		again := action.NewUpgrade(cfg)
 		// "server": lookups read the cluster as the save's render does; a client dry run finds nothing
