@@ -223,7 +223,7 @@ func (h *Handler) traceReadIn(w http.ResponseWriter, r *http.Request, namespace,
 	}
 	if rerr != nil {
 		switch kind := h.traceKind(r.Context(), string(id)); {
-		case !errors.Is(rerr, traces.ErrNotServed):
+		case !errors.Is(rerr, traces.ErrNotServed), strings.HasPrefix(rerr.Error(), "the trace store's Service "):
 		case kind == traces.BackendVictoriaTraces:
 			rerr = fmt.Errorf("this %w (VictoriaTraces's Tempo API does not serve this read)", rerr)
 		case kind != traces.BackendJaeger:

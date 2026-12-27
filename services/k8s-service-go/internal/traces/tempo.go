@@ -575,7 +575,7 @@ func (t *tempo) trace(ctx context.Context, traceID string, start, end time.Time,
 	}
 	res := TraceResult{TraceID: traceID, Spans: []Span{}}
 	body, err := t.get(ctx, "/api/v2/traces/"+url.PathEscape(traceID), params)
-	if errors.Is(err, ErrNotServed) {
+	if err == ErrNotServed { // the store's own 404, not a Service that is missing (which says so)
 		return res, ErrNotFound // Tempo answers 404 for an ID it does not hold
 	}
 	if err != nil {
