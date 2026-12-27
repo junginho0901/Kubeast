@@ -64,6 +64,8 @@ export interface TransformStep {
   tables: Table[]
   // smoothing chose its window for `chosen` of `total` series; the rest took the median of those windows
   capped?: { chosen: number; total: number }
+  // the histogram widened the bucket size set
+  widened?: { asked: number; size: number }
   // codes a place table lacks, and option keys the step does not use
   outside?: Outside
   unused?: string[]
@@ -164,7 +166,8 @@ export function runTransforms(input: Table[], transforms: Transform[], readAt = 
     run.tables = markClusters([...out, ...rest], several)
     run.ran.push(t.id)
     const total = t.id === 'smoothing' && !((t.options ?? {}) as Record<string, unknown>).windowSize ? smoothableCount(picked) : 0
-    run.steps.push({ id: t.id, at, rowsIn, rowsOut: rowsOf(out), tables: run.tables, ...(total > SMOOTH_CHOOSE_MAX ? { capped: { chosen: SMOOTH_CHOOSE_MAX, total } } : {}), ...extra })
+    const widened = out.find((x) => x.widened)?.widened
+    run.steps.push({ id: t.id, at, rowsIn, rowsOut: rowsOf(out), tables: run.tables, ...(widened ? { widened } : {}), ...(total > SMOOTH_CHOOSE_MAX ? { capped: { chosen: SMOOTH_CHOOSE_MAX, total } } : {}), ...extra })
   }
   return run
 }

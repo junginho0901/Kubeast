@@ -13,9 +13,9 @@ import { SearchInput } from '@/components/ui/SearchInput'
 import { Card } from '@/components/ui/Card'
 import { api } from '@/services/api'
 import { dashboardsApi } from '../api'
-import type { Panel } from '../model'
+import type { DashboardSummary, Panel } from '../model'
 import { errorText } from '../variableState'
-import { copyDestination, filterTargets, searchedTargets, stageCopy } from './copyToDashboard'
+import { COPY_TARGETS_MAX, copyDestination, filterTargets, searchedTargets, stageCopy } from './copyToDashboard'
 import { useDebounced } from './useDebounced'
 import { personStorage } from '@/services/personStorage'
 
@@ -38,21 +38,24 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
   const me = useQuery({ queryKey: ['me'], queryFn: api.me, retry: false, staleTime: 30_000 })
   const list = useQuery({ queryKey: ['dashboards', 'list', 'copy-targets'], queryFn: ({ signal }) => dashboardsApi.list({}, signal), retry: false, staleTime: 15_000 })
   const [search, setSearch] = useState('')
-  const [picked, setPicked] = useState('')
+  // the whole row: it stays picked when the search that found it is cleared
+  const [picked, setPicked] = useState<DashboardSummary | null>(null)
   const [notSaved, setNotSaved] = useState(false)
   // past the first page the service is searched by title, once the typing stops
   const q = useDebounced(search.trim(), 300)
   const more = !!list.data?.more
-  const found = useQuery({ queryKey: ['dashboards', 'list', 'copy-targets', q], queryFn: ({ signal }) => dashboardsApi.list({ q }, signal), enabled: more && q !== '', retry: false, staleTime: 15_000 })
+  const found = useQuery({ queryKey: ['dashboards', 'list', 'copy-targets', q], queryFn: ({ signal }) => dashboardsApi.list({ q, limit: COPY_TARGETS_MAX }, signal), enabled: more && q !== '', retry: false, staleTime: 15_000 })
   const targets = useMemo(() => searchedTargets(list.data?.items ?? [], (more && q !== '' && found.data?.items) || [], me.data, fromId), [list.data, found.data, more, q, me.data, fromId])
-  const shown = filterTargets(targets, search)
+  const matching = filterTargets(targets, search)
+  const shown = matching.slice(0, COPY_TARGETS_MAX)
+  const cut = matching.length > shown.length || (more && q !== '' && !!found.data?.more)
+  const searching = more && search.trim() !== '' && (search.trim() !== q || found.isFetching)
 
   const go = () => {
-    const target = targets.find((d) => d.id === picked)
-    if (!target) return
+    if (!picked) return
     if (!stageCopy(personStorage, panel, fromTitle)) return setNotSaved(true)
     onClose()
-    navigate(copyDestination(target))
+    navigate(copyDestination(picked))
   }
 
   return (
@@ -79,15 +82,17 @@ export default function CopyToDashboardDialog({ panel, fromId, fromTitle, onClos
           <Card as="ul" padding="sm" className="max-h-60 overflow-y-auto" data-list-bounded="the first page of the dashboards the service lists, kept to the ones the person may change, at most 200" data-testid="copy-to-targets">
             {shown.map((d) => (
               <li key={d.id}>
-                <ListItem selected={picked === d.id} onPress={() => setPicked(d.id)} data-testid={`copy-to-${d.id}`} suffix={<span className="text-xs text-fg-neutral-muted">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>}>
+                <ListItem selected={picked?.id === d.id} onPress={() => setPicked(d)} data-testid={`copy-to-${d.id}`} suffix={<span className="text-xs text-fg-neutral-muted">{[d.folder, d.scope.cluster === '*' ? t('dashboards.list.anyCluster') : d.scope.cluster].filter(Boolean).join(' · ')}</span>}>
                   <span className="block truncate">{d.title}</span>
                 </ListItem>
               </li>
             ))}
-            {shown.length === 0 && <li><ResultSection size="small" title={targets.length === 0 ? t('dashboards.edit.copyTo.none') : t('dashboards.edit.copyTo.noMatch')} data-testid="copy-to-none" /></li>}
+            {shown.length === 0 && searching && <li><LoadingSection size={24} label={t('dashboards.edit.copyTo.loading')} testId="copy-to-searching" /></li>}
+            {shown.length === 0 && !searching && <li><ResultSection size="small" title={targets.length === 0 ? t('dashboards.edit.copyTo.none') : t('dashboards.edit.copyTo.noMatch')} data-testid="copy-to-none" /></li>}
           </Card>
         )}
         {list.data?.more && <p className="text-xs text-fg-neutral-muted" data-testid="copy-to-more">{t('dashboards.edit.copyTo.more', { rows: list.data.items.length.toLocaleString() })}</p>}
+        {cut && <p className="text-xs text-fg-neutral-muted" data-testid="copy-to-cut">{t('dashboards.edit.copyTo.cut', { rows: shown.length.toLocaleString() })}</p>}
         <p className="text-xs text-fg-neutral-muted">{t('dashboards.edit.copyTo.hint')}</p>
       </div>
     </Dialog>

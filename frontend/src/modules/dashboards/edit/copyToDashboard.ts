@@ -15,7 +15,6 @@ export function copyTargets(items: readonly DashboardSummary[], me: Grants | und
   return items
     .filter((d) => d.id !== fromId && !d.provisioned && changesOn(me, d.scope.cluster))
     .sort((a, b) => a.title.localeCompare(b.title))
-    .slice(0, COPY_TARGETS_MAX)
 }
 
 /** The targets of the first page and those a search of the service found past it, once each. */

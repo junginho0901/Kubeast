@@ -326,7 +326,9 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   // a panel with no title and no description draws no header line: its menu and marks show over its corner while the pointer or focus is on the panel (the editor's preview and a panel that failed keep the header)
   const headless = !title.trim() && !description && !statusIcon && !onRead
   // a grant limited to namespaces reads their series alone: a number drawn from them is not the cluster's
-  const scoped = namespaceLimited && !several && requests.some((r) => r.kind === 'prometheus') && (read.result?.frames.length ?? 0) > 0
+  // a grant held to namespaces narrows log and trace reads too, on a cluster with or without a metrics store
+  const granted = namespaceLimited || !!sources.grantLimited
+  const scoped = !several && requests.some((r) => (r.kind === 'prometheus' ? namespaceLimited : granted && (r.kind === 'logMetric' || r.kind === 'traceMetric'))) && (read.result?.frames.length ?? 0) > 0
   // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
   const marked = scoped || !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
@@ -398,7 +400,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // (a cluster with no trace store holds no trace: that is said as the missing store, not as a missing trace)
     const traceMissing = panel.kind === 'traces' && requests.some((r) => r.kind === 'trace') && !storeAbsent
       && (statusOf(read.error) === 404 || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
-    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(readCtx, requests), limited: namespaceLimited, view: ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} scopedStore={namespaceLimited} allNull={allNull} />
+    body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(readCtx, requests), limited: namespaceLimited, view: ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} scopedStore={granted} allNull={allNull} />
   }
 
   // the alarm-only view: a panel with a series past its first threshold step stays sharp, the others are dim until hovered
@@ -760,9 +762,12 @@ function panelNotes(t: TFunction, panel: Panel, requests: PanelRequest[], result
   if (asksDelta(panel)) notes.push(t('dashboards.panel.deltaCounter'))
   if (exprFailed.length > 0) notes.push(t('dashboards.panel.expressionsNotRun', { count: exprFailed.length, ids: exprFailed.join(', ') }))
   if (run?.truncated && !tooLong) notes.push(t('dashboards.panel.transformsCut', { count: ROW_LIMIT }))
+  const widened = run?.steps.find((s) => s.widened)?.widened
+  if (widened) notes.push(t('dashboards.panel.bucketsWidened', { size: widened.size.toLocaleString(), asked: widened.asked.toLocaleString() }))
   if (panel.repeat?.variable) notes.push(t('dashboards.panel.repeatNotRun', { variable: panel.repeat.variable }))
   // the kinds that write one number a series (its last one, unless the panel asks another calculation)
-  if (LAST_VALUE_KINDS.includes(panel.kind) && (panel.kind === 'table' || ['last', 'lastNotNull'].includes(calcOf(panel)))) {
+  // (not where transformations made other numbers of them, nor where every value is shown)
+  if (LAST_VALUE_KINDS.includes(panel.kind) && !(run && run.ran.length > 0) && (optionsOf(panel).reduceOptions as { values?: unknown } | undefined)?.values !== true && (panel.kind === 'table' || ['last', 'lastNotNull'].includes(calcOf(panel)))) {
     const ended = endedSeries(requests, result)
     if (ended) notes.push(t('dashboards.panel.seriesEnded', { count: ended.count, time: dataTime(ended.oldest * 1000) }))
   }

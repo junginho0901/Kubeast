@@ -14,7 +14,8 @@ export function endedSeries(requests: PanelRequest[], result: PanelResult | null
     if (!r || (r.kind !== 'prometheus' && r.kind !== 'logMetric') || r.instant || !f.step) continue
     let at = -1
     for (let i = f.values.length - 1; i >= 0; i--) if (f.values[i] !== null) { at = i; break }
-    if (at < 0 || r.end - f.times[at] <= 2 * f.step) continue
+    // the end the frame was read to: the requests may be of a fresher range whose answer is on its way
+    if (at < 0 || (f.end ?? r.end) - f.times[at] <= 2 * f.step) continue
     count++
     oldest = Math.min(oldest, f.times[at])
   }

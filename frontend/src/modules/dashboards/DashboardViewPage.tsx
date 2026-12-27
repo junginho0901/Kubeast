@@ -48,7 +48,7 @@ import { GRID_GAP_PIXELS, isDrawn, KIOSK_MIN_REFRESH_SECONDS, type Dashboard, ty
 import { panelForPaste, readPanelClip, readStyle, styleOf, withStyle, writePanelClip, writeStyle } from './edit/panelClip'
 import { variableNames } from './edit/structureEdit'
 import StaleDraftNotice from './edit/StaleDraftNotice'
-import { dataOf, planProbes, probesOn, type ProbeTarget } from './dataProbe'
+import { dataOf, extendProbes, planProbes, probesOn, type ProbeTarget } from './dataProbe'
 import { useDataProbes } from './useDataProbes'
 import { useProbeStoresOff } from './useProbeStoresOff'
 import { useFilterLabels } from './useFilterLabels'
@@ -484,7 +484,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     : undefined
   useEffect(() => setSeveralClustersRead(asked.ids.length > 1), [asked.ids.length])
   // an ad hoc variable's boxes suggest label names and values of the cluster's metrics store (read when a box is focused; the fetcher keeps a read a minute)
-  const suggest = (r: { fn: 'label_names' | 'label_values'; label?: string }, source?: string): Promise<string[]> => fetcher({ fn: r.fn, expr: '', label: r.label, store: 'prometheus', source, cluster, fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs }).then((x) => (Array.isArray(x) ? x : x.values))
+  const suggest = (r: { fn: 'label_names' | 'label_values'; label?: string }, source?: string): Promise<{ values: string[]; truncated?: boolean }> => fetcher({ fn: r.fn, expr: '', label: r.label, store: 'prometheus', source, cluster, fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs }).then((x) => (Array.isArray(x) ? { values: x } : x))
   // a cut variable's list is looked through in the store only when a person types (variableSearch.ts), and a group-by pick reads the label names when it opens
   const searchRange = { fromMs: resolved?.fromMs ?? nowMs - 3_600_000, toMs: resolved?.toMs ?? nowMs }
   // what an answer depends on, so a remembered one is not shown for another namespace, cluster, query or range (to the minute)
@@ -529,7 +529,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
   const hasSeries = useMemo(() => Object.values(spec.panels ?? {}).some((p) => p.kind === 'timeseries'), [spec.panels])
   const liveMarks = marksLive(refreshSecs, paused, !!resolved?.relative, resolved?.toMs ?? 0, nowMs, range.to)
   const endedAt = endedRangeEnd(!!resolved?.relative, range.to, resolved?.toMs ?? 0, nowMs)
-  const { marks: annotationMarks, unread: marksUnread } = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
+  const { marks: annotationMarks, unread: marksUnread, cut: marksCut } = useAnnotations(annotationConfig, hasSeries && sameCluster && !editing && !embedded, resolved?.fromMs ?? 0, resolved?.toMs ?? 0, nowMs, cluster, d.metadata.id ?? '', liveMarks, endedAt)
   const annotationStart = useMemo(() => annotationStartOf(spec), [spec])
   const annotationLayers = useAnnotationLayers(annotationStart.off)
   const panelMarks = usePanelMarks(annotationMarks, spec.panels, annotationLayers.off)
@@ -698,7 +698,9 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     return planProbes(several || askedNames.waiting ? [] : probeTargets, { cluster, range: rangeKey, fromMs: resolved?.fromMs ?? 0, toMs: resolved?.toMs ?? 0, scope: queryScope, adhoc, logNames, filterLabels, utcOffsetSec: offset, dashboard: d.metadata.id, screen: 'dashboard', widthPx: 800, storesOff: probeStoresOff, ...(scopeNamespaces ? { namespaces: scopeNamespaces } : {}) }, undefined, (p) => Object.entries(spec.panels).some(([k, q]) => q === p && adhocOff[k]))
   }, [scopeNamespaces, adhocOff, spec.panels, probeTargets, filterLabels, askedNames.waiting, cluster, rangeKey, resolved?.fromMs, resolved?.toMs, queryScope, adhoc, logNames, offset, d.metadata.id, probeStoresOff, several])
   const probed = useDataProbes(probePlan, probesOn(ready, editing, shown))
-  const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(probePlan.byId[id], probed, probePlan.partial.has(id))), [showInput, probePlan, probed])
+  // the rows and tabs as they were read: their other panels too where the first ones held no value
+  const wholePlan = extendProbes(probePlan, probed)
+  const verdict = useCallback((rule: ShowRule | undefined, id: string): Verdict => showVerdict(rule, showInput, dataOf(wholePlan.byId[id], probed, wholePlan.partial.has(id))), [showInput, wholePlan, probed])
   // the one row and tab judgement of the view: the bar, the section variables, the edit boxes and each section use it
   const rowVerdict = useMemo(() => rowVerdictOf(verdict), [verdict])
   const tabVerdict = useMemo(() => tabVerdictOf(rowVerdict), [rowVerdict])
@@ -792,7 +794,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
     return { tabs, hidden, repeats, filters: layerFilters(ok), filters_refused: refused.length, data_checks_left_out: probePlan.left, section_variables: sectionsWithVariables.map((s) => ({ section: title(s.row?.title, 'section'), names: (s.row?.variables ?? []).map((v) => v.name) })) }
   }, [sectionsWithVariables, probePlan.left, sections, verdict, tabVerdict, tabAt, spec.panels, valuesOf, resolvedVars, viewerFilters, write])
   const libraryPanels = useMemo(() => linkedPanels({ spec }), [spec])
-  const libraryVariables = useMemo(() => (spec.variables ?? []).flatMap((v) => (v.libraryVariable ? [{ name: v.name, library: v.libraryVariable.name ?? '', uses: v.libraryVariable.uses ?? 0, missing: !!v.libraryVariable.missing && !v.libraryVariable.unread }] : [])), [spec])
+  const libraryVariables = useMemo(() => (spec.variables ?? []).flatMap((v) => (v.libraryVariable ? [{ name: v.name, library: v.libraryVariable.name ?? '', uses: v.libraryVariable.uses ?? 0, missing: !!v.libraryVariable.missing && !v.libraryVariable.unread, ...(v.libraryVariable.unread ? { unread: true } : {}) }] : [])), [spec])
   const about = useMemo<DashboardAbout>(() => ({
     structure,
     ...(libraryPanels.length > 0 ? { libraryPanels } : {}),
@@ -1490,7 +1492,7 @@ export function DashboardView({ envelope, preview = false, embedded = false, lat
             }} />
           </Suspense>
         )}
-        {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} unread={marksUnread} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
+        {resolved && !editing && <AnnotationLayerToggle marks={annotationMarks} unread={marksUnread} cut={marksCut} hide={annotationStart.hide} off={annotationLayers.off} toggle={annotationLayers.toggle} />}
         {resolved && !editing && d.metadata.id && <NotesBar dashboardId={d.metadata.id} fromMs={resolved.fromMs} toMs={resolved.toMs} mayWrite={mayNote} marks={annotationMarks} live={liveMarks} onTyping={setNoteTyped} timezone={timezone} />}
         {resolved && !editing && !preview && <AlertLaneStrip on={alertLaneOn(spec)} cluster={cluster} fromMs={resolved.fromMs} toMs={resolved.toMs} live={liveMarks} endedAt={endedAt} />}
         <DashboardLinks className={editing ? 'ml-auto' : ''} links={(spec.links ?? []).map((l) => ({ ...l, url: writeAddress(l.url ?? ''), title: write(l.title || l.url || '') }))} view={{ range, params }} cluster={cluster} selfId={d.metadata.id ?? ''} />

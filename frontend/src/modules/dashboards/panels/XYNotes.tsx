@@ -7,7 +7,7 @@ export default function XYNotes({ pairs }: { pairs: XYPairs }) {
   const { t } = useTranslation()
   return (
     <>
-      {pairs.xMissing && <p className="text-xs text-fg-warning-contrast" data-testid="xy-x-missing">{t('dashboards.panel.xMissing', { name: pairs.xMissing, used: pairs.xName })}</p>}
+      {pairs.xMissing && <p className="text-xs text-fg-warning-contrast" data-testid="xy-x-missing">{pairs.byTime ? t('dashboards.panel.xMissingTime', { name: pairs.xMissing }) : t('dashboards.panel.xMissing', { name: pairs.xMissing, used: pairs.xName })}</p>}
       {pairs.left && <p className="text-xs text-fg-warning-contrast" data-testid="xy-clusters-left">{t('dashboards.panel.xClustersLeft', { clusters: pairs.left.join(', ') })}</p>}
     </>
   )

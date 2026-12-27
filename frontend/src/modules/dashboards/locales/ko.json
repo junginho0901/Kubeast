@@ -1060,7 +1060,9 @@
       "adhocCut": "{{name}}: 앞의 {{max}}개 필터만 보냅니다.",
       "viewerFilters": "필터",
       "labelsCut": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요.",
-      "labelsCut_one": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요."
+      "labelsCut_one": "레이블 이름은 앞의 {{count}}개만 나옵니다. 없는 이름은 직접 입력하세요.",
+      "adhocValuesCut": "값은 앞의 {{count}}개만 나옵니다. 없는 값은 직접 입력하세요.",
+      "adhocValuesCut_one": "값은 앞의 {{count}}개만 나옵니다. 없는 값은 직접 입력하세요."
     },
     "valueMenu": {
       "filterFor": "필터: {{key}} = {{value}}",
@@ -1315,7 +1317,9 @@
       "xMissing": "이름이 {{name}}인 series가 없어 x축에 {{used}}를 씁니다.",
       "xClustersLeft": "x series가 없어 그리지 않은 클러스터: {{clusters}}",
       "candleOneSeries": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
-      "candleOneSeries_one": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다."
+      "candleOneSeries_one": "{{name}}만 캔들로 그립니다. 다른 series {{count}}개는 그리지 않습니다.",
+      "xMissingTime": "이름이 {{name}}인 series가 없어 시각 축으로 그렸습니다.",
+      "bucketsWidened": "버킷 너비를 설정한 {{asked}} 대신 {{size}}로 넓혔습니다. 더 많으면 다 그릴 수 없습니다."
     },
     "chart": {
       "legendAll": "모두",
@@ -2454,7 +2458,9 @@
         "query": "쿼리",
         "note": "메모"
       },
-      "unread": "표시를 읽지 못해 빠진 것이 있을 수 있습니다: {{layers}}"
+      "unread": "표시를 읽지 못해 빠진 것이 있을 수 있습니다: {{layers}}",
+      "cut": "최근 이벤트 {{count}}개만 읽어 {{time}} 앞의 표시는 빠졌을 수 있습니다.",
+      "cut_one": "최근 이벤트 {{count}}개만 읽어 {{time}} 앞의 표시는 빠졌을 수 있습니다."
     },
     "edit": {
       "json": {
@@ -2951,7 +2957,7 @@
         "shorterThan": "이보다 짧을 때",
         "durationHint": "30m, 6h, 7d 같은 기간입니다.",
         "dataIs": "패널에",
-        "dataHint": "열린 탭이나 행에 있을 때만 즉시 질의 1회로 읽습니다. 읽기 전에는 보입니다.",
+        "dataHint": "열린 탭이나 행에 있을 때만 패널마다 instant 질의로 한 번 읽습니다. 행이나 탭은 앞의 패널 3개를 먼저 묻고, 모두 값이 없을 때만 나머지를 화면 전체 12번 한도 안에서 묻습니다. 읽기 전에는 보이며, 묻지 못한 패널(한도 초과, 로그·트레이스)이 있으면 숨기지 않습니다.",
         "dataName": { "has": "데이터가 있음", "none": "데이터가 없음" },
         "addCondition": "조건 추가",
         "removeCondition": "이 조건 지우기",
@@ -3029,7 +3035,8 @@
         "noMatch": "맞는 대시보드가 없습니다.",
         "more": "앞의 {{rows}}개 대시보드만 나옵니다. 그 밖의 대시보드는 검색하면 제목으로 찾습니다.",
         "go": "복사하고 열기",
-        "hint": "패널은 이 브라우저에 담겨 있습니다. 다른 대시보드에서 편집을 누르고 패널 붙여넣기를 누른 뒤 직접 저장하세요."
+        "hint": "패널은 이 브라우저에 담겨 있습니다. 다른 대시보드에서 편집을 누르고 패널 붙여넣기를 누른 뒤 직접 저장하세요.",
+        "cut": "맞는 대시보드 가운데 {{rows}}개만 나옵니다. 제목을 더 입력해 좁히세요."
       },
       "clip": {
         "styleCopied": "{{title}}의 스타일을 복사했습니다.",

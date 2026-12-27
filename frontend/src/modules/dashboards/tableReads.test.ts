@@ -14,6 +14,8 @@ const reads = (text: string): number => text.split('\n')
 // Each count is of reads looked at: they pass the rule, or need not (keys, texts, places, rows kept as they are, values of
 // frames, which tablesToFrames made by the rule). A new read of numbers passes the rule first; then the count changes.
 const LOOKED_AT: Record<string, number> = {
+  // an option of the panel (reduceOptions.values), no column
+  'PanelFrame.tsx': 1,
   'edit/transforms/StepTables.tsx': 3,
   'inspect.ts': 6,
   'panels/TablePanel.tsx': 1,

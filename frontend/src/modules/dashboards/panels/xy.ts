@@ -87,9 +87,12 @@ export function xySeries(panel: Panel, frames: Frame[]): XYPairs {
   if (clusters.length < 2) return pairedSeries(panel, frames)
   // of several clusters each pairs its own x and y; one with no x to pair is left out beside those that have
   const parts = clusters.map((id) => pairedSeries(panel, frames.filter((f) => f.of?.id === id)))
-  const byTime = parts.every((p) => p.byTime)
-  const kept = parts.filter((p) => p.byTime === byTime)
-  const left = clusters.flatMap((id, i) => (parts[i].byTime === byTime ? [] : [frames.find((f) => f.of?.id === id)?.of?.name ?? String(id)]))
+  // those that have the x series the panel names (or any x to pair, when it names none) are drawn alone
+  const held = parts.filter((p) => !p.byTime && !p.xMissing)
+  const allByTime = parts.every((p) => p.byTime)
+  const kept = held.length > 0 ? held : parts.filter((p) => p.byTime === allByTime)
+  const byTime = kept.every((p) => p.byTime)
+  const left = clusters.flatMap((id, i) => (kept.includes(parts[i]) ? [] : [frames.find((f) => f.of?.id === id)?.of?.name ?? String(id)]))
   const xMissing = kept.find((p) => p.xMissing)?.xMissing
   return { xName: kept[0]?.xName ?? '', series: kept.flatMap((p) => p.series), byTime, ...(xMissing ? { xMissing } : {}), ...(left.length > 0 ? { left } : {}) }
 }
@@ -119,7 +122,8 @@ function pairedSeries(panel: Panel, frames: Frame[]): XYPairs {
     if (panel.kind === 'trend') points = points.sort((a, b) => a.x - b.x)
     return [{ name: f.name, frame: f, points: strideKeepingHoles(points, MAX_POINTS) }]
   })
-  const xMissing = xf && named && !matches(xf, named) ? named : undefined
+  // with a single series x is its time: the named one is missing unless it is that series
+  const xMissing = named && !(xf ? matches(xf, named) : matches(frames[0], named)) ? named : undefined
   return { xName: xf?.name ?? '', series, byTime: !xf, ...(xMissing ? { xMissing } : {}) }
 }
 

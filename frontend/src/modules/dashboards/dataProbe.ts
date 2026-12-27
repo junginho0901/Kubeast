@@ -37,30 +37,62 @@ export interface ProbePlan {
   requests: Map<string, ProbeRequest>
   // targets past PROBE_MAX that were left unread
   left: number
-  // targets with more panels than were asked: no value among those asked says nothing of the rest
+  // targets with panels not asked (yet, past the limit, or with no number to read): no value among those asked says nothing of them
   partial: Set<string>
+  // the reads of a target's panels past its first ones, asked only when those hold no value (extendProbes)
+  rest: Record<string, ProbeRequest[]>
+  // targets with a panel that reads something no probe can ask (logs, traces)
+  unasked: Set<string>
 }
 
 const keyOf = (r: PanelRequest): string => JSON.stringify(requestKey(r))
 
-/** The reads for the targets, each distinct request once and at most `max` of them; a target that does not fit is left unread. */
+const hasQueries = (p: Panel): boolean => (p.queries ?? []).some((q) => !q.hide)
+
+/** The reads for the targets' first panels, each distinct request once and at most `max` of them; a target that does not fit is left unread. */
 export function planProbes(targets: ProbeTarget[], ctx: PanelContext, max = PROBE_MAX, viewerOff: (p: Panel) => boolean = () => false): ProbePlan {
-  const plan: ProbePlan = { byId: {}, requests: new Map(), left: 0, partial: new Set() }
+  const plan: ProbePlan = { byId: {}, requests: new Map(), left: 0, partial: new Set(), rest: {}, unasked: new Set() }
   for (const t of targets) {
     if (t.id in plan.byId) continue
     // a panel the dashboard or the viewer leaves out of the ad hoc filters is probed without them, as it is read
-    const reqs = t.panels.slice(0, ROW_PROBE_PANELS).map((p) => probeOf(p, { ...ctx, adhoc: adhocFor(p, ctx.adhoc, viewerOff(p)) })).filter((r): r is ProbeRequest => r !== null)
+    const probes = t.panels.map((p) => ({ panel: p, read: probeOf(p, { ...ctx, adhoc: adhocFor(p, ctx.adhoc, viewerOff(p)) }) }))
+    const reqs = probes.slice(0, ROW_PROBE_PANELS).flatMap((p) => (p.read ? [p.read] : []))
     const fresh = new Set(reqs.map(keyOf).filter((k) => !plan.requests.has(k)))
     if (plan.requests.size + fresh.size > max) {
       plan.left++
       continue
     }
     plan.byId[t.id] = reqs.map(keyOf)
-    if (t.panels.slice(ROW_PROBE_PANELS).some((p) => (p.queries?.length ?? 0) > 0)) plan.partial.add(t.id)
     for (const r of reqs) plan.requests.set(keyOf(r), r)
+    if (probes.some((p) => !p.read && hasQueries(p.panel))) plan.unasked.add(t.id)
+    const rest = probes.slice(ROW_PROBE_PANELS).flatMap((p) => (p.read ? [p.read] : []))
+    if (rest.length > 0) plan.rest[t.id] = rest
+    if (rest.length > 0 || plan.unasked.has(t.id)) plan.partial.add(t.id)
   }
   return plan
 }
+
+/** The plan with the other panels of each target whose first reads all came back empty, while the limit lasts. */
+export function extendProbes(plan: ProbePlan, answers: Record<string, boolean | undefined>, max = PROBE_MAX): ProbePlan {
+  const out: ProbePlan = { ...plan, byId: { ...plan.byId }, requests: new Map(plan.requests), partial: new Set(plan.partial) }
+  for (const [id, rest] of Object.entries(plan.rest)) {
+    if (!plan.byId[id].every((k) => answers[k] === false)) continue
+    const keys = new Set(plan.byId[id])
+    let all = true
+    for (const r of rest) {
+      const key = keyOf(r)
+      if (!out.requests.has(key) && out.requests.size >= max) { all = false; continue }
+      out.requests.set(key, r)
+      keys.add(key)
+    }
+    out.byId[id] = [...keys]
+    if (all && !plan.unasked.has(id)) out.partial.delete(id)
+  }
+  return out
+}
+
+/** The reads of the extended plan that the first one does not hold. */
+export const restOf = (whole: ProbePlan, first: ProbePlan): ProbePlan => ({ ...whole, requests: new Map([...whole.requests].filter(([k]) => !first.requests.has(k))) })
 
 /** Whether an answer holds a value: any point that is a number, or an instant text. */
 export function hasData(result: RequestResult | undefined): boolean | undefined {

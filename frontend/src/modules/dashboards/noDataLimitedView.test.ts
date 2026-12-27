@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 // namespace but the person's own; a person with the whole cluster, and a panel of another kind, get "No data" as before.
 // The frame runs in react-dom with a few DOM parts (renderTest.ts); the read and the page it sits in are replaced.
 
-const state = vi.hoisted(() => ({ read: null as unknown, limited: false }))
+const state = vi.hoisted(() => ({ read: null as unknown, limited: false, granted: false }))
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }))
 vi.mock('./strings', () => ({}))
@@ -24,9 +24,9 @@ vi.mock('./useTraceStore', () => ({ useTraceStore: () => 'tempo' }))
 vi.mock('@/hooks/useObsSources', async () => {
   const { obsSourcesOf } = await import('@/utils/obsSources')
   return {
-    useObsSources: () => obsSourcesOf({
+    useObsSources: () => ({ ...obsSourcesOf({
       cluster: 'kind-a', features: { prometheus: { enabled: true, namespaceLimited: state.limited }, logSearch: { enabled: true, clusters: ['kind-a'] } } as never, prometheus: { available: true } as never, can: () => true,
-    }),
+    }), grantLimited: state.granted }),
   }
 })
 vi.mock('./exemplars', async (importActual) => ({ ...(await importActual<Record<string, unknown>>()), useExemplars: () => null }))
@@ -95,5 +95,48 @@ describe('a panel of a person limited to namespaces that does draw, or reads lin
     state.limited = true
     const m = await frame({ kind: 'logs', title: 'l', queries: [{ refId: 'A', store: 'loki', expr: '{k8s_namespace_name="other"}' }] } as unknown as Panel)
     expect(m.text()).toContain('dashboards.panel.empty.limited')
+  })
+})
+
+describe('a person limited to namespaces on a cluster with no metrics store', () => {
+  const lines = { kind: 'logs', title: 'x', queries: [{ refId: 'A', store: 'loki', expr: '{a="b"}' }] } as unknown as Panel
+  const count = { kind: 'stat', title: 'x', queries: [{ refId: 'A', store: 'loki', expr: 'sum(count_over_time({a="b"}[1m]))' }] } as unknown as Panel
+  const drawn = { ...empty, result: { frames: [{ refId: 'A', name: 'n', labels: {}, times: [1], values: [12] }], moreSeries: 0, logs: [], logsTruncated: false } }
+  it('is told only their namespaces were searched', async () => {
+    state.read = empty
+    state.limited = false
+    state.granted = true
+    expect((await frame(lines)).find('panel-empty-limited')).not.toBeNull()
+    state.granted = false
+  })
+  it('has the mark on a number read from logs', async () => {
+    state.read = drawn
+    state.limited = false
+    state.granted = true
+    expect((await frame(count)).find('panel-scoped')).not.toBeNull()
+    state.granted = false
+  })
+})
+
+describe('the series that ended', () => {
+  const ended = { ...empty, result: { frames: [{ refId: 'A', name: 'n', labels: {}, times: [1], values: [12], step: 10, end: 3600 }], moreSeries: 0, logs: [], logsTruncated: false } }
+  const stat = { kind: 'stat', title: 'x', queries: [{ refId: 'A', expr: 'up' }] } as unknown as Panel
+  it('are not told where the panel shows all values or a transformed table', async () => {
+    state.read = ended
+    state.limited = false
+    expect((await frame(stat)).text()).toContain('dashboards.panel.seriesEnded')
+    await mounted!.unmount()
+    expect((await frame({ ...stat, options: { reduceOptions: { values: true } } } as unknown as Panel)).text()).not.toContain('seriesEnded')
+    await mounted!.unmount()
+    expect((await frame({ ...stat, kind: 'table', transforms: [{ id: 'reduce', options: {} }] } as unknown as Panel)).text()).not.toContain('seriesEnded')
+  })
+})
+
+describe('a histogram transformation that widened its buckets', () => {
+  it('says so under the panel', async () => {
+    state.read = { ...empty, result: { frames: [{ refId: 'A', name: 'n', labels: {}, times: [1, 2], values: [0, 1e6] }], moreSeries: 0, logs: [], logsTruncated: false } }
+    state.limited = false
+    const m = await frame({ kind: 'table', title: 'x', queries: [{ refId: 'A', expr: 'up' }], transforms: [{ id: 'histogram', options: { bucketSize: 0.001 } }] } as unknown as Panel)
+    expect(m.text()).toContain('dashboards.panel.bucketsWidened')
   })
 })

@@ -571,6 +571,8 @@ export interface Frame {
   histograms?: HistogramSample[]
   // seconds between the samples a range read asks for; unset for an instant read and a store that picks its own step
   step?: number
+  // the end of the range a range read asked for (seconds)
+  end?: number
 }
 
 export interface RequestResult {
@@ -775,7 +777,7 @@ export function seriesResult(r: { refId: string; legend?: string; end: number; s
     }
     if (typeof s.text === 'string') frame.text = s.text
     if (s.points === undefined && s.value !== undefined) frame.number = true
-    if (r.step && !r.instant && r.kind !== 'traceMetric') frame.step = r.step
+    if (r.step && !r.instant && r.kind !== 'traceMetric') { frame.step = r.step; frame.end = r.end }
     const histograms = s.histograms && s.histograms.length > 0 ? s.histograms : s.histogram ? [s.histogram] : []
     if (histograms.length > 0) frame.histograms = histograms
     return frame
