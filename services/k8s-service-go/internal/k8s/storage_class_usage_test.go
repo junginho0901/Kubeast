@@ -41,8 +41,13 @@ func TestDescribeStorageClass_SaysUsageNotRead(t *testing.T) {
 		if said != (refused != "") || (said && reason != refused+" is forbidden") {
 			t.Errorf("refused %q: usage_error %#v", refused, reason)
 		}
-		if _, counted := out["usage"]; counted != (refused == "") {
+		// refused claims leave the volumes' counts, without any of the claims'
+		usage, counted := out["usage"].(map[string]interface{})
+		if counted != (refused != "persistentvolumes") {
 			t.Errorf("refused %q: usage counted %v", refused, counted)
+		}
+		if _, ok := usage["pvc_count"]; counted && ok != (refused == "") {
+			t.Errorf("refused %q: claims counted %v", refused, ok)
 		}
 	}
 }

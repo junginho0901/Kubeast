@@ -118,7 +118,7 @@ export default function DashboardListPage() {
     status === 403 || status === 404
       ? listRefusedLayer(status === 403 ? 'refused' : 'not_served', q, tags, errorText(list.error))
       : list.data
-      ? listLayer({ q, tags, total: items.length, more: list.data.more, page: shown.page, pages: shown.pages, rows: shown.rows, refreshError: list.error ?? undefined })
+      ? listLayer({ q, tags, total: items.length, more: list.data.more, teamsUnread: list.data.teams_unread, page: shown.page, pages: shown.pages, rows: shown.rows, refreshError: list.error ?? undefined })
       : null,
     [list.data, list.error, list.errorUpdatedAt, status, q, tags, shown.page, shown.pages, shown.rows],
   )
@@ -348,6 +348,7 @@ export default function DashboardListPage() {
               <TableFillerRows count={rowsPerPage - shown.rows.length} columnCount={COLUMNS} />
             </Table>
           </div>
+          {list.data?.teams_unread && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-critical" role="alert" data-testid="dashboards-teams-unread">{t('dashboards.list.teamsUnread')}</p>}
           {list.data?.more && <p className="border-t border-stroke-neutral-muted px-4 py-2 text-xs text-fg-neutral-muted" data-testid="dashboards-more">{t('dashboards.list.more', { rows: items.length.toLocaleString() })}</p>}
           <ListPager columnsId="dashboards/list" currentPage={shown.page} totalPages={shown.pages} total={items.length} counted={!list.isLoading} rowsPerPage={rowsPerPage} onPageChange={setPage} testId="dashboards-pager" />
         </Card>

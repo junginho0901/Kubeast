@@ -254,6 +254,7 @@ A new look is a new `variant` or `size` of the part, named as SEED names it, so 
 - Do keep text at 4.5:1 against its background (WCAG 2.2 1.4.3) and controls at 3:1 (1.4.11).
 - Do colour a count only when it is a state; don't tint tiles for decoration.
 - Don't add a second accent beside the point colour (cyan, indigo, purple, pink), gradients, glows, perspective floors or walls on charts, or rainbow icon chips.
+  - The Infra Map's canvas is the one 3D view: flat rounded boxes with a perspective camera, no glow, no dot grid, no point colour on its objects; its colours are the page's variables.
 - Don't use all-caps or tracked labels.
 - Don't use sparkle icons or colour to say "AI"; the floating chat button and the AI pages are enough.
 - Don't change the site's look along with the console or its colour mode.

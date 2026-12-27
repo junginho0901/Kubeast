@@ -25,6 +25,8 @@ type ClusterCounts struct {
 	Refused []string `json:"refused,omitempty"`
 	// Estimated names the counts taken from the API server's remainingItemCount, which it does not promise to be exact
 	Estimated []string `json:"estimated,omitempty"`
+	// Partial names the counts that leave out namespaces of a limited grant the caller may not list
+	Partial []string `json:"partial,omitempty"`
 }
 
 // GetClusterCounts counts the nodes and pods of the request's cluster as the caller may list them (a grant limited to
@@ -72,9 +74,10 @@ func (s *Service) countFromInformers(ctx context.Context, b *clientBundle, ci *c
 		return err
 	}
 	accesstrail.Cached(ctx, "overview informers (watched as "+overviewCacheUser+")")
-	pods, listed := 0, false
+	pods, listed, left := 0, false, false
 	for i, ns := range namespaces {
 		if !answers[i] {
+			left = true
 			continue
 		}
 		listed = true
@@ -90,6 +93,9 @@ func (s *Service) countFromInformers(ctx context.Context, b *clientBundle, ci *c
 	}
 	if listed {
 		out.Pods = &pods
+		if left {
+			out.Partial = append(out.Partial, "pods")
+		}
 	} else {
 		out.Refused = append(out.Refused, "pods")
 	}
@@ -153,12 +159,13 @@ func (s *Service) countFromLists(ctx context.Context, scope []string, out *Clust
 	}
 	wg.Wait()
 	// one namespace whose number is not known leaves the sum not known
-	pods, listed, known, estimated := 0, false, true, false
+	pods, listed, known, estimated, left := 0, false, true, false, false
 	for i, a := range answers {
 		if errs[i] != nil {
 			return fmt.Errorf("list pods: %w", errs[i])
 		}
 		if a.refused {
+			left = true
 			continue
 		}
 		listed = true
@@ -171,6 +178,9 @@ func (s *Service) countFromLists(ctx context.Context, scope []string, out *Clust
 		out.Refused = append(out.Refused, "pods")
 	case known:
 		out.Pods = &pods
+		if left {
+			out.Partial = append(out.Partial, "pods")
+		}
 		if estimated {
 			out.Estimated = append(out.Estimated, "pods")
 		}

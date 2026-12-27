@@ -85,9 +85,15 @@ interface PVDescribeResponse {
   conditions?: Array<Record<string, unknown>>
   events?: Array<Record<string, unknown>>
   events_error?: string
+  bound_claim_error?: string
+  used_by_pods_error?: string
   reason?: string | null
   message?: string | null
 }
+
+// the service's own reason is said in the screen's language; a cluster's words stay as they are
+const unreadReason = (reason: string) =>
+  reason === 'the claim is in a namespace outside yours' ? <Tx>the claim is in a namespace outside yours</Tx> : reason
 
 export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Record<string, unknown> }) {
   const { open: openDetail } = useResourceDetail()
@@ -184,6 +190,16 @@ export default function PVDetail({ name, rawJson }: { name: string; rawJson?: Re
       {csiVolumeAttributes && Object.keys(csiVolumeAttributes).length > 0 && (
         <InfoSection title="Volume attributes">
           <KeyValueTags data={csiVolumeAttributes} />
+        </InfoSection>
+      )}
+      {describe?.bound_claim_error && (
+        <InfoSection title="Bound PersistentVolumeClaim">
+          <p className="text-xs text-fg-warning" data-testid="pv-claim-unread"><Tx>Not read:</Tx> {unreadReason(describe.bound_claim_error)}</p>
+        </InfoSection>
+      )}
+      {describe?.used_by_pods_error && (
+        <InfoSection title="Used by Pods">
+          <p className="text-xs text-fg-warning" data-testid="pv-pods-unread"><Tx>Not read:</Tx> {unreadReason(describe.used_by_pods_error)}</p>
         </InfoSection>
       )}
       {boundClaim?.name && (

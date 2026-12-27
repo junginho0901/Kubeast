@@ -196,3 +196,26 @@ func TestAQueryThatCannotBeReadIsAnsweredUnread(t *testing.T) {
 		}
 	}
 }
+
+// An answer that left panels out says so.
+func TestAnAnswerCutAtThreePanelsSaysThereAreMore(t *testing.T) {
+	for n, want := range map[int]bool{3: false, 4: true} {
+		hs := newHarness(t)
+		exprs := make([]string, n)
+		for i := range exprs {
+			exprs[i] = `up`
+		}
+		hs.create(writer, docOf("a", "c1", exprs...), "shared")
+		rec := hs.do(reader, http.MethodGet, "/panels?cluster=c1&expr=up", nil)
+		var out struct {
+			Items []panelMatch `json:"items"`
+			More  bool         `json:"more"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out.Items) != 3 || out.More != want {
+			t.Errorf("%d panels: %d answered, more = %v, want %v", n, len(out.Items), out.More, want)
+		}
+	}
+}

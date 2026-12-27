@@ -418,27 +418,27 @@ func (s *Service) costAllocation(ctx context.Context, window, aggregate string, 
 
 // costUnitPricesForCtx prices the optimization table: nil when the feature is
 // off, the cluster has no OpenCost or the call fails — the table then carries
-// no cost columns. Reads the namespace allocation (shared with the Cost page's
+// no cost columns, and the error says when that is because the call failed. Reads the namespace allocation (shared with the Cost page's
 // cache) over the window that covers windowHours.
-func (s *Service) costUnitPricesForCtx(ctx context.Context, windowHours int) *CostUnitPrices {
+func (s *Service) costUnitPricesForCtx(ctx context.Context, windowHours int) (*CostUnitPrices, error) {
 	if !CostFeatureEnabled() {
-		return nil
+		return nil, nil
 	}
 	b := s.bundleForCtx(ctx)
 	if b == nil {
-		return nil
+		return nil, nil
 	}
 	info := s.getCostService(ctx)
 	if info == nil {
-		return nil
+		return nil, nil
 	}
 	window := costWindowForHours(windowHours)
 	entry, err := s.costAllocationCached(ctx, b.cost, *info, window, CostAggregateNamespace, false)
 	if err != nil {
 		slog.Warn("OpenCost allocation for the optimization table failed", "err", err)
-		return nil
+		return nil, err
 	}
-	return costUnitPrices(entry.rows, window)
+	return costUnitPrices(entry.rows, window), nil
 }
 
 // costWindowForHours picks the smallest accepted window that covers hours.

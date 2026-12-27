@@ -660,7 +660,7 @@ func (c *connCheck) prometheusRowsOf(status map[string]interface{}) []connection
 
 // promDownRow is the row of a Prometheus found before that does not answer now.
 func promDownRow(status map[string]interface{}) connectioncheck.Row {
-	return connectioncheck.Row{ID: "prometheus", State: connectioncheck.Missing, Detail: "Prometheus at " + statusText(status, "endpoint") + " is there and does not answer",
+	return connectioncheck.Row{ID: "prometheus", State: connectioncheck.Missing, Unanswered: true, Detail: "Prometheus at " + statusText(status, "endpoint") + " is there and does not answer",
 		Fix: &connectioncheck.Fix{Kind: "values", Text: "check that the pods behind the Prometheus Service are ready", Doc: connectioncheck.DocPrometheus}}
 }
 
@@ -749,7 +749,7 @@ func (c *connCheck) traceRows() []connectioncheck.Row {
 	now := time.Now()
 	res, err := h.traceStore.Tags(c.ctx, traces.Scope{Cluster: c.id}, "resource", "", now.Add(-connectionCheckWindow), now)
 	if err != nil {
-		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Missing, Detail: "the trace store did not answer: " + askedErr(err),
+		return []connectioncheck.Row{{ID: "trace_store", State: connectioncheck.Missing, Unanswered: !errors.Is(err, traces.ErrNotServed) && !errors.Is(err, traces.ErrServiceRefused), Detail: "the trace store did not answer: " + askedErr(err),
 			Fix: &connectioncheck.Fix{Kind: "values", Text: "see the Tempo step", Doc: connectioncheck.DocTempo}}}
 	}
 	install := h.traceStore.Config()

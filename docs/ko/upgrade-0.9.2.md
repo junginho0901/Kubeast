@@ -47,6 +47,12 @@
 
 - **kubeconfig를 바꾸는 대본은 이제 409를 받을 수 있습니다.** Kubeast가 새 클러스터를 등록된 클러스터와 비교할 수 없으면 `PATCH /api/v1/clusters/{id}`는 `code: cluster_not_compared`인 409로 답합니다. 같은 클러스터인지 확인한 뒤 `accept_uncompared_kubeconfig: true`를 넣어 다시 보냅니다. 새 자격 증명이 `kube-system` Namespace를 읽을(get) 수 있고(ClusterRole `kubeast-impersonator`가 줍니다) 등록된 클러스터의 UID를 알면 정기 교체는 묻지 않습니다. 그런 자격 증명으로 한 번 받아들여 바꾸면 UID가 기록됩니다. 이 필드를 늘 보내지 말고 그 권한을 주세요.
 
+## 커스텀 리소스 API
+
+`/api/v1/custom-resources/{group}/{version}/{plural}`(목록, 상세, 지우기)은 클러스터의 discovery에 나오는, Kubernetes 자체의 그룹이 아닌 그룹의 리소스를 다룹니다. 그 밖의 종류는 여기서 404이고 자기 경로를 씁니다.
+
+- **`resource.objects.read`만 있고 `resource.*.read`가 없는 사용자 정의 역할은 여기서도 PolicyReport와 ClusterPolicyReport를 읽지 못합니다.** Policy Reports 화면과 같습니다. 읽게 하려면 `resource.*.read`를 줍니다.
+
 ## 0.9.x로 되돌리기
 
 0.9.x는 이 릴리스가 더한 권한을 모릅니다. `admin.dashboards.provisioning`과 알림 엔진의 `resource.alertrule.write`, `resource.alertreceiver.write`, `admin.alerting.manage`입니다. 이 가운데 하나가 든 사용자 정의 역할을 저장하면 400 `Unknown permissions`입니다(역할 화면은 그 역할이 가진 키를 모두 다시 보냅니다). 되돌리기 전에 이 키들을 직접 적은 사용자 정의 역할에서 빼십시오(`admin.*`이나 `*`을 가진 역할은 할 일이 없습니다).

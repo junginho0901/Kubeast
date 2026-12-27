@@ -200,6 +200,8 @@ export interface CheckRow {
   id: string
   state: CheckState
   detail: string
+  // a missing row of a thing that is there and did not answer
+  unanswered?: boolean
   store?: string
   verify?: string
   fix?: CheckFix

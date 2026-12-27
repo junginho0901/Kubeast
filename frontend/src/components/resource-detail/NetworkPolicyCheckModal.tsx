@@ -243,7 +243,7 @@ export default function NetworkPolicyCheckModal({ self, selfName, namespace, onC
                 label={tr('netpolCheck.name', 'Name')}
                 value={otherName}
                 onChange={setOtherName}
-                placeholder={nameList.isLoading || podWay === 'wait' ? tr('common.loading', 'Loading…') : tr('netpolCheck.pickName', 'Choose one')}
+                placeholder={nameList.isLoading || podWay === 'wait' ? tr('common.loading', 'Loading…') : nameList.isError ? tr('netpolCheck.namesUnread', 'The names could not be read') : tr('netpolCheck.pickName', 'Choose one')}
                 options={(nameList.data ?? []).map((n) => ({ value: n, label: n, testId: `netpol-check-name-opt-${n}` }))}
                 testId="netpol-check-name"
               />

@@ -47,6 +47,12 @@ A metrics, log, trace, profile or alert store that has authentication or a tenan
 
 - **A script that replaces a kubeconfig can now get a 409.** When Kubeast cannot compare the new cluster with the registered one, `PATCH /api/v1/clusters/{id}` answers 409 with `code: cluster_not_compared`. Check that it is the same cluster and send the request again with `accept_uncompared_kubeconfig: true`. A scheduled replacement is not asked about when the new credential may get the `kube-system` Namespace (the ClusterRole `kubeast-impersonator` grants it) and the registered cluster's UID is known; one accepted replacement by such a credential records it. Give that permission rather than always sending the field.
 
+## Custom resource API
+
+`/api/v1/custom-resources/{group}/{version}/{plural}` (list, describe, delete) serves the resources of groups that are not Kubernetes' own, as the cluster's discovery lists them. Other kinds answer 404 there and keep their own routes.
+
+- **A custom role with `resource.objects.read` and no `resource.*.read` does not read PolicyReports or ClusterPolicyReports here either**, as on the Policy Reports screen. Give it `resource.*.read` to let it.
+
 ## Rolling back to 0.9.x
 
 0.9.x does not know the permissions this release adds: `admin.dashboards.provisioning`, and the alert engine's `resource.alertrule.write`, `resource.alertreceiver.write` and `admin.alerting.manage`. A save of a custom role that holds one of them is a 400 `Unknown permissions`, the role screen sending back every key the role has. Before you roll back, take these keys out of each custom role that names them (a role that holds `admin.*` or `*` needs nothing).

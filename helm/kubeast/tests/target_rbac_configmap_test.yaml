@@ -1,5 +1,5 @@
 suite: target RBAC ConfigMap — the text the Register cluster window shows for a cluster Kubeast does not run in
-# The ConfigMap includes the eight templates scripts/render-target-rbac.sh renders, so the plugin must load every template.
+# The ConfigMap includes the nine templates scripts/render-target-rbac.sh renders, so the plugin must load every template.
 templates:
   - "*"
 capabilities:
@@ -82,6 +82,15 @@ tests:
       - matchRegex:
           path: data["rbac.yaml"]
           pattern: "name: kubeast:alert-editor\n"
+
+  - it: holds the alert receiver editor with auth.impersonation.alertReceiverEditor alone
+    template: target-rbac-configmap.yaml
+    set:
+      auth.impersonation.alertReceiverEditor: true
+    asserts:
+      - matchRegex:
+          path: data["rbac.yaml"]
+          pattern: "name: kubeast:alert-receiver-editor\n"
 
   - it: names the chart version
     template: target-rbac-configmap.yaml
