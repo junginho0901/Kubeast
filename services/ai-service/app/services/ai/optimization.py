@@ -41,12 +41,12 @@ SOURCE_TEXT = {
     "en": {
         "prometheus": "Prometheus over the last {window}h: memory = peak working set, the workload's earlier Pods counted where their owner or name shows they were its own; CPU = 95th percentile of the 5m rate of the Pods running now only, so less than that after a recent rollout (except for a StatefulSet, whose Pods keep their names)",
         "metrics-server": "metrics-server, one instant sample (no history: treat usage as a snapshot)",
-        "none": "no usage data (neither Prometheus nor metrics-server answered)",
+        "none": "no usage data (no usage from Prometheus or from metrics-server)",
     },
     "ko": {
         "prometheus": "Prometheus 최근 {window}시간: 메모리 = 최대 working set(소유자나 이름으로 같은 워크로드임을 알 수 있는 이전 Pod 포함), CPU = 지금 도는 Pod만의 5분 rate 95퍼센타일이므로 최근에 배포했으면 이보다 짧음 (Pod 이름이 그대로인 StatefulSet은 제외)",
         "metrics-server": "metrics-server 순간값 1회 (이력 없음: 사용량은 한 시점 값)",
-        "none": "사용량 데이터 없음 (Prometheus·metrics-server 모두 응답 없음)",
+        "none": "사용량 데이터 없음 (Prometheus와 metrics-server 어느 쪽에서도 받은 사용량 없음)",
     },
 }
 
