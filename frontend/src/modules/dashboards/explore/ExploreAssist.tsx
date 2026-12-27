@@ -370,15 +370,17 @@ export default function ExploreAssist({ aiOn, mayWrite, cluster, store, kind, dr
           const kept = r.expr ? r.kept : undefined
           const fill = r.fill && [{ ref_id: 'A', ...r.fill }]
           const elsewhere = r.expr && query === r.expr ? r.elsewhere : undefined
-          // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has
-          const values = task === 'fix_query' && empty && (store === 'prometheus' || store === 'loki')
-            ? await offerValues(source, 'A', query || pressDraft).catch(() => [])
-            : []
-          if (left()) return
-          if (r.namespaces || kept || r.store || fill || elsewhere || values.length > 0) setHeld({ namespaces: r.namespaces, fill, kept, elsewhere, values, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
+          if (r.namespaces || kept || r.store || fill || elsewhere) setHeld({ namespaces: r.namespaces, fill, kept, elsewhere, store: r.store, put: !!query, shared, expr: query || undefined, count: query ? undefined : key })
           // the sentence of an answer that was held back or not put in speaks of a query that is not there
           if (!r.namespaces && (query || (!r.queried && (r.range || (!r.store && !r.proposed))))) setSay(r.say)
           setAsks(r.asks)
+          // a fix of a query that found nothing: a filter's value the store does not have is named, with those it has. Read
+          // after the answer is shown: a slow store does not hold it back
+          if (task === 'fix_query' && empty && (store === 'prometheus' || store === 'loki')) {
+            const values = await offerValues(source, 'A', query || pressDraft).catch(() => [])
+            if (left()) return
+            if (values.length > 0) setHeld((now) => ({ ...(now ?? { put: !!query, shared }), values }))
+          }
           // the model asks for more names of a cut list: they are read now, and asking again is the person's press
           const found = await lookFor(r.lookFor, lists, async (w) => (
             w.list === 'metrics' && source.metricNames ? source.metricNames(w.word) : w.list === 'labels' ? (source.attributeRead?.() ?? source.seriesLabels?.('') ?? { names: [] }) : { names: [] }
