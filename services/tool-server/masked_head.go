@@ -21,7 +21,7 @@ const maskedHeadBytes = 8000
 func maskedHead(s string, most int, numbers *redact.Numbers) string {
 	cut := false
 	if len(s) > most {
-		s, cut = strings.ToValidUTF8(s[:most], ""), true
+		s, cut = readable(s[:most]), true
 	} else if strings.HasSuffix(s, "…") {
 		s, cut = strings.TrimSuffix(s, "…"), true
 	}
