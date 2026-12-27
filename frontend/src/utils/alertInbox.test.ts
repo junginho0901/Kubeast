@@ -32,8 +32,9 @@ const CASES: Case[] = [
     { kind: 'Pod', namespace: 'shop', name: 'cart-7d9f8b6c5-xk2lp' }, { namespace: 'shop', pod: 'cart-7d9f8b6c5-xk2lp' }],
   ['KubePodCrashLooping', { ...REAL, namespace: 'monitoring', pod: KSM.pod, container: 'kube-state-metrics' },
     { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod }],
+  // the Node is asked too: a collector's own Pod is always on it, and a rule may have kept the collector's Pod beside one
   ['CPUThrottlingHigh', { ...KUBELET, namespace: 'monitoring', pod: KSM.pod, container: 'kube-state-metrics' },
-    { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod }],
+    { kind: 'Pod', namespace: 'monitoring', name: KSM.pod }, { namespace: 'monitoring', pod: KSM.pod, node: 'n1' }],
   ['KubeDeploymentReplicasMismatch', { ...KSM, namespace: 'shop', deployment: 'web' },
     { kind: 'Deployment', namespace: 'shop', name: 'web' }, { namespace: 'shop', deployment: 'web' }],
   ['KubeStatefulSetReplicasMismatch', { ...KSM, namespace: 'shop', statefulset: 'db' },
