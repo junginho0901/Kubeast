@@ -578,7 +578,7 @@ export function useAssist(i: AssistInput): AssistState {
         const { missing, unknown } = await checkUnchecked(queryClient, cur.cluster, data.namespace_unchecked)
         if (unknown.length > 0) notes.push(scope?.namespaces ? { key: 'namespaceUnchecked', params: { name: unknown.join(', ') } } : { key: 'namespaceUnread', params: {} })
         if (missing.length > 0) notes.push({ key: 'namespaceNotListed', params: { name: missing.join(', ') } })
-        if (actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
+        if (missing.length > 0 && actions.some((x) => x.id === 'set_query' && sharedOf(x.args.ref_id))) notes.push({ key: 'namespaceShared', params: {} })
       } else if (scope && (!scope.namespaces || data.without?.includes('namespaces')) && putIn.some((x) => x.id === 'set_query' && readsNamespace(String(x.args.expr), cur.obs?.logs.names.namespace))) notes.push({ key: 'namespaceUnread', params: {} })
       setNotices([...notes])
       // what the person changed while the answer was awaited: a query picked later leaves it too
