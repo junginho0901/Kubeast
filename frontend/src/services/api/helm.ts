@@ -27,6 +27,8 @@ export interface HelmReleaseDetail extends HelmReleaseSummary {
   values?: Record<string, unknown>
   notes?: string
   manifest?: string
+  // the revision's subcharts: the values of such a release cannot be changed here
+  subcharts?: string[]
 }
 
 export interface HelmHistoryEntry {
@@ -72,6 +74,12 @@ export interface HelmRollbackResponse {
   diff?: string
 }
 
+export interface HelmRemovedResource {
+  kind: string
+  namespace?: string
+  name: string
+}
+
 export interface HelmUpgradeResponse {
   dryRun: boolean
   fromRevision: number
@@ -79,6 +87,8 @@ export interface HelmUpgradeResponse {
   status?: string
   diff?: string
   chartVersion: string
+  // resources the save would delete although the stored chart and values do not render them
+  removes?: HelmRemovedResource[]
   // where a value hidden from the caller stays as it was, for a caller without resource.secret.reveal
   kept_masked?: string[]
   // where such a value was written over or removed, which a masked diff cannot show; names only, no value
@@ -113,6 +123,10 @@ export interface HelmTestResponse {
 }
 
 // ===== Helm API =====
+
+// A write waits for the chart's hooks, far past the client's 10 s, and under the gateway's 60 s: past this the screen
+// says the action may still be running (pages/helm/modals/writeFailure).
+const HELM_WRITE_TIMEOUT_MS = 55_000
 
 export const helmApi = {
   // force_refresh: read the cluster again instead of the server's 30-second list cache (the page's Refresh).
@@ -190,6 +204,7 @@ export const helmApi = {
     const { data } = await client.post(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/rollback`,
       payload,
+      { timeout: HELM_WRITE_TIMEOUT_MS },
     )
     return data as HelmRollbackResponse
   },
@@ -197,11 +212,12 @@ export const helmApi = {
   upgradeValues: async (
     namespace: string,
     name: string,
-    payload: { values: string; dryRun: boolean; fromRevision?: number },
+    payload: { values: string; dryRun: boolean; fromRevision?: number; confirmRemoved?: HelmRemovedResource[] },
   ): Promise<HelmUpgradeResponse> => {
     const { data } = await client.put(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/values`,
       payload,
+      { timeout: HELM_WRITE_TIMEOUT_MS },
     )
     return data as HelmUpgradeResponse
   },
@@ -209,6 +225,8 @@ export const helmApi = {
   test: async (namespace: string, name: string): Promise<HelmTestResponse> => {
     const { data } = await client.post(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}/test`,
+      undefined,
+      { timeout: HELM_WRITE_TIMEOUT_MS },
     )
     return data as HelmTestResponse
   },
@@ -221,6 +239,7 @@ export const helmApi = {
     const { data } = await client.delete(
       `/helm/releases/${encodeURIComponent(namespace)}/${encodeURIComponent(name)}`,
       {
+        timeout: HELM_WRITE_TIMEOUT_MS,
         params: {
           ...(opts.keepHistory !== undefined ? { keepHistory: opts.keepHistory } : {}),
           ...(opts.dryRun !== undefined ? { dryRun: opts.dryRun } : {}),

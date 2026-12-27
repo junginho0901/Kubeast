@@ -12,7 +12,7 @@ import { useGPUDashboardData } from './gpu/gpu-dashboard/useGPUDashboardData'
 // with a failure line. Cost, Policy Reports, Advanced Search and the OAuth list have their own screen tests.
 
 describe('GPU dashboard data', () => {
-  const key = ['gpu', 'dashboard']
+  const key = ['gpu', 'dashboard', 'dra-publication']
   const numbers = { total_gpu_capacity: 4, total_gpu_allocatable: 4, total_gpu_used: 1, total_gpu_waiting: 0, gpu_nodes: [], gpu_pods: [], device_plugins: [], vendors: [] }
   const open = (status: number) => { const qc = client(); qc.setQueryData(key, numbers); failed(qc, key, status); return probe(qc, () => useGPUDashboardData()) }
   it('403 after it was read takes the numbers down', () => {
@@ -25,6 +25,11 @@ describe('GPU dashboard data', () => {
     const r = open(502)
     expect(r.data).toEqual(numbers)
     expect(r.readAgainFailed?.reason).toContain('s502')
+  })
+  it('does not take the answer GPU Nodes and GPU Pods read, which was not asked for the DRA pools', () => {
+    const qc = client()
+    qc.setQueryData(['gpu', 'dashboard'], numbers)
+    expect(probe(qc, () => useGPUDashboardData()).data).toBeUndefined()
   })
 })
 

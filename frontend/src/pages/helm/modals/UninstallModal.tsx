@@ -13,6 +13,7 @@ import { Table, TableBody, TableHead } from '@/components/ui/Table'
 import { TextField } from '@/components/ui/TextField'
 import { useAIContext } from '@/hooks/useAIContext'
 import { api, type HelmUninstallResponse, type HelmReleaseResource } from '@/services/api'
+import { helmWriteFailure } from './writeFailure'
 
 export default function UninstallModal({
   namespace,
@@ -31,6 +32,8 @@ export default function UninstallModal({
   const [keepHistory, setKeepHistory] = useState(false)
   const [preview, setPreview] = useState<HelmUninstallResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // the delete may still be going on, or has run: it is not sent again from here
+  const [open, setOpen] = useState(false)
   useAIContext({
     source: 'HelmUninstallModal',
     summary: `uninstall confirm window — Helm release ${namespace}/${name}`,
@@ -63,7 +66,10 @@ export default function UninstallModal({
       navigate('/helm/releases')
     },
     onError: (err: any) => {
-      setError(err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.uninstall.uninstallFailed', 'Could not uninstall. Check the release status.'))
+      const failure = helmWriteFailure(err, 'uninstall', t)
+      setOpen(!!failure?.open)
+      queryClient.invalidateQueries({ queryKey: ['helm-releases'] })
+      setError(failure?.text ?? err?.response?.data?.detail ?? err?.message ?? t('helmReleaseDetail.uninstall.uninstallFailed', 'Could not uninstall. Check the release status.'))
     },
   })
 
@@ -103,7 +109,7 @@ export default function UninstallModal({
           variant="criticalSolid"
           data-testid="helm-uninstall-confirm"
           onClick={() => applyMutation.mutate()}
-          disabled={!nameMatches || applying || loading}
+          disabled={!nameMatches || applying || loading || open}
           progressWords loading={applying}
         >
           {applying
