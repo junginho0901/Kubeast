@@ -106,6 +106,9 @@ What changed in each Kubeast release, newest first, in the form of [Keep a Chang
 - What `gitops_status` and `nodes_log` answer when they find nothing to read no longer says to run Argo CD elsewhere, set a kubelet option or connect anything.
 - A `PromQL warning:` line of a metrics store is passed to the AI without the sentence that the answer is a part of the data.
 - What the AI reads of a long text is masked before it is cut, and personal data keeps its numbers across cut texts.
+- In a cut text, a list that has a flag among its items and is not closed, and an unclosed `$(` in the quoted value of a flag, are left out; the mark of the cut stands there.
+- In a cut text, a quote behind `=` or `:` with a value behind it is read as opening, also where a quote of its kind stands open before it.
+- A text that is cut is masked before its unfinished end is left out, and again after; an apostrophe between two letters is not read as a quote.
 - A Jaeger trace search says that spans outside the searched scope are not listed or counted.
 - An investigation no longer reads the service context of the Pod beside an alert about a claim, an ingress or another attached object.
 - Admin → Data sources says that the receiver setting is stored and not used yet.
