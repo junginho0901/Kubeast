@@ -301,3 +301,19 @@ func TestLogPatternsCountedAndAudited(t *testing.T) {
 		t.Fatalf("row %+v", row)
 	}
 }
+
+func TestALogLabelReadThatNamesAStoreTheClusterLacksSaysSo(t *testing.T) {
+	f := newLogSearchFixture(t, lokiAnswers())
+	f.h.logSearch.OwnStores = func(context.Context, string) []logsearch.NamedStore { return nil }
+	ask := func(payload auth.TokenPayload) *httptest.ResponseRecorder {
+		r := logSearchRequestAs("/api/v1/namespaces/apps/logsearch/labels", "self", "apps", payload)
+		return f.serve(f.h.LogLabelsNamespace, r.WithContext(logsearch.WithSource(r.Context(), "gone")))
+	}
+	if w := ask(podReader); w.Code != http.StatusNotFound || !strings.Contains(w.Body.String(), "gone") || len(f.queries) != 0 {
+		t.Fatalf("status %d %s, store asked %d times", w.Code, w.Body, len(f.queries))
+	}
+	// the store's names are not told to a person who may not read there
+	if w := ask(auth.TokenPayload{UserID: "u9", Perms: auth.PermissionMatrix{"*": {"resource.deployment.read"}}}); w.Code != http.StatusForbidden {
+		t.Fatalf("status %d %s", w.Code, w.Body)
+	}
+}

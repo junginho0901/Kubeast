@@ -62,6 +62,19 @@ export const isCounterName = (name: string): boolean => /_(total|count|sum|bucke
 
 const sumOf = (name: string, matchers: string): string => (isCounterName(name) ? `rate(${name}${matchers}[$__rate_interval])` : `${name}${matchers}`)
 
+/** The conditions of a subject that say which object is meant: all but those on a bucket edge or a quantile, which are one metric's own. As written when they cannot be taken apart. */
+function objectMatchers(matchers: string): string {
+  const inner = matchers.slice(1, -1)
+  const one = /\s*([A-Za-z_]\w*)\s*(?:=~|!~|!=|=)\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`[^`]*`)\s*(?:,|$)/y
+  const kept: string[] = []
+  while (one.lastIndex < inner.length) {
+    const m = one.exec(inner)
+    if (!m) return matchers
+    if (m[1] !== 'le' && m[1] !== 'quantile') kept.push(m[0].replace(/,$/, '').trim())
+  }
+  return kept.length > 0 ? `{${kept.join(',')}}` : ''
+}
+
 /** The label names a breakdown is drawn for: valid names, not the metric's own, not a bucket edge, not one the matchers fix. */
 export function breakdownLabels(names: readonly string[], fixed: readonly string[] = []): string[] {
   const out: string[] = []
@@ -104,8 +117,9 @@ export function planMetrics(subject: MetricSubject, labelNames: readonly string[
     expr: `topk(${BREAKDOWN_SERIES}, sum by (${label}) (${base}))`,
   }))
   const room = Math.max(0, DRILLDOWN_MAX_PANELS - METRICS_PLANNING_READS - breakdown.length)
+  const narrowed = objectMatchers(subject.matchers)
   const related: DrillPanel[] = relatedMetrics(subject.name, metricNames, Math.min(RELATED_MAX, room)).map((name) => ({
-    id: `rel:${name}`, group: 'related', title: name, store: 'prometheus', expr: `sum(${sumOf(name, '')})`,
+    id: `rel:${name}`, group: 'related', title: name, store: 'prometheus', expr: `sum(${sumOf(name, narrowed)})`,
   }))
   return [...breakdown, ...related].slice(0, DRILLDOWN_MAX_PANELS - METRICS_PLANNING_READS)
 }
@@ -224,7 +238,7 @@ const quoted = (s: string): string => `"${s.replace(/\\/g, '\\\\').replace(/"/g,
 /** The Traces address of a row: the search for that service's and span's server spans, over the screen's range. */
 export function redSearchHref(row: Pick<RedRow, 'service' | 'name'>, params: URLSearchParams): string {
   const p = new URLSearchParams()
-  for (const k of ['from', 'to', 'cluster']) {
+  for (const k of ['from', 'to', 'tz', 'cluster', 'source', 'namespace']) {
     const v = params.get(k)
     if (v) p.set(k, v)
   }

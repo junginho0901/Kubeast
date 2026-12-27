@@ -3,6 +3,7 @@ package k8s
 import (
 	"context"
 	"fmt"
+	"slices"
 	"sync"
 
 	corev1 "k8s.io/api/core/v1"
@@ -24,8 +25,8 @@ func (s *Service) GetStorageClasses(ctx context.Context) ([]map[string]interface
 	return formatStorageClassList(scList.Items), nil
 }
 
-// callerPVCs is the claims of every namespace, or of each of a limited grant's namespaces.
-func (s *Service) callerPVCs(ctx context.Context) (*corev1.PersistentVolumeClaimList, error) {
+// callerPVCs is the claims of every namespace, or of each of a limited grant's namespaces; left is told each one the cluster refused.
+func (s *Service) callerPVCs(ctx context.Context, left ...func(namespace string, why error)) (*corev1.PersistentVolumeClaimList, error) {
 	scope := scopeFromCtx(ctx)
 	if len(scope) == 0 {
 		return s.clientsetCtx(ctx).CoreV1().PersistentVolumeClaims("").List(ctx, metav1.ListOptions{})
@@ -36,7 +37,7 @@ func (s *Service) callerPVCs(ctx context.Context) (*corev1.PersistentVolumeClaim
 			return nil, err
 		}
 		return l.Items, nil
-	})
+	}, left...)
 	if err != nil {
 		return nil, err
 	}
@@ -53,6 +54,7 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	var scErr, pvErr, pvcErr, eventsErr error
 
 	var wg sync.WaitGroup
+	var refused []string
 	wg.Add(4)
 	go func() {
 		defer wg.Done()
@@ -64,7 +66,7 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 	}()
 	go func() {
 		defer wg.Done()
-		pvcList, pvcErr = s.callerPVCs(ctx)
+		pvcList, pvcErr = s.callerPVCs(ctx, func(ns string, _ error) { refused = append(refused, ns) })
 	}()
 	go func() {
 		defer wg.Done()
@@ -115,6 +117,14 @@ func (s *Service) DescribeStorageClass(ctx context.Context, name string) (map[st
 			reason = "volumes and claims could not be listed"
 		}
 		result["usage_error"] = reason
+	}
+	// a limited grant's claims are those of its namespaces alone (callerPVCs): said, so that the count is not read as the cluster's
+	if scope := scopeFromCtx(ctx); len(scope) > 0 && pvcErr == nil {
+		counted := slices.DeleteFunc(slices.Clone(scope), func(ns string) bool { return slices.Contains(refused, ns) })
+		result["claims_counted_in"] = counted
+		if len(refused) > 0 {
+			result["claims_not_read_in"] = refused
+		}
 	}
 	if pvErr == nil && pvList != nil {
 		pvCount := 0

@@ -16,6 +16,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { mount, type Mounted } from '@/testing/renderTest'
 import EditClusterDialog from '@/pages/admin/EditClusterDialog'
 import type { ClusterLabelNames, ClusterMeta } from '@/services/api/clusters'
+import { ConfirmContext } from '@/services/confirm'
 import en from '@/i18n/locales/en.json'
 import ko from '@/i18n/locales/ko.json'
 
@@ -40,7 +41,7 @@ async function open(labelNames?: ClusterLabelNames, features: Features = ALL, ex
   qc.setQueryData(['cluster-features', 'c1'], features)
   const onSaved = vi.fn()
   const cluster = { id: 'c1', display_name: 'one', mode: 'external', is_self_cluster: false, ...extra, ...(labelNames ? { label_names: labelNames } : {}) } as unknown as ClusterMeta
-  mounted = await mount(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(EditClusterDialog, { cluster, onClose: () => {}, onSaved }))))
+  mounted = await mount(createElement(I18nextProvider, { i18n }, createElement(QueryClientProvider, { client: qc }, createElement(ConfirmContext.Provider, { value: async () => false }, createElement(EditClusterDialog, { cluster, onClose: () => {}, onSaved })))))
   await mounted.settle()
   return { m: mounted, onSaved }
 }

@@ -227,7 +227,9 @@ function HelmReleaseDetail() {
               ? t(isProtectedNamespaceError(detailQuery.error) ? 'helmReleaseDetail.error.protected' : 'helmReleaseDetail.error.forbidden')
               : key === 'notFound'
                 ? t('helmReleaseDetail.error.notFound', { namespace, name, cluster: currentCluster || 'default' })
-                : t('helmReleaseDetail.error.loadFailed', { code: status ?? '-', defaultValue: 'Could not load the release (server error {{code}}).' })}
+                : status === 429
+                  ? t('common.loadErrorEmpty_429', { resource: `${namespace}/${name}`, defaultValue: 'Could not load {{resource}}: too many requests for now (429). Try again shortly.' })
+                  : t('helmReleaseDetail.error.loadFailed', { code: status ?? '-', defaultValue: 'Could not load the release (server error {{code}}).' })}
           </p>
           {key === 'notFound' && (
             <LinkActionButton to="/helm/releases" className="mt-3" data-testid="helm-release-notFound-list">

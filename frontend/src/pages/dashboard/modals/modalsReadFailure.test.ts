@@ -189,6 +189,27 @@ describe('the Optimization window\'s usage from Prometheus', () => {
   })
 })
 
+describe('Storage window PVC usage', () => {
+  const usage = (claim: Record<string, unknown>) => createElement(StorageModal, {
+    open: true, onClose: noop, sortedPVCs: [{ name: 'data', namespace: 'shop', status: 'Bound', ...claim }], sortedPVs: [], pvcStatusCounts: {}, pvStatusCounts: {}, activeTab: 'pvcs', setActiveTab: noop, namespaceFilter: 'all',
+    setNamespaceFilter: noop, namespaces: [], isDropdownOpen: false, setIsDropdownOpen: noop, searchQuery: '', setSearchQuery: noop, isLoading: false,
+    storageTopology: undefined, isLoadingStorageTopology: false, isStorageTopologyError: false, storageTopologyError: null, listErrors: { pvcs: null, pvs: null },
+  } as never)
+
+  it('says no Prometheus is read, not that the read failed', () => {
+    const html = render(usage({ usage_unread: 'off' }))
+    expect(html).toContain('No Prometheus is set up or found for this cluster')
+    expect(html).not.toContain('could not be read from Prometheus')
+    expect(layers.at(-1)?.data).toMatchObject({ usage_unread: 'off' })
+  })
+
+  it('says the growth trend was not read', () => {
+    const html = render(usage({ usage_trend_unread: true }))
+    expect(html).toContain('data-testid="pvc-usage-trend-unread"')
+    expect(layers.at(-1)?.data).toMatchObject({ usage_trend_unread: true })
+  })
+})
+
 describe('the Optimization window priced in another currency', () => {
   const row = { kind: 'Deployment', name: 'web', namespace: 'shop', container: 'app', pods: 1, flags: [], cpu_request_m: 500, mem_request_bytes: 1, cost_month_usd: 12000, saving_month_usd: 3000 }
   const table = {

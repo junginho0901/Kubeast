@@ -31,6 +31,7 @@ import PanelMenu, { type PanelActions } from './PanelMenu'
 import { exploreTarget } from './exploreTarget'
 import { csvName, csvOf } from './panels/csv'
 import { errorText } from './variableState'
+import { isTraceNotFound } from './traces/traceReadView'
 import { useCommonReason, useCountdown } from './readIssuesState'
 import { formatTime, humanDuration } from '@/utils/time'
 import { formatTime as dataTime, usePublishedZone } from './zoneTime'
@@ -49,7 +50,7 @@ import WhyEmpty, { type WhyProps } from './WhyEmpty'
 import { whySince } from './whyFilters'
 import { pinnedRequests, pinsOf } from './pins'
 import { askedRequests, assembleRead, readTitle } from './panelRead'
-import { compareSpan, earlierRequests, ownContext, ownTimeWritten } from './timeCompare'
+import { compareSpan, earlierRequests, ownContext, ownTimeWritten, unreadFrom, unreadShift } from './timeCompare'
 import { inspectOf, panelJsonOf } from './inspect'
 import { topSeriesOf } from './drilldown/model'
 import { resultToDraw, runsTransform, transformResult, type TransformRun } from './transforms'
@@ -142,6 +143,9 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     ownTime.from && t(ownTime.from.startsWith('now') ? 'dashboards.panel.timeSince' : 'dashboards.panel.timeLast', { span: ownTime.from }),
     ownTime.shift && t('dashboards.panel.timeShifted', { span: ownTime.shift }),
   ].filter(Boolean).join(', ') : ''
+  // a shift that cannot be read moves nothing: said, so the number is not read as the earlier one
+  const shiftUnread = unreadShift(panel)
+  const fromUnread = unreadFrom(panel, dashCtx.toMs, zone)
   const compare = compareSpan(panel, ctx.fromMs, ctx.toMs)
   // a panel that has been near keeps its last drawing while it is away; only reads (below) follow `near` as it is now
   const seenRef = useRef(false)
@@ -330,7 +334,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const granted = namespaceLimited || !!sources.grantLimited
   const scoped = !several && requests.some((r) => (r.kind === 'prometheus' ? namespaceLimited : granted && (r.kind === 'logMetric' || r.kind === 'traceMetric'))) && (read.result?.frames.length ?? 0) > 0
   // the corner of a headless panel stays showing while it marks something of the drawing (a time of its own, a warning)
-  const marked = scoped || !!ownTimeText || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
+  const marked = scoped || !!ownTimeText || !!shiftUnread || !!fromUnread || (cutAll?.length ?? 0) > 0 || heavy.length > 0 || (read.result?.warnings?.length ?? 0) > 0 || (!!marksInfos && (read.result?.infos?.length ?? 0) > 0)
   // "Use description as subtitle": the description is written under the title, not behind an icon (the panel's ext.descriptionAsSubtitle)
   const subtitle = !!description && subtitleOn(panel)
   // what the metrics store said about the answer drawn (Prometheus' warnings): a yellow mark on the header, the texts on hover
@@ -343,7 +347,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
   const fixedCanvas = panel.kind === 'canvas' && !(panel.queries ?? []).some((q) => isExpression(q) || (!q.hide && q.expr?.trim()))
   // the answer of the cluster's features is not in: nothing is asked yet, which is no "No data"
   const waitingStores = logStoreWaited || traceStoreWaited || filterNames.waiting
-  const ownTimeTold = ownTime ? { own_time: { ...(ownTime.from ? { relative: ownTime.from } : {}), ...(ownTime.shift ? { shift: ownTime.shift } : {}), from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } } : {}
+  const ownTimeTold = { ...(shiftUnread ? { time_shift_not_applied: shiftUnread } : {}), ...(fromUnread ? { relative_time_not_applied: fromUnread } : {}), ...(ownTime ? { own_time: { ...(ownTime.from ? { relative: ownTime.from } : {}), ...(ownTime.shift ? { shift: ownTime.shift } : {}), from: new Date(ctx.fromMs).toISOString(), to: new Date(ctx.toMs).toISOString() } } : {}) }
   // what it tells, as JSON so that an equal state of a new render tells nothing again
   const told = !tell ? '' : JSON.stringify(
     !drawn ? { title, kind: panel.kind, state: 'not_drawn' }
@@ -399,7 +403,7 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
     // a trace ID the store does not hold: a 404, or an answer with no spans
     // (a cluster with no trace store holds no trace: that is said as the missing store, not as a missing trace)
     const traceMissing = panel.kind === 'traces' && requests.some((r) => r.kind === 'trace') && !storeAbsent
-      && (statusOf(read.error) === 404 || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
+      && (isTraceNotFound(statusOf(read.error), errorText(read.error)) || (!read.error && !!read.result && (read.result.trace?.spans.length ?? 0) === 0))
     body = <ReadNote panel={panel} read={read} onQueries={showQueries ? undefined : () => setShowQueries(true)} skipped={allSkipped(requests) ? skippedNotes(t, requests) : []} sent={sentCount(requests)} why={requests.some((r) => r.kind !== 'skipped' && r.kind !== 'trace') ? { ...whyOf(readCtx, requests), limited: namespaceLimited, view: `${ctx.range ? view : `${view}|${ctx.fromMs}|${ctx.toMs}`}|${JSON.stringify(requests.map((r) => ['source' in r ? r.source : '', 'namespace' in r ? r.namespace : '', 'namespaces' in r ? r.namespaces : '']))}` } : undefined} traceStore={traceMissing ? (traceStore && traceStore !== 'unreadable' ? traceStore : 'trace store') : undefined} storeAbsent={storeAbsent} onFix={actions?.fix} range={{ fromMs: ctx.fromMs, toMs: ctx.toMs }} sentQueries={sentQueriesOf(requests)} storeEmpty={storeEmptyOf(requests)} limited={namespaceLimited && requests.some((r) => r.kind === 'prometheus')} scopedStore={granted} allNull={allNull} />
   }
 
@@ -424,6 +428,8 @@ export default function PanelFrame({ name, panel, title, description, ctx: liveC
         <span className="flex-1" />
         {scoped && <span className="shrink-0 text-xs text-fg-neutral-muted" title={t('dashboards.panel.scopedHint')} data-testid="panel-scoped">{t('dashboards.panel.scoped')}</span>}
         {ownTimeText && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-neutral-muted" title={t('dashboards.panel.ownTime', { time: ownTimeText })} data-testid="panel-own-time">{ownTimeText}</span>}
+        {fromUnread && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-warning" title={t('dashboards.panel.timeFromNotApplied', { span: fromUnread })} data-testid="panel-from-unread">{t('dashboards.panel.timeFromNotApplied', { span: fromUnread })}</span>}
+        {shiftUnread && <span className="min-w-0 max-w-[50%] truncate text-xs text-fg-warning" title={t('dashboards.panel.timeShiftNotApplied', { span: shiftUnread })} data-testid="panel-shift-unread">{t('dashboards.panel.timeShiftNotApplied', { span: shiftUnread })}</span>}
         {panel.libraryPanel && (
           <span className="shrink-0 text-fg-neutral-muted" title={t('dashboards.library.badge', { name: panel.libraryPanel.name ?? '', count: panel.libraryPanel.uses ?? 0 })} data-testid="panel-library-icon"><Library aria-hidden className="h-3.5 w-3.5" /></span>
         )}
