@@ -2,6 +2,7 @@ package main
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 )
@@ -148,7 +149,7 @@ func TestAQuotedValueCutInTwoIsLeftOut(t *testing.T) {
 			t.Fatalf("%q: %q", whole, got)
 		}
 	}
-	for text, closing := range map[string]string{`{"said":"{\"password\":\"a b `: `\""`, `msg="say 'a b `: `'"`, `{"msg":"the '90s "x`: ``, `{"msg":"login password=\"it's a b `: `\""`} {
+	for text, closing := range map[string]string{`{"said":"{\"password\":\"a b `: `\""`, `msg="say 'a b `: `'"`, `it's the '90s job password='a b `: `'`, `'x: 'y' z='a b `: `'`, `{"a":"b: ","c":'d' `: ``, `{"msg":"the '90s "x`: ``, `{"msg":"login password=\"it's a b `: `\""`} {
 		if got := openQuotes(text); got != closing {
 			t.Fatalf("%q: %q", text, got)
 		}
@@ -173,5 +174,30 @@ func TestAQuotedTextCutInTwoKeepsItsWords(t *testing.T) {
 		if got := capAnswer([]byte(strings.Repeat("e", outputMaxBytes-len(before)-40) + "\n" + said)); !strings.Contains(got, before+"disk is full more") || strings.Contains(got, `more"`) {
 			t.Fatalf("answer %q: %q", before, got[len(got)-200:])
 		}
+	}
+}
+
+func TestAnOpenFlagListOrSubstitutionIsLeftOutWhereTextIsCut(t *testing.T) {
+	raw, err := os.ReadFile("../ai-service/tests/fixtures/cut_list_cases.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var table struct {
+		Cases []struct{ Name, Text, Kept string }
+	}
+	if err := json.Unmarshal(raw, &table); err != nil || len(table.Cases) == 0 {
+		t.Fatal(err)
+	}
+	for _, c := range table.Cases {
+		if got := beforeOpenList(c.Text); got != c.Kept {
+			t.Errorf("%s: %q", c.Name, got)
+		}
+	}
+	said := `run ["app", "--password", "Qz7demo-pw",` + strings.Repeat(` "more",`, 2000)
+	if got := maskedHead(said, maskedHeadBytes, nil); got != "run …" {
+		t.Errorf("head %q", got)
+	}
+	if got := capAnswer([]byte(strings.Repeat("e", outputMaxBytes-200) + "\n" + said)); strings.Contains(got, "Qz7demo") || !strings.Contains(got, "run \n… [output truncated") {
+		t.Errorf("answer %q", got[len(got)-200:])
 	}
 }

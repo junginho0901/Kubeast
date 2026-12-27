@@ -21,6 +21,10 @@ _COMMAND_LIST_HERE = re.compile(_LIST_KEY)
 _BETWEEN_LISTS = re.compile(r"""(?:[ \t\r\n,]|-[ \t])*["']?""")
 _PART_COMMAND_KEY = re.compile(r"""command["']?[ \t]*:?[ \t\r\n]*-?\Z""")
 _EMAIL_NUMBER = re.compile(r"<EMAIL_[0-9]+>")
+_SEPARATORS = re.compile(r"(?:[ \t\r\n,]|\\[rnt])*")
+_FLAG_SUBSTITUTION = re.compile(r"""(?:^|[ \t\n\["',])--?[A-Za-z][A-Za-z0-9-]*[ =]+\\*["'][^"'\n]*?\$\(""")
+_PARENS = re.compile(r"[()]")
+_VALUE_ENDS = " \t\r\n,;)}]\"'\\"  # what stands behind a closing quote
 _QUOTES = re.compile("""["']""")
 _STRING_END = re.compile(r'[\n"]')
 # the number table of the answer being made, so that one person keeps one number and two keep two
@@ -67,13 +71,20 @@ def _open_quotes(head: str) -> str:
         b = 0
         while i - b > start and head[i - b - 1] == "\\":
             b += 1
-        if (b, c) in opened:
-            del opened[len(opened) - 1 - opened[::-1].index((b, c)):]
+        j = i - b - 1
+        while j >= start and head[j] in " \t":
+            j -= 1
+        # a quote behind `=` or `:` with a value behind it opens, also where one of its kind is open: that one was none
+        opens = j >= start and head[j] in "=:" and i + 1 < len(head) and head[i + 1] not in _VALUE_ENDS
+        if (b, c) in opened and not opens:
+            del opened[opened.index((b, c)):]
             continue
         # a double quote of fewer backslashes ends the strings written with more; an opening quote stands behind a separator
         while c == '"' and opened and opened[-1][0] > b:
             opened.pop()
         if i - b == start or head[i - b - 1] in "=:([{, \t":
+            if (b, c) in opened:
+                del opened[opened.index((b, c)):]
             opened.append((b, c))
     return "".join("\\" * b + c for b, c in reversed(opened))
 
@@ -140,10 +151,90 @@ def _command_to_come(s: str, end: int) -> bool:
     return bool(_PART_COMMAND_KEY.match(s, at))
 
 
+def _open_flag_list(s: str) -> int:
+    """Where the first `[` stands whose quoted items, one of them a flag, reach the end of s without a `]`; len(s) where
+    there is none. Items may be quoted as JSON written inside a string (tool-server's openFlagList)."""
+    known: dict = {}  # where an item may start -> what the items from there come to
+    quotes: dict = {}  # (quote, backslashes) -> where the last one found stands
+
+    def closing(at: int, b: int, c: str) -> int:
+        i = quotes.get((c, b), -1)
+        if i >= at:
+            return i
+        i = s.find(c, at)
+        while i >= 0:
+            n = 0
+            while i - n > at and s[i - n - 1] == "\\":
+                n += 1
+            if n % (2 * b + 2) == b:
+                break
+            i = s.find(c, i + 1)
+        quotes[c, b] = len(s) if i < 0 else i
+        return quotes[c, b]
+
+    start = s.find("[", max(0, len(s) - _OPEN_CHARS))
+    while start >= 0:
+        seen: list = []  # (where an item starts, whether it is a flag)
+        end = (False, False)  # open, with a flag
+        p = start + 1
+        while True:
+            if p in known:
+                end = known[p]
+                break
+            at = p
+            p = _SEPARATORS.match(s, p).end()
+            b = 0
+            while p + b < len(s) and s[p + b] == "\\":
+                b += 1
+            if p + b == len(s):
+                end = (True, False)
+                break
+            c = s[p + b]
+            if c not in "\"'":
+                break
+            item = p + b + 1
+            seen.append((at, s.startswith("-", item)))
+            i = closing(item, b, c)
+            if i == len(s):
+                end = (True, False)
+                break
+            p = i + 1
+        for at, flag in reversed(seen):
+            end = (end[0], end[1] or flag)
+            known[at] = end
+        if end == (True, True):
+            return start
+        start = s.find("[", start + 1)
+    return len(s)
+
+
+def _open_substitution(s: str) -> int:
+    """Where the first flag's `$(` with no `)` behind it stands; len(s) where there is none (tool-server's
+    openSubstitution)."""
+    start = max(0, len(s) - _OPEN_CHARS)
+    matches = list(_FLAG_SUBSTITUTION.finditer(s, start))
+    if not matches:
+        return len(s)
+    opened: list = []  # every `(` with no `)`
+    for mark in _PARENS.finditer(s, start):
+        if mark[0] == "(":
+            opened.append(mark.start())
+        elif opened:
+            opened.pop()
+    unclosed = set(opened)
+    return next((m.end() - len("$(") for m in matches if m.end() - 1 in unclosed), len(s))
+
+
 def _before_open_list(head: str) -> str:
-    """head, a text cut at its end, up to the first command list the cut left unfinished: a list that is not closed, or
-    an args list with its command still to come behind it. A value in such a list is found by the list's `]` and the
-    command beside it (tool-server's beforeOpenList)."""
+    """head, a text cut at its end, up to the first thing the cut left unfinished: a command list that is not closed, an
+    args list with its command still to come behind it, a list of quoted items with a flag among them that is not closed
+    (_open_flag_list), or a `$(` in the quoted value of a flag (_open_substitution). A value there is found only by what
+    closes it (tool-server's beforeOpenList)."""
+    return head[:min(_open_command_list(head), _open_flag_list(head), _open_substitution(head))]
+
+
+def _open_command_list(head: str) -> int:
+    """Where the key of the first command list the cut left unfinished stands; len(head) where there is none."""
     ends: dict = {}  # backslashes -> where the string of the last key of that depth ends
     for key in _COMMAND_LIST.finditer(head, max(0, len(head) - _OPEN_CHARS)):
         slashes = len(key[2])
@@ -152,8 +243,8 @@ def _before_open_list(head: str) -> str:
         end = _list_end(head, key.start(), key.end(), slashes)
         ends[slashes] = end
         if end < 0 or (not slashes and key[1] == "args" and _command_to_come(head, end)):
-            return head[:key.start()]
-    return head
+            return key.start()
+    return len(head)
 
 
 def masked_cut(text: str, limit: int) -> str:

@@ -4,6 +4,7 @@ package main
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/junginho0901/kubeast/services/pkg/redact"
@@ -87,6 +88,9 @@ func atBreak(kept string) (string, bool) {
 	return kept[:from+i+1], true
 }
 
+// valueEnds is what stands behind a closing quote.
+const valueEnds = " \t\r\n,;)}]\"'\\"
+
 // openQuotes is what closes the quotes s, a text cut at its end, leaves open on its last line, the innermost first. A
 // value with spaces is found by its closing quote, so a cut text is masked with these behind it.
 func openQuotes(s string) string {
@@ -112,7 +116,13 @@ func openQuotes(s string) string {
 		for at >= 0 && open[at] != (quote{b, c}) {
 			at--
 		}
-		if at >= 0 {
+		j := i - b - 1
+		for j >= from && (s[j] == ' ' || s[j] == '\t') {
+			j--
+		}
+		// a quote behind `=` or `:` with a value behind it opens, also where one of its kind is open: that one was none
+		opens := j >= from && (s[j] == '=' || s[j] == ':') && i+1 < len(s) && strings.IndexByte(valueEnds, s[i+1]) < 0
+		if at >= 0 && !opens {
 			open = open[:at]
 			continue
 		}
@@ -121,6 +131,9 @@ func openQuotes(s string) string {
 			open = open[:len(open)-1]
 		}
 		if j := i - b; j == from || strings.IndexByte("=:([{, \t", s[j-1]) >= 0 {
+			if at >= 0 && at < len(open) {
+				open = open[:at]
+			}
 			open = append(open, quote{b, c})
 		}
 	}
@@ -176,20 +189,26 @@ var (
 	partCommandKey  = regexp.MustCompile(`^command["']?[ \t]*:?[ \t\r\n]*-?$`)
 )
 
-// beforeOpenList is s, a text cut at its end, up to the first command list the cut left unfinished: a list that is not
-// closed, or an args list with its command still to come behind it. A value in such a list is found by the list's `]` and
-// the command beside it.
+// beforeOpenList is s, a text cut at its end, up to the first thing the cut left unfinished: a command list that is not
+// closed, an args list with its command still to come behind it, a list of quoted items with a flag among them that is
+// not closed (openFlagList), or a `$(` in the quoted value of a flag (openSubstitution). A value there is found only by
+// what closes it.
 func beforeOpenList(s string) string {
+	return s[:min(openCommandList(s), openFlagList(s), openSubstitution(s))]
+}
+
+// openCommandList is where the key of the first command list the cut left unfinished stands; len(s) where there is none.
+func openCommandList(s string) int {
 	from := max(0, len(s)-openListBytes)
 	line := strings.LastIndexByte(s[:from], '\n') + 1
 	for _, k := range commandList.FindAllStringSubmatchIndex(s[from:], -1) {
 		start, slashes := from+k[0], k[5]-k[4]
 		end, closed := listEnd(s, from, line, start, from+k[1], slashes)
 		if !closed || (slashes == 0 && s[from+k[2]:from+k[3]] == "args" && commandToCome(s, from, line, end)) {
-			return s[:start]
+			return start
 		}
 	}
-	return s
+	return len(s)
 }
 
 // listEnd is where the list of the key at start, whose `[` or first `- ` ends at at, is closed. A flow list is closed by
@@ -271,4 +290,117 @@ func backslashes(s string, i int) int {
 		n++
 	}
 	return n
+}
+
+// openFlagList is where the first `[` stands whose quoted items, one of them a flag, reach the end of s without a `]`;
+// len(s) where there is none. Items may be quoted as JSON written inside a string.
+func openFlagList(s string) int {
+	type result struct{ open, flag bool }
+	known := map[int]result{}  // where an item may start -> what the items from there come to
+	quotes := map[[2]int]int{} // quote and backslashes -> where the last one found stands
+	closing := func(at, b int, c byte) int {
+		key := [2]int{int(c), b}
+		if i, ok := quotes[key]; ok && i >= at {
+			return i
+		}
+		i := at
+		for ; i < len(s); i++ {
+			if s[i] != c {
+				continue
+			}
+			n := 0
+			for i-n > at && s[i-n-1] == '\\' {
+				n++
+			}
+			if n%(2*b+2) == b {
+				break
+			}
+		}
+		quotes[key] = i
+		return i
+	}
+	from := max(0, len(s)-openListBytes)
+	for start := from; ; start++ {
+		next := strings.IndexByte(s[start:], '[')
+		if next < 0 {
+			return len(s)
+		}
+		start += next
+		var seen []int
+		var flags []bool
+		end := result{}
+		for p := start + 1; ; {
+			if r, ok := known[p]; ok {
+				end = r
+				break
+			}
+			at := p
+			for p < len(s) {
+				if strings.IndexByte(" \t\r\n,", s[p]) >= 0 {
+					p++
+				} else if s[p] == '\\' && p+1 < len(s) && strings.IndexByte("rnt", s[p+1]) >= 0 {
+					p += 2
+				} else {
+					break
+				}
+			}
+			b := 0
+			for p+b < len(s) && s[p+b] == '\\' {
+				b++
+			}
+			if p+b == len(s) {
+				end = result{open: true}
+				break
+			}
+			c := s[p+b]
+			if c != '"' && c != '\'' {
+				break
+			}
+			item := p + b + 1
+			seen, flags = append(seen, at), append(flags, item < len(s) && s[item] == '-')
+			i := closing(item, b, c)
+			if i == len(s) {
+				end = result{open: true}
+				break
+			}
+			p = i + 1
+		}
+		for i := len(seen) - 1; i >= 0; i-- {
+			end.flag = end.flag || flags[i]
+			known[seen[i]] = end
+		}
+		if end.open && end.flag {
+			return start
+		}
+	}
+}
+
+// flagSubstitution is a `$(` in the quoted value of a flag.
+var flagSubstitution = regexp.MustCompile(`(?:^|[ \t\n\["',])--?[A-Za-z][A-Za-z0-9-]*[ =]+\\*["'][^"'\n]*?\$\(`)
+
+// openSubstitution is where the first flag's `$(` with no `)` behind it stands; len(s) where there is none.
+func openSubstitution(s string) int {
+	from := max(0, len(s)-openListBytes)
+	matches := flagSubstitution.FindAllStringIndex(s[from:], -1)
+	if matches == nil {
+		return len(s)
+	}
+	var open []int // every `(` with no `)`, outermost first
+	for i := from; i < len(s); i++ {
+		switch s[i] {
+		case '(':
+			open = append(open, i)
+		case ')':
+			if len(open) > 0 {
+				open = open[:len(open)-1]
+			}
+		}
+	}
+	for _, m := range matches {
+		at := from + m[1] - 1
+		if _, ok := slices.BinarySearch(open, at); ok {
+			return at - len("$")
+		}
+	}
+	return len(s)
 }

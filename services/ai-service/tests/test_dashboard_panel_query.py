@@ -3,6 +3,7 @@ and one version are reads, a restore is a write the approval card is made for, a
 Prometheus queries through the gateway as the person and answers a summary of the series, for the chat's cluster only."""
 import copy
 import json
+import time
 
 import pytest
 from pathlib import Path
@@ -373,7 +374,8 @@ def test_a_quoted_value_cut_in_two_is_left_out():
         assert value not in said, (before, said)
     for whole in ('password="a b" said ', '{"a":"b: ","c":"d e"} ', "don't stop ", "a='x\ny z "):
         assert masked_cut._open_quotes(whole) == "", whole
-    for text, closing in (('{"said":"{\\"password\\":\\"a b ', '\\""'), ("msg=\"say 'a b ", "'\""), ('{"msg":"the \'90s "x', ""),
+    for text, closing in (('{"said":"{\\"password\\":\\"a b ', '\\""'), ("msg=\"say 'a b ", "'\""), ("it's the '90s job password='a b ", "'"), ("'x: 'y' z='a b ", "'"),
+                          ('{"a":"b: ","c":\'d\' ', ""), ('{"msg":"the \'90s "x', ""),
                           ('{"msg":"login password=\\"it\'s a b ', '\\""')):
         assert masked_cut._open_quotes(text) == closing, text
 
@@ -383,3 +385,19 @@ def test_a_quoted_text_cut_in_two_keeps_its_words():
                    'Loki answered 400: {"status":"error","error":"', "job failed in the '90s style runner: ", '{"said":"{\\"msg\\":\\"'):
         said = masked_cut.masked_cut(before + "disk is full" + " more" * 40 + "…", 200)
         assert said.startswith(before + "disk is full more") and not said.rstrip("…").endswith(('"', "'")), said
+
+
+def test_an_open_flag_list_or_substitution_is_left_out_where_text_is_cut():
+    cases = json.loads((Path(__file__).parent / "fixtures" / "cut_list_cases.json").read_text())["cases"]
+    for case in cases:
+        assert masked_cut._before_open_list(case["text"]) == case["kept"], case["name"]
+    said = masked_cut.masked_cut('run ["app", "--password", "Qz7demo-pw",' + ' "more",' * 40 + "…", 100)
+    assert said == "run …", said
+
+
+def test_the_search_for_an_open_list_grows_with_the_length_of_the_text():
+    for unit in ('["', '["-a",[', '["\\"', '[\\"a\\",', '-a "$(x) ', "[", '["a", "b" ', '-a "$((', 'nested'):
+        text = '-a "$(' * 1300 + ")" * 1300 if unit == "nested" else unit * (16000 // len(unit))
+        started = time.perf_counter()
+        masked_cut._before_open_list(text)
+        assert time.perf_counter() - started < 1, unit

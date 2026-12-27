@@ -1,0 +1,28 @@
+{
+  "cases": [
+    {"name": "a flag list with no key", "text": "[\"redis-server\", \"--requirepass\", \"Qz7demo-pw\"", "kept": ""},
+    {"name": "cut behind a comma", "text": "run [\"sshpass\", \"-p\", \"Qz7demo-pw\",", "kept": "run "},
+    {"name": "cut at the next item's quote", "text": "[\"curl\",\"-u\",\"admin:Qz7demo-pw\",\"", "kept": ""},
+    {"name": "a glued flag", "text": "[\"mysql\",\"-pQz7demo-pw\",\"", "kept": ""},
+    {"name": "single quotes", "text": "x ['app', '--password', 'Qz7demo-pw', ", "kept": "x "},
+    {"name": "one item a line", "text": "[\n  \"app\",\n  \"--password\",\n  \"Qz7demo-pw\"", "kept": ""},
+    {"name": "inside a string", "text": "msg=\"started with [\\\"--password\\\",\\\"Qz7demo-pw\\\"", "kept": "msg=\"started with "},
+    {"name": "inside a string, a quote in the value", "text": "msg=\"[\\\"--password\\\",\\\"Qz7\\\\\\\"demo-pw\\\"", "kept": "msg=\""},
+    {"name": "behind a closed list", "text": "[\"a\"] and [\"--token\", \"Qz7demo-pw\"", "kept": "[\"a\"] and "},
+    {"name": "behind a list mark in a string", "text": "x=\"[\" [\"--password\", \"Qz7demo-pw\",", "kept": "x=\"[\" "},
+    {"name": "a substitution in a list", "text": "[\"app\",\"--password\",\"$(printf 'Qz7demo-pw') ", "kept": ""},
+    {"name": "a substitution of a flag", "text": "curl -u \"admin:$(echo -n 'Qz7demo-pw' ", "kept": "curl -u \"admin:"},
+    {"name": "a substitution in double quotes", "text": "redis-cli -a \"$(printf \"Qz7demo-pw\"", "kept": "redis-cli -a \""},
+    {"name": "a plain list with a flag", "text": "tried [\"-v\", \"--all\", \"", "kept": "tried "},
+    {"name": "a plain flag substitution", "text": "run -c \"$(date ", "kept": "run -c \""},
+    {"name": "a closed flag list", "text": "[\"ls\", \"-la\"] failed: no such file", "kept": "[\"ls\", \"-la\"] failed: no such file"},
+    {"name": "an open list with no flag", "text": "[\"alpha\", \"beta\", \"", "kept": "[\"alpha\", \"beta\", \""},
+    {"name": "numbers", "text": "values [1, -2, ", "kept": "values [1, -2, "},
+    {"name": "a level in brackets", "text": "[ERROR] \"-x\" is not known ", "kept": "[ERROR] \"-x\" is not known "},
+    {"name": "a key in brackets", "text": "labels[\"app-name\"] is missing ", "kept": "labels[\"app-name\"] is missing "},
+    {"name": "a hyphen inside an item", "text": "[\"web-1\", \"web-2\", ", "kept": "[\"web-1\", \"web-2\", "},
+    {"name": "a closed substitution", "text": "run -c \"$(date) done ", "kept": "run -c \"$(date) done "},
+    {"name": "a substitution with no flag", "text": "cannot expand \"$(name ", "kept": "cannot expand \"$(name "},
+    {"name": "a flag list closed inside a string", "text": "msg=\"[\\\"-v\\\"] then ", "kept": "msg=\"[\\\"-v\\\"] then "}
+  ]
+}
