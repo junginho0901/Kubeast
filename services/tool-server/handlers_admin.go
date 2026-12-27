@@ -582,7 +582,7 @@ func topPods(pods []interface{}, rank string, n int) []map[string]interface{} {
 // handleNodesLog: the kubelet log query (GET /api/v1/nodes/<node>/proxy/logs/
 // ?query=<service|file>, Kubernetes 1.36+ GA) as the user. A kubelet with the
 // query off answers the /var/log file listing instead; that is reported as
-// unavailable with what to turn on.
+// unavailable with why.
 func handleNodesLog(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
 	node := argString(args, "node", "")
 	if node == "" {
@@ -633,7 +633,7 @@ func handleNodesLog(ctx context.Context, args map[string]interface{}, headers ht
 	trimmed := strings.TrimSpace(out)
 	if strings.HasPrefix(trimmed, "<") {
 		return unavailableResult("nodes_log",
-			fmt.Sprintf("The kubelet on %s ignores log queries: enableSystemLogQuery is off, so /logs/ only lists files. Set enableSystemLogQuery: true (with enableSystemLogHandler: true) in the kubelet configuration — the NodeLogQuery feature is GA since Kubernetes 1.36.", node),
+			fmt.Sprintf("The kubelet on %s ignores log queries: enableSystemLogQuery is off, so /logs/ only lists files.", node),
 			nodesAlternative)
 	}
 	truncated := false

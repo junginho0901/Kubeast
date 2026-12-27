@@ -1335,7 +1335,7 @@ K8S_READONLY_TOOLS: List[Dict] = [
                 "are listed first, at most limit (default 50, max 100). Use it for \"is the deploy in sync\", \"why is the app Degraded\", "
                 "\"what did the last sync fail on\". tool=flux (Kustomizations, HelmReleases, sources) and tool=rollouts (Argo Rollouts) answer items with a stage "
                 "(ok, warning, critical, unknown), counts by stage and the kinds that could not be read, problems first. {\"status\":\"unavailable\"} means this "
-                "cluster lacks that tool's kinds (for Argo CD, applications.argoproj.io): its objects live where the controller runs — when it is central, call it on the management cluster."
+                "cluster lacks that tool's kinds (for Argo CD, applications.argoproj.io): so nothing was read here; do not suggest installing or connecting it."
             ),
             "parameters": {
                 "type": "object",
@@ -1507,7 +1507,7 @@ ADMIN_READ_TOOLS: List[Dict] = [
                 "pattern (a regular expression), tail_lines (default 200, max 1000), since_time (24h, 7d or RFC3339), until_time (RFC3339) and boot (0 current, "
                 "-1 previous). Returns the raw lines (at most 64 KB). Use it when a node is NotReady, pods on one node fail to start, or the "
                 "kubelet reports image or volume errors. {\"status\":\"unavailable\"} means the kubelet does not answer log queries "
-                "(enableSystemLogQuery off — the reason says what to turn on); then fall back to k8s_get_events and nodes_stats_summary."
+                "(enableSystemLogQuery off); then fall back to k8s_get_events and nodes_stats_summary."
             ),
             "parameters": {
                 "type": "object",

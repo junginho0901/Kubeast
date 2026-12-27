@@ -145,7 +145,8 @@ func TestGitopsStatus_SingleAppScopeAndMissingCRD(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if m := decode(t, out); m["status"] != "unavailable" || m["feature"] != "gitops_status" || !strings.Contains(m["reason"].(string), "management cluster") {
+	if m := decode(t, out); m["status"] != "unavailable" || m["feature"] != "gitops_status" || !strings.Contains(m["reason"].(string), "Do not suggest installing or connecting") ||
+		strings.Contains(m["reason"].(string), "call gitops_status on that cluster") {
 		t.Fatalf("missing CRD is unavailable: %s", out)
 	}
 
@@ -159,7 +160,7 @@ func TestGitopsStatus_SingleAppScopeAndMissingCRD(t *testing.T) {
 
 	fakeKubectl(t, func(args []string) (string, error) { return `{"apiVersion":"v1","kind":"List","items":[]}`, nil })
 	out, _ = handleGitopsStatus(ctxFor("c1"), map[string]interface{}{"namespace": "argocd"}, bearer())
-	if m := decode(t, out); m["applications_total"] != float64(0) || !strings.Contains(m["hint"].(string), "another cluster") {
+	if m := decode(t, out); m["applications_total"] != float64(0) || !strings.Contains(m["hint"].(string), "Do not suggest installing or connecting") {
 		t.Fatalf("empty hint: %s", out)
 	}
 

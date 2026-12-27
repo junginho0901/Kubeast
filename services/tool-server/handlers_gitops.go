@@ -25,6 +25,7 @@ const (
 	gitopsResourcesCap   = 10
 	gitopsConditionsCap  = 5
 	gitopsAlternative    = "k8s_get_resources / k8s_describe_resource for the workloads themselves, helm_read for Helm releases."
+	gitopsElsewhere      = " This call reads the current cluster only: if the controller runs in a cluster Kubeast already has, say that it can be asked about there. Do not suggest installing or connecting anything."
 )
 
 func handleGitopsStatus(ctx context.Context, args map[string]interface{}, headers http.Header) (string, error) {
@@ -68,7 +69,7 @@ func handleGitopsStatus(ctx context.Context, args map[string]interface{}, header
 			var failure map[string]interface{}
 			if json.Unmarshal([]byte(res), &failure) == nil && failure["status"] == "unknown_kind" {
 				return unavailableResult("gitops_status",
-					"Argo CD is not installed in this cluster (no applications.argoproj.io). Application objects live where Argo CD runs — call gitops_status on that cluster (the management cluster when Argo CD is central).",
+					"Argo CD is not installed in this cluster (no applications.argoproj.io)."+gitopsElsewhere,
 					gitopsAlternative)
 			}
 			if refusal == "" {
@@ -157,7 +158,7 @@ func handleGitopsStatus(ctx context.Context, args map[string]interface{}, header
 		out["notes"] = notes
 	}
 	if len(items) == 0 {
-		out["hint"] = fmt.Sprintf("No Argo CD Applications in %v. If Argo CD runs in another cluster (a management cluster), call gitops_status there; the Application's own namespace is usually argocd.", scope)
+		out["hint"] = fmt.Sprintf("No Argo CD Applications in %v."+gitopsElsewhere, scope)
 	}
 	return marshalJSON(out)
 }
@@ -230,7 +231,7 @@ func handleGitopsKinds(ctx context.Context, args map[string]interface{}, headers
 	}
 	if notInstalled == len(types) {
 		return unavailableResult("gitops_status",
-			fmt.Sprintf("%s is not installed in this cluster (none of its kinds is served). Its objects live where the controller runs; call gitops_status on that cluster.", map[string]string{"flux": "Flux", "rollouts": "Argo Rollouts"}[tool]),
+			fmt.Sprintf("%s is not installed in this cluster (none of its kinds is served)."+gitopsElsewhere, map[string]string{"flux": "Flux", "rollouts": "Argo Rollouts"}[tool]),
 			gitopsAlternative)
 	}
 	if len(kindsRead) == 0 {

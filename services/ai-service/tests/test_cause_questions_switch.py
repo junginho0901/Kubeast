@@ -25,14 +25,14 @@ CHANGES, ANOMALY, CALLS = OTHERS
 # 12-20: gitops_status's two prompt lines name its tool choice, 48 characters and 52 bytes more in every row below; the rows are the prompt as it now is.
 # 12-27: the log line takes the level filter loki_labels gives, 160 characters and 373 bytes more in every row below.
 BEFORE = {
-    (): (26058, 36262, "c8ea4b91c887c2f4fc8057ea653443eed06be063ceb3039026d4657b803af507"),
-    (CHANGES,): (26801, 37455, "9ecfc4ec7265731583099b84eea6bc98f55d74a856a06eb300288f6d35ed1f72"),
-    (ANOMALY,): (27417, 38572, "d9e6e9e551396f3c5aa9d27248482cdcd75004df24ae7b742cea7e1d42ac511f"),
-    (CALLS,): (26375, 36906, "1558f43c6bbeca6c527aa3480c7a2e625c8510d4d9c687e7172fb0fac4b2d479"),
-    (CHANGES, ANOMALY): (28022, 39461, "b6679b50466d9a56ac01f030f72d2fb7a3bf2f03925726dc2ed6e9bfd6e48104"),
-    (CHANGES, CALLS): (26980, 37795, "7512790f5b158cf78fda2fc6c0262d952478f01e76ad8642a5dd53921707efa9"),
-    (ANOMALY, CALLS): (27417, 38572, "d9e6e9e551396f3c5aa9d27248482cdcd75004df24ae7b742cea7e1d42ac511f"),
-    (CHANGES, ANOMALY, CALLS): (28022, 39461, "b6679b50466d9a56ac01f030f72d2fb7a3bf2f03925726dc2ed6e9bfd6e48104"),
+    (): (26080, 36336, "b96fc1c6684b5957cc4bc170842c0e128cc5a581d2a0869746396c8729dad3c8"),
+    (CHANGES,): (26823, 37529, "5ff2068fca459d3419f0c1705d6bbaca58d2f8e75dc4dc95143aa4140ec961f6"),
+    (ANOMALY,): (27439, 38646, "423bb04aace4c9b0218d56ea3c333dd1df7382ab47313dec51dcc60f80f75f7a"),
+    (CALLS,): (26397, 36980, "706097326273f36bfff452dee967d1f8df25d68a3970e03210bf7d87a80c5dc2"),
+    (CHANGES, ANOMALY): (28044, 39535, "bdfa54f46a54755099cab5a8f3058c7169331780d542bf787e013aea7ca543bf"),
+    (CHANGES, CALLS): (27002, 37869, "4f2d293b04d2f3a3b31327066b8aafbc8718e76ed8e76936282e7226e664a23e"),
+    (ANOMALY, CALLS): (27439, 38646, "423bb04aace4c9b0218d56ea3c333dd1df7382ab47313dec51dcc60f80f75f7a"),
+    (CHANGES, ANOMALY, CALLS): (28044, 39535, "bdfa54f46a54755099cab5a8f3058c7169331780d542bf787e013aea7ca543bf"),
 }
 # What the rules add to any of them, so a longer text is seen here: every model call of an answer sends it.
 ADDED_CHARS, ADDED_BYTES = 1942, 4042

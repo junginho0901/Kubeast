@@ -1191,14 +1191,14 @@
   "name": "no application",
   "tool": "gitops_status",
   "details": false,
-  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. If Argo CD runs in another cluster (a management cluster), call gitops_status there; the Application's own namespace is usually argocd.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
+  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. This call reads the current cluster only: if the controller runs in a cluster Kubeast already has, say that it can be asked about there. Do not suggest installing or connecting anything.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
   "holds": "nothing"
  },
  {
   "name": "no application",
   "tool": "gitops_status",
   "details": true,
-  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. If Argo CD runs in another cluster (a management cluster), call gitops_status there; the Application's own namespace is usually argocd.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
+  "answer": "{\"applications\":[],\"applications_total\":0,\"counts\":{\"health\":{},\"sync\":{}},\"filter\":{\"destination_namespace\":\"\",\"name\":\"\",\"only_problems\":true,\"project\":\"\"},\"hint\":\"No Argo CD Applications in all namespaces. This call reads the current cluster only: if the controller runs in a cluster Kubeast already has, say that it can be asked about there. Do not suggest installing or connecting anything.\",\"matched\":0,\"resource\":\"applications.argoproj.io\",\"scope\":\"all namespaces\"}",
   "holds": "nothing"
  }
 ]

@@ -256,7 +256,7 @@ func TestNodesLog_QueryListingAndFailures(t *testing.T) {
 		return "<!doctype html>\n<meta name=\"viewport\" content=\"width=device-width\">\n<pre>\n<a href=\"containers/\">containers/</a>\n</pre>\n", nil
 	})
 	out, _ = handleNodesLog(ctxFor("c1"), map[string]interface{}{"node": "n1", "source": "containerd"}, bearer())
-	if m := decode(t, out); m["status"] != "unavailable" || !strings.Contains(m["reason"].(string), "enableSystemLogQuery") {
+	if m := decode(t, out); m["status"] != "unavailable" || !strings.Contains(m["reason"].(string), "enableSystemLogQuery") || strings.Contains(m["reason"].(string), "Set ") {
 		t.Fatalf("file listing means the query is off: %s", out)
 	}
 	fakeKubectl(t, func(args []string) (string, error) {
