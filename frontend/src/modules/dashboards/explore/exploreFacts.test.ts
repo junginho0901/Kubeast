@@ -27,13 +27,13 @@ import type { QueryStore } from './completion'
 // and why, a list that was not read, an empty result, and the count per question.
 
 const obs = { write: 'on', metrics: { state: 'on', shared: false }, logs: { state: 'on', readable: true, stores: ['loki'], names: { namespace: 'ns' } }, traces: { state: 'off', readable: true } } as unknown as ObsSources
-const reading = (failed?: string) => ({ suggest: async () => ({ items: [{ kind: 'metric', label: 'up', insert: 'up' }], failed }), attributeNames: async () => ['app'] }) as unknown as CompletionSource
+const reading = (failed?: string, more: Partial<Record<keyof CompletionSource, unknown>> = {}) => ({ metricNames: async () => ({ names: ['up'], truncated: false, failed }), attributeNames: async () => ['app'], ...more }) as unknown as CompletionSource
 
 const set = (expr: string) => ({ id: 'set_query', args: { ref_id: 'A', expr } })
 const reply = (over: Record<string, unknown> = {}) => ({ data: { say: 'I set it.', actions: [set('up')], ask: [], dropped: [], tries: 1, ...over } })
 
 interface Props {
-  onStore?: (next: QueryStore) => void; draft: string; store: QueryStore; error: string; empty: boolean; source: CompletionSource; onRange?: (from: string) => void }
+  onStore?: (next: QueryStore) => void; draft: string; store: QueryStore; error: string; empty: boolean; source: CompletionSource; onRange?: (from: string, to?: string) => void; timeZone?: string; namespace?: string; clusters?: string[]; drawn?: { series: number } }
 function screen(over: Partial<Props> = {}) {
   const props: Props = { draft: '', store: 'prometheus', error: '', empty: false, source: reading(), ...over }
   const onDraft = vi.fn((q: string) => { props.draft = q })
@@ -284,5 +284,116 @@ describe('what Explore\'s AI line says and sends', () => {
     box(s)!.onQuery('A', 'up{pod="<REDACTED:token>"}')
     expect(s.props.draft).toBe('up{pod="<pod>"}')
     expect(s.texts('explore-ai-notice')).toContain('dashboards.ai.unfilled <REDACTED:token>')
+  })
+})
+
+describe('what a press sends of the screen, and what is done with what comes back', () => {
+  type Sent = { actions: string[]; metrics?: string[]; facts?: Record<string, unknown> & { lists?: Record<string, unknown>[] } }
+  const sent = (n = -1) => post.mock.calls.at(n)?.[1] as Sent
+  const told = (s: ReturnType<typeof screen>) => (s.part(Notices) as unknown as { items: { id: string; args?: Record<string, unknown>; action?: { id: string; run: () => void } }[] }).items
+
+  it('sends the zone, the picked namespace, the store kinds, the state of the name list and what was drawn', async () => {
+    const s = screen({ timeZone: 'Asia/Seoul', namespace: 'shop', clusters: ['c1', 'Blue'], drawn: { series: 3 } })
+    await s.press('requests')
+    expect(sent().facts).toMatchObject({
+      time_zone: 'Asia/Seoul', namespace: 'shop', drawn: { series: 3 },
+      lists: [{ of: 'metrics', ref: 'A', state: 'ok', looked_for: ['request'] }],
+    })
+    expect(sent().facts?.stores).toEqual([{ signal: 'metrics', kind: 'prometheus' }, { signal: 'logs', kind: 'loki' }])
+    expect(sent().actions).toEqual(['set_query', 'set_time_range'])
+  })
+
+  it('says there is no store, and sends the list as none rather than as empty or failed', async () => {
+    const s = screen({ source: reading(undefined, { metricNames: async () => ({ names: [], truncated: false, missing: true }) }) })
+    await s.press('x')
+    expect(sent().facts?.lists?.[0]).toMatchObject({ of: 'metrics', state: 'none' })
+    expect(told(s).map((n) => n.id)).toContain('no_store')
+  })
+
+  it('says whose namespaces the names of a restricted person are of', async () => {
+    const s = screen({ source: reading(undefined, { metricNames: async () => ({ names: ['up'], truncated: false, namespaces: ['a', 'b'] }) }) })
+    await s.press('x')
+    expect(told(s).find((n) => n.id === 'own_namespaces')?.args).toEqual({ names: ['a', 'b'] })
+  })
+
+  it('sets the time range an answer asks for, and Undo brings the old one back', async () => {
+    post.mockResolvedValue(reply({ say: 'last day', actions: [{ id: 'set_time_range', args: { from: 'now-24h', to: 'now' } }] }))
+    const onRange = vi.fn()
+    const s = screen({ draft: 'up', onRange })
+    await s.press('show a day')
+    expect(onRange).toHaveBeenLastCalledWith('now-24h', 'now')
+    expect(s.onDraft).not.toHaveBeenCalled()
+    expect(s.texts('explore-ai-say')).toEqual(['last day'])
+    ;(s.find('explore-ai-undo')[0].props as { onClick: () => void }).onClick()
+    expect(onRange).toHaveBeenLastCalledWith('now-1h', 'now')
+    expect(s.find('explore-ai-undo')).toHaveLength(0)
+  })
+
+  it('sets the range on the page as it is when the answer comes, not as it was when the button was pressed', async () => {
+    let answerIt = (_: unknown) => {}
+    post.mockReturnValue(new Promise((r) => { answerIt = r }))
+    const old = vi.fn()
+    const now = vi.fn()
+    const s = screen({ draft: 'up', onRange: old })
+    const pressed = s.press('show a day')
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(1))
+    // the person ran another query meanwhile: the page's setter is a new one
+    s.props.onRange = now
+    s.draw()
+    answerIt(reply({ say: 'last day', actions: [{ id: 'set_time_range', args: { from: 'now-24h', to: 'now' } }] }))
+    await pressed
+    expect(old).not.toHaveBeenCalled()
+    expect(now).toHaveBeenCalledWith('now-24h', 'now')
+  })
+
+  it('writes with the found names from the box as it is at the press', async () => {
+    post.mockResolvedValue(reply({ actions: [], say: '', look_for: [{ list: 'metrics', word: 'queue' }] }))
+    const s = screen({ draft: 'up', source: reading(undefined, { metricNames: async (w: string) => (w === 'queue' ? { names: ['jobs_queue_depth'], truncated: false } : { names: ['up'], truncated: true }) }) })
+    await s.press('depth')
+    s.props.draft = 'up{job="mine"}'
+    s.draw()
+    post.mockResolvedValue(reply())
+    told(s).find((n) => n.id === 'names_found')!.action!.run()
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    expect((sent() as unknown as { panel: { queries: { expr: string }[] } }).panel.queries[0].expr).toBe('up{job="mine"}')
+  })
+
+  it('keeps what the person typed over the fitted query when they press for the model’s own, one Undo away', async () => {
+    const asked = '{app="a"} | detected_level="error"'
+    post.mockResolvedValue(reply({ actions: [set(asked)] }))
+    const levels = async (query?: string) => ({ lines: 100, with_level: query ? 0 : 100, name: 'detected_level', kind: 'stream', values: [], metadata_names: [], filters: { error: '| detected_level="error"' }, text_filters: { error: '|= "error"' }, unclassified: [] })
+    const s = screen({ store: 'loki', source: reading(undefined, { levels }) })
+    await s.press('errors')
+    s.props.draft = '{app="mine"} |= "error"'
+    s.draw()
+    told(s).find((n) => n.action?.id === 'undoText')!.action!.run()
+    expect(s.onDraft).toHaveBeenLastCalledWith(asked)
+    ;(s.find('explore-ai-undo')[0].props as { onClick: () => void }).onClick()
+    expect(s.onDraft).toHaveBeenLastCalledWith('{app="mine"} |= "error"')
+  })
+
+  it('offers the names a word of the model found, and calls the model again only by the person’s press', async () => {
+    post.mockResolvedValue(reply({ actions: [], say: 'no such name', look_for: [{ list: 'metrics', word: 'queue' }] }))
+    const s = screen({ source: reading(undefined, { metricNames: async (w: string) => (w === 'queue' ? { names: ['jobs_queue_depth'], truncated: false } : { names: ['up'], truncated: true }) }) })
+    await s.press('depth')
+    expect(post).toHaveBeenCalledTimes(1)
+    const offer = told(s).find((n) => n.id === 'names_found')!
+    expect(offer.args).toMatchObject({ names: ['jobs_queue_depth'] })
+    post.mockResolvedValue(reply())
+    offer.action!.run()
+    await vi.waitFor(() => expect(post).toHaveBeenCalledTimes(2))
+    await vi.waitFor(() => expect(sent().metrics).toContain('jobs_queue_depth'))
+  })
+
+  it('holds a level filter to what the lines carry, with the model’s own query one press away', async () => {
+    const asked = '{app="a"} | detected_level="error"'
+    post.mockResolvedValue(reply({ actions: [set(asked)] }))
+    const levels = async (query?: string) => ({ lines: 100, with_level: query ? 0 : 100, name: 'detected_level', kind: 'stream', values: [], metadata_names: ['detected_level'], filters: { error: '| detected_level="error"' }, text_filters: { error: '|= "error"' }, unclassified: [] })
+    const s = screen({ store: 'loki', source: reading(undefined, { levels }) })
+    await s.press('errors')
+    expect(s.onDraft).toHaveBeenLastCalledWith('{app="a"} |= "error"')
+    expect(sent().facts).toMatchObject({ levels: { name: 'detected_level' } })
+    told(s).find((n) => n.action?.id === 'undoText')!.action!.run()
+    expect(s.onDraft).toHaveBeenLastCalledWith(asked)
   })
 })

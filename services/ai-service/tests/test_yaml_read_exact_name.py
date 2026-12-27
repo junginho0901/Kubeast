@@ -52,3 +52,30 @@ async def test_two_namespaces_of_one_name_are_asked_about():
     service = _Service(("deployments", "pay", "checkout"), ("deployments", "shop", "checkout"))
     with pytest.raises(Exception, match="Multiple"):
         await _locate(service, "checkout")
+
+
+class _Unlisted(_Cluster):
+    """Lists of the types named fail; the others answer."""
+
+    def __init__(self, objects, failing):
+        super().__init__(objects)
+        self.failing = failing
+
+    async def get_resources(self, resource_type, **kwargs):
+        if resource_type in self.failing:
+            raise Exception("forbidden")
+        return await super().get_resources(resource_type, **kwargs)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("failing", [
+    ("pods",),
+    ("deployments", "statefulsets", "daemonsets", "pods", "services", "ingresses", "jobs", "cronjobs"),
+])
+async def test_a_list_that_failed_is_not_said_to_hold_no_such_object(failing):
+    service = _Service()
+    service.k8s_service = _Unlisted((), failing)
+    with pytest.raises(Exception) as raised:
+        await _locate(service, "checkout")
+    said = str(raised.value)
+    assert "No resource is named" not in said and "forbidden" in said and "pods" in said

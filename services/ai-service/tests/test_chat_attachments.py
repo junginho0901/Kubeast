@@ -265,7 +265,8 @@ async def test_earlier_files_go_back_on_the_question_that_named_them(on, monkeyp
     turn = attachments.check_request(None, [image(), image("other.png", PNG + b"2")])
     events, saved, calls, rows = await _turn(monkeypatch, "and now?", turn, earlier_db=history)
     users = [m for m in calls[0] if m["role"] == "user"]
-    assert [p["type"] for p in users[0]["content"]] == ["image_url", "text"]  # the one it names, not other.png
+    # the one it names, not other.png; the last text is the note of when that question's reply was written (history_notes)
+    assert [p["type"] for p in users[0]["content"]] == ["image_url", "text", "text"]
     assert users[-1]["content"] == "and now?"  # this turn has no file of its own
     assert not any("question" in e for e in events if isinstance(e, dict))
     assert other.files[0].sha12 not in json.dumps(calls[0])

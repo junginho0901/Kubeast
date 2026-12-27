@@ -8,6 +8,7 @@ import { formatTime } from '../zoneTime'
 import { hiddenFrom, percentBands, stackPlanOf } from './seriesDraw'
 import { extentOf, spread, xAscending, xySeries } from './xy'
 import XYPlot from './XYPlot'
+import XYNotes from './XYNotes'
 import { PlotOverlayContext, YAxisContext, type YAxisLook } from './yAxisLook'
 import BarValueLabels from './BarValueLabels'
 import type { ProbePoint, ProbeText } from './plotProbe'
@@ -34,7 +35,8 @@ export default function TrendPanel(props: PanelProps) {
 function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: PanelProps & { itemsFor: ItemsFor }) {
   const { t } = useTranslation()
   const click = useClickMenu('trend-plot-menu')
-  const { xName, series, byTime } = useMemo(() => xySeries(panel, result.frames), [panel, result.frames])
+  const pairs = useMemo(() => xySeries(panel, result.frames), [panel, result.frames])
+  const { xName, series, byTime } = pairs
   const xField = result.frames.length > 1 ? fieldFor(panel, result.frames[Math.max(0, result.frames.findIndex((f) => f.name === xName))], 0) : undefined
   const fields = useMemo(() => series.map((s) => fieldFor(panel, s.frame, result.frames.indexOf(s.frame))), [panel, series, result.frames])
   const legendOff = hiddenFrom(fields, 'legend')
@@ -219,6 +221,7 @@ function TrendBody({ panel, result, rowEnv, itemsFor, onVisible, onDirty }: Pane
     </PlotOverlayContext.Provider>
     </YAxisContext.Provider>
     </div>
+    <XYNotes pairs={pairs} />
     {!ascending && <p className="shrink-0 text-xs text-fg-neutral-muted" role="status" data-testid="trend-not-ascending">{t('dashboards.panel.trendNotAscending', { x: xName })}</p>}
     {click.menu}
     </div>

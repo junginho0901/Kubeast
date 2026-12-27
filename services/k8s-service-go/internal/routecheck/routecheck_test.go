@@ -137,6 +137,22 @@ func TestARouteTheControllerRefusedIsSaidWithItsReasons(t *testing.T) {
 	}
 }
 
+func TestAPartiallyInvalidRouteIsSaid(t *testing.T) {
+	r := route("r", l{"a"}, l{backend("api")}, "edge", "", true)
+	for _, p := range listOf(mapOf(r.Object, "status"), "parents") {
+		p["conditions"] = append(p["conditions"].([]interface{}), map[string]interface{}{"type": "PartiallyInvalid", "status": "True", "reason": "UnsupportedValue"})
+	}
+	res := Check(Input{
+		Namespace: "web", Workload: "api", PodLabels: map[string]string{"app": "api"},
+		Services: []*unstructured.Unstructured{service("api", m{"app": "api"})},
+		Routes:   []*unstructured.Unstructured{r},
+		Gateways: map[string]*unstructured.Unstructured{"edge": gateway("edge", "envoy", "True", "True", 1)},
+	}, nil)
+	if !has(res, "httproute.partially-invalid", "r", "UnsupportedValue") {
+		t.Errorf("findings = %+v", res.Findings)
+	}
+}
+
 func TestAGatewayThatIsMissingOrNotReadyIsSaid(t *testing.T) {
 	base := func() Input {
 		return Input{

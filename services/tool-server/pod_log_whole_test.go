@@ -666,6 +666,9 @@ func TestLogReadWhole_AnswersFixture(t *testing.T) {
 		a["pod_name"], a["namespace"], a["container"] = "web-1", "shop", "app"
 		got[name] = callLogs(t, a)
 	}
+	lines[7].text = "INFO connect password=hunter2secret"
+	onePod(lines).serve(t)
+	got["search no line, one hidden"] = callLogs(t, args{"pod_name": "web-1", "namespace": "shop", "container": "app", "grep": "no-such-text"})
 	if os.Getenv("UPDATE_WHOLE_LOG_ANSWERS") == "1" {
 		raw, _ := json.MarshalIndent(got, "", "  ")
 		if err := os.WriteFile(wholeLogAnswersFile, append(raw, '\n'), 0o644); err != nil {

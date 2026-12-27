@@ -15,13 +15,14 @@ interface Props {
   /** the pod's terminal would open (useCanExecPod): the Exec tab shows */
   canExec: boolean
   manifest: string | undefined
+  manifestError?: unknown
   describeData: any
   describeError?: unknown
   /** the pod's own read of a window opened from a box's row (podDetailRead) */
   podRead?: PodReadShown
 }
 
-export function PodDetailModal({ canExec, manifest, describeData, describeError, podRead = 'none' }: Props) {
+export function PodDetailModal({ canExec, manifest, manifestError, describeData, describeError, podRead = 'none' }: Props) {
   const { selectedPod, closeDetailModal, activeTab } = useClusterView()
 
   const reading = podRead === 'reading'
@@ -45,7 +46,7 @@ export function PodDetailModal({ canExec, manifest, describeData, describeError,
       footer={null}
     >
       <PodDetailTabs canExec={canExec} />
-      <PodDetailTabBody manifest={manifest} describeData={describeData} describeError={describeError} podRead={podRead} />
+      <PodDetailTabBody manifest={manifest} manifestError={manifestError} describeData={describeData} describeError={describeError} podRead={podRead} />
     </Dialog>
   )
 }

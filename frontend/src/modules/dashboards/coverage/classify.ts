@@ -140,7 +140,8 @@ export function signalsOf(store: string, expr: string, kind = ''): Signal[] {
     for (const n of metricNamesOf(expr)) {
       const error = ERROR_NAME.test(n) || errorMatcher
       if (error) out.add('errors')
-      if (LATENCY_NAME.test(n) || /histogram_quantile\s*\(/.test(expr)) out.add('latency')
+      // the _count of a duration histogram counts requests: it times nothing
+      if ((LATENCY_NAME.test(n) && !n.endsWith('_count')) || /histogram_quantile\s*\(/.test(expr)) out.add('latency')
       if (REQUEST_NAME.test(n) && !NOT_REQUEST.test(n) && !errorMatcher) out.add('requests')
       if (SATURATION_NAME.test(n) && !/oom/i.test(n)) out.add('saturation')
       if (DEPENDENCY_NAME.test(n)) out.add('dependencies')

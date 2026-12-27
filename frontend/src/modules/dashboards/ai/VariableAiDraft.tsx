@@ -1,3 +1,5 @@
+import { factsOf, type FactList } from './facts'
+import { postAssist } from './postAssist'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -5,7 +7,7 @@ import { ActionButton } from '@/components/ui/ActionButton'
 import { Callout } from '@/components/ui/Callout'
 import { Field } from '@/components/ui/Field'
 import { TextField } from '@/components/ui/TextField'
-import { client } from '@/services/api/client'
+import { useClusterList } from '@/hooks/useAccessibleClusterSelection'
 import { uiLang } from '@/utils/uiLang'
 import type { MetricsAnswer, NamesAnswer } from '../edit/builder/source'
 import type { VariableForm } from '../edit/draft'
@@ -28,6 +30,13 @@ const METRICS_SENT = 200
 
 // "Draft with AI" in the variable form: one press, one request with the person's words and the label and metric names the
 // form's builder already holds (never a value); the draft fills the form, one Undo puts the form back, nothing is saved.
+// how a list of names was read, as the facts say it (the names themselves are the body's `labels` and `metrics`)
+function listOf(of: 'labels' | 'metrics', read: NamesAnswer | MetricsAnswer | undefined, max: number): FactList | undefined {
+  if (!read) return undefined
+  if ('missing' in read && read.missing) return { of, state: 'none' }
+  return { of, state: read.failed && read.items.length === 0 ? 'failed' : 'ok', cut: !!(read.failed || read.truncated || read.warnings?.length || read.items.length > max) }
+}
+
 export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, context, dashboardId = '', ensure, reading = false, labelRead, metricRead }: {
   // asks the form's builder for the label and metric names it will hold (at most once each): called when the person starts typing
   ensure?: () => void
@@ -44,6 +53,8 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
 }) {
   const { t } = useTranslation()
   const access = useViewAssistAccess(cluster, scopeCluster)
+  // a cluster's name among the person's words is told as that
+  const { data: clusters } = useClusterList()
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [say, setSay] = useState('')
@@ -78,11 +89,12 @@ export default function VariableAiDraft({ cluster, scopeCluster, form, setForm, 
       const body = {
         task: 'draft_variable', text: text.slice(0, 1000), actions: ['draft_variable'], metrics: context.metrics.slice(0, METRICS_SENT), labels: context.labels.slice(0, LABELS_SENT),
         note: { taken_names: context.otherNames.slice(0, 40), current_name: pressed.name }, answers: {}, dashboard_id: dashboardId, tries: 0, lang: uiLang(),
+        facts: factsOf({ text, cluster, clusters: Array.isArray(clusters) ? clusters : undefined, lists: [listOf('labels', labelRead, LABELS_SENT), listOf('metrics', metricRead, METRICS_SENT)].flatMap((l) => l ?? []) }),
       }
       setEstimate(estimateInputTokens(body))
       const unsent = namesNotes()
       setNotes(unsent)
-      const { data } = await client.post<AssistAnswer & { cut?: boolean }>('/ai/screen-assist', body, { headers: { 'X-Cluster-Name': cluster }, timeout: 90_000 })
+      const data = await postAssist(body, { cluster })
       setAnswer(data)
       if (data?.invalid) { setFailure(t('dashboards.ai.unreadable')); return }
       if (!data || !Array.isArray(data.actions) || typeof data.say !== 'string') { setFailure(t('dashboards.aiDraftView.unreadable')); return }

@@ -32,3 +32,25 @@ describe('the approval card while it waits', () => {
     expect(html).not.toContain('approval-reject-reason')
   })
 })
+
+describe('a write that names no namespace', () => {
+  const card = (tool: string, args: Record<string, unknown>) =>
+    renderToStaticMarkup(createElement(ApprovalCard, { approvalId: 'a1', tool, args, initialStatus: 'pending' }))
+  const noted = 'data-testid="approval-no-namespace"'
+
+  it('says so on the card', () => {
+    expect(card('k8s_delete_resource', { resource_type: 'widgets', resource_name: 'w' })).toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: 'apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: w\n' })).toContain(noted)
+  })
+
+  it('says nothing where one is named, or for a tool that writes no object', () => {
+    expect(card('k8s_delete_resource', { resource_type: 'widgets', resource_name: 'w', namespace: 'shop' })).not.toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: 'kind: ConfigMap\nmetadata:\n  name: c\n  namespace: shop\n' })).not.toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: '{"kind":"ConfigMap","metadata":{"name":"c","namespace":"shop"}}' })).not.toContain(noted)
+    expect(card('k8s_cordon_node', { node_name: 'n1' })).not.toContain(noted)
+    // the Deployment is changed in shop, whatever its document's neighbours or comments are
+    const web = 'kind: Deployment\nmetadata: # the web\n  name: web\n  namespace: shop\n'
+    expect(card('k8s_apply_manifest', { yaml_content: `kind: Namespace\nmetadata:\n  name: shop\n---\n${web}` })).not.toContain(noted)
+    expect(card('k8s_apply_manifest', { yaml_content: web.replaceAll('\n', '\r\n') })).not.toContain(noted)
+  })
+})

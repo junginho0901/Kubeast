@@ -66,6 +66,8 @@ def test_a_whole_read_is_told_from_its_head(monkeypatch):
         "- 로그 ns-1/app-1-7d9f-x (지금 실행): 읽은 줄 없음 (호출 1)")
     searched = line("k8s_get_pod_logs", {**args, "grep": "no-such-text"}, WHOLE["search without a match"])
     assert "통째 3,600줄" in searched and "· grep" in searched
+    hidden = json.loads((Path(__file__).parent / "fixtures" / "whole_log_answers.json").read_text())["search no line, one hidden"]
+    assert "Kubeast hides" in hidden and "통째 4,000줄" in line("k8s_get_pod_logs", {"namespace": "shop", "pod_name": "web-1", "grep": "x"}, hidden)
     for text in WHOLE.values():
         assert read_scope.UNKNOWN[0] not in line("k8s_get_pod_logs", args, text)
 

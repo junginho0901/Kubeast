@@ -7,6 +7,7 @@ import { useAIContext } from '@/hooks/useAIContext'
 import { useModulesOn } from '@/modules/useModulesOn'
 import { formatValue, formattedText } from '@/utils/valueFormat'
 
+import { DashboardPlanNotes } from './DashboardPlanNotes'
 import { FIELD_NAMES, heldPlans, planLayer, PROBLEM_CHECKS, spanText, type DashboardPlan, type PlanField, type PlanQuery, type PlanValue, type PlanVariable } from './dashboardPlan'
 
 // The stores' names as the screens write them.
@@ -153,7 +154,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
           ? t('aiChat.plan.held', { count: plan.problems, defaultValue: 'Not saved: the check found {{count}} problems, so no card was made. The AI is told what to fix.' })
           : plan.report
             ? t('aiChat.plan.convertedPassed', { count: plan.report.panels, defaultValue: 'Converted from Grafana: {{count}} panels. The queries were not run. Approve the card to import it.' })
-            : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.queries ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
+            : t('aiChat.plan.passed', { count: plan.panels.length, queries: plan.checked.ok ?? 0, defaultValue: 'Checked: {{count}} panels, {{queries}} queries ran as you. Approve the card to save it.' })}
       </p>
       {plan.report && <ImportReportBlock report={plan.report} />}
       {plan.shortened.map((s) => (
@@ -241,6 +242,7 @@ export function DashboardPlanTable({ plan }: { plan: DashboardPlan }) {
           </tbody>
         </Table>
       </div>
+      <DashboardPlanNotes plan={plan} />
       {plan.removed && plan.removed.length > 0 && (
         <p data-testid="dashboard-plan-removed">
           <span className="font-medium text-fg-neutral">{t('aiChat.plan.removed', 'Removed panels')}:</span>{' '}

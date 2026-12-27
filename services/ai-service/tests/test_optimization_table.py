@@ -117,4 +117,4 @@ def test_a_store_that_could_not_be_read_is_said_to_the_explanation():
 
 def test_the_chat_tool_says_prometheus_usage_is_of_the_running_pods():
     described = next(t["function"]["description"] for t in K8S_READONLY_TOOLS if t["function"]["name"] == "optimization")
-    assert "Prometheus reads only Pods running now: less after a rollout." in described
+    assert "Prometheus reads only Pods running now: less after a rollout, except for a StatefulSet." in described

@@ -2,7 +2,7 @@ import type { ResourceGraphEdge, ResourceGraphNode } from '@/services/api/types'
 import type { TFunction } from 'i18next'
 import type { AIContextInput } from '@/hooks/useAIContext'
 import type { CallEdge, CallEnd, CallsAnswer } from '../panels/consoleReads'
-import { edgeFailure, edgeLook, endId, mergedByName, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
+import { edgeFailure, edgeLook, endId, failuresUnread, mergedByName, onlyNamespace, sharedNames, serviceMapAddress, unreadSources, unreadWords, type GraphEdge } from '../panels/nodeGraph'
 import { isAppKind } from './appMapShown'
 import { rangeOf, rangeWindow, SERVICE_MAP_RANGES, type ServiceMapRange } from '../serviceMap/serviceMap'
 
@@ -51,15 +51,22 @@ export interface AppPeer {
   width: number
   // a workload kind with a name: a box that can be put in the middle
   centerable: boolean
+  dropped?: number
+  unread?: boolean
+  errorsAtLeast?: number
+  // another box has the same name in another Namespace: say this one's ('' where none was named)
+  apart?: string
 }
 
 export interface AppSide {
   // every peer, the busiest first
   peers: AppPeer[]
   failing: number
+  // call lines of this direction whose end could not be matched to one workload: they may be this app's
+  unmatched: number
 }
 
-const labelOf = (e: CallEnd): string => e.name || e.service || e.outside || ''
+const labelOf = (e: CallEnd): string => e.name || e.service || e.outside || e.namespace || ''
 
 function peerOf(end: CallEnd, edge: CallEdge): AppPeer {
   const look = edgeLook(edge)
@@ -68,7 +75,7 @@ function peerOf(end: CallEnd, edge: CallEdge): AppPeer {
   return {
     id: endId(end),
     label,
-    kind: end.outside ? 'outside' : end.kind || (end.service ? 'service' : ''),
+    kind: end.outside ? 'outside' : end.kind || (end.service ? 'service' : onlyNamespace(end) ? 'namespace' : ''),
     namespace: end.namespace ?? '',
     unnamed: label === '',
     outside: !!end.outside,
@@ -80,6 +87,9 @@ function peerOf(end: CallEnd, edge: CallEdge): AppPeer {
     failing: look.failing,
     width: look.width,
     centerable: isAppKind(end.kind) && !!end.name && !!end.namespace,
+    ...(edge.dropped ? { dropped: edge.dropped } : {}),
+    ...(failuresUnread(edge) ? { unread: true } : {}),
+    ...(edge.errors_at_least ? { errorsAtLeast: edge.errors_at_least } : {}),
   }
 }
 
@@ -99,6 +109,7 @@ function joined(a: CallEdge, b: CallEdge): CallEdge {
     ...(unread ? { errors: null, error_ratio: null } : errors === null ? {} : { errors, error_ratio: requests > 0 ? errors / requests : null }),
     ...(unread && read > 0 ? { errors_at_least: read } : {}),
     p90_ms: Math.max(a.p90_ms ?? 0, b.p90_ms ?? 0) || undefined,
+    ...(a.dropped || b.dropped ? { dropped: (a.dropped ?? 0) + (b.dropped ?? 0) } : {}),
   }
 }
 
@@ -108,16 +119,23 @@ function joined(a: CallEdge, b: CallEdge): CallEdge {
  */
 export function sideOf(edges: readonly CallEdge[], id: string, dir: 'in' | 'out'): AppSide {
   const byPeer = new Map<string, { end: CallEnd; edge: CallEdge }>()
+  const namespace = id.split('/')[1]
+  let unmatched = 0
   for (const e of edges) {
     const near = dir === 'in' ? e.to : e.from
     const far = dir === 'in' ? e.from : e.to
-    if (endId(near) !== id || endId(far) === id) continue
+    if (endId(far) === id) continue
+    if (endId(near) !== id) {
+      // only an end that cannot be this app is left out: outside, another namespace or a box of another kind of workload
+      if (!near.outside && (!near.namespace || near.namespace === namespace) && (!near.kind || near.kind === 'Service')) unmatched += 1
+      continue
+    }
     const key = endId(far)
     const held = byPeer.get(key)
     byPeer.set(key, { end: far, edge: held ? joined(held.edge, e) : e })
   }
   const peers = [...byPeer.values()].map((p) => peerOf(p.end, p.edge)).sort((a, b) => b.requests - a.requests || a.label.localeCompare(b.label) || a.id.localeCompare(b.id))
-  return { peers, failing: peers.filter((p) => p.failing).length }
+  return { peers, failing: peers.filter((p) => p.failing).length, unmatched }
 }
 
 /** The calls a workload makes to itself, as the answer holds them. */
@@ -178,7 +196,10 @@ export interface AppMapTold {
   // 'not_read' when the call graph gave no answer: no count of callers, callees or failing calls is told then
   calls?: 'not_read'
   // the answer was cut: how many lines came and how many there are
-  calls_cut?: { shown: number; total: number }
+  calls_cut?: { shown: number; total?: number }
+  // boxes whose failed calls were not read (not counted in failing unless some were), and call lines with an end matched to no one workload on a side with no box
+  failures_not_read?: number
+  unmatched_calls?: number
   unread?: string[]
   // what a person pressed Show connections for, as the screen holds it: counts and the pod held, never a peer's name
   connections?: Record<string, unknown>
@@ -189,7 +210,9 @@ export function appMapLayer(source: string, about: { cluster: string; namespace:
   const parts = [told.state]
   if (told.calls === 'not_read') parts.push('calls not read')
   else if (told.callers !== undefined) parts.push(`${told.callers} callers, ${told.callees} callees, ${told.failing} failing calls`)
-  if (told.calls_cut) parts.push(`calls cut: ${told.calls_cut.shown} of ${told.calls_cut.total} lines read`)
+  if (told.calls_cut) parts.push(told.calls_cut.total === undefined ? `calls cut at the limit: ${told.calls_cut.shown} lines read, there may be more` : `calls cut: ${told.calls_cut.shown} of ${told.calls_cut.total} lines read`)
+  if (told.failures_not_read) parts.push(`failed calls of ${told.failures_not_read} boxes not read`)
+  if (told.unmatched_calls) parts.push(`${told.unmatched_calls} call lines could not be matched to one workload, and may be this app's`)
   if (told.pods === 'refused') parts.push('pods not listed (refused)')
   else if (told.pods !== undefined) parts.push(`${told.pods} pods`)
   if (told.unread?.length) parts.push(`not read: ${told.unread.join('; ')}`)
@@ -224,7 +247,12 @@ const OFF: CallsAnswer = { available: false, reason: 'off', sources: [], paths: 
 export function appMapView(a: AppMapAnswer, id: string): AppMapView {
   const calls = a.calls ?? OFF
   const edges = calls.available ? calls.edges : []
-  return { graph: appGraphOf(a.nodes, a.edges, id, a.forbidden), callers: sideOf(edges, id, 'in'), callees: sideOf(edges, id, 'out'), self: selfCalls(edges, id), calls, unread: unreadSources(calls) }
+  const callers = sideOf(edges, id, 'in')
+  const callees = sideOf(edges, id, 'out')
+  const boxes = [...callers.peers, ...callees.peers].filter((p) => p.kind !== 'outside')
+  const shared = sharedNames(boxes.map((p) => ({ name: p.label, namespace: p.namespace })))
+  for (const p of boxes) if (shared.has(p.label)) p.apart = p.namespace
+  return { graph: appGraphOf(a.nodes, a.edges, id, a.forbidden), callers, callees, self: selfCalls(edges, id), calls, unread: unreadSources(calls) }
 }
 
 /** The state a screen tells the chat for an app's view: counts, and what was not read. */
@@ -236,17 +264,23 @@ export function toldOf(v: AppMapView): AppMapTold {
   const rest = { ...pods, ...(unread.length ? { unread } : {}) }
   if (!v.calls.available) return { state: `calls_off: ${v.calls.reason || 'off'}`, calls: 'not_read', ...rest }
   const merged = mergedByName(v.calls) ? { merged_by_name: true } : {}
-  const cut = v.calls.truncated ? { calls_cut: { shown: v.calls.edges.length, total: v.calls.edges_total } } : {}
-  return { state: 'shown', callers: v.callers.peers.length, callees: v.callees.peers.length, failing: v.callers.failing + v.callees.failing, ...cut, ...merged, ...rest }
+  const cut = v.calls.truncated ? { calls_cut: { shown: v.calls.edges.length, ...(v.calls.edges_total > v.calls.edges.length ? { total: v.calls.edges_total } : {}) } } : {}
+  const notRead = [...v.callers.peers, ...v.callees.peers].filter((p) => p.unread).length
+  const unmatched = (v.callers.peers.length === 0 ? v.callers.unmatched : 0) + (v.callees.peers.length === 0 ? v.callees.unmatched : 0)
+  const doubts = { ...(notRead > 0 ? { failures_not_read: notRead } : {}), ...(unmatched > 0 ? { unmatched_calls: unmatched } : {}) }
+  return { state: 'shown', callers: v.callers.peers.length, callees: v.callees.peers.length, failing: v.callers.failing + v.callees.failing, ...cut, ...doubts, ...merged, ...rest }
 }
 
 /** A box's numbers in words: the requests, the failed share (the failure itself in words, not only colour) and the p90. */
-export function peerText(t: TFunction, p: Pick<AppPeer, 'kind' | 'requests' | 'ratio' | 'p90Ms' | 'failing'>): string {
+export function peerText(t: TFunction, p: Pick<AppPeer, 'kind' | 'requests' | 'ratio' | 'p90Ms' | 'failing' | 'dropped' | 'unread' | 'errorsAtLeast' | 'apart'>): string {
   const parts: string[] = []
   if (p.kind) parts.push(p.kind)
+  if (p.apart !== undefined) parts.push(p.apart ? t('dashboards.lists.graph.tip.namespace', { namespace: p.apart }) : t('dashboards.lists.graph.namespaceUnknown'))
   if (p.requests > 0) parts.push(t('dashboards.lists.graph.edgeRequests', { count: p.requests }))
   if (p.ratio !== null) parts.push(t('dashboards.lists.graph.edgeFailed', { percent: Math.round(p.ratio * 1000) / 10 }))
-  else if (p.failing) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
+  else if (p.failing && (!p.dropped || p.errorsAtLeast)) parts.push(t('dashboards.lists.graph.edgeFailedSome'))
+  else if (p.unread) parts.push(t('dashboards.lists.graph.edgeUnread'))
+  if (p.dropped) parts.push(t('dashboards.lists.graph.edgeDropped', { count: p.dropped }))
   if (p.p90Ms !== null) parts.push(t('dashboards.lists.graph.edgeP90', { ms: Math.round(p.p90Ms) }))
   return parts.join(', ')
 }

@@ -200,8 +200,12 @@ func gitopsGuardObjects(ctx context.Context, headers http.Header, objs []gitops.
 				kind += "." + o.Group
 			}
 			args := []string{"get", kind, o.Name, "-o", "json"}
-			if o.Namespace != "" {
+			switch {
+			case o.Namespace != "":
 				args = append(args, "-n", o.Namespace)
+			// written under noNamespace (write_namespace.go), so read there: default's object is not the one changed
+			case objectScope(o) == scopeUnknown:
+				args = append(args, "-n", noNamespace)
 			}
 			got, err := gitopsRead(ctx, args...)
 			if err != nil {

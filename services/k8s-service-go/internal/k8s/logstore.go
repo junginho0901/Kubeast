@@ -126,6 +126,7 @@ func (s *Service) registeredClusters(ctx context.Context, keep func(cluster.Info
 	infos, err := s.registry.List(ctx)
 	if err != nil {
 		slog.Warn("log store clusters: registry list failed", "err", err)
+		MarkListFailed(ctx)
 		return nil
 	}
 	var ids []string

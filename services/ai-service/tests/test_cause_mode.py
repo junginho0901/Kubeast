@@ -478,7 +478,7 @@ async def test_the_chat_takes_another_question_as_before(monkeypatch):
     ], {"k8s_get_pod_logs": "ok"})
     assert sent[0]["messages"][0]["content"] == prompts.system_message() and _notes(sent) == []
     (answer,) = [m for m in saved if m["role"] == "assistant"]
-    assert answer.get("usage") is None
+    assert answer.get("usage") == {"cluster": "self"}  # nothing of the mode's: only the cluster the answer read
 
 
 # --- the investigator's loop --------------------------------------------------------------------------------------
